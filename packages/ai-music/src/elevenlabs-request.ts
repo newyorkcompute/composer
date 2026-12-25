@@ -16,7 +16,8 @@ function responseError(diagnostics: MusicProviderDiagnostics): MusicGenerationEr
   return new MusicGenerationError(formatMusicProviderErrorMessage(diagnostics), diagnostics);
 }
 
-function createFetchAbortSignal(
+/** Aborts when the caller cancels or the time is up. Call `dispose` when done. */
+export function createFetchAbortSignal(
   externalSignal: AbortSignal | undefined,
   timeoutMs: number,
 ): { signal: AbortSignal; dispose: () => void } {
@@ -107,6 +108,7 @@ function throwIfConsumingAborted(
   }
 }
 
+/** Reads JSON, and stops waiting as soon as either signal aborts. */
 export async function readResponseJsonWithAbort(
   response: Response,
   abortSignal: AbortSignal,
