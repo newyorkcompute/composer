@@ -93,14 +93,17 @@ export function buildRepeatClipPatches(input: {
   const patches: ProjectPatch[] = [];
   const newClipIds: ClipId[] = [];
 
-  for (const item of input.items) {
-    const { startBeat, durationBeats } = item.clip;
+  // The clips of a track repeat together. One by one, their copies would overlap.
+  for (const items of Map.groupBy(input.items, ({ trackId }) => trackId).values()) {
+    const startBeat = Math.min(...items.map(({ clip }) => clip.startBeat));
+    const durationBeats =
+      Math.max(...items.map(({ clip }) => clip.startBeat + clip.durationBeats)) - startBeat;
     for (let copyIndex = 1; copyIndex < input.count; copyIndex += 1) {
       const anchorBeat = startBeat + copyIndex * durationBeats;
       const batch = buildDuplicateClipPatches({
-        items: [item],
+        items,
         anchorBeat,
-        anchorTrackIndex: item.trackIndex,
+        anchorTrackIndex: items[0]!.trackIndex,
         destinationTracks: input.destinationTracks,
         maxBeat: input.maxBeat,
         createClipId: nextClipId,

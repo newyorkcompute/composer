@@ -60,6 +60,18 @@ describe("buildPlanSectionPatches", () => {
     expect(result.patches).toEqual([]);
   });
 
+  it("keeps later sections on the music when chunks are not whole bars", () => {
+    const { patches } = buildPlanSectionPatches(
+      { ...DEMO_PROJECT, sections: [] },
+      ["A", "B", "C", "D", "E"].map((name) => chunk(`[${name}]`, MS_PER_BAR * 2.4)),
+      0,
+      MS_PER_BAR,
+    );
+    expect(patches.map((patch) => patch.type === "addSection" && patch.section.endBar)).toEqual([
+      2, 5, 7, 10, 12,
+    ]);
+  });
+
   it("clamps the final section to project bounds without zero-length tails", () => {
     const emptyProject: Project = { ...DEMO_PROJECT, sections: [], lengthBars: 20 };
     const result = buildPlanSectionPatches(

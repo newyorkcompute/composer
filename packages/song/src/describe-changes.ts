@@ -190,12 +190,32 @@ function noteChange(before: Clip, after: Clip): string[] {
   return [from === to ? "notes edited" : `notes ${fromTo(String(from), String(to))}`];
 }
 
+function soundChanges(before: Clip, after: Clip): string[] {
+  if ("notes" in before || "notes" in after) return [];
+  const volumes = [before, after].map(({ gain }) =>
+    formatTrackVolumeDb(linearTrackVolumeToDb(gain)),
+  );
+  const pitches = [before, after].map(
+    ({ pitchSemitones = 0 }) => `${pitchSemitones > 0 ? "+" : ""}${pitchSemitones} st`,
+  );
+  const isReversed = after.reversedFromBeats !== undefined;
+  const fades = [before, after].map(({ fadeInBeats, fadeOutBeats }) => [fadeInBeats, fadeOutBeats]);
+  return [
+    ...(volumes[0] === volumes[1] ? [] : [`volume ${fromTo(volumes[0], volumes[1])}`]),
+    ...(pitches[0] === pitches[1] ? [] : [`pitch ${fromTo(pitches[0], pitches[1])}`]),
+    ...((before.reversedFromBeats !== undefined) === isReversed
+      ? []
+      : [isReversed ? "reversed" : "no longer reversed"]),
+    ...(isSame(fades[0], fades[1]) ? [] : ["fades changed"]),
+  ];
+}
+
 function clipChanges(before: Clip, after: Clip, was: Project, now: Project): string[] {
   const bars = [clipBars(before, was), clipBars(after, now)];
   const hasMoved =
     before.startBeat !== after.startBeat || before.durationBeats !== after.durationBeats;
   const takes = [takeNumber(before), takeNumber(after)];
-  return [
+  const lines = [
     ...(before.name === after.name ? [] : [`renamed from ${quote(before.name)}`]),
     ...(before.trackId === after.trackId
       ? []
@@ -205,7 +225,10 @@ function clipChanges(before: Clip, after: Clip, was: Project, now: Project): str
       : []),
     ...(takes[0] === takes[1] ? [] : [`take ${fromTo(String(takes[0]), String(takes[1]))}`]),
     ...noteChange(before, after),
-  ].map((line) => `${quote(after.name)}: ${line}`);
+    ...soundChanges(before, after),
+  ];
+  if (lines.length === 0 && !isSame(before, after)) lines.push("edited");
+  return lines.map((line) => `${quote(after.name)}: ${line}`);
 }
 
 function sectionChanges(before: Section, after: Section): string[] {

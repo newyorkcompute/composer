@@ -77,16 +77,22 @@ import {
 import type { PreviewManifestCleanupResult } from "../shared/preview-manifest";
 import { parseSyncPreviewManifestInput } from "./ipc/ipc-utils";
 
+const MAX_RECENT_PROJECTS = 10;
+/** More than are shown, so that unreachable ones don't crowd out the rest. */
+const MAX_STORED_RECENT_PROJECTS = 30;
+
 function safeFilename(filename: string): string {
-  const extension = path.extname(filename).toLowerCase();
+  const extension = path.extname(filename);
   const stem =
     path
       .basename(filename, extension)
       .normalize("NFKD")
       .replace(/[^a-zA-Z0-9._-]+/g, "-")
+      // Asset paths can't contain "..".
+      .replace(/\.{2,}/g, ".")
       .replace(/^-+|-+$/g, "")
       .slice(0, 80) || "asset";
-  return `${stem}-${randomUUID().slice(0, 8)}${extension}`;
+  return `${stem}-${randomUUID().slice(0, 8)}${extension.toLowerCase()}`;
 }
 
 function assertAssetPath(assetPath: string): string {
@@ -367,13 +373,22 @@ export class ProjectService {
       this.currentProjectDirectory = path.dirname(filePath);
       this.assetRoot = this.currentProjectDirectory;
       this.viewState = await readProjectViewState(this.assetRoot);
-      await this.addRecent(document.project.name, filePath);
-      await this.clearRecovery();
-      await this.cleanupWorkingRoot(previousAssetRoot);
       const generation = this.bumpProjectGeneration();
-      const cleanup = await this.cleanupPreviewManifestForProject(
-        document.project,
-      );
+      // From here on the project is open. If tidying up threw, the window would keep the old
+      // song, and the next save would write it over this project.
+      const tidyUp = async <T>(task: () => Promise<T>): Promise<T | undefined> => {
+        try {
+          return await task();
+        } catch (error) {
+          console.error("Could not tidy up after opening a project:", error);
+        }
+      };
+      await tidyUp(() => this.addRecent(document.project.name, filePath));
+      await tidyUp(() => this.clearRecovery());
+      await tidyUp(() => this.cleanupWorkingRoot(previousAssetRoot));
+      const cleanup = (await tidyUp(() =>
+        this.cleanupPreviewManifestForProject(document.project),
+      )) ?? { discardedStalePreview: false, removedAssetCount: 0 };
       return {
         project: await deleteRemovedTakes(this.assetRoot, document.project),
         projectGeneration: generation,
@@ -775,10 +790,19 @@ export class ProjectService {
   }
 
   async recent(): Promise<RecentProject[]> {
+    const projects = await this.storedRecent();
+    const availability = await Promise.all(
+      projects.map((project) => pathExists(project.filePath)),
+    );
+    return projects.filter((_, index) => availability[index]).slice(0, MAX_RECENT_PROJECTS);
+  }
+
+  /** Includes projects that can't be reached now, such as those on an unplugged drive. */
+  private async storedRecent(): Promise<RecentProject[]> {
     try {
       const value = JSON.parse(await readFile(this.recentFile, "utf8")) as unknown;
       if (!Array.isArray(value)) return [];
-      const projects = value.filter(
+      return value.filter(
         (item): item is RecentProject =>
           typeof item === "object" &&
           item !== null &&
@@ -786,11 +810,6 @@ export class ProjectService {
           typeof (item as RecentProject).filePath === "string" &&
           typeof (item as RecentProject).openedAt === "string",
       );
-      const availability = await Promise.all(
-        projects.map((project) => pathExists(project.filePath)),
-      );
-      const available = projects.filter((_, index) => availability[index]);
-      return available.slice(0, 10);
     } catch {
       return [];
     }
@@ -827,11 +846,11 @@ export class ProjectService {
   }
 
   private async addRecent(name: string, filePath: string): Promise<void> {
-    const previous = await this.recent();
+    const previous = await this.storedRecent();
     const next = [
       { name, filePath, openedAt: new Date().toISOString() },
       ...previous.filter((item) => item.filePath !== filePath),
-    ].slice(0, 10);
+    ].slice(0, MAX_STORED_RECENT_PROJECTS);
     await mkdir(path.dirname(this.recentFile), { recursive: true });
     await this.atomicWrite(this.recentFile, JSON.stringify(next, null, 2));
   }

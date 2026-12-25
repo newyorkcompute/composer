@@ -152,3 +152,12 @@ describe("buildReferenceConditioningCompositionPlan", () => {
     });
   });
 });
+
+it("accepts bars that end where a clip on a triplet does", () => {
+  expect(
+    mapReferenceConditioningSelectionToSourceRangeMs(
+      { ...CLIP, startBeat: 13 / 3, durationBeats: 47 / 3, sourceOffsetBeats: 1 },
+      { tempoBpm: 80, beatsPerBar: 4, barRange: { startBar: 2, endBar: 5 } },
+    ),
+  ).toMatchObject({ ok: true, range: { sourceWindowMs: { endMs: 12_499 } } });
+});

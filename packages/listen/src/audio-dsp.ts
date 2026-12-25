@@ -248,22 +248,28 @@ function brightnessDescriptor(
   return { descriptor: "balanced", confidence: Math.min(0.85, distance / 800 + 0.2) };
 }
 
+/** How many moments, spread over the audio, the vocal check looks at. */
+const VOCAL_CHECK_FRAMES = 32;
+
 function estimateVocalPresenceFromSpectrum(
   mono: Float32Array,
   sampleRate: number,
 ): { present: boolean; confidence: number } {
-  const magnitudes = computeMagnitudeSpectrum(
-    mono.subarray(0, Math.min(mono.length, ANALYSIS_FRAME_SIZE)),
-  );
   let low = 0;
   let mid = 0;
   let high = 0;
-  for (let bin = 1; bin < magnitudes.length; bin += 1) {
-    const frequency = (bin * sampleRate) / (2 * magnitudes.length);
-    const magnitude = magnitudes[bin] ?? 0;
-    if (frequency < 300) low += magnitude;
-    else if (frequency <= 3400) mid += magnitude;
-    else high += magnitude;
+  const step = Math.max(ANALYSIS_FRAME_SIZE, Math.floor(mono.length / VOCAL_CHECK_FRAMES));
+  for (let start = 0; start === 0 || start + ANALYSIS_FRAME_SIZE <= mono.length; start += step) {
+    const magnitudes = computeMagnitudeSpectrum(
+      mono.subarray(start, start + ANALYSIS_FRAME_SIZE),
+    );
+    for (let bin = 1; bin < magnitudes.length; bin += 1) {
+      const frequency = (bin * sampleRate) / (2 * magnitudes.length);
+      const magnitude = magnitudes[bin] ?? 0;
+      if (frequency < 300) low += magnitude;
+      else if (frequency <= 3400) mid += magnitude;
+      else high += magnitude;
+    }
   }
   const total = low + mid + high;
   if (total <= 1e-12) return { present: false, confidence: 0.05 };

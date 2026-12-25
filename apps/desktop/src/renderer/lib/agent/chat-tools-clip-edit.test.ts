@@ -2,6 +2,7 @@ import { barBeats } from "@composer/song/time-signature";
 import { describe, expect, it, vi } from "vitest";
 
 import { DEMO_PROJECT } from "@composer/song";
+import type { MidiClip } from "@composer/song/types";
 import { createInitialStore } from "@composer/song/store";
 import {
   buildMoveClipsToTrackPatches,
@@ -267,5 +268,41 @@ describe("executeChatTool clip edits", () => {
       ok: false,
       error: "No clips to move (check clipIds or selection).",
     });
+  });
+});
+
+describe("clip edits of several clips", () => {
+  const track = DEMO_PROJECT.tracks.find(({ clips, kind }) => kind === "midi" && clips.length > 0)!;
+  const source = track.clips[0] as MidiClip;
+  const clips = [
+    { ...source, id: "clip-a", startBeat: 0, durationBeats: 4, notes: [] },
+    { ...source, id: "clip-b", startBeat: 4, durationBeats: 4, notes: [], locked: true },
+  ];
+  const store = createInitialStore({
+    ...DEMO_PROJECT,
+    tracks: [{ ...track, clips } as typeof track],
+  });
+  const input = { clipIds: ["clip-a", "clip-b"] };
+
+  it("repeats the clips of a track as one phrase", async () => {
+    const dispatch = vi.fn();
+    const deps = { getStore: () => store, dispatch, getProjectGeneration: () => 0 };
+    await executeChatTool("repeatClips", { ...input, count: 3 }, deps);
+    const { patches } = dispatch.mock.calls[0]![0] as { patches: { clip: MidiClip }[] };
+    expect(patches.map(({ clip }) => clip.startBeat)).toEqual([8, 12, 16, 20]);
+  });
+
+  it("leaves locked clips where they are", async () => {
+    const dispatch = vi.fn();
+    const deps = { getStore: () => store, dispatch, getProjectGeneration: () => 0 };
+    expect(await executeChatTool("moveClips", { ...input, deltaBars: 1 }, deps)).toMatchObject({
+      ok: true,
+      movedClipIds: ["clip-a"],
+      skippedLockedClipIds: ["clip-b"],
+    });
+    expect(dispatch.mock.calls[0]![0].patches).toHaveLength(1);
+    expect(
+      await executeChatTool("moveClips", { clipIds: ["clip-b"], deltaBars: 1 }, deps),
+    ).toMatchObject({ ok: false });
   });
 });

@@ -608,6 +608,17 @@ describe("applyEditNotesOps", () => {
     );
     expect(next[0]?.durationBeats).toBe(1);
   });
+
+  it("does not lengthen notes that already end sooner", () => {
+    const short: MidiNote = { id: "n", pitch: 60, startBeat: 96, durationBeats: 1, velocity: 80 };
+    const next = applyEditNotesOps(
+      [short],
+      ["n"],
+      [{ type: "shorten", endBeat: 100 }],
+      clipBoundsFromClip({ startBeat: 96, durationBeats: 32 }),
+    );
+    expect(next).toEqual([short]);
+  });
 });
 
 describe("buildEditNotesResult", () => {

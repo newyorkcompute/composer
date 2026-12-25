@@ -29,7 +29,7 @@ export type LyriaGenerateInput = {
   previousInteractionId?: string;
   audioReference?: {
     bytes: Uint8Array;
-    mimeType: "audio/mpeg" | "audio/wav";
+    mimeType: `audio/${"mpeg" | "wav" | "aiff" | "flac" | "ogg" | "m4a"}`;
   };
   generationMode: MusicGenerationSuccessMetadata["generationMode"];
   /** Names the length in the prompt. Off when Lyria should follow its input. */

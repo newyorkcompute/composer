@@ -227,3 +227,10 @@ describe("runAudioDspAnalysis landmarks", () => {
     expect(result.sectionBoundaries.length).toBeLessThanOrEqual(8);
   });
 });
+
+it("looks for a voice in the whole clip, not only at its start", async () => {
+  const mono = sine(SAMPLE_RATE * 4, 1_000);
+  mono.fill(0, 0, SAMPLE_RATE);
+  const { vocalPresence } = await runAudioDspAnalysis([mono], SAMPLE_RATE, baseOptions);
+  expect(vocalPresence).toMatchObject({ kind: "estimated", present: true });
+});

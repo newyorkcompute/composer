@@ -70,6 +70,7 @@ export function buildPlanSectionPatches(
     pendingCommitOnlyPatches,
   );
   let cursorBar = startBar;
+  let elapsedMs = 0;
 
   for (const [index, chunk] of chunks.entries()) {
     const name = chunkSectionName(chunk, index);
@@ -78,8 +79,10 @@ export function buildPlanSectionPatches(
       continue;
     }
 
-    const chunkBars = Math.max(1, Math.round(chunk.durationMs / msPerBar));
-    const endBar = Math.min(cursorBar + chunkBars, workingProject.lengthBars);
+    // Rounding where chunks end, not how long they are, keeps later sections on the music.
+    elapsedMs += chunk.durationMs;
+    const chunkEndBar = Math.max(cursorBar + 1, startBar + Math.round(elapsedMs / msPerBar));
+    const endBar = Math.min(chunkEndBar, workingProject.lengthBars);
     if (endBar <= cursorBar) {
       skipped.push({ name, reason: "out-of-bounds" });
       break;
@@ -101,7 +104,7 @@ export function buildPlanSectionPatches(
       workingProject = applyPatches(workingProject, [patch]);
     }
 
-    cursorBar += chunkBars;
+    cursorBar = chunkEndBar;
   }
 
   return { patches, accepted, skipped };
