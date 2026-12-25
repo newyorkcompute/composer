@@ -14,7 +14,6 @@ import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
 import { AssetByteCache, assetByteCache } from "./asset-byte-cache";
 import {
   bindWaveformAssetByteCache,
-  getSharedByteCache,
 } from "./waveform-byte-cache-bridge";
 import { encodeWavMono, makeDecode } from "../../../test/analysis-audio";
 
@@ -215,7 +214,7 @@ describe("AudioAnalysisCache", () => {
     expect(trackingCache.getStatus(first.requestKey!).state).toBe("ready");
   });
 
-  it("revalidates fingerprints without evicting shared playback bytes", async () => {
+  it("notices that a file has changed", async () => {
     const monoA = new Float32Array(SAMPLE_RATE).fill(0.2);
     const monoB = new Float32Array(SAMPLE_RATE).fill(0.5);
     const wavA = encodeWavMono(monoA);
@@ -224,11 +223,6 @@ describe("AudioAnalysisCache", () => {
     const mutableFetch = vi.fn(async () =>
       new Response((useB ? wavB : wavA).slice(0), { status: 200 }),
     ) as typeof fetch;
-
-    const byteCache = new AssetByteCache({ fetchImpl: mutableFetch });
-    bindWaveformAssetByteCache(byteCache);
-
-    await byteCache.fetchBytes("shared-ns", "assets/a.wav");
 
     const analysisCache = new AudioAnalysisCache({
       fetchImpl: mutableFetch,
@@ -262,8 +256,6 @@ describe("AudioAnalysisCache", () => {
     if (second.state === "ready" && first.state === "ready") {
       expect(second.entry.key.fingerprint).not.toBe(first.entry.key.fingerprint);
     }
-    expect(byteCache.has("shared-ns", "assets/a.wav")).toBe(true);
-    expect(getSharedByteCache()).toBe(byteCache);
   });
 
   it("decodes fresh bytes for a new range when playback cache is stale", async () => {

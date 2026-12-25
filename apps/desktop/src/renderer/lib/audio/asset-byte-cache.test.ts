@@ -46,71 +46,38 @@ describe("AssetByteCache", () => {
     expect(a).not.toBe(b);
   });
 
-  it("returns copy-on-read buffers that do not mutate stored bytes", async () => {
-    const source = new Uint8Array([1, 2, 3, 4]);
+  it("gives each caller bytes of its own", async () => {
     const fetchImpl = mockFetchForPaths({
-      "assets/audio/a.wav": { data: source.buffer },
+      "assets/audio/a.wav": { data: new Uint8Array([1, 2, 3, 4]).buffer },
     });
     const cache = new AssetByteCache({ fetchImpl });
 
-    const first = new Uint8Array(
-      await cache.fetchBytes("session-1", "assets/audio/a.wav"),
-    );
-    const second = new Uint8Array(
-      await cache.fetchBytes("session-1", "assets/audio/a.wav"),
+    const [first, second] = await Promise.all(
+      [1, 2].map(() => cache.fetchBytes("session-1", "assets/audio/a.wav")),
     );
 
-    first[0] = 99;
-    expect(second[0]).toBe(1);
-    expect(cache.has("session-1", "assets/audio/a.wav")).toBe(true);
+    new Uint8Array(first!)[0] = 99;
+    expect(new Uint8Array(second!)[0]).toBe(1);
+  });
+
+  it("reads a file again later instead of keeping it", async () => {
+    const fetchImpl = mockFetchForPaths({ "assets/audio/a.wav": {} });
+    const cache = new AssetByteCache({ fetchImpl });
+
+    await cache.fetchBytes("session-1", "assets/audio/a.wav");
+    await cache.fetchBytes("session-1", "assets/audio/a.wav");
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
   it("isolates the same asset path across namespaces", async () => {
-    const fetchImpl = mockFetchForPaths({
-      "assets/audio/shared.wav": { data: new ArrayBuffer(8) },
-    });
+    const fetchImpl = mockFetchForPaths({ "assets/audio/shared.wav": {} });
     const cache = new AssetByteCache({ fetchImpl });
 
-    await cache.fetchBytes("project-a", "assets/audio/shared.wav");
-    await cache.fetchBytes("project-b", "assets/audio/shared.wav");
+    await Promise.all(
+      ["project-a", "project-b"].map((name) => cache.fetchBytes(name, "assets/audio/shared.wav")),
+    );
 
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
-    expect(cache.size("project-a")).toBe(1);
-    expect(cache.size("project-b")).toBe(1);
-  });
-
-  it("clear(namespace) removes only that namespace", async () => {
-    const fetchImpl = mockFetchForPaths({
-      "assets/audio/a.wav": { data: new ArrayBuffer(8) },
-      "assets/audio/b.wav": { data: new ArrayBuffer(8) },
-    });
-    const cache = new AssetByteCache({ fetchImpl });
-
-    await cache.fetchBytes("project-a", "assets/audio/a.wav");
-    await cache.fetchBytes("project-b", "assets/audio/b.wav");
-    expect(cache.size()).toBe(2);
-
-    cache.clear("project-a");
-
-    expect(cache.size("project-a")).toBe(0);
-    expect(cache.size("project-b")).toBe(1);
-  });
-
-  it("setNamespace with clear resets entries for a new session", async () => {
-    const fetchImpl = mockFetchForPaths({
-      "assets/audio/a.wav": { data: new ArrayBuffer(8) },
-    });
-    const cache = new AssetByteCache({ fetchImpl });
-
-    cache.setNamespace("session-1");
-    await cache.fetchBytes("session-1", "assets/audio/a.wav");
-    expect(cache.size()).toBe(1);
-
-    cache.setNamespace("session-2");
-    expect(cache.getNamespace()).toBe("session-2");
-    expect(cache.size()).toBe(0);
-
-    await cache.fetchBytes("session-2", "assets/audio/a.wav");
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
@@ -137,6 +104,5 @@ describe("AssetByteCache", () => {
     cache.clear();
     resolveFetch?.();
     await expectation;
-    expect(cache.has("session-1", "assets/audio/stale.wav")).toBe(false);
   });
 });
