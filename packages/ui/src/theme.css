@@ -78,27 +78,16 @@
   --color-border-focus: var(--neutral-100);
   --color-separator: var(--color-border-subtle);
 
-  --color-accent-subtle: color-mix(in oklab, var(--neutral-50) 14%, transparent);
-  --color-accent-border: var(--neutral-100);
   --color-accent-solid: var(--neutral-50);
   --color-accent-solid-hover: var(--neutral-200);
-  --color-accent-text: var(--neutral-50);
 
-  --color-success-subtle: color-mix(in oklab, var(--green-500) 14%, transparent);
-  --color-success-border: var(--green-400);
   --color-success-solid: var(--green-500);
-  --color-success-text: var(--green-400);
 
-  --color-warning-subtle: color-mix(in oklab, var(--yellow-500) 14%, transparent);
-  --color-warning-border: var(--yellow-400);
   --color-warning-solid: var(--yellow-500);
   --color-warning-text: var(--yellow-400);
   --color-warning-shade: var(--yellow-800);
 
-  --color-danger-subtle: color-mix(in oklab, var(--red-500) 14%, transparent);
-  --color-danger-border: var(--red-400);
   --color-danger-solid: var(--red-500);
-  --color-danger-text: var(--red-400);
 
   --color-selection: var(--neutral-100);
   --color-clip-dimmed-base: var(--neutral-700);
@@ -186,22 +175,16 @@
   --border-subtle: var(--color-border-subtle);
   --border-strong: var(--color-border-strong);
   --text-muted: var(--color-text-secondary);
-  --text-subtle: color-mix(in oklab, var(--color-text-secondary) 78%, var(--color-bg-page));
-  --success: var(--color-success-solid);
-  --danger: var(--color-danger-solid);
   --warning: var(--color-warning-text);
-  --accent-action: var(--color-accent-solid);
   --accent-selection: var(--color-selection);
   --accent-cycle: var(--color-warning-solid);
   --clip-midi: var(--color-clip-midi);
   --clip-audio: var(--color-clip-audio);
   --playhead: var(--color-text-primary);
-  --clip-preview: color-mix(in oklab, var(--color-accent-solid) 20%, transparent);
   --material-chrome: color-mix(in oklab, var(--surface-chrome) 88%, transparent);
   --material-floating: color-mix(in oklab, var(--surface-floating) 92%, transparent);
   --shadow-floating: 0 14px 34px rgb(0 0 0 / 46%);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --motion-fast: 120ms;
   --motion-ui: 160ms;
@@ -211,11 +194,7 @@
   --radius-floating: 10px;
   --radius-panel: 12px;
   --panel-gap: 6px;
-  --icon-xs: 12px;
-  --icon-sm: 14px;
-  --icon-md: 16px;
   --type-caption-size: 0.6875rem;
-  --type-caption-tracking: 0.045em;
   --type-label-size: 0.75rem;
   --type-body-size: 0.8125rem;
   --type-title-size: 0.875rem;

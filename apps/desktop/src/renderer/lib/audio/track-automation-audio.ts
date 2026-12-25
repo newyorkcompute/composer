@@ -1,5 +1,4 @@
 import type { Track } from "@composer/song/types";
-import type { BounceTrackChannel } from "./bounce-schedule";
 import {
   buildTrackAutomationSchedule,
   getAutomationLane,
@@ -230,20 +229,6 @@ export function captureLiveTrackAutomationEvents(input: {
     events: capture.events,
   });
   return capture.events;
-}
-
-export function captureBounceTrackAutomationEvents(input: {
-  channel: Pick<BounceTrackChannel, "volume" | "pan" | "automation">;
-  projectEndBeat: number;
-  secondsPerBeat: number;
-}): AppliedAutomationEvent[] {
-  return captureLiveTrackAutomationEvents({
-    track: input.channel,
-    windowStartBeat: 0,
-    windowEndBeat: input.projectEndBeat,
-    secondsPerBeat: input.secondsPerBeat,
-    audioStartTime: 0,
-  });
 }
 
 /** Evaluate captured AudioParam automation at an absolute audio time. */

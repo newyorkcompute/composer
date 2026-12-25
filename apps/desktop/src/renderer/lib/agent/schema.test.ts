@@ -6,7 +6,7 @@ import { buildChatContextRefs } from "@/lib/agent/chat-context-refs";
 import { parseAgentStreamRequest } from "@composer/desktop/shared/agent-chat";
 import { MAX_CONTEXT_TRACKS, MAX_SELECTED_TRACK_IDS } from "@composer/desktop/shared/agent-bounds";
 import {
-  buildMidiExcerpt,
+  buildMidiExcerptResult,
   CONTEXT_MAX_EXCERPT_TRACKS,
   CONTEXT_MAX_NOTES_PER_TRACK,
 } from "@/lib/agent/midi-excerpt";
@@ -47,7 +47,7 @@ describe("buildCompactProjectContext", () => {
   });
 
   it("marks out-of-range lead hook as a nearby reference", () => {
-    const excerpt = buildMidiExcerpt(DEMO_PROJECT, { startBar: 8, endBar: 16 });
+    const excerpt = buildMidiExcerptResult(DEMO_PROJECT, { startBar: 8, endBar: 16 }).tracks;
     const lead = excerpt.find((t) => t.id === "trk-lead");
     expect(lead?.scope).toBe("referenceAfter");
     expect(lead?.notes.some((n) => n.pitch === 69)).toBe(true);

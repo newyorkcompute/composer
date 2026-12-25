@@ -109,20 +109,9 @@ export function clearMusicProgressOwnership(): void {
   maybeUnsubscribeIpc();
 }
 
-export function getMusicProgressForRequest(
-  requestId: string,
-): MusicProgressEvent | undefined {
-  return storeState.progressByRequestId.get(requestId);
-}
-
 /** Test-only snapshot of owned request ids. */
 export function getOwnedMusicProgressRequestIdsForTest(): readonly string[] {
   return [...storeState.ownedRequestIds];
-}
-
-/** Test-only snapshot of active request id. */
-export function getActiveMusicProgressRequestIdForTest(): string | undefined {
-  return storeState.activeRequestId;
 }
 
 /** Test-only reset for isolated tests. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  createProjectFileDocument,
+  createProjectFile,
   parseProjectFile,
 } from "./project-file";
 import { EMPTY_PROJECT } from "./empty";
@@ -57,7 +57,7 @@ describe("track colors", () => {
   it("saves colors with the project", () => {
     let store = createInitialStore(project("m", "n"));
     store = projectReducer(store, { type: "ADD_MIDI_TRACK", track: track("a") });
-    const file: unknown = JSON.parse(JSON.stringify(createProjectFileDocument(store.committed)));
+    const file: unknown = JSON.parse(JSON.stringify(createProjectFile(store.committed)));
     const opened = createInitialStore(parseProjectFile(file).project);
     expect(colors(opened.committed)).toEqual({ m: 0, n: 1, a: 2 });
   });

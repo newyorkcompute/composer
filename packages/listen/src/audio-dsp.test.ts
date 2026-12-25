@@ -77,7 +77,6 @@ const baseOptions = {
     method: "full" as const,
   },
   channelCount: 1,
-  sourceSampleRate: SAMPLE_RATE,
 };
 
 describe("audio-dsp levels", () => {

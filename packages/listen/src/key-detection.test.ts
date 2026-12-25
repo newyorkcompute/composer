@@ -66,7 +66,6 @@ describe("detectKey", () => {
         method: "full",
       },
       channelCount: 1,
-      sourceSampleRate: SAMPLE_RATE,
     });
     expect(result.key).toMatchObject({ kind: "estimated", pitchClass: "C", scale: "major" });
   });

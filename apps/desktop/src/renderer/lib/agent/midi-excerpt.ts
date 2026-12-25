@@ -1,4 +1,7 @@
-import type { MidiExcerptNote, MidiTrackExcerpt } from "@composer/desktop/shared/project-context-schema";
+import type {
+  MidiExcerptNote,
+  MidiTrackExcerpt,
+} from "@composer/desktop/shared/project-context-schema";
 import {
   barRangeToBeatRange,
   materializeOverlappingMidiClipsNotes,
@@ -239,20 +242,10 @@ export function buildMidiExcerptResult(
   }
 
   const tracks = eligible.slice(0, maxTracks);
-  const tracksTruncated = eligible.length > maxTracks;
-  const notesTruncated = tracks.some((excerpt) => excerpt.notesTruncated);
 
   return {
     tracks,
-    tracksTruncated,
-    notesTruncated,
+    tracksTruncated: eligible.length > maxTracks,
+    notesTruncated: tracks.some((excerpt) => excerpt.notesTruncated),
   };
-}
-
-export function buildMidiExcerpt(
-  project: Project,
-  barRange: BarRange | null,
-  options?: MidiExcerptOptions,
-): MidiTrackExcerpt[] {
-  return buildMidiExcerptResult(project, barRange, options).tracks;
 }

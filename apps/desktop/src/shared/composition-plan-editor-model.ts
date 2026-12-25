@@ -58,7 +58,7 @@ export interface PlanEditorValidation {
 
 export type CompositionPlanEditorAction =
   | { type: "updateChunk"; chunkId: string; patch: Partial<CompositionPlanGenerationChunk> }
-  | { type: "addChunk"; afterChunkId?: string }
+  | { type: "addChunk" }
   | { type: "duplicateChunk"; chunkId: string }
   | { type: "deleteChunk"; chunkId: string }
   | { type: "moveChunkUp"; chunkId: string }
@@ -80,15 +80,8 @@ const generationOnlyCompositionPlanSchema = compositionPlanSchema.superRefine(
   },
 );
 
-let nextChunkId = 0;
-
 function createChunkId(): string {
-  nextChunkId += 1;
-  return `plan-chunk-${nextChunkId}`;
-}
-
-export function resetCompositionPlanEditorIdsForTest(): void {
-  nextChunkId = 0;
+  return `plan-chunk-${crypto.randomUUID()}`;
 }
 
 export function createEditableChunk(
@@ -335,14 +328,7 @@ export function compositionPlanEditorReducer(
         return state;
       }
       const newChunk = createEditableChunk();
-      const afterIndex =
-        action.afterChunkId == null
-          ? state.chunks.length - 1
-          : state.chunks.findIndex((chunk) => chunk.id === action.afterChunkId);
-      const insertIndex = afterIndex < 0 ? state.chunks.length : afterIndex + 1;
-      const chunks = [...state.chunks];
-      chunks.splice(insertIndex, 0, newChunk);
-      return { ...state, chunks, focusChunkId: newChunk.id };
+      return { ...state, chunks: [...state.chunks, newChunk], focusChunkId: newChunk.id };
     }
     case "duplicateChunk": {
       if (state.chunks.length >= MAX_PLAN_CHUNKS) {
@@ -456,25 +442,6 @@ function extractPlanFromToolOutput(output: unknown): CompositionPlan | null {
   }
   const parsedPlan = compositionPlanSchema.safeParse(record.plan);
   return parsedPlan.success ? parsedPlan.data : null;
-}
-
-export function collectDraftCompositionPlanSourceKeys(
-  messages: readonly UIMessage[],
-): string[] {
-  const keys: string[] = [];
-  for (const message of messages) {
-    if (message.role !== "assistant") continue;
-    for (const part of message.parts) {
-      if (readToolState(part) !== "output-available") continue;
-      if (getToolNameFromPart(part) !== "draftCompositionPlan") continue;
-      const plan = extractPlanFromToolOutput(readToolOutput(part));
-      const toolCallId = readToolCallId(part);
-      if (plan && toolCallId) {
-        keys.push(`chat:${toolCallId}`);
-      }
-    }
-  }
-  return keys;
 }
 
 export function extractLatestDraftCompositionPlan(

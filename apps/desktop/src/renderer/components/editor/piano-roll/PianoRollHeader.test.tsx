@@ -35,7 +35,6 @@ function renderHeader(
   overrides: Partial<React.ComponentProps<typeof PianoRollHeader>> = {},
 ) {
   const props = {
-    collapsed: false,
     onCollapsedChange: vi.fn(),
     viewTabs: null,
     selectedClip: null,
@@ -68,9 +67,9 @@ function renderHeader(
 }
 
 describe("PianoRollHeader", () => {
-  it("toggles collapse state", async () => {
+  it("asks to be collapsed", async () => {
     const user = userEvent.setup();
-    const { onCollapsedChange } = renderHeader({ collapsed: false });
+    const { onCollapsedChange } = renderHeader();
 
     await user.click(
       screen.getByRole("button", { name: "Collapse piano roll" }),
@@ -170,18 +169,5 @@ describe("PianoRollHeader", () => {
     await user.click(screen.getByRole("button", { name: "Quantize strength and swing" }));
     expect(screen.getByRole("slider", { name: "Quantize swing" })).toBeDisabled();
     expect(screen.getByRole("slider", { name: "Quantize strength" })).toBeEnabled();
-  });
-
-  it("hides editing controls when collapsed", () => {
-    renderHeader({
-      selectedClip,
-      collapsed: true,
-      editableSelectedCount: 2,
-    });
-
-    expect(
-      screen.queryByRole("slider", { name: /Velocity for/ }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByText("125%")).not.toBeInTheDocument();
   });
 });

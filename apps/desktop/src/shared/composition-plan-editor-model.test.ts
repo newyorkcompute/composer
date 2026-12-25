@@ -1,12 +1,11 @@
 import type { UIMessage } from "ai";
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   createGenerationCompositionPlan,
   MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH,
 } from "@composer/song/composition-plan";
 import {
-  collectDraftCompositionPlanSourceKeys,
   compositionPlanEditorReducer,
   createEditableChunk,
   createEditorSession,
@@ -16,7 +15,6 @@ import {
   getUnsupportedPlanMessage,
   parseDurationSecondsInput,
   parseStyleCsv,
-  resetCompositionPlanEditorIdsForTest,
   resolvePlanEditorMount,
   toCompositionPlan,
   validateEditorPlan,
@@ -47,10 +45,6 @@ function assistantToolMessage(input: {
 }
 
 describe("composition-plan-editor-model", () => {
-  beforeEach(() => {
-    resetCompositionPlanEditorIdsForTest();
-  });
-
   it("extracts the latest successful draft plan and ignores errors", () => {
     const plan = createGenerationCompositionPlan([
       {
@@ -245,7 +239,7 @@ describe("composition-plan-editor-model", () => {
     );
   });
 
-  it("collects all draft source keys from message history", () => {
+  it("finds a draft in a dynamic tool part", () => {
     const plan = createGenerationCompositionPlan([
       {
         text: "[Intro]",
@@ -271,9 +265,7 @@ describe("composition-plan-editor-model", () => {
       } as unknown as UIMessage,
     ];
 
-    expect(collectDraftCompositionPlanSourceKeys(messages)).toEqual([
-      "chat:call-dynamic",
-    ]);
+    expect(extractLatestDraftCompositionPlan(messages)?.sourceKey).toBe("chat:call-dynamic");
   });
 
   it("accepts editor chunks with text up to the ElevenLabs limit", () => {

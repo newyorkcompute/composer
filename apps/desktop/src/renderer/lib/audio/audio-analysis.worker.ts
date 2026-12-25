@@ -32,7 +32,6 @@ self.onmessage = (event: MessageEvent<AudioAnalysisWorkerRequest>) => {
       sourceRange,
       analyzedCoverage,
       channelCount,
-      sourceSampleRate: sampleRate,
       landmarkOffsetSeconds,
     }).then((result) => {
       const response: AudioAnalysisWorkerSuccess = { id, ok: true, result };

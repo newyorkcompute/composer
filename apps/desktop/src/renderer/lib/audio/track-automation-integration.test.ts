@@ -132,7 +132,6 @@ import {
 import { cloneProject, barsToBeats } from "@composer/song";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { buildBounceSchedule } from "./bounce-schedule";
-import { testCaptureBounceTrackAutomationEventsFromSchedule } from "./bounce-engine";
 import { playbackEngine } from "./playback-engine";
 import { PlaybackResourceCache } from "./playback-resources";
 import { playbackScheduleHorizonBeat } from "./playback-cycle";
@@ -167,6 +166,17 @@ function eventsMatchWithinTolerance(
     if (Math.abs(a.value - b.value) > AUTOMATION_SCHEDULE_PARITY_TOLERANCE) return false;
   }
   return true;
+}
+
+/** The automation an export applies to a track: the whole song in one window. */
+function captureExportEvents(schedule: ReturnType<typeof buildBounceSchedule>, trackId: string) {
+  return captureLiveTrackAutomationEvents({
+    track: schedule.channels.find((channel) => channel.trackId === trackId)!,
+    windowStartBeat: 0,
+    windowEndBeat: schedule.projectEndBeat,
+    secondsPerBeat: schedule.secondsPerBeat,
+    audioStartTime: 0,
+  });
 }
 
 describe("track automation integration", () => {
@@ -282,10 +292,7 @@ describe("track automation integration", () => {
       windowEndBeat: schedule.projectEndBeat,
       audioStartTime: 1.75,
     })!;
-    const bounceEvents = testCaptureBounceTrackAutomationEventsFromSchedule(
-      schedule,
-      project.tracks[0].id,
-    )!;
+    const bounceEvents = captureExportEvents(schedule, project.tracks[0].id);
 
     const liveNormalized = normalizeAutomationEvents(liveEvents, 1.75);
     const bounceNormalized = normalizeAutomationEvents(bounceEvents, 0);
@@ -299,10 +306,7 @@ describe("track automation integration", () => {
     const schedule = buildBounceSchedule(project);
     expect(schedule.effectTailSeconds).toBeGreaterThan(0);
 
-    const events = testCaptureBounceTrackAutomationEventsFromSchedule(
-      schedule,
-      project.tracks[0].id,
-    )!;
+    const events = captureExportEvents(schedule, project.tracks[0].id);
     expect(evaluateCapturedAutomationAtTime(events, "volume", schedule.durationSeconds, 0)).toBeCloseTo(
       0.35,
       6,
@@ -324,10 +328,7 @@ describe("track automation integration", () => {
       },
     ];
     const schedule = buildBounceSchedule(project);
-    const events = testCaptureBounceTrackAutomationEventsFromSchedule(
-      schedule,
-      project.tracks[0].id,
-    )!;
+    const events = captureExportEvents(schedule, project.tracks[0].id);
     const volumeEvents = events.filter(
       (event) => event.kind === "volume" && event.method !== "cancelAndHoldAtTime",
     );

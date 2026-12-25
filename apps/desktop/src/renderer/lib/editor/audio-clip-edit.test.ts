@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { AudioClip } from "@composer/song";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
 import {
-  audioClipSourceEndBeats,
   audioSourceDurationBeats,
   gainToDb,
   resizeAudioClipLoop,
@@ -50,7 +49,7 @@ describe("audio-clip-edit", () => {
         sourceOffsetBeats: 4,
       });
       expect(trimmed.startBeat + trimmed.durationBeats).toBe(16);
-      expect(audioClipSourceEndBeats(trimmed)).toBe(10);
+      expect((trimmed.sourceOffsetBeats ?? 0) + trimmed.durationBeats).toBe(10);
     });
 
     it("blocks left outward trim when source duration is unknown", () => {
@@ -185,7 +184,7 @@ describe("audio-clip-edit", () => {
       });
 
       expect(trimmed.durationBeats).toBe(8);
-      expect(audioClipSourceEndBeats(trimmed)).toBe(12);
+      expect((trimmed.sourceOffsetBeats ?? 0) + trimmed.durationBeats).toBe(12);
     });
 
     it("blocks right outward trim past project maxBeat", () => {

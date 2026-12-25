@@ -113,13 +113,6 @@ export function parseSyncPreviewManifestInput(
   ) {
     throw new Error("Invalid preview manifest.");
   }
-  if (
-    candidate.projectId !== undefined &&
-    (typeof candidate.projectId !== "string" ||
-      candidate.projectId.length > 128)
-  ) {
-    throw new Error("Invalid preview manifest.");
-  }
   if (candidate.assets.length > MAX_PREVIEW_MANIFEST_ENTRIES) {
     throw new Error("Invalid preview manifest.");
   }
@@ -137,7 +130,6 @@ export function parseSyncPreviewManifestInput(
   }
 
   return {
-    projectId: candidate.projectId,
     projectGeneration: candidate.projectGeneration,
     assets,
   };

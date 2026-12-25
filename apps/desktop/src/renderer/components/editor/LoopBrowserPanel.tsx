@@ -22,7 +22,6 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Slider } from "@/components/ui/slider";
 import {
-  mimeTypeForAudioExtension,
   samplePreviewPlayer,
 } from "@/lib/audio/sample-preview";
 import { loadPreviewPeaks } from "@/lib/audio/sample-preview-waveform";
@@ -585,11 +584,7 @@ export const LoopBrowserPanel = memo(function LoopBrowserPanel({ active }: { act
     try {
       const { data } = await window.composer.library.readFile(entry.id);
       if (previewRequestRef.current !== requestId) return;
-      await samplePreviewPlayer.play(
-        entry.id,
-        data,
-        mimeTypeForAudioExtension(entry.extension),
-      );
+      await samplePreviewPlayer.play(entry.id, data);
     } catch (err) {
       if (previewRequestRef.current !== requestId) return;
       setError(errorMessage(err, "Preview failed."));

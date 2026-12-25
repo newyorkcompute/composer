@@ -2,13 +2,12 @@
 import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import type { UIMessage } from "ai";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   compositionPlanSchema,
   createGenerationCompositionPlan,
 } from "@composer/song/composition-plan";
-import { resetCompositionPlanEditorIdsForTest } from "@composer/desktop/shared/composition-plan-editor-model";
 import { useChatPanelPlanEditor } from "./useChatPanelPlanEditor";
 
 function validDraftMessage(toolCallId: string): UIMessage {
@@ -73,10 +72,6 @@ function unsupportedClipPlan() {
 }
 
 describe("useChatPanelPlanEditor", () => {
-  beforeEach(() => {
-    resetCompositionPlanEditorIdsForTest();
-  });
-
   it("preserves an active clip session when Use latest hits an unsupported draft", () => {
     const clipPlan = createGenerationCompositionPlan([
       {

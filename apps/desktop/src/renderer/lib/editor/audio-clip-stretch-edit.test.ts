@@ -6,7 +6,6 @@ import {
   mapClipBeatsToSourceSeconds,
 } from "@composer/desktop/shared/audio-clip-playback-timing";
 import {
-  audioClipSourceEndBeats,
   audioSourceDurationBeats,
   trimAudioClipEnd,
   trimAudioClipStart,
@@ -108,7 +107,7 @@ describe("stretch clip edit invariants", () => {
       sourceDurationBeats: maxSourceBeats,
     });
 
-    expect(audioClipSourceEndBeats(trimmed)).toBeLessThanOrEqual(maxSourceBeats + 1e-6);
+    expect((trimmed.sourceOffsetBeats ?? 0) + trimmed.durationBeats).toBeLessThanOrEqual(maxSourceBeats + 1e-6);
     expect(trimmed.alignment).toEqual(stretchClipBase.alignment);
   });
 

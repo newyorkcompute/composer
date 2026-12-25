@@ -120,7 +120,6 @@ function createMockElement(): HTMLElement {
 describe("paintAudioClipPreview", () => {
   it("updates trim geometry, fade handles, and preview vars", () => {
     const element = createMockElement();
-    const baseline = audioClip;
     const preview: AudioClip = {
       ...audioClip,
       startBeat: 6,
@@ -130,7 +129,7 @@ describe("paintAudioClipPreview", () => {
       fadeOutBeats: 1.5,
     };
 
-    paintAudioClipPreview(element, preview, baseline, 24, "trim-start");
+    paintAudioClipPreview(element, preview, 24);
 
     expect(element.style.getPropertyValue("--clip-left")).toContain("144px");
     expect(element.style.getPropertyValue("--clip-width")).toContain("144px");
@@ -158,8 +157,8 @@ describe("clearAudioClipPreview", () => {
       fadeOutBeats: 0.75,
     };
 
-    paintAudioClipPreview(element, preview, audioClip, 24, "trim-start");
-    clearAudioClipPreview(element, audioClip, 24, "trim-start");
+    paintAudioClipPreview(element, preview, 24);
+    clearAudioClipPreview(element, audioClip, 24);
 
     expect(element.hasAttribute(AUDIO_CLIP_PREVIEW_ACTIVE_ATTR)).toBe(false);
     expect(element.style.getPropertyValue(AUDIO_CLIP_PREVIEW_DURATION_VAR)).toBe("");
@@ -199,9 +198,7 @@ describe("readAudioClipPreviewOverrides", () => {
         fadeInBeats: 0.75,
         fadeOutBeats: 1.25,
       },
-      audioClip,
       24,
-      "fade-in",
     );
 
     expect(
@@ -228,7 +225,7 @@ describe("subscribeAudioClipPreview", () => {
     const unsubscribeOther = subscribeAudioClipPreview("clip-other", otherListener);
     const element = createMockElement();
 
-    paintAudioClipPreview(element, audioClip, audioClip, 24, "fade-out");
+    paintAudioClipPreview(element, audioClip, 24);
 
     expect(matchingListener).toHaveBeenCalledTimes(1);
     expect(otherListener).not.toHaveBeenCalled();
@@ -260,12 +257,12 @@ describe("subscribeAudioClipPreview", () => {
       fadeOutBeats: 1,
     };
 
-    paintAudioClipPreview(element, preview, audioClip, 24, "fade-out");
-    clearAudioClipPreview(element, audioClip, 24, "fade-out", {
+    paintAudioClipPreview(element, preview, 24);
+    clearAudioClipPreview(element, audioClip, 24, {
       deferWaveformClear: true,
     });
 
-    paintAudioClipPreview(element, preview, audioClip, 24, "fade-out");
+    paintAudioClipPreview(element, preview, 24);
     flushDeferredClear();
 
     expect(element.hasAttribute(AUDIO_CLIP_PREVIEW_ACTIVE_ATTR)).toBe(true);

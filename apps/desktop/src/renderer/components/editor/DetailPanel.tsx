@@ -8,7 +8,7 @@ import { DetailViewTabs } from "./devices/DetailViewTabs";
 import { DevicesPanel } from "./devices/DevicesPanel";
 import { PianoRoll } from "./PianoRoll";
 
-type DetailPanelProps = Omit<ComponentProps<typeof AudioEditor>, "viewTabs" | "collapsed"> & {
+type DetailPanelProps = Omit<ComponentProps<typeof AudioEditor>, "viewTabs"> & {
   project: Project;
   track: Track | null;
   /** A group or the whole mix, when it is open instead of a track. It only has devices. */
@@ -55,7 +55,7 @@ export function DetailPanel({
     );
   }
   if (track?.kind === "audio") {
-    return <AudioEditor {...panelProps} {...audioEditorProps} collapsed={false} />;
+    return <AudioEditor {...panelProps} {...audioEditorProps} />;
   }
-  return <PianoRoll {...panelProps} collapsed={false} />;
+  return <PianoRoll {...panelProps} />;
 }

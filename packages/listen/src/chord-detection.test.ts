@@ -85,7 +85,6 @@ describe("detectChords", () => {
         method: "full",
       },
       channelCount: 1,
-      sourceSampleRate: CHORD_SAMPLE_RATE,
     });
     expect(result.chords).toMatchObject({
       kind: "estimated",

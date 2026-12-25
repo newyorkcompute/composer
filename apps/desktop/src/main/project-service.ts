@@ -74,7 +74,6 @@ import {
   scanStaleWorkingProjectManifests,
   writePreviewManifest,
 } from "./preview-manifest";
-import type { PreviewManifestCleanupResult } from "../shared/preview-manifest";
 import { parseSyncPreviewManifestInput } from "./ipc/ipc-utils";
 
 const MAX_RECENT_PROJECTS = 10;
@@ -113,6 +112,15 @@ export class StaleImportError extends Error {
   }
 }
 
+function stalePreviewTotals(
+  removedAssetCount: number,
+): Pick<ProjectSessionResult, "discardedStalePreview" | "stalePreviewAssetsRemoved"> {
+  return {
+    discardedStalePreview: removedAssetCount > 0,
+    stalePreviewAssetsRemoved: removedAssetCount,
+  };
+}
+
 export class ProjectService {
   private currentProjectDirectory: string | null = null;
   private assetRoot: string;
@@ -145,21 +153,18 @@ export class ProjectService {
     await mkdir(path.join(this.assetRoot, ASSETS_DIRECTORY), {
       recursive: true,
     });
-    const workingCleanup = await scanStaleWorkingProjectManifests(
+    const removedFromOthers = await scanStaleWorkingProjectManifests(
       this.userDataDirectory,
       this.assetRoot,
     );
-    const currentCleanup = await cleanupStalePreviewManifest(
+    const removedHere = await cleanupStalePreviewManifest(
       this.assetRoot,
       new Set<string>(),
     );
-    const removedAssetCount =
-      workingCleanup.removedAssetCount + currentCleanup.removedAssetCount;
     const session: ProjectSessionResult = {
       projectGeneration: this.projectGeneration,
       viewState: this.viewState,
-      discardedStalePreview: removedAssetCount > 0,
-      stalePreviewAssetsRemoved: removedAssetCount,
+      ...stalePreviewTotals(removedFromOthers + removedHere),
     };
     this.pendingBootstrapSession = session;
     return session;
@@ -177,22 +182,9 @@ export class ProjectService {
     };
   }
 
-  private sessionCleanupTotals(
-    ...results: Array<{ removedAssetCount: number }>
-  ): Pick<ProjectSessionResult, "discardedStalePreview" | "stalePreviewAssetsRemoved"> {
-    const removedAssetCount = results.reduce(
-      (total, result) => total + result.removedAssetCount,
-      0,
-    );
-    return {
-      discardedStalePreview: removedAssetCount > 0,
-      stalePreviewAssetsRemoved: removedAssetCount,
-    };
-  }
-
   private async cleanupPreviewManifestForProject(
     project: Project,
-  ): Promise<PreviewManifestCleanupResult> {
+  ): Promise<number> {
     return cleanupStalePreviewManifest(
       this.assetRoot,
       new Set(collectReferencedAudioAssetPaths(project)),
@@ -341,7 +333,7 @@ export class ProjectService {
       return {
         projectGeneration: generation,
         viewState: this.viewState,
-        ...this.sessionCleanupTotals(cleanup),
+        ...stalePreviewTotals(cleanup),
       };
     });
   }
@@ -388,12 +380,12 @@ export class ProjectService {
       await tidyUp(() => this.cleanupWorkingRoot(previousAssetRoot));
       const cleanup = (await tidyUp(() =>
         this.cleanupPreviewManifestForProject(document.project),
-      )) ?? { discardedStalePreview: false, removedAssetCount: 0 };
+      )) ?? 0;
       return {
         project: await deleteRemovedTakes(this.assetRoot, document.project),
         projectGeneration: generation,
         viewState: this.viewState,
-        ...this.sessionCleanupTotals(cleanup),
+        ...stalePreviewTotals(cleanup),
       };
     });
   }
@@ -532,7 +524,7 @@ export class ProjectService {
         isUnsaved: true,
         projectGeneration: generation,
         viewState: this.viewState,
-        ...this.sessionCleanupTotals(cleanup),
+        ...stalePreviewTotals(cleanup),
       };
     });
   }

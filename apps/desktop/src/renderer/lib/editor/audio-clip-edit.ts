@@ -48,10 +48,6 @@ function withSourceOffset(clip: AudioClip, offset: Beat): AudioClip {
   return { ...clip, sourceOffsetBeats: offset };
 }
 
-export function audioClipSourceEndBeats(clip: AudioClip): Beat {
-  return sourceOffsetBeats(clip) + clip.durationBeats;
-}
-
 /** How far right a clip can reach into its audio, or null while that is unknown. */
 export function resolvedSourceDurationBeats(
   sourceDurationBeats: Beat | null | undefined,

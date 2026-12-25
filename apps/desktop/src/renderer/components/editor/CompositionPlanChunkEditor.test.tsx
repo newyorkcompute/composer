@@ -2,20 +2,15 @@
 import "../../../test/setup-react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import {
   createEditorSession,
-  resetCompositionPlanEditorIdsForTest,
 } from "@composer/desktop/shared/composition-plan-editor-model";
 import { CompositionPlanChunkEditor } from "./CompositionPlanChunkEditor";
 
 describe("CompositionPlanChunkEditor duration input", () => {
-  beforeEach(() => {
-    resetCompositionPlanEditorIdsForTest();
-  });
-
   it("allows partial typing and commits on blur", async () => {
     const user = userEvent.setup();
     const onUpdate = vi.fn();

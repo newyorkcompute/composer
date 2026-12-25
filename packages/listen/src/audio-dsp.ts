@@ -30,7 +30,6 @@ export type RunAudioDspOptions = {
   sourceRange: { startSeconds: number; endSeconds: number; durationSeconds: number };
   analyzedCoverage: AnalyzedCoverage;
   channelCount: number;
-  sourceSampleRate: number;
   landmarkOffsetSeconds?: number;
 } & FrameLoopOptions;
 

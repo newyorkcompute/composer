@@ -41,7 +41,6 @@ type UsePianoRollClipContextOptions = {
   store: ProjectStore;
   pixelsPerBeat: number;
   rowHeight: number;
-  collapsed: boolean;
   gridScrollRef: RefObject<HTMLDivElement | null>;
   /** How far a velocity edit in progress has moved the selected notes. */
   velocityDelta: number | null;
@@ -253,7 +252,6 @@ export function usePianoRollClipContext(
     store,
     pixelsPerBeat,
     rowHeight,
-    collapsed,
     gridScrollRef,
     velocityDelta,
     marqueePreviewNoteIds,
@@ -289,7 +287,7 @@ export function usePianoRollClipContext(
     viewportHeight: gridViewportHeight,
   } = useScrollViewport({
     scrollRef: gridScrollRef,
-    measureKey: `${collapsed}:${rowHeight}`,
+    measureKey: `${rowHeight}`,
   });
 
   const contentWidth = pianoRollContentWidth(viewportWidth, clipPixelWidth);

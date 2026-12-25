@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT, type MidiTrack, type Project } from "@composer/song";
 import { createInitialStore } from "@composer/song/store";
 import { executeChatTool } from "./chat-tools";
-import { buildMidiExcerpt } from "./midi-excerpt";
+import { buildMidiExcerptResult } from "./midi-excerpt";
 
-describe("buildMidiExcerpt", () => {
+describe("buildMidiExcerptResult", () => {
   it("includes expanded notes from looped MIDI clips", () => {
     const firstTrack = DEMO_PROJECT.tracks[0] as MidiTrack;
     const project: Project = {
@@ -36,7 +36,7 @@ describe("buildMidiExcerpt", () => {
       ],
     };
 
-    const excerpt = buildMidiExcerpt(project, { startBar: 0, endBar: 2 });
+    const excerpt = buildMidiExcerptResult(project, { startBar: 0, endBar: 2 }).tracks;
     const drums = excerpt.find((track) => track.id === "trk-drums");
 
     expect(drums?.notes.map((note) => note.startBeat)).toEqual([0, 4]);

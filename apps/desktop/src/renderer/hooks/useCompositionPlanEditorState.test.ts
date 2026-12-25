@@ -2,12 +2,11 @@
 import "../../test/setup-react";
 import { renderHook } from "@testing-library/react";
 import type { UIMessage } from "ai";
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   createGenerationCompositionPlan,
 } from "@composer/song/composition-plan";
-import { resetCompositionPlanEditorIdsForTest } from "@composer/desktop/shared/composition-plan-editor-model";
 import { useCompositionPlanEditorState } from "./useCompositionPlanEditorState";
 
 function draftMessage(toolCallId: string, messageId: string): UIMessage {
@@ -35,10 +34,6 @@ function draftMessage(toolCallId: string, messageId: string): UIMessage {
 }
 
 describe("useCompositionPlanEditorState", () => {
-  beforeEach(() => {
-    resetCompositionPlanEditorIdsForTest();
-  });
-
   it("creates mount sources only through explicit actions", () => {
     const messages = [draftMessage("call-1", "m1")];
     const { result } = renderHook(() =>

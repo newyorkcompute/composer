@@ -297,13 +297,6 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         ),
       }));
 
-    case "ADD_AUDIO_CLIP":
-      return withCommitted(state, (project) =>
-        applyPatches(project, [
-          { type: "addAudioClip", trackId: action.trackId, clip: action.clip },
-        ]),
-      );
-
     case "RENAME_TRACK": {
       const normalized = normalizeTrackName(action.name);
       if (!normalized) return state;

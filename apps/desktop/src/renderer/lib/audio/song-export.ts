@@ -41,10 +41,8 @@ export type BounceProgress = {
   phase: BouncePhase;
   /** Overall 0–1 progress across phases. */
   progress: number;
-  missingAssets: readonly string[];
   trackIndex?: number;
   trackCount?: number;
-  trackId?: string;
   trackName?: string;
 };
 

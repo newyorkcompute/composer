@@ -440,12 +440,6 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
     activeCreateRequestIdRef.current = null;
   }, []);
 
-  const cancelActiveCreate = useCallback(async () => {
-    const requestId = activeCreateRequestIdRef.current;
-    if (!requestId) return;
-    await window.composer.music.finetunes.cancel(requestId);
-  }, []);
-
   return {
     profiles,
     selection,
@@ -466,7 +460,6 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
     loadSelection,
     registerCreateRequest,
     clearCreateRequest,
-    cancelActiveCreate,
   };
 }
 
