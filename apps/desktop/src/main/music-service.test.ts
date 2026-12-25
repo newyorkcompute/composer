@@ -25,7 +25,7 @@ import {
 } from "./music-service";
 import {
   encodeSseFrame,
-} from "./music-detailed-stream-parser";
+} from "@composer/ai-music/elevenlabs-stream";
 import { createMusicUploadCache } from "./music-upload-cache";
 import { AssetPathError } from "./project-asset-write";
 import { StaleImportError } from "./project-service";

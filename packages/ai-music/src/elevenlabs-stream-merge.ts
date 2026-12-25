@@ -5,7 +5,7 @@ import {
   MAX_SONG_METADATA_LANGUAGE_COUNT,
   MAX_SONG_METADATA_LANGUAGE_LENGTH,
 } from "@composer/song/music-generation-provenance";
-import { MAX_DETAILED_STREAM_WORD_TIMESTAMPS } from "./music-detailed-stream-constants";
+import { MAX_DETAILED_STREAM_WORD_TIMESTAMPS } from "./elevenlabs-stream-limits";
 import type { WordTimestamp } from "@composer/song/music-generation-provenance";
 
 export type StreamSongMetadata = {
