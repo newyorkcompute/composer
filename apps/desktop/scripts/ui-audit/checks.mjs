@@ -91,7 +91,13 @@ function readLighthouse({ lhr, report }, categories) {
 /** Scores the window as it stands, so an open menu or dialog is part of the page. */
 export async function runLighthouseSnapshot(page) {
   const result = await snapshot(page, {
-    flags: { ...LIGHTHOUSE_FLAGS, onlyCategories: CATEGORIES, output: "html" },
+    flags: {
+      ...LIGHTHOUSE_FLAGS,
+      onlyCategories: CATEGORIES,
+      output: "html",
+      // It resizes the window and waits a second. Each scene already has a screenshot.
+      disableFullPageScreenshot: true,
+    },
   });
   return readLighthouse(result, CATEGORIES);
 }

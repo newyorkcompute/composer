@@ -13,7 +13,12 @@
     "apps/desktop": {
       // The shadcn components are a kit: parts the app doesn't use yet are fine.
       // Knip doesn't read index.html, so it can't find globals.css on its own.
-      "entry": ["src/renderer/components/ui/*.tsx", "src/renderer/globals.css"],
+      // run.mjs starts audit-scenes.mjs as a process.
+      "entry": [
+        "src/renderer/components/ui/*.tsx",
+        "src/renderer/globals.css",
+        "scripts/ui-audit/audit-scenes.mjs"
+      ],
       // Vite's root is src/renderer, so PostCSS reads its config from there.
       "postcss": { "config": ["src/renderer/postcss.config.mjs"] }
     },

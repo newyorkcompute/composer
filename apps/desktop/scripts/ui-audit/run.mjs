@@ -5,66 +5,56 @@
  * Run it with `npm run audit:ui`. See .agents/skills/ui-audit/SKILL.md.
  */
 
+import { fork } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
-import { desktopRoot, withComposer } from "../composer-app/app.mjs";
-import { ACCEPTED_AUDITS, ACCEPTED_ELEMENTS } from "./accepted.mjs";
-import { runAxe, runLighthouseLoad, runLighthouseSnapshot } from "./checks.mjs";
-import { runDrawnContrast } from "./contrast.mjs";
-import { LOOP_FILE } from "./fixtures.mjs";
+import { desktopRoot } from "../composer-app/app.mjs";
+import { ACCEPTED } from "./accepted.mjs";
 import { SCENES } from "./scenes.mjs";
 
-/** Every scene runs in each, or only in the one named on the command line. */
-const APPEARANCES = process.argv[2] ? [process.argv[2]] : ["dark", "light"];
-const MIN_PERFORMANCE = 90;
-/** Long enough for the slowest entrance animation, so contrast is read at rest. */
-const SETTLE_MS = 400;
+const ALL_APPEARANCES = ["dark", "light"];
+const ALL_SCENE_IDS = SCENES.map(({ id }) => id);
+
+/** Appearances and scenes named on the command line. Naming none of a kind means all of it. */
+const names = process.argv.slice(2);
+const unknown = names.filter((name) => ![...ALL_APPEARANCES, ...ALL_SCENE_IDS].includes(name));
+if (unknown.length > 0) throw new Error(`No appearance or scene is named ${unknown.join(", ")}.`);
+
+const isPartial = names.some((name) => ALL_SCENE_IDS.includes(name));
+const sceneIds = isPartial ? ALL_SCENE_IDS.filter((id) => names.includes(id)) : ALL_SCENE_IDS;
+const namedAppearances = ALL_APPEARANCES.filter((appearance) => names.includes(appearance));
+const appearances = namedAppearances.length > 0 ? namedAppearances : ALL_APPEARANCES;
 
 const outputDir = path.join(desktopRoot, "ui-audit-report");
 
-/** A sample folder on the profile, so the browser has rows to audit. */
-function seedSampleLibrary(userDataDir) {
-  const samples = path.join(userDataDir, "Samples");
-  fs.mkdirSync(path.join(samples, "Drums"), { recursive: true });
-  fs.writeFileSync(path.join(samples, "Drums", "Kick Loop.wav"), LOOP_FILE.bytes);
-  fs.writeFileSync(
-    path.join(userDataDir, "sample-library.json"),
-    JSON.stringify({
-      roots: [{ path: samples, name: "Samples", addedAt: new Date().toISOString() }],
-    }),
+/** Without `sceneIds` it times the app's load. */
+async function audit(appearance, sceneIds) {
+  const child = fork(
+    path.join(import.meta.dirname, "audit-scenes.mjs"),
+    [JSON.stringify({ appearance, sceneIds, outputDir })],
   );
+  let results;
+  child.once("message", (message) => {
+    results = message;
+  });
+  await once(child, "close");
+  if (!results) throw new Error(`The audit in ${appearance} stopped. Its error is above.`);
+  return results;
 }
 
-async function auditScene(page, scene, appearance) {
-  const name = `${scene.id}-${appearance}`;
-  await scene.open(page);
-  await page.waitForSelector(scene.shows, { visible: true });
-  await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
-  await page.screenshot({ path: path.join(outputDir, `${name}.png`) });
-  const contrast = await runDrawnContrast(page);
-  const axe = await runAxe(page);
-  const lighthouse = await runLighthouseSnapshot(page);
-  // Lighthouse must have scored the surface, not the window after it closed.
-  if (!(await page.$(scene.shows))) throw new Error("The surface closed during the audit.");
-  fs.writeFileSync(path.join(outputDir, `${name}.html`), lighthouse.report);
-  await scene.close?.(page);
-  return {
-    name,
-    scores: lighthouse.scores,
-    needsReview: axe.needsReview,
-    problems: [...contrast.problems, ...axe.problems, ...lighthouse.problems],
-    accepted: contrast.accepted.union(axe.accepted).union(lighthouse.accepted),
-  };
-}
-
-async function auditLoad(page) {
-  const { accepted, problems, report, scores } = await runLighthouseLoad(page);
-  fs.writeFileSync(path.join(outputDir, "app-load.html"), report);
-  if (scores.performance < MIN_PERFORMANCE) {
-    problems.push(`Lighthouse performance is ${scores.performance}, below ${MIN_PERFORMANCE}`);
-  }
-  return { name: "app-load", scores, needsReview: 0, problems, accepted };
+/** Splits the scenes between apps, one app per processor core. */
+function auditScenes() {
+  const apps = Math.max(1, Math.floor(os.availableParallelism() / appearances.length));
+  const share = Math.ceil(sceneIds.length / apps);
+  const runs = appearances.flatMap((appearance) =>
+    Array.from({ length: Math.ceil(sceneIds.length / share) }, (_, index) =>
+      audit(appearance, sceneIds.slice(index * share, (index + 1) * share)),
+    ),
+  );
+  return Promise.all(runs);
 }
 
 function summarize(results) {
@@ -93,9 +83,11 @@ function listProblems(results) {
   const lines = [...scenesByProblem].map(
     ([problem, found]) => `- ${problem}\n  In: ${found.map(({ name }) => name).join(", ")}`,
   );
-  const seen = results.reduce((all, { accepted }) => all.union(accepted), new Set());
-  for (const entry of [...ACCEPTED_ELEMENTS, ...ACCEPTED_AUDITS]) {
-    if (seen.has(entry)) continue;
+  // Some scenes were left out, so an entry without a match may still be needed.
+  if (isPartial) return lines;
+  const seen = new Set(results.flatMap(({ accepted }) => accepted));
+  for (const [index, entry] of ACCEPTED.entries()) {
+    if (seen.has(index)) continue;
     lines.push(`- Nothing matches the accepted ${entry.rule ?? entry.audit} entry. Remove it.`);
   }
   return lines;
@@ -104,29 +96,9 @@ function listProblems(results) {
 fs.rmSync(outputDir, { recursive: true, force: true });
 fs.mkdirSync(outputDir, { recursive: true });
 
-async function auditAppearance(appearance) {
-  return withComposer(async (page) => {
-    const audited = [];
-    for (const scene of SCENES) {
-      try {
-        audited.push(await auditScene(page, scene, appearance));
-      } catch (error) {
-        throw new Error(`Scene ${scene.id} could not be audited in ${appearance}.`, { cause: error });
-      }
-    }
-    // Colors do not affect the load time, so once is enough.
-    if (appearance === APPEARANCES[0]) audited.push(await auditLoad(page));
-    return audited;
-  }, {
-    seedProfile: (userDataDir) => {
-      seedSampleLibrary(userDataDir);
-      fs.writeFileSync(path.join(userDataDir, "appearance.json"), JSON.stringify({ appearance }));
-    },
-  });
-}
-
-const results = [];
-for (const appearance of APPEARANCES) results.push(...(await auditAppearance(appearance)));
+const results = (await auditScenes()).flat();
+// Timed on its own, so nothing slows it down. Colors do not affect it, so once is enough.
+if (!isPartial) results.push(...(await audit(appearances[0])));
 
 const problems = listProblems(results);
 const summary = [
