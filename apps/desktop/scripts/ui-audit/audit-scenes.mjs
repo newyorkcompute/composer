@@ -1,0 +1,92 @@
+/* global process */
+
+/**
+ * Audits some scenes in one appearance, in an app of its own. run.mjs starts one of
+ * these per share of the work, as a process, because Lighthouse keeps global state and
+ * can't audit two windows at once. The results go back as a message.
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+
+import { withComposer } from "../composer-app/app.mjs";
+import { ACCEPTED } from "./accepted.mjs";
+import { runAxe, runLighthouseLoad, runLighthouseSnapshot } from "./checks.mjs";
+import { runDrawnContrast } from "./contrast.mjs";
+import { LOOP_FILE } from "./fixtures.mjs";
+import { SCENES } from "./scenes.mjs";
+
+const MIN_PERFORMANCE = 90;
+/** Long enough for the slowest entrance animation, so contrast is read at rest. */
+const SETTLE_MS = 400;
+
+const { appearance, sceneIds, outputDir } = JSON.parse(process.argv[2]);
+
+/** A sample folder on the profile, so the browser has rows to audit. */
+function seedSampleLibrary(userDataDir) {
+  const samples = path.join(userDataDir, "Samples");
+  fs.mkdirSync(path.join(samples, "Drums"), { recursive: true });
+  fs.writeFileSync(path.join(samples, "Drums", "Kick Loop.wav"), LOOP_FILE.bytes);
+  fs.writeFileSync(
+    path.join(userDataDir, "sample-library.json"),
+    JSON.stringify({
+      roots: [{ path: samples, name: "Samples", addedAt: new Date().toISOString() }],
+    }),
+  );
+}
+
+function seedProfile(userDataDir) {
+  seedSampleLibrary(userDataDir);
+  fs.writeFileSync(path.join(userDataDir, "appearance.json"), JSON.stringify({ appearance }));
+}
+
+/** The entries of ACCEPTED that covered a finding, as indexes that fit in a message. */
+const indexesOf = (accepted) => [...accepted].map((entry) => ACCEPTED.indexOf(entry));
+
+async function auditScene(page, scene) {
+  const name = `${scene.id}-${appearance}`;
+  await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+  await page.screenshot({ path: path.join(outputDir, `${name}.png`) });
+  const contrast = await runDrawnContrast(page);
+  const axe = await runAxe(page);
+  const lighthouse = await runLighthouseSnapshot(page);
+  // Lighthouse must have scored the surface, not the window after it closed.
+  if (!(await page.$(scene.shows))) throw new Error("The surface closed during the audit.");
+  fs.writeFileSync(path.join(outputDir, `${name}.html`), lighthouse.report);
+  return {
+    name,
+    scores: lighthouse.scores,
+    needsReview: axe.needsReview,
+    problems: [...contrast.problems, ...axe.problems, ...lighthouse.problems],
+    accepted: indexesOf(contrast.accepted.union(axe.accepted).union(lighthouse.accepted)),
+  };
+}
+
+async function auditScenes(page) {
+  const last = SCENES.findLastIndex(({ id }) => sceneIds.includes(id));
+  const audited = [];
+  for (const scene of SCENES.slice(0, last + 1)) {
+    try {
+      // Later scenes build on this one, so it opens even when it isn't audited.
+      await scene.open(page);
+      await page.waitForSelector(scene.shows, { visible: true });
+      if (sceneIds.includes(scene.id)) audited.push(await auditScene(page, scene));
+      await scene.close?.(page);
+    } catch (error) {
+      throw new Error(`Scene ${scene.id} could not be audited in ${appearance}.`, { cause: error });
+    }
+  }
+  return audited;
+}
+
+async function auditLoad(page) {
+  const { accepted, problems, report, scores } = await runLighthouseLoad(page);
+  fs.writeFileSync(path.join(outputDir, "app-load.html"), report);
+  if (scores.performance < MIN_PERFORMANCE) {
+    problems.push(`Lighthouse performance is ${scores.performance}, below ${MIN_PERFORMANCE}`);
+  }
+  return [{ name: "app-load", scores, needsReview: 0, problems, accepted: indexesOf(accepted) }];
+}
+
+process.send(await withComposer(sceneIds ? auditScenes : auditLoad, { seedProfile }));
+process.disconnect();

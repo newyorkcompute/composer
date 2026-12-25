@@ -4,6 +4,8 @@
 #include <cmath>
 #include <utility>
 
+#include "hold-back.h"
+
 namespace composer {
 
 namespace {
@@ -58,6 +60,8 @@ struct Engine::Plan {
   std::vector<float> mix[2];
   /// The rows are the tracks, then the groups, then the whole mix.
   DeviceRack devices;
+  /// For the tracks, then the groups.
+  std::vector<HoldBack> holdBacks;
 
   Plan(Action action, std::shared_ptr<const Score> song, std::shared_ptr<Meters> levels, double sampleRate)
       : action(action),
@@ -67,8 +71,12 @@ struct Engine::Plan {
     for (const auto& track : score->tracks) {
       pans.push_back(panGains(track.pan));
       devices.addRow(track.devices);
+      holdBacks.emplace_back(track.holdBack);
     }
-    for (const auto& group : score->groups) devices.addRow(group.devices);
+    for (const auto& group : score->groups) {
+      devices.addRow(group.devices);
+      holdBacks.emplace_back(group.holdBack);
+    }
     devices.addRow(score->masterDevices);
     for (int side = 0; side < 2; side += 1) {
       track[side].resize(MAX_BLOCK_FRAMES);
@@ -281,14 +289,16 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
     for (int index = 0; index < frames; index += 1) side[index] *= score->masterGain;
   }
   if (!isPlaying) return;
+  const long long clickClock = clock - static_cast<long long>(score->latency);
   for (const auto& click : play.countInClicks) {
-    addClick(click, startTime - play.countIn + click.at, clock, frames);
+    addClick(click, startTime - play.countIn + click.at, clickClock, frames);
   }
   if (score->isMetronomeOn) {
+    const auto clickPasses = passesAt(clickClock, frames, cutFade);
     for (const auto& click : score->clicks) {
-      for (const auto& pass : passes) {
+      for (const auto& pass : clickPasses) {
         if (click.at < pass.start - 0.5 || click.at >= pass.end - 0.5) continue;
-        addClick(click, pass.time + click.at - pass.start, clock, frames);
+        addClick(click, pass.time + click.at - pass.start, clickClock, frames);
       }
     }
   }
@@ -376,12 +386,15 @@ void Engine::Plan::mixTrack(size_t index, int frames) {
   for (int frame = 0; frame < frames; frame += 1) {
     const float l = track[0][frame];
     const float r = track[1][frame];
-    const float outLeft = (l * pans.leftToLeft + r * pans.rightToLeft) * gain;
-    const float outRight = (l * pans.leftToRight + r * pans.rightToRight) * gain;
-    peakLeft = std::max(peakLeft, std::fabs(outLeft));
-    peakRight = std::max(peakRight, std::fabs(outRight));
-    left[frame] += outLeft;
-    right[frame] += outRight;
+    track[0][frame] = (l * pans.leftToLeft + r * pans.rightToLeft) * gain;
+    track[1][frame] = (l * pans.leftToRight + r * pans.rightToRight) * gain;
+    peakLeft = std::max(peakLeft, std::fabs(track[0][frame]));
+    peakRight = std::max(peakRight, std::fabs(track[1][frame]));
+  }
+  holdBacks[index].process(track[0].data(), track[1].data(), frames);
+  for (int frame = 0; frame < frames; frame += 1) {
+    left[frame] += track[0][frame];
+    right[frame] += track[1][frame];
   }
   raise(meters->channels[index].left, peakLeft);
   raise(meters->channels[index].right, peakRight);
@@ -392,10 +405,17 @@ void Engine::Plan::mixGroups(int frames) {
     float peaks[2] = {0, 0};
     for (int side = 0; side < 2; side += 1) {
       for (int frame = 0; frame < frames; frame += 1) {
-        const float level = groups[side][group][frame] * score->groups[group].gain;
+        float& level = groups[side][group][frame];
+        level *= score->groups[group].gain;
         peaks[side] = std::max(peaks[side], std::fabs(level));
-        mix[side][frame] += level;
       }
+    }
+    float* left = groups[0][group].data();
+    float* right = groups[1][group].data();
+    holdBacks[score->tracks.size() + group].process(left, right, frames);
+    for (int frame = 0; frame < frames; frame += 1) {
+      mix[0][frame] += left[frame];
+      mix[1][frame] += right[frame];
     }
     auto& channel = meters->channels[score->tracks.size() + group];
     raise(channel.left, peaks[0]);
@@ -463,7 +483,8 @@ void Engine::takeNextPlan() {
   next->devices.continueFrom(current_->devices);
   previous_ = current_;
   current_ = next;
-  fadedFrames_ = 0;
+  // What looks ahead or waits in the new version is silent at first, so it runs in before it fades in.
+  fadedFrames_ = -static_cast<int>(next->score->latency);
 }
 
 void Engine::renderBlock(float* left, float* right, int frames) {
@@ -479,7 +500,7 @@ void Engine::renderBlock(float* left, float* right, int frames) {
     const int fadeFrames = static_cast<int>(CHANGE_FADE_SECONDS * sampleRate_);
     previous_->render(clock_, frames, sampleRate_);
     for (int frame = 0; frame < frames; frame += 1) {
-      const float share = std::min(1.f, static_cast<float>(fadedFrames_ + frame) / fadeFrames);
+      const float share = std::clamp(static_cast<float>(fadedFrames_ + frame) / fadeFrames, 0.f, 1.f);
       left[frame] = left[frame] * share + previous_->mix[0][frame] * (1 - share);
       right[frame] = right[frame] * share + previous_->mix[1][frame] * (1 - share);
     }
@@ -495,7 +516,7 @@ void Engine::renderBlock(float* left, float* right, int frames) {
   clock_ += frames;
 
   const double endTime = current_->startTime + current_->passEnd() - current_->startFrame;
-  const double tail = CUT_FADE_SECONDS * sampleRate_;
+  const double tail = CUT_FADE_SECONDS * sampleRate_ + static_cast<double>(current_->score->latency);
   if (!current_->score->cycle && clock_ >= endTime + tail) current_->isPlaying = false;
   limiter_.process(left, right, frames);
 }
@@ -509,7 +530,8 @@ void Engine::render(float* left, float* right, int frames, double heardAtMs) {
 
 /// Describes the plan as it stood before this block, whose first frame is heard at `heardAtMs`.
 void Engine::publish(double heardAtMs) {
-  const double untilStart = current_->startTime + limiter_.latency() - static_cast<double>(clock_);
+  const double latency = limiter_.latency() + static_cast<double>(current_->score->latency);
+  const double untilStart = current_->startTime + latency - static_cast<double>(clock_);
   positionVersion_.fetch_add(1, std::memory_order_acq_rel);
   positionPlay_.store(current_->play.id, std::memory_order_relaxed);
   positionRevision_.store(current_->score->revision, std::memory_order_relaxed);

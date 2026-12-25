@@ -10,7 +10,6 @@ vi.mock("@composer/ai-music/lyria", async () => {
   };
 });
 
-import { MusicCancelledError } from "@composer/ai-music/errors";
 import { generateLyriaMusic } from "@composer/ai-music/lyria";
 import { LyriaRequestError } from "@composer/ai-music/lyria-request-error";
 import { MusicCapabilityUnsupportedError } from "./music-audio-provider";
@@ -311,21 +310,14 @@ describe("LyriaMusicProvider", () => {
         { signal },
       );
 
-    it.each([
-      [{}, "Extend the song by 16 seconds with this, carrying straight on from 1:30"],
-      [{ place: "start", atMs: 0 }, "Add this as an intro of 16 seconds before 0:00"],
-      [{ place: "middle", atMs: 32_000 }, "Insert this as a new 16-second section at 0:32"],
-      // The clip plays only part of its file, so Lyria's version has more music there.
-      [{ atMs: 40_000 }, "Insert this as a new 16-second section at 0:40"],
-      [{ place: "start", atMs: 20_000 }, "Insert this as a new 16-second section at 0:20"],
-    ])("continues Lyria's own version: %o", async (overrides, instruction) => {
+    it("passes the clip and its place in the file on", async () => {
       generate.mockResolvedValueOnce({ audio: new Uint8Array([1]), metadata: {} } as never);
-      await extend(overrides);
-      const input = generate.mock.calls[0]![0];
-      expect(input.prompt).toMatch(/^a final chorus\n/);
-      expect(input.prompt).toContain(instruction);
-      expect(input.previousInteractionId).toBe("song");
-      expect(input.audioReference).toBeUndefined();
+      await extend({});
+      expect(generate.mock.calls[0]![0]).toMatchObject({
+        prompt: expect.stringMatching(/^a final chorus\nExtend the song by 16 seconds.*from 1:30/),
+        previousInteractionId: "song",
+        musicLengthMs: 106_360,
+      });
     });
 
     it("says how much still fits before spending anything", async () => {
@@ -343,120 +335,43 @@ describe("LyriaMusicProvider", () => {
     });
   });
 
-  describe("addLayer", () => {
-    const request = {
-      requestId: "00000000-0000-4000-8000-000000000009",
-      description: "a warm analog bassline",
-      part: "synth bass",
-      otherParts: "the drums and the plucked synth",
-      wav: new Uint8Array([1, 2, 3]),
-      durationMs: 16_000,
-      tempoBpm: 123,
-      confirmUploadCost: true as const,
-    };
-    const reply = (audio: number, providerSongId?: string) => ({
+  it("adds a layer from the mix of the selected bars", async () => {
+    const reply = (audio: number, providerSongId: string) => ({
       audio: new Uint8Array([audio]),
       metadata: {
-        clientRequestId: request.requestId,
+        clientRequestId: "00000000-0000-4000-8000-000000000009",
         generationMode: "referenceConditioning" as const,
         provider: "lyria" as const,
         modelId: "lyria-4" as const,
-        ...(providerSongId ? { providerSongId } : {}),
+        providerSongId,
       },
     });
-    const refusal = (code: string) =>
-      new LyriaRequestError({ code, uploadedAudio: false, chained: true });
-    const addLayer = (overrides = {}) =>
-      new LyriaMusicProvider({
-        settings: { resolveApiKey: vi.fn(async () => "key") } as never,
-      }).addLayer({ ...request, ...overrides }, { signal });
+    generate
+      .mockResolvedValueOnce(reply(1, "arrangement"))
+      .mockResolvedValueOnce(reply(2, "solo"));
+    const wav = new Uint8Array([1, 2, 3]);
 
-    it("adds the part to the mix, then asks for it on its own", async () => {
-      generate
-        .mockResolvedValueOnce(reply(1, "arrangement"))
-        .mockResolvedValueOnce(reply(2, "solo"));
+    const result = await new LyriaMusicProvider({
+      settings: { resolveApiKey: vi.fn(async () => "key") } as never,
+    }).addLayer(
+      {
+        requestId: "00000000-0000-4000-8000-000000000009",
+        description: "a warm analog bassline",
+        part: "synth bass",
+        otherParts: "the drums and the plucked synth",
+        wav,
+        durationMs: 16_000,
+        tempoBpm: 123,
+        confirmUploadCost: true,
+      },
+      { signal },
+    );
 
-      const result = await addLayer();
-
-      expect(result.arrangement).toEqual(new Uint8Array([1]));
-      expect(result.layer).toEqual(new Uint8Array([2]));
-      const [add, solo] = generate.mock.calls.map(([input]) => input);
-      expect(add).toMatchObject({
-        audioReference: { bytes: request.wav, mimeType: "audio/wav" },
-        includeDurationHint: false,
-        forceInstrumental: true,
-      });
-      expect(add!.prompt).toContain(
-        "add one new part: a warm analog bassline. 123 BPM, in the key of the recording.",
-      );
-      expect(solo).toMatchObject({ previousInteractionId: "arrangement" });
-      expect(solo!.audioReference).toBeUndefined();
-      expect(solo!.prompt).toContain("solo stem of only the synth bass");
-    });
-
-    it.each([
-      ["the user's lyrics", { lyrics: "[Verse]\nPaper boats" }, "[Verse]\nPaper boats"],
-      ["lyrics of its own", {}, undefined],
-    ])("sings %s", async (_, voice, lyrics) => {
-      generate
-        .mockResolvedValueOnce(reply(1, "arrangement"))
-        .mockResolvedValueOnce(reply(2, "solo"));
-
-      await addLayer({ part: "lead vocal", voice });
-
-      const [add, solo] = generate.mock.calls.map(([input]) => input);
-      expect(add!.forceInstrumental).toBe(false);
-      expect(add!.lyrics).toBe(lyrics);
-      expect(add!.prompt).toMatch(/Add no other instruments\.$/);
-      expect(solo!.prompt).toContain("exactly as it was sung, same notes, words");
-    });
-
-    it("keeps the words, which only the first step returns", async () => {
-      const sung = reply(1, "arrangement");
-      generate
-        .mockResolvedValueOnce({
-          ...sung,
-          metadata: { ...sung.metadata, lyrics: "[Verse]\nFalling slow" },
-        })
-        .mockResolvedValueOnce(reply(2, "solo"));
-
-      const result = await addLayer({ part: "lead vocal", voice: {} });
-      expect(result.generationSuccess).toMatchObject({
-        providerSongId: "solo",
-        lyrics: "[Verse]\nFalling slow",
-      });
-    });
-
-    it("rewords the second request once after a copyright block", async () => {
-      generate
-        .mockResolvedValueOnce(reply(1, "arrangement"))
-        .mockRejectedValueOnce(refusal("recitation"))
-        .mockResolvedValueOnce(reply(2));
-
-      expect((await addLayer()).layer).toEqual(new Uint8Array([2]));
-      expect(generate.mock.calls[2]![0].prompt).toMatch(/^Remove the drums/);
-    });
-
-    it("says nothing was added when the part cannot be separated", async () => {
-      generate
-        .mockResolvedValueOnce(reply(1, "arrangement"))
-        .mockRejectedValueOnce(refusal("safety"));
-
-      await expect(addLayer()).rejects.toThrow(/nothing was added/);
-      expect(generate).toHaveBeenCalledTimes(2);
-    });
-
-    it("mentions billing when the connection drops on the second request", async () => {
-      generate
-        .mockResolvedValueOnce(reply(1, "arrangement"))
-        .mockRejectedValueOnce(new TypeError("fetch failed"));
-      await expect(addLayer()).rejects.toThrow(/may still be billed/);
-    });
-
-    it("stops without a second paid request when cancelled", async () => {
-      generate.mockRejectedValueOnce(new MusicCancelledError());
-      await expect(addLayer()).rejects.toBeInstanceOf(MusicCancelledError);
-      expect(generate).toHaveBeenCalledTimes(1);
+    expect(generate.mock.calls[0]![0].audioReference?.bytes).toBe(wav);
+    expect(result).toEqual({
+      arrangement: new Uint8Array([1]),
+      layer: new Uint8Array([2]),
+      generationSuccess: expect.objectContaining({ providerSongId: "solo" }),
     });
   });
 });

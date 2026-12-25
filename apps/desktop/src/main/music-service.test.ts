@@ -18,6 +18,7 @@ import {
   composeMusicWithDetailedStream,
   generateMusicWithDetailedStream,
   generateMusicWithReference,
+  extendMusic,
   inpaintMusic,
   normalizeMusicProviderError,
 } from "./music-service";
@@ -1786,6 +1787,41 @@ describe("inpaintMusic", () => {
       return typeof response === "function" ? response() : (response ?? fallback);
     });
   }
+
+  it("refuses to change more than ElevenLabs can make before asking to upload", async () => {
+    const edit = (endMs: number) =>
+      inpaintMusic(
+        {
+          ...INPAINT_REQUEST,
+          sourceWindowMs: { startMs: 0, endMs: 180_000 },
+          replaceRangeMs: { startMs: 0, endMs },
+        },
+        inpaintDeps(),
+      );
+    await expect(edit(120_001)).rejects.toThrow(/up to 120 seconds at a time/);
+    await expect(edit(120_000)).resolves.toMatchObject({ requiresUpload: true });
+  });
+
+  it("refuses to extend a clip past what can be saved before asking to upload", async () => {
+    const extend = (endMs: number) =>
+      extendMusic(
+        {
+          requestId: REQUEST_ID,
+          projectGeneration: 0,
+          assetPath: "assets/clip.mp3",
+          place: "end",
+          atMs: endMs,
+          sourceWindowMs: { startMs: 0, endMs },
+          fileMs: endMs,
+          addedMs: 60_000,
+          prompt: "An outro",
+          confirmUploadCost: false,
+        },
+        inpaintDeps(),
+      );
+    await expect(extend(300_000)).rejects.toThrow(/up to 344 seconds together/);
+    await expect(extend(280_000)).resolves.toMatchObject({ requiresUpload: true });
+  });
 
   it("returns confirmation required when upload is needed without consent", async () => {
     const readAsset = vi.fn();

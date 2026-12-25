@@ -98,7 +98,8 @@ export async function withComposer(
     );
     const page = await target.page();
     page.setDefaultTimeout(CONTROL_TIMEOUT_MS);
-    await page.waitForSelector('::-p-aria([name="Transport controls"][role="toolbar"])');
+    // The last part of the window to appear, once the song is loaded.
+    await page.waitForSelector('::-p-aria([name="Arrangement"][role="region"])');
     return await use(page);
   } finally {
     await browser?.disconnect();

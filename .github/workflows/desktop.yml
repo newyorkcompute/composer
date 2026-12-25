@@ -30,61 +30,90 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Three jobs side by side. GitHub bills each one in whole minutes, so the
+  # checks are spread to finish every job in under two. If one grows past that,
+  # move a check to another.
   verify:
-    needs: nightly-gate
-    if: >-
-      !cancelled() &&
-      (github.event_name != 'schedule' || needs.nightly-gate.outputs.should_run == 'true')
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    if: github.event_name == 'pull_request'
+    name: verify (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [app, tests 1, tests 2]
+    # Faster than ubuntu-latest for these checks, and 17% cheaper a minute. The
+    # nightly run stays on x64, so both kinds of machine are covered.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
     env:
-      # A pull request checks only the projects it changes, compared with the
-      # commit it would merge into. Every other run checks all projects.
-      NX_RUN: ${{ github.event_name == 'pull_request' && 'affected' || 'run-many' }}
+      # Check only the projects this changes, compared with the commit it would
+      # merge into. Coverage and the UI audit are slow, so they run at night.
       NX_BASE: HEAD^1
-      # Coverage and the UI audit are slow, so pull requests leave them to the
-      # nightly run.
-      CODE_CHECKS: lint,typecheck,${{ github.event_name == 'pull_request' && 'test' || 'test-coverage' }}
-      APP_CHECKS: test-songs${{ github.event_name != 'pull_request' && ',audit-ui' || '' }}
-      # Keep the cache and its index in the checkout, under a fixed name, so
-      # actions/cache can carry them to the next runner.
-      NX_CACHE_DIRECTORY: ${{ github.workspace }}/.nx/cache
-      NX_WORKSPACE_DATA_DIRECTORY: ${{ github.workspace }}/.nx/workspace-data
-      NX_DB_NAME: ci
-      NX_MAX_CACHE_SIZE: 200MB
       NX_NO_CLOUD: 'true'
+      # Each test file starts afresh. This lets them share compiled code.
+      NODE_COMPILE_CACHE: /tmp/node-compile-cache
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
+      - uses: ./.github/actions/install
+
+      - name: Lint
+        if: matrix.part == 'app'
+        run: npx nx affected -t lint --parallel=2 --outputStyle=static
+      - uses: ./.github/actions/cache-electron
+        if: matrix.part == 'app'
+      # These need the packaged app, which Nx builds first.
+      - name: Song tests in the real app
+        if: matrix.part == 'app'
+        run: npx nx affected -t test-songs --outputStyle=stream
+
+      - name: Unit tests of the app, first half
+        if: matrix.part == 'tests 1'
+        run: npx nx affected -t test --exclude='*,!desktop' --outputStyle=static -- --shard=1/2
+      - name: Unit tests of the packages
+        if: matrix.part == 'tests 1'
+        run: npx nx affected -t test --exclude=desktop --parallel=2 --outputStyle=static
+
+      - name: Check for unused files and dependencies
+        if: matrix.part == 'tests 2'
+        run: npm run knip
+      - name: Check changed React code with React Doctor
+        if: matrix.part == 'tests 2'
+        run: npx nx run desktop:doctor-changed --base="$(git rev-parse HEAD^1)" --outputStyle=static
+      - name: Typecheck
+        if: matrix.part == 'tests 2'
+        run: npx nx affected -t typecheck --parallel=2 --outputStyle=static
+      - name: Unit tests of the app, second half
+        if: matrix.part == 'tests 2'
+        run: npx nx affected -t test --exclude='*,!desktop' --outputStyle=static -- --shard=2/2
+
+  verify-all:
+    needs: nightly-gate
+    if: >-
+      !cancelled() && github.event_name != 'pull_request' &&
+      (github.event_name != 'schedule' || needs.nightly-gate.outputs.should_run == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NX_NO_CLOUD: 'true'
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
-      # A pull request can read main's cache, but main never reads one saved by
-      # a pull request, so unmerged code can't affect main's results.
-      - uses: actions/cache@v6
-        with:
-          path: |
-            .nx/cache
-            .nx/workspace-data/ci-*.db
-          key: nx-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: nx-${{ runner.os }}-
       - uses: ./.github/actions/cache-electron
       - run: npm ci
       - name: Check for unused files and dependencies
         run: npm run knip
-      - name: Check changed React code with React Doctor
-        if: github.event_name == 'pull_request'
-        run: npx nx run desktop:doctor-changed --base="$(git rev-parse HEAD^1)" --outputStyle=static
-      - name: Lint, typecheck and unit tests
-        run: npx nx "$NX_RUN" -t "$CODE_CHECKS" --parallel=3 --outputStyle=static
+      - name: Lint, typecheck and unit tests with coverage
+        run: npx nx run-many -t lint,typecheck,test-coverage --parallel=3 --outputStyle=static
       # These need the packaged app, which Nx builds once first. One at a time,
       # so they don't skew each other's timings.
-      - name: Song tests in the real app, and the UI audit at night
-        run: npx nx "$NX_RUN" -t "$APP_CHECKS" --parallel=1 --outputStyle=stream
+      - name: Song tests in the real app, and the UI audit
+        run: npx nx run-many -t test-songs,audit-ui --parallel=1 --outputStyle=stream
       - uses: actions/upload-artifact@v7
-        if: always() && github.event_name != 'pull_request'
+        if: always()
         continue-on-error: true
         with:
           name: ui-audit-report
@@ -92,7 +121,7 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
       - uses: actions/upload-artifact@v7
-        if: always() && github.event_name != 'pull_request'
+        if: always()
         continue-on-error: true
         with:
           name: desktop-coverage
@@ -176,11 +205,11 @@ jobs:
   package-macos:
     # Run macOS packaging on v* tags, manual dispatch, and guarded nightly schedule.
     # Non-tag runs package + smoke-test Composer.app only (skipping discarded .dmg/.zip makers).
-    needs: [verify, nightly-gate]
+    needs: [verify-all, nightly-gate]
     if: >-
       !cancelled() && (
-        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && needs.verify.result == 'success') ||
-        (github.event_name == 'workflow_dispatch' && needs.verify.result == 'success') ||
+        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && needs.verify-all.result == 'success') ||
+        (github.event_name == 'workflow_dispatch' && needs.verify-all.result == 'success') ||
         (github.event_name == 'schedule' && needs.nightly-gate.result == 'success' && needs.nightly-gate.outputs.should_run == 'true')
       )
     runs-on: macos-latest

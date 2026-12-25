@@ -36,6 +36,8 @@ export interface EngineGroup {
   /** Zero when muted. */
   gain: number;
   devices: readonly EngineDevice[];
+  /** As on a track. */
+  holdBackSeconds: number;
 }
 
 export interface EngineTrack {
@@ -49,6 +51,8 @@ export interface EngineTrack {
   pluginId?: number;
   /** The sound goes through them in this order, before the gain and the pan. */
   devices: readonly EngineDevice[];
+  /** Some devices look ahead, so they play late. Other channels wait this long to stay in time. */
+  holdBackSeconds: number;
 }
 
 export interface EngineNote {
@@ -77,6 +81,8 @@ export interface EngineScore {
   masterGain: number;
   /** For the whole mix, before its gain. */
   masterDevices: readonly EngineDevice[];
+  /** How late the whole mix comes out, because of devices that look ahead. */
+  latencySeconds: number;
   groups: readonly EngineGroup[];
   tracks: readonly EngineTrack[];
   regions: readonly EngineRegion[];

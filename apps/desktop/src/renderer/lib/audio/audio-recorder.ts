@@ -148,10 +148,17 @@ export class AudioRecorder {
     return this.session !== null;
   }
 
-  async start(): Promise<void> {
+  /** `onMicrophoneLost` is called if the microphone goes away before the recording is stopped. */
+  async start(onMicrophoneLost?: () => void): Promise<void> {
     if (this.session) return;
 
     const stream = await openMicrophone(this.deps.getUserMedia);
+    if (onMicrophoneLost) {
+      // Closing the microphone ourselves does not fire this.
+      for (const track of stream.getTracks()) {
+        track.addEventListener("ended", onMicrophoneLost, { once: true });
+      }
+    }
     const createSession =
       this.deps.createCaptureSession ?? defaultCreateCaptureSession;
     try {

@@ -105,9 +105,9 @@ export const barRangeSchema = z
   });
 
 export const selectionSchema = z.object({
-  trackIds: z.array(idSchema).max(256),
-  clipIds: z.array(idSchema).max(1024),
-  noteIds: z.array(idSchema).max(4096),
+  trackIds: z.array(idSchema).max(MAX_PROJECT_TRACKS),
+  clipIds: z.array(idSchema).max(MAX_PROJECT_TRACKS * MAX_CLIPS_PER_TRACK),
+  noteIds: z.array(idSchema).max(MAX_NOTES_PER_CLIP),
   barRange: barRangeSchema.nullable(),
   channelId: idSchema.optional(),
 });

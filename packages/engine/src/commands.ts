@@ -133,15 +133,21 @@ export class EngineCommands {
       u32(score.pulseAudioId),
       u32(score.accentAudioId),
       ...deviceFields(score.masterDevices),
+      this.frames(score.latencySeconds),
       u32(groups.length),
-      ...groups.flatMap(({ gain, devices }) => [f32(gain), ...deviceFields(devices)]),
+      ...groups.flatMap(({ gain, devices, holdBackSeconds }) => [
+        f32(gain),
+        ...deviceFields(devices),
+        this.frames(holdBackSeconds),
+      ]),
       u32(tracks.length),
-      ...tracks.flatMap(({ gain, pan, group, pluginId, devices }) => [
+      ...tracks.flatMap(({ gain, pan, group, pluginId, devices, holdBackSeconds }) => [
         f32(gain),
         f32(pan),
         i32(group ?? NO_GROUP),
         u32(pluginId ?? NO_PLUGIN),
         ...deviceFields(devices),
+        this.frames(holdBackSeconds),
       ]),
       ...this.clicks(score.clicks),
       u32(regions.length),

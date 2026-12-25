@@ -2,14 +2,12 @@ import type { MidiNote } from "@composer/song";
 import { PIANO_HIGH_PITCH, PIANO_LOW_PITCH, PIANO_SNAP_BEATS } from "./piano-roll";
 import {
   applyMoveEdit,
+  BEAT_TOLERANCE,
   getNoteAggregateBounds,
   getSelectedNotes,
-  noteEndBeat,
+  trimNotesToClipEnd,
   type ClipBounds,
 } from "./piano-roll-note-edit";
-
-/** Absorbs rounding, so a third of a beat taken three times still counts as one beat. */
-const BEAT_TOLERANCE = 1e-6;
 
 /** The whole step if there is room for it, otherwise none of it. */
 function stepWithin(step: number, lowest: number, highest: number): number {
@@ -70,10 +68,9 @@ export function buildDuplicatedNotes(
   const group = getNoteAggregateBounds(selected);
   if (!group) return [];
   const offset = duplicateOffset(group.maxEndBeat - group.minStartBeat, snapBeats);
-  return selected.flatMap(({ id: _id, ...note }) => {
-    const startBeat = note.startBeat + offset;
-    if (startBeat >= bounds.clipEndBeat - BEAT_TOLERANCE) return [];
-    const endBeat = Math.min(noteEndBeat(note) + offset, bounds.clipEndBeat);
-    return [{ ...note, startBeat, durationBeats: endBeat - startBeat }];
-  });
+  const copies = selected.map(({ id: _id, ...note }) => ({
+    ...note,
+    startBeat: note.startBeat + offset,
+  }));
+  return trimNotesToClipEnd(copies, bounds);
 }

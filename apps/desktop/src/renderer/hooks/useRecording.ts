@@ -8,7 +8,7 @@ import {
   AudioRecorderPermissionDeniedError,
 } from "@/lib/audio/microphone";
 import { isBounceActive } from "@/lib/audio/bounce-lock";
-import { setRecordActive, setRecordStopHandler } from "@/lib/audio/record-lock";
+import { requestRecordStop, setRecordActive, setRecordStopHandler } from "@/lib/audio/record-lock";
 import type { CycleBeatRange } from "@/lib/audio/playback-cycle";
 import { audioEngine, type SongPosition } from "@/lib/audio/audio-engine";
 import {
@@ -49,6 +49,11 @@ import { useProjectStore } from "./useProjectStore";
 export type RecordingNotice = {
   kind: "error" | "success";
   message: string;
+};
+
+const MICROPHONE_LOST_NOTICE: RecordingNotice = {
+  kind: "error",
+  message: "The microphone was disconnected, so recording stopped.",
 };
 
 function recordingFileName(): string {
@@ -138,6 +143,7 @@ export function useRecording({ prefersMidi = false } = {}): {
   const recordingActiveRef = useRef(false);
   const stopInFlightRef = useRef(false);
   const startInFlightRef = useRef(false);
+  const microphoneLostRef = useRef(false);
 
   useLayoutEffect(() => {
     const guard = getImportGuard();
@@ -274,6 +280,7 @@ export function useRecording({ prefersMidi = false } = {}): {
         // Stopped during the count-in, so there is nothing to keep.
         getAudioRecorder().cancel();
         midiRecorderRef.current?.cancel();
+        if (microphoneLostRef.current) setRecordingNotice(MICROPHONE_LOST_NOTICE);
         return;
       }
       const finished = kind === "audio" ? await finishAudio() : finishMidi();
@@ -284,7 +291,9 @@ export function useRecording({ prefersMidi = false } = {}): {
       if (!finished) return;
       dispatch({ type: "COMMIT_PATCHES", patches: finished.patches });
       dispatch({ type: "SET_SELECTION", selection: finished.selection });
-      setRecordingNotice(takesNotice(finished.takeCount));
+      setRecordingNotice(
+        microphoneLostRef.current ? MICROPHONE_LOST_NOTICE : takesNotice(finished.takeCount),
+      );
     } catch (error) {
       if (token) await cleanupStagedAssets(stagedAssetPaths, token);
       setRecordingNotice({
@@ -313,6 +322,7 @@ export function useRecording({ prefersMidi = false } = {}): {
     }
 
     startInFlightRef.current = true;
+    microphoneLostRef.current = false;
     setRecordingNotice(null);
     const targetTrackId =
       resolveRecordingTargetTrackId(project.tracks, project.selection.trackIds) ??
@@ -341,7 +351,10 @@ export function useRecording({ prefersMidi = false } = {}): {
         if (!(await midiKeyboards.connect())) throw new MidiKeyboardMissingError();
         midiRecorderRef.current.start(midiKeyboards);
       } else {
-        await getAudioRecorder().start();
+        await getAudioRecorder().start(() => {
+          microphoneLostRef.current = true;
+          requestRecordStop();
+        });
       }
       // Its old take would play over the new ones.
       const retaken = findClipToRetake(
@@ -357,6 +370,9 @@ export function useRecording({ prefersMidi = false } = {}): {
       }
       const start = audioEngine.getHeardPosition();
       if (!start) throw new Error("Playback stopped before recording began.");
+      if (microphoneLostRef.current) {
+        throw new AudioRecorderDeviceMissingError(MICROPHONE_LOST_NOTICE.message);
+      }
       startRef.current = start;
       cycleRef.current = audioEngine.getActiveCycle();
     } catch (error) {

@@ -7,6 +7,8 @@ import { createGenerationCompositionPlan, type CompositionPlan } from "./composi
 import {
   createProjectFileDocument,
   safeParseProjectFile,
+  MAX_CLIPS_PER_TRACK,
+  MAX_NOTES_PER_CLIP,
   PROJECT_FILE_FORMAT_VERSION,
 } from "./project-file";
 import {
@@ -158,6 +160,19 @@ describe("project file document schema", () => {
         true,
       );
     }
+  });
+
+  it("saves a song with every note of a full clip, or many clips, selected", () => {
+    const ids = (count: number) => Array.from({ length: count }, (_, index) => `id-${index}`);
+    const document = createProjectFileDocument({
+      ...DEMO_PROJECT,
+      selection: {
+        ...DEMO_PROJECT.selection,
+        clipIds: ids(MAX_CLIPS_PER_TRACK * 2),
+        noteIds: ids(MAX_NOTES_PER_CLIP),
+      },
+    });
+    expect(safeParseProjectFile(document).success).toBe(true);
   });
 
   it("migrates v1 project documents to the current format", () => {

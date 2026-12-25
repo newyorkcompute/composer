@@ -6,20 +6,24 @@ import {
   EFFECT_TYPES,
   type EffectType,
 } from "@composer/effects/effect-voices";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { EngineDevice, EngineScore } from "./score";
 import {
   commands,
   play,
+  region,
   renderOffline,
   renderSong,
   SAMPLE_RATE,
   score,
   setUp,
+  START_FRAMES,
+  startLiveEngine,
+  track,
 } from "./test-engine";
 
-const SETTINGS: Partial<Record<EffectType, readonly number[]>> = {
+const SETTINGS: Record<EffectType, readonly number[]> = {
   distortion: [24, 5000, 1],
   saturator: [9, 0.3, 1],
   chorus: [0.8, 0.4, 0.4],
@@ -27,9 +31,11 @@ const SETTINGS: Partial<Record<EffectType, readonly number[]>> = {
   tremolo: [4, 0.6, 0.5],
   phaser: [0.4, 0.7, 0.3, 0.5],
   bitcrusher: [6, 8000, 1],
+  limiter: [12, -6, 0.2],
+  gate: [-10, 0.05, -20],
 };
 
-const device = (type: EffectType, settings = SETTINGS[type]!, id = 1): EngineDevice => ({
+const device = (type: EffectType, settings = SETTINGS[type], id = 1): EngineDevice => ({
   id,
   type,
   settings,
@@ -37,7 +43,7 @@ const device = (type: EffectType, settings = SETTINGS[type]!, id = 1): EngineDev
 
 /** A song of one track with devices on it. */
 const withDevices = (...devices: EngineDevice[]) =>
-  score({ tracks: [{ gain: Math.SQRT2, pan: 0, group: null, devices }] });
+  score({ tracks: [track({ devices })] });
 
 const wave = Float32Array.from({ length: 2 * SAMPLE_RATE }, (_, index) => 0.4 * Math.sin(index / 30));
 const audio = setUp(wave);
@@ -67,7 +73,9 @@ const largestDifference = (one: Float32Array, other: Float32Array, from = 0, to 
   return largest;
 };
 
-it.each(EFFECT_TYPES.filter((type) => effectLatencyFrames(type, SAMPLE_RATE) === 0))(
+const loudest = (samples: Float32Array) => largestDifference(samples, new Float32Array(samples.length));
+
+it.each(EFFECT_TYPES)(
   "sounds the same as the browser's %s",
   (type) => {
     const seconds = 0.5;
@@ -102,8 +110,10 @@ it("runs devices of a group and of the whole mix, before their volume, and leave
   const [onTrack] = renderSong(withDevices(...devices), { audio });
   const half = onTrack.map((sample) => sample / 2);
 
-  const track = { gain: Math.SQRT2, pan: 0, group: 0, devices: [] };
-  const [onGroup] = renderSong(score({ tracks: [track], groups: [{ gain: 0.5, devices }] }), { audio });
+  const [onGroup] = renderSong(
+    score({ tracks: [track({ group: 0 })], groups: [{ gain: 0.5, devices, holdBackSeconds: 0 }] }),
+    { audio },
+  );
   expect(largestDifference(onGroup, half)).toBeLessThan(1e-3);
   const [onMix] = renderSong(score({ masterDevices: devices, masterGain: 0.5 }), { audio });
   expect(largestDifference(onMix, half)).toBeLessThan(1e-3);
@@ -131,7 +141,6 @@ it("carries a device's sound over an edit and a stop", () => {
 
   // The sound has faded out 15 ms after a stop, with the limiter's delay. The echoes go on.
   const afterStop = Math.ceil(0.0155 * SAMPLE_RATE);
-  const loudest = (samples: Float32Array) => largestDifference(samples, new Float32Array(samples.length));
   expect(loudest(render(commands.stop()).subarray(afterStop, afterStop + 100))).toBeGreaterThan(0.01);
 });
 
@@ -148,4 +157,84 @@ it("puts a moving device at its place in the song each time a cycle starts over"
     expect(left[at + 2 * pass]).toBeCloseTo(left[at]!, 3);
   }
   expect(Math.abs(left[0.95 * pass]! - left[0.5 * pass]!)).toBeGreaterThan(0.01);
+});
+
+describe("devices that look ahead", () => {
+  const latencyFrames = effectLatencyFrames("limiter", SAMPLE_RATE);
+  const latencySeconds = latencyFrames / SAMPLE_RATE;
+  /** Leaves quiet sound as it is, only later. */
+  const limiter = device("limiter", [0, 0, 0.2]);
+  const upsideDown = { gain: -Math.SQRT2 };
+  const regions = [region(), region({ track: 1 })];
+
+  it("stay in time with a track that waits", () => {
+    const song = (holdBackSeconds: number) =>
+      score({
+        latencySeconds,
+        regions,
+        tracks: [track({ devices: [limiter] }), track({ ...upsideDown, holdBackSeconds })],
+      });
+    // One track is the other upside down, so in time with each other they are silent.
+    expect(loudest(renderSong(song(latencySeconds), { audio })[0])).toBeLessThan(1e-4);
+    expect(loudest(renderSong(song(0), { audio })[0])).toBeGreaterThan(0.1);
+  });
+
+  it("stay in time with a group that waits", () => {
+    const song = score({
+      latencySeconds,
+      regions,
+      tracks: [track({ devices: [limiter] }), track({ ...upsideDown, group: 0 })],
+      groups: [{ gain: 1, devices: [], holdBackSeconds: latencySeconds }],
+    });
+    expect(loudest(renderSong(song, { audio })[0])).toBeLessThan(1e-4);
+  });
+
+  it("make the clicks wait too, also the ones of the count-in", () => {
+    const click = [{ atSeconds: 0, isAccent: false }];
+    const song = score({ regions: [], latencySeconds, isMetronomeOn: true, clicks: click });
+    const countIn = { id: 1, fromSeconds: 0, countInSeconds: 0.25, countInClicks: click };
+    const [left] = renderOffline([
+      ...audio,
+      commands.setScore(song),
+      commands.play(countIn),
+      commands.render(1),
+    ]);
+    const first = left.findIndex((sample) => sample > 0.1);
+    expect(first).toBe(START_FRAMES + latencyFrames);
+    const second = first + 0.25 * SAMPLE_RATE;
+    expect(left[second - 1]).toBeCloseTo(0);
+    expect(left[second]).toBeCloseTo(0.25);
+  });
+
+  it("can be added and taken away without a gap", () => {
+    const steady = setUp(new Float32Array(SAMPLE_RATE).fill(0.4));
+    const limited = { ...withDevices(limiter), latencySeconds };
+    const [left] = renderOffline([
+      ...steady,
+      commands.setScore(withDevices()),
+      play(),
+      commands.render(0.3),
+      commands.setScore({ ...limited, revision: 2 }),
+      commands.render(0.1),
+      commands.setScore({ ...withDevices(), revision: 3 }),
+      commands.render(0.1),
+    ]);
+    for (const sample of left.subarray(0.1 * SAMPLE_RATE)) expect(sample).toBeCloseTo(0.4, 3);
+  });
+
+  it("are heard to the end of the song", () => {
+    const song = { ...withDevices(limiter), latencySeconds, endSeconds: 0.5 };
+    const [left] = renderSong(song, { audio: setUp(new Float32Array(SAMPLE_RATE).fill(0.4)) });
+    expect(left[0.5 * SAMPLE_RATE + latencyFrames - 200]).toBeCloseTo(0.4, 3);
+  });
+
+  it("move the position by as much", async () => {
+    const engine = startLiveEngine();
+    engine.send(...audio, commands.setScore(withDevices()), play());
+    const before = await engine.status(({ position }) => position.isPlaying);
+    engine.send(commands.setScore({ ...withDevices(limiter), latencySeconds: 0.05, revision: 2 }));
+    const after = await engine.status(({ position }) => position.revision === 2);
+    expect(after.position.startsAtMs - before.position.startsAtMs).toBeCloseTo(50, -1);
+    await engine.close();
+  });
 });

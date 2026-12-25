@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { DEMO_AUDIO_TRACK } from "@composer/song/test-fixtures";
+import { MAX_TRACK_NAME_LENGTH } from "@composer/song";
 import type { MidiClip, Selection } from "@composer/song";
 import {
   buildImportedAudioApply,
@@ -172,6 +173,23 @@ describe("buildImportedAudioApply", () => {
     barRange: { startBar: 0, endBar: 4 },
     outputFormat: "mp3_48000_192" as const,
   };
+
+  it.each([
+    [".wav", "Imported audio"],
+    ["  .wav", "Imported audio"],
+    [`${"a".repeat(MAX_TRACK_NAME_LENGTH + 50)}.wav`, "a".repeat(MAX_TRACK_NAME_LENGTH)],
+  ])("gives %j a name that can be saved", (importedName, name) => {
+    const { patches } = buildImportedAudioApply({
+      importedName,
+      assetPath: "assets/stem.wav",
+      fitted: { startBeat: 0, durationBeats: 16 },
+      options: { forceNewTrack: true },
+      tracks: TRACKS,
+      selectedTrackIds: [],
+      selection: EMPTY_SELECTION,
+    });
+    expect(patches).toMatchObject([{ track: { name } }, { clip: { name } }]);
+  });
 
   it("creates a new audio track when needed", () => {
     const result = buildImportedAudioApply({

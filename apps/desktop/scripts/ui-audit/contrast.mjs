@@ -5,7 +5,8 @@
  * Three screenshots per scene. The first hides the letters, leaving what is behind
  * them. The second fills each text box with its text color, so opacity and anything
  * drawn on top count. The third fills it with another color: where it matches the
- * second, something covers the text and it is skipped.
+ * second, something covers the text and it is skipped. A popup over the text lets a
+ * trace of the color through at some edges, so nearly the same counts as a match.
  */
 
 import { ACCEPTED_ELEMENTS } from "./accepted.mjs";
@@ -96,8 +97,11 @@ async function screenshotWith(page, css) {
   return image;
 }
 
+/** How far a color channel, 0 to 255, may differ where something covers the text. */
+const MAX_BLEED = 8;
+
 /** Runs in the page, which can decode the screenshots. */
-async function measure(texts, images) {
+async function measure(texts, images, maxBleed) {
   const [behind, filled, marked] = await Promise.all(
     images.map(async (base64) => {
       const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
@@ -125,7 +129,9 @@ async function measure(texts, images) {
     for (let y = Math.max(0, Math.ceil(visible.top * scale)); y < bottom; y += 1) {
       for (let x = Math.max(0, Math.ceil(visible.left * scale)); x < right; x += 2) {
         const foreground = colorAt(filled, x, y);
-        const isCovered = colorAt(marked, x, y).every((channel, i) => channel === foreground[i]);
+        const isCovered = colorAt(marked, x, y).every(
+          (channel, i) => Math.abs(channel - foreground[i]) <= maxBleed,
+        );
         if (isCovered) continue;
         const background = colorAt(behind, x, y);
         const [dark, light] = [luminance(foreground), luminance(background)].sort((a, b) => a - b);
@@ -148,7 +154,7 @@ async function measureTextContrast(page, acceptedElements) {
   for (const fill of ["", fillText("var(--contrast-text)"), fillText("#f0f")]) {
     images.push(await screenshotWith(page, HIDE_LETTERS + fill));
   }
-  const measured = await page.evaluate(measure, texts, images);
+  const measured = await page.evaluate(measure, texts, images, MAX_BLEED);
   await page.evaluate(clearMarks);
   // Until the real colors are drawn again, or controls fade back to them under axe.
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));

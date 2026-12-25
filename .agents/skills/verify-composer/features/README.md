@@ -41,6 +41,7 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 
 - [Transport](./transport.md) covers play, stop, cycle, and the metronome from the transport bar.
 - [Add a track](./add-track.md) covers new MIDI and new audio tracks from the Add menu.
+- [Clips and devices](./clips-and-devices.md) covers dropping a file, moving its clip, and adding and ordering a track's effects.
 - [On-screen keyboard](./on-screen-keyboard.md) covers playing and recording notes with letter keys or the mouse.
 - [Project settings](./project-settings.md) covers tempo, key, scale, and length from the transport readout.
 - [Snap grid](./snap-grid.md) covers the arrangement snap menu.
