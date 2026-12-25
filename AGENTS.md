@@ -16,8 +16,8 @@ An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, t
 GitHub does not enforce any of this, so check it yourself.
 
 - Before opening a PR, review the branch with `.agents/skills/thermo-nuclear-code-quality-review/SKILL.md`. Read the file directly: agents can't start that skill by name.
-- Do not merge your own PR unless the user explicitly asks.
-- Before merging, wait for CI (all three `verify` jobs) and Cursor Bugbot to finish. `verify` does not run on PRs that only change docs or skills.
+- Merge your own PR once CI is green and its comments are resolved. The user has agreed to this for every PR, so don't ask each time.
+- Before merging, wait for CI (all three `verify` jobs) and Cursor Bugbot to finish. `verify` does not run on PRs that only change docs or skills. If Bugbot says that it couldn't run because of a usage limit, merge without its review.
 - Triage every Bugbot finding. Fix valid ones on the branch, and say briefly why any other is invalid. A `COMMENTED` or `NEUTRAL` Bugbot result is not approval.
 
 # Commands
