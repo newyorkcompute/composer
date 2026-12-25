@@ -1,9 +1,12 @@
+import { effectLatencyFrames } from "@composer/effects/effect-voices";
 import {
-  EFFECT_TYPES,
-  effectLatencyFrames,
-  type EffectType,
-} from "@composer/effects/effect-voices";
-import type { EngineClick, EngineDevice, EngineRegion, EngineScore } from "@composer/engine";
+  ENGINE_DEVICE_TYPES,
+  type EngineClick,
+  type EngineDevice,
+  type EngineDeviceType,
+  type EngineRegion,
+  type EngineScore,
+} from "@composer/engine";
 import type { Project } from "@composer/song";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { lineUpMix } from "@composer/song/mix-timing";
@@ -15,12 +18,13 @@ import {
   type TrackInserts,
 } from "@composer/song/track-inserts";
 import { buildBounceSchedule, type BounceAudioEvent, type BounceSchedule } from "./bounce-schedule";
+import { cutQ, HIGH_CUT_OPEN_HZ, LOW_CUT_OPEN_HZ } from "./filter-cuts";
 import { metronomeClicksInWindow } from "./metronome-schedule";
 import type { CycleBeatRange } from "./playback-cycle";
 import { isTrackAudible } from "./track-audible";
 
-const isNativeDevice = (insert: TrackInsert): insert is TrackInsertOf<EffectType> =>
-  EFFECT_TYPES.some((type) => type === insert.type);
+const isNativeDevice = (insert: TrackInsert): insert is TrackInsertOf<EngineDeviceType> =>
+  ENGINE_DEVICE_TYPES.some((type) => type === insert.type);
 
 const nativeInserts = (inserts: TrackInserts) => activeInserts(inserts).filter(isNativeDevice);
 
@@ -121,19 +125,31 @@ export interface NativeContext {
   deviceIdOf: (channelId: string, insertId: string) => number;
 }
 
+/** In the order in which the engine reads them. */
+export function nativeSettings(insert: TrackInsertOf<EngineDeviceType>): number[] {
+  if (insert.type === "filter") {
+    const { lowCutHz, highCutHz, resonanceDb } = insert;
+    return [
+      lowCutHz,
+      cutQ(lowCutHz, LOW_CUT_OPEN_HZ, resonanceDb),
+      highCutHz,
+      cutQ(highCutHz, HIGH_CUT_OPEN_HZ, resonanceDb),
+    ];
+  }
+  const values = insert as unknown as Readonly<Record<string, number>>;
+  return TRACK_INSERT_PARAM_SPECS[insert.type].map(({ name }) => values[name]!);
+}
+
 function nativeDevices(
   channelId: string,
   inserts: TrackInserts,
   { deviceIdOf }: NativeContext,
 ): EngineDevice[] {
-  return nativeInserts(inserts).map((insert) => {
-    const values = insert as unknown as Readonly<Record<string, number>>;
-    return {
-      id: deviceIdOf(channelId, insert.id),
-      type: insert.type,
-      settings: TRACK_INSERT_PARAM_SPECS[insert.type].map(({ name }) => values[name]!),
-    };
-  });
+  return nativeInserts(inserts).map((insert) => ({
+    id: deviceIdOf(channelId, insert.id),
+    type: insert.type,
+    settings: nativeSettings(insert),
+  }));
 }
 
 /** The mix and the timing of the song. The caller adds the regions whose audio is ready. */

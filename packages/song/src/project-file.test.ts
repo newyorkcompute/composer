@@ -1,7 +1,7 @@
 import { createDefaultTrackAutomation } from "./track-automation";
 import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "./demo";
-import type { ElevenLabsAudioGenerationMetadata, Project } from "./types";
+import type { AudioClip, ElevenLabsAudioGenerationMetadata, Project } from "./types";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "./types";
 import { createGenerationCompositionPlan, type CompositionPlan } from "./composition-plan";
 import {
@@ -129,6 +129,21 @@ function demoWithElevenLabsAudioClip(
         ],
       },
     ],
+  };
+}
+
+function documentWithAudioClip(clip: Partial<AudioClip>) {
+  const project = demoWithElevenLabsAudioClip();
+  return {
+    formatVersion: PROJECT_FILE_FORMAT_VERSION,
+    project: {
+      ...project,
+      tracks: project.tracks.map((track) =>
+        track.kind === "audio"
+          ? { ...track, clips: track.clips.map((existing) => ({ ...existing, ...clip })) }
+          : track,
+      ),
+    },
   };
 }
 
@@ -336,40 +351,13 @@ describe("project file document schema", () => {
       "vocals/hook.wav",
     ];
 
+    // Proves that only the path can be why the others are rejected.
+    expect(safeParseProjectFile(documentWithAudioClip({})).success).toBe(true);
     for (const assetPath of unsafePaths) {
-      const document = {
-        formatVersion: PROJECT_FILE_FORMAT_VERSION,
-        project: {
-          ...DEMO_WITH_AUDIO,
-          tracks: [
-            {
-              id: "trk-vox",
-              name: "Vocals",
-              kind: "audio" as const,
-              mute: false,
-              solo: false,
-              volume: 0.75,
-              pan: 0,
-              locked: false,
-              clips: [
-                {
-                  id: "clip-vox-hook",
-                  trackId: "trk-vox",
-                  name: "Hook Vocal",
-                  startBeat: 32,
-                  durationBeats: 16,
-                  assetPath,
-                  locked: false,
-                },
-              ],
-            },
-          ],
-        },
-      };
-
-      expect(safeParseProjectFile(document).success, `expected rejection for ${assetPath}`).toBe(
-        false,
-      );
+      expect(
+        safeParseProjectFile(documentWithAudioClip({ assetPath })).success,
+        `expected rejection for ${assetPath}`,
+      ).toBe(false);
     }
   });
 
@@ -443,126 +431,10 @@ describe("project file document schema", () => {
           ],
         },
       },
-      {
-        formatVersion: PROJECT_FILE_FORMAT_VERSION,
-        project: {
-          ...DEMO_WITH_AUDIO,
-          tracks: [
-            {
-              id: "trk-vox",
-              name: "Vocals",
-              kind: "audio" as const,
-              mute: false,
-              solo: false,
-              volume: 0.75,
-              pan: 0,
-              locked: false,
-              clips: [
-                {
-                  id: "clip-vox-hook",
-                  trackId: "trk-vox",
-                  name: "Hook Vocal",
-                  startBeat: 32,
-                  durationBeats: 16,
-                  assetPath: "assets/vocals/hook.wav",
-                  sourceOffsetBeats: -1,
-                  locked: false,
-                },
-              ],
-            },
-          ],
-        },
-      },
-      {
-        formatVersion: PROJECT_FILE_FORMAT_VERSION,
-        project: {
-          ...DEMO_WITH_AUDIO,
-          tracks: [
-            {
-              id: "trk-vox",
-              name: "Vocals",
-              kind: "audio" as const,
-              mute: false,
-              solo: false,
-              volume: 0.75,
-              pan: 0,
-              locked: false,
-              clips: [
-                {
-                  id: "clip-vox-hook",
-                  trackId: "trk-vox",
-                  name: "Hook Vocal",
-                  startBeat: 32,
-                  durationBeats: 16,
-                  assetPath: "assets/vocals/hook.wav",
-                  gain: 2.5,
-                  locked: false,
-                },
-              ],
-            },
-          ],
-        },
-      },
-      {
-        formatVersion: PROJECT_FILE_FORMAT_VERSION,
-        project: {
-          ...DEMO_WITH_AUDIO,
-          tracks: [
-            {
-              id: "trk-vox",
-              name: "Vocals",
-              kind: "audio" as const,
-              mute: false,
-              solo: false,
-              volume: 0.75,
-              pan: 0,
-              locked: false,
-              clips: [
-                {
-                  id: "clip-vox-hook",
-                  trackId: "trk-vox",
-                  name: "Hook Vocal",
-                  startBeat: 32,
-                  durationBeats: 16,
-                  assetPath: "assets/vocals/hook.wav",
-                  gain: -0.1,
-                  locked: false,
-                },
-              ],
-            },
-          ],
-        },
-      },
-      {
-        formatVersion: PROJECT_FILE_FORMAT_VERSION,
-        project: {
-          ...DEMO_WITH_AUDIO,
-          tracks: [
-            {
-              id: "trk-vox",
-              name: "Vocals",
-              kind: "audio" as const,
-              mute: false,
-              solo: false,
-              volume: 0.75,
-              pan: 0,
-              locked: false,
-              clips: [
-                {
-                  id: "clip-vox-hook",
-                  trackId: "trk-vox",
-                  name: "Hook Vocal",
-                  startBeat: 32,
-                  durationBeats: 8,
-                  assetPath: "assets/vocals/hook.wav",
-                  fadeInOffsetBeats: -1,
-                  locked: false,
-                },
-              ],
-            },
-          ],
-        },
-      },
+      documentWithAudioClip({ sourceOffsetBeats: -1 }),
+      documentWithAudioClip({ gain: 2.5 }),
+      documentWithAudioClip({ gain: -0.1 }),
+      documentWithAudioClip({ fadeInOffsetBeats: -1 }),
     ];
 
     for (const document of invalidDocuments) {

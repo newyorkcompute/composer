@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  computeClipSourceWindowSeconds,
   mapAudioAnalysisSourceRange,
   secondsToSampleRange,
   sliceChannelDataForRange,
@@ -116,17 +115,5 @@ describe("sliceChannelDataForRange", () => {
       durationSeconds: 2,
     });
     expect(Array.from(sliced[0]!)).toEqual([0.25, 0.5]);
-  });
-});
-
-describe("computeClipSourceWindowSeconds", () => {
-  it("computes source window from beats", () => {
-    const window = computeClipSourceWindowSeconds(
-      { sourceOffsetBeats: 2, durationBeats: 4 },
-      120,
-    );
-    expect(window.startSeconds).toBe(1);
-    expect(window.endSeconds).toBe(3);
-    expect(window.durationSeconds).toBe(2);
   });
 });

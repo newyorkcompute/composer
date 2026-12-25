@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { AudioClip, MidiClip } from "@composer/song";
 import { createEmptyMidiTrack } from "@composer/song/helpers";
-import { DEMO_AUDIO_TRACK } from "@composer/song/test-fixtures";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
 import type { ClipGroupItem, DestinationTrackRef } from "@composer/song/clip-edit";
 import {
-  applyClipGroupTrackOffset,
   buildClipGroupArrangementMove,
   clipsForTrackWithMovePreview,
-  destinationTracksFromProject,
   resolveClipGroupTrackOffset,
 } from "./clip-track-move";
 
@@ -145,31 +142,6 @@ describe("buildClipGroupArrangementMove", () => {
     ]);
   });
 
-  it("preserves startBeat for a zero-delta track relocate", () => {
-    const moved = buildClipGroupArrangementMove({
-      items: [
-        midiItem({
-          ...midiClip,
-          id: "clip-move-test",
-          trackId: "trk-drums",
-          startBeat: 16,
-          durationBeats: 8,
-          notes: [],
-        }),
-      ],
-      rawDeltaBeats: 0,
-      maxBeat: 192,
-      snap: null,
-      trackOffset: 1,
-      destinationTracks: [
-        { id: "trk-drums", kind: "midi" },
-        { id: "trk-chords", kind: "midi" },
-      ],
-    });
-
-    expect(moved?.items[0]?.clip.startBeat).toBe(16);
-  });
-
   it("keeps same-track moves as replace patches", () => {
     const moved = buildClipGroupArrangementMove({
       items: [midiItem()],
@@ -188,12 +160,6 @@ describe("buildClipGroupArrangementMove", () => {
         clip: expect.objectContaining({ startBeat: 10 }),
       },
     ]);
-  });
-});
-
-describe("applyClipGroupTrackOffset", () => {
-  it("returns null when the destination kind does not match", () => {
-    expect(applyClipGroupTrackOffset([midiItem()], 2, destinationTracks)).toBeNull();
   });
 });
 
@@ -226,19 +192,5 @@ describe("clipsForTrackWithMovePreview", () => {
     expect(
       clipsForTrackWithMovePreview(midiTrack2, [midiTrack, midiTrack2], preview),
     ).toEqual([expect.objectContaining({ id: midiClip.id, trackId: "trk-midi-2" })]);
-  });
-});
-
-describe("destinationTracksFromProject", () => {
-  it("maps track id and kind", () => {
-    expect(
-      destinationTracksFromProject([
-        { ...createEmptyMidiTrack("MIDI"), id: "trk-midi" },
-        { ...DEMO_AUDIO_TRACK, id: "trk-audio" },
-      ]),
-    ).toEqual([
-      { id: "trk-midi", kind: "midi" },
-      { id: "trk-audio", kind: "audio" },
-    ]);
   });
 });

@@ -65,34 +65,6 @@ describe("midi io", () => {
     expect(projectHasExportableMidi(project)).toBe(false);
   });
 
-  it("projectHasExportableMidi returns true for loop-expanded MIDI notes", () => {
-    const firstTrack = DEMO_PROJECT.tracks[0] as MidiTrack;
-    const project: Project = {
-      ...DEMO_PROJECT,
-      tracks: [
-        {
-          ...firstTrack,
-          clips: [
-            {
-              id: "clip-looped",
-              trackId: firstTrack.id,
-              name: "Looped",
-              startBeat: 0,
-              durationBeats: 8,
-              loopLengthBeats: 4,
-              locked: false,
-              notes: [
-                { id: "n-loop", pitch: 60, startBeat: 0, durationBeats: 1, velocity: 100 },
-              ],
-            },
-          ],
-        },
-      ],
-    };
-
-    expect(projectHasExportableMidi(project)).toBe(true);
-  });
-
   it("exports committed project state only, not active preview", () => {
     let store = createInitialStore();
     const previewPatch = {

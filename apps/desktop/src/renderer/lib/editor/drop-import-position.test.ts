@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   beatFromClipScrollDrop,
-  resolveDropImportPlacement,
   rowIndexFromScrollDrop,
 } from "./drop-import-position";
 
@@ -107,29 +106,5 @@ describe("rowIndexFromScrollDrop", () => {
 
     // contentPy = (130 - 100) + 56 = 86 → index 1
     expect(rowIndexFromScrollDrop(130, scroll, 56, 4)).toBe(1);
-  });
-});
-
-describe("resolveDropImportPlacement", () => {
-  it("marks drops below tracks as outside existing rows", () => {
-    const clipScroll = fakeScroll({
-      left: 200,
-      top: 100,
-      width: 800,
-      height: 400,
-    });
-
-    const placement = resolveDropImportPlacement(400, 320, {
-      clipScroll,
-      trackScroll: null,
-      pixelsPerBeat: 24,
-      trackRowHeight: 56,
-      maxBeat: 64,
-      rowCount: 2,
-    });
-
-    expect(placement.overArrangement).toBe(true);
-    expect(placement.rowIndex).toBeNull();
-    expect(placement.startBeat).toBeCloseTo((400 - 200) / 24);
   });
 });

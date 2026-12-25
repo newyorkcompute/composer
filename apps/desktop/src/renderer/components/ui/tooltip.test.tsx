@@ -2,7 +2,6 @@
 import "../../../test/setup-react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Button } from "./button";
 import {
@@ -43,48 +42,6 @@ describe("Tooltip", () => {
     await user.keyboard("{Escape}");
     expect(tooltip).toHaveAttribute("hidden");
     expect(trigger).toHaveFocus();
-  });
-
-  it("supports hover with controlled open state", () => {
-    function ControlledTooltip() {
-      const [open, setOpen] = useState(false);
-      return (
-        <Tooltip open={open}>
-          <TooltipTrigger
-            render={
-              <div
-                data-testid="volume-hit-target"
-                onPointerEnter={() => setOpen(true)}
-                onPointerLeave={() => setOpen(false)}
-              />
-            }
-          >
-            <button type="button" onClick={() => setOpen((prev) => !prev)}>
-              Toggle volume tip
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="top" sideOffset={5}>
-            0.0 dB
-          </TooltipContent>
-        </Tooltip>
-      );
-    }
-
-    const { rerender } = render(<ControlledTooltip />);
-    const tooltip = screen.getByRole("tooltip", { hidden: true });
-    expect(tooltip).toHaveAttribute("hidden");
-
-    rerender(
-      <Tooltip open>
-        <TooltipTrigger render={<div />}>
-          <span>0.0 dB target</span>
-        </TooltipTrigger>
-        <TooltipContent side="top" sideOffset={5}>
-          0.0 dB
-        </TooltipContent>
-      </Tooltip>,
-    );
-    expect(screen.getByRole("tooltip")).toHaveTextContent("0.0 dB");
   });
 
   it("keeps focusableWhenDisabled buttons reachable for keyboard tooltip users without firing presses", async () => {

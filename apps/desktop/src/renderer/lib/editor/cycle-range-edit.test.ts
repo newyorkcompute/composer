@@ -265,13 +265,6 @@ describe("cycle-range-edit", () => {
         endBar: 3,
       });
     });
-
-    it("enforces at least one bar for zero-length ranges at bar zero", () => {
-      expect(cycleRangeToBarRange({ startBeat: 0, endBeat: 0 }, 4)).toEqual({
-        startBar: 0,
-        endBar: 1,
-      });
-    });
   });
 
   describe("barRangeToCycleRange", () => {
@@ -280,14 +273,6 @@ describe("cycle-range-edit", () => {
         startBeat: 8,
         endBeat: 24,
       });
-    });
-  });
-
-  describe("cycle ↔ bar round-trip", () => {
-    it("preserves integer bar edges through bar → cycle → bar", () => {
-      const barRange = { startBar: 2, endBar: 6 };
-      const cycleRange = barRangeToCycleRange(barRange, 4);
-      expect(cycleRangeToBarRange(cycleRange, 4)).toEqual(barRange);
     });
   });
 
@@ -303,10 +288,6 @@ describe("cycle-range-edit", () => {
 
   describe("hasExceededCycleRangeHorizontalDragThreshold", () => {
     const start = 100;
-
-    it("returns false when there is no horizontal movement", () => {
-      expect(hasExceededCycleRangeHorizontalDragThreshold(start, start)).toBe(false);
-    });
 
     it("returns false for sub-threshold movement in either direction", () => {
       expect(

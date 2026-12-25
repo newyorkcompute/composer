@@ -3,14 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { AudioClipAlignment } from "@composer/song/audio-clip-alignment";
 import {
   computeAudioClipPlaybackTiming,
-  LIVE_BOUNCE_TIMING_PARITY_TOLERANCE_MS,
   mapClipBeatsToSourceSeconds,
   projectSecondsPerBeat,
   resolveAudioClipStretchRate,
   CUT_FADE_SECONDS,
   startPlaybackSource,
-  timingParityDeltaMs,
-  timingWithinLiveBounceParity,
 } from "./audio-clip-playback-timing";
 
 const stretchAlignment: AudioClipAlignment = {
@@ -145,30 +142,6 @@ describe("computeAudioClipPlaybackTiming", () => {
     expect(timing.outputDurationSeconds).toBeCloseTo(0.2 / (1 / 16), 5);
     expect(timing.outputDurationSeconds).toBeLessThan(timing.requestedOutputDurationSeconds);
   });
-
-  it("clamps stretch source windows to decoded source duration", () => {
-    const timing = computeAudioClipPlaybackTiming({
-      sourceOffsetBeats: 14,
-      timelineOffsetBeats: 0,
-      playDurationBeats: 4,
-      projectTempoBpm: 120,
-      alignment: stretchAlignment,
-    });
-
-    expect(timing.sourceOffsetSeconds).toBeCloseTo(14 * (9 / 16), 5);
-    expect(timing.sourceDurationSeconds).toBeCloseTo(9 - 14 * (9 / 16), 5);
-  });
-
-  it("flags playbackRateLimited when tempo pushes stretch beyond bounds", () => {
-    const timing = stretchTimingAtTempo(300, {
-      playDurationBeats: 4,
-      alignment: {
-        ...stretchAlignment,
-        sourceSecondsPerBeat: 60,
-      },
-    });
-    expect(timing.playbackRateLimited).toBe(true);
-  });
 });
 
 describe("resolveAudioClipStretchRate", () => {
@@ -292,32 +265,5 @@ describe("cut fades", () => {
       const next = played[index + 1];
       if (next) expect(end - next.start).toBeCloseTo(CUT_FADE_SECONDS, 9);
     }
-  });
-});
-
-describe("timingWithinLiveBounceParity", () => {
-  it("accepts identical stretch timing within tolerance", () => {
-    const timing = stretchTimingAtTempo(120, {
-      sourceOffsetBeats: 1.5,
-      timelineOffsetBeats: 2,
-      playDurationBeats: 64,
-    });
-    expect(timingWithinLiveBounceParity(timing, timing)).toBe(true);
-    expect(timingParityDeltaMs(timing, timing)).toBe(0);
-    expect(timingParityDeltaMs(timing, timing)).toBeLessThanOrEqual(
-      LIVE_BOUNCE_TIMING_PARITY_TOLERANCE_MS,
-    );
-  });
-
-  it("matches player timing exactly", () => {
-    const timing = computeAudioClipPlaybackTiming({
-      sourceOffsetBeats: 0.5,
-      timelineOffsetBeats: 1,
-      playDurationBeats: 12,
-      projectTempoBpm: 128,
-    });
-
-    expect(timingWithinLiveBounceParity(timing, timing)).toBe(true);
-    expect(timingParityDeltaMs(timing, timing)).toBe(0);
   });
 });

@@ -88,62 +88,6 @@ describe("music provider diagnostics", () => {
     );
   });
 
-  it("preserves mixed audio-reference and generation plan suggestions", () => {
-    const suggestion = extractCompositionPlanSuggestion({
-      detail: {
-        composition_plan_suggestion: {
-          chunks: [
-            {
-              song_id: "stored-song",
-              range: { start_ms: 0, end_ms: 3000 },
-            },
-            {
-              text: "Replacement section",
-              duration_ms: 4000,
-              positive_styles: ["warm"],
-              negative_styles: [],
-            },
-          ],
-        },
-      },
-    });
-
-    expect(suggestion.plan?.chunks).toEqual([
-      {
-        kind: "audioReference",
-        songId: "stored-song",
-        rangeMs: { startMs: 0, endMs: 3000 },
-      },
-      {
-        kind: "generation",
-        text: "Replacement section",
-        durationMs: 4000,
-        positiveStyles: ["warm"],
-        negativeStyles: [],
-      },
-    ]);
-  });
-
-  it("marks mixed plans with invalid audio references as unusable", () => {
-    expect(
-      extractCompositionPlanSuggestion({
-        detail: {
-          composition_plan_suggestion: {
-            chunks: [
-              { song_id: "stored-song" },
-              {
-                text: "Replacement section",
-                duration_ms: 4000,
-                positive_styles: ["warm"],
-                negative_styles: [],
-              },
-            ],
-          },
-        },
-      }),
-    ).toEqual({ unusable: true });
-  });
-
   it("redacts API keys from provider messages", () => {
     expect(redactApiKey("failed for key secret-key", "secret-key")).toBe(
       "failed for key [REDACTED]",

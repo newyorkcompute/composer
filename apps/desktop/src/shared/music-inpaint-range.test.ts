@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  computeInpaintSourceWindowMs,
   mapInpaintSelectionToSourceRangeMs,
   resolveInpaintBarRangeForClip,
 } from "./music-inpaint-range";
@@ -12,15 +11,6 @@ const clip = {
   durationBeats: 16,
   sourceOffsetBeats: 4,
 };
-
-describe("computeInpaintSourceWindowMs", () => {
-  it("derives the visible source window from offset and duration", () => {
-    expect(computeInpaintSourceWindowMs(clip, 120)).toEqual({
-      startMs: 2_000,
-      endMs: 10_000,
-    });
-  });
-});
 
 describe("mapInpaintSelectionToSourceRangeMs", () => {
   it("maps bar ranges with source offsets and tempo", () => {

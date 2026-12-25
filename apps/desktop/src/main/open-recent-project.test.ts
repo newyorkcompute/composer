@@ -21,7 +21,7 @@ import { DEMO_PROJECT } from "@composer/song";
 import { createProjectFile } from "@composer/song/project-file";
 import { PROJECT_FILENAME } from "./recovery-autosave";
 import { createTestProjectService } from "../test/project-service";
-import { openRecentProject, markPreviewDiscardedOnMain } from "./open-recent-project";
+import { openRecentProject } from "./open-recent-project";
 import type { MainAppState } from "./ipc/types";
 
 const tempDirs: string[] = [];
@@ -202,24 +202,6 @@ describe("openRecentProject", () => {
 
     expect(state.projectContentDirty).toBe(false);
     expect(state.previewActive).toBe(false);
-  });
-
-  it("does not block close with preview prompt after failed open with discarded preview", () => {
-    const state = appState({
-      previewActive: false,
-      previewActiveSuppressed: true,
-      projectContentDirty: true,
-    });
-
-    expect(state.previewActive).toBe(false);
-    expect(state.projectContentDirty).toBe(true);
-  });
-
-  it("marks preview discarded on main immediately after confirm", () => {
-    const state = appState({ previewActive: true });
-    markPreviewDiscardedOnMain(state);
-    expect(state.previewActive).toBe(false);
-    expect(state.previewActiveSuppressed).toBe(true);
   });
 
   it("emits previewDiscarded before projectOpened on success", async () => {

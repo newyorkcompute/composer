@@ -4,17 +4,9 @@
 #include <unordered_map>
 #include <vector>
 
-#include "../../effects/src/effects.h"
+#include "device-sound.h"
 
 namespace composer {
-
-/// One of Composer's own effects, with its settings, in the order of its knobs.
-struct Device {
-  /// The same in every version of the song, so that its sound carries over from one to the next.
-  unsigned id;
-  int effect;
-  float settings[MAX_SETTINGS];
-};
 
 /// The sound goes through them in this order.
 using Devices = std::vector<Device>;
@@ -24,7 +16,8 @@ using Devices = std::vector<Device>;
 /// the other.
 class DeviceRack {
  public:
-  explicit DeviceRack(float sampleRate) : sampleRate_(sampleRate) {}
+  DeviceRack(double sampleRate, double framesPerBeat)
+      : sampleRate_(sampleRate), framesPerBeat_(framesPerBeat) {}
 
   /// Adds the devices of one track, group or mix. Rows count from zero.
   void addRow(const Devices& devices);
@@ -38,18 +31,16 @@ class DeviceRack {
   void process(size_t row, float* left, float* right, int frames);
 
  private:
-  struct FreeVoice {
-    void operator()(Voice* voice) const;
-  };
-  struct Slot {
-    Device device;
-    std::unique_ptr<Voice, FreeVoice> voice;
+  struct Known {
+    int type;
+    DeviceSound* sound;
   };
 
-  float sampleRate_;
-  std::vector<std::vector<Slot>> rows_;
+  double sampleRate_;
+  double framesPerBeat_;
+  std::vector<std::vector<std::unique_ptr<DeviceSound>>> rows_;
   /// By the id of the device.
-  std::unordered_map<unsigned, Voice*> voices_;
+  std::unordered_map<unsigned, Known> known_;
 };
 
 }  // namespace composer

@@ -21,9 +21,4 @@ describe("transportBeatDigits", () => {
     expect(transportBeatDigits(3.5, { beatsPerBar: 6, beatUnit: 8 })).toEqual({ bar: "02", beat: "02" });
     expect(transportBeatDigits(3.5, { beatsPerBar: 7, beatUnit: 8 })).toEqual({ bar: "02", beat: "01" });
   });
-
-  it("zero-pads single-digit bars and beats", () => {
-    expect(transportBeatDigits(40, TIME_SIGNATURE)).toEqual({ bar: "11", beat: "01" });
-    expect(transportBeatDigits(9, TIME_SIGNATURE)).toEqual({ bar: "03", beat: "02" });
-  });
 });

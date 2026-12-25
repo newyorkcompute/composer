@@ -35,39 +35,6 @@ describe("inpaint-selection", () => {
     expect(isGeneratedInpaintEligibleClip(imported)).toBe(false);
   });
 
-  it("chooses whole-bar ranges for mid-bar clips", () => {
-    const track = createEmptyAudioTrack("AI");
-    const clip = {
-      id: "clip-ai",
-      trackId: track.id,
-      name: "AI",
-      startBeat: 10,
-      durationBeats: 12,
-      assetPath: "assets/ai.mp3",
-      locked: false,
-      ...DEFAULT_AUDIO_CLIP_FIELDS,
-      sourceOffsetBeats: 4,
-      generationMetadata: {
-        provider: "elevenlabs" as const,
-        modelId: "music_v2" as const,
-        prompt: "Pad",
-        generatedAt: "2026-07-18T22:00:00.000Z",
-        musicLengthMs: 6000,
-        barRange: { startBar: 2, endBar: 5 },
-        outputFormat: "mp3_48000_192" as const,
-      },
-    };
-
-    const resolved = resolveInpaintTargetForClip({
-      clip,
-      tempoBpm: 120,
-      beatsPerBar: 4,
-      selectionBarRange: null,
-    });
-
-    expect(resolved).toEqual({ barRange: { startBar: 3, endBar: 5 } });
-  });
-
   it("limits looped clips to the bars in their first pass", () => {
     const track = createEmptyAudioTrack("AI");
     const clip = {

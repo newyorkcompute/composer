@@ -1,5 +1,4 @@
-import { ImportSizeError } from "@composer/desktop/shared/import-limits";
-import { MusicCancelledError, MusicGenerationError } from "@composer/ai-music/errors";
+import { MusicCancelledError, MusicGenerationError } from "./errors";
 import {
   MAX_DETAILED_STREAM_BASE64_CHUNK_CHARS,
   MAX_DETAILED_STREAM_BASE64_TOTAL_CHARS,
@@ -14,7 +13,7 @@ import {
   MAX_DETAILED_STREAM_SSE_EVENT_ID_LENGTH,
   MAX_DETAILED_STREAM_SSE_EVENT_IDS,
   MAX_DETAILED_STREAM_WORD_TIMESTAMPS,
-} from "@composer/desktop/shared/music-detailed-stream-constants";
+} from "./elevenlabs-stream-limits";
 import {
   MAX_DETAILED_STREAM_WAVEFORM_SAMPLES,
   MAX_SONG_METADATA_DESCRIPTION_LENGTH,
@@ -30,14 +29,11 @@ import {
   mergeStreamWordTimestamps,
   readSnapshotFlag,
   type StreamSongMetadata,
-} from "@composer/desktop/shared/music-detailed-stream-merge";
-import { parseDetailedStreamProviderError } from "@composer/desktop/shared/music-detailed-stream-provider-error";
-import { tryMapElevenLabsCompositionPlanBody } from "@composer/ai-music/elevenlabs-plan";
+} from "./elevenlabs-stream-merge";
+import { parseDetailedStreamProviderError } from "./elevenlabs-stream-error";
+import { tryMapElevenLabsCompositionPlanBody } from "./elevenlabs-plan";
 import type { CompositionPlan } from "@composer/song/composition-plan";
-import { wordTimestampSchema } from "@composer/song/music-generation-provenance";
-import type { z } from "zod";
-
-type WordTimestamp = z.infer<typeof wordTimestampSchema>;
+import { type WordTimestamp, wordTimestampSchema } from "@composer/song/music-generation-provenance";
 
 export type DetailedStreamRecognizedEventType =
   | "composition_plan"
@@ -117,9 +113,6 @@ function toMusicParserError(error: unknown): never {
   }
   if (error instanceof MusicGenerationError) {
     throw error;
-  }
-  if (error instanceof ImportSizeError) {
-    throw new MusicGenerationError(error.message);
   }
   if (error instanceof MusicDetailedStreamParserError) {
     throw new MusicGenerationError(error.message);
@@ -689,7 +682,7 @@ export function createDetailedStreamAccumulator(
         });
         const nextTotal = state.decodedAudioBytes + bytes.byteLength;
         if (nextTotal > maxDecodedAudioBytes) {
-          throw new ImportSizeError(
+          throw new MusicDetailedStreamParserError(
             `Generated music exceeds the ${Math.round(
               maxDecodedAudioBytes / (1024 * 1024),
             )} MB per-file import limit.`,
@@ -908,7 +901,7 @@ export function createDetailedStreamAccumulator(
       );
     }
     if (state.decodedAudioBytes === 0) {
-      throw new ImportSizeError("Import file is empty or invalid.");
+      throw new MusicDetailedStreamParserError("Import file is empty or invalid.");
     }
   };
 
@@ -948,9 +941,12 @@ export async function consumeDetailedMusicStream(
     signal?: AbortSignal;
     externalSignal?: AbortSignal;
     onEvent?: (state: DetailedStreamAccumulatorState) => void;
+    maxDecodedAudioBytes?: number;
   },
 ): Promise<DetailedStreamAccumulator> {
-  const accumulator = createDetailedStreamAccumulatorWithFeed();
+  const accumulator = createDetailedStreamAccumulatorWithFeed({
+    maxDecodedAudioBytes: options?.maxDecodedAudioBytes,
+  });
   const reader = stream.getReader();
   const signal = options?.signal;
   const externalSignal = options?.externalSignal ?? signal;

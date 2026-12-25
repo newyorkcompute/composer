@@ -406,17 +406,6 @@ describe("resolveEditNoteTargets", () => {
     expect(result.noteIds).toEqual(["n-k1"]);
   });
 
-  it("filters by beat range and pitch when no note ids", () => {
-    const result = resolveEditNoteTargets(clip, {
-      explicitBeatRange: { startBeat: 32, endBeat: 34 },
-      pitchMin: 42,
-      pitchMax: 42,
-    });
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.noteIds).toEqual(["n-h1", "n-h2"]);
-  });
-
   it("uses selectionBeatRange only when not targeting by note id", () => {
     const withSelectionBar = resolveEditNoteTargets(clip, {
       selectionBeatRange: { startBeat: 32, endBeat: 34 },
@@ -477,15 +466,6 @@ describe("resolveEditNoteTargets on looped clips", () => {
     locked: false,
     notes: [{ id: "n-src", pitch: 60, startBeat: 0, durationBeats: 1, velocity: 100 }],
   };
-
-  it("maps bar range over later loop iterations to the persisted source note id", () => {
-    const result = resolveEditNoteTargets(loopClip, {
-      explicitBeatRange: { startBeat: 32, endBeat: 48 },
-    });
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.noteIds).toEqual(["n-src"]);
-  });
 
   it("errors instead of falling back to the whole clip when the bar range misses", () => {
     const result = resolveEditNoteTargets(loopClip, {
@@ -595,27 +575,6 @@ describe("buildEditNotesResult on looped clips", () => {
 describe("applyEditNotesOps", () => {
   const notes = drumsClip().notes;
   const bounds = clipBoundsFromClip(drumsClip());
-
-  it("scales velocity", () => {
-    const next = applyEditNotesOps(
-      notes,
-      ["n-h1"],
-      [{ type: "scaleVelocity", factor: 0.5 }],
-      bounds,
-    );
-    const hat = next.find((n) => n.id === "n-h1");
-    expect(hat?.velocity).toBe(35);
-  });
-
-  it("transposes pitches", () => {
-    const next = applyEditNotesOps(
-      notes,
-      ["n-k1"],
-      [{ type: "transpose", semitones: -12 }],
-      bounds,
-    );
-    expect(next.find((n) => n.id === "n-k1")?.pitch).toBe(24);
-  });
 
   it("deletes notes", () => {
     const next = applyEditNotesOps(

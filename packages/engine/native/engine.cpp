@@ -67,7 +67,7 @@ struct Engine::Plan {
       : action(action),
         score(std::move(song)),
         meters(std::move(levels)),
-        devices(static_cast<float>(sampleRate)) {
+        devices(sampleRate, score->framesPerBeat) {
     for (const auto& track : score->tracks) {
       pans.push_back(panGains(track.pan));
       devices.addRow(track.devices);

@@ -7,7 +7,6 @@ import { DEMO_PROJECT } from "@composer/song/demo";
 import { DEFAULT_AUDIO_CLIP_FIELDS, type Project } from "@composer/song/types";
 import {
   buildChatContextRefs,
-  chatContextRefKey,
   formatContextRefLabel,
 } from "@/lib/agent/chat-context-refs";
 import { buildCompactProjectContext } from "@/lib/agent/context";
@@ -26,57 +25,6 @@ function projectWithSelection(
     },
   };
 }
-
-describe("chatContextRefKey", () => {
-  it("formats stable keys per ref kind", () => {
-    expect(chatContextRefKey({ kind: "barRange", startBar: 0, endBar: 8 })).toBe(
-      "barRange:0-8",
-    );
-    expect(
-      chatContextRefKey({
-        kind: "track",
-        trackId: "trk-a",
-        name: "A",
-        trackKind: "midi",
-      }),
-    ).toBe("track:trk-a");
-    expect(
-      chatContextRefKey({
-        kind: "section",
-        sectionId: "sec-1",
-        name: "Intro",
-        startBar: 0,
-        endBar: 8,
-      }),
-    ).toBe("section:sec-1");
-    expect(
-      chatContextRefKey({
-        kind: "audioClip",
-        clipId: "clip-a",
-        trackId: "trk-a",
-        trackName: "A",
-        name: "Stem",
-        clipStartBeat: 0,
-        clipEndBeat: 4,
-        scopeStartBeat: 0,
-        scopeEndBeat: 4,
-      }),
-    ).toBe("audioClip:clip-a");
-    expect(
-      chatContextRefKey({
-        kind: "midiClip",
-        clipId: "clip-m",
-        trackId: "trk-m",
-        trackName: "M",
-        name: "Melody",
-        clipStartBeat: 0,
-        clipEndBeat: 4,
-        scopeStartBeat: 0,
-        scopeEndBeat: 4,
-      }),
-    ).toBe("midiClip:clip-m");
-  });
-});
 
 describe("formatContextRefLabel", () => {
   it("combines track, clip, and bar range for MIDI clips", () => {

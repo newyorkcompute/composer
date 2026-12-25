@@ -1,4 +1,4 @@
-import type { EffectType } from "@composer/effects/effect-voices";
+import type { EngineDeviceType } from "./device-types";
 
 /** One or two channels of equal length. */
 export interface EngineAudio {
@@ -23,12 +23,15 @@ export interface EngineRegion extends EngineEnvelope {
   isReversed: boolean;
 }
 
-/** One of Composer's own effects. */
+/** One of Composer's own devices. */
 export interface EngineDevice {
   /** Stays the same from one score to the next, so that its sound carries over. */
   id: number;
-  type: EffectType;
-  /** In the order of its knobs. */
+  type: EngineDeviceType;
+  /**
+   * In the order of its knobs. A filter has the frequency and the resonance, as the Q in dB, of
+   * its low cut and then of its high cut.
+   */
   settings: readonly number[];
 }
 

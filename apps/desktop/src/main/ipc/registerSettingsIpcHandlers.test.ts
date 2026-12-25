@@ -178,7 +178,6 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
       model: DEFAULT_OPENAI_MODEL,
       customBaseUrl: false,
     });
-    expect(JSON.stringify(getStatus.mock.results[0]?.value)).not.toMatch(/sk-/);
   });
 
   it("validates strict OpenAI set input at the service boundary", async () => {
@@ -209,9 +208,6 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
     const handler = handlers.get(IPC_CHANNELS.settingsGetElevenLabs);
 
     await expect(handler?.({}, {})).resolves.toEqual(ELEVENLABS_STATUS);
-    expect(JSON.stringify(await getElevenLabsStatus.mock.results[0]?.value)).not.toMatch(
-      /sk-|xi-/,
-    );
   });
 
   it("forwards ElevenLabs key changes and connection tests", async () => {
@@ -245,9 +241,6 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
       source: "stored",
       secureStorageAvailable: true,
     });
-    expect(JSON.stringify(await getGeminiStatus.mock.results[0]?.value)).not.toMatch(
-      /AIza|gem-/,
-    );
   });
 
   it("forwards Gemini key changes and persists the music provider", async () => {

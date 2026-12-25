@@ -6,7 +6,6 @@ import {
   buildBaselinePreviewMap,
   clearGeometricClipPreview,
   clipPreviewWidthStyle,
-  isGeometricDragMode,
   paintGeometricClipPreview,
   previewClipIdKey,
   type MovePreviewEntry,
@@ -51,6 +50,9 @@ function createMockElement(): HTMLElement {
       set width(value: string) {
         style.set("width", value);
       },
+      getPropertyValue(prop: string) {
+        return style.get(prop) ?? "";
+      },
       setProperty(prop: string, value: string) {
         style.set(prop, value);
       },
@@ -71,21 +73,6 @@ function createMockElement(): HTMLElement {
     },
   } as unknown as HTMLElement;
 }
-
-describe("isGeometricDragMode", () => {
-  it("returns true for move and MIDI edge resize modes", () => {
-    expect(isGeometricDragMode("move")).toBe(true);
-    expect(isGeometricDragMode("loop-end")).toBe(true);
-    expect(isGeometricDragMode("content-end")).toBe(true);
-  });
-
-  it("returns false for trim and fade modes", () => {
-    expect(isGeometricDragMode("trim-start")).toBe(false);
-    expect(isGeometricDragMode("trim-end")).toBe(false);
-    expect(isGeometricDragMode("fade-in")).toBe(false);
-    expect(isGeometricDragMode("fade-out")).toBe(false);
-  });
-});
 
 describe("previewClipIdKey", () => {
   it("sorts clip ids for a stable fingerprint", () => {
@@ -119,17 +106,29 @@ describe("clipPreviewWidthStyle", () => {
 });
 
 describe("paintGeometricClipPreview", () => {
-  it("does not throw on a mock element for move and resize modes", () => {
-    const element = createMockElement();
-    const baseline = { startBeat: 8, durationBeats: 4 };
-    const preview = { startBeat: 12, durationBeats: 6 };
+  const baseline = { startBeat: 8, durationBeats: 4 };
+  const preview = { startBeat: 12, durationBeats: 6 };
 
-    expect(() =>
-      paintGeometricClipPreview(element, preview, baseline, 24, "move"),
-    ).not.toThrow();
-    expect(() =>
-      paintGeometricClipPreview(element, preview, baseline, 24, "loop-end"),
-    ).not.toThrow();
+  it("shifts a moved clip and leaves its width alone", () => {
+    const element = createMockElement();
+
+    paintGeometricClipPreview(element, preview, baseline, 24, "move");
+
+    expect(element.style.transform).toBe(
+      "translate3d(calc(96px * var(--editor-horizontal-zoom-preview-scale, 1)), 0, 0)",
+    );
+    expect(element.style.getPropertyValue("--clip-width")).toBe("");
+    expect(element.classList.contains("is-dragging")).toBe(true);
+  });
+
+  it.each(["loop-end", "content-end"] as const)("resizes a clip in place for %s", (mode) => {
+    const element = createMockElement();
+
+    paintGeometricClipPreview(element, preview, baseline, 24, mode);
+
+    expect(element.style.transform).toBe("");
+    expect(element.style.getPropertyValue("--clip-width")).toBe(clipPreviewWidthStyle(6, 24));
+    expect(element.classList.contains("is-dragging")).toBe(true);
   });
 });
 

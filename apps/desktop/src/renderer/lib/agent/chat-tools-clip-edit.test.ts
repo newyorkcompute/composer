@@ -1,14 +1,12 @@
 import { barBeats } from "@composer/song/time-signature";
 import { describe, expect, it, vi } from "vitest";
 
-import { DEMO_PROJECT, type MidiClip } from "@composer/song";
+import { DEMO_PROJECT } from "@composer/song";
+import type { MidiClip } from "@composer/song/types";
 import { createInitialStore } from "@composer/song/store";
 import {
-  buildClipDeletePatches,
-  buildMoveClipsPatches,
   buildMoveClipsToTrackPatches,
   buildRepeatClipPatches,
-  buildRenameClipPatches,
   buildSplitClipsPatches,
   buildTrimClipPatches,
   destinationTracksFromProject,
@@ -28,14 +26,6 @@ describe("chat-tools-clip-edit", () => {
       },
     };
   }
-
-  it("resolveClipGroupItems uses selection when clipIds omitted", () => {
-    const store = createInitialStore(projectWithChordsSelected());
-    const items = resolveClipGroupItems(store.committed, store);
-    expect(items).toHaveLength(1);
-    expect(items[0]?.clip.id).toBe(chordsClipId);
-    expect(items[0]?.kind).toBe("midi");
-  });
 
   it("buildRepeatClipPatches adds count-1 duplicate patches", () => {
     const store = createInitialStore(projectWithChordsSelected());
@@ -60,42 +50,6 @@ describe("chat-tools-clip-edit", () => {
     expect(first && "clip" in first && first.clip.startBeat).toBe(128);
     const second = result.patches[1];
     expect(second && "clip" in second && second.clip.startBeat).toBe(160);
-  });
-
-  it("buildMoveClipsPatches shifts startBeat on replace patches", () => {
-    const store = createInitialStore(projectWithChordsSelected());
-    const items = resolveClipGroupItems(store.committed, store);
-    const patches = buildMoveClipsPatches(items, -8, store.committed);
-    expect(patches).not.toBeNull();
-    const replace = patches?.[0];
-    expect(replace?.type).toBe("replaceMidiClip");
-    if (replace?.type === "replaceMidiClip") {
-      expect(replace.clip.startBeat).toBe(88);
-    }
-  });
-
-  it("buildClipDeletePatches produces remove patches", () => {
-    const store = createInitialStore(projectWithChordsSelected());
-    const items = resolveClipGroupItems(store.committed, store);
-    const { patches } = buildClipDeletePatches(items);
-    expect(patches).toEqual([
-      {
-        type: "removeMidiClip",
-        trackId: "trk-chords",
-        clipId: chordsClipId,
-      },
-    ]);
-  });
-
-  it("buildRenameClipPatches updates clip name", () => {
-    const store = createInitialStore(projectWithChordsSelected());
-    const items = resolveClipGroupItems(store.committed, store);
-    const patches = buildRenameClipPatches(items[0]!, "New Name");
-    expect(patches[0]?.type).toBe("replaceMidiClip");
-    if (patches[0]?.type === "replaceMidiClip") {
-      expect(patches[0].clip.name).toBe("New Name");
-      expect((patches[0].clip as MidiClip).startBeat).toBe(96);
-    }
   });
 
   it("buildSplitClipsPatches produces replace and add patches", () => {

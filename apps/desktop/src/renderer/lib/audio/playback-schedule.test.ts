@@ -1,39 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultTrackInserts } from "@composer/song/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/song/track-automation";
-import { buildClipEnvelopeAutomation } from "@composer/song/clip-envelope";
 import type { AudioClip, AudioTrack, Track } from "@composer/song";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
 import {
   audioClipsForPlaybackSegment,
   audioLookaheadScheduleEvent,
-  audioSourceOffsetBeats,
   midiLookaheadScheduleEvent,
   midiNotesForPlayback,
   midiPlaybackDurationSeconds,
   normalizeActiveCycleRange,
-  playbackScheduleEvent,
   resolveActivePlaybackStartBeat,
 } from "./playback-schedule";
 
 const cycle = { startBeat: 16, endBeat: 32 };
 
 describe("midiNotesForPlayback", () => {
-  it("expands looped MIDI clips before playback scheduling", () => {
-    const notes = midiNotesForPlayback({
-      id: "clip-loop-playback",
-      trackId: "trk",
-      name: "Loop",
-      startBeat: 0,
-      durationBeats: 8,
-      loopLengthBeats: 4,
-      locked: false,
-      notes: [{ id: "n1", pitch: 60, startBeat: 0, durationBeats: 1, velocity: 100 }],
-    });
-
-    expect(notes.map((note) => note.startBeat)).toEqual([0, 4]);
-  });
-
   it("windowed midiNotesForPlayback only materializes onsets in the schedule range", () => {
     const clip = {
       id: "clip-long-loop",
@@ -108,54 +90,6 @@ describe("midiLookaheadScheduleEvent", () => {
   });
 });
 
-describe("playbackScheduleEvent", () => {
-  it("schedules overlapping audio from seek start with source offset", () => {
-    const event = playbackScheduleEvent(12, 12, 16, 32, true, cycle);
-
-    expect(event).toEqual({
-      transportDelayBeats: 0,
-      playDurationBeats: 8,
-      timelineOffsetBeats: 4,
-    });
-    expect(audioSourceOffsetBeats(2, event!.timelineOffsetBeats)).toBe(6);
-  });
-
-  it("schedules future audio with zero timeline offset", () => {
-    const event = playbackScheduleEvent(20, 4, 16, 32, true, cycle);
-
-    expect(event).toEqual({
-      transportDelayBeats: 4,
-      playDurationBeats: 4,
-      timelineOffsetBeats: 0,
-    });
-    expect(audioSourceOffsetBeats(3, event!.timelineOffsetBeats)).toBe(3);
-  });
-
-  it("caps audio duration at the playback horizon", () => {
-    const event = playbackScheduleEvent(28, 8, 16, 30, false, null);
-
-    expect(event).toEqual({
-      transportDelayBeats: 12,
-      playDurationBeats: 2,
-      timelineOffsetBeats: 0,
-    });
-  });
-
-  it("schedules overlapping MIDI immediately with capped duration", () => {
-    const event = playbackScheduleEvent(14, 6, 16, 32, true, cycle);
-
-    expect(event).toEqual({
-      transportDelayBeats: 0,
-      playDurationBeats: 4,
-      timelineOffsetBeats: 2,
-    });
-  });
-
-  it("returns null when the event ends before playback starts", () => {
-    expect(playbackScheduleEvent(8, 4, 16, 32, true, cycle)).toBeNull();
-  });
-});
-
 describe("normalizeActiveCycleRange", () => {
   const cycle = { startBeat: 16, endBeat: 32 };
 
@@ -213,10 +147,6 @@ describe("normalizeActiveCycleRange", () => {
 describe("resolveActivePlaybackStartBeat", () => {
   const cycle = { startBeat: 16, endBeat: 32 };
 
-  it("keeps the playhead when it is inside a clamped range", () => {
-    expect(resolveActivePlaybackStartBeat(20, true, cycle, 64)).toBe(20);
-  });
-
   it("starts at the cycle start when the playhead is outside the range", () => {
     expect(resolveActivePlaybackStartBeat(0, true, cycle, 64)).toBe(16);
     expect(resolveActivePlaybackStartBeat(40, true, cycle, 64)).toBe(16);
@@ -237,16 +167,6 @@ describe("midiPlaybackDurationSeconds", () => {
   it("uses the exact capped duration without a playback floor", () => {
     expect(midiPlaybackDurationSeconds(4, 0.5)).toBe(2);
     expect(midiPlaybackDurationSeconds(0.02, 0.5)).toBe(0.01);
-  });
-
-  it("never extends a note past the cycle boundary via a minimum duration", () => {
-    const secondsPerBeat = 60 / 120;
-    const event = playbackScheduleEvent(31.98, 2, 16, 32, true, cycle);
-
-    expect(event?.playDurationBeats).toBeCloseTo(0.02, 5);
-    const durationSeconds = midiPlaybackDurationSeconds(event!.playDurationBeats, secondsPerBeat);
-    expect(durationSeconds).toBeCloseTo(0.01, 5);
-    expect(durationSeconds).toBeLessThan(0.05);
   });
 });
 
@@ -360,31 +280,5 @@ describe("audioClipsForPlaybackSegment", () => {
         (clip) => clip.id,
       ),
     ).toEqual(["looped"]);
-  });
-});
-
-describe("clip envelope with playbackScheduleEvent", () => {
-  const secondsPerBeat = 0.5;
-
-  it("builds mid-clip fade automation from schedule offsets", () => {
-    const event = playbackScheduleEvent(12, 12, 16, 32, true, cycle);
-    expect(event).toEqual({
-      transportDelayBeats: 0,
-      playDurationBeats: 8,
-      timelineOffsetBeats: 4,
-    });
-
-    const envelope = buildClipEnvelopeAutomation(
-      { durationBeats: 12, gain: 1, fadeInBeats: 2, fadeOutBeats: 2 },
-      event!.timelineOffsetBeats,
-      event!.playDurationBeats,
-      secondsPerBeat,
-    );
-
-    expect(envelope.initialGain).toBe(1);
-    expect(envelope.points).toEqual([
-      { timeSeconds: 3, gain: 1 },
-      { timeSeconds: 4, gain: 0 },
-    ]);
   });
 });

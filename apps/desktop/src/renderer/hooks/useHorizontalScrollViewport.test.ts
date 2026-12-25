@@ -13,15 +13,6 @@ function flushRaf(): Promise<void> {
 }
 
 describe("useHorizontalScrollViewport", () => {
-  it("keeps zero metrics before a scroll element is available", () => {
-    const scrollRef = { current: null as HTMLDivElement | null };
-
-    const { result } = renderHook(() => useHorizontalScrollViewport({ scrollRef }));
-
-    expect(result.current.scrollLeft).toBe(0);
-    expect(result.current.viewportWidth).toBe(0);
-  });
-
   it("reads scrollLeft and viewport width from scrollRef", async () => {
     const scrollEl = document.createElement("div");
     Object.defineProperty(scrollEl, "clientWidth", {

@@ -264,17 +264,8 @@ describe("CompositionPlanEditor", () => {
     expect(chunkMountId(firstChunkId)).toBe(mountBefore);
   });
 
-  it("resets local drafts when the session host remounts with new chunk ids", async () => {
-    const user = userEvent.setup({ delay: null });
-    const planA = createGenerationCompositionPlan([
-      {
-        text: "[Intro]",
-        durationMs: 5000,
-        positiveStyles: ["ambient"],
-        negativeStyles: [],
-      },
-    ]);
-    const planB = createGenerationCompositionPlan([
+  it("shows the plan it was opened with", () => {
+    const plan = createGenerationCompositionPlan([
       {
         text: "[Verse]",
         durationMs: 8000,
@@ -288,37 +279,12 @@ describe("CompositionPlanEditor", () => {
       getProjectGeneration: () => 0,
     };
 
-    const { unmount } = render(
+    render(
       <CompositionPlanEditorSessionHost
-        key="session-a"
         source={{
           sourceKey: "chat:a",
           sourceKind: "chat-draft",
-          plan: planA,
-        }}
-        project={DEMO_PROJECT}
-        projectGeneration={0}
-        toolDeps={toolDeps}
-        onClose={vi.fn()}
-      />,
-    );
-
-    const styleInput = screen.getByLabelText(/^Positive styles$/i);
-    await user.click(styleInput);
-    await user.clear(styleInput);
-    await user.type(styleInput, "partial draft");
-    expect(styleInput).toHaveValue("partial draft");
-
-    unmount();
-    resetCompositionPlanEditorIdsForTest();
-
-    render(
-      <CompositionPlanEditorSessionHost
-        key="session-b"
-        source={{
-          sourceKey: "chat:b",
-          sourceKind: "chat-draft",
-          plan: planB,
+          plan,
         }}
         project={DEMO_PROJECT}
         projectGeneration={0}

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  MAX_CANVAS_DIMENSION,
   MAX_TIMELINE_WAVEFORM_DPR,
   computeCanvasLayout,
   intersectWithViewport,
@@ -73,16 +72,6 @@ describe("mapVisibleRegionToSource", () => {
     expect(mapped.audibleWidth).toBe(50);
   });
 
-  it("limits a right-side partial audible intersection before the silent tail", () => {
-    const mapped = mapVisibleRegionToSource(75, 50, 100, 0, 10);
-
-    expect(mapped.sourceStartSeconds).toBeCloseTo(7.5);
-    expect(mapped.sourceEndSeconds).toBeCloseTo(10);
-    expect(mapped.pixelsWide).toBe(25);
-    expect(mapped.audibleLeft).toBe(0);
-    expect(mapped.audibleWidth).toBe(25);
-  });
-
   it("returns an empty drawable range for a fully silent tail", () => {
     const mapped = mapVisibleRegionToSource(125, 50, 100, 0, 10);
 
@@ -123,10 +112,6 @@ describe("computeCanvasLayout", () => {
     const layout = computeCanvasLayout(0, 0, 40, 2);
     expect(layout.canvasWidth).toBe(0);
     expect(layout.canvasHeight).toBe(0);
-  });
-
-  it("exports a conservative default max dimension", () => {
-    expect(MAX_CANVAS_DIMENSION).toBeGreaterThan(0);
   });
 
   it("caps effective DPR for timeline waveforms", () => {

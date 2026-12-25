@@ -12,10 +12,6 @@ describe("record lock", () => {
     setRecordStopHandler(null);
   });
 
-  it("starts inactive", () => {
-    expect(isRecordActive()).toBe(false);
-  });
-
   it("tracks active recording sessions", () => {
     setRecordActive(true);
     expect(isRecordActive()).toBe(true);

@@ -50,43 +50,6 @@ describe("ChatContextChips", () => {
     expect(screen.getByText("Drums · Drop Drums · Bars 9–16")).toBeInTheDocument();
   });
 
-  it("shows section names on bar range chips", () => {
-    renderChips([
-      {
-        kind: "barRange",
-        startBar: 8,
-        endBar: 24,
-        startBeat: 32,
-        endBeat: 96,
-        sectionNames: ["Drop"],
-      },
-    ]);
-
-    expect(screen.getByText("Bars 9–24 · Drop")).toBeInTheDocument();
-  });
-
-  it("shows no overlap label when clip and bar range do not intersect", () => {
-    renderChips([
-      {
-        kind: "midiClip",
-        clipId: "clip-lead-hook",
-        trackId: "trk-lead",
-        trackName: "Lead",
-        name: "Hook",
-        clipStartBeat: 128,
-        clipEndBeat: 144,
-        scopeStartBeat: 32,
-        scopeEndBeat: 32,
-        scopeBarRange: { startBar: 8, endBar: 16 },
-        scopeHasOverlap: false,
-        noteCountInScope: 0,
-        selectedNoteCount: 0,
-      },
-    ]);
-
-    expect(screen.getByText("Lead · Hook · no overlap")).toBeInTheDocument();
-  });
-
   it("uses dismiss aria labels derived from chip text", async () => {
     const user = userEvent.setup();
     const onDismiss = vi.fn();
@@ -121,16 +84,5 @@ describe("ChatContextChips", () => {
     });
     await user.click(dismiss);
     expect(onDismiss).toHaveBeenCalledOnce();
-  });
-
-  it("renders all refs when at the max cap", () => {
-    const refs: AgentContextRef[] = Array.from({ length: 64 }, (_, index) => ({
-      kind: "track" as const,
-      trackId: `trk-${index}`,
-      name: `Track ${index}`,
-      trackKind: "midi" as const,
-    }));
-    renderChips(refs);
-    expect(screen.getAllByRole("button", { name: /Remove .+ from context/ })).toHaveLength(64);
   });
 });

@@ -1,16 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   applyAudioGenerationBarCount,
-  AUDIO_GENERATION_BAR_PRESETS,
   resizeAudioGenerationRangeEnd,
   resizeAudioGenerationRangeStart,
 } from "./audio-generation-range";
-
-describe("AUDIO_GENERATION_BAR_PRESETS", () => {
-  it("exposes the supported bar-count presets", () => {
-    expect(AUDIO_GENERATION_BAR_PRESETS).toEqual([2, 4, 8, 16]);
-  });
-});
 
 describe("applyAudioGenerationBarCount", () => {
   it("preserves startBar and applies the requested bar count", () => {
@@ -47,14 +40,6 @@ describe("applyAudioGenerationBarCount", () => {
     expect(
       applyAudioGenerationBarCount({ startBar: 0, endBar: 4 }, Number.POSITIVE_INFINITY, 16),
     ).toEqual({ startBar: 0, endBar: 1 });
-  });
-
-  it("supports every preset length without exceeding the project", () => {
-    for (const barCount of AUDIO_GENERATION_BAR_PRESETS) {
-      expect(
-        applyAudioGenerationBarCount({ startBar: 0, endBar: 4 }, barCount, 16),
-      ).toEqual({ startBar: 0, endBar: barCount });
-    }
   });
 });
 

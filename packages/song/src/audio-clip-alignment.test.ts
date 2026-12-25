@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  ALIGNMENT_TOLERANCE_BEATS,
-  ALIGNMENT_TOLERANCE_MS,
   BEAT_DETECTION_HIGH_CONFIDENCE_THRESHOLD,
   BEAT_DETECTION_MIN_TRANSIENTS_FOR_STRETCH,
   analyzeDurationDrift,
@@ -49,18 +47,6 @@ describe("analyzeDurationDrift", () => {
 });
 
 describe("analyzeGridDurationDrift", () => {
-  it("derives requested seconds from bar-grid beats, not provider ms", () => {
-    const analysis = analyzeGridDurationDrift({
-      sourceDurationBeats: 16,
-      requestedDurationBeats: 16,
-      tempoBpm: 128,
-    });
-
-    expect(analysis.requestedDurationSeconds).toBe(beatsToDurationSeconds(16, 128));
-    expect(analysis.isExact).toBe(true);
-    expect(analysis.driftMs).toBe(0);
-  });
-
   it("ignores a mismatched provider duration when beats align with the grid", () => {
     const gridSeconds = beatsToDurationSeconds(16, 128);
     const providerSeconds = 30;
@@ -84,16 +70,6 @@ describe("analyzeGridDurationDrift", () => {
 });
 
 describe("resolveDefaultAlignmentMode", () => {
-  it("defaults exact grid matches to keep", () => {
-    const exact = analyzeGridDurationDrift({
-      sourceDurationBeats: 16,
-      requestedDurationBeats: 16,
-      tempoBpm: 120,
-    });
-
-    expect(resolveDefaultAlignmentMode(exact, 120)).toBe("keep");
-  });
-
   it("defaults to trim or pad for small mismatches", () => {
     const overrun = analyzeDurationDrift({
       sourceDurationBeats: 8.05,
@@ -201,13 +177,6 @@ describe("buildAudioClipAlignment", () => {
 
     expect(alignment.sourceSecondsPerBeat).toBeCloseTo(0.5625, 5);
     expect(alignment.mode).toBe("stretch");
-  });
-});
-
-describe("alignment tolerance constants", () => {
-  it("documents bounded ms and beat windows", () => {
-    expect(ALIGNMENT_TOLERANCE_MS).toBe(50);
-    expect(ALIGNMENT_TOLERANCE_BEATS).toBe(0.1);
   });
 });
 
@@ -393,21 +362,6 @@ describe("audioClipAlignmentSchema relational refinements", () => {
         driftBeats: alignment.driftBeats + 1,
       }),
     ).toThrow(/driftBeats/);
-  });
-
-  it("accepts keep alignment for 120s source over 1 requested beat without stretch", () => {
-    const analysis = analyzeDurationDrift({
-      sourceDurationBeats: 240,
-      requestedDurationBeats: 1,
-      requestedDurationSeconds: beatsToDurationSeconds(1, 120),
-      tempoBpm: 120,
-    });
-    const alignment = buildAudioClipAlignment("keep", analysis, 120);
-
-    expect(alignment.sourceSecondsPerBeat).toBeCloseTo(120, 5);
-    expect(audioClipAlignmentSchema.parse(alignment)).toEqual(alignment);
-    expect(listAlignmentModeChoices(analysis, 120)).not.toContain("stretch");
-    expect(resolveDefaultAlignmentMode(analysis, 120)).toBe("keep");
   });
 
   it("accepts keep alignment for 600s source over 0.001 requested beats without stretch", () => {

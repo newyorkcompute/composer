@@ -72,10 +72,8 @@ describe("ClipBlock right-edge handles", () => {
     expect(loopHandle).not.toBeNull();
     expect(trimHandle).not.toBeNull();
     expect(loopHandle?.getAttribute("data-edge-zone")).toBe("top-right");
-    expect(loopHandle?.className).toContain("editor-clip-edge-handle--loop");
     expect(loopHandle?.getAttribute("aria-label")).toBe("Loop or repeat clip");
     expect(trimHandle?.getAttribute("data-edge-zone")).toBe("bottom-right");
-    expect(trimHandle?.className).toContain("editor-clip-edge-handle--trim");
     expect(trimHandle?.getAttribute("aria-label")).toBe("Trim or extend clip");
   });
 

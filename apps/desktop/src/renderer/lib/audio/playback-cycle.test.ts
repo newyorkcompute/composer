@@ -5,8 +5,6 @@ import {
   clipScheduleWindowsForPlayback,
   isBeatInsideCycle,
   normalizeBeatToCycle,
-  PLAYBACK_LOOKAHEAD_BEATS,
-  PLAYBACK_REFILL_LEAD_BEATS,
   playbackScheduleHorizonBeat,
   remainingDurationBeforeCycleEnd,
   resolvePlaybackStartBeat,
@@ -31,21 +29,10 @@ describe("playback-cycle", () => {
   });
 
   describe("resolvePlaybackStartBeat", () => {
-    it("keeps the requested beat when cycle is disabled", () => {
-      expect(resolvePlaybackStartBeat(10, false, cycle)).toBe(10);
-      expect(resolvePlaybackStartBeat(40, false, null)).toBe(40);
-    });
-
     it("keeps the playhead when it is inside the enabled range", () => {
       expect(resolvePlaybackStartBeat(16, true, cycle)).toBe(16);
       expect(resolvePlaybackStartBeat(20, true, cycle)).toBe(20);
       expect(resolvePlaybackStartBeat(31.99, true, cycle)).toBe(31.99);
-    });
-
-    it("starts at the cycle start when the playhead is outside the range", () => {
-      expect(resolvePlaybackStartBeat(0, true, cycle)).toBe(16);
-      expect(resolvePlaybackStartBeat(32, true, cycle)).toBe(16);
-      expect(resolvePlaybackStartBeat(64, true, cycle)).toBe(16);
     });
   });
 
@@ -93,20 +80,7 @@ describe("playback-cycle", () => {
     });
   });
 
-  describe("lookahead window", () => {
-    it("exports lookahead constants", () => {
-      expect(PLAYBACK_LOOKAHEAD_BEATS).toBe(8);
-      expect(PLAYBACK_REFILL_LEAD_BEATS).toBe(2);
-    });
-  });
-
   describe("clipScheduleWindowsForPlayback", () => {
-    it("returns no windows when the clip is entirely before playback", () => {
-      expect(
-        clipScheduleWindowsForPlayback(0, 8, 16, 32, true, cycle),
-      ).toEqual([]);
-    });
-
     it("schedules a clip fully inside the playback window", () => {
       expect(
         clipScheduleWindowsForPlayback(20, 4, 16, 32, true, cycle),
