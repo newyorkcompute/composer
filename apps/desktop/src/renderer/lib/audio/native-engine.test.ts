@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /** Commands stay readable here: each message is the call that made it. */
 type Sent = { type: string; [key: string]: unknown };
 const loadClipAudio = vi.hoisted(() => vi.fn());
+const loadPiano = vi.hoisted(() => vi.fn());
 
 vi.mock("@composer/engine", () => ({
   EngineCommands: class {
@@ -16,7 +17,10 @@ vi.mock("@composer/engine", () => ({
       path,
       state: state && new TextDecoder().decode(state),
     });
-    removePlugin = (id: number) => ({ type: "removePlugin", id });
+    addSynth = (id: number, patch: unknown) => ({ type: "addSynth", id, patch });
+    addSampler = (id: number) => ({ type: "addSampler", id });
+    addSample = (id: number, sample: object) => ({ type: "addSample", id, ...sample });
+    removeInstrument = (id: number) => ({ type: "removeInstrument", id });
     openPlugin = (id: number, title: string) => ({ type: "openPlugin", id, title });
     setScore = (score: unknown) => ({ type: "setScore", score });
     play = (play: object) => ({ type: "play", ...play });
@@ -30,10 +34,20 @@ vi.mock("./playback-resources", async (importOriginal) => ({
   loadClipAudio,
 }));
 
+vi.mock("./piano-samples", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  loadPiano,
+  pianoLayers: () =>
+    Array.from({ length: 4 }, () => ({ getChannelData: () => new Float32Array(140 * 48_000) })),
+}));
+
 import { NativeEngine } from "./native-engine";
+import type { MidiClip } from "@composer/song";
+import type { InstrumentId } from "@composer/song/instruments";
 import { createTrackInsert } from "@composer/song/track-inserts";
 import { audioClip, audioSong, pluginSong } from "./native-test-song";
 import { plugins } from "./plugins";
+import { SYNTH_PATCHES } from "./synth-patches";
 
 const audio = { numberOfChannels: 1, getChannelData: () => new Float32Array(1) };
 
@@ -240,13 +254,13 @@ describe("NativeEngine", () => {
   describe("with a plugin", () => {
     const withState = (state?: string) => pluginSong({ name: "Serum", state: state && btoa(state) });
     const pluginMessages = () =>
-      sent.filter(({ type }) => type.endsWith("Plugin")).map(({ type, id }) => [type, id]);
+      sent.filter(({ type }) => /Plugin$|Instrument$/.test(type)).map(({ type, id }) => [type, id]);
 
     it("loads it with its settings before the notes that need it", async () => {
       await start(withState("warm"));
       expect(last("addPlugin")).toMatchObject({ path: "/Serum.vst3", state: "warm" });
       expect(sent.indexOf(last("addPlugin")!)).toBeLessThan(sent.indexOf(last("setScore")!));
-      expect(lastScore().tracks[1]!.pluginId).toBe(last("addPlugin")!.id);
+      expect(lastScore().tracks[1]!.instrumentId).toBe(last("addPlugin")!.id);
       expect(lastScore().notes).toHaveLength(1);
     });
 
@@ -264,14 +278,14 @@ describe("NativeEngine", () => {
       engine.loadProject(withState("b"));
       await Promise.resolve();
       expect(last("addPlugin")).toMatchObject({ id: 2, state: "b" });
-      expect(sent.slice(-2)).toMatchObject([{ type: "setScore" }, { type: "removePlugin", id: 1 }]);
+      expect(sent.slice(-2)).toMatchObject([{ type: "setScore" }, { type: "removeInstrument", id: 1 }]);
     });
 
     it("removes it with its track", async () => {
       await start(withState());
       engine.loadProject(audioSong());
       await Promise.resolve();
-      expect(pluginMessages()).toEqual([["addPlugin", 1], ["removePlugin", 1]]);
+      expect(pluginMessages()).toEqual([["addPlugin", 1], ["removeInstrument", 1]]);
     });
 
     it("opens its window without playing, also for a track that gets it a moment later", async () => {
@@ -279,9 +293,74 @@ describe("NativeEngine", () => {
       await vi.waitFor(() => expect(last("addAudio")).toBeDefined());
       expect(last("openPlugin")).toBeUndefined();
       engine.loadPlugins(withState());
-      await vi.waitFor(() => expect(last("openPlugin")).toMatchObject({ id: 1, title: "Lead" }));
-      await vi.waitFor(() => expect(lastScore().tracks[1]!.pluginId).toBe(1));
+      await vi.waitFor(() => expect(last("openPlugin")).toMatchObject({ id: 2, title: "Lead" }));
+      await vi.waitFor(() => expect(lastScore().tracks[1]!.instrumentId).toBe(2));
       expect(last("play")).toBeUndefined();
+    });
+  });
+
+  describe("with a built-in instrument", () => {
+    const withInstrument = (instrumentId: InstrumentId, ...velocities: number[]) => {
+      const song = pluginSong(undefined, { plugin: undefined, instrumentId });
+      const [clip] = song.tracks[1]!.clips;
+      const notes = velocities.map((velocity, index) => ({
+        id: `note-${index}`,
+        pitch: 36,
+        startBeat: index,
+        durationBeats: 1,
+        velocity,
+      }));
+      return pluginSong(undefined, {
+        plugin: undefined,
+        instrumentId,
+        clips: [{ ...clip!, notes } as MidiClip],
+      });
+    };
+    const samples = () => sent.filter(({ type }) => type === "addSample");
+
+    it("sends a synth once, and another when the track gets one", async () => {
+      await start(withInstrument("saw-lead", 100));
+      expect(last("addSynth")).toEqual({ type: "addSynth", id: 1, patch: SYNTH_PATCHES["saw-lead"] });
+      expect(lastScore().tracks[1]!.instrumentId).toBe(1);
+      engine.loadProject(withInstrument("saw-lead", 100, 50));
+      engine.loadProject(withInstrument("sub-bass", 100, 50));
+      await vi.waitFor(() => expect(lastScore().tracks[1]!.instrumentId).toBe(2));
+      expect(sent.filter(({ type }) => type === "addSynth")).toHaveLength(2);
+      expect(last("removeInstrument")).toMatchObject({ id: 1 });
+    });
+
+    it("sends each drum that the song hits before it starts", async () => {
+      await start(withInstrument("drum-kit", 100, 50));
+      expect(samples()).toHaveLength(1);
+      expect(samples()[0]).toMatchObject({ id: 1, pitch: 36, playbackRate: 44_100 / 48_000 });
+      expect(sent.indexOf(samples()[0]!)).toBeLessThan(sent.indexOf(last("play")!));
+    });
+
+    it("sends the keys of the piano for each touch, also ones that an edit adds", async () => {
+      await start(withInstrument("piano", 60));
+      expect(samples()).toHaveLength(1);
+      const [soft] = samples();
+      engine.loadProject(withInstrument("piano", 60, 70, 100));
+      await vi.waitFor(() => expect(samples()).toHaveLength(2));
+      const [, loud] = samples();
+      expect(loud).toMatchObject({ id: 1, pitch: 36, minVelocity: soft!.maxVelocity });
+      expect(loud!.audioId).not.toBe(soft!.audioId);
+    });
+
+    it("plays on without a piano that can't be loaded, and tries again the next time", async () => {
+      loadPiano.mockRejectedValueOnce(new Error("gone"));
+      await start(withInstrument("piano", 60));
+      expect(samples()).toEqual([]);
+      engine.stop();
+      sent = [];
+      await start(withInstrument("piano", 60));
+      expect(samples()).toHaveLength(1);
+    });
+
+    it("lets it stand in for a plugin that isn't there", async () => {
+      await start(pluginSong({ name: "Massive" }));
+      expect(last("addPlugin")).toBeUndefined();
+      expect(last("addSynth")).toMatchObject({ id: lastScore().tracks[1]!.instrumentId });
     });
   });
 });

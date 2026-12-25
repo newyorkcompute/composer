@@ -9,7 +9,6 @@ import type {
 } from "./audio-engine-types";
 import type { MeterWaveformValue, TrackMeterDisplay } from "@composer/ui/meter-levels";
 import type { NativeEngine, NativeEngineListeners } from "./native-engine";
-import { canPlayNatively } from "./native-score";
 import type { CycleBeatRange } from "./playback-cycle";
 import { plugins, pluginStandIns } from "./plugins";
 import type { ClipAudioFields } from "./playback-resources";
@@ -18,13 +17,10 @@ import type { Spectrum } from "./spectrum-path";
 
 type PluginChangeListener = (trackId: string, plugin: TrackPlugin) => void;
 
-const canPlay = (project: Project) =>
-  canPlayNatively(project, (name) => plugins.find(name) !== undefined);
-
 /**
- * Plays each song through the native engine if that is on and can play all of it, and through
- * the browser's engine otherwise. The browser's engine always follows the song, because it also
- * plays notes by hand, exports, and takes over when an edit needs something only it can do.
+ * Plays songs through the native engine if that is on, and through the browser's engine otherwise.
+ * The browser's engine always follows the song, because it also plays notes by hand, exports, and
+ * takes over when the native one fails.
  */
 export class SwitchingEngine implements AudioEngine {
   private isNativeEnabled = false;
@@ -33,7 +29,7 @@ export class SwitchingEngine implements AudioEngine {
   private readonly native: NativeEngine;
   private projectId: string | null = null;
   private project: Project | null = null;
-  /** Settles once the browser's engine plays what the native one could not. */
+  /** Settles once the browser's engine plays on for a native one that failed. */
   private handover: Promise<void> | null = null;
   private pluginListeners = new Set<PluginChangeListener>();
 
@@ -98,12 +94,8 @@ export class SwitchingEngine implements AudioEngine {
     this.project = project;
     this.projectId = project.id;
     updateBrowser();
-    if (!this.native.isActive()) {
-      this.native.loadPlugins(project);
-      return;
-    }
-    if (canPlay(project)) this.native.loadProject(project);
-    else this.continueInBrowser(this.native.getCurrentBeat());
+    if (this.native.isActive()) this.native.loadProject(project);
+    else this.native.loadPlugins(project);
   }
 
   /** Playback goes on after a short gap, in which the browser's engine loads what it needs. */
@@ -115,10 +107,11 @@ export class SwitchingEngine implements AudioEngine {
   }
 
   private explainStandIns(): void {
-    const standIns = this.project && pluginStandIns(this.project);
+    const hasPlugin = (name: string) => this.isNativeEnabled && plugins.find(name) !== undefined;
+    const standIns = this.project && pluginStandIns(this.project, hasPlugin);
     if (!standIns) return;
     const reason = this.isNativeEnabled
-      ? "The new audio engine can’t play this whole song yet."
+      ? "Some plugins aren’t available."
       : "The new audio engine is off.";
     plugins.setNotice(`${reason} ${standIns}`);
   }
@@ -136,7 +129,7 @@ export class SwitchingEngine implements AudioEngine {
   // Transport
 
   async play(project: Project, fromBeat?: number, countInBeats?: number): Promise<void> {
-    const next = this.isNativeEnabled && canPlay(project) ? this.native : this.browser;
+    const next = this.isNativeEnabled ? this.native : this.browser;
     this.project = project;
     this.projectId = project.id;
     if (next !== this.active) {
@@ -144,7 +137,7 @@ export class SwitchingEngine implements AudioEngine {
       this.active = next;
       previous.stop();
     }
-    if (next === this.browser) this.explainStandIns();
+    this.explainStandIns();
     this.handover = null;
     await next.play(project, fromBeat, countInBeats);
     // A recording that starts with this needs playback to be under way.

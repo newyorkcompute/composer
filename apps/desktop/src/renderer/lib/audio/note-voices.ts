@@ -24,11 +24,15 @@ const SOFT_TOUCH_OCTAVES = 1.8;
 const MAX_FILTER_HZ = 18_000;
 
 /** Balances the recordings with the synths. */
-const PIANO_LEVEL = 2.2;
+export const PIANO_LEVEL = 2.2;
 const PIANO_DAMPER_SECONDS = 0.1;
 /** The top strings of a piano have no dampers and ring on. */
 const FIRST_UNDAMPED_PITCH = 90;
 const PIANO_UNDAMPED_SECONDS = 0.6;
+
+/** How long a key takes to die away once let go, as a time constant. */
+export const pianoReleaseSeconds = (pitch: number) =>
+  pitch >= FIRST_UNDAMPED_PITCH ? PIANO_UNDAMPED_SECONDS : PIANO_DAMPER_SECONDS;
 
 /** An exponential fall gets within 5% of its target after three time constants. */
 const timeConstant = (seconds: number) => seconds / 3;
@@ -58,7 +62,7 @@ export function startPianoVoice(
   return {
     output,
     sources: [source],
-    releaseSeconds: pitch >= FIRST_UNDAMPED_PITCH ? PIANO_UNDAMPED_SECONDS : PIANO_DAMPER_SECONDS,
+    releaseSeconds: pianoReleaseSeconds(pitch),
   };
 }
 

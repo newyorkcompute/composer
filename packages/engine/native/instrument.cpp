@@ -11,7 +11,7 @@ namespace {
 constexpr size_t MAX_PLANNED = 512;
 }  // namespace
 
-Instrument::Instrument(std::unique_ptr<Plugin> plugin) : plugin_(std::move(plugin)) {
+Instrument::Instrument(std::unique_ptr<NoteSource> source) : source_(std::move(source)) {
   planned_.reserve(MAX_PLANNED);
   events_.reserve(2 * MAX_PLANNED);
   for (auto& side : sides_) side.resize(MAX_BLOCK_FRAMES);
@@ -28,14 +28,19 @@ void Instrument::render(long long clock, int frames, bool isPlaying, double beat
   });
   events_.clear();
   for (const auto& event : planned_) {
-    if (held_[event.pitch]) events_.push_back({event.offset, false, event.pitch, 0});
-    if (event.isOn) events_.push_back(event);
-    held_[event.pitch] = event.isOn;
+    int& held = held_[event.pitch];
+    if (held > 0 && (!event.isOn || !overlapsNotes())) {
+      events_.push_back({event.offset, false, event.pitch, 0});
+      held -= 1;
+    }
+    if (!event.isOn) continue;
+    events_.push_back(event);
+    held += 1;
   }
   planned_.clear();
 
   for (auto& side : sides_) std::fill_n(side.begin(), frames, 0.f);
-  plugin_->process({events_, frames, isPlaying, beat, tempo}, sides_[0].data(), sides_[1].data());
+  source_->process({events_, frames, isPlaying, beat, tempo}, sides_[0].data(), sides_[1].data());
   renderedClock_ = clock;
 }
 

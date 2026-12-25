@@ -7,6 +7,8 @@
 #include <vector>
 
 #include "engine.h"
+#include "plugin.h"
+#include "sampler.h"
 
 namespace composer {
 
@@ -33,8 +35,11 @@ class Commands {
     /// Only for an engine that runs offline, which carries it out itself.
     RENDER,
     ADD_PLUGIN,
-    REMOVE_PLUGIN,
     OPEN_PLUGIN,
+    ADD_SYNTH,
+    ADD_SAMPLER,
+    ADD_SAMPLE,
+    REMOVE_INSTRUMENT,
   };
 
   /// Throws std::runtime_error if a message makes no sense.
@@ -49,18 +54,27 @@ class Commands {
  private:
   class Reader;
 
+  /// What plays the notes of a track, and what it is, if that matters.
+  struct LoadedInstrument {
+    /// Null for a plugin that could not be loaded, whose tracks stay silent.
+    std::shared_ptr<Instrument> instrument;
+    Plugin* plugin = nullptr;
+    Sampler* sampler = nullptr;
+  };
+
   Engine& ready();
   std::shared_ptr<Audio>& findAudio(uint32_t id);
   AudioRef useAudio(uint32_t id);
   void addPlugin(Reader& reader);
   void openPlugin(Reader& reader);
-  std::shared_ptr<Instrument> findPlugin(uint32_t id);
+  void addSynth(Reader& reader);
+  void addSample(Reader& reader);
+  LoadedInstrument& findInstrument(uint32_t id);
   void setScore(Reader& reader);
 
   std::unique_ptr<Engine> engine_;
   std::unordered_map<uint32_t, std::shared_ptr<Audio>> audio_;
-  /// Null for a plugin that could not be loaded, whose tracks stay silent.
-  std::unordered_map<uint32_t, std::shared_ptr<Instrument>> plugins_;
+  std::unordered_map<uint32_t, LoadedInstrument> instruments_;
   std::vector<PluginReport> reports_;
 };
 
