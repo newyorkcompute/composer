@@ -40,8 +40,10 @@ through that VST3 plugin.
 - `native/devices.cpp` runs Composer's own devices. Each version of the song starts with a copy of
   their memory, so an edit doesn't cut off an echo. `effect.cpp` takes its sound straight from
   `packages/effects/src/effects.cpp`. The EQ and the filter (`biquads.cpp`), the delay, the
-  compressor and the reverb are written here, to sound as the browser's do. The compressor follows Chromium's, so keep its credit there and in the app's About window. `src/browser-devices.json` is a recording of those, which the
-  tests compare with. `apps/desktop/scripts/record-devices/record.mjs` makes it.
+  compressor and the reverb are written here, to sound as the browser's do. The compressor follows
+  Chromium's, so keep its credit there and in the app's About window. `src/browser-devices.json` is
+  a recording of those, which the tests compare with.
+  `apps/desktop/scripts/record-devices/record.mjs` makes it.
 - `native/vst3-plugin.cpp` hosts plugins. `native/vst3.h` declares the part of the VST3 interface
   that it needs, so there is no SDK to install. Plugins work on macOS, and well enough on Linux to
   test them, but without their windows. A plugin that delays its sound is heard late, and one that
