@@ -125,6 +125,10 @@ std::unique_ptr<PluginWindow> openPluginWindow(
 void runMainLoop(std::function<void()> tick) {
   @autoreleasepool {
     [NSApplication sharedApplication];
+    // Keeps macOS from slowing the engine down, as it has no window most of the time.
+    const id activity = [NSProcessInfo.processInfo
+        beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep | NSActivityLatencyCritical
+                          reason:@"Playing music"];
     // No icon in the Dock. It only has the windows of plugins.
     [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
     NSTimer* timer = [NSTimer timerWithTimeInterval:0.016 repeats:YES block:^(NSTimer*) { tick(); }];
@@ -132,6 +136,7 @@ void runMainLoop(std::function<void()> tick) {
     [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
     [NSApp run];
     [timer invalidate];
+    [NSProcessInfo.processInfo endActivity:activity];
   }
 }
 

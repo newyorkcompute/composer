@@ -131,12 +131,12 @@ struct Engine::Plan {
   static bool startsIn(const Note& note, const Pass& pass) {
     return note.start >= pass.start - 0.5 && note.start < pass.end - 0.5;
   }
-  /// Whether another note of the same pitch has started by the end of this one, and goes on.
-  bool isOverlapped(const Note& note, const Pass& pass) const;
 
-  Passes passesAt(long long clock, int frames, long long cutFade) const;
-  /// Whether this version of the song holds a note at a time.
-  bool soundsAt(size_t track, int pitch, double time) const;
+  /// The ones that play in this block, or up to `margin` frames before or after it.
+  Passes passesAt(long long clock, int frames, long long margin) const;
+  /// End the notes this version doesn't hold at `clock`. After an edit, a stop or a jump, nothing
+  /// else would.
+  void endOldNotes(const Track& track, long long clock) const;
 
   void addRegion(const Region& region, const Pass& pass, long long clock, int frames, long long cutFade);
   void addClick(const Click& click, double time, long long clock, int frames);
@@ -144,12 +144,12 @@ struct Engine::Plan {
   void mixGroups(int frames);
 };
 
-Engine::Plan::Passes Engine::Plan::passesAt(long long clock, int frames, long long cutFade) const {
+Engine::Plan::Passes Engine::Plan::passesAt(long long clock, int frames, long long margin) const {
   Passes passes;
   if (!isPlaying) return passes;
   const auto add = [&](Pass pass) {
     const double endTime = pass.time + pass.end - pass.start;
-    if (pass.time - cutFade >= clock + frames || endTime + cutFade <= clock) return;
+    if (pass.time - margin >= clock + frames || endTime + margin <= clock) return;
     if (passes.count < 4) passes.items[passes.count++] = pass;
   };
   const double firstEndTime = startTime + passEnd() - startFrame;
@@ -166,61 +166,63 @@ Engine::Plan::Passes Engine::Plan::passesAt(long long clock, int frames, long lo
   return passes;
 }
 
-bool Engine::Plan::soundsAt(size_t track, int pitch, double time) const {
-  if (!isPlaying || time < startTime) return false;
-  const double frame = frameAt(time);
-  return std::any_of(score->notes.begin(), score->notes.end(), [&](const Note& note) {
-    return note.track == static_cast<int>(track) && note.pitch == pitch && note.start <= frame && frame < note.end;
-  });
-}
-
-bool Engine::Plan::isOverlapped(const Note& note, const Pass& pass) const {
-  if (note.end >= pass.end) return false;
-  return std::any_of(score->notes.begin(), score->notes.end(), [&](const Note& other) {
-    return other.track == note.track && other.pitch == note.pitch && startsIn(other, pass) &&
-           other.start < note.end && other.end > note.end;
-  });
+void Engine::Plan::endOldNotes(const Track& track, long long clock) const {
+  const auto now = static_cast<double>(clock);
+  const bool hasBegun = isPlaying && now >= startTime;
+  const double frame = frameAt(now);
+  for (int pitch = 0; pitch < 128; pitch += 1) {
+    if (!track.instrument->isHeld(pitch)) continue;
+    const auto sounds = [&](const Note& note) {
+      return note.pitch == pitch && note.start <= frame && frame < note.end;
+    };
+    const auto& notes = track.notes;
+    if (!hasBegun || std::none_of(notes.begin(), notes.end(), sounds)) {
+      track.instrument->plan({0, false, pitch, 0});
+    }
+  }
 }
 
 void Engine::Plan::playNotes(long long clock, int frames, double sampleRate) {
-  const auto passes = passesAt(clock, frames, 0);
-  const auto offsetOf = [&](const Pass& pass, double frame) {
-    return std::llround(pass.time + frame - pass.start) - clock;
-  };
-  for (size_t index = 0; index < score->tracks.size(); index += 1) {
-    const auto& instrument = score->tracks[index].instrument;
-    if (!instrument || instrument->hasRendered(clock)) continue;
-    // An edit, a stop or a jump can leave a note behind that nothing would end.
-    if (isNew) {
-      for (int pitch = 0; pitch < 128; pitch += 1) {
-        if (instrument->isHeld(pitch) && !soundsAt(index, pitch, static_cast<double>(clock))) {
-          instrument->plan({0, false, pitch, 0});
-        }
-      }
-    }
+  // A note that ends with a pass may end on the frame after it.
+  const auto passes = passesAt(clock, frames, 2);
+  const double frame = isPlaying ? frameAt(static_cast<double>(clock)) : startFrame;
+  const double beat = frame / score->framesPerBeat;
+  const double tempo = 60 * sampleRate / score->framesPerBeat;
+
+  for (const auto& track : score->tracks) {
+    if (!track.instrument || track.instrument->hasRendered(clock)) continue;
+    if (isNew) endOldNotes(track, clock);
+    const auto plan = [&](long long offset, bool isOn, const Note& note) {
+      if (offset < 0 || offset >= frames) return;
+      track.instrument->plan({static_cast<int>(offset), isOn, note.pitch, note.velocity});
+    };
     for (const auto& pass : passes) {
-      for (const auto& note : score->notes) {
-        if (note.track != static_cast<int>(index) || !startsIn(note, pass)) continue;
-        const auto start = offsetOf(pass, note.start);
-        const auto end = offsetOf(pass, std::min(note.end, pass.end));
-        if (start >= 0 && start < frames) {
-          instrument->plan({static_cast<int>(start), true, note.pitch, note.velocity});
-        }
-        // Where two notes of one pitch overlap, the later one keeps sounding.
-        if (end >= 0 && end < frames && !isOverlapped(note, pass)) {
-          instrument->plan({static_cast<int>(end), false, note.pitch, 0});
-        }
+      const auto startsHere = [&pass](const Note& note) {
+        return note.start >= pass.start - 0.5 && note.start < pass.end - 0.5;
+      };
+      for (const auto& note : track.notes) {
+        if (!startsHere(note)) continue;
+        const double noteEnd = std::min(note.end, pass.end);
+        const auto start = std::llround(pass.time + note.start - pass.start) - clock;
+        const auto end = std::max(start + 1, std::llround(pass.time + noteEnd - pass.start) - clock);
+        plan(start, true, note);
+        if (end < 0 || end >= frames) continue;
+        // Where two notes of one pitch overlap, the sound goes on until the last one ends.
+        const auto outlasts = [&](const Note& other) {
+          return other.pitch == note.pitch && startsHere(other) && other.start < noteEnd &&
+                 std::min(other.end, pass.end) > noteEnd;
+        };
+        if (std::none_of(track.notes.begin(), track.notes.end(), outlasts)) plan(end, false, note);
       }
     }
-    const double frame = isPlaying ? frameAt(static_cast<double>(clock)) : startFrame;
-    instrument->render(
-        clock, frames, isPlaying, frame / score->framesPerBeat, 60 * sampleRate / score->framesPerBeat);
+    track.instrument->render(clock, frames, isPlaying, beat, tempo);
   }
   isNew = false;
 }
 
 void Engine::Plan::endNotes(long long clock, int frames, double sampleRate) {
-  for (const auto& [gain, pan, group, instrument] : score->tracks) {
+  for (const auto& track : score->tracks) {
+    const auto& instrument = track.instrument;
     if (!instrument || instrument->hasRendered(clock)) continue;
     for (int pitch = 0; pitch < 128; pitch += 1) {
       if (instrument->isHeld(pitch)) instrument->plan({0, false, pitch, 0});
@@ -246,7 +248,8 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
     // Also when stopped, so that the last notes can ring out.
     if (const auto& instrument = score->tracks[index].instrument) {
       for (int side = 0; side < 2; side += 1) {
-        for (int frame = 0; frame < frames; frame += 1) track[side][frame] += instrument->side(side)[frame];
+        const float* sound = instrument->side(side);
+        for (int frame = 0; frame < frames; frame += 1) track[side][frame] += sound[frame];
       }
     }
     mixTrack(index, frames);

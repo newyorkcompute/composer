@@ -250,15 +250,13 @@ void Commands::setScore(Reader& reader) {
     }
   }
 
-  score->notes.resize(reader.count(28));
-  double previousStart = 0;
-  for (auto& note : score->notes) {
-    note.track = reader.next<int32_t>();
-    require(note.track >= 0 && note.track < static_cast<int>(score->tracks.size()), "no such track");
+  for (size_t left = reader.count(28); left > 0; left -= 1) {
+    const auto track = reader.next<int32_t>();
+    require(track >= 0 && track < static_cast<int>(score->tracks.size()), "no such track");
+    auto& note = score->tracks[track].notes.emplace_back();
     note.start = reader.next<double>();
     note.end = reader.next<double>();
-    require(note.start >= previousStart && note.end >= note.start, "notes out of order");
-    previousStart = note.start;
+    require(note.start >= 0 && note.end >= note.start, "bad note");
     note.pitch = reader.next<int32_t>();
     require(note.pitch >= 0 && note.pitch < 128, "no such pitch");
     note.velocity = std::clamp(reader.next<float>(), 0.f, 1.f);

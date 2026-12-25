@@ -108,8 +108,7 @@ export class EngineCommands {
 
   /** Playback carries on from the same beat in the new score. */
   setScore(score: EngineScore): Uint8Array {
-    const { cycle, groupGains, tracks, regions } = score;
-    const notes = score.notes.toSorted((a, b) => a.startSeconds - b.startSeconds);
+    const { cycle, groupGains, tracks, regions, notes } = score;
     return message("setScore", [
       u32(score.revision),
       this.frames(score.secondsPerBeat),

@@ -18,10 +18,11 @@ import {
 const frames = (seconds: number) => Math.round(seconds * SAMPLE_RATE);
 
 function note(changes: Partial<EngineNote> = {}): EngineNote {
-  return { track: 0, startSeconds: 0.25, durationSeconds: 0.25, pitch: 60, velocity: 0.5, ...changes };
+  const middleC = { pitch: 60, velocity: 0.5 };
+  return { track: 0, startSeconds: 0.25, durationSeconds: 0.25, ...middleC, ...changes };
 }
 
-/** One centered track that plays these notes through the test plugin, which holds their velocity. */
+/** One centered track with these notes. The test plugin puts out their velocity while they last. */
 function notesSong(notes: EngineNote[], changes: Partial<EngineScore> = {}): EngineScore {
   return score({
     regions: [],
@@ -101,6 +102,23 @@ describe("notes", () => {
       [frames(0.4), 0],
       [frames(0.65), 0.5],
       [frames(0.8), 0],
+    ]);
+  });
+
+  it("end even when a block does just where the song ends", () => {
+    const blockEnd = 64 * 512;
+    // What comes out has been through the limiter, which looks this far ahead.
+    const limiterFrames = frames(0.005);
+    const endFrames = blockEnd + limiterFrames - START_FRAMES;
+    const [left] = renderOffline([
+      ...audio,
+      commands.setScore(notesSong([note({ durationSeconds: 9 })], { endSeconds: endFrames / SAMPLE_RATE })),
+      play(),
+      commands.render(1),
+    ]);
+    expect(steps(left)).toEqual([
+      [START_FRAMES + frames(0.25), 0.5],
+      [blockEnd + limiterFrames, 0],
     ]);
   });
 

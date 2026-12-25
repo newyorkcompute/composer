@@ -19,6 +19,8 @@ namespace {
 using namespace vst3;
 using SteadyClock = std::chrono::steady_clock;
 
+constexpr int32_t REALTIME = 0;
+constexpr int32_t FLOAT_SAMPLES = 0;
 constexpr int MAX_BUSES = 32;
 constexpr int MAX_EVENTS = 1024;
 constexpr auto REST_AFTER_CHANGE = std::chrono::milliseconds(500);
@@ -99,9 +101,10 @@ class Bytes : public Hosted<Stream> {
     return OK;
   }
   Result seek(int64_t position, int32_t from, int64_t* result) override {
-    const int64_t base = from == 1 ? static_cast<int64_t>(at_) : from == 2 ? static_cast<int64_t>(data.size()) : 0;
-    if (base + position < 0) return FALSE_RESULT;
-    at_ = static_cast<size_t>(base + position);
+    const size_t base = from == 1 ? at_ : from == 2 ? data.size() : 0;
+    const int64_t next = static_cast<int64_t>(base) + position;
+    if (next < 0) return FALSE_RESULT;
+    at_ = static_cast<size_t>(next);
     return tell(result);
   }
   Result tell(int64_t* position) override {
@@ -178,9 +181,9 @@ class Host : public Hosted<HostApplication> {
   }
   Result createInstance(Id classId, Id, void** object) override {
     if (Message::ID.is(classId)) return *object = static_cast<Message*>(new HostMessage), OK;
-    if (AttributeList::ID.is(classId)) return *object = static_cast<AttributeList*>(new Attributes), OK;
-    *object = nullptr;
-    return NO_INTERFACE;
+    const bool isList = AttributeList::ID.is(classId);
+    *object = isList ? static_cast<AttributeList*>(new Attributes) : nullptr;
+    return isList ? OK : NO_INTERFACE;
   }
 };
 
@@ -345,11 +348,14 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     changes_.take(moves_);
     outputNotes_.clear();
     outputChanges_.clear();
-    ProcessData data{0,        0,         block.frames,    inputCount_, outputCount_, inputs_, outputs_,
-                     &changes_, &outputChanges_, &notes_, &outputNotes_, &context};
-    if (processor_->process(data) == OK) return;
-    std::fill_n(left, block.frames, 0.f);
-    std::fill_n(right, block.frames, 0.f);
+    ProcessData data{REALTIME, FLOAT_SAMPLES, block.frames, inputCount_, outputCount_,
+                     inputs_,  outputs_,      &changes_,    &outputChanges_,
+                     &notes_,  &outputNotes_, &context};
+    const bool isDone = processor_->process(data) == OK;
+    // A plugin's broken sample would silence the whole mix for good.
+    for (float* side : main) {
+      std::replace_if(side, side + block.frames, [=](float x) { return !isDone || !std::isfinite(x); }, 0.f);
+    }
   }
 
   /// The size of the sound's part, that part, then the controller's part.
@@ -425,7 +431,7 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     if (processor_->getBusArrangement(OUTPUT, 0, first) == OK && first != STEREO) {
       throw std::runtime_error("the plugin has no stereo output");
     }
-    Setup setup{0, 0, MAX_BLOCK_FRAMES, sampleRate_};
+    Setup setup{REALTIME, FLOAT_SAMPLES, MAX_BLOCK_FRAMES, sampleRate_};
     check(processor_->setupProcessing(setup), "setting up its sound");
     component_->activateBus(AUDIO, OUTPUT, 0, 1);
     component_->activateBus(EVENTS, INPUT, 0, 1);
@@ -501,8 +507,8 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   KnobChanges changes_, outputChanges_;
   AudioBus inputs_[MAX_BUSES]{};
   AudioBus outputs_[MAX_BUSES]{};
-  std::vector<float> silence_ = std::vector<float>(MAX_BLOCK_FRAMES);
-  std::vector<float> spare_[2] = {std::vector<float>(MAX_BLOCK_FRAMES), std::vector<float>(MAX_BLOCK_FRAMES)};
+  std::array<float, MAX_BLOCK_FRAMES> silence_{};
+  std::array<float, MAX_BLOCK_FRAMES> spare_[2];
 };
 
 }  // namespace

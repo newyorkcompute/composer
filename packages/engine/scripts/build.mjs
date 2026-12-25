@@ -37,7 +37,9 @@ export function buildEngine({ arch = process.arch } = {}) {
   const platformFlags = isMac
     ? ["-arch", arch === "x64" ? "x86_64" : arch, "-mmacosx-version-min=12.0", "-fobjc-arc"]
     : ["-pthread"];
-  const libraries = isMac ? ["AudioToolbox", "CoreAudio", "Cocoa"].flatMap((name) => ["-framework", name]) : ["-ldl"];
+  const libraries = isMac
+    ? ["AudioToolbox", "CoreAudio", "Cocoa"].flatMap((name) => ["-framework", name])
+    : ["-ldl"];
 
   fs.mkdirSync(path.dirname(enginePath), { recursive: true });
   // Under another name first, so that a build that fails or overlaps leaves no broken program.

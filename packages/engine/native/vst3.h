@@ -22,7 +22,9 @@ struct Uid {
   bool is(const Id other) const { return std::memcmp(bytes, other, sizeof(bytes)) == 0; }
 
  private:
-  static constexpr uint8_t at(uint32_t word, int shift) { return static_cast<uint8_t>(word >> shift); }
+  static constexpr uint8_t at(uint32_t word, int shift) {
+    return static_cast<uint8_t>(word >> shift);
+  }
 };
 
 struct Unknown {

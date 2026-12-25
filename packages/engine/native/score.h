@@ -40,6 +40,13 @@ struct Region {
   std::vector<EnvelopePoint> points;
 };
 
+struct Note {
+  double start;
+  double end;
+  int pitch;
+  float velocity;
+};
+
 struct Track {
   /// Zero when muted.
   float gain;
@@ -47,16 +54,9 @@ struct Track {
   float pan;
   /// The group it plays through, or -1.
   int group;
-  /// Plays the track's notes. Null on a track without any.
+  /// Plays the notes. Null on a track without any.
   std::shared_ptr<Instrument> instrument;
-};
-
-struct Note {
-  int track;
-  double start;
-  double end;
-  int pitch;
-  float velocity;
+  std::vector<Note> notes;
 };
 
 struct Click {
@@ -85,8 +85,6 @@ struct Score {
   std::vector<Track> tracks;
   std::vector<Click> clicks;
   std::vector<Region> regions;
-  /// In the order they start.
-  std::vector<Note> notes;
 };
 
 }  // namespace composer
