@@ -111,4 +111,4 @@ Building a DMG needs macOS build tools and Python 3.8+. If an older Python comes
 
 ## License
 
-Proprietary. See [LICENSE](LICENSE). All rights reserved © newyorkcompute.
+[MIT](LICENSE) © newyorkcompute. Recordings, models and code from other projects keep their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
