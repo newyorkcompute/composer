@@ -9,15 +9,16 @@ export function formatMidiExcerptForPrompt(
   excerpts: readonly MidiTrackExcerpt[],
   options?: FormatMidiExcerptOptions,
 ): string {
+  const warnings: string[] = [];
+  if (options?.tracksTruncated) {
+    warnings.push("Some MIDI tracks were omitted from the excerpt (track cap).");
+  }
+  if (options?.notesTruncated) {
+    warnings.push("Some notes were omitted from the excerpt (note cap).");
+  }
+
   if (excerpts.length === 0) {
-    const warnings: string[] = [];
-    if (options?.tracksTruncated) {
-      warnings.push("Some MIDI tracks were omitted from the excerpt (track cap).");
-    }
-    if (warnings.length > 0) {
-      return ["MIDI excerpt: none in scope", ...warnings].join("\n");
-    }
-    return "MIDI excerpt: none in scope";
+    return ["MIDI excerpt: none in scope", ...warnings].join("\n");
   }
 
   const lines = excerpts.map((track) => {
@@ -37,14 +38,6 @@ export function formatMidiExcerptForPrompt(
       .join("\n");
     return `${header}${countLabel}:\n${noteLines}`;
   });
-
-  const warnings: string[] = [];
-  if (options?.tracksTruncated) {
-    warnings.push("Some MIDI tracks were omitted from the excerpt (track cap).");
-  }
-  if (options?.notesTruncated) {
-    warnings.push("Some notes were omitted from the excerpt (note cap).");
-  }
 
   return [
     "MIDI excerpt (symbolic beats, no audio):",

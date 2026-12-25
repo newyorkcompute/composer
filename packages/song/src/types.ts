@@ -1,4 +1,4 @@
-/** Canonical beat-unit project model for EDM songwriting. */
+/** The project model. Positions and lengths are in beats. */
 
 import type { KeyChange } from "./change-key";
 import type { ClipTiming } from "./clip-timing-schema";
@@ -144,7 +144,7 @@ export interface AudioClip {
   locked: boolean;
   /** Optional arrangement color override (hex). */
   color?: string;
-  /** Provenance for ElevenLabs-generated audio, when present. */
+  /** How generated audio was made, when present. */
   generationMetadata?: AudioGenerationMetadata;
   /** Beat-grid alignment metadata for generated audio, when present. */
   alignment?: AudioClipAlignment;
@@ -315,7 +315,7 @@ export type ProjectPatch =
     }
   | {
       type: "addSection";
-      section: Pick<Section, "id" | "name" | "startBar" | "endBar" | "color">;
+      section: Section;
     }
   /** Replaces every section. Build the list with `planSectionEdits`. */
   | { type: "setSections"; sections: readonly Section[] }
@@ -437,7 +437,7 @@ export type StoreAction =
   | { type: "REORDER_TRACKS"; trackId: TrackId; toIndex: number; groupId?: string }
   | {
       type: "ADD_SECTION";
-      section: Pick<Section, "id" | "name" | "startBar" | "endBar" | "color">;
+      section: Section;
     }
   | {
       type: "SPLIT_SECTION";

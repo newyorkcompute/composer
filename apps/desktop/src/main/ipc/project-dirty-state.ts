@@ -14,19 +14,9 @@ export function applyProjectDirtyState(
     return;
   }
 
-  if (appState.previewActiveSuppressed && state.previewActive) {
-    appState.projectContentDirty = state.contentDirty;
-    appState.dirtyProjectGeneration = state.projectGeneration;
-    appState.dirtySequence = state.sequence;
-    return;
-  }
-
-  if (!state.previewActive) {
-    appState.previewActiveSuppressed = false;
-  }
-
+  if (!state.previewActive) appState.previewActiveSuppressed = false;
   appState.projectContentDirty = state.contentDirty;
-  appState.previewActive = state.previewActive;
+  appState.previewActive = state.previewActive && !appState.previewActiveSuppressed;
   appState.dirtyProjectGeneration = state.projectGeneration;
   appState.dirtySequence = state.sequence;
 }

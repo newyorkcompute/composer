@@ -53,10 +53,6 @@ function estimated(
   };
 }
 
-function unknown(reason: string): ScalarAnalysisField {
-  return { kind: "unknown", reason };
-}
-
 export function linearToDbfs(sample: number): number {
   const abs = Math.abs(sample);
   if (abs <= 1e-10) return -120;
@@ -301,19 +297,14 @@ export async function runAudioDspAnalysis(
 
   const landmarkOffsetSeconds = options.landmarkOffsetSeconds ?? options.sourceRange.startSeconds;
 
-  let bpmField: ScalarAnalysisField = unknown("No clear pulse.");
-  let keyField: AudioAnalysisResult["key"] = {
-    kind: "unknown",
-    reason: "No clear key.",
-  };
-  let chordsField: AudioAnalysisResult["chords"] = {
-    kind: "unknown",
-    reason: "No clear chords.",
-  };
-  let brightnessField: AudioAnalysisResult["brightness"] = {
-    kind: "unknown",
-    reason: "Spectral content insufficient.",
-  };
+  const noEstimate = (reason: string) =>
+    ({ kind: "unknown", reason: isSilent ? "Audio is silent or near-silent." : reason }) as const;
+  let bpmField: ScalarAnalysisField = noEstimate("No clear pulse.");
+  let keyField: AudioAnalysisResult["key"] = noEstimate("No clear key.");
+  let chordsField: AudioAnalysisResult["chords"] = noEstimate("No clear chords.");
+  let brightnessField: AudioAnalysisResult["brightness"] = noEstimate(
+    "Spectral content insufficient.",
+  );
 
   if (!isSilent) {
     const pulse = measurePulse(workingMono, workingRate).strongest(tempoLikelihood);
@@ -354,11 +345,6 @@ export async function runAudioDspAnalysis(
         method: "spectral-centroid-bands",
       };
     }
-  } else {
-    bpmField = unknown("Audio is silent or near-silent.");
-    keyField = { kind: "unknown", reason: "Audio is silent or near-silent." };
-    chordsField = { kind: "unknown", reason: "Audio is silent or near-silent." };
-    brightnessField = { kind: "unknown", reason: "Audio is silent or near-silent." };
   }
 
   assertNotAborted(options.shouldAbort);

@@ -14,7 +14,6 @@ import {
   type MusicFinetune,
   type MusicFinetuneListFilter,
   type MusicFinetuneSelection,
-  type MusicFinetuneProviderFailureEnvelope,
 } from "../../shared/music-finetune-schema";
 
 type LoadState = "idle" | "loading" | "loading-more";
@@ -28,72 +27,37 @@ function mergeProfiles(
   if (!append) {
     return incoming;
   }
-  const seen = new Set(current.map((profile) => profile.id));
-  const merged = [...current];
-  for (const profile of incoming) {
-    if (seen.has(profile.id)) {
-      const index = merged.findIndex((entry) => entry.id === profile.id);
-      if (index >= 0) {
-        merged[index] = profile;
-      }
-      continue;
-    }
-    merged.push(profile);
-    seen.add(profile.id);
-  }
-  return merged;
+  const byId = new Map([...current, ...incoming].map((profile) => [profile.id, profile]));
+  return [...byId.values()];
 }
 
-function profilesNeedPolling(profiles: readonly MusicFinetune[]): boolean {
-  return profiles.some(
-    (profile) =>
-      profile.status === "pending" || profile.status === "in_progress",
-  );
+function isTraining({ status }: MusicFinetune): boolean {
+  return status === "pending" || status === "in_progress";
 }
 
-function collectPollingProfileIds(profiles: readonly MusicFinetune[]): string[] {
-  const ids: string[] = [];
-  for (const profile of profiles) {
-    if (profile.status === "pending" || profile.status === "in_progress") {
-      ids.push(profile.id);
-    }
-  }
-  return ids;
-}
-
-async function pollProfilesSequentially(
-  profileIds: readonly string[],
-  getProfile: (profileId: string) => Promise<MusicFinetune | MusicFinetuneProviderFailureEnvelope>,
+async function pollProfiles(
+  profiles: readonly MusicFinetune[],
   callbacks: {
     onProfileUpdated: (profileId: string, profile: MusicFinetune) => void;
     onProfileDeleted: (profileId: string) => void;
   },
   shouldContinue: () => boolean,
 ): Promise<void> {
-  let chain: Promise<void> = Promise.resolve();
-  for (const profileId of profileIds) {
-    chain = chain.then(async () => {
-      if (!shouldContinue()) {
-        return;
+  for (const { id } of profiles) {
+    if (!shouldContinue()) return;
+    try {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- one request at a time
+      const response = await window.composer.music.finetunes.get(id);
+      if (!shouldContinue()) return;
+      if (!isMusicFinetuneProviderFailureEnvelope(response)) {
+        callbacks.onProfileUpdated(id, response);
+      } else if (isFinetuneProfileNotFoundFailure(response)) {
+        callbacks.onProfileDeleted(id);
       }
-      try {
-        const response = await getProfile(profileId);
-        if (!shouldContinue()) {
-          return;
-        }
-        if (isMusicFinetuneProviderFailureEnvelope(response)) {
-          if (isFinetuneProfileNotFoundFailure(response)) {
-            callbacks.onProfileDeleted(profileId);
-          }
-          return;
-        }
-        callbacks.onProfileUpdated(profileId, response);
-      } catch {
-        // Ignore transient poll failures; the next poll will retry.
-      }
-    });
+    } catch {
+      // Ignore transient poll failures; the next poll will retry.
+    }
   }
-  await chain;
 }
 
 export function useMusicFinetuneProfiles(enabled: boolean) {
@@ -272,7 +236,7 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
 
   const schedulePoll = useCallback(() => {
     clearPollTimer();
-    if (!enabled || !profilesNeedPolling(profiles)) {
+    if (!enabled || !profiles.some(isTraining)) {
       return;
     }
     pollTimerRef.current = window.setTimeout(() => {
@@ -283,22 +247,13 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
         }
         pollInFlightRef.current = true;
         try {
-          await pollProfilesSequentially(
-            collectPollingProfileIds(profiles),
-            (profileId) => window.composer.music.finetunes.get(profileId),
+          await pollProfiles(
+            profiles.filter(isTraining),
             {
               onProfileUpdated: (profileId, profile) => {
-                setProfiles((current) => {
-                  const index = current.findIndex(
-                    (entry) => entry.id === profileId,
-                  );
-                  if (index < 0) {
-                    return current;
-                  }
-                  const next = [...current];
-                  next[index] = profile;
-                  return next;
-                });
+                setProfiles((current) =>
+                  current.map((entry) => (entry.id === profileId ? profile : entry)),
+                );
               },
               onProfileDeleted: (profileId) => {
                 setProfiles((current) =>

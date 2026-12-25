@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 
 export function useDraftField(
   committedValue: string,
-  commit: (value: string) => boolean,
+  commit: (value: string) => void,
   validateDraft: (value: string) => string | null,
 ) {
   const [draft, setDraft] = useState(committedValue);
@@ -15,7 +15,8 @@ export function useDraftField(
       return false;
     }
     setLocalError(null);
-    return commit(draft);
+    commit(draft);
+    return true;
   }, [commit, draft, validateDraft]);
 
   const restoreCommitted = useCallback(() => {

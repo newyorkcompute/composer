@@ -93,7 +93,6 @@ const TAG_KEYWORDS: Record<
     "snare",
     "hat",
     "hihat",
-    "hi-hat",
     "perc",
     "percussion",
     "break",
@@ -103,13 +102,12 @@ const TAG_KEYWORDS: Record<
     "cymbal",
     "rim",
   ],
-  Bass: ["bass", "subbass", "808", "sub-bass"],
+  Bass: ["bass", "subbass", "808"],
   Keys: [
     "piano",
     "keys",
     "key",
     "epiano",
-    "e-piano",
     "rhodes",
     "organ",
     "clav",
@@ -118,7 +116,7 @@ const TAG_KEYWORDS: Record<
     "lead",
   ],
   Guitar: ["guitar", "gtr", "strum", "riff", "acoustic"],
-  Vocals: ["vocal", "vox", "voice", "choir", "rap"],
+  Vocals: ["vocal", "vocals", "vox", "voice", "choir", "rap"],
   FX: [
     "fx",
     "sfx",
@@ -145,14 +143,9 @@ function haystackFromRelativePath(relativePath: string): string {
   return normalizeSampleToken(relativePath.replace(/[\\/]+/g, " "));
 }
 
-function keywordMatchesHaystack(haystack: string, keyword: string): boolean {
-  const needle = keyword.toLowerCase();
-  const padded = ` ${haystack} `;
-  return (
-    padded.includes(` ${needle} `) ||
-    padded.includes(` ${needle}-`) ||
-    padded.includes(`-${needle} `)
-  );
+/** The haystack holds only words and single spaces. */
+function matchesSampleKeyword(haystack: string, keywords: readonly string[]): boolean {
+  return keywords.some((keyword) => ` ${haystack} `.includes(` ${keyword} `));
 }
 
 /**
@@ -163,33 +156,10 @@ export function inferSampleTags(
   relativePath: string,
 ): SampleLibraryInstrumentTag[] {
   const haystack = haystackFromRelativePath(relativePath);
-  const matched: SampleLibraryInstrumentTag[] = [];
-
-  for (const tag of SAMPLE_LIBRARY_INSTRUMENT_TAGS) {
-    if (tag === "Other") continue;
-    const keywords = TAG_KEYWORDS[tag];
-    if (keywords.some((keyword) => keywordMatchesHaystack(haystack, keyword))) {
-      matched.push(tag);
-    }
-  }
-
-  // Also match exact folder/file tokens against allowlisted tag names.
-  const tokens = new Set(haystack.split(/\s+/).filter(Boolean));
-  for (const tag of SAMPLE_LIBRARY_INSTRUMENT_TAGS) {
-    if (tag === "Other") continue;
-    if (tokens.has(tag.toLowerCase()) && !matched.includes(tag)) {
-      matched.push(tag);
-    }
-  }
-
+  const matched = SAMPLE_LIBRARY_INSTRUMENT_TAGS.filter(
+    (tag) => tag !== "Other" && matchesSampleKeyword(haystack, TAG_KEYWORDS[tag]),
+  );
   return matched.length > 0 ? matched : ["Other"];
-}
-
-function matchesSampleKeyword(
-  haystack: string,
-  keywords: readonly string[],
-): boolean {
-  return keywords.some((keyword) => keywordMatchesHaystack(haystack, keyword));
 }
 
 function looksLikeLoop(haystack: string): boolean {

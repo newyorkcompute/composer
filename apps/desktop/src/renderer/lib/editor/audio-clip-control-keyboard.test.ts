@@ -32,23 +32,23 @@ const trimOptions = {
 describe("audio-clip-control-keyboard", () => {
   describe("parseAudioClipControlKeyboard", () => {
     it("maps horizontal keys for beat-based controls", () => {
-      expect(parseAudioClipControlKeyboard("ArrowRight", false, "fade-in")).toEqual({
+      expect(parseAudioClipControlKeyboard("ArrowRight", false)).toEqual({
         kind: "delta-beats",
         deltaBeats: 0.25,
       });
-      expect(parseAudioClipControlKeyboard("ArrowLeft", true, "trim-end")).toEqual({
+      expect(parseAudioClipControlKeyboard("ArrowLeft", true)).toEqual({
         kind: "delta-beats",
         deltaBeats: -1,
       });
-      expect(parseAudioClipControlKeyboard("ArrowUp", false, "fade-in")).toBeNull();
+      expect(parseAudioClipControlKeyboard("ArrowUp", false)).toBeNull();
     });
 
     it("maps Home and End to extremum steps", () => {
-      expect(parseAudioClipControlKeyboard("Home", false, "fade-out")).toEqual({
+      expect(parseAudioClipControlKeyboard("Home", false)).toEqual({
         kind: "extremum",
         extremum: "min",
       });
-      expect(parseAudioClipControlKeyboard("End", false, "fade-in")).toEqual({
+      expect(parseAudioClipControlKeyboard("End", false)).toEqual({
         kind: "extremum",
         extremum: "max",
       });

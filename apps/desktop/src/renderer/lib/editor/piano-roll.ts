@@ -22,7 +22,7 @@ const NOTE_NAMES = [
   "B",
 ] as const;
 
-/** Row index 0 is the highest pitch (84). */
+/** Row index 0 is the highest pitch. */
 export function pitchToRowIndex(pitch: number): number {
   return PIANO_HIGH_PITCH - pitch;
 }

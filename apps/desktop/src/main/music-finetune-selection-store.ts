@@ -8,7 +8,7 @@ import {
   type FileHandle,
 } from "node:fs/promises";
 import path from "node:path";
-import { pathExists } from "./path-exists";
+import { z } from "zod";
 
 import {
   MUSIC_FINETUNE_SELECTION_FILENAME,
@@ -20,57 +20,23 @@ import {
   type MusicFinetuneSelection,
 } from "@composer/desktop/shared/music-finetune-schema";
 
-type StoredSelectionDocument = {
-  version: number;
-  selection: MusicFinetuneSelection | null;
-};
+const storedSelectionDocumentSchema = z.object({
+  version: z.literal(MUSIC_FINETUNE_SELECTION_VERSION),
+  selection: storedMusicFinetuneSelectionSchema,
+});
 
 function selectionFilePath(userDataDirectory: string): string {
   return path.join(userDataDirectory, MUSIC_FINETUNE_SELECTION_FILENAME);
 }
 
-function parseStoredSelectionDocument(
-  rawContents: string,
-): StoredSelectionDocument {
-  let parsed: unknown;
+function parseStoredSelection(rawContents: string): MusicFinetuneSelection | null {
+  let document: unknown;
   try {
-    parsed = JSON.parse(rawContents);
+    document = JSON.parse(rawContents);
   } catch {
-    return {
-      version: MUSIC_FINETUNE_SELECTION_VERSION,
-      selection: null,
-    };
+    return null;
   }
-
-  if (typeof parsed !== "object" || parsed === null) {
-    return {
-      version: MUSIC_FINETUNE_SELECTION_VERSION,
-      selection: null,
-    };
-  }
-
-  const document = parsed as Partial<StoredSelectionDocument>;
-  if (document.version !== MUSIC_FINETUNE_SELECTION_VERSION) {
-    return {
-      version: MUSIC_FINETUNE_SELECTION_VERSION,
-      selection: null,
-    };
-  }
-
-  if (document.selection === null || document.selection === undefined) {
-    return {
-      version: MUSIC_FINETUNE_SELECTION_VERSION,
-      selection: null,
-    };
-  }
-
-  const selectionResult = storedMusicFinetuneSelectionSchema.safeParse(
-    document.selection,
-  );
-  return {
-    version: MUSIC_FINETUNE_SELECTION_VERSION,
-    selection: selectionResult.success ? selectionResult.data : null,
-  };
+  return storedSelectionDocumentSchema.safeParse(document).data?.selection ?? null;
 }
 
 export class MusicFinetuneSelectionStore {
@@ -82,10 +48,6 @@ export class MusicFinetuneSelectionStore {
   }
 
   async get(): Promise<MusicFinetuneSelection | null> {
-    if (!(await pathExists(this.filePath))) {
-      return null;
-    }
-
     let handle: FileHandle;
     try {
       handle = await open(
@@ -93,13 +55,7 @@ export class MusicFinetuneSelectionStore {
         constants.O_RDONLY | constants.O_NOFOLLOW,
       );
     } catch (error) {
-      const code =
-        typeof error === "object" &&
-        error !== null &&
-        "code" in error &&
-        typeof error.code === "string"
-          ? error.code
-          : undefined;
+      const { code } = error as NodeJS.ErrnoException;
       if (code === "ELOOP" || code === "EMLINK" || code === "ENOENT") {
         return null;
       }
@@ -107,8 +63,7 @@ export class MusicFinetuneSelectionStore {
     }
 
     try {
-      const rawContents = await handle.readFile("utf8");
-      return parseStoredSelectionDocument(rawContents).selection;
+      return parseStoredSelection(await handle.readFile("utf8"));
     } finally {
       await handle.close().catch(() => undefined);
     }
@@ -119,7 +74,7 @@ export class MusicFinetuneSelectionStore {
       selection === null
         ? null
         : musicFinetuneSelectionSchema.parse(selection);
-    const document: StoredSelectionDocument = {
+    const document = {
       version: MUSIC_FINETUNE_SELECTION_VERSION,
       selection: validated,
     };

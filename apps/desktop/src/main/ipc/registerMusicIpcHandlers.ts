@@ -86,26 +86,15 @@ async function importStemSeparationStems(
   const importedStems: ImportedAudioFile[] = [];
   try {
     for (const stem of outcome.stems) {
-      if (signal.aborted) {
-        await cleanupImportedStems(service, importedStems, request.projectGeneration);
-        throw new MusicCancelledError();
-      }
+      if (signal.aborted) throw new MusicCancelledError();
       const imported = await service.importAudioFromBytes(
         stem.fileName,
         stem.bytes,
         request.projectGeneration,
       );
       importedStems.push(imported);
-      if (signal.aborted) {
-        await cleanupImportedStems(service, importedStems, request.projectGeneration);
-        throw new MusicCancelledError();
-      }
     }
-
-    if (signal.aborted) {
-      await cleanupImportedStems(service, importedStems, request.projectGeneration);
-      throw new MusicCancelledError();
-    }
+    if (signal.aborted) throw new MusicCancelledError();
 
     return {
       stems: importedStems.map((imported, index) => ({

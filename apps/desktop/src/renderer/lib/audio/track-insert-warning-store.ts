@@ -8,21 +8,14 @@ type WarningKey = `${string}:${string}`;
 
 const warnings = new Map<WarningKey, StoredTrackInsertWarning>();
 const listeners = new Set<() => void>();
-let storeVersion = 0;
-const snapshotCache = new Map<string, { version: number; snapshot: StoredTrackInsertWarning[] }>();
-const EMPTY_WARNINGS: StoredTrackInsertWarning[] = [];
+const snapshotCache = new Map<string, StoredTrackInsertWarning[]>();
 
 function warningKey(trackId: string, insertId: string): WarningKey {
   return `${trackId}:${insertId}`;
 }
 
-function invalidateSnapshotCache(): void {
-  storeVersion += 1;
-  snapshotCache.clear();
-}
-
 function emitChange(): void {
-  invalidateSnapshotCache();
+  snapshotCache.clear();
   for (const listener of listeners) listener();
 }
 
@@ -60,15 +53,12 @@ export function clearAllTrackInsertWarnings(): void {
 }
 
 export function getTrackInsertWarnings(trackId: string): StoredTrackInsertWarning[] {
-  const cached = snapshotCache.get(trackId);
-  if (cached?.version === storeVersion) {
-    return cached.snapshot;
+  let snapshot = snapshotCache.get(trackId);
+  if (!snapshot) {
+    snapshot = [...warnings.values()].filter((warning) => warning.trackId === trackId);
+    snapshotCache.set(trackId, snapshot);
   }
-
-  const snapshot = [...warnings.values()].filter((warning) => warning.trackId === trackId);
-  const cachedSnapshot = snapshot.length > 0 ? snapshot : EMPTY_WARNINGS;
-  snapshotCache.set(trackId, { version: storeVersion, snapshot: cachedSnapshot });
-  return cachedSnapshot;
+  return snapshot;
 }
 
 export function subscribeTrackInsertWarnings(listener: () => void): () => void {

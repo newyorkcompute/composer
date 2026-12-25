@@ -16,16 +16,15 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   formatDurationSeconds,
   formatStyleCsv,
+  validateStyleCsvDraft,
   type EditablePlanChunk,
   type PlanChunkValidation,
 } from "@composer/desktop/shared/composition-plan-editor-model";
 import {
   commitDurationDraft,
-  commitNegativeStylesDraft,
-  commitPositiveStylesDraft,
+  commitStylesDraft,
   durationDraftError,
   fieldError,
-  validateStyleCsvDraft,
 } from "./composition-plan-chunk-field-utils";
 import { useDraftField, type PlanChunkDraftField } from "./usePlanChunkDraftField";
 
@@ -126,12 +125,12 @@ export function CompositionPlanChunkEditor({
   );
   const positiveStyles = useDraftField(
     formatStyleCsv(chunk.positiveStyles),
-    (value) => commitPositiveStylesDraft(chunk, value, onUpdate),
+    (value) => commitStylesDraft("positiveStyles", chunk, value, onUpdate),
     validateStyleCsvDraft,
   );
   const negativeStyles = useDraftField(
     formatStyleCsv(chunk.negativeStyles ?? []),
-    (value) => commitNegativeStylesDraft(chunk, value, onUpdate),
+    (value) => commitStylesDraft("negativeStyles", chunk, value, onUpdate),
     validateStyleCsvDraft,
   );
 

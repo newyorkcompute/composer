@@ -243,7 +243,7 @@ export interface ImportedAudioFile {
   name: string;
   assetPath: string;
   url: string;
-  /** Successful ElevenLabs generation metadata from the main process. */
+  /** Successful generation metadata from the main process. */
   generationSuccess?: MusicGenerationSuccessMetadata;
 }
 

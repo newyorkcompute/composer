@@ -139,21 +139,10 @@ export function buildClipEnvelopeAutomation(
   secondsPerBeat: number,
 ): { initialGain: number; points: EnvelopeAutomationPoint[] } {
   const normalized = normalizeClipEnvelope(clip);
-  const envelopeClip: ClipEnvelopeParams = {
-    durationBeats: normalized.durationBeats,
-    gain: normalized.gain,
-    fadeInBeats: normalized.fadeIn,
-    fadeOutBeats: normalized.fadeOut,
-    fadeInOffsetBeats: normalized.fadeInOffset,
-    fadeOutOffsetBeats: normalized.fadeOutOffset,
-    fadeOutAnchorBeats: normalized.fadeOutAnchor,
-    crossfadeIn: clip.crossfadeIn,
-    crossfadeOut: clip.crossfadeOut,
-  };
 
   const windowStart = timelineOffsetBeats;
   const windowEnd = timelineOffsetBeats + playDurationBeats;
-  const initialGain = clipEnvelopeGainAtBeat(envelopeClip, windowStart);
+  const initialGain = clipEnvelopeGainAtBeat(clip, windowStart);
 
   const points: EnvelopeAutomationPoint[] = [];
   const beatToTime = (beat: number) => (beat - windowStart) * secondsPerBeat;
@@ -163,8 +152,8 @@ export function buildClipEnvelopeAutomation(
     clip.crossfadeOut !== undefined || (fadeOut > 0 && !outlastsClip(normalized));
   /** At its very end, a clip cut inside a fade is as loud as just before it. */
   const gainAt = (beat: number) => {
-    if (beat < durationBeats) return clipEnvelopeGainAtBeat(envelopeClip, beat);
-    return endsSilent ? 0 : clipEnvelopeGainAtBeat(envelopeClip, durationBeats - 1e-9);
+    if (beat < durationBeats) return clipEnvelopeGainAtBeat(clip, beat);
+    return endsSilent ? 0 : clipEnvelopeGainAtBeat(clip, durationBeats - 1e-9);
   };
 
   const addPoint = (beat: number) => {
@@ -177,7 +166,7 @@ export function buildClipEnvelopeAutomation(
   const fadeOutHold = fadeOutAnchor;
   const fadeOutEnd = fadeOutAnchor + fadeOut;
 
-  const boundaryBeats = new Set<number>(crossfadeBeats(envelopeClip));
+  const boundaryBeats = new Set<number>(crossfadeBeats(clip));
   if (fadeIn > 0) boundaryBeats.add(fadeInEnd);
   if (fadeOut > 0) {
     boundaryBeats.add(fadeOutHold);

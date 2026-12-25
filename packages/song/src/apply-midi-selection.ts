@@ -22,22 +22,18 @@ export type MidiClipPatch =
 export function collectEffectiveMidiClipPatches(
   patches: readonly ProjectPatch[],
 ): MidiClipPatch[] {
-  const byClipId = new Map<ClipId, { patch: MidiClipPatch; order: number }>();
-  let order = 0;
+  const byClipId = new Map<ClipId, MidiClipPatch>();
 
   for (const patch of patches) {
     if (patch.type !== "addMidiClip" && patch.type !== "replaceMidiClip") continue;
 
-    if (patch.type === "replaceMidiClip" && patch.clipId !== patch.clip.id) {
-      byClipId.delete(patch.clipId);
-    }
-
-    byClipId.set(patch.clip.id, { patch, order: order++ });
+    if (patch.type === "replaceMidiClip") byClipId.delete(patch.clipId);
+    // Deleted first, so that the last write also comes last.
+    byClipId.delete(patch.clip.id);
+    byClipId.set(patch.clip.id, patch);
   }
 
-  return [...byClipId.values()]
-    .sort((a, b) => a.order - b.order)
-    .map((entry) => entry.patch);
+  return [...byClipId.values()];
 }
 
 export function midiClipBarRange(

@@ -87,19 +87,6 @@ export function shouldHandleArrangementTrackKey(input: {
   return action;
 }
 
-function findPrimarySelectedTrackIndex(
-  trackIds: readonly string[],
-  selectedTrackIds: readonly string[],
-): number {
-  const selected = new Set(selectedTrackIds);
-  for (let index = 0; index < trackIds.length; index++) {
-    if (selected.has(trackIds[index]!)) {
-      return index;
-    }
-  }
-  return -1;
-}
-
 /**
  * Extends the current track selection one step up or down (shift+arrow).
  * The last entry of the returned array is the new lead track. Stepping back
@@ -114,8 +101,8 @@ export function resolveExtendedTrackSelection(input: {
   const { trackIds, selectedTrackIds, direction } = input;
   if (trackIds.length === 0) return null;
 
-  const trackIdSet = new Set(trackIds);
-  const selected = selectedTrackIds.filter((id) => trackIdSet.has(id));
+  const known = new Set(trackIds);
+  const selected = selectedTrackIds.filter((id) => known.has(id));
 
   // No selection yet: behave like a plain arrow press.
   if (selected.length === 0) {
@@ -129,18 +116,11 @@ export function resolveExtendedTrackSelection(input: {
   if (targetIndex < 0 || targetIndex >= trackIds.length) return null;
 
   const targetId = trackIds[targetIndex]!;
-  const selectedSet = new Set(selected);
-
-  if (selectedSet.has(targetId)) {
-    // Stepping back into the selection: drop the current lead.
-    const next = selected.filter((id) => id !== lead && id !== targetId);
-    next.push(targetId);
-    return next;
-  }
-
-  const next = selected.filter((id) => id !== targetId);
-  next.push(targetId);
-  return next;
+  const shrinks = selected.includes(targetId);
+  return [
+    ...selected.filter((id) => id !== targetId && !(shrinks && id === lead)),
+    targetId,
+  ];
 }
 
 export function resolveNextTrackIndex(input: {
@@ -151,7 +131,8 @@ export function resolveNextTrackIndex(input: {
   const { trackIds, selectedTrackIds, direction } = input;
   if (trackIds.length === 0) return null;
 
-  const primaryIndex = findPrimarySelectedTrackIndex(trackIds, selectedTrackIds);
+  const selected = new Set(selectedTrackIds);
+  const primaryIndex = trackIds.findIndex((id) => selected.has(id));
   if (primaryIndex === -1) {
     return direction === "next" ? 0 : trackIds.length - 1;
   }

@@ -373,37 +373,16 @@ export function isMusicFinetuneOwnedByUser(
   return finetune.createdBy === "self";
 }
 
+const FAILURE_REASON_MESSAGES: Record<MusicFinetuneFailureReason, string> = {
+  audio_processing_failed: "Training audio could not be processed.",
+  copyright_violation: "Training audio failed copyright screening.",
+  training_failed: "Model training failed.",
+};
+
 export function formatMusicFinetuneFailureReason(
   reason: MusicFinetuneFailureReason | undefined,
 ): string | undefined {
-  if (!reason) return undefined;
-  switch (reason) {
-    case "audio_processing_failed":
-      return "Training audio could not be processed.";
-    case "copyright_violation":
-      return "Training audio failed copyright screening.";
-    case "training_failed":
-      return "Model training failed.";
-    default:
-      return undefined;
-  }
-}
-
-function mapNullableString(value: unknown): string | undefined {
-  if (value === null || value === undefined) {
-    return undefined;
-  }
-  return typeof value === "string" ? value : undefined;
-}
-
-function mapNullableFailureReason(
-  value: unknown,
-): MusicFinetuneFailureReason | undefined {
-  if (value === null || value === undefined) {
-    return undefined;
-  }
-  const parsed = musicFinetuneFailureReasonSchema.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
+  return reason && FAILURE_REASON_MESSAGES[reason];
 }
 
 export function mapProviderFinetune(value: unknown): MusicFinetune | null {
@@ -411,18 +390,19 @@ export function mapProviderFinetune(value: unknown): MusicFinetune | null {
     return null;
   }
   const record = value as Record<string, unknown>;
+  const primaryGenre = record.primary_genre ?? record.primaryGenre;
   const mapped = {
     id: record.id,
     name: record.name,
-    primaryGenre: mapNullableString(record.primary_genre ?? record.primaryGenre),
+    primaryGenre: typeof primaryGenre === "string" ? primaryGenre : undefined,
     tags: record.tags ?? [],
     status: record.status,
     trainingProgress: record.training_progress ?? record.trainingProgress,
     visibility: record.visibility,
     createdBy: record.created_by ?? record.createdBy,
-    failureReason: mapNullableFailureReason(
+    failureReason: musicFinetuneFailureReasonSchema.safeParse(
       record.failure_reason ?? record.failureReason,
-    ),
+    ).data,
     createdAt: record.created_at ?? record.createdAt,
     updatedAt: record.updated_at ?? record.updatedAt,
   };
