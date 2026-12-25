@@ -1,4 +1,5 @@
-import type { EngineAudio, EngineClick, EnginePlay, EngineScore } from "./score";
+import { EFFECT_TYPES, MAX_EFFECT_SETTINGS } from "@composer/effects/effect-voices";
+import type { EngineAudio, EngineClick, EngineDevice, EnginePlay, EngineScore } from "./score";
 
 /** The order matches Commands::Type in native/commands.h. */
 const COMMANDS = [
@@ -28,6 +29,17 @@ const i32 = (value: number): Field => ["i32", value];
 const f32 = (value: number): Field => ["f32", value];
 const f64 = (value: number): Field => ["f64", value];
 const flag = (value: boolean): Field => u32(value ? 1 : 0);
+
+function deviceFields(devices: readonly EngineDevice[]): Field[] {
+  return [
+    u32(devices.length),
+    ...devices.flatMap(({ id, type, settings }) => [
+      u32(id),
+      i32(EFFECT_TYPES.indexOf(type)),
+      ...Array.from({ length: MAX_EFFECT_SETTINGS }, (_, index) => f32(settings[index] ?? 0)),
+    ]),
+  ];
+}
 
 /** A message is its type, the length of the rest, then the values, all little-endian. */
 function message(
@@ -108,7 +120,7 @@ export class EngineCommands {
 
   /** Playback carries on from the same beat in the new score. */
   setScore(score: EngineScore): Uint8Array {
-    const { cycle, groupGains, tracks, regions, notes } = score;
+    const { cycle, groups, tracks, regions, notes } = score;
     return message("setScore", [
       u32(score.revision),
       this.frames(score.secondsPerBeat),
@@ -120,14 +132,16 @@ export class EngineCommands {
       flag(score.isMetronomeOn),
       u32(score.pulseAudioId),
       u32(score.accentAudioId),
-      u32(groupGains.length),
-      ...groupGains.map(f32),
+      ...deviceFields(score.masterDevices),
+      u32(groups.length),
+      ...groups.flatMap(({ gain, devices }) => [f32(gain), ...deviceFields(devices)]),
       u32(tracks.length),
-      ...tracks.flatMap(({ gain, pan, group, pluginId }) => [
+      ...tracks.flatMap(({ gain, pan, group, pluginId, devices }) => [
         f32(gain),
         f32(pan),
         i32(group ?? NO_GROUP),
         u32(pluginId ?? NO_PLUGIN),
+        ...deviceFields(devices),
       ]),
       ...this.clicks(score.clicks),
       u32(regions.length),

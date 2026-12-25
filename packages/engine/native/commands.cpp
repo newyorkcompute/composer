@@ -49,6 +49,17 @@ class Commands::Reader {
     return text;
   }
 
+  Devices devices() {
+    Devices devices(count(8 + sizeof(Device::settings)));
+    for (auto& device : devices) {
+      device.id = next<uint32_t>();
+      device.effect = next<int32_t>();
+      require(device.effect >= 0 && device.effect <= GATE, "unknown device");
+      copy(device.settings, sizeof(device.settings));
+    }
+    return devices;
+  }
+
   std::vector<char> rest() {
     const auto start = bytes_.begin() + static_cast<std::ptrdiff_t>(at_);
     at_ = bytes_.size();
@@ -209,11 +220,15 @@ void Commands::setScore(Reader& reader) {
   score->pulseSound = useAudio(reader.next<uint32_t>());
   score->accentSound = useAudio(reader.next<uint32_t>());
 
-  score->groupGains.resize(reader.count(4));
-  for (auto& gain : score->groupGains) gain = reader.next<float>();
-  const auto groupCount = static_cast<int>(score->groupGains.size());
+  score->masterDevices = reader.devices();
+  score->groups.resize(reader.count(8));
+  for (auto& group : score->groups) {
+    group.gain = reader.next<float>();
+    group.devices = reader.devices();
+  }
+  const auto groupCount = static_cast<int>(score->groups.size());
 
-  score->tracks.resize(reader.count(16));
+  score->tracks.resize(reader.count(20));
   for (auto& track : score->tracks) {
     track.gain = reader.next<float>();
     track.pan = std::clamp(reader.next<float>(), -1.f, 1.f);
@@ -221,6 +236,7 @@ void Commands::setScore(Reader& reader) {
     require(track.group >= -1 && track.group < groupCount, "no such group");
     // Zero for none.
     if (const auto plugin = reader.next<uint32_t>()) track.instrument = findPlugin(plugin);
+    track.devices = reader.devices();
   }
 
   score->clicks.resize(reader.count(12));

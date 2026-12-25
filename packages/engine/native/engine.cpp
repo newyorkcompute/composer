@@ -56,14 +56,24 @@ struct Engine::Plan {
   std::vector<float> track[2];
   std::vector<std::vector<float>> groups[2];
   std::vector<float> mix[2];
+  /// The rows are the tracks, then the groups, then the whole mix.
+  DeviceRack devices;
 
-  Plan(Action action, std::shared_ptr<const Score> song, std::shared_ptr<Meters> levels)
-      : action(action), score(std::move(song)), meters(std::move(levels)) {
-    for (const auto& track : score->tracks) pans.push_back(panGains(track.pan));
+  Plan(Action action, std::shared_ptr<const Score> song, std::shared_ptr<Meters> levels, double sampleRate)
+      : action(action),
+        score(std::move(song)),
+        meters(std::move(levels)),
+        devices(static_cast<float>(sampleRate)) {
+    for (const auto& track : score->tracks) {
+      pans.push_back(panGains(track.pan));
+      devices.addRow(track.devices);
+    }
+    for (const auto& group : score->groups) devices.addRow(group.devices);
+    devices.addRow(score->masterDevices);
     for (int side = 0; side < 2; side += 1) {
       track[side].resize(MAX_BLOCK_FRAMES);
       mix[side].resize(MAX_BLOCK_FRAMES);
-      groups[side].assign(score->groupGains.size(), std::vector<float>(MAX_BLOCK_FRAMES));
+      groups[side].assign(score->groups.size(), std::vector<float>(MAX_BLOCK_FRAMES));
     }
   }
 
@@ -138,6 +148,8 @@ struct Engine::Plan {
   /// else would.
   void endOldNotes(const Track& track, long long clock) const;
 
+  /// Run a row of devices. They pick up their place in the song where a pass begins.
+  void runDevices(size_t row, float* left, float* right, long long clock, int frames);
   void addRegion(const Region& region, const Pass& pass, long long clock, int frames, long long cutFade);
   void addClick(const Click& click, double time, long long clock, int frames);
   void mixTrack(size_t index, int frames);
@@ -252,9 +264,18 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
         for (int frame = 0; frame < frames; frame += 1) track[side][frame] += sound[frame];
       }
     }
+    runDevices(index, track[0].data(), track[1].data(), clock, frames);
     mixTrack(index, frames);
   }
+  const size_t firstGroupRow = score->tracks.size();
+  const size_t masterRow = firstGroupRow + score->groups.size();
+  for (size_t group = 0; group < score->groups.size(); group += 1) {
+    float* left = groups[0][group].data();
+    float* right = groups[1][group].data();
+    runDevices(firstGroupRow + group, left, right, clock, frames);
+  }
   mixGroups(frames);
+  runDevices(masterRow, mix[0].data(), mix[1].data(), clock, frames);
 
   for (auto& side : mix) {
     for (int index = 0; index < frames; index += 1) side[index] *= score->masterGain;
@@ -271,6 +292,19 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
       }
     }
   }
+}
+
+void Engine::Plan::runDevices(size_t row, float* left, float* right, long long clock, int frames) {
+  int done = 0;
+  for (const auto& pass : passesAt(clock, frames, 0)) {
+    const auto begins = std::llround(pass.time) - clock;
+    if (begins < done || begins >= frames) continue;
+    const int offset = static_cast<int>(begins);
+    devices.process(row, left + done, right + done, offset - done);
+    devices.moveTo(row, pass.start);
+    done = offset;
+  }
+  devices.process(row, left + done, right + done, frames - done);
 }
 
 /// The same cuts, fades and rounding as startPlaybackSource in the app: slices that touch
@@ -354,11 +388,11 @@ void Engine::Plan::mixTrack(size_t index, int frames) {
 }
 
 void Engine::Plan::mixGroups(int frames) {
-  for (size_t group = 0; group < score->groupGains.size(); group += 1) {
+  for (size_t group = 0; group < score->groups.size(); group += 1) {
     float peaks[2] = {0, 0};
     for (int side = 0; side < 2; side += 1) {
       for (int frame = 0; frame < frames; frame += 1) {
-        const float level = groups[side][group][frame] * score->groupGains[group];
+        const float level = groups[side][group][frame] * score->groups[group].gain;
         peaks[side] = std::max(peaks[side], std::fabs(level));
         mix[side][frame] += level;
       }
@@ -371,7 +405,7 @@ void Engine::Plan::mixGroups(int frames) {
 
 Engine::Engine(double sampleRate)
     : sampleRate_(sampleRate), limiter_(sampleRate), score_(std::make_shared<Score>()) {
-  current_ = new Plan(Plan::Action::STOP, score_, nullptr);
+  current_ = new Plan(Plan::Action::STOP, score_, nullptr, sampleRate);
   for (auto& side : scratch_) side.resize(MAX_BLOCK_FRAMES);
 }
 
@@ -382,20 +416,20 @@ Engine::~Engine() {
 void Engine::setScore(std::shared_ptr<const Score> score) {
   score_ = std::move(score);
   meters_ = std::make_shared<Meters>(Meters{
-      score_->revision, std::vector<Peaks>(score_->tracks.size() + score_->groupGains.size())});
-  submit(std::make_unique<Plan>(Plan::Action::CONTINUE, score_, meters_));
+      score_->revision, std::vector<Peaks>(score_->tracks.size() + score_->groups.size())});
+  submit(std::make_unique<Plan>(Plan::Action::CONTINUE, score_, meters_, sampleRate_));
 }
 
 void Engine::play(Play play) {
   if (!meters_) return;
-  auto plan = std::make_unique<Plan>(Plan::Action::PLAY, score_, meters_);
+  auto plan = std::make_unique<Plan>(Plan::Action::PLAY, score_, meters_, sampleRate_);
   plan->play = std::move(play);
   submit(std::move(plan));
 }
 
 void Engine::stop() {
   if (!meters_) return;
-  submit(std::make_unique<Plan>(Plan::Action::STOP, score_, meters_));
+  submit(std::make_unique<Plan>(Plan::Action::STOP, score_, meters_, sampleRate_));
 }
 
 void Engine::submit(std::unique_ptr<Plan> plan) {
@@ -426,6 +460,7 @@ void Engine::takeNextPlan() {
     next->play.id = current_->play.id;
     if (current_->isPlaying) next->continueFrom(*current_, clock_, lead);
   }
+  next->devices.continueFrom(current_->devices);
   previous_ = current_;
   current_ = next;
   fadedFrames_ = 0;

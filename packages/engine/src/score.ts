@@ -1,3 +1,5 @@
+import type { EffectType } from "@composer/effects/effect-voices";
+
 /** One or two channels of equal length. */
 export interface EngineAudio {
   readonly sides: readonly Float32Array[];
@@ -21,6 +23,21 @@ export interface EngineRegion extends EngineEnvelope {
   isReversed: boolean;
 }
 
+/** One of Composer's own effects. */
+export interface EngineDevice {
+  /** Stays the same from one score to the next, so that its sound carries over. */
+  id: number;
+  type: EffectType;
+  /** In the order of its knobs. */
+  settings: readonly number[];
+}
+
+export interface EngineGroup {
+  /** Zero when muted. */
+  gain: number;
+  devices: readonly EngineDevice[];
+}
+
 export interface EngineTrack {
   /** Zero when muted. */
   gain: number;
@@ -30,6 +47,8 @@ export interface EngineTrack {
   group: number | null;
   /** The plugin that plays its notes, if any. */
   pluginId?: number;
+  /** The sound goes through them in this order, before the gain and the pan. */
+  devices: readonly EngineDevice[];
 }
 
 export interface EngineNote {
@@ -56,7 +75,9 @@ export interface EngineScore {
   endSeconds: number;
   cycle: { startSeconds: number; endSeconds: number } | null;
   masterGain: number;
-  groupGains: readonly number[];
+  /** For the whole mix, before its gain. */
+  masterDevices: readonly EngineDevice[];
+  groups: readonly EngineGroup[];
   tracks: readonly EngineTrack[];
   regions: readonly EngineRegion[];
   /** Only tracks with a plugin play notes. */

@@ -5,7 +5,8 @@ stutter, and it can host plugins, which a browser can't.
 
 It plays audio clips with their cuts, fades and gain, track and group volume, pan, the cycle, the
 metronome with a count-in, and the limiter at the end. It plays notes through VST3 instruments. It
-doesn't play Composer's own instruments, devices, shared effects or automation yet. It uses no libraries, only the computer's own audio output. So far that
+runs the devices whose sound is in `packages/effects`, except the limiter and the gate, which would
+play late. It doesn't play Composer's own instruments, the other devices, shared effects or automation yet. It uses no libraries, only the computer's own audio output. So far that
 is macOS. Elsewhere it runs without sound, which is enough for the tests.
 
 ## How it works
@@ -35,6 +36,8 @@ through that VST3 plugin.
 - `node packages/engine/scripts/build.mjs` compiles it, with any C++20 compiler. Starting,
   packaging and testing do that for you.
 - `npx nx run engine:test` checks the samples it makes.
+- `native/devices.cpp` runs our own effects, straight from `packages/effects/src/effects.cpp`. Each
+  version of the song starts with a copy of their memory, so an edit doesn't cut off an echo.
 - `native/vst3-plugin.cpp` hosts plugins. `native/vst3.h` declares the part of the VST3 interface
   that it needs, so there is no SDK to install. Plugins work on macOS, and well enough on Linux to
   test them, but without their windows. A plugin that delays its sound is heard late, and one that

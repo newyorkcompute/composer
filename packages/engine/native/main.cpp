@@ -6,6 +6,8 @@
 //   composer-engine --output=clock      Runs in real time without a device.
 //   composer-engine --offline           Makes sound only when told to render, and writes that to
 //                                       standard output, as 32-bit floats, left and right in turn.
+//   composer-engine --is-instrument PLUGIN   Only says, with its exit code, whether it can play notes
+//                                       through that VST3 plugin.
 
 #include <algorithm>
 #include <cstdio>
@@ -178,8 +180,9 @@ int runLive(const std::string& outputName) {
     engine->collect();
     if (output && count % STATUSES_PER_REFRESH == 0) output->refresh();
     count += 1;
-    writeStatus(*engine);
+    // First, so that by the time a song is heard, the app knows which of its plugins are missing.
     writePluginReports(commands);
+    writeStatus(*engine);
   });
   input.join();
   output.reset();

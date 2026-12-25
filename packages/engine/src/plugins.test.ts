@@ -28,7 +28,7 @@ function note(changes: Partial<EngineNote> = {}): EngineNote {
 function notesSong(notes: EngineNote[], changes: Partial<EngineScore> = {}): EngineScore {
   return score({
     regions: [],
-    tracks: [{ gain: Math.SQRT2, pan: 0, group: null, pluginId: PLUGIN_ID }],
+    tracks: [{ gain: Math.SQRT2, pan: 0, group: null, pluginId: PLUGIN_ID, devices: [] }],
     notes,
     ...changes,
   });
@@ -125,7 +125,7 @@ describe("notes", () => {
   });
 
   it("go through the volume of their track", () => {
-    const tracks = [{ gain: Math.SQRT2 / 2, pan: 0, group: null, pluginId: PLUGIN_ID }];
+    const tracks = [{ gain: Math.SQRT2 / 2, pan: 0, group: null, pluginId: PLUGIN_ID, devices: [] }];
     const [left] = renderSong(notesSong([note()], { tracks }), { audio });
     expect(steps(left)[0]).toEqual([frames(0.25), 0.25]);
   });
