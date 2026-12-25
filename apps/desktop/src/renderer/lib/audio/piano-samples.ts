@@ -4,7 +4,7 @@ import mediumUrl from "@/assets/piano/medium.ogg?url";
 import softUrl from "@/assets/piano/soft.ogg?url";
 
 /** Decoded at one rate everywhere, so playback and export use identical samples. */
-const PIANO_SAMPLE_RATE = 48_000;
+export const PIANO_SAMPLE_RATE = 48_000;
 
 /** One file per touch. Each layer is used up to its MIDI velocity, out of 127. */
 const LAYERS = [
@@ -25,6 +25,9 @@ export const PIANO_FILE_SECONDS = KEY_SECONDS.reduce((sum, seconds) => sum + sec
 
 export type PianoRegion = {
   layer: number;
+  /** The touches that the layer is for, from 0 to 1. The last one has no end. */
+  minVelocity: number;
+  maxVelocity: number;
   offsetSeconds: number;
   durationSeconds: number;
   /** Speed that tunes the recorded key to the wanted pitch. */
@@ -35,9 +38,13 @@ export type PianoRegion = {
 export function pianoRegion(pitch: number, velocity: number): PianoRegion {
   const nearest = Math.round((pitch - FIRST_PITCH) / PITCH_STEP);
   const key = Math.min(KEY_SECONDS.length - 1, Math.max(0, nearest));
-  const layer = LAYERS.findIndex(({ maxVelocity }) => velocity * 127 < maxVelocity + 0.5);
+  const last = LAYERS.length - 1;
+  const found = LAYERS.findIndex(({ maxVelocity }) => velocity * 127 < maxVelocity + 0.5);
+  const layer = found === -1 ? last : found;
   return {
-    layer: layer === -1 ? LAYERS.length - 1 : layer,
+    layer,
+    minVelocity: layer === 0 ? 0 : (LAYERS[layer - 1]!.maxVelocity + 0.5) / 127,
+    maxVelocity: layer === last ? Infinity : (LAYERS[layer]!.maxVelocity + 0.5) / 127,
     offsetSeconds: KEY_SECONDS.slice(0, key).reduce((sum, seconds) => sum + seconds, 0),
     durationSeconds: KEY_SECONDS[key]!,
     playbackRate: 2 ** ((pitch - (FIRST_PITCH + key * PITCH_STEP)) / 12),

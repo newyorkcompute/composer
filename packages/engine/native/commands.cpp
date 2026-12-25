@@ -8,6 +8,8 @@
 #include <string>
 #include <utility>
 
+#include "synth.h"
+
 namespace composer {
 
 namespace {
@@ -78,6 +80,44 @@ class Commands::Reader {
       previous = &point;
     }
     return setting;
+  }
+
+  int pitch() {
+    const auto pitch = next<int32_t>();
+    require(pitch >= 0 && pitch < 128, "no such pitch");
+    return pitch;
+  }
+
+  /// A time in seconds that something can take.
+  float duration() {
+    const auto seconds = next<float>();
+    require(seconds > 0, "bad time");
+    return seconds;
+  }
+
+  Patch patch() {
+    Patch patch;
+    patch.level = next<float>();
+    patch.attack = duration();
+    patch.decay = duration();
+    patch.sustain = next<float>();
+    patch.release = duration();
+    if (next<uint32_t>() != 0) {
+      patch.filter = Patch::Filter{next<float>(), next<float>(), next<float>(), duration()};
+    }
+    patch.vibratoHz = next<float>();
+    patch.vibratoCents = next<float>();
+    patch.formants.resize(count(12));
+    require(patch.formants.size() <= MAX_FORMANTS, "too many formants");
+    for (auto& formant : patch.formants) formant = {next<float>(), next<float>(), next<float>()};
+    patch.oscillators.resize(count(20));
+    require(patch.oscillators.size() <= MAX_OSCILLATORS, "too many oscillators");
+    for (auto& oscillator : patch.oscillators) {
+      const auto wave = next<uint32_t>();
+      require(wave < WAVE_COUNT, "unknown wave");
+      oscillator = {static_cast<Wave>(wave), next<float>(), next<float>(), next<float>(), next<float>()};
+    }
+    return patch;
   }
 
   Devices devices() {
@@ -203,11 +243,23 @@ void Commands::run(Type type, const std::vector<char>& payload) {
     case Type::ADD_PLUGIN:
       addPlugin(reader);
       return;
-    case Type::REMOVE_PLUGIN:
-      plugins_.erase(reader.next<uint32_t>());
-      return;
     case Type::OPEN_PLUGIN:
       openPlugin(reader);
+      return;
+    case Type::ADD_SYNTH:
+      addSynth(reader);
+      return;
+    case Type::ADD_SAMPLER: {
+      auto sampler = std::make_unique<Sampler>(ready().sampleRate());
+      auto* known = sampler.get();
+      instruments_[reader.next<uint32_t>()] = {std::make_shared<Instrument>(std::move(sampler)), nullptr, known};
+      return;
+    }
+    case Type::ADD_SAMPLE:
+      addSample(reader);
+      return;
+    case Type::REMOVE_INSTRUMENT:
+      instruments_.erase(reader.next<uint32_t>());
       return;
     case Type::RENDER:
       break;
@@ -220,11 +272,12 @@ void Commands::addPlugin(Reader& reader) {
   const double sampleRate = ready().sampleRate();
   const auto id = reader.next<uint32_t>();
   const auto path = reader.text();
-  auto& instrument = plugins_[id];
+  auto& loaded = instruments_[id] = {};
   try {
-    instrument = std::make_shared<Instrument>(loadPlugin(path, sampleRate, reader.rest()));
+    auto plugin = loadPlugin(path, sampleRate, reader.rest());
+    loaded.plugin = plugin.get();
+    loaded.instrument = std::make_shared<Instrument>(std::move(plugin));
   } catch (const std::exception& error) {
-    instrument = nullptr;
     reports_.push_back({id, error.what(), false, {}});
   }
 }
@@ -232,25 +285,47 @@ void Commands::addPlugin(Reader& reader) {
 void Commands::openPlugin(Reader& reader) {
   const auto id = reader.next<uint32_t>();
   const auto title = reader.text();
-  const auto instrument = findPlugin(id);
-  if (!instrument) return;
+  auto* plugin = findInstrument(id).plugin;
+  if (!plugin) return;
   try {
-    instrument->plugin().openWindow(title);
+    plugin->openWindow(title);
   } catch (const std::exception& error) {
     reports_.push_back({id, error.what(), true, {}});
   }
 }
 
-std::shared_ptr<Instrument> Commands::findPlugin(uint32_t id) {
-  const auto found = plugins_.find(id);
-  require(found != plugins_.end(), "unknown plugin");
+void Commands::addSynth(Reader& reader) {
+  const double sampleRate = ready().sampleRate();
+  const auto id = reader.next<uint32_t>();
+  instruments_[id] = {std::make_shared<Instrument>(createSynth(reader.patch(), sampleRate))};
+}
+
+void Commands::addSample(Reader& reader) {
+  auto* sampler = findInstrument(reader.next<uint32_t>()).sampler;
+  require(sampler, "not a sampler");
+  Sample sample;
+  sample.pitch = reader.pitch();
+  sample.minVelocity = reader.next<float>();
+  sample.maxVelocity = reader.next<float>();
+  sample.audio = useAudio(reader.next<uint32_t>());
+  require(sample.audio->sides.size() == 1, "unsupported number of channels");
+  sample.rate = reader.next<double>();
+  require(sample.rate > 0, "bad speed");
+  sample.level = reader.next<float>();
+  sample.releaseSeconds = reader.next<float>();
+  sampler->add(std::move(sample));
+}
+
+Commands::LoadedInstrument& Commands::findInstrument(uint32_t id) {
+  const auto found = instruments_.find(id);
+  require(found != instruments_.end(), "unknown instrument");
   return found->second;
 }
 
 std::vector<PluginReport> Commands::takePluginReports() {
-  for (const auto& [id, instrument] : plugins_) {
-    if (instrument && instrument->plugin().takeChange()) {
-      reports_.push_back({id, "", true, instrument->plugin().state()});
+  for (const auto& [id, loaded] : instruments_) {
+    if (loaded.plugin && loaded.plugin->takeChange()) {
+      reports_.push_back({id, "", true, loaded.plugin->state()});
     }
   }
   return std::exchange(reports_, {});
@@ -288,7 +363,7 @@ void Commands::setScore(Reader& reader) {
     track.group = reader.next<int32_t>();
     require(track.group >= -1 && track.group < groupCount, "no such group");
     // Zero for none.
-    if (const auto plugin = reader.next<uint32_t>()) track.instrument = findPlugin(plugin);
+    if (const auto id = reader.next<uint32_t>()) track.instrument = findInstrument(id).instrument;
     track.devices = reader.devices();
     track.holdBack = reader.wait();
     track.sends = reader.sends(score->effects.size());
@@ -328,8 +403,7 @@ void Commands::setScore(Reader& reader) {
     note.start = reader.next<double>();
     note.end = reader.next<double>();
     require(note.start >= 0 && note.end >= note.start, "bad note");
-    note.pitch = reader.next<int32_t>();
-    require(note.pitch >= 0 && note.pitch < 128, "no such pitch");
+    note.pitch = reader.pitch();
     note.velocity = std::clamp(reader.next<float>(), 0.f, 1.f);
   }
   engine.setScore(std::move(score));

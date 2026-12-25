@@ -4,8 +4,10 @@ import { createInsertNode } from "@/lib/audio/insert-nodes";
 import { insertAutomationTarget, type TrackAutomationTarget } from "@composer/song/automation-targets";
 import type { TrackAutomation } from "@composer/song/track-automation";
 import { buildControlSchedule } from "@/lib/audio/insert-automation";
+import { NotePlayer } from "@/lib/audio/note-player";
 import { nativeMixSetting, nativeSettings } from "@/lib/audio/native-score";
 import { applyTrackAutomationSchedule, scheduleParam } from "@/lib/audio/track-automation-audio";
+import { SYNTH_PATCHES, type SynthInstrumentId } from "@/lib/audio/synth-patches";
 import { TrackPanner } from "@/lib/audio/track-panner";
 
 const SAMPLE_RATE = 48_000;
@@ -186,5 +188,50 @@ async function recordDevices() {
   };
 }
 
-// `record.mjs` calls it.
-Object.assign(window, { recordDevices });
+/** Two of one pitch overlap, and the first one's end lets go of the first. In frames. */
+const NOTES = [
+  { pitch: 45, velocity: 1, start: 96, end: 1200 },
+  { pitch: 45, velocity: 0.5, start: 480, end: 2000 },
+  { pitch: 88, velocity: 0.4, start: 720, end: 1500 },
+];
+const RECORDING = { sampleRate: 44_100, playbackRate: 1.3, level: 0.8, start: 96 };
+
+async function recordOffline(
+  frames: number,
+  schedule: (context: OfflineAudioContext) => void,
+): Promise<string> {
+  const context = new OfflineAudioContext(1, frames, SAMPLE_RATE);
+  schedule(context);
+  return toBase64((await context.startRendering()).getChannelData(0));
+}
+
+/** The synths, and a recording that plays at another speed, as the piano's and the drums' do. */
+async function recordInstruments() {
+  const synths = [];
+  for (const id of Object.keys(SYNTH_PATCHES) as SynthInstrumentId[]) {
+    const output = await recordOffline(FRAMES, (context) => {
+      const player = new NotePlayer(id, context.destination);
+      for (const { pitch, velocity, start } of NOTES) {
+        player.noteOn(pitch, start / SAMPLE_RATE, velocity);
+      }
+      for (const { pitch, end } of NOTES) player.noteOff(pitch, end / SAMPLE_RATE);
+    });
+    synths.push({ id, patch: SYNTH_PATCHES[id], output });
+  }
+  const [audio] = createInput();
+  const output = await recordOffline(FRAMES, (context) => {
+    const buffer = context.createBuffer(1, FRAMES, RECORDING.sampleRate);
+    buffer.copyToChannel(audio as Float32Array<ArrayBuffer>, 0);
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = RECORDING.playbackRate;
+    const level = context.createGain();
+    level.gain.value = RECORDING.level;
+    source.connect(level).connect(context.destination);
+    source.start(RECORDING.start / SAMPLE_RATE);
+  });
+  return { notes: NOTES, synths, recording: { ...RECORDING, audio: toBase64(audio!), output } };
+}
+
+// `record.mjs` calls them.
+Object.assign(window, { recordDevices, recordInstruments });

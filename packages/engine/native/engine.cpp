@@ -223,14 +223,13 @@ void Engine::Plan::endOldNotes(const Track& track, long long clock) const {
   const bool hasBegun = isPlaying && now >= startTime;
   const double frame = frameAt(now);
   for (int pitch = 0; pitch < 128; pitch += 1) {
-    if (!track.instrument->isHeld(pitch)) continue;
+    const int held = track.instrument->held(pitch);
+    if (held == 0) continue;
     const auto sounds = [&](const Note& note) {
       return note.pitch == pitch && note.start <= frame && frame < note.end;
     };
-    const auto& notes = track.notes;
-    if (!hasBegun || std::none_of(notes.begin(), notes.end(), sounds)) {
-      track.instrument->plan({0, false, pitch, 0});
-    }
+    const auto wanted = hasBegun ? std::count_if(track.notes.begin(), track.notes.end(), sounds) : 0;
+    for (auto left = wanted; left < held; left += 1) track.instrument->plan({0, false, pitch, 0});
   }
 }
 
@@ -243,7 +242,10 @@ void Engine::Plan::playNotes(long long clock, int frames, double sampleRate) {
 
   for (const auto& track : score->tracks) {
     if (!track.instrument || track.instrument->hasRendered(clock)) continue;
-    if (isNew) endOldNotes(track, clock);
+    if (isNew) {
+      if (action != Action::CONTINUE) track.instrument->silence();
+      endOldNotes(track, clock);
+    }
     const auto plan = [&](long long offset, bool isOn, const Note& note) {
       if (offset < 0 || offset >= frames) return;
       track.instrument->plan({static_cast<int>(offset), isOn, note.pitch, note.velocity});
@@ -259,12 +261,14 @@ void Engine::Plan::playNotes(long long clock, int frames, double sampleRate) {
         const auto end = std::max(start + 1, std::llround(pass.time + noteEnd - pass.start) - clock);
         plan(start, true, note);
         if (end < 0 || end >= frames) continue;
-        // Where two notes of one pitch overlap, the sound goes on until the last one ends.
+        // Where two notes of one pitch overlap but can't sound together, the last end counts.
         const auto outlasts = [&](const Note& other) {
           return other.pitch == note.pitch && startsHere(other) && other.start < noteEnd &&
                  std::min(other.end, pass.end) > noteEnd;
         };
-        if (std::none_of(track.notes.begin(), track.notes.end(), outlasts)) plan(end, false, note);
+        if (track.instrument->overlapsNotes() || std::none_of(track.notes.begin(), track.notes.end(), outlasts)) {
+          plan(end, false, note);
+        }
       }
     }
     track.instrument->render(clock, frames, isPlaying, beat, tempo);
@@ -277,7 +281,7 @@ void Engine::Plan::endNotes(long long clock, int frames, double sampleRate) {
     const auto& instrument = track.instrument;
     if (!instrument || instrument->hasRendered(clock)) continue;
     for (int pitch = 0; pitch < 128; pitch += 1) {
-      if (instrument->isHeld(pitch)) instrument->plan({0, false, pitch, 0});
+      for (int left = instrument->held(pitch); left > 0; left -= 1) instrument->plan({0, false, pitch, 0});
     }
     instrument->render(clock, frames, false, 0, 60 * sampleRate / score->framesPerBeat);
   }

@@ -1,6 +1,7 @@
 import type {
   EngineClick,
   EngineDevice,
+  EngineNote,
   EngineRegion,
   EngineScore,
   EngineSend,
@@ -26,20 +27,6 @@ import { sharedEffectSound } from "./mix-bus";
 import { isTrackAudible } from "./track-audible";
 import { insertLatencyFrames } from "./track-insert-chain";
 
-/**
- * Whether the native engine can play all that is heard, which is all but the notes of the built-in
- * instruments.
- */
-export function canPlayNatively(project: Project, hasPlugin: (name: string) => boolean): boolean {
-  const { midiEvents } = buildBounceSchedule(project);
-  const pluginTrackIds = new Set(
-    project.tracks.flatMap((track) =>
-      track.kind === "midi" && track.plugin && hasPlugin(track.plugin.name) ? [track.id] : [],
-    ),
-  );
-  return midiEvents.every(({ trackId }) => pluginTrackIds.has(trackId));
-}
-
 /** Asked for several times for each version of a song. */
 const schedules = new WeakMap<Project, BounceSchedule>();
 
@@ -57,18 +44,18 @@ export function nativeAudioEvents(project: Project): readonly BounceAudioEvent[]
   return fullSchedule(project).audioEvents;
 }
 
-/** The notes of the tracks that play through a plugin. */
-function nativeNotes(project: Project, pluginIdOf: (trackId: string) => number | undefined) {
+/** The notes of every track. */
+function nativeNotes(project: Project): EngineNote[] {
   const trackIndexes = new Map(project.tracks.map(({ id }, index) => [id, index]));
-  return fullSchedule(project)
-    .midiEvents.filter(({ trackId }) => pluginIdOf(trackId) !== undefined)
-    .map(({ trackId, startSeconds, durationSeconds, pitch, velocity }) => ({
+  return fullSchedule(project).midiEvents.map(
+    ({ trackId, startSeconds, durationSeconds, pitch, velocity }) => ({
       track: trackIndexes.get(trackId)!,
       startSeconds,
       durationSeconds,
       pitch,
       velocity,
-    }));
+    }),
+  );
 }
 
 /** The same start, cuts and fades that `startPlaybackSource` is given, but for a whole region. */
@@ -106,10 +93,10 @@ export function nativeClicks(
   }));
 }
 
-/** The engine at work, and what it calls the plugins and devices of the song. */
+/** The engine at work, and what it calls the instruments and devices of the song. */
 export interface NativeContext {
   sampleRate: number;
-  pluginIdOf: (trackId: string) => number | undefined;
+  instrumentIdOf: (trackId: string) => number | undefined;
   /** Every device needs one, and keeps it, so that its sound carries over from edit to edit. */
   deviceIdOf: (channelId: string, insertId: string) => number;
 }
@@ -223,7 +210,7 @@ export function nativeSongSettings(
         gain: isTrackAudible(track, project) ? nativeMixSetting(track, "volume", song) : 0,
         pan: nativeMixSetting(track, "pan", song),
         group: group === -1 ? null : group,
-        pluginId: context.pluginIdOf(track.id),
+        instrumentId: context.instrumentIdOf(track.id),
         devices: devicesOf(track.id, track.inserts, track.automation),
         holdBackSeconds: timing.waitBetween(
           track.id,
@@ -232,7 +219,7 @@ export function nativeSongSettings(
         sends: nativeSends(track.id, track.sends, project, timing),
       };
     }),
-    notes: nativeNotes(project, context.pluginIdOf),
+    notes: nativeNotes(project),
     clicks: nativeClicks(project, endBeat),
   };
 }

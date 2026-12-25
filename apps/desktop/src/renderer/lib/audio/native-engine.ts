@@ -23,7 +23,8 @@ import {
 } from "@composer/ui/meter-levels";
 import { renderMetronomeClick } from "./metronome-click";
 import { NativeAudioLibrary } from "./native-audio-library";
-import { NativePluginRack } from "./native-plugin-rack";
+import { NativeInstrumentRack } from "./native-instrument-rack";
+import { NativeRecordings } from "./native-recordings";
 import { nativeAudioEvents, nativeClicks, nativeRegion, nativeSongSettings } from "./native-score";
 import type { CycleBeatRange } from "./playback-cycle";
 import { plugins } from "./plugins";
@@ -61,7 +62,8 @@ interface Session {
   commands: EngineCommands;
   sampleRate: number;
   library: NativeAudioLibrary;
-  rack: NativePluginRack;
+  recordings: NativeRecordings;
+  rack: NativeInstrumentRack;
   clicks: { pulse: number; accent: number } | null;
   /** What the engine calls each device, by channel and insert. */
   deviceIds: Map<string, number>;
@@ -153,7 +155,7 @@ export class NativeEngine {
 
   /** While nothing plays, plugins still have to follow the song, for their windows. */
   loadPlugins(project: Project): void {
-    if (this.session && !(this.session.rack.isEmpty && this.trackToOpen === null)) {
+    if (this.session && (this.session.rack.hasPlugins || this.trackToOpen !== null)) {
       this.loadProject(project);
     }
   }
@@ -197,7 +199,9 @@ export class NativeEngine {
     void Tone.start();
     const session = (this.session ??= this.startSession());
     session.library.retryFailed();
+    session.recordings.retryFailed();
     this.wantAudio(session);
+    session.rack.follow(project);
     await this.until(() => this.playId !== playId || this.isReadyToStart(session));
     if (this.playId !== playId || !this.project) return;
 
@@ -301,26 +305,28 @@ export class NativeEngine {
     const commands = new EngineCommands(sampleRate);
     void this.host.start();
     this.send(commands.configure());
-    const library = new NativeAudioLibrary(
-      commands,
-      (message) => {
-        // Loading may outlast the process, and the next one knows nothing of it.
-        if (this.session === session) this.send(message);
-      },
-      () => {
-        if (this.session !== session) return;
-        this.sync();
-        this.checkWaiting();
-      },
-    );
+    // Loading may outlast the process, and the next one knows nothing of it.
+    const send = (message: Uint8Array) => {
+      if (this.session === session) this.send(message);
+    };
+    const onSettled = () => {
+      if (this.session !== session) return;
+      this.sync();
+      this.checkWaiting();
+    };
+    const library = new NativeAudioLibrary(commands, send, onSettled);
+    const recordings = new NativeRecordings((sides) => library.add(sides), onSettled);
     const session: Session = {
       commands,
       sampleRate,
       library,
-      rack: new NativePluginRack(
+      recordings,
+      rack: new NativeInstrumentRack(
         commands,
-        (message) => this.send(message),
+        send,
         (name) => plugins.find(name),
+        recordings,
+        sampleRate,
       ),
       clicks: null,
       deviceIds: new Map(),
@@ -364,14 +370,14 @@ export class NativeEngine {
       if (this.isRequested) this.wantAudio(session);
       session.rack.follow(this.project);
       // Plugins sound without playback too, from the keyboard in their window.
-      if (this.isStarted || !session.rack.isEmpty) this.sendScore(session);
+      if (this.isStarted || session.rack.hasPlugins) this.sendScore(session);
       this.openWantedPlugin(session);
     });
   }
 
   private openWantedPlugin({ commands, rack }: Session): void {
     const track = this.project?.tracks.find(({ id }) => id === this.trackToOpen);
-    const pluginId = track && rack.idOf(track.id);
+    const pluginId = track && rack.pluginIdOf(track.id);
     if (pluginId === undefined) return;
     this.trackToOpen = null;
     this.send(commands.openPlugin(pluginId, track!.name));
@@ -391,8 +397,8 @@ export class NativeEngine {
     );
   }
 
-  private isReadyToStart({ library, clicks }: Session): boolean {
-    if (!this.project || !clicks) return false;
+  private isReadyToStart({ library, recordings, clicks }: Session): boolean {
+    if (!this.project || !clicks || !recordings.isSettled) return false;
     const from = (this.startBeat * 60) / this.project.tempo;
     return nativeAudioEvents(this.project)
       .filter(
@@ -413,7 +419,7 @@ export class NativeEngine {
     );
     const settings = nativeSongSettings(project, this.endBeat, cycleRange, {
       sampleRate: session.sampleRate,
-      pluginIdOf: (trackId) => session.rack.idOf(trackId),
+      instrumentIdOf: (trackId) => session.rack.idOf(trackId),
       deviceIdOf: (channelId, insertId) => {
         const key = `${channelId}/${insertId}`;
         const id = session.deviceIds.get(key) ?? session.deviceIds.size + 1;

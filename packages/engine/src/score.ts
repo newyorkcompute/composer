@@ -77,13 +77,50 @@ export interface EngineTrack {
   pan: EngineSetting;
   /** Index into the score's groups, or null when it plays into the whole mix. */
   group: number | null;
-  /** The plugin that plays its notes, if any. */
-  pluginId?: number;
+  /** What plays its notes, if anything: a plugin, a synth or a sampler. */
+  instrumentId?: number;
   /** The sound goes through them in this order, before the gain and the pan. */
   devices: readonly EngineDevice[];
   /** Some devices look ahead, so they play late. Other channels wait this long to stay in time. */
   holdBackSeconds: number;
   sends: readonly EngineSend[];
+}
+
+/** The sound of a synth. Times are in seconds, and playing softer darkens it. */
+export interface EnginePatch {
+  level: number;
+  /** At most eight. */
+  oscillators: readonly {
+    wave: "sine" | "square" | "sawtooth" | "triangle";
+    level: number;
+    /** Multiple of the note's frequency. Default 1. */
+    ratio?: number;
+    cents?: number;
+    /** Fades out over this many seconds, and stands out more the harder the note is hit. */
+    strike?: number;
+  }[];
+  envelope: { attack: number; decay: number; sustain: number; release: number };
+  /** Lowpass that opens by `sweep` octaves at the start of each note, then settles. */
+  filter?: { cutoff: number; q: number; sweep: number; decay: number };
+  /** Vowel resonances the oscillators pass through. At most four. */
+  formants?: readonly { frequency: number; q: number; level: number }[];
+  vibrato?: { rate: number; cents: number };
+}
+
+/** A recording that a sampler plays for the notes of one pitch. */
+export interface EngineSample {
+  /** With one side, at any sample rate. */
+  audioId: number;
+  pitch: number;
+  /** Only for notes hit this hard, up to but not including `maxVelocity`. All of them by default. */
+  minVelocity?: number;
+  maxVelocity?: number;
+  /** Seconds of the recording that go by in a second, if it had the engine's sample rate. */
+  playbackRate: number;
+  /** On top of the velocity. */
+  level: number;
+  /** The time constant with which it fades once the note ends. Without it, it rings on. */
+  releaseSeconds?: number;
 }
 
 export interface EngineNote {
@@ -119,7 +156,7 @@ export interface EngineScore {
   effects: readonly EngineBus[];
   tracks: readonly EngineTrack[];
   regions: readonly EngineRegion[];
-  /** Only tracks with a plugin play notes. */
+  /** Only tracks with an instrument play notes. */
   notes: readonly EngineNote[];
   isMetronomeOn: boolean;
   clicks: readonly EngineClick[];

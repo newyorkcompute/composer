@@ -83,7 +83,7 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 
 # Engine package
 
-`packages/engine` is a C++ audio engine that runs in a process of its own. Its README explains how it works and what it can play. It is off by default, and Composer falls back to the browser's engine for the rest.
+`packages/engine` is a C++ audio engine that runs in a process of its own. Its README explains how it works and what it can play. It is off by default. Exports and notes played by hand still go through the browser's engine.
 
 - The interface reaches both engines only through `audioEngine` in `lib/audio/audio-engine.ts`.
 - `Engine::render` runs on the audio thread, so nothing it calls may allocate, free, lock or wait.

@@ -1,11 +1,10 @@
 import type { TrackAutomationTarget } from "@composer/song/automation-targets";
-import { DEMO_PROJECT, type Project, type Track } from "@composer/song";
+import { DEMO_PROJECT } from "@composer/song";
 import { createSharedEffect } from "@composer/song/shared-effects";
 import { createTrackInsert } from "@composer/song/track-inserts";
 import { describe, expect, it } from "vitest";
 
 import {
-  canPlayNatively,
   nativeAudioEvents,
   nativeRegion,
   nativeSongSettings,
@@ -13,17 +12,6 @@ import {
 } from "./native-score";
 import { audioClip, audioSong, pluginSong } from "./native-test-song";
 
-const midiTrack = DEMO_PROJECT.tracks.find(
-  (track) => track.kind === "midi" && track.clips.some(({ notes }) => notes.length > 0),
-)!;
-const withTrack = (track: Track) => {
-  const song = audioSong();
-  return {
-    ...song,
-    lengthBars: DEMO_PROJECT.lengthBars,
-    tracks: [...song.tracks, { ...track, solo: false, mute: false }],
-  };
-};
 const lane = (target: TrackAutomationTarget, ...points: [beat: number, value: number][]) => ({
   target,
   enabled: true,
@@ -31,49 +19,19 @@ const lane = (target: TrackAutomationTarget, ...points: [beat: number, value: nu
   points: points.map(([beat, value], index) => ({ id: `ap-${index}`, beat, value })),
 });
 
-const canPlay = (song: Project) => canPlayNatively(song, (name) => name === "Serum");
-
-describe("canPlayNatively", () => {
-  it("takes a song of audio clips", () => {
-    expect(canPlay(audioSong())).toBe(true);
-  });
-
-  it("takes devices on tracks and on the whole mix", () => {
-    const [chorus, compressor] = [createTrackInsert("chorus"), createTrackInsert("compressor")];
-    expect(canPlay(audioSong({ inserts: [chorus, compressor] }, { masterInserts: [chorus] }))).toBe(true);
-  });
-
-  it("leaves the notes of built-in instruments to the browser", () => {
-    expect(canPlay(withTrack(midiTrack))).toBe(false);
-  });
-
-  it("takes notes for a plugin that is there", () => {
-    expect(canPlay(pluginSong())).toBe(true);
-    expect(canPlay(pluginSong({ name: "Massive" }))).toBe(false);
-  });
-
-  it("looks past what can't be heard", () => {
-    const muted = withTrack(midiTrack);
-    muted.tracks[1] = { ...muted.tracks[1]!, mute: true };
-    expect(canPlay(muted)).toBe(true);
-  });
-});
-
 const context: NativeContext = {
   sampleRate: 48_000,
-  pluginIdOf: (trackId) => (trackId === "lead" ? 7 : undefined),
+  instrumentIdOf: (trackId) => (trackId === "lead" ? 7 : undefined),
   deviceIdOf: (channelId) => (channelId === "track" ? 1 : 2),
 };
-const noPlugin: NativeContext = { ...context, pluginIdOf: () => undefined };
 
 describe("the score", () => {
-  it("has the notes of tracks with a plugin", () => {
+  it("has the notes, and what plays them", () => {
     const settings = nativeSongSettings(pluginSong(), 16, null, context);
-    expect(settings.tracks[1]).toMatchObject({ pluginId: 7 });
+    expect(settings.tracks[1]).toMatchObject({ instrumentId: 7 });
     expect(settings.notes).toEqual([
       { track: 1, startSeconds: 0.5, durationSeconds: 1, pitch: 60, velocity: 1 },
     ]);
-    expect(nativeSongSettings(pluginSong(), 16, null, noPlugin).notes).toEqual([]);
   });
 
   it("has the devices that are on, with their settings in the order of the knobs", () => {
@@ -150,7 +108,6 @@ describe("the score", () => {
       { inserts: [limiter], sends: { ...sends, [muted.id]: 1, gone: 1 } },
       { groups: [group], sharedEffects: [muted, reverb] },
     );
-    expect(canPlay(song)).toBe(true);
     const settings = nativeSongSettings(song, 16, null, context);
     expect(settings.effects).toMatchObject([
       { gain: 0, devices: [{ type: "delay" }] },
@@ -183,7 +140,7 @@ describe("the score", () => {
   it("keeps muted tracks, silent, so that they can be unmuted at once", () => {
     const song = audioSong({ mute: true });
     expect(nativeAudioEvents(song)).toHaveLength(1);
-    expect(nativeSongSettings(song, 16, null, noPlugin).tracks).toEqual([
+    expect(nativeSongSettings(song, 16, null, context).tracks).toEqual([
       { gain: 0, pan: -0.25, group: null, devices: [], holdBackSeconds: 0, sends: [] },
     ]);
   });
@@ -191,7 +148,7 @@ describe("the score", () => {
   it("has the mix, the end, the cycle and a click on every beat", () => {
     const group = { ...DEMO_PROJECT.groups[0]!, id: "group", inserts: [], volume: 0.7, mute: false, solo: false };
     const song = audioSong({ groupId: "group" }, { groups: [group], masterVolume: 0.9 });
-    const settings = nativeSongSettings(song, 16, { startBeat: 4, endBeat: 8 }, noPlugin);
+    const settings = nativeSongSettings(song, 16, { startBeat: 4, endBeat: 8 }, context);
     expect(settings).toMatchObject({
       secondsPerBeat: 0.5,
       endSeconds: 8,
