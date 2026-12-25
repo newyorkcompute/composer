@@ -6,7 +6,7 @@ const uiMessageSchema = z.object({
   parts: z.array(z.unknown()),
 });
 
-const messagesSchema = z.array(uiMessageSchema).max(500);
+const messagesSchema = z.array(uiMessageSchema);
 
 /** Names a saved state of the song: the request it was saved before, or `UNDONE_CHECKPOINT_ID`. */
 export const checkpointIdSchema = z.string().regex(/^[\w-]{1,64}$/);

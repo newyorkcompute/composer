@@ -197,6 +197,8 @@ export function useComposerChat(
       });
     return () => {
       cancelled = true;
+      // Strict Mode runs this effect twice, and the second run has to load the chat again.
+      loadedKeyRef.current = null;
     };
   }, [persistenceKey, projectId, resetCheckpoints, setMessages]);
 

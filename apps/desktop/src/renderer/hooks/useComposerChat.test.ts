@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
+import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const cancelTrackedMusicRequests = vi.fn();
@@ -55,7 +56,7 @@ vi.mock("@/lib/music/music-request-tracker", () => ({
 
 import { useComposerChat } from "./useComposerChat";
 
-describe("useComposerChat stop", () => {
+describe("useComposerChat", () => {
   beforeEach(() => {
     cancelTrackedMusicRequests.mockReset();
     stopChat.mockReset();
@@ -109,5 +110,18 @@ describe("useComposerChat stop", () => {
     expect(stopChat).toHaveBeenCalledOnce();
     expect(dispatch).not.toHaveBeenCalled();
     expect(addToolResult).not.toHaveBeenCalled();
+  });
+
+  it("shows the saved chat in Strict Mode, which runs effects twice", async () => {
+    const messages = [{ id: "m1", role: "user", parts: [] }];
+    vi.mocked(window.composer.chat.load).mockResolvedValue({
+      chatId: "project-1",
+      messages,
+      checkpointIds: [],
+    } as never);
+
+    renderHook(() => useComposerChat({}), { wrapper: StrictMode });
+
+    await vi.waitFor(() => expect(chat.setMessages).toHaveBeenLastCalledWith(messages));
   });
 });
