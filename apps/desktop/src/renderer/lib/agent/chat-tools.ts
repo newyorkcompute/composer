@@ -16,6 +16,7 @@ import { buildProjectOverview } from "@/lib/agent/project-overview";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
 import { buildQueryFingerprint } from "@composer/desktop/shared/query-fingerprint";
 import { findMidiClipById, findTrack } from "@composer/song";
+import { assetUrl } from "@/lib/audio/asset-url";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import {
   buildElevenLabsMusicPrompt,
@@ -70,11 +71,7 @@ import {
 } from "@/lib/music/stem-separation-duration";
 import { sourceDurationSecondsToBeats } from "@/lib/editor/audio-clip-edit";
 import { resolveStemSeparationClipId } from "@/lib/music/audio-stem-separation-target";
-import {
-  captureInpaintSourceSnapshot,
-  findAudioClipById,
-  inpaintSourceSnapshotMatches,
-} from "@/lib/music/inpaint-source-stale";
+import { findAudioClipById } from "@/lib/music/find-audio-clip";
 import { runExtendAudioClip } from "@/lib/agent/chat-tools-extend";
 import { importSplicedInpaint } from "@/lib/music/import-spliced-inpaint";
 import { toInpaintClipContext } from "@/lib/music/inpaint-selection";
@@ -158,19 +155,14 @@ const MUSIC_CANCELLED_RESULT: ToolResult = {
   reason: "Music generation was stopped.",
 };
 
-const REFERENCE_CONDITIONING_SOURCE_STALE_RESULT: ToolResult = {
-  status: "cancelled",
-  reason: "The source clip or tempo changed while reference conditioning was in progress.",
-};
-
 const REFERENCE_CONDITIONING_GENERATION_STALE_RESULT: ToolResult = {
   status: "cancelled",
   reason: "The project changed while reference conditioning was in progress.",
 };
 
-const STEM_SEPARATION_SOURCE_STALE_RESULT: ToolResult = {
+const STEM_SEPARATION_SOURCE_GONE_RESULT: ToolResult = {
   status: "cancelled",
-  reason: "The project changed while stem separation was in progress.",
+  reason: "The clip was deleted or got other audio while its stems were being separated.",
 };
 
 const STEM_SEPARATION_GENERATION_STALE_RESULT: ToolResult = {
@@ -827,7 +819,6 @@ async function runGenerateAudioWithReference(
     return targetTrackError;
   }
 
-  const sourceSnapshot = captureInpaintSourceSnapshot(sourceClip, project);
   const mapped = mapReferenceConditioningSelectionToSourceRangeMs(
     toInpaintClipContext(sourceClip),
     {
@@ -902,17 +893,9 @@ async function runGenerateAudioWithReference(
     return REFERENCE_CONDITIONING_GENERATION_STALE_RESULT;
   }
 
+  // The part is paid for, so it is placed even if its source was edited meanwhile.
   const freshStore = deps.getStore();
   const freshProject = freshStore.committed;
-  const freshClip = findAudioClipById(freshProject, referenceClipId);
-  if (
-    !freshClip ||
-    !inpaintSourceSnapshotMatches(sourceSnapshot, freshClip, freshProject)
-  ) {
-    await cleanupStagedAsset(imported.assetPath, generationAtStart);
-    return REFERENCE_CONDITIONING_SOURCE_STALE_RESULT;
-  }
-
   const submittedPlan = imported.generationSuccess?.submittedCompositionPlan;
   const isLyria = imported.generationSuccess?.provider === "lyria";
   if (!isLyria && !submittedPlan) {
@@ -925,7 +908,7 @@ async function runGenerateAudioWithReference(
 
   const sourceProviderSongId =
     imported.generationSuccess?.sourceProviderSongId ??
-    freshClip.generationMetadata?.providerSongId ??
+    sourceClip.generationMetadata?.providerSongId ??
     imported.generationSuccess?.providerSongId;
   if (!isLyria && !sourceProviderSongId) {
     await cleanupStagedAsset(imported.assetPath, generationAtStart);
@@ -944,14 +927,14 @@ async function runGenerateAudioWithReference(
       userPrompt: input.prompt,
       outputDurationMs,
       compositionPlan: submittedPlan,
-      sourceClip: freshClip,
+      sourceClip,
       sourceProviderSongId,
       referenceRangeMs: mapped.range.referenceRangeMs,
       conditionStrength,
     });
 
     const take: PreviewTake = {
-      id: `take-reference-${freshClip.id}`,
+      id: `take-reference-${sourceClip.id}`,
       name: preview.clip.name,
       description: `Reference-conditioned preview for bars ${outputBarRange.startBar + 1}–${outputBarRange.endBar}`,
       patches: preview.patches,
@@ -968,7 +951,7 @@ async function runGenerateAudioWithReference(
       status: "audio-generated",
       tool: "generateAudioWithReference",
       madeWith: madeWith(isLyria ? "lyria" : "elevenlabs"),
-      sourceClipId: freshClip.id,
+      sourceClipId: sourceClip.id,
       referenceBarRange,
       outputBarRange,
       referenceRangeMs: mapped.range.referenceRangeMs,
@@ -978,7 +961,10 @@ async function runGenerateAudioWithReference(
         description: previewTake.description,
       })),
       targetTracks: describePatchTargets(freshStore, preview.patches),
-      note: AUDIO_NOTE,
+      note:
+        freshProject.tempo === project.tempo
+          ? AUDIO_NOTE
+          : `${AUDIO_NOTE} It was made for ${project.tempo} BPM, and the tempo has changed since. Tell the user.`,
     };
   } catch (error) {
     await cleanupStagedAsset(imported.assetPath, generationAtStart);
@@ -1016,7 +1002,6 @@ async function runSeparateAudioStems(
     return { ok: false, error: "The selected audio clip is no longer available." };
   }
 
-  const sourceSnapshot = captureInpaintSourceSnapshot(sourceClip, project);
   const generationAtStart = deps.getProjectGeneration();
   let separation;
   try {
@@ -1062,32 +1047,35 @@ async function runSeparateAudioStems(
   const freshStore = deps.getStore();
   const freshProject = freshStore.committed;
   const freshClip = findAudioClipById(freshProject, clipId);
-  if (
-    !freshClip ||
-    !inpaintSourceSnapshotMatches(sourceSnapshot, freshClip, freshProject)
-  ) {
+  // The stems cover the whole file, so they still fit a clip that was moved or trimmed.
+  if (freshClip?.assetPath !== sourceClip.assetPath) {
     await cleanupImportedStems();
-    return STEM_SEPARATION_SOURCE_STALE_RESULT;
+    return STEM_SEPARATION_SOURCE_GONE_RESULT;
   }
 
   try {
-    const requiredCoverageBeats = computeRequiredStemCoverageBeats(freshClip);
+    const fileDurationBeats = async (url: string) => {
+      const beats = await loadAudioDurationBeats(url, freshProject.tempo);
+      return sourceDurationSecondsToBeats(
+        (beats * 60) / freshProject.tempo,
+        freshProject.tempo,
+        freshClip.alignment,
+      );
+    };
     let stemDurationBeats: number[];
     try {
       stemDurationBeats = await Promise.all(
-        separation.stems.map(async (stem) => {
-          const beats = await loadAudioDurationBeats(stem.url, freshProject.tempo);
-          return sourceDurationSecondsToBeats(
-            (beats * 60) / freshProject.tempo,
-            freshProject.tempo,
-            freshClip.alignment,
-          );
-        }),
+        separation.stems.map(({ url }) => fileDurationBeats(url)),
       );
     } catch {
       throw new Error("Returned stems could not be decoded for duration validation.");
     }
 
+    // A clip can last longer than its own file, for example after the tempo drops.
+    const requiredCoverageBeats = Math.min(
+      computeRequiredStemCoverageBeats(freshClip),
+      await fileDurationBeats(assetUrl(freshClip.assetPath)).catch(() => Infinity),
+    );
     const durationValidation = validateStemSeparationDurations({
       requiredCoverageBeats,
       stemDurationBeats,

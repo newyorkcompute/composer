@@ -1,6 +1,6 @@
 "use client";
 
-import { findAudioClipById } from "@/lib/music/inpaint-source-stale";
+import { findAudioClipById } from "@/lib/music/find-audio-clip";
 import {
   useCallback,
   useEffect,

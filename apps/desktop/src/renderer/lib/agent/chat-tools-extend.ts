@@ -19,7 +19,7 @@ import { decodeAssetChannels, LYRIA_SAMPLE_RATE } from "@/lib/music/decode-asset
 import { assertGeneratedAudioPreviewGenerationFresh } from "@/lib/music/generated-audio-preview-stale";
 import { replaceEditedAudio } from "@/lib/music/import-spliced-inpaint";
 import { toInpaintClipContext } from "@/lib/music/inpaint-selection";
-import { findAudioClipById } from "@/lib/music/inpaint-source-stale";
+import { findAudioClipById } from "@/lib/music/find-audio-clip";
 import type { JoinExtensionInput } from "@/lib/music/join-extension";
 import type { JoinedExtensionFile } from "@/lib/music/join-extension.worker";
 import { invokeMusicExtend } from "@/lib/music/music-ipc";

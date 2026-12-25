@@ -1,3 +1,4 @@
+import { MAX_GENERATION_PROMPT_LENGTH } from "@composer/song/music-generation-provenance";
 import { describe, expect, it } from "vitest";
 
 import { AGENT_TOOL_DEFINITIONS } from "./agent-tools";
@@ -37,3 +38,11 @@ describe("generateAudioFromPlan tool schema", () => {
     expect(draftSchema.safeParse({ prompt: "x".repeat(2001) }).success).toBe(false);
   });
 });
+it.each(["inpaintAudioSelection", "extendAudioClip", "generateAudioWithReference"] as const)(
+  "%s takes no prompt too long to save with the clip, since the music is paid for by then",
+  (tool) => {
+    const { prompt } = AGENT_TOOL_DEFINITIONS[tool].inputSchema.shape;
+    expect(prompt.safeParse("x".repeat(MAX_GENERATION_PROMPT_LENGTH)).success).toBe(true);
+    expect(prompt.safeParse("x".repeat(MAX_GENERATION_PROMPT_LENGTH + 1)).success).toBe(false);
+  },
+);

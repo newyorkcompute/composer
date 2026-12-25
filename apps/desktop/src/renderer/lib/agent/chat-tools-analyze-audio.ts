@@ -6,7 +6,7 @@ import {
   type WordTimestamp,
 } from "@composer/song/music-generation-provenance";
 import type { BarRange, Project } from "@composer/song";
-import { findAudioClipById } from "@/lib/music/inpaint-source-stale";
+import { findAudioClipById } from "@/lib/music/find-audio-clip";
 import {
   audioAnalysisCache,
   createAudioAnalysisRequestKey,
