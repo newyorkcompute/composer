@@ -75,11 +75,6 @@ export interface AudioEngine {
   readTrackWaveform(channelId: string): MeterWaveformValue;
   /** Null while nothing plays, or when the device is off. */
   getInsertSpectrum(channelId: string, insertId: string): Spectrum | null;
-  /**
-   * How loud the whole mix is in `count` bands from low to high, in dB. An engine that only
-   * measures loudness gives every band the same level. Null while nothing plays.
-   */
-  readMixBands(count: number): number[] | null;
 
   // Export
   /** Render the song as one WAV. Rejects with `BounceCancelledError` when aborted. */

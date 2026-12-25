@@ -176,7 +176,6 @@ vi.mock("@/lib/audio/audio-engine", () => ({
   onTrackPluginChange: () => () => undefined,
   audioEngine: {
     getCurrentBeat: () => 0,
-    readMixBands: () => null,
     subscribe: () => () => undefined,
     isMetronomeEnabled: () => false,
     setMetronomeEnabled: vi.fn(),
