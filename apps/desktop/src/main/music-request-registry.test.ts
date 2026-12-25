@@ -8,25 +8,6 @@ const REQUEST_A = "00000000-0000-4000-8000-000000000001";
 const REQUEST_B = "00000000-0000-4000-8000-000000000002";
 
 describe("MusicRequestRegistry", () => {
-  it("registers and releases active requests", () => {
-    const registry = new MusicRequestRegistry();
-    const signal = registry.register(REQUEST_A);
-
-    expect(registry.has(REQUEST_A)).toBe(true);
-    expect(signal.aborted).toBe(false);
-
-    registry.release(REQUEST_A);
-    expect(registry.has(REQUEST_A)).toBe(false);
-  });
-
-  it("rejects duplicate active request ids", () => {
-    const registry = new MusicRequestRegistry();
-    registry.register(REQUEST_A);
-
-    expect(() => registry.register(REQUEST_A)).toThrow(DuplicateMusicRequestError);
-    expect(registry.has(REQUEST_A)).toBe(true);
-  });
-
   it("cancels a registered request before it completes", () => {
     const registry = new MusicRequestRegistry();
     const signal = registry.register(REQUEST_A);

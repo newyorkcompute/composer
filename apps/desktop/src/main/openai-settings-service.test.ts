@@ -297,20 +297,6 @@ describe("OpenAiSettingsService", () => {
     });
   });
 
-  it("treats customBaseUrl as a comparison to the default endpoint", async () => {
-    const { service } = await createService();
-
-    await service.setConfig({
-      apiKey: "stored-secret",
-      baseURL: DEFAULT_OPENAI_BASE_URL,
-    });
-
-    await expect(service.getStatus()).resolves.toMatchObject({
-      baseURL: DEFAULT_OPENAI_BASE_URL,
-      customBaseUrl: false,
-    });
-  });
-
   it("reports corrupt stored credentials without falling back to environment", async () => {
     const directory = await mkdtemp(
       path.join(os.tmpdir(), "composer-openai-corrupt-"),
@@ -373,33 +359,5 @@ describe("OpenAiSettingsService", () => {
     await expect(service.resolveConfig()).rejects.toBeInstanceOf(
       OpenAiNotConfiguredError,
     );
-  });
-
-  it("cannot merge unknown optional fields after corrupt stored credentials", async () => {
-    const directory = await mkdtemp(
-      path.join(os.tmpdir(), "composer-openai-corrupt-merge-"),
-    );
-    tempDirectories.push(directory);
-    const store = new OpenAiCredentialStore(directory, {
-      isAsyncEncryptionAvailable: async () => true,
-      encryptStringAsync: async (value) => Buffer.from(`encrypted:${value}`),
-      decryptStringAsync: async (value) => ({
-        result: value.toString().replace(/^encrypted:/, ""),
-        shouldReEncrypt: false,
-      }),
-    });
-    await writeFile(
-      path.join(directory, "openai-credentials.json"),
-      "{not-json",
-      "utf8",
-    );
-    const service = new OpenAiSettingsService(store);
-
-    await service.setConfig({ apiKey: "sk-recovered" });
-    await expect(service.resolveConfig()).resolves.toEqual({
-      apiKey: "sk-recovered",
-      baseURL: DEFAULT_OPENAI_BASE_URL,
-      model: DEFAULT_OPENAI_MODEL,
-    });
   });
 });

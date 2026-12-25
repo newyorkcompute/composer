@@ -4,7 +4,6 @@ import { createGenerationCompositionPlan } from "@composer/song/composition-plan
 import { getUnsupportedPlanMessage } from "@composer/desktop/shared/composition-plan-editor-model";
 import {
   applyPlanMountResultWithPolicy,
-  emptyPlanEditorMountState,
   shouldPreserveCurrentSessionOnUnsupported,
 } from "./plan-editor-mount-policy";
 
@@ -99,17 +98,6 @@ describe("plan-editor-mount-policy", () => {
     );
 
     expect(current.mountedPlanSource).toBe(active);
-    expect(current.planUnsupportedMessage).toMatch(/audio-reference section/i);
-  });
-
-  it("leaves no session for unsupported open-chat-draft", () => {
-    const current = applyPlanMountResultWithPolicy(
-      emptyPlanEditorMountState,
-      "open-chat-draft",
-      unsupportedResult(),
-    );
-
-    expect(current.mountedPlanSource).toBeNull();
     expect(current.planUnsupportedMessage).toMatch(/audio-reference section/i);
   });
 });

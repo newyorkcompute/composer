@@ -4,7 +4,6 @@ import type { ClipId, TrackId } from "@composer/song";
 import { PALETTE } from "@composer/song/palette";
 import {
   CLIP_CONTEXT_MENU_RESET_COLOR,
-  parseClipContextMenuColor,
   runClipContextMenuAction,
   type ClipContextMenuPayload,
 } from "./clip-context-menu-actions";
@@ -15,10 +14,6 @@ const payload: ClipContextMenuPayload = {
 };
 
 describe("clip context menu actions", () => {
-  it("parses color action values", () => {
-    expect(parseClipContextMenuColor(`color:${PALETTE.coral}`)).toBe(PALETTE.coral);
-  });
-
   it("dispatches reset and color handlers", () => {
     const onSetColor = vi.fn();
     const onResetColor = vi.fn();

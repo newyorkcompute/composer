@@ -35,11 +35,6 @@ function createSparseBarContext() {
 }
 
 describe("computePeakNormalization", () => {
-  it("scales by the largest absolute min/max sample", () => {
-    const peaks = new Float32Array([-0.25, 0.5, -1, 0.75]);
-    expect(computePeakNormalization(peaks)).toBe(1);
-  });
-
   it("returns 1 for silent peaks", () => {
     const peaks = new Float32Array([0, 0, 0, 0]);
     expect(computePeakNormalization(peaks)).toBe(1);

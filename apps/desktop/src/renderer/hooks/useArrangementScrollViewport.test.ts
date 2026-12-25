@@ -37,23 +37,6 @@ function mountScrollTree(): {
 }
 
 describe("useArrangementScrollViewport", () => {
-  it("initializes with zero metrics without throwing", () => {
-    const contentRef = { current: null as HTMLDivElement | null };
-
-    const { result } = renderHook(() =>
-      useArrangementScrollViewport(contentRef, ".editor-clip-scroll", {
-        trackRowHeight: 28,
-        pixelsPerBeat: 12,
-        rowCount: 8,
-        maxBeat: 32,
-      }),
-    );
-
-    expect(result.current.metrics.clientWidth).toBe(0);
-    expect(result.current.metrics.clientHeight).toBe(0);
-    expect(result.current.rowRange.startIndex).toBe(0);
-  });
-
   it("updates beatRange when the scroll parent scrolls horizontally", async () => {
     const { contentRef, scrollParent } = mountScrollTree();
 

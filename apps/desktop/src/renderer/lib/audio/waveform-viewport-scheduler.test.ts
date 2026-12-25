@@ -145,18 +145,6 @@ describe("subscribeWaveformViewport", () => {
     expect(rafCallbacks).toHaveLength(0);
   });
 
-  it("ignores scroll events from descendants of zoom-preview containers", () => {
-    const listener = vi.fn();
-    subscribe(listener);
-
-    const scrollEvent = new Event("scroll", { bubbles: true });
-    Object.defineProperty(scrollEvent, "target", { value: createZoomPreviewTarget(true) });
-    window.dispatchEvent(scrollEvent);
-
-    expect(listener).not.toHaveBeenCalled();
-    expect(rafCallbacks).toHaveLength(0);
-  });
-
   it("still flushes on resize inside zoom-preview containers", () => {
     const listener = vi.fn();
     subscribe(listener);

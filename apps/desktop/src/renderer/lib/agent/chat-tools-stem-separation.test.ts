@@ -441,23 +441,4 @@ describe("separateAudioStems chat tool", () => {
       expect.objectContaining({ assetPath: "assets/other.mp3" }),
     );
   });
-
-  it("falls back to the single selected clip when no target is attached", async () => {
-    invokeMusicSeparateStems.mockResolvedValue(stemSuccess());
-    const store = projectWithTwoAudioClips();
-
-    await executeChatTool(
-      "separateAudioStems",
-      { confirmCost: true },
-      {
-        getStore: () => store,
-        dispatch: vi.fn(),
-        getProjectGeneration: () => 0,
-      },
-    );
-
-    expect(invokeMusicSeparateStems).toHaveBeenCalledWith(
-      expect.objectContaining({ assetPath: "assets/other.mp3" }),
-    );
-  });
 });

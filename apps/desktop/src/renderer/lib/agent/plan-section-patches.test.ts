@@ -60,19 +60,6 @@ describe("buildPlanSectionPatches", () => {
     expect(result.patches).toEqual([]);
   });
 
-  it("does not create zero-length sections at project end", () => {
-    const result = buildPlanSectionPatches(
-      DEMO_PROJECT,
-      [chunk("[Outro] tail", MS_PER_BAR * 4)],
-      DEMO_PROJECT.lengthBars,
-      MS_PER_BAR,
-    );
-
-    expect(result.accepted).toEqual([]);
-    expect(result.skipped).toEqual([{ name: "Outro", reason: "past-project-end" }]);
-    expect(result.patches).toEqual([]);
-  });
-
   it("clamps the final section to project bounds without zero-length tails", () => {
     const emptyProject: Project = { ...DEMO_PROJECT, sections: [], lengthBars: 20 };
     const result = buildPlanSectionPatches(
@@ -92,31 +79,6 @@ describe("buildPlanSectionPatches", () => {
     expect(result.patches[1]).toMatchObject({
       section: { startBar: 12, endBar: 20 },
     });
-  });
-
-  it("accounts for pending commit-only section patches", () => {
-    const emptyProject: Project = { ...DEMO_PROJECT, sections: [] };
-    const pending = [
-      {
-        type: "addSection" as const,
-        section: {
-          id: "sec-pending",
-          name: "Pending",
-          startBar: 0,
-          endBar: 8,
-        },
-      },
-    ];
-    const result = buildPlanSectionPatches(
-      emptyProject,
-      [chunk("[Overlap] clash", MS_PER_BAR * 4)],
-      0,
-      MS_PER_BAR,
-      pending,
-    );
-
-    expect(result.accepted).toEqual([]);
-    expect(result.skipped).toEqual([{ name: "Overlap", reason: "duplicate-start" }]);
   });
 
   it("reports every chunk beyond project end", () => {

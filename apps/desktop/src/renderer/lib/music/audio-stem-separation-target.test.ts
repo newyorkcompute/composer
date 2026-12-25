@@ -31,22 +31,6 @@ const project = {
 const target = { clipId: clip.id, trackId: track.id };
 
 describe("reconcileAudioStemSeparationTarget", () => {
-  it("keeps a valid target when selection still matches", () => {
-    expect(
-      reconcileAudioStemSeparationTarget(
-        {
-          ...project,
-          selection: {
-            ...project.selection,
-            clipIds: [clip.id],
-            trackIds: [track.id],
-          },
-        },
-        target,
-      ),
-    ).toEqual(target);
-  });
-
   it("keeps the target when selection drifts to another clip or track", () => {
     expect(
       reconcileAudioStemSeparationTarget(

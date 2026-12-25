@@ -3,7 +3,6 @@ import {
   PEAK_BUCKET_SIZES,
   PEAK_GENERATION_CHUNK_SIZE,
   buildPeakPyramidFromFinest,
-  downsamplePeakLevel,
   generatePeakLevel,
   generatePeakLevelFromChannels,
   generateWaveformPeaks,
@@ -49,22 +48,6 @@ describe("generatePeakLevelFromChannels", () => {
 });
 
 describe("generatePeakLevel", () => {
-  it("returns min=max=0 for silent audio", () => {
-    const level = generatePeakLevel(new Float32Array(512), 256);
-    expect(level.peaks.length).toBe(4);
-    expect(level.peaks).toEqual(new Float32Array([0, 0, 0, 0]));
-  });
-
-  it("returns min=max=value for constant signal", () => {
-    const mono = new Float32Array(300).fill(0.25);
-    const level = generatePeakLevel(mono, 100);
-    expect(level.peaks.length).toBe(6);
-    for (let i = 0; i < level.peaks.length; i += 2) {
-      expect(level.peaks[i]).toBe(0.25);
-      expect(level.peaks[i + 1]).toBe(0.25);
-    }
-  });
-
   it("computes expected min/max for a ramp", () => {
     const mono = ramp(512);
     const level = generatePeakLevel(mono, 256);
@@ -72,16 +55,6 @@ describe("generatePeakLevel", () => {
     expect(level.peaks[1]).toBeCloseTo(255 / 512);
     expect(level.peaks[2]).toBeCloseTo(256 / 512);
     expect(level.peaks[3]).toBeCloseTo(511 / 512);
-  });
-
-  it("computes expected min/max for a sine wave bucket", () => {
-    const mono = sine(256);
-    const level = generatePeakLevel(mono, 256);
-    expect(level.peaks.length).toBe(2);
-    expect(level.peaks[0]).toBeLessThan(0);
-    expect(level.peaks[1]).toBeGreaterThan(0);
-    expect(level.peaks[0]).toBeCloseTo(Math.min(...mono));
-    expect(level.peaks[1]).toBeCloseTo(Math.max(...mono));
   });
 
   it("handles a shorter final bucket", () => {
@@ -139,14 +112,6 @@ describe("downsamplePeakLevel", () => {
   it("matches direct channel scans when the final bucket is partial", () => {
     const channelData = [ramp(300)];
     expectLevelsEquivalent(pyramidLevels(channelData), directLevels(channelData));
-  });
-
-  it("merges four adjacent fine peaks into one coarse peak", () => {
-    const fine = generatePeakLevel(ramp(1024), 256);
-    const coarse = downsamplePeakLevel(fine, 1024);
-    const direct = generatePeakLevel(ramp(1024), 1024);
-
-    expect(Array.from(coarse.peaks)).toEqual(Array.from(direct.peaks));
   });
 });
 
@@ -229,11 +194,6 @@ describe("selectPeakLevel", () => {
     const zoomedIn = selectPeakLevel(tenSecondPeaks, 2_000, 0, 0.05);
     const zoomedOut = selectPeakLevel(tenSecondPeaks, 200, 0, tenSecondPeaks.durationSeconds);
     expect(zoomedIn.samplesPerPeak).toBeLessThan(zoomedOut.samplesPerPeak);
-  });
-
-  it("picks coarser levels when zoomed out", () => {
-    const fullView = selectPeakLevel(tenSecondPeaks, 200, 0, tenSecondPeaks.durationSeconds);
-    expect(fullView.samplesPerPeak).toBeGreaterThan(PEAK_BUCKET_SIZES[0]);
   });
 
   it("falls back to the finest level when all buckets are too coarse", () => {

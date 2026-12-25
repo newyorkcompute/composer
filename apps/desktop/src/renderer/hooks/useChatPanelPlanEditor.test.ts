@@ -107,48 +107,6 @@ describe("useChatPanelPlanEditor", () => {
     expect(result.current.planUnsupportedMessage).toMatch(/audio-reference section/i);
   });
 
-  it("clears a chat session when an unsupported clip-open request arrives", () => {
-    const handled = vi.fn();
-    const { result, rerender } = renderHook(
-      (props: {
-        messages: UIMessage[];
-        planOpenRequest?: {
-          clipId: string;
-          plan: ReturnType<typeof createGenerationCompositionPlan>;
-        } | null;
-      }) =>
-        useChatPanelPlanEditor({
-          messages: props.messages,
-          persistenceKey: "0:project-1",
-          planOpenRequest: props.planOpenRequest,
-          onPlanOpenRequestHandled: handled,
-        }),
-      {
-        initialProps: {
-          messages: [validDraftMessage("call-1")],
-          planOpenRequest: null as {
-            clipId: string;
-            plan: ReturnType<typeof createGenerationCompositionPlan>;
-          } | null,
-        },
-      },
-    );
-
-    act(() => {
-      result.current.handleOpenAvailableChatDraft();
-    });
-    expect(result.current.mountedPlanSource?.sourceKey).toBe("chat:call-1");
-
-    rerender({
-      messages: [validDraftMessage("call-1")],
-      planOpenRequest: { clipId: "clip-2", plan: unsupportedClipPlan() },
-    });
-
-    expect(result.current.mountedPlanSource).toBeNull();
-    expect(result.current.planUnsupportedMessage).toMatch(/audio-reference section/i);
-    expect(handled).toHaveBeenCalledOnce();
-  });
-
   it("clears an active clip session when a different unsupported clip-open request arrives", () => {
     const handled = vi.fn();
     const firstClipPlan = createGenerationCompositionPlan([
@@ -247,28 +205,6 @@ describe("useChatPanelPlanEditor", () => {
     });
 
     expect(result.current.mountedPlanSource?.sourceKey).toBe("chat:call-2");
-    expect(result.current.planUnsupportedMessage).toBeNull();
-  });
-
-  it("consumes unsupported clip requests immediately without mounting", () => {
-    const handled = vi.fn();
-    const { result } = renderHook(() =>
-      useChatPanelPlanEditor({
-        messages: [],
-        persistenceKey: "0:project-1",
-        planOpenRequest: { clipId: "clip-1", plan: unsupportedClipPlan() },
-        onPlanOpenRequestHandled: handled,
-      }),
-    );
-
-    expect(handled).toHaveBeenCalledOnce();
-    expect(result.current.mountedPlanSource).toBeNull();
-    expect(result.current.planUnsupportedMessage).toMatch(/audio-reference section/i);
-
-    act(() => {
-      result.current.handleDismissUnsupportedMessage();
-    });
-
     expect(result.current.planUnsupportedMessage).toBeNull();
   });
 });

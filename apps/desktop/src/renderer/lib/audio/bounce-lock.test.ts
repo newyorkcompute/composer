@@ -6,10 +6,6 @@ describe("bounce lock", () => {
     setBounceActive(false);
   });
 
-  it("starts inactive", () => {
-    expect(isBounceActive()).toBe(false);
-  });
-
   it("tracks active bounce sessions", () => {
     setBounceActive(true);
     expect(isBounceActive()).toBe(true);

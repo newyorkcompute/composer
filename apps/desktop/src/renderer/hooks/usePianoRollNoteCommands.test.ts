@@ -175,6 +175,7 @@ describe("usePianoRollNoteCommands", () => {
       key: "c",
       metaKey: true,
       bubbles: true,
+      cancelable: true,
     });
   }
 
@@ -356,15 +357,17 @@ describe("usePianoRollNoteCommands", () => {
   it("ignores copy shortcut when the key event was already default-prevented", () => {
     const dispatch = vi.fn();
     const gridContentRef: { current: HTMLDivElement | null } = { current: null };
-    renderHook(() =>
+    const { result } = renderHook(() =>
       usePianoRollNoteCommands(baseOptions({ dispatch, gridContentRef })),
     );
 
     mountGrid(gridContentRef);
     const copyEvent = copyKeyEvent();
     copyEvent.preventDefault();
+    expect(copyEvent.defaultPrevented).toBe(true);
 
     act(() => {
+      result.current.updateGridPointer(24, 65);
       window.dispatchEvent(copyEvent);
       window.dispatchEvent(pasteKeyEvent());
     });
@@ -377,23 +380,23 @@ describe("usePianoRollNoteCommands", () => {
   it("ignores copy shortcut when notes are not editable", () => {
     const dispatch = vi.fn();
     const gridContentRef: { current: HTMLDivElement | null } = { current: null };
-    const { result } = renderHook(() =>
-      usePianoRollNoteCommands(
-        baseOptions({
-          dispatch,
-          gridContentRef,
-          isNotesEditable: false,
-        }),
-      ),
+    const { result, rerender } = renderHook(
+      ({ isNotesEditable }) =>
+        usePianoRollNoteCommands(baseOptions({ dispatch, gridContentRef, isNotesEditable })),
+      { initialProps: { isNotesEditable: false } },
     );
 
     mountGrid(gridContentRef);
     act(() => {
-      result.current.updateGridPointer(24, 65);
+      window.dispatchEvent(copyKeyEvent());
     });
 
+    // Pasting works again here, so only an empty clipboard can stop it.
+    rerender({ isNotesEditable: true });
     act(() => {
-      window.dispatchEvent(copyKeyEvent());
+      result.current.updateGridPointer(24, 65);
+    });
+    act(() => {
       window.dispatchEvent(pasteKeyEvent());
     });
 

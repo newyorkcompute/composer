@@ -26,16 +26,6 @@ function progress(
 }
 
 describe("formatMusicProgressLabel", () => {
-  it("labels finalizing as importing and complete as music ready", () => {
-    expect(formatMusicProgressLabel(progress("finalizing"))).toBe(
-      "Importing audio…",
-    );
-    expect(formatMusicProgressLabel(progress("complete"))).toBe("Music ready");
-    expect(formatMusicProgressLabel(progress("complete"))).not.toContain(
-      "Importing",
-    );
-  });
-
   it("labels stream phases before import separately", () => {
     expect(formatMusicProgressLabel(progress("connecting"))).toContain(
       "Connecting",

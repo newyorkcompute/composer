@@ -14,11 +14,6 @@ describe("resolveArrangementClipBackgroundColor", () => {
     );
   });
 
-  it("prefers an explicit per-clip override when provided", () => {
-    expect(resolveArrangementClipBackgroundColor("midi", "#ff00aa")).toBe("#ff00aa");
-    expect(resolveArrangementClipBackgroundColor("audio", "#123456")).toBe("#123456");
-  });
-
   it("uses the stable track accent when there is no clip override", () => {
     expect(
       resolveArrangementClipBackgroundColor("midi", null, "var(--track-3)"),

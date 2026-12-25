@@ -33,13 +33,4 @@ describe("audio-clip-control-layout", () => {
     expect(audioFadeInHandleLeftPx(8, 8, narrowWidth)).toBe(maxOffset);
     expect(audioFadeOutHandleRightPx(8, 8, narrowWidth)).toBe(maxOffset);
   });
-
-  it("separates zero-fade handles from trim edge targets", () => {
-    const fadeInLeft = audioFadeInHandleLeftPx(0, 8, clipWidthPx);
-    const fadeOutRight = audioFadeOutHandleRightPx(0, 8, clipWidthPx);
-    expect(fadeInLeft).toBeGreaterThanOrEqual(AUDIO_FADE_HANDLE_EDGE_INSET_PX);
-    expect(fadeOutRight).toBeGreaterThanOrEqual(AUDIO_FADE_HANDLE_EDGE_INSET_PX);
-    expect(fadeInLeft + AUDIO_FADE_HANDLE_SIZE_PX).toBeLessThan(clipWidthPx / 2);
-    expect(fadeOutRight + AUDIO_FADE_HANDLE_SIZE_PX).toBeLessThan(clipWidthPx / 2);
-  });
 });

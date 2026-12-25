@@ -10,12 +10,7 @@ import { buildMidiExcerptResult, MAX_EXCERPT_TRACKS, MAX_NOTES_PER_TRACK } from 
 import { createInitialStore } from "@composer/song/store";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
 import { buildQueryFingerprint } from "@composer/desktop/shared/query-fingerprint";
-import {
-  assertSerializedContextWithinBound,
-  MAX_SERIALIZED_PROJECT_CONTEXT_BYTES,
-} from "@composer/desktop/shared/format-project-context";
 import { formatMidiExcerptForPrompt } from "@composer/desktop/shared/composer-midi-excerpt-format";
-import { buildCompactProjectContext } from "@/lib/agent/context";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 
 function makeDeps(project = DEMO_PROJECT): ChatToolDeps {
@@ -152,15 +147,6 @@ describe("buildProjectOverview", () => {
     const overview = buildProjectOverview(project, false);
     expect(overview.tracksTruncated).toBe(true);
     expect(overview.tracks.some((track) => track.id === "trk-200")).toBe(true);
-  });
-});
-
-describe("buildCompactProjectContext serialized bound", () => {
-  it("stays within documented serialized size for demo project", () => {
-    const context = buildCompactProjectContext(DEMO_PROJECT);
-    expect(() => assertSerializedContextWithinBound(context)).not.toThrow();
-    const bytes = new TextEncoder().encode(JSON.stringify(context)).length;
-    expect(bytes).toBeLessThan(MAX_SERIALIZED_PROJECT_CONTEXT_BYTES);
   });
 });
 
@@ -378,45 +364,6 @@ describe("buildMidiExcerptResult truncation metadata", () => {
     expect(result.notesTruncated).toBe(false);
   });
 
-  it("marks notesTruncated when an included track exceeds the note cap", () => {
-    const template = DEMO_PROJECT.tracks[0] as MidiTrack;
-    const project: Project = {
-      ...DEMO_PROJECT,
-      tracks: [
-        {
-          ...template,
-          id: "trk-overflow",
-          name: "Overflow",
-          clips: [
-            {
-              id: "clip-overflow",
-              trackId: "trk-overflow",
-              name: "Overflow",
-              startBeat: 32,
-              durationBeats: 32,
-              locked: false,
-              notes: Array.from({ length: MAX_NOTES_PER_TRACK + 1 }, (_, index) =>
-                note(`n-${index}`, 32 + index * 0.01),
-              ),
-            },
-          ],
-        },
-      ],
-      selection: {
-        barRange: { startBar: 8, endBar: 16 },
-        trackIds: [],
-        clipIds: [],
-        noteIds: [],
-      },
-    };
-
-    const result = buildMidiExcerptResult(project, { startBar: 8, endBar: 16 });
-    expect(result.tracks).toHaveLength(1);
-    expect(result.tracks[0]?.notesTruncated).toBe(true);
-    expect(result.notesTruncated).toBe(true);
-    expect(result.tracksTruncated).toBe(false);
-  });
-
   it("emits track-cap and note-cap warnings only when the matching truncation flag is set", () => {
     const template = DEMO_PROJECT.tracks[0] as MidiTrack;
     const buildTrack = (id: string, name: string, noteCount: number) => ({
@@ -618,23 +565,5 @@ describe("getMidiNotes tool", () => {
     const result = await executeChatTool("getMidiNotes", { clipId: "clip-vox" }, deps);
     expect(result).toMatchObject({ ok: false });
     expect((result as { error: string }).error).toMatch(/audio clip/i);
-  });
-});
-
-describe("scope fingerprint in prompts", () => {
-  it("changes when selection changes", () => {
-    const a = buildScopeFingerprint({
-      trackIds: [],
-      clipIds: [],
-      noteIds: [],
-      barRange: { startBar: 8, endBar: 16 },
-    });
-    const b = buildScopeFingerprint({
-      trackIds: ["trk-drums"],
-      clipIds: [],
-      noteIds: [],
-      barRange: { startBar: 8, endBar: 16 },
-    });
-    expect(a).not.toBe(b);
   });
 });

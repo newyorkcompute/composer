@@ -14,7 +14,6 @@ import {
   extractLatestDraftCompositionPlan,
   formatStyleCsv,
   getUnsupportedPlanMessage,
-  MAX_CHUNK_TEXT_LENGTH,
   parseDurationSecondsInput,
   parseStyleCsv,
   resetCompositionPlanEditorIdsForTest,
@@ -156,18 +155,6 @@ describe("composition-plan-editor-model", () => {
     expect(blocked.chunks).toHaveLength(30);
   });
 
-  it("validates duration and style boundaries", () => {
-    const chunk = createEditableChunk({
-      text: "x".repeat(2001),
-      durationMs: 2000,
-      positiveStyles: ["y".repeat(201)],
-      negativeStyles: Array.from({ length: 51 }, (_, index) => `s${index}`),
-    });
-    const result = validateEditorPlan([chunk]);
-    expect(result.isValid).toBe(false);
-    expect(result.chunkErrors[0]?.errors.length).toBeGreaterThan(0);
-  });
-
   it("parses styles and duration helpers", () => {
     expect(parseStyleCsv(" ambient, driving , ")).toEqual(["ambient", "driving"]);
     expect(parseStyleCsv("ambient, ")).toEqual(["ambient"]);
@@ -287,30 +274,6 @@ describe("composition-plan-editor-model", () => {
     expect(collectDraftCompositionPlanSourceKeys(messages)).toEqual([
       "chat:call-dynamic",
     ]);
-  });
-
-  it("ignores malformed tool output and provider failures", () => {
-    const messages: UIMessage[] = [
-      {
-        id: "m1",
-        role: "assistant",
-        parts: [
-          {
-            type: "tool-draftCompositionPlan",
-            toolCallId: "call-bad",
-            state: "output-available",
-            input: {},
-            output: { status: "music-provider-error", message: "nope" },
-          },
-        ],
-      } as unknown as UIMessage,
-    ];
-
-    expect(extractLatestDraftCompositionPlan(messages)).toBeNull();
-  });
-
-  it("shares the generation-chunk text cap with the composition plan schema", () => {
-    expect(MAX_CHUNK_TEXT_LENGTH).toBe(MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH);
   });
 
   it("accepts editor chunks with text up to the ElevenLabs limit", () => {

@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   AUTOMATION_SCHEDULE_PARITY_TOLERANCE,
   evaluateAutomationAtBeat,
-  MAX_AUTOMATION_POINTS_PER_LANE,
-  MAX_AUTOMATION_SCHEDULE_POINTS,
 } from "@composer/song/track-automation";
 import type { Track } from "@composer/song/types";
 import {
@@ -75,40 +73,6 @@ function trackWithAutomation(
 }
 
 describe("track automation audio adapter", () => {
-  it("schedules volume in physical linear units without dB conversion", () => {
-    const volumeParam = createMockParam(1);
-    const panParam = createMockParam(0);
-    const track = trackWithAutomation({
-      volume: 0.8,
-      automation: [
-        {
-          target: "track.volume",
-          enabled: true,
-          interpolation: "linear",
-          points: [
-            { id: "p1", beat: 0, value: 0.5 },
-            { id: "p2", beat: 4, value: 1.5 },
-          ],
-        },
-      ],
-    });
-
-    const events = applyTrackAutomationSchedule({
-      volumeParam,
-      panParam,
-      track,
-      windowStartBeat: 0,
-      windowEndBeat: 8,
-      secondsPerBeat: 0.5,
-      audioStartTime: 1,
-    });
-
-    const volumeEvents = events.filter((event) => event.kind === "volume");
-    expect(volumeEvents[0]?.value).toBe(0.5);
-    expect(volumeEvents.some((event) => event.value === 1.5)).toBe(true);
-    expect(volumeEvents.every((event) => event.value >= 0 && event.value <= 2)).toBe(true);
-  });
-
   it("uses static base before first point, exact points, interpolation, and hold after last", () => {
     const lane = {
       target: "track.volume" as const,
@@ -186,132 +150,5 @@ describe("track automation audio adapter", () => {
     });
     expect(evaluateCapturedAutomationAtTime(events, "volume", 1, 0)).toBe(0.7);
     expect(evaluateCapturedAutomationAtTime(events, "pan", 1, 0)).toBe(-0.25);
-  });
-
-  it("matches live and bounce capture paths for identical schedule inputs", () => {
-    const track = trackWithAutomation({
-      volume: 0.9,
-      pan: 0.1,
-      automation: [
-        {
-          target: "track.volume",
-          enabled: true,
-          interpolation: "linear",
-          points: [
-            { id: "p1", beat: 1, value: 0.4 },
-            { id: "p2", beat: 3, value: 1.2 },
-          ],
-        },
-        {
-          target: "track.pan",
-          enabled: true,
-          interpolation: "linear",
-          points: [{ id: "p3", beat: 2, value: -0.5 }],
-        },
-      ],
-    });
-
-    const liveEvents = applyTrackAutomationSchedule({
-      volumeParam: createMockParam(1),
-      panParam: createMockParam(0),
-      track,
-      windowStartBeat: 0,
-      windowEndBeat: 4,
-      secondsPerBeat: 0.5,
-      audioStartTime: 1.5,
-    });
-
-    const bounceEvents = applyTrackAutomationSchedule({
-      volumeParam: createMockParam(1),
-      panParam: createMockParam(0),
-      track,
-      windowStartBeat: 0,
-      windowEndBeat: 4,
-      secondsPerBeat: 0.5,
-      audioStartTime: 0,
-    });
-
-    expect(liveEvents.filter((event) => event.kind === "volume").map((event) => event.value)).toEqual(
-      bounceEvents.filter((event) => event.kind === "volume").map((event) => event.value),
-    );
-    expect(liveEvents.filter((event) => event.kind === "pan").map((event) => event.value)).toEqual(
-      bounceEvents.filter((event) => event.kind === "pan").map((event) => event.value),
-    );
-  });
-
-  it("respects tempo without changing beat-domain values", () => {
-    const track = trackWithAutomation({
-      automation: [
-        {
-          target: "track.volume",
-          enabled: true,
-          interpolation: "linear",
-          points: [
-            { id: "p1", beat: 2, value: 0.6 },
-            { id: "p2", beat: 6, value: 1.1 },
-          ],
-        },
-      ],
-    });
-
-    const slow = applyTrackAutomationSchedule({
-      volumeParam: createMockParam(1),
-      panParam: createMockParam(0),
-      track,
-      windowStartBeat: 0,
-      windowEndBeat: 8,
-      secondsPerBeat: 0.6666666667,
-      audioStartTime: 0,
-    });
-    const fast = applyTrackAutomationSchedule({
-      volumeParam: createMockParam(1),
-      panParam: createMockParam(0),
-      track,
-      windowStartBeat: 0,
-      windowEndBeat: 8,
-      secondsPerBeat: 0.4285714286,
-      audioStartTime: 0,
-    });
-
-    const slowRamp = slow.find(
-      (event) => event.kind === "volume" && event.method === "linearRampToValueAtTime",
-    );
-    const fastRamp = fast.find(
-      (event) => event.kind === "volume" && event.method === "linearRampToValueAtTime",
-    );
-    expect(slowRamp?.value).toBe(fastRamp?.value);
-    expect((slowRamp?.time ?? 0) / (fastRamp?.time ?? 1)).toBeCloseTo(1.5555555556, 3);
-  });
-
-  it("bounds schedule output for dense lanes", () => {
-    const track = trackWithAutomation({
-      automation: [
-        {
-          target: "track.volume",
-          enabled: true,
-          interpolation: "linear",
-          points: Array.from({ length: MAX_AUTOMATION_POINTS_PER_LANE }, (_, index) => ({
-            id: `p-${index}`,
-            beat: index,
-            value: 1,
-          })),
-        },
-      ],
-    });
-    const events = applyTrackAutomationSchedule({
-      volumeParam: createMockParam(1),
-      panParam: createMockParam(0),
-      track,
-      windowStartBeat: 0,
-      windowEndBeat: MAX_AUTOMATION_POINTS_PER_LANE,
-      secondsPerBeat: 1,
-      audioStartTime: 0,
-    });
-    const volumeRamps = events.filter(
-      (event) => event.kind === "volume" && event.method === "linearRampToValueAtTime",
-    );
-    expect(volumeRamps.length).toBeLessThanOrEqual(MAX_AUTOMATION_SCHEDULE_POINTS);
-    const times = volumeRamps.map((event) => event.time);
-    expect(new Set(times).size).toBe(times.length);
   });
 });

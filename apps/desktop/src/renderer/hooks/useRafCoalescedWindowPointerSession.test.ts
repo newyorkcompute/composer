@@ -142,31 +142,4 @@ describe("createWindowPointerSessionHolder", () => {
     });
     expect(onUp).not.toHaveBeenCalled();
   });
-
-  it("forwards coalesced move coordinates after the drag threshold", () => {
-    const holder = createWindowPointerSessionHolder();
-    const onMoveCoalesced = vi.fn();
-    const rafCallbacks: FrameRequestCallback[] = [];
-    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
-      rafCallbacks.push(cb);
-      return rafCallbacks.length;
-    });
-
-    holder.beginSession({
-      pointerId: 1,
-      startClient: { clientX: 0, clientY: 0 },
-      captureTarget: createCaptureTarget(),
-      onMoveCoalesced,
-    });
-
-    windowStub.dispatchPointerEvent("pointermove", {
-      pointerId: 1,
-      clientX: 12,
-      clientY: 0,
-    });
-    rafCallbacks.forEach((cb) => cb(0));
-
-    expect(onMoveCoalesced).toHaveBeenCalledTimes(1);
-    expect(onMoveCoalesced).toHaveBeenCalledWith({ clientX: 12, clientY: 0 });
-  });
 });

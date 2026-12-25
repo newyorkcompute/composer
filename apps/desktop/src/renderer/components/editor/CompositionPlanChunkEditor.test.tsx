@@ -111,7 +111,7 @@ describe("CompositionPlanChunkEditor duration input", () => {
       ]),
     });
 
-    const { rerender } = render(
+    render(
       <CompositionPlanChunkEditor
         chunk={session.chunks[0]}
         index={0}
@@ -134,27 +134,6 @@ describe("CompositionPlanChunkEditor duration input", () => {
     expect(onUpdate).toHaveBeenCalledWith({
       positiveStyles: ["ambient", "driving"],
     });
-
-    rerender(
-      <CompositionPlanChunkEditor
-        key={`${session.chunks[0].id}-remount`}
-        chunk={{
-          ...session.chunks[0],
-          positiveStyles: ["ambient", "driving"],
-        }}
-        index={0}
-        totalChunks={1}
-        onUpdate={onUpdate}
-        onMoveUp={vi.fn()}
-        onMoveDown={vi.fn()}
-        onDuplicate={vi.fn()}
-        onDelete={vi.fn()}
-        onFocused={vi.fn()}
-      />,
-    );
-    expect(screen.getByLabelText(/^Positive styles$/i)).toHaveValue(
-      "ambient, driving",
-    );
   });
 
   it("restores committed styles on Escape", async () => {

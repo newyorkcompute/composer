@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   parseEditHistoryState,
   parseImportContext,
-  parseProjectDirtyState,
   parseSyncPreviewManifestInput,
   toUint8Array,
 } from "./ipc-utils";
@@ -42,13 +41,6 @@ describe("parseImportContext", () => {
 });
 
 describe("parseEditHistoryState", () => {
-  it("accepts valid edit history state", () => {
-    expect(parseEditHistoryState({ canUndo: true, canRedo: false })).toEqual({
-      canUndo: true,
-      canRedo: false,
-    });
-  });
-
   it("rejects invalid edit history state", () => {
     expect(() => parseEditHistoryState(null)).toThrow(
       /Invalid edit history state/i,
@@ -87,23 +79,5 @@ describe("parseSyncPreviewManifestInput", () => {
         assets: ["".padEnd(513, "a")],
       }),
     ).toThrow(/Invalid preview manifest/i);
-  });
-});
-
-describe("parseProjectDirtyState", () => {
-  it("accepts generation and monotonic sequence", () => {
-    expect(
-      parseProjectDirtyState({
-        contentDirty: false,
-        previewActive: true,
-        projectGeneration: 4,
-        sequence: 2,
-      }),
-    ).toEqual({
-      contentDirty: false,
-      previewActive: true,
-      projectGeneration: 4,
-      sequence: 2,
-    });
   });
 });

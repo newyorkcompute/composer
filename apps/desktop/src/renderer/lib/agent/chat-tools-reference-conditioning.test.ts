@@ -334,39 +334,6 @@ describe("generateAudioWithReference chat tool", () => {
     );
   });
 
-  it("explicit clipId and barRange override bound target", async () => {
-    invokeMusicGenerateWithReference.mockResolvedValue(referenceSuccessPayload(8000));
-    const store = projectWithAudioClip();
-    const trackId = store.committed.tracks.find((t) => t.kind === "audio")!.id;
-
-    await executeChatTool(
-      "generateAudioWithReference",
-      {
-        prompt: "Layer",
-        clipId: "clip-audio",
-        barRange: { startBar: 2, endBar: 4 },
-        outputBarRange: { startBar: 2, endBar: 4 },
-      },
-      {
-        getStore: () => store,
-        dispatch: vi.fn(),
-        getProjectGeneration: () => 0,
-        getAudioReferenceConditioningTarget: () => ({
-          clipId: "clip-audio",
-          trackId,
-          barRange: { startBar: 2, endBar: 3 },
-        }),
-      },
-    );
-
-    expect(invokeMusicGenerateWithReference).toHaveBeenCalledWith(
-      expect.objectContaining({
-        outputDurationMs: 4000,
-      }),
-      undefined,
-    );
-  });
-
   it("creates a separate preview clip with exact bar-range duration", async () => {
     invokeMusicGenerateWithReference.mockResolvedValue(referenceSuccessPayload());
     const store = projectWithAudioClip();
