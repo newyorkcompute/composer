@@ -5,10 +5,8 @@ import {
 } from "@composer/desktop/shared/music-finetune-schema";
 import {
   FINETUNE_PROFILE_VERIFICATION_TTL_MS,
-  MIN_FINETUNE_STRENGTH,
 } from "@composer/desktop/shared/music-finetune-constants";
 import {
-  finetuneSelectionToProviderFields,
   MusicFinetuneSelectionService,
 } from "./music-finetune-selection-service";
 
@@ -251,19 +249,5 @@ describe("MusicFinetuneSelectionService", () => {
     await expect(
       service.setSelection({ finetuneId: "ft_123", strength: 0 }),
     ).rejects.toThrow();
-  });
-});
-
-describe("finetuneSelectionToProviderFields", () => {
-  it("never emits finetune_strength below the provider minimum", () => {
-    expect(
-      finetuneSelectionToProviderFields({
-        finetuneId: "ft_123",
-        strength: 0,
-      }),
-    ).toEqual({
-      finetune_id: "ft_123",
-      finetune_strength: MIN_FINETUNE_STRENGTH,
-    });
   });
 });

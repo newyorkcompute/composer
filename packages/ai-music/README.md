@@ -1,6 +1,8 @@
 # @composer/ai-music
 
-Makes music with AI services. So far it holds Google's Lyria: write a song or a part from a prompt, sing given lyrics, follow a piece of audio, change or extend a song, or add one new part to a mix. For ElevenLabs it only has the groundwork: sending a request with safe retries, reading its errors and the songs it streams, and its composition plans. It is not published yet.
+Makes music with Google's Lyria and with ElevenLabs: write a song or a part from a prompt, sing given lyrics, follow a piece of audio, and change or extend a song. Lyria can also add one new part to a mix, and ElevenLabs can compose from a plan with sections. It is not published yet.
+
+## Lyria
 
 ```ts
 import { generateLyriaMusic } from "@composer/ai-music";
@@ -25,4 +27,25 @@ const { audio, metadata } = await generateLyriaMusic(
 
 `LyriaRequestError` explains why Google refused a request, `LyriaUploadNeededError` means a song can only be changed from its audio, `MusicNotConfiguredError` that there is no key, and `MusicCancelledError` that `signal` stopped it.
 
-Tests pass their own `fetch`, so they never reach Google.
+## ElevenLabs
+
+```ts
+import { generateElevenLabsMusic } from "@composer/ai-music";
+
+const { audio, metadata } = await generateElevenLabsMusic(
+  { requestId: crypto.randomUUID(), prompt: "Warm lo-fi beat", musicLengthMs: 30_000 },
+  { apiKey: process.env.ELEVENLABS_API_KEY, signal, onProgress: (phase) => console.log(phase) },
+);
+```
+
+- `audio` holds an MP3. Making music and uploading a song cost money. A paid request is only repeated after a rate limit, because any other failure may have been charged.
+- Pass a `compositionPlan` instead of a prompt to set each section's words, length and styles. `draftElevenLabsPlan` writes a plan from a prompt.
+- To change a song, use `replaceElevenLabsSection` or `extendElevenLabsSong` with its `metadata.providerSongId`. For any other song, get an ID from `uploadElevenLabsSong` first. ElevenLabs may reject an upload for copyright.
+- `followElevenLabsReference` writes new music that follows up to 30 seconds of a song.
+- `finetune` uses a sound that you trained at ElevenLabs.
+
+`MusicGenerationError` explains what went wrong, with a corrected prompt or plan when ElevenLabs suggests one.
+
+## Tests
+
+Tests pass their own `fetch`, so they never reach a paid service.

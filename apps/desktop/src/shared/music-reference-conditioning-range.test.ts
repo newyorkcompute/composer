@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { mapReferenceConditioningSelectionToSourceRangeMs } from "./music-reference-conditioning-range";
-import { buildReferenceConditioningCompositionPlan } from "./music-reference-conditioning-plan";
-import { toElevenLabsCompositionPlan } from "@composer/ai-music/elevenlabs-plan";
 
 const CLIP = {
   clipId: "clip-1",
@@ -67,67 +65,6 @@ describe("mapReferenceConditioningSelectionToSourceRangeMs", () => {
     if (!result.ok) {
       expect(result.code).toBe("partial-overlap");
     }
-  });
-});
-
-describe("buildReferenceConditioningCompositionPlan", () => {
-  it("serializes conditioning_ref and condition_strength without prompt-only fields", () => {
-    const plan = buildReferenceConditioningCompositionPlan({
-      songId: "source-song",
-      referenceRangeMs: { startMs: 1000, endMs: 5000 },
-      outputDurationMs: 8000,
-      generation: {
-        text: "[Layer] Driving drums",
-        positiveStyles: ["driving"],
-        negativeStyles: [],
-        contextAdherence: "high",
-      },
-      conditionStrength: "high",
-    });
-
-    expect(plan.chunks).toHaveLength(1);
-    const chunk = plan.chunks[0];
-    expect(chunk.kind).toBe("generation");
-    if (chunk.kind === "generation") {
-      expect(chunk.conditioningRef).toEqual({
-        songId: "source-song",
-        rangeMs: { startMs: 1000, endMs: 5000 },
-      });
-      expect(chunk.conditionStrength).toBe("high");
-      expect(chunk.durationMs).toBe(8000);
-    }
-  });
-
-  it("maps to ElevenLabs wire format without prompt or store_for_inpainting fields", () => {
-    const plan = buildReferenceConditioningCompositionPlan({
-      songId: "source-song",
-      referenceRangeMs: { startMs: 1000, endMs: 5000 },
-      outputDurationMs: 8000,
-      generation: {
-        text: "[Layer] Driving drums",
-        positiveStyles: ["driving"],
-        negativeStyles: [],
-      },
-      conditionStrength: "xhigh",
-    });
-
-    const wire = toElevenLabsCompositionPlan(plan);
-    expect(wire).toEqual({
-      chunks: [
-        {
-          text: "[Layer] Driving drums",
-          duration_ms: 8000,
-          positive_styles: ["driving"],
-          negative_styles: [],
-          conditioning_ref: {
-            song_id: "source-song",
-            range: { start_ms: 1000, end_ms: 5000 },
-          },
-          condition_strength: "xhigh",
-        },
-      ],
-    });
-    expect(JSON.stringify(wire)).not.toMatch(/force_instrumental|store_for_inpainting|"prompt"/);
   });
 
   it("maps time-stretched clips at the source's own tempo", () => {

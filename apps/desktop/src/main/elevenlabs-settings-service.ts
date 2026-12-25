@@ -1,19 +1,16 @@
+import { generateElevenLabsMusic } from "@composer/ai-music/elevenlabs";
 import { MusicNotConfiguredError } from "@composer/ai-music/errors";
 import {
   elevenLabsApiKeySchema,
   type ElevenLabsConnectionTestResult,
   type ElevenLabsSettingsStatus,
 } from "@composer/desktop/shared/elevenlabs-settings";
-import {
-  generateMusicWithDetailedStream,
-  type MusicServiceEnvironment,
-} from "./music-service";
 import { ElevenLabsCredentialStore } from "./elevenlabs-credential-store";
 
-type GenerateMusic = typeof generateMusicWithDetailedStream;
+type GenerateMusic = typeof generateElevenLabsMusic;
 
 export interface ElevenLabsSettingsServiceDeps {
-  env?: MusicServiceEnvironment;
+  env?: { ELEVENLABS_API_KEY?: string };
   generateMusic?: GenerateMusic;
 }
 
@@ -65,16 +62,15 @@ export class ElevenLabsSettingsService {
 
   async testConnection(): Promise<ElevenLabsConnectionTestResult> {
     const apiKey = await this.resolveApiKey();
-    const runGeneration = this.deps.generateMusic ?? generateMusicWithDetailedStream;
+    const runGeneration = this.deps.generateMusic ?? generateElevenLabsMusic;
     await runGeneration(
       {
         prompt:
           "A minimal warm ambient synthesizer pad with a clean ending.",
         musicLengthMs: 3_000,
-        projectGeneration: 0,
         requestId: "00000000-0000-4000-8000-000000000099",
       },
-      { env: { ELEVENLABS_API_KEY: apiKey } },
+      { apiKey },
     );
     return { ok: true };
   }

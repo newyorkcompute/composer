@@ -21,8 +21,8 @@ const importAudioFromBytes = vi.fn();
 const deleteStagedAsset = vi.fn();
 const resolveApiKey = vi.fn();
 const resolveForGeneration = vi.fn();
-const generateMusicWithDetailedStream = vi.fn();
-const draftCompositionPlan = vi.fn();
+const generateElevenLabsMusic = vi.fn();
+const draftElevenLabsPlan = vi.fn();
 const inpaintMusic = vi.fn();
 const separateMusicStems = vi.fn();
 const generateMusicWithReference = vi.fn();
@@ -38,12 +38,16 @@ vi.mock("../music-progress-emitter", () => ({
   })),
 }));
 
+vi.mock("@composer/ai-music/elevenlabs", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@composer/ai-music/elevenlabs")>()),
+  generateElevenLabsMusic,
+  draftElevenLabsPlan,
+}));
+
 vi.mock("../music-service", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../music-service")>();
   return {
     ...actual,
-    generateMusicWithDetailedStream,
-    draftCompositionPlan,
     inpaintMusic,
     separateMusicStems,
     generateMusicWithReference,
@@ -106,8 +110,8 @@ describe("registerMusicIpcHandlers", () => {
     deleteStagedAsset.mockReset();
     resolveApiKey.mockReset();
     resolveForGeneration.mockReset();
-    generateMusicWithDetailedStream.mockReset();
-    draftCompositionPlan.mockReset();
+    generateElevenLabsMusic.mockReset();
+    draftElevenLabsPlan.mockReset();
     inpaintMusic.mockReset();
     progressEmit.mockReset();
     progressRelease.mockReset();
@@ -115,7 +119,7 @@ describe("registerMusicIpcHandlers", () => {
     resolveForGeneration.mockResolvedValue(null);
     importAudioFromBytes.mockResolvedValue(IMPORTED_AUDIO);
     deleteStagedAsset.mockResolvedValue(undefined);
-    generateMusicWithDetailedStream.mockResolvedValue({
+    generateElevenLabsMusic.mockResolvedValue({
       audio: new Uint8Array([1, 2, 3]),
       metadata: {
         clientRequestId: REQUEST_ID,
@@ -127,7 +131,7 @@ describe("registerMusicIpcHandlers", () => {
         decodedAudioBytes: 4096,
       },
     });
-    draftCompositionPlan.mockResolvedValue({ chunks: [] });
+    draftElevenLabsPlan.mockResolvedValue({ chunks: [] });
     inpaintMusic.mockResolvedValue({
       audio: new Uint8Array([9, 8, 7]),
       metadata: {
@@ -160,7 +164,7 @@ describe("registerMusicIpcHandlers", () => {
     const composeReached = new Promise<void>((resolve) => {
       reachedCompose = resolve;
     });
-    generateMusicWithDetailedStream.mockImplementation((_request, deps) =>
+    generateElevenLabsMusic.mockImplementation((_request, deps) =>
       new Promise((resolve, reject) => {
         const signal = deps?.signal;
         capturedSignal = signal;
@@ -205,11 +209,11 @@ describe("registerMusicIpcHandlers", () => {
     expect(importAudioFromBytes).not.toHaveBeenCalled();
   });
 
-  it("does not import when cancelled after generateMusicWithDetailedStream returns", async () => {
+  it("does not import when cancelled after generateElevenLabsMusic returns", async () => {
     const handler = handlers.get(IPC_CHANNELS.musicGenerate);
     expect(handler).toBeTypeOf("function");
 
-    generateMusicWithDetailedStream.mockImplementation(async (_request, deps) => {
+    generateElevenLabsMusic.mockImplementation(async (_request, deps) => {
       expect(deps?.signal?.aborted).toBe(false);
       registry.cancel(REQUEST_ID);
       return {
@@ -315,7 +319,7 @@ describe("registerMusicIpcHandlers", () => {
         negativeStyles: ["harsh"],
       },
     ]);
-    generateMusicWithDetailedStream.mockRejectedValue(
+    generateElevenLabsMusic.mockRejectedValue(
       new MusicGenerationError(
         "ElevenLabs rejected the composition plan and provided a corrected suggestion. (Request ID: req-plan)",
         {
@@ -356,7 +360,7 @@ describe("registerMusicIpcHandlers", () => {
   });
 
   it("returns structured failure without importing when generation metadata is invalid", async () => {
-    generateMusicWithDetailedStream.mockResolvedValue({
+    generateElevenLabsMusic.mockResolvedValue({
       audio: new Uint8Array([1, 2, 3]),
       metadata: {
         clientRequestId: REQUEST_ID,
@@ -1056,7 +1060,7 @@ describe("registerMusicIpcHandlers generate with reference", () => {
   });
 
   it("names the saved file after the audio it contains", async () => {
-    generateMusicWithDetailedStream.mockResolvedValue({
+    generateElevenLabsMusic.mockResolvedValue({
       audio: new Uint8Array(Buffer.from("RIFF0000WAVEfmt ")),
       metadata: {
         clientRequestId: REQUEST_ID,
@@ -1088,7 +1092,7 @@ describe("registerMusicIpcHandlers generate with reference", () => {
         },
       ),
     ).rejects.toThrow();
-    expect(generateMusicWithDetailedStream).not.toHaveBeenCalled();
+    expect(generateElevenLabsMusic).not.toHaveBeenCalled();
   });
 
   it("never lets Gemini listen without the user's yes", async () => {

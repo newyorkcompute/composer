@@ -3,10 +3,14 @@ import { createGenerationCompositionPlan } from "@composer/song/composition-plan
 import {
   calculateComposeTimeoutMs,
   calculatePlanDraftTimeoutMs,
-  getComposeAudioDurationMs,
+  calculateMusicUploadTimeoutMs,
+  getCompositionPlanTotalDurationMs,
   MAX_COMPOSE_TIMEOUT_MS,
+  MAX_MUSIC_UPLOAD_TIMEOUT_MS,
   MIN_COMPOSE_TIMEOUT_MS,
-} from "./music-timeout-policy";
+  MIN_MUSIC_UPLOAD_TIMEOUT_MS,
+  MUSIC_UPLOAD_TIMEOUT_MS_PER_MB,
+} from "./elevenlabs-timeouts";
 
 describe("calculateComposeTimeoutMs", () => {
   it("keeps a reasonable minimum for short prompts", () => {
@@ -38,38 +42,39 @@ describe("calculatePlanDraftTimeoutMs", () => {
   });
 });
 
-describe("getComposeAudioDurationMs", () => {
-  it("uses musicLengthMs for prompt-based requests", () => {
+describe("getCompositionPlanTotalDurationMs", () => {
+  it("sums chunk durations", () => {
     expect(
-      getComposeAudioDurationMs({
-        prompt: "Warm pads",
-        musicLengthMs: 12_000,
-        projectGeneration: 0,
-        requestId: "00000000-0000-4000-8000-000000000001",
-      }),
+      getCompositionPlanTotalDurationMs(
+        createGenerationCompositionPlan([
+          { text: "Intro", durationMs: 5_000, positiveStyles: ["ambient"], negativeStyles: [] },
+          { text: "Outro", durationMs: 7_000, positiveStyles: ["smooth"], negativeStyles: [] },
+        ]),
+      ),
     ).toBe(12_000);
   });
+});
 
-  it("sums chunk durations for plan-based requests", () => {
-    expect(
-      getComposeAudioDurationMs({
-        compositionPlan: createGenerationCompositionPlan([
-          {
-            text: "Intro",
-            durationMs: 5_000,
-            positiveStyles: ["ambient"],
-            negativeStyles: [],
-          },
-          {
-            text: "Outro",
-            durationMs: 7_000,
-            positiveStyles: ["smooth"],
-            negativeStyles: [],
-          },
-        ]),
-        projectGeneration: 0,
-        requestId: "00000000-0000-4000-8000-000000000001",
-      }),
-    ).toBe(12_000);
+describe("calculateMusicUploadTimeoutMs", () => {
+  it("uses the one-megabyte floor for sub-megabyte files", () => {
+    expect(calculateMusicUploadTimeoutMs(1)).toBe(
+      MIN_MUSIC_UPLOAD_TIMEOUT_MS + MUSIC_UPLOAD_TIMEOUT_MS_PER_MB,
+    );
+    expect(calculateMusicUploadTimeoutMs(512 * 1024)).toBe(
+      MIN_MUSIC_UPLOAD_TIMEOUT_MS + MUSIC_UPLOAD_TIMEOUT_MS_PER_MB,
+    );
+  });
+
+  it("scales with file size in megabytes", () => {
+    const twoMegabytes = 2 * 1024 * 1024;
+    expect(calculateMusicUploadTimeoutMs(twoMegabytes)).toBe(
+      MIN_MUSIC_UPLOAD_TIMEOUT_MS + 2 * MUSIC_UPLOAD_TIMEOUT_MS_PER_MB,
+    );
+  });
+
+  it("caps the timeout at the configured maximum", () => {
+    expect(calculateMusicUploadTimeoutMs(100 * 1024 * 1024)).toBe(
+      MAX_MUSIC_UPLOAD_TIMEOUT_MS,
+    );
   });
 });

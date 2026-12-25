@@ -1,5 +1,11 @@
+import {
+  draftElevenLabsPlan,
+  generateElevenLabsMusic,
+  type ElevenLabsGenerateDeps,
+} from "@composer/ai-music/elevenlabs";
 import type { MusicGenerationResult } from "@composer/ai-music/result";
 import { lyriaMusicModelIdSchema } from "@composer/song/music-generation-provenance";
+import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
 import { ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES } from "@composer/desktop/shared/music-provider";
 import type {
   MusicGenerationRequest,
@@ -13,15 +19,12 @@ import type { MusicStemSeparationRequest } from "@composer/desktop/shared/music-
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { MusicFinetuneSelectionService } from "../music-finetune-selection-service";
 import {
-  draftCompositionPlan,
   extendMusic,
-  generateMusicWithDetailedStream,
   generateMusicWithReference,
   inpaintMusic,
   separateMusicStems,
   type MusicInpaintOutcome,
   type MusicReferenceConditioningOutcome,
-  type MusicServiceDeps,
   type MusicStemSeparationOutcome,
 } from "../music-service";
 import {
@@ -53,16 +56,16 @@ export class ElevenLabsMusicProvider implements MusicAudioProvider {
   private async buildServiceDeps(
     session: MusicProviderSession,
     options: { includeFinetune?: boolean; includeProgress?: boolean } = {},
-  ): Promise<MusicServiceDeps> {
+  ): Promise<ElevenLabsGenerateDeps> {
     const apiKey = await this.deps.settings.resolveApiKey();
     const includeFinetune = options.includeFinetune ?? true;
-    const selectedFinetune = includeFinetune
+    const finetune = includeFinetune
       ? await this.deps.finetuneSelection.resolveForGeneration()
       : null;
     return {
-      env: { ELEVENLABS_API_KEY: apiKey },
+      apiKey,
       signal: session.signal,
-      selectedFinetune,
+      finetune,
       ...(options.includeProgress && session.onProgress
         ? { onProgress: session.onProgress }
         : {}),
@@ -76,7 +79,10 @@ export class ElevenLabsMusicProvider implements MusicAudioProvider {
     const musicDeps = await this.buildServiceDeps(session, {
       includeProgress: true,
     });
-    return generateMusicWithDetailedStream(request, musicDeps);
+    return generateElevenLabsMusic(request, {
+      ...musicDeps,
+      maxAudioBytes: MAX_IMPORT_FILE_BYTES,
+    });
   }
 
   async inpaint(
@@ -133,6 +139,6 @@ export class ElevenLabsMusicProvider implements MusicAudioProvider {
     const musicDeps = await this.buildServiceDeps(session, {
       includeFinetune: false,
     });
-    return draftCompositionPlan(request, musicDeps);
+    return draftElevenLabsPlan(request, musicDeps);
   }
 }

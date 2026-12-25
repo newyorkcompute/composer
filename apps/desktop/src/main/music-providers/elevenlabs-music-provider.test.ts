@@ -1,24 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const generateMusicWithDetailedStream = vi.fn();
-const draftCompositionPlan = vi.fn();
+const generateElevenLabsMusic = vi.fn();
+const draftElevenLabsPlan = vi.fn();
 const inpaintMusic = vi.fn();
 const extendMusic = vi.fn();
 const generateMusicWithReference = vi.fn();
 const separateMusicStems = vi.fn();
 
-vi.mock("../music-service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../music-service")>();
-  return {
-    ...actual,
-    generateMusicWithDetailedStream,
-    draftCompositionPlan,
-    inpaintMusic,
-    extendMusic,
-    generateMusicWithReference,
-    separateMusicStems,
-  };
-});
+vi.mock("@composer/ai-music/elevenlabs", () => ({
+  generateElevenLabsMusic,
+  draftElevenLabsPlan,
+}));
+
+vi.mock("../music-service", () => ({
+  inpaintMusic,
+  extendMusic,
+  generateMusicWithReference,
+  separateMusicStems,
+}));
 
 describe("ElevenLabsMusicProvider", () => {
   const resolveApiKey = vi.fn();
@@ -29,7 +28,7 @@ describe("ElevenLabsMusicProvider", () => {
     vi.clearAllMocks();
     resolveApiKey.mockResolvedValue("xi-test");
     resolveForGeneration.mockResolvedValue(null);
-    generateMusicWithDetailedStream.mockResolvedValue({
+    generateElevenLabsMusic.mockResolvedValue({
       audio: new Uint8Array([1]),
       metadata: {
         clientRequestId: "00000000-0000-4000-8000-000000000001",
@@ -39,7 +38,7 @@ describe("ElevenLabsMusicProvider", () => {
     });
   });
 
-  it("forwards generate through music-service with resolved credentials", async () => {
+  it("generates with resolved credentials", async () => {
     const { ElevenLabsMusicProvider } = await import(
       "./elevenlabs-music-provider"
     );
@@ -59,9 +58,9 @@ describe("ElevenLabsMusicProvider", () => {
     );
 
     expect(resolveApiKey).toHaveBeenCalledOnce();
-    expect(generateMusicWithDetailedStream).toHaveBeenCalledOnce();
-    const deps = generateMusicWithDetailedStream.mock.calls[0]?.[1];
-    expect(deps?.env?.ELEVENLABS_API_KEY).toBe("xi-test");
+    expect(generateElevenLabsMusic).toHaveBeenCalledOnce();
+    const deps = generateElevenLabsMusic.mock.calls[0]?.[1];
+    expect(deps?.apiKey).toBe("xi-test");
     expect(deps?.signal).toBe(signal);
   });
 
@@ -77,7 +76,7 @@ describe("ElevenLabsMusicProvider", () => {
       kind: "music-stem-separation-confirmation-required",
       message: "confirm",
     });
-    draftCompositionPlan.mockResolvedValue({ chunks: [] });
+    draftElevenLabsPlan.mockResolvedValue({ chunks: [] });
 
     await provider.separateStems(
       {
@@ -100,7 +99,7 @@ describe("ElevenLabsMusicProvider", () => {
 
     expect(resolveForGeneration).not.toHaveBeenCalled();
     expect(separateMusicStems).toHaveBeenCalledOnce();
-    expect(draftCompositionPlan).toHaveBeenCalledOnce();
+    expect(draftElevenLabsPlan).toHaveBeenCalledOnce();
   });
 
   it.each([
