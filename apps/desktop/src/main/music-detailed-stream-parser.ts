@@ -32,7 +32,7 @@ import {
   type StreamSongMetadata,
 } from "@composer/desktop/shared/music-detailed-stream-merge";
 import { parseDetailedStreamProviderError } from "@composer/desktop/shared/music-detailed-stream-provider-error";
-import { tryMapElevenLabsCompositionPlanBody } from "@composer/desktop/shared/music-composition-plan-mapping";
+import { tryMapElevenLabsCompositionPlanBody } from "@composer/ai-music/elevenlabs-plan";
 import type { CompositionPlan } from "@composer/song/composition-plan";
 import { wordTimestampSchema } from "@composer/song/music-generation-provenance";
 import type { z } from "zod";

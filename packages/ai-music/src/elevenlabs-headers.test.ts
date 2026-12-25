@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractMusicGenerationResponseMetadata, redactDisallowedProviderHeaders } from "./music-response-headers";
+import { extractMusicGenerationResponseMetadata, redactDisallowedProviderHeaders } from "./elevenlabs-headers";
 
 describe("music response headers", () => {
   it("extracts allowlisted provider response metadata only", () => {

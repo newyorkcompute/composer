@@ -1,6 +1,6 @@
 # @composer/ai-music
 
-Makes music with AI services. So far it holds Google's Lyria: write a song or a part from a prompt, sing given lyrics, follow a piece of audio, change or extend a song, or add one new part to a mix. It is not published yet.
+Makes music with AI services. So far it holds Google's Lyria: write a song or a part from a prompt, sing given lyrics, follow a piece of audio, change or extend a song, or add one new part to a mix. For ElevenLabs it only has the groundwork: sending a request with safe retries, reading its errors, and its composition plans. It is not published yet.
 
 ```ts
 import { generateLyriaMusic } from "@composer/ai-music";
