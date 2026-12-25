@@ -9,11 +9,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Cdp } from "./cdp.mjs";
+import { INSPECT_HELPERS } from "./inspect-helpers.mjs";
 
 const skillDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(skillDir, "../../..");
 const desktopRoot = path.join(repoRoot, "apps/desktop");
 const forgeBin = path.join(repoRoot, "node_modules/.bin/electron-forge");
+const controlsModule = path.join(desktopRoot, "scripts/composer-app/controls.mjs");
 const DEFAULT_PORT = 9333;
 const READY_TIMEOUT_MS = 180_000;
 
@@ -31,6 +34,10 @@ Commands:
   click --role --name Click one control with a real mouse event
   fill --role --name --value
                       Replace a field's text and commit with Enter
+  drop --path <file> [--at start|middle]
+                      Drop a file below the last track, like a drag from the file manager
+  drag --role --name (--to-role --to-name | --by <x,y>)
+                      Drag one control with the mouse onto another, or by an offset in pixels
   press <key>         Dispatch a key, e.g. Space, Enter, Escape, Meta+Comma
   wait-settle         Wait for two frames plus a short idle
   cleanup             Stop the instance this run started. Keeps evidence/
@@ -40,7 +47,12 @@ Options:
   --role <role>       ARIA role (button, spinbutton, menuitem, menuitemradio, group, slider)
   --name <name>       Accessible name, or the control's first text line
   --value <text>      Value for fill
-  --path <file>       Artifact path. Relative paths resolve from the current directory
+  --path <file>       Artifact path, or the file to drop. Relative paths resolve from the
+                      current directory
+  --at <place>        Where drop puts the file: start of the song, or middle (default)
+  --to-role, --to-name
+                      The control that drag ends on
+  --by <x,y>          How far drag goes, in pixels, such as 192,0
 
 Environment:
   COMPOSER_VERIFY_ROOT   Run directory. Default: <os tmp>/composer-verify
@@ -186,7 +198,7 @@ function parseArgs(argv) {
       flags.help = true;
       continue;
     }
-    const withValue = ["--role", "--name", "--value", "--path"];
+    const withValue = ["--role", "--name", "--value", "--path", "--at", "--to-role", "--to-name", "--by"];
     if (withValue.includes(token)) {
       const value = argv[i + 1];
       if (!value || value.startsWith("--")) {
@@ -241,159 +253,17 @@ function candidatePages(targets) {
   );
 }
 
-class Cdp {
-  constructor(webSocketUrl) {
-    this.webSocketUrl = webSocketUrl;
-    this.nextId = 0;
-    this.pending = new Map();
-    this.closed = false;
-  }
-
-  failPending(error) {
-    if (this.closed) return;
-    this.closed = true;
-    for (const { reject } of this.pending.values()) reject(error);
-    this.pending.clear();
-  }
-
-  async open() {
-    this.ws = new WebSocket(this.webSocketUrl);
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        reject(new Error("CDP websocket timed out opening"));
-        this.ws.close();
-      }, 5000);
-      this.ws.addEventListener(
-        "open",
-        () => {
-          clearTimeout(timer);
-          resolve();
-        },
-        { once: true },
-      );
-      this.ws.addEventListener(
-        "error",
-        () => {
-          clearTimeout(timer);
-          reject(new Error("CDP websocket failed to open"));
-        },
-        { once: true },
-      );
-    });
-    this.ws.addEventListener("message", (event) => {
-      const message = JSON.parse(event.data);
-      if (!message.id || !this.pending.has(message.id)) return;
-      const { resolve, reject } = this.pending.get(message.id);
-      this.pending.delete(message.id);
-      if (message.error) reject(new Error(message.error.message));
-      else resolve(message.result);
-    });
-    this.ws.addEventListener("close", () => {
-      this.failPending(new Error("CDP websocket closed"));
-    });
-    this.ws.addEventListener("error", () => {
-      this.failPending(new Error("CDP websocket failed"));
-    });
-  }
-
-  send(method, params = {}, timeoutMs = 8000) {
-    if (this.closed || this.ws?.readyState !== WebSocket.OPEN) {
-      return Promise.reject(new Error("CDP websocket is not open"));
-    }
-    const id = ++this.nextId;
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        if (!this.pending.has(id)) return;
-        this.pending.delete(id);
-        reject(new Error(`CDP ${method} timed out`));
-      }, timeoutMs);
-      this.pending.set(id, {
-        resolve: (value) => {
-          clearTimeout(timer);
-          resolve(value);
-        },
-        reject: (error) => {
-          clearTimeout(timer);
-          reject(error);
-        },
-      });
-      this.ws.send(JSON.stringify({ id, method, params }));
-    });
-  }
-
-  async evaluate(expression, awaitPromise = false) {
-    const result = await this.send("Runtime.evaluate", {
-      expression,
-      returnByValue: true,
-      awaitPromise,
-    });
-    if (result.exceptionDetails) {
-      const text =
-        result.exceptionDetails.exception?.description ||
-        result.exceptionDetails.text ||
-        "Runtime.evaluate failed";
-      throw new Error(text);
-    }
-    return result.result?.value;
-  }
-
-  close() {
-    this.failPending(new Error("CDP websocket closed"));
-    this.ws?.close();
-  }
-}
-
-const INSPECT_HELPERS = `
-function verifyRole(el) {
-  const explicit = el.getAttribute("role");
-  if (explicit) return explicit;
-  const tag = el.tagName;
-  if (tag === "BUTTON") return "button";
-  if (tag === "A" && el.hasAttribute("href")) return "link";
-  if (tag === "TEXTAREA") return "textbox";
-  if (tag === "SELECT") return "combobox";
-  if (tag === "OPTION") return "option";
-  if (tag === "INPUT") {
-    const type = (el.getAttribute("type") || "text").toLowerCase();
-    if (type === "checkbox") return "checkbox";
-    if (type === "radio") return "radio";
-    if (type === "range") return "slider";
-    if (type === "number") return "spinbutton";
-    if (type === "button" || type === "submit" || type === "reset") return "button";
-    return "textbox";
-  }
-  return "";
-}
-function verifyName(el) {
-  const aria = el.getAttribute("aria-label");
-  if (aria && aria.trim()) return aria.trim().replace(/\\s+/g, " ");
-  return (el.innerText || el.textContent || "").trim().replace(/\\s+/g, " ");
-}
-function verifyFirstLine(el) {
-  return (el.innerText || "")
-    .split(/\\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)[0] || "";
-}
-function verifyControls() {
-  const selector = "button, a[href], input, textarea, select, option, [role]";
-  return [...document.querySelectorAll(selector)].map((el) => ({
-    el,
-    role: verifyRole(el),
-    name: verifyName(el),
-    firstLine: verifyFirstLine(el),
-    pressed: el.getAttribute("aria-pressed"),
-    disabled: el.hasAttribute("disabled") || el.getAttribute("aria-disabled") === "true",
-  })).filter((item) => item.role && (item.name || item.firstLine));
-}
-function verifyMatches(role, name) {
-  return verifyControls().filter((item) => {
-    if (item.role !== role) return false;
-    if (!name) return true;
-    return item.name === name || item.firstLine === name;
-  });
-}
-`;
+const DROP_TYPES = {
+  ".wav": "audio/wav",
+  ".aif": "audio/aiff",
+  ".aiff": "audio/aiff",
+  ".mp3": "audio/mpeg",
+  ".m4a": "audio/mp4",
+  ".flac": "audio/flac",
+  ".ogg": "audio/ogg",
+  ".mid": "audio/midi",
+  ".midi": "audio/midi",
+};
 
 async function connectApp(state) {
   let targets;
@@ -587,6 +457,31 @@ async function dispatchKey(cdp, chord) {
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
 }
 
+/** Starts a virtual display where there is none, as in a cloud container. */
+async function startDisplay(logFd) {
+  if (process.platform !== "linux" || process.env.DISPLAY || process.env.WAYLAND_DISPLAY) return null;
+  const child = spawn("Xvfb", ["-displayfd", "3", "-screen", "0", "1600x1000x24", "-nolisten", "tcp"], {
+    detached: true,
+    stdio: ["ignore", logFd, logFd, "pipe"],
+  });
+  const number = await new Promise((resolve) => {
+    child.once("error", () => resolve(""));
+    child.once("exit", () => resolve(""));
+    // Xvfb writes the number and the line end apart, and quits if the pipe closes between them.
+    let written = "";
+    child.stdio[3].on("data", (data) => {
+      written += data;
+      if (written.endsWith("\n")) resolve(written.trim());
+    });
+  });
+  if (!number) {
+    fail("There is no display, and Xvfb did not start.", "Install Xvfb, or set DISPLAY, then launch again.");
+  }
+  child.stdio[3].destroy();
+  child.unref();
+  return { pid: child.pid, name: `:${number}` };
+}
+
 async function commandLaunch(flags) {
   const { root, userDataDir, evidenceDir, logPath } = paths();
   const port = Number(process.env.COMPOSER_VERIFY_PORT || DEFAULT_PORT);
@@ -643,6 +538,10 @@ async function commandLaunch(flags) {
   const logFd = fs.openSync(logPath, "a");
   const env = { ...process.env };
   delete env.COMPOSER_DESKTOP_SMOKE;
+  const display = await startDisplay(logFd);
+  if (display) env.DISPLAY = display.name;
+  // Electron refuses to run as root with its sandbox on.
+  if (process.getuid?.() === 0) env.ELECTRON_DISABLE_SANDBOX = "1";
   env.PATH = `${path.dirname(process.execPath)}${path.delimiter}${env.PATH ?? ""}`;
   const child = spawn(process.execPath, [forgeBin, ...args], {
     cwd: desktopRoot,
@@ -654,6 +553,7 @@ async function commandLaunch(flags) {
   fs.closeSync(logFd);
   const state = {
     pid: child.pid,
+    displayPid: display?.pid,
     port,
     userDataDir,
     evidenceDir,
@@ -780,7 +680,9 @@ async function commandCleanup(flags) {
   const state = readState();
   const { statePath, userDataDir } = paths();
   const scanned = state ? pidsForDataDir(state.userDataDir) : pidsForDataDir(userDataDir);
-  const pids = [...new Set([...recordedPids(state), ...scanned])].filter((pid) => pidAlive(pid));
+  const pids = [...new Set([...recordedPids(state), ...scanned, state?.displayPid])].filter(
+    (pid) => pid && pidAlive(pid),
+  );
   const actions = [];
   for (const pid of pids) actions.push(`signal SIGTERM to ${pid}`);
   if (fs.existsSync(userDataDir)) actions.push(`remove ${userDataDir}`);
@@ -924,6 +826,86 @@ async function commandFill(flags) {
   });
 }
 
+async function commandDrop(flags) {
+  const filePath = path.resolve(requireFlag(flags, "path"));
+  const type = DROP_TYPES[path.extname(filePath).toLowerCase()];
+  if (!type) {
+    fail(`Can't drop ${path.basename(filePath)}.`, `Use one of ${Object.keys(DROP_TYPES).join(", ")}.`);
+  }
+  if (flags.at && !["start", "middle"].includes(flags.at)) {
+    fail(`Unknown place ${flags.at}.`, "Use --at start or --at middle.");
+  }
+  const bytes = fs.readFileSync(filePath);
+  const { dropFile } = await import(controlsModule);
+  await withApp(async (cdp) => {
+    // The song tests drop files the same way, through Puppeteer.
+    const page = { evaluate: (fn, ...args) => cdp.evaluate(`(${fn})(...${JSON.stringify(args)})`) };
+    const names = async () => (await snapshotControls(cdp)).map(({ role, name }) => `${role} "${name}"`);
+    const before = await names();
+    await dropFile(page, { name: path.basename(filePath), type, bytes }, flags.at);
+    // Reading the file, finding its tempo and drawing it take a moment.
+    let added = [];
+    for (let tries = 0; tries < 50 && !added.some((name) => name.startsWith("group")); tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      added = (await names()).filter((name) => !before.includes(name));
+    }
+    if (added.length === 0) {
+      fail(`Nothing appeared after dropping ${path.basename(filePath)}.`, "Take a screenshot and look for an error message.");
+    }
+    emit({ ok: true, command: "drop", file: filePath, added });
+  });
+}
+
+async function commandDrag(flags) {
+  const role = requireFlag(flags, "role");
+  const name = requireFlag(flags, "name");
+  const by = flags.by?.split(",").map(Number);
+  if (by ? by.length !== 2 || !by.every(Number.isFinite) : !flags["to-name"]) {
+    fail("drag needs a destination.", "Pass --to-role and --to-name, or --by x,y in pixels, such as --by 192,0.");
+  }
+  await withApp(async (cdp) => {
+    const to = by ? null : await locate(cdp, requireFlag(flags, "to-role"), flags["to-name"]);
+    const from = await locate(cdp, role, name);
+    const target = to ?? { x: from.x + by[0], y: from.y + by[1] };
+    const mouse = (type, x, y, buttons) =>
+      cdp.send("Input.dispatchMouseEvent", {
+        type,
+        x,
+        y,
+        button: type === "mouseMoved" ? "none" : "left",
+        buttons,
+        clickCount: 1,
+      });
+    await mouse("mouseMoved", from.x, from.y, 0);
+    await mouse("mousePressed", from.x, from.y, 1);
+    const steps = 20;
+    for (let step = 1; step <= steps; step += 1) {
+      const part = step / steps;
+      await mouse("mouseMoved", from.x + (target.x - from.x) * part, from.y + (target.y - from.y) * part, 1);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await mouse("mouseReleased", target.x, target.y, 0);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    // How far the control itself went, which can differ from the mouse through snapping.
+    const movedBy = await cdp.evaluate(`(() => {
+      const box = document.querySelector('[data-composer-verify-target="1"]')?.getBoundingClientRect();
+      return box
+        ? [box.x + box.width / 2 - ${from.x}, box.y + box.height / 2 - ${from.y}].map(Math.round)
+        : null;
+    })()`);
+    const shotPath = flags.path ? path.resolve(flags.path) : null;
+    if (shotPath) await writeScreenshot(cdp, shotPath);
+    emit({
+      ok: true,
+      command: "drag",
+      from: controlSummary(from),
+      to: to ? controlSummary(to) : null,
+      movedBy,
+      path: shotPath,
+    });
+  });
+}
+
 async function commandPress(rest, flags) {
   if (rest.length === 0) fail("press needs a key.", "Example: press Space");
   await withApp(async (cdp) => {
@@ -964,6 +946,8 @@ async function main() {
   else if (command === "screenshot") await commandScreenshot(flags);
   else if (command === "click") await commandClick(flags);
   else if (command === "fill") await commandFill(flags);
+  else if (command === "drop") await commandDrop(flags);
+  else if (command === "drag") await commandDrag(flags);
   else if (command === "press") await commandPress(rest, flags);
   else if (command === "wait-settle") await commandWait();
   else if (command === "cleanup") await commandCleanup(flags);

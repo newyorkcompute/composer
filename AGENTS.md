@@ -33,7 +33,7 @@ Run tasks from the repo root with `npm run <task>`: `dev`, `test`, `typecheck`, 
 
 # Verification
 
-For a change the user can see or hear, run the app with the `verify-composer` skill and attach screenshots or a short video to the PR. Tests and CI are enough for changes with no visible behavior.
+For a change the user can see or hear, run the app with the `verify-composer` skill, which also starts it in a cloud container, and attach screenshots or a short video to the PR. `gh api` can't upload images. Then give them to the user with your reply instead, and don't commit them. Tests and CI are enough for changes with no visible behavior.
 
 After a change to playback, export, import or project files, run `npm run test:songs`. It makes songs in the packaged app through its real controls, then checks the exported audio and that nothing is lost on reopening. The unit tests use a fake audio engine and can't hear a difference.
 
@@ -105,6 +105,8 @@ In Cursor, delegate small, well-scoped implementation tasks to the `composer-2.5
 # Skills
 
 Skills live in `.agents/skills/<name>/SKILL.md` and subagents in `.agents/agents/<name>.md`. Add new ones there only. `.cursor/skills`, `.cursor/agents`, and `.claude/skills` are symlinks to those folders, so keep them committed.
+
+Agents that make the same mistake in several threads need a better tool or a clearer line here. `evals/` replays such mistakes. Its README explains how to add one, and how to compare runs before and after a change to this file or a skill.
 
 # UI SDK
 
