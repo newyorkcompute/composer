@@ -26,7 +26,7 @@ const config: ForgeConfig = {
         NSAllowsArbitraryLoads: false,
       },
       NSMicrophoneUsageDescription:
-        "Composer will request microphone access only when audio recording is enabled.",
+        "Composer will request microphone access only when you record audio or dictate a message.",
     },
   },
   rebuildConfig: {},

@@ -30,6 +30,13 @@ const MUSIC_INPUT: MediaTrackConstraints = {
   channelCount: { ideal: 2 },
 };
 
+/** For speech that has to be understood, also while the song plays from the speakers. */
+export const SPEECH_INPUT: MediaTrackConstraints = {
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true,
+};
+
 function mapGetUserMediaError(error: unknown): Error {
   if (!(error instanceof DOMException)) {
     return error instanceof Error ? error : new Error("Could not access microphone.");
@@ -54,11 +61,12 @@ export type GetUserMedia = (constraints: MediaStreamConstraints) => Promise<Medi
 export async function openMicrophone(
   getUserMedia: GetUserMedia = (constraints) =>
     navigator.mediaDevices.getUserMedia(constraints),
+  input = MUSIC_INPUT,
 ): Promise<MediaStream> {
   const inputId = getRecordingInputId();
   try {
     return await getUserMedia({
-      audio: inputId ? { ...MUSIC_INPUT, deviceId: { exact: inputId } } : MUSIC_INPUT,
+      audio: inputId ? { ...input, deviceId: { exact: inputId } } : input,
     });
   } catch (error) {
     throw mapGetUserMediaError(error);

@@ -100,5 +100,11 @@ async function auditLoad(page) {
   return [{ name: "app-load", scores, needsReview: 0, problems, accepted: indexesOf(accepted) }];
 }
 
-process.send(await withComposer(sceneIds ? auditScenes : auditLoad, { seedProfile }));
+process.send(
+  await withComposer(sceneIds ? auditScenes : auditLoad, {
+    seedProfile,
+    // A microphone that beeps, for dictation.
+    extraArgs: ["--use-fake-device-for-media-stream"],
+  }),
+);
 process.disconnect();

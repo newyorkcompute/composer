@@ -1,0 +1,244 @@
+// @vitest-environment jsdom
+import "../../../test/setup-react";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { DEMO_PROJECT } from "@composer/song/demo";
+import { createInitialStore } from "@composer/song/store";
+import { endDictation } from "@/lib/audio/dictation-lock";
+import { setRecordActive } from "@/lib/audio/record-lock";
+import type { AgentStatus } from "../../../shared/agent-chat";
+import { CHAT_MODELS, type ChatProviderId } from "../../../shared/chat-provider";
+import { DICTATION_MAX_SECONDS } from "../../../shared/dictation";
+import { mockComposerApi } from "../../../test/composer-api";
+
+const recorder = vi.hoisted(() => ({
+  isActive: false,
+  start: vi.fn(),
+  stop: vi.fn(),
+  cancel: vi.fn(),
+}));
+const toSpeechWav = vi.hoisted(() => vi.fn());
+
+vi.mock("@/lib/audio/audio-recorder", () => ({
+  AudioRecorder: class {
+    get isActive() {
+      return recorder.isActive;
+    }
+    start = recorder.start;
+    stop = recorder.stop;
+    cancel = recorder.cancel;
+  },
+}));
+vi.mock("@/lib/audio/speech-wav", () => ({ toSpeechWav }));
+vi.mock("@/hooks/useProjectStore", () => ({
+  useProjectStore: () => ({
+    store: createInitialStore(DEMO_PROJECT),
+    dispatch: vi.fn(),
+    projectGeneration: 0,
+  }),
+}));
+
+import { ChatPanel } from "./ChatPanel";
+
+const WAV = new Uint8Array([1]);
+const transcribe = vi.fn();
+const noop = () => undefined;
+
+function status(...keys: ChatProviderId[]): AgentStatus {
+  return {
+    providerId: keys[0]!,
+    modelId: CHAT_MODELS[keys[0]!][0]!.id,
+    effort: null,
+    configured: true,
+    providers: keys.map((id) => ({ id, configured: true, models: CHAT_MODELS[id] })),
+  };
+}
+
+function panel(isOpen: boolean) {
+  return (
+    <ChatPanel
+      isOpen={isOpen}
+      audioTarget={null}
+      onAudioTargetClear={noop}
+      onAudioInpaintTargetClear={noop}
+      onAudioReferenceConditioningTargetClear={noop}
+      onAudioStemSeparationTargetClear={noop}
+    />
+  );
+}
+
+async function openChat(agentStatus = status("openai")) {
+  window.composer = mockComposerApi({
+    agent: { status: vi.fn().mockResolvedValue(agentStatus) },
+    chat: {
+      load: vi.fn().mockResolvedValue(null),
+      saveCheckpoint: vi.fn().mockResolvedValue(undefined),
+    },
+    dictation: { transcribe },
+  });
+  const { rerender } = render(panel(true));
+  await waitFor(() => expect(button("Dictate")).not.toHaveAttribute("aria-disabled"));
+  return { user: userEvent.setup(), hide: () => rerender(panel(false)) };
+}
+
+const button = (name: string) => screen.getByRole("button", { name });
+const box = () => screen.getByLabelText("Composer prompt");
+
+describe("dictating a chat message", () => {
+  beforeEach(() => {
+    vi.useRealTimers();
+    setRecordActive(false);
+    recorder.isActive = false;
+    recorder.start.mockReset().mockImplementation(async () => {
+      recorder.isActive = true;
+    });
+    recorder.stop.mockReset().mockImplementation(() => {
+      recorder.isActive = false;
+      return WAV;
+    });
+    recorder.cancel.mockReset().mockImplementation(() => {
+      recorder.isActive = false;
+    });
+    toSpeechWav.mockReset().mockResolvedValue(WAV);
+    transcribe.mockReset().mockResolvedValue("make the drums louder");
+  });
+
+  it("adds what was said to what is typed, without sending it", async () => {
+    const { user } = await openChat();
+    await user.type(box(), "Please");
+    await user.click(button("Dictate"));
+    expect(transcribe).not.toHaveBeenCalled();
+    await user.click(button("Finish dictation"));
+
+    await waitFor(() => expect(box()).toHaveValue("Please make the drums louder"));
+    expect(box()).toHaveFocus();
+    expect(transcribe).toHaveBeenCalledWith({
+      wav: WAV,
+      names: DEMO_PROJECT.tracks.map(({ name }) => name),
+    });
+    expect(window.composer.agent.stream).not.toHaveBeenCalled();
+  });
+
+  it("uploads nothing when cancelled with Escape", async () => {
+    const { user } = await openChat();
+    await user.click(button("Dictate"));
+    await user.keyboard("{Escape}");
+    expect(button("Dictate")).toBeVisible();
+    expect(recorder.isActive).toBe(false);
+    expect(transcribe).not.toHaveBeenCalled();
+  });
+
+  it("drops the text of a dictation that was cancelled while it was sent", async () => {
+    let answer: (text: string) => void = noop;
+    transcribe.mockReturnValue(new Promise<string>((resolve) => (answer = resolve)));
+    const { user } = await openChat();
+    await user.click(button("Dictate"));
+    await user.click(button("Finish dictation"));
+    await user.click(button("Cancel dictation"));
+    await act(async () => answer("too late"));
+    expect(box()).toHaveValue("");
+  });
+
+  it("finishes the dictation on Enter, and sends nothing until the words are in", async () => {
+    let answer: (text: string) => void = noop;
+    transcribe.mockReturnValue(new Promise<string>((resolve) => (answer = resolve)));
+    const { user } = await openChat();
+    await user.click(button("Dictate"));
+    await user.type(box(), "Please{Enter}");
+    await waitFor(() => expect(transcribe).toHaveBeenCalledOnce());
+    await user.type(box(), "{Enter}");
+    expect(window.composer.agent.stream).not.toHaveBeenCalled();
+
+    await act(async () => answer("make the drums louder"));
+    expect(box()).toHaveValue("Please make the drums louder");
+    expect(transcribe).toHaveBeenCalledOnce();
+  });
+
+  it("can stop the assistant while dictating", async () => {
+    const { user } = await openChat();
+    vi.mocked(window.composer.agent.stream).mockReturnValue(new Promise(noop));
+    await user.type(box(), "Add drums{Enter}");
+    await user.click(await screen.findByRole("button", { name: "Dictate" }));
+    await user.click(button("Stop generation"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Stop generation" })).toBeNull());
+    expect(button("Finish dictation")).toBeVisible();
+  });
+
+  it("uploads nothing when nothing was said", async () => {
+    toSpeechWav.mockResolvedValue(null);
+    const { user } = await openChat();
+    await user.click(button("Dictate"));
+    await user.click(button("Finish dictation"));
+    expect(await screen.findByText(/No speech was heard/)).toBeVisible();
+    expect(transcribe).not.toHaveBeenCalled();
+  });
+
+  it("keeps the speech when it could not be sent, to try again", async () => {
+    transcribe.mockRejectedValueOnce(
+      new Error("Error invoking remote method 'dictation:transcribe': Error: No network."),
+    );
+    const { user } = await openChat();
+    await user.click(button("Dictate"));
+    await user.click(button("Finish dictation"));
+    expect(await screen.findByText("No network.")).toBeVisible();
+    await user.click(button("Retry"));
+    await waitFor(() => expect(box()).toHaveValue("make the drums louder"));
+    expect(recorder.start).toHaveBeenCalledOnce();
+    expect(screen.queryByText("No network.")).toBeNull();
+  });
+
+  it("lets go of the microphone and keeps the words when the chat is hidden", async () => {
+    const { user, hide } = await openChat();
+    await user.click(button("Dictate"));
+    hide();
+    await waitFor(() => expect(box()).toHaveValue("make the drums louder"));
+    expect(recorder.isActive).toBe(false);
+  });
+
+  it("gives the microphone to a recording that starts, and keeps the words", async () => {
+    const { user } = await openChat();
+    await user.click(button("Dictate"));
+    act(endDictation);
+    expect(recorder.isActive).toBe(false);
+    await waitFor(() => expect(box()).toHaveValue("make the drums louder"));
+  });
+
+  it("leaves the microphone alone if a recording starts while permission is asked for", async () => {
+    let allow: () => void = noop;
+    recorder.start.mockReturnValue(new Promise<void>((resolve) => (allow = resolve)));
+    const { user } = await openChat();
+    await user.click(button("Dictate"));
+    act(endDictation);
+    recorder.isActive = true;
+    await act(async () => allow());
+    expect(recorder.isActive).toBe(false);
+    expect(button("Dictate")).toBeVisible();
+    expect(transcribe).not.toHaveBeenCalled();
+  });
+
+  it("stops by itself after five minutes", async () => {
+    // Not the intervals: five minutes of drawing the voice is slow.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    await openChat();
+    await act(async () => button("Dictate").click());
+    await act(async () => vi.advanceTimersByTimeAsync(DICTATION_MAX_SECONDS * 1000));
+    expect(transcribe).toHaveBeenCalledOnce();
+  });
+
+  it("explains that Claude can't do it", async () => {
+    const { user } = await openChat(status("anthropic"));
+    await user.click(button("Dictate"));
+    expect(screen.getByText(/needs an OpenAI or Gemini key/)).toBeVisible();
+    expect(recorder.start).not.toHaveBeenCalled();
+  });
+
+  it("leaves the microphone to a track that is being recorded", async () => {
+    setRecordActive(true);
+    const { user } = await openChat();
+    await user.click(button("Dictate"));
+    expect(screen.getByText(/Stop recording/)).toBeVisible();
+    expect(recorder.start).not.toHaveBeenCalled();
+  });
+});

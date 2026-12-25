@@ -31,6 +31,7 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       status: vi.fn().mockResolvedValue({ providerId: "openai", configured: true }),
       onChunk: vi.fn(() => () => undefined),
     },
+    dictation: { transcribe: vi.fn() },
     music: {
       generate: vi.fn(),
       inpaint: vi.fn(),

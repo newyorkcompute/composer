@@ -17,6 +17,8 @@ export type AudioCaptureSession = {
 export type RecordedStretch = { startMs: number; endMs: number };
 
 export type AudioRecorderDeps = {
+  /** How the browser should treat the sound. For music unless set. */
+  input?: MediaTrackConstraints;
   getUserMedia?: GetUserMedia;
   createCaptureSession?: (stream: MediaStream) => AudioCaptureSession;
 };
@@ -152,7 +154,7 @@ export class AudioRecorder {
   async start(onMicrophoneLost?: () => void): Promise<void> {
     if (this.session) return;
 
-    const stream = await openMicrophone(this.deps.getUserMedia);
+    const stream = await openMicrophone(this.deps.getUserMedia, this.deps.input);
     if (onMicrophoneLost) {
       // Closing the microphone ourselves does not fire this.
       for (const track of stream.getTracks()) {

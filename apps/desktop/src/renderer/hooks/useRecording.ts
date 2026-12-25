@@ -9,6 +9,7 @@ import {
   AudioRecorderPermissionDeniedError,
 } from "@/lib/audio/microphone";
 import { isBounceActive } from "@/lib/audio/bounce-lock";
+import { endDictation } from "@/lib/audio/dictation-lock";
 import { requestRecordStop, setRecordActive, setRecordStopHandler } from "@/lib/audio/record-lock";
 import type { CycleBeatRange } from "@/lib/audio/playback-cycle";
 import { audioEngine, type SongPosition } from "@/lib/audio/audio-engine";
@@ -328,6 +329,7 @@ export function useRecording({ prefersMidi = false } = {}): {
     }
 
     startInFlightRef.current = true;
+    endDictation();
     microphoneLostRef.current = false;
     setRecordingNotice(null);
     const targetTrackId =

@@ -12,6 +12,11 @@ export async function decodeMono(
     assetByteCache.getNamespace(),
     assetPath,
   );
+  return decodeMonoBytes(bytes, sampleRate);
+}
+
+/** Decode the bytes of an audio file, which this uses up. */
+export async function decodeMonoBytes(bytes: ArrayBuffer, sampleRate: number) {
   const context = new OfflineAudioContext(1, 1, sampleRate);
   const buffer = await context.decodeAudioData(bytes);
   return {

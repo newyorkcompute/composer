@@ -22,6 +22,8 @@ import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatMessageActions } from "./ChatMessageActions";
 import { ChatToolStep } from "./ChatToolStep";
 import { ChatContextChips } from "./ChatContextChips";
+import { DictateButton, DictationBar } from "./ChatDictation";
+import type { Dictation } from "@/hooks/useDictation";
 import { SessionCostButton } from "./SessionCostButton";
 
 export function AssistantMessageParts({
@@ -122,6 +124,7 @@ export function UserMessageBubble({
 
 interface ChatPanelComposerFormProps {
   promptRef?: Ref<HTMLTextAreaElement>;
+  dictation: Dictation;
   prompt: string;
   inputDisabled: boolean;
   agentSendBlocked: boolean;
@@ -149,6 +152,7 @@ interface ChatPanelComposerFormProps {
 
 export function ChatPanelComposerForm({
   promptRef,
+  dictation,
   prompt,
   inputDisabled,
   agentSendBlocked,
@@ -173,12 +177,28 @@ export function ChatPanelComposerForm({
   modelPicker,
   cost,
 }: ChatPanelComposerFormProps) {
+  const isDictating =
+    dictation.status === "listening" || dictation.status === "transcribing";
+  // While dictating, the words still to come belong to this message.
+  const submit = () => (isDictating ? dictation.finish() : onSend(prompt));
+  const stopButton = isBusy && (
+    <Button
+      type="button"
+      variant="outline"
+      size="icon-sm"
+      onClick={onStop}
+      aria-label="Stop generation"
+    >
+      <Square size={14} />
+    </Button>
+  );
+
   return (
     <form
       className="editor-composer-form"
       onSubmit={(event) => {
         event.preventDefault();
-        onSend(prompt);
+        submit();
       }}
     >
       <ChatContextChips
@@ -218,36 +238,31 @@ export function ChatPanelComposerForm({
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
-              onSend(prompt);
+              submit();
             }
           }}
         />
-        <div className="editor-composer-bar">
-          {modelPicker}
-          <div className="ms-auto flex shrink-0 items-end gap-1">
-            <SessionCostButton cost={cost} />
-            {isBusy ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                onClick={onStop}
-                aria-label="Stop generation"
-              >
-                <Square size={14} />
-              </Button>
-            ) : (
-              <Button
-                type="submit"
-                size="icon-sm"
-                disabled={!prompt.trim() || inputDisabled}
-                aria-label="Send message"
-              >
-                <ArrowUp size={14} />
-              </Button>
-            )}
+        {isDictating ? (
+          <DictationBar dictation={dictation}>{stopButton}</DictationBar>
+        ) : (
+          <div className="editor-composer-bar">
+            {modelPicker}
+            <div className="ms-auto flex shrink-0 items-end gap-1">
+              <SessionCostButton cost={cost} />
+              <DictateButton dictation={dictation} disabled={agentSendBlocked} />
+              {stopButton || (
+                <Button
+                  type="submit"
+                  size="icon-sm"
+                  disabled={!prompt.trim() || inputDisabled}
+                  aria-label="Send message"
+                >
+                  <ArrowUp size={14} />
+                </Button>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </form>
   );

@@ -128,6 +128,7 @@ export function RightRail({
           )}
         </header>
         <ChatPanel
+          isOpen={open}
           audioTarget={audioTarget}
           audioInpaintTarget={audioInpaintTarget}
           audioReferenceConditioningTarget={audioReferenceConditioningTarget}
