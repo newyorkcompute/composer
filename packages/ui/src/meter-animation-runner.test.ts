@@ -8,7 +8,6 @@ function createQueuedRunner(idleFrames = 2) {
   const runner = new MeterAnimationRunner({
     idleFrames,
     deps: {
-      now: () => timestamp,
       requestAnimationFrame: (callback) => {
         scheduled.push(callback);
         return scheduled.length;

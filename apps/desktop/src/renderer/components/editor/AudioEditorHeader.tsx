@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -12,7 +12,6 @@ import type { AudioClip } from "@composer/song";
 
 interface AudioEditorHeaderProps {
   viewTabs: ReactNode;
-  collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   selectedClip: AudioClip | null;
   trackName?: string;
@@ -26,7 +25,6 @@ function formatBeats(beats: number): string {
 
 export function AudioEditorHeader({
   viewTabs,
-  collapsed,
   onCollapsedChange,
   selectedClip,
   trackName,
@@ -44,18 +42,16 @@ export function AudioEditorHeader({
                 variant="ghost"
                 size="icon-sm"
                 className="h-6 w-6 shrink-0"
-                onClick={() => onCollapsedChange(!collapsed)}
-                aria-label={collapsed ? "Expand audio editor" : "Collapse audio editor"}
-                aria-expanded={!collapsed}
-                aria-pressed={!collapsed}
+                onClick={() => onCollapsedChange(true)}
+                aria-label="Collapse audio editor"
+                aria-expanded
+                aria-pressed
               />
             }
           >
-            {collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            <ChevronDown size={14} />
           </TooltipTrigger>
-          <TooltipContent side="bottom">
-            {collapsed ? "Expand audio editor" : "Collapse audio editor"}
-          </TooltipContent>
+          <TooltipContent side="bottom">Collapse audio editor</TooltipContent>
         </Tooltip>
         {viewTabs}
         <span className="truncate text-xs font-medium" title={selectedClip?.name}>
@@ -64,8 +60,8 @@ export function AudioEditorHeader({
         {selectedClip && (
           <span className="editor-detail-meta">
             {formatBeats(selectedClip.durationBeats)} beats
-            {!collapsed && isPreviewClip ? " · preview (read-only)" : ""}
-            {!collapsed && !isPreviewClip && isLocked ? " · locked (read-only)" : ""}
+            {isPreviewClip ? " · preview (read-only)" : ""}
+            {!isPreviewClip && isLocked ? " · locked (read-only)" : ""}
           </span>
         )}
       </div>

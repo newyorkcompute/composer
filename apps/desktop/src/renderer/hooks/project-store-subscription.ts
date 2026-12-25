@@ -1,7 +1,6 @@
 import { resolveProject, type Project, type ProjectStore, type Selection } from "@composer/song";
 
 export type ProjectContentSnapshot = {
-  readonly version: number;
   readonly store: ProjectStore;
   readonly project: Project;
   readonly canUndo: boolean;
@@ -9,7 +8,6 @@ export type ProjectContentSnapshot = {
 };
 
 export type ProjectSelectionSnapshot = {
-  readonly version: number;
   readonly selection: Selection;
 };
 
@@ -36,10 +34,8 @@ export function createContentSnapshot(
   store: ProjectStore,
   canUndo: boolean,
   canRedo: boolean,
-  version: number,
 ): ProjectContentSnapshot {
   return {
-    version,
     store,
     project: resolveProject(store),
     canUndo,
@@ -47,14 +43,8 @@ export function createContentSnapshot(
   };
 }
 
-export function createSelectionSnapshot(
-  store: ProjectStore,
-  version: number,
-): ProjectSelectionSnapshot {
-  return {
-    version,
-    selection: store.committed.selection,
-  };
+export function createSelectionSnapshot(store: ProjectStore): ProjectSelectionSnapshot {
+  return { selection: store.committed.selection };
 }
 
 /** Overlay the latest selection onto a possibly stale content snapshot store. */
@@ -73,8 +63,6 @@ export function overlayStoreSelection(
 }
 
 export class ProjectStoreSubscriptions {
-  private contentVersion = 0;
-  private selectionVersion = 0;
   private lastStore: ProjectStore;
   private contentSnapshot: ProjectContentSnapshot;
   private selectionSnapshot: ProjectSelectionSnapshot;
@@ -85,8 +73,8 @@ export class ProjectStoreSubscriptions {
 
   constructor(store: ProjectStore, canUndo: boolean, canRedo: boolean) {
     this.lastStore = store;
-    this.contentSnapshot = createContentSnapshot(store, canUndo, canRedo, this.contentVersion);
-    this.selectionSnapshot = createSelectionSnapshot(store, this.selectionVersion);
+    this.contentSnapshot = createContentSnapshot(store, canUndo, canRedo);
+    this.selectionSnapshot = createSelectionSnapshot(store);
   }
 
   /**
@@ -132,11 +120,6 @@ export class ProjectStoreSubscriptions {
 
   getSelectionSnapshot = (): ProjectSelectionSnapshot => this.selectionSnapshot;
 
-  update(prev: ProjectStore, next: ProjectStore, canUndo: boolean, canRedo: boolean): void {
-    this.applySnapshotUpdates(prev, next, canUndo, canRedo);
-    this.flushNotifications();
-  }
-
   private applySnapshotUpdates(
     prev: ProjectStore,
     next: ProjectStore,
@@ -144,19 +127,12 @@ export class ProjectStoreSubscriptions {
     canRedo: boolean,
   ): void {
     if (contentSnapshotChanged(prev, next)) {
-      this.contentVersion += 1;
-      this.contentSnapshot = createContentSnapshot(
-        next,
-        canUndo,
-        canRedo,
-        this.contentVersion,
-      );
+      this.contentSnapshot = createContentSnapshot(next, canUndo, canRedo);
       this.pendingContentNotify = true;
     }
 
     if (selectionSnapshotChanged(prev, next)) {
-      this.selectionVersion += 1;
-      this.selectionSnapshot = createSelectionSnapshot(next, this.selectionVersion);
+      this.selectionSnapshot = createSelectionSnapshot(next);
       this.pendingSelectionNotify = true;
     }
   }

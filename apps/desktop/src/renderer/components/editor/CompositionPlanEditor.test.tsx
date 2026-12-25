@@ -9,7 +9,6 @@ import { createGenerationCompositionPlan } from "@composer/song/composition-plan
 import {
   compositionPlanEditorReducer,
   createEditorSession,
-  resetCompositionPlanEditorIdsForTest,
   type CompositionPlanEditorSession,
 } from "@composer/desktop/shared/composition-plan-editor-model";
 import { CompositionPlanEditor } from "./CompositionPlanEditor";
@@ -80,7 +79,6 @@ function chunkMountId(chunkId: string): string | null {
 
 describe("CompositionPlanEditor", () => {
   beforeEach(() => {
-    resetCompositionPlanEditorIdsForTest();
     installComposerMock();
     invokeMusicGenerate.mockReset();
   });

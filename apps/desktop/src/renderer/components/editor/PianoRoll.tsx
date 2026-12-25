@@ -25,7 +25,6 @@ import { cn } from "@/lib/utils";
 interface PianoRollProps {
   /** Switches the bottom panel to the track's devices and back. */
   viewTabs: ReactNode;
-  collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   panelHeight: number;
   onPanelHeightPreview: (height: number) => void;
@@ -39,7 +38,6 @@ interface PianoRollProps {
 
 export function PianoRoll({
   viewTabs,
-  collapsed,
   onCollapsedChange,
   panelHeight,
   onPanelHeightPreview,
@@ -130,7 +128,6 @@ export function PianoRoll({
     store,
     pixelsPerBeat,
     rowHeight,
-    collapsed,
     gridScrollRef,
     velocityDelta,
     marqueePreviewNoteIds,
@@ -261,7 +258,6 @@ export function PianoRoll({
       className={cn(
         "editor-piano-roll",
         isDisabled && "is-disabled",
-        collapsed && "is-collapsed",
       )}
       role="region"
       aria-label="Piano roll"
@@ -269,23 +265,20 @@ export function PianoRoll({
         setActiveEditingSurface("piano-roll");
       }}
     >
-      {!collapsed && (
-        <PanelResizeSeparator
-          orientation="horizontal"
-          value={panelHeight}
-          min={panelHeightBounds.min}
-          max={panelHeightBounds.max}
-          defaultValue={panelHeightBounds.default}
-          onChange={onPanelHeightPreview}
-          onCommit={onPanelHeightChange}
-          className="editor-resize-handle-piano"
-          label="Resize piano roll. Drag up to expand, down to shrink. Double-click to reset."
-        />
-      )}
+      <PanelResizeSeparator
+        orientation="horizontal"
+        value={panelHeight}
+        min={panelHeightBounds.min}
+        max={panelHeightBounds.max}
+        defaultValue={panelHeightBounds.default}
+        onChange={onPanelHeightPreview}
+        onCommit={onPanelHeightChange}
+        className="editor-resize-handle-piano"
+        label="Resize piano roll. Drag up to expand, down to shrink. Double-click to reset."
+      />
 
       <PianoRollHeader
         viewTabs={viewTabs}
-        collapsed={collapsed}
         onCollapsedChange={onCollapsedChange}
         selectedClip={selectedClip}
         isPreviewClip={isPreviewClip}
@@ -310,23 +303,19 @@ export function PianoRoll({
         onResetVerticalZoom={resetVerticalZoom}
       />
 
-      {!collapsed && isPreviewClip && (
+      {isPreviewClip && (
         <p className="editor-detail-notice is-warning">
           Apply or reject the preview to edit notes in this clip.
         </p>
       )}
 
-      {!collapsed && !isPreviewClip && isLockedClip && (
+      {!isPreviewClip && isLockedClip && (
         <p className="editor-detail-notice">
           This clip is locked. Notes are read-only, but you can still view and select them.
         </p>
       )}
 
-      <div
-        className="editor-piano-roll-body"
-        hidden={collapsed}
-        inert={collapsed}
-      >
+      <div className="editor-piano-roll-body">
         <PianoRollRuler
           rulerRef={rulerRef}
           contentWidth={contentWidth}

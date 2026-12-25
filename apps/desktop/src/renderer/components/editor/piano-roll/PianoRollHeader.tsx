@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ArrowDownUp, ArrowLeftRight, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
+import { ArrowDownUp, ArrowLeftRight, ChevronDown, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import {
@@ -19,7 +19,6 @@ import { QuantizeControls } from "./QuantizeControls";
 
 export type PianoRollHeaderProps = {
   viewTabs: ReactNode;
-  collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   selectedClip: MidiClip | null;
   isPreviewClip: boolean;
@@ -43,11 +42,9 @@ export type PianoRollHeaderProps = {
 };
 
 function clipReadOnlyStatus(
-  collapsed: boolean,
   isPreviewClip: boolean,
   isLockedClip: boolean,
 ): string {
-  if (collapsed) return "";
   if (isPreviewClip) return " · preview (read-only)";
   if (isLockedClip) return " · locked (read-only)";
   return "";
@@ -125,7 +122,6 @@ function SelectedNoteControls({
 
 export function PianoRollHeader({
   viewTabs,
-  collapsed,
   onCollapsedChange,
   selectedClip,
   isPreviewClip,
@@ -147,8 +143,7 @@ export function PianoRollHeader({
   onZoomVertical,
   onResetVerticalZoom,
 }: PianoRollHeaderProps) {
-  const collapseLabel = collapsed ? "Expand piano roll" : "Collapse piano roll";
-  const statusSuffix = clipReadOnlyStatus(collapsed, isPreviewClip, isLockedClip);
+  const statusSuffix = clipReadOnlyStatus(isPreviewClip, isLockedClip);
 
   return (
     <div className="editor-piano-roll-header">
@@ -161,16 +156,16 @@ export function PianoRollHeader({
                 variant="ghost"
                 size="icon-sm"
                 className="h-6 w-6 shrink-0"
-                onClick={() => onCollapsedChange(!collapsed)}
-                aria-label={collapseLabel}
-                aria-expanded={!collapsed}
-                aria-pressed={!collapsed}
+                onClick={() => onCollapsedChange(true)}
+                aria-label="Collapse piano roll"
+                aria-expanded
+                aria-pressed
               />
             }
           >
-            {collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            <ChevronDown size={14} />
           </TooltipTrigger>
-          <TooltipContent side="bottom">{collapseLabel}</TooltipContent>
+          <TooltipContent side="bottom">Collapse piano roll</TooltipContent>
         </Tooltip>
         {viewTabs}
         <span className="truncate text-xs font-medium" title={selectedClip?.name}>
@@ -182,45 +177,43 @@ export function PianoRollHeader({
           </span>
         )}
       </div>
-      {!collapsed && (
-        <div className="flex shrink-0 items-center gap-2">
-          {editableSelectedCount > 0 && (
-            <SelectedNoteControls
-              editableSelectedCount={editableSelectedCount}
-              velocityControlValue={velocityControlValue}
-              velocityReadout={velocityReadout}
-              onVelocityChange={onVelocityChange}
-              onVelocityCommit={onVelocityCommit}
-              snapMode={snapMode}
-              quantizeFeel={quantizeFeel}
-              onQuantizeFeelChange={onQuantizeFeelChange}
-              onQuantizeSelectedNotes={onQuantizeSelectedNotes}
-              onDeleteSelectedNotes={onDeleteSelectedNotes}
-            />
-          )}
-          <ZoomGroup
-            label="Time"
-            icon={<ArrowLeftRight size={12} />}
-            percent={horizontalZoomPercent}
-            onZoomIn={() => onZoomHorizontal("in")}
-            onZoomOut={() => onZoomHorizontal("out")}
-            onReset={onResetTimeZoom}
-            tooltip={`Time zoom · ${PIANO_GESTURE_HELP}`}
+      <div className="flex shrink-0 items-center gap-2">
+        {editableSelectedCount > 0 && (
+          <SelectedNoteControls
+            editableSelectedCount={editableSelectedCount}
+            velocityControlValue={velocityControlValue}
+            velocityReadout={velocityReadout}
+            onVelocityChange={onVelocityChange}
+            onVelocityCommit={onVelocityCommit}
+            snapMode={snapMode}
+            quantizeFeel={quantizeFeel}
+            onQuantizeFeelChange={onQuantizeFeelChange}
+            onQuantizeSelectedNotes={onQuantizeSelectedNotes}
+            onDeleteSelectedNotes={onDeleteSelectedNotes}
           />
-          <ZoomGroup
-            label="Pitch height"
-            icon={<ArrowDownUp size={12} />}
-            percent={verticalZoomPercent}
-            onZoomIn={() => onZoomVertical("in")}
-            onZoomOut={() => onZoomVertical("out")}
-            onReset={onResetVerticalZoom}
-            tooltip={`Pitch height zoom · ${PIANO_GESTURE_HELP}`}
-          />
-          <span className="editor-detail-meta font-mono tabular-nums">
-            {pitchRangeLabel()} · Snap {SNAP_GRIDS[snapMode].label}
-          </span>
-        </div>
-      )}
+        )}
+        <ZoomGroup
+          label="Time"
+          icon={<ArrowLeftRight size={12} />}
+          percent={horizontalZoomPercent}
+          onZoomIn={() => onZoomHorizontal("in")}
+          onZoomOut={() => onZoomHorizontal("out")}
+          onReset={onResetTimeZoom}
+          tooltip={`Time zoom · ${PIANO_GESTURE_HELP}`}
+        />
+        <ZoomGroup
+          label="Pitch height"
+          icon={<ArrowDownUp size={12} />}
+          percent={verticalZoomPercent}
+          onZoomIn={() => onZoomVertical("in")}
+          onZoomOut={() => onZoomVertical("out")}
+          onReset={onResetVerticalZoom}
+          tooltip={`Pitch height zoom · ${PIANO_GESTURE_HELP}`}
+        />
+        <span className="editor-detail-meta font-mono tabular-nums">
+          {pitchRangeLabel()} · Snap {SNAP_GRIDS[snapMode].label}
+        </span>
+      </div>
     </div>
   );
 }

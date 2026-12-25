@@ -139,7 +139,7 @@ export function useProjectExport(): {
     const controller = new AbortController();
     bounceAbortRef.current = controller;
     setBounceActive(true);
-    setBounceProgress({ phase: "loading", progress: 0, missingAssets: [] });
+    setBounceProgress({ phase: "loading", progress: 0 });
 
     try {
       await bounce({ signal: controller.signal, onProgress: setBounceProgress });

@@ -2,7 +2,6 @@ export const TRACK_VOLUME_MIN_DB = -100;
 export const TRACK_VOLUME_MAX_DB = 6;
 export const TRACK_VOLUME_DB_STEP = 0.1;
 
-export const TRACK_VOLUME_MIN_LINEAR = 10 ** (TRACK_VOLUME_MIN_DB / 20);
 export const TRACK_VOLUME_MAX_LINEAR = 10 ** (TRACK_VOLUME_MAX_DB / 20);
 
 export function clampTrackVolumeDb(decibels: number): number {

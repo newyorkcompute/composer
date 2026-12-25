@@ -5,7 +5,7 @@ import type { AudioClip, ElevenLabsAudioGenerationMetadata, Project } from "./ty
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "./types";
 import { createGenerationCompositionPlan, type CompositionPlan } from "./composition-plan";
 import {
-  createProjectFileDocument,
+  createProjectFile,
   safeParseProjectFile,
   MAX_CLIPS_PER_TRACK,
   MAX_NOTES_PER_CLIP,
@@ -149,7 +149,7 @@ function documentWithAudioClip(clip: Partial<AudioClip>) {
 
 describe("project file document schema", () => {
   it("accepts a valid demo project document", () => {
-    const document = createProjectFileDocument(DEMO_WITH_AUDIO);
+    const document = createProjectFile(DEMO_WITH_AUDIO);
     const parsed = safeParseProjectFile(document);
 
     expect(parsed.success).toBe(true);
@@ -164,7 +164,7 @@ describe("project file document schema", () => {
 
   it("saves a song with every note of a full clip, or many clips, selected", () => {
     const ids = (count: number) => Array.from({ length: count }, (_, index) => `id-${index}`);
-    const document = createProjectFileDocument({
+    const document = createProjectFile({
       ...DEMO_PROJECT,
       selection: {
         ...DEMO_PROJECT.selection,
@@ -267,7 +267,7 @@ describe("project file document schema", () => {
   });
 
   it("canonicalizes audio clip defaults when saving v5 project documents", () => {
-    const document = createProjectFileDocument(DEMO_WITH_AUDIO);
+    const document = createProjectFile(DEMO_WITH_AUDIO);
     const audioTrack = document.project.tracks.find((track) => track.kind === "audio");
 
     expect(document.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
@@ -284,7 +284,7 @@ describe("project file document schema", () => {
   });
 
   it("accepts v4 audio clips with explicit gain and fades", () => {
-    const document = createProjectFileDocument({
+    const document = createProjectFile({
       ...DEMO_WITH_AUDIO,
       tracks: [
         {
@@ -319,7 +319,7 @@ describe("project file document schema", () => {
 
   it("accepts looped MIDI clips whose loop region fits in the timeline duration", () => {
     const firstTrack = FIRST_DEMO_MIDI_TRACK;
-    const document = createProjectFileDocument({
+    const document = createProjectFile({
       ...DEMO_PROJECT,
       tracks: [
         {
@@ -624,7 +624,7 @@ describe("project file document schema", () => {
     const tracks = DEMO_PROJECT.tracks.map((track) =>
       track.kind === "midi" ? { ...track, plugin: { name: "Serum", state } } : track,
     );
-    const saved = JSON.stringify(createProjectFileDocument({ ...DEMO_PROJECT, tracks }));
+    const saved = JSON.stringify(createProjectFile({ ...DEMO_PROJECT, tracks }));
     expect(safeParseProjectFile(JSON.parse(saved))).toMatchObject({
       success: true,
       data: { project: { tracks } },
@@ -639,7 +639,7 @@ describe("project file document schema", () => {
       { ...createTrackInsert("eq"), bypass: true, lowDb: 3 },
       createTrackInsert("eq"),
     ];
-    const document = createProjectFileDocument({
+    const document = createProjectFile({
       ...DEMO_WITH_AUDIO,
       tracks: DEMO_WITH_AUDIO.tracks.map((track) => ({ ...track, inserts })),
     });
@@ -677,7 +677,7 @@ describe("project file document schema", () => {
         inserts: sharedInserts,
       })),
     };
-    const document = createProjectFileDocument(project);
+    const document = createProjectFile(project);
     const [first, second] = document.project.tracks;
     expect(first.inserts).not.toBe(second.inserts);
     expect(first.inserts).not.toBe(sharedInserts);
@@ -722,7 +722,7 @@ describe("project file document schema", () => {
       ],
     };
 
-    const document = createProjectFileDocument(projectWithAlignment);
+    const document = createProjectFile(projectWithAlignment);
     const parsed = safeParseProjectFile(document);
 
     expect(parsed.success).toBe(true);
@@ -754,7 +754,7 @@ describe("project file document schema", () => {
       mode: "keep" as const,
       sourceSecondsPerBeat: 0.53125,
     };
-    const validDocument = createProjectFileDocument({
+    const validDocument = createProjectFile({
       ...project,
       tracks: [
         {
@@ -847,7 +847,7 @@ describe("project file document schema", () => {
       providerRequestId: "req-prompt",
     };
     const project = demoWithElevenLabsAudioClip(promptMetadata);
-    const document = createProjectFileDocument(project);
+    const document = createProjectFile(project);
     const parsed = safeParseProjectFile(document);
 
     expect(parsed.success).toBe(true);
@@ -860,7 +860,7 @@ describe("project file document schema", () => {
     }
 
     const planProject = demoWithElevenLabsAudioClip(planMetadata);
-    const planParsed = safeParseProjectFile(createProjectFileDocument(planProject));
+    const planParsed = safeParseProjectFile(createProjectFile(planProject));
     expect(planParsed.success).toBe(true);
     if (planParsed.success) {
       const audioTrack = planParsed.data.project.tracks.find((track) => track.kind === "audio");
@@ -904,7 +904,7 @@ describe("project file document schema", () => {
       sourceClipId: "clip-source",
     };
     const project = demoWithElevenLabsAudioClip(referenceMetadata);
-    const parsed = safeParseProjectFile(createProjectFileDocument(project));
+    const parsed = safeParseProjectFile(createProjectFile(project));
 
     expect(parsed.success).toBe(true);
     if (parsed.success) {
@@ -948,7 +948,7 @@ describe("project file document schema", () => {
       submittedCompositionPlan: inpaintPlan,
     };
     const project = demoWithElevenLabsAudioClip(inpaintMetadata);
-    const parsed = safeParseProjectFile(createProjectFileDocument(project));
+    const parsed = safeParseProjectFile(createProjectFile(project));
 
     expect(parsed.success).toBe(true);
     if (parsed.success) {
@@ -969,7 +969,7 @@ describe("project file document schema", () => {
 
   it("round-trips v8 audio clip generation metadata through save and load", () => {
     const project = demoWithElevenLabsAudioClip();
-    const document = createProjectFileDocument(project);
+    const document = createProjectFile(project);
     const parsed = safeParseProjectFile(document);
 
     expect(document.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
@@ -997,7 +997,7 @@ describe("project file document schema", () => {
       sourceClipId: "clip-source",
     };
     const project = demoWithElevenLabsAudioClip(stemMetadata);
-    const parsed = safeParseProjectFile(createProjectFileDocument(project));
+    const parsed = safeParseProjectFile(createProjectFile(project));
 
     expect(parsed.success).toBe(true);
     if (parsed.success) {
@@ -1222,7 +1222,7 @@ describe("project file document schema", () => {
       ),
     };
 
-    const document = createProjectFileDocument(project);
+    const document = createProjectFile(project);
     expect(document.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
     const parsed = safeParseProjectFile(document);
     expect(parsed.success).toBe(true);
@@ -1239,7 +1239,7 @@ describe("project file document schema", () => {
   });
 
   it("rejects invalid automation documents", () => {
-    const base = createProjectFileDocument(DEMO_WITH_AUDIO).project;
+    const base = createProjectFile(DEMO_WITH_AUDIO).project;
     const invalidDocuments = [
       {
         formatVersion: PROJECT_FILE_FORMAT_VERSION,
@@ -1318,7 +1318,7 @@ describe("project file document schema", () => {
   });
 
   it("round-trips the demo project through save and load", () => {
-    const document = createProjectFileDocument(DEMO_PROJECT);
+    const document = createProjectFile(DEMO_PROJECT);
     const parsed = safeParseProjectFile(document);
 
     expect(parsed.success).toBe(true);
@@ -1348,7 +1348,7 @@ describe("project file document schema", () => {
       }),
     };
 
-    const document = createProjectFileDocument(colored);
+    const document = createProjectFile(colored);
     const parsed = safeParseProjectFile(document);
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
@@ -1396,7 +1396,7 @@ describe("project file document schema", () => {
       ],
     };
 
-    const validDoc = createProjectFileDocument({
+    const validDoc = createProjectFile({
       ...DEMO_PROJECT,
       tracks: [...DEMO_PROJECT.tracks, audioTrack],
     });

@@ -177,7 +177,6 @@ export function TrackAutomationLane({
     }
     if (lane && lane.points.length >= MAX_AUTOMATION_POINTS_PER_LANE) return;
     const id = createAutomationPointId();
-    if (!id) return;
     dispatch({
       type: "UPSERT_TRACK_AUTOMATION_POINT",
       trackId: track.id,

@@ -62,12 +62,11 @@ describe("project store subscriptions", () => {
         clipIds: ["clip-drums-drop1"],
       },
     });
-    subscriptions.update(store, next, false, false);
+    subscriptions.syncFromReact(next, false, false);
+    subscriptions.flushNotifications();
 
     expect(contentNotifications).toBe(0);
     expect(selectionNotifications).toBe(1);
-    expect(subscriptions.getContentSnapshot().version).toBe(0);
-    expect(subscriptions.getSelectionSnapshot().version).toBe(1);
   });
 
   it("syncFromReact tracks the previous store and updates snapshots", () => {
@@ -116,12 +115,11 @@ describe("project store subscriptions", () => {
       trackId: "trk-drums",
       mute: true,
     });
-    subscriptions.update(store, next, true, false);
+    subscriptions.syncFromReact(next, true, false);
+    subscriptions.flushNotifications();
 
     expect(contentNotifications).toBe(1);
     expect(selectionNotifications).toBe(0);
-    expect(subscriptions.getContentSnapshot().version).toBe(1);
-    expect(subscriptions.getSelectionSnapshot().version).toBe(0);
   });
 
   it("overlays latest selection onto a stale content snapshot store", () => {
@@ -134,7 +132,8 @@ describe("project store subscriptions", () => {
       },
     });
     const subscriptions = new ProjectStoreSubscriptions(initial, false, false);
-    subscriptions.update(initial, next, false, false);
+    subscriptions.syncFromReact(next, false, false);
+    subscriptions.flushNotifications();
 
     const content = subscriptions.getContentSnapshot();
     const selection = subscriptions.getSelectionSnapshot();
@@ -171,7 +170,8 @@ describe("project store subscriptions", () => {
       type: "REMOVE_TRACKS",
       trackIds: [store.committed.tracks[0]?.id ?? "missing"],
     });
-    subscriptions.update(store, next, false, false);
+    subscriptions.syncFromReact(next, false, false);
+    subscriptions.flushNotifications();
 
     expect(contentNotifications).toBe(1);
     expect(selectionNotifications).toBe(1);

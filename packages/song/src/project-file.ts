@@ -189,12 +189,6 @@ const v6AudioClipSchema = legacyV4AudioClipSchema.safeExtend({
   fadeOutAnchorBeats: beatSchema,
 });
 
-export {
-  credentialSafeAudioGenerationMetadataSchema,
-  credentialSafeElevenLabsAudioGenerationMetadataSchema,
-  elevenLabsAudioGenerationMetadataSchema,
-} from "./music-generation-provenance";
-
 const legacyV7AudioClipSchema = v6AudioClipSchema.safeExtend({
   generationMetadata:
     credentialSafeElevenLabsAudioGenerationMetadataV7Schema.optional(),
@@ -1005,5 +999,3 @@ export function createProjectFile(project: Project): ProjectFileDocument {
     project: canonicalizeProjectForSave(project),
   });
 }
-
-export const createProjectFileDocument = createProjectFile;

@@ -15,8 +15,6 @@ import {
   PREVIEW_MANIFEST_VERSION,
   MAX_PREVIEW_MANIFEST_BYTES,
   MAX_PREVIEW_MANIFEST_ENTRIES,
-  type PreviewManifestCleanupResult,
-  type PreviewManifestMigrationResult,
   type PreviewManifestV1,
   type SyncPreviewManifestInput,
 } from "../shared/preview-manifest";
@@ -55,9 +53,6 @@ export function parsePreviewManifest(raw: unknown): PreviewManifestV1 | null {
   ) {
     return null;
   }
-  if (candidate.projectId !== undefined && typeof candidate.projectId !== "string") {
-    return null;
-  }
   if (!Array.isArray(candidate.assets)) return null;
   if (candidate.assets.length > MAX_PREVIEW_MANIFEST_ENTRIES) return null;
 
@@ -77,7 +72,6 @@ export function parsePreviewManifest(raw: unknown): PreviewManifestV1 | null {
 
   return {
     version: PREVIEW_MANIFEST_VERSION,
-    projectId: candidate.projectId,
     projectGeneration: candidate.projectGeneration,
     assets,
   };
@@ -167,7 +161,6 @@ export async function writePreviewManifest(
 
   const payload: PreviewManifestV1 = {
     version: PREVIEW_MANIFEST_VERSION,
-    projectId: input.projectId,
     projectGeneration: input.projectGeneration,
     assets,
   };
@@ -213,24 +206,19 @@ async function quarantineCorruptManifest(assetRoot: string): Promise<void> {
   }
 }
 
+/** Deletes the staged audio that the song doesn't use. Returns how many files it deleted. */
 export async function cleanupStalePreviewManifest(
   assetRoot: string,
   committedAssetAllowlist: ReadonlySet<string>,
-): Promise<PreviewManifestCleanupResult> {
+): Promise<number> {
   let manifest: PreviewManifestV1 | null;
   try {
     manifest = await readManifestFile(assetRoot);
   } catch {
     await quarantineCorruptManifest(assetRoot);
-    return {
-      discardedStalePreview: false,
-      removedAssetCount: 0,
-      quarantinedCorruptManifest: true,
-    };
+    return 0;
   }
-  if (!manifest) {
-    return { discardedStalePreview: false, removedAssetCount: 0 };
-  }
+  if (!manifest) return 0;
 
   let removedAssetCount = 0;
   for (const assetPath of manifest.assets) {
@@ -245,10 +233,7 @@ export async function cleanupStalePreviewManifest(
   }
 
   await removePreviewManifest(assetRoot);
-  return {
-    discardedStalePreview: removedAssetCount > 0,
-    removedAssetCount,
-  };
+  return removedAssetCount;
 }
 
 export async function rejectPreviewManifestAssets(
@@ -286,56 +271,36 @@ export async function rejectPreviewManifestAssets(
 export async function migratePreviewManifest(
   sourceRoot: string,
   targetRoot: string,
-): Promise<PreviewManifestMigrationResult> {
+): Promise<void> {
   let manifest: PreviewManifestV1 | null;
   try {
     manifest = await readManifestFile(sourceRoot);
-  } catch (error) {
-    await quarantineCorruptManifest(sourceRoot);
-    if (error instanceof PreviewManifestError) {
-      if (error.message.includes("symlink")) {
-        return { status: "quarantined", reason: "symlink" };
-      }
-      if (error.message.includes("size limit")) {
-        return { status: "quarantined", reason: "oversized" };
-      }
-    }
-    return { status: "quarantined", reason: "corrupt" };
-  }
-  if (!manifest) {
-    return { status: "skipped", reason: "missing" };
-  }
-
-  try {
-    await writePreviewManifest(targetRoot, {
-      projectId: manifest.projectId,
-      projectGeneration: manifest.projectGeneration,
-      assets: manifest.assets,
-    });
   } catch {
-    return { status: "failed", reason: "write" };
+    await quarantineCorruptManifest(sourceRoot);
+    return;
   }
+  if (!manifest) return;
 
   try {
+    await writePreviewManifest(targetRoot, manifest);
     await removePreviewManifest(sourceRoot);
   } catch {
-    // Target manifest is authoritative; leave source cleanup for later scans.
+    // A source manifest that is left behind is cleaned up by a later scan.
   }
-  return { status: "migrated" };
 }
 
+/** Cleans up after every unsaved project but the open one. Returns how many files it deleted. */
 export async function scanStaleWorkingProjectManifests(
   userDataDirectory: string,
   excludeAssetRoot: string,
-): Promise<PreviewManifestCleanupResult> {
+): Promise<number> {
   const workingRoot = path.join(userDataDirectory, "working-projects");
   let removedAssetCount = 0;
-  let quarantinedCorruptManifest = false;
   let entries: string[];
   try {
     entries = await readdir(workingRoot);
   } catch {
-    return { discardedStalePreview: false, removedAssetCount: 0 };
+    return 0;
   }
 
   const resolvedExclude = path.resolve(excludeAssetRoot);
@@ -353,22 +318,11 @@ export async function scanStaleWorkingProjectManifests(
     if (path.resolve(candidateRoot) === resolvedExclude) continue;
     scanned += 1;
     try {
-      const result = await cleanupStalePreviewManifest(
-        candidateRoot,
-        new Set<string>(),
-      );
-      removedAssetCount += result.removedAssetCount;
-      if (result.quarantinedCorruptManifest) {
-        quarantinedCorruptManifest = true;
-      }
+      removedAssetCount += await cleanupStalePreviewManifest(candidateRoot, new Set<string>());
     } catch {
-      quarantinedCorruptManifest = true;
+      // One project that can't be cleaned up doesn't stop the others.
     }
   }
 
-  return {
-    discardedStalePreview: removedAssetCount > 0,
-    removedAssetCount,
-    quarantinedCorruptManifest: quarantinedCorruptManifest || undefined,
-  };
+  return removedAssetCount;
 }

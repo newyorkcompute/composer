@@ -41,7 +41,7 @@ import {
 } from "./track-insert-chain";
 import { TrackPanner } from "./track-panner";
 import { TrackSynths } from "./track-synths";
-import { applyTrackAutomationSchedule, captureBounceTrackAutomationEvents, type AppliedAutomationEvent } from "./track-automation-audio";
+import { applyTrackAutomationSchedule } from "./track-automation-audio";
 
 function createBounceWarningCollector(): {
   warnings: BounceEffectWarning[];
@@ -118,12 +118,10 @@ function report(
   onProgress: BounceOptions["onProgress"],
   phase: BouncePhase,
   progress: number,
-  missingAssets: readonly string[],
 ): void {
   onProgress?.({
     phase,
     progress: Math.min(1, Math.max(0, progress)),
-    missingAssets,
   });
 }
 
@@ -188,11 +186,11 @@ async function loadAssetBuffers(
     } else {
       missingAssets.push(assetPath);
     }
-    report(onProgress, "loading", (index + 1) / total * 0.25, missingAssets);
+    report(onProgress, "loading", (index + 1) / total * 0.25);
   }
 
   if (assetPaths.length === 0) {
-    report(onProgress, "loading", 0.25, missingAssets);
+    report(onProgress, "loading", 0.25);
   }
 
   return { buffers, missingAssets };
@@ -334,7 +332,6 @@ function withoutStart(buffer: AudioBuffer, frames: number): AudioBuffer {
 async function renderSchedule(
   schedule: BounceSchedule,
   buffers: Map<string, AudioBuffer>,
-  missingAssets: readonly string[],
   options: BounceOptions,
 ): Promise<{ audioBuffer: AudioBuffer; effectWarnings: BounceEffectWarning[] }> {
   const sampleRate = options.sampleRate ?? DEFAULT_SAMPLE_RATE;
@@ -349,7 +346,7 @@ async function renderSchedule(
   }
 
   throwIfAborted(options.signal);
-  report(options.onProgress, "rendering", 0.3, missingAssets);
+  report(options.onProgress, "rendering", 0.3);
 
   const warningCollector = createBounceWarningCollector();
   const sources = await prepareEventSources(
@@ -464,27 +461,13 @@ async function renderSchedule(
   );
 
   throwIfAborted(options.signal);
-  report(options.onProgress, "rendering", 0.9, missingAssets);
+  report(options.onProgress, "rendering", 0.9);
 
   const audioBuffer = withoutStart(
     rendered.get() as AudioBuffer,
     leadInFrames + timing.latency,
   );
   return { audioBuffer, effectWarnings: warningCollector.warnings };
-}
-
-/** Test hook: capture bounce automation events from a built schedule without rendering audio. */
-export function testCaptureBounceTrackAutomationEventsFromSchedule(
-  schedule: BounceSchedule,
-  trackId: string,
-): AppliedAutomationEvent[] | null {
-  const channel = schedule.channels.find((candidate) => candidate.trackId === trackId);
-  if (!channel) return null;
-  return captureBounceTrackAutomationEvents({
-    channel,
-    projectEndBeat: schedule.projectEndBeat,
-    secondsPerBeat: schedule.secondsPerBeat,
-  });
 }
 
 function limitAudioBuffer(buffer: AudioBuffer): void {
@@ -520,18 +503,17 @@ export async function bounceProjectToWav(
   const { audioBuffer, effectWarnings } = await renderSchedule(
     schedule,
     buffers,
-    missingAssets,
     options,
   );
 
   throwIfAborted(options.signal);
-  report(options.onProgress, "encoding", 0.95, missingAssets);
+  report(options.onProgress, "encoding", 0.95);
 
   // Only the mix is limited: stems stay pre-master.
   limitAudioBuffer(audioBuffer);
   const wav = encodeAudioBufferToWav(audioBuffer);
   throwIfAborted(options.signal);
-  report(options.onProgress, "encoding", 1, missingAssets);
+  report(options.onProgress, "encoding", 1);
 
   return {
     wav,
@@ -570,7 +552,6 @@ function createParallelStemProgressReporter(
   onProgress: BounceOptions["onProgress"],
   tracks: readonly { trackId: string; trackIndex: number; trackName: string }[],
   trackCount: number,
-  missingAssets: readonly string[],
 ): (trackId: string, phase: BouncePhase, phaseProgress: number) => void {
   const stemSlice = 0.75 / trackCount;
   const progressByTrack = new Map<string, number>();
@@ -592,10 +573,8 @@ function createParallelStemProgressReporter(
     onProgress?.({
       phase,
       progress,
-      missingAssets,
       trackIndex: meta?.trackIndex,
       trackCount,
-      trackId,
       trackName: meta?.trackName,
     });
   };
@@ -671,7 +650,6 @@ type RenderStemParams = {
   schedule: BounceSchedule;
   fileName: string;
   buffers: ReadonlyMap<string, AudioBuffer>;
-  missingAssets: readonly string[];
   options: BounceOptions;
   onStemProgress: (trackId: string, phase: BouncePhase, phaseProgress: number) => void;
 };
@@ -681,7 +659,6 @@ async function renderStemToWav({
   schedule,
   fileName,
   buffers,
-  missingAssets,
   options,
   onStemProgress,
 }: RenderStemParams): Promise<StemBounceResult> {
@@ -696,11 +673,7 @@ async function renderStemToWav({
   const { audioBuffer, effectWarnings } = await renderSchedule(
     schedule,
     buffers as Map<string, AudioBuffer>,
-    missingAssets,
-    {
-      ...options,
-      onProgress: undefined,
-    },
+    { ...options, onProgress: undefined },
   );
 
   throwIfAborted(options.signal);
@@ -758,7 +731,7 @@ export async function bounceProjectStemsToWav(
   }
 
   const loadAudioBuffer = options.loadAudioBuffer ?? defaultLoadAudioBuffer;
-  const { buffers, missingAssets } = await loadAssetBuffers(
+  const { buffers } = await loadAssetBuffers(
     [...allAssetPaths],
     loadAudioBuffer,
     options.signal,
@@ -780,7 +753,6 @@ export async function bounceProjectStemsToWav(
     options.onProgress,
     trackMeta,
     trackCount,
-    missingAssets,
   );
   const concurrency = getStemBounceConcurrency(options.stemConcurrency);
   const stemOptions = {
@@ -798,7 +770,6 @@ export async function bounceProjectStemsToWav(
         schedule,
         fileName: fileNames.get(track.id)!,
         buffers,
-        missingAssets,
         options: stemOptions,
         onStemProgress: reportStemProgress,
       });

@@ -2,8 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MusicProgressEvent } from "../../../shared/music-progress-schema";
 import {
   clearMusicProgressOwnership,
-  getActiveMusicProgressRequestIdForTest,
-  getMusicProgressForRequest,
   getMusicProgressStoreSnapshot,
   getOwnedMusicProgressRequestIdsForTest,
   registerMusicProgressOwnership,
@@ -61,7 +59,6 @@ describe("music-progress-store", () => {
     ipcListener?.(progressEvent(REQUEST_B, "receiving-audio"));
 
     expect(getMusicProgressStoreSnapshot()).toBeNull();
-    expect(getMusicProgressForRequest(REQUEST_B)).toBeUndefined();
   });
 
   it("tracks only the active owned request for concurrent generations", () => {
@@ -73,10 +70,11 @@ describe("music-progress-store", () => {
     ipcListener?.(progressEvent(REQUEST_B, "receiving-audio"));
     ipcListener?.(progressEvent(REQUEST_A, "metadata-ready"));
 
-    expect(getActiveMusicProgressRequestIdForTest()).toBe(REQUEST_B);
     expect(getMusicProgressStoreSnapshot()?.requestId).toBe(REQUEST_B);
     expect(getMusicProgressStoreSnapshot()?.phase).toBe("receiving-audio");
-    expect(getMusicProgressForRequest(REQUEST_A)?.phase).toBe("metadata-ready");
+
+    unregisterMusicProgressOwnership(REQUEST_B);
+    expect(getMusicProgressStoreSnapshot()?.phase).toBe("metadata-ready");
   });
 
   it("falls back to the remaining owned request after the active one completes", () => {
@@ -89,8 +87,10 @@ describe("music-progress-store", () => {
     ipcListener?.(progressEvent(REQUEST_B, "complete"));
 
     expect(getOwnedMusicProgressRequestIdsForTest()).toEqual([REQUEST_A]);
-    expect(getActiveMusicProgressRequestIdForTest()).toBe(REQUEST_A);
-    expect(getMusicProgressStoreSnapshot()?.phase).toBe("connecting");
+    expect(getMusicProgressStoreSnapshot()).toMatchObject({
+      requestId: REQUEST_A,
+      phase: "connecting",
+    });
   });
 
   it("clears ownership and notifies listeners on unregister and clear", () => {

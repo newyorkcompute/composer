@@ -180,24 +180,8 @@ export function cloneTrackAutomation(automation: TrackAutomation): TrackAutomati
   }));
 }
 
-export function createAutomationPointId(
-  createId: () => string = () => crypto.randomUUID(),
-): string | null {
-  let core: string;
-  try {
-    core = createId().trim();
-  } catch {
-    return null;
-  }
-  if (!core) return null;
-
-  const maxCoreLength = MAX_AUTOMATION_POINT_ID_LENGTH - AUTOMATION_POINT_ID_PREFIX.length;
-  if (core.length > maxCoreLength) {
-    core = core.slice(0, maxCoreLength);
-  }
-
-  const id = `${AUTOMATION_POINT_ID_PREFIX}${core}`;
-  return idSchema.safeParse(id).success ? id : null;
+export function createAutomationPointId(): string {
+  return `${AUTOMATION_POINT_ID_PREFIX}${crypto.randomUUID()}`;
 }
 
 export function clampAutomationBeat(
@@ -512,7 +496,6 @@ export function upsertAutomationPoint(input: {
   target: string;
   point: AutomationPointInput;
   projectEndBeat: number;
-  createId?: () => string;
 }): AutomationMutationResult {
   const target = resolveMutationTarget(input.target);
   if (!target) {
@@ -578,17 +561,10 @@ export function upsertAutomationPoint(input: {
     if (lane.points.length >= MAX_AUTOMATION_POINTS_PER_LANE) {
       return { automation: input.automation, changed: false, reason: "point_cap" };
     }
-    const generatedId = parsedId.id ?? createAutomationPointId(input.createId);
-    if (!generatedId) {
-      return { automation: input.automation, changed: false, reason: "invalid_input" };
-    }
-    if (lane.points.some((point) => point.id === generatedId)) {
-      return { automation: input.automation, changed: false, reason: "duplicate_id" };
-    }
     nextPoints = [
       ...lane.points,
       {
-        id: generatedId,
+        id: parsedId.id ?? createAutomationPointId(),
         beat,
         value,
       },
@@ -630,7 +606,7 @@ export function drawAutomationPoints(
   }
   const drawn = points.map((point) => ({
     ...point,
-    id: `${AUTOMATION_POINT_ID_PREFIX}${crypto.randomUUID()}`,
+    id: createAutomationPointId(),
   }));
   return {
     automation: withLane(automation, target, {

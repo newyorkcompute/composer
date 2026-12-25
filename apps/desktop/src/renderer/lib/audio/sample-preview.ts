@@ -66,16 +66,14 @@ class SamplePreviewPlayer {
     }
   }
 
-  async play(entryId: string, data: Uint8Array, mimeHint?: string): Promise<void> {
+  async play(entryId: string, data: Uint8Array): Promise<void> {
     const requestId = this.requestId + 1;
     this.requestId = requestId;
     await Tone.start();
     if (requestId !== this.requestId) return;
     this.disposeActivePlayer(true);
 
-    const mime = mimeHint ?? "audio/wav";
-    const blob = new Blob([data.slice()], { type: mime });
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(new Blob([data.slice()]));
 
     const player = new Tone.Player({ volume: this.volumeDb }).toDestination();
 
@@ -223,23 +221,3 @@ class SamplePreviewPlayer {
 }
 
 export const samplePreviewPlayer = new SamplePreviewPlayer();
-
-export function mimeTypeForAudioExtension(extension: string): string {
-  switch (extension.toLowerCase()) {
-    case "mp3":
-      return "audio/mpeg";
-    case "wav":
-      return "audio/wav";
-    case "ogg":
-      return "audio/ogg";
-    case "flac":
-      return "audio/flac";
-    case "m4a":
-      return "audio/mp4";
-    case "aif":
-    case "aiff":
-      return "audio/aiff";
-    default:
-      return "application/octet-stream";
-  }
-}

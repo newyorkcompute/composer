@@ -41,7 +41,6 @@ const previewMock = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/audio/sample-preview", () => ({
-  mimeTypeForAudioExtension: () => "audio/wav",
   samplePreviewPlayer: previewMock,
 }));
 

@@ -6,7 +6,6 @@ import {
   TRACK_VOLUME_MAX_DB,
   TRACK_VOLUME_MAX_LINEAR,
   TRACK_VOLUME_MIN_DB,
-  TRACK_VOLUME_MIN_LINEAR,
   trackVolumeDbToLinear,
 } from "./track-volume";
 
@@ -14,7 +13,7 @@ describe("track volume conversion", () => {
   it("converts dB to linear gain across the UI range", () => {
     expect(trackVolumeDbToLinear(0)).toBe(1);
     expect(trackVolumeDbToLinear(TRACK_VOLUME_MIN_DB)).toBeCloseTo(
-      TRACK_VOLUME_MIN_LINEAR,
+      1e-5,
       12,
     );
     expect(trackVolumeDbToLinear(TRACK_VOLUME_MAX_DB)).toBeCloseTo(
@@ -25,7 +24,7 @@ describe("track volume conversion", () => {
 
   it("converts linear gain to dB across the UI range", () => {
     expect(linearTrackVolumeToDb(1)).toBe(0);
-    expect(linearTrackVolumeToDb(TRACK_VOLUME_MIN_LINEAR)).toBeCloseTo(
+    expect(linearTrackVolumeToDb(1e-5)).toBeCloseTo(
       TRACK_VOLUME_MIN_DB,
       10,
     );
@@ -39,7 +38,7 @@ describe("track volume conversion", () => {
     expect(clampTrackVolumeDb(-120)).toBe(TRACK_VOLUME_MIN_DB);
     expect(clampTrackVolumeDb(12)).toBe(TRACK_VOLUME_MAX_DB);
     expect(trackVolumeDbToLinear(-120)).toBeCloseTo(
-      TRACK_VOLUME_MIN_LINEAR,
+      1e-5,
       12,
     );
     expect(trackVolumeDbToLinear(12)).toBeCloseTo(

@@ -95,7 +95,6 @@ export function TrackAutomationPopover({
       });
       const existing = findAutomationPointAtBeat(lane, beat);
       const pointId = existing?.id ?? createAutomationPointId();
-      if (!pointId) return;
       dispatch({
         type: "UPSERT_TRACK_AUTOMATION_POINT",
         trackId: track.id,

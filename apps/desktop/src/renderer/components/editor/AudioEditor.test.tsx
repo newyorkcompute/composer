@@ -33,7 +33,6 @@ describe("AudioEditor", () => {
       <AudioEditor
       viewTabs={null}
         clipEdits={mockAudioClipEdits()}
-        collapsed={false}
         onCollapsedChange={vi.fn()}
         panelHeight={240}
         onPanelHeightPreview={vi.fn()}

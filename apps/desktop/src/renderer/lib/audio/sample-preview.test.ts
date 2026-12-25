@@ -78,18 +78,10 @@ describe("samplePreviewPlayer", () => {
   });
 
   it("keeps only the latest overlapping preview request", async () => {
-    const first = samplePreviewPlayer.play(
-      "first",
-      new Uint8Array([1]),
-      "audio/wav",
-    );
+    const first = samplePreviewPlayer.play("first", new Uint8Array([1]));
     await vi.waitFor(() => expect(toneMock.players).toHaveLength(1));
 
-    const second = samplePreviewPlayer.play(
-      "second",
-      new Uint8Array([2]),
-      "audio/wav",
-    );
+    const second = samplePreviewPlayer.play("second", new Uint8Array([2]));
     await vi.waitFor(() => expect(toneMock.players).toHaveLength(2));
 
     toneMock.loadResolvers[1]();
@@ -104,11 +96,7 @@ describe("samplePreviewPlayer", () => {
   });
 
   it("cancels a preview that is still loading", async () => {
-    const pending = samplePreviewPlayer.play(
-      "pending",
-      new Uint8Array([1]),
-      "audio/wav",
-    );
+    const pending = samplePreviewPlayer.play("pending", new Uint8Array([1]));
     await vi.waitFor(() => expect(toneMock.players).toHaveLength(1));
 
     samplePreviewPlayer.stop();
@@ -121,11 +109,7 @@ describe("samplePreviewPlayer", () => {
   });
 
   it("pauses, seeks, and resumes the loaded sample", async () => {
-    const pending = samplePreviewPlayer.play(
-      "kick",
-      new Uint8Array([1]),
-      "audio/wav",
-    );
+    const pending = samplePreviewPlayer.play("kick", new Uint8Array([1]));
     await vi.waitFor(() => expect(toneMock.players).toHaveLength(1));
     toneMock.loadResolvers[0]();
     await pending;

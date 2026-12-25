@@ -12,7 +12,7 @@ import { nextPreviewManifestSyncToken } from "@/lib/preview/preview-manifest-syn
 const MANIFEST_SYNC_DEBOUNCE_MS = 300;
 
 /** Lists the staged audio files on disk whenever they change. Returns a function that stops it. */
-function keepManifestInSync(projectId: string, projectGeneration: number): () => void {
+function keepManifestInSync(projectGeneration: number): () => void {
   let timeout: number | undefined;
   const syncManifest = () => {
     window.clearTimeout(timeout);
@@ -25,7 +25,7 @@ function keepManifestInSync(projectId: string, projectGeneration: number): () =>
       const synced =
         assets.length === 0
           ? projects.clearPreviewManifest(token)
-          : projects.syncPreviewManifest({ projectId, projectGeneration, assets }, token);
+          : projects.syncPreviewManifest({ projectGeneration, assets }, token);
       void synced.catch(() => undefined);
     }, MANIFEST_SYNC_DEBOUNCE_MS);
   };
@@ -45,7 +45,6 @@ function keepManifestInSync(projectId: string, projectGeneration: number): () =>
 export function useCommitStagedEdits(): void {
   const { store, dispatch, projectGeneration } = useProjectStore();
   const isComposerBusy = useComposerBusy();
-  const projectId = store.committed.id;
   const isStaged = store.preview !== null;
 
   useLayoutEffect(() => {
@@ -54,6 +53,6 @@ export function useCommitStagedEdits(): void {
 
   useEffect(() => {
     if (!isStaged) return;
-    return keepManifestInSync(projectId, projectGeneration);
-  }, [isStaged, projectGeneration, projectId]);
+    return keepManifestInSync(projectGeneration);
+  }, [isStaged, projectGeneration]);
 }
