@@ -1,5 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -22,38 +21,13 @@ import { createProjectFile } from "@composer/song/project-file";
 import { PROJECT_FILENAME } from "./recovery-autosave";
 import { createTestProjectService } from "../test/project-service";
 import { openRecentProject } from "./open-recent-project";
-import type { MainAppState } from "./ipc/types";
+import { tempDirMaker } from "../test/temp-dirs";
+import { createAppState } from "../test/ipc-handlers";
 
-const tempDirs: string[] = [];
+const makeTempDir = tempDirMaker();
 
-async function makeTempDir(prefix: string): Promise<string> {
-  const directory = await mkdtemp(path.join(os.tmpdir(), prefix));
-  tempDirs.push(directory);
-  return directory;
-}
-
-function appState(overrides: Partial<MainAppState> = {}): MainAppState {
-  return {
-    projectContentDirty: false,
-    previewActive: false,
-    previewActiveSuppressed: false,
-    dirtyProjectGeneration: 1,
-    dirtySequence: 0,
-    forceClose: false,
-    quitting: false,
-    menuCanUndo: false,
-    menuCanRedo: false,
-    ...overrides,
-  };
-}
-
-afterEach(async () => {
+afterEach(() => {
   showMessageBox.mockReset();
-  await Promise.all(
-    tempDirs.splice(0).map((directory) =>
-      rm(directory, { recursive: true, force: true }),
-    ),
-  );
 });
 
 describe("openRecentProject", () => {
@@ -76,7 +50,7 @@ describe("openRecentProject", () => {
     const opened = await openRecentProject({
       mainWindow: {} as never,
       projectService: service,
-      appState: appState({ previewActive: true }),
+      appState: createAppState({ dirtyProjectGeneration: 1, previewActive: true }),
       filePath: path.join(projectDir, PROJECT_FILENAME),
       notifyPreviewDiscarded,
       notifyProjectOpened,
@@ -107,7 +81,7 @@ describe("openRecentProject", () => {
     const opened = await openRecentProject({
       mainWindow: {} as never,
       projectService: service,
-      appState: appState({ previewActive: true }),
+      appState: createAppState({ dirtyProjectGeneration: 1, previewActive: true }),
       filePath: path.join(await makeTempDir("missing-"), PROJECT_FILENAME),
       notifyPreviewDiscarded,
       notifyProjectOpened,
@@ -128,7 +102,8 @@ describe("openRecentProject", () => {
     const service = createTestProjectService(userData);
     await service.initialize();
     showMessageBox.mockResolvedValue({ response: 1 });
-    const state = appState({
+    const state = createAppState({
+      dirtyProjectGeneration: 1,
       previewActive: true,
       projectContentDirty: true,
     });
@@ -155,7 +130,7 @@ describe("openRecentProject", () => {
     const service = createTestProjectService(userData);
     await service.initialize();
     showMessageBox.mockResolvedValue({ response: 1 });
-    const state = appState({ previewActive: true, projectContentDirty: false });
+    const state = createAppState({ dirtyProjectGeneration: 1, previewActive: true, projectContentDirty: false });
 
     vi.spyOn(service, "openPath").mockImplementation(async () => {
       state.projectContentDirty = true;
@@ -182,7 +157,7 @@ describe("openRecentProject", () => {
     const service = createTestProjectService(userData);
     await service.initialize();
     showMessageBox.mockResolvedValue({ response: 1 });
-    const state = appState({ previewActive: true, projectContentDirty: true });
+    const state = createAppState({ dirtyProjectGeneration: 1, previewActive: true, projectContentDirty: true });
 
     vi.spyOn(service, "openPath").mockImplementation(async () => {
       state.projectContentDirty = false;
@@ -225,7 +200,8 @@ describe("openRecentProject", () => {
     const notifyProjectOpened = vi.fn(() => {
       order.push("projectOpened");
     });
-    const state = appState({
+    const state = createAppState({
+      dirtyProjectGeneration: 1,
       previewActive: true,
       projectContentDirty: true,
     });
@@ -270,7 +246,7 @@ describe("openRecentProject", () => {
     await openRecentProject({
       mainWindow: {} as never,
       projectService: service,
-      appState: appState({ projectContentDirty: true, previewActive: false }),
+      appState: createAppState({ dirtyProjectGeneration: 1, projectContentDirty: true, previewActive: false }),
       filePath,
       notifyPreviewDiscarded,
       notifyProjectOpened,

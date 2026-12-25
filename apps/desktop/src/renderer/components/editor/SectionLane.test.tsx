@@ -13,6 +13,7 @@ import { ProjectStoreProvider, useProjectStore } from "@/hooks/useProjectStore";
 import { SECTION_COLOR_SWATCHES } from "@composer/song/section-edit";
 import { createSectionId } from "@composer/song";
 import { SectionLane } from "./SectionLane";
+import { mockComposerApi } from "../../../test/composer-api";
 
 vi.mock("@/lib/audio/audio-engine", () => ({
   audioEngine: {
@@ -38,47 +39,6 @@ function SeedIntroSection() {
   return null;
 }
 
-function setupWindowComposerMock() {
-  window.composer = {
-    nativeEngine: {
-      getSetting: vi.fn().mockResolvedValue({ isAvailable: false, isEnabled: false }),
-      setEnabled: vi.fn(),
-      start: vi.fn(),
-      send: vi.fn(),
-      onStatus: vi.fn(() => () => undefined),
-      onPlugin: vi.fn(),
-      listPlugins: vi.fn(async () => []),
-      onExit: vi.fn(() => () => undefined),
-    },
-    projects: {
-      open: vi.fn(),
-      save: vi.fn(),
-      saveAs: vi.fn(),
-      startNew: vi.fn(),
-      getGeneration: vi.fn().mockResolvedValue({
-        projectGeneration: 1,
-        viewState: { browserOpen: true },
-      }),
-      autosave: vi.fn().mockResolvedValue(undefined),
-      loadRecovery: vi.fn().mockResolvedValue(null),
-      setDirty: vi.fn().mockResolvedValue(undefined),
-      setViewState: vi.fn().mockResolvedValue(undefined),
-      syncPreviewManifest: vi.fn().mockResolvedValue(undefined),
-      clearPreviewManifest: vi.fn().mockResolvedValue(undefined),
-      rejectPreviewManifest: vi.fn().mockResolvedValue(undefined),
-      confirmDiscard: vi.fn().mockResolvedValue(true),
-    },
-    app: {
-      onMenuCommand: vi.fn(() => () => undefined),
-      setHistoryState: vi.fn().mockResolvedValue(undefined),
-      onProjectOpened: vi.fn(() => () => undefined),
-      onPreviewDiscardedByMain: vi.fn(() => () => undefined),
-      onSaveBeforeClose: vi.fn(() => () => undefined),
-      respondToClose: vi.fn(),
-    },
-  } as unknown as typeof window.composer;
-}
-
 function renderSectionLane() {
   return render(
     <ProjectStoreProvider>
@@ -96,7 +56,7 @@ function renderSectionLane() {
 
 describe("SectionLane context menu", () => {
   beforeEach(() => {
-    setupWindowComposerMock();
+    window.composer = mockComposerApi();
   });
   it("opens on section right-click, updates color, renames with focus on input, and deletes", async () => {
     const user = userEvent.setup();

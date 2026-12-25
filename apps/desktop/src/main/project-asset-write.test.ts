@@ -1,16 +1,13 @@
 import {
   mkdir,
-  mkdtemp,
   readdir,
   readlink,
   realpath,
-  rm,
   symlink,
   writeFile,
 } from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   AssetPathError,
   assertRelativeAssetPath,
@@ -19,18 +16,9 @@ import {
   readProjectAsset,
   writeProjectAsset,
 } from "./project-asset-write";
+import { tempDirMaker } from "../test/temp-dirs";
 
-const tempDirs: string[] = [];
-
-async function makeTempDir(): Promise<string> {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "composer-asset-write-"));
-  tempDirs.push(dir);
-  return dir;
-}
-
-afterEach(async () => {
-  await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
-});
+const makeTempDir = tempDirMaker();
 
 describe("assertRelativeAssetPath", () => {
   it("rejects paths outside assets", () => {

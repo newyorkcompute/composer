@@ -3,15 +3,15 @@ import { ZodError } from "zod";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { MainAppState } from "./types";
+import {
+  createAppState,
+  handlers,
+  invoke,
+  rejectUntrusted,
+} from "../../test/ipc-handlers";
 
-const handlers = new Map<string, (...args: unknown[]) => unknown>();
-
-vi.mock("electron", () => ({
-  ipcMain: {
-    handle: (channel: string, handler: (...args: unknown[]) => unknown) => {
-      handlers.set(channel, handler);
-    },
-  },
+vi.mock("electron", async () => ({
+  ipcMain: (await import("../../test/ipc-handlers")).ipcMain,
 }));
 
 const PROJECT = {
@@ -61,33 +61,7 @@ const rebuildApplicationMenu = vi.fn();
 const dialogError = vi.fn();
 const syncEditHistoryMenuState = vi.fn();
 
-function createAppState(): MainAppState {
-  return {
-    projectContentDirty: false,
-    previewActive: false,
-    previewActiveSuppressed: false,
-    dirtyProjectGeneration: 0,
-    dirtySequence: 0,
-    forceClose: false,
-    quitting: false,
-    menuCanUndo: false,
-    menuCanRedo: false,
-  };
-}
-
 let appState: MainAppState;
-
-async function invoke(channel: string, ...args: unknown[]): Promise<unknown> {
-  const handler = handlers.get(channel);
-  expect(handler, channel).toBeTypeOf("function");
-  return handler?.({}, ...args);
-}
-
-function rejectUntrusted(): void {
-  trustedWindow.mockImplementation(() => {
-    throw new Error("Rejected IPC from an untrusted renderer.");
-  });
-}
 
 describe("registerProjectIpcHandlers", () => {
   beforeEach(async () => {
@@ -127,7 +101,7 @@ describe("registerProjectIpcHandlers", () => {
 
   it("reports an untrusted project open as a dialog error", async () => {
     appState.projectContentDirty = true;
-    rejectUntrusted();
+    rejectUntrusted(trustedWindow);
 
     await expect(invoke(IPC_CHANNELS.projectOpen)).resolves.toBeNull();
 
@@ -453,7 +427,7 @@ describe("registerProjectIpcHandlers", () => {
   });
 
   it("rejects untrusted project invocations before calling services", async () => {
-    rejectUntrusted();
+    rejectUntrusted(trustedWindow);
     const cases: Array<[string, unknown[]]> = [
       [IPC_CHANNELS.projectSave, [PROJECT]],
       [IPC_CHANNELS.projectSaveAs, [PROJECT]],

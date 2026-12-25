@@ -1,14 +1,12 @@
 import {
-  mkdtemp,
   mkdir,
   readFile,
   rename,
   rm,
   stat,
   truncate,
-  writeFile,
+  writeFile
 } from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -31,30 +29,14 @@ import { DEMO_PROJECT } from "@composer/song";
 import { MAX_IMPORT_FILE_BYTES } from "../shared/import-limits";
 import { ChatStore } from "./chat-store";
 import { createTestProjectService } from "../test/project-service";
+import { wavBytes } from "../test/audio-project";
+import { tempDirMaker } from "../test/temp-dirs";
 
-const tempDirs: string[] = [];
+const makeTempDir = tempDirMaker();
 
-async function makeTempDir(): Promise<string> {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "composer-service-"));
-  tempDirs.push(directory);
-  return directory;
-}
-
-function wavBytes(size = 12): Uint8Array {
-  const bytes = new Uint8Array(size);
-  bytes.set(Buffer.from("RIFF"), 0);
-  bytes.set(Buffer.from("WAVE"), 8);
-  return bytes;
-}
-
-afterEach(async () => {
+afterEach(() => {
   showSaveDialog.mockReset();
   showOpenDialog.mockReset();
-  await Promise.all(
-    tempDirs.splice(0).map((directory) =>
-      rm(directory, { recursive: true, force: true }),
-    ),
-  );
 });
 
 describe("ProjectService path imports", () => {

@@ -1,15 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
+import { handlers, invoke, rejectUntrusted } from "../../test/ipc-handlers";
 
-const handlers = new Map<string, (...args: unknown[]) => unknown>();
-
-vi.mock("electron", () => ({
-  ipcMain: {
-    handle: (channel: string, handler: (...args: unknown[]) => unknown) => {
-      handlers.set(channel, handler);
-    },
-  },
+vi.mock("electron", async () => ({
+  ipcMain: (await import("../../test/ipc-handlers")).ipcMain,
 }));
 
 const send = vi.fn();
@@ -29,12 +24,6 @@ const importAudioFromBytes = vi.fn();
 
 const ENTRY_ID = "12345678";
 const CONTEXT = { projectGeneration: 2 };
-
-async function invoke(channel: string, ...args: unknown[]): Promise<unknown> {
-  const handler = handlers.get(channel);
-  expect(handler, channel).toBeTypeOf("function");
-  return handler?.({}, ...args);
-}
 
 describe("registerSampleLibraryIpcHandlers", () => {
   beforeEach(async () => {
@@ -187,9 +176,7 @@ describe("registerSampleLibraryIpcHandlers", () => {
   });
 
   it("rejects untrusted library invocations", async () => {
-    trustedWindow.mockImplementation(() => {
-      throw new Error("Rejected IPC from an untrusted renderer.");
-    });
+    rejectUntrusted(trustedWindow);
     const cases: Array<[string, unknown[]]> = [
       [IPC_CHANNELS.libraryListRoots, []],
       [IPC_CHANNELS.libraryAddRoot, []],

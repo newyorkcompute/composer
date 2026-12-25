@@ -2,36 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { MainAppState } from "./types";
-
-const handlers = new Map<string, (...args: unknown[]) => unknown>();
+import { createAppState, handlers, rejectUntrusted } from "../../test/ipc-handlers";
 
 const { quit } = vi.hoisted(() => ({ quit: vi.fn() }));
 
-vi.mock("electron", () => ({
+vi.mock("electron", async () => ({
   app: { quit },
-  ipcMain: {
-    handle: (channel: string, handler: (...args: unknown[]) => unknown) => {
-      handlers.set(channel, handler);
-    },
-  },
+  ipcMain: (await import("../../test/ipc-handlers")).ipcMain,
 }));
 
 const trustedWindow = vi.fn();
 const getMainWindow = vi.fn();
-
-function createAppState(): MainAppState {
-  return {
-    projectContentDirty: true,
-    previewActive: false,
-    previewActiveSuppressed: false,
-    dirtyProjectGeneration: 2,
-    dirtySequence: 1,
-    forceClose: false,
-    quitting: false,
-    menuCanUndo: false,
-    menuCanRedo: false,
-  };
-}
 
 let appState: MainAppState;
 
@@ -46,7 +27,11 @@ describe("registerCloseIpcHandlers", () => {
     handlers.clear();
     vi.clearAllMocks();
     trustedWindow.mockReturnValue({ id: "main" });
-    appState = createAppState();
+    appState = createAppState({
+      projectContentDirty: true,
+      dirtyProjectGeneration: 2,
+      dirtySequence: 1,
+    });
 
     const { registerCloseIpcHandlers } = await import(
       "./registerCloseIpcHandlers"
@@ -111,9 +96,7 @@ describe("registerCloseIpcHandlers", () => {
   it("rejects an untrusted close response before closing", async () => {
     const close = vi.fn();
     getMainWindow.mockReturnValue({ close });
-    trustedWindow.mockImplementation(() => {
-      throw new Error("Rejected IPC from an untrusted renderer.");
-    });
+    rejectUntrusted(trustedWindow);
 
     await expect(invoke(true)).rejects.toThrow(/untrusted renderer/i);
 

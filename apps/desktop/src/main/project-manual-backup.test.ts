@@ -1,15 +1,6 @@
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  readdir,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
-import os from "node:os";
+import { mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createProjectFile } from "@composer/song/project-file";
 import { DEMO_PROJECT } from "@composer/song";
@@ -22,14 +13,9 @@ import {
   runManualSaveWithBackup,
 } from "./project-manual-backup";
 import { PROJECT_FILENAME } from "./recovery-autosave";
+import { tempDirMaker } from "../test/temp-dirs";
 
-const tempDirs: string[] = [];
-
-async function makeTempDir(): Promise<string> {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "composer-manual-backup-"));
-  tempDirs.push(directory);
-  return directory;
-}
+const makeTempDir = tempDirMaker();
 
 function projectDocument(name: string): string {
   return JSON.stringify(
@@ -65,14 +51,6 @@ async function seedOrderedBackup(
   await seedBackup(projectDirectory, fileName, contents);
   return fileName;
 }
-
-afterEach(async () => {
-  await Promise.all(
-    tempDirs.splice(0).map((directory) =>
-      rm(directory, { recursive: true, force: true }),
-    ),
-  );
-});
 
 describe("backupExistingProjectDocument", () => {
   it("returns null when no project document exists", async () => {

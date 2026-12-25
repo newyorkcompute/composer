@@ -1,16 +1,14 @@
 import {
   chmod,
   mkdir,
-  mkdtemp,
   readFile,
   readdir,
   rm,
   symlink,
   writeFile,
 } from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   OPENAI_CREDENTIALS_FILENAME,
@@ -18,16 +16,9 @@ import {
   OpenAiCredentialStore,
   type SafeStorageAdapter,
 } from "./openai-credential-store";
+import { tempDirMaker } from "../test/temp-dirs";
 
-const tempDirs: string[] = [];
-
-async function makeTempDir(): Promise<string> {
-  const directory = await mkdtemp(
-    path.join(os.tmpdir(), "composer-openai-credentials-"),
-  );
-  tempDirs.push(directory);
-  return directory;
-}
+const makeTempDir = tempDirMaker();
 
 function createFakeSafeStorage(options?: {
   available?: boolean;
@@ -50,14 +41,6 @@ function createFakeSafeStorage(options?: {
 function credentialPath(userDataDirectory: string): string {
   return path.join(userDataDirectory, OPENAI_CREDENTIALS_FILENAME);
 }
-
-afterEach(async () => {
-  await Promise.all(
-    tempDirs.splice(0).map((directory) =>
-      rm(directory, { recursive: true, force: true }),
-    ),
-  );
-});
 
 describe("OpenAiCredentialStore", () => {
   it("roundtrips encrypted config without persisting plaintext", async () => {

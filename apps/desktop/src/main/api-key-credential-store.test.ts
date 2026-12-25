@@ -1,30 +1,15 @@
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  readdir,
-  rm,
-  writeFile,
-} from "node:fs/promises";
-import os from "node:os";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   ApiKeyCredentialStore,
   ApiKeyCredentialStoreError,
   type SafeStorageAdapter,
 } from "./api-key-credential-store";
+import { tempDirMaker } from "../test/temp-dirs";
 
-const tempDirs: string[] = [];
-
-async function makeTempDir(): Promise<string> {
-  const directory = await mkdtemp(
-    path.join(os.tmpdir(), "composer-api-key-credentials-"),
-  );
-  tempDirs.push(directory);
-  return directory;
-}
+const makeTempDir = tempDirMaker();
 
 function createFakeSafeStorage(options?: {
   available?: boolean;
@@ -59,14 +44,6 @@ function createStore(
 function credentialPath(userDataDirectory: string): string {
   return path.join(userDataDirectory, "elevenlabs-credentials.json");
 }
-
-afterEach(async () => {
-  await Promise.all(
-    tempDirs.splice(0).map((directory) =>
-      rm(directory, { recursive: true, force: true }),
-    ),
-  );
-});
 
 describe("ApiKeyCredentialStore", () => {
   it("roundtrips an API key through encrypted storage", async () => {
