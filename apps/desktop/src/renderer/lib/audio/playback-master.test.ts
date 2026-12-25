@@ -65,10 +65,8 @@ vi.mock("./track-insert-chain", async (importActual) => ({
   },
 }));
 
-import { createTrackInsert } from "@composer/song/track-inserts";
 import { LOOKAHEAD_SECONDS } from "./lookahead-limiter";
 import { PlaybackMaster } from "./playback-master";
-import { COMPRESSOR_LATENCY_SECONDS } from "./track-insert-chain";
 
 const MIX = [
   ["devices", "volume"],
@@ -111,14 +109,14 @@ describe("PlaybackMaster", () => {
     expect(warn).toHaveBeenCalledOnce();
   });
 
-  it("holds the click back as long as the devices that are on hold back the mix", async () => {
-    const compressor = createTrackInsert("compressor");
-    const master = new PlaybackMaster([compressor, createTrackInsert("eq")], 0.5);
+  it("holds the click back as long as devices hold back the mix", async () => {
+    const master = new PlaybackMaster([], 0.5);
     await master.ready;
-    expect(master.clickInput.delayTime.value).toBe(COMPRESSOR_LATENCY_SECONDS);
-    expect(master.latencySeconds).toBe(COMPRESSOR_LATENCY_SECONDS + LOOKAHEAD_SECONDS);
+    master.setDeviceLatency(0.012);
+    expect(master.clickInput.delayTime.value).toBe(0.012);
+    expect(master.latencySeconds).toBe(0.012 + LOOKAHEAD_SECONDS);
 
-    master.syncInserts([{ ...compressor, bypass: true }], 0.5);
+    master.setDeviceLatency(0);
     expect(master.clickInput.delayTime.value).toBe(0);
     expect(master.latencySeconds).toBe(LOOKAHEAD_SECONDS);
   });

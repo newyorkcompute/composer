@@ -2,21 +2,17 @@ import * as Tone from "tone";
 import { liveAudioContext } from "./live-audio-context";
 import { LOOKAHEAD_SECONDS } from "./lookahead-limiter";
 import limiterWorkletUrl from "./master-limiter.worklet?worker&url";
-import { MAX_TRACK_INSERTS, type TrackInserts } from "@composer/song/track-inserts";
-import {
-  COMPRESSOR_LATENCY_SECONDS,
-  insertLatencySeconds,
-  TrackInsertChain,
-  type TrackInsertChainOptions,
-} from "./track-insert-chain";
+import type { TrackInserts } from "@composer/song/track-inserts";
+import { TrackInsertChain, type TrackInsertChainOptions } from "./track-insert-chain";
 
-const MAX_CLICK_DELAY_SECONDS = MAX_TRACK_INSERTS * COMPRESSOR_LATENCY_SECONDS;
+/** Far more than the devices of a song add up to. */
+const MAX_CLICK_DELAY_SECONDS = 1;
 
 /** Where live playback comes together: the mix's devices, the master volume, then the limiter. */
 export class PlaybackMaster {
   readonly insertChain: TrackInsertChain;
   readonly volume = new Tone.Volume(0);
-  /** The click skips the devices, but waits as long as they hold the mix back. */
+  /** The click skips the devices, but waits as long as devices hold the mix back. */
   readonly clickInput = new Tone.Delay(0, MAX_CLICK_DELAY_SECONDS);
   private readonly limiterInput = new Tone.Gain(1).toDestination();
   /** Settles once the limiter is in place. Playback goes on without one if it can't load. */
@@ -34,7 +30,6 @@ export class PlaybackMaster {
     this.insertChain.output.connect(this.volume);
     this.volume.connect(this.limiterInput);
     this.clickInput.connect(this.limiterInput);
-    this.setDeviceLatency(inserts);
     this.ready = this.insertLimiter().catch((error: unknown) => {
       console.warn("Master limiter unavailable", error);
     });
@@ -58,17 +53,16 @@ export class PlaybackMaster {
 
   syncInserts(inserts: TrackInserts, secondsPerBeat: number): void {
     this.insertChain.sync(inserts, secondsPerBeat);
-    this.setDeviceLatency(inserts);
   }
 
-  /** How long the devices and the limiter hold the mix back. */
+  /** How long devices anywhere in the song and the limiter hold the mix back. */
   get latencySeconds(): number {
     return this.deviceLatencySeconds + (this.limiter ? LOOKAHEAD_SECONDS : 0);
   }
 
-  private setDeviceLatency(inserts: TrackInserts): void {
-    this.deviceLatencySeconds = insertLatencySeconds(inserts);
-    this.clickInput.delayTime.value = this.deviceLatencySeconds;
+  setDeviceLatency(seconds: number): void {
+    this.deviceLatencySeconds = seconds;
+    this.clickInput.delayTime.value = Math.min(seconds, MAX_CLICK_DELAY_SECONDS);
   }
 
   dispose(): void {

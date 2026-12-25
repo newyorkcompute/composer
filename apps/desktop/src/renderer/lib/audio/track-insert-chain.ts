@@ -68,12 +68,19 @@ export function insertTailSeconds(inserts: TrackInserts, secondsPerBeat: number)
 }
 
 /** The browser's compressor looks this far ahead, so its sound comes out later. */
-export const COMPRESSOR_LATENCY_SECONDS = 0.006;
+const COMPRESSOR_LATENCY_SECONDS = 0.006;
 
-/** How long the devices that are on hold the sound back. */
-export function insertLatencySeconds(inserts: TrackInserts): number {
-  const compressors = activeInserts(inserts).filter(({ type }) => type === "compressor");
-  return compressors.length * COMPRESSOR_LATENCY_SECONDS;
+/** How long a device holds the sound back, in whole samples, as the devices do. */
+function latencyFrames({ type }: TrackInsert, sampleRate: number): number {
+  return type === "compressor" ? Math.floor(COMPRESSOR_LATENCY_SECONDS * sampleRate) : 0;
+}
+
+/** How long the devices that are on hold the sound back together. */
+export function insertLatencyFrames(inserts: TrackInserts, sampleRate: number): number {
+  return activeInserts(inserts).reduce(
+    (total, insert) => total + latencyFrames(insert, sampleRate),
+    0,
+  );
 }
 
 /** Rewiring clicks, so the chain dips to silence for this long on each side of it. */

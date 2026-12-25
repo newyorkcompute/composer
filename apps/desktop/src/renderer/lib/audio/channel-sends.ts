@@ -1,5 +1,6 @@
 import * as Tone from "tone";
 import type { Sends } from "@composer/song";
+import { HoldBack } from "./hold-back";
 import { rampParam } from "./insert-nodes";
 import type { MixBus } from "./mix-bus";
 
@@ -10,17 +11,21 @@ function sendGain(amount: number): number {
 
 /** What a track or a group plays into the shared effects, on top of its own sound. */
 export class ChannelSends {
-  private readonly sends = new Map<string, { gain: Tone.Gain; amount: number }>();
+  private readonly sends = new Map<string, { gain: Tone.Gain; holdBack: HoldBack; amount: number }>();
+
+  /** How long each send waits, to be in time with the others that play into its effect. */
+  private waitSecondsTo: (effectId: string) => number = () => 0;
 
   /** `source` comes after the fader, so the effect gets louder and softer with it. */
   constructor(private readonly source: Tone.ToneAudioNode) {}
 
   /** Sends to an effect that is gone end. */
   sync(sends: Sends = {}, effects: ReadonlyMap<string, MixBus>): void {
-    for (const [effectId, { gain }] of this.sends) {
+    for (const [effectId, { gain, holdBack }] of this.sends) {
       if (effects.has(effectId) && sends[effectId] !== undefined) continue;
       this.source.disconnect(gain);
       gain.dispose();
+      holdBack.dispose();
       this.sends.delete(effectId);
     }
     for (const [effectId, amount] of Object.entries(sends)) {
@@ -38,12 +43,23 @@ export class ChannelSends {
     }
     const gain = new Tone.Gain(sendGain(amount));
     this.source.connect(gain);
-    gain.connect(effect.insertChain.input);
-    this.sends.set(effectId, { gain, amount });
+    const holdBack = new HoldBack();
+    holdBack.set(this.waitSecondsTo(effectId));
+    gain.connect(holdBack.input);
+    holdBack.output.connect(effect.insertChain.input);
+    this.sends.set(effectId, { gain, holdBack, amount });
+  }
+
+  lineUp(waitSecondsTo: (effectId: string) => number): void {
+    this.waitSecondsTo = waitSecondsTo;
+    for (const [effectId, { holdBack }] of this.sends) holdBack.set(waitSecondsTo(effectId));
   }
 
   dispose(): void {
-    for (const { gain } of this.sends.values()) gain.dispose();
+    for (const { gain, holdBack } of this.sends.values()) {
+      gain.dispose();
+      holdBack.dispose();
+    }
     this.sends.clear();
   }
 }
