@@ -70,7 +70,7 @@ export class SwitchingEngine implements AudioEngine {
   setNativeEnabled(enabled: boolean): void {
     if (enabled) this.isEnabled = true;
     else this.turnNativeOff();
-    this.loadInstruments();
+    this.prepareNative();
   }
 
   private turnNativeOff(): void {
@@ -78,10 +78,10 @@ export class SwitchingEngine implements AudioEngine {
     plugins.setAvailable([]);
   }
 
-  /** Bring the native engine's instruments up to date with the song and the plugins there are. */
-  loadInstruments(): void {
+  /** Get the native engine ready for the song, with the plugins there are. */
+  prepareNative(): void {
     if (this.project && this.isNativeEnabled && !this.native.isActive()) {
-      this.native.loadInstruments(this.project);
+      this.native.prepare(this.project);
     }
   }
 
@@ -114,7 +114,7 @@ export class SwitchingEngine implements AudioEngine {
     this.projectId = project.id;
     updateBrowser();
     if (this.native.isActive()) this.native.loadProject(project);
-    else this.loadInstruments();
+    else this.prepareNative();
   }
 
   /** Playback goes on after a short gap, in which the browser's engine loads what it needs. */

@@ -18,7 +18,7 @@ function fakeEngine(beat: number) {
     applyMix: vi.fn(),
     previewInserts: vi.fn(),
     previewSend: vi.fn(),
-    loadInstruments: vi.fn(),
+    prepare: vi.fn(),
     noteOn: vi.fn(),
     noteOff: vi.fn(),
     auditionMidiNoteOn: vi.fn(),
@@ -142,12 +142,12 @@ describe("SwitchingEngine", () => {
   it("keeps the instruments up to date while nothing plays, and opens plugins' windows", () => {
     const withPlugin = pluginSong();
     engine.loadProject(withPlugin);
-    expect(native.loadInstruments).toHaveBeenCalledExactlyOnceWith(withPlugin);
+    expect(native.prepare).toHaveBeenCalledExactlyOnceWith(withPlugin);
     engine.setNativeEnabled(false);
     engine.loadProject(withPlugin);
-    expect(native.loadInstruments).toHaveBeenCalledOnce();
+    expect(native.prepare).toHaveBeenCalledOnce();
     engine.setNativeEnabled(true);
-    expect(native.loadInstruments).toHaveBeenCalledTimes(2);
+    expect(native.prepare).toHaveBeenCalledTimes(2);
     engine.openPlugin("lead");
     expect(native.openPlugin).toHaveBeenCalledWith(withPlugin, "lead");
   });

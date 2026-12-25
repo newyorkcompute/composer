@@ -31,7 +31,7 @@ export function setNativeEngineEnabled(enabled: boolean): void {
     // It may have been turned off, or have failed, while they were looked for.
     if (!switching?.isNativeEnabled) return;
     plugins.setAvailable(found);
-    switching.loadInstruments();
+    switching.prepareNative();
   });
 }
 

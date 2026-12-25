@@ -171,10 +171,12 @@ export class NativeEngine {
     this.sync();
   }
 
-  /** While nothing plays, have the instruments ready to be played by hand. */
-  loadInstruments(project: Project): void {
-    const hasInstruments = project.tracks.some(({ kind }) => kind === "midi");
-    if (!hasInstruments && (!this.session || this.session.rack.isEmpty)) return;
+  /**
+   * While nothing plays, have the audio and the instruments ready, so that Play starts at once and
+   * notes can be played by hand.
+   */
+  prepare(project: Project): void {
+    if (!this.session && project.tracks.length === 0) return;
     this.session ??= this.startSession();
     this.loadProject(project);
   }
@@ -387,10 +389,7 @@ export class NativeEngine {
     return resolveActivePlaybackStartBeat(beat, this.cycleEnabled, this.cycleRange, this.endBeat);
   }
 
-  /**
-   * Bring the engine up to date, once for all the calls that one edit causes. When nothing
-   * plays, the next start does that.
-   */
+  /** Bring the engine up to date, once for all the calls that one edit causes. */
   private sync(): void {
     if (this.isSyncQueued) return;
     this.isSyncQueued = true;
@@ -398,11 +397,10 @@ export class NativeEngine {
       this.isSyncQueued = false;
       const { session } = this;
       if (!session || !this.project) return;
-      if (this.isRequested) this.wantAudio(session);
-      const hadInstruments = !session.rack.isEmpty;
+      this.wantAudio(session);
       session.rack.follow(this.project);
-      // Instruments sound without playback too, from a keyboard.
-      if (this.isStarted || hadInstruments || !session.rack.isEmpty) this.sendScore(session);
+      // Also while nothing plays, for notes played by hand and to let go of audio that is not used.
+      this.sendScore(session);
       this.openWantedPlugin(session);
       this.playWaitingKeys(session);
     });
