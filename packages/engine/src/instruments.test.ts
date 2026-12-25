@@ -1,7 +1,12 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import type { EngineNote, EnginePatch, EngineSample, EngineScore } from "./score";
+import type {
+  EngineNote,
+  EnginePatch,
+  EngineSample,
+  EngineScore,
+} from "./score";
 import {
   commands,
   play,
@@ -39,7 +44,12 @@ const RECORDING_ID = 7;
 /** Low enough that the limiter leaves it alone. */
 const GAIN = 0.1;
 
-const note = (startFrame: number, endFrame: number, pitch = 60, velocity = 1): EngineNote => ({
+const note = (
+  startFrame: number,
+  endFrame: number,
+  pitch = 60,
+  velocity = 1,
+): EngineNote => ({
   track: 0,
   startSeconds: startFrame / SAMPLE_RATE,
   durationSeconds: (endFrame - startFrame) / SAMPLE_RATE,
@@ -47,7 +57,10 @@ const note = (startFrame: number, endFrame: number, pitch = 60, velocity = 1): E
   velocity,
 });
 
-const song = (notes: EngineNote[], changes: Partial<EngineScore> = {}): EngineScore =>
+const song = (
+  notes: EngineNote[],
+  changes: Partial<EngineScore> = {},
+): EngineScore =>
   score({
     regions: [],
     tracks: [track({ gain: GAIN * Math.SQRT2, instrumentId: INSTRUMENT_ID })],
@@ -55,10 +68,16 @@ const song = (notes: EngineNote[], changes: Partial<EngineScore> = {}): EngineSc
     ...changes,
   });
 
-const withSynth = (patch: EnginePatch) => [...setUp(), commands.addSynth(INSTRUMENT_ID, patch)];
+const withSynth = (patch: EnginePatch) => [
+  ...setUp(),
+  commands.addSynth(INSTRUMENT_ID, patch),
+];
 
 /** A sampler for middle C, or for what the changes say. */
-const withSamples = (audio: Float32Array, ...changes: Partial<EngineSample>[]) => [
+const withSamples = (
+  audio: Float32Array,
+  ...changes: Partial<EngineSample>[]
+) => [
   ...setUp(),
   ...commands.addAudio(RECORDING_ID, { sides: [audio] }),
   commands.addSampler(INSTRUMENT_ID),
@@ -78,7 +97,10 @@ const listen = (audio: Uint8Array[], notes: EngineNote[], seconds: number) =>
   renderSong(song(notes), { audio, seconds })[0].map((sample) => sample / GAIN);
 
 function largestDifference(one: Float32Array, other: Float32Array): number {
-  return one.reduce((most, sample, index) => Math.max(most, Math.abs(sample - other[index]!)), 0);
+  return one.reduce(
+    (most, sample, index) => Math.max(most, Math.abs(sample - other[index]!)),
+    0,
+  );
 }
 
 describe("next to a recording of the browser's engine", () => {
@@ -89,19 +111,35 @@ describe("next to a recording of the browser's engine", () => {
       const notes = browser.notes.map(({ start, end, pitch, velocity }) =>
         note(start, end, pitch, velocity),
       );
-      const actual = listen(withSynth(patch), notes, expected.length / SAMPLE_RATE);
-      expect(largestDifference(expected, new Float32Array(expected.length))).toBeGreaterThan(0.1);
-      expect(largestDifference(actual, expected)).toBeLessThan(5e-5 * patch.level);
+      const actual = listen(
+        withSynth(patch),
+        notes,
+        expected.length / SAMPLE_RATE,
+      );
+      expect(
+        largestDifference(expected, new Float32Array(expected.length)),
+      ).toBeGreaterThan(0.1);
+      expect(largestDifference(actual, expected)).toBeLessThan(
+        5e-5 * patch.level,
+      );
     },
   );
 
   it("a recording at another speed sounds the same", () => {
     const { recording } = browser;
     const { level, start } = recording;
-    const playbackRate = (recording.playbackRate * recording.sampleRate) / SAMPLE_RATE;
+    const playbackRate =
+      (recording.playbackRate * recording.sampleRate) / SAMPLE_RATE;
     const expected = samplesOf(recording.output);
-    const audio = withSamples(samplesOf(recording.audio), { playbackRate, level });
-    const actual = listen(audio, [note(start, start + 100)], expected.length / SAMPLE_RATE);
+    const audio = withSamples(samplesOf(recording.audio), {
+      playbackRate,
+      level,
+    });
+    const actual = listen(
+      audio,
+      [note(start, start + 100)],
+      expected.length / SAMPLE_RATE,
+    );
     expect(largestDifference(actual, expected)).toBeLessThan(1e-5);
   });
 });
@@ -128,14 +166,20 @@ describe("samplers", () => {
   });
 
   it("fade once the note ends, if they have a release", () => {
-    const left = listen(withSamples(steady, { releaseSeconds: 0.01 }), [note(0, 4800)], 0.25);
+    const left = listen(
+      withSamples(steady, { releaseSeconds: 0.01 }),
+      [note(0, 4800)],
+      0.25,
+    );
     expect(left[4800]).toBeCloseTo(0.5);
     expect(left[4800 + 480]).toBeCloseTo(0.5 / Math.E, 3);
     expect(left[4800 + 7 * 480]).toBe(0);
   });
 
   it("let the oldest of too many notes give way", () => {
-    const notes = Array.from({ length: 33 }, (_, index) => note(index * 100, 40_000));
+    const notes = Array.from({ length: 33 }, (_, index) =>
+      note(index * 100, 40_000),
+    );
     const left = listen(withSamples(steady, { level: 0.2 }), notes, 0.5);
     expect(left[3150]).toBeCloseTo(3.2);
     // The first one has faded away, and the last one is there.
@@ -145,10 +189,17 @@ describe("samplers", () => {
   it("take recordings while they play", () => {
     const [left] = renderOffline([
       ...withSamples(steady),
-      commands.setScore(song([note(0, 9000), note(SAMPLE_RATE / 2, SAMPLE_RATE)])),
+      commands.setScore(
+        song([note(0, 9000), note(SAMPLE_RATE / 2, SAMPLE_RATE)]),
+      ),
       play(),
       commands.render(0.25),
-      commands.addSample(INSTRUMENT_ID, { audioId: RECORDING_ID, pitch: 60, playbackRate: 1, level: 1 }),
+      commands.addSample(INSTRUMENT_ID, {
+        audioId: RECORDING_ID,
+        pitch: 60,
+        playbackRate: 1,
+        level: 1,
+      }),
       commands.render(0.5),
     ]);
     expect(left[SAMPLE_RATE / 2]).toBe(0);
@@ -189,13 +240,42 @@ describe("notes of an instrument", () => {
   });
 });
 
+it("an instrument plays notes by hand next to the song's", () => {
+  const steady = withSamples(new Float32Array(4 * SAMPLE_RATE).fill(0.5), {
+    releaseSeconds: 0.01,
+  });
+  const [left] = renderOffline([
+    ...steady,
+    commands.setScore(song([note(0, SAMPLE_RATE)])),
+    commands.noteOn(INSTRUMENT_ID, 60, 1),
+    play(),
+    commands.render(0.5),
+    commands.noteOff(INSTRUMENT_ID, 60),
+    commands.render(0.25),
+    commands.stop(),
+    commands.render(0.25),
+  ]);
+  expect(left[SAMPLE_RATE / 2]).toBeCloseTo(GAIN);
+  expect(left[0.7 * SAMPLE_RATE]).toBeCloseTo(GAIN / 2);
+  expect(left.at(-1)).toBe(0);
+});
+
 it.each([
-  ["an instrument it doesn't have", [commands.setScore(song([]))], "unknown instrument"],
+  [
+    "an instrument it doesn't have",
+    [commands.setScore(song([]))],
+    "unknown instrument",
+  ],
   [
     "a sample for a synth",
     [
       commands.addSynth(INSTRUMENT_ID, browser.synths[0]!.patch),
-      commands.addSample(INSTRUMENT_ID, { audioId: 1, pitch: 60, playbackRate: 1, level: 1 }),
+      commands.addSample(INSTRUMENT_ID, {
+        audioId: 1,
+        pitch: 60,
+        playbackRate: 1,
+        level: 1,
+      }),
     ],
     "not a sampler",
   ],

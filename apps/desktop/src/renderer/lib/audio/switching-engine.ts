@@ -7,7 +7,10 @@ import type {
   PlaybackSnapshot,
   SongPosition,
 } from "./audio-engine-types";
-import type { MeterWaveformValue, TrackMeterDisplay } from "@composer/ui/meter-levels";
+import type {
+  MeterWaveformValue,
+  TrackMeterDisplay,
+} from "@composer/ui/meter-levels";
 import type { NativeEngine, NativeEngineListeners } from "./native-engine";
 import type { CycleBeatRange } from "./playback-cycle";
 import { plugins, pluginStandIns } from "./plugins";
@@ -19,8 +22,8 @@ type PluginChangeListener = (trackId: string, plugin: TrackPlugin) => void;
 
 /**
  * Plays songs through the native engine if that is on, and through the browser's engine otherwise.
- * The browser's engine always follows the song, because it also plays notes by hand, exports, and
- * takes over when the native one fails.
+ * The browser's engine always follows the song, because it also exports, and takes over when the
+ * native one fails.
  */
 export class SwitchingEngine implements AudioEngine {
   private isNativeEnabled = false;
@@ -40,13 +43,16 @@ export class SwitchingEngine implements AudioEngine {
     this.active = browser;
     this.native = createNative({
       onFailure: (beat) => {
-        console.error("The native audio engine ended, so the browser's engine takes over.");
+        console.error(
+          "The native audio engine ended, so the browser's engine takes over.",
+        );
         this.isNativeEnabled = false;
-        this.continueInBrowser(beat);
+        if (beat !== null) this.continueInBrowser(beat);
       },
       onPluginReport: (trackId, name, report) => {
         if ("state" in report) {
-          for (const listener of this.pluginListeners) listener(trackId, { name, state: report.state });
+          for (const listener of this.pluginListeners)
+            listener(trackId, { name, state: report.state });
           return;
         }
         plugins.setNotice(
@@ -61,9 +67,17 @@ export class SwitchingEngine implements AudioEngine {
     });
   }
 
-  /** Applies from the next time playback starts. */
+  /** Applies to notes played by hand, and from the next time playback starts. */
   setNativeEnabled(enabled: boolean): void {
     this.isNativeEnabled = enabled;
+    this.loadInstruments();
+  }
+
+  /** Bring the native engine's instruments up to date with the song and the plugins there are. */
+  loadInstruments(): void {
+    if (this.project && this.isNativeEnabled && !this.native.isActive()) {
+      this.native.loadInstruments(this.project);
+    }
   }
 
   // Plugins
@@ -82,7 +96,8 @@ export class SwitchingEngine implements AudioEngine {
   // The song
 
   loadProject(project: Project): void {
-    if (this.native.isActive() && this.projectId !== project.id) this.native.stop();
+    if (this.native.isActive() && this.projectId !== project.id)
+      this.native.stop();
     this.follow(project, () => this.browser.loadProject(project));
   }
 
@@ -95,7 +110,7 @@ export class SwitchingEngine implements AudioEngine {
     this.projectId = project.id;
     updateBrowser();
     if (this.native.isActive()) this.native.loadProject(project);
-    else this.native.loadPlugins(project);
+    else this.loadInstruments();
   }
 
   /** Playback goes on after a short gap, in which the browser's engine loads what it needs. */
@@ -107,7 +122,8 @@ export class SwitchingEngine implements AudioEngine {
   }
 
   private explainStandIns(): void {
-    const hasPlugin = (name: string) => this.isNativeEnabled && plugins.find(name) !== undefined;
+    const hasPlugin = (name: string) =>
+      this.isNativeEnabled && plugins.find(name) !== undefined;
     const standIns = this.project && pluginStandIns(this.project, hasPlugin);
     if (!standIns) return;
     const reason = this.isNativeEnabled
@@ -128,7 +144,11 @@ export class SwitchingEngine implements AudioEngine {
 
   // Transport
 
-  async play(project: Project, fromBeat?: number, countInBeats?: number): Promise<void> {
+  async play(
+    project: Project,
+    fromBeat?: number,
+    countInBeats?: number,
+  ): Promise<void> {
     const next = this.isNativeEnabled ? this.native : this.browser;
     this.project = project;
     this.projectId = project.id;
@@ -145,16 +165,19 @@ export class SwitchingEngine implements AudioEngine {
   }
 
   stop(): void {
-    // Also lets go of notes held by hand.
+    // Both, because either may hold notes that are played by hand.
     this.browser.stop();
-    if (this.active === this.native) this.native.stop();
+    this.native.stop();
   }
 
   seek(beat: number): void {
     this.active.seek(beat);
   }
 
-  setCycleConfig(cycleEnabled: boolean, cycleRange: CycleBeatRange | null): void {
+  setCycleConfig(
+    cycleEnabled: boolean,
+    cycleRange: CycleBeatRange | null,
+  ): void {
     this.browser.setCycleConfig(cycleEnabled, cycleRange);
     this.native.setCycleConfig(cycleEnabled, cycleRange);
   }
@@ -197,25 +220,32 @@ export class SwitchingEngine implements AudioEngine {
 
   // By hand
 
-  auditionMidiNoteOn(trackId: string, pitch: number, velocity?: number): void {
-    this.browser.auditionMidiNoteOn(trackId, pitch, velocity);
+  auditionMidiNoteOn(trackId: string, pitch: number, velocity = 100): void {
+    if (this.isNativeEnabled) this.native.noteOn(trackId, pitch, velocity);
+    else this.browser.auditionMidiNoteOn(trackId, pitch, velocity);
   }
 
   auditionMidiNoteOff(trackId: string, pitch: number): void {
+    // The setting may have changed since the note began.
+    this.native.noteOff(trackId, pitch);
     this.browser.auditionMidiNoteOff(trackId, pitch);
   }
 
   previewSend(channelId: string, effectId: string, amount: number): void {
     this.browser.previewSend(channelId, effectId, amount);
     if (this.project && this.native.isActive()) {
-      this.native.loadProject(withSend(this.project, channelId, effectId, amount));
+      this.native.loadProject(
+        withSend(this.project, channelId, effectId, amount),
+      );
     }
   }
 
   previewInserts(channelId: string, inserts: TrackInserts): void {
     this.browser.previewInserts(channelId, inserts);
     if (this.project && this.native.isActive()) {
-      this.native.loadProject(withChannelMix(this.project, channelId, { inserts }));
+      this.native.loadProject(
+        withChannelMix(this.project, channelId, { inserts }),
+      );
     }
   }
 

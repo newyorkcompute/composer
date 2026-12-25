@@ -18,7 +18,11 @@ function fakeEngine(beat: number) {
     applyMix: vi.fn(),
     previewInserts: vi.fn(),
     previewSend: vi.fn(),
-    loadPlugins: vi.fn(),
+    loadInstruments: vi.fn(),
+    noteOn: vi.fn(),
+    noteOff: vi.fn(),
+    auditionMidiNoteOn: vi.fn(),
+    auditionMidiNoteOff: vi.fn(),
     openPlugin: vi.fn(),
     isActive: () => isActive,
     getCurrentBeat: () => beat,
@@ -26,7 +30,10 @@ function fakeEngine(beat: number) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    emit: () => listeners.forEach((listener) => listener({ state: "playing", currentBeat: beat })),
+    emit: () =>
+      listeners.forEach((listener) =>
+        listener({ state: "playing", currentBeat: beat }),
+      ),
   };
 }
 
@@ -67,7 +74,10 @@ describe("SwitchingEngine", () => {
     browser.emit();
     expect(listener).not.toHaveBeenCalled();
     native.emit();
-    expect(listener).toHaveBeenCalledExactlyOnceWith({ state: "playing", currentBeat: 2 });
+    expect(listener).toHaveBeenCalledExactlyOnceWith({
+      state: "playing",
+      currentBeat: 2,
+    });
     expect(engine.getCurrentBeat()).toBe(2);
   });
 
@@ -117,13 +127,20 @@ describe("SwitchingEngine", () => {
     const listener = vi.fn();
     engine.onPluginChange(listener);
     listeners.onPluginReport("lead", "Serum", { id: 1, state: "bmV3" });
-    expect(listener).toHaveBeenCalledExactlyOnceWith("lead", { name: "Serum", state: "bmV3" });
+    expect(listener).toHaveBeenCalledExactlyOnceWith("lead", {
+      name: "Serum",
+      state: "bmV3",
+    });
   });
 
   it("plays on without a plugin that can't be loaded, and says why", async () => {
     const withPlugin = pluginSong();
     await engine.play(withPlugin);
-    listeners.onPluginReport("lead", "Serum", { id: 1, problem: "it is broken", isLoaded: false });
+    listeners.onPluginReport("lead", "Serum", {
+      id: 1,
+      problem: "it is broken",
+      isLoaded: false,
+    });
     expect(native.loadProject).toHaveBeenCalledExactlyOnceWith(withPlugin);
     expect(browser.play).not.toHaveBeenCalled();
     expect(plugins.getSnapshot()).toEqual({
@@ -132,12 +149,47 @@ describe("SwitchingEngine", () => {
     });
   });
 
-  it("keeps the plugins up to date while nothing plays, and opens their windows", () => {
+  it("keeps the instruments up to date while nothing plays, and opens plugins' windows", () => {
     const withPlugin = pluginSong();
     engine.loadProject(withPlugin);
-    expect(native.loadPlugins).toHaveBeenCalledWith(withPlugin);
+    expect(native.loadInstruments).toHaveBeenCalledExactlyOnceWith(withPlugin);
+    engine.setNativeEnabled(false);
+    engine.loadProject(withPlugin);
+    expect(native.loadInstruments).toHaveBeenCalledOnce();
+    engine.setNativeEnabled(true);
+    expect(native.loadInstruments).toHaveBeenCalledTimes(2);
     engine.openPlugin("lead");
     expect(native.openPlugin).toHaveBeenCalledWith(withPlugin, "lead");
+  });
+
+  it("plays notes by hand through the engine that is on, and lets go of them in both", () => {
+    engine.auditionMidiNoteOn("lead", 60);
+    expect(native.noteOn).toHaveBeenCalledExactlyOnceWith("lead", 60, 100);
+    expect(browser.auditionMidiNoteOn).not.toHaveBeenCalled();
+    engine.setNativeEnabled(false);
+    engine.auditionMidiNoteOff("lead", 60);
+    expect(native.noteOff).toHaveBeenCalledExactlyOnceWith("lead", 60);
+    expect(browser.auditionMidiNoteOff).toHaveBeenCalledExactlyOnceWith(
+      "lead",
+      60,
+    );
+    engine.auditionMidiNoteOn("lead", 60, 80);
+    expect(browser.auditionMidiNoteOn).toHaveBeenCalledExactlyOnceWith(
+      "lead",
+      60,
+      80,
+    );
+    engine.stop();
+    expect(native.stop).toHaveBeenCalledOnce();
+    expect(browser.stop).toHaveBeenCalledOnce();
+  });
+
+  it("turns to the browser for good when the native engine fails while nothing plays", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    listeners.onFailure(null);
+    expect(browser.play).not.toHaveBeenCalled();
+    engine.auditionMidiNoteOn("lead", 60);
+    expect(browser.auditionMidiNoteOn).toHaveBeenCalledOnce();
   });
 
   it("lets a device be heard while its knob is turned, wherever the song plays", async () => {
@@ -151,13 +203,21 @@ describe("SwitchingEngine", () => {
     await engine.play(withChorus);
     engine.previewInserts("track", turned);
     expect(browser.previewInserts).toHaveBeenCalledTimes(2);
-    expect(native.loadProject).toHaveBeenCalledExactlyOnceWith(audioSong({ inserts: turned }));
+    expect(native.loadProject).toHaveBeenCalledExactlyOnceWith(
+      audioSong({ inserts: turned }),
+    );
   });
 
   it("lets a send be heard while it is dragged", async () => {
     await engine.play(song);
     engine.previewSend("track", "reverb", 0.5);
-    expect(browser.previewSend).toHaveBeenCalledExactlyOnceWith("track", "reverb", 0.5);
-    expect(native.loadProject).toHaveBeenLastCalledWith(audioSong({ sends: { reverb: 0.5 } }));
+    expect(browser.previewSend).toHaveBeenCalledExactlyOnceWith(
+      "track",
+      "reverb",
+      0.5,
+    );
+    expect(native.loadProject).toHaveBeenLastCalledWith(
+      audioSong({ sends: { reverb: 0.5 } }),
+    );
   });
 });

@@ -26,6 +26,8 @@ them:
    `addPlugin` the next time, and it sounds the same.
 6. `addSynth` and `addSampler` make instruments that tracks can name too. `addSample` gives a
    sampler a recording for one pitch, also while it plays.
+7. `noteOn` and `noteOff` play such an instrument by hand, whether or not the song plays. `stop`
+   lets go of the keys too.
 
 About 60 times a second the engine writes a line of JSON with the position and the levels, which
 `engineReportSchema` reads, as it does what the engine has to say about plugins. It ends when its input does.

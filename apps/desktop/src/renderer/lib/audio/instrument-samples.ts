@@ -15,7 +15,7 @@ export interface InstrumentSample extends Omit<EngineSample, "audioId" | "playba
   playbackRate: number;
 }
 
-type Note = Pick<MidiNote, "pitch" | "velocity">;
+export type SampledNote = Pick<MidiNote, "pitch" | "velocity">;
 
 export const isSampled = (id: InstrumentId): id is "drum-kit" | "piano" =>
   id === "drum-kit" || id === "piano";
@@ -23,13 +23,13 @@ export const isSampled = (id: InstrumentId): id is "drum-kit" | "piano" =>
 /** All that an instrument needs to play these notes, once each, by name. */
 export function instrumentSamples(
   id: "drum-kit" | "piano",
-  notes: readonly Note[],
+  notes: readonly SampledNote[],
 ): Map<string, InstrumentSample> {
   const sampleFor = id === "piano" ? pianoSample : drumSample;
   return new Map(notes.map((note) => sampleFor(note)));
 }
 
-function drumSample({ pitch }: Note): [name: string, sample: InstrumentSample] {
+function drumSample({ pitch }: SampledNote): [name: string, sample: InstrumentSample] {
   const recording = `drum ${pitch}`;
   return [
     recording,
@@ -44,7 +44,7 @@ function drumSample({ pitch }: Note): [name: string, sample: InstrumentSample] {
   ];
 }
 
-function pianoSample({ pitch, velocity }: Note): [name: string, sample: InstrumentSample] {
+function pianoSample({ pitch, velocity }: SampledNote): [name: string, sample: InstrumentSample] {
   const region = pianoRegion(pitch, velocity / 127);
   const { layer, offsetSeconds, durationSeconds, playbackRate } = region;
   return [
