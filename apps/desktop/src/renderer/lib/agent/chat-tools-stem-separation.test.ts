@@ -222,28 +222,60 @@ describe("separateAudioStems chat tool", () => {
     expect(window.composer.files.deleteStagedAsset).toHaveBeenCalledTimes(2);
   });
 
-  it("cleans up all stems when the source clip changes after provider work", async () => {
+  it("keeps the paid stems when the clip and tempo are edited meanwhile", async () => {
+    const store = projectWithAudioClip();
     invokeMusicSeparateStems.mockImplementation(async () => {
       store.committed = {
         ...store.committed,
         tempo: store.committed.tempo + 1,
+        tracks: store.committed.tracks.map((track) =>
+          track.kind === "audio"
+            ? { ...track, clips: track.clips.map((clip) => ({ ...clip, startBeat: 8 })) }
+            : track,
+        ),
       };
       return stemSuccess();
     });
+    const dispatch = vi.fn();
+    const result = await executeChatTool(
+      "separateAudioStems",
+      { confirmCost: true },
+      { getStore: () => store, dispatch, getProjectGeneration: () => 0 },
+    );
+    expect(result).toMatchObject({ status: "preview-created" });
+    const { transaction } = dispatch.mock.calls[0]![0];
+    const stems = transaction.takes[0].patches.filter(
+      ({ type }: { type: string }) => type === "addAudioClip",
+    );
+    expect(stems).toHaveLength(2);
+    expect(stems[0].clip.startBeat).toBe(8);
+  });
+
+  it("cleans up all stems when the clip is deleted meanwhile", async () => {
+    const store = projectWithAudioClip();
+    invokeMusicSeparateStems.mockImplementation(async () => {
+      store.committed = DEMO_PROJECT;
+      return stemSuccess();
+    });
+    const result = await executeChatTool(
+      "separateAudioStems",
+      { confirmCost: true },
+      { getStore: () => store, dispatch: vi.fn(), getProjectGeneration: () => 0 },
+    );
+    expect(result).toMatchObject({ status: "cancelled" });
+    expect(window.composer.files.deleteStagedAsset).toHaveBeenCalledTimes(2);
+  });
+
+  it("accepts stems as long as the file when the clip lasts longer than it", async () => {
+    invokeMusicSeparateStems.mockResolvedValue(stemSuccess());
+    loadAudioDurationBeats.mockResolvedValue(13);
     const store = projectWithAudioClip();
     const result = await executeChatTool(
       "separateAudioStems",
       { confirmCost: true },
-      {
-        getStore: () => store,
-        dispatch: vi.fn(),
-        getProjectGeneration: () => 0,
-      },
+      { getStore: () => store, dispatch: vi.fn(), getProjectGeneration: () => 0 },
     );
-    expect(result).toMatchObject({
-      status: "cancelled",
-      reason: "The project changed while stem separation was in progress.",
-    });
+    expect(result).toMatchObject({ status: "preview-created" });
   });
 
   it("cleans up all stems when decoded durations fail validation", async () => {

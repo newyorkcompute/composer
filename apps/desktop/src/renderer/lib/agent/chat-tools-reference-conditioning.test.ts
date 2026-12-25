@@ -423,7 +423,7 @@ describe("generateAudioWithReference chat tool", () => {
     expect(window.composer.files.deleteStagedAsset).toHaveBeenCalled();
   });
 
-  it("cleans staged output when the source snapshot goes stale", async () => {
+  it("keeps the paid part when the tempo changes meanwhile", async () => {
     invokeMusicGenerateWithReference.mockResolvedValue(referenceSuccessPayload());
     const store = projectWithAudioClip();
     const dispatch = vi.fn();
@@ -453,10 +453,10 @@ describe("generateAudioWithReference chat tool", () => {
     );
 
     expect(result).toMatchObject({
-      status: "cancelled",
-      reason: "The source clip or tempo changed while reference conditioning was in progress.",
+      status: "audio-generated",
+      note: expect.stringContaining("the tempo has changed since"),
     });
-    expect(window.composer.files.deleteStagedAsset).toHaveBeenCalled();
+    expect(window.composer.files.deleteStagedAsset).not.toHaveBeenCalled();
   });
 
   it("surfaces provider failures without creating a preview", async () => {

@@ -18,7 +18,7 @@ import {
   type Project,
 } from "@composer/song";
 import { decodeAssetChannels, LYRIA_SAMPLE_RATE } from "./decode-asset-channels";
-import { findAudioClipById } from "./inpaint-source-stale";
+import { findAudioClipById } from "./find-audio-clip";
 import type { MatchTakeGainInput } from "./match-take-gain";
 import { registerPendingPreviewAsset } from "./pending-preview-assets";
 import { runWorker } from "./run-worker";

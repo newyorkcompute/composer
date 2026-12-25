@@ -16,7 +16,7 @@ import {
   type AudioClip,
   type BarRange,
 } from "@composer/song";
-import { findAudioClipById } from "@/lib/music/inpaint-source-stale";
+import { findAudioClipById } from "@/lib/music/find-audio-clip";
 import { assembleClipGenerationMetadata } from "@composer/song/music-generation-provenance";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 

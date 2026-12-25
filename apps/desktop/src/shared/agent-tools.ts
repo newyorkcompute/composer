@@ -9,6 +9,7 @@ import { z } from "zod";
 import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "@composer/song/composition-plan";
 import { musicLyricsSchema } from "./music-generation-schema";
 import { boundedNameSchema } from "./agent-bounds";
+import { MAX_GENERATION_PROMPT_LENGTH } from "@composer/song/music-generation-provenance";
 import { INSTRUMENT_IDS } from "@composer/song/instrument-ids";
 import { NOTE_NAMES } from "@composer/song/music-theory";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
@@ -513,7 +514,7 @@ export const AGENT_TOOL_DEFINITIONS = {
       prompt: z
         .string()
         .min(1)
-        .max(2000)
+        .max(MAX_GENERATION_PROMPT_LENGTH)
         .describe("Describe how the selected range should change."),
       positiveStyles: z.array(z.string().max(200)).max(50).default([]),
       negativeStyles: z.array(z.string().max(200)).max(50).default([]),
@@ -548,7 +549,7 @@ export const AGENT_TOOL_DEFINITIONS = {
       prompt: z
         .string()
         .min(1)
-        .max(2000)
+        .max(MAX_GENERATION_PROMPT_LENGTH)
         .describe(
           "What happens in the new part, as a noun phrase: a sparse 8-bar breakdown with only pads and a filtered kick, building back up at the end.",
         ),
@@ -588,7 +589,7 @@ export const AGENT_TOOL_DEFINITIONS = {
       prompt: z
         .string()
         .min(1)
-        .max(2000)
+        .max(MAX_GENERATION_PROMPT_LENGTH)
         .describe("Describe what the new layer should sound like."),
       positiveStyles: z.array(z.string().max(200)).max(50).default([]),
       negativeStyles: z.array(z.string().max(200)).max(50).default([]),
