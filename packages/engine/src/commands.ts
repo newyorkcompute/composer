@@ -1,5 +1,14 @@
 import { ENGINE_DEVICE_TYPES } from "./device-types";
-import type { EngineAudio, EngineClick, EngineBus, EngineDevice, EnginePlay, EngineScore, EngineSend } from "./score";
+import type {
+  EngineAudio,
+  EngineBus,
+  EngineClick,
+  EngineDevice,
+  EnginePlay,
+  EngineScore,
+  EngineSend,
+  EngineSetting,
+} from "./score";
 
 /** The order matches Commands::Type in native/commands.h. */
 const COMMANDS = [
@@ -19,6 +28,8 @@ const COMMANDS = [
 const HEADER_BYTES = 8;
 /** Keeps each message small enough to pass between processes without holding up the window. */
 const MAX_SAMPLES_PER_MESSAGE = 1 << 20;
+/** The order matches Shape in native/setting.h. */
+const SHAPES = ["set", "linear", "exponential"] as const;
 const NO_GROUP = -1;
 const NO_PLUGIN = 0;
 
@@ -29,18 +40,6 @@ const i32 = (value: number): Field => ["i32", value];
 const f32 = (value: number): Field => ["f32", value];
 const f64 = (value: number): Field => ["f64", value];
 const flag = (value: boolean): Field => u32(value ? 1 : 0);
-
-function deviceFields(devices: readonly EngineDevice[]): Field[] {
-  return [
-    u32(devices.length),
-    ...devices.flatMap(({ id, type, settings }) => [
-      u32(id),
-      i32(ENGINE_DEVICE_TYPES.indexOf(type)),
-      u32(settings.length),
-      ...settings.map(f32),
-    ]),
-  ];
-}
 
 /** A message is its type, the length of the rest, then the values, all little-endian. */
 function message(
@@ -133,17 +132,17 @@ export class EngineCommands {
       flag(score.isMetronomeOn),
       u32(score.pulseAudioId),
       u32(score.accentAudioId),
-      ...deviceFields(score.masterDevices),
+      ...this.devices(score.masterDevices),
       this.frames(score.latencySeconds),
       ...this.buses(effects),
       ...this.buses(groups),
       u32(tracks.length),
       ...tracks.flatMap(({ gain, pan, group, pluginId, devices, holdBackSeconds, sends }) => [
-        f32(gain),
-        f32(pan),
+        ...this.setting(gain),
+        ...this.setting(pan),
         i32(group ?? NO_GROUP),
         u32(pluginId ?? NO_PLUGIN),
-        ...deviceFields(devices),
+        ...this.devices(devices),
         this.frames(holdBackSeconds),
         ...this.sends(sends),
       ]),
@@ -196,12 +195,37 @@ export class EngineCommands {
     ];
   }
 
+  private setting(setting: EngineSetting): Field[] {
+    const { base, points } = typeof setting === "number" ? { base: setting, points: [] } : setting;
+    return [
+      f32(base),
+      u32(points.length),
+      ...points.flatMap(({ atSeconds, value, shape }) => [
+        this.frames(atSeconds),
+        f32(value),
+        u32(SHAPES.indexOf(shape)),
+      ]),
+    ];
+  }
+
+  private devices(devices: readonly EngineDevice[]): Field[] {
+    return [
+      u32(devices.length),
+      ...devices.flatMap(({ id, type, settings }) => [
+        u32(id),
+        i32(ENGINE_DEVICE_TYPES.indexOf(type)),
+        u32(settings.length),
+        ...settings.flatMap((setting) => this.setting(setting)),
+      ]),
+    ];
+  }
+
   private buses(buses: readonly EngineBus[]): Field[] {
     return [
       u32(buses.length),
       ...buses.flatMap(({ gain, devices, holdBackSeconds, sends }) => [
         f32(gain),
-        ...deviceFields(devices),
+        ...this.devices(devices),
         this.frames(holdBackSeconds),
         ...this.sends(sends),
       ]),

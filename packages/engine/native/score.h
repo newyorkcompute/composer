@@ -59,9 +59,9 @@ struct Send {
 
 struct Track {
   /// Zero when muted.
-  float gain;
+  Setting gain;
   /// From -1, left, to 1, right.
-  float pan;
+  Setting pan;
   /// The group it plays through, or -1.
   int group;
   /// Plays the notes. Null on a track without any.
@@ -72,6 +72,8 @@ struct Track {
   /// Frames to wait after them, for channels whose devices look ahead.
   size_t holdBack;
   std::vector<Send> sends;
+
+  bool canBeHeard() const { return gain.base != 0 || !gain.points.empty(); }
 };
 
 /// Where several channels come together: a group, or a shared effect.

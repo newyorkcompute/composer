@@ -2,6 +2,8 @@
 
 #include <memory>
 
+#include "setting.h"
+
 namespace composer {
 
 constexpr int MAX_DEVICE_SETTINGS = 10;
@@ -12,7 +14,7 @@ struct Device {
   unsigned id;
   /// An effect of the effects package, or one of the types below.
   int type;
-  float settings[MAX_DEVICE_SETTINGS];
+  Setting settings[MAX_DEVICE_SETTINGS];
 };
 
 /// The devices that are only in this engine come after the effects of the effects package.
@@ -23,6 +25,9 @@ constexpr int COMPRESSOR = 12;
 constexpr int REVERB = 13;
 constexpr int DEVICE_TYPE_COUNT = 14;
 
+/// The browser works in blocks of this many frames, and looks at some settings once in each.
+constexpr int BROWSER_BLOCK_FRAMES = 128;
+
 /// What a device does to sound.
 class DeviceSound {
  public:
@@ -32,15 +37,22 @@ class DeviceSound {
 
   /// Sound the way `other` does now. It is the same device in another version of the song.
   virtual void continueFrom(const DeviceSound& other) = 0;
-  /// Playback starts from this second of the song.
-  virtual void moveTo(double /*seconds*/) {}
+  /// Playback starts from this frame of the song.
+  virtual void moveTo(double /*frame*/) {}
+  /// Move the knobs. `settings` has a value for each.
+  virtual void set(const float* settings) = 0;
+  /// How many frames go by before `set` is called again, while knobs move. As often as the browser
+  /// looks at them.
+  virtual int framesPerSet() const { return 1; }
   virtual void process(float* left, float* right, int frames) = 0;
 };
 
+// The caller sets their knobs before anything else.
 std::unique_ptr<DeviceSound> createEffect(const Device& device, double sampleRate);
-std::unique_ptr<DeviceSound> createEq(const Device& device, double sampleRate);
-std::unique_ptr<DeviceSound> createFilter(const Device& device, double sampleRate);
-std::unique_ptr<DeviceSound> createCompressor(const Device& device, double sampleRate);
+std::unique_ptr<DeviceSound> createEq(double sampleRate);
+std::unique_ptr<DeviceSound> createFilter(double sampleRate);
+std::unique_ptr<DeviceSound> createCompressor(double sampleRate);
+/// The length of its tail can't move while it plays, and neither can the time of the delay.
 std::unique_ptr<DeviceSound> createReverb(const Device& device, double sampleRate);
 std::unique_ptr<DeviceSound> createDelay(const Device& device, double sampleRate, double framesPerBeat);
 

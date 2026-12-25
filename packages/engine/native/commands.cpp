@@ -1,6 +1,7 @@
 #include "commands.h"
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -59,16 +60,35 @@ class Commands::Reader {
     return static_cast<size_t>(std::llround(frames));
   }
 
+  Setting setting(float least = -FLT_MAX, float most = FLT_MAX) {
+    const auto value = [&] { return std::clamp(next<float>(), least, most); };
+    Setting setting;
+    setting.base = value();
+    setting.points.resize(count(16));
+    const CurvePoint* previous = nullptr;
+    for (auto& point : setting.points) {
+      point.at = next<double>();
+      point.value = value();
+      const auto shape = next<uint32_t>();
+      require(shape < SHAPE_COUNT, "unknown curve");
+      point.shape = static_cast<Shape>(shape);
+      require(point.at >= (previous ? previous->at : 0), "curve out of order");
+      const bool canGrow = previous && previous->value > 0 && point.value > 0;
+      require(point.shape != Shape::EXPONENTIAL || canGrow, "bad curve");
+      previous = &point;
+    }
+    return setting;
+  }
+
   Devices devices() {
     Devices devices(count(12));
     for (auto& device : devices) {
       device.id = next<uint32_t>();
       device.type = next<int32_t>();
       require(device.type >= 0 && device.type < DEVICE_TYPE_COUNT, "unknown device");
-      const auto settings = count(sizeof(float));
+      const auto settings = count(8);
       require(settings <= MAX_DEVICE_SETTINGS, "too many settings");
-      std::fill_n(device.settings, MAX_DEVICE_SETTINGS, 0.f);
-      copy(device.settings, settings * sizeof(float));
+      for (uint32_t index = 0; index < settings; index += 1) device.settings[index] = setting();
     }
     return devices;
   }
@@ -261,10 +281,10 @@ void Commands::setScore(Reader& reader) {
   score->groups = reader.buses(score->effects.size());
   const auto groupCount = static_cast<int>(score->groups.size());
 
-  score->tracks.resize(reader.count(32));
+  score->tracks.resize(reader.count(40));
   for (auto& track : score->tracks) {
-    track.gain = reader.next<float>();
-    track.pan = std::clamp(reader.next<float>(), -1.f, 1.f);
+    track.gain = reader.setting();
+    track.pan = reader.setting(-1, 1);
     track.group = reader.next<int32_t>();
     require(track.group >= -1 && track.group < groupCount, "no such group");
     // Zero for none.

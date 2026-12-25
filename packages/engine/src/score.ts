@@ -23,6 +23,19 @@ export interface EngineRegion extends EngineEnvelope {
   isReversed: boolean;
 }
 
+/** A setting that moves while the song plays. */
+export interface EngineCurve {
+  /** Where the setting is while stopped, and before the first point. */
+  base: number;
+  /**
+   * In order. The shape says how the setting gets from the point before to this one. An exponential
+   * one needs both to be above zero.
+   */
+  points: readonly { atSeconds: number; value: number; shape: "set" | "linear" | "exponential" }[];
+}
+
+export type EngineSetting = number | EngineCurve;
+
 /** One of Composer's own devices. */
 export interface EngineDevice {
   /** Stays the same from one score to the next, so that its sound carries over. */
@@ -30,9 +43,10 @@ export interface EngineDevice {
   type: EngineDeviceType;
   /**
    * In the order of its knobs. A filter has the frequency and the resonance, as the Q in dB, of
-   * its low cut and then of its high cut.
+   * its low cut and then of its high cut. The time of a delay, and the length and the pre-delay of
+   * a reverb, can't move.
    */
-  settings: readonly number[];
+  settings: readonly EngineSetting[];
 }
 
 /** What a track or a group plays into a shared effect, on top of its own sound. */
@@ -58,9 +72,9 @@ export interface EngineBus {
 
 export interface EngineTrack {
   /** Zero when muted. */
-  gain: number;
+  gain: EngineSetting;
   /** From -1, left, to 1, right. */
-  pan: number;
+  pan: EngineSetting;
   /** Index into the score's groups, or null when it plays into the whole mix. */
   group: number | null;
   /** The plugin that plays its notes, if any. */

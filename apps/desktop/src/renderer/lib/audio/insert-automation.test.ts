@@ -3,7 +3,7 @@ import { insertAutomationTarget } from "@composer/song/automation-targets";
 import type { TrackAutomationLane } from "@composer/song/track-automation";
 import { createTrackInsert, type TrackInsert } from "@composer/song/track-inserts";
 import { buildControlSchedule, insertsAtTheirPeak, turnsBefore, windowFrom } from "./insert-automation";
-import type { InsertControl } from "./insert-nodes";
+import type { ControlRule } from "./device-controls";
 
 const filter = { ...createTrackInsert("filter", "filter"), highCutHz: 1000, resonanceDb: 6 };
 const window = { windowStartBeat: 0, windowEndBeat: 8, secondsPerBeat: 0.5, audioStartTime: 0 };
@@ -27,7 +27,7 @@ const control = {
   value: ({ highCutHz, resonanceDb }) => Math.min(highCutHz, 400) + resonanceDb,
   curve: "linear",
   bends: { highCutHz: 400 },
-} as Partial<InsertControl<"filter">> as InsertControl<"filter">;
+} satisfies ControlRule<"filter">;
 
 const knots = (lanes: TrackAutomationLane[], from = window) =>
   buildControlSchedule(control as never, filter, lanes, from)?.points.map(

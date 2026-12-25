@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "device-sound.h"
+#include "dry-wet.h"
 #include "fft.h"
 
 namespace composer {
@@ -233,13 +234,10 @@ class StretchPlayer {
 
 class Reverb : public DeviceSound {
  public:
-  Reverb(double sampleRate, float decay, float preDelay, float amount)
+  Reverb(double sampleRate, float decay, float preDelay)
       : tail_(Tail::of(sampleRate, decay, preDelay)),
         small_(tail_->small),
-        large_(tail_->large),
-        // As in the delay.
-        dry_(static_cast<float>(std::cos(amount * std::acos(0.0)))),
-        wet_(static_cast<float>(std::sin(amount * std::acos(0.0)))) {}
+        large_(tail_->large) {}
 
   void continueFrom(const DeviceSound& other) override {
     const auto& known = static_cast<const Reverb&>(other);
@@ -247,6 +245,8 @@ class Reverb : public DeviceSound {
     large_.continueFrom(known.large_);
     for (int side = 0; side < 2; side += 1) std::copy_n(known.recent_[side], HEAD_FRAMES, recent_[side]);
   }
+
+  void set(const float* settings) override { mix_ = DryWet(settings[2]); }
 
   void process(float* left, float* right, int frames) override {
     int count = 0;
@@ -276,7 +276,7 @@ class Reverb : public DeviceSound {
     large_.process(sides, echoes, frames);
     for (int side = 0; side < 2; side += 1) {
       for (int frame = 0; frame < frames; frame += 1) {
-        sides[side][frame] = dry_ * sides[side][frame] + wet_ * echoes[side][frame];
+        sides[side][frame] = mix_.dry * sides[side][frame] + mix_.wet * echoes[side][frame];
       }
     }
   }
@@ -284,8 +284,7 @@ class Reverb : public DeviceSound {
   std::shared_ptr<const Tail> tail_;
   StretchPlayer small_;
   StretchPlayer large_;
-  float dry_;
-  float wet_;
+  DryWet mix_{0};
   /// The last frames that came in, and room for the next.
   float recent_[2][HEAD_FRAMES + SMALL_BLOCK_FRAMES] = {};
 };
@@ -293,11 +292,10 @@ class Reverb : public DeviceSound {
 }  // namespace
 
 std::unique_ptr<DeviceSound> createReverb(const Device& device, double sampleRate) {
-  const float* settings = device.settings;
   // Long enough for any setting of the knobs, short enough for the memory.
-  const float decay = std::clamp(settings[0], 0.01f, 10.f);
-  const float preDelay = std::clamp(settings[1], 0.f, 1.f);
-  return std::make_unique<Reverb>(sampleRate, decay, preDelay, settings[2]);
+  const float decay = std::clamp(device.settings[0].base, 0.01f, 10.f);
+  const float preDelay = std::clamp(device.settings[1].base, 0.f, 1.f);
+  return std::make_unique<Reverb>(sampleRate, decay, preDelay);
 }
 
 }  // namespace composer

@@ -45,10 +45,11 @@ struct Engine::Plan {
   Action action;
   std::shared_ptr<const Score> score;
   std::shared_ptr<Meters> meters;
-  std::vector<PanGains> pans;
   Play play;
 
   bool isPlaying = false;
+  /// Stays true when the song ends, so that volumes and knobs stay where their curves left them.
+  bool hasStarted = false;
   /// Until its first block.
   bool isNew = true;
   /// Playback began at this song frame, at this time on the engine's clock.
@@ -91,10 +92,7 @@ struct Engine::Plan {
       auto& waits = sendHoldBacks.emplace_back();
       for (const auto& send : channel.sends) waits.emplace_back(send.holdBack);
     };
-    for (const auto& track : score->tracks) {
-      pans.push_back(panGains(track.pan));
-      addChannel(track);
-    }
+    for (const auto& track : score->tracks) addChannel(track);
     for (const auto& group : score->groups) addChannel(group);
     for (const auto& effect : score->effects) addChannel(effect);
     devices.addRow(score->masterDevices);
@@ -119,6 +117,7 @@ struct Engine::Plan {
     startFrame = isOutside ? cycle->start : frame;
     startTime = time;
     isPlaying = true;
+    hasStarted = true;
   }
 
   /// Play on from where `other` is, which may be in another tempo or cycle.
@@ -167,17 +166,32 @@ struct Engine::Plan {
 
   /// The ones that play in this block, or up to `margin` frames before or after it.
   Passes passesAt(long long clock, int frames, long long margin) const;
+  /// Part of a block that plays one stretch of the song.
+  struct Part {
+    int offset, frames;
+    Place place;
+    /// Whether playback starts or the cycle starts over here.
+    bool begins;
+  };
+  /// The passes that begin in a block split it. None begin so close together that there are more.
+  struct Parts {
+    Part items[5];
+    int count = 0;
+    const Part* begin() const { return items; }
+    const Part* end() const { return items + count; }
+  };
+  Parts partsAt(long long clock, int frames) const;
   /// End the notes this version doesn't hold at `clock`. After an edit, a stop or a jump, nothing
   /// else would.
   void endOldNotes(const Track& track, long long clock) const;
 
   /// Run a row of devices. They pick up their place in the song where a pass begins.
-  void runDevices(size_t row, Sound& sound, long long clock, int frames);
+  void runDevices(size_t row, Sound& sound, const Parts& parts);
   void addRegion(const Region& region, const Pass& pass, long long clock, int frames, long long cutFade);
   void addClick(const Click& click, double time, long long clock, int frames);
-  void panTrack(size_t index, int frames);
+  void panTrack(size_t index, const Parts& parts);
   /// The devices and the fader of a group or a shared effect, and on to the whole mix.
-  void mixBus(size_t channel, const Bus& bus, Sound& sound, long long clock, int frames);
+  void mixBus(size_t channel, const Bus& bus, Sound& sound, const Parts& parts, int frames);
   /// Play what leaves the fader of a channel into the shared effects, and into `target`.
   void passOn(size_t channel, const std::vector<Send>& sends, Sound& sound, Sound& target, int frames);
 };
@@ -275,11 +289,12 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
   for (auto& effect : effects) effect.clear(frames);
   const long long cutFade = std::llround(CUT_FADE_SECONDS * sampleRate);
   const auto passes = passesAt(clock, frames, cutFade);
+  const auto parts = partsAt(clock, frames);
 
   for (size_t index = 0; index < score->tracks.size(); index += 1) {
     track.clear(frames);
     for (const auto& region : score->regions) {
-      if (region.track != static_cast<int>(index) || score->tracks[index].gain == 0) continue;
+      if (region.track != static_cast<int>(index) || !score->tracks[index].canBeHeard()) continue;
       for (const auto& pass : passes) addRegion(region, pass, clock, frames, cutFade);
     }
     // Also when stopped, so that the last notes can ring out.
@@ -289,8 +304,8 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
         for (int frame = 0; frame < frames; frame += 1) track.sides[side][frame] += sound[frame];
       }
     }
-    runDevices(index, track, clock, frames);
-    panTrack(index, frames);
+    runDevices(index, track, parts);
+    panTrack(index, parts);
     const int group = score->tracks[index].group;
     Sound& target = group < 0 ? mix : groups[static_cast<size_t>(group)];
     passOn(index, score->tracks[index].sends, track, target, frames);
@@ -298,12 +313,12 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
   // Groups play into the effects, so they come first.
   size_t channel = score->tracks.size();
   for (size_t group = 0; group < groups.size(); group += 1) {
-    mixBus(channel++, score->groups[group], groups[group], clock, frames);
+    mixBus(channel++, score->groups[group], groups[group], parts, frames);
   }
   for (size_t effect = 0; effect < effects.size(); effect += 1) {
-    mixBus(channel++, score->effects[effect], effects[effect], clock, frames);
+    mixBus(channel++, score->effects[effect], effects[effect], parts, frames);
   }
-  runDevices(channel, mix, clock, frames);
+  runDevices(channel, mix, parts);
 
   for (auto& side : mix.sides) {
     for (int index = 0; index < frames; index += 1) side[index] *= score->masterGain;
@@ -324,19 +339,27 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
   }
 }
 
-void Engine::Plan::runDevices(size_t row, Sound& sound, long long clock, int frames) {
-  float* left = sound.sides[0].data();
-  float* right = sound.sides[1].data();
-  int done = 0;
+Engine::Plan::Parts Engine::Plan::partsAt(long long clock, int frames) const {
+  Parts parts;
+  const auto now = static_cast<double>(clock);
+  Part part{0, frames, {hasStarted ? frameAt(now) : 0, isPlaying && now >= startTime, hasStarted}, false};
   for (const auto& pass : passesAt(clock, frames, 0)) {
     const auto begins = std::llround(pass.time) - clock;
-    if (begins < done || begins >= frames) continue;
+    if (begins < part.offset || begins >= frames) continue;
     const int offset = static_cast<int>(begins);
-    devices.process(row, left + done, right + done, offset - done);
-    devices.moveTo(row, pass.start);
-    done = offset;
+    part.frames = offset - part.offset;
+    if (part.frames > 0) parts.items[parts.count++] = part;
+    part = {offset, frames - offset, {pass.start, true, true}, true};
   }
-  devices.process(row, left + done, right + done, frames - done);
+  parts.items[parts.count++] = part;
+  return parts;
+}
+
+void Engine::Plan::runDevices(size_t row, Sound& sound, const Parts& parts) {
+  for (const auto& [offset, count, place, begins] : parts) {
+    if (begins) devices.moveTo(row, place.frame);
+    devices.process(row, sound.sides[0].data() + offset, sound.sides[1].data() + offset, count, place);
+  }
 }
 
 /// The same cuts, fades and rounding as startPlaybackSource in the app: slices that touch
@@ -397,20 +420,29 @@ void Engine::Plan::addClick(const Click& click, double time, long long clock, in
   }
 }
 
-void Engine::Plan::panTrack(size_t index, int frames) {
-  const float gain = score->tracks[index].gain;
-  const auto& pans = this->pans[index];
-  auto& [left, right] = track.sides;
-  for (int frame = 0; frame < frames; frame += 1) {
-    const float l = left[frame];
-    const float r = right[frame];
-    left[frame] = (l * pans.leftToLeft + r * pans.rightToLeft) * gain;
-    right[frame] = (l * pans.leftToRight + r * pans.rightToRight) * gain;
+void Engine::Plan::panTrack(size_t index, const Parts& parts) {
+  const Setting& gain = score->tracks[index].gain;
+  const Setting& pan = score->tracks[index].pan;
+  for (const auto& [offset, count, place, begins] : parts) {
+    const bool gainMoves = gain.movesIn(place, count);
+    const bool panMoves = pan.movesIn(place, count);
+    float level = gain.at(place);
+    PanGains pans = panGains(pan.at(place));
+    for (int done = 0; done < count; done += 1) {
+      if (gainMoves) level = gain.at(place.after(done));
+      if (panMoves) pans = panGains(pan.at(place.after(done)));
+      float& left = track.sides[0][offset + done];
+      float& right = track.sides[1][offset + done];
+      const float l = left;
+      const float r = right;
+      left = (l * pans.leftToLeft + r * pans.rightToLeft) * level;
+      right = (l * pans.leftToRight + r * pans.rightToRight) * level;
+    }
   }
 }
 
-void Engine::Plan::mixBus(size_t channel, const Bus& bus, Sound& sound, long long clock, int frames) {
-  runDevices(channel, sound, clock, frames);
+void Engine::Plan::mixBus(size_t channel, const Bus& bus, Sound& sound, const Parts& parts, int frames) {
+  runDevices(channel, sound, parts);
   for (auto& side : sound.sides) {
     for (int frame = 0; frame < frames; frame += 1) side[frame] *= bus.gain;
   }

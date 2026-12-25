@@ -1,15 +1,13 @@
 import * as Tone from "tone";
 import {
-  TRACK_INSERT_PARAM_SPECS,
   type TrackInsertOf,
   type TrackInsertParams,
-  type TrackInsertParamSpec,
   type TrackInsertType,
 } from "@composer/song/track-inserts";
 import type { EffectType } from "@composer/effects/effect-voices";
+import { FILTER_RULES, settingRule, type ControlRule } from "./device-controls";
 import { createEffectNode } from "./effect-node";
 import { EQ_BANDS } from "./eq-bands";
-import { cutQ, HIGH_CUT_OPEN_HZ, LOW_CUT_OPEN_HZ, RESONANCE_FADE_OCTAVES } from "./filter-cuts";
 import type { SchedulableParam } from "./track-automation-audio";
 
 /** How long a changed setting takes to arrive, so a dragged control doesn't click. */
@@ -26,15 +24,8 @@ const REVERB_REBUILD_DELAY_MS = 120;
 const REVERB_CROSSFADE_SECONDS = 0.05;
 
 /** One audio setting that can move while the sound plays, by hand or along a curve. */
-export interface InsertControl<T extends TrackInsertType> {
+export interface InsertControl<T extends TrackInsertType> extends ControlRule<T> {
   param: SchedulableParam & RampableParam;
-  /** The device settings it depends on. */
-  follows: readonly (keyof TrackInsertParams<T> & string)[];
-  value(insert: TrackInsertOf<T>): number;
-  /** The shape it moves in while its settings follow a straight line on their lanes. */
-  curve: "linear" | "exponential";
-  /** Values of those settings at which that shape changes. */
-  bends?: Partial<Record<string, number>>;
 }
 
 /** The sound of one device. */
@@ -78,14 +69,7 @@ function settingControl<T extends TrackInsertType>(
   name: keyof TrackInsertParams<T> & string,
   param: InsertControl<T>["param"],
 ): InsertControl<T> {
-  const specs: readonly TrackInsertParamSpec[] = TRACK_INSERT_PARAM_SPECS[type];
-  const isFrequency = specs.some((spec) => spec.name === name && spec.unit === "Hz");
-  return {
-    param,
-    follows: [name],
-    value: (insert) => (insert as TrackInsertParams<T>)[name],
-    curve: isFrequency ? "exponential" : "linear",
-  };
+  return { param, ...settingRule(type, name) };
 }
 
 function createEq(insert: TrackInsertOf<"eq">): InsertNode<"eq"> {
@@ -291,30 +275,16 @@ function createDelay(insert: TrackInsertOf<"delay">, secondsPerBeat: number): In
 }
 
 function createFilter(insert: TrackInsertOf<"filter">): InsertNode<"filter"> {
-  const createCut = (
-    type: "highpass" | "lowpass",
-    name: "lowCutHz" | "highCutHz",
-    fullResonanceHz: number,
-    openHz: number,
-  ) => {
-    const q = (settings: TrackInsertOf<"filter">) =>
-      cutQ(settings[name], openHz, settings.resonanceDb);
-    const node = new Tone.BiquadFilter({ type, frequency: insert[name], Q: q(insert) });
+  const createCut = (type: "highpass" | "lowpass", { frequency, q }: typeof FILTER_RULES.lowCut) => {
+    const node = new Tone.BiquadFilter({ type, frequency: frequency.value(insert), Q: q.value(insert) });
     const controls: InsertControl<"filter">[] = [
-      settingControl("filter", name, node.frequency),
-      {
-        param: node.Q,
-        follows: [name, "resonanceDb"],
-        value: q,
-        curve: "linear",
-        bends: { [name]: fullResonanceHz },
-      },
+      { param: node.frequency, ...frequency },
+      { param: node.Q, ...q },
     ];
     return { node, controls };
   };
-  const fade = 2 ** RESONANCE_FADE_OCTAVES;
-  const lowCut = createCut("highpass", "lowCutHz", LOW_CUT_OPEN_HZ * fade, LOW_CUT_OPEN_HZ);
-  const highCut = createCut("lowpass", "highCutHz", HIGH_CUT_OPEN_HZ / fade, HIGH_CUT_OPEN_HZ);
+  const lowCut = createCut("highpass", FILTER_RULES.lowCut);
+  const highCut = createCut("lowpass", FILTER_RULES.highCut);
   lowCut.node.connect(highCut.node);
   return {
     input: lowCut.node,

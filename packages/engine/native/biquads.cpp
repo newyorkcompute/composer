@@ -87,8 +87,6 @@ Biquad shelf(bool isLow, float hz, float db, double sampleRate) {
 /// Filters in a row.
 class Biquads : public DeviceSound {
  public:
-  explicit Biquads(std::vector<Biquad> filters) : filters_(std::move(filters)) {}
-
   void continueFrom(const DeviceSound& other) override {
     const auto& filters = static_cast<const Biquads&>(other).filters_;
     for (size_t index = 0; index < filters_.size(); index += 1) {
@@ -103,29 +101,49 @@ class Biquads : public DeviceSound {
     }
   }
 
+ protected:
+  Biquads(size_t count, double sampleRate) : sampleRate_(sampleRate), filters_(count) {}
+
+  /// Turns a filter into another, which goes on from the same sound.
+  void replace(size_t index, Biquad filter) {
+    std::copy_n(filters_[index].memory, 2, filter.memory);
+    filters_[index] = filter;
+  }
+
+  double sampleRate_;
+
  private:
   std::vector<Biquad> filters_;
 };
 
+class Eq : public Biquads {
+ public:
+  explicit Eq(double sampleRate) : Biquads(4, sampleRate) {}
+
+  void set(const float* settings) override {
+    replace(0, shelf(true, settings[0], settings[1], sampleRate_));
+    replace(1, peak(settings[2], settings[3], settings[4], sampleRate_));
+    replace(2, peak(settings[5], settings[6], settings[7], sampleRate_));
+    replace(3, shelf(false, settings[8], settings[9], sampleRate_));
+  }
+};
+
+class Filter : public Biquads {
+ public:
+  explicit Filter(double sampleRate) : Biquads(2, sampleRate) {}
+
+  void set(const float* settings) override {
+    replace(0, cut(true, settings[0], settings[1], sampleRate_));
+    replace(1, cut(false, settings[2], settings[3], sampleRate_));
+  }
+};
+
 }  // namespace
 
-std::unique_ptr<DeviceSound> createEq(const Device& device, double sampleRate) {
-  const auto& [lowHz, lowDb, lowMidHz, lowMidDb, lowMidQ, highMidHz, highMidDb, highMidQ, highHz, highDb] =
-      device.settings;
-  return std::make_unique<Biquads>(std::vector{
-      shelf(true, lowHz, lowDb, sampleRate),
-      peak(lowMidHz, lowMidDb, lowMidQ, sampleRate),
-      peak(highMidHz, highMidDb, highMidQ, sampleRate),
-      shelf(false, highHz, highDb, sampleRate),
-  });
-}
+std::unique_ptr<DeviceSound> createEq(double sampleRate) { return std::make_unique<Eq>(sampleRate); }
 
-std::unique_ptr<DeviceSound> createFilter(const Device& device, double sampleRate) {
-  const float* settings = device.settings;
-  return std::make_unique<Biquads>(std::vector{
-      cut(true, settings[0], settings[1], sampleRate),
-      cut(false, settings[2], settings[3], sampleRate),
-  });
+std::unique_ptr<DeviceSound> createFilter(double sampleRate) {
+  return std::make_unique<Filter>(sampleRate);
 }
 
 }  // namespace composer

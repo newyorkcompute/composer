@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -70,11 +71,8 @@ class Curve {
 
 class Compressor : public DeviceSound {
  public:
-  Compressor(double sampleRate, double thresholdDb, double ratio, double attack, double release, double kneeDb)
-      : curve_(thresholdDb, kneeDb, ratio),
-        makeUp_(std::pow(1 / curve_.at(1), 0.6)),
-        attackFrames_(std::max(0.001, attack) * sampleRate),
-        releaseFrames_(release * sampleRate),
+  explicit Compressor(double sampleRate)
+      : sampleRate_(sampleRate),
         curveReleaseFrames_(CURVE_RELEASE_SECONDS * sampleRate) {
     for (auto& side : state_.waiting) side.resize(static_cast<size_t>(LOOKAHEAD_SECONDS * sampleRate));
   }
@@ -83,6 +81,17 @@ class Compressor : public DeviceSound {
     // The same size at any setting, so nothing is allocated.
     state_ = static_cast<const Compressor&>(other).state_;
   }
+
+  void set(const float* settings) override {
+    const auto [thresholdDb, ratio, attack, release, kneeDb] =
+        std::tie(settings[0], settings[1], settings[2], settings[3], settings[4]);
+    curve_ = Curve(thresholdDb, kneeDb, ratio);
+    makeUp_ = std::pow(1 / curve_.at(1), 0.6);
+    attackFrames_ = std::max(0.001, static_cast<double>(attack)) * sampleRate_;
+    releaseFrames_ = release * sampleRate_;
+  }
+
+  int framesPerSet() const override { return BROWSER_BLOCK_FRAMES; }
 
   void process(float* left, float* right, int frames) override {
     auto& [waiting, next, frame, level, gain, target, rate, deepestDb] = state_;
@@ -157,20 +166,19 @@ class Compressor : public DeviceSound {
     return releaseFrames_ * (a + x * (b + x * (c + x * (d + x * e))));
   }
 
-  Curve curve_;
-  double makeUp_;
-  double attackFrames_;
-  double releaseFrames_;
+  double sampleRate_;
+  Curve curve_{0, 0, 1};
+  double makeUp_ = 1;
+  double attackFrames_ = 1;
+  double releaseFrames_ = 1;
   double curveReleaseFrames_;
   State state_;
 };
 
 }  // namespace
 
-std::unique_ptr<DeviceSound> createCompressor(const Device& device, double sampleRate) {
-  const float* settings = device.settings;
-  return std::make_unique<Compressor>(
-      sampleRate, settings[0], settings[1], settings[2], settings[3], settings[4]);
+std::unique_ptr<DeviceSound> createCompressor(double sampleRate) {
+  return std::make_unique<Compressor>(sampleRate);
 }
 
 }  // namespace composer
