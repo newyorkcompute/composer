@@ -10,7 +10,7 @@ import { clampBeat } from "@/lib/editor/zoom";
 import type { ComposerDesktopApi } from "../../../shared/ipc";
 import type { PlaybackSnapshot, PlaybackState, SongPosition } from "./audio-engine-types";
 import type { BounceAudioEvent } from "./bounce-schedule";
-import { meterAnimationRunner } from "./meter-animation-runner";
+import { meterAnimationRunner } from "@composer/ui/meter-animation-runner";
 import {
   createMeterBallisticsState,
   isMeterDisplaySilent,
@@ -20,7 +20,7 @@ import {
   type MeterBallisticsState,
   type MeterWaveformValue,
   type TrackMeterDisplay,
-} from "./meter-levels";
+} from "@composer/ui/meter-levels";
 import { renderMetronomeClick } from "./metronome-click";
 import { NativeAudioLibrary } from "./native-audio-library";
 import { NativePluginRack } from "./native-plugin-rack";

@@ -1,0 +1,25 @@
+{
+  "name": "@composer/ui",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./meter-animation-runner": "./src/meter-animation-runner.ts",
+    "./meter-levels": "./src/meter-levels.ts",
+    "./controls.css": "./src/controls.css",
+    "./theme.css": "./src/theme.css"
+  },
+  "dependencies": {
+    "@ui-sdk/core": "0.1.0-beta.26",
+    "@ui-sdk/react": "0.1.0-beta.26",
+    "clsx": "^2.1.1"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
+  }
+}

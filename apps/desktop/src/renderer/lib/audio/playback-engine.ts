@@ -15,9 +15,9 @@ import {
   type Project,
   type Track,
 } from "@composer/song";
-import { type MeterWaveformValue, type TrackMeterDisplay } from "./meter-levels";
+import { type MeterWaveformValue, type TrackMeterDisplay } from "@composer/ui/meter-levels";
 import { PlaybackMeters } from "./playback-meters";
-import { meterAnimationRunner } from "./meter-animation-runner";
+import { meterAnimationRunner } from "@composer/ui/meter-animation-runner";
 import {
   getInstrument,
   resolveTrackInstrumentId,

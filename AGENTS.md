@@ -1,6 +1,6 @@
 # Composer
 
-An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
+An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the knobs, faders, meters and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
 
 - Audio comes first. Don't expand the MIDI features unless asked.
 - Prefer a simple, smooth experience over more options.
@@ -57,6 +57,14 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 - In the app, import one file, as `@composer/listen/<file>`. The pitch model is large, and the index includes it.
 - Keep the credits next to the pitch model and the chord weights, and in the About window. Their licenses require it.
 
+# Interface package
+
+`packages/ui` holds controls that any music app could use: `Knob`, `Fader`, `LevelMeter`, `Plot` and `PlotPoint`, with the color tokens in `theme.css`. Import them from `@composer/ui`. Its README shows how.
+
+- It knows nothing of the app or the song format. Pass it plain values and functions, as `DeviceKnob` does.
+- Its styles are plain CSS in `controls.css`, not Tailwind classes, so it also works in apps without Tailwind.
+- The standard shadcn buttons and menus stay in the app until a second app needs them.
+
 # Effects package
 
 `packages/effects` holds the sound of the distortion, saturator, bitcrusher, chorus, flanger, phaser and tremolo in C++, written once for today's engine and a native one. Its README explains how to build it and add an effect.
@@ -75,8 +83,8 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 
 # Colors
 
-- Every color is a token in `:root` of `apps/desktop/src/renderer/globals.css`, written in `oklch()` and inside sRGB, so no screen shifts its hue. `palette.test.ts` checks that. Lint rejects hex and other raw colors elsewhere.
-- Dark and light share every rule. The `prefers-color-scheme: light` block in `globals.css` changes only role tokens, so give a new role token a light value too, and check both.
+- Every color is a token in `:root` of `packages/ui/src/theme.css`, written in `oklch()` and inside sRGB, so no screen shifts its hue. `palette.test.ts` checks that. Lint rejects hex and other raw colors elsewhere.
+- Dark and light share every rule. The `prefers-color-scheme: light` block in `theme.css` changes only role tokens, so give a new role token a light value too, and check both.
 - Track colors are bright fills in both modes. For text in a track color use `--track-ink`, and for lines and meters `--track-line`, which are darker in light mode.
 - Rules use tokens named for their role, such as `--color-text-secondary`. Lint rejects ramp steps such as `--neutral-500` there. If a role has no token, add one.
 - Track colors stay in one lightness band so dark text reads on them. `palette.test.ts` checks that, and that `PALETTE`, the hex copy saved in projects, matches. Songs keep the hex they were saved with, so a changed value does not reach them.
@@ -101,5 +109,5 @@ The `shadcn` skill covers adding, updating and composing the components in `apps
 - Add `-c apps/desktop` to every `shadcn` command. From the root the CLI stops with "Couldn't find tsconfig.json".
 - The base is `ui-sdk`, not Base UI or Radix. Follow the skill's `rules/ui-sdk.md`, and check props in the installed docs named above, since ui-sdk.dev may describe a newer version.
 - Our components have local changes. Preview with `add <name> --dry-run` and `--diff`, and don't use `--overwrite`.
-- After an `add`, check that `@ui-sdk/core` and `@ui-sdk/react` are still pinned to the same exact version, and that `globals.css` gained no colors that break the rules above.
+- After an `add`, check that `@ui-sdk/core` and `@ui-sdk/react` are still pinned to the same exact version, and that `globals.css` gained no colors. Move any to `theme.css`, following the rules above.
 - `SKILL.md` has one local change: its `info` command targets `apps/desktop` and falls back to `components.json`, because a failed command stops the skill from loading. Put it back after updating the skill.

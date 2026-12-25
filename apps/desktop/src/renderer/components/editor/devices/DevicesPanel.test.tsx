@@ -36,7 +36,7 @@ const engine = vi.hoisted(() => ({
 }));
 const meters = vi.hoisted(() => ({ register: vi.fn(), unregister: vi.fn() }));
 vi.mock("@/lib/audio/audio-engine", () => ({ audioEngine: engine }));
-vi.mock("@/lib/audio/meter-animation-runner", () => ({ meterAnimationRunner: meters }));
+vi.mock("@composer/ui/meter-animation-runner", () => ({ meterAnimationRunner: meters }));
 
 const eq = createTrackInsert("eq", "eq");
 const compressor = createTrackInsert("compressor", "compressor");

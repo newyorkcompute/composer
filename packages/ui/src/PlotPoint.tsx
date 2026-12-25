@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
-import { cn } from "@/lib/utils";
+import { clsx } from "clsx";
 
 const NUDGES: Partial<Record<string, readonly [x: number, y: number]>> = {
   ArrowUp: [0, 1],
@@ -10,14 +10,14 @@ const NUDGES: Partial<Record<string, readonly [x: number, y: number]>> = {
   ArrowLeft: [-1, 0],
 };
 
-/** A point to drag on a `DevicePlot`. Positions are in percent of the plot, from its top left. */
+/** A point to drag on a `Plot`. Positions are in percent of the plot, from its top left. */
 export function PlotPoint({
   x,
   y,
   label,
   number,
   selected = true,
-  disabled,
+  disabled = false,
   onSelect,
   onBegin,
   onDrag,
@@ -32,7 +32,7 @@ export function PlotPoint({
   /** Shown on the point, to tell several apart. */
   number?: number;
   selected?: boolean;
-  disabled: boolean;
+  disabled?: boolean;
   onSelect?: () => void;
   onBegin: () => void;
   onDrag: (x: number, y: number) => void;
@@ -68,10 +68,9 @@ export function PlotPoint({
   };
 
   return (
-    // eslint-disable-next-line no-restricted-syntax -- dragged on the plot
     <button
       type="button"
-      className={cn("editor-plot-point", selected && "is-selected")}
+      className={clsx("editor-plot-point", selected && "is-selected")}
       style={{ "--plot-x": `${x}%`, "--plot-y": `${y}%` }}
       disabled={disabled}
       aria-label={label}

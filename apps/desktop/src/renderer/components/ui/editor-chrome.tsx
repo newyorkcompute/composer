@@ -17,7 +17,6 @@ const EDITOR_BUTTON_CLASS = {
   device: "editor-device-button",
   "device-automate": "editor-device-automate",
   "device-power": "editor-device-button editor-device-power",
-  "device-value": "editor-device-value",
   "device-reset": "editor-device-button editor-device-reset",
   "group-fold": "editor-group-fold",
   "master-name": "editor-master-volume-label",

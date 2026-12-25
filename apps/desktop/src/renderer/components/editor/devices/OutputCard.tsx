@@ -1,9 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Slider } from "@/components/ui/slider";
 import { useDraftValue } from "@/hooks/useDraftValue";
-import { createMeterReader, normalizeMeterSamples } from "@/lib/audio/meter-levels";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import type { Project, StoreAction } from "@composer/song";
 import {
@@ -14,14 +12,11 @@ import {
   TRACK_VOLUME_MIN_DB,
   trackVolumeDbToLinear,
 } from "@composer/song/track-volume";
-import { LevelMeter } from "../LevelMeter";
+import { createMeterReader, Fader, LevelMeter, normalizeMeterSamples } from "@composer/ui";
 
 /** The bottom of the fader, level with the bottom of the meter. Down there it is silent. */
 const FADER_MIN_DB = -60;
 const MARKS_DB = [6, 0, -12, -24, -36, -48];
-
-const dbToHeight = (db: number) =>
-  ((db - FADER_MIN_DB) / (TRACK_VOLUME_MAX_DB - FADER_MIN_DB)) * 100;
 
 type Output = { volume: number; setVolume: (volume: number) => StoreAction };
 
@@ -70,7 +65,7 @@ function OutputMeter({ channelId }: { channelId: string }) {
       meterId={`output:${channelId}`}
       readFrame={readFrame}
       title="Level after the fader"
-      className="editor-output-meter"
+      orientation="vertical"
     />
   );
 }
@@ -102,41 +97,24 @@ export function OutputCard({
           {text}
         </span>
       </header>
-      <div className="editor-output">
-        <Slider
-          editor="output"
-          orientation="vertical"
-          min={FADER_MIN_DB}
-          max={TRACK_VOLUME_MAX_DB}
-          step={TRACK_VOLUME_DB_STEP}
-          value={[Math.max(FADER_MIN_DB, db)]}
-          onValueChange={([next]) => setDraft(next)}
-          onValueCommit={([next]) => {
-            clearDraft();
-            const volumeDb = next === FADER_MIN_DB ? TRACK_VOLUME_MIN_DB : next;
-            dispatch(output.setVolume(trackVolumeDbToLinear(volumeDb)));
-          }}
-          onDoubleClick={() => dispatch(output.setVolume(1))}
-          onKeyDown={(event) => {
-            event.stopPropagation();
-            if (event.key !== "Escape") return;
-            event.preventDefault();
-            clearDraft();
-          }}
-          onBlur={clearDraft}
-          aria-label={`${channelName} output volume`}
-          aria-valuetext={text}
-          title="Drag to set the volume · double-click for 0 dB"
-        />
-        <OutputMeter channelId={channelId} />
-        <div className="editor-output-scale" aria-hidden>
-          {MARKS_DB.map((mark) => (
-            <span key={mark} style={{ "--mark-y": `${dbToHeight(mark)}%` }}>
-              {Math.abs(mark)}
-            </span>
-          ))}
-        </div>
-      </div>
+      <Fader
+        label={`${channelName} output volume`}
+        value={db}
+        text={text}
+        min={FADER_MIN_DB}
+        max={TRACK_VOLUME_MAX_DB}
+        step={TRACK_VOLUME_DB_STEP}
+        marks={MARKS_DB}
+        meter={<OutputMeter channelId={channelId} />}
+        onPreview={setDraft}
+        onCommit={(next) => {
+          clearDraft();
+          const volumeDb = next === FADER_MIN_DB ? TRACK_VOLUME_MIN_DB : next;
+          dispatch(output.setVolume(trackVolumeDbToLinear(volumeDb)));
+        }}
+        onReset={() => dispatch(output.setVolume(1))}
+        onCancel={clearDraft}
+      />
     </section>
   );
 }

@@ -47,7 +47,7 @@ function contrast(first: Oklch, second: Oklch): number {
   return (light! + 0.05) / (dark! + 0.05);
 }
 
-const css = readFileSync(new URL("../../globals.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("../../../../../../packages/ui/src/theme.css", import.meta.url), "utf8");
 const colors = Array.from(
   css.matchAll(/(--[\w-]+): oklch\(([\d.]+) ([\d.]+) ([\d.]+)\);/g),
   ([, name, lightness, chroma, hue]) => ({
@@ -60,7 +60,7 @@ const colors = Array.from(
 const trackColors = colors.filter(({ name }) => /^--track-\d$/.test(name));
 
 describe("PALETTE", () => {
-  it("offers the track colors that globals.css defines, then gray", () => {
+  it("offers the track colors that theme.css defines, then gray", () => {
     expect(trackColors).toHaveLength(TRACK_ACCENT_SLOT_COUNT);
     expect(Object.values(PALETTE)).toEqual([
       ...trackColors.map(oklchToHex),
@@ -83,7 +83,7 @@ describe("PALETTE", () => {
   });
 });
 
-describe("globals.css colors", () => {
+describe("theme.css colors", () => {
   it("only uses colors that every screen can show", () => {
     expect(colors.length).toBeGreaterThan(50);
     expect(colors.filter((color) => !fitsSrgb(color)).map(({ name }) => name)).toEqual([]);
