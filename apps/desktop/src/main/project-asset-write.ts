@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { constants, type Stats } from "node:fs";
 import {
+  copyFile,
   lstat,
   mkdir,
   open,
@@ -297,56 +298,23 @@ export async function copyProjectAsset(
   await assertNoSymlinkedPath(targetAssetsRoot, parentDirectory);
 
   const temporaryPath = `${targetPath}.copy-${randomUUID()}.tmp`;
-  let sourceHandle: FileHandle | null = null;
-  let targetHandle: FileHandle | null = null;
-  let temporaryCreated = false;
+  const source = await openReadableProjectAsset(sourceRoot, normalized);
   try {
-    const readable = await openReadableProjectAsset(sourceRoot, normalized);
-    sourceHandle = readable.handle;
-    targetHandle = await open(
+    // On a Mac's disk this shares the audio's storage, so it is instant and takes no space.
+    await copyFile(
+      source.filePath,
       temporaryPath,
-      constants.O_WRONLY |
-        constants.O_CREAT |
-        constants.O_EXCL |
-        constants.O_NOFOLLOW,
-      0o600,
+      constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE,
     );
-    temporaryCreated = true;
-
-    const buffer = Buffer.allocUnsafe(64 * 1024);
-    while (true) {
-      const { bytesRead } = await sourceHandle.read(
-        buffer,
-        0,
-        buffer.byteLength,
-        null,
-      );
-      if (bytesRead === 0) break;
-
-      let written = 0;
-      while (written < bytesRead) {
-        const result = await targetHandle.write(
-          buffer,
-          written,
-          bytesRead - written,
-          null,
-        );
-        written += result.bytesWritten;
-      }
+    // Copying goes by path, so make sure that it still leads to the file checked above.
+    const copied = await lstat(source.filePath);
+    if (copied.ino !== source.fileStat.ino || copied.dev !== source.fileStat.dev) {
+      throw new AssetPathError("Audio asset changed while it was being copied.");
     }
-
-    await targetHandle.close();
-    targetHandle = null;
-    await sourceHandle.close();
-    sourceHandle = null;
     await rename(temporaryPath, targetPath);
-    temporaryCreated = false;
     await assertNoSymlinkedPath(targetAssetsRoot, targetPath);
   } finally {
-    await targetHandle?.close().catch(() => undefined);
-    await sourceHandle?.close().catch(() => undefined);
-    if (temporaryCreated) {
-      await rm(temporaryPath, { force: true }).catch(() => undefined);
-    }
+    await source.handle.close();
+    await rm(temporaryPath, { force: true });
   }
 }

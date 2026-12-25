@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { constants } from "node:fs";
 import {
   cp,
   mkdir,
@@ -841,7 +842,12 @@ export class ProjectService {
     if (path.resolve(source) === path.resolve(target)) return;
     await mkdir(target, { recursive: true });
     if (await pathExists(source)) {
-      await cp(source, target, { recursive: true, force: true });
+      await cp(source, target, {
+        recursive: true,
+        force: true,
+        // Shares the audio's storage where the disk can.
+        mode: constants.COPYFILE_FICLONE,
+      });
     }
   }
 
