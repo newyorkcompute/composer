@@ -25,7 +25,14 @@ import { renderMetronomeClick } from "./metronome-click";
 import { NativeAudioLibrary } from "./native-audio-library";
 import { NativeInstrumentRack } from "./native-instrument-rack";
 import { NativeRecordings } from "./native-recordings";
-import { nativeAudioEvents, nativeClicks, nativeRegion, nativeSongSettings } from "./native-score";
+import {
+  deviceNumbers,
+  nativeAudioEvents,
+  nativeClicks,
+  nativeRegion,
+  nativeSongSettings,
+  type NativeContext,
+} from "./native-score";
 import type { CycleBeatRange } from "./playback-cycle";
 import { plugins } from "./plugins";
 import { clipResource, type ClipAudioFields } from "./playback-resources";
@@ -75,8 +82,7 @@ interface Session {
   recordings: NativeRecordings;
   rack: NativeInstrumentRack;
   clicks: { pulse: number; accent: number } | null;
-  /** What the engine calls each device, by channel and insert. */
-  deviceIds: Map<string, number>;
+  deviceIdOf: NativeContext["deviceIdOf"];
   scores: Map<number, SentScore>;
   /** What each clip last played, to carry on with while its new audio loads. */
   regions: Map<string, { secondsPerBeat: number; regions: Regions }>;
@@ -354,7 +360,7 @@ export class NativeEngine {
         sampleRate,
       ),
       clicks: null,
-      deviceIds: new Map(),
+      deviceIdOf: deviceNumbers(),
       scores: new Map(),
       regions: new Map(),
     };
@@ -473,12 +479,7 @@ export class NativeEngine {
       sampleRate: session.sampleRate,
       instrumentIdOf: (trackId) => session.rack.idOf(trackId),
       instrumentLatencyOf: (channelId) => session.rack.latencyOf(channelId),
-      deviceIdOf: (channelId, insertId) => {
-        const key = `${channelId}/${insertId}`;
-        const id = session.deviceIds.get(key) ?? session.deviceIds.size + 1;
-        session.deviceIds.set(key, id);
-        return id;
-      },
+      deviceIdOf: session.deviceIdOf,
     });
     const { secondsPerBeat } = settings;
 

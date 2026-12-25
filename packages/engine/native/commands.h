@@ -45,7 +45,10 @@ class Commands {
     REMOVE_INSTRUMENT,
     NOTE_ON,
     NOTE_OFF,
+    START_OFFLINE,
   };
+
+  explicit Commands(bool isOffline) : isOffline_(isOffline) {}
 
   /// Throws std::runtime_error if a message makes no sense.
   void run(Type type, const std::vector<char>& payload);
@@ -77,6 +80,7 @@ class Commands {
   LoadedInstrument& findInstrument(uint32_t id);
   void setScore(Reader& reader);
 
+  const bool isOffline_;
   std::unique_ptr<Engine> engine_;
   std::unordered_map<uint32_t, std::shared_ptr<Audio>> audio_;
   std::unordered_map<uint32_t, LoadedInstrument> instruments_;

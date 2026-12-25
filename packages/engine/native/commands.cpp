@@ -272,6 +272,10 @@ void Commands::run(Type type, const std::vector<char>& payload) {
       if (instrument) instrument->playByHand(isOn, pitch, velocity);
       return;
     }
+    case Type::START_OFFLINE:
+      require(isOffline_, "only for an engine that runs offline");
+      ready().startOffline();
+      return;
     case Type::RENDER:
       break;
   }
@@ -285,7 +289,7 @@ void Commands::addPlugin(Reader& reader) {
   const auto path = reader.text();
   auto& loaded = instruments_[id] = {};
   try {
-    auto plugin = loadPlugin(path, sampleRate, reader.rest());
+    auto plugin = loadPlugin(path, sampleRate, isOffline_, reader.rest());
     loaded.plugin = plugin.get();
     loaded.instrument = std::make_shared<Instrument>(std::move(plugin));
   } catch (const std::exception& error) {

@@ -1,5 +1,6 @@
 import type { AudioEngine } from "./audio-engine-types";
 import type { TrackPlugin } from "@composer/song";
+import { nativeExports } from "./native-bounce";
 import { NativeEngine } from "./native-engine";
 import { playbackEngine } from "./playback-engine";
 import { plugins } from "./plugins";
@@ -15,6 +16,7 @@ const switching =
   new SwitchingEngine(
     playbackEngine,
     (listeners) => new NativeEngine(nativeHost, listeners),
+    nativeExports(nativeHost),
   );
 void nativeHost?.getSetting().then(({ isEnabled }) => setNativeEngineEnabled(isEnabled));
 

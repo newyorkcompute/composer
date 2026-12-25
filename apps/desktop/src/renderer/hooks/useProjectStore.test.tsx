@@ -24,6 +24,9 @@ function setupWindowComposerMock() {
       onStatus: vi.fn(() => () => undefined),
       onPlugin: vi.fn(),
       listPlugins: vi.fn(async () => []),
+      startOffline: vi.fn(),
+      sendOffline: vi.fn(),
+      stopOffline: vi.fn(),
       onExit: vi.fn(() => () => undefined),
     },
     projects: {

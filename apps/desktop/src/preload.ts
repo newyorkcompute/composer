@@ -117,6 +117,10 @@ const api: ComposerDesktopApi = {
     onStatus: subscribe(IPC_CHANNELS.nativeEngineStatus),
     onPlugin: subscribe(IPC_CHANNELS.nativeEnginePlugin),
     listPlugins: () => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineListPlugins),
+    startOffline: () => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineStartOffline),
+    sendOffline: (id, message) =>
+      ipcRenderer.invoke(IPC_CHANNELS.nativeEngineSendOffline, id, message),
+    stopOffline: (id) => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineStopOffline, id),
     onExit: subscribe(IPC_CHANNELS.nativeEngineExit),
   },
   projects: {

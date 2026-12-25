@@ -20,6 +20,7 @@ using namespace vst3;
 using SteadyClock = std::chrono::steady_clock;
 
 constexpr int32_t REALTIME = 0;
+constexpr int32_t OFFLINE = 2;
 constexpr int32_t FLOAT_SAMPLES = 0;
 constexpr int MAX_BUSES = 32;
 constexpr int MAX_EVENTS = 1024;
@@ -319,8 +320,9 @@ int32_t findSoundClass(Factory& factory, ClassInfo& info) {
 
 class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
  public:
-  Vst3Plugin(const std::string& path, double sampleRate, const std::vector<char>& state)
-      : sampleRate_(sampleRate) {
+  Vst3Plugin(
+      const std::string& path, double sampleRate, bool isOffline, const std::vector<char>& state)
+      : sampleRate_(sampleRate), mode_(isOffline ? OFFLINE : REALTIME) {
     create(*openPluginModule(path));
     if (!state.empty()) restore(state);
     else copyStateToController();
@@ -359,7 +361,7 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     changes_.take(moves_);
     outputNotes_.clear();
     outputChanges_.clear();
-    ProcessData data{REALTIME, FLOAT_SAMPLES, block.frames, inputCount_, outputCount_,
+    ProcessData data{mode_, FLOAT_SAMPLES, block.frames, inputCount_, outputCount_,
                      inputs_,  outputs_,      &changes_,    &outputChanges_,
                      &notes_,  &outputNotes_, &context};
     const bool isDone = processor_->process(data) == OK;
@@ -444,7 +446,7 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     if (processor_->getBusArrangement(OUTPUT, 0, first) == OK && first != STEREO) {
       throw std::runtime_error("the plugin has no stereo output");
     }
-    Setup setup{REALTIME, FLOAT_SAMPLES, MAX_BLOCK_FRAMES, sampleRate_};
+    Setup setup{mode_, FLOAT_SAMPLES, MAX_BLOCK_FRAMES, sampleRate_};
     check(processor_->setupProcessing(setup), "setting up its sound");
     component_->activateBus(AUDIO, OUTPUT, 0, 1);
     component_->activateBus(EVENTS, INPUT, 0, 1);
@@ -501,6 +503,7 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   }
 
   const double sampleRate_;
+  const int32_t mode_;
   Ref<Component> component_;
   Ref<AudioProcessor> processor_;
   Ref<Controller> controller_;
@@ -530,8 +533,8 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
 }  // namespace
 
 std::unique_ptr<Plugin> loadPlugin(
-    const std::string& path, double sampleRate, const std::vector<char>& state) {
-  return std::make_unique<Vst3Plugin>(path, sampleRate, state);
+    const std::string& path, double sampleRate, bool isOffline, const std::vector<char>& state) {
+  return std::make_unique<Vst3Plugin>(path, sampleRate, isOffline, state);
 }
 
 bool isInstrumentPlugin(const std::string& path) {

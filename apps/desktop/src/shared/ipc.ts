@@ -33,7 +33,7 @@ import type {
 } from "./mcp";
 import type { Project } from "@composer/song";
 import type { SyncPreviewManifestInput } from "./preview-manifest";
-import type { EngineStatus, PluginReport } from "@composer/engine";
+import type { EngineStatus, OfflineReply, PluginReport } from "@composer/engine";
 import type { Appearance } from "./appearance";
 import type { InstalledPlugin, NativeEngineSetting } from "./native-engine";
 import type { InterfaceSize } from "./interface-size";
@@ -126,6 +126,9 @@ export const IPC_CHANNELS = {
   nativeEngineExit: "native-engine:exit",
   nativeEnginePlugin: "native-engine:plugin",
   nativeEngineListPlugins: "native-engine:list-plugins",
+  nativeEngineStartOffline: "native-engine:start-offline",
+  nativeEngineSendOffline: "native-engine:send-offline",
+  nativeEngineStopOffline: "native-engine:stop-offline",
   projectOpen: "project:open",
   projectSave: "project:save",
   projectSaveAs: "project:save-as",
@@ -394,6 +397,11 @@ export interface ComposerDesktopApi {
     listPlugins(): Promise<InstalledPlugin[]>;
     /** The engine crashed or could not start. */
     onExit(listener: () => void): () => void;
+    /** Starts another engine, without a device, and returns what to call it. Stop it when done. */
+    startOffline(): Promise<number>;
+    /** Passes on a message from `EngineCommands`. Fails once that engine has ended. */
+    sendOffline(id: number, message: Uint8Array): Promise<OfflineReply>;
+    stopOffline(id: number): Promise<void>;
   };
   projects: {
     open(): Promise<OpenProjectResult | null>;

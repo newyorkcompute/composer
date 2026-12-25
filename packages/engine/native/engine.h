@@ -55,6 +55,11 @@ class Engine {
   /// Fills both sides. `heardAtMs` is when the first frame reaches the speakers.
   void render(float* left, float* right, int frames, double heardAtMs);
 
+  /// For an engine without a device: play from the start, so that the next frame rendered is the
+  /// song's first. Before that, a second of silence lets plugins and devices settle. The limiter is
+  /// left out from here on, since a track on its own goes without, and a file can be limited later.
+  void startOffline();
+
   Position position() const;
   /// Free what the audio thread is done with.
   void collect();
@@ -74,6 +79,9 @@ class Engine {
   void takeNextPlan();
   void renderBlock(float* left, float* right, int frames);
   void publish(double heardAtMs);
+  /// Until the frame that playback starts from comes out.
+  double framesUntilStart() const;
+  void skip(long long frames);
 
   double sampleRate_;
   Limiter limiter_;
@@ -93,6 +101,7 @@ class Engine {
   /// Fades out while `current_` fades in.
   Plan* previous_ = nullptr;
   int fadedFrames_ = 0;
+  bool isLimited_ = true;
   std::vector<float> scratch_[2];
 
   // A sequence lock: odd while the position is being written.

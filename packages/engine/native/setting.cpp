@@ -34,6 +34,7 @@ bool Setting::movesIn(const Place& place, int frames) const {
 }
 
 double Setting::sumUntil(double frame) const {
+  if (frame < 0) return base * frame;
   double sum = 0;
   double from = 0;
   float value = base;
