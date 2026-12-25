@@ -1,25 +1,20 @@
 import { MusicNotConfiguredError } from "@composer/ai-music/errors";
-import { mkdtemp, rm } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   ApiKeyCredentialStore,
   type SafeStorageAdapter,
 } from "./api-key-credential-store";
 import { GeminiSettingsService } from "./gemini-settings-service";
+import { tempDirMaker } from "../test/temp-dirs";
 
-const tempDirectories: string[] = [];
+const makeTempDir = tempDirMaker();
 
 async function createService(
   environmentKey = "",
   fetchImpl = vi.fn(),
 ) {
-  const directory = await mkdtemp(
-    path.join(os.tmpdir(), "composer-gemini-settings-"),
-  );
-  tempDirectories.push(directory);
+  const directory = await makeTempDir();
   const safeStorage: SafeStorageAdapter = {
     isAsyncEncryptionAvailable: async () => true,
     encryptStringAsync: async (value) => Buffer.from(`encrypted:${value}`),
@@ -42,14 +37,6 @@ async function createService(
     }),
   };
 }
-
-afterEach(async () => {
-  await Promise.all(
-    tempDirectories.splice(0).map((directory) =>
-      rm(directory, { recursive: true, force: true }),
-    ),
-  );
-});
 
 describe("GeminiSettingsService", () => {
   it("prefers a stored key over the environment", async () => {

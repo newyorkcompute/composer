@@ -1,15 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
+import { handlers, rejectUntrusted } from "../../test/ipc-handlers";
 
-const handlers = new Map<string, (...args: unknown[]) => unknown>();
-
-vi.mock("electron", () => ({
-  ipcMain: {
-    handle: (channel: string, handler: (...args: unknown[]) => unknown) => {
-      handlers.set(channel, handler);
-    },
-  },
+vi.mock("electron", async () => ({
+  ipcMain: (await import("../../test/ipc-handlers")).ipcMain,
 }));
 
 const trustedWindow = vi.fn();
@@ -49,9 +44,7 @@ describe("registerAgentIpcHandlers", () => {
   });
 
   it("rejects untrusted agent status checks", async () => {
-    trustedWindow.mockImplementation(() => {
-      throw new Error("Rejected IPC from an untrusted renderer.");
-    });
+    rejectUntrusted(trustedWindow);
     const handler = handlers.get(IPC_CHANNELS.agentStatus);
 
     await expect(async () => handler?.({}, {})).rejects.toThrow(

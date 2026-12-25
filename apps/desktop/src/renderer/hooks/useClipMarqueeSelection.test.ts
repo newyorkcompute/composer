@@ -7,6 +7,7 @@ import { NOTE_DRAG_THRESHOLD_PX } from "@/lib/editor/piano-roll-note-edit";
 import type { MidiClip, Project } from "@composer/song";
 import { DEMO_PROJECT, createInitialStore } from "@composer/song";
 import { useClipMarqueeSelection } from "./useClipMarqueeSelection";
+import { flushRaf } from "../../test/flush-raf";
 
 const MARQUEE_CLIP_A: MidiClip = {
   id: "clip-marquee-a",
@@ -93,14 +94,6 @@ function rowPointerDownEvent(
     preventDefault: vi.fn(),
     stopPropagation: vi.fn(),
   } as unknown as React.PointerEvent<HTMLDivElement>;
-}
-
-function flushRaf(): Promise<void> {
-  return act(async () => {
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => resolve());
-    });
-  });
 }
 
 describe("useClipMarqueeSelection", () => {

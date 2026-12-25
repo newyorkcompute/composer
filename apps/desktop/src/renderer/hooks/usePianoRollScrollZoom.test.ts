@@ -8,6 +8,7 @@ import {
 } from "@/lib/editor/piano-roll-zoom";
 import { HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
 import { usePianoRollScrollZoom } from "./usePianoRollScrollZoom";
+import { flushRaf } from "../../test/flush-raf";
 
 function createGridElements() {
   const gridScroll = document.createElement("div");
@@ -45,14 +46,6 @@ function createGridElements() {
     gridScroll,
     keyboardScroll,
   };
-}
-
-function flushRaf(): Promise<void> {
-  return act(async () => {
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => resolve());
-    });
-  });
 }
 
 describe("usePianoRollScrollZoom", () => {

@@ -1,7 +1,6 @@
-import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   MAX_PREVIEW_MANIFEST_BYTES,
@@ -15,22 +14,9 @@ import {
   writePreviewManifest,
 } from "./preview-manifest";
 import { writeProjectAsset } from "./project-asset-write";
+import { tempDirMaker } from "../test/temp-dirs";
 
-const tempDirs: string[] = [];
-
-async function makeTempDir(): Promise<string> {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "composer-preview-manifest-"));
-  tempDirs.push(directory);
-  return directory;
-}
-
-afterEach(async () => {
-  await Promise.all(
-    tempDirs.splice(0).map((directory) =>
-      rm(directory, { recursive: true, force: true }),
-    ),
-  );
-});
+const makeTempDir = tempDirMaker();
 
 describe("parsePreviewManifest", () => {
   it("rejects malicious and absolute asset paths", () => {

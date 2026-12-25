@@ -1,16 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_OPENAI_BASE_URL, DEFAULT_OPENAI_MODEL } from "../../shared/openai-settings";
+import {
+  DEFAULT_OPENAI_BASE_URL,
+  DEFAULT_OPENAI_MODEL,
+} from "../../shared/openai-settings";
 import { IPC_CHANNELS } from "../../shared/ipc";
+import { handlers, rejectUntrusted } from "../../test/ipc-handlers";
 
-const handlers = new Map<string, (...args: unknown[]) => unknown>();
-
-vi.mock("electron", () => ({
-  ipcMain: {
-    handle: (channel: string, handler: (...args: unknown[]) => unknown) => {
-      handlers.set(channel, handler);
-    },
-  },
+vi.mock("electron", async () => ({
+  ipcMain: (await import("../../test/ipc-handlers")).ipcMain,
 }));
 
 const trustedWindow = vi.fn();
@@ -154,9 +152,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
   });
 
   it("rejects untrusted renderer invocations", async () => {
-    trustedWindow.mockImplementation(() => {
-      throw new Error("Rejected IPC from an untrusted renderer.");
-    });
+    rejectUntrusted(trustedWindow);
     const handler = handlers.get(IPC_CHANNELS.settingsGetOpenAi);
     expect(handler).toBeTypeOf("function");
 
@@ -192,9 +188,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
   });
 
   it("rejects untrusted ElevenLabs status reads", async () => {
-    trustedWindow.mockImplementation(() => {
-      throw new Error("Rejected IPC from an untrusted renderer.");
-    });
+    rejectUntrusted(trustedWindow);
     const handler = handlers.get(IPC_CHANNELS.settingsGetElevenLabs);
 
     await expect(async () => handler?.({}, {})).rejects.toThrow(
@@ -325,9 +319,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
     }
     expect(chooseProjectsFolder).toHaveBeenCalledExactlyOnceWith(window);
 
-    trustedWindow.mockImplementation(() => {
-      throw new Error("Rejected IPC from an untrusted renderer.");
-    });
+    rejectUntrusted(trustedWindow);
     for (const [channel] of channels) {
       expect(() => handlers.get(channel)?.({})).toThrow(/untrusted renderer/i);
     }

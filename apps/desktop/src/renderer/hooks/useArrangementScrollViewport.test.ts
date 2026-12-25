@@ -3,14 +3,7 @@ import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { useArrangementScrollViewport } from "./useArrangementScrollViewport";
-
-function flushRaf(): Promise<void> {
-  return act(async () => {
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => resolve());
-    });
-  });
-}
+import { flushRaf } from "../../test/flush-raf";
 
 function mountScrollTree(): {
   contentRef: { current: HTMLDivElement | null };

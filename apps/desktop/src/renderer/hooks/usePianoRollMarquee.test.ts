@@ -7,6 +7,7 @@ import { DEMO_PROJECT } from "@composer/song";
 import { NOTE_DRAG_THRESHOLD_PX } from "@/lib/editor/piano-roll-note-edit";
 import { pitchToY } from "@/lib/editor/piano-roll";
 import { usePianoRollMarquee } from "./usePianoRollMarquee";
+import { flushRaf } from "../../test/flush-raf";
 
 const testClip: MidiClip = {
   id: "clip-1",
@@ -46,14 +47,6 @@ function createPointerDownEvent(
     preventDefault: vi.fn(),
     stopPropagation: vi.fn(),
   } as unknown as React.PointerEvent<HTMLDivElement>;
-}
-
-function flushRaf(): Promise<void> {
-  return act(async () => {
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => resolve());
-    });
-  });
 }
 
 describe("usePianoRollMarquee", () => {

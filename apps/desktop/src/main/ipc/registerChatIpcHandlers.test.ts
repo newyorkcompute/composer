@@ -3,15 +3,10 @@ import { ZodError } from "zod";
 
 import { DEMO_PROJECT } from "@composer/song";
 import { IPC_CHANNELS } from "../../shared/ipc";
+import { handlers, invoke, rejectUntrusted } from "../../test/ipc-handlers";
 
-const handlers = new Map<string, (...args: unknown[]) => unknown>();
-
-vi.mock("electron", () => ({
-  ipcMain: {
-    handle: (channel: string, handler: (...args: unknown[]) => unknown) => {
-      handlers.set(channel, handler);
-    },
-  },
+vi.mock("electron", async () => ({
+  ipcMain: (await import("../../test/ipc-handlers")).ipcMain,
 }));
 
 const trustedWindow = vi.fn();
@@ -26,12 +21,6 @@ const CHAT = {
   updatedAt: "2026-11-26T18:00:00.000Z",
   messages: [{ id: "m1", role: "user" as const, parts: [{ type: "text" }] }],
 };
-
-async function invoke(channel: string, ...args: unknown[]): Promise<unknown> {
-  const handler = handlers.get(channel);
-  expect(handler, channel).toBeTypeOf("function");
-  return handler?.({}, ...args);
-}
 
 describe("registerChatIpcHandlers", () => {
   beforeEach(async () => {
@@ -90,9 +79,7 @@ describe("registerChatIpcHandlers", () => {
   });
 
   it("rejects untrusted chat load and save", async () => {
-    trustedWindow.mockImplementation(() => {
-      throw new Error("Rejected IPC from an untrusted renderer.");
-    });
+    rejectUntrusted(trustedWindow);
 
     await expect(invoke(IPC_CHANNELS.chatLoad)).rejects.toThrow(
       /untrusted renderer/i,

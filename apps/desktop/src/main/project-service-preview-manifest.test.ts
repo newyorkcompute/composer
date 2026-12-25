@@ -1,16 +1,6 @@
-import {
-  access,
-  mkdir,
-  mkdtemp,
-  readFile,
-  readdir,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
+import { access, mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { createDefaultTrackInserts } from "@composer/song/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/song/track-automation";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -37,21 +27,10 @@ import {
   writePreviewManifest,
 } from "./preview-manifest";
 import { writeProjectAsset } from "./project-asset-write";
+import { wavBytes } from "../test/audio-project";
+import { tempDirMaker } from "../test/temp-dirs";
 
-const tempDirs: string[] = [];
-
-async function makeTempDir(prefix: string): Promise<string> {
-  const directory = await mkdtemp(path.join(os.tmpdir(), prefix));
-  tempDirs.push(directory);
-  return directory;
-}
-
-function wavBytes(size = 12): Uint8Array {
-  const bytes = new Uint8Array(size);
-  bytes.set(Buffer.from("RIFF"), 0);
-  bytes.set(Buffer.from("WAVE"), 8);
-  return bytes;
-}
+const makeTempDir = tempDirMaker();
 
 async function currentAssetRoot(userData: string): Promise<string> {
   const workingRoot = path.join(userData, "working-projects");
@@ -59,14 +38,9 @@ async function currentAssetRoot(userData: string): Promise<string> {
   return path.join(workingRoot, dirs[0]!);
 }
 
-afterEach(async () => {
+afterEach(() => {
   showMessageBox.mockReset();
   showSaveDialog.mockReset();
-  await Promise.all(
-    tempDirs.splice(0).map((directory) =>
-      rm(directory, { recursive: true, force: true }),
-    ),
-  );
 });
 
 describe("ProjectService preview manifest IPC", () => {

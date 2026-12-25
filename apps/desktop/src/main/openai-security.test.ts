@@ -1,7 +1,6 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import os from "node:os";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { openAiSetInputSchema } from "../shared/openai-settings";
 import {
@@ -13,8 +12,9 @@ import {
   OpenAiSettingsService,
   redactSensitiveText,
 } from "./openai-settings-service";
+import { tempDirMaker } from "../test/temp-dirs";
 
-const tempDirectories: string[] = [];
+const makeTempDir = tempDirMaker();
 
 function createSafeStorage(): SafeStorageAdapter {
   return {
@@ -28,20 +28,9 @@ function createSafeStorage(): SafeStorageAdapter {
   };
 }
 
-afterEach(async () => {
-  await Promise.all(
-    tempDirectories.splice(0).map((directory) =>
-      rm(directory, { recursive: true, force: true }),
-    ),
-  );
-});
-
 describe("OpenAI security boundaries", () => {
   it("never exposes API keys in status, credential files, or redacted errors", async () => {
-    const directory = await mkdtemp(
-      path.join(os.tmpdir(), "composer-openai-security-"),
-    );
-    tempDirectories.push(directory);
+    const directory = await makeTempDir();
     const secret = "sk-packaged-secret-key";
     const store = new OpenAiCredentialStore(directory, createSafeStorage());
     const service = new OpenAiSettingsService(store);
