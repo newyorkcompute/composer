@@ -1,15 +1,8 @@
 import type { EngineCommands, PluginReport } from "@composer/engine";
 import type { MidiTrack, Project } from "@composer/song";
-import {
-  resolveTrackInstrumentId,
-  type InstrumentId,
-} from "@composer/song/instruments";
+import { resolveTrackInstrumentId, type InstrumentId } from "@composer/song/instruments";
 import type { InstalledPlugin } from "../../../shared/native-engine";
-import {
-  instrumentSamples,
-  isSampled,
-  type SampledNote,
-} from "./instrument-samples";
+import { instrumentSamples, isSampled, type SampledNote } from "./instrument-samples";
 import type { NativeRecordings } from "./native-recordings";
 import { SYNTH_PATCHES } from "./synth-patches";
 
@@ -95,8 +88,7 @@ export class NativeInstrumentRack {
   }
 
   prune(): void {
-    for (const id of this.retired.splice(0))
-      this.send(this.commands.removeInstrument(id));
+    for (const id of this.retired.splice(0)) this.send(this.commands.removeInstrument(id));
   }
 
   /** Takes note of a report, and says which track it is about, if that still uses the plugin. */
@@ -109,23 +101,12 @@ export class NativeInstrumentRack {
     return null;
   }
 
-  private loadPlugin(
-    trackId: string,
-    { name, path }: InstalledPlugin,
-    state?: string,
-  ): void {
+  private loadPlugin(trackId: string, { name, path }: InstalledPlugin, state?: string): void {
     const known = this.loaded.get(trackId);
-    if (
-      known?.kind === "plugin" &&
-      known.name === name &&
-      this.matches(known, state)
-    )
-      return;
+    if (known?.kind === "plugin" && known.name === name && this.matches(known, state)) return;
     this.retire(trackId);
     const id = this.nextId++;
-    this.send(
-      this.commands.addPlugin(id, path, state ? fromBase64(state) : undefined),
-    );
+    this.send(this.commands.addPlugin(id, path, state ? fromBase64(state) : undefined));
     this.loaded.set(trackId, { kind: "plugin", id, name, state, reported: [] });
   }
 
@@ -150,21 +131,15 @@ export class NativeInstrumentRack {
   }
 
   /** Hands over what the notes need, or else asks for it. */
-  private loadSamples(
-    { id, instrumentId, samples }: LoadedBuiltIn,
-    notes: readonly SampledNote[],
-  ) {
+  private loadSamples({ id, instrumentId, samples }: LoadedBuiltIn, notes: readonly SampledNote[]) {
     if (!isSampled(instrumentId)) return;
     for (const [name, sample] of instrumentSamples(instrumentId, notes)) {
       if (samples.has(name)) continue;
       const audioId = this.recordings.idOf(sample);
       if (audioId === null) continue;
       samples.add(name);
-      const playbackRate =
-        (sample.playbackRate * sample.sampleRate) / this.sampleRate;
-      this.send(
-        this.commands.addSample(id, { ...sample, audioId, playbackRate }),
-      );
+      const playbackRate = (sample.playbackRate * sample.sampleRate) / this.sampleRate;
+      this.send(this.commands.addSample(id, { ...sample, audioId, playbackRate }));
     }
   }
 

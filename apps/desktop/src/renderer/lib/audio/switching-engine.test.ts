@@ -30,10 +30,7 @@ function fakeEngine(beat: number) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    emit: () =>
-      listeners.forEach((listener) =>
-        listener({ state: "playing", currentBeat: beat }),
-      ),
+    emit: () => listeners.forEach((listener) => listener({ state: "playing", currentBeat: beat })),
   };
 }
 
@@ -74,10 +71,7 @@ describe("SwitchingEngine", () => {
     browser.emit();
     expect(listener).not.toHaveBeenCalled();
     native.emit();
-    expect(listener).toHaveBeenCalledExactlyOnceWith({
-      state: "playing",
-      currentBeat: 2,
-    });
+    expect(listener).toHaveBeenCalledExactlyOnceWith({ state: "playing", currentBeat: 2 });
     expect(engine.getCurrentBeat()).toBe(2);
   });
 
@@ -127,20 +121,13 @@ describe("SwitchingEngine", () => {
     const listener = vi.fn();
     engine.onPluginChange(listener);
     listeners.onPluginReport("lead", "Serum", { id: 1, state: "bmV3" });
-    expect(listener).toHaveBeenCalledExactlyOnceWith("lead", {
-      name: "Serum",
-      state: "bmV3",
-    });
+    expect(listener).toHaveBeenCalledExactlyOnceWith("lead", { name: "Serum", state: "bmV3" });
   });
 
   it("plays on without a plugin that can't be loaded, and says why", async () => {
     const withPlugin = pluginSong();
     await engine.play(withPlugin);
-    listeners.onPluginReport("lead", "Serum", {
-      id: 1,
-      problem: "it is broken",
-      isLoaded: false,
-    });
+    listeners.onPluginReport("lead", "Serum", { id: 1, problem: "it is broken", isLoaded: false });
     expect(native.loadProject).toHaveBeenCalledExactlyOnceWith(withPlugin);
     expect(browser.play).not.toHaveBeenCalled();
     expect(plugins.getSnapshot()).toEqual({
@@ -169,16 +156,9 @@ describe("SwitchingEngine", () => {
     engine.setNativeEnabled(false);
     engine.auditionMidiNoteOff("lead", 60);
     expect(native.noteOff).toHaveBeenCalledExactlyOnceWith("lead", 60);
-    expect(browser.auditionMidiNoteOff).toHaveBeenCalledExactlyOnceWith(
-      "lead",
-      60,
-    );
+    expect(browser.auditionMidiNoteOff).toHaveBeenCalledExactlyOnceWith("lead", 60);
     engine.auditionMidiNoteOn("lead", 60, 80);
-    expect(browser.auditionMidiNoteOn).toHaveBeenCalledExactlyOnceWith(
-      "lead",
-      60,
-      80,
-    );
+    expect(browser.auditionMidiNoteOn).toHaveBeenCalledExactlyOnceWith("lead", 60, 80);
     engine.stop();
     expect(native.stop).toHaveBeenCalledOnce();
     expect(browser.stop).toHaveBeenCalledOnce();
@@ -203,21 +183,13 @@ describe("SwitchingEngine", () => {
     await engine.play(withChorus);
     engine.previewInserts("track", turned);
     expect(browser.previewInserts).toHaveBeenCalledTimes(2);
-    expect(native.loadProject).toHaveBeenCalledExactlyOnceWith(
-      audioSong({ inserts: turned }),
-    );
+    expect(native.loadProject).toHaveBeenCalledExactlyOnceWith(audioSong({ inserts: turned }));
   });
 
   it("lets a send be heard while it is dragged", async () => {
     await engine.play(song);
     engine.previewSend("track", "reverb", 0.5);
-    expect(browser.previewSend).toHaveBeenCalledExactlyOnceWith(
-      "track",
-      "reverb",
-      0.5,
-    );
-    expect(native.loadProject).toHaveBeenLastCalledWith(
-      audioSong({ sends: { reverb: 0.5 } }),
-    );
+    expect(browser.previewSend).toHaveBeenCalledExactlyOnceWith("track", "reverb", 0.5);
+    expect(native.loadProject).toHaveBeenLastCalledWith(audioSong({ sends: { reverb: 0.5 } }));
   });
 });
