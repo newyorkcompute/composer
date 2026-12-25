@@ -23,7 +23,7 @@ export const audioEngine: AudioEngine = switching ?? playbackEngine;
 
 let isNativeEnabled = false;
 
-/** Applies from the next time playback starts. */
+/** Applies to notes played by hand, and from the next time playback starts. */
 export function setNativeEngineEnabled(enabled: boolean): void {
   switching?.setNativeEnabled(enabled);
   isNativeEnabled = enabled;
@@ -31,7 +31,9 @@ export function setNativeEngineEnabled(enabled: boolean): void {
   else {
     void nativeHost?.listPlugins().then((found) => {
       // It may have been turned off while they were looked for.
-      if (isNativeEnabled) plugins.setAvailable(found);
+      if (!isNativeEnabled) return;
+      plugins.setAvailable(found);
+      switching?.loadInstruments();
     });
   }
 }

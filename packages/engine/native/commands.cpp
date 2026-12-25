@@ -88,6 +88,8 @@ class Commands::Reader {
     return pitch;
   }
 
+  float velocity() { return std::clamp(next<float>(), 0.f, 1.f); }
+
   /// A time in seconds that something can take.
   float duration() {
     const auto seconds = next<float>();
@@ -261,6 +263,15 @@ void Commands::run(Type type, const std::vector<char>& payload) {
     case Type::REMOVE_INSTRUMENT:
       instruments_.erase(reader.next<uint32_t>());
       return;
+    case Type::NOTE_ON:
+    case Type::NOTE_OFF: {
+      const auto& instrument = findInstrument(reader.next<uint32_t>()).instrument;
+      const int pitch = reader.pitch();
+      const bool isOn = type == Type::NOTE_ON;
+      const float velocity = isOn ? reader.velocity() : 0;
+      if (instrument) instrument->playByHand(isOn, pitch, velocity);
+      return;
+    }
     case Type::RENDER:
       break;
   }
@@ -404,7 +415,7 @@ void Commands::setScore(Reader& reader) {
     note.end = reader.next<double>();
     require(note.start >= 0 && note.end >= note.start, "bad note");
     note.pitch = reader.pitch();
-    note.velocity = std::clamp(reader.next<float>(), 0.f, 1.f);
+    note.velocity = reader.velocity();
   }
   engine.setScore(std::move(score));
 }

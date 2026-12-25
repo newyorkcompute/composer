@@ -189,6 +189,24 @@ describe("notes of an instrument", () => {
   });
 });
 
+it("an instrument plays notes by hand next to the song's", () => {
+  const steady = withSamples(new Float32Array(4 * SAMPLE_RATE).fill(0.5), { releaseSeconds: 0.01 });
+  const [left] = renderOffline([
+    ...steady,
+    commands.setScore(song([note(0, SAMPLE_RATE)])),
+    commands.noteOn(INSTRUMENT_ID, 60, 1),
+    play(),
+    commands.render(0.5),
+    commands.noteOff(INSTRUMENT_ID, 60),
+    commands.render(0.25),
+    commands.stop(),
+    commands.render(0.25),
+  ]);
+  expect(left[SAMPLE_RATE / 2]).toBeCloseTo(GAIN);
+  expect(left[0.7 * SAMPLE_RATE]).toBeCloseTo(GAIN / 2);
+  expect(left.at(-1)).toBe(0);
+});
+
 it.each([
   ["an instrument it doesn't have", [commands.setScore(song([]))], "unknown instrument"],
   [

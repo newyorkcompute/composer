@@ -40,6 +40,8 @@ class Commands {
     ADD_SAMPLER,
     ADD_SAMPLE,
     REMOVE_INSTRUMENT,
+    NOTE_ON,
+    NOTE_OFF,
   };
 
   /// Throws std::runtime_error if a message makes no sense.

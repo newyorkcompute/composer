@@ -52,6 +52,8 @@ struct Engine::Plan {
   bool hasStarted = false;
   /// Until its first block.
   bool isNew = true;
+  /// Whether what still sounds from before has to go, because playback stops or jumps.
+  bool cutsNotes = false;
   /// Playback began at this song frame, at this time on the engine's clock.
   double startFrame = 0;
   double startTime = 0;
@@ -243,7 +245,10 @@ void Engine::Plan::playNotes(long long clock, int frames, double sampleRate) {
   for (const auto& track : score->tracks) {
     if (!track.instrument || track.instrument->hasRendered(clock)) continue;
     if (isNew) {
-      if (action != Action::CONTINUE) track.instrument->silence();
+      if (cutsNotes) {
+        track.instrument->endNotesByHand();
+        track.instrument->silence();
+      }
       endOldNotes(track, clock);
     }
     const auto plan = [&](long long offset, bool isOn, const Note& note) {
@@ -283,6 +288,7 @@ void Engine::Plan::endNotes(long long clock, int frames, double sampleRate) {
     for (int pitch = 0; pitch < 128; pitch += 1) {
       for (int left = instrument->held(pitch); left > 0; left -= 1) instrument->plan({0, false, pitch, 0});
     }
+    instrument->endNotesByHand();
     instrument->render(clock, frames, false, 0, 60 * sampleRate / score->framesPerBeat);
   }
 }
@@ -531,6 +537,9 @@ void Engine::takeNextPlan() {
   Plan* next = next_.exchange(nullptr, std::memory_order_acq_rel);
   if (!next) return;
 
+  // Someone may start the song while they hold a key, which then sounds on.
+  next->cutsNotes = next->action == Plan::Action::STOP ||
+                    (next->action == Plan::Action::PLAY && current_->hasStarted);
   // A start waits for the old sound to fade out, so that its first beat is heard in full.
   const double lead = std::ceil((CHANGE_FADE_SECONDS + CUT_FADE_SECONDS) * sampleRate_);
   if (next->action == Plan::Action::PLAY) {

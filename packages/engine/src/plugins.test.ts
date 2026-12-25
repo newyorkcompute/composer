@@ -162,6 +162,79 @@ describe("notes", () => {
   });
 });
 
+describe("notes played by hand", () => {
+  const LIMITER_FRAMES = frames(0.005);
+  const noteOn = (velocity: number, pitch = 60) => commands.noteOn(PLUGIN_ID, pitch, velocity);
+  const noteOff = (pitch = 60) => commands.noteOff(PLUGIN_ID, pitch);
+  /** Renders after each group of messages for this long, and says where the sound changes. */
+  const stepsOf = (seconds: number, ...groups: Uint8Array[][]) =>
+    steps(
+      renderOffline([
+        ...audio,
+        ...groups.flatMap((messages) => [...messages, commands.render(seconds)]),
+      ])[0],
+    );
+  /** Renders in whole blocks, in which those notes begin and end. */
+  const BLOCKS = (10 * 512) / SAMPLE_RATE;
+  const at = (group: number) => group * 10 * 512 + LIMITER_FRAMES;
+
+  it("sound at once while the song is stopped, until they are let go", () => {
+    const found = stepsOf(
+      BLOCKS,
+      [commands.setScore(notesSong([]))],
+      [noteOn(0.5)],
+      [noteOn(0.25, 64)],
+      [noteOff()],
+      [noteOff(64)],
+    );
+    expect(found).toEqual([
+      [at(1), 0.5],
+      [at(2), 0.75],
+      [at(3), 0.25],
+      [at(4), 0],
+    ]);
+  });
+
+  it("are heard even when a key is let go of right away", () => {
+    const found = stepsOf(BLOCKS, [commands.setScore(notesSong([]))], [noteOn(0.5), noteOff()]);
+    expect(found.map(([, value]) => value)).toEqual([0.5, 0]);
+  });
+
+  it("sound on when the song starts, changes, or ends the same note", () => {
+    const short = note({ startSeconds: 0.1, durationSeconds: 0.1, velocity: 0.25 });
+    const found = stepsOf(
+      0.5,
+      [commands.setScore(notesSong([short]))],
+      [noteOn(0.5)],
+      [play()],
+      [commands.setScore(notesSong([short, note({ startSeconds: 3 })]))],
+      [noteOff()],
+    );
+    expect(found.map(([, value]) => value)).toEqual([0.5, 0.25, 0]);
+    expect(found[2]![0]).toBeGreaterThanOrEqual(frames(2));
+  });
+
+  it("reach an engine that runs", async () => {
+    const engine = startLiveEngine();
+    engine.send(...audio, commands.setScore(notesSong([])));
+    await engine.status(({ levels }) => levels !== undefined);
+    for (let pitch = 40; pitch < 50; pitch += 1) engine.send(noteOn(0.05, pitch));
+    const { position } = await engine.status(({ levels }) => (levels?.peaks[0]?.[0] ?? 0) > 0.49);
+    expect(position.isPlaying).toBe(false);
+    for (let pitch = 40; pitch < 50; pitch += 1) engine.send(noteOff(pitch));
+    await engine.status(({ levels }) => levels?.peaks[0]?.[0] === 0);
+    await engine.close();
+  });
+
+  it.each([
+    ["stops", () => commands.stop()],
+    ["loses the track", () => commands.setScore(notesSong([], { tracks: [] }))],
+  ])("end when someone %s", (_, change) => {
+    const found = stepsOf(0.25, [commands.setScore(notesSong([])), noteOn(0.5)], [change()]);
+    expect(found.at(-1)![1]).toBe(0);
+  });
+});
+
 describe("plugins", () => {
   let engine: ReturnType<typeof startLiveEngine> | null = null;
   afterEach(() => engine?.close());

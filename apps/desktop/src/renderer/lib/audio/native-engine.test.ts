@@ -21,6 +21,8 @@ vi.mock("@composer/engine", () => ({
     addSampler = (id: number) => ({ type: "addSampler", id });
     addSample = (id: number, sample: object) => ({ type: "addSample", id, ...sample });
     removeInstrument = (id: number) => ({ type: "removeInstrument", id });
+    noteOn = (id: number, pitch: number, velocity: number) => ({ type: "noteOn", id, pitch, velocity });
+    noteOff = (id: number, pitch: number) => ({ type: "noteOff", id, pitch });
     openPlugin = (id: number, title: string) => ({ type: "openPlugin", id, title });
     setScore = (score: unknown) => ({ type: "setScore", score });
     play = (play: object) => ({ type: "play", ...play });
@@ -240,6 +242,12 @@ describe("NativeEngine", () => {
     expect(lastScore().regions).toHaveLength(1);
   });
 
+  it("says so when the engine crashes while nothing plays", () => {
+    engine.loadInstruments(pluginSong());
+    crash();
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith(null);
+  });
+
   it("knows a device by the same number after an edit, and gives each its own", async () => {
     const [one, two] = [createTrackInsert("chorus", "one"), createTrackInsert("tremolo", "two")];
     await start(audioSong({ inserts: [one] }));
@@ -292,7 +300,7 @@ describe("NativeEngine", () => {
       engine.openPlugin(pluginSong(undefined, { plugin: undefined }), "lead");
       await vi.waitFor(() => expect(last("addAudio")).toBeDefined());
       expect(last("openPlugin")).toBeUndefined();
-      engine.loadPlugins(withState());
+      engine.loadInstruments(withState());
       await vi.waitFor(() => expect(last("openPlugin")).toMatchObject({ id: 2, title: "Lead" }));
       await vi.waitFor(() => expect(lastScore().tracks[1]!.instrumentId).toBe(2));
       expect(last("play")).toBeUndefined();
@@ -355,6 +363,47 @@ describe("NativeEngine", () => {
       sent = [];
       await start(withInstrument("piano", 60));
       expect(samples()).toHaveLength(1);
+    });
+
+    describe("played by hand", () => {
+      const keys = () => sent.filter(({ type }) => /^note|^stop/.test(type)).map(({ type }) => type);
+
+      it("sounds without playback, as soon as the instrument is there", async () => {
+        engine.loadInstruments(withInstrument("saw-lead", 100));
+        engine.noteOn("lead", 60, 127);
+        engine.noteOff("lead", 60);
+        expect(keys()).toEqual([]);
+        await vi.waitFor(() => expect(keys()).toEqual(["noteOn", "noteOff"]));
+        expect(last("noteOn")).toEqual({ type: "noteOn", id: 1, pitch: 60, velocity: 1 });
+        expect(sent.indexOf(last("setScore")!)).toBeLessThan(sent.indexOf(last("noteOn")!));
+        engine.noteOn("lead", 64, 127);
+        expect(last("noteOn")).toMatchObject({ pitch: 64 });
+        engine.stop();
+        expect(keys().at(-1)).toBe("stop");
+        expect(last("play")).toBeUndefined();
+      });
+
+      it("waits for a drum that the song doesn't use", async () => {
+        engine.loadInstruments(withInstrument("drum-kit", 100));
+        await vi.waitFor(() => expect(samples()).toHaveLength(1));
+        engine.noteOn("lead", 38, 100);
+        expect(keys()).toEqual([]);
+        await vi.waitFor(() => expect(keys()).toEqual(["noteOn"]));
+        expect(samples()).toHaveLength(2);
+        expect(sent.indexOf(samples()[1]!)).toBeLessThan(sent.indexOf(last("noteOn")!));
+      });
+
+      it("skips a track that is gone", async () => {
+        engine.loadInstruments(withInstrument("saw-lead", 100));
+        engine.noteOn("gone", 60, 100);
+        engine.noteOn("lead", 60, 100);
+        await vi.waitFor(() => expect(keys()).toEqual(["noteOn"]));
+      });
+    });
+
+    it("starts nothing for a song without instruments", () => {
+      engine.loadInstruments(audioSong());
+      expect(sent).toEqual([]);
     });
 
     it("lets it stand in for a plugin that isn't there", async () => {

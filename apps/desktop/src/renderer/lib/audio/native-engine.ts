@@ -38,9 +38,16 @@ import {
 
 type Host = ComposerDesktopApi["nativeEngine"];
 export interface NativeEngineListeners {
-  /** The engine ended. Gets the beat to carry on from in another one. */
-  onFailure: (beat: number) => void;
+  /** The engine ended. If it was playing, this gets the beat to carry on from in another one. */
+  onFailure: (beat: number | null) => void;
   onPluginReport: (trackId: string, pluginName: string, report: PluginReport) => void;
+}
+
+/** A key that someone presses, or lets go of if there is no velocity. */
+interface KeyEvent {
+  trackId: string;
+  pitch: number;
+  velocity: number | null;
 }
 
 type Regions = readonly Omit<EngineRegion, "track">[];
@@ -98,6 +105,8 @@ export class NativeEngine {
   private isSyncQueued = false;
   /** Its plugin's window opens as soon as the plugin is there. */
   private trackToOpen: string | null = null;
+  /** Waits, in order, for the instrument that is to play it. */
+  private keyEvents: KeyEvent[] = [];
   private timeline: PlaybackTimeline | null = null;
   /** When the timeline's start is heard, on the `performance.now()` clock. */
   private startHeardAtMs = 0;
@@ -153,11 +162,12 @@ export class NativeEngine {
     this.sync();
   }
 
-  /** While nothing plays, plugins still have to follow the song, for their windows. */
-  loadPlugins(project: Project): void {
-    if (this.session && (this.session.rack.hasPlugins || this.trackToOpen !== null)) {
-      this.loadProject(project);
-    }
+  /** While nothing plays, have the instruments ready to be played by hand. */
+  loadInstruments(project: Project): void {
+    const hasInstruments = project.tracks.some(({ kind }) => kind === "midi");
+    if (!hasInstruments && (!this.session || this.session.rack.isEmpty)) return;
+    this.session ??= this.startSession();
+    this.loadProject(project);
   }
 
   /** Show the window of the plugin that the track uses, now or in the next version of the song. */
@@ -165,6 +175,15 @@ export class NativeEngine {
     this.session ??= this.startSession();
     this.trackToOpen = trackId;
     this.loadProject(project);
+  }
+
+  /** Play a note by hand, as soon as its instrument can. It lasts until `noteOff` or `stop`. */
+  noteOn(trackId: string, pitch: number, velocity: number): void {
+    this.playKey({ trackId, pitch, velocity });
+  }
+
+  noteOff(trackId: string, pitch: number): void {
+    this.playKey({ trackId, pitch, velocity: null });
   }
 
   setCycleConfig(cycleEnabled: boolean, cycleRange: CycleBeatRange | null): void {
@@ -195,7 +214,7 @@ export class NativeEngine {
     this.loadProject(project);
     this.startBeat = this.resolveStart(clampBeat(fromBeat, this.endBeat));
 
-    // The rest of the app makes sounds through the browser, such as notes played by hand.
+    // The rest of the app makes sounds through the browser, such as previews of samples.
     void Tone.start();
     const session = (this.session ??= this.startSession());
     session.library.retryFailed();
@@ -231,6 +250,9 @@ export class NativeEngine {
 
   stop(): void {
     this.startBeat = clampBeat(this.getCurrentBeat(), this.endBeat);
+    this.keyEvents = [];
+    // Also when the song doesn't play, to let go of keys that are held.
+    if (!this.isStarted && this.session) this.send(this.session.commands.stop());
     this.halt();
     this.emit();
   }
@@ -368,11 +390,38 @@ export class NativeEngine {
       const { session } = this;
       if (!session || !this.project) return;
       if (this.isRequested) this.wantAudio(session);
+      const hadInstruments = !session.rack.isEmpty;
       session.rack.follow(this.project);
-      // Plugins sound without playback too, from the keyboard in their window.
-      if (this.isStarted || session.rack.hasPlugins) this.sendScore(session);
+      // Instruments sound without playback too, from a keyboard.
+      if (this.isStarted || hadInstruments || !session.rack.isEmpty) this.sendScore(session);
       this.openWantedPlugin(session);
+      this.playWaitingKeys(session);
     });
+  }
+
+  private playKey(event: KeyEvent): void {
+    if (!this.session) return;
+    this.keyEvents.push(event);
+    this.playWaitingKeys(this.session);
+  }
+
+  private playWaitingKeys({ commands, rack, scores }: Session): void {
+    // Without a score, the engine has no track to play on yet.
+    while (this.keyEvents.length > 0 && scores.size > 0) {
+      const { trackId, pitch, velocity } = this.keyEvents[0]!;
+      const tracks = this.project?.tracks ?? [];
+      if (tracks.some(({ id, kind }) => id === trackId && kind === "midi")) {
+        if (velocity !== null && !rack.canPlay(trackId, { pitch, velocity })) return;
+        const id = rack.idOf(trackId);
+        if (id === undefined) return;
+        this.send(
+          velocity === null
+            ? commands.noteOff(id, pitch)
+            : commands.noteOn(id, pitch, velocity / 127),
+        );
+      }
+      this.keyEvents.shift();
+    }
   }
 
   private openWantedPlugin({ commands, rack }: Session): void {
@@ -516,8 +565,9 @@ export class NativeEngine {
     const wasActive = this.isRequested;
     const beat = this.getCurrentBeat();
     this.session = null;
+    this.keyEvents = [];
     this.halt();
-    if (wasActive) this.on.onFailure(beat);
+    this.on.onFailure(wasActive ? beat : null);
   }
 
   private until(isReady: () => boolean): Promise<void> {

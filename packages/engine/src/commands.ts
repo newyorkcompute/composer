@@ -28,6 +28,8 @@ const COMMANDS = [
   "addSampler",
   "addSample",
   "removeInstrument",
+  "noteOn",
+  "noteOff",
 ] as const;
 
 const HEADER_BYTES = 8;
@@ -166,6 +168,18 @@ export class EngineCommands {
   /** A score that still uses the plugin, synth or sampler keeps it until the next one. */
   removeInstrument(id: number): Uint8Array {
     return message("removeInstrument", [u32(id)]);
+  }
+
+  /**
+   * Someone plays a key, on the instrument of a track in the score. It sounds at once, whether or
+   * not the song plays, until `noteOff` or `stop`. The velocity goes from 0 to 1.
+   */
+  noteOn(instrumentId: number, pitch: number, velocity: number): Uint8Array {
+    return message("noteOn", [u32(instrumentId), i32(pitch), f32(velocity)]);
+  }
+
+  noteOff(instrumentId: number, pitch: number): Uint8Array {
+    return message("noteOff", [u32(instrumentId), i32(pitch)]);
   }
 
   /** Playback carries on from the same beat in the new score. */

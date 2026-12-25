@@ -19,8 +19,8 @@ type PluginChangeListener = (trackId: string, plugin: TrackPlugin) => void;
 
 /**
  * Plays songs through the native engine if that is on, and through the browser's engine otherwise.
- * The browser's engine always follows the song, because it also plays notes by hand, exports, and
- * takes over when the native one fails.
+ * The browser's engine always follows the song, because it also exports, and takes over when the
+ * native one fails.
  */
 export class SwitchingEngine implements AudioEngine {
   private isNativeEnabled = false;
@@ -42,7 +42,7 @@ export class SwitchingEngine implements AudioEngine {
       onFailure: (beat) => {
         console.error("The native audio engine ended, so the browser's engine takes over.");
         this.isNativeEnabled = false;
-        this.continueInBrowser(beat);
+        if (beat !== null) this.continueInBrowser(beat);
       },
       onPluginReport: (trackId, name, report) => {
         if ("state" in report) {
@@ -61,9 +61,17 @@ export class SwitchingEngine implements AudioEngine {
     });
   }
 
-  /** Applies from the next time playback starts. */
+  /** Applies to notes played by hand, and from the next time playback starts. */
   setNativeEnabled(enabled: boolean): void {
     this.isNativeEnabled = enabled;
+    this.loadInstruments();
+  }
+
+  /** Bring the native engine's instruments up to date with the song and the plugins there are. */
+  loadInstruments(): void {
+    if (this.project && this.isNativeEnabled && !this.native.isActive()) {
+      this.native.loadInstruments(this.project);
+    }
   }
 
   // Plugins
@@ -95,7 +103,7 @@ export class SwitchingEngine implements AudioEngine {
     this.projectId = project.id;
     updateBrowser();
     if (this.native.isActive()) this.native.loadProject(project);
-    else this.native.loadPlugins(project);
+    else this.loadInstruments();
   }
 
   /** Playback goes on after a short gap, in which the browser's engine loads what it needs. */
@@ -145,9 +153,9 @@ export class SwitchingEngine implements AudioEngine {
   }
 
   stop(): void {
-    // Also lets go of notes held by hand.
+    // Both, because either may hold notes that are played by hand.
     this.browser.stop();
-    if (this.active === this.native) this.native.stop();
+    this.native.stop();
   }
 
   seek(beat: number): void {
@@ -197,11 +205,14 @@ export class SwitchingEngine implements AudioEngine {
 
   // By hand
 
-  auditionMidiNoteOn(trackId: string, pitch: number, velocity?: number): void {
-    this.browser.auditionMidiNoteOn(trackId, pitch, velocity);
+  auditionMidiNoteOn(trackId: string, pitch: number, velocity = 100): void {
+    if (this.isNativeEnabled) this.native.noteOn(trackId, pitch, velocity);
+    else this.browser.auditionMidiNoteOn(trackId, pitch, velocity);
   }
 
   auditionMidiNoteOff(trackId: string, pitch: number): void {
+    // The setting may have changed since the note began.
+    this.native.noteOff(trackId, pitch);
     this.browser.auditionMidiNoteOff(trackId, pitch);
   }
 
