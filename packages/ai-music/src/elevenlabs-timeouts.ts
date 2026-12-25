@@ -74,3 +74,19 @@ export function calculateMusicUploadTimeoutMs(fileSizeBytes: number): number {
     MIN_MUSIC_UPLOAD_TIMEOUT_MS + megabytes * MUSIC_UPLOAD_TIMEOUT_MS_PER_MB;
   return Math.min(MAX_MUSIC_UPLOAD_TIMEOUT_MS, scaled);
 }
+
+/** Minimum wall time for stem separation (fetch + ZIP body). */
+export const MIN_STEM_SEPARATION_TIMEOUT_MS = 120_000;
+
+/** Upper bound for stem separation wall time. */
+export const MAX_STEM_SEPARATION_TIMEOUT_MS = 900_000;
+
+/** Per-megabyte timeout buffer on top of a fixed floor. */
+export const STEM_SEPARATION_TIMEOUT_MS_PER_MB = 30_000;
+
+export function calculateStemSeparationTimeoutMs(fileSizeBytes: number): number {
+  const megabytes = Math.max(1, Math.ceil(fileSizeBytes / (1024 * 1024)));
+  const scaled =
+    MIN_STEM_SEPARATION_TIMEOUT_MS + megabytes * STEM_SEPARATION_TIMEOUT_MS_PER_MB;
+  return Math.min(MAX_STEM_SEPARATION_TIMEOUT_MS, scaled);
+}

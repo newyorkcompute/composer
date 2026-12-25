@@ -95,7 +95,7 @@ async function importStemSeparationStems(
         throw new MusicCancelledError();
       }
       const imported = await service.importAudioFromBytes(
-        stem.importName,
+        stem.fileName,
         stem.bytes,
         request.projectGeneration,
       );
@@ -116,7 +116,7 @@ async function importStemSeparationStems(
         name: imported.name,
         assetPath: imported.assetPath,
         url: imported.url,
-        stemLabel: outcome.stems[index]?.stemLabel ?? imported.name,
+        stemLabel: outcome.stems[index]?.label ?? imported.name,
       })),
       clientRequestId: request.requestId,
       ...(outcome.metadata.providerRequestId

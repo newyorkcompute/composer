@@ -1,5 +1,4 @@
 import { crc32 } from "node:zlib";
-import yauzl from "yauzl";
 
 const LOCAL_FILE_HEADER_SIGNATURE = 0x04034b50;
 const CENTRAL_DIRECTORY_SIGNATURE = 0x02014b50;
@@ -95,16 +94,3 @@ export function buildStoreOnlyZip(
 export const MP3_FRAME_BYTES = Uint8Array.from([
   0xff, 0xfb, 0x90, 0x00, 0x00, 0x00, 0x00, 0x00,
 ]);
-
-export async function assertYauzlOpens(zipBytes: Uint8Array): Promise<void> {
-  await new Promise<void>((resolve, reject) => {
-    yauzl.fromBuffer(Buffer.from(zipBytes), { lazyEntries: true }, (error, zipfile) => {
-      if (error || !zipfile) {
-        reject(error ?? new Error("missing zip"));
-        return;
-      }
-      zipfile.close();
-      resolve();
-    });
-  });
-}

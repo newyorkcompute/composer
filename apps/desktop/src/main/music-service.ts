@@ -1,11 +1,8 @@
 import {
-  readElevenLabsBytes,
-  requestElevenLabs,
   requireElevenLabsApiKey,
   uploadElevenLabsSong,
   type ElevenLabsComposeDeps,
 } from "@composer/ai-music/elevenlabs";
-import { extractMusicGenerationResponseMetadata } from "@composer/ai-music/elevenlabs-headers";
 import {
   normalizeElevenLabsError,
   throwIfMusicCancelled,
@@ -15,9 +12,9 @@ import {
   followElevenLabsReference,
   replaceElevenLabsSection,
 } from "@composer/ai-music/elevenlabs-song";
+import { splitElevenLabsStems } from "@composer/ai-music/elevenlabs-stems";
 import { MusicCancelledError, MusicGenerationError } from "@composer/ai-music/errors";
 import type { MusicGenerationResult } from "@composer/ai-music/result";
-import type { MusicGenerationSuccessMetadata } from "@composer/song/music-generation-provenance";
 import {
   assertSupportedAudioUpload,
   ImportSignatureError,
@@ -41,13 +38,7 @@ import {
   type MusicReferenceConditioningConfirmationRequiredEnvelope,
   type MusicReferenceConditioningRequest,
 } from "@composer/desktop/shared/music-reference-conditioning-schema";
-import {
-  calculateStemSeparationTimeoutMs,
-  ELEVENLABS_STEM_SEPARATION_URL,
-  MAX_STEM_ZIP_COMPRESSED_BYTES,
-  MUSIC_STEM_SEPARATION_CONFIRMATION_MESSAGE,
-  MUSIC_STEM_SEPARATION_OUTPUT_FORMAT,
-} from "@composer/desktop/shared/music-stem-separation-constants";
+import { MUSIC_STEM_SEPARATION_CONFIRMATION_MESSAGE } from "@composer/desktop/shared/music-stem-separation-constants";
 import {
   createMusicStemSeparationConfirmationRequiredEnvelope,
   musicStemSeparationRequestSchema,
@@ -56,11 +47,6 @@ import {
 } from "@composer/desktop/shared/music-stem-separation-schema";
 
 import { normalizeMusicLocalError } from "./music-local-errors";
-import {
-  extractStemZipEntries,
-  MusicStemZipError,
-  type ExtractedStemEntry,
-} from "./music-stem-zip";
 import {
   createMusicUploadCache,
   fingerprint,
@@ -83,6 +69,15 @@ function pathBasename(assetPath: string): string {
   return parts[parts.length - 1] || "clip.mp3";
 }
 
+function assertAudioMatchesName(bytes: Uint8Array, filename: string): { mimeType: string } {
+  try {
+    return assertSupportedAudioUpload(bytes, filename);
+  } catch (error) {
+    if (error instanceof ImportSignatureError) throw new MusicGenerationError(error.message);
+    throw error;
+  }
+}
+
 /** Reads a clip to send, with the type that its contents show. */
 async function readSourceAudio(
   assetPath: string,
@@ -96,13 +91,12 @@ async function readSourceAudio(
   try {
     const bytes = await readAsset(assetPath, signal);
     throwIfMusicCancelled(signal);
-    return { bytes, filename, ...assertSupportedAudioUpload(bytes, filename) };
+    return { bytes, filename, mimeType: assertAudioMatchesName(bytes, filename).mimeType };
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
       throw new MusicCancelledError();
     }
-    if (error instanceof MusicCancelledError) throw error;
-    if (error instanceof ImportSignatureError) throw new MusicGenerationError(error.message);
+    if (error instanceof MusicCancelledError || error instanceof MusicGenerationError) throw error;
     const localError = normalizeMusicLocalError(error);
     if (localError) throw localError;
     throwIfMusicCancelled(signal);
@@ -239,10 +233,7 @@ export async function generateMusicWithReference(
   );
 }
 
-export interface MusicStemSeparationResult {
-  stems: ExtractedStemEntry[];
-  metadata: MusicGenerationSuccessMetadata;
-}
+export type MusicStemSeparationResult = Awaited<ReturnType<typeof splitElevenLabsStems>>;
 
 export type MusicStemSeparationOutcome =
   | MusicStemSeparationResult
@@ -260,41 +251,15 @@ export async function separateMusicStems(
     );
   }
 
-  const { bytes, mimeType, filename } = await readSourceAudio(
+  const audio = await readSourceAudio(
     parsed.assetPath,
     deps,
     "Stem separation is unavailable for this request.",
   );
-  const body = new FormData();
-  body.append("file", new Blob([Buffer.from(bytes)], { type: mimeType }), filename);
-  body.append("stem_variation_id", parsed.vocalsOnly ? "two_stems_v1" : "six_stems_v1");
-
-  return requestElevenLabs(
-    `${ELEVENLABS_STEM_SEPARATION_URL}?output_format=${MUSIC_STEM_SEPARATION_OUTPUT_FORMAT}`,
-    { body },
-    { mode: "compose", timeoutMs: calculateStemSeparationTimeoutMs(bytes.byteLength) },
+  const { stems, metadata } = await splitElevenLabsStems(
+    { ...audio, requestId: parsed.requestId, vocalsOnly: parsed.vocalsOnly },
     deps,
-    async (response, signal) => {
-      const zipBytes = await readElevenLabsBytes(response, {
-        maxBytes: MAX_STEM_ZIP_COMPRESSED_BYTES,
-        signal,
-        externalSignal: deps.signal,
-      });
-      try {
-        const stems = await extractStemZipEntries(zipBytes, { signal: deps.signal });
-        throwIfMusicCancelled(deps.signal);
-        return {
-          stems,
-          metadata: {
-            clientRequestId: parsed.requestId,
-            generationMode: "stemSeparation",
-            ...extractMusicGenerationResponseMetadata(response.headers),
-          },
-        };
-      } catch (error) {
-        if (error instanceof MusicStemZipError) throw new MusicGenerationError(error.message);
-        throw error;
-      }
-    },
   );
+  for (const { bytes, fileName } of stems) assertAudioMatchesName(bytes, fileName);
+  return { stems, metadata };
 }

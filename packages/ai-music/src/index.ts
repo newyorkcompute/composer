@@ -16,6 +16,7 @@ export {
   type ElevenLabsReferenceInput,
   type ElevenLabsReplaceInput,
 } from "./elevenlabs-song";
+export { splitElevenLabsStems, type ElevenLabsStem } from "./elevenlabs-stems";
 export { generateLyriaMusic, type LyriaDeps, type LyriaGenerateInput } from "./lyria";
 export * from "./lyria-limits";
 export * from "./lyria-song";

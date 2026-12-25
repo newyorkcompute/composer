@@ -671,13 +671,13 @@ describe("registerMusicIpcHandlers stem separation", () => {
     separateMusicStems.mockResolvedValue({
       stems: [
         {
-          stemLabel: "vocals",
-          importName: "vocals.mp3",
+          label: "vocals",
+          fileName: "vocals.mp3",
           bytes: new Uint8Array([1, 2, 3]),
         },
         {
-          stemLabel: "drums",
-          importName: "drums.mp3",
+          label: "drums",
+          fileName: "drums.mp3",
           bytes: new Uint8Array([4, 5, 6]),
         },
       ],
