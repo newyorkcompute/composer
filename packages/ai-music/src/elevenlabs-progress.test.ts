@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { createReceivingAudioProgressThrottler } from "./music-progress-throttle";
+import { createReceivingAudioProgressThrottler } from "./elevenlabs-progress";
 
-describe("music-progress-throttle", () => {
+describe("createReceivingAudioProgressThrottler", () => {
   it("emits on first chunk, then only after byte or time thresholds", () => {
     const emit = vi.fn();
     let clock = 0;

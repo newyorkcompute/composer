@@ -1,7 +1,21 @@
 export * from "./errors";
-export { toElevenLabsCompositionPlan, tryMapElevenLabsCompositionPlanBody } from "./elevenlabs-plan";
-export { consumeDetailedMusicStream } from "./elevenlabs-stream";
-export { fetchMusicWithRetries, readResponseJsonWithAbort } from "./elevenlabs-request";
+export {
+  draftElevenLabsPlan,
+  generateElevenLabsMusic,
+  uploadElevenLabsSong,
+  type ElevenLabsComposeDeps,
+  type ElevenLabsDeps,
+  type ElevenLabsGenerateDeps,
+  type ElevenLabsGenerateInput,
+} from "./elevenlabs";
+export {
+  extendElevenLabsSong,
+  followElevenLabsReference,
+  replaceElevenLabsSection,
+  type ElevenLabsExtendInput,
+  type ElevenLabsReferenceInput,
+  type ElevenLabsReplaceInput,
+} from "./elevenlabs-song";
 export { generateLyriaMusic, type LyriaDeps, type LyriaGenerateInput } from "./lyria";
 export * from "./lyria-limits";
 export * from "./lyria-song";

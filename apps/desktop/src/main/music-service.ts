@@ -1,58 +1,46 @@
 import {
-  MusicCancelledError,
-  MusicGenerationError,
-  MusicNotConfiguredError,
-} from "@composer/ai-music/errors";
+  readElevenLabsBytes,
+  requestElevenLabs,
+  requireElevenLabsApiKey,
+  uploadElevenLabsSong,
+  type ElevenLabsComposeDeps,
+} from "@composer/ai-music/elevenlabs";
+import { extractMusicGenerationResponseMetadata } from "@composer/ai-music/elevenlabs-headers";
+import {
+  normalizeElevenLabsError,
+  throwIfMusicCancelled,
+} from "@composer/ai-music/elevenlabs-request";
+import {
+  extendElevenLabsSong,
+  followElevenLabsReference,
+  replaceElevenLabsSection,
+} from "@composer/ai-music/elevenlabs-song";
+import { MusicCancelledError, MusicGenerationError } from "@composer/ai-music/errors";
 import type { MusicGenerationResult } from "@composer/ai-music/result";
+import type { MusicGenerationSuccessMetadata } from "@composer/song/music-generation-provenance";
 import {
   assertSupportedAudioUpload,
   ImportSignatureError,
 } from "@composer/desktop/shared/import-file-signatures";
-import {
-  assertImportFileSize,
-  ImportSizeError,
-  MAX_IMPORT_FILE_BYTES,
-} from "@composer/desktop/shared/import-limits";
-import {
-  toElevenLabsCompositionPlan,
-  tryMapElevenLabsCompositionPlanBody,
-} from "@composer/ai-music/elevenlabs-plan";
+import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
 import type { MusicExtendRequest } from "@composer/desktop/shared/music-extend-schema";
 import {
-  fetchMusicWithRetries,
-  normalizeElevenLabsError,
-  readResponseJsonWithAbort,
-  throwIfMusicCancelled,
-} from "@composer/ai-music/elevenlabs-request";
-import { redactApiKey } from "@composer/ai-music/elevenlabs-diagnostics";
-import type { RetryDelayDeps } from "@composer/ai-music/elevenlabs-retry";
-import {
-  musicGenerationRequestSchema,
-  musicPlanRequestSchema,
-  type MusicGenerationRequest,
-  type MusicPlanRequest,
-} from "@composer/desktop/shared/music-generation-schema";
-import { type CompositionPlan } from "@composer/song/composition-plan";
+  MAX_GENERATION_CHUNK_MS,
+  MUSIC_INPAINT_CONFIRMATION_MESSAGE,
+} from "@composer/desktop/shared/music-inpaint-constants";
 import {
   createMusicInpaintConfirmationRequiredEnvelope,
   musicInpaintRequestSchema,
   type MusicInpaintConfirmationRequiredEnvelope,
   type MusicInpaintRequest,
 } from "@composer/desktop/shared/music-inpaint-schema";
+import { MUSIC_REFERENCE_CONDITIONING_UPLOAD_CONFIRMATION_MESSAGE } from "@composer/desktop/shared/music-reference-conditioning-constants";
 import {
   createMusicReferenceConditioningConfirmationRequiredEnvelope,
   musicReferenceConditioningRequestSchema,
   type MusicReferenceConditioningConfirmationRequiredEnvelope,
   type MusicReferenceConditioningRequest,
 } from "@composer/desktop/shared/music-reference-conditioning-schema";
-import { MUSIC_REFERENCE_CONDITIONING_UPLOAD_CONFIRMATION_MESSAGE } from "@composer/desktop/shared/music-reference-conditioning-constants";
-import { buildReferenceConditioningCompositionPlan } from "@composer/desktop/shared/music-reference-conditioning-plan";
-import {
-  createMusicStemSeparationConfirmationRequiredEnvelope,
-  musicStemSeparationRequestSchema,
-  type MusicStemSeparationConfirmationRequiredEnvelope,
-  type MusicStemSeparationRequest,
-} from "@composer/desktop/shared/music-stem-separation-schema";
 import {
   calculateStemSeparationTimeoutMs,
   ELEVENLABS_STEM_SEPARATION_URL,
@@ -61,357 +49,66 @@ import {
   MUSIC_STEM_SEPARATION_OUTPUT_FORMAT,
 } from "@composer/desktop/shared/music-stem-separation-constants";
 import {
-  assertStemZipCompressedSize,
+  createMusicStemSeparationConfirmationRequiredEnvelope,
+  musicStemSeparationRequestSchema,
+  type MusicStemSeparationConfirmationRequiredEnvelope,
+  type MusicStemSeparationRequest,
+} from "@composer/desktop/shared/music-stem-separation-schema";
+
+import { normalizeMusicLocalError } from "./music-local-errors";
+import {
   extractStemZipEntries,
   MusicStemZipError,
   type ExtractedStemEntry,
 } from "./music-stem-zip";
-import {
-  buildExtendCompositionPlan,
-  buildInpaintCompositionPlan,
-} from "@composer/desktop/shared/music-inpaint-plan";
-import {
-  MAX_GENERATION_CHUNK_MS,
-  MUSIC_INPAINT_CONFIRMATION_MESSAGE,
-  calculateMusicUploadTimeoutMs,
-} from "@composer/desktop/shared/music-inpaint-constants";
 import {
   createMusicUploadCache,
   fingerprint,
   normalizeUploadAssetPath,
   type MusicUploadCache,
 } from "./music-upload-cache";
-import { normalizeMusicLocalError } from "./music-local-errors";
-import {
-  ELEVENLABS_MUSIC_MODEL_ID,
-  ELEVENLABS_MUSIC_OUTPUT_FORMAT,
-  type MusicGenerationSuccessMetadata,
-} from "@composer/song/music-generation-provenance";
-import {
-  extractMusicGenerationResponseMetadata,
-} from "@composer/ai-music/elevenlabs-headers";
-import {
-  calculateComposeTimeoutMs,
-  calculatePlanDraftTimeoutMs,
-  getComposeAudioDurationMs,
-  getCompositionPlanTotalDurationMs,
-} from "@composer/desktop/shared/music-timeout-policy";
-import type { MusicProgressPhase } from "@composer/desktop/shared/music-progress-schema";
-import { createReceivingAudioProgressThrottler } from "@composer/desktop/shared/music-progress-throttle";
-import {
-  consumeDetailedMusicStream,
-  mergeDetailedStreamProviderSongId,
-  type DetailedStreamSongMetadata,
-} from "@composer/ai-music/elevenlabs-stream";
-import type { SongMetadata } from "@composer/song/music-generation-provenance";
-import type { MusicFinetuneSelection } from "@composer/desktop/shared/music-finetune-schema";
-import {
-  finetuneSelectionToProviderFields,
-} from "./music-finetune-selection-service";
+
+export type MusicServiceDeps = ElevenLabsComposeDeps & {
+  readAsset?: (assetPath: string, signal?: AbortSignal) => Promise<Uint8Array>;
+};
 
 export type MusicInpaintDeps = MusicServiceDeps & {
-  readAsset?: (assetPath: string, signal?: AbortSignal) => Promise<Uint8Array>;
   uploadCache?: MusicUploadCache;
 };
 
-export type MusicStemSeparationDeps = MusicServiceDeps & {
-  readAsset?: (assetPath: string, signal?: AbortSignal) => Promise<Uint8Array>;
-};
-
-/** Most styles ElevenLabs takes in one list of a plan section. */
-const MAX_PLAN_STYLES = 50;
-
 const defaultMusicUploadCache = createMusicUploadCache();
 
-const ELEVENLABS_MUSIC_URL = "https://api.elevenlabs.io/v1/music";
-const ELEVENLABS_MUSIC_DETAILED_STREAM_URL =
-  "https://api.elevenlabs.io/v1/music/detailed/stream";
-const ELEVENLABS_MUSIC_PLAN_URL = "https://api.elevenlabs.io/v1/music/plan";
-const ELEVENLABS_MUSIC_UPLOAD_URL = "https://api.elevenlabs.io/v1/music/upload";
-
-export type MusicServiceEnvironment = {
-  ELEVENLABS_API_KEY?: string;
-};
-
-export type MusicServiceDeps = {
-  env?: MusicServiceEnvironment;
-  fetch?: typeof fetch;
-  signal?: AbortSignal;
-  retryDelayDeps?: RetryDelayDeps;
-  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
-  now?: () => number;
-  selectedFinetune?: MusicFinetuneSelection | null;
-  onProgress?: (phase: MusicProgressPhase, metrics?: {
-    audioChunkCount?: number;
-    decodedAudioBytes?: number;
-  }) => void;
-};
-
-function applySelectedFinetuneToBody(
-  body: Record<string, unknown>,
-  deps: MusicServiceDeps,
-): Record<string, unknown> {
-  return {
-    ...body,
-    ...finetuneSelectionToProviderFields(deps.selectedFinetune),
-  };
+function pathBasename(assetPath: string): string {
+  const parts = assetPath.replaceAll("\\", "/").split("/");
+  return parts[parts.length - 1] || "clip.mp3";
 }
 
-function applySelectedFinetuneToMetadata(
-  metadata: MusicGenerationSuccessMetadata,
-  deps: MusicServiceDeps,
-): MusicGenerationSuccessMetadata {
-  if (!deps.selectedFinetune) {
-    return metadata;
+/** Reads a clip to send, with the type that its contents show. */
+async function readSourceAudio(
+  assetPath: string,
+  { readAsset, signal }: MusicServiceDeps,
+  unavailableMessage: string,
+): Promise<{ bytes: Uint8Array; mimeType: string; filename: string }> {
+  if (!readAsset) {
+    throw new MusicGenerationError(unavailableMessage);
   }
-  return {
-    ...metadata,
-    finetuneId: deps.selectedFinetune.finetuneId,
-    finetuneStrength: deps.selectedFinetune.strength,
-  };
-}
-
-function requireApiKey({ env, signal }: MusicServiceDeps): string {
-  const apiKey = (env?.ELEVENLABS_API_KEY ?? process.env.ELEVENLABS_API_KEY)?.trim();
-  if (!apiKey) {
-    throw new MusicNotConfiguredError();
-  }
-  throwIfMusicCancelled(signal);
-  return apiKey;
-}
-
-export function normalizeMusicProviderError(
-  error: unknown,
-): MusicGenerationError {
-  if (error instanceof MusicGenerationError) {
-    return error;
-  }
-  if (error instanceof ImportSizeError) {
-    return new MusicGenerationError(error.message);
-  }
-  if (error instanceof ImportSignatureError) {
-    return new MusicGenerationError(error.message);
-  }
-  if (error instanceof MusicStemZipError) {
-    return new MusicGenerationError(error.message);
-  }
-  return normalizeElevenLabsError(error);
-}
-
-function rethrowMusicServiceError(
-  error: unknown,
-  signal: AbortSignal | undefined,
-): never {
-  if (
-    error instanceof MusicNotConfiguredError ||
-    error instanceof ImportSizeError ||
-    error instanceof MusicCancelledError ||
-    error instanceof MusicGenerationError
-  ) {
-    throw error;
-  }
-  const localError = normalizeMusicLocalError(error);
-  if (localError) {
-    throw localError;
-  }
-  throwIfMusicCancelled(signal);
-  throw normalizeMusicProviderError(error);
-}
-
-export type StreamSizeValidator = (byteLength: number) => void;
-
-export async function collectMusicStream(
-  stream: ReadableStream<Uint8Array>,
-  maxBytes = MAX_IMPORT_FILE_BYTES,
-  options?: {
-    signal?: AbortSignal;
-    externalSignal?: AbortSignal;
-    assertFinalSize?: StreamSizeValidator;
-  },
-): Promise<Uint8Array> {
-  const signal = options?.signal;
-  const externalSignal = options?.externalSignal ?? signal;
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let totalBytes = 0;
-
-  const abortReader = () => {
-    void reader.cancel().catch(() => {});
-  };
-  signal?.addEventListener("abort", abortReader, { once: true });
-
-  const throwIfAborted = () => {
-    if (externalSignal?.aborted) {
+  const filename = pathBasename(assetPath);
+  try {
+    const bytes = await readAsset(assetPath, signal);
+    throwIfMusicCancelled(signal);
+    return { bytes, filename, ...assertSupportedAudioUpload(bytes, filename) };
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
       throw new MusicCancelledError();
     }
-    if (signal?.aborted) {
-      throw new MusicGenerationError("ElevenLabs music generation timed out.");
-    }
-  };
-
-  try {
-    while (true) {
-      throwIfAborted();
-      let done: boolean;
-      let value: Uint8Array | undefined;
-      try {
-        ({ done, value } = await reader.read());
-      } catch (readError) {
-        throwIfAborted();
-        if (readError instanceof ImportSizeError) {
-          throw readError;
-        }
-        throw new MusicGenerationError("ElevenLabs music generation failed.");
-      }
-      if (done) {
-        break;
-      }
-      if (!value || value.byteLength === 0) {
-        continue;
-      }
-
-      totalBytes += value.byteLength;
-      if (totalBytes > maxBytes) {
-        await reader.cancel();
-        throw new ImportSizeError(
-          `Generated music exceeds the ${Math.round(maxBytes / (1024 * 1024))} MB per-file import limit.`,
-        );
-      }
-      chunks.push(value);
-    }
-  } finally {
-    signal?.removeEventListener("abort", abortReader);
-    reader.releaseLock();
-  }
-
-  throwIfAborted();
-
-  if (totalBytes === 0) {
-    throw new ImportSizeError("Import file is empty or invalid.");
-  }
-
-  const merged = new Uint8Array(totalBytes);
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-
-  const assertFinalSize = options?.assertFinalSize ?? assertImportFileSize;
-  assertFinalSize(merged.byteLength);
-  return merged;
-}
-
-function mapCompositionPlanResponse(body: unknown): CompositionPlan {
-  const mapped = tryMapElevenLabsCompositionPlanBody(body);
-  if (mapped.ok) {
-    return mapped.plan;
-  }
-  throw new MusicGenerationError(
-    "ElevenLabs returned an invalid composition plan.",
-  );
-}
-
-function sanitizeProviderSongId(value: unknown): string | undefined {
-  if (typeof value !== "string") {
-    return undefined;
-  }
-  const trimmed = value.trim();
-  return trimmed ? trimmed.slice(0, 128) : undefined;
-}
-
-function parseUploadSongId(body: unknown, headers: Headers): string {
-  if (body && typeof body === "object") {
-    const record = body as { song_id?: unknown; songId?: unknown };
-    const fromBody =
-      sanitizeProviderSongId(record.song_id) ??
-      sanitizeProviderSongId(record.songId);
-    if (fromBody) {
-      return fromBody;
-    }
-  }
-
-  const fromHeaders = extractMusicGenerationResponseMetadata(headers).providerSongId;
-  if (fromHeaders) {
-    return fromHeaders;
-  }
-
-  throw new MusicGenerationError(
-    "ElevenLabs upload succeeded but did not return a song ID.",
-  );
-}
-
-async function uploadMusicAsset(
-  audio: Uint8Array,
-  filename: string,
-  apiKey: string,
-  deps: MusicServiceDeps,
-): Promise<string> {
-  let disposeAbort = () => {};
-
-  try {
-    throwIfMusicCancelled(deps.signal);
-    const { mimeType } = assertSupportedAudioUpload(audio, filename);
-    const fetchMusic = deps.fetch ?? fetch;
-    const formData = new FormData();
-    formData.append(
-      "file",
-      new Blob([Buffer.from(audio)], { type: mimeType }),
-      filename,
-    );
-
-    const { response, abort } = await fetchMusicWithRetries(
-      ELEVENLABS_MUSIC_UPLOAD_URL,
-      {
-        method: "POST",
-        headers: {
-          "xi-api-key": apiKey,
-        },
-        body: formData,
-      },
-      {
-        mode: "compose",
-        externalSignal: deps.signal,
-        deadlineMs:
-          (deps.now ?? Date.now)() +
-          calculateMusicUploadTimeoutMs(audio.byteLength),
-        fetchMusic,
-        retryDelayDeps: deps.retryDelayDeps,
-        sleep: deps.sleep,
-        now: deps.now,
-      },
-    );
-    disposeAbort = abort.dispose;
-
-    let body: unknown;
-    try {
-      body = await readResponseJsonWithAbort(
-        response,
-        abort.signal,
-        deps.signal,
-      );
-    } catch (error) {
-      if (
-        error instanceof MusicCancelledError ||
-        error instanceof MusicGenerationError
-      ) {
-        throw error;
-      }
-      throw new MusicGenerationError(
-        "ElevenLabs upload returned an invalid response.",
-      );
-    }
-    return parseUploadSongId(body, response.headers);
-  } catch (error) {
-    rethrowMusicServiceError(error, deps.signal);
-  } finally {
-    disposeAbort();
+    if (error instanceof MusicCancelledError) throw error;
+    if (error instanceof ImportSignatureError) throw new MusicGenerationError(error.message);
+    const localError = normalizeMusicLocalError(error);
+    if (localError) throw localError;
+    throwIfMusicCancelled(signal);
+    throw normalizeElevenLabsError(error);
   }
 }
-
-export type MusicInpaintOutcome =
-  | MusicGenerationResult
-  | MusicInpaintConfirmationRequiredEnvelope;
 
 /**
  * Returns the ID of the song in ElevenLabs, uploading the clip if it has none.
@@ -422,60 +119,45 @@ async function resolveSourceSongId(
     MusicInpaintRequest,
     "projectGeneration" | "assetPath" | "providerSongId" | "confirmUploadCost"
   >,
-  apiKey: string,
   deps: MusicInpaintDeps,
 ): Promise<string | null> {
+  const apiKey = requireElevenLabsApiKey(deps);
   if (request.providerSongId) {
     return request.providerSongId;
   }
   if (!request.confirmUploadCost) {
     return null;
   }
-  if (!deps.readAsset) {
-    throw new MusicGenerationError(
-      "Audio upload is unavailable for this music request.",
-    );
-  }
 
-  const audio = await readSourceAudio(request.assetPath, deps.readAsset, deps.signal);
+  const audio = await readSourceAudio(
+    request.assetPath,
+    deps,
+    "Audio upload is unavailable for this music request.",
+  );
   const uploadCache = deps.uploadCache ?? defaultMusicUploadCache;
   const cacheKey = {
     accountFingerprint: fingerprint(apiKey),
     projectGeneration: request.projectGeneration,
     assetPath: normalizeUploadAssetPath(request.assetPath),
-    contentFingerprint: fingerprint(audio),
+    contentFingerprint: fingerprint(audio.bytes),
   };
   const cachedSongId = uploadCache.get(cacheKey);
   if (cachedSongId) {
     return cachedSongId;
   }
 
-  const songId = await uploadMusicAsset(
-    audio,
-    pathBasename(request.assetPath),
-    apiKey,
-    deps,
-  );
+  const songId = await uploadElevenLabsSong(audio, deps);
   uploadCache.set(cacheKey, songId);
   throwIfMusicCancelled(deps.signal);
   return songId;
 }
 
-async function readSourceAudio(
-  assetPath: string,
-  readAsset: NonNullable<MusicInpaintDeps["readAsset"]>,
-  signal: AbortSignal | undefined,
-): Promise<Uint8Array> {
-  try {
-    const audio = await readAsset(assetPath, signal);
-    throwIfMusicCancelled(signal);
-    return audio;
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") {
-      throw new MusicCancelledError();
-    }
-    rethrowMusicServiceError(error, signal);
-  }
+export type MusicInpaintOutcome =
+  | MusicGenerationResult
+  | MusicInpaintConfirmationRequiredEnvelope;
+
+function inpaintConfirmation(): MusicInpaintConfirmationRequiredEnvelope {
+  return createMusicInpaintConfirmationRequiredEnvelope(MUSIC_INPAINT_CONFIRMATION_MESSAGE);
 }
 
 export async function inpaintMusic(
@@ -489,16 +171,17 @@ export async function inpaintMusic(
       `ElevenLabs can change up to ${MAX_GENERATION_CHUNK_MS / 1000} seconds at a time, and this is ${Math.ceil((endMs - startMs) / 1000)} seconds. Nothing was sent. Choose fewer bars, or make a new take of the whole clip.`,
     );
   }
-  return composeAroundSourceSong(
-    parsed,
-    (songId) =>
-      buildInpaintCompositionPlan({
-        songId,
-        sourceWindowMs: parsed.sourceWindowMs,
-        replaceRangeMs: parsed.replaceRangeMs,
-        generationChunk: parsed.replacement,
-      }),
-    deps,
+  const songId = await resolveSourceSongId(parsed, deps);
+  if (!songId) return inpaintConfirmation();
+  return replaceElevenLabsSection(
+    {
+      requestId: parsed.requestId,
+      songId,
+      windowMs: parsed.sourceWindowMs,
+      rangeMs: parsed.replaceRangeMs,
+      replacement: parsed.replacement,
+    },
+    { ...deps, maxAudioBytes: MAX_IMPORT_FILE_BYTES },
   );
 }
 
@@ -518,42 +201,12 @@ export async function extendMusic(
       `The clip and its new part can be up to ${Math.floor(MAX_EXTENDED_MS / 1000)} seconds together, and this would be ${Math.ceil((endMs - startMs + request.addedMs) / 1000)} seconds. Nothing was sent. Split the clip near the new part, then make the shorter piece longer.`,
     );
   }
-  return composeAroundSourceSong(
-    request,
-    (songId) => buildExtendCompositionPlan(songId, request),
-    deps,
-  );
-}
-
-/** Composes a plan that reuses parts of a clip, uploading the clip first if needed. */
-async function composeAroundSourceSong(
-  parsed: Pick<
-    MusicInpaintRequest,
-    "requestId" | "projectGeneration" | "assetPath" | "providerSongId" | "confirmUploadCost"
-  >,
-  buildPlan: (songId: string) => CompositionPlan,
-  deps: MusicInpaintDeps,
-): Promise<MusicInpaintOutcome> {
-  const apiKey = requireApiKey(deps);
-
-  const sourceSongId = await resolveSourceSongId(parsed, apiKey, deps);
-  if (!sourceSongId) {
-    return createMusicInpaintConfirmationRequiredEnvelope(
-      MUSIC_INPAINT_CONFIRMATION_MESSAGE,
-    );
-  }
-
-  const compositionPlan = buildPlan(sourceSongId);
-
-  return composeMusicFromPlan(
-    compositionPlan,
-    {
-      clientRequestId: parsed.requestId,
-      generationMode: "inpaint",
-      submittedCompositionPlan: compositionPlan,
-      sourceProviderSongId: sourceSongId,
-    },
-    deps,
+  const songId = await resolveSourceSongId(request, deps);
+  if (!songId) return inpaintConfirmation();
+  const { requestId, sourceWindowMs: windowMs, place, atMs, addedMs, prompt, lyrics } = request;
+  return extendElevenLabsSong(
+    { requestId, songId, windowMs, place, atMs, addedMs, prompt, lyrics },
+    { ...deps, maxAudioBytes: MAX_IMPORT_FILE_BYTES },
   );
 }
 
@@ -561,529 +214,28 @@ export type MusicReferenceConditioningOutcome =
   | MusicGenerationResult
   | MusicReferenceConditioningConfirmationRequiredEnvelope;
 
-/** A plan has no instrumental switch, so vocals are named as a style to avoid. */
-function withoutVocals(
-  generation: MusicReferenceConditioningRequest["generation"],
-): MusicReferenceConditioningRequest["generation"] {
-  return {
-    ...generation,
-    negativeStyles: [
-      "vocals",
-      ...generation.negativeStyles.slice(0, MAX_PLAN_STYLES - 1),
-    ],
-  };
-}
-
 export async function generateMusicWithReference(
   request: MusicReferenceConditioningRequest,
   deps: MusicInpaintDeps = {},
 ): Promise<MusicReferenceConditioningOutcome> {
   const parsed = musicReferenceConditioningRequestSchema.parse(request);
-  const apiKey = requireApiKey(deps);
-
-  const sourceSongId = await resolveSourceSongId(parsed, apiKey, deps);
-  if (!sourceSongId) {
+  const songId = await resolveSourceSongId(parsed, deps);
+  if (!songId) {
     return createMusicReferenceConditioningConfirmationRequiredEnvelope(
       MUSIC_REFERENCE_CONDITIONING_UPLOAD_CONFIRMATION_MESSAGE,
     );
   }
-
-  const compositionPlan = buildReferenceConditioningCompositionPlan({
-    songId: sourceSongId,
-    referenceRangeMs: parsed.referenceRangeMs,
-    outputDurationMs: parsed.outputDurationMs,
-    generation: parsed.forceInstrumental
-      ? withoutVocals(parsed.generation)
-      : parsed.generation,
-    conditionStrength: parsed.conditionStrength,
-  });
-
-  return composeMusicFromPlan(
-    compositionPlan,
+  return followElevenLabsReference(
     {
-      clientRequestId: parsed.requestId,
-      generationMode: "referenceConditioning",
-      submittedCompositionPlan: compositionPlan,
-      sourceProviderSongId: sourceSongId,
+      requestId: parsed.requestId,
+      songId,
+      rangeMs: parsed.referenceRangeMs,
+      musicLengthMs: parsed.outputDurationMs,
+      part: parsed.generation,
+      strength: parsed.conditionStrength,
+      forceInstrumental: parsed.forceInstrumental,
     },
-    deps,
-  );
-}
-
-function pathBasename(assetPath: string): string {
-  const normalized = assetPath.replaceAll("\\", "/");
-  const parts = normalized.split("/");
-  return parts[parts.length - 1] || "clip.mp3";
-}
-
-async function composeMusicFromPlan(
-  compositionPlan: CompositionPlan,
-  metadataBase: Pick<
-    MusicGenerationSuccessMetadata,
-    | "clientRequestId"
-    | "generationMode"
-    | "submittedCompositionPlan"
-    | "sourceProviderSongId"
-  >,
-  deps: MusicServiceDeps,
-): Promise<MusicGenerationResult> {
-  const apiKey = requireApiKey(deps);
-
-  const fetchMusic = deps.fetch ?? fetch;
-  const now = deps.now ?? Date.now;
-  const deadlineMs =
-    now() +
-    calculateComposeTimeoutMs(getCompositionPlanTotalDurationMs(compositionPlan));
-
-  const requestBody = applySelectedFinetuneToBody(
-    {
-      composition_plan: toElevenLabsCompositionPlan(compositionPlan),
-      model_id: ELEVENLABS_MUSIC_MODEL_ID,
-      store_for_inpainting: true,
-    },
-    deps,
-  );
-
-  let disposeResponseAbort = () => {};
-
-  try {
-    const { response, abort } = await fetchMusicWithRetries(
-      `${ELEVENLABS_MUSIC_URL}?output_format=${ELEVENLABS_MUSIC_OUTPUT_FORMAT}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "xi-api-key": apiKey,
-        },
-        body: JSON.stringify(requestBody),
-      },
-      {
-        mode: "compose",
-        externalSignal: deps.signal,
-        deadlineMs,
-        fetchMusic,
-        retryDelayDeps: deps.retryDelayDeps,
-        sleep: deps.sleep,
-        now,
-      },
-    );
-    disposeResponseAbort = abort.dispose;
-
-    if (!response.body) {
-      throw new MusicGenerationError(
-        "ElevenLabs returned an empty music response.",
-      );
-    }
-
-    const audio = await collectMusicStream(response.body, MAX_IMPORT_FILE_BYTES, {
-      signal: abort.signal,
-      externalSignal: deps.signal,
-    });
-
-    const responseMetadata = extractMusicGenerationResponseMetadata(
-      response.headers,
-    );
-    const metadata: MusicGenerationSuccessMetadata = applySelectedFinetuneToMetadata(
-      {
-        ...metadataBase,
-        ...responseMetadata,
-      },
-      deps,
-    );
-
-    if (metadata.generationMode === "inpaint" && !metadata.providerSongId) {
-      throw new MusicGenerationError(
-        "ElevenLabs inpainting succeeded but did not return a reusable song ID.",
-      );
-    }
-
-    return { audio, metadata };
-  } catch (error) {
-    rethrowMusicServiceError(error, deps.signal);
-  } finally {
-    disposeResponseAbort();
-  }
-}
-
-export async function draftCompositionPlan(
-  request: MusicPlanRequest,
-  deps: MusicServiceDeps = {},
-): Promise<CompositionPlan> {
-  const parsed = musicPlanRequestSchema.parse(request);
-  const apiKey = requireApiKey(deps);
-
-  const fetchMusic = deps.fetch ?? fetch;
-  const now = deps.now ?? Date.now;
-  const deadlineMs =
-    now() + calculatePlanDraftTimeoutMs(parsed.musicLengthMs);
-
-  try {
-    const { response, abort } = await fetchMusicWithRetries(
-      ELEVENLABS_MUSIC_PLAN_URL,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "xi-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          prompt: parsed.prompt,
-          music_length_ms: parsed.musicLengthMs,
-          model_id: ELEVENLABS_MUSIC_MODEL_ID,
-          ...(parsed.sourceCompositionPlan
-            ? {
-                source_composition_plan: toElevenLabsCompositionPlan(
-                  parsed.sourceCompositionPlan,
-                ),
-              }
-            : {}),
-        }),
-      },
-      {
-        mode: "plan",
-        externalSignal: deps.signal,
-        deadlineMs,
-        fetchMusic,
-        retryDelayDeps: deps.retryDelayDeps,
-        sleep: deps.sleep,
-        now,
-      },
-    );
-
-    try {
-      let responseBody: unknown;
-      try {
-        responseBody = await readResponseJsonWithAbort(
-          response,
-          abort.signal,
-          deps.signal,
-        );
-      } catch (error) {
-        if (
-          error instanceof MusicCancelledError ||
-          error instanceof MusicGenerationError
-        ) {
-          throw error;
-        }
-        throw new MusicGenerationError(
-          "ElevenLabs returned an invalid composition plan.",
-        );
-      }
-
-      return mapCompositionPlanResponse(responseBody);
-    } finally {
-      abort.dispose();
-    }
-  } catch (error) {
-    rethrowMusicServiceError(error, deps.signal);
-  }
-}
-
-function mapStreamSongMetadata(
-  metadata: DetailedStreamSongMetadata | undefined,
-): SongMetadata | undefined {
-  if (!metadata) {
-    return undefined;
-  }
-  const hasContent =
-    metadata.title ||
-    metadata.description ||
-    (metadata.genres && metadata.genres.length > 0) ||
-    (metadata.languages && metadata.languages.length > 0) ||
-    metadata.explicit !== undefined;
-  return hasContent ? metadata : undefined;
-}
-
-function compositionPlansEqual(
-  left: CompositionPlan,
-  right: CompositionPlan,
-): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
-
-function resolveProviderCompositionPlan(input: {
-  generationMode: "prompt" | "compositionPlan";
-  submittedCompositionPlan?: CompositionPlan;
-  streamPlan?: CompositionPlan;
-}): CompositionPlan | undefined {
-  if (!input.streamPlan) {
-    return undefined;
-  }
-  if (input.generationMode === "prompt") {
-    return input.streamPlan;
-  }
-  if (
-    input.submittedCompositionPlan &&
-    compositionPlansEqual(input.submittedCompositionPlan, input.streamPlan)
-  ) {
-    return undefined;
-  }
-  return input.streamPlan;
-}
-
-function emitMusicProgress(
-  deps: MusicServiceDeps,
-  phase: MusicProgressPhase,
-  metrics?: {
-    audioChunkCount?: number;
-    decodedAudioBytes?: number;
-  },
-): void {
-  if (!deps.onProgress) {
-    return;
-  }
-  try {
-    deps.onProgress(phase, metrics);
-  } catch {
-    // Progress delivery is best-effort and must not fail generation.
-  }
-}
-
-function redactMusicGenerationError(
-  error: MusicGenerationError,
-  apiKey: string,
-): MusicGenerationError {
-  const redactedMessage = redactApiKey(error.message, apiKey);
-  const redactedPromptSuggestion = error.promptSuggestion
-    ? redactApiKey(error.promptSuggestion, apiKey)
-    : undefined;
-  if (
-    redactedMessage === error.message
-    && redactedPromptSuggestion === error.promptSuggestion
-  ) {
-    return error;
-  }
-  return new MusicGenerationError(
-    redactedMessage === error.message
-      ? error.message
-      : "ElevenLabs music generation failed.",
-    {
-      requestId: error.requestId,
-      promptSuggestion:
-        redactedPromptSuggestion !== error.promptSuggestion
-          ? undefined
-          : error.promptSuggestion,
-      compositionPlanSuggestion: error.compositionPlanSuggestion,
-      retryAfterMs: error.retryAfterMs,
-      compositionPlanSuggestionUnusable: error.compositionPlanSuggestionUnusable,
-    },
-  );
-}
-
-/** Longest prompt ElevenLabs accepts, with any lyrics. */
-const MAX_ELEVENLABS_PROMPT_LENGTH = 4_100;
-
-function buildElevenLabsPrompt({
-  prompt,
-  lyrics,
-}: Extract<MusicGenerationRequest, { prompt: string }>): string {
-  if (!lyrics) return prompt;
-  const withLyrics = `${prompt}\n\nLyrics:\n${lyrics}`;
-  if (withLyrics.length > MAX_ELEVENLABS_PROMPT_LENGTH) {
-    throw new MusicGenerationError(
-      `ElevenLabs takes a prompt and lyrics of ${MAX_ELEVENLABS_PROMPT_LENGTH} characters together, and these are ${withLyrics.length}. Nothing was generated. Put the lyrics in the sections of a composition plan instead.`,
-    );
-  }
-  return withLyrics;
-}
-
-export async function composeMusicWithDetailedStream(
-  requestBody: Record<string, unknown>,
-  metadataBase: Pick<
-    MusicGenerationSuccessMetadata,
-    | "clientRequestId"
-    | "generationMode"
-    | "providerPrompt"
-    | "submittedCompositionPlan"
-    | "sourceProviderSongId"
-  >,
-  deps: MusicServiceDeps,
-  deadlineMs: number,
-): Promise<MusicGenerationResult> {
-  const apiKey = requireApiKey(deps);
-
-  const fetchMusic = deps.fetch ?? fetch;
-  let disposeResponseAbort = () => {};
-  emitMusicProgress(deps, "connecting");
-
-  try {
-    const { response, abort } = await fetchMusicWithRetries(
-      `${ELEVENLABS_MUSIC_DETAILED_STREAM_URL}?output_format=${ELEVENLABS_MUSIC_OUTPUT_FORMAT}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "text/event-stream",
-          "xi-api-key": apiKey,
-        },
-        body: JSON.stringify(
-          applySelectedFinetuneToBody(
-            {
-              ...requestBody,
-              model_id: ELEVENLABS_MUSIC_MODEL_ID,
-              // Later edits name the song by its ID, which works only if it is stored.
-              store_for_inpainting: true,
-              with_timestamps: true,
-              with_waveform_visual: true,
-            },
-            deps,
-          ),
-        ),
-      },
-      {
-        mode: "compose",
-        externalSignal: deps.signal,
-        deadlineMs,
-        fetchMusic,
-        retryDelayDeps: deps.retryDelayDeps,
-        sleep: deps.sleep,
-        now: deps.now,
-      },
-    );
-    disposeResponseAbort = abort.dispose;
-
-    if (!response.body) {
-      throw new MusicGenerationError(
-        "ElevenLabs returned an empty music response.",
-      );
-    }
-
-    let planReadyEmitted = false;
-    let metadataReadyEmitted = false;
-    const throttleReceivingAudio = createReceivingAudioProgressThrottler({
-      now: deps.now,
-    });
-
-    const accumulator = await consumeDetailedMusicStream(response.body, {
-      signal: abort.signal,
-      externalSignal: deps.signal,
-      maxDecodedAudioBytes: MAX_IMPORT_FILE_BYTES,
-      onEvent: (state) => {
-        if (state.providerCompositionPlan && !planReadyEmitted) {
-          planReadyEmitted = true;
-          emitMusicProgress(deps, "plan-ready");
-        }
-        if (state.songMetadata && !metadataReadyEmitted) {
-          metadataReadyEmitted = true;
-          emitMusicProgress(deps, "metadata-ready");
-        }
-        if (state.audioChunkCount > 0) {
-          throttleReceivingAudio(
-            {
-              audioChunkCount: state.audioChunkCount,
-              decodedAudioBytes: state.decodedAudioBytes,
-            },
-            () =>
-              emitMusicProgress(deps, "receiving-audio", {
-                audioChunkCount: state.audioChunkCount,
-                decodedAudioBytes: state.decodedAudioBytes,
-              }),
-          );
-        }
-      },
-    });
-
-    const streamMetrics = {
-      audioChunkCount: accumulator.audioChunkCount,
-      decodedAudioBytes: accumulator.decodedAudioBytes,
-    };
-    emitMusicProgress(deps, "finalizing", streamMetrics);
-    const audio = accumulator.finalize();
-    assertImportFileSize(audio.byteLength);
-
-    const responseMetadata = extractMusicGenerationResponseMetadata(
-      response.headers,
-    );
-    const mergedSongId = mergeDetailedStreamProviderSongId({
-      headerSongId: responseMetadata.providerSongId,
-      streamSongId: accumulator.providerSongId,
-    });
-    const providerCompositionPlan = resolveProviderCompositionPlan({
-      generationMode: metadataBase.generationMode as
-        | "prompt"
-        | "compositionPlan",
-      submittedCompositionPlan: metadataBase.submittedCompositionPlan,
-      streamPlan: accumulator.providerCompositionPlan,
-    });
-
-    const songMetadata = mapStreamSongMetadata(accumulator.songMetadata);
-    const metadata: MusicGenerationSuccessMetadata = applySelectedFinetuneToMetadata(
-      {
-        ...metadataBase,
-        ...responseMetadata,
-        ...(mergedSongId.providerSongId
-          ? { providerSongId: mergedSongId.providerSongId }
-          : {}),
-        ...(mergedSongId.streamProviderSongId
-          ? { streamProviderSongId: mergedSongId.streamProviderSongId }
-          : {}),
-        ...(mergedSongId.providerSongIdConflict
-          ? { providerSongIdConflict: true as const }
-          : {}),
-        ...(songMetadata ? { songMetadata } : {}),
-        ...(accumulator.wordTimestamps
-          ? { wordTimestamps: accumulator.wordTimestamps }
-          : {}),
-        ...(accumulator.waveformVisual
-          ? { waveformVisual: accumulator.waveformVisual }
-          : {}),
-        ...(providerCompositionPlan
-          ? { providerCompositionPlan }
-          : {}),
-      },
-      deps,
-    );
-
-    return { audio, metadata, streamMetrics };
-  } catch (error) {
-    rethrowMusicServiceError(
-      error instanceof MusicGenerationError
-        ? redactMusicGenerationError(error, apiKey)
-        : error,
-      deps.signal,
-    );
-  } finally {
-    disposeResponseAbort();
-  }
-}
-
-export async function generateMusicWithDetailedStream(
-  request: MusicGenerationRequest,
-  deps: MusicServiceDeps = {},
-): Promise<MusicGenerationResult> {
-  const parsed = musicGenerationRequestSchema.parse(request);
-  const now = deps.now ?? Date.now;
-  const deadlineMs =
-    now() + calculateComposeTimeoutMs(getComposeAudioDurationMs(parsed));
-
-  if ("compositionPlan" in parsed) {
-    return composeMusicWithDetailedStream(
-      {
-        composition_plan: toElevenLabsCompositionPlan(parsed.compositionPlan),
-      },
-      {
-        clientRequestId: parsed.requestId,
-        generationMode: "compositionPlan",
-        submittedCompositionPlan: parsed.compositionPlan,
-      },
-      deps,
-      deadlineMs,
-    );
-  }
-
-  return composeMusicWithDetailedStream(
-    {
-      prompt: buildElevenLabsPrompt(parsed),
-      music_length_ms: parsed.musicLengthMs,
-      force_instrumental: parsed.forceInstrumental ?? true,
-    },
-    {
-      clientRequestId: parsed.requestId,
-      generationMode: "prompt",
-      providerPrompt: parsed.prompt,
-    },
-    deps,
-    deadlineMs,
+    { ...deps, maxAudioBytes: MAX_IMPORT_FILE_BYTES },
   );
 }
 
@@ -1098,102 +250,51 @@ export type MusicStemSeparationOutcome =
 
 export async function separateMusicStems(
   request: MusicStemSeparationRequest,
-  deps: MusicStemSeparationDeps = {},
+  deps: MusicServiceDeps = {},
 ): Promise<MusicStemSeparationOutcome> {
   const parsed = musicStemSeparationRequestSchema.parse(request);
-  const apiKey = requireApiKey(deps);
-
+  requireElevenLabsApiKey(deps);
   if (!parsed.confirmCost) {
     return createMusicStemSeparationConfirmationRequiredEnvelope(
       MUSIC_STEM_SEPARATION_CONFIRMATION_MESSAGE,
     );
   }
 
-  if (!deps.readAsset) {
-    throw new MusicGenerationError(
-      "Stem separation is unavailable for this request.",
-    );
-  }
+  const { bytes, mimeType, filename } = await readSourceAudio(
+    parsed.assetPath,
+    deps,
+    "Stem separation is unavailable for this request.",
+  );
+  const body = new FormData();
+  body.append("file", new Blob([Buffer.from(bytes)], { type: mimeType }), filename);
+  body.append("stem_variation_id", parsed.vocalsOnly ? "two_stems_v1" : "six_stems_v1");
 
-  const filename = pathBasename(parsed.assetPath);
-  const audio = await readSourceAudio(parsed.assetPath, deps.readAsset, deps.signal);
-
-  const fetchMusic = deps.fetch ?? fetch;
-  const now = deps.now ?? Date.now;
-  const deadlineMs = now() + calculateStemSeparationTimeoutMs(audio.byteLength);
-
-  let disposeResponseAbort = () => {};
-
-  try {
-    const formData = new FormData();
-    const { mimeType } = assertSupportedAudioUpload(audio, filename);
-    formData.append(
-      "file",
-      new Blob([Buffer.from(audio)], { type: mimeType }),
-      filename,
-    );
-    formData.append(
-      "stem_variation_id",
-      parsed.vocalsOnly ? "two_stems_v1" : "six_stems_v1",
-    );
-
-    const { response, abort } = await fetchMusicWithRetries(
-      `${ELEVENLABS_STEM_SEPARATION_URL}?output_format=${MUSIC_STEM_SEPARATION_OUTPUT_FORMAT}`,
-      {
-        method: "POST",
-        headers: {
-          "xi-api-key": apiKey,
-        },
-        body: formData,
-      },
-      {
-        mode: "compose",
+  return requestElevenLabs(
+    `${ELEVENLABS_STEM_SEPARATION_URL}?output_format=${MUSIC_STEM_SEPARATION_OUTPUT_FORMAT}`,
+    { body },
+    { mode: "compose", timeoutMs: calculateStemSeparationTimeoutMs(bytes.byteLength) },
+    deps,
+    async (response, signal) => {
+      const zipBytes = await readElevenLabsBytes(response, {
+        maxBytes: MAX_STEM_ZIP_COMPRESSED_BYTES,
+        signal,
         externalSignal: deps.signal,
-        deadlineMs,
-        fetchMusic,
-        retryDelayDeps: deps.retryDelayDeps,
-        sleep: deps.sleep,
-        now,
-      },
-    );
-    disposeResponseAbort = abort.dispose;
-    throwIfMusicCancelled(deps.signal);
-
-    if (!response.body) {
-      throw new MusicGenerationError(
-        "ElevenLabs returned an empty stem separation response.",
-      );
-    }
-
-    const zipBytes = await collectMusicStream(
-      response.body,
-      MAX_STEM_ZIP_COMPRESSED_BYTES,
-      {
-        signal: abort.signal,
-        externalSignal: deps.signal,
-        assertFinalSize: assertStemZipCompressedSize,
-      },
-    );
-    throwIfMusicCancelled(deps.signal);
-
-    const stems = await extractStemZipEntries(zipBytes, {
-      signal: deps.signal,
-    });
-    throwIfMusicCancelled(deps.signal);
-
-    const responseMetadata = extractMusicGenerationResponseMetadata(
-      response.headers,
-    );
-    const metadata: MusicGenerationSuccessMetadata = {
-      clientRequestId: parsed.requestId,
-      generationMode: "stemSeparation",
-      ...responseMetadata,
-    };
-
-    return { stems, metadata };
-  } catch (error) {
-    rethrowMusicServiceError(error, deps.signal);
-  } finally {
-    disposeResponseAbort();
-  }
+      });
+      try {
+        const stems = await extractStemZipEntries(zipBytes, { signal: deps.signal });
+        throwIfMusicCancelled(deps.signal);
+        return {
+          stems,
+          metadata: {
+            clientRequestId: parsed.requestId,
+            generationMode: "stemSeparation",
+            ...extractMusicGenerationResponseMetadata(response.headers),
+          },
+        };
+      } catch (error) {
+        if (error instanceof MusicStemZipError) throw new MusicGenerationError(error.message);
+        throw error;
+      }
+    },
+  );
 }

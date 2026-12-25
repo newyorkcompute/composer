@@ -13,8 +13,8 @@ export default defineConfig({
       reporter: ["text", "text-summary", "html", "json-summary", "lcov"],
       include: ["src/**/*.ts"],
       exclude: ["src/**/*.test.ts", "src/**/*.test-helpers.ts", "src/index.ts"],
-      // Floor from the run that trimmed the ElevenLabs stream reader.
-      thresholds: { lines: 89, statements: 89, functions: 95, branches: 78 },
+      // Floor from the run that added composing with ElevenLabs.
+      thresholds: { lines: 90, statements: 90, functions: 96, branches: 80 },
     },
   },
 });

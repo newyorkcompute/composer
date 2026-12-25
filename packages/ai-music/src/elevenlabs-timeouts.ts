@@ -1,6 +1,4 @@
-import type { CompositionPlan } from "@composer/song/composition-plan";
-import type { MusicGenerationRequest } from "./music-generation-schema";
-import { getCompositionPlanChunkDurationMs } from "@composer/song/composition-plan";
+import { getCompositionPlanChunkDurationMs, type CompositionPlan } from "@composer/song/composition-plan";
 
 /** Minimum wall time for compose (fetch + body stream). */
 export const MIN_COMPOSE_TIMEOUT_MS = 90_000;
@@ -61,11 +59,18 @@ export function getCompositionPlanTotalDurationMs(
   );
 }
 
-export function getComposeAudioDurationMs(
-  request: MusicGenerationRequest,
-): number {
-  if ("compositionPlan" in request) {
-    return getCompositionPlanTotalDurationMs(request.compositionPlan);
-  }
-  return request.musicLengthMs;
+/** Minimum wall time for music upload (fetch + body). */
+export const MIN_MUSIC_UPLOAD_TIMEOUT_MS = 60_000;
+
+/** Upper bound for music upload wall time. */
+export const MAX_MUSIC_UPLOAD_TIMEOUT_MS = 300_000;
+
+/** Per-megabyte upload timeout buffer on top of a fixed floor. */
+export const MUSIC_UPLOAD_TIMEOUT_MS_PER_MB = 15_000;
+
+export function calculateMusicUploadTimeoutMs(fileSizeBytes: number): number {
+  const megabytes = Math.max(1, Math.ceil(fileSizeBytes / (1024 * 1024)));
+  const scaled =
+    MIN_MUSIC_UPLOAD_TIMEOUT_MS + megabytes * MUSIC_UPLOAD_TIMEOUT_MS_PER_MB;
+  return Math.min(MAX_MUSIC_UPLOAD_TIMEOUT_MS, scaled);
 }

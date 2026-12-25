@@ -6,7 +6,6 @@ import {
   isMusicFinetuneProviderFailureEnvelope,
   isMusicFinetuneSelectable,
   musicFinetuneSetSelectionRequestSchema,
-  normalizeFinetuneStrength,
   type MusicFinetune,
   type MusicFinetuneProviderFailureEnvelope,
   type MusicFinetuneSelection,
@@ -244,16 +243,4 @@ export class MusicFinetuneSelectionService {
     }
     return current;
   }
-}
-
-export function finetuneSelectionToProviderFields(
-  selection: MusicFinetuneSelection | null | undefined,
-): Record<string, unknown> {
-  if (!selection) {
-    return {};
-  }
-  return {
-    finetune_id: selection.finetuneId,
-    finetune_strength: normalizeFinetuneStrength(selection.strength),
-  };
 }
