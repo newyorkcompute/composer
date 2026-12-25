@@ -1,4 +1,4 @@
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { MusicGenerationError } from "./errors";
 
 const REWORD_ADVICE =
   "Try describing it differently, for example with other instruments or a different mood.";

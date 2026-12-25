@@ -1,4 +1,10 @@
 import {
+  MusicCancelledError,
+  MusicGenerationError,
+  MusicNotConfiguredError,
+} from "@composer/ai-music/errors";
+import type { MusicGenerationResult } from "@composer/ai-music/result";
+import {
   assertSupportedAudioUpload,
   ImportSignatureError,
 } from "@composer/desktop/shared/import-file-signatures";
@@ -9,17 +15,13 @@ import {
 } from "@composer/desktop/shared/import-limits";
 import { tryMapElevenLabsCompositionPlanBody } from "@composer/desktop/shared/music-composition-plan-mapping";
 import { toElevenLabsCompositionPlan } from "@composer/desktop/shared/music-composition-plan-mapping";
-import {
-  MusicGenerationError,
-  musicProviderFailureDetailsFromDiagnostics,
-} from "@composer/desktop/shared/music-generation-failure";
 import type { MusicExtendRequest } from "@composer/desktop/shared/music-extend-schema";
-import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
 import {
   formatMusicProviderErrorMessage,
   parseMusicProviderDiagnostics,
   redactApiKey,
   type MusicProviderDiagnostics,
+  musicProviderFailureDetailsFromDiagnostics,
 } from "@composer/desktop/shared/music-provider-diagnostics";
 import {
   calculateRetryDelayMs,
@@ -118,29 +120,11 @@ const MAX_PLAN_STYLES = 50;
 
 const defaultMusicUploadCache = createMusicUploadCache();
 
-export interface MusicGenerationResult {
-  audio: Uint8Array;
-  metadata: MusicGenerationSuccessMetadata;
-  streamMetrics?: {
-    audioChunkCount: number;
-    decodedAudioBytes: number;
-  };
-}
-
 const ELEVENLABS_MUSIC_URL = "https://api.elevenlabs.io/v1/music";
 const ELEVENLABS_MUSIC_DETAILED_STREAM_URL =
   "https://api.elevenlabs.io/v1/music/detailed/stream";
 const ELEVENLABS_MUSIC_PLAN_URL = "https://api.elevenlabs.io/v1/music/plan";
 const ELEVENLABS_MUSIC_UPLOAD_URL = "https://api.elevenlabs.io/v1/music/upload";
-
-export { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
-
-export class MusicNotConfiguredError extends Error {
-  constructor(message = "ELEVENLABS_API_KEY is not configured") {
-    super(message);
-    this.name = "MusicNotConfiguredError";
-  }
-}
 
 export type MusicServiceEnvironment = {
   ELEVENLABS_API_KEY?: string;

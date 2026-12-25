@@ -1,6 +1,6 @@
 # Composer
 
-An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the knobs, faders, meters and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
+An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the first part of the AI music code is in `packages/ai-music`, the knobs, faders, meters and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
 
 - Audio comes first. Don't expand the MIDI features unless asked.
 - Prefer a simple, smooth experience over more options.
@@ -56,6 +56,14 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 - Functions take samples and give back results. Decoding files, caching and starting workers belong to the app.
 - In the app, import one file, as `@composer/listen/<file>`. The pitch model is large, and the index includes it.
 - Keep the credits next to the pitch model and the chord weights, and in the About window. Their licenses require it.
+
+# AI music package
+
+`packages/ai-music` calls the services that make music, so far only Google's Lyria. It follows the same rules as the song package, and may use `@composer/song` and Node.
+
+- Its tests pass a stand-in `fetch`. Never let one reach a paid service.
+- `errors` and `lyria-limits` are also used in the window, so keep Node out of them.
+- The rest is still in the app: ElevenLabs in `src/main/music-service.ts`, and picking a service, previews and takes.
 
 # Interface package
 

@@ -3,11 +3,12 @@ import { ipcMain } from "electron";
 
 import {
   isMusicGenerationError,
+  MusicCancelledError,
   MusicGenerationError,
-  toMusicProviderFailureEnvelope,
+  MusicNotConfiguredError,
   type MusicProviderFailureEnvelope,
-} from "@composer/desktop/shared/music-generation-failure";
-import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
+  toMusicProviderFailureEnvelope,
+} from "@composer/ai-music/errors";
 import type { CompositionPlan } from "@composer/song/composition-plan";
 import {
   isMusicInpaintConfirmationRequiredEnvelope,
@@ -48,7 +49,6 @@ import {
 import { createMusicProgressEmitter } from "../music-progress-emitter";
 import { MusicRequestRegistry } from "../music-request-registry";
 import {
-  MusicNotConfiguredError,
   type MusicInpaintOutcome,
   type MusicStemSeparationResult,
 } from "../music-service";

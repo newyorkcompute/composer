@@ -2,8 +2,7 @@ import { createGoogle } from "@ai-sdk/google";
 import { generateText, Output } from "ai";
 
 import { LISTENING_MODEL } from "@composer/desktop/shared/chat-provider";
-import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { MusicCancelledError, MusicGenerationError } from "@composer/ai-music/errors";
 import {
   musicListenResultSchema,
   type MusicListenRequest,

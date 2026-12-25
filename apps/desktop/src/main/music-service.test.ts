@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { assertImportFileSize, MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
-import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import {
+  MusicCancelledError,
+  MusicGenerationError,
+  MusicNotConfiguredError,
+} from "@composer/ai-music/errors";
 import type { MusicGenerationRequest } from "@composer/desktop/shared/music-generation-schema";
 import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import {
@@ -17,7 +20,6 @@ import {
   generateMusicWithDetailedStream,
   generateMusicWithReference,
   inpaintMusic,
-  MusicNotConfiguredError,
   normalizeMusicProviderError,
 } from "./music-service";
 import {

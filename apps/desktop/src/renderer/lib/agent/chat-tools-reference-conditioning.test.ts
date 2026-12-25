@@ -14,7 +14,7 @@ import {
   clearPendingPreviewAssets,
   executeChatTool,
 } from "@/lib/agent/chat-tools";
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { MusicGenerationError } from "@composer/ai-music/errors";
 import * as referencePreview from "@/lib/music/audio-reference-conditioning-preview";
 
 const { invokeMusicGenerateWithReference } = vi.hoisted(() => ({

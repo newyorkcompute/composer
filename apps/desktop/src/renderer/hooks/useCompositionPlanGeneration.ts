@@ -1,5 +1,6 @@
 "use client";
 
+import { MusicGenerationError } from "@composer/ai-music/errors";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
@@ -19,7 +20,6 @@ import {
   cancelMusicRequest,
   invokeMusicPlan,
   isMusicCancelledError,
-  MusicGenerationError,
 } from "@/lib/music/music-ipc";
 
 export interface CompositionPlanOperationContext {

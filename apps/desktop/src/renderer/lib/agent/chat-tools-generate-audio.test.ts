@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
+import { MusicGenerationError } from "@composer/ai-music/errors";
 import "../../../test/setup-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { UNAVAILABLE_BEAT_DETECTION_EVIDENCE } from "@composer/song/audio-clip-alignment";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { createInitialStore } from "@composer/song/store";
-import { MusicGenerationError } from "@/lib/music/music-ipc";
 import { executeChatTool } from "./chat-tools";
 import { detectGeneratedAudioBeatEvidence } from "@/lib/music/generated-audio-beat-detection";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
@@ -176,7 +176,7 @@ describe("generateAudio chat tool", () => {
   });
 
   it("returns cancelled when IPC reports cancellation before preview", async () => {
-    const { MusicCancelledError } = await import("@composer/desktop/shared/music-errors");
+    const { MusicCancelledError } = await import("@composer/ai-music/errors");
     invokeMusicGenerate.mockRejectedValue(new MusicCancelledError());
 
     const result = await executeChatTool(

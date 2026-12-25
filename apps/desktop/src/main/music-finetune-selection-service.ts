@@ -1,5 +1,4 @@
-import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { MusicCancelledError, MusicGenerationError } from "@composer/ai-music/errors";
 import { FINETUNE_PROFILE_VERIFICATION_TTL_MS } from "@composer/desktop/shared/music-finetune-constants";
 import {
   isFinetuneProfileNotFoundFailure,
@@ -15,7 +14,6 @@ import {
 } from "@composer/desktop/shared/music-finetune-schema";
 import { MusicFinetuneService } from "./music-finetune-service";
 import { MusicFinetuneSelectionStore } from "./music-finetune-selection-store";
-import { MusicNotConfiguredError } from "./music-service";
 
 export type ResolvedMusicFinetuneSelection = MusicFinetuneSelection;
 
@@ -274,4 +272,3 @@ export function finetuneSelectionToSuccessMetadata(
   };
 }
 
-export { MusicNotConfiguredError };

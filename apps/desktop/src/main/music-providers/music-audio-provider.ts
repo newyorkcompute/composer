@@ -1,3 +1,4 @@
+import type { MusicGenerationResult } from "@composer/ai-music/result";
 import type { CompositionPlan } from "@composer/song/composition-plan";
 import type {
   MusicGenerationRequest,
@@ -20,7 +21,6 @@ import type { MusicReferenceConditioningRequest } from "@composer/desktop/shared
 import type { MusicStemSeparationRequest } from "@composer/desktop/shared/music-stem-separation-schema";
 
 import type {
-  MusicGenerationResult,
   MusicInpaintOutcome,
   MusicReferenceConditioningOutcome,
   MusicStemSeparationOutcome,

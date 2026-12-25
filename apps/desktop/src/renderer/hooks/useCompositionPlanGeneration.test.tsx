@@ -134,7 +134,7 @@ describe("useCompositionPlanGeneration", () => {
 
   it("does not apply provider failures after unmount", async () => {
     const { MusicGenerationError } = await import(
-      "@composer/desktop/shared/music-generation-failure"
+      "@composer/ai-music/errors"
     );
 
     let rejectGenerate: (error: Error) => void = () => {};

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
-import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
+import { MusicCancelledError } from "@composer/ai-music/errors";
 import {
   MAX_STEM_ZIP_COMPRESSED_BYTES,
   MAX_STEM_ZIP_ENTRIES,

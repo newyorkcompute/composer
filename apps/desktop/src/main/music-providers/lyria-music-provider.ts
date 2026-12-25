@@ -1,7 +1,7 @@
+import type { MusicGenerationResult } from "@composer/ai-music/result";
+import { LYRIA_SONG_MIN_MS, LYRIA_SONG_MODEL_ID } from "@composer/ai-music/lyria-limits";
 import {
   LYRIA_MUSIC_PROVIDER_CAPABILITIES,
-  LYRIA_SONG_MIN_MS,
-  LYRIA_SONG_MODEL_ID,
 } from "@composer/desktop/shared/music-provider";
 import type {
   MusicGenerationRequest,
@@ -26,18 +26,15 @@ import type {
 import type { MusicStemSeparationRequest } from "@composer/desktop/shared/music-stem-separation-schema";
 import type { CompositionPlan } from "@composer/song/composition-plan";
 
-import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { MusicCancelledError, MusicGenerationError } from "@composer/ai-music/errors";
 
 import type { GeminiSettingsService } from "../gemini-settings-service";
 import {
   generateLyriaMusic,
-  mimeTypeFromAssetPath,
   type LyriaGenerateInput,
-} from "../lyria-music-service";
-import { LyriaRequestError } from "../lyria-request-error";
+} from "@composer/ai-music/lyria";
+import { LyriaRequestError } from "@composer/ai-music/lyria-request-error";
 import type {
-  MusicGenerationResult,
   MusicInpaintOutcome,
   MusicReferenceConditioningOutcome,
   MusicStemSeparationOutcome,
@@ -377,4 +374,10 @@ export class LyriaMusicProvider implements MusicAudioProvider {
   ): Promise<CompositionPlan> {
     throw new MusicCapabilityUnsupportedError(this.id, "compositionPlan");
   }
+}
+
+function mimeTypeFromAssetPath(
+  assetPath: string,
+): "audio/mpeg" | "audio/wav" {
+  return assetPath.toLowerCase().endsWith(".wav") ? "audio/wav" : "audio/mpeg";
 }

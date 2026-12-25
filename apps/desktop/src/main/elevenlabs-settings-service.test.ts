@@ -1,3 +1,4 @@
+import { MusicNotConfiguredError } from "@composer/ai-music/errors";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -7,7 +8,6 @@ import {
   type SafeStorageAdapter,
 } from "./elevenlabs-credential-store";
 import { ElevenLabsSettingsService } from "./elevenlabs-settings-service";
-import { MusicNotConfiguredError } from "./music-service";
 
 const tempDirectories: string[] = [];
 

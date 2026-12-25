@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../lyria-music-service", async () => {
-  const actual = await vi.importActual<typeof import("../lyria-music-service")>(
-    "../lyria-music-service",
+vi.mock("@composer/ai-music/lyria", async () => {
+  const actual = await vi.importActual<typeof import("@composer/ai-music/lyria")>(
+    "@composer/ai-music/lyria",
   );
   return {
     ...actual,
@@ -10,9 +10,9 @@ vi.mock("../lyria-music-service", async () => {
   };
 });
 
-import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
-import { generateLyriaMusic } from "../lyria-music-service";
-import { LyriaRequestError } from "../lyria-request-error";
+import { MusicCancelledError } from "@composer/ai-music/errors";
+import { generateLyriaMusic } from "@composer/ai-music/lyria";
+import { LyriaRequestError } from "@composer/ai-music/lyria-request-error";
 import { MusicCapabilityUnsupportedError } from "./music-audio-provider";
 import { LyriaMusicProvider } from "./lyria-music-provider";
 

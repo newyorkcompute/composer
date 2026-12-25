@@ -2,7 +2,7 @@ import type { MusicListenRequest, MusicListenResult } from "./music-listen-schem
 import type { MusicLayerRequest, MusicLayerResult } from "./music-layer-schema";
 import type { CompositionPlan } from "@composer/song/composition-plan";
 import type { MusicGenerationRequest, MusicPlanRequest } from "./music-generation-schema";
-import type { MusicProviderFailureEnvelope } from "./music-generation-failure";
+import type { MusicProviderFailureEnvelope } from "@composer/ai-music/errors";
 import type { MusicProgressEvent } from "./music-progress-schema";
 import type {
   ElevenLabsConnectionTestResult,

@@ -1,3 +1,4 @@
+import { MusicNotConfiguredError } from "@composer/ai-music/errors";
 import {
   elevenLabsApiKeySchema,
   type ElevenLabsConnectionTestResult,
@@ -5,7 +6,6 @@ import {
 } from "@composer/desktop/shared/elevenlabs-settings";
 import {
   generateMusic,
-  MusicNotConfiguredError,
   type MusicServiceEnvironment,
 } from "./music-service";
 import { ElevenLabsCredentialStore } from "./elevenlabs-credential-store";

@@ -1,8 +1,8 @@
+import { LYRIA_MIN_UPLOAD_MS } from "@composer/ai-music/lyria-limits";
 import type { InpaintMillisecondRange } from "@composer/desktop/shared/music-inpaint-range";
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { MusicGenerationError } from "@composer/ai-music/errors";
 import { MIN_CONDITIONING_REFERENCE_RANGE_MS } from "@composer/desktop/shared/music-reference-conditioning-constants";
 import type { MusicReferenceUpload } from "@composer/desktop/shared/music-reference-conditioning-schema";
-import { LYRIA_MIN_UPLOAD_MS } from "@composer/desktop/shared/music-provider";
 import { encodeWavFromChannels } from "@/lib/audio/encode-wav";
 import { decodeAssetChannels, LYRIA_SAMPLE_RATE } from "./decode-asset-channels";
 

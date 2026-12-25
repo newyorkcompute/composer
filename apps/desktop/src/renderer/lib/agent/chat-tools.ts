@@ -1,3 +1,5 @@
+import { MusicGenerationError } from "@composer/ai-music/errors";
+import { LYRIA_SONG_MIN_MS } from "@composer/ai-music/lyria-limits";
 import {
   barBeats,
   parseTimeSignature,
@@ -24,7 +26,6 @@ import {
 } from "@/lib/music/elevenlabs-generation";
 import { cutReferenceUpload } from "@/lib/music/cut-reference-upload";
 import {
-  LYRIA_SONG_MIN_MS,
   madeWith,
   MUSIC_PROVIDER_CAPABILITIES,
   musicPrice,
@@ -36,7 +37,6 @@ import {
   invokeMusicInpaint,
   invokeMusicPlan,
   isMusicCancelledError,
-  MusicGenerationError,
 } from "@/lib/music/music-ipc";
 import {
   resolveTakeClip,

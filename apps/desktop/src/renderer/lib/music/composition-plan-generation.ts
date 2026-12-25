@@ -1,3 +1,4 @@
+import { MusicGenerationError } from "@composer/ai-music/errors";
 import {
   buildPlanSectionPatchesFromStore,
   chunkSectionName,
@@ -16,7 +17,6 @@ import type { ImportedAudioFile } from "../../../shared/ipc";
 import {
   invokeMusicGenerate,
   isMusicCancelledError,
-  MusicGenerationError,
 } from "@/lib/music/music-ipc";
 export interface CompositionPlanGenerationInput {
   compositionPlan: CompositionPlan;

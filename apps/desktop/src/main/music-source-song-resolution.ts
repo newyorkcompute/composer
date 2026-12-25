@@ -1,5 +1,4 @@
-import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { MusicCancelledError, MusicGenerationError } from "@composer/ai-music/errors";
 import {
   createMusicInpaintConfirmationRequiredEnvelope,
   type MusicInpaintConfirmationRequiredEnvelope,

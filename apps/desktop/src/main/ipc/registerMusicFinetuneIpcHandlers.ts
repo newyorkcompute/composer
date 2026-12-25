@@ -1,7 +1,10 @@
 import { ipcMain } from "electron";
 
-import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
-import { isMusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import {
+  isMusicGenerationError,
+  MusicCancelledError,
+  MusicNotConfiguredError,
+} from "@composer/ai-music/errors";
 import {
   createMusicFinetuneCreateCancelledEnvelope,
   createMusicFinetuneCreateConfirmationRequiredEnvelope,
@@ -18,7 +21,6 @@ import { MusicFinetuneService } from "../music-finetune-service";
 import { MusicFinetuneSelectionService } from "../music-finetune-selection-service";
 import { pickFinetuneTrainingFiles } from "../music-finetune-training-picker";
 import { MusicRequestRegistry } from "../music-request-registry";
-import { MusicNotConfiguredError } from "../music-service";
 import type { TrustedWindow } from "./trusted-window";
 
 const defaultFinetuneRequestRegistry = new MusicRequestRegistry();

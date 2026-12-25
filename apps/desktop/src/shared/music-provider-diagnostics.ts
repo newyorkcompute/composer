@@ -1,5 +1,6 @@
 import { tryMapElevenLabsCompositionPlanBody } from "./music-composition-plan-mapping";
 import type { CompositionPlan } from "@composer/song/composition-plan";
+import type { MusicProviderFailureDetails } from "@composer/ai-music/errors";
 import { parseRetryAfterMs } from "./music-retry-policy";
 
 export const MAX_PROVIDER_ERROR_MESSAGE_LENGTH = 2_000;
@@ -179,4 +180,17 @@ export function redactApiKey(message: string, apiKey: string): string {
     return message;
   }
   return message.split(apiKey).join("[REDACTED]");
+}
+
+export function musicProviderFailureDetailsFromDiagnostics(
+  diagnostics: MusicProviderDiagnostics,
+): MusicProviderFailureDetails {
+  return {
+    requestId: diagnostics.requestId,
+    promptSuggestion: diagnostics.promptSuggestion,
+    compositionPlanSuggestion: diagnostics.compositionPlanSuggestion,
+    retryAfterMs: diagnostics.retryAfterMs,
+    compositionPlanSuggestionUnusable:
+      diagnostics.compositionPlanSuggestionUnusable,
+  };
 }
