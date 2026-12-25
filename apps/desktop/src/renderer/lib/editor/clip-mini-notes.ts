@@ -1,13 +1,15 @@
 import { expandedMidiClipNotes, type MidiClip } from "@composer/song";
 
-export interface MiniMidiNoteRect {
-  id: string;
+interface MiniMidiNoteRect {
   leftPercent: number;
   widthPercent: number;
   topPercent: number;
   heightPercent: number;
   isRepeat: boolean;
 }
+
+const MIN_NOTE_WIDTH_PX = 3;
+const MIN_NOTE_HEIGHT_PX = 2;
 
 const midiClipMiniNoteRectsCache = new WeakMap<
   MidiClip,
@@ -49,7 +51,6 @@ export function midiClipMiniNoteRects(clip: MidiClip): MiniMidiNoteRect[] {
         ? topPad + (usable - heightPercent) * 0.5
         : topPad + ((maxPitch - note.pitch) / pitchSpan) * (usable - heightPercent);
     return {
-      id: note.id,
       leftPercent: left * 100,
       widthPercent: Math.max(1.8, (right - left) * 100),
       topPercent,
@@ -57,6 +58,40 @@ export function midiClipMiniNoteRects(clip: MidiClip): MiniMidiNoteRect[] {
       isRepeat: !sourceIds.has(note.id),
     };
   });
+}
+
+/**
+ * A clip's notes as two SVG paths, in pixels: one element however many notes there are.
+ * `repeats` holds the notes that come from looping the clip.
+ */
+export function midiClipNotePaths(
+  clip: MidiClip,
+  widthPx: number,
+  heightPx: number,
+): { notes: string; repeats: string } {
+  const paths = { notes: "", repeats: "" };
+  for (const rect of getMidiClipMiniNoteRects(clip)) {
+    // Whole pixels keep the edges sharp.
+    const left = Math.round((rect.leftPercent / 100) * widthPx);
+    const right = Math.round(((rect.leftPercent + rect.widthPercent) / 100) * widthPx);
+    const top = Math.round((rect.topPercent / 100) * heightPx);
+    const bottom = Math.round(((rect.topPercent + rect.heightPercent) / 100) * heightPx);
+    paths[rect.isRepeat ? "repeats" : "notes"] += roundedRectPath(
+      left,
+      top,
+      Math.max(MIN_NOTE_WIDTH_PX, right - left),
+      Math.max(MIN_NOTE_HEIGHT_PX, bottom - top),
+    );
+  }
+  return paths;
+}
+
+/** Corners with a radius of one pixel. */
+function roundedRectPath(x: number, y: number, width: number, height: number): string {
+  return (
+    `M${x + 1} ${y}h${width - 2}a1 1 0 0 1 1 1v${height - 2}a1 1 0 0 1-1 1` +
+    `h${2 - width}a1 1 0 0 1-1-1v${2 - height}a1 1 0 0 1 1-1z`
+  );
 }
 
 function clampFraction(value: number): number {
