@@ -104,7 +104,11 @@ export class SpliceService {
     const text = await this.callTool("download_asset", { asset_uuid: id });
     const url = parseSpliceDownloadUrl(text);
     if (!url) throw new Error(`Splice did not send “${name}”. ${plainText(text)}`.trim());
-    const response = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    const response = await fetch(url, {
+      // The address is https. A redirect could lead to a device on the person's own network.
+      redirect: "error",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
     if (!response.ok) throw new Error(`“${name}” could not be downloaded from Splice.`);
     const data = await readSoundFile(response, name);
     return { name: withAudioExtension(name, data), data };

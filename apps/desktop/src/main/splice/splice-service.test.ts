@@ -107,14 +107,15 @@ describe("SpliceService", () => {
     await service.connect();
     answer = () => ({ text: "**File:** loop.wav\n**URL:** https://files.example.com/a?sig=1&b=2\n" });
     const realFetch = fetch;
-    const download = vi.fn(async () => new Response(WAV));
+    const download = vi.fn(async (_init?: RequestInit) => new Response(WAV));
     vi.stubGlobal("fetch", (input: string | URL | Request, init?: RequestInit) =>
-      String(input).startsWith("https://files.") ? download() : realFetch(input, init),
+      String(input).startsWith("https://files.") ? download(init) : realFetch(input, init),
     );
 
     const file = await service.download(LOOP);
     expect(file.name).toBe(LOOP.name);
     expect(Buffer.from(file.data)).toEqual(WAV);
+    expect(download).toHaveBeenCalledWith(expect.objectContaining({ redirect: "error" }));
     expect(splice.state.calls.at(-1)).toEqual({
       tool: "download_asset",
       input: { asset_uuid: LOOP.id },
