@@ -58,7 +58,7 @@ describe("drawWaveform", () => {
       createLinearGradient: vi.fn(),
     } as unknown as CanvasRenderingContext2D;
 
-    drawWaveform(ctx, new Float32Array(), 120, 32, 0, 0, 4, 0, 0, 120, 0);
+    drawWaveform(ctx, new Float32Array(), 120, 32, 0, 0, 4, 0, 0, 120, 0, 1);
 
     expect(clearRect).toHaveBeenCalledWith(0, 0, 120, 32);
     expect(fillRect).not.toHaveBeenCalled();
@@ -88,7 +88,7 @@ describe("drawWaveform", () => {
       peaks[peakIndex * 2 + 1] = 0.5;
     }
 
-    drawWaveform(ctx, peaks, 100, 32, 0, 0, 4, 0, 100, 100, 0);
+    drawWaveform(ctx, peaks, 100, 32, 0, 0, 4, 0, 100, 100, 0, 1);
 
     expect(fill).toHaveBeenCalled();
     expect(ctx.fillRect).not.toHaveBeenCalled();
@@ -114,6 +114,7 @@ describe("drawWaveform", () => {
       100,
       100,
       0,
+      computePeakNormalization(new Float32Array([min, max])),
     );
 
     expect(fillRect).toHaveBeenCalledTimes(1);
@@ -156,7 +157,7 @@ describe("drawWaveform", () => {
       peaks[peakIndex * 2 + 1] = max;
     }
 
-    drawWaveform(ctx, peaks, 100, height, 0, 0, 4, 0, 100, 100, 0);
+    drawWaveform(ctx, peaks, 100, height, 0, 0, 4, 0, 100, 100, 0, computePeakNormalization(peaks));
 
     expect(moveTo).toHaveBeenCalledTimes(1);
     const [, actualTop] = moveTo.mock.calls[0] ?? [];
@@ -181,8 +182,8 @@ describe("drawWaveform", () => {
     const { ctx: lowCtx, fillRect: lowFillRect } = createSparseBarContext();
     const { ctx: highCtx, fillRect: highFillRect } = createSparseBarContext();
 
-    drawWaveform(lowCtx, lowPeaks, 100, height, 0, 0, 4, 0, 100, 100, 0);
-    drawWaveform(highCtx, highPeaks, 100, height, 0, 0, 4, 0, 100, 100, 0);
+    drawWaveform(lowCtx, lowPeaks, 100, height, 0, 0, 4, 0, 100, 100, 0, computePeakNormalization(lowPeaks));
+    drawWaveform(highCtx, highPeaks, 100, height, 0, 0, 4, 0, 100, 100, 0, computePeakNormalization(highPeaks));
 
     const [, lowTop, , lowHeight] = lowFillRect.mock.calls[0] ?? [];
     const [, highTop, , highHeight] = highFillRect.mock.calls[0] ?? [];
