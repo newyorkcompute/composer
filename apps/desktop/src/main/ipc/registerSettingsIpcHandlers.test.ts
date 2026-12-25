@@ -267,6 +267,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
     await expect(handler({}, choice)).resolves.toEqual({ providerId: "anthropic" });
     expect(() => handler({}, { ...choice, providerId: "nope" })).toThrow();
     expect(() => handler({}, { providerId: "anthropic" })).toThrow();
+    expect(() => handler({}, { ...choice, effort: "nope" })).toThrow();
     expect(selectChatProvider).toHaveBeenCalledExactlyOnceWith(choice);
   });
 

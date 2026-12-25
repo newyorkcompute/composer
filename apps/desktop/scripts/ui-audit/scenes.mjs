@@ -246,6 +246,11 @@ export const SCENES = [
     shows: find("menuitemradio", "Gemini Helium"),
   },
   {
+    id: "effort-menu",
+    open: (page) => press(page, "menuitem", "Effort Low"),
+    shows: find("menuitemradio", "Extra high"),
+  },
+  {
     id: "app-settings",
     open: (page) => press(page, "menuitem", "Add OpenAI, Claude, or ElevenLabs key…"),
     shows: find("button", "Anthropic Claude"),

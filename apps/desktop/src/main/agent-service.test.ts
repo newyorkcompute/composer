@@ -37,6 +37,7 @@ const chatProvider = {
   getStatus: async () => ({
     providerId: "openai" as const,
     modelId: "gpt-6.2-sol",
+    effort: "medium" as const,
     configured: true,
     providers: [],
   }),
