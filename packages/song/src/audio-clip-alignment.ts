@@ -421,6 +421,28 @@ export function buildAudioClipAlignment(
   });
 }
 
+/**
+ * Alignment for audio that is as long as it should be at this tempo, or undefined for a
+ * file too long to have one.
+ */
+export function alignAtNaturalSpeed(
+  mode: AudioClipAlignmentMode,
+  sourceDurationSeconds: number,
+  tempoBpm: number,
+): AudioClipAlignment | undefined {
+  if (sourceDurationSeconds > MAX_ALIGNMENT_SOURCE_DURATION_SECONDS) return undefined;
+  const beats = (sourceDurationSeconds * tempoBpm) / 60;
+  return buildAudioClipAlignment(
+    mode,
+    analyzeGridDurationDrift({
+      sourceDurationBeats: beats,
+      requestedDurationBeats: beats,
+      tempoBpm,
+    }),
+    tempoBpm,
+  );
+}
+
 export function formatSignedDriftLabel(
   driftMs: number,
   driftBeats: number,

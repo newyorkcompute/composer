@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { alignAtNaturalSpeed } from "@composer/song/audio-clip-alignment";
 import { MAX_CLIP_TAKES } from "@composer/song/clip-take-assets";
 import {
   addClipTake,
@@ -35,6 +36,7 @@ const isRetaken = (clip: AudioClip) =>
 describe("findClipToRetake", () => {
   it("finds a clip whose takes are still open, in exactly the same place", () => {
     expect(isRetaken(recorded)).toBe(true);
+    expect(isRetaken({ ...recorded, alignment: alignAtNaturalSpeed("stretch", 4, 120) })).toBe(true);
     expect(isRetaken({ ...recorded, startBeat: 9 })).toBe(false);
     expect(isRetaken({ ...recorded, durationBeats: 4 })).toBe(false);
     expect(findClipToRetake(projectWith(recorded), "voice", null)).toBeNull();
