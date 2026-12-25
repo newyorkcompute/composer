@@ -4,6 +4,7 @@ import {
   tool,
   toUIMessageStream,
   type FlexibleSchema,
+  type ModelMessage,
   type ToolSet,
   type UIMessage,
 } from "ai";
@@ -41,6 +42,7 @@ How the DAW works:
 - mixTracks also works on groups, shared effects and "master", the whole mix. To treat several tracks as one ("turn all the drums down", "glue the drums together"), use groupTracks first, or the group they are already in. To put several tracks in the same space, use addSharedEffect or raise their sends to one that exists, instead of a reverb on each track. Use "master" for the whole song ("make it warmer overall"). Do not make groups or shared effects the request does not need.
 
 Scope and multi-turn context:
+- Composer ends every request with the current project in <project_snapshot> tags. The user neither types nor sees it, and it asks for nothing: keep working on the user's latest message. It already has what your tools changed this turn, so never make a change again because of it.
 - Each turn rebuilds project context with a scopeFingerprint. The per-turn snapshot, scoped overview, and fingerprint supersede historical tool outputs from earlier turns when the user changes selection.
 - Tool results from getProjectOverview / getMidiNotes include scopeFingerprint (selection staleness). getMidiNotes also returns queryFingerprint for the explicit barRange/clipId/trackId args—reuse a cached excerpt only when both fingerprints match the current snapshot and intended query.
 - If scopeFingerprint differs from the current snapshot, prior tool output is stale—call the tools again before surgical edits. queryFingerprint alone does not detect selection changes.
@@ -124,6 +126,51 @@ function buildAgentTools(request: AgentStreamRequest): ToolSet {
   return tools;
 }
 
+/**
+ * Puts the project after the conversation. Services charge far less for text they
+ * have already read, up to the first difference, and most steps change the project.
+ * It also has to follow the tool results it reflects: a model that reads "107 BPM"
+ * before its own change to 107 can make the change again.
+ */
+function withProjectSnapshot(
+  messages: ModelMessage[],
+  snapshot: string,
+  cachePoint: ChatModel["cachePoint"],
+): ModelMessage[] {
+  const canMark = ({ role }: ModelMessage) => role === "user" || role === "tool";
+  const latest = messages.findLastIndex(canMark);
+  // The one before it ends what the previous request stored.
+  const previous = messages.slice(0, Math.max(latest, 0)).findLastIndex(canMark);
+  return [
+    ...messages.map((message, index) =>
+      index === latest || index === previous ? withCachePoint(message, cachePoint) : message,
+    ),
+    {
+      role: "user",
+      content: `<project_snapshot>\n${snapshot}\n</project_snapshot>`,
+    },
+  ];
+}
+
+/** Marks the end of a message. OpenAI reads the mark only from the part itself. */
+function withCachePoint(
+  message: ModelMessage,
+  cachePoint: ChatModel["cachePoint"],
+): ModelMessage {
+  if (!cachePoint) return message;
+  const mark = <Part extends object>(parts: Part[]) =>
+    parts.map((part, index) =>
+      index === parts.length - 1 ? { ...part, providerOptions: cachePoint } : part,
+    );
+  if (message.role === "tool") return { ...message, content: mark(message.content) };
+  if (message.role !== "user") return message;
+  const { content } = message;
+  return {
+    ...message,
+    content: mark(typeof content === "string" ? [{ type: "text", text: content }] : content),
+  };
+}
+
 export class AgentNotConfiguredError extends Error {
   constructor() {
     super(
@@ -184,23 +231,18 @@ export class AgentService {
       const result = this.runStreamText({
         model: chatModel.model,
         providerOptions: chatModel.providerOptions,
-        instructions: [
-          {
-            role: "system",
-            content: buildAgentSystemPrompt(await this.getMusicProviders?.()),
-            // Claude rereads the tools and these instructions at a tenth of the price.
-            providerOptions: {
-              anthropic: { cacheControl: { type: "ephemeral" } },
-            },
-          },
-          {
-            role: "system",
-            content: formatProjectContext(request.context, request.contextRefs),
-          },
-        ],
-        messages: await convertToModelMessages(request.messages as UIMessage[], {
-          ignoreIncompleteToolCalls: true,
-        }),
+        instructions: {
+          role: "system",
+          content: buildAgentSystemPrompt(await this.getMusicProviders?.()),
+          providerOptions: chatModel.cachePoint,
+        },
+        messages: withProjectSnapshot(
+          await convertToModelMessages(request.messages as UIMessage[], {
+            ignoreIncompleteToolCalls: true,
+          }),
+          formatProjectContext(request.context, request.contextRefs),
+          chatModel.cachePoint,
+        ),
         tools: buildAgentTools(request),
         abortSignal: controller.signal,
         // The default logs the raw error. `toSafeErrorMessage` logs it without the key.
