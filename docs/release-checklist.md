@@ -40,6 +40,7 @@ Run this against both `npm run dev` and the packaged macOS application.
 - [ ] Recording with the cycle on makes one clip with a take for each pass.
 - [ ] A loop dragged in from the Browser matches the project tempo, and **Original speed** switches it back.
 - [ ] A matched loop, a recording and a generated song follow a project tempo change. An import without a clear beat keeps its speed.
+- [ ] Asking the chat for another key moves notes and audio by the same amount and leaves drums alone. In Project settings, **Move the music to a new key** does the same.
 - [ ] A cycled loop repeats without a gap or drift.
 - [ ] Moving, trimming, and splitting clips during playback does not stop the music.
 

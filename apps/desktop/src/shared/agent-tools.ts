@@ -10,6 +10,7 @@ import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "@composer/son
 import { musicLyricsSchema } from "./music-generation-schema";
 import { boundedNameSchema } from "./agent-bounds";
 import { MAX_GENERATION_PROMPT_LENGTH } from "@composer/song/music-generation-provenance";
+import { MAX_PROJECT_TRACKS } from "@composer/song/project-file";
 import { INSTRUMENT_IDS } from "@composer/song/instrument-ids";
 import { NOTE_NAMES, SCALE_NAMES } from "@composer/song/music-theory";
 import { PALETTE } from "@composer/song/palette";
@@ -935,14 +936,22 @@ export const AGENT_TOOL_DEFINITIONS = {
     inputSchema: z.object({ timeSignature: z.enum(TIME_SIGNATURE_LABELS) }),
   },
   setKey: {
-    description: "Set the project key. Applied immediately (undoable).",
-    inputSchema: z.object({ key: z.enum(NOTE_NAMES) }),
-  },
-  setScale: {
-    description: "Set the project scale. Applied immediately (undoable).",
-    inputSchema: z.object({
-      scale: z.enum(SCALE_NAMES),
-    }),
+    description:
+      "Change the song's key, scale or both. Moves the notes and audio of the whole song to it by the shortest way, and leaves drums alone. Set moveMusic to false only to correct what the key is called, when the user says the song already is in that key. Audio cannot change from major to minor, only move up or down: the result says how the music moved, so tell the user. Applied immediately (undoable).",
+    inputSchema: z
+      .object({
+        key: z.enum(NOTE_NAMES).optional().describe("Leave out to keep the key."),
+        scale: z.enum(SCALE_NAMES).optional().describe("Leave out to keep the scale."),
+        moveMusic: z.boolean().optional().describe("Defaults to true."),
+        drumTrackIds: z
+          .array(z.string().min(1))
+          .max(MAX_PROJECT_TRACKS)
+          .optional()
+          .describe(
+            "Audio tracks that hold only drums or percussion, so they keep their pitch. Drum kits, and tracks with drums in their name, are left alone anyway.",
+          ),
+      })
+      .refine(({ key, scale }) => Boolean(key ?? scale), { message: "Give a key, a scale or both." }),
   },
 } as const;
 

@@ -1206,6 +1206,21 @@ describe("project settings", () => {
     expect(state.committed.key).toBe("A");
   });
 
+  it("moves the music to a key in one undo step, and ignores the key it is in", () => {
+    const state = createInitialStore();
+    const pitchOf = ({ committed }: typeof state) => {
+      const track = committed.tracks.find(({ id }) => id === "trk-chords");
+      return track?.kind === "midi" ? track.clips[0]!.notes[0]!.pitch : null;
+    };
+    const { key, scale } = state.committed;
+    expect(projectReducer(state, { type: "MOVE_TO_KEY", key, scale })).toBe(state);
+
+    const moved = projectReducer(state, { type: "MOVE_TO_KEY", key: "B", scale });
+    expect(moved.committed.key).toBe("B");
+    expect(pitchOf(moved)).toBe(pitchOf(state)! + 2);
+    expect(projectReducer(moved, { type: "UNDO" }).committed).toEqual(state.committed);
+  });
+
   it("updates scale with undo support", () => {
     let state = createInitialStore();
     expect(state.committed.scale).toBe("naturalMinor");

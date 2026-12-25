@@ -1,5 +1,6 @@
 /** Canonical beat-unit project model for EDM songwriting. */
 
+import type { KeyChange } from "./change-key";
 import type { ClipTiming } from "./clip-timing-schema";
 import type { InstrumentId } from "./instrument-ids";
 import type { AudioClipAlignment } from "./audio-clip-alignment";
@@ -458,6 +459,8 @@ export type StoreAction =
   | { type: "REORDER_SECTIONS"; sectionId: SectionId; toIndex: number }
   | { type: "SET_TEMPO"; tempo: number }
   | { type: "SET_TIME_SIGNATURE"; timeSignature: TimeSignature }
+  /** Moves the music too. The two below only change what the key is called. */
+  | ({ type: "MOVE_TO_KEY" } & KeyChange)
   | { type: "SET_KEY"; key: NoteName }
   | { type: "SET_SCALE"; scale: ScaleName }
   | { type: "SET_LENGTH_BARS"; lengthBars: Bar }

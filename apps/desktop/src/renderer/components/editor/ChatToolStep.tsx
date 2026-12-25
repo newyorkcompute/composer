@@ -65,6 +65,7 @@ const TOOL_LABELS: Record<string, string> = {
   setTempo: "Setting tempo",
   setTimeSignature: "Setting time signature",
   setKey: "Setting key",
+  // Only in chats from before setKey did this too.
   setScale: "Setting scale",
 };
 

@@ -7,7 +7,7 @@ Project settings edits tempo, time signature, key, scale, and length for the ope
 - `settings-tempo`: change BPM from the tempo control. The readout updates after commit.
 - `settings-tap-tempo`: tap along on **Tap**, at least 4 times. The field follows, and the tempo is set 2 seconds after the last tap, or when the popover closes.
 - `settings-time-signature`: choose 3/4, 6/8 and others. The bar lines move and the music stays. In signatures over 8 the counter and the metronome count eighth notes, and the snap menu has no Beat, because 1/8 is the beat.
-- `settings-key-scale`: change key and scale from the same popover.
+- `settings-key-scale`: change key and scale from the same popover. With the **Move the music to a new key** checkbox on, notes and audio move too.
 - `settings-length`: change the project length in bars.
 
 ## How to get to it (user POV)

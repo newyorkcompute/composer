@@ -9,10 +9,12 @@ import {
   isValidElement,
   useId,
   useRef,
+  useState,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -123,12 +125,24 @@ export function ProjectSettingsPopover({
   const { project, dispatch } = useProjectStore();
   const fieldId = useId();
   const keyId = `${fieldId}-key`;
+  const moveHintId = `${fieldId}-move-hint`;
+  const [movesMusic, setMovesMusic] = useState(false);
   const scaleId = `${fieldId}-scale`;
   const timeSignatureId = `${fieldId}-time-signature`;
   const currentTimeSignature = timeSignatureLabel(project.timeSignature);
   // One from a MIDI file may not be on the list.
   const timeSignatures = [...new Set<string>([...TIME_SIGNATURE_LABELS, currentTimeSignature])];
   const tapTempo = useTapTempo((tempo) => dispatch({ type: "SET_TEMPO", tempo }));
+
+  const changeKey = (change: { key: NoteName } | { scale: ScaleName }) => {
+    if (movesMusic) {
+      dispatch({ type: "MOVE_TO_KEY", key: project.key, scale: project.scale, ...change });
+    } else if ("key" in change) {
+      dispatch({ type: "SET_KEY", key: change.key });
+    } else {
+      dispatch({ type: "SET_SCALE", scale: change.scale });
+    }
+  };
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) tapTempo.finish();
@@ -226,7 +240,7 @@ export function ProjectSettingsPopover({
                 className="h-8 w-full"
                 value={project.key}
                 onChange={(event) =>
-                  dispatch({ type: "SET_KEY", key: event.target.value as NoteName })
+                  changeKey({ key: event.target.value as NoteName })
                 }
               >
                 {NOTE_NAMES.map((note) => (
@@ -247,7 +261,7 @@ export function ProjectSettingsPopover({
                 className="h-8 w-full"
                 value={project.scale}
                 onChange={(event) =>
-                  dispatch({ type: "SET_SCALE", scale: event.target.value as ScaleName })
+                  changeKey({ scale: event.target.value as ScaleName })
                 }
               >
                 {SCALE_NAMES.map((scale) => (
@@ -256,6 +270,22 @@ export function ProjectSettingsPopover({
                   </option>
                 ))}
               </SelectField>
+            </div>
+
+            <div className="grid gap-1">
+              <label className="flex items-center gap-2 text-xs">
+                <Checkbox
+                  checked={movesMusic}
+                  onCheckedChange={setMovesMusic}
+                  aria-describedby={moveHintId}
+                />
+                Move the music to a new key
+              </label>
+              <p id={moveHintId} className="text-xs text-muted-foreground">
+                {movesMusic
+                  ? "Notes and audio move, and drums stay."
+                  : "Only the name of the key changes."}
+              </p>
             </div>
 
             <ProjectNumberField
