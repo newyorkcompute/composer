@@ -1,3 +1,4 @@
+import type {} from "./css-custom-properties";
 export { Fader } from "./Fader";
 export { Knob } from "./Knob";
 export { KnobDial } from "./KnobDial";
