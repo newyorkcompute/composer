@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import { DEMO_PROJECT } from "@composer/song/demo";
+import { createEmptyAudioTrack } from "@composer/song/helpers";
 import { createInitialStore } from "@composer/song/store";
 import { CompositionPlanGenerationHost } from "@/components/editor/CompositionPlanGenerationHost";
 import {
@@ -110,8 +111,8 @@ describe("useCompositionPlanGeneration", () => {
   });
 
   it("surfaces preflight failures without calling the provider", async () => {
-    const shortProject = shortTimelineProject();
-    const deps = createDeps(shortProject);
+    const audioTrack = createEmptyAudioTrack("Audio");
+    const deps = createDeps({ ...shortTimelineProject(), tracks: [audioTrack] });
     const plan = overlongPlan();
     const context = sessionIdentity();
 
@@ -119,6 +120,7 @@ describe("useCompositionPlanGeneration", () => {
       useCompositionPlanGeneration({
         deps,
         sessionIdentity: context,
+        audioTarget: { trackId: audioTrack.id, barRange: { startBar: 0, endBar: 4 } },
       }),
     );
 
@@ -127,7 +129,7 @@ describe("useCompositionPlanGeneration", () => {
     });
 
     expect(invokeMusicGenerate).not.toHaveBeenCalled();
-    expect(result.current.blockedMessage).toMatch(/timeline/i);
+    expect(result.current.blockedMessage).toMatch(/selected placement/i);
     expect(result.current.busyOperation).toBeNull();
   });
 
