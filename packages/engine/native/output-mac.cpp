@@ -29,14 +29,15 @@ double hostTicksToMs(double ticks) {
   return ticks * base.numer / base.denom / 1e6;
 }
 
+/// Of a list, the first one.
 template <typename Value>
-Value deviceProperty(AudioObjectID object, AudioObjectPropertySelector selector, Value fallback) {
+Value outputProperty(AudioObjectID object, AudioObjectPropertySelector selector, Value fallback) {
   const AudioObjectPropertyAddress address{
       selector, kAudioObjectPropertyScopeOutput, kAudioObjectPropertyElementMain};
   Value value = fallback;
   UInt32 size = sizeof(value);
   const auto status = AudioObjectGetPropertyData(object, &address, 0, nullptr, &size, &value);
-  return status == noErr ? value : fallback;
+  return status == noErr && size > 0 ? value : fallback;
 }
 
 /// macOS's default output unit follows the device chosen in System Settings, and converts to its
@@ -82,17 +83,21 @@ class Speakers : public Output {
     AudioComponentInstanceDispose(unit_);
   }
 
-  /// What the device adds after a buffer's own time stamp, which Bluetooth can make long.
+  /// What the device and its stream add after a buffer's own time stamp, which Bluetooth can make
+  /// long. The time stamp counts the buffer and the device's safety offset. As in Chromium, so that
+  /// both engines place a recording alike.
   void refresh() override {
     AudioDeviceID device = kAudioObjectUnknown;
     UInt32 size = sizeof(device);
     AudioUnitGetProperty(
         unit_, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &device, &size);
     if (device == kAudioObjectUnknown) return;
-    const auto rate = deviceProperty<Float64>(device, kAudioDevicePropertyNominalSampleRate, 0);
+    const auto rate = outputProperty<Float64>(device, kAudioDevicePropertyNominalSampleRate, 0);
     if (rate <= 0) return;
-    const auto frames = deviceProperty<UInt32>(device, kAudioDevicePropertyLatency, 0) +
-                        deviceProperty<UInt32>(device, kAudioDevicePropertySafetyOffset, 0);
+    const auto stream =
+        outputProperty<AudioStreamID>(device, kAudioDevicePropertyStreams, kAudioObjectUnknown);
+    const auto frames = outputProperty<UInt32>(device, kAudioDevicePropertyLatency, 0) +
+                        outputProperty<UInt32>(stream, kAudioStreamPropertyLatency, 0);
     latencyMs_ = frames * 1000 / rate;
   }
 
