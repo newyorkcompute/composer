@@ -283,4 +283,101 @@ describe("useClipMarqueeSelection", () => {
     expect(setClipIdsSelection).not.toHaveBeenCalled();
     expect(handleLaneClick).not.toHaveBeenCalled();
   });
+
+  function renderMarquee(clipIds: string[] = []) {
+    const base = marqueeProject();
+    const project = { ...base, selection: { ...base.selection, clipIds } };
+    const area = document.createElement("div");
+    mockClipArea(area);
+    const background = document.createElement("div");
+    background.setPointerCapture = vi.fn();
+    const setClipIdsSelection = vi.fn();
+    const handleLaneClick = vi.fn();
+    const { result } = renderHook(() =>
+      useClipMarqueeSelection({
+        clipAreaRef: { current: area },
+        clipDragRef: { current: null },
+        suppressLaneClickRef: { current: false },
+        clipGroupItems: buildClipGroupItems(project.tracks),
+        projectRef: { current: project },
+        storeRef: { current: createInitialStore(project) },
+        pixelsPerBeatRef: { current: 20 },
+        trackRowHeightRef: { current: 48 },
+        setClipIdsSelection,
+        handleLaneClick,
+      }),
+    );
+    const press = (
+      target: HTMLElement,
+      client: { clientX: number; clientY: number },
+      keys: { shiftKey?: boolean } = {},
+    ) =>
+      act(() => {
+        result.current.handleBackgroundPointerDown({
+          button: 0,
+          pointerId: 7,
+          shiftKey: false,
+          metaKey: false,
+          ctrlKey: false,
+          ...client,
+          ...keys,
+          target,
+          currentTarget: background,
+        } as unknown as React.PointerEvent<HTMLDivElement>);
+      });
+    const pointer = (type: string, clientX: number, clientY: number) =>
+      act(async () => {
+        window.dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX, clientY }));
+        await flushRaf();
+      });
+    return { result, area, background, press, pointer, setClipIdsSelection, handleLaneClick };
+  }
+
+  it("selects clips with a box that starts below the tracks", async () => {
+    const { area, press, pointer, setClipIdsSelection } = renderMarquee();
+    press(area, { clientX: 300, clientY: 600 });
+    await pointer("pointermove", 200, 20);
+    await pointer("pointerup", 200, 20);
+    expect(setClipIdsSelection).toHaveBeenCalledWith(["clip-marquee-b"]);
+  });
+
+  it("selects clips with a box that starts after the end of the song", async () => {
+    const { background, press, pointer, setClipIdsSelection } = renderMarquee();
+    press(background, { clientX: 900, clientY: 40 });
+    await pointer("pointermove", 100, 20);
+    await pointer("pointerup", 100, 20);
+    expect(setClipIdsSelection).toHaveBeenCalledWith(["clip-marquee-a", "clip-marquee-b"]);
+  });
+
+  it("adds to the selection with Shift from below the tracks", async () => {
+    const { area, press, pointer, setClipIdsSelection } = renderMarquee(["clip-marquee-a"]);
+    press(area, { clientX: 300, clientY: 600 }, { shiftKey: true });
+    await pointer("pointermove", 200, 20);
+    await pointer("pointerup", 200, 20);
+    expect(setClipIdsSelection).toHaveBeenCalledWith(["clip-marquee-a", "clip-marquee-b"]);
+  });
+
+  it("does nothing on a click below the tracks", async () => {
+    const { area, press, pointer, setClipIdsSelection, handleLaneClick } = renderMarquee();
+    press(area, { clientX: 300, clientY: 600 });
+    await pointer("pointerup", 300, 600);
+    expect(setClipIdsSelection).not.toHaveBeenCalled();
+    expect(handleLaneClick).not.toHaveBeenCalled();
+  });
+
+  it("leaves a press on a clip to the clip", () => {
+    const { result, press } = renderMarquee();
+    press(document.createElement("div"), { clientX: 10, clientY: 10 });
+    expect(result.current.marqueeDragRef.current).toBeNull();
+  });
+
+  it("keeps the start of the box in place while the view scrolls", async () => {
+    const { result, area, press, pointer } = renderMarquee();
+    press(area, { clientX: 300, clientY: 150 });
+    const scrolled = { ...area.getBoundingClientRect(), left: -100, right: 300, x: -100 };
+    area.getBoundingClientRect = () => scrolled as DOMRect;
+    await pointer("pointermove", 250, 20);
+    expect(result.current.marqueeRect).toMatchObject({ left: 300, width: 50 });
+    await pointer("pointercancel", 250, 20);
+  });
 });

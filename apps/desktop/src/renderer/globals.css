@@ -1178,6 +1178,11 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   gap: 2px;
 }
 
+/* A press on what the lane shows is a press on the lane, which starts a selection box. */
+.editor-group-lane > * {
+  pointer-events: none;
+}
+
 .editor-group-lane-track {
   position: relative;
   flex: 1;
@@ -1920,13 +1925,23 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   outline-offset: -2px;
 }
 
+/* Fills the view around the clip area, so that a selection box can start anywhere empty. */
+.editor-clip-background {
+  display: grid;
+  justify-items: start;
+  width: max-content;
+  min-width: 100%;
+  min-height: 100%;
+  /* Else a box selects the names of clips too, and the next press drags that text. */
+  user-select: none;
+}
+
 .editor-clip-area {
   position: relative;
   width: var(--clip-area-width);
   /* Without no-repeat, Chromium tiles a grid of fractional width and blurs its lines. */
   background: var(--clip-area-background);
   background-repeat: no-repeat;
-  min-height: 100%;
 }
 
 .editor-arrangement-empty {
