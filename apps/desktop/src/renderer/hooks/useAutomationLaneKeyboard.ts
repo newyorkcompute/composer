@@ -42,43 +42,39 @@ function dispatchBatchMoves(
 }
 
 export function useAutomationLaneKeyboard(input: UseAutomationLaneKeyboardInput) {
-  const nudgeBeat = useCallback(
-    (deltaSteps: number) => {
-      if (input.disabled || input.selectedPointIds.length === 0) return false;
+  /** Moves the selected points together, so that none lands on another. */
+  const movePoints = useCallback(
+    (resolveDelta: (firstBeat: number) => number) => {
+      if (input.disabled) return false;
       const lane = getAutomationLane(input.track.automation, input.target);
-      if (!lane) return false;
-      const snap = snapBeatsForMode(input.snapMode, input.beatsPerBar) ?? 0.25;
-      const selected = input.selectedPointIds
-        .map((pointId) => lane.points.find((candidate) => candidate.id === pointId))
-        .filter((point): point is NonNullable<typeof point> => point !== undefined);
+      const selectedIds = new Set(input.selectedPointIds);
+      const selected = lane?.points.filter(({ id }) => selectedIds.has(id)) ?? [];
       if (selected.length === 0) return false;
 
-      const requestedDelta = deltaSteps * snap;
-      const boundedDelta = computeBoundedGroupBeatDelta(
-        selected.map((point) => point.beat),
-        requestedDelta,
+      const beats = selected.map(({ beat }) => beat);
+      const delta = computeBoundedGroupBeatDelta(
+        beats,
+        resolveDelta(Math.min(...beats)),
         input.maxBeat,
       );
-      if (Math.abs(boundedDelta) <= 1e-9) return false;
-
-      const moves = selected
-        .map((point) => ({
-          pointId: point.id,
-          beat: snapBeatForMode(
-            point.beat + boundedDelta,
-            input.snapMode,
-            input.beatsPerBar,
-          ),
-          value: point.value,
-        }))
-        .filter((move) => {
-          const original = selected.find((point) => point.id === move.pointId);
-          return original && Math.abs(original.beat - move.beat) > 1e-9;
-        });
-
-      return dispatchBatchMoves(input, moves);
+      if (delta === 0) return false;
+      return dispatchBatchMoves(
+        input,
+        selected.map(({ id, beat, value }) => ({ pointId: id, beat: beat + delta, value })),
+      );
     },
     [input],
+  );
+
+  const nudgeBeat = useCallback(
+    (deltaSteps: number) => {
+      const { snapMode, beatsPerBar } = input;
+      const step = deltaSteps * (snapBeatsForMode(snapMode, beatsPerBar) ?? 0.25);
+      return movePoints(
+        (firstBeat) => snapBeatForMode(firstBeat + step, snapMode, beatsPerBar) - firstBeat,
+      );
+    },
+    [input, movePoints],
   );
 
   const nudgeValue = useCallback(
@@ -174,43 +170,15 @@ export function useAutomationLaneKeyboard(input: UseAutomationLaneKeyboardInput)
         }
         return;
       }
-      if (event.key === "Home" && input.selectedPointIds.length >= 1) {
-        const lane = getAutomationLane(input.track.automation, input.target);
-        const moves = input.selectedPointIds
-          .map((pointId) => lane?.points.find((candidate) => candidate.id === pointId))
-          .filter((point): point is NonNullable<typeof point> => point !== undefined)
-          .map((point) => ({ pointId: point.id, beat: 0, value: point.value }))
-          .filter((move) => {
-            const original = lane?.points.find((point) => point.id === move.pointId);
-            return original && Math.abs(original.beat) > 1e-9;
-          });
-        if (dispatchBatchMoves(input, moves)) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-        return;
-      }
-      if (event.key === "End" && input.selectedPointIds.length >= 1) {
-        const lane = getAutomationLane(input.track.automation, input.target);
-        const moves = input.selectedPointIds
-          .map((pointId) => lane?.points.find((candidate) => candidate.id === pointId))
-          .filter((point): point is NonNullable<typeof point> => point !== undefined)
-          .map((point) => ({
-            pointId: point.id,
-            beat: input.maxBeat,
-            value: point.value,
-          }))
-          .filter((move) => {
-            const original = lane?.points.find((point) => point.id === move.pointId);
-            return original && Math.abs(original.beat - input.maxBeat) > 1e-9;
-          });
-        if (dispatchBatchMoves(input, moves)) {
+      if (event.key === "Home" || event.key === "End") {
+        const delta = event.key === "Home" ? -input.maxBeat : input.maxBeat;
+        if (movePoints(() => delta)) {
           event.preventDefault();
           event.stopPropagation();
         }
       }
     },
-    [input, nudgeBeat, nudgeValue],
+    [input, movePoints, nudgeBeat, nudgeValue],
   );
 
   const handlePointKeyDown = useCallback(

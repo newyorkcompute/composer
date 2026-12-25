@@ -300,6 +300,15 @@ describe("playbackEngine heard position", () => {
     playbackEngine.setCycleConfig(false, null);
   });
 
+  it("gets its whole cycle back when a shortened song is made longer again", () => {
+    const project = cloneProject(DEMO_PROJECT);
+    const cycle = { startBeat: 16, endBeat: 32 };
+    playbackEngine.setCycleConfig(true, cycle);
+    for (const lengthBars of [4, 6, 8]) playbackEngine.loadProject({ ...project, lengthBars });
+    expect(playbackEngine.getActiveCycle()).toEqual(cycle);
+    playbackEngine.setCycleConfig(false, null);
+  });
+
   it("waits at the start until the start is heard", async () => {
     vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
     vi.stubGlobal("cancelAnimationFrame", vi.fn());
@@ -857,6 +866,38 @@ describe("playbackEngine play control", () => {
     await playing;
 
     expect(playbackEngine.isPlaying()).toBe(false);
+  });
+
+  it("loads the audio at the playhead before Play is pressed", async () => {
+    const loadSource = vi
+      .spyOn(PlaybackResourceCache.prototype, "loadSource")
+      .mockResolvedValue(null);
+    const loaded = () => new Set(loadSource.mock.calls.map(([clip]) => clip.id));
+    const track = createEmptyAudioTrack("Stems");
+    const project = cloneProject(DEMO_PROJECT);
+    project.lengthBars = 32;
+    project.tracks = [
+      {
+        ...track,
+        clips: [0, 100].map((startBeat) => ({
+          id: `clip-at-${startBeat}`,
+          trackId: track.id,
+          name: "Stem",
+          startBeat,
+          durationBeats: 4,
+          assetPath: `assets/${startBeat}.wav`,
+          locked: false,
+          ...DEFAULT_AUDIO_CLIP_FIELDS,
+        })),
+      },
+    ];
+
+    playbackEngine.loadProject(project);
+    expect(loaded()).toEqual(new Set(["clip-at-0"]));
+
+    loadSource.mockClear();
+    playbackEngine.seek(100);
+    expect(loaded()).toEqual(new Set(["clip-at-100"]));
   });
 
   it("updates the playhead without restarting transport when stopped", () => {

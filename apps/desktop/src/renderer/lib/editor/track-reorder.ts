@@ -3,25 +3,22 @@ import type { Project, TrackId } from "@composer/song";
 import { reorderProjectTracks, trackIndexInOrder } from "@composer/song/track-order";
 
 /**
- * Map a pointer Y position in the track scroll viewport to a stable target
- * row using fixed row slots (original order geometry).
+ * How many of the other rows a dragged track goes below, from the pointer's Y position in
+ * the track scroll viewport. Rows keep their original places while a track is dragged.
  */
-export function resolveTrackReorderTargetIndex(
+export function resolveTrackReorderSlot(
   clientY: number,
   scrollRectTop: number,
   scrollTop: number,
   trackRowHeight: number,
   rowCount: number,
+  ownRowIndex: number,
 ): number {
-  if (rowCount <= 0) return 0;
   if (trackRowHeight <= 0) return 0;
 
   const y = clientY - scrollRectTop + scrollTop;
-  for (let index = 0; index < rowCount; index += 1) {
-    const midpoint = (index + 0.5) * trackRowHeight;
-    if (y < midpoint) return index;
-  }
-  return rowCount - 1;
+  const rowsAbove = Math.min(rowCount, Math.max(0, Math.round(y / trackRowHeight)));
+  return ownRowIndex >= 0 && ownRowIndex < rowsAbove ? rowsAbove - 1 : rowsAbove;
 }
 
 /** Apply a transient reorder for drag preview without committing. */

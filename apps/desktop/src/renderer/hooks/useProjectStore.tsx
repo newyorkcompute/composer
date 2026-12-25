@@ -24,7 +24,7 @@ import {
 } from "@composer/song";
 import {
   domElementToEditorKeyboardNode,
-  isEditorTextEntryTarget,
+  hasOwnTextUndo,
   resolveEditorMenuHistoryTarget,
 } from "@/lib/editor/editor-history-shortcut";
 import "@/lib/audio/asset-byte-cache";
@@ -270,7 +270,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const readTextEntryFocus = (target: EventTarget | null): boolean =>
-      isEditorTextEntryTarget(
+      hasOwnTextUndo(
         domElementToEditorKeyboardNode(
           target instanceof Element ? target : null,
         ),

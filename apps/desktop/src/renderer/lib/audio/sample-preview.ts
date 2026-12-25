@@ -7,6 +7,8 @@ export interface SamplePreviewSnapshot {
   duration: number;
 }
 
+const END_TOLERANCE_SECONDS = 0.05;
+
 const EMPTY_PREVIEW: SamplePreviewSnapshot = {
   entryId: null,
   playing: false,
@@ -27,7 +29,6 @@ class SamplePreviewPlayer {
   private playing = false;
   private offset = 0;
   private startedAt: number | null = null;
-  private ignoreStop = false;
   private listeners = new Set<(snapshot: SamplePreviewSnapshot) => void>();
   private raf = 0;
 
@@ -98,7 +99,9 @@ class SamplePreviewPlayer {
     this.playingId = entryId;
     this.offset = 0;
     player.onstop = () => {
-      if (this.player !== player || this.ignoreStop) return;
+      // Tone reports a stop up to 0.1 s late, when the sample may be playing again.
+      const isAtEnd = this.currentTime() >= this.duration() - END_TOLERANCE_SECONDS;
+      if (this.player !== player || !this.playing || !isAtEnd) return;
       this.playing = false;
       this.startedAt = null;
       this.offset = this.duration();
@@ -116,13 +119,11 @@ class SamplePreviewPlayer {
     this.offset = this.currentTime();
     this.playing = false;
     this.startedAt = null;
-    this.ignoreStop = true;
     try {
       this.player.stop();
     } catch {
       // already stopped
     }
-    this.ignoreStop = false;
     this.emit();
   }
 
@@ -144,13 +145,11 @@ class SamplePreviewPlayer {
     this.offset = next;
     if (this.playing) {
       this.startedAt = Tone.now();
-      this.ignoreStop = true;
       try {
         this.player.stop();
       } catch {
         // already stopped
       }
-      this.ignoreStop = false;
       this.player.start(Tone.now(), next);
     }
     this.emit();

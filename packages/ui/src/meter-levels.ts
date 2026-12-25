@@ -160,14 +160,13 @@ function updatePeakHold(
   peakHold: number,
   peakHoldRemainingMs: number,
   rawPeakLinear: number,
-  displayPeakLinear: number,
+  barLevel: number,
   deltaMs: number,
   peakHoldMs: number,
   releaseMs: number,
   floorDb: number,
 ): { peakHold: number; peakHoldRemainingMs: number } {
   const rawPeak = dbToMeterLinear(linearToDb(rawPeakLinear), floorDb);
-  const displayPeak = dbToMeterLinear(linearToDb(displayPeakLinear), floorDb);
 
   if (rawPeak >= peakHold) {
     return {
@@ -181,7 +180,7 @@ function updatePeakHold(
     return { peakHold, peakHoldRemainingMs: nextRemaining };
   }
 
-  const decayed = applyAttackRelease(peakHold, displayPeak, deltaMs, 0, releaseMs);
+  const decayed = applyAttackRelease(peakHold, barLevel, deltaMs, 0, releaseMs);
   return {
     peakHold: decayed,
     peakHoldRemainingMs: 0,
@@ -228,7 +227,7 @@ function updateChannelBallistics(
     state.peakHold[channelIndex],
     state.peakHoldRemainingMs[channelIndex],
     raw.peak,
-    Math.max(raw.rms, nextBar),
+    nextBar,
     deltaMs,
     config.peakHoldMs,
     config.releaseMs,

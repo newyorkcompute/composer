@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { waveformCache, type WaveformCacheStatus } from "@/lib/audio/waveform-cache";
 import { drawLoopedWaveform, drawWaveform, type LoopedWaveformSegment } from "@/lib/audio/waveform-draw";
 import { isRetimed } from "@composer/song/clip-timing";
@@ -84,10 +84,6 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
   const [status, setStatus] = useState<WaveformCacheStatus>({ state: "idle" });
   const [isVisible, setIsVisible] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const isVisibleRef = useRef(isVisible);
-  useLayoutEffect(() => {
-    isVisibleRef.current = isVisible;
-  });
 
   const namespace = cacheNamespace?.trim() || waveformCache.getNamespace();
   const cacheOptions = useMemo(() => ({ namespace }), [namespace]);
@@ -107,21 +103,16 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
       setStatus(waveformCache.request(assetPath, cacheOptions));
     }
 
-    return waveformCache.subscribe((key, nextStatus) => {
-      if (key.namespace !== namespace || key.assetPath !== assetPath) return;
-
-      if (nextStatus.state === "idle") {
-        if (isVisibleRef.current) {
-          setStatus(waveformCache.request(assetPath, cacheOptions));
-        } else {
-          setStatus({ state: "idle" });
-        }
-        return;
-      }
-
-      setStatus(nextStatus);
-    });
-  }, [assetPath, cacheOptions, isVisible, namespace]);
+    return waveformCache.subscribe(
+      assetPath,
+      (nextStatus) => {
+        // The cache was cleared.
+        if (nextStatus.state === "idle") waveformCache.request(assetPath, cacheOptions);
+        else setStatus(nextStatus);
+      },
+      cacheOptions,
+    );
+  }, [assetPath, cacheOptions, isVisible]);
 
   useEffect(() => {
     const container = containerRef.current;

@@ -193,36 +193,28 @@ describe("clip-edit", () => {
 
     expect(clipboard).toEqual({
       entries: [
-        {
-          kind: "midi",
-          trackOffset: 0,
-          beatOffset: 0,
-          name: "MIDI",
-          durationBeats: 4,
-          locked: false,
-          notes: [
-            { beatOffset: 0, pitch: 60, durationBeats: 1, velocity: 90 },
-            { beatOffset: 2, pitch: 64, durationBeats: 0.5, velocity: 80 },
-          ],
-        },
-        {
-          kind: "audio",
-          trackOffset: 1,
-          beatOffset: 4,
-          name: "Audio",
-          durationBeats: 8,
-          assetPath: "assets/audio/hook.wav",
-          sourceOffsetBeats: 0,
-          gain: 1,
-          fadeInBeats: 0,
-          fadeOutBeats: 0,
-          fadeInOffsetBeats: 0,
-          fadeOutOffsetBeats: 0,
-          fadeOutAnchorBeats: 0,
-          locked: false,
-        },
+        { kind: "midi", trackOffset: 0, beatOffset: 0, clip: midiClip },
+        { kind: "audio", trackOffset: 1, beatOffset: 4, clip: audioClip },
       ],
     });
+  });
+
+  it("keeps a clip's color when it is pasted", () => {
+    const items = [
+      midiItem({ ...midiClip, color: "#112233" }, 0),
+      audioItem({ ...audioClip, color: "#445566" }, 1),
+    ];
+    const pasted = buildPasteClipPatches({
+      clipboard: normalizeClipsForClipboard(items)!,
+      anchorBeat: 20,
+      anchorTrackIndex: 0,
+      destinationTracks,
+      maxBeat: 48,
+    });
+    expect(pasted?.patches).toMatchObject([
+      { clip: { color: "#112233" } },
+      { clip: { color: "#445566" } },
+    ]);
   });
 
   it("pastes clipboard clips with fresh ids and matching track layout", () => {
@@ -502,13 +494,6 @@ describe("clip-edit", () => {
       fadeOutBeats: 3,
     };
     const clipboard = normalizeClipsForClipboard([audioItem(enrichedAudio, 1)]);
-    expect(clipboard?.entries[0]).toMatchObject({
-      kind: "audio",
-      sourceOffsetBeats: 2,
-      gain: 1.25,
-      fadeInBeats: 1,
-      fadeOutBeats: 3,
-    });
 
     const pasted = buildPasteClipPatches({
       clipboard: clipboard!,
