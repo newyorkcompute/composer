@@ -6,7 +6,10 @@ import type {
   AgentChunkEnvelope,
   AgentStreamRequest,
 } from "@composer/desktop/shared/agent-chat";
-import type { ChatProviderId } from "@composer/desktop/shared/chat-provider";
+import {
+  CHAT_EFFORTS,
+  type ChatProviderId,
+} from "@composer/desktop/shared/chat-provider";
 import {
   DEFAULT_OPENAI_BASE_URL,
   DEFAULT_OPENAI_MODEL,
@@ -142,6 +145,28 @@ describe("which model answers chat", () => {
       });
     },
   );
+
+  it("keeps the picked effort when the model changes, and starts from the model's own", async () => {
+    const service = createService({ openAi: true, gemini: true });
+    const luna = { providerId: "openai", modelId: "gpt-6-luna" } as const;
+    const neon = { providerId: "gemini", modelId: "gemini-4-neon" } as const;
+    expect(await service.select(luna)).toMatchObject({ effort: "medium" });
+    expect(await service.select(neon)).toMatchObject({ effort: "low" });
+    expect(await service.select({ ...neon, effort: "xhigh" })).toMatchObject({ effort: "xhigh" });
+    expect(await service.select(luna)).toMatchObject({ ...luna, effort: "xhigh" });
+  });
+
+  it.each([
+    ["a model it does not know", { openAiModel: "my-model" }],
+    ["a custom endpoint", { openAiBaseURL: "http://localhost:1234/v1" }],
+  ])("has no effort for %s", async (_, setup) => {
+    const service = createService({
+      ...setup,
+      openAi: true,
+      chosen: { providerId: "openai", effort: "high" },
+    });
+    expect(await service.getStatus()).toMatchObject({ configured: true, effort: null });
+  });
 
   it("offers the OpenAI model named in Settings, and nothing else on a custom endpoint", async () => {
     expect(await modelIds({ openAi: true, openAiModel: "my-model" }, "openai")).toEqual([
@@ -325,6 +350,39 @@ describe("a chat turn", () => {
         input: { key: "A" },
       }),
     );
+  });
+
+  describe.each([
+    ["openai", { openAi: true }, "reasoning.effort"],
+    ["anthropic", { claude: true }, "output_config.effort"],
+    ["gemini", { gemini: true }, "generationConfig.thinkingConfig.thinkingLevel"],
+  ] as const)("on %s", (providerId, keys, field) => {
+    it.each(CHAT_EFFORTS)("asks for %s effort", async (effort) => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      fetchMock.mockImplementation(async () => new Response("{}", { status: 400 }));
+      await runTurn([ask], { ...keys, chosen: { providerId, effort } });
+      expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body))).toHaveProperty(field, effort);
+    });
+  });
+
+  it("asks OpenAI for no summary of its thinking", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 400 }));
+    await runTurn([ask], { openAi: true });
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body)).reasoning).toEqual({
+      effort: "medium",
+    });
+  });
+
+  it("sends no effort to a custom OpenAI endpoint", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 400 }));
+    await runTurn([ask], {
+      openAi: true,
+      openAiBaseURL: "http://localhost:1234/v1",
+      chosen: { providerId: "openai", effort: "high" },
+    });
+    expect(String(fetchMock.mock.calls[0]![1]!.body)).not.toContain('"effort"');
   });
 
   describe("after an edit", () => {

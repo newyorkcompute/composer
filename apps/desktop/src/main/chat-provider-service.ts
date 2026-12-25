@@ -9,6 +9,7 @@ import type {
 import {
   CHAT_MODELS,
   CHAT_PROVIDER_IDS,
+  type ChatEffort,
   type ChatModelChoice,
   type ChatModelOption,
   type ChatProviderId,
@@ -69,34 +70,36 @@ export class ChatProviderService {
       );
     const active = providers.find(({ id }) => id === activeId);
     if (!active) {
-      return { providerId: null, modelId: null, configured: false, providers };
+      return { providerId: null, modelId: null, effort: null, configured: false, providers };
     }
     const model =
       active.models.find(({ id }) => id === chosen?.modelId) ?? active.models[0]!;
     return {
       providerId: active.id,
       modelId: model.id,
+      effort: model.defaultEffort ? (chosen?.effort ?? model.defaultEffort) : null,
       configured: active.configured,
       providers,
     };
   }
 
   async select(choice: ChatModelChoice): Promise<AgentStatus> {
-    await this.deps.selection.set(choice);
+    const effort = choice.effort ?? (await this.deps.selection.get())?.effort;
+    await this.deps.selection.set({ ...choice, effort });
     return this.getStatus();
   }
 
   /** Null when the active provider has no usable key. */
   async resolveModel(): Promise<ChatModel | null> {
-    const { providerId, modelId, configured } = await this.getStatus();
+    const { providerId, modelId, effort, configured } = await this.getStatus();
     if (!configured || !providerId || !modelId) return null;
     switch (providerId) {
       case "openai":
-        return this.openAiModel(modelId);
+        return this.openAiModel(modelId, effort);
       case "anthropic":
-        return this.claudeModel(modelId);
+        return this.claudeModel(modelId, effort);
       case "gemini":
-        return this.geminiModel(modelId);
+        return this.geminiModel(modelId, effort);
     }
   }
 
@@ -114,23 +117,24 @@ export class ChatProviderService {
     }
   }
 
-  private async geminiModel(modelId: string): Promise<ChatModel> {
+  private async geminiModel(modelId: string, effort: ChatEffort | null): Promise<ChatModel> {
     const apiKey = await this.deps.gemini.resolveApiKey();
     return {
       model: createGoogle({ apiKey })(modelId),
-      // The model thinks hard by default, which makes simple requests slow.
-      providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
+      ...(effort && {
+        providerOptions: { google: { thinkingConfig: { thinkingLevel: effort } } },
+      }),
       redact: (text) => redactSensitiveText(text, apiKey),
     };
   }
 
-  private async claudeModel(modelId: string): Promise<ChatModel> {
+  private async claudeModel(modelId: string, effort: ChatEffort | null): Promise<ChatModel> {
     const apiKey = await this.deps.anthropic.resolveApiKey();
     return {
       model: createAnthropic({ apiKey, baseURL: ANTHROPIC_BASE_URL })(modelId),
       providerOptions: {
         anthropic: {
-          effort: "medium",
+          ...(effort && { effort }),
           thinking: {
             type: "adaptive",
             // Claude can reject its earlier thinking once anything before it changes, and
@@ -144,10 +148,14 @@ export class ChatProviderService {
     };
   }
 
-  private async openAiModel(modelId: string): Promise<ChatModel> {
+  private async openAiModel(modelId: string, effort: ChatEffort | null): Promise<ChatModel> {
     const config = await this.deps.openAi.resolveConfig();
     return {
       model: createOpenAiProviderFromConfig(config)(modelId),
+      // With an effort, the SDK also asks for a summary of the thinking, which chat never shows.
+      ...(effort && {
+        providerOptions: { openai: { reasoningEffort: effort, reasoningSummary: null } },
+      }),
       // Another endpoint may reject a request with a mark it does not know.
       ...(config.baseURL === DEFAULT_OPENAI_BASE_URL && {
         cachePoint: { openai: { promptCacheBreakpoint: { mode: "explicit" } } },
@@ -157,7 +165,10 @@ export class ChatProviderService {
   }
 }
 
-/** The model named in Settings comes first. A custom endpoint may have no other. */
+/**
+ * The model named in Settings comes first. A custom endpoint may have no other, and may
+ * reject an effort.
+ */
 function openAiModels({
   model,
   customBaseUrl,
@@ -165,11 +176,10 @@ function openAiModels({
   model: string;
   customBaseUrl: boolean;
 }): ChatModelOption[] {
-  const fromSettings = CHAT_MODELS.openai.find(({ id }) => id === model) ?? {
-    id: model,
-    name: model,
-  };
-  return customBaseUrl
-    ? [fromSettings]
-    : [fromSettings, ...CHAT_MODELS.openai.filter(({ id }) => id !== model)];
+  const known = CHAT_MODELS.openai.find(({ id }) => id === model);
+  if (customBaseUrl) return [{ id: model, name: known?.name ?? model }];
+  return [
+    known ?? { id: model, name: model },
+    ...CHAT_MODELS.openai.filter(({ id }) => id !== model),
+  ];
 }

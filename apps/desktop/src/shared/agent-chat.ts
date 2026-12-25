@@ -13,7 +13,7 @@ import {
   composerProjectContextSchema,
   type ComposerProjectContext,
 } from "./project-context-schema";
-import type { ChatModelOption, ChatProviderId } from "./chat-provider";
+import type { ChatEffort, ChatModelOption, ChatProviderId } from "./chat-provider";
 import { MAX_CLIP_TAKES } from "@composer/song/clip-take-assets";
 import { MAX_LYRICS_LENGTH } from "@composer/song/music-generation-provenance";
 
@@ -173,6 +173,8 @@ export interface AgentStatus {
   /** Null when the user has picked no model and has no key for one. */
   providerId: ChatProviderId | null;
   modelId: string | null;
+  /** Null when the model may not take one. */
+  effort: ChatEffort | null;
   /** Whether the active provider has a key. */
   configured: boolean;
   providers: readonly ChatProviderStatus[];
