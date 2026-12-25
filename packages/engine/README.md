@@ -5,9 +5,10 @@ stutter, and it can host plugins, which a browser can't.
 
 It plays audio clips with their cuts, fades and gain, track and group volume, pan, the cycle, the
 metronome with a count-in, and the limiter at the end. It plays notes through VST3 instruments. It
-runs the devices whose sound is in `packages/effects`, except the limiter and the gate, which would
-play late. It doesn't play Composer's own instruments, the other devices, shared effects or automation yet. It uses no libraries, only the computer's own audio output. So far that
-is macOS. Elsewhere it runs without sound, which is enough for the tests.
+runs the devices whose sound is in `packages/effects`, and lets the other channels wait for the ones
+that look ahead. It doesn't play Composer's own instruments, the other devices, shared effects or
+automation yet. It uses no libraries, only the computer's own audio output. So far that is macOS.
+Elsewhere it runs without sound, which is enough for the tests.
 
 ## How it works
 

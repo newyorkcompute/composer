@@ -412,6 +412,7 @@ export class NativeEngine {
       this.endBeat,
     );
     const settings = nativeSongSettings(project, this.endBeat, cycleRange, {
+      sampleRate: session.sampleRate,
       pluginIdOf: (trackId) => session.rack.idOf(trackId),
       deviceIdOf: (channelId, insertId) => {
         const key = `${channelId}/${insertId}`;

@@ -1,6 +1,7 @@
 #include "commands.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <stdexcept>
 #include <string>
@@ -12,6 +13,8 @@ namespace {
 constexpr uint32_t MAX_SIDES = 2;
 /// An hour at 192 kHz.
 constexpr uint32_t MAX_AUDIO_FRAMES = 192000u * 3600u;
+/// Far more than the devices of a song add up to.
+constexpr double MAX_WAIT_FRAMES = 192000;
 
 void require(bool isTrue, const char* problem) {
   if (!isTrue) throw std::runtime_error(problem);
@@ -47,6 +50,13 @@ class Commands::Reader {
     std::string text(count(1), '\0');
     copy(text.data(), text.size());
     return text;
+  }
+
+  /// How long something waits, in frames.
+  size_t wait() {
+    const auto frames = next<double>();
+    require(frames >= 0 && frames <= MAX_WAIT_FRAMES, "bad wait");
+    return static_cast<size_t>(std::llround(frames));
   }
 
   Devices devices() {
@@ -221,14 +231,16 @@ void Commands::setScore(Reader& reader) {
   score->accentSound = useAudio(reader.next<uint32_t>());
 
   score->masterDevices = reader.devices();
-  score->groups.resize(reader.count(8));
+  score->latency = reader.wait();
+  score->groups.resize(reader.count(16));
   for (auto& group : score->groups) {
     group.gain = reader.next<float>();
     group.devices = reader.devices();
+    group.holdBack = reader.wait();
   }
   const auto groupCount = static_cast<int>(score->groups.size());
 
-  score->tracks.resize(reader.count(20));
+  score->tracks.resize(reader.count(28));
   for (auto& track : score->tracks) {
     track.gain = reader.next<float>();
     track.pan = std::clamp(reader.next<float>(), -1.f, 1.f);
@@ -237,6 +249,7 @@ void Commands::setScore(Reader& reader) {
     // Zero for none.
     if (const auto plugin = reader.next<uint32_t>()) track.instrument = findPlugin(plugin);
     track.devices = reader.devices();
+    track.holdBack = reader.wait();
   }
 
   score->clicks.resize(reader.count(12));

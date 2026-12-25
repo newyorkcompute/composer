@@ -15,6 +15,7 @@ import {
   START_FRAMES,
   startLiveEngine,
   testPluginPath,
+  track,
 } from "./test-engine";
 
 const frames = (seconds: number) => Math.round(seconds * SAMPLE_RATE);
@@ -28,7 +29,7 @@ function note(changes: Partial<EngineNote> = {}): EngineNote {
 function notesSong(notes: EngineNote[], changes: Partial<EngineScore> = {}): EngineScore {
   return score({
     regions: [],
-    tracks: [{ gain: Math.SQRT2, pan: 0, group: null, pluginId: PLUGIN_ID, devices: [] }],
+    tracks: [track({ pluginId: PLUGIN_ID })],
     notes,
     ...changes,
   });
@@ -125,7 +126,7 @@ describe("notes", () => {
   });
 
   it("go through the volume of their track", () => {
-    const tracks = [{ gain: Math.SQRT2 / 2, pan: 0, group: null, pluginId: PLUGIN_ID, devices: [] }];
+    const tracks = [track({ gain: Math.SQRT2 / 2, pluginId: PLUGIN_ID })];
     const [left] = renderSong(notesSong([note()], { tracks }), { audio });
     expect(steps(left)[0]).toEqual([frames(0.25), 0.25]);
   });

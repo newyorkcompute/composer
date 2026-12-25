@@ -60,6 +60,8 @@ struct Track {
   std::vector<Note> notes;
   /// Before the gain and the pan.
   Devices devices;
+  /// Frames to wait after them, for channels whose devices look ahead.
+  size_t holdBack;
 };
 
 struct Group {
@@ -67,6 +69,8 @@ struct Group {
   float gain;
   /// Before the gain.
   Devices devices;
+  /// As on a track.
+  size_t holdBack;
 };
 
 struct Click {
@@ -93,6 +97,8 @@ struct Score {
   AudioRef accentSound;
   /// For the whole mix, before its gain. The clicks go around them.
   Devices masterDevices;
+  /// How many frames late devices make the whole mix. The clicks wait as long.
+  size_t latency = 0;
   std::vector<Group> groups;
   std::vector<Track> tracks;
   std::vector<Click> clicks;
