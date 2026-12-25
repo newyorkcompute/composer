@@ -4,7 +4,7 @@ import { createInterface } from "node:readline";
 
 import { enginePath } from "../scripts/build.mjs";
 import { EngineCommands } from "./commands";
-import type { EngineRegion, EngineScore } from "./score";
+import type { EngineRegion, EngineScore, EngineTrack } from "./score";
 import { engineReportSchema, type EngineStatus, type PluginReport } from "./status";
 
 export const SAMPLE_RATE = 48_000;
@@ -37,6 +37,11 @@ export function region(changes: Partial<EngineRegion> = {}): EngineRegion {
   };
 }
 
+/** In the center. The panner turns that down by 3 dB, and the gain takes it back. */
+export function track(changes: Partial<EngineTrack> = {}): EngineTrack {
+  return { gain: Math.SQRT2, pan: 0, group: null, devices: [], holdBackSeconds: 0, ...changes };
+}
+
 /** One second of audio on one centered track, at 120 BPM in a song of four seconds. */
 export function score(changes: Partial<EngineScore> = {}): EngineScore {
   return {
@@ -46,9 +51,9 @@ export function score(changes: Partial<EngineScore> = {}): EngineScore {
     cycle: null,
     masterGain: 1,
     masterDevices: [],
+    latencySeconds: 0,
     groups: [],
-    // The panner turns the center down by 3 dB. This takes it back.
-    tracks: [{ gain: Math.SQRT2, pan: 0, group: null, devices: [] }],
+    tracks: [track()],
     regions: [region()],
     notes: [],
     isMetronomeOn: false,
