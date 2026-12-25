@@ -177,12 +177,28 @@ export function ChatPanelComposerForm({
   modelPicker,
   cost,
 }: ChatPanelComposerFormProps) {
+  const isDictating =
+    dictation.status === "listening" || dictation.status === "transcribing";
+  // While dictating, the words still to come belong to this message.
+  const submit = () => (isDictating ? dictation.finish() : onSend(prompt));
+  const stopButton = isBusy && (
+    <Button
+      type="button"
+      variant="outline"
+      size="icon-sm"
+      onClick={onStop}
+      aria-label="Stop generation"
+    >
+      <Square size={14} />
+    </Button>
+  );
+
   return (
     <form
       className="editor-composer-form"
       onSubmit={(event) => {
         event.preventDefault();
-        onSend(prompt);
+        submit();
       }}
     >
       <ChatContextChips
@@ -222,29 +238,19 @@ export function ChatPanelComposerForm({
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
-              onSend(prompt);
+              submit();
             }
           }}
         />
-        {dictation.status === "listening" || dictation.status === "transcribing" ? (
-          <DictationBar dictation={dictation} />
+        {isDictating ? (
+          <DictationBar dictation={dictation}>{stopButton}</DictationBar>
         ) : (
           <div className="editor-composer-bar">
             {modelPicker}
             <div className="ms-auto flex shrink-0 items-end gap-1">
               <SessionCostButton cost={cost} />
               <DictateButton dictation={dictation} disabled={agentSendBlocked} />
-              {isBusy ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  onClick={onStop}
-                  aria-label="Stop generation"
-                >
-                  <Square size={14} />
-                </Button>
-              ) : (
+              {stopButton || (
                 <Button
                   type="submit"
                   size="icon-sm"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, LoaderCircle, Mic, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -107,8 +107,11 @@ export function DictateButton({
 /** Takes the place of the buttons under the message while the user speaks. */
 export function DictationBar({
   dictation: { status, finish, cancel },
+  children,
 }: {
   dictation: Dictation;
+  /** Buttons that stay within reach while dictating. */
+  children?: ReactNode;
 }) {
   const isListening = status === "listening";
   return (
@@ -134,6 +137,7 @@ export function DictationBar({
           <SpokenTime />
         </>
       )}
+      {children}
       <Button
         type="button"
         size="icon-sm"

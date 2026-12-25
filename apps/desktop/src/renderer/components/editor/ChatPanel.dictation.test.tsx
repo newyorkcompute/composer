@@ -72,7 +72,10 @@ function panel(isOpen: boolean) {
 async function openChat(agentStatus = status("openai")) {
   window.composer = mockComposerApi({
     agent: { status: vi.fn().mockResolvedValue(agentStatus) },
-    chat: { load: vi.fn().mockResolvedValue(null) },
+    chat: {
+      load: vi.fn().mockResolvedValue(null),
+      saveCheckpoint: vi.fn().mockResolvedValue(undefined),
+    },
     dictation: { transcribe },
   });
   const { rerender } = render(panel(true));
@@ -136,6 +139,31 @@ describe("dictating a chat message", () => {
     await user.click(button("Cancel dictation"));
     await act(async () => answer("too late"));
     expect(box()).toHaveValue("");
+  });
+
+  it("finishes the dictation on Enter, and sends nothing until the words are in", async () => {
+    let answer: (text: string) => void = noop;
+    transcribe.mockReturnValue(new Promise<string>((resolve) => (answer = resolve)));
+    const { user } = await openChat();
+    await user.click(button("Dictate"));
+    await user.type(box(), "Please{Enter}");
+    await waitFor(() => expect(transcribe).toHaveBeenCalledOnce());
+    await user.type(box(), "{Enter}");
+    expect(window.composer.agent.stream).not.toHaveBeenCalled();
+
+    await act(async () => answer("make the drums louder"));
+    expect(box()).toHaveValue("Please make the drums louder");
+    expect(transcribe).toHaveBeenCalledOnce();
+  });
+
+  it("can stop the assistant while dictating", async () => {
+    const { user } = await openChat();
+    vi.mocked(window.composer.agent.stream).mockReturnValue(new Promise(noop));
+    await user.type(box(), "Add drums{Enter}");
+    await user.click(await screen.findByRole("button", { name: "Dictate" }));
+    await user.click(button("Stop generation"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Stop generation" })).toBeNull());
+    expect(button("Finish dictation")).toBeVisible();
   });
 
   it("uploads nothing when nothing was said", async () => {
