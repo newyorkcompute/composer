@@ -43,7 +43,7 @@ const { audio, metadata } = await generateElevenLabsMusic(
 - Pass a `compositionPlan` instead of a prompt to set each section's words, length and styles. `draftElevenLabsPlan` writes a plan from a prompt.
 - To change a song, use `replaceElevenLabsSection` or `extendElevenLabsSong` with its `metadata.providerSongId`. For any other song, get an ID from `uploadElevenLabsSong` first. ElevenLabs may reject an upload for copyright. The parts it keeps can come back slightly different, so cut the new part out and place it in the original.
 - `followElevenLabsReference` writes new music that follows up to 30 seconds of a song.
-- `splitElevenLabsStems` splits a recording into vocals and the rest, or into up to six instruments. It checks the ZIP it gets back, but not that each stem is the audio its name says.
+- `splitElevenLabsStems` splits a recording into vocals and the rest, or into up to six instruments. It checks the ZIP it gets back, but not that each stem is the audio its name says. ElevenLabs' MP3s don't mark the 25 ms of silence at their start, so this marks it in each stem, and players then start the stem together with the recording.
 - `finetune` uses a sound that you trained at ElevenLabs.
 
 `MusicGenerationError` explains what went wrong, with a corrected prompt or plan when ElevenLabs suggests one.

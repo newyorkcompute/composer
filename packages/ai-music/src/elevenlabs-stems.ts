@@ -8,6 +8,7 @@ import { extractMusicGenerationResponseMetadata } from "./elevenlabs-headers";
 import { MAX_STEM_ZIP_BYTES } from "./elevenlabs-stem-limits";
 import { readStemZip, type ElevenLabsStem } from "./elevenlabs-stem-zip";
 import { calculateStemSeparationTimeoutMs } from "./elevenlabs-timeouts";
+import { markLameDelay } from "./mp3-delay";
 
 export type { ElevenLabsStem };
 
@@ -36,8 +37,10 @@ export function splitElevenLabsStems(
         signal,
         externalSignal: deps.signal,
       });
+      const stems = await readStemZip(zipBytes, deps.signal);
       return {
-        stems: await readStemZip(zipBytes, deps.signal),
+        // ElevenLabs leaves out the frame that makes a stem start with the song.
+        stems: stems.map((stem) => ({ ...stem, bytes: markLameDelay(stem.bytes) })),
         metadata: {
           clientRequestId: input.requestId,
           generationMode: "stemSeparation",
