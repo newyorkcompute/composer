@@ -196,13 +196,3 @@ export function setEditorShellCssVar(
   if (!shell) return;
   shell.style.setProperty(varName, formatPanelCssVarValue(valuePx));
 }
-
-/** Layout height for the piano-roll drawer; collapsed height never mutates expanded storage. */
-export function effectivePianoRollHeight(
-  expandedHeight: number,
-  collapsed: boolean,
-  bounds: { min: number; max: number },
-): number {
-  if (collapsed) return PIANO_ROLL_COLLAPSED_HEIGHT;
-  return clampToBounds(expandedHeight, bounds);
-}

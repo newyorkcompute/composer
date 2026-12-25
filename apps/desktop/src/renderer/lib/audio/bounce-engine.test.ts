@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEmptyAudioTrack, DEMO_PROJECT } from "@composer/song";
 import type { Project } from "@composer/song";
 import { bounceProjectStemsToWav, bounceProjectToWav, buildStemFileNames, getStemBounceConcurrency, prepareEventSources, sanitizeStemFilePart, scheduleAudioEvents, scheduleMidiEvents } from "./bounce-engine";
-import { BounceCancelledError, dedupeBounceEffectWarnings, summarizeBounceEffectWarnings } from "./song-export";
+import { BounceCancelledError, summarizeBounceEffectWarnings } from "./song-export";
 import {
   getTrackInsertWarnings,
   publishTrackInsertWarning,
@@ -1025,12 +1025,12 @@ describe("bounce insert chains", () => {
     expect(summary).toContain("Save anyway?");
   });
 
-  it("dedupes stem warnings across the batch", () => {
-    const deduped = dedupeBounceEffectWarnings([
-      { trackId: "trk-a", type: "eq", message: "EQ failed" },
-      { trackId: "trk-a", type: "eq", message: "EQ failed" },
-      { trackId: "trk-b", type: "eq", message: "EQ failed" },
-    ]);
-    expect(deduped).toHaveLength(2);
+  it("names an effect once when it failed in several stems", () => {
+    const failed = { trackId: "trk-a", type: "eq", message: "EQ failed" } as const;
+    const summary = summarizeBounceEffectWarnings(
+      [failed, failed, { ...failed, trackId: "trk-b" }],
+      [{ id: "trk-a", name: "Lead" }, { id: "trk-b", name: "Drums" }],
+    );
+    expect(summary).toContain("(EQ on Lead, EQ on Drums)");
   });
 });

@@ -86,7 +86,6 @@ export function TrackAutomationLane({
     handlePointerMove,
     handlePointerUp,
     handlePointerCancel,
-    handleKeyDown: handleDragKeyDown,
     cancelDrag,
   } = useAutomationPointDrag({
     track,
@@ -217,10 +216,7 @@ export function TrackAutomationLane({
       onFocus={() => setIsEditingSurface(true)}
       onBlur={() => setIsEditingSurface(false)}
       onDoubleClick={handleDoubleClick}
-      onKeyDown={(event) => {
-        handleDragKeyDown(event);
-        handleKeyDown(event);
-      }}
+      onKeyDown={handleKeyDown}
       onContextMenu={stopLaneBubble}
     >
       <p className="editor-automation-lane-instructions">

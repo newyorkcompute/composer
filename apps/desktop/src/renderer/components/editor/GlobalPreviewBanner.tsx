@@ -14,7 +14,6 @@ interface GlobalPreviewBannerProps {
   project: Project;
   preview: PreviewTransaction;
   isBusy: boolean;
-  isRejecting: boolean;
   applyError: PreviewActionError | null;
   rejectError: PreviewActionError | null;
   onSelectTake: (takeId: string) => void;
@@ -49,7 +48,6 @@ export function GlobalPreviewBanner({
   project,
   preview,
   isBusy,
-  isRejecting,
   applyError,
   rejectError,
   onSelectTake,
@@ -59,7 +57,6 @@ export function GlobalPreviewBanner({
 }: GlobalPreviewBannerProps) {
   const summary = summarizePreview(project, preview);
   const actionError = applyError ?? rejectError;
-  const controlsDisabled = isBusy || isRejecting;
   const showTakeSwitcher = preview.takes.length > 1;
 
   return (
@@ -116,7 +113,7 @@ export function GlobalPreviewBanner({
                 onClick={() => onSelectTake(take.id)}
                 aria-pressed={take.id === preview.activeTakeId}
                 aria-label={`Select ${take.name} take`}
-                disabled={controlsDisabled}
+                disabled={isBusy}
               >
                 {take.name}
               </Button>
@@ -127,7 +124,7 @@ export function GlobalPreviewBanner({
           type="button"
           size="sm"
           onClick={onApply}
-          disabled={controlsDisabled}
+          disabled={isBusy}
         >
           <Check size={14} />
           Apply
@@ -137,7 +134,7 @@ export function GlobalPreviewBanner({
           variant="outline"
           size="sm"
           onClick={() => void onReject()}
-          disabled={controlsDisabled}
+          disabled={isBusy}
         >
           <X size={14} />
           Reject

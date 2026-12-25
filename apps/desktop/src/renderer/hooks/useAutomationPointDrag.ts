@@ -144,24 +144,12 @@ export function useAutomationPointDrag(input: UseAutomationPointDragInput) {
     [cancelDrag],
   );
 
-  const handleKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLElement>) => {
-      if (event.key === "Escape" && draftRef.current) {
-        event.preventDefault();
-        event.stopPropagation();
-        cancelDrag();
-      }
-    },
-    [cancelDrag],
-  );
-
   return {
     draft,
     beginDrag,
     handlePointerMove,
     handlePointerUp,
     handlePointerCancel,
-    handleKeyDown,
     cancelDrag,
   };
 }

@@ -135,7 +135,6 @@ describe("GlobalPreviewBanner", () => {
           activeTakeId: "take-1",
         }}
         isBusy={false}
-        isRejecting={false}
         applyError={null}
         rejectError={null}
         onSelectTake={vi.fn()}
@@ -167,7 +166,6 @@ describe("GlobalPreviewBanner", () => {
           activeTakeId: "take-1",
         }}
         isBusy={false}
-        isRejecting={false}
         applyError={{
           kind: "apply-preflight",
           message: "Cannot apply this preview because timeline sections conflict.",
@@ -194,7 +192,6 @@ describe("GlobalPreviewBanner", () => {
         project={DEMO_PROJECT}
         preview={preview}
         isBusy={false}
-        isRejecting={false}
         applyError={null}
         rejectError={null}
         onSelectTake={onSelectTake}
@@ -219,7 +216,6 @@ describe("GlobalPreviewBanner", () => {
         project={DEMO_PROJECT}
         preview={alignedPreview()}
         isBusy
-        isRejecting={false}
         applyError={null}
         rejectError={null}
         onSelectTake={vi.fn()}
@@ -241,7 +237,6 @@ describe("GlobalPreviewBanner", () => {
         project={DEMO_PROJECT}
         preview={preview}
         isBusy={false}
-        isRejecting={false}
         applyError={null}
         rejectError={null}
         onSelectTake={vi.fn()}
@@ -260,7 +255,6 @@ describe("GlobalPreviewBanner", () => {
         project={DEMO_PROJECT}
         preview={{ ...preview, activeTakeId: "take-stretch" }}
         isBusy={false}
-        isRejecting={false}
         applyError={null}
         rejectError={null}
         onSelectTake={vi.fn()}

@@ -315,9 +315,7 @@ export function resolveDefaultAlignmentMode(
     return "keep";
   }
   if (analysis.isWithinTolerance) {
-    if (analysis.isOverrun) return "trim";
-    if (analysis.isUnderrun) return "pad";
-    return "trim";
+    return analysis.isOverrun ? "trim" : "pad";
   }
   if (
     evidence.status === "high" &&

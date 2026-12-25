@@ -406,15 +406,6 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
             : "Could not save sound profile selection.",
         );
         return false;
-      } finally {
-        if (
-          mountedRef.current &&
-          isCurrentSelectionMutation(mutationVersion)
-        ) {
-          setStrengthSaveState((state) =>
-            state === "saving" ? "error" : state,
-          );
-        }
       }
     },
     [beginSelectionMutation, clearStrengthDebounceTimer, isCurrentSelectionMutation],
@@ -469,16 +460,6 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
                 ? persistError.message
                 : "Could not save sound profile strength.",
             );
-          } finally {
-            if (
-              mountedRef.current &&
-              isCurrentSelectionMutation(mutationVersion) &&
-              selectionRef.current?.finetuneId === targetFinetuneId
-            ) {
-              setStrengthSaveState((state) =>
-                state === "saving" ? "error" : state,
-              );
-            }
           }
         })();
       }, FINETUNE_SELECTION_STRENGTH_DEBOUNCE_MS);

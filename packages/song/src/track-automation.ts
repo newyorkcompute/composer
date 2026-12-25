@@ -510,39 +510,6 @@ function withLane(
   return normalizeTrackAutomation([...remaining, normalized]);
 }
 
-function ensureLane(
-  automation: TrackAutomation,
-  target: TrackAutomationTarget,
-): { automation: TrackAutomation; lane: TrackAutomationLane; created: boolean } {
-  const existing = getAutomationLane(automation, target);
-  if (existing) {
-    return { automation, lane: existing, created: false };
-  }
-  if (automation.length >= MAX_AUTOMATION_LANES_PER_TRACK) {
-    return {
-      automation,
-      lane: {
-        target,
-        enabled: true,
-        interpolation: "linear",
-        points: [],
-      },
-      created: false,
-    };
-  }
-  const lane: TrackAutomationLane = {
-    target,
-    enabled: true,
-    interpolation: "linear",
-    points: [],
-  };
-  return {
-    automation: [...automation, lane],
-    lane,
-    created: true,
-  };
-}
-
 export function upsertAutomationPoint(input: {
   automation: TrackAutomation;
   target: string;
@@ -570,16 +537,17 @@ export function upsertAutomationPoint(input: {
     return { automation: input.automation, changed: false, reason: "invalid_input" };
   }
 
-  const ensured = ensureLane(input.automation, target);
-  if (
-    ensured.created === false &&
-    !getAutomationLane(input.automation, target) &&
-    input.automation.length >= MAX_AUTOMATION_LANES_PER_TRACK
-  ) {
+  const existingLane = getAutomationLane(input.automation, target);
+  if (!existingLane && input.automation.length >= MAX_AUTOMATION_LANES_PER_TRACK) {
     return { automation: input.automation, changed: false, reason: "lane_cap" };
   }
 
-  const lane = getAutomationLane(ensured.automation, target) ?? ensured.lane;
+  const lane: TrackAutomationLane = existingLane ?? {
+    target,
+    enabled: true,
+    interpolation: "linear",
+    points: [],
+  };
   const existingAtBeat = lane.points.find((point) => beatsEqual(point.beat, beat));
   const existingById = parsedId.id
     ? lane.points.find((point) => point.id === parsedId.id)
@@ -590,15 +558,6 @@ export function upsertAutomationPoint(input: {
     existingById &&
     !beatsEqual(existingById.beat, beat) &&
     !existingAtBeat
-  ) {
-    return { automation: input.automation, changed: false, reason: "duplicate_id" };
-  }
-
-  if (
-    parsedId.id &&
-    !existingById &&
-    !existingAtBeat &&
-    lane.points.some((point) => point.id === parsedId.id)
   ) {
     return { automation: input.automation, changed: false, reason: "duplicate_id" };
   }
@@ -646,7 +605,7 @@ export function upsertAutomationPoint(input: {
   if (!nextLane) {
     return { automation: input.automation, changed: false, reason: "unsupported_target" };
   }
-  const nextAutomation = withLane(ensured.automation, target, nextLane);
+  const nextAutomation = withLane(input.automation, target, nextLane);
   if (lanesEqual(nextAutomation, input.automation)) {
     return { automation: input.automation, changed: false };
   }

@@ -5,7 +5,6 @@ import {
   type AudioClipAlignmentMode,
 } from "./audio-clip-alignment";
 import { formatBars } from "./format-bars";
-import { getActiveTake, patchesForPreviewApply } from "./store";
 import type { PreviewTransaction, Project, ProjectPatch, TrackId } from "./types";
 
 export type PreviewAlignmentTiming = {
@@ -107,7 +106,7 @@ export function summarizePreview(
   committed: Project,
   preview: PreviewTransaction,
 ): PreviewSummary {
-  const take = getActiveTake({ committed, preview, contentRevision: 0, past: [], future: [] });
+  const take = preview.takes.find((candidate) => candidate.id === preview.activeTakeId);
   if (!take) {
     return {
       takeName: "Preview",
@@ -120,20 +119,14 @@ export function summarizePreview(
     };
   }
 
-  const visible = summarizePatches(committed, take.patches);
   const commitOnly = take.commitOnlyPatches ?? [];
   const willCommitSections = commitOnly.some((patch) => patch.type === "addSection");
-  const combinedPatches = patchesForPreviewApply(take);
-  const combined = summarizePatches(committed, combinedPatches);
 
   return {
     takeName: take.name,
     description: take.description,
     takeCount: preview.takes.length,
-    trackNames:
-      combined.trackNames.length > 0 ? combined.trackNames : visible.trackNames,
-    clipCount: combined.clipCount > 0 ? combined.clipCount : visible.clipCount,
-    barRangeLabel: combined.barRangeLabel ?? visible.barRangeLabel,
+    ...summarizePatches(committed, take.patches),
     willCommitSections,
     alignmentTiming: summarizeActiveTakeAlignment(take.patches),
   };

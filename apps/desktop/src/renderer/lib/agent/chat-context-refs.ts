@@ -244,9 +244,6 @@ export function buildChatContextRefs(
         scopeEndBeat: clipScope.scopeEndBeat,
         scopeHasOverlap: clipScope.scopeHasOverlap,
         ...(clipScope.scopeBarRange ? { scopeBarRange: clipScope.scopeBarRange } : {}),
-        ...(selectionBarRange && !clipScope.scopeHasOverlap
-          ? { scopeBarRange: selectionBarRange }
-          : {}),
         ...describeClipTakes(audioClip),
       }, 20);
     } else {
@@ -263,11 +260,7 @@ export function buildChatContextRefs(
         scopeStartBeat: clipScope.scopeStartBeat,
         scopeEndBeat: clipScope.scopeEndBeat,
         scopeHasOverlap: clipScope.scopeHasOverlap,
-        ...(clipScope.scopeHasOverlap && clipScope.scopeBarRange
-          ? { scopeBarRange: clipScope.scopeBarRange }
-          : selectionBarRange
-            ? { scopeBarRange: selectionBarRange }
-            : {}),
+        ...(clipScope.scopeBarRange ? { scopeBarRange: clipScope.scopeBarRange } : {}),
         ...(midiStats
           ? {
               noteCountInScope: midiStats.noteCountInScope,
