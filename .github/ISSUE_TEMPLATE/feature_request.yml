@@ -5,32 +5,22 @@ body:
   - type: markdown
     attributes:
       value: |
-        Share the problem first — solutions are easier to evaluate with that context.
+        The [roadmap](https://github.com/newyorkcompute/composer/issues/196) shows what is planned already.
   - type: textarea
     id: problem
     attributes:
-      label: Problem
-      description: What are you trying to do that is hard or impossible today?
+      label: What are you trying to do?
+      description: Say what is hard or impossible today.
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Proposed solution
-      description: How should Composer behave instead?
-    validations:
-      required: true
-  - type: textarea
-    id: alternatives
+      label: How should it work?
+      description: A rough idea is fine. If another music app does this well, name it.
+  - type: checkboxes
+    id: help
     attributes:
-      label: Alternatives considered
-      description: Other approaches you thought about.
-    validations:
-      required: false
-  - type: textarea
-    id: extras
-    attributes:
-      label: Additional context
-      description: Mockups, references, or related issues.
-    validations:
-      required: false
+      label: Would you like to build it?
+      options:
+        - label: I'd like to work on this myself

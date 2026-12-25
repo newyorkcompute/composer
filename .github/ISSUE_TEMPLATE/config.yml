@@ -1,1 +1,8 @@
 blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/newyorkcompute/composer/security
+    about: Please report it privately, not in a public issue.
+  - name: See what is planned
+    url: https://github.com/newyorkcompute/composer/issues/196
+    about: The roadmap shows what comes next and what is not planned for now.
