@@ -27,6 +27,8 @@ import {
   createClipId,
   createNoteId,
   type Project,
+  type ProjectPatch,
+  type Selection,
   type TrackId,
 } from "@composer/song";
 import { useArrangementSession } from "./useArrangementSession";
@@ -124,6 +126,20 @@ export function useArrangementClipCommands() {
     if (next) setCopied({ clipboard: next, projectGeneration });
   }, [projectGeneration, selectedItems]);
 
+  const commitAndSelect = useCallback(
+    (
+      patches: readonly ProjectPatch[],
+      selected: Pick<Selection, "clipIds"> & Partial<Pick<Selection, "trackIds">>,
+    ) => {
+      dispatch({ type: "COMMIT_PATCHES", patches });
+      dispatch({
+        type: "SET_SELECTION",
+        selection: { ...project.selection, ...selected, noteIds: [] },
+      });
+    },
+    [dispatch, project.selection],
+  );
+
   const pasteAt = useCallback((anchorBeat: number, anchorTrackIndex: number) => {
     if (!clipboard) return false;
 
@@ -139,22 +155,13 @@ export function useArrangementClipCommands() {
     });
     if (!batch) return false;
 
-    dispatch({ type: "COMMIT_PATCHES", patches: batch.patches });
-    dispatch({
-      type: "SET_SELECTION",
-      selection: {
-        ...project.selection,
-        clipIds: batch.newClipIds,
-        noteIds: [],
-      },
-    });
+    commitAndSelect(batch.patches, { clipIds: batch.newClipIds });
     return true;
   }, [
     beatsPerBar,
     clipboard,
-    dispatch,
+    commitAndSelect,
     maxBeat,
-    project.selection,
     snapMode,
     tracks,
   ]);
@@ -187,18 +194,9 @@ export function useArrangementClipCommands() {
     });
     if (!batch) return false;
 
-    dispatch({ type: "COMMIT_PATCHES", patches: batch.patches });
-    dispatch({
-      type: "SET_SELECTION",
-      selection: {
-        ...project.selection,
-        trackIds: [trackId],
-        clipIds: batch.newClipIds,
-        noteIds: [],
-      },
-    });
+    commitAndSelect(batch.patches, { trackIds: [trackId], clipIds: batch.newClipIds });
     return true;
-  }, [beatsPerBar, dispatch, maxBeat, project.selection, snapMode]);
+  }, [beatsPerBar, commitAndSelect, maxBeat, snapMode]);
 
   const duplicate = useCallback(() => {
     if (selectedItems.length === 0) return;
@@ -219,20 +217,11 @@ export function useArrangementClipCommands() {
     });
     if (!batch) return;
 
-    dispatch({ type: "COMMIT_PATCHES", patches: batch.patches });
-    dispatch({
-      type: "SET_SELECTION",
-      selection: {
-        ...project.selection,
-        clipIds: batch.newClipIds,
-        noteIds: [],
-      },
-    });
+    commitAndSelect(batch.patches, { clipIds: batch.newClipIds });
   }, [
     beatsPerBar,
-    dispatch,
+    commitAndSelect,
     maxBeat,
-    project.selection,
     selectedItems,
     snapMode,
     tracks,
@@ -245,34 +234,18 @@ export function useArrangementClipCommands() {
     if (patches.length === 0) return;
 
     const removedClipIdSet = new Set(removedClipIds);
-    dispatch({ type: "COMMIT_PATCHES", patches });
-    dispatch({
-      type: "SET_SELECTION",
-      selection: {
-        ...project.selection,
-        clipIds: project.selection.clipIds.filter(
-          (id) => !removedClipIdSet.has(id),
-        ),
-        noteIds: [],
-      },
+    commitAndSelect(patches, {
+      clipIds: project.selection.clipIds.filter((id) => !removedClipIdSet.has(id)),
     });
-  }, [dispatch, editableItems, project.selection]);
+  }, [commitAndSelect, editableItems, project.selection.clipIds]);
 
   const split = useCallback(() => {
     const splitBeat = resolveSplitBeatAtActionTime(snapMode, beatsPerBar);
     const { patches, newClipIds } = buildSplitClipsPatches(editableItems, splitBeat);
     if (patches.length === 0) return;
 
-    dispatch({ type: "COMMIT_PATCHES", patches });
-    dispatch({
-      type: "SET_SELECTION",
-      selection: {
-        ...project.selection,
-        clipIds: newClipIds,
-        noteIds: [],
-      },
-    });
-  }, [beatsPerBar, dispatch, editableItems, project.selection, snapMode]);
+    commitAndSelect(patches, { clipIds: newClipIds });
+  }, [beatsPerBar, commitAndSelect, editableItems, snapMode]);
 
   const commandStateRef = useRef({
     canCopy,

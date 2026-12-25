@@ -232,24 +232,8 @@ describe("live vs bounce scheduling parity", () => {
         6,
       );
       expect(bounce.playbackRate).toBeCloseTo(expected.playbackRate, 8);
-      expect(timingWithinLiveBounceParity(live.timing, {
-        sourceOffsetSeconds: bounce.sourceOffsetSeconds,
-        sourceDurationSeconds: bounce.sourceDurationSeconds,
-        requestedOutputDurationSeconds: bounce.requestedOutputDurationSeconds,
-        outputDurationSeconds: bounce.outputDurationSeconds,
-        playbackRate: bounce.playbackRate,
-        playbackRateLimited: bounce.playbackRateLimited,
-        isReversed: bounce.isReversed,
-      })).toBe(true);
-      expect(timingParityDeltaMs(live.timing, {
-        sourceOffsetSeconds: bounce.sourceOffsetSeconds,
-        sourceDurationSeconds: bounce.sourceDurationSeconds,
-        requestedOutputDurationSeconds: bounce.requestedOutputDurationSeconds,
-        outputDurationSeconds: bounce.outputDurationSeconds,
-        playbackRate: bounce.playbackRate,
-        playbackRateLimited: bounce.playbackRateLimited,
-        isReversed: bounce.isReversed,
-      })).toBeLessThanOrEqual(LIVE_BOUNCE_TIMING_PARITY_TOLERANCE_MS);
+      expect(timingWithinLiveBounceParity(live.timing, bounce)).toBe(true);
+      expect(timingParityDeltaMs(live.timing, bounce)).toBeLessThanOrEqual(LIVE_BOUNCE_TIMING_PARITY_TOLERANCE_MS);
     });
   }
 

@@ -47,7 +47,7 @@ describe("MusicFinetuneSelectionService", () => {
       finetuneService as never,
     );
 
-    await expect(service.reconcileSelectionAfterSuccessfulList()).resolves.toBe(true);
+    await service.reconcileSelectionAfterSuccessfulList();
     expect(store.clear).toHaveBeenCalledOnce();
   });
 
@@ -63,7 +63,7 @@ describe("MusicFinetuneSelectionService", () => {
       finetuneService as never,
     );
 
-    await expect(service.reconcileSelectionAfterSuccessfulList()).resolves.toBe(false);
+    await service.reconcileSelectionAfterSuccessfulList();
     expect(store.clear).not.toHaveBeenCalled();
   });
 

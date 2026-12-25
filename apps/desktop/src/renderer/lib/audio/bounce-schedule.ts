@@ -18,6 +18,7 @@ import {
 } from "@composer/song/track-automation";
 import {
   computeAudioClipPlaybackTiming,
+  type AudioClipPlaybackTiming,
 } from "@composer/desktop/shared/audio-clip-playback-timing";
 import {
   buildClipEnvelopeAutomation,
@@ -39,23 +40,14 @@ export type BounceMidiEvent = {
   durationSeconds: number;
 };
 
-export type BounceAudioEvent = {
+export type BounceAudioEvent = AudioClipPlaybackTiming & {
   clipId: string;
   assetPath: string;
   trackId: string;
   startSeconds: number;
-  sourceOffsetSeconds: number;
   /** Timeline output duration in seconds. */
   durationSeconds: number;
-  sourceDurationSeconds: number;
-  /** Timeline-requested output before source/rate caps. */
-  requestedOutputDurationSeconds: number;
-  /** Achievable wall-clock output passed to Player.start. */
-  outputDurationSeconds: number;
-  playbackRate: number;
   render: ClipAudioRender;
-  playbackRateLimited: boolean;
-  isReversed: boolean;
   initialGain: number;
   points: readonly EnvelopeAutomationPoint[];
 };
@@ -163,15 +155,9 @@ function scheduleAudioClip(
       assetPath: clip.assetPath,
       trackId: track.id,
       startSeconds: playStartBeat * secondsPerBeat,
-      sourceOffsetSeconds: timing.sourceOffsetSeconds,
+      ...timing,
       durationSeconds: timing.outputDurationSeconds,
-      sourceDurationSeconds: timing.sourceDurationSeconds,
-      requestedOutputDurationSeconds: timing.requestedOutputDurationSeconds,
-      outputDurationSeconds: timing.outputDurationSeconds,
-      playbackRate: timing.playbackRate,
       render,
-      playbackRateLimited: timing.playbackRateLimited,
-      isReversed: timing.isReversed,
       initialGain: envelope.initialGain,
       points: envelope.points,
     });

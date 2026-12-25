@@ -123,7 +123,14 @@ export function useProjectExport(): {
     confirmExport.controller.close({ reason: "imperative" });
   };
 
-  const exportWav = async () => {
+  /** Shows progress while a render runs, and says when it fails. */
+  const runBounce = async (
+    failedMessage: string,
+    bounce: (options: {
+      signal: AbortSignal;
+      onProgress: (progress: BounceProgress) => void;
+    }) => Promise<void>,
+  ) => {
     if (isBounceActive() || isRecordActive() || bounceAbortRef.current) return;
 
     setExportNotice(null);
@@ -135,53 +142,11 @@ export function useProjectExport(): {
     setBounceProgress({ phase: "loading", progress: 0, missingAssets: [] });
 
     try {
-      const result = await audioEngine.exportSong(endAtLastClip(store.committed), {
-        signal: controller.signal,
-        onProgress: setBounceProgress,
-      });
-
-      throwIfExportAborted(controller.signal);
-
-      if (result.missingAssets.length > 0) {
-        const skipped = result.missingAssets.length;
-        const proceed = await confirmExport({
-          title: "Save WAV with missing audio assets?",
-          description: `${skipped} audio asset${skipped === 1 ? " was" : "s were"} missing and skipped in this bounce. Save the WAV anyway?`,
-          confirmLabel: "Save WAV anyway",
-        });
-        if (!proceed) return;
-      }
-
-      if (result.effectWarnings.length > 0) {
-        const proceed = await confirmExport({
-          title: "Save WAV with bypassed effects?",
-          description: summarizeBounceEffectWarnings(
-            result.effectWarnings,
-            [
-              ...store.committed.tracks,
-              ...store.committed.groups,
-              ...store.committed.sharedEffects,
-            ],
-          ),
-          confirmLabel: "Save WAV anyway",
-        });
-        if (!proceed) return;
-      }
-
-      throwIfExportAborted(controller.signal);
-      assertExportWavSize(result.wav.byteLength);
-
-      const saved = await window.composer.files.exportWav(
-        `${suggestedExportStem(store.committed.name)}.wav`,
-        result.wav,
-      );
-      if (saved) {
-        setExportNotice({ kind: "success", message: exportedMessage("Song exported as WAV.") });
-      }
+      await bounce({ signal: controller.signal, onProgress: setBounceProgress });
     } catch (error) {
       if (!(error instanceof BounceCancelledError)) {
-        console.error("WAV bounce failed", error);
-        setExportNotice(exportFailedNotice("Couldn’t export the song as WAV.", error));
+        console.error(failedMessage, error);
+        setExportNotice(exportFailedNotice(failedMessage, error));
       }
     } finally {
       bounceAbortRef.current = null;
@@ -190,24 +155,61 @@ export function useProjectExport(): {
     }
   };
 
-  const exportStems = async () => {
-    if (isBounceActive() || isRecordActive() || bounceAbortRef.current) return;
-
-    setExportNotice(null);
-    if (isPlaying) stop();
-
-    const controller = new AbortController();
-    bounceAbortRef.current = controller;
-    setBounceActive(true);
-    setBounceProgress({ phase: "loading", progress: 0, missingAssets: [] });
-
-    try {
-      const stems = await audioEngine.exportStems(endAtLastClip(store.committed), {
-        signal: controller.signal,
-        onProgress: setBounceProgress,
+  /** Asks before saving a render that left something out. */
+  const confirmProblems = async (
+    what: "WAV" | "stems",
+    missingAssetCount: number,
+    effectWarnings: Parameters<typeof summarizeBounceEffectWarnings>[0],
+    channels: Parameters<typeof summarizeBounceEffectWarnings>[1],
+  ): Promise<boolean> => {
+    const confirmLabel = `Save ${what} anyway`;
+    if (missingAssetCount > 0) {
+      const proceed = await confirmExport({
+        title: `Save ${what} with missing audio assets?`,
+        description: `${missingAssetCount} audio asset${missingAssetCount === 1 ? " was" : "s were"} missing and skipped in this bounce. Save the ${what} anyway?`,
+        confirmLabel,
       });
+      if (!proceed) return false;
+    }
+    if (effectWarnings.length === 0) return true;
+    return confirmExport({
+      title: `Save ${what} with bypassed effects?`,
+      description: summarizeBounceEffectWarnings(effectWarnings, channels),
+      confirmLabel,
+    });
+  };
 
-      throwIfExportAborted(controller.signal);
+  const exportWav = () =>
+    runBounce("Couldn’t export the song as WAV.", async (options) => {
+      const { tracks, groups, sharedEffects, name } = store.committed;
+      const result = await audioEngine.exportSong(endAtLastClip(store.committed), options);
+      throwIfExportAborted(options.signal);
+
+      const proceed = await confirmProblems(
+        "WAV",
+        result.missingAssets.length,
+        result.effectWarnings,
+        [...tracks, ...groups, ...sharedEffects],
+      );
+      if (!proceed) return;
+
+      throwIfExportAborted(options.signal);
+      assertExportWavSize(result.wav.byteLength);
+
+      const saved = await window.composer.files.exportWav(
+        `${suggestedExportStem(name)}.wav`,
+        result.wav,
+      );
+      if (saved) {
+        setExportNotice({ kind: "success", message: exportedMessage("Song exported as WAV.") });
+      }
+    });
+
+  const exportStems = () =>
+    runBounce("Couldn’t export track stems.", async (options) => {
+      const { tracks, groups } = store.committed;
+      const stems = await audioEngine.exportStems(endAtLastClip(store.committed), options);
+      throwIfExportAborted(options.signal);
 
       if (stems.length === 0) {
         setExportNotice({
@@ -217,33 +219,15 @@ export function useProjectExport(): {
         return;
       }
 
-      const missingAssets = [
-        ...new Set(stems.flatMap((stem) => stem.missingAssets)),
-      ];
-      if (missingAssets.length > 0) {
-        const skipped = missingAssets.length;
-        const proceed = await confirmExport({
-          title: "Save stems with missing audio assets?",
-          description: `${skipped} audio asset${skipped === 1 ? " was" : "s were"} missing and skipped in this bounce. Save the stems anyway?`,
-          confirmLabel: "Save stems anyway",
-        });
-        if (!proceed) return;
-      }
+      const proceed = await confirmProblems(
+        "stems",
+        new Set(stems.flatMap((stem) => stem.missingAssets)).size,
+        stems.flatMap((stem) => stem.effectWarnings),
+        [...tracks, ...groups],
+      );
+      if (!proceed) return;
 
-      const effectWarnings = stems.flatMap((stem) => stem.effectWarnings);
-      if (effectWarnings.length > 0) {
-        const proceed = await confirmExport({
-          title: "Save stems with bypassed effects?",
-          description: summarizeBounceEffectWarnings(
-            effectWarnings,
-            [...store.committed.tracks, ...store.committed.groups],
-          ),
-          confirmLabel: "Save stems anyway",
-        });
-        if (!proceed) return;
-      }
-
-      throwIfExportAborted(controller.signal);
+      throwIfExportAborted(options.signal);
       const exports = stems.map((stem) => ({
         fileName: stem.fileName,
         data: stem.wav,
@@ -259,17 +243,7 @@ export function useProjectExport(): {
           ),
         });
       }
-    } catch (error) {
-      if (!(error instanceof BounceCancelledError)) {
-        console.error("Stem bounce failed", error);
-        setExportNotice(exportFailedNotice("Couldn’t export track stems.", error));
-      }
-    } finally {
-      bounceAbortRef.current = null;
-      setBounceActive(false);
-      setBounceProgress(null);
-    }
-  };
+    });
 
   return {
     exportWav,
