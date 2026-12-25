@@ -23,6 +23,7 @@ import { useProjectExport, type ExportNotice } from "@/hooks/useProjectExport";
 import { type RecordingNotice } from "@/hooks/useRecording";
 import { useProjectContent, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
+import { usePluginNotice } from "@/hooks/useTrackPlugins";
 import { useSpaceTransportShortcut } from "@/hooks/useSpaceTransportShortcut";
 import { projectWindowTitle } from "@/lib/editor/project-window-title";
 import type { RecordingKind } from "@/lib/editor/record-apply";
@@ -198,8 +199,9 @@ export function TransportBar({
   };
   useSpaceTransportShortcut(handleTransportToggle);
 
+  const pluginNotice = usePluginNotice();
   const transportNotice: RecordingNotice | ExportNotice | null =
-    recordingNotice ?? exportNotice;
+    recordingNotice ?? exportNotice ?? pluginNotice;
 
   return (
     <header className="contents">

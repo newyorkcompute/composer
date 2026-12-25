@@ -2,7 +2,9 @@ import {
   DEMO_PROJECT,
   type AudioClip,
   type AudioTrack,
+  type MidiTrack,
   type Project,
+  type TrackPlugin,
 } from "@composer/song";
 import { createDefaultTrackAutomation } from "@composer/song/track-automation";
 import { createDefaultTrackInserts } from "@composer/song/track-inserts";
@@ -53,4 +55,33 @@ export function audioSong(
     ],
     ...changes,
   };
+}
+
+/** The same song with a track after it that plays one note, from beat 1 to 3, through a plugin. */
+export function pluginSong(
+  plugin: TrackPlugin | undefined = { name: "Serum" },
+  changes: Partial<MidiTrack> = {},
+): Project {
+  const song = audioSong();
+  const lead: MidiTrack = {
+    ...song.tracks[0]!,
+    id: "lead",
+    name: "Lead",
+    kind: "midi",
+    instrumentId: "saw-lead",
+    plugin,
+    clips: [
+      {
+        id: "notes",
+        trackId: "lead",
+        name: "Notes",
+        startBeat: 0,
+        durationBeats: 4,
+        notes: [{ id: "note", pitch: 60, startBeat: 1, durationBeats: 2, velocity: 127 }],
+        locked: false,
+      },
+    ],
+    ...changes,
+  };
+  return { ...song, tracks: [...song.tracks, lead] };
 }

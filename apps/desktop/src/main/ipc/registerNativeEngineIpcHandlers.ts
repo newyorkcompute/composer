@@ -17,6 +17,10 @@ export function registerNativeEngineIpcHandlers(
     trustedWindow(event);
     return engine.setEnabled(z.boolean().parse(enabled));
   });
+  ipcMain.handle(IPC_CHANNELS.nativeEngineListPlugins, (event) => {
+    trustedWindow(event);
+    return engine.listPlugins();
+  });
   ipcMain.handle(IPC_CHANNELS.nativeEngineSend, (event, message: unknown) => {
     trustedWindow(event);
     if (!(message instanceof Uint8Array)) throw new Error("Invalid engine message.");
@@ -27,6 +31,9 @@ export function registerNativeEngineIpcHandlers(
     engine.start({
       onStatus: (status) => {
         if (!webContents.isDestroyed()) webContents.send(IPC_CHANNELS.nativeEngineStatus, status);
+      },
+      onPlugin: (report) => {
+        if (!webContents.isDestroyed()) webContents.send(IPC_CHANNELS.nativeEnginePlugin, report);
       },
       onExit: () => {
         if (!webContents.isDestroyed()) webContents.send(IPC_CHANNELS.nativeEngineExit);

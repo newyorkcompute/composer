@@ -21,6 +21,7 @@ describe("NativeEngineService", () => {
   let directory: string;
   let service: NativeEngineService;
   const onStatus = vi.fn();
+  const onPlugin = vi.fn();
   const onExit = vi.fn();
   const send = (text: string) => service.send(new TextEncoder().encode(text));
 
@@ -57,18 +58,18 @@ describe("NativeEngineService", () => {
   });
 
   it("passes messages to the engine and its reports back", async () => {
-    service.start({ onStatus, onExit });
+    service.start({ onStatus, onPlugin, onExit });
     send("hello");
     await vi.waitFor(() => expect(onStatus).toHaveBeenCalledWith(STATUS), 5000);
   });
 
   it("says when the engine crashes, but not when it is stopped", async () => {
-    service.start({ onStatus, onExit });
+    service.start({ onStatus, onPlugin, onExit });
     send("crash");
     await vi.waitFor(() => expect(onExit).toHaveBeenCalledOnce(), 5000);
     send("ignored");
 
-    service.start({ onStatus, onExit });
+    service.start({ onStatus, onPlugin, onExit });
     send("hello");
     await vi.waitFor(() => expect(onStatus).toHaveBeenCalled(), 5000);
     service.stop();
@@ -78,7 +79,7 @@ describe("NativeEngineService", () => {
 
   it("ends an engine whose reports make no sense", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    service.start({ onStatus, onExit });
+    service.start({ onStatus, onPlugin, onExit });
     send("nonsense");
     await vi.waitFor(() => expect(onExit).toHaveBeenCalledOnce(), 5000);
     expect(onStatus).not.toHaveBeenCalled();
@@ -89,7 +90,7 @@ describe("NativeEngineService", () => {
       userDataDirectory: directory,
       enginePath: path.join(directory, "missing"),
     });
-    service.start({ onStatus, onExit });
+    service.start({ onStatus, onPlugin, onExit });
     await vi.waitFor(() => expect(onExit).toHaveBeenCalledOnce(), 5000);
   });
 });

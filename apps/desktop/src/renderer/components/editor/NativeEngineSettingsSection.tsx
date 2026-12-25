@@ -27,7 +27,7 @@ export function NativeEngineSettingsSection() {
     <SettingsRow
       titleId="native-engine-settings-title"
       title="New audio engine (early test)"
-      description="Plays songs made only of audio clips. Songs with instruments, effects or automation use the current engine."
+      description="Lets MIDI tracks use VST3 instruments, such as Serum. Songs with built-in instruments, effects or automation still play through the current engine, without plugins."
       control={
         <Checkbox
           checked={setting.isEnabled}

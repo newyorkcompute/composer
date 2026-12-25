@@ -159,7 +159,7 @@ void Commands::addPlugin(Reader& reader) {
     instrument = std::make_shared<Instrument>(loadPlugin(path, sampleRate, reader.rest()));
   } catch (const std::exception& error) {
     instrument = nullptr;
-    reports_.push_back({id, error.what(), {}});
+    reports_.push_back({id, error.what(), false, {}});
   }
 }
 
@@ -171,7 +171,7 @@ void Commands::openPlugin(Reader& reader) {
   try {
     instrument->plugin().openWindow(title);
   } catch (const std::exception& error) {
-    reports_.push_back({id, error.what(), {}});
+    reports_.push_back({id, error.what(), true, {}});
   }
 }
 
@@ -184,7 +184,7 @@ std::shared_ptr<Instrument> Commands::findPlugin(uint32_t id) {
 std::vector<PluginReport> Commands::takePluginReports() {
   for (const auto& [id, instrument] : plugins_) {
     if (instrument && instrument->plugin().takeChange()) {
-      reports_.push_back({id, "", instrument->plugin().state()});
+      reports_.push_back({id, "", true, instrument->plugin().state()});
     }
   }
   return std::exchange(reports_, {});

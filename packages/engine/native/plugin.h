@@ -45,4 +45,8 @@ class Plugin {
 std::unique_ptr<Plugin> loadPlugin(
     const std::string& path, double sampleRate, const std::vector<char>& state);
 
+/// Whether there is a plugin at `path` that plays notes. Doesn't start it, but does run some of its
+/// code, so ask in a process that may crash.
+bool isInstrumentPlugin(const std::string& path);
+
 }  // namespace composer

@@ -1259,7 +1259,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-track-identity input,
-.editor-track-identity .editor-track-instrument-select {
+.editor-track-identity .editor-track-instrument-select,
+.editor-track-identity .editor-track-plugin-btn {
   pointer-events: auto;
 }
 
@@ -1302,6 +1303,28 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   white-space: nowrap;
+}
+
+.editor-track-instrument {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.editor-track-plugin-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.15rem;
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+}
+
+.editor-track-plugin-btn:hover,
+.editor-track-plugin-btn:focus-visible {
+  color: var(--foreground);
 }
 
 .editor-track-instrument-select {

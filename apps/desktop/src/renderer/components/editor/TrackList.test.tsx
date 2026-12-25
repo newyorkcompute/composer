@@ -21,6 +21,9 @@ vi.mock("@/lib/audio/audio-engine", async (importOriginal) => {
       ...actual.audioEngine,
       getCurrentBeat: () => 0,
       subscribe: () => () => undefined,
+      advanceMeter: () => false,
+      getMeterLevels: () => null,
+      isPlaying: () => false,
     },
   };
 });

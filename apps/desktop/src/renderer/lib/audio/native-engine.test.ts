@@ -1,4 +1,4 @@
-import type { EngineScore, EngineStatus } from "@composer/engine";
+import type { EngineScore, EngineStatus, PluginReport } from "@composer/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Commands stay readable here: each message is the call that made it. */
@@ -10,6 +10,14 @@ vi.mock("@composer/engine", () => ({
     configure = () => ({ type: "configure" });
     addAudio = (id: number) => [{ type: "addAudio", id }];
     removeAudio = (id: number) => ({ type: "removeAudio", id });
+    addPlugin = (id: number, path: string, state?: Uint8Array) => ({
+      type: "addPlugin",
+      id,
+      path,
+      state: state && new TextDecoder().decode(state),
+    });
+    removePlugin = (id: number) => ({ type: "removePlugin", id });
+    openPlugin = (id: number, title: string) => ({ type: "openPlugin", id, title });
     setScore = (score: unknown) => ({ type: "setScore", score });
     play = (play: object) => ({ type: "play", ...play });
     stop = () => ({ type: "stop" });
@@ -23,7 +31,8 @@ vi.mock("./playback-resources", async (importOriginal) => ({
 }));
 
 import { NativeEngine } from "./native-engine";
-import { audioClip, audioSong } from "./native-test-song";
+import { audioClip, audioSong, pluginSong } from "./native-test-song";
+import { plugins } from "./plugins";
 
 const audio = { numberOfChannels: 1, getChannelData: () => new Float32Array(1) };
 
@@ -31,7 +40,9 @@ describe("NativeEngine", () => {
   let sent: Sent[];
   let engine: NativeEngine;
   let report: (status: EngineStatus) => void;
+  let reportPlugin: (report: PluginReport) => void;
   let crash: () => void;
+  const onPluginReport = vi.fn();
   const onFailure = vi.fn();
   const last = (type: string) => sent.findLast((message) => message.type === type);
   const lastScore = () => last("setScore")!.score as EngineScore;
@@ -42,6 +53,7 @@ describe("NativeEngine", () => {
     vi.stubGlobal("cancelAnimationFrame", vi.fn());
     loadClipAudio.mockResolvedValue(audio);
     sent = [];
+    plugins.setAvailable([{ name: "Serum", path: "/Serum.vst3" }]);
     engine = new NativeEngine(
       {
         getSetting: vi.fn(),
@@ -52,12 +64,17 @@ describe("NativeEngine", () => {
           report = listener;
           return () => {};
         },
+        listPlugins: vi.fn(),
+        onPlugin: (listener) => {
+          reportPlugin = listener;
+          return () => {};
+        },
         onExit: (listener) => {
           crash = listener;
           return () => {};
         },
       },
-      onFailure,
+      { onFailure, onPluginReport },
     );
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -206,5 +223,53 @@ describe("NativeEngine", () => {
     await start();
     expect(sent[0]).toEqual({ type: "configure" });
     expect(lastScore().regions).toHaveLength(1);
+  });
+
+  describe("with a plugin", () => {
+    const withState = (state?: string) => pluginSong({ name: "Serum", state: state && btoa(state) });
+    const pluginMessages = () =>
+      sent.filter(({ type }) => type.endsWith("Plugin")).map(({ type, id }) => [type, id]);
+
+    it("loads it with its settings before the notes that need it", async () => {
+      await start(withState("warm"));
+      expect(last("addPlugin")).toMatchObject({ path: "/Serum.vst3", state: "warm" });
+      expect(sent.indexOf(last("addPlugin")!)).toBeLessThan(sent.indexOf(last("setScore")!));
+      expect(lastScore().tracks[1]!.pluginId).toBe(last("addPlugin")!.id);
+      expect(lastScore().notes).toHaveLength(1);
+    });
+
+    it("keeps it when its own changes come back with the song, and reloads it after an undo", async () => {
+      await start(withState("a"));
+      reportPlugin({ id: 1, state: btoa("b") });
+      reportPlugin({ id: 1, state: btoa("c") });
+      expect(onPluginReport).toHaveBeenCalledWith("lead", "Serum", { id: 1, state: btoa("b") });
+      for (const state of ["b", "c"]) {
+        engine.loadProject(withState(state));
+        await Promise.resolve();
+      }
+      expect(pluginMessages()).toEqual([["addPlugin", 1]]);
+
+      engine.loadProject(withState("b"));
+      await Promise.resolve();
+      expect(last("addPlugin")).toMatchObject({ id: 2, state: "b" });
+      expect(sent.slice(-2)).toMatchObject([{ type: "setScore" }, { type: "removePlugin", id: 1 }]);
+    });
+
+    it("removes it with its track", async () => {
+      await start(withState());
+      engine.loadProject(audioSong());
+      await Promise.resolve();
+      expect(pluginMessages()).toEqual([["addPlugin", 1], ["removePlugin", 1]]);
+    });
+
+    it("opens its window without playing, also for a track that gets it a moment later", async () => {
+      engine.openPlugin(pluginSong(undefined, { plugin: undefined }), "lead");
+      await vi.waitFor(() => expect(last("addAudio")).toBeDefined());
+      expect(last("openPlugin")).toBeUndefined();
+      engine.loadPlugins(withState());
+      await vi.waitFor(() => expect(last("openPlugin")).toMatchObject({ id: 1, title: "Lead" }));
+      await vi.waitFor(() => expect(lastScore().tracks[1]!.pluginId).toBe(1));
+      expect(last("play")).toBeUndefined();
+    });
   });
 });

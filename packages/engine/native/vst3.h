@@ -53,6 +53,18 @@ struct Factory : Unknown {
   virtual Result createInstance(const char* classId, const char* interfaceId, void** object) = 0;
 };
 
+struct ClassInfo2 : ClassInfo {
+  uint32_t flags;
+  char subCategories[128], vendor[64], version[64], sdkVersion[64];
+};
+
+struct Factory2 : Factory {
+  static constexpr Uid ID{0x0007B650, 0xF24B4C0B, 0xA464EDB9, 0xF00B2ABB};
+  virtual Result getClassInfo2(int32_t index, ClassInfo2*) = 0;
+};
+
+static_assert(sizeof(ClassInfo) == 116 && sizeof(ClassInfo2) == 440);
+
 struct PluginBase : Unknown {
   static constexpr Uid ID{0x22888DDB, 0x156E45AE, 0x8358B348, 0x08190625};
   virtual Result initialize(Unknown* host) = 0;

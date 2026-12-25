@@ -2,8 +2,9 @@ import { createTrackInsert } from "@composer/song/track-inserts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AudioEngine, PlaybackSnapshot } from "./audio-engine-types";
-import type { NativeEngine } from "./native-engine";
-import { audioSong } from "./native-test-song";
+import type { NativeEngine, NativeEngineListeners } from "./native-engine";
+import { audioSong, pluginSong } from "./native-test-song";
+import { plugins } from "./plugins";
 import { SwitchingEngine } from "./switching-engine";
 
 function fakeEngine(beat: number) {
@@ -15,6 +16,8 @@ function fakeEngine(beat: number) {
     seek: vi.fn(),
     loadProject: vi.fn(),
     applyMix: vi.fn(),
+    loadPlugins: vi.fn(),
+    openPlugin: vi.fn(),
     isActive: () => isActive,
     getCurrentBeat: () => beat,
     subscribe: (listener: (snapshot: PlaybackSnapshot) => void) => {
@@ -32,13 +35,15 @@ describe("SwitchingEngine", () => {
   let browser: ReturnType<typeof fakeEngine>;
   let native: ReturnType<typeof fakeEngine>;
   let engine: SwitchingEngine;
-  let fail: (beat: number) => void;
+  let listeners: NativeEngineListeners;
 
   beforeEach(() => {
+    plugins.setAvailable([{ name: "Serum", path: "/Serum.vst3" }]);
+    plugins.setNotice(null);
     browser = fakeEngine(1);
     native = fakeEngine(2);
-    engine = new SwitchingEngine(browser as unknown as AudioEngine, (onFailure) => {
-      fail = onFailure;
+    engine = new SwitchingEngine(browser as unknown as AudioEngine, (on) => {
+      listeners = on;
       return native as unknown as NativeEngine;
     });
     engine.setNativeEnabled(true);
@@ -92,9 +97,43 @@ describe("SwitchingEngine", () => {
   it("plays on in the browser when the native engine fails, and stays there", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     await engine.play(song);
-    fail(5);
+    listeners.onFailure(5);
     expect(browser.play).toHaveBeenCalledExactlyOnceWith(song, 5);
     await engine.play(song);
     expect(native.play).toHaveBeenCalledOnce();
+  });
+
+  it("plays plugins natively, and says so when something else has to stand in", async () => {
+    await engine.play(pluginSong());
+    expect(native.play).toHaveBeenCalledOnce();
+    expect(plugins.getSnapshot().notice).toBeNull();
+    engine.setNativeEnabled(false);
+    await engine.play(pluginSong());
+    expect(plugins.getSnapshot().notice).toBe(
+      "The new audio engine is off. Saw Lead plays “Lead” instead of Serum.",
+    );
+  });
+
+  it("passes on what someone sets in a plugin's window", () => {
+    const listener = vi.fn();
+    engine.onPluginChange(listener);
+    listeners.onPluginReport("lead", "Serum", { id: 1, state: "bmV3" });
+    expect(listener).toHaveBeenCalledExactlyOnceWith("lead", { name: "Serum", state: "bmV3" });
+  });
+
+  it("plays on in the browser without a plugin that can't be loaded", async () => {
+    const withPlugin = pluginSong();
+    await engine.play(withPlugin);
+    listeners.onPluginReport("lead", "Serum", { id: 1, problem: "it is broken", isLoaded: false });
+    expect(browser.play).toHaveBeenCalledExactlyOnceWith(withPlugin, 2);
+    expect(plugins.getSnapshot().available).toEqual([]);
+  });
+
+  it("keeps the plugins up to date while nothing plays, and opens their windows", () => {
+    const withPlugin = pluginSong();
+    engine.loadProject(withPlugin);
+    expect(native.loadPlugins).toHaveBeenCalledWith(withPlugin);
+    engine.openPlugin("lead");
+    expect(native.openPlugin).toHaveBeenCalledWith(withPlugin, "lead");
   });
 });

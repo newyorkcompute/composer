@@ -14,6 +14,8 @@ namespace composer {
 struct PluginReport {
   uint32_t id;
   std::string problem;
+  /// Whether it can play in spite of its problem.
+  bool isLoaded;
   std::vector<char> state;
 };
 

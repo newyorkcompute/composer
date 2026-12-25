@@ -27,6 +27,8 @@ About 60 times a second the engine writes a line of JSON with the position and t
 
 `composer-engine --output=muted` plays to the output device in silence, `--output=clock` keeps time
 without a device, and `--offline` writes the samples to standard output when it gets `render`.
+`composer-engine --is-instrument PLUGIN` only says, with exit code 0, whether it can play notes
+through that VST3 plugin.
 
 ## Working on it
 

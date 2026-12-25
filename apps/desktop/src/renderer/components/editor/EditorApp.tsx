@@ -28,6 +28,7 @@ import {
 import { useClearTrackSelectionOnOutsideClick } from "@/hooks/useClearTrackSelectionOnOutsideClick";
 import { useSoftwareKeyboard } from "@/hooks/useSoftwareKeyboard";
 import { useMidiKeyboard } from "@/hooks/useMidiKeyboard";
+import { usePluginChanges } from "@/hooks/useTrackPlugins";
 import { useRecording } from "@/hooks/useRecording";
 import { useTrackKeyboardShortcuts } from "@/hooks/useTrackKeyboardShortcuts";
 import { isBounceActive } from "@/lib/audio/bounce-lock";
@@ -120,6 +121,7 @@ function EditorAppInner() {
   const softwareKeyboard = useSoftwareKeyboard();
   const recording = useRecording({ prefersMidi: softwareKeyboard.open });
   useMidiKeyboard(project);
+  usePluginChanges(dispatch);
   const detail = useDetailPanel(project, dispatch);
   const groupDialog = useTrackGroupDialog(project, dispatch, detail.openChannelDevices);
   const [planOpenRequest, setPlanOpenRequest] =

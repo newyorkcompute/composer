@@ -172,6 +172,7 @@ vi.mock("@/hooks/usePlayback", () => ({
 }));
 
 vi.mock("@/lib/audio/audio-engine", () => ({
+  onTrackPluginChange: () => () => undefined,
   audioEngine: {
     getCurrentBeat: () => 0,
     subscribe: () => () => undefined,
@@ -188,6 +189,8 @@ function setupComposerMock() {
       start: vi.fn(),
       send: vi.fn(),
       onStatus: vi.fn(() => () => undefined),
+      onPlugin: vi.fn(),
+      listPlugins: vi.fn(async () => []),
       onExit: vi.fn(() => () => undefined),
     },
     projects: {

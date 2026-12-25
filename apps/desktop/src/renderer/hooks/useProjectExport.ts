@@ -6,6 +6,7 @@ import {
   type ConfirmAlertDialogPayload,
 } from "@/components/ui/alert-dialog";
 import { audioEngine } from "@/lib/audio/audio-engine";
+import { pluginStandIns } from "@/lib/audio/plugins";
 import {
   BounceCancelledError,
   summarizeBounceEffectWarnings,
@@ -112,6 +113,12 @@ export function useProjectExport(): {
     }
   };
 
+  /** Exports go through the browser's engine, which can't play plugins. */
+  const exportedMessage = (done: string) => {
+    const standIns = pluginStandIns(store.committed);
+    return standIns ? `${done} Exports can’t use plugins yet. ${standIns}` : done;
+  };
+
   const cancelBounce = () => {
     bounceAbortRef.current?.abort();
     confirmExport.controller.close({ reason: "imperative" });
@@ -170,7 +177,7 @@ export function useProjectExport(): {
         result.wav,
       );
       if (saved) {
-        setExportNotice({ kind: "success", message: "Song exported as WAV." });
+        setExportNotice({ kind: "success", message: exportedMessage("Song exported as WAV.") });
       }
     } catch (error) {
       if (!(error instanceof BounceCancelledError)) {
@@ -250,7 +257,9 @@ export function useProjectExport(): {
       if (saved) {
         setExportNotice({
           kind: "success",
-          message: `${exports.length} ${exports.length === 1 ? "stem" : "stems"} exported.`,
+          message: exportedMessage(
+            `${exports.length} ${exports.length === 1 ? "stem" : "stems"} exported.`,
+          ),
         });
       }
     } catch (error) {

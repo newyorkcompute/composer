@@ -1,5 +1,7 @@
+import { spawnSync } from "node:child_process";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { enginePath } from "../scripts/build.mjs";
 import type { EngineNote, EngineScore } from "./score";
 import {
   commands,
@@ -176,9 +178,15 @@ describe("plugins", () => {
     // The test plugin turns itself down when its window opens, and has no window to show.
     await vi.waitFor(() => expect(plugins).toHaveLength(2), 5000);
     expect(plugins).toEqual([
-      { id: PLUGIN_ID, problem: "the plugin has no window" },
+      { id: PLUGIN_ID, problem: "the plugin has no window", isLoaded: true },
       { id: PLUGIN_ID, state: Buffer.from(level(0.5)).toString("base64") },
     ]);
+  });
+
+  it("say whether they play notes", () => {
+    const ask = (path: string) => spawnSync(enginePath, ["--is-instrument", path]).status;
+    expect(ask(testPluginPath)).toBe(0);
+    expect(ask("/no/such/plugin.vst3")).toBe(1);
   });
 
   it("leave the rest of the song playing when they can't be loaded", async () => {
@@ -191,6 +199,6 @@ describe("plugins", () => {
     );
     const { levels } = await engine.status(({ levels }) => (levels?.peaks[0]?.[0] ?? 0) > 0);
     expect(levels!.peaks[0]![0]).toBeCloseTo(0.5, 3);
-    expect(engine.plugins).toEqual([{ id: PLUGIN_ID, problem: expect.any(String) }]);
+    expect(engine.plugins).toEqual([{ id: PLUGIN_ID, problem: expect.any(String), isLoaded: false }]);
   });
 });

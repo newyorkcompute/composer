@@ -2,14 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { Input } from "@/components/ui/input";
-import { SelectField } from "@/components/ui/select-field";
-import {
-  INSTRUMENT_CATEGORIES,
-  INSTRUMENT_CATEGORY_LABELS,
-  INSTRUMENTS,
-  type InstrumentId,
-} from "@composer/song/instruments";
 import type { StoreAction, Track } from "@composer/song";
+import { TrackInstrumentField } from "./TrackInstrumentField";
 
 function stopRowOverlay(event: { stopPropagation: () => void }) {
   event.stopPropagation();
@@ -90,38 +84,7 @@ export function TrackRowIdentity({
           {track.kind === "audio" ? (
             <span className="editor-track-kind-label">Audio</span>
           ) : (
-            <SelectField
-              editor="instrument"
-              value={track.instrumentId}
-              onChange={(event) => {
-                dispatch({
-                  type: "SET_TRACK_INSTRUMENT",
-                  trackId: track.id,
-                  instrumentId: event.target.value as InstrumentId,
-                });
-              }}
-              onClick={stopRowOverlay}
-              onPointerDown={stopRowOverlay}
-              onDoubleClick={stopRowOverlay}
-              aria-label={`${track.name} instrument`}
-            >
-              {INSTRUMENT_CATEGORIES.map((category) => {
-                const options = [];
-                for (const instrument of INSTRUMENTS) {
-                  if (instrument.category !== category) continue;
-                  options.push(
-                    <option key={instrument.id} value={instrument.id}>
-                      {instrument.label}
-                    </option>,
-                  );
-                }
-                return (
-                  <optgroup key={category} label={INSTRUMENT_CATEGORY_LABELS[category]}>
-                    {options}
-                  </optgroup>
-                );
-              })}
-            </SelectField>
+            <TrackInstrumentField track={track} dispatch={dispatch} />
           )}
         </div>
       )}
