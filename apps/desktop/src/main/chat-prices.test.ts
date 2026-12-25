@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+
+import { CHAT_MODELS, LISTENING_MODEL } from "@composer/desktop/shared/chat-provider";
+import { chatUsd } from "./chat-prices";
+
+const usage = (inputTokens: number, outputTokens: number, cacheRead = 0, cacheWrite = 0) => ({
+  inputTokens,
+  outputTokens,
+  inputTokenDetails: {
+    noCacheTokens: inputTokens - cacheRead - cacheWrite,
+    cacheReadTokens: cacheRead,
+    cacheWriteTokens: cacheWrite,
+  },
+});
+
+describe("chatUsd", () => {
+  it.each([...Object.values(CHAT_MODELS).flat().map(({ id }) => id), LISTENING_MODEL])(
+    "has a price for %s",
+    (id) => expect(chatUsd(id, usage(1_000, 1_000))).toBeGreaterThan(0),
+  );
+
+  it("charges less for input that was read before, and more to store it", () => {
+    // 10k new at $4, 40k read again at $0.20, 20k stored at $5, 1k written at $20.
+    expect(chatUsd("claude-opus-5-6", usage(70_000, 1_000, 40_000, 20_000))).toBeCloseTo(0.168);
+  });
+
+  it("charges all of a very long request at the higher price", () => {
+    expect(chatUsd("gpt-6.2-sol", usage(272_000, 10_000))).toBeCloseTo(0.644);
+    expect(chatUsd("gpt-6.2-sol", usage(300_000, 10_000))).toBeCloseTo(1.35);
+  });
+
+  it("does not guess at an unknown model or a missing count", () => {
+    expect(chatUsd("my-own-model", usage(1_000, 1_000))).toBeNull();
+    expect(
+      chatUsd("gpt-6.2-sol", { ...usage(0, 1_000), inputTokens: undefined }),
+    ).toBeNull();
+  });
+});

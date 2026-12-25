@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import type { UIMessage } from "ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { NO_COST } from "../../../shared/session-cost";
 import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import { compositionPlanSchema } from "@composer/song/composition-plan";
 import { resetMusicProviderSelectionForTest } from "@/hooks/music-provider-selection";
@@ -146,6 +147,7 @@ describe("ChatPanel plan editor lifecycle", () => {
       messages: [],
       error: undefined,
       isBusy: false,
+      cost: NO_COST,
       sendChatMessage: vi.fn(),
       stop: vi.fn(),
       clearError: vi.fn(),
@@ -241,6 +243,7 @@ describe("ChatPanel plan editor lifecycle", () => {
       messages: [unsupportedDraftMessage("call-1")],
       error: undefined,
       isBusy: false,
+      cost: NO_COST,
       sendChatMessage: vi.fn(),
       stop: vi.fn(),
       clearError: vi.fn(),
@@ -277,6 +280,7 @@ describe("ChatPanel plan editor lifecycle", () => {
       messages: [unsupportedDraftMessage("call-2")],
       error: undefined,
       isBusy: false,
+      cost: NO_COST,
       sendChatMessage: vi.fn(),
       stop: vi.fn(),
       clearError: vi.fn(),
@@ -306,6 +310,7 @@ describe("ChatPanel plan editor lifecycle", () => {
       messages: [validDraftMessage("call-1")],
       error: undefined,
       isBusy: false,
+      cost: NO_COST,
       sendChatMessage: vi.fn(),
       stop: vi.fn(),
       clearError: vi.fn(),
@@ -376,6 +381,7 @@ describe("ChatPanel plan editor lifecycle", () => {
       messages: [unsupportedDraftMessage("call-1")],
       error: undefined,
       isBusy: false,
+      cost: NO_COST,
       sendChatMessage: vi.fn(),
       stop: vi.fn(),
       clearError: vi.fn(),
@@ -397,6 +403,7 @@ describe("ChatPanel plan editor lifecycle", () => {
       ],
       error: undefined,
       isBusy: false,
+      cost: NO_COST,
       sendChatMessage: vi.fn(),
       stop: vi.fn(),
       clearError: vi.fn(),

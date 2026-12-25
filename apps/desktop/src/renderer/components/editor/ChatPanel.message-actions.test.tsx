@@ -12,6 +12,7 @@ const chat = vi.hoisted(() => ({
   messages: [] as unknown[],
   error: undefined as Error | undefined,
   isBusy: false,
+  cost: { chatUsd: 0, musicUsd: 0, hasUnpriced: false },
   sendChatMessage: vi.fn(),
   retryLastTurn: vi.fn(),
   stop: vi.fn(),

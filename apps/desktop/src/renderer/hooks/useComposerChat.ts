@@ -9,6 +9,7 @@ import {
 
 import type { AgentContextRef } from "../../shared/agent-chat";
 import type { StoredChat } from "../../shared/chat-file";
+import { hasCost, NO_COST, type SessionCost } from "../../shared/session-cost";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import { dispatchAndRender } from "@/hooks/dispatch-and-render";
@@ -23,6 +24,7 @@ import { clearPreviewRegistryOnProjectLoad } from "@/lib/preview/preview-actions
 import { setComposerChatBusy } from "@/lib/preview/composer-chat-activity";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { resolveProject } from "@composer/song";
+import { useSessionCost } from "@/hooks/useSessionCost";
 import { useSongCheckpoints, type UndoneRequests } from "@/hooks/useSongCheckpoints";
 
 export interface ComposerChatHelpers {
@@ -40,6 +42,8 @@ export interface ComposerChatHelpers {
   /** What going back took out, until the next request. */
   undone: UndoneRequests | null;
   bringBackUndone(): Promise<boolean>;
+  /** What the chat and music models have cost for this song. */
+  cost: SessionCost;
   restoreError: string | null;
   clearRestoreError(): void;
   stop(): void;
@@ -169,6 +173,8 @@ export function useComposerChat(
   });
   const { reset: resetCheckpoints, save: saveCheckpoint, forgetUndone, undone } = checkpoints;
 
+  const [cost, setCost] = useSessionCost();
+
   // Persist chat history as a chat.json sidecar in the project directory.
   // Reload whenever the project session changes (open/new project).
   const projectId = store.committed.id;
@@ -181,6 +187,7 @@ export function useComposerChat(
     // Otherwise the last song's chat could be saved with this one before its own loads.
     setMessages([]);
     resetCheckpoints(null);
+    setCost(NO_COST);
     let cancelled = false;
     void window.composer.chat
       .load()
@@ -189,6 +196,7 @@ export function useComposerChat(
         const loaded = stored?.chatId === projectId ? stored : null;
         setMessages((loaded?.messages ?? []) as UIMessage[]);
         resetCheckpoints(loaded);
+        setCost(loaded?.cost ?? NO_COST);
       })
       .catch(() => {
         if (cancelled) return;
@@ -200,10 +208,10 @@ export function useComposerChat(
       // Strict Mode runs this effect twice, and the second run has to load the chat again.
       loadedKeyRef.current = null;
     };
-  }, [persistenceKey, projectId, resetCheckpoints, setMessages]);
+  }, [persistenceKey, projectId, resetCheckpoints, setCost, setMessages]);
 
   useEffect(() => {
-    if (status !== "ready" || (messages.length === 0 && !undone)) return;
+    if (status !== "ready" || (messages.length === 0 && !undone && !hasCost(cost))) return;
     if (loadedKeyRef.current !== persistenceKey) return;
     const timeout = window.setTimeout(() => {
       void window.composer.chat
@@ -213,11 +221,12 @@ export function useComposerChat(
           updatedAt: new Date().toISOString(),
           messages: messages as StoredChat["messages"],
           ...(undone && { undone: undone as StoredChat["undone"] }),
+          ...(hasCost(cost) && { cost }),
         })
         .catch(console.error);
     }, 1000);
     return () => window.clearTimeout(timeout);
-  }, [messages, persistenceKey, projectId, status, undone]);
+  }, [cost, messages, persistenceKey, projectId, status, undone]);
 
   // The SDK can briefly report ready between automatic tool continuations.
   const [turnPending, setTurnPending] = useState(false);
@@ -272,6 +281,7 @@ export function useComposerChat(
       return isBack;
     },
     undone,
+    cost,
     bringBackUndone: checkpoints.bringBack,
     restoreError: checkpoints.error,
     clearRestoreError: checkpoints.clearError,

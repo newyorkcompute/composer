@@ -221,6 +221,28 @@ describe("AgentService", () => {
     );
   });
 
+  it("reports what a reply cost", async () => {
+    const onSpend = vi.fn();
+    const streamText = vi.fn().mockReturnValue(streamResult([textDelta]));
+    const service = new AgentService({
+      chatProvider: {
+        ...chatProvider,
+        resolveModel: async () => ({ ...chatModel, model: "gpt-6.2-sol" }),
+      },
+      onSpend,
+      streamText,
+    });
+    await service.stream(baseRequest, { send: vi.fn() });
+
+    streamText.mock.calls[0]![0].onEnd({
+      usage: { inputTokens: 100_000, outputTokens: 1_000, inputTokenDetails: {} },
+    });
+    expect(onSpend).toHaveBeenCalledExactlyOnceWith({
+      kind: "chat",
+      usd: expect.closeTo(0.21),
+    });
+  });
+
   it("redacts API keys from stream errors", async () => {
     const streamText = vi.fn().mockImplementation(() => {
       throw new Error("Authorization Bearer sk-super-secret failed");

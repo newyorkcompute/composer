@@ -17,7 +17,9 @@ import {
 import { AGENT_TOOL_DEFINITIONS } from "@composer/desktop/shared/agent-tools";
 import { formatProjectContext } from "@composer/desktop/shared/format-project-context";
 import type { MusicProviderStatus } from "@composer/desktop/shared/music-provider";
+import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 
+import { chatUsd } from "./chat-prices";
 import type { ChatModel, ChatProviderService } from "./chat-provider-service";
 import { buildMusicGuidance } from "./music-guidance";
 
@@ -65,6 +67,7 @@ export type StreamTextFn = typeof streamText;
 export interface AgentServiceDeps {
   chatProvider: Pick<ChatProviderService, "getStatus" | "resolveModel">;
   getMusicProviders?: () => Promise<MusicProviderStatus>;
+  onSpend?: ReportSpend;
   streamText?: StreamTextFn;
 }
 
@@ -196,11 +199,13 @@ export class AgentService {
   private readonly activeRequests = new Map<string, AbortController>();
   private readonly chatProvider: AgentServiceDeps["chatProvider"];
   private readonly getMusicProviders: AgentServiceDeps["getMusicProviders"];
+  private readonly onSpend: AgentServiceDeps["onSpend"];
   private readonly runStreamText: StreamTextFn;
 
   constructor(deps: AgentServiceDeps) {
     this.chatProvider = deps.chatProvider;
     this.getMusicProviders = deps.getMusicProviders;
+    this.onSpend = deps.onSpend;
     this.runStreamText = deps.streamText ?? streamText;
   }
 
@@ -246,6 +251,11 @@ export class AgentService {
         abortSignal: controller.signal,
         // The default logs the raw error. `toSafeErrorMessage` logs it without the key.
         onError: () => undefined,
+        onEnd: ({ usage }) => {
+          const { model } = chatModel;
+          const modelId = typeof model === "string" ? model : model.modelId;
+          this.onSpend?.({ kind: "chat", usd: chatUsd(modelId, usage) });
+        },
       });
 
       for await (const chunk of toUIMessageStream({
