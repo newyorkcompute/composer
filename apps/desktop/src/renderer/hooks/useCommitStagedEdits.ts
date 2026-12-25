@@ -11,6 +11,32 @@ import { nextPreviewManifestSyncToken } from "@/lib/preview/preview-manifest-syn
 
 const MANIFEST_SYNC_DEBOUNCE_MS = 300;
 
+/** Lists the staged audio files on disk whenever they change. Returns a function that stops it. */
+function keepManifestInSync(projectId: string, projectGeneration: number): () => void {
+  let timeout: number | undefined;
+  const syncManifest = () => {
+    window.clearTimeout(timeout);
+    timeout = window.setTimeout(() => {
+      const token = nextPreviewManifestSyncToken();
+      const assets = getPendingPreviewAssetsForGeneration(projectGeneration).map(
+        (asset) => asset.assetPath,
+      );
+      const { projects } = window.composer;
+      const synced =
+        assets.length === 0
+          ? projects.clearPreviewManifest(token)
+          : projects.syncPreviewManifest({ projectId, projectGeneration, assets }, token);
+      void synced.catch(() => undefined);
+    }, MANIFEST_SYNC_DEBOUNCE_MS);
+  };
+  syncManifest();
+  const unsubscribe = subscribePendingPreviewAssets(syncManifest);
+  return () => {
+    unsubscribe();
+    window.clearTimeout(timeout);
+  };
+}
+
 /**
  * Puts what the chat staged into the song once its turn ends, so that a request
  * with several parts is one undo step. Until then the staged audio files are
@@ -28,27 +54,6 @@ export function useCommitStagedEdits(): void {
 
   useEffect(() => {
     if (!isStaged) return;
-    let timeout: number | undefined;
-    const syncManifest = () => {
-      window.clearTimeout(timeout);
-      timeout = window.setTimeout(() => {
-        const token = nextPreviewManifestSyncToken();
-        const assets = getPendingPreviewAssetsForGeneration(projectGeneration).map(
-          (asset) => asset.assetPath,
-        );
-        const { projects } = window.composer;
-        const synced =
-          assets.length === 0
-            ? projects.clearPreviewManifest(token)
-            : projects.syncPreviewManifest({ projectId, projectGeneration, assets }, token);
-        void synced.catch(() => undefined);
-      }, MANIFEST_SYNC_DEBOUNCE_MS);
-    };
-    syncManifest();
-    const unsubscribe = subscribePendingPreviewAssets(syncManifest);
-    return () => {
-      unsubscribe();
-      window.clearTimeout(timeout);
-    };
+    return keepManifestInSync(projectId, projectGeneration);
   }, [isStaged, projectGeneration, projectId]);
 }
