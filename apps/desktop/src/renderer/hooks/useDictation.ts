@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { AudioRecorder } from "@/lib/audio/audio-recorder";
 import { SPEECH_INPUT } from "@/lib/audio/microphone";
+import { setDictationRelease } from "@/lib/audio/dictation-lock";
 import { isRecordActive } from "@/lib/audio/record-lock";
 import { toSpeechWav } from "@/lib/audio/speech-wav";
 import { errorMessage } from "@/lib/ipc-error-message";
@@ -101,7 +102,7 @@ export function useDictation({ isAvailable, isChatOpen, names, onText }: UseDict
       return;
     }
     if (sessionRef.current !== session) {
-      // The chat was closed for good while macOS was asking for permission.
+      // Ended while macOS was asking for permission.
       session.recorder.cancel();
       return;
     }
@@ -127,6 +128,14 @@ export function useDictation({ isAvailable, isChatOpen, names, onText }: UseDict
     const timer = setTimeout(finishNow, DICTATION_MAX_SECONDS * 1000);
     return () => clearTimeout(timer);
   }, [status, isChatOpen]);
+
+  /** Keeps what was said so far. */
+  const release = useEffectEvent(() => (status === "starting" ? end() : void finish()));
+  useEffect(() => {
+    if (status !== "starting" && status !== "listening") return;
+    setDictationRelease(release);
+    return () => setDictationRelease(null);
+  }, [status]);
 
   useEffect(
     () => () => {

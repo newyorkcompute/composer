@@ -16,7 +16,8 @@ import {
   type OpenAiSettingsService,
 } from "./openai-settings-service";
 
-const TIMEOUT_MS = 60_000;
+/** Five minutes of speech is about 10 MB, which takes a slow connection a while to send. */
+const TIMEOUT_MS = 180_000;
 const MAX_ERROR_MESSAGE_CHARS = 240;
 const MAX_NAME_CHARS = 60;
 

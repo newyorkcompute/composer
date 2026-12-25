@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { createInitialStore } from "@composer/song/store";
+import { endDictation } from "@/lib/audio/dictation-lock";
 import { setRecordActive } from "@/lib/audio/record-lock";
 import type { AgentStatus } from "../../../shared/agent-chat";
 import { CHAT_MODELS, type ChatProviderId } from "../../../shared/chat-provider";
@@ -165,6 +166,27 @@ describe("dictating a chat message", () => {
     hide();
     await waitFor(() => expect(box()).toHaveValue("make the drums louder"));
     expect(recorder.isActive).toBe(false);
+  });
+
+  it("gives the microphone to a recording that starts, and keeps the words", async () => {
+    const { user } = await openChat();
+    await user.click(button("Dictate"));
+    act(endDictation);
+    expect(recorder.isActive).toBe(false);
+    await waitFor(() => expect(box()).toHaveValue("make the drums louder"));
+  });
+
+  it("leaves the microphone alone if a recording starts while permission is asked for", async () => {
+    let allow: () => void = noop;
+    recorder.start.mockReturnValue(new Promise<void>((resolve) => (allow = resolve)));
+    const { user } = await openChat();
+    await user.click(button("Dictate"));
+    act(endDictation);
+    recorder.isActive = true;
+    await act(async () => allow());
+    expect(recorder.isActive).toBe(false);
+    expect(button("Dictate")).toBeVisible();
+    expect(transcribe).not.toHaveBeenCalled();
   });
 
   it("stops by itself after five minutes", async () => {
