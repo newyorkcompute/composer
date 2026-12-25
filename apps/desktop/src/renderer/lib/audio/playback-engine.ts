@@ -1311,7 +1311,7 @@ class PlaybackEngine implements AudioEngine {
     }
     const endSeconds = timelineEndSeconds(this.timeline);
     if (endSeconds === Infinity || endSeconds <= this.timeline.startSeconds) return;
-    this.boundaryEventId = transport.scheduleOnce(() => this.stopAtEnd(), endSeconds);
+    this.boundaryEventId = this.scheduleSegmentEvent(() => this.stopAtEnd(), endSeconds);
     this.scheduledEvents.set(this.boundaryEventId, endSeconds);
   }
 
