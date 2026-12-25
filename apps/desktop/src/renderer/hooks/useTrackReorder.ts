@@ -56,39 +56,31 @@ export function useTrackReorder({
 }: UseTrackReorderOptions) {
   const beginWindowPointerSession = useRafCoalescedWindowPointerSession();
   const dragRef = useRef<TrackDragState | null>(null);
-  const projectRef = useRef(project);
-  useLayoutEffect(() => {
-    projectRef.current = project;
+  const latest = useRef({
+    project,
+    trackRowHeight,
+    dispatch,
+    listRef,
+    scrollSelector,
+    disabled,
+    resolveAccentColor,
   });
-  const trackRowHeightRef = useRef(trackRowHeight);
   useLayoutEffect(() => {
-    trackRowHeightRef.current = trackRowHeight;
-  });
-  const dispatchRef = useRef(dispatch);
-  useLayoutEffect(() => {
-    dispatchRef.current = dispatch;
-  });
-  const listRefStable = useRef(listRef);
-  useLayoutEffect(() => {
-    listRefStable.current = listRef;
-  });
-  const scrollSelectorRef = useRef(scrollSelector);
-  useLayoutEffect(() => {
-    scrollSelectorRef.current = scrollSelector;
-  });
-  const disabledRef = useRef(disabled);
-  useLayoutEffect(() => {
-    disabledRef.current = disabled;
-  });
-  const resolveAccentColorRef = useRef(resolveAccentColor);
-  useLayoutEffect(() => {
-    resolveAccentColorRef.current = resolveAccentColor;
+    latest.current = {
+      project,
+      trackRowHeight,
+      dispatch,
+      listRef,
+      scrollSelector,
+      disabled,
+      resolveAccentColor,
+    };
   });
 
   const resolveScrollMetrics = useCallback(() => {
-    const list = listRefStable.current.current;
+    const list = latest.current.listRef.current;
     const scrollEl =
-      list?.closest(scrollSelectorRef.current) ??
+      list?.closest(latest.current.scrollSelector) ??
       (list?.parentElement as HTMLElement | null);
     if (!scrollEl) {
       return { top: 0, scrollTop: 0, left: 0, width: 0 };
@@ -111,25 +103,25 @@ export function useTrackReorder({
   const resolveDrop = useCallback(
     (trackId: TrackId, clientY: number) => {
       const metrics = resolveScrollMetrics();
-      const rows = arrangementRows(projectRef.current);
+      const rows = arrangementRows(latest.current.project);
       const slot = resolveTrackReorderSlot(
         clientY,
         metrics.top,
         metrics.scrollTop,
-        trackRowHeightRef.current,
+        latest.current.trackRowHeight,
         rows.length,
         rows.findIndex((row) => row.kind === "track" && row.track.id === trackId),
       );
-      return resolveTrackDrop(projectRef.current, trackId, slot);
+      return resolveTrackDrop(latest.current.project, trackId, slot);
     },
     [resolveScrollMetrics],
   );
 
   const beginTrackDrag = useCallback(
     (event: ReactPointerEvent<HTMLElement>, track: Track) => {
-      if (event.button !== 0 || disabledRef.current) return;
+      if (event.button !== 0 || latest.current.disabled) return;
 
-      const fromIndex = projectRef.current.tracks.findIndex(({ id }) => id === track.id);
+      const fromIndex = latest.current.project.tracks.findIndex(({ id }) => id === track.id);
       if (fromIndex < 0) return;
 
       const rowRect = event.currentTarget
@@ -137,7 +129,7 @@ export function useTrackReorder({
         ?.getBoundingClientRect();
       const grabOffsetY = rowRect
         ? event.clientY - rowRect.top
-        : trackRowHeightRef.current / 2;
+        : latest.current.trackRowHeight / 2;
 
       event.preventDefault();
       dragRef.current = {
@@ -149,7 +141,7 @@ export function useTrackReorder({
         grabOffsetY,
         active: false,
         label: track.name,
-        accentColor: resolveAccentColorRef.current(track.id),
+        accentColor: latest.current.resolveAccentColor(track.id),
       };
 
       beginWindowPointerSession({
@@ -178,7 +170,7 @@ export function useTrackReorder({
               accentColor: drag.accentColor,
               left: metrics.left,
               width: metrics.width,
-              height: trackRowHeightRef.current,
+              height: latest.current.trackRowHeight,
               clientY: client.clientY,
               grabOffsetY: drag.grabOffsetY,
             });
@@ -199,7 +191,7 @@ export function useTrackReorder({
 
           const drop = resolveDrop(drag.trackId, client.clientY);
           if (drop.toIndex === drag.fromIndex && drop.groupId === drag.fromGroupId) return;
-          dispatchRef.current({
+          latest.current.dispatch({
             type: "REORDER_TRACKS",
             trackId: drag.trackId,
             ...drop,

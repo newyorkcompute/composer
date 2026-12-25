@@ -276,6 +276,12 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
         ),
       );
 
+    const followFocus = (target: EventTarget | null) => {
+      const focused = readTextEntryFocus(target);
+      textEntryFocusedRef.current = focused;
+      setTextEntryFocused(focused);
+    };
+
     let focusOutTimeoutId: number | null = null;
     const clearFocusOutTimeout = () => {
       if (focusOutTimeoutId !== null) {
@@ -286,32 +292,23 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
 
     const onFocusIn = (event: FocusEvent) => {
       clearFocusOutTimeout();
-      const newValue = readTextEntryFocus(event.target);
-      textEntryFocusedRef.current = newValue;
-      setTextEntryFocused(newValue);
+      followFocus(event.target);
     };
     const onFocusOut = (event: FocusEvent) => {
       clearFocusOutTimeout();
       if (event.relatedTarget) {
-        const newValue = readTextEntryFocus(event.relatedTarget);
-        textEntryFocusedRef.current = newValue;
-        setTextEntryFocused(newValue);
+        followFocus(event.relatedTarget);
         return;
       }
 
       focusOutTimeoutId = window.setTimeout(() => {
         focusOutTimeoutId = null;
         if (!document.hasFocus()) return;
-        const newValue = readTextEntryFocus(document.activeElement);
-        textEntryFocusedRef.current = newValue;
-        setTextEntryFocused(newValue);
+        followFocus(document.activeElement);
       }, 0);
     };
 
-    const initialValue = readTextEntryFocus(document.activeElement);
-    textEntryFocusedRef.current = initialValue;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the focus that the listeners below then follow
-    setTextEntryFocused(initialValue);
+    followFocus(document.activeElement);
     window.addEventListener("focusin", onFocusIn);
     window.addEventListener("focusout", onFocusOut);
     return () => {

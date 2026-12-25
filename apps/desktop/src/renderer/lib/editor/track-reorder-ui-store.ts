@@ -8,16 +8,10 @@ export type TrackReorderPreviewSnapshot = {
 } | null;
 
 let state: TrackReorderPreviewSnapshot = null;
-let cachedSnapshot: TrackReorderPreviewSnapshot = null;
 const listeners = new Set<() => void>();
 
 function publish(next: TrackReorderPreviewSnapshot): void {
-  if (
-    state === null &&
-    next === null
-  ) {
-    return;
-  }
+  if (state === null && next === null) return;
   if (
     state !== null &&
     next !== null &&
@@ -30,7 +24,6 @@ function publish(next: TrackReorderPreviewSnapshot): void {
   }
 
   state = next;
-  cachedSnapshot = next === null ? null : { ...next };
 
   for (const listener of listeners) {
     try {
@@ -49,7 +42,7 @@ export function subscribeTrackReorderPreview(listener: () => void): () => void {
 }
 
 export function getTrackReorderPreviewSnapshot(): TrackReorderPreviewSnapshot {
-  return cachedSnapshot;
+  return state;
 }
 
 export function setTrackReorderPreview(next: TrackReorderPreviewSnapshot): void {
@@ -62,6 +55,5 @@ export function clearTrackReorderPreview(): void {
 
 export function resetTrackReorderPreviewStoreForTests(): void {
   state = null;
-  cachedSnapshot = null;
   listeners.clear();
 }

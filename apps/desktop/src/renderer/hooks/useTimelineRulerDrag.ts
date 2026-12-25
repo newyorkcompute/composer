@@ -64,38 +64,26 @@ export function useTimelineRulerDrag({
   const cycleDragRef = useRef<CycleDragState | null>(null);
   const cyclePreviewRef = useRef<CycleBeatRange | null>(null);
   const cycleDidMoveRef = useRef(false);
-  const pixelsPerBeatRef = useRef(pixelsPerBeat);
-  useLayoutEffect(() => {
-    pixelsPerBeatRef.current = pixelsPerBeat;
+  const latest = useRef({
+    pixelsPerBeat,
+    maxBeat,
+    rangeContext,
+    setCycleRange,
+    setCycleEnabled,
   });
-  const maxBeatRef = useRef(maxBeat);
   useLayoutEffect(() => {
-    maxBeatRef.current = maxBeat;
-  });
-  const rangeContextRef = useRef(rangeContext);
-  useLayoutEffect(() => {
-    rangeContextRef.current = rangeContext;
-  });
-  const setCycleRangeRef = useRef(setCycleRange);
-  useLayoutEffect(() => {
-    setCycleRangeRef.current = setCycleRange;
-  });
-  const setCycleEnabledRef = useRef(setCycleEnabled);
-  useLayoutEffect(() => {
-    setCycleEnabledRef.current = setCycleEnabled;
+    latest.current = {
+      pixelsPerBeat,
+      maxBeat,
+      rangeContext,
+      setCycleRange,
+      setCycleEnabled,
+    };
   });
 
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [cycleDrag, setCycleDrag] = useState<CycleDragState | null>(null);
   const [cyclePreview, setCyclePreview] = useState<CycleBeatRange | null>(null);
-
-  useEffect(() => {
-    cyclePreviewRef.current = cyclePreview;
-  }, [cyclePreview]);
-
-  useEffect(() => {
-    cycleDragRef.current = cycleDrag;
-  }, [cycleDrag]);
 
   const beatFromClientX = useCallback((clientX: number) => {
     const el = rulerRef.current;
@@ -103,8 +91,8 @@ export function useTimelineRulerDrag({
     return pointerToSeekBeat(
       clientX,
       el.getBoundingClientRect().left,
-      pixelsPerBeatRef.current,
-      maxBeatRef.current,
+      latest.current.pixelsPerBeat,
+      latest.current.maxBeat,
     );
   }, [rulerRef]);
 
@@ -116,23 +104,23 @@ export function useTimelineRulerDrag({
       nextRange = drawCycleRange(
         drag.anchorBeat ?? startRange.startBeat,
         beatFromClientX(clientX),
-        rangeContextRef.current,
+        latest.current.rangeContext,
       );
     } else if (mode === "start") {
       nextRange = resizeCycleRangeStart(
         startRange,
         beatFromClientX(clientX),
-        rangeContextRef.current,
+        latest.current.rangeContext,
       );
     } else if (mode === "end") {
       nextRange = resizeCycleRangeEnd(
         startRange,
         beatFromClientX(clientX),
-        rangeContextRef.current,
+        latest.current.rangeContext,
       );
     } else {
-      const deltaBeat = pxToBeat(clientX - startClientX, pixelsPerBeatRef.current);
-      nextRange = moveCycleRange(startRange, deltaBeat, rangeContextRef.current);
+      const deltaBeat = pxToBeat(clientX - startClientX, latest.current.pixelsPerBeat);
+      nextRange = moveCycleRange(startRange, deltaBeat, latest.current.rangeContext);
     }
 
     setCyclePreview(nextRange);
@@ -227,20 +215,20 @@ export function useTimelineRulerDrag({
           if (active.mode === "draw") {
             // A plain click in the lane (no drag) leaves the cycle untouched.
             if (!didMove || !preview) return;
-            setCycleRangeRef.current(snapCycleRange(preview, rangeContextRef.current));
-            setCycleEnabledRef.current(true);
+            latest.current.setCycleRange(snapCycleRange(preview, latest.current.rangeContext));
+            latest.current.setCycleEnabled(true);
             return;
           }
 
           if (!preview) return;
-          const snapped = snapCycleRange(preview, rangeContextRef.current);
+          const snapped = snapCycleRange(preview, latest.current.rangeContext);
           if (
             snapped.startBeat === active.startRange.startBeat &&
             snapped.endBeat === active.startRange.endBeat
           ) {
             return;
           }
-          setCycleRangeRef.current(snapped);
+          latest.current.setCycleRange(snapped);
         },
         onCancel: () => {
           cycleDidMoveRef.current = false;

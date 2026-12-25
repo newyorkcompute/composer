@@ -2,7 +2,6 @@
 
 import {
   useCallback,
-  useEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -71,25 +70,9 @@ export function useSectionDrag({
     startBar: Bar;
     endBar: Bar;
   } | null>(null);
-  const projectRef = useRef(project);
+  const latest = useRef({ project, pixelsPerBeat, beatsPerBar, dispatch, laneRef });
   useLayoutEffect(() => {
-    projectRef.current = project;
-  });
-  const pixelsPerBeatRef = useRef(pixelsPerBeat);
-  useLayoutEffect(() => {
-    pixelsPerBeatRef.current = pixelsPerBeat;
-  });
-  const beatsPerBarRef = useRef(beatsPerBar);
-  useLayoutEffect(() => {
-    beatsPerBarRef.current = beatsPerBar;
-  });
-  const dispatchRef = useRef(dispatch);
-  useLayoutEffect(() => {
-    dispatchRef.current = dispatch;
-  });
-  const laneRefStable = useRef(laneRef);
-  useLayoutEffect(() => {
-    laneRefStable.current = laneRef;
+    latest.current = { project, pixelsPerBeat, beatsPerBar, dispatch, laneRef };
   });
 
   const [dragPreview, setDragPreview] = useState<{
@@ -103,12 +86,8 @@ export function useSectionDrag({
     toIndex: number;
   } | null>(null);
 
-  useEffect(() => {
-    dragPreviewRef.current = dragPreview;
-  }, [dragPreview]);
-
   const laneRectLeft = useCallback(() => {
-    return laneRefStable.current.current?.getBoundingClientRect().left ?? 0;
+    return latest.current.laneRef.current?.getBoundingClientRect().left ?? 0;
   }, []);
 
   const applyResizeDragPreview = useCallback((clientX: number) => {
@@ -117,11 +96,11 @@ export function useSectionDrag({
 
     const deltaBeat = pxToBeat(
       clientX - drag.startClientX,
-      pixelsPerBeatRef.current,
+      latest.current.pixelsPerBeat,
     );
-    const deltaBar = Math.round(deltaBeat / beatsPerBarRef.current);
+    const deltaBar = Math.round(deltaBeat / latest.current.beatsPerBar);
     const bounds = resizeSectionBounds(
-      projectRef.current,
+      latest.current.project,
       drag.sectionId,
       drag.mode,
       drag.startBar + deltaBar,
@@ -150,7 +129,7 @@ export function useSectionDrag({
       if (event.button !== 0 || editingSectionId) return;
 
       const fromIndex = sectionIndexInTimelineOrder(
-        projectRef.current.sections,
+        latest.current.project.sections,
         section.id,
       );
       if (fromIndex < 0) return;
@@ -209,12 +188,12 @@ export function useSectionDrag({
             if (distance < REORDER_DRAG_THRESHOLD_PX) return;
 
             const toIndex = resolveSectionReorderTargetIndex(
-              projectRef.current,
+              latest.current.project,
               drag.sectionId,
               client.clientX,
               laneRectLeft(),
-              pixelsPerBeatRef.current,
-              beatsPerBarRef.current,
+              latest.current.pixelsPerBeat,
+              latest.current.beatsPerBar,
             );
 
             if (!drag.active) {
@@ -256,17 +235,17 @@ export function useSectionDrag({
             if (distance < REORDER_DRAG_THRESHOLD_PX) return;
 
             const toIndex = resolveSectionReorderTargetIndex(
-              projectRef.current,
+              latest.current.project,
               drag.sectionId,
               client.clientX,
               laneRectLeft(),
-              pixelsPerBeatRef.current,
-              beatsPerBarRef.current,
+              latest.current.pixelsPerBeat,
+              latest.current.beatsPerBar,
             );
             if (toIndex === drag.fromIndex) return;
 
-            const maxIndex = sortedProjectSections(projectRef.current.sections).length - 1;
-            dispatchRef.current({
+            const maxIndex = sortedProjectSections(latest.current.project.sections).length - 1;
+            latest.current.dispatch({
               type: "REORDER_SECTIONS",
               sectionId: drag.sectionId,
               toIndex: Math.min(Math.max(0, toIndex), maxIndex),
@@ -281,7 +260,7 @@ export function useSectionDrag({
           ) {
             return;
           }
-          dispatchRef.current({
+          latest.current.dispatch({
             type: "UPDATE_SECTION",
             sectionId: drag.sectionId,
             startBar: preview.startBar,

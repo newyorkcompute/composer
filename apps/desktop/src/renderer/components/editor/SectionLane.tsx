@@ -252,10 +252,6 @@ export function SectionLane() {
     },
     [dispatch],
   );
-  const removeSectionRef = useRef(removeSection);
-  useLayoutEffect(() => {
-    removeSectionRef.current = removeSection;
-  });
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -288,12 +284,12 @@ export function SectionLane() {
       }
 
       event.preventDefault();
-      removeSectionRef.current(selectedSection!.id);
+      removeSection(selectedSection!.id);
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [editingSectionId, project]);
+  }, [editingSectionId, project, removeSection]);
 
   const startRename = (section: Section) => {
     skipMenuFinalFocusRef.current = true;
@@ -303,13 +299,17 @@ export function SectionLane() {
     setEditingName(section.name);
   };
 
+  const endRename = () => {
+    pendingCreationRenameRef.current = null;
+    setEditingSectionId(null);
+    setEditingName("");
+  };
+
   const commitRename = () => {
     if (!editingSectionId) return;
     dispatch({ type: "UPDATE_SECTION", sectionId: editingSectionId, name: editingName });
     skipBlurCommitRef.current = false;
-    setEditingSectionId(null);
-    setEditingName("");
-    pendingCreationRenameRef.current = null;
+    endRename();
   };
 
   const cancelRename = () => {
@@ -321,14 +321,8 @@ export function SectionLane() {
         clipIds: [...pendingCreationRename.clipIds],
         noteIds: [...pendingCreationRename.noteIds],
       });
-      pendingCreationRenameRef.current = null;
-      setEditingSectionId(null);
-      setEditingName("");
-      return;
     }
-
-    setEditingSectionId(null);
-    setEditingName("");
+    endRename();
   };
 
   const handleAddSectionHere = (clickedBar: Bar) => {
