@@ -1,62 +1,61 @@
 name: Bug report
-description: Something isn't working as expected
+description: Something doesn't work as it should
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report a bug. Clear repro steps help a lot.
+        Thanks for reporting this. Please leave out API keys, and any audio you don't want to be public.
   - type: textarea
     id: summary
     attributes:
-      label: Summary
-      description: What went wrong in one or two sentences?
+      label: What went wrong?
+      description: Say what happened and what you expected instead. A screenshot or a short video helps.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: Steps to reproduce
-      description: Minimal steps starting from `npm run dev` or a packaged build.
       placeholder: |
-        1. …
-        2. …
+        1. Drag in a loop
+        2. Change the tempo
         3. …
     validations:
       required: true
-  - type: textarea
-    id: expected
+  - type: dropdown
+    id: system
     attributes:
-      label: Expected behavior
-    validations:
-      required: true
-  - type: textarea
-    id: actual
-    attributes:
-      label: Actual behavior
+      label: System
+      options:
+        - macOS (Apple silicon)
+        - macOS (Intel)
+        - Linux
+        - Windows
     validations:
       required: true
   - type: dropdown
-    id: environment
+    id: build
     attributes:
-      label: Environment
+      label: How do you run Composer?
       options:
-        - macOS (dev / `npm run dev`)
-        - macOS (packaged .app / DMG)
-        - Other
+        - "`npm run dev`"
+        - An app I built with `npm run build` or `npm run package:mac`
     validations:
       required: true
   - type: input
-    id: versions
+    id: commit
     attributes:
-      label: Versions
-      description: OS version, Node version (`node -v`), and Composer commit or tag if known.
-    validations:
-      required: false
+      label: Composer commit
+      description: What `git rev-parse --short HEAD` prints.
+  - type: input
+    id: ai
+    attributes:
+      label: AI model or music service
+      description: Only if the problem involves AI, such as Gemini, GPT, Claude, Lyria or ElevenLabs.
   - type: textarea
-    id: extras
+    id: logs
     attributes:
-      label: Additional context
-      description: Logs, screenshots, or related issues.
-    validations:
-      required: false
+      label: Error messages
+      description: Text from the terminal or the app, if there is any. It is shown as code.
+      render: text
