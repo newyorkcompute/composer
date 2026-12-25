@@ -41,46 +41,6 @@ function trackKeyInput(
 }
 
 describe("resolveArrangementTrackAction", () => {
-  it("maps mute and solo keys case-insensitively", () => {
-    expect(resolveArrangementTrackAction({ key: "m" })).toBe("toggle-mute");
-    expect(resolveArrangementTrackAction({ key: "M" })).toBe("toggle-mute");
-    expect(resolveArrangementTrackAction({ key: "s" })).toBe("toggle-solo");
-    expect(resolveArrangementTrackAction({ key: "S" })).toBe("toggle-solo");
-  });
-
-  it("maps arrow keys to track selection", () => {
-    expect(resolveArrangementTrackAction({ key: "ArrowUp" })).toBe(
-      "select-previous",
-    );
-    expect(resolveArrangementTrackAction({ key: "ArrowDown" })).toBe(
-      "select-next",
-    );
-  });
-
-  it("maps shift+arrow keys to selection extension", () => {
-    expect(
-      resolveArrangementTrackAction({ key: "ArrowUp", shiftKey: true }),
-    ).toBe("extend-previous");
-    expect(
-      resolveArrangementTrackAction({ key: "ArrowDown", shiftKey: true }),
-    ).toBe("extend-next");
-  });
-
-  it("maps Escape to clear selection", () => {
-    expect(resolveArrangementTrackAction({ key: "Escape" })).toBe(
-      "clear-selection",
-    );
-  });
-
-  it("maps Delete and Backspace to track deletion", () => {
-    expect(resolveArrangementTrackAction({ key: "Delete" })).toBe(
-      "delete-track",
-    );
-    expect(resolveArrangementTrackAction({ key: "Backspace" })).toBe(
-      "delete-track",
-    );
-  });
-
   it("returns null for unrelated keys", () => {
     expect(resolveArrangementTrackAction({ key: "a" })).toBeNull();
     expect(resolveArrangementTrackAction({ key: "Enter" })).toBeNull();

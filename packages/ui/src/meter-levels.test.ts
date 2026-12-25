@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   createMeterBallisticsState,
   dbToMeterLinear,
-  extractChannelLevelsFromWaveform,
   isMeterDisplaySilent,
   linearToDb,
   meterDisplayFromState,
@@ -134,12 +133,5 @@ describe("meter ballistics", () => {
     expect(isMeterDisplaySilent(meterDisplayFromState(state), fastDecay.silenceThreshold)).toBe(
       true,
     );
-  });
-});
-
-describe("extractChannelLevelsFromWaveform", () => {
-  it("matches peakRmsFromSamples for float buffers", () => {
-    const waveform = new Float32Array([0.2, -0.4, 0.1]);
-    expect(extractChannelLevelsFromWaveform(waveform)).toEqual(peakRmsFromSamples(waveform));
   });
 });

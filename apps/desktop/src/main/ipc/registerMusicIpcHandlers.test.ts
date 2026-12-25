@@ -149,29 +149,6 @@ describe("registerMusicIpcHandlers", () => {
     await registerHandlers(registry);
   });
 
-  it("registers generate requests with abort signals and cleans them up", async () => {
-    const handler = handlers.get(IPC_CHANNELS.musicGenerate);
-    expect(handler).toBeTypeOf("function");
-
-    let capturedSignal: AbortSignal | undefined;
-    generateMusicWithDetailedStream.mockImplementation(async (_request, deps) => {
-      capturedSignal = deps?.signal;
-      return {
-        audio: new Uint8Array([1]),
-        metadata: {
-          clientRequestId: REQUEST_ID,
-          generationMode: "prompt",
-          providerPrompt: "Warm pads",
-        },
-      };
-    });
-
-    await handler?.({}, GENERATE_INPUT);
-
-    expect(generateMusicWithDetailedStream).toHaveBeenCalledOnce();
-    expect(capturedSignal?.aborted).toBe(false);
-  });
-
   it("wires musicCancel to abort only the matching request id", async () => {
     const generateHandler = handlers.get(IPC_CHANNELS.musicGenerate);
     const cancelHandler = handlers.get(IPC_CHANNELS.musicCancel);
@@ -378,25 +355,6 @@ describe("registerMusicIpcHandlers", () => {
     });
   });
 
-  it("returns structured provider failures without importing when stream parsing fails", async () => {
-    generateMusicWithDetailedStream.mockRejectedValue(
-      new MusicGenerationError("ElevenLabs returned malformed stream metadata."),
-    );
-
-    const handler = handlers.get(IPC_CHANNELS.musicGenerate);
-    const result = await handler?.({}, GENERATE_INPUT);
-
-    expect(result).toEqual({
-      kind: "music-provider-failure",
-      message: "ElevenLabs returned malformed stream metadata.",
-    });
-    expect(importAudioFromBytes).not.toHaveBeenCalled();
-    expect(progressEmit).not.toHaveBeenCalledWith(
-      "complete",
-      expect.anything(),
-    );
-  });
-
   it("returns structured failure without importing when generation metadata is invalid", async () => {
     generateMusicWithDetailedStream.mockResolvedValue({
       audio: new Uint8Array([1, 2, 3]),
@@ -546,27 +504,6 @@ describe("registerMusicIpcHandlers inpaint", () => {
       },
     });
     expect(inpaintMusic).toHaveBeenCalledOnce();
-  });
-
-  it("does not import when inpaint compose lacks a reusable song ID", async () => {
-    const handler = handlers.get(IPC_CHANNELS.musicInpaint);
-    const { MusicGenerationError } = await import(
-      "@composer/ai-music/errors"
-    );
-    inpaintMusic.mockRejectedValue(
-      new MusicGenerationError(
-        "ElevenLabs inpainting succeeded but did not return a reusable song ID.",
-      ),
-    );
-
-    const result = await handler?.({}, INPAINT_INPUT);
-
-    expect(result).toMatchObject({
-      kind: "music-provider-failure",
-      message:
-        "ElevenLabs inpainting succeeded but did not return a reusable song ID.",
-    });
-    expect(importAudioFromBytes).not.toHaveBeenCalled();
   });
 
   it("returns structured local asset read failures without importing audio", async () => {

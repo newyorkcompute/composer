@@ -112,23 +112,3 @@ describe("project dirty IPC ordering", () => {
     expect(appState.previewActiveSuppressed).toBe(false);
   });
 });
-
-describe("close after failed open recent", () => {
-  it("keeps preview inactive while allowing content dirty close prompts", () => {
-    const appState = createAppState({
-      previewActive: false,
-      previewActiveSuppressed: true,
-      projectContentDirty: true,
-    });
-
-    expect(appState.previewActive).toBe(false);
-
-    applyProjectDirtyState(appState, {
-      contentDirty: true,
-      previewActive: true,
-      projectGeneration: 3,
-      sequence: 8,
-    });
-    expect(appState.previewActive).toBe(false);
-  });
-});

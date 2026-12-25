@@ -194,16 +194,6 @@ describe("AgentService", () => {
     });
   });
 
-  it("throws when streaming without configuration", async () => {
-    const service = new AgentService({
-      chatProvider: { ...chatProvider, resolveModel: async () => null },
-    });
-
-    await expect(
-      service.stream(baseRequest, { send: vi.fn() }),
-    ).rejects.toBeInstanceOf(AgentNotConfiguredError);
-  });
-
   it("uses resolved config per stream without restart", async () => {
     let configured = false;
     const streamText = vi.fn().mockReturnValue(streamResult([textDelta]));

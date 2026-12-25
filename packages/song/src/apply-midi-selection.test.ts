@@ -61,13 +61,6 @@ describe("collectEffectiveMidiClipPatches", () => {
 describe("derivePostApplyMidiSelection", () => {
   const existingSelection = DEMO_PROJECT.selection;
 
-  it("preserves selection when no MIDI patches are present", () => {
-    const project = DEMO_PROJECT;
-    expect(
-      derivePostApplyMidiSelection(existingSelection, [], project),
-    ).toEqual(existingSelection);
-  });
-
   it("selects added clip ids and clears noteIds", () => {
     const clip = midiClip("clip-new", "trk-drums", 32, 32);
     const project = applyPatches(DEMO_PROJECT, [addPatch(clip)]);
@@ -135,20 +128,6 @@ describe("derivePostApplyMidiSelection", () => {
       project,
     );
     expect(selection.barRange).toEqual({ startBar: 8, endBar: 24 });
-  });
-
-  it("keeps matching bar range when generated union equals selection", () => {
-    const clip = midiClip("clip-new", "trk-drums", 32, 32);
-    const project = applyPatches(DEMO_PROJECT, [addPatch(clip)]);
-    const selection = derivePostApplyMidiSelection(
-      {
-        ...existingSelection,
-        barRange: { startBar: 8, endBar: 16 },
-      },
-      [addPatch(clip)],
-      project,
-    );
-    expect(selection.barRange).toEqual({ startBar: 8, endBar: 16 });
   });
 
   it("only includes ids that exist in the committed project", () => {

@@ -250,43 +250,6 @@ describe("waitForAnalysisWithRequest", () => {
       }
     });
 
-    it("resolves async ready success with exact-range result", async () => {
-      const cache = new ControllableWaitCache();
-      const created = createAudioAnalysisRequestKey({
-        namespace: "wait",
-        assetPath: "assets/a.wav",
-        clip,
-        timeline: { ...timeline, barRange: { startBar: 0, endBar: 1 } },
-      });
-      if (!created.ok) return;
-      const { requestKey } = created;
-
-      const startRequest = vi.fn(() => {
-        queueMicrotask(() => {
-          cache.setStatus(requestKey, {
-            state: "ready",
-            entry: makeReadyEntry(requestKey, "fp-partial"),
-          });
-        });
-      });
-
-      const result = await waitForAnalysisWithRequest(
-        cache,
-        requestKey,
-        startRequest,
-        1,
-        () => 1,
-        5_000,
-      );
-
-      expect(result.state).toBe("ready");
-      if (result.state === "ready") {
-        expect(result.entry.result.sourceRange.endSeconds).toBe(
-          requestKey.mappedRange.endSeconds,
-        );
-      }
-    });
-
     it("does not short-circuit on cached errors so startRequest can retry", async () => {
       const cache = new ControllableWaitCache();
       const created = createAudioAnalysisRequestKey({

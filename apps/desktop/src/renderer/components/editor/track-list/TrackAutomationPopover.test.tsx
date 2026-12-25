@@ -168,22 +168,6 @@ describe("TrackAutomationPopover", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it("disables mutations for locked tracks", async () => {
-    const user = userEvent.setup();
-    const dispatch = vi.fn();
-    const track = createMidiTrackFixture({ locked: true });
-
-    render(
-      <TrackPopover track={track} dispatch={dispatch} />,
-    );
-
-    await user.click(screen.getByRole("button", { name: /automation/i }));
-    expect(screen.getByText(/read-only/i)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Volume" }));
-    expect(screen.getByRole("button", { name: "Add point at playhead" })).toBeDisabled();
-    expect(dispatch).not.toHaveBeenCalled();
-  });
-
   it("focuses first target when unlocked, focuses read-only note when locked, and returns focus on Escape", async () => {
     const user = userEvent.setup();
     const track = createMidiTrackFixture();

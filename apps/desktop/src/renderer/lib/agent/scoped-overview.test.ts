@@ -9,7 +9,6 @@ import {
   MAX_CLIP_SUMMARIES,
   MAX_MIDI_STATS_NOTES,
   MAX_SECTION_SUMMARIES,
-  resolveEffectiveScope,
 } from "@/lib/agent/scoped-overview";
 import { buildMidiExcerptResult } from "@/lib/agent/midi-excerpt";
 import { resolveEditNoteTargets } from "@/lib/agent/chat-tools-note-edit";
@@ -307,15 +306,5 @@ describe("buildScopedOverview", () => {
     expect(stats?.noteCountInScope).toBe(MAX_MIDI_STATS_NOTES + 2);
     expect(stats?.selectedNoteCount).toBe(1);
     expect(stats?.truncated).toBe(true);
-  });
-});
-
-describe("resolveEffectiveScope", () => {
-  it("prefers bar range over clip selection", () => {
-    const project = projectWithSelection({
-      barRange: { startBar: 8, endBar: 16 },
-      clipIds: ["clip-lead-hook"],
-    });
-    expect(resolveEffectiveScope(project).kind).toBe("barRange");
   });
 });

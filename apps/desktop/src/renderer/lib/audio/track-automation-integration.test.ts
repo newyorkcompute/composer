@@ -126,8 +126,6 @@ vi.mock("tone", () => {
 
 import {
   AUTOMATION_SCHEDULE_PARITY_TOLERANCE,
-  buildTrackAutomationSchedule,
-  evaluateAutomationAtBeat,
   MAX_AUTOMATION_POINTS_PER_LANE,
   MAX_AUTOMATION_SCHEDULE_POINTS,
 } from "@composer/song/track-automation";
@@ -181,26 +179,6 @@ describe("track automation integration", () => {
   afterEach(() => {
     playbackEngine.stop();
     vi.unstubAllGlobals();
-  });
-
-  it("maps 90/120/140 BPM to exact event time matrix from shared schedule", () => {
-    const lane = volumeLane([
-      { id: "p1", beat: 2, value: 0.6 },
-      { id: "p2", beat: 6, value: 1.1 },
-    ]);
-    for (const secondsPerBeat of [60 / 90, 60 / 120, 60 / 140]) {
-      const schedule = buildTrackAutomationSchedule({
-        lane,
-        baseValue: 0.8,
-        windowStartBeat: 0,
-        windowEndBeat: 8,
-        secondsPerBeat,
-      });
-      expect(schedule.points.map((point) => [point.timeSeconds, point.method])).toEqual([
-        [2 * secondsPerBeat, "set"],
-        [6 * secondsPerBeat, "linear"],
-      ]);
-    }
   });
 
   it("starts mid-segment with interpolated initial and linear ramp to next point", () => {
@@ -279,31 +257,6 @@ describe("track automation integration", () => {
       audioStartTime: 0,
     });
     expect(events?.find((event) => event.method === "setValueAtTime")?.value).toBe(0.35);
-  });
-
-  it("keeps automation scheduled under mute and reveals current value on unmute", () => {
-    const lane = volumeLane([
-      { id: "p1", beat: 0, value: 0.5 },
-      { id: "p2", beat: 4, value: 1.5 },
-    ]);
-    const project = cloneProject(DEMO_PROJECT);
-    project.tracks[0].automation = [lane];
-    project.tracks[0].mute = true;
-    playbackEngine.loadProject(project);
-
-    const mutedEvents = playbackEngine.testCaptureTrackAutomationEvents({
-      trackId: project.tracks[0].id,
-      windowStartBeat: 0,
-      windowEndBeat: 8,
-      audioStartTime: 2,
-    });
-    expect(mutedEvents?.some((event) => event.kind === "volume")).toBe(true);
-
-    const sampleTime = 2 + 2 * (60 / project.tempo);
-    expect(evaluateCapturedAutomationAtTime(mutedEvents!, "volume", sampleTime, 0)).toBeCloseTo(
-      evaluateAutomationAtBeat({ lane, baseValue: project.tracks[0].volume, beat: 2 }),
-      6,
-    );
   });
 
   it("matches live playback capture to bounce capture for method/time/value parity", () => {

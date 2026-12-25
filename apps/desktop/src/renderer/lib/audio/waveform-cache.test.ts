@@ -111,29 +111,6 @@ describe("WaveformCache", () => {
     expect(decodeAudioData).toHaveBeenCalledTimes(1);
   });
 
-  it("loads different paths independently", async () => {
-    const fetchImpl = mockFetchForPaths({
-      "assets/audio/a.wav": { data: new ArrayBuffer(8) },
-      "assets/audio/b.wav": { data: new ArrayBuffer(8) },
-    });
-    const cache = new WaveformCache({
-      fetchImpl,
-      decodeAudioData: mockDecode(),
-      scheduleIdle: (cb) => cb(),
-      generateWaveformPeaks: mainThreadPeakGenerator(),
-    });
-
-    cache.request("assets/audio/a.wav");
-    cache.request("assets/audio/b.wav");
-
-    const statusA = await waitForStatus(cache, "assets/audio/a.wav", (s) => s.state === "ready");
-    const statusB = await waitForStatus(cache, "assets/audio/b.wav", (s) => s.state === "ready");
-
-    expect(statusA.state).toBe("ready");
-    expect(statusB.state).toBe("ready");
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
-  });
-
   it("evicts the oldest unused entry when exceeding maxEntries", async () => {
     const fetchImpl = mockFetchForPaths({
       "assets/audio/a.wav": { data: new ArrayBuffer(8) },

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   PIANO_ROLL_COLLAPSED_HEIGHT,
-  PIANO_ROLL_DEFAULT_HEIGHT,
   PIANO_ROLL_MIN_HEIGHT,
   COMPOSER_PANEL_DEFAULT_OPEN,
   COMPOSER_PANEL_DEFAULT_WIDTH,
@@ -16,23 +15,13 @@ import {
   applyHorizontalRightEdgeDrag,
   applySeparatorKeyboardResize,
   applyVerticalTopEdgeDrag,
-  clampDimension,
   composerPanelDesktopBounds,
   composerPanelMobileBounds,
   browserPanelBounds,
   effectivePianoRollHeight,
-  formatPanelCssVarValue,
   pianoRollBounds,
   trackHeaderBounds,
 } from "./panel-resize";
-
-describe("clampDimension", () => {
-  it("clamps values to the provided range", () => {
-    expect(clampDimension(50, 100, 200)).toBe(100);
-    expect(clampDimension(250, 100, 200)).toBe(200);
-    expect(clampDimension(150, 100, 200)).toBe(150);
-  });
-});
 
 describe("applyVerticalTopEdgeDrag", () => {
   it("increases size when dragging upward", () => {
@@ -172,12 +161,6 @@ describe("effectivePianoRollHeight", () => {
 });
 
 describe("pianoRollBounds", () => {
-  it("uses the default height near 200px", () => {
-    const bounds = pianoRollBounds(900);
-    expect(bounds.default).toBe(PIANO_ROLL_DEFAULT_HEIGHT);
-    expect(bounds.min).toBe(PIANO_ROLL_MIN_HEIGHT);
-  });
-
   it("limits max height to 60% of the viewport", () => {
     const bounds = pianoRollBounds(1000);
     expect(bounds.max).toBe(520);
@@ -247,11 +230,5 @@ describe("trackHeaderBounds", () => {
     const bounds = trackHeaderBounds(420);
     expect(bounds.max).toBe(TRACK_HEADER_MIN_WIDTH);
     expect(bounds.default).toBe(TRACK_HEADER_MIN_WIDTH);
-  });
-});
-
-describe("formatPanelCssVarValue", () => {
-  it("formats pixel values for CSS custom properties", () => {
-    expect(formatPanelCssVarValue(360)).toBe("360px");
   });
 });

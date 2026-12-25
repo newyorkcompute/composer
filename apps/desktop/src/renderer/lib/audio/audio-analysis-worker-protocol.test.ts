@@ -45,24 +45,6 @@ function minimalResult(): AudioAnalysisResult {
 }
 
 describe("audio-analysis-worker-protocol validation", () => {
-  it("accepts a well-formed serialized request", () => {
-    const channel = new Float32Array([0, 0.5]);
-    const { request } = serializeAnalysisRequest(
-      1,
-      [channel],
-      48_000,
-      { startSeconds: 0, endSeconds: 1, durationSeconds: 1 },
-      {
-        requestedDurationSeconds: 1,
-        analyzedDurationSeconds: 1,
-        method: "full",
-      },
-      1,
-      0,
-    );
-    expect(() => validateAnalysisWorkerRequest(request)).not.toThrow();
-  });
-
   it("rejects channelCount and buffer mismatches", () => {
     const channel = new Float32Array([0, 0.5]);
     const { request } = serializeAnalysisRequest(

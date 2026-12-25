@@ -9,13 +9,25 @@ const desktopRoot = path.dirname(fileURLToPath(import.meta.url));
 const testFiles = globSync("src/**/*.test.{ts,tsx}", { cwd: desktopRoot });
 
 // Starting every test file afresh is slow, so files that leave nothing behind
-// share a worker. A file that uses a DOM, mocks, or changes globals still gets
-// its own. Files that share must restore any module state they change.
-const LEAVES_STATE =
-  /@vitest-environment|\bvi\.(mock|doMock|hoisted|stubGlobal|stubEnv|useFakeTimers|setSystemTime|resetModules|spyOn)\b|\bglobalThis\.|\bprocess\./;
-const isolatedFiles = testFiles.filter((file) =>
-  LEAVES_STATE.test(readFileSync(path.join(desktopRoot, file), "utf8")),
-);
+// share a worker. A file that uses mocks or changes globals still gets its own.
+// Files that share must restore any module state they change; one that can't
+// says `@vitest-environment node`.
+const MOCKS =
+  /\bvi\.(mock|doMock|hoisted|stubGlobal|stubEnv|useFakeTimers|setSystemTime|resetModules|spyOn)\b/;
+const NEEDS_OWN_WORKER = /@vitest-environment node|\bglobalThis\.|\bprocess\./;
+const USES_DOM = /@vitest-environment jsdom/;
+
+const isolatedFiles: string[] = [];
+// These share a window as well, which setup-shared-dom.ts clears after each file.
+const domFiles: string[] = [];
+const sharedFiles: string[] = [];
+for (const file of testFiles) {
+  const source = readFileSync(path.join(desktopRoot, file), "utf8");
+  if (MOCKS.test(source)) isolatedFiles.push(file);
+  else if (USES_DOM.test(source)) domFiles.push(file);
+  else if (NEEDS_OWN_WORKER.test(source)) isolatedFiles.push(file);
+  else sharedFiles.push(file);
+}
 
 export default defineConfig({
   plugins: [react()],
@@ -31,8 +43,19 @@ export default defineConfig({
         extends: true,
         test: {
           name: "shared",
-          include: testFiles.filter((file) => !isolatedFiles.includes(file)),
+          include: sharedFiles,
           isolate: false,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "dom",
+          include: domFiles,
+          environment: "jsdom",
+          isolate: false,
+          // Vitest runs these for every file, while an import runs once a worker.
+          setupFiles: ["./src/test/setup-react.ts", "./src/test/setup-shared-dom.ts"],
         },
       },
     ],

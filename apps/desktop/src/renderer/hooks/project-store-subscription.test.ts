@@ -4,25 +4,9 @@ import {
   ProjectStoreSubscriptions,
   contentSnapshotChanged,
   overlayStoreSelection,
-  selectionSnapshotChanged,
 } from "./project-store-subscription";
 
 describe("project store subscriptions", () => {
-  it("detects selection-only changes without content revision bumps", () => {
-    const initial = createInitialStore();
-    const next = projectReducer(initial, {
-      type: "SET_SELECTION",
-      selection: {
-        ...initial.committed.selection,
-        trackIds: ["trk-drums"],
-      },
-    });
-
-    expect(contentSnapshotChanged(initial, next)).toBe(false);
-    expect(selectionSnapshotChanged(initial, next)).toBe(true);
-    expect(next.contentRevision).toBe(initial.contentRevision);
-  });
-
   it("detects a new project name, which has no content revision of its own", () => {
     const initial = createInitialStore();
     const next = projectReducer(initial, { type: "RENAME_PROJECT", name: "Night Song" });

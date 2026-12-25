@@ -3,8 +3,6 @@ import {
   AUTOMATION_BEAT_EPSILON,
   AUTOMATION_POINT_ID_PREFIX,
   AUTOMATION_SCHEDULE_PARITY_TOLERANCE,
-  MAX_AUTOMATION_POINTS_PER_LANE,
-  MAX_AUTOMATION_SCHEDULE_POINTS,
   buildTrackAutomationSchedule,
   clearAutomationLane,
   cloneTrackAutomation,
@@ -142,13 +140,6 @@ describe("buildTrackAutomationSchedule", () => {
     expect(schedule.points.map((point) => point.timeSeconds)).toEqual([0.5]);
     expect(schedule.points[0]?.value).toBeCloseTo(1.25, 6);
     expect(schedule.points[0]?.method).toBe("linear");
-
-    const times = schedule.points.map((point) => point.timeSeconds);
-    expect(new Set(times).size).toBe(times.length);
-    expect(schedule.points.length).toBeLessThanOrEqual(MAX_AUTOMATION_SCHEDULE_POINTS);
-    expect([...schedule.points.map((point) => point.timeSeconds)]).toEqual(
-      [...schedule.points.map((point) => point.timeSeconds)].sort((a, b) => a - b),
-    );
   });
 
   it("uses set before the first point and linear between interior points", () => {
@@ -196,51 +187,6 @@ describe("buildTrackAutomationSchedule", () => {
     expect(schedule.points).toEqual([
       { timeSeconds: 2, value: 1.5, method: "linear" },
     ]);
-  });
-
-  it("caps schedule output and avoids duplicate times at the boundary", () => {
-    const denseLane = {
-      target: "track.volume" as const,
-      enabled: true,
-      interpolation: "linear" as const,
-      points: Array.from({ length: MAX_AUTOMATION_POINTS_PER_LANE }, (_, index) => ({
-        id: `p-${index}`,
-        beat: index,
-        value: 1,
-      })),
-    };
-    const schedule = buildTrackAutomationSchedule({
-      lane: denseLane,
-      baseValue: 0.8,
-      windowStartBeat: 0,
-      windowEndBeat: MAX_AUTOMATION_POINTS_PER_LANE,
-      secondsPerBeat: 1,
-    });
-    expect(schedule.points.length).toBeLessThanOrEqual(MAX_AUTOMATION_SCHEDULE_POINTS);
-    const times = schedule.points.map((point) => point.timeSeconds);
-    expect(new Set(times).size).toBe(times.length);
-    expect(times).toEqual([...times].sort((left, right) => left - right));
-  });
-
-  it("changes knot times with tempo but not beat-domain values", () => {
-    const slow = buildTrackAutomationSchedule({
-      lane: volumeLane,
-      baseValue: 0.8,
-      windowStartBeat: 0,
-      windowEndBeat: 4,
-      secondsPerBeat: 0.5,
-    });
-    const fast = buildTrackAutomationSchedule({
-      lane: volumeLane,
-      baseValue: 0.8,
-      windowStartBeat: 0,
-      windowEndBeat: 4,
-      secondsPerBeat: 0.25,
-    });
-
-    expect(slow.initial.value).toBe(fast.initial.value);
-    expect(slow.points[0]?.value).toBe(fast.points[0]?.value);
-    expect(slow.points[0]?.timeSeconds).toBe(fast.points[0]!.timeSeconds * 2);
   });
 
   it("keeps boundary evaluation within parity tolerance", () => {

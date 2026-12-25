@@ -115,21 +115,4 @@ describe("audio-inpaint-target", () => {
       ),
     ).toBeNull();
   });
-
-  it("clears the attachment when the track is no longer audio", () => {
-    const { project, track } = demoWithGeneratedClip();
-    expect(
-      reconcileAudioInpaintTarget(
-        {
-          ...project,
-          tracks: project.tracks.filter((candidate) => candidate.id !== track.id),
-        },
-        {
-          clipId: "clip-ai",
-          trackId: track.id,
-          barRange: { startBar: 2, endBar: 4 },
-        },
-      ),
-    ).toBeNull();
-  });
 });

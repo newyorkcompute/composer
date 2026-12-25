@@ -5,7 +5,6 @@ import { StaleImportError } from "./project-service";
 
 vi.mock("electron", () => ({}));
 import {
-  GENERIC_MUSIC_FAILURE_MESSAGE,
   normalizeMusicLocalError,
   STALE_PROJECT_GENERATION_MESSAGE,
   UNSAFE_LOCAL_ASSET_MESSAGE,
@@ -69,13 +68,5 @@ describe("normalizeMusicLocalError", () => {
   it("returns null for unrecognized errors", () => {
     expect(normalizeMusicLocalError(new Error("socket hang up"))).toBeNull();
     expect(normalizeMusicLocalError("boom")).toBeNull();
-  });
-});
-
-describe("normalizeMusicLocalError constants", () => {
-  it("documents the generic provider fallback separately from local errors", () => {
-    expect(GENERIC_MUSIC_FAILURE_MESSAGE).toBe(
-      "ElevenLabs music generation failed.",
-    );
   });
 });

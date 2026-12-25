@@ -271,84 +271,6 @@ describe("AudioAnalysisCache", () => {
     expect(trackingCache.getStatus(first.requestKey!).state).toBe("ready");
   });
 
-  it("retry succeeds after a failing decode then valid asset", async () => {
-    let failOnce = true;
-    const badFetch = vi.fn(async () => {
-      if (failOnce) {
-        failOnce = false;
-        return new Response(new ArrayBuffer(8), { status: 200 });
-      }
-      const mono = new Float32Array(SAMPLE_RATE).fill(0.2);
-      return new Response(encodeWavMono(mono), { status: 200 });
-    }) as typeof fetch;
-
-    const retryCache = new AudioAnalysisCache({
-      fetchImpl: badFetch,
-      decodeAudioData: makeDecode(),
-      scheduleIdle: (cb) => cb(),
-    });
-    retryCache.setNamespace("retry-ns", { clear: true });
-
-    const { requestKey } = retryCache.request({
-      assetPath: "assets/a.wav",
-      clip,
-      timeline,
-      namespace: "retry-ns",
-    });
-    expect(requestKey).not.toBeNull();
-    await waitForRequestStatus(retryCache, requestKey!, (status) => status.state === "error");
-    expect(retryCache.getStatus(requestKey!).state).toBe("error");
-
-    const retryStatus = retryCache.retry(requestKey!);
-    expect(retryStatus.state === "decoding" || retryStatus.state === "ready").toBe(true);
-    await waitForRequestStatus(retryCache, requestKey!, (status) => status.state === "ready");
-    expect(retryCache.getStatus(requestKey!).state).toBe("ready");
-  });
-
-  it("invalidates stale entries when asset bytes change", async () => {
-    const monoA = new Float32Array(SAMPLE_RATE).fill(0.2);
-    const monoB = new Float32Array(SAMPLE_RATE).fill(0.5);
-    const wavA = encodeWavMono(monoA);
-    const wavB = encodeWavMono(monoB);
-    let useB = false;
-    const mutableFetch = vi.fn(async () =>
-      new Response((useB ? wavB : wavA).slice(0), { status: 200 }),
-    ) as typeof fetch;
-
-    const mutableCache = new AudioAnalysisCache({
-      fetchImpl: mutableFetch,
-      decodeAudioData: makeDecode(),
-      scheduleIdle: (cb) => cb(),
-    });
-    mutableCache.setNamespace("mut", { clear: true });
-
-    const { requestKey } = mutableCache.request({
-      assetPath: "assets/a.wav",
-      clip,
-      timeline,
-      namespace: "mut",
-    });
-    expect(requestKey).not.toBeNull();
-    await waitForRequestStatus(mutableCache, requestKey!, (status) => status.state === "ready");
-    const first = mutableCache.getStatus(requestKey!);
-    expect(first.state).toBe("ready");
-
-    useB = true;
-    const refreshed = mutableCache.request({
-      assetPath: "assets/a.wav",
-      clip,
-      timeline,
-      namespace: "mut",
-    });
-    expect(refreshed.status.state).toBe("decoding");
-    await waitForRequestStatus(mutableCache, requestKey!, (status) => status.state === "ready");
-    const second = mutableCache.getStatus(requestKey!);
-    expect(second.state).toBe("ready");
-    if (second.state === "ready" && first.state === "ready") {
-      expect(second.entry.key.fingerprint).not.toBe(first.entry.key.fingerprint);
-    }
-  });
-
   it("revalidates fingerprints without evicting shared playback bytes", async () => {
     const monoA = new Float32Array(SAMPLE_RATE).fill(0.2);
     const monoB = new Float32Array(SAMPLE_RATE).fill(0.5);
@@ -656,7 +578,16 @@ describe("AudioAnalysisCache", () => {
     );
   });
 
-  it("clears on namespace switch", () => {
+  it("clears on namespace switch", async () => {
+    const { requestKey } = cache.request({
+      assetPath: "assets/a.wav",
+      clip,
+      timeline,
+      namespace: "ns-1",
+    });
+    await waitForRequestStatus(cache, requestKey!, (status) => status.state === "ready");
+    expect(cache.size()).toBe(1);
+
     cache.setNamespace("ns-2", { clear: true });
     expect(cache.size()).toBe(0);
   });

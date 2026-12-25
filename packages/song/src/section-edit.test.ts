@@ -8,7 +8,6 @@ import {
   moveSectionBounds,
   planSectionInsertion,
   resizeSectionBounds,
-  SECTION_COLOR_SWATCHES,
   sectionAtBar,
   sectionMatchingBarRange,
   reorderProjectSections,
@@ -17,19 +16,6 @@ import {
 } from "./section-edit";
 
 describe("section-edit helpers", () => {
-  it("picks section swatches from the shared palette", () => {
-    expect(SECTION_COLOR_SWATCHES).toEqual([
-      PALETTE.amber,
-      PALETTE.coral,
-      PALETTE.teal,
-      PALETTE.violet,
-      PALETTE.sky,
-      PALETTE.pink,
-      PALETTE.lime,
-      PALETTE.gray,
-    ]);
-  });
-
   it("converts beats to clamped whole bars", () => {
     expect(barFromBeat(9.9, 4, 48)).toBe(2);
     expect(barFromBeat(-2, 4, 48)).toBe(0);

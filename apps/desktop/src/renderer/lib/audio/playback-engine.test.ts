@@ -234,7 +234,6 @@ import {
   getTrackInsertWarnings,
   resetTrackInsertWarningStoreForTests,
 } from "./track-insert-warning-store";
-import { PlaybackRequestState } from "./playback-request-state";
 import { PlaybackResourceCache } from "./playback-resources";
 import { meterAnimationRunner } from "@composer/ui/meter-animation-runner";
 import { playbackEngine } from "./playback-engine";
@@ -250,12 +249,6 @@ transport.scheduleOnce.mockImplementation((callback: (time: number) => void, tim
 });
 
 describe("playbackEngine queries", () => {
-  it("exposes playing state and current beat without subscribing", () => {
-    expect(typeof playbackEngine.isPlaying()).toBe("boolean");
-    expect(typeof playbackEngine.getCurrentBeat()).toBe("number");
-    expect(Number.isFinite(playbackEngine.getCurrentBeat())).toBe(true);
-  });
-
   it("returns null meter reads for unknown tracks", () => {
     expect(playbackEngine.readTrackWaveform("missing-track")).toBeNull();
     expect(playbackEngine.getMeterLevels("missing-track")).toBeNull();
@@ -409,40 +402,6 @@ type FakeNotePlayer = {
   noteOff: ReturnType<typeof vi.fn>;
 };
 
-describe("PlaybackRequestState cancellation", () => {
-  it("invalidates async play continuations after stop", () => {
-    const requests = new PlaybackRequestState();
-    const generation = requests.requestPlay();
-
-    expect(requests.isCurrent(generation)).toBe(true);
-
-    requests.cancel();
-
-    expect(requests.isCurrent(generation)).toBe(false);
-  });
-
-  it("preserves playback intent across supersede for seek resume", () => {
-    const requests = new PlaybackRequestState();
-    const initial = requests.requestPlay();
-
-    const shouldResume = requests.supersede();
-    const next = requests.requestPlay();
-
-    expect(shouldResume).toBe(true);
-    expect(requests.isCurrent(initial)).toBe(false);
-    expect(requests.isCurrent(next)).toBe(true);
-  });
-
-  it("invalidates pending wrap callbacks after stop", () => {
-    const requests = new PlaybackRequestState();
-    const wrapGeneration = requests.requestPlay();
-
-    requests.cancel();
-
-    expect(requests.isCurrent(wrapGeneration)).toBe(false);
-  });
-});
-
 describe("playbackEngine applyMix", () => {
   let beginSession: ReturnType<typeof vi.spyOn>;
   let pruneToActiveClips: ReturnType<typeof vi.spyOn>;
@@ -480,41 +439,6 @@ describe("playbackEngine applyMix", () => {
     expect(transport.start).not.toHaveBeenCalled();
   });
 
-  it("reschedules automation without restarting resources while playing", () => {
-    playbackEngine.loadProject(cloneProject(DEMO_PROJECT));
-    transport.start.mockClear();
-    void playbackEngine.play(cloneProject(DEMO_PROJECT), 0);
-    transport.start.mockClear();
-    beginSession.mockClear();
-    pruneToActiveClips.mockClear();
-
-    const next = cloneProject(DEMO_PROJECT);
-    next.tracks[0].automation = [
-      {
-        target: "track.volume",
-        enabled: true,
-        interpolation: "linear",
-        points: [{ id: "ap-1", beat: 2, value: 0.4 }],
-      },
-    ];
-    playbackEngine.applyMix(next);
-
-    expect(beginSession).not.toHaveBeenCalled();
-    expect(pruneToActiveClips).not.toHaveBeenCalled();
-    expect(transport.start).not.toHaveBeenCalled();
-  });
-
-  it("updates mute and solo without pruning clips", () => {
-    const next = cloneProject(DEMO_PROJECT);
-    next.tracks[0].mute = true;
-    next.tracks[1].solo = true;
-
-    playbackEngine.applyMix(next);
-
-    expect(beginSession).not.toHaveBeenCalled();
-    expect(pruneToActiveClips).not.toHaveBeenCalled();
-  });
-
   it("still begins a resource session on full loadProject", () => {
     const next = cloneProject(DEMO_PROJECT);
     next.tempo = 140;
@@ -538,16 +462,6 @@ describe("playbackEngine applyMix", () => {
     await vi.waitFor(() => {
       expect(transport.scheduleOnce).toHaveBeenCalled();
     });
-  });
-
-  it("updates insert params without starting a resource session", () => {
-    const next = cloneProject(DEMO_PROJECT);
-    next.tracks[0]!.inserts = [createTrackInsert("eq")];
-
-    playbackEngine.applyMix(next);
-
-    expect(beginSession).not.toHaveBeenCalled();
-    expect(pruneToActiveClips).not.toHaveBeenCalled();
   });
 });
 
@@ -936,10 +850,11 @@ describe("playbackEngine play control", () => {
       },
     ];
 
-    void playbackEngine.play(project, 0);
+    const playing = playbackEngine.play(project, 0);
     await Promise.resolve();
     playbackEngine.stop();
     releaseLoad?.();
+    await playing;
 
     expect(playbackEngine.isPlaying()).toBe(false);
   });

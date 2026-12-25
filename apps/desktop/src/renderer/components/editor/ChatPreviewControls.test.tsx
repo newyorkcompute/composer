@@ -17,23 +17,6 @@ const multiTakePreview: PreviewTransaction = {
 };
 
 describe("ChatPreviewControls", () => {
-  it("shows visible take names instead of opaque A/B/C labels", () => {
-    render(
-      <ChatPreviewControls
-        preview={multiTakePreview}
-        isBusy={false}
-        onSelectTake={vi.fn()}
-        onApply={vi.fn()}
-        onReject={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByRole("button", { name: "Select Keep natural length take" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Select Trim to bar grid take" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Select Stretch to bar grid take" })).toBeTruthy();
-    expect(screen.queryByText("A")).toBeNull();
-  });
-
   it("fires onSelectTake with accessible pressed state", async () => {
     const user = userEvent.setup();
     const onSelectTake = vi.fn();

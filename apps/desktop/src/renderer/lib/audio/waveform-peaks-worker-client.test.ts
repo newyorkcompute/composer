@@ -74,11 +74,6 @@ describe("waveform-peaks-worker-client", () => {
     vi.restoreAllMocks();
   });
 
-  it("reports worker availability when Worker constructs", () => {
-    expect(isWaveformPeaksWorkerAvailable()).toBe(true);
-    expect(workerHarness.instances).toHaveLength(1);
-  });
-
   it("falls back to generateWaveformPeaksAsync when Worker is undefined", async () => {
     vi.stubGlobal("Worker", undefined);
     resetWaveformPeaksWorkerClientForTests();

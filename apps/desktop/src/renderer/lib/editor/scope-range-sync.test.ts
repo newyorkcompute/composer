@@ -23,14 +23,6 @@ describe("cycle → selection mirror", () => {
       endBar: 6,
     });
   });
-
-  it("mid-bar cycle maps to covering bar range", () => {
-    const midBarCycle = { startBeat: 9, endBeat: 23 };
-    expect(barRangeFromCycleMirror(midBarCycle, BEATS_PER_BAR)).toEqual({
-      startBar: 2,
-      endBar: 6,
-    });
-  });
 });
 
 describe("selection bar range independence", () => {

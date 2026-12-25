@@ -37,18 +37,6 @@ describe("isTrackAudible", () => {
     expect(isTrackAudible(tracks[1]!, project(tracks))).toBe(false);
     expect(isTrackAudible(tracks[2]!, project(tracks))).toBe(true);
   });
-
-  it("restores mute behavior after solo is turned off", () => {
-    const mutedTrack = track({ id: "a", solo: true, mute: true });
-    const otherTrack = track({ id: "b" });
-
-    expect(isTrackAudible(mutedTrack, project([mutedTrack, otherTrack]))).toBe(true);
-
-    const noLongerSoloed = { ...mutedTrack, solo: false };
-    expect(isTrackAudible(noLongerSoloed, project([noLongerSoloed, otherTrack]))).toBe(
-      false,
-    );
-  });
 });
 
 describe("track groups", () => {

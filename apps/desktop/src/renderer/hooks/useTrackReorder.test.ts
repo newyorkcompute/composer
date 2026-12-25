@@ -232,15 +232,16 @@ describe("useTrackReorder", () => {
       }),
     );
 
-    const y = SCROLL_VIEWPORT_TOP + 10;
+    // Close enough to the row's edge that these 2 px would change the order.
+    const y = SCROLL_VIEWPORT_TOP + TRACK_ROW_HEIGHT - 1;
 
     act(() => {
       result.current.beginTrackDrag(createPointerDownEvent(handle, y), track);
     });
     pointerMove(y + 2);
+    expect(getTrackReorderPreviewSnapshot()).toBeNull();
     pointerUp(y + 2);
 
     expect(dispatch).not.toHaveBeenCalled();
-    expect(getTrackReorderPreviewSnapshot()).toBeNull();
   });
 });

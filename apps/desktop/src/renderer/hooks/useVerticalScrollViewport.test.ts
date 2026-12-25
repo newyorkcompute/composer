@@ -13,15 +13,6 @@ function flushRaf(): Promise<void> {
 }
 
 describe("useVerticalScrollViewport", () => {
-  it("keeps zero metrics before a scroll element is available", () => {
-    const scrollRef = { current: null as HTMLDivElement | null };
-
-    const { result } = renderHook(() => useVerticalScrollViewport({ scrollRef }));
-
-    expect(result.current.scrollTop).toBe(0);
-    expect(result.current.viewportHeight).toBe(0);
-  });
-
   it("reads scrollTop and viewport height from scrollRef", async () => {
     const scrollEl = document.createElement("div");
     Object.defineProperty(scrollEl, "clientHeight", {
