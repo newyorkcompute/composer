@@ -27,6 +27,15 @@ export const SCENES = [
     close: (page) => press(page, "button", "My samples"),
   },
   {
+    id: "generated-audio",
+    open: async (page) => {
+      await press(page, "button", "Generated");
+      await pointAt(page, "::-p-text(Warm pads)");
+    },
+    shows: "::-p-text(Warm pads)",
+    close: (page) => press(page, "button", "All"),
+  },
+  {
     id: "add-track-menu",
     open: (page) => press(page, "button", "Add track or import"),
     shows: find("menuitem", "New MIDI track"),
@@ -252,6 +261,11 @@ export const SCENES = [
     shows: find("menuitemradio", "Gemini Helium"),
   },
   {
+    id: "effort-menu",
+    open: (page) => press(page, "menuitem", "Effort Low"),
+    shows: find("menuitemradio", "Extra high"),
+  },
+  {
     id: "app-settings",
     open: (page) => press(page, "menuitem", "Add OpenAI, Claude, or ElevenLabs key…"),
     shows: find("button", "Anthropic Claude"),
@@ -305,5 +319,25 @@ export const SCENES = [
         for (const button of buttons) button.click();
       }),
     shows: ".editor-clip-row.is-inaudible",
+  },
+  {
+    id: "ai-cost",
+    // The audit pays for nothing, so the cost comes from a saved chat. Last, because
+    // reloading drops the song.
+    open: async (page) => {
+      await page.evaluate(async () => {
+        await window.composer.chat.save({
+          version: 1,
+          chatId: "proj-new",
+          updatedAt: new Date().toISOString(),
+          messages: [],
+          cost: { chatUsd: 0.12, musicUsd: 0.3, hasUnpriced: true },
+        });
+        window.location.reload();
+      });
+      await press(page, "button", "Ask Composer");
+      await press(page, "button", "AI cost: $0.42+");
+    },
+    shows: "::-p-text(Music models)",
   },
 ];

@@ -75,7 +75,25 @@ const subLoop = {
   extension: "wav",
 };
 
+const generatedBass = {
+  id: "generated",
+  name: "Deep house bass, 122 BPM",
+  absolutePath: "/music/Generated/Deep house bass, 122 BPM.mp3",
+  relativePath: "Deep house bass, 122 BPM.mp3",
+  rootPath: "/music/Generated",
+  tags: ["Bass"] as const,
+  extension: "mp3",
+  generated: {
+    prompt: "Deep house bass, 122 BPM",
+    providerId: "lyria",
+    durationMs: 32_000,
+    createdAt: "2026-12-25T12:00:00.000Z",
+  },
+};
+
 describe("LoopBrowserPanel", () => {
+  const listGenerated = vi.fn();
+  const onGeneratedChanged = vi.fn((_listener: () => void) => () => {});
   const listRoots = vi.fn();
   const listEntries = vi.fn();
   const addRoot = vi.fn();
@@ -92,6 +110,7 @@ describe("LoopBrowserPanel", () => {
       truncated: false,
       rootCount: 0,
     });
+    listGenerated.mockResolvedValue([]);
     addRoot.mockResolvedValue(null);
     removeRoot.mockResolvedValue(undefined);
     readFile.mockResolvedValue({ name: "Kick 01.wav", data: new Uint8Array([1]) });
@@ -119,6 +138,8 @@ describe("LoopBrowserPanel", () => {
           removeRoot,
           readFile,
           onScanProgress,
+          listGenerated,
+          onGeneratedChanged,
         },
       },
     });
@@ -185,6 +206,34 @@ describe("LoopBrowserPanel", () => {
 
     await user.click(screen.getByRole("button", { name: "Remove Kit Folder" }));
     expect(removeRoot).toHaveBeenCalledWith("/samples/kits");
+  });
+
+  it("lists audio generated in any project, and adds new audio as it arrives", async () => {
+    const user = userEvent.setup();
+    listRoots.mockResolvedValue([{ path: "/samples/kits", name: "kits" }]);
+    listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
+    render(<LoopBrowserPanel active />);
+    await screen.findByText("Kick 01");
+
+    await user.click(screen.getByRole("button", { name: "Generated" }));
+    expect(screen.queryByText("Kick 01")).not.toBeInTheDocument();
+    expect(screen.getByText(/kept here/)).toBeInTheDocument();
+
+    listGenerated.mockResolvedValue([generatedBass]);
+    act(() => onGeneratedChanged.mock.calls[0]![0]());
+    expect(await screen.findByText(/Deep house bass/)).toBeInTheDocument();
+    expect(screen.getByText(/Google Lyria · 0:32/)).toBeInTheDocument();
+  });
+
+  it("lists a generated file once when its folder is also a sample folder", async () => {
+    const { generated: _details, ...asPlainFile } = generatedBass;
+    listRoots.mockResolvedValue([{ path: "/music", name: "music" }]);
+    listEntries.mockResolvedValue({ entries: [asPlainFile], truncated: false, rootCount: 1 });
+    listGenerated.mockResolvedValue([generatedBass]);
+    render(<LoopBrowserPanel active />);
+
+    expect(await screen.findByText(/Google Lyria/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Deep house bass/)).toHaveLength(1);
   });
 
   it("shows a folder once it is added", async () => {

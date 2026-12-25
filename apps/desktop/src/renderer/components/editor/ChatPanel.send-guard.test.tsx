@@ -3,6 +3,7 @@ import "../../../test/setup-react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { NO_COST } from "../../../shared/session-cost";
 import { resetMusicProviderSelectionForTest } from "@/hooks/music-provider-selection";
 import { TRY_AGAIN_REQUEST, type ChatRequest } from "@/lib/agent/chat-request";
 import { DEMO_PROJECT } from "@composer/song/demo";
@@ -46,6 +47,7 @@ describe("ChatPanel send guard", () => {
       messages: [],
       error: undefined,
       isBusy: false,
+      cost: NO_COST,
       sendChatMessage: vi.fn(),
       stop: vi.fn(),
       clearError: vi.fn(),
@@ -82,6 +84,7 @@ describe("ChatPanel send guard", () => {
       messages: [],
       error: undefined,
       isBusy: false,
+      cost: NO_COST,
       sendChatMessage,
       stop: vi.fn(),
       clearError: vi.fn(),
@@ -111,6 +114,7 @@ describe("ChatPanel send guard", () => {
     const sendChatMessage = vi.fn();
     mockUseComposerChat.mockReturnValue({
       ...mockUseComposerChat(),
+      cost: NO_COST,
       sendChatMessage,
     });
     mockUseComposerBusy.mockReturnValue(false);

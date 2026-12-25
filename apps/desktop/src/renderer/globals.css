@@ -4552,6 +4552,13 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   font-size: var(--type-label-size);
 }
 
+.editor-browser-row-detail {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+
 .editor-browser-preview {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

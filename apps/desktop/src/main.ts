@@ -32,11 +32,13 @@ import { MusicFinetuneSelectionService } from "./main/music-finetune-selection-s
 import { MusicFinetuneSelectionStore } from "./main/music-finetune-selection-store";
 import { MusicFinetuneService } from "./main/music-finetune-service";
 import { musicProviderIdSchema } from "./shared/music-provider-settings";
+import type { ReportSpend } from "./shared/session-cost";
 import { setInterfaceSize, stepInterfaceSize } from "./main/interface-size";
 import { registerIpcHandlers, type MainAppState } from "./main/ipc";
 import { EditorMcpServer } from "./main/mcp/editor-mcp-server";
 import { RendererEditorToolBridge } from "./main/mcp/renderer-tool-bridge";
 import { NativeEngineService } from "./main/native-engine-service";
+import { GeneratedLibrary } from "./main/generated-library";
 import { SampleLibraryService } from "./main/sample-library-service";
 import { SpliceCredentialStore } from "./main/splice/splice-oauth";
 import { SpliceService } from "./main/splice/splice-service";
@@ -542,6 +544,9 @@ async function start(): Promise<void> {
     // A stand-in for Splice, to try this without an account.
     serverUrl: app.isPackaged ? undefined : process.env.COMPOSER_SPLICE_URL,
   });
+  const generatedLibrary = new GeneratedLibrary(projectsFolder, () => {
+    mainWindow?.webContents.send(IPC_CHANNELS.libraryGeneratedChanged);
+  });
   const credentialStore = new ApiKeyCredentialStore(
     app.getPath("userData"),
     safeStorage,
@@ -578,7 +583,12 @@ async function start(): Promise<void> {
     finetuneSelectionStore,
     finetuneService,
   );
+  const onSpend: ReportSpend = (spend) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send(IPC_CHANNELS.aiSpend, spend);
+  };
   const musicProviders = new MusicProviderRegistry({
+    onSpend,
     elevenLabsSettings: settingsService,
     finetuneSelection: finetuneSelectionService,
     geminiSettings: geminiSettingsService,
@@ -597,6 +607,7 @@ async function start(): Promise<void> {
   });
   const agentService = new AgentService({
     chatProvider,
+    onSpend,
     getMusicProviders: () => musicProviders.getStatus(),
   });
   const chatStore = new ChatStore((task) => projectService!.withProjectFolder(task));
@@ -624,12 +635,13 @@ async function start(): Promise<void> {
     nativeEngine,
     sampleLibrary,
     splice,
+    generatedLibrary,
     settings: settingsService,
     geminiSettings: geminiSettingsService,
     anthropicSettings: anthropicSettingsService,
     musicProviders,
     chatProvider,
-    audioListening: new AudioListeningService(geminiSettingsService),
+    audioListening: new AudioListeningService(geminiSettingsService, onSpend),
     openAiSettings: openAiSettingsService,
     finetuneService,
     finetuneSelection: finetuneSelectionService,

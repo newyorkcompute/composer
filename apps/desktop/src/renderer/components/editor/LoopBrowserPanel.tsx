@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Repeat,
   Search,
+  Sparkles,
   Volume2,
   X,
 } from "lucide-react";
@@ -25,8 +26,10 @@ import {
   samplePreviewPlayer,
 } from "@/lib/audio/sample-preview";
 import { loadPreviewPeaks } from "@/lib/audio/sample-preview-waveform";
+import { useGeneratedSamples } from "@/hooks/useGeneratedSamples";
 import { cn } from "@/lib/utils";
 import {
+  describeGeneratedSample,
   describeSamplePreview,
   filterSampleLibraryEntries,
   formatPreviewClock,
@@ -45,6 +48,7 @@ import { SamplePreviewWaveform } from "./SamplePreviewWaveform";
 
 type BrowserSelection =
   | { type: "all" }
+  | { type: "generated" }
   | { type: "kind"; kind: SampleLibraryKind }
   | { type: "instrument"; tag: SampleLibraryInstrumentTag }
   | { type: "location"; rootPath: string; directory: string };
@@ -54,7 +58,8 @@ const ALL_SAMPLES: BrowserSelection = { type: "all" };
 function selectionKey(selection: BrowserSelection): string {
   switch (selection.type) {
     case "all":
-      return "all";
+    case "generated":
+      return selection.type;
     case "kind":
       return `kind:${selection.kind}`;
     case "instrument":
@@ -71,6 +76,7 @@ function filtersFor(selection: BrowserSelection): {
 } {
   switch (selection.type) {
     case "all":
+    case "generated":
       return { instrument: "All" };
     case "kind":
       return { instrument: "All", kind: selection.kind };
@@ -86,6 +92,9 @@ function emptySamplesMessage(search: string, selection: BrowserSelection): strin
   if (trimmed) {
     return `No samples match “${trimmed}”.`;
   }
+  if (selection.type === "generated") {
+    return "Audio you generate in any project is kept here, ready for your next song.";
+  }
   if (selection.type === "location") {
     return "No samples in this folder yet.";
   }
@@ -93,6 +102,18 @@ function emptySamplesMessage(search: string, selection: BrowserSelection): strin
     return "No samples in these folders yet. Add a folder or refresh the library.";
   }
   return "No samples in this category.";
+}
+
+/** A folder shows its files as they are. Elsewhere, generated ones show their prompts. */
+function samplesFor(
+  selection: BrowserSelection,
+  entries: SampleLibraryEntry[],
+  generated: SampleLibraryEntry[],
+): SampleLibraryEntry[] {
+  if (selection.type === "location") return entries;
+  if (selection.type === "generated") return generated;
+  const generatedIds = new Set(generated.map(({ id }) => id));
+  return [...generated, ...entries.filter(({ id }) => !generatedIds.has(id))];
 }
 
 function BrowserFilterChip({
@@ -178,7 +199,7 @@ function SampleFileRow({
   onPreview: (entry: SampleLibraryEntry) => void;
 }) {
   const kind = inferSampleKind(entry.relativePath);
-  const Icon = kind === "loop" ? Repeat : AudioWaveform;
+  const Icon = entry.generated ? Sparkles : kind === "loop" ? Repeat : AudioWaveform;
   return (
     <li>
       {/* eslint-disable-next-line no-restricted-syntax -- dragged onto the timeline */}
@@ -192,7 +213,14 @@ function SampleFileRow({
         title={`${entry.name}\n${entry.relativePath}\nClick to preview. Drag onto the grid.`}
       >
         <Icon size={14} className="editor-browser-file-icon" aria-hidden />
-        <span className="editor-browser-row-name">{entry.name}</span>
+        <span className="editor-browser-row-name">
+          {entry.name}
+          {entry.generated && (
+            <span className="editor-browser-row-detail">
+              {describeGeneratedSample(entry.generated)}
+            </span>
+          )}
+        </span>
       </button>
     </li>
   );
@@ -368,7 +396,9 @@ function BrowserPreview({
   const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
   const caption = !entry
     ? "Select a sample to preview"
-    : describeSamplePreview(entry.relativePath, duration > 0 ? duration : null) ||
+    : entry.generated
+      ? describeGeneratedSample(entry.generated)
+      : describeSamplePreview(entry.relativePath, duration > 0 ? duration : null) ||
       entry.name;
 
   const toggle = () => {
@@ -428,6 +458,7 @@ function BrowserPreview({
 export function LoopBrowserPanel({ active }: { active: boolean }) {
   const [roots, setRoots] = useState<SampleLibraryRoot[]>([]);
   const [entries, setEntries] = useState<SampleLibraryEntry[]>([]);
+  const { generated, refreshGenerated } = useGeneratedSamples(active);
   const [truncated, setTruncated] = useState(false);
   const [loadingRequest, setLoadingRequest] = useState<number | null>(0);
   const [scanProgress, setScanProgress] = useState<SampleLibraryScanProgress | null>(
@@ -522,12 +553,15 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
   const filtered = useMemo(() => {
     const filters = filtersFor(selection);
     const directory = selection.type === "location" ? selection.directory : "";
-    return filterSampleLibraryEntries(entries, {
+    const matching = filterSampleLibraryEntries(samplesFor(selection, entries, generated), {
       instrument: filters.instrument,
       search,
       rootPath: filters.rootPath,
       kind: filters.kind,
-    })
+    });
+    // Already newest first.
+    if (selection.type === "generated") return matching;
+    return matching
       .filter((entry) => sampleIsInsideFolder(entry.relativePath, directory))
       .sort((a, b) =>
         a.name.localeCompare(b.name, undefined, {
@@ -535,7 +569,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
           sensitivity: "base",
         }),
       );
-  }, [entries, search, selection]);
+  }, [entries, generated, search, selection]);
 
   const selectFolder = useCallback((rootPath: string, directory: string) => {
     setSelection({ type: "location", rootPath, directory });
@@ -632,7 +666,10 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
           size="icon-sm"
           aria-label="Refresh library"
           title="Refresh library"
-          onClick={() => void refresh(true)}
+          onClick={() => {
+            void refresh(true);
+            refreshGenerated();
+          }}
         >
           <RefreshCw size={14} />
         </Button>
@@ -659,6 +696,11 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
               selected={activeKey === "all"}
               label="All"
               onClick={() => setSelection(ALL_SAMPLES)}
+            />
+            <BrowserFilterChip
+              selected={activeKey === "generated"}
+              label="Generated"
+              onClick={() => setSelection({ type: "generated" })}
             />
             <BrowserFilterChip
               selected={activeKey === "kind:loop"}
@@ -699,7 +741,10 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
         </nav>
 
         <ScrollArea editor="loops">
-          {roots.length === 0 && !loading ? (
+          {roots.length === 0 &&
+          generated.length === 0 &&
+          selection.type !== "generated" &&
+          !loading ? (
             <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
               <p className="text-sm font-medium">Sample library</p>
               <p className="text-sm text-pretty text-muted-foreground">
@@ -717,7 +762,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
             </div>
           ) : (
             <LoopBrowserList
-              loading={loading}
+              loading={loading && selection.type !== "generated"}
               progress={scanProgress}
               filtered={filtered}
               search={search}
@@ -738,7 +783,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
       <footer className="editor-browser-footer">
         <span className="min-w-0 flex-1 truncate tabular-nums">
           {filtered.length.toLocaleString()}
-          {truncated ? "+" : ""} Items
+          {truncated && selection.type !== "generated" ? "+" : ""} Items
         </span>
         <Volume2 size={14} className="shrink-0 text-muted-foreground" aria-hidden />
         <div className="editor-browser-volume">

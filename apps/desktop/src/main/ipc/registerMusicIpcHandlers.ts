@@ -1,4 +1,5 @@
 import { detectAudioSignature } from "@composer/desktop/shared/import-file-signatures";
+import path from "node:path";
 import { ipcMain } from "electron";
 
 import {
@@ -32,7 +33,10 @@ import {
   type MusicStemSeparationSuccess,
 } from "@composer/desktop/shared/music-stem-separation-schema";
 import type { ImportedAudioFile } from "../../shared/ipc";
-import { parseMusicGenerationSuccessMetadata } from "@composer/song/music-generation-provenance";
+import {
+  parseMusicGenerationSuccessMetadata,
+  type MusicGenerationSuccessMetadata,
+} from "@composer/song/music-generation-provenance";
 import {
   musicGenerationRequestSchema,
   musicPlanRequestSchema,
@@ -52,6 +56,7 @@ import {
   type MusicInpaintOutcome,
   type MusicStemSeparationResult,
 } from "../music-service";
+import type { GeneratedAudio, GeneratedLibrary } from "../generated-library";
 import type { AudioListeningService } from "../audio-listening-service";
 import type { ProjectService } from "../project-service";
 import type { TrustedWindow } from "./trusted-window";
@@ -160,13 +165,73 @@ function assetBasename(
   return `${providerId}-${kind}-${Date.now()}.${extension}`;
 }
 
+/** What was asked for: the description, or else the styles. */
+function stylePrompt({ text, positiveStyles }: { text: string; positiveStyles: string[] }): string {
+  return text.trim() || positiveStyles.join(", ");
+}
+
+function planPrompt({ chunks }: CompositionPlan): string {
+  const written = chunks.find((chunk) => chunk.kind === "generation");
+  return written ? stylePrompt(written) : "";
+}
+
 export function registerMusicIpcHandlers(
   trustedWindow: TrustedWindow,
   service: ProjectService,
   musicProviders: MusicProviderRegistry,
   audioListening: Pick<AudioListeningService, "listen">,
+  generatedLibrary: Pick<GeneratedLibrary, "keep">,
   registry: MusicRequestRegistry = defaultMusicRequestRegistry,
 ): void {
+  /** Also keeps a copy that every project can use. That copy failing never fails the import. */
+  const keepForAllProjects = (
+    generation: Omit<GeneratedAudio, "sourceFile">,
+    assetPath?: string,
+  ) => {
+    void service
+      .withProjectFolder(async (directory) => {
+        await generatedLibrary.keep({
+          ...generation,
+          sourceFile: assetPath && path.join(directory, assetPath),
+        });
+      })
+      .catch((error: unknown) => {
+        console.error("Could not keep generated audio for other projects:", error);
+      });
+  };
+
+  const importGenerated = async ({
+    provider,
+    kind,
+    prompt,
+    audio,
+    generationSuccess,
+    projectGeneration,
+    signal,
+  }: {
+    provider: MusicAudioProvider;
+    kind: string;
+    prompt: string;
+    audio: Uint8Array;
+    generationSuccess: MusicGenerationSuccessMetadata;
+    projectGeneration: number;
+    signal: AbortSignal;
+  }): Promise<ImportedAudioFile> => {
+    const imported = await service.importAudioFromBytes(
+      assetBasename(provider.id, kind, audio),
+      audio,
+      projectGeneration,
+    );
+    const result = await discardImportedAudioIfCancelled(
+      service,
+      signal,
+      { ...imported, generationSuccess },
+      projectGeneration,
+    );
+    keepForAllProjects({ audio, prompt, providerId: provider.id }, imported.assetPath);
+    return result;
+  };
+
   ipcMain.handle(IPC_CHANNELS.musicGenerate, async (event, input: unknown) => {
     trustedWindow(event);
     const request = musicGenerationRequestSchema.parse(input);
@@ -205,20 +270,15 @@ export function registerMusicIpcHandlers(
           ),
         );
       }
-      const imported = await service.importAudioFromBytes(
-        assetBasename(provider.id, "music", generation.audio),
-        generation.audio,
-        request.projectGeneration,
-      );
-      const result = await discardImportedAudioIfCancelled(
-        service,
+      const result = await importGenerated({
+        provider,
+        kind: "music",
+        prompt: "prompt" in request ? request.prompt : planPrompt(request.compositionPlan),
+        audio: generation.audio,
+        generationSuccess,
+        projectGeneration: request.projectGeneration,
         signal,
-        {
-          ...imported,
-          generationSuccess,
-        },
-        request.projectGeneration,
-      );
+      });
       progress.emit("complete", generation.streamMetrics);
       return result;
     } catch (error) {
@@ -233,6 +293,7 @@ export function registerMusicIpcHandlers(
   const editClipAudio = async (
     request: { requestId: string; projectGeneration: number },
     kind: "inpaint" | "extend",
+    prompt: string,
     getProvider: () => Promise<MusicAudioProvider>,
     edit: (
       provider: MusicAudioProvider,
@@ -257,22 +318,15 @@ export function registerMusicIpcHandlers(
       if (signal.aborted) {
         throw new MusicCancelledError();
       }
-      const imported = await service.importAudioFromBytes(
-        assetBasename(provider.id, kind, outcome.audio),
-        outcome.audio,
-        request.projectGeneration,
-      );
-      return discardImportedAudioIfCancelled(
-        service,
+      return await importGenerated({
+        provider,
+        kind,
+        prompt,
+        audio: outcome.audio,
+        generationSuccess: parseMusicGenerationSuccessMetadata(outcome.metadata),
+        projectGeneration: request.projectGeneration,
         signal,
-        {
-          ...imported,
-          generationSuccess: parseMusicGenerationSuccessMetadata(
-            outcome.metadata,
-          ),
-        },
-        request.projectGeneration,
-      );
+      });
     } catch (error) {
       return toMusicIpcResult<ImportedAudioFile>(error);
     } finally {
@@ -288,6 +342,7 @@ export function registerMusicIpcHandlers(
     return editClipAudio(
       request,
       "inpaint",
+      stylePrompt(request.replacement),
       () => musicProviders.getFor("inpaint"),
       (provider, session) => provider.inpaint(request, session),
     );
@@ -301,6 +356,7 @@ export function registerMusicIpcHandlers(
     return editClipAudio(
       request,
       "extend",
+      request.prompt,
       () => musicProviders.getFor("inpaint", request.sourceProviderId),
       (provider, session) => provider.extend(request, session),
     );
@@ -331,22 +387,15 @@ export function registerMusicIpcHandlers(
         if (signal.aborted) {
           throw new MusicCancelledError();
         }
-        const imported = await service.importAudioFromBytes(
-          assetBasename(provider.id, "reference", outcome.audio),
-          outcome.audio,
-          request.projectGeneration,
-        );
-        return discardImportedAudioIfCancelled(
-          service,
+        return await importGenerated({
+          provider,
+          kind: "reference",
+          prompt: stylePrompt(request.generation),
+          audio: outcome.audio,
+          generationSuccess: parseMusicGenerationSuccessMetadata(outcome.metadata),
+          projectGeneration: request.projectGeneration,
           signal,
-          {
-            ...imported,
-            generationSuccess: parseMusicGenerationSuccessMetadata(
-              outcome.metadata,
-            ),
-          },
-          request.projectGeneration,
-        );
+        });
       } catch (error) {
         return toMusicIpcResult<ImportedAudioFile>(error);
       } finally {
@@ -361,7 +410,15 @@ export function registerMusicIpcHandlers(
     const signal = registry.register(request.requestId);
     try {
       const provider = await musicProviders.getFor("addLayer");
-      return await provider.addLayer(request, { signal });
+      const result = await provider.addLayer(request, { signal });
+      if (!signal.aborted) {
+        keepForAllProjects({
+          audio: result.layer,
+          prompt: `${request.part}: ${request.description}`,
+          providerId: provider.id,
+        });
+      }
+      return result;
     } catch (error) {
       return toMusicIpcResult<MusicLayerResult>(error);
     } finally {
@@ -405,7 +462,7 @@ export function registerMusicIpcHandlers(
       if (signal.aborted) {
         throw new MusicCancelledError();
       }
-      return await importStemSeparationStems(
+      const separated = await importStemSeparationStems(
         service,
         {
           projectGeneration: request.projectGeneration,
@@ -414,6 +471,13 @@ export function registerMusicIpcHandlers(
         outcome,
         signal,
       );
+      outcome.stems.forEach(({ label, bytes }, index) => {
+        keepForAllProjects(
+          { audio: bytes, prompt: `${label} stem`, providerId: provider.id },
+          separated.stems[index]?.assetPath,
+        );
+      });
+      return separated;
     } catch (error) {
       return toMusicIpcResult<MusicStemSeparationSuccess>(error);
     } finally {

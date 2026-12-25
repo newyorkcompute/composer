@@ -15,7 +15,7 @@ describe("ChatModelSelectionStore", () => {
   it("has no choice until one is saved", async () => {
     const store = new ChatModelSelectionStore(path.join(directory, "new", "chat.json"));
     await expect(store.get()).resolves.toBeUndefined();
-    const choice = { providerId: "anthropic", modelId: "claude-opus-5-6" } as const;
+    const choice = { providerId: "anthropic", modelId: "claude-opus-5-6", effort: "high" } as const;
     await store.set(choice);
     await expect(store.get()).resolves.toEqual(choice);
   });
@@ -27,5 +27,17 @@ describe("ChatModelSelectionStore", () => {
     const file = path.join(directory, "old.json");
     await writeFile(file, JSON.stringify({ version: 1, activeProviderId }));
     await expect(new ChatModelSelectionStore(file).get()).resolves.toEqual(expected);
+  });
+
+  it("keeps the model when it does not know the effort", async () => {
+    const file = path.join(directory, "newer.json");
+    await writeFile(
+      file,
+      JSON.stringify({ activeProviderId: "openai", modelId: "gpt-6-luna", effort: "gone" }),
+    );
+    await expect(new ChatModelSelectionStore(file).get()).resolves.toEqual({
+      providerId: "openai",
+      modelId: "gpt-6-luna",
+    });
   });
 });

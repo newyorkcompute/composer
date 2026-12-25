@@ -2,6 +2,7 @@ import { ipcMain } from "electron";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
 import { parseSampleLibraryScanProgress } from "../../shared/sample-library";
+import type { GeneratedLibrary } from "../generated-library";
 import type { ProjectService } from "../project-service";
 import type { SampleLibraryService } from "../sample-library-service";
 import { parseImportContext } from "./ipc-utils";
@@ -10,8 +11,17 @@ import type { TrustedWindow } from "./trusted-window";
 export function registerSampleLibraryIpcHandlers(
   trustedWindow: TrustedWindow,
   library: SampleLibraryService,
+  generated: Pick<GeneratedLibrary, "list" | "readFile">,
   projectService: ProjectService,
 ): void {
+  const readEntry = async (entryId: string) =>
+    (await generated.readFile(entryId)) ?? library.readFile(entryId);
+
+  ipcMain.handle(IPC_CHANNELS.libraryListGenerated, (event) => {
+    trustedWindow(event);
+    return generated.list();
+  });
+
   ipcMain.handle(IPC_CHANNELS.libraryListRoots, (event) => {
     trustedWindow(event);
     return library.listRoots();
@@ -50,7 +60,7 @@ export function registerSampleLibraryIpcHandlers(
     if (typeof entryId !== "string" || entryId.length < 8) {
       throw new Error("Invalid sample library entry.");
     }
-    return library.readFile(entryId);
+    return readEntry(entryId);
   });
 
   ipcMain.handle(
@@ -61,7 +71,7 @@ export function registerSampleLibraryIpcHandlers(
         throw new Error("Invalid sample library entry.");
       }
       const generation = parseImportContext(context);
-      const { name, data } = await library.readFile(entryId);
+      const { name, data } = await readEntry(entryId);
       return projectService.importAudioFromBytes(name, data, generation);
     },
   );

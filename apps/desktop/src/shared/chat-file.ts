@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { sessionCostSchema } from "./session-cost";
+
 const uiMessageSchema = z.object({
   id: z.string(),
   role: z.enum(["user", "assistant", "system"]),
@@ -28,6 +30,8 @@ export const storedChatSchema = z.object({
       changes: z.array(z.string()).max(MAX_UNDONE_CHANGES + 1),
     })
     .optional(),
+  /** Missing in chats saved before costs were counted. */
+  cost: sessionCostSchema.optional(),
 });
 
 export type StoredChat = z.infer<typeof storedChatSchema>;

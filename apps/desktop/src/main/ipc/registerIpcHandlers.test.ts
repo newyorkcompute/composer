@@ -20,6 +20,7 @@ vi.mock("electron", () => ({
  */
 const RENDERER_PUSH_CHANNELS = new Set<string>([
   IPC_CHANNELS.agentChunk,
+  IPC_CHANNELS.aiSpend,
   IPC_CHANNELS.libraryScanProgress,
   IPC_CHANNELS.musicProgress,
   IPC_CHANNELS.menuCommand,
@@ -30,6 +31,7 @@ const RENDERER_PUSH_CHANNELS = new Set<string>([
   IPC_CHANNELS.previewDiscardedByMain,
   IPC_CHANNELS.requestSaveBeforeClose,
   IPC_CHANNELS.mcpToolCall,
+  IPC_CHANNELS.libraryGeneratedChanged,
 ]);
 
 const appState: MainAppState = {
@@ -59,6 +61,7 @@ describe("registerIpcHandlers", () => {
       nativeEngine: {} as never,
       sampleLibrary: {} as never,
       splice: {} as never,
+      generatedLibrary: {} as never,
       settings: {} as never,
       geminiSettings: {} as never,
       anthropicSettings: {} as never,

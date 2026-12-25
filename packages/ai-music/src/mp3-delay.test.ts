@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { markLameDelay } from "./mp3-delay";
+import { markLameDelay, mp3DurationMs } from "./mp3-delay";
 
 /** 128 kbit/s, 44.1 kHz, stereo: 417 bytes, or 418 with padding. */
 const frame = (padded = false, text = "") => {
@@ -35,5 +35,16 @@ describe("markLameDelay", () => {
     ["an empty file", Buffer.alloc(0)],
   ])("leaves %s as it is", (_name, bytes) => {
     expect(markLameDelay(bytes)).toBe(bytes);
+  });
+});
+
+describe("mp3DurationMs", () => {
+  it("adds up the frames after an ID3 tag", () => {
+    const frames = Array.from({ length: 100 }, () => frame());
+    expect(mp3DurationMs(Buffer.concat([id3, ...frames]))).toBe(2612);
+  });
+
+  it("does not guess for other files", () => {
+    expect(mp3DurationMs(Buffer.from("RIFF....WAVEfmt "))).toBeNull();
   });
 });

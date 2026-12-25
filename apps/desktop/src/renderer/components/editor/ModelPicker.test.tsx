@@ -22,6 +22,7 @@ interface Setup {
   music?: MusicProviderId;
   chatDisabled?: boolean;
   chatError?: string;
+  effort?: AgentStatus["effort"];
 }
 
 async function openPicker({
@@ -30,6 +31,7 @@ async function openPicker({
   music = "lyria",
   chatDisabled = false,
   chatError,
+  effort = "medium",
 }: Setup) {
   const setMusicProvider = vi.fn(async (activeProviderId: MusicProviderId) => ({
     activeProviderId,
@@ -45,6 +47,7 @@ async function openPicker({
 
   const status: AgentStatus = {
     ...chat,
+    effort,
     configured: keys.includes(chat.providerId),
     providers: CHAT_PROVIDER_IDS.map((id) => ({
       id,
@@ -86,7 +89,7 @@ describe("ModelPicker", () => {
     ]);
     expect(option("GPT-6.2 Sol")).toBeChecked();
     expect(option("Lyria")).toBeChecked();
-    expect(screen.queryByRole("menuitem")).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /key…/ })).toBeNull();
 
     await userEvent.click(option("Claude Sonnet 5.6"));
     expect(onChatSelect).toHaveBeenCalledExactlyOnceWith({
@@ -125,7 +128,30 @@ describe("ModelPicker", () => {
   it("keeps the chat model, but not the music one, fixed during a reply", async () => {
     await openPicker({ keys: ["openai", "gemini", "elevenlabs"], chatDisabled: true });
     expect(option("GPT-6 Luna")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("menuitem", { name: /^Effort/ })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(option("ElevenLabs")).not.toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("sets how hard the chat model thinks", async () => {
+    const { onChatSelect } = await openPicker({ keys: ["openai"] });
+    const effort = screen.getByRole("menuitem", { name: /^Effort/ });
+    expect(effort).toHaveTextContent("Medium");
+    await userEvent.click(effort);
+    expect(await screen.findByRole("menuitemradio", { name: "Medium" })).toBeChecked();
+    await userEvent.click(option("Extra high"));
+    expect(onChatSelect).toHaveBeenCalledExactlyOnceWith({
+      providerId: "openai",
+      modelId: "gpt-6.2-sol",
+      effort: "xhigh",
+    });
+  });
+
+  it("has no effort for a model that may not take one", async () => {
+    await openPicker({ keys: ["openai"], effort: null });
+    expect(screen.queryByRole("menuitem", { name: /^Effort/ })).toBeNull();
   });
 
   it("shows when a model could not be changed", async () => {
