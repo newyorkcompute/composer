@@ -3,299 +3,14 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "@composer/ui/theme.css";
+@import "@composer/ui/controls.css";
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
 :root {
-  /* The Appearance setting picks one of these through Electron, so CSS only asks the system. */
-  color-scheme: light dark;
-
   --cursor-clip-loop: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'24'%20height%3D'24'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%3E%3Cpath%20d%3D'M18.3%2013.7A6.5%206.5%200%201%201%2017%207.8L17.8%208.6M17.8%204.4V8.6H13.6'%20stroke%3D'%230b0c0e'%20stroke-width%3D'4.2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%2F%3E%3Cpath%20d%3D'M18.3%2013.7A6.5%206.5%200%201%201%2017%207.8L17.8%208.6M17.8%204.4V8.6H13.6'%20stroke%3D'%23ffffff'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%2F%3E%3C%2Fsvg%3E") 12 12, ew-resize;
   --cursor-clip-trim: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'24'%20height%3D'24'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%3E%3Cpath%20d%3D'M12%205V19M8.5%2012H4M6.5%209.5L4%2012L6.5%2014.5M15.5%2012H20M17.5%209.5L20%2012L17.5%2014.5'%20stroke%3D'%230b0c0e'%20stroke-width%3D'3.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%2F%3E%3Cpath%20d%3D'M12%205V19M8.5%2012H4M6.5%209.5L4%2012L6.5%2014.5M15.5%2012H20M17.5%209.5L20%2012L17.5%2014.5'%20stroke%3D'%23ffffff'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%2F%3E%3C%2Fsvg%3E") 12 12, ew-resize;
-
-  /*
-   * Color system — two tiers.
-   * Primitives name a hue + step and are never used in components.
-   * Semantics name a role and are the only tier rules should reference.
-   * Colors are written in OKLCH: lightness, chroma, hue. A ramp holds its hue.
-   * Track colors share a lightness band, so dark text reads on every one.
-   * Neutrals carry all of the chrome: near-black panels on a darker ground,
-   * separated by gaps. Bright color is kept for the music, one hue per track.
-   * These are the dark values. The light mode block below changes semantics only.
-   */
-
-  --neutral-50: oklch(0.944 0.004 286);
-  --neutral-100: oklch(0.902 0.007 286);
-  --neutral-200: oklch(0.857 0.01 286);
-  --neutral-300: oklch(0.788 0.011 286);
-  --neutral-400: oklch(0.715 0.013 286);
-  --neutral-500: oklch(0.485 0.016 286);
-  --neutral-600: oklch(0.292 0.011 286);
-  --neutral-700: oklch(0.233 0.01 286);
-  --neutral-800: oklch(0.188 0.006 286);
-  --neutral-900: oklch(0.146 0.004 286);
-  --neutral-950: oklch(0.123 0.003 286);
-
-  --green-400: oklch(0.722 0.1869 135.5);
-  --green-500: oklch(0.743 0.218 135.4);
-  --green-700: oklch(0.49 0.14 135.4);
-
-  --yellow-400: oklch(0.884 0.125 98.5);
-  --yellow-500: oklch(0.85 0.16 98.4);
-  --yellow-800: oklch(0.4 0.051 98);
-
-  /* Dark yellow turns olive, so light mode warns in amber. */
-  --amber-600: oklch(0.7 0.14 80);
-  --amber-700: oklch(0.48 0.098 80);
-
-  --red-400: oklch(0.676 0.194 32);
-  --red-500: oklch(0.652 0.228 32.2);
-  --red-700: oklch(0.51 0.19 32.2);
-
-  --pink-500: oklch(0.826 0.11 352);
-  --pink-700: oklch(0.53 0.185 352);
-
-  --track-0: oklch(0.779 0.145 72);
-  --track-1: oklch(0.712 0.152 28.7);
-  --track-2: oklch(0.741 0.128 173.4);
-  --track-3: oklch(0.707 0.151 293.6);
-  --track-4: oklch(0.739 0.122 244.7);
-  --track-5: oklch(0.742 0.147 348.4);
-  --track-6: oklch(0.833 0.152 119.4);
-
-  --color-bg-page: var(--neutral-900);
-  --color-bg-lane: oklch(0.165 0.006 286);
-  --color-bg-surface: var(--neutral-800);
-  --color-bg-raised: var(--neutral-700);
-  --color-bg-sunken: var(--neutral-950);
-  --color-bg-hover: var(--neutral-600);
-  --color-bg-selected: oklch(0.25 0.009 286);
-  --color-bg-ruler: color-mix(in oklab, var(--color-bg-raised) 88%, black 12%);
-  --color-bg-waveform: color-mix(in oklab, var(--color-bg-raised) 80%, black);
-  --color-bg-well: rgb(0 0 0 / 15%);
-  --color-scrim: rgb(0 0 0 / 65%);
-
-  --color-text-primary: var(--neutral-50);
-  --color-text-secondary: var(--neutral-300);
-  --color-text-disabled: var(--neutral-400);
-  --color-text-on-accent: var(--neutral-900);
-  /* On track colors, yellow and white keys, which stay bright in both modes. */
-  --color-text-on-bright: var(--neutral-900);
-
-  --color-border-subtle: oklch(0.229 0.01 286);
-  --color-border: oklch(0.271 0.011 286);
-  --color-border-strong: oklch(0.336 0.014 286);
-  --color-border-focus: var(--neutral-100);
-  --color-separator: var(--color-border-subtle);
-
-  --color-accent-subtle: color-mix(in oklab, var(--neutral-50) 14%, transparent);
-  --color-accent-border: var(--neutral-100);
-  --color-accent-solid: var(--neutral-50);
-  --color-accent-solid-hover: var(--neutral-200);
-  --color-accent-text: var(--neutral-50);
-
-  --color-success-subtle: color-mix(in oklab, var(--green-500) 14%, transparent);
-  --color-success-border: var(--green-400);
-  --color-success-solid: var(--green-500);
-  --color-success-text: var(--green-400);
-
-  --color-warning-subtle: color-mix(in oklab, var(--yellow-500) 14%, transparent);
-  --color-warning-border: var(--yellow-400);
-  --color-warning-solid: var(--yellow-500);
-  --color-warning-text: var(--yellow-400);
-  --color-warning-shade: var(--yellow-800);
-
-  --color-danger-subtle: color-mix(in oklab, var(--red-500) 14%, transparent);
-  --color-danger-border: var(--red-400);
-  --color-danger-solid: var(--red-500);
-  --color-danger-text: var(--red-400);
-
-  --color-selection: var(--neutral-100);
-  --color-clip-dimmed-base: var(--neutral-700);
-
-  --color-key-white: var(--neutral-200);
-  --color-key-white-pressed: var(--neutral-300);
-  --color-key-black: var(--neutral-600);
-  --color-key-black-deep: var(--neutral-700);
-  --color-key-black-pressed: var(--neutral-500);
-  --color-key-black-label: var(--neutral-50);
-  --color-key-black-label-muted: var(--neutral-300);
-  --color-key-line: var(--neutral-500);
-  --color-key-edge: var(--neutral-950);
-
-  --color-control-fill: color-mix(in oklab, var(--neutral-200) 86%, var(--neutral-300));
-  --color-control-thumb: color-mix(in oklab, var(--neutral-200) 72%, var(--neutral-500));
-  --color-knob-cap: oklch(0.3 0.012 286);
-  --color-knob-edge: oklch(0.4 0.015 286);
-  --color-scrollbar: var(--neutral-500);
-  --color-scrollbar-hover: var(--neutral-400);
-  --color-cycle-off: var(--neutral-500);
-  --color-grid-line: oklch(0.394 0.015 286);
-  --color-ruler-mark: var(--neutral-400);
-  --color-lane-volume: var(--track-4);
-  --color-lane-pan: var(--track-3);
-  --color-clip-midi: var(--track-2);
-  --color-clip-audio: var(--track-4);
-  --color-generating: var(--pink-500);
-  --color-waveform-rest: rgb(255 255 255 / 32%);
-  /* For a track or section without a color of its own. */
-  --color-uncolored: var(--neutral-400);
-  --color-uncolored-muted: var(--neutral-500);
-  /* The controls of a track that is muted or not soloed. */
-  --inaudible-opacity: 0.75;
-
-  /*
-   * Track colors are fills. On a panel, text in one reads --track-ink, and lines
-   * and meters read --track-line. Neither is lighter than its limit here.
-   * Chroma drops with lightness, or screens would clip the color and shift its
-   * hue. The exponents keep as much of it as every track color has room for.
-   */
-  --track-ink-max-lightness: 1;
-  --track-line-max-lightness: 1;
-  --color-clip-midi-ink: oklch(
-    from var(--color-clip-midi) min(l, var(--track-ink-max-lightness))
-      calc(c * pow(min(1, var(--track-ink-max-lightness) / l), 0.8)) h
-  );
-  --color-clip-audio-ink: oklch(
-    from var(--color-clip-audio) min(l, var(--track-ink-max-lightness))
-      calc(c * pow(min(1, var(--track-ink-max-lightness) / l), 0.8)) h
-  );
-
-  /* shadcn aliases — `--accent` is a muted surface here, not the brand hue. */
-  --background: var(--color-bg-page);
-  --foreground: var(--color-text-primary);
-  --card: var(--color-bg-surface);
-  --card-foreground: var(--color-text-primary);
-  --popover: var(--color-bg-raised);
-  --popover-foreground: var(--color-text-primary);
-  --primary: var(--color-accent-solid);
-  --primary-foreground: var(--color-text-on-accent);
-  --secondary: var(--color-bg-hover);
-  --secondary-foreground: var(--color-accent-solid-hover);
-  --muted: var(--color-bg-hover);
-  --muted-foreground: var(--color-text-secondary);
-  --accent: var(--color-bg-hover);
-  --accent-foreground: var(--color-text-primary);
-  --destructive: var(--color-danger-solid);
-  --border: var(--color-border-strong);
-  --input: var(--color-bg-hover);
-  --ring: var(--color-border-focus);
-  --radius: 0.5rem;
-
-  /* Editor chrome — third-tier aliases of the semantic roles. */
-  --surface-canvas: var(--color-bg-page);
-  --surface-chrome: var(--color-bg-surface);
-  --surface-chrome-elevated: var(--color-bg-raised);
-  --surface-control: var(--color-bg-sunken);
-  --surface-lane: var(--color-bg-lane);
-  --surface-control-hover: var(--color-bg-hover);
-  --surface-floating: color-mix(in oklab, var(--color-bg-hover) 90%, var(--color-bg-sunken));
-  --surface-1: var(--surface-chrome);
-  --surface-2: var(--surface-chrome-elevated);
-  --surface-3: var(--surface-control-hover);
-  --border-subtle: var(--color-border-subtle);
-  --border-strong: var(--color-border-strong);
-  --text-muted: var(--color-text-secondary);
-  --text-subtle: color-mix(in oklab, var(--color-text-secondary) 78%, var(--color-bg-page));
-  --success: var(--color-success-solid);
-  --danger: var(--color-danger-solid);
-  --warning: var(--color-warning-text);
-  --accent-action: var(--color-accent-solid);
-  --accent-selection: var(--color-selection);
-  --accent-cycle: var(--color-warning-solid);
-  --clip-midi: var(--color-clip-midi);
-  --clip-audio: var(--color-clip-audio);
-  --playhead: var(--color-text-primary);
-  --clip-preview: color-mix(in oklab, var(--color-accent-solid) 20%, transparent);
-  --material-chrome: color-mix(in oklab, var(--surface-chrome) 88%, transparent);
-  --material-floating: color-mix(in oklab, var(--surface-floating) 92%, transparent);
-  --shadow-floating: 0 14px 34px rgb(0 0 0 / 46%);
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --motion-fast: 120ms;
-  --motion-ui: 160ms;
-  --motion-slow: 220ms;
-  --radius-control: 5px;
-  --radius-surface: 8px;
-  --radius-floating: 10px;
-  --radius-panel: 12px;
-  --panel-gap: 6px;
-  --icon-xs: 12px;
-  --icon-sm: 14px;
-  --icon-md: 16px;
-  --type-caption-size: 0.6875rem;
-  --type-caption-tracking: 0.045em;
-  --type-label-size: 0.75rem;
-  --type-body-size: 0.8125rem;
-  --type-title-size: 0.875rem;
-
-  /* Typography */
-  --font-family-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-family-mono: "Geist Mono Variable", ui-monospace, monospace;
-}
-
-/* Light mode: white panels on a gray ground, with the same bright clips. */
-@media (prefers-color-scheme: light) {
-  :root {
-    --color-bg-page: oklch(0.915 0.004 286);
-    --color-bg-lane: oklch(0.96 0.003 286);
-    --color-bg-surface: oklch(0.985 0.002 286);
-    --color-bg-raised: oklch(1 0 0);
-    --color-bg-sunken: oklch(0.945 0.003 286);
-    --color-bg-hover: oklch(0.905 0.005 286);
-    --color-bg-selected: oklch(0.94 0.006 286);
-    --color-bg-ruler: oklch(0.965 0.003 286);
-    --color-bg-waveform: oklch(0.965 0.003 286);
-    --color-bg-well: rgb(0 0 0 / 3%);
-    --color-scrim: rgb(0 0 0 / 35%);
-
-    --color-text-primary: oklch(0.21 0.008 286);
-    --color-text-secondary: oklch(0.42 0.012 286);
-    --color-text-disabled: oklch(0.5 0.013 286);
-    --color-text-on-accent: oklch(0.985 0.002 286);
-
-    --color-border-subtle: oklch(0.895 0.005 286);
-    --color-border: oklch(0.865 0.006 286);
-    --color-border-strong: oklch(0.815 0.008 286);
-    --color-border-focus: oklch(0.32 0.011 286);
-
-    --color-accent-solid: oklch(0.21 0.008 286);
-    --color-accent-solid-hover: oklch(0.34 0.011 286);
-
-    --color-success-solid: var(--green-700);
-    --color-warning-text: var(--amber-700);
-    --color-warning-shade: var(--amber-600);
-    --color-danger-solid: var(--red-700);
-
-    --color-selection: oklch(0.32 0.011 286);
-    --color-clip-dimmed-base: oklch(0.93 0.004 286);
-    --color-grid-line: oklch(0.72 0.012 286);
-    --color-ruler-mark: oklch(0.48 0.013 286);
-    --color-generating: var(--pink-700);
-    --color-waveform-rest: rgb(0 0 0 / 32%);
-    --track-ink-max-lightness: 0.48;
-    --track-line-max-lightness: 0.58;
-    --inaudible-opacity: 0.92;
-
-    --input: var(--color-border-strong);
-    --surface-canvas: var(--color-bg-lane);
-    --surface-floating: var(--color-bg-raised);
-
-    --color-key-white: oklch(0.995 0.001 286);
-    --color-key-white-pressed: oklch(0.86 0.006 286);
-    --color-key-line: oklch(0.76 0.01 286);
-
-    --color-control-fill: oklch(0.42 0.012 286);
-    --color-control-thumb: oklch(1 0 0);
-    --color-knob-cap: oklch(0.985 0.002 286);
-    --color-knob-edge: oklch(0.74 0.01 286);
-    --color-scrollbar: oklch(0.72 0.012 286);
-    --color-scrollbar-hover: oklch(0.6 0.013 286);
-    --color-cycle-off: oklch(0.72 0.012 286);
-
-    --shadow-floating: 0 14px 34px rgb(0 0 0 / 16%), 0 2px 6px rgb(0 0 0 / 8%);
-  }
 }
 
 @theme inline {
@@ -1692,12 +1407,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   );
 }
 
-.editor-level-meter-fill,
 .editor-audio-editor-waveform-canvas,
-.editor-plot-curve,
-.editor-plot-point,
-.editor-knob-arc,
-.editor-output-slider [data-slot="slider-indicator"],
 .editor-velocity-bar,
 .editor-note {
   --track-line: oklch(
@@ -2110,20 +1820,6 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   cursor: grabbing;
 }
 
-.editor-level-meter {
-  --meter-left: 0;
-  --meter-right: 0;
-  --meter-peak-left: 0;
-  --meter-peak-right: 0;
-
-  display: grid;
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  gap: 0;
-  overflow: hidden;
-  border-radius: 3px;
-  pointer-events: none;
-}
-
 .editor-track-meter {
   position: absolute;
   inset: 5px 2px;
@@ -2146,45 +1842,6 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   margin-top: 0.75rem;
 }
 
-.editor-level-meter-channel {
-  position: relative;
-  min-height: 0;
-  overflow: hidden;
-  background: var(--surface-3);
-  container-type: inline-size;
-}
-
-.editor-level-meter-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 100%;
-  background: var(--track-line);
-  transform: scaleX(var(--meter-left));
-  transform-origin: left center;
-}
-
-.editor-level-meter-channel.is-right .editor-level-meter-fill {
-  transform: scaleX(var(--meter-right));
-}
-
-.editor-level-meter-peak {
-  position: absolute;
-  inset-block: 0;
-  left: 0;
-  width: 1px;
-  background: var(--foreground);
-  transform: translateX(calc(var(--meter-peak-left) * (100cqw - 1px)));
-}
-
-.editor-level-meter-channel.is-right .editor-level-meter-peak {
-  transform: translateX(calc(var(--meter-peak-right) * (100cqw - 1px)));
-}
-
-.editor-level-meter[data-clipped-left="true"] .is-left,
-.editor-level-meter[data-clipped-right="true"] .is-right {
-  box-shadow: inset -2px 0 0 var(--color-danger-solid);
-}
-
 /* Too loud can't be undone in a recording, so the input says it louder than a track does. */
 :is(.editor-transport-input-level, .editor-settings-input-level):is(
     [data-clipped-left="true"],
@@ -2192,11 +1849,6 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   )
   .editor-level-meter-channel {
   box-shadow: inset -8px 0 0 var(--color-danger-solid);
-}
-
-.editor-level-meter[data-clipped-left="true"] .is-left .editor-level-meter-peak,
-.editor-level-meter[data-clipped-right="true"] .is-right .editor-level-meter-peak {
-  background: color-mix(in oklab, var(--color-danger-solid) 82%, var(--color-text-primary));
 }
 
 .editor-track-volume-slider {
@@ -3416,25 +3068,6 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   padding: 0 0.5rem;
 }
 
-.editor-device-param {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.125rem;
-}
-
-.editor-device-param-name {
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--text-muted);
-  font-size: var(--type-caption-size);
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .editor-device[data-device-type="eq"] .editor-device-param {
   display: grid;
   grid-template-columns: 1fr auto 1.5rem;
@@ -3450,99 +3083,10 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   grid-area: 1 / 2 / 3 / 3;
 }
 
-.editor-device-knob {
-  position: relative;
-  flex: none;
-  width: 2.375rem;
-  height: 2.375rem;
-  border-radius: 999px;
-}
-
-.editor-device-knob:has(:focus-visible) {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
-}
-
-.editor-device-knob:has(:disabled) {
-  opacity: 0.5;
-}
-
-.editor-device-knob svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.editor-device-knob path {
-  fill: none;
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-
-.editor-device-knob .editor-knob-ring {
-  stroke: var(--color-border-strong);
-}
-
-.editor-device-knob .editor-knob-arc {
-  stroke: var(--track-line);
-}
-
-.editor-device-knob .editor-knob-cap {
-  fill: var(--color-knob-cap);
-  stroke: var(--color-knob-edge);
-}
-
-.editor-device-knob:hover:not(:has(:disabled)) .editor-knob-cap {
-  stroke: var(--text-muted);
-}
-
-.editor-device-knob .editor-knob-needle {
-  stroke: var(--foreground);
-  stroke-width: 2.5;
-}
-
-.editor-device-knob input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: ns-resize;
-  touch-action: none;
-}
-
-.editor-device-value,
-.editor-device-value-input {
-  height: 1rem;
-  border-radius: 3px;
-  color: var(--foreground);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--type-caption-size);
-  font-variant-numeric: tabular-nums;
-  line-height: 1rem;
-  white-space: nowrap;
-}
-
-button.editor-device-value {
-  padding: 0 0.1875rem;
-  cursor: text;
-}
-
-button.editor-device-value:hover:not(:disabled) {
-  background: var(--surface-3);
-}
-
 .editor-device[data-device-type="eq"] :is(button.editor-device-value, .editor-device-value-input) {
   grid-area: 2 / 1;
   justify-self: start;
   margin-left: -0.1875rem;
-}
-
-.editor-device-value-input {
-  width: 4.5rem;
-  padding: 0 0.1875rem;
-  text-align: center;
 }
 
 .editor-device-automate {
@@ -3606,197 +3150,13 @@ button.editor-device-value:hover:not(:disabled) {
   align-self: center;
 }
 
-.editor-plot {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  border-radius: var(--radius-control);
-  background: var(--surface-canvas);
-}
-
-.editor-plot svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.editor-plot path {
-  fill: none;
-  vector-effect: non-scaling-stroke;
-}
-
-.editor-plot .editor-plot-grid {
-  stroke: color-mix(in oklab, var(--foreground) 9%, transparent);
-}
-
-.editor-plot .editor-plot-baseline {
-  stroke: color-mix(in oklab, var(--foreground) 28%, transparent);
-}
-
 .editor-plot .editor-plot-spectrum {
   fill: color-mix(in oklab, var(--foreground) 14%, transparent);
-}
-
-.editor-plot .editor-plot-curve {
-  stroke: var(--track-line);
-  stroke-width: 2;
-}
-
-.editor-plot .editor-plot-area {
-  fill: color-mix(in oklab, var(--track-accent, var(--foreground)) 20%, transparent);
 }
 
 /* The delay draws a bar for each repeat. */
 .editor-device[data-device-type="delay"] :is(.editor-plot-curve, .editor-plot-baseline) {
   stroke-width: 5;
-}
-
-.editor-plot-label {
-  position: absolute;
-  top: clamp(0.5rem, var(--plot-y), calc(100% - 0.5rem));
-  left: var(--plot-x);
-  padding-inline: 0.25rem;
-  color: var(--text-muted);
-  font-size: var(--type-caption-size);
-  line-height: 1;
-  pointer-events: none;
-  white-space: nowrap;
-  transform: translateY(-50%);
-}
-
-.editor-plot-label[data-side="left"] {
-  transform: translate(-100%, -50%);
-}
-
-.editor-plot-point {
-  position: absolute;
-  top: var(--plot-y);
-  left: clamp(0.5625rem, var(--plot-x), calc(100% - 0.5625rem));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.125rem;
-  height: 1.125rem;
-  border: 2px solid var(--track-line);
-  border-radius: 999px;
-  background: var(--surface-canvas);
-  font-size: var(--type-caption-size);
-  font-weight: 600;
-  transform: translate(-50%, -50%);
-  cursor: grab;
-  touch-action: none;
-}
-
-/* 24px to click. */
-.editor-plot-point::before {
-  position: absolute;
-  inset: -5px;
-  border-radius: inherit;
-  content: "";
-}
-
-.editor-plot-point:active {
-  cursor: grabbing;
-}
-
-.editor-plot-point.is-selected {
-  background: var(--track-line);
-  color: contrast-color(var(--track-line));
-}
-
-/* The fader's thumb is as tall as the padding above and below, so 0 dB lines up everywhere. */
-.editor-output {
-  --fader-thumb: 1.25rem;
-
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: calc(var(--fader-thumb) / 2) 0;
-}
-
-.editor-output-slider {
-  width: 1.5rem;
-  min-height: 0;
-  cursor: ns-resize;
-}
-
-.editor-output-slider [data-slot="slider-track"] {
-  flex: none;
-  width: 0.25rem;
-  background: var(--color-border-strong);
-}
-
-.editor-output-slider [data-slot="slider-indicator"] {
-  background: var(--track-line);
-}
-
-.editor-output-slider [data-slot="slider-thumb"] {
-  width: 1.25rem;
-  height: var(--fader-thumb);
-  border: 1px solid var(--color-knob-edge);
-  border-radius: 4px;
-  background: linear-gradient(var(--color-text-on-bright) 0 0) center / 0.75rem 2px no-repeat
-    var(--color-control-thumb);
-  cursor: grab;
-}
-
-/* The meter ends at 0 dB, 6 dB under the top of the fader. */
-.editor-output-meter {
-  align-self: end;
-  width: 1rem;
-  height: calc(100% * 60 / 66);
-  grid-template-rows: none;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px;
-}
-
-.editor-output-meter .editor-level-meter-channel {
-  container-type: size;
-}
-
-.editor-output-meter .editor-level-meter-fill {
-  height: 100%;
-  transform: scaleY(var(--meter-left));
-  transform-origin: center bottom;
-}
-
-.editor-output-meter .is-right .editor-level-meter-fill {
-  transform: scaleY(var(--meter-right));
-}
-
-.editor-output-meter .editor-level-meter-peak {
-  inset: auto 0 0;
-  width: auto;
-  height: 1px;
-  transform: translateY(calc(var(--meter-peak-left) * (1px - 100cqh)));
-}
-
-.editor-output-meter .is-right .editor-level-meter-peak {
-  transform: translateY(calc(var(--meter-peak-right) * (1px - 100cqh)));
-}
-
-.editor-output-meter[data-clipped-left="true"] .is-left,
-.editor-output-meter[data-clipped-right="true"] .is-right {
-  box-shadow: inset 0 2px 0 var(--color-danger-solid);
-}
-
-.editor-output-scale {
-  position: relative;
-  width: 1rem;
-  color: var(--text-muted);
-  font-size: var(--type-caption-size);
-  line-height: 1;
-}
-
-.editor-output-scale span {
-  position: absolute;
-  bottom: var(--mark-y);
-  left: 0;
-  transform: translateY(50%);
 }
 
 .editor-detail-notice {
@@ -5624,21 +4984,7 @@ button.editor-device-value:hover:not(:disabled) {
   }
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  :root {
-    --material-chrome: var(--surface-chrome);
-    --material-floating: var(--surface-floating);
-  }
-}
-
 @media (prefers-contrast: more) {
-  :root {
-    --color-border-subtle: var(--color-border-strong);
-    --color-text-secondary: var(--color-accent-solid-hover);
-    --border-subtle: var(--color-border-strong);
-    --text-muted: var(--color-text-secondary);
-  }
-
   .editor-main[data-active-editing-surface="arrangement"]
     .editor-arrangement-content::after,
   .editor-main[data-active-editing-surface="piano-roll"]

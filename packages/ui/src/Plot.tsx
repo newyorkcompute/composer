@@ -20,8 +20,8 @@ export const gridPath = (columns: readonly number[], rows: readonly number[] = [
 
 export type PlotLabel = { text: string; x: number; y: number; side?: "left" | "right" };
 
-/** The picture at the top of a device. All positions are in percent of the plot, from its top left. */
-export function DevicePlot({
+/** A graph with a curve, a grid and room for a `PlotPoint` or more. All positions are in percent of the plot, from its top left. */
+export function Plot({
   grid,
   baseline,
   curve,

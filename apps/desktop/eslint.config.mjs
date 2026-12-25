@@ -1,12 +1,10 @@
-import css from "@eslint/css";
 import js from "@eslint/js";
 import { plugin as shadcn } from "@shadcn/lint";
 import reactHooks from "eslint-plugin-react-hooks";
 import { defineConfig, globalIgnores } from "eslint/config";
-import { tailwind4 } from "tailwind-csstree";
 import tseslint from "typescript-eslint";
 
-import { barLengthFromField, rawColor, unusedVars } from "../../eslint.shared.mjs";
+import { barLengthFromField, colorTokens, rawColor, unusedVars } from "../../eslint.shared.mjs";
 
 export default defineConfig([
   {
@@ -110,51 +108,16 @@ export default defineConfig([
     },
   },
   {
-    // Canvas code reads its colors from the tokens in globals.css.
+    // Canvas code reads its colors from CSS tokens.
     files: ["src/renderer/**/*.ts", "**/src/renderer/**/*.ts"],
     ignores: ["**/*.test.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",
-        rawColor("Read a color token from globals.css instead."),
+        rawColor("Read a color token from CSS instead."),
         ...barLengthFromField,
       ],
     },
   },
-  {
-    // Colors live in custom properties, in OKLCH. Black and white are fine for shadows.
-    files: ["**/*.css"],
-    plugins: { css },
-    language: "css/css",
-    languageOptions: { customSyntax: tailwind4 },
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        {
-          // The parser leaves the value of a custom property as raw text.
-          selector:
-            "Declaration[property=/^--/] > Raw[value=/#[0-9a-f]{3,8}\\b|\\b(rgb|hsl)a?[(](?!0 0 0|255 255 255)|\\b(hwb|lab|lch|oklab)[(]/i]",
-          message: "Write color tokens in oklch().",
-        },
-        {
-          selector: "Hash",
-          message: "Use a color token instead of a hex color.",
-        },
-        {
-          selector:
-            "Function[name=/^(rgba?|hsla?|hwb|lab|lch|oklab)$/] > Number:first-child[value!=/^(0|255)$/]",
-          message: "Use a color token instead of a raw color.",
-        },
-        {
-          selector: "Declaration[property!=/^--/] Function[name=oklch] > Number:first-child",
-          message: "Use a color token instead of a raw color.",
-        },
-        {
-          selector:
-            "Declaration[property!=/^--/] Function[name=var] > Identifier[name=/^--(neutral|green|yellow|amber|red|pink)-[0-9]+$/]",
-          message: "Use a token named for its role. Ramp steps only feed those tokens.",
-        },
-      ],
-    },
-  },
+  colorTokens,
 ]);

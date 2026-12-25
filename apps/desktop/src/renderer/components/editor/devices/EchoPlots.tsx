@@ -1,6 +1,6 @@
 import { delayEchoes, reverbTailLevel, wetMix } from "@/lib/audio/effect-shapes";
 import type { TrackInsertOf } from "@composer/song/track-inserts";
-import { curvePath, DevicePlot, gridPath } from "./DevicePlot";
+import { curvePath, gridPath, Plot } from "@composer/ui";
 
 /** The original sound is drawn here, with what follows it to the right. */
 const START_X = 4;
@@ -23,7 +23,7 @@ export function DelayPlot({ insert }: { insert: TrackInsertOf<"delay"> }) {
     return `M${x.toFixed(2)} 100V${levelToY(level).toFixed(2)}`;
   });
   return (
-    <DevicePlot
+    <Plot
       grid={GRID}
       baseline={dryLine(insert.wet)}
       curve={echoes.join("")}
@@ -35,7 +35,7 @@ export function DelayPlot({ insert }: { insert: TrackInsertOf<"delay"> }) {
 /** How the room rings on over the next seconds. */
 export function ReverbPlot({ insert }: { insert: TrackInsertOf<"reverb"> }) {
   return (
-    <DevicePlot
+    <Plot
       grid={GRID}
       baseline={dryLine(insert.wet)}
       curve={curvePath((x) => {

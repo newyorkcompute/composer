@@ -2,8 +2,7 @@
 
 import { useCallback } from "react";
 import { audioEngine } from "@/lib/audio/audio-engine";
-import type { MeterFrame } from "@/lib/audio/meter-levels";
-import { LevelMeter } from "./LevelMeter";
+import { LevelMeter, type MeterFrame } from "@composer/ui";
 
 export function TrackLevelMeter({
   trackId,

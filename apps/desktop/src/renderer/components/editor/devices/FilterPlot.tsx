@@ -4,10 +4,9 @@ import { FLAT_CUT_Q_DB, filterDeviceResponseDb } from "@/lib/audio/filter-cuts";
 import { hzToPosition, positionToHz } from "@/lib/editor/hz-scale";
 import { formatTrackInsertParamValue } from "@composer/song/track-insert-format";
 import { TRACK_INSERT_PARAM_SPECS } from "@composer/song/track-inserts";
+import { curvePath, gridPath, Plot, PlotPoint } from "@composer/ui";
 import type { DevicePlotProps } from "./device-plot-props";
-import { curvePath, DevicePlot, gridPath } from "./DevicePlot";
 import { HZ_COLUMNS, HZ_LABELS, KEY_HZ_RATIO } from "./frequency-axis";
-import { PlotPoint } from "./PlotPoint";
 
 const TOP_DB = 20;
 const BOTTOM_DB = -30;
@@ -31,7 +30,7 @@ export function FilterPlot({
   onCancel,
 }: DevicePlotProps<"filter">) {
   return (
-    <DevicePlot
+    <Plot
       grid={GRID}
       baseline={BASELINE}
       curve={curvePath((x) => dbToY(filterDeviceResponseDb(insert, positionToHz(x))))}
@@ -66,6 +65,6 @@ export function FilterPlot({
           />
         );
       })}
-    </DevicePlot>
+    </Plot>
   );
 }

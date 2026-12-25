@@ -1,0 +1,426 @@
+/* The looks of the controls. Needs the tokens in theme.css. */
+
+/* Lines in the color of --track-accent, darker in light mode. */
+.editor-level-meter-fill,
+.editor-plot-curve,
+.editor-plot-point,
+.editor-knob-arc,
+.editor-output-slider [data-slot="slider-indicator"] {
+  --track-line: oklch(
+    from var(--track-accent, var(--foreground)) min(l, var(--track-line-max-lightness))
+      calc(c * pow(min(1, var(--track-line-max-lightness) / l), 0.6)) h
+  );
+}
+
+.editor-level-meter {
+  --meter-left: 0;
+  --meter-right: 0;
+  --meter-peak-left: 0;
+  --meter-peak-right: 0;
+
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  overflow: hidden;
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.editor-level-meter-channel {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface-3);
+  container-type: inline-size;
+}
+
+.editor-level-meter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  background: var(--track-line);
+  transform: scaleX(var(--meter-left));
+  transform-origin: left center;
+}
+
+.editor-level-meter-channel.is-right .editor-level-meter-fill {
+  transform: scaleX(var(--meter-right));
+}
+
+.editor-level-meter-peak {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 1px;
+  background: var(--foreground);
+  transform: translateX(calc(var(--meter-peak-left) * (100cqw - 1px)));
+}
+
+.editor-level-meter-channel.is-right .editor-level-meter-peak {
+  transform: translateX(calc(var(--meter-peak-right) * (100cqw - 1px)));
+}
+
+.editor-level-meter[data-clipped-left="true"] .is-left,
+.editor-level-meter[data-clipped-right="true"] .is-right {
+  box-shadow: inset -2px 0 0 var(--color-danger-solid);
+}
+
+.editor-level-meter[data-clipped-left="true"] .is-left .editor-level-meter-peak,
+.editor-level-meter[data-clipped-right="true"] .is-right .editor-level-meter-peak {
+  background: color-mix(in oklab, var(--color-danger-solid) 82%, var(--color-text-primary));
+}
+
+.editor-device-param {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.editor-device-param-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-device-knob {
+  position: relative;
+  flex: none;
+  width: 2.375rem;
+  height: 2.375rem;
+  border-radius: 999px;
+}
+
+.editor-device-knob:has(:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.editor-device-knob:has(:disabled) {
+  opacity: 0.5;
+}
+
+.editor-device-knob svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.editor-device-knob path {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.editor-device-knob .editor-knob-ring {
+  stroke: var(--color-border-strong);
+}
+
+.editor-device-knob .editor-knob-arc {
+  stroke: var(--track-line);
+}
+
+.editor-device-knob .editor-knob-cap {
+  fill: var(--color-knob-cap);
+  stroke: var(--color-knob-edge);
+}
+
+.editor-device-knob:hover:not(:has(:disabled)) .editor-knob-cap {
+  stroke: var(--text-muted);
+}
+
+.editor-device-knob .editor-knob-needle {
+  stroke: var(--foreground);
+  stroke-width: 2.5;
+}
+
+.editor-device-knob input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.editor-device-value,
+.editor-device-value-input {
+  height: 1rem;
+  border-radius: 3px;
+  color: var(--foreground);
+  font-family: var(--font-family-mono);
+  font-size: var(--type-caption-size);
+  font-variant-numeric: tabular-nums;
+  line-height: 1rem;
+  white-space: nowrap;
+}
+
+button.editor-device-value {
+  padding: 0 0.1875rem;
+  border: 0;
+  background: transparent;
+  cursor: text;
+}
+
+button.editor-device-value:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+.editor-device-value-input {
+  box-sizing: border-box;
+  width: 4.5rem;
+  min-width: 0;
+  padding: 0 0.1875rem;
+  border: 1px solid var(--ring);
+  background: transparent;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+  outline: none;
+  text-align: center;
+}
+
+@media (prefers-color-scheme: dark) {
+  .editor-device-value-input {
+    background: color-mix(in oklab, var(--input) 30%, transparent);
+  }
+}
+
+.editor-plot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  border-radius: var(--radius-control);
+  background: var(--surface-canvas);
+}
+
+.editor-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.editor-plot path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.editor-plot .editor-plot-grid {
+  stroke: color-mix(in oklab, var(--foreground) 9%, transparent);
+}
+
+.editor-plot .editor-plot-baseline {
+  stroke: color-mix(in oklab, var(--foreground) 28%, transparent);
+}
+
+.editor-plot .editor-plot-curve {
+  stroke: var(--track-line);
+  stroke-width: 2;
+}
+
+.editor-plot .editor-plot-area {
+  fill: color-mix(in oklab, var(--track-accent, var(--foreground)) 20%, transparent);
+}
+
+.editor-plot-label {
+  position: absolute;
+  top: clamp(0.5rem, var(--plot-y), calc(100% - 0.5rem));
+  left: var(--plot-x);
+  padding-inline: 0.25rem;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: 1;
+  pointer-events: none;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+.editor-plot-label[data-side="left"] {
+  transform: translate(-100%, -50%);
+}
+
+.editor-plot-point {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  top: var(--plot-y);
+  left: clamp(0.5625rem, var(--plot-x), calc(100% - 0.5625rem));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: inherit;
+  font-family: inherit;
+  border: 2px solid var(--track-line);
+  border-radius: 999px;
+  background: var(--surface-canvas);
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  touch-action: none;
+}
+
+/* 24px to click. */
+.editor-plot-point::before {
+  position: absolute;
+  inset: -5px;
+  border-radius: inherit;
+  content: "";
+}
+
+.editor-plot-point:active {
+  cursor: grabbing;
+}
+
+.editor-plot-point.is-selected {
+  background: var(--track-line);
+  color: contrast-color(var(--track-line));
+}
+
+/* The fader's thumb is as tall as the padding above and below, so 0 dB lines up everywhere. */
+.editor-output {
+  --fader-thumb: 1.25rem;
+
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: calc(var(--fader-thumb) / 2) 0;
+}
+
+.editor-output-slider {
+  position: relative;
+  display: flex;
+  width: 1.5rem;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.editor-output-slider[data-disabled] {
+  opacity: 0.5;
+}
+
+.editor-output-slider [data-slot="slider-control"] {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+.editor-output-slider [data-slot="slider-track"] {
+  position: relative;
+  flex: none;
+  width: 0.25rem;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-border-strong);
+}
+
+.editor-output-slider [data-slot="slider-indicator"] {
+  width: 100%;
+  border-radius: 999px;
+  background: var(--track-line);
+}
+
+.editor-output-slider [data-slot="slider-thumb"] {
+  box-sizing: border-box;
+  width: 1.25rem;
+  height: var(--fader-thumb);
+  border: 1px solid var(--color-knob-edge);
+  border-radius: 4px;
+  background: linear-gradient(var(--color-text-on-bright) 0 0) center / 0.75rem 2px no-repeat
+    var(--color-control-thumb);
+  cursor: grab;
+  transition: box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* More room to grab. */
+.editor-output-slider [data-slot="slider-thumb"]::after {
+  position: absolute;
+  inset: -0.5rem;
+  content: "";
+}
+
+.editor-output-slider
+  [data-slot="slider-thumb"]:is(:hover, :active, [data-dragging], :has(:focus-visible)) {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+
+.editor-output-slider [data-slot="slider-thumb"][data-disabled] {
+  pointer-events: none;
+}
+
+/* The top of the meter is 0 dB, which can be below the top of the fader. */
+.editor-output-meter {
+  align-self: end;
+  width: 1rem;
+  height: var(--meter-height, 100%);
+  grid-template-rows: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.editor-output-meter .editor-level-meter-channel {
+  container-type: size;
+}
+
+.editor-output-meter .editor-level-meter-fill {
+  height: 100%;
+  transform: scaleY(var(--meter-left));
+  transform-origin: center bottom;
+}
+
+.editor-output-meter .is-right .editor-level-meter-fill {
+  transform: scaleY(var(--meter-right));
+}
+
+.editor-output-meter .editor-level-meter-peak {
+  inset: auto 0 0;
+  width: auto;
+  height: 1px;
+  transform: translateY(calc(var(--meter-peak-left) * (1px - 100cqh)));
+}
+
+.editor-output-meter .is-right .editor-level-meter-peak {
+  transform: translateY(calc(var(--meter-peak-right) * (1px - 100cqh)));
+}
+
+.editor-output-meter[data-clipped-left="true"] .is-left,
+.editor-output-meter[data-clipped-right="true"] .is-right {
+  box-shadow: inset 0 2px 0 var(--color-danger-solid);
+}
+
+.editor-output-scale {
+  position: relative;
+  width: 1rem;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: 1;
+}
+
+.editor-output-scale span {
+  position: absolute;
+  bottom: var(--mark-y);
+  left: 0;
+  transform: translateY(50%);
+}
