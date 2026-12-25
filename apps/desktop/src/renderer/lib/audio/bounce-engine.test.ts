@@ -384,6 +384,19 @@ describe("buildStemFileNames", () => {
     expect(names.get("2")).toBe("My-Song-Bass-2.wav");
     expect(names.get("3")).toBe("My-Song-Bass-3.wav");
   });
+
+  it("does not reuse the name of a track that already ends in a number", () => {
+    const names = buildStemFileNames("My Song", [
+      { trackId: "1", trackName: "Bass" },
+      { trackId: "2", trackName: "Bass" },
+      { trackId: "3", trackName: "bass 2" },
+    ]);
+    expect([...names.values()]).toEqual([
+      "My-Song-Bass.wav",
+      "My-Song-Bass-2.wav",
+      "My-Song-bass-2-2.wav",
+    ]);
+  });
 });
 
 describe("bounceProjectStemsToWav", () => {

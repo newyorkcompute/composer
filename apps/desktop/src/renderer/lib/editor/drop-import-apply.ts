@@ -221,7 +221,7 @@ export function buildImportedAudioApply(args: {
   const clip: AudioClip = {
     id: createClipId("audio"),
     trackId: trackId ?? "pending-import-track",
-    name: importedName.replace(/\.[^.]+$/, ""),
+    name: normalizeTrackName(importedName.replace(/\.[^.]+$/, "")) ?? "Imported audio",
     startBeat: fitted.startBeat,
     durationBeats: fitted.durationBeats,
     assetPath,
