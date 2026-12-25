@@ -79,7 +79,6 @@ import { mergeIntoPreview } from "@composer/song/preview-transaction";
 import {
   createEmptyAudioTrack,
   createEmptyMidiTrack,
-  createSectionId,
   type BarRange,
   type PreviewTake,
   type Project,
@@ -87,7 +86,6 @@ import {
   type ProjectStore,
   type TrackId,
   type AudioClip,
-  type StoreAction,
   soundsUnlikeItsFile,
   resolveProject,
   sourceDurationForAudioClip,
@@ -116,7 +114,9 @@ import {
   runAddSharedEffect,
   runGroupTracks,
   runRemoveGroupOrEffect,
+  runRenameTracks,
 } from "@/lib/agent/chat-tools-mix-routing";
+import { runEditSections } from "@/lib/agent/chat-tools-sections";
 import { findMixChannel } from "@/lib/agent/mix-channel";
 import { runAnalyzeAudioTool } from "@/lib/agent/chat-tools-analyze-audio";
 import { runListenToAudio } from "@/lib/agent/chat-tools-listen";
@@ -1443,49 +1443,8 @@ export async function executeChatTool(
       };
     }
 
-    case "addSection": {
-      const { name: sectionName, startBar, endBar, color } = input as {
-        name: string;
-        startBar: number;
-        endBar: number;
-        color?: string;
-      };
-      const section = {
-        id: createSectionId("sec"),
-        name: sectionName,
-        startBar,
-        endBar,
-        ...(color ? { color } : {}),
-      };
-      return changeSections(
-        deps,
-        { type: "ADD_SECTION", section },
-        `Added section "${sectionName}".`,
-      );
-    }
-
-    case "updateSection": {
-      const { sectionId, ...rest } = input as {
-        sectionId: string;
-        name?: string;
-        startBar?: number;
-        endBar?: number;
-      };
-      return changeSections(
-        deps,
-        { type: "UPDATE_SECTION", sectionId, ...rest },
-        "Updated section.",
-      );
-    }
-
-    case "removeSection": {
-      const { sectionId } = input as { sectionId: string };
-      return changeSections(
-        deps,
-        { type: "REMOVE_SECTION", sectionId },
-        "Removed section.",
-      );
-    }
+    case "editSections":
+      return runEditSections(input as Parameters<typeof runEditSections>[0], deps);
 
     case "setTempo": {
       const { tempo } = input as { tempo: number };
@@ -1752,6 +1711,9 @@ export async function executeChatTool(
     case "automateTracks":
       return runAutomateTracks(input as Parameters<typeof runAutomateTracks>[0], deps);
 
+    case "renameTracks":
+      return runRenameTracks(input as Parameters<typeof runRenameTracks>[0], deps);
+
     case "groupTracks":
       return runGroupTracks(input as Parameters<typeof runGroupTracks>[0], deps);
 
@@ -1777,28 +1739,4 @@ export async function executeChatTool(
       return { ok: true, trackId, solo, note: "Updated track solo (undoable)." };
     }
   }
-}
-
-function changeSections(
-  deps: ChatToolDeps,
-  action: StoreAction,
-  summary: string,
-): ToolResult {
-  const before = deps.getStore().committed;
-  deps.dispatch(action);
-  const project = deps.getStore().committed;
-  const sections = project.sections.map(({ id, name, startBar, endBar }) => ({
-    id,
-    name,
-    startBar,
-    endBar,
-  }));
-  if (project === before) {
-    return {
-      ok: false,
-      error: "Nothing changed. Check the section id, and that the bars are free.",
-      sections,
-    };
-  }
-  return { ok: true, summary, sections };
 }

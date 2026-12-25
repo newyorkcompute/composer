@@ -1,5 +1,6 @@
 import { barBeats } from "./time-signature";
 import { withChannelMix } from "./device-channel";
+import { withSections } from "./section-edits";
 import { addSectionToProject } from "./section-mutations";
 import { withTimeSignature } from "./change-time-signature";
 import { insertBars } from "./insert-bars";
@@ -207,6 +208,19 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
     case "addSection": {
       const next = addSectionToProject(project, patch.section);
       return next ?? project;
+    }
+    case "setSections":
+      return withSections(project, patch.sections);
+    case "renameChannel": {
+      const name = normalizeTrackName(patch.name);
+      if (!name) return project;
+      const rename = <T extends { id: string; name: string }>(channel: T): T =>
+        channel.id === patch.channelId ? { ...channel, name } : channel;
+      return {
+        ...project,
+        tracks: project.tracks.map(rename),
+        groups: project.groups.map(rename),
+      };
     }
     case "setTrackMute":
       return {
