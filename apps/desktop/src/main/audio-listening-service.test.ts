@@ -24,11 +24,13 @@ const request: MusicListenRequest = {
 
 function setup(respond: (init: RequestInit) => Promise<Response>) {
   const fetchImpl = vi.fn((_url: unknown, init?: RequestInit) => respond(init!));
+  const onSpend = vi.fn();
   const service = new AudioListeningService(
     { resolveApiKey: async () => KEY },
+    onSpend,
     fetchImpl as typeof fetch,
   );
-  return { service, fetchImpl };
+  return { service, fetchImpl, onSpend };
 }
 
 const answer = async (text: string) =>
@@ -39,7 +41,7 @@ const answer = async (text: string) =>
 
 describe("AudioListeningService", () => {
   it("sends the audio with its tempo and bars, and returns what was heard", async () => {
-    const { service, fetchImpl } = setup(() => answer(JSON.stringify(HEARD)));
+    const { service, fetchImpl, onSpend } = setup(() => answer(JSON.stringify(HEARD)));
     await expect(
       service.listen(request, new AbortController().signal),
     ).resolves.toEqual(HEARD);
@@ -49,10 +51,14 @@ describe("AudioListeningService", () => {
     const [text, audio] = JSON.parse(String(init!.body)).contents[0].parts;
     expect(text.text).toContain("4 bars of 3/4 at 92.5 BPM");
     expect(audio.inlineData).toEqual({ mimeType: "audio/wav", data: "AQID" });
+    expect(onSpend).toHaveBeenCalledExactlyOnceWith({
+      kind: "chat",
+      usd: expect.closeTo(18 / 1_000_000, 8),
+    });
   });
 
   it("makes one request, and hides the key when it fails", async () => {
-    const { service, fetchImpl } = setup(async () =>
+    const { service, fetchImpl, onSpend } = setup(async () =>
       Response.json(
         { error: { code: 503, message: `Overloaded for ${KEY}`, status: "UNAVAILABLE" } },
         { status: 503 },
@@ -61,6 +67,7 @@ describe("AudioListeningService", () => {
     const failure = service.listen(request, new AbortController().signal);
     await expect(failure).rejects.toThrow("Overloaded for [REDACTED]");
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(onSpend).not.toHaveBeenCalled();
   });
 
   it("stops when the user stops it", async () => {

@@ -31,6 +31,7 @@ import { MusicFinetuneSelectionService } from "./main/music-finetune-selection-s
 import { MusicFinetuneSelectionStore } from "./main/music-finetune-selection-store";
 import { MusicFinetuneService } from "./main/music-finetune-service";
 import { musicProviderIdSchema } from "./shared/music-provider-settings";
+import type { ReportSpend } from "./shared/session-cost";
 import { setInterfaceSize, stepInterfaceSize } from "./main/interface-size";
 import { registerIpcHandlers, type MainAppState } from "./main/ipc";
 import { EditorMcpServer } from "./main/mcp/editor-mcp-server";
@@ -562,7 +563,12 @@ async function start(): Promise<void> {
     finetuneSelectionStore,
     finetuneService,
   );
+  const onSpend: ReportSpend = (spend) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send(IPC_CHANNELS.aiSpend, spend);
+  };
   const musicProviders = new MusicProviderRegistry({
+    onSpend,
     elevenLabsSettings: settingsService,
     finetuneSelection: finetuneSelectionService,
     geminiSettings: geminiSettingsService,
@@ -581,6 +587,7 @@ async function start(): Promise<void> {
   });
   const agentService = new AgentService({
     chatProvider,
+    onSpend,
     getMusicProviders: () => musicProviders.getStatus(),
   });
   const chatStore = new ChatStore((task) => projectService!.withProjectFolder(task));
@@ -612,7 +619,7 @@ async function start(): Promise<void> {
     anthropicSettings: anthropicSettingsService,
     musicProviders,
     chatProvider,
-    audioListening: new AudioListeningService(geminiSettingsService),
+    audioListening: new AudioListeningService(geminiSettingsService, onSpend),
     openAiSettings: openAiSettingsService,
     finetuneService,
     finetuneSelection: finetuneSelectionService,

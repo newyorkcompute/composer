@@ -8,7 +8,9 @@ import {
   type MusicListenRequest,
   type MusicListenResult,
 } from "@composer/desktop/shared/music-listen-schema";
+import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 
+import { chatUsd } from "./chat-prices";
 import type { GeminiSettingsService } from "./gemini-settings-service";
 import { redactSensitiveText } from "./openai-settings-service";
 
@@ -31,6 +33,7 @@ function buildListenPrompt({
 export class AudioListeningService {
   constructor(
     private readonly gemini: Pick<GeminiSettingsService, "resolveApiKey">,
+    private readonly onSpend?: ReportSpend,
     private readonly fetchImpl?: typeof fetch,
   ) {}
 
@@ -59,6 +62,9 @@ export class AudioListeningService {
         // The user agreed to pay for one request.
         maxRetries: 0,
         abortSignal: AbortSignal.any([signal, timeout]),
+        // Also called when the answer can't be read, which is billed too.
+        onEnd: ({ usage }) =>
+          this.onSpend?.({ kind: "chat", usd: chatUsd(LISTENING_MODEL, usage) }),
       });
       return output;
     } catch (error) {

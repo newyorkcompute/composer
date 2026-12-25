@@ -13,6 +13,7 @@ import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { AgentContextRef } from "../../../shared/agent-chat";
+import type { SessionCost } from "../../../shared/session-cost";
 import { messageText } from "@/lib/agent/chat-retry";
 import { needsApproval, readToolStep } from "@/lib/agent/tool-parts";
 import type { Track } from "@composer/song";
@@ -21,6 +22,7 @@ import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatMessageActions } from "./ChatMessageActions";
 import { ChatToolStep } from "./ChatToolStep";
 import { ChatContextChips } from "./ChatContextChips";
+import { SessionCostButton } from "./SessionCostButton";
 
 export function AssistantMessageParts({
   message,
@@ -142,6 +144,7 @@ interface ChatPanelComposerFormProps {
   onAudioReferenceConditioningTargetClear: () => void;
   onAudioStemSeparationTargetClear: () => void;
   modelPicker?: ReactNode;
+  cost: SessionCost;
 }
 
 export function ChatPanelComposerForm({
@@ -168,6 +171,7 @@ export function ChatPanelComposerForm({
   onAudioReferenceConditioningTargetClear,
   onAudioStemSeparationTargetClear,
   modelPicker,
+  cost,
 }: ChatPanelComposerFormProps) {
   return (
     <form
@@ -220,28 +224,29 @@ export function ChatPanelComposerForm({
         />
         <div className="editor-composer-bar">
           {modelPicker}
-          {isBusy ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              className="ms-auto"
-              onClick={onStop}
-              aria-label="Stop generation"
-            >
-              <Square size={14} />
-            </Button>
-          ) : (
-            <Button
-              type="submit"
-              size="icon-sm"
-              className="ms-auto"
-              disabled={!prompt.trim() || inputDisabled}
-              aria-label="Send message"
-            >
-              <ArrowUp size={14} />
-            </Button>
-          )}
+          <div className="ms-auto flex shrink-0 items-end gap-1">
+            <SessionCostButton cost={cost} />
+            {isBusy ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                onClick={onStop}
+                aria-label="Stop generation"
+              >
+                <Square size={14} />
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                size="icon-sm"
+                disabled={!prompt.trim() || inputDisabled}
+                aria-label="Send message"
+              >
+                <ArrowUp size={14} />
+              </Button>
+            )}
+          </div>
         </div>
       </div>
     </form>

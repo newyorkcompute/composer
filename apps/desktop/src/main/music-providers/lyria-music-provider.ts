@@ -3,7 +3,9 @@ import type { MusicGenerationResult } from "@composer/ai-music/result";
 import { LYRIA_SONG_MODEL_ID } from "@composer/ai-music/lyria-limits";
 import {
   LYRIA_MUSIC_PROVIDER_CAPABILITIES,
+  musicUsd,
 } from "@composer/desktop/shared/music-provider";
+import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 import type {
   MusicGenerationRequest,
   MusicPlanRequest,
@@ -44,6 +46,7 @@ import type {
   MusicReferenceConditioningOutcome,
   MusicStemSeparationOutcome,
 } from "../music-service";
+import { fetchReportingSpend } from "./fetch-reporting-spend";
 import {
   MusicCapabilityUnsupportedError,
   type MusicAudioProvider,
@@ -52,6 +55,7 @@ import {
 
 export type LyriaMusicProviderDeps = {
   settings: GeminiSettingsService;
+  onSpend?: ReportSpend;
 };
 
 function formatMs(ms: number): string {
@@ -77,6 +81,7 @@ export class LyriaMusicProvider implements MusicAudioProvider {
     return {
       apiKey: await this.deps.settings.resolveApiKey(),
       signal: session.signal,
+      fetch: fetchReportingSpend(musicUsd(this.id), this.deps.onSpend),
     };
   }
 

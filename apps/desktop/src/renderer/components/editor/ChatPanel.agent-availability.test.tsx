@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { NO_COST } from "../../../shared/session-cost";
 import { resetMusicProviderSelectionForTest } from "@/hooks/music-provider-selection";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { createInitialStore } from "@composer/song/store";
@@ -42,6 +43,7 @@ describe("ChatPanel agent availability", () => {
       messages: [],
       error: undefined,
       isBusy: false,
+      cost: NO_COST,
       sendChatMessage: vi.fn(),
       stop: vi.fn(),
       clearError: vi.fn(),

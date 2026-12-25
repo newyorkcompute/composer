@@ -64,7 +64,8 @@ describe("useComposerChat", () => {
       composer: {
         chat: {
           load: vi.fn().mockResolvedValue(null),
-          save: vi.fn(),
+          save: vi.fn().mockResolvedValue(undefined),
+          onSpend: vi.fn(() => () => undefined),
         },
         projects: {
           clearPreviewManifest: vi.fn().mockResolvedValue(undefined),
@@ -123,5 +124,33 @@ describe("useComposerChat", () => {
     renderHook(() => useComposerChat({}), { wrapper: StrictMode });
 
     await vi.waitFor(() => expect(chat.setMessages).toHaveBeenLastCalledWith(messages));
+  });
+
+  it("adds to the cost saved with the song, saves it, and starts again for another song", async () => {
+    vi.mocked(window.composer.chat.load).mockResolvedValueOnce({
+      chatId: "project-1",
+      messages: [],
+      checkpointIds: [],
+      cost: { chatUsd: 0.25, musicUsd: 0, hasUnpriced: false },
+    } as never);
+    const { result, rerender } = renderHook(() => useComposerChat({}));
+    await vi.waitFor(() => expect(result.current.cost.chatUsd).toBe(0.25));
+
+    const [report] = vi.mocked(window.composer.chat.onSpend).mock.lastCall!;
+    act(() => {
+      report({ kind: "music", usd: 0.1 });
+      report({ kind: "chat", usd: 0.5 });
+      report({ kind: "music", usd: null });
+    });
+    const cost = { chatUsd: 0.75, musicUsd: 0.1, hasUnpriced: true };
+    expect(result.current.cost).toEqual(cost);
+    await vi.waitFor(
+      () => expect(window.composer.chat.save).toHaveBeenCalledWith(expect.objectContaining({ cost })),
+      { timeout: 3000 },
+    );
+
+    session.projectGeneration += 1;
+    await act(async () => rerender());
+    expect(result.current.cost).toEqual({ chatUsd: 0, musicUsd: 0, hasUnpriced: false });
   });
 });

@@ -161,23 +161,29 @@ const LYRIA_USD_PER_REQUEST = 0.1;
 /** The API's list price. A subscription's included minutes come off it. */
 const ELEVENLABS_USD_PER_MINUTE = 0.15;
 
+interface MusicJob {
+  lengthMs?: number;
+  requests?: number;
+}
+
 /** What a job costs at list price, or null where the service publishes no price. */
-export function musicPrice(
+export function musicUsd(
   providerId: MusicProviderId,
-  { lengthMs, requests = 1 }: { lengthMs?: number; requests?: number } = {},
-): string | null {
-  if (providerId === "lyria") {
-    return `about $${(LYRIA_USD_PER_REQUEST * requests).toFixed(2)}`;
-  }
-  if (lengthMs === undefined) return null;
-  const usd = (lengthMs / 60_000) * ELEVENLABS_USD_PER_MINUTE;
-  return `about $${Math.max(0.01, usd).toFixed(2)}`;
+  { lengthMs, requests = 1 }: MusicJob = {},
+): number | null {
+  if (providerId === "lyria") return LYRIA_USD_PER_REQUEST * requests;
+  return lengthMs === undefined ? null : (lengthMs / 60_000) * ELEVENLABS_USD_PER_MINUTE;
+}
+
+export function musicPrice(providerId: MusicProviderId, job?: MusicJob): string | null {
+  const usd = musicUsd(providerId, job);
+  return usd === null ? null : `about $${Math.max(0.01, usd).toFixed(2)}`;
 }
 
 /** Says which service did a job, and what it cost where that is known. */
 export function madeWith(
   providerId: MusicProviderId,
-  job?: Parameters<typeof musicPrice>[1],
+  job?: MusicJob,
 ): string {
   return [MUSIC_PROVIDER_NAMES[providerId], musicPrice(providerId, job)]
     .filter(Boolean)

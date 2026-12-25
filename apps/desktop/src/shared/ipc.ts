@@ -25,6 +25,7 @@ import type {
   AgentStreamRequest,
 } from "./agent-chat";
 import { AGENT_IPC_CHANNELS } from "./agent-chat";
+import type { AiSpend } from "./session-cost";
 import type { LoadedChat, StoredChat } from "./chat-file";
 import type {
   McpServerStatus,
@@ -166,6 +167,7 @@ export const IPC_CHANNELS = {
   chatSave: "chat:save",
   chatSaveCheckpoint: "chat:save-checkpoint",
   chatLoadCheckpoint: "chat:load-checkpoint",
+  aiSpend: "chat:ai-spend",
   mcpGetStatus: "mcp:get-status",
   mcpSetReady: "mcp:set-ready",
   mcpToolCall: "mcp:tool-call",
@@ -473,6 +475,8 @@ export interface ComposerDesktopApi {
     /** Keeps a state of the song in its folder, for `loadCheckpoint` with the same id. */
     saveCheckpoint(id: string, project: Project): Promise<void>;
     loadCheckpoint(id: string): Promise<Project | null>;
+    /** Hears of every paid request, to chat and music models alike. */
+    onSpend(listener: (spend: AiSpend) => void): () => void;
   };
   mcp: {
     status(): Promise<McpServerStatus>;

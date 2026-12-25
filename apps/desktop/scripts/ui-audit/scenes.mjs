@@ -305,4 +305,24 @@ export const SCENES = [
       }),
     shows: ".editor-clip-row.is-inaudible",
   },
+  {
+    id: "ai-cost",
+    // The audit pays for nothing, so the cost comes from a saved chat. Last, because
+    // reloading drops the song.
+    open: async (page) => {
+      await page.evaluate(async () => {
+        await window.composer.chat.save({
+          version: 1,
+          chatId: "proj-new",
+          updatedAt: new Date().toISOString(),
+          messages: [],
+          cost: { chatUsd: 0.12, musicUsd: 0.3, hasUnpriced: true },
+        });
+        window.location.reload();
+      });
+      await press(page, "button", "Ask Composer");
+      await press(page, "button", "AI cost: $0.42+");
+    },
+    shows: "::-p-text(Music models)",
+  },
 ];
