@@ -1,12 +1,4 @@
-import { effectLatencyFrames } from "@composer/effects/effect-voices";
-import {
-  ENGINE_DEVICE_TYPES,
-  type EngineClick,
-  type EngineDevice,
-  type EngineDeviceType,
-  type EngineRegion,
-  type EngineScore,
-} from "@composer/engine";
+import type { EngineClick, EngineDevice, EngineRegion, EngineScore } from "@composer/engine";
 import type { Project } from "@composer/song";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { lineUpMix } from "@composer/song/mix-timing";
@@ -14,7 +6,6 @@ import {
   activeInserts,
   TRACK_INSERT_PARAM_SPECS,
   type TrackInsert,
-  type TrackInsertOf,
   type TrackInserts,
 } from "@composer/song/track-inserts";
 import { buildBounceSchedule, type BounceAudioEvent, type BounceSchedule } from "./bounce-schedule";
@@ -22,18 +13,14 @@ import { cutQ, HIGH_CUT_OPEN_HZ, LOW_CUT_OPEN_HZ } from "./filter-cuts";
 import { metronomeClicksInWindow } from "./metronome-schedule";
 import type { CycleBeatRange } from "./playback-cycle";
 import { isTrackAudible } from "./track-audible";
-
-const isNativeDevice = (insert: TrackInsert): insert is TrackInsertOf<EngineDeviceType> =>
-  ENGINE_DEVICE_TYPES.some((type) => type === insert.type);
-
-const nativeInserts = (inserts: TrackInserts) => activeInserts(inserts).filter(isNativeDevice);
+import { insertLatencyFrames } from "./track-insert-chain";
 
 /**
  * Whether the native engine can play all that is heard: so far clips, notes for plugins, volume,
- * pan, groups and some devices.
+ * pan, groups and devices.
  */
 export function canPlayNatively(project: Project, hasPlugin: (name: string) => boolean): boolean {
-  const { channels, groups, sharedEffects, masterInserts, midiEvents } = buildBounceSchedule(project);
+  const { channels, sharedEffects, midiEvents } = buildBounceSchedule(project);
   const pluginTrackIds = new Set(
     project.tracks.flatMap((track) =>
       track.kind === "midi" && track.plugin && hasPlugin(track.plugin.name) ? [track.id] : [],
@@ -42,9 +29,6 @@ export function canPlayNatively(project: Project, hasPlugin: (name: string) => b
   return (
     midiEvents.every(({ trackId }) => pluginTrackIds.has(trackId)) &&
     sharedEffects.length === 0 &&
-    [...channels, ...groups, { inserts: masterInserts }].every(
-      ({ inserts }) => activeInserts(inserts).every(isNativeDevice),
-    ) &&
     channels.every(({ automation }) =>
       automation.every(({ enabled, points }) => !enabled || points.length === 0),
     )
@@ -126,7 +110,7 @@ export interface NativeContext {
 }
 
 /** In the order in which the engine reads them. */
-export function nativeSettings(insert: TrackInsertOf<EngineDeviceType>): number[] {
+export function nativeSettings(insert: TrackInsert): number[] {
   if (insert.type === "filter") {
     const { lowCutHz, highCutHz, resonanceDb } = insert;
     return [
@@ -145,7 +129,7 @@ function nativeDevices(
   inserts: TrackInserts,
   { deviceIdOf }: NativeContext,
 ): EngineDevice[] {
-  return nativeInserts(inserts).map((insert) => ({
+  return activeInserts(inserts).map((insert) => ({
     id: deviceIdOf(channelId, insert.id),
     type: insert.type,
     settings: nativeSettings(insert),
@@ -160,11 +144,10 @@ export function nativeSongSettings(
   context: NativeContext,
 ): Omit<EngineScore, "revision" | "regions" | "isMetronomeOn" | "pulseAudioId" | "accentAudioId"> {
   const secondsPerBeat = 60 / project.tempo;
-  const timing = lineUpMix(project, (inserts) =>
-    nativeInserts(inserts).reduce(
-      (total, { type }) => total + effectLatencyFrames(type, context.sampleRate) / context.sampleRate,
-      0,
-    ),
+  const { sampleRate } = context;
+  const timing = lineUpMix(
+    project,
+    (inserts) => insertLatencyFrames(inserts, sampleRate) / sampleRate,
   );
   return {
     secondsPerBeat,

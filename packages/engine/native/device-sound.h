@@ -19,7 +19,9 @@ struct Device {
 constexpr int EQ = 9;
 constexpr int FILTER = 10;
 constexpr int DELAY = 11;
-constexpr int DEVICE_TYPE_COUNT = 12;
+constexpr int COMPRESSOR = 12;
+constexpr int REVERB = 13;
+constexpr int DEVICE_TYPE_COUNT = 14;
 
 /// What a device does to sound.
 class DeviceSound {
@@ -38,6 +40,8 @@ class DeviceSound {
 std::unique_ptr<DeviceSound> createEffect(const Device& device, double sampleRate);
 std::unique_ptr<DeviceSound> createEq(const Device& device, double sampleRate);
 std::unique_ptr<DeviceSound> createFilter(const Device& device, double sampleRate);
+std::unique_ptr<DeviceSound> createCompressor(const Device& device, double sampleRate);
+std::unique_ptr<DeviceSound> createReverb(const Device& device, double sampleRate);
 std::unique_ptr<DeviceSound> createDelay(const Device& device, double sampleRate, double framesPerBeat);
 
 }  // namespace composer
