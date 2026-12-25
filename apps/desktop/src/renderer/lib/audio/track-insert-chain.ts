@@ -1,4 +1,5 @@
 import * as Tone from "tone";
+import { effectLatencyFrames } from "@composer/effects/effect-voices";
 import {
   activeInserts,
   trackInsertsSignature,
@@ -72,7 +73,9 @@ const COMPRESSOR_LATENCY_SECONDS = 0.006;
 
 /** How long a device holds the sound back, in whole samples, as the devices do. */
 function latencyFrames({ type }: TrackInsert, sampleRate: number): number {
-  return type === "compressor" ? Math.floor(COMPRESSOR_LATENCY_SECONDS * sampleRate) : 0;
+  return type === "compressor"
+    ? Math.floor(COMPRESSOR_LATENCY_SECONDS * sampleRate)
+    : effectLatencyFrames(type, sampleRate);
 }
 
 /** How long the devices that are on hold the sound back together. */

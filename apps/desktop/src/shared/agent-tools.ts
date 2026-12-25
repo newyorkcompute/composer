@@ -143,6 +143,20 @@ const trackMixChangeSchema = z
         "low and high are shelves, lowMid and highMid are bells. A higher Q is narrower.",
       ),
     compressor: insertParamsSchema("compressor").partial().extend(effectSwitch).optional(),
+    limiter: insertParamsSchema("limiter")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe(
+        "Makes a sound louder without letting peaks pass ceilingDb. gainDb pushes it into the ceiling: 3 to 6 is moderate, more sounds squashed. The whole mix already ends with a limiter, so add one there only to make the song louder.",
+      ),
+    gate: insertParamsSchema("gate")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe(
+        "Turns down what is quieter than thresholdDb, such as hiss, room sound or drum ringing between hits. floorDb is how far down: -60 is silent. Too high a threshold cuts off soft notes and words.",
+      ),
     reverb: insertParamsSchema("reverb")
       .partial()
       .extend(effectSwitch)
@@ -802,7 +816,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   mixTracks: {
     description:
-      "Change the volume, pan and effects (EQ, compressor, reverb, delay, filter, distortion, saturator, bitcrusher, chorus, flanger, phaser, tremolo) of whole tracks, groups, shared effects or the whole mix, and how much of a track goes into shared effects. Also adds, removes and reorders effects. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track.",
+      "Change the volume, pan and effects (EQ, compressor, limiter, gate, reverb, delay, filter, distortion, saturator, bitcrusher, chorus, flanger, phaser, tremolo) of whole tracks, groups, shared effects or the whole mix, and how much of a track goes into shared effects. Also adds, removes and reorders effects. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track.",
     inputSchema: z.object({
       tracks: z.array(trackMixChangeSchema).min(1).max(64),
     }),

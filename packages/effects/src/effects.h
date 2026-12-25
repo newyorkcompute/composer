@@ -15,7 +15,7 @@
 namespace composer {
 
 // The order matches EFFECT_TYPES in effect-voices.ts.
-enum Effect { DISTORTION, SATURATOR, CHORUS, FLANGER, TREMOLO, PHASER, BITCRUSHER };
+enum Effect { DISTORTION, SATURATOR, CHORUS, FLANGER, TREMOLO, PHASER, BITCRUSHER, LIMITER, GATE };
 
 // The settings of each effect, in the order of its knobs (TRACK_INSERT_PARAM_SPECS).
 enum DriveSetting { DRIVE_DB, TONE_HZ, WARMTH = TONE_HZ, DRIVE_WET };
@@ -24,6 +24,8 @@ enum FlangerSetting { FLANGER_RATE_HZ, FLANGER_DEPTH, FLANGER_FEEDBACK, FLANGER_
 enum TremoloSetting { TREMOLO_RATE_HZ, TREMOLO_DEPTH, TREMOLO_SPREAD };
 enum PhaserSetting { PHASER_RATE_HZ, PHASER_DEPTH, PHASER_FEEDBACK, PHASER_WET };
 enum BitcrusherSetting { BITS, HELD_RATE_HZ, BITCRUSHER_WET };
+enum LimiterSetting { LIMITER_GAIN_DB, CEILING_DB, LIMITER_RELEASE_SECONDS };
+enum GateSetting { GATE_THRESHOLD_DB, GATE_RELEASE_SECONDS, FLOOR_DB };
 constexpr int MAX_SETTINGS = 4;
 
 struct Voice;
@@ -32,6 +34,9 @@ extern "C" {
 
 /// How much memory one voice needs, aligned to 16 bytes. The caller owns it.
 COMPOSER_EXPORT("voiceBytes") int composer_voice_bytes();
+
+/// How many samples late an effect plays, because it looks ahead. Other channels have to wait as long.
+COMPOSER_EXPORT("latencyFrames") int composer_latency_frames(int effect, float sampleRate);
 
 COMPOSER_EXPORT("start") void composer_start(Voice* voice, int effect, float sampleRate);
 

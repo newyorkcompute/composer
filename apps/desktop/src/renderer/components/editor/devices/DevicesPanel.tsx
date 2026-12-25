@@ -34,11 +34,11 @@ import { useDeviceReorder } from "./useDeviceReorder";
 import { useInsertEditing } from "./useInsertEditing";
 
 /** The limiter every mix ends with. It has nothing to set. */
-function LimiterCard() {
+function FinalLimiterCard() {
   return (
-    <section className="editor-device" aria-label="Limiter" data-device-type="limiter">
+    <section className="editor-device" aria-label="Final limiter" data-device-type="final-limiter">
       <header className="editor-device-header">
-        <h2>Limiter</h2>
+        <h2>Final limiter</h2>
       </header>
       <p>Always on and always last. It stops a loud mix from distorting.</p>
     </section>
@@ -144,7 +144,7 @@ function DeviceRow({
         </Menu>
       </div>
       <ChannelSends project={project} channelId={channel.id} dispatch={dispatch} />
-      {channel.id === MASTER_CHANNEL_ID ? <LimiterCard /> : null}
+      {channel.id === MASTER_CHANNEL_ID ? <FinalLimiterCard /> : null}
     </div>
   );
 }
