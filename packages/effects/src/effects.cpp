@@ -417,6 +417,126 @@ void crush(Bitcrusher& crusher, const float* settings, float sampleRate, const f
   }
 }
 
+// ---- Loudness, with a look ahead ----
+
+/// 5 ms, enough to turn the sound down or up without a click before a peak arrives.
+int lookaheadFrames(float sampleRate) { return static_cast<int>(sampleRate) / 200; }
+
+/// Enough for the look ahead up to 192 kHz. A power of two.
+constexpr unsigned AHEAD_SAMPLES = 1024;
+
+struct Lookahead {
+  float lines[SIDES][AHEAD_SAMPLES] = {};
+  unsigned frame = 0;
+
+  void put(int side, float x) { lines[side][frame % AHEAD_SAMPLES] = x; }
+  float late(int side, unsigned ahead) const { return lines[side][(frame - ahead) % AHEAD_SAMPLES]; }
+};
+
+float louder(float a, float b) {
+  if (a < 0) a = -a;
+  if (b < 0) b = -b;
+  return a > b ? a : b;
+}
+
+/// Gains are added up as whole numbers, so that the sum stays exact however long it runs.
+constexpr float WHOLE_GAIN = 1 << 20;
+
+struct Limiter {
+  Lookahead sound;
+  /// The lowest gain needed within the look ahead: a queue of rising gains, lowest first.
+  float queuedGains[AHEAD_SAMPLES] = {};
+  unsigned queuedFrames[AHEAD_SAMPLES] = {};
+  unsigned queueStart = 0, queueEnd = 0;
+  float held = 1;
+  /// How far below full each recent gain is. Their average ramps the sound down ahead of a peak.
+  int cuts[AHEAD_SAMPLES] = {};
+  int cutSum = 0;
+  Glide gain, ceiling, release;
+
+  float lowestAhead(float needed, unsigned ahead) {
+    const unsigned now = sound.frame;
+    while (queueEnd != queueStart && queuedGains[(queueEnd - 1) % AHEAD_SAMPLES] >= needed) queueEnd--;
+    queuedGains[queueEnd % AHEAD_SAMPLES] = needed;
+    queuedFrames[queueEnd % AHEAD_SAMPLES] = now;
+    queueEnd++;
+    if (now - queuedFrames[queueStart % AHEAD_SAMPLES] > ahead) queueStart++;
+    return queuedGains[queueStart % AHEAD_SAMPLES];
+  }
+
+  float nextGain(float needed, float step, unsigned ahead) {
+    const float lowest = lowestAhead(needed, ahead);
+    const float released = held + (1 - held) * step;
+    held = lowest < released ? lowest : released > 0.99999f ? 1 : released;
+    // Rounded up, so that no peak passes.
+    const int cut = held < 1 ? static_cast<int>((1 - held) * WHOLE_GAIN) + 1 : 0;
+    const unsigned now = sound.frame;
+    cuts[now % AHEAD_SAMPLES] = cut;
+    cutSum += cut - cuts[(now - ahead - 1) % AHEAD_SAMPLES];
+    return 1 - static_cast<float>(cutSum) / (WHOLE_GAIN * static_cast<float>(ahead + 1));
+  }
+};
+
+/// Turns peaks down before they arrive, so that none passes the ceiling.
+void limit(Limiter& limiter, const float* settings, float sampleRate, const float* input, float* output, int frames) {
+  const unsigned ahead = static_cast<unsigned>(lookaheadFrames(sampleRate));
+  Lookahead& sound = limiter.sound;
+  limiter.gain.begin(decibelsToGain(settings[LIMITER_GAIN_DB]), frames);
+  limiter.ceiling.begin(decibelsToGain(settings[CEILING_DB]), frames);
+  limiter.release.begin(onePoleStep(1 / (TAU * settings[LIMITER_RELEASE_SECONDS]), sampleRate), frames);
+  for (int i = 0; i < frames; i++) {
+    const float gain = limiter.gain.next(), ceiling = limiter.ceiling.next(), step = limiter.release.next();
+    for (int side = 0; side < SIDES; side++) sound.put(side, keepSound(input[side * frames + i]) * gain);
+    const float peak = louder(sound.late(0, 0), sound.late(1, 0));
+    const float turned = limiter.nextGain(peak > ceiling ? ceiling / peak : 1, step, ahead);
+    for (int side = 0; side < SIDES; side++) output[side * frames + i] = sound.late(side, ahead) * turned;
+    sound.frame++;
+  }
+}
+
+/// Keeps the gate open between the waves of the lowest notes.
+constexpr float GATE_HOLD_SECONDS = 0.02f;
+/// The lowest floor lets nothing through.
+constexpr float SILENT_DB = -60;
+/// After the release, a twentieth of the sound is left.
+constexpr float TIMES_FADED = 3;
+
+struct Gate {
+  Lookahead sound;
+  float open = 0;
+  /// How many samples it stays open without a loud one.
+  int left = 0;
+  Glide threshold, release, floor;
+};
+
+/// Turns down what is quieter than the threshold. It opens before a loud sound arrives.
+void gate(Gate& gate, const float* settings, float sampleRate, const float* input, float* output, int frames) {
+  const int ahead = lookaheadFrames(sampleRate);
+  const int hold = ahead + static_cast<int>(GATE_HOLD_SECONDS * sampleRate);
+  const float opening = 1 / static_cast<float>(ahead);
+  const float floor = settings[FLOOR_DB];
+  Lookahead& sound = gate.sound;
+  gate.threshold.begin(decibelsToGain(settings[GATE_THRESHOLD_DB]), frames);
+  gate.release.begin(onePoleStep(TIMES_FADED / (TAU * settings[GATE_RELEASE_SECONDS]), sampleRate), frames);
+  gate.floor.begin(floor > SILENT_DB ? decibelsToGain(floor) : 0, frames);
+  for (int i = 0; i < frames; i++) {
+    const float threshold = gate.threshold.next(), step = gate.release.next(), rest = 1 - gate.floor.next();
+    for (int side = 0; side < SIDES; side++) sound.put(side, keepSound(input[side * frames + i]));
+    if (louder(sound.late(0, 0), sound.late(1, 0)) >= threshold) gate.left = hold;
+    if (gate.left > 0) {
+      gate.left--;
+      gate.open = clamp(gate.open + opening, 0, 1);
+    } else {
+      gate.open = keepSound(gate.open - gate.open * step);
+    }
+    const float turned = 1 - rest * (1 - gate.open);
+    for (int side = 0; side < SIDES; side++) {
+      output[side * frames + i] = sound.late(side, static_cast<unsigned>(ahead)) * turned;
+    }
+    sound.frame++;
+  }
+}
+
 }  // namespace
 
 // ---- One effect on one channel ----
@@ -430,9 +550,15 @@ struct alignas(16) Voice {
   Tremolo tremolo;
   Phaser phaser;
   Bitcrusher crusher;
+  Limiter limiter;
+  Gate gate;
 };
 
 int composer_voice_bytes() { return sizeof(Voice); }
+
+int composer_latency_frames(int effect, float sampleRate) {
+  return effect == LIMITER || effect == GATE ? lookaheadFrames(sampleRate) : 0;
+}
 
 void composer_start(Voice* voice, int effect, float sampleRate) {
   *voice = Voice{};
@@ -443,7 +569,7 @@ void composer_start(Voice* voice, int effect, float sampleRate) {
 void composer_move_to(Voice* voice, float turns) { voice->movement.moveTo(turns); }
 
 void composer_process(Voice* voice, const float* settings, const float* input, float* output, int frames) {
-  auto& [effect, sampleRate, movement, drive, delay, tremolo, phaser, crusher] = *voice;
+  auto& [effect, sampleRate, movement, drive, delay, tremolo, phaser, crusher, limiter, gated] = *voice;
   switch (effect) {
     case DISTORTION: return distort(drive, settings, sampleRate, input, output, frames);
     case SATURATOR: return saturate(drive, settings, sampleRate, input, output, frames);
@@ -452,6 +578,8 @@ void composer_process(Voice* voice, const float* settings, const float* input, f
     case TREMOLO: return tremble(tremolo, movement, settings, sampleRate, input, output, frames);
     case PHASER: return phase(phaser, movement, settings, sampleRate, input, output, frames);
     case BITCRUSHER: return crush(crusher, settings, sampleRate, input, output, frames);
+    case LIMITER: return limit(limiter, settings, sampleRate, input, output, frames);
+    case GATE: return gate(gated, settings, sampleRate, input, output, frames);
   }
 }
 

@@ -184,16 +184,26 @@ test("tracks stay in time when devices hold some of them back", async () => {
 
   const contents = JSON.parse(fs.readFileSync(file, "utf8"));
   const { project } = contents;
-  // They change nothing about the sound, but the browser's compressor plays it 6 ms late.
+  // They change nothing about the sound, but play it late.
   const late = (id) => ({
     ...{ id, type: "compressor", bypass: false, thresholdDb: 0, ratio: 1, kneeDb: 0 },
     ...{ attackSeconds: 0.01, releaseSeconds: 0.2 },
   });
+  const lateLimiter = {
+    ...{ id: "l", type: "limiter", bypass: false },
+    ...{ gainDb: 0, ceilingDb: 0, releaseSeconds: 0.2 },
+  };
+  const tremolo = {
+    ...{ id: "t", type: "tremolo", bypass: false },
+    ...{ rateHz: 2, depth: 0.5, spread: 0.5 },
+  };
   const [loop, keys] = project.tracks;
   const [effect] = project.sharedEffects;
   // A clip that starts later than the song loses its first sample, so both exports need one.
   loop.clips[0].startBeat = 0.125;
-  loop.inserts = [late("a"), late("b")];
+  loop.inserts = [late("a"), lateLimiter];
+  // It has to start its movement with the song all the same.
+  keys.inserts = [tremolo];
   delete keys.groupId;
   keys.sends = { [effect.id]: 0.5 };
   project.groups[0].inserts = [late("c")];

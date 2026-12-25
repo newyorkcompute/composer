@@ -2926,12 +2926,12 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   padding-left: 0.625rem;
 }
 
-.editor-device[data-device-type="limiter"] {
+.editor-device[data-device-type="final-limiter"] {
   width: 12rem;
   color: var(--text-muted);
 }
 
-.editor-device[data-device-type="limiter"] p {
+.editor-device[data-device-type="final-limiter"] p {
   margin: 0;
   padding: 0.25rem 0.5rem;
   font-size: var(--type-caption-size);

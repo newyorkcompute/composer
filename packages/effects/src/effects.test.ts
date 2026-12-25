@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { BLOCK_FRAMES, EffectVoices, type EffectType, type EffectVoice } from "./effect-voices";
+import {
+  BLOCK_FRAMES,
+  EFFECT_TYPES,
+  effectLatencyFrames,
+  EffectVoices,
+  type EffectType,
+  type EffectVoice,
+} from "./effect-voices";
 import { SOURCE_SECTION, sourceFingerprint } from "./source-fingerprint";
 
 const RATE = 48_000;
@@ -287,6 +294,80 @@ describe("bitcrusher", () => {
     expect(changes).toBeGreaterThan(890);
     expect(changes).toBeLessThanOrEqual(1000);
   });
+});
+
+describe("limiter", () => {
+  const LATE = effectLatencyFrames("limiter", RATE);
+
+  it("lets no peak pass the ceiling, on either side", () => {
+    const hiss = noise();
+    const ceiling = 10 ** (-3 / 20);
+    for (const side of render("limiter", [18, -3, 0.05], (index) => hiss(index) * Number(index % 9000 < 3000))) {
+      const highest = Math.max(...side.map(Math.abs));
+      expect(highest).toBeLessThanOrEqual(ceiling * 1.000001);
+      expect(highest).toBeGreaterThan(ceiling * 0.9);
+    }
+  });
+
+  it("leaves sound below the ceiling as it is, only later", () => {
+    const signal: Signal = (index) => sine(100)(index) + 0.01;
+    const [left] = render("limiter", [0, -1, 0.2], signal);
+    const expected = left.map((_, index) => (index < LATE ? 0 : signal(index - LATE)));
+    expect(left).toEqual(expected);
+  });
+
+  it("comes back up as fast as its release", () => {
+    // A click ten times over the ceiling, on top of a quiet steady level.
+    const [left] = render("limiter", [0, 0, 0.1], (index) => (index === 0 ? 10 : 0.01));
+    const gainAt = (seconds: number) => left[LATE + Math.round(seconds * RATE)]! / 0.01;
+    expect(gainAt(0.01)).toBeLessThan(0.25);
+    expect(gainAt(0.1)).toBeCloseTo(1 - 0.9 * Math.exp(-1), 1);
+    expect(gainAt(0.9)).toBeGreaterThan(0.999);
+  });
+});
+
+describe("gate", () => {
+  const LATE = effectLatencyFrames("gate", RATE);
+  const HALF = SECOND / 2;
+  /** Loud for half a second, then quiet. */
+  const fallingTone: Signal = (index) => sine(100, index < HALF ? 0.5 : 0.005)(index);
+
+  it("opens before a loud sound, and leaves it as it is", () => {
+    const lateTone: Signal = (index) => (index < HALF ? 0 : sine(100, 0.5)(index));
+    const [left] = render("gate", [-20, 0.1, -60], (index) => lateTone(index) + 0.001);
+    expect(left[HALF - LATE]).toBeCloseTo(0, 5);
+    const loudFrom = HALF + 2 * LATE;
+    const expected = left.subarray(loudFrom).map((_, index) => lateTone(loudFrom + index - LATE) + 0.001);
+    expect(left.subarray(loudFrom)).toEqual(expected);
+  });
+
+  it("fades what is quiet down to its floor", () => {
+    const quiet = (floor: number) =>
+      loudness(render("gate", [-20, 0.05, floor], fallingTone)[0].subarray(0.9 * SECOND));
+    const full = 0.005 / Math.sqrt(2);
+    expect(quiet(-60)).toBeLessThan(full * 0.0001);
+    expect(inDb(quiet(-20) / full)).toBeCloseTo(-20, 1);
+    expect(inDb(quiet(0) / full)).toBeCloseTo(0, 3);
+  });
+
+  it("stays open between the waves of a low note", () => {
+    const [left] = render("gate", [-12, 0.02, -60], sine(30, 0.5));
+    const signal = sine(30, 0.5);
+    for (let index = 0.1 * SECOND; index < SECOND; index += 1) {
+      expect(left[index]).toBeCloseTo(signal(index - LATE), 6);
+    }
+  });
+});
+
+it("says how late each effect plays", () => {
+  const { latencyFrames } = new WebAssembly.Instance(module).exports as unknown as {
+    latencyFrames(effect: number, sampleRate: number): number;
+  };
+  for (const sampleRate of [44_100, 48_000, 88_200, 96_000, 192_000]) {
+    for (const [effect, type] of EFFECT_TYPES.entries()) {
+      expect(latencyFrames(effect, sampleRate)).toBe(effectLatencyFrames(type, sampleRate));
+    }
+  }
 });
 
 describe("EffectVoices", () => {

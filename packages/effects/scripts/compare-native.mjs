@@ -21,6 +21,8 @@ const SETTINGS = {
   tremolo: [5.5, 0.7, 0.4],
   phaser: [0.7, 0.9, 0.7, 0.5],
   bitcrusher: [5, 7000, 0.8],
+  limiter: [12, -3, 0.1],
+  gate: [-2.6, 0.05, -40],
 };
 
 const settings = EFFECT_TYPES.map((type) =>

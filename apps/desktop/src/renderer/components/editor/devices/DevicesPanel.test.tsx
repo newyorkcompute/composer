@@ -123,10 +123,10 @@ describe("DevicesPanel", () => {
   it("shows the limiter last for the whole mix, and only there", () => {
     const { unmount } = show([compressor], { id: MASTER_CHANNEL_ID });
     expect(screen.getByText("Effects on the whole mix")).toBeInTheDocument();
-    expect(screen.getAllByRole("region").at(-1)).toHaveAccessibleName("Limiter");
+    expect(screen.getAllByRole("region").at(-1)).toHaveAccessibleName("Final limiter");
     unmount();
     show([compressor]);
-    expect(screen.queryByText("Limiter")).not.toBeInTheDocument();
+    expect(screen.queryByText("Final limiter")).not.toBeInTheDocument();
   });
 
   it("adds, turns off, resets and removes devices", async () => {
@@ -393,7 +393,7 @@ describe("shared effects", () => {
     const project = showShared("reverb");
     await userEvent.click(button("Remove"));
     expect(project().sharedEffects).toEqual([]);
-    expect(screen.getByRole("region", { name: "Limiter" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Final limiter" })).toBeInTheDocument();
   });
 });
 

@@ -136,9 +136,11 @@ export const SCENES = [
     shows: find("button", "Remove Filter"),
   },
   {
-    id: "drive-and-movement-devices",
+    id: "own-effect-devices",
     open: async (page) => {
       for (const device of [
+        "Limiter",
+        "Gate",
         "Distortion",
         "Saturator",
         "Bitcrusher",
@@ -175,7 +177,7 @@ export const SCENES = [
       await press(page, "button", "Add device");
       await press(page, "menuitem", "Compressor");
     },
-    shows: find("region", "Limiter"),
+    shows: find("region", "Final limiter"),
     close: (page) => press(page, "button", "Collapse devices"),
   },
   {

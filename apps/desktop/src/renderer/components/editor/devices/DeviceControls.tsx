@@ -14,6 +14,7 @@ import { BitcrusherPlot, DistortionPlot, SaturatorPlot } from "./DrivePlots";
 import { DelayPlot, ReverbPlot } from "./EchoPlots";
 import { EqPlot } from "./EqPlot";
 import { FilterPlot } from "./FilterPlot";
+import { GatePlot, LimiterPlot } from "./LevelPlots";
 import { ChorusPlot, FlangerPlot, PhaserPlot, TremoloPlot } from "./MovementPlots";
 import type { InsertEditing } from "./useInsertEditing";
 
@@ -77,6 +78,10 @@ export function DeviceControls({
         );
       case "compressor":
         return <CompressorPlot {...plotProps} insert={insert} />;
+      case "limiter":
+        return <LimiterPlot {...plotProps} insert={insert} />;
+      case "gate":
+        return <GatePlot {...plotProps} insert={insert} />;
       case "filter":
         return <FilterPlot {...plotProps} insert={insert} />;
       case "delay":

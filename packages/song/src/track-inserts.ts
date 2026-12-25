@@ -4,6 +4,8 @@ import { z } from "zod";
 export const TRACK_INSERT_TYPES = [
   "eq",
   "compressor",
+  "limiter",
+  "gate",
   "reverb",
   "delay",
   "filter",
@@ -21,6 +23,8 @@ export type TrackInsertType = (typeof TRACK_INSERT_TYPES)[number];
 export const TRACK_INSERT_LABELS: Record<TrackInsertType, string> = {
   eq: "EQ",
   compressor: "Compressor",
+  limiter: "Limiter",
+  gate: "Gate",
   reverb: "Reverb",
   delay: "Delay",
   filter: "Filter",
@@ -74,6 +78,16 @@ export const TRACK_INSERT_PARAM_SPECS = {
     { name: "attackSeconds", label: "Attack", min: 0.001, max: 0.1, step: 0.001, default: 0.01, unit: "s" },
     { name: "releaseSeconds", label: "Release", min: 0.01, max: 1, step: 0.01, default: 0.2, unit: "s" },
     { name: "kneeDb", label: "Knee", min: 0, max: 40, step: 0.5, default: 6, unit: "dB" },
+  ],
+  limiter: [
+    { name: "gainDb", label: "Gain", min: 0, max: 24, step: 0.5, default: 0, unit: "dB" },
+    { name: "ceilingDb", label: "Ceiling", min: -12, max: 0, step: 0.1, default: -1, unit: "dB" },
+    { name: "releaseSeconds", label: "Release", min: 0.01, max: 1, step: 0.01, default: 0.2, unit: "s" },
+  ],
+  gate: [
+    { name: "thresholdDb", label: "Threshold", min: -60, max: 0, step: 0.5, default: -36, unit: "dB" },
+    { name: "releaseSeconds", label: "Release", min: 0.02, max: 1, step: 0.01, default: 0.15, unit: "s" },
+    { name: "floorDb", label: "Floor", min: -60, max: 0, step: 1, default: -60, unit: "dB" },
   ],
   reverb: [
     { name: "decaySeconds", label: "Decay", min: 0.1, max: 4, step: 0.05, default: 1.2, unit: "s", isFixed: true },
@@ -175,6 +189,8 @@ export const trackInsertsSchema = z
     z.discriminatedUnion("type", [
       insertSchema("eq"),
       insertSchema("compressor"),
+      insertSchema("limiter"),
+      insertSchema("gate"),
       insertSchema("reverb"),
       insertSchema("delay"),
       insertSchema("filter"),

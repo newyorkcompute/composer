@@ -17,6 +17,25 @@ export function compressorOutputDb(
     : inputDb + slope * (over - kneeDb / 2);
 }
 
+/** How loud a level leaves the limiter, in dB. */
+export const limitedDb = ({ gainDb, ceilingDb }: TrackInsertOf<"limiter">, inputDb: number) =>
+  Math.min(ceilingDb, inputDb + gainDb);
+
+/** How loud a row of levels leaves the gate, in dB. As in effects.cpp. */
+export function gatedDb(
+  { thresholdDb, releaseSeconds, floorDb }: TrackInsertOf<"gate">,
+  inputsDb: readonly number[],
+  stepSeconds: number,
+): number[] {
+  const floor = floorDb > -60 ? 10 ** (floorDb / 20) : 0;
+  const fade = Math.exp((-3 * stepSeconds) / releaseSeconds);
+  let open = 0;
+  return inputsDb.map((db) => {
+    open = db >= thresholdDb ? 1 : open * fade;
+    return db + 20 * Math.log10(floor + (1 - floor) * open + 1e-6);
+  });
+}
+
 /** Both sides of a mix, from 0 to 1. Halfway, each is a little louder than half. */
 export const wetMix = (wet: number) => ({
   dry: Math.cos((wet * Math.PI) / 2),

@@ -7,6 +7,8 @@ import {
   distortedLevel,
   flangerDelaySeconds,
   flangerGainDb,
+  gatedDb,
+  limitedDb,
   phaserGainDb,
   phaserNotchHz,
   reverbTailLevel,
@@ -95,4 +97,19 @@ it("draws the bitcrusher's steps", () => {
   const crusher = { ...createTrackInsert("bitcrusher"), bits: 2 };
   expect(crushedLevel(crusher, 0.6, 0.3)).toBe(0.5);
   expect(crushedLevel({ ...crusher, wet: 0 }, 0.6, 0.3)).toBe(0.6);
+});
+
+it("draws the limiter's gain up to its ceiling", () => {
+  const limiter = { ...createTrackInsert("limiter"), gainDb: 6, ceilingDb: -3 };
+  expect(limitedDb(limiter, -20)).toBe(-14);
+  expect(limitedDb(limiter, -4)).toBe(-3);
+});
+
+it("draws the gate fading to its floor below the threshold", () => {
+  const gate = { ...createTrackInsert("gate"), thresholdDb: -30, releaseSeconds: 0.1, floorDb: -20 };
+  const [loud, fading, faded] = gatedDb(gate, [-10, -40, ...Array<number>(9).fill(-40)], 0.1);
+  expect(loud).toBeCloseTo(-10);
+  expect(fading).toBeLessThan(-50);
+  expect(faded).toBeLessThan(fading!);
+  expect(gatedDb(gate, Array<number>(20).fill(-40), 0.1).at(-1)).toBeCloseTo(-60, 1);
 });

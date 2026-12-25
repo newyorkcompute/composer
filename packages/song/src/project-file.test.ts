@@ -759,7 +759,7 @@ describe("project file document schema", () => {
     expect(document.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
     const parsed = safeParseProjectFile(document);
     expect(parsed.success && parsed.data.project.tracks[0]!.inserts).toEqual(inserts);
-    for (const formatVersion of [12, 13]) {
+    for (const formatVersion of [12, 13, 14]) {
       expect(safeParseProjectFile({ ...document, formatVersion })).toEqual(parsed);
     }
   });
