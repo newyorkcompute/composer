@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [app, tests 1, tests 2]
+        part: [checks, app tests, song and package tests]
     # Faster than ubuntu-latest for these checks, and 17% cheaper a minute. The
     # nightly run stays on x64, so both kinds of machine are covered.
     runs-on: ubuntu-24.04-arm
@@ -57,35 +57,29 @@ jobs:
           fetch-depth: 2
       - uses: ./.github/actions/install
 
-      - name: Lint
-        if: matrix.part == 'app'
-        run: npx nx affected -t lint --parallel=2 --outputStyle=static
-      - uses: ./.github/actions/cache-electron
-        if: matrix.part == 'app'
-      # These need the packaged app, which Nx builds first.
-      - name: Song tests in the real app
-        if: matrix.part == 'app'
-        run: npx nx affected -t test-songs --outputStyle=stream
-
-      - name: Unit tests of the app, first half
-        if: matrix.part == 'tests 1'
-        run: npx nx affected -t test --exclude='*,!desktop' --outputStyle=static -- --shard=1/2
-      - name: Unit tests of the packages
-        if: matrix.part == 'tests 1'
-        run: npx nx affected -t test --exclude=desktop --parallel=2 --outputStyle=static
-
       - name: Check for unused files and dependencies
-        if: matrix.part == 'tests 2'
+        if: matrix.part == 'checks'
         run: npm run knip
       - name: Check changed React code with React Doctor
-        if: matrix.part == 'tests 2'
+        if: matrix.part == 'checks'
         run: npx nx run desktop:doctor-changed --base="$(git rev-parse HEAD^1)" --outputStyle=static
-      - name: Typecheck
-        if: matrix.part == 'tests 2'
-        run: npx nx affected -t typecheck --parallel=2 --outputStyle=static
-      - name: Unit tests of the app, second half
-        if: matrix.part == 'tests 2'
-        run: npx nx affected -t test --exclude='*,!desktop' --outputStyle=static -- --shard=2/2
+      - name: Lint and typecheck
+        if: matrix.part == 'checks'
+        run: npx nx affected -t lint,typecheck --parallel=2 --outputStyle=static
+
+      - name: Unit tests of the app
+        if: matrix.part == 'app tests'
+        run: npx nx affected -t test --exclude='*,!desktop' --outputStyle=static
+
+      - name: Unit tests of the packages
+        if: matrix.part == 'song and package tests'
+        run: npx nx affected -t test --exclude=desktop --parallel=2 --outputStyle=static
+      - uses: ./.github/actions/cache-electron
+        if: matrix.part == 'song and package tests'
+      # These need the packaged app, which Nx builds first.
+      - name: Song tests in the real app
+        if: matrix.part == 'song and package tests'
+        run: npx nx affected -t test-songs --outputStyle=stream
 
   verify-all:
     needs: nightly-gate
