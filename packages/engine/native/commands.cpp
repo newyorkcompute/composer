@@ -289,7 +289,7 @@ void Commands::addPlugin(Reader& reader) {
     loaded.plugin = plugin.get();
     loaded.instrument = std::make_shared<Instrument>(std::move(plugin));
   } catch (const std::exception& error) {
-    reports_.push_back({id, PluginProblem{error.what(), false}});
+    reports_.push_back({.id = id, .problem = error.what(), .isLoaded = false});
   }
 }
 
@@ -301,7 +301,7 @@ void Commands::openPlugin(Reader& reader) {
   try {
     plugin->openWindow(title);
   } catch (const std::exception& error) {
-    reports_.push_back({id, PluginProblem{error.what(), true}});
+    reports_.push_back({.id = id, .problem = error.what()});
   }
 }
 
@@ -336,9 +336,9 @@ Commands::LoadedInstrument& Commands::findInstrument(uint32_t id) {
 std::vector<PluginReport> Commands::takePluginReports() {
   for (const auto& [id, loaded] : instruments_) {
     if (!loaded.plugin) continue;
-    if (loaded.plugin->takeChange()) reports_.push_back({id, PluginState{loaded.plugin->state()}});
+    if (loaded.plugin->takeChange()) reports_.push_back({.id = id, .state = loaded.plugin->state()});
     if (const auto latency = loaded.plugin->takeLatency()) {
-      reports_.push_back({id, PluginLatency{*latency}});
+      reports_.push_back({.id = id, .latencySeconds = latency});
     }
   }
   return std::exchange(reports_, {});
