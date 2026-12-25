@@ -10,12 +10,14 @@ import {
   type MidiClip,
   type MidiNote,
   type NoteId,
+  type Project,
   type ProjectPatch,
   type TrackId,
 } from "./index";
 import { createClipId, createNoteId } from "./helpers";
 import { splitClipEnvelopeAtBeat, type SplitClipEnvelope } from "./clip-envelope";
 import { snapBeatsForMode, type SnapMode } from "./snap-grid";
+import { barBeats } from "./time-signature";
 
 export { snapBeatsForMode, type SnapMode } from "./snap-grid";
 
@@ -336,28 +338,48 @@ export function buildPasteClipPatches(input: {
     const clipId = nextClipId();
     newClipIds.push(clipId);
 
-    const place = { id: clipId, trackId: destinationTrackId, startBeat };
-    if (entry.kind === "midi") {
-      const shift = startBeat - entry.clip.startBeat;
-      const clip: MidiClip = {
-        ...entry.clip,
-        ...place,
-        notes: entry.clip.notes.map((note) => ({
-          ...note,
-          id: nextNoteId(),
-          startBeat: note.startBeat + shift,
-        })),
-        otherTakes: withNewTakeNoteIds(entry.clip.otherTakes, nextNoteId),
-      };
-      patches.push({ type: "addMidiClip", trackId: destinationTrackId, clip });
-      continue;
-    }
-
-    const clip: AudioClip = { ...entry.clip, ...place };
-    patches.push({ type: "addAudioClip", trackId: destinationTrackId, clip });
+    patches.push(
+      addClipCopyPatch(
+        entry,
+        { id: clipId, trackId: destinationTrackId, startBeat },
+        nextNoteId,
+      ),
+    );
   }
 
   return { patches, newClipIds };
+}
+
+/** Adds a copy of a clip at a place of its own, with notes of its own. */
+export function addClipCopyPatch(
+  source: Pick<ClipGroupItem, "kind" | "clip">,
+  place: Pick<MidiClip, "id" | "trackId" | "startBeat">,
+  nextNoteId: () => NoteId = createNoteId,
+): ProjectPatch {
+  const { trackId } = place;
+  if (source.kind === "audio") {
+    return { type: "addAudioClip", trackId, clip: { ...(source.clip as AudioClip), ...place } };
+  }
+  const original = source.clip as MidiClip;
+  const clip: MidiClip = {
+    ...original,
+    ...place,
+    notes: shiftNotes(original.notes, place.startBeat - original.startBeat).map((note) => ({
+      ...note,
+      id: nextNoteId(),
+    })),
+    otherTakes: withNewTakeNoteIds(original.otherTakes, nextNoteId),
+  };
+  return { type: "addMidiClip", trackId, clip };
+}
+
+/** Makes the project long enough to reach `endBeat`, if it isn't yet. */
+export function extendProjectPatches(
+  project: Pick<Project, "lengthBars" | "timeSignature">,
+  endBeat: Beat,
+): ProjectPatch[] {
+  const lengthBars = Math.ceil(endBeat / barBeats(project.timeSignature) - EPSILON);
+  return lengthBars > project.lengthBars ? [{ type: "extendProject", lengthBars }] : [];
 }
 
 export function canPasteClipClipboardAt(input: {

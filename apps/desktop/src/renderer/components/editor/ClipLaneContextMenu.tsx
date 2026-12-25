@@ -131,11 +131,10 @@ export function ClipLaneContextMenu({
               <MenuSeparator />
               <MenuItem
                 value="select-all"
-                shortcut="mod+a"
                 compact
                 onSelect={() => onSelectAll(menu.trackId)}
               >
-                Select All
+                Select All on Track
               </MenuItem>
             </>
           );

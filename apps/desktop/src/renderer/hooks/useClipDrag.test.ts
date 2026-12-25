@@ -910,4 +910,66 @@ describe("useClipDrag", () => {
     );
     target.remove();
   });
+
+  describe("with keys held", () => {
+    const START_X = 200;
+    /** Drags the clip by `beats` at 20 px a beat, and gives back what the song becomes. */
+    async function startDrag(beats: number, keys: PointerEventInit = {}, snapMode: SnapMode = "off") {
+      const project = arrangementProject(MOVE_CLIP);
+      let store = createInitialStore(project);
+      const dispatch = vi.fn((action: StoreAction) => {
+        store = projectReducer(store, action);
+      });
+      const options = createHookOptions(project, dispatch);
+      options.hookProps.snapModeRef.current = snapMode;
+      const { result } = renderHook(() => useClipDrag(options.hookProps));
+      const target = document.createElement("div");
+      target.setPointerCapture = vi.fn();
+      act(() => {
+        result.current.beginClipDrag(
+          createBeginEvent(target, { clientX: START_X }),
+          drumsTrack(project),
+          MOVE_CLIP,
+          "move",
+          false,
+        );
+      });
+      const point = { pointerId: 1, clientX: START_X + beats * 20, clientY: 40, ...keys };
+      act(() => void window.dispatchEvent(new PointerEvent("pointermove", point)));
+      await flushRaf();
+      return {
+        result,
+        dispatch,
+        drop: () => act(() => void window.dispatchEvent(new PointerEvent("pointerup", point))),
+        song: () => store.committed,
+      };
+    }
+
+    it("copies the clip with Option, and selects the copy", async () => {
+      const drag = await startDrag(12, { altKey: true });
+      expect(drag.result.current.movePreviewByClipId?.has(MOVE_CLIP.id)).toBe(false);
+      drag.drop();
+      const { clips } = drumsTrack(drag.song());
+      expect(clips.map(({ startBeat }) => startBeat)).toEqual([16, 28]);
+      expect(clips[0]!.id).toBe(MOVE_CLIP.id);
+      expect(drag.song().selection.clipIds).toEqual([clips[1]!.id]);
+    });
+
+    it("ignores the grid with Command", async () => {
+      const snapped = await startDrag(2.3, {}, "bar");
+      snapped.drop();
+      expect(drumsTrack(snapped.song()).clips[0]!.startBeat).toBe(20);
+      const free = await startDrag(2.3, { metaKey: true }, "bar");
+      free.drop();
+      expect(drumsTrack(free.song()).clips[0]!.startBeat).toBeCloseTo(18.3);
+    });
+
+    it("puts the clip back on Escape", async () => {
+      const drag = await startDrag(4);
+      act(() => void window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+      expect(drag.result.current.movePreviewByClipId).toBeNull();
+      drag.drop();
+      expect(drag.dispatch).not.toHaveBeenCalled();
+    });
+  });
 });

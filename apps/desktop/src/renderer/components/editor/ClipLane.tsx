@@ -185,11 +185,7 @@ export function ClipLane({
             const { track, trackIndex } = row;
             const isAudible = isTrackAudible(track, displayProject);
             const visibleClips = filterClipsInViewport(
-              clipsForTrackWithMovePreview(
-                track,
-                displayTracks,
-                movePreviewByClipId,
-              ),
+              clipsForTrackWithMovePreview(track, movePreviewByClipId),
               viewport.beatRange,
               alwaysKeepClipIds,
             );

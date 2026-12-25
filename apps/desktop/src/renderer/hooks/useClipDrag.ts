@@ -11,6 +11,7 @@ import {
 } from "react";
 import { movePreviewFingerprint } from "@/lib/editor/move-preview-fingerprint";
 import {
+  addClipCopyPatch,
   projectEndBeat,
   resizeMidiClipContent,
   resizeMidiClipLoop,
@@ -22,6 +23,7 @@ import {
   buildClipGroupArrangementMove,
   previewMapFromClipGroupItems,
   resolveClipGroupTrackOffset,
+  type ClipGroupArrangementMove,
 } from "@/lib/editor/clip-track-move";
 import {
   resizeAudioClipLoop,
@@ -39,8 +41,10 @@ import { resolveClipDragFlushClient } from "@/lib/editor/clip-drag-flush";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { hasExceededDragThreshold } from "@/lib/editor/piano-roll-note-edit";
 import { pxToBeat } from "@/lib/editor/zoom";
+import { createClipId } from "@composer/song";
 import type {
   AudioClip,
+  Beat,
   ClipId,
   MidiClip,
   Project,
@@ -84,6 +88,12 @@ type ClipDragState = {
   clipId: ClipId;
   startDurationBeats: number;
   moveItems: readonly ClipGroupItem[];
+  /** Option is held, so the originals stay and copies move. */
+  copies: boolean;
+  /** The ids that copies get, by the id of their original. */
+  copyIds: Map<ClipId, ClipId>;
+  /** Command or Control is held. */
+  ignoresGrid: boolean;
   midiSourceClip: MidiClip | null;
   audioSourceClip: AudioClip | null;
   sourceDurationBeats: number | null;
@@ -95,6 +105,21 @@ type ClipDragState = {
   lastPreviewFingerprint: string | null;
   unbindWindowListeners: (() => void) | null;
 };
+
+type HeldKeys = Pick<PointerEvent | KeyboardEvent, "altKey" | "metaKey" | "ctrlKey">;
+
+function readHeldKeys(drag: ClipDragState, { altKey, metaKey, ctrlKey }: HeldKeys): void {
+  drag.copies = drag.mode === "move" && altKey;
+  drag.ignoresGrid = metaKey || ctrlKey;
+}
+
+function copiesOf(drag: ClipDragState, items: readonly ClipGroupItem[]): ClipGroupItem[] {
+  return items.map((item) => {
+    const id = drag.copyIds.get(item.clip.id) ?? createClipId();
+    drag.copyIds.set(item.clip.id, id);
+    return { ...item, clip: { ...item.clip, id } };
+  });
+}
 
 export type UseClipDragOptions = {
   clipDragRef: RefObject<unknown | null>;
@@ -137,13 +162,45 @@ export function useClipDrag({
     MovePreviewEntry
   > | null>(null);
 
+  const snapFor = useCallback(
+    (drag: ClipDragState): Beat | null =>
+      drag.ignoresGrid ? null : snapBeatsForMode(snapModeRef.current, beatsPerBar),
+    [beatsPerBar, snapModeRef],
+  );
+
+  /** Where `items`, or copies of them, are with the pointer here. Null where they started. */
+  const moveTo = useCallback(
+    (
+      drag: ClipDragState,
+      items: readonly ClipGroupItem[],
+      clientX: number,
+      clientY: number,
+    ): ClipGroupArrangementMove | null => {
+      const { tracks, lengthBars } = projectRef.current;
+      return buildClipGroupArrangementMove({
+        items: drag.copies ? copiesOf(drag, items) : items,
+        rawDeltaBeats: pxToBeat(clientX - drag.startClientX, pixelsPerBeatRef.current),
+        maxBeat: projectEndBeat(lengthBars, beatsPerBar),
+        snap: snapFor(drag),
+        trackOffset: resolveClipGroupTrackOffset(
+          items,
+          drag.clipId,
+          resolveTrackIndexFromClientY(clientY),
+          tracks,
+        ),
+        destinationTracks: tracks,
+      });
+    },
+    [beatsPerBar, pixelsPerBeatRef, projectRef, resolveTrackIndexFromClientY, snapFor],
+  );
+
   const applyMovePreview = useCallback(
     (drag: ClipDragState, clientX: number, clientY: number) => {
       drag.lastClientX = clientX;
       drag.lastClientY = clientY;
       const currentProject = projectRef.current;
       const maxBeat = projectEndBeat(currentProject.lengthBars, beatsPerBar);
-      const snap = snapBeatsForMode(snapModeRef.current, beatsPerBar);
+      const snap = snapFor(drag);
       const rawDeltaBeats = pxToBeat(clientX - drag.startClientX, pixelsPerBeatRef.current);
       const geometricDragMode = isGeometricDragMode(drag.mode) ? drag.mode : null;
       const audioDragMode = isAudioEditMode(drag.mode) ? (drag.mode as AudioClipDragMode) : null;
@@ -292,36 +349,11 @@ export function useClipDrag({
         return;
       }
 
-      const destinationTracks = currentProject.tracks;
-      const trackOffset = resolveClipGroupTrackOffset(
-        drag.moveItems,
-        drag.clipId,
-        resolveTrackIndexFromClientY(clientY),
-        destinationTracks,
-      );
-      const moved = buildClipGroupArrangementMove({
-        items: drag.moveItems,
-        rawDeltaBeats,
-        maxBeat,
-        snap,
-        trackOffset,
-        destinationTracks,
-      });
-      if (!moved) {
-        commitPreview(previewMapFromClipGroupItems(drag.moveItems));
-        return;
-      }
-
-      commitPreview(previewMapFromClipGroupItems(moved.items));
+      applyActiveClipDragCursor(drag.copies ? "copy" : "move");
+      const moved = moveTo(drag, drag.moveItems, clientX, clientY);
+      commitPreview(previewMapFromClipGroupItems(moved?.items ?? drag.moveItems));
     },
-    [
-      beatsPerBar,
-      clipDragRef,
-      pixelsPerBeatRef,
-      projectRef,
-      resolveTrackIndexFromClientY,
-      snapModeRef,
-    ],
+    [beatsPerBar, clipDragRef, moveTo, pixelsPerBeatRef, projectRef, snapFor],
   );
 
   const queueMovePreview = useCallback(
@@ -384,10 +416,6 @@ export function useClipDrag({
 
         if (commit) {
           const currentProject = projectRef.current;
-          const maxBeat = projectEndBeat(currentProject.lengthBars, beatsPerBar);
-          const snap = snapBeatsForMode(snapModeRef.current, beatsPerBar);
-          const deltaXPx = commitClientX - drag.startClientX;
-          const rawDelta = pxToBeat(deltaXPx, pixelsPerBeatRef.current);
 
           if (isMidiEdgeEditMode(drag.mode) && drag.midiSourceClip) {
             const preview = drag.previewByClipId.get(drag.clipId)?.clip as MidiClip | undefined;
@@ -434,26 +462,23 @@ export function useClipDrag({
               ...item,
               clip: findAudioClipById(currentProject, item.clip.id) ?? item.clip,
             }));
-            const destinationTracks = currentProject.tracks;
-            const trackOffset = resolveClipGroupTrackOffset(
-              moveItems,
-              drag.clipId,
-              resolveTrackIndexFromClientY(commitClientY),
-              destinationTracks,
-            );
-            const moved = buildClipGroupArrangementMove({
-              items: moveItems,
-              rawDeltaBeats: rawDelta,
-              maxBeat,
-              snap,
-              trackOffset,
-              destinationTracks,
-            });
-            if (moved && moved.patches.length > 0) {
+            const moved = moveTo(drag, moveItems, commitClientX, commitClientY);
+            if (moved && drag.copies) {
               dispatchRef.current({
                 type: "COMMIT_PATCHES",
-                patches: moved.patches,
+                patches: moved.items.map((item) => addClipCopyPatch(item, item.clip)),
               });
+              dispatchRef.current({
+                type: "SET_SELECTION",
+                selection: {
+                  ...currentProject.selection,
+                  trackIds: [...new Set(moved.items.map(({ trackId }) => trackId))],
+                  clipIds: moved.items.map(({ clip }) => clip.id),
+                  noteIds: [],
+                },
+              });
+            } else if (moved) {
+              dispatchRef.current({ type: "COMMIT_PATCHES", patches: moved.patches });
             }
           }
         }
@@ -488,14 +513,12 @@ export function useClipDrag({
     },
     [
       applyMovePreview,
-      beatsPerBar,
       clipDragRef,
       dispatchRef,
+      moveTo,
       pixelsPerBeatRef,
       projectRef,
-      resolveTrackIndexFromClientY,
       setClipSelection,
-      snapModeRef,
       suppressLaneClickRef,
     ],
   );
@@ -556,6 +579,9 @@ export function useClipDrag({
         clipId: clip.id,
         startDurationBeats: clip.durationBeats,
         moveItems,
+        copies: false,
+        copyIds: new Map(),
+        ignoresGrid: false,
         midiSourceClip: isMidiEdgeDrag ? (clip as MidiClip) : null,
         audioSourceClip: isAudioEdgeOrLoopDrag ? (clip as AudioClip) : null,
         sourceDurationBeats,
@@ -578,7 +604,6 @@ export function useClipDrag({
           if (!active.didDrag && hasExceededDragThreshold(deltaXPx, deltaYPx)) {
             active.didDrag = true;
             if (active.mode === "move") {
-              applyActiveClipDragCursor("move");
               if (!currentProject.selection.clipIds.includes(active.clipId)) {
                 setClipIdsSelection([active.clipId]);
                 active.moveItems = resolveMoveItems(active.trackId, active.clipId, [active.clipId]);
@@ -588,9 +613,12 @@ export function useClipDrag({
           if (!active.didDrag) return;
 
           pointerEvent.preventDefault();
+          readHeldKeys(active, pointerEvent);
           queueMovePreview(active, pointerEvent.clientX, pointerEvent.clientY);
         },
         up: (pointerEvent: PointerEvent) => {
+          const active = clipDragRefTyped.current;
+          if (active) readHeldKeys(active, pointerEvent);
           finishClipDrag(
             pointerEvent.pointerId,
             true,
@@ -601,14 +629,29 @@ export function useClipDrag({
         cancel: (pointerEvent: PointerEvent) => {
           finishClipDrag(pointerEvent.pointerId, false);
         },
+        /** Escape puts everything back. Other keys change what the drag does. */
+        key: (keyEvent: KeyboardEvent) => {
+          if (!dragState.didDrag) return;
+          if (keyEvent.key === "Escape") {
+            keyEvent.preventDefault();
+            keyEvent.stopImmediatePropagation();
+            finishClipDrag(dragState.pointerId, false);
+            return;
+          }
+          readHeldKeys(dragState, keyEvent);
+          const { clientX, clientY } = dragState.pendingMoveClient ?? {
+            clientX: dragState.lastClientX,
+            clientY: dragState.lastClientY,
+          };
+          queueMovePreview(dragState, clientX, clientY);
+        },
       };
 
       clipDragRefTyped.current = dragState;
       event.currentTarget.setPointerCapture(event.pointerId);
-      dragState.unbindWindowListeners = bindWindowPointerListeners(
-        windowHandlers,
-        { moveListenerOptions: { passive: false } },
-      );
+      dragState.unbindWindowListeners = bindWindowPointerListeners(windowHandlers, {
+        moveListenerOptions: { passive: false },
+      });
     },
     [
       clipDragRef,

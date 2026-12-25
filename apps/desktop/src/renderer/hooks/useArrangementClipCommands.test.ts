@@ -2,8 +2,8 @@
 import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Project } from "@composer/song";
-import { DEMO_PROJECT, createInitialStore } from "@composer/song";
+import type { Project, StoreAction } from "@composer/song";
+import { DEMO_PROJECT, createInitialStore, projectReducer } from "@composer/song";
 
 const { getCurrentBeat } = vi.hoisted(() => ({
   getCurrentBeat: vi.fn(() => 10),
@@ -210,5 +210,74 @@ describe("useArrangementClipCommands", () => {
         type: "COMMIT_PATCHES",
       }),
     );
+  });
+
+  /** The song after what the hook dispatched, so that a test can follow several steps. */
+  function useRealStore() {
+    let store = createInitialStore(project);
+    dispatch = vi.fn((action: StoreAction) => {
+      store = projectReducer(store, action);
+      project = store.committed;
+    });
+    return { undo: () => dispatch({ type: "UNDO" }) };
+  }
+
+  const drumClips = (): readonly { id: string; startBeat: number; durationBeats: number }[] =>
+    project.tracks.find(({ id }) => id === "trk-drums")!.clips;
+  const press = (key: string, init: KeyboardEventInit = {}) =>
+    act(() => void window.dispatchEvent(new KeyboardEvent("keydown", { key, ...init })));
+
+  it("selects every clip in the song", () => {
+    useRealStore();
+    renderHook(() => useArrangementClipCommands());
+    press("a", { metaKey: true });
+    expect(project.selection.clipIds).toEqual(
+      project.tracks.flatMap(({ clips }) => clips.map(({ id }) => id)),
+    );
+  });
+
+  it("cuts a clip and pastes it at the playhead", () => {
+    useRealStore();
+    const { rerender } = renderHook(() => useArrangementClipCommands());
+    const count = drumClips().length;
+    press("x", { metaKey: true });
+    rerender();
+    expect(drumClips()).toHaveLength(count - 1);
+    getCurrentBeat.mockReturnValue(100);
+    press("v", { metaKey: true });
+    expect(drumClips().at(-1)?.startBeat).toBe(100);
+  });
+
+  it("makes the song longer when a copy does not fit", () => {
+    useRealStore();
+    const before = project.lengthBars;
+    const { rerender } = renderHook(() => useArrangementClipCommands());
+    press("c", { metaKey: true });
+    rerender();
+    getCurrentBeat.mockReturnValue(before * 4 - 1);
+    press("v", { metaKey: true });
+    const end = drumClips().at(-1)!.startBeat + drumClips().at(-1)!.durationBeats;
+    expect(end).toBeGreaterThan(before * 4);
+    expect(project.lengthBars).toBe(Math.ceil(end / 4));
+  });
+
+  it("moves clips with the arrow keys, and undoes a held key in one step", () => {
+    const { undo } = useRealStore();
+    const { rerender } = renderHook(() => useArrangementClipCommands());
+    const start = () => drumClips().find(({ id }) => id === "clip-drums-drop1")!.startBeat;
+    const before = start();
+    press("ArrowRight");
+    rerender();
+    expect(start()).toBe(before + 1);
+    press("ArrowRight", { repeat: true });
+    rerender();
+    expect(start()).toBe(before + 2);
+    press("ArrowLeft", { shiftKey: true });
+    rerender();
+    expect(start()).toBe(before - 2);
+    undo();
+    expect(start()).toBe(before + 2);
+    undo();
+    expect(start()).toBe(before);
   });
 });

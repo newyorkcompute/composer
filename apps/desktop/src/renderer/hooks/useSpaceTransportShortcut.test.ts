@@ -45,6 +45,16 @@ describe("useSpaceTransportShortcut", () => {
     expect(toggle).toHaveBeenCalledTimes(1);
   });
 
+  it("plays without the clip that was just clicked getting the key", () => {
+    const clip = add('<div role="button" data-clip-id="clip"><i></i></div>', "[data-clip-id]");
+    const onClipKey = vi.fn();
+    clip.addEventListener("keydown", onClipKey);
+    fireEvent.pointerDown(clip.firstElementChild!);
+    pressSpace(clip);
+    expect(toggle).toHaveBeenCalledTimes(1);
+    expect(onClipKey).not.toHaveBeenCalled();
+  });
+
   it("presses a button that was reached with the keyboard", () => {
     const button = add("<button>Mute</button>", "button");
     expect(pressSpace(button)).toBe(true);

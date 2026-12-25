@@ -5,6 +5,7 @@ export function mockArrangementClipCommands(
   overrides: Partial<ArrangementClipCommands> = {},
 ): ArrangementClipCommands {
   return {
+    cut: vi.fn(),
     copy: vi.fn(),
     paste: vi.fn(() => true),
     pasteAt: vi.fn(() => true),
