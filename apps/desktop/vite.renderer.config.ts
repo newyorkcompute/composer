@@ -18,9 +18,6 @@ export default defineConfig((env) => {
     server: {
       host: "127.0.0.1",
     },
-    // Vite would keep a stale copy of our own packages, and a new export in one
-    // then leaves the window blank.
-    optimizeDeps: { exclude: ["@composer/ai-music", "@composer/effects", "@composer/engine", "@composer/listen", "@composer/song", "@composer/ui"] },
     root: path.join(desktopRoot, "src/renderer"),
     build: {
       outDir: path.join(desktopRoot, ".vite/renderer", name),
@@ -28,6 +25,10 @@ export default defineConfig((env) => {
     },
     plugins: [react()],
     resolve: {
+      // Forge turns this on. Our own packages would then load from node_modules,
+      // where Vite tells the window to cache files for a year, so the app would
+      // break after a pull that changes one.
+      preserveSymlinks: false,
       alias: {
         "@composer/desktop": path.join(desktopRoot, "src"),
         "@": path.join(desktopRoot, "src/renderer"),
