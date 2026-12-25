@@ -1,7 +1,6 @@
 import { barBeats } from "@composer/song/time-signature";
-import { fitClipWithinProject } from "@composer/song/clip-edit";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
-import type { BarRange, Project } from "@composer/song";
+import { MAX_PROJECT_BARS, type BarRange, type Project } from "@composer/song";
 import {
   estimateBarsFromDurationMs,
   exceedsPlacementBars,
@@ -82,7 +81,6 @@ export function preflightCompositionPlanGeneration(
     exceedsPlacementBars({
       startBar,
       estimatedBars,
-      projectLengthBars: project.lengthBars,
       placementEndBar,
     })
   ) {
@@ -90,22 +88,7 @@ export function preflightCompositionPlanGeneration(
       ok: false,
       reason: placementEndBar != null
         ? `Estimated plan length exceeds the selected placement (bars ${startBar + 1}–${placementEndBar}).`
-        : "Estimated plan length exceeds the project timeline.",
-    };
-  }
-
-  const estimatedBeats = (totalMs / 60_000) * project.tempo;
-  const startBeat = startBar * beatsPerBar;
-  const fitted = fitClipWithinProject(
-    startBeat,
-    estimatedBeats,
-    project.lengthBars,
-    beatsPerBar,
-  );
-  if (!fitted) {
-    return {
-      ok: false,
-      reason: "The composition plan does not fit in the project timeline at the chosen start bar.",
+        : `A project can have up to ${MAX_PROJECT_BARS} bars, and this plan would go past that.`,
     };
   }
 

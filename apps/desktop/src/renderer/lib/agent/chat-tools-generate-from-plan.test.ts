@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import { DEMO_PROJECT } from "@composer/song/demo";
-import { createInitialStore } from "@composer/song/store";
+import { shouldAutoApplyAudio } from "@composer/song/preview-apply";
+import { createInitialStore, projectReducer } from "@composer/song/store";
+import type { StoreAction } from "@composer/song/types";
 import { executeChatTool } from "./chat-tools";
 
 const invokeMusicGenerate = vi.fn();
@@ -100,6 +102,61 @@ describe("generateAudioFromPlan chat tool", () => {
     expect(result.takes).toBeDefined();
   });
 
+  it("makes the project longer to hold the whole plan and its sections", async () => {
+    // 20.3 bars at 120 BPM, so the last part-bar must not be cut.
+    const chunks = [16_000, 24_600].map((durationMs, index) => ({
+      text: `[Part ${index + 1}]`,
+      durationMs,
+      positiveStyles: ["ambient"],
+      negativeStyles: [],
+    }));
+    loadAudioDurationBeats.mockResolvedValue(81.2);
+    invokeMusicGenerate.mockResolvedValue({
+      assetPath: "assets/generated.mp3",
+      url: "composer-asset://generated.mp3",
+      generationSuccess: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "compositionPlan",
+        submittedCompositionPlan: createGenerationCompositionPlan(chunks),
+        providerRequestId: "req-123",
+      },
+    });
+    let store = createInitialStore({
+      ...DEMO_PROJECT,
+      tempo: 120,
+      lengthBars: 8,
+      sections: [],
+      tracks: [],
+    });
+    const deps = {
+      getStore: () => store,
+      dispatch: (action: StoreAction) => {
+        store = projectReducer(store, action);
+      },
+      getProjectGeneration: () => 0,
+    };
+
+    const result = await executeChatTool(
+      "generateAudioFromPlan",
+      { compositionPlan: { chunks }, startBar: 0 },
+      deps,
+    );
+
+    expect(result).toMatchObject({ status: "audio-generated" });
+    expect(shouldAutoApplyAudio(store)).toBe(true);
+    store = projectReducer(store, { type: "APPLY_PREVIEW" });
+    expect(store.committed.lengthBars).toBe(21);
+    expect(store.committed.sections).toMatchObject([
+      { name: "Part 1", startBar: 0, endBar: 8 },
+      { name: "Part 2", startBar: 8, endBar: 20 },
+    ]);
+    const [track] = store.committed.tracks;
+    expect(track?.kind === "audio" && track.clips[0]?.durationBeats).toBeCloseTo(81.2);
+
+    store = projectReducer(store, { type: "UNDO" });
+    expect(store.committed).toMatchObject({ lengthBars: 8, sections: [], tracks: [] });
+  });
+
   it("returns preflight errors without calling the provider", async () => {
     const dispatch = vi.fn();
     const project = {
@@ -116,7 +173,7 @@ describe("generateAudioFromPlan chat tool", () => {
       "generateAudioFromPlan",
       {
         ...planInput(),
-        startBar: 0,
+        startBar: 2,
       },
       deps,
     );

@@ -116,13 +116,18 @@ export function buildPlanSectionPatchesFromStore(
   startBar: Bar,
   msPerBar: number,
   syncSections: boolean | undefined,
+  /** The project grows to this bar when the plan's audio is placed. */
+  endBar: Bar,
 ): PlanSectionPatchResult {
   if (syncSections === false) {
     return { patches: [], accepted: [], skipped: [] };
   }
   const activeTake = getActiveTake(store);
   return buildPlanSectionPatches(
-    store.committed,
+    applyPatches(store.committed, [
+      ...(activeTake?.patches.filter((patch) => patch.type === "extendProject") ?? []),
+      { type: "extendProject", lengthBars: endBar },
+    ]),
     chunks,
     startBar,
     msPerBar,

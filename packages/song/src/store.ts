@@ -17,7 +17,7 @@ import {
   selectTakeInProject,
 } from "./clip-takes";
 import { derivePostApplyMidiSelection } from "./apply-midi-selection";
-import { preflightCommitOnlySectionPatches } from "./preview-apply";
+import { canApplyPreviewTake } from "./preview-apply";
 import { mergePreviewTransaction } from "./preview-transaction";
 import { withNewTrackColor, withSavedTrackColors } from "./track-colors";
 import {
@@ -252,10 +252,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
 
     case "APPLY_PREVIEW": {
       const take = getActiveTake(state);
-      if (!take) return state;
-      if (!preflightCommitOnlySectionPatches(state.committed, take.commitOnlyPatches)) {
-        return state;
-      }
+      if (!take || !canApplyPreviewTake(state.committed, take)) return state;
       const appliedPatches = patchesForPreviewApply(take);
       const nextProject = applyPatches(state.committed, appliedPatches);
       const selection = derivePostApplyMidiSelection(

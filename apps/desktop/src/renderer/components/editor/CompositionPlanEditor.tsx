@@ -98,7 +98,6 @@ export function CompositionPlanEditor({
   const exceedsPlacement = exceedsPlacementBars({
     startBar,
     estimatedBars,
-    projectLengthBars: project.lengthBars,
     placementEndBar,
   });
 

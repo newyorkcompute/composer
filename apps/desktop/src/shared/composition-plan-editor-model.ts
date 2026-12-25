@@ -1,6 +1,7 @@
 import type { UIMessage } from "ai";
 import { z } from "zod";
 
+import { MAX_PROJECT_BARS } from "@composer/song/types";
 import {
   compositionPlanGenerationChunkSchema,
   compositionPlanSchema,
@@ -551,23 +552,14 @@ export function resolvePlanEditorMount(
   return { ok: true, source: { sourceKey, sourceKind, plan } };
 }
 
+/** Without a chosen placement the project grows to fit, up to the longest it can be. */
 export function exceedsPlacementBars(input: {
   startBar: number;
   estimatedBars: number;
-  projectLengthBars: number;
   placementEndBar?: number;
 }): boolean {
   const endBar = Math.ceil(input.startBar + input.estimatedBars);
-  if (endBar > input.projectLengthBars) {
-    return true;
-  }
-  if (
-    input.placementEndBar != null &&
-    endBar > input.placementEndBar
-  ) {
-    return true;
-  }
-  return false;
+  return endBar > (input.placementEndBar ?? MAX_PROJECT_BARS);
 }
 
 export function summarizePlanChunkDuration(

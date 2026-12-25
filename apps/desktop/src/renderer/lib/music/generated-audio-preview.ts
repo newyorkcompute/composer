@@ -5,6 +5,7 @@ import { fitBeatGrid, type BeatGrid } from "@composer/listen/fit-beat-grid";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import {
+  ALIGNMENT_TOLERANCE_BEATS,
   analyzeGridDurationDrift,
   alignmentModeLabel,
   buildAlignmentTakeDescription,
@@ -58,6 +59,8 @@ export interface PlaceGeneratedAudioPreviewInput {
   fullSong?: boolean;
   trackId?: string;
   description: string;
+  /** Makes the project long enough for all of the audio, not just the bar range. */
+  growProject?: boolean;
   commitOnlyPatches?: readonly ProjectPatch[];
 }
 
@@ -158,6 +161,13 @@ function resolvePlacementLengthBars(
   const sourceEndBar = Math.ceil(
     sourceEndBeat / barBeats(project.timeSignature),
   );
+  if (input.growProject) {
+    // A few milliseconds of padding at the end of a file are not worth a bar.
+    const audibleEndBar = Math.ceil(
+      (sourceEndBeat - ALIGNMENT_TOLERANCE_BEATS) / barBeats(project.timeSignature),
+    );
+    return Math.max(project.lengthBars, input.barRange.endBar, audibleEndBar);
+  }
   return Math.max(
     project.lengthBars,
     input.fullSong

@@ -113,6 +113,21 @@ describe("buildPlanSectionPatches", () => {
     ]);
   });
 
+  it("adds sections in the bars that the plan's audio will add", () => {
+    const store = createInitialStore({ ...DEMO_PROJECT, sections: [], lengthBars: 8 });
+    const result = buildPlanSectionPatchesFromStore(
+      store,
+      [chunk("[A] fit", MS_PER_BAR * 8), chunk("[B] past", MS_PER_BAR * 4)],
+      0,
+      MS_PER_BAR,
+      true,
+      12,
+    );
+
+    expect(result.skipped).toEqual([]);
+    expect(result.patches[1]).toMatchObject({ section: { startBar: 8, endBar: 12 } });
+  });
+
   it("builds from fresh store state including active take commit-only patches", () => {
     const emptyProject: Project = { ...DEMO_PROJECT, sections: [] };
     let store: ProjectStore = createInitialStore(emptyProject);
@@ -156,6 +171,7 @@ describe("buildPlanSectionPatches", () => {
       0,
       MS_PER_BAR,
       true,
+      4,
     );
     expect(freshResult.accepted).toEqual([]);
     expect(freshResult.skipped).toEqual([{ name: "Intro", reason: "duplicate-start" }]);

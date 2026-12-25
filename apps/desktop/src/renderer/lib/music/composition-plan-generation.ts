@@ -165,6 +165,7 @@ export async function generateAudioPreviewFromCompositionPlan(
     startBar,
     msPerBar,
     input.syncSections ?? true,
+    barRange.endBar,
   );
 
   const planSummaryParts: string[] = [];
@@ -182,6 +183,7 @@ export async function generateAudioPreviewFromCompositionPlan(
         compositionPlan: input.compositionPlan,
         musicLengthMs: totalMs,
         barRange,
+        growProject: !input.audioTarget,
         trackId: resolveTrackId(deps, input),
         description: "ElevenLabs Music v2 composition",
         commitOnlyPatches: sectionPlan.patches,

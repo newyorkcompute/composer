@@ -15,6 +15,7 @@ import {
 import { CompositionPlanEditor } from "./CompositionPlanEditor";
 import { CompositionPlanEditorSessionHost } from "./CompositionPlanEditorSessionHost";
 import { DEMO_PROJECT } from "@composer/song/demo";
+import { createEmptyAudioTrack } from "@composer/song/helpers";
 import { createInitialStore } from "@composer/song/store";
 
 const invokeMusicGenerate = vi.fn();
@@ -123,10 +124,12 @@ describe("CompositionPlanEditor", () => {
     expect(dispatch).toHaveBeenCalledWith({ type: "addChunk" });
   });
 
-  it("shows preflight feedback without calling the provider for overlong plans", async () => {
+  it("shows preflight feedback without calling the provider for plans longer than the placement", async () => {
     const user = userEvent.setup();
+    const audioTrack = createEmptyAudioTrack("Audio");
     const shortProject = {
       ...DEMO_PROJECT,
+      tracks: [audioTrack],
       lengthBars: 4,
       tempo: 120,
       selection: {
@@ -157,6 +160,7 @@ describe("CompositionPlanEditor", () => {
         session={session}
         project={shortProject}
         projectGeneration={0}
+        audioTarget={{ trackId: audioTrack.id, barRange: { startBar: 0, endBar: 4 } }}
         toolDeps={toolDeps}
         dispatch={vi.fn()}
       />,
@@ -165,7 +169,7 @@ describe("CompositionPlanEditor", () => {
     await user.click(screen.getByRole("button", { name: "Generate audio" }));
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent(/timeline/i);
+      expect(screen.getByRole("alert")).toHaveTextContent(/selected placement/i);
     });
     expect(invokeMusicGenerate).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Generate audio" })).toBeEnabled();

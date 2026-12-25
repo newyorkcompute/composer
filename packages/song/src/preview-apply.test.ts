@@ -44,6 +44,28 @@ describe("preview apply preflight", () => {
     ).toBe(false);
   });
 
+  it("applies sections that sit in the bars a take adds", () => {
+    let state = createInitialStore({ ...DEMO_PROJECT, sections: [], lengthBars: 4 });
+    state = projectReducer(state, {
+      type: "START_PREVIEW",
+      transaction: {
+        takes: [
+          {
+            id: "take-plan",
+            name: "Plan",
+            patches: [{ type: "extendProject", lengthBars: 8 }, clipPatch],
+            commitOnlyPatches: [sectionPatch],
+          },
+        ],
+        activeTakeId: "take-plan",
+      },
+    });
+
+    expect(canApplyPreview(state)).toBe(true);
+    state = projectReducer(state, { type: "APPLY_PREVIEW" });
+    expect(state.committed).toMatchObject({ lengthBars: 8, sections: [{ name: "Verse" }] });
+  });
+
   it("refuses apply when commit-only section patches conflict, leaving preview intact", () => {
     let state = createInitialStore({ ...DEMO_PROJECT, sections: [] });
     state = projectReducer(state, {

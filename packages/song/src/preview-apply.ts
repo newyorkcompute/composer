@@ -1,3 +1,4 @@
+import { applyPatches } from "./helpers";
 import {
   addSectionToProject,
   explainAddSectionRejection,
@@ -27,7 +28,12 @@ export function canApplyPreviewTake(
   take: PreviewTake | null,
 ): boolean {
   if (!take) return false;
-  return preflightCommitOnlySectionPatches(committed, take.commitOnlyPatches);
+  // Sections can sit in bars that the take itself adds.
+  const grown = applyPatches(
+    committed,
+    take.patches.filter((patch) => patch.type === "extendProject"),
+  );
+  return preflightCommitOnlySectionPatches(grown, take.commitOnlyPatches);
 }
 
 /** True when the active preview take can be committed without partial apply. */
