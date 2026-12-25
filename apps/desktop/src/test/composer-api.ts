@@ -136,6 +136,8 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       removeRoot: vi.fn(),
       listEntries: vi.fn(),
       onScanProgress: vi.fn(() => () => undefined),
+      listGenerated: vi.fn().mockResolvedValue([]),
+      onGeneratedChanged: vi.fn(() => () => undefined),
       readFile: vi.fn(),
       importEntry: vi.fn(),
     },
@@ -152,6 +154,7 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       save: vi.fn(),
       saveCheckpoint: vi.fn(),
       loadCheckpoint: vi.fn(),
+      onSpend: vi.fn(() => () => undefined),
     },
     mcp: {
       status: vi.fn().mockResolvedValue({

@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import type { ReactNode } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 
 import {
   Menu,
@@ -10,13 +11,19 @@ import {
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
   MenuTrigger,
 } from "@/components/ui/menu";
 import { isMusicProviderId } from "@/hooks/music-provider-selection";
 import { useMusicProviderSelection } from "@/hooks/useMusicProviderSelection";
 import type { AgentStatus } from "../../../shared/agent-chat";
 import {
+  CHAT_EFFORT_NAMES,
+  CHAT_EFFORTS,
   CHAT_PROVIDER_NAMES,
+  type ChatEffort,
   type ChatModelChoice,
 } from "../../../shared/chat-provider";
 
@@ -45,9 +52,18 @@ interface ModelSectionProps {
   value: string;
   disabled: boolean;
   onSelect: (value: string) => void;
+  /** More rows of the section, below its models. */
+  children?: ReactNode;
 }
 
-function ModelSection({ title, options, value, disabled, onSelect }: ModelSectionProps) {
+function ModelSection({
+  title,
+  options,
+  value,
+  disabled,
+  onSelect,
+  children,
+}: ModelSectionProps) {
   if (options.length === 0) return null;
   return (
     <>
@@ -66,8 +82,51 @@ function ModelSection({ title, options, value, disabled, onSelect }: ModelSectio
           </MenuRadioItem>
         ))}
       </MenuRadioGroup>
+      {children}
       <MenuSeparator className="last:hidden" />
     </>
+  );
+}
+
+function EffortMenu({
+  value,
+  disabled,
+  onSelect,
+}: {
+  value: ChatEffort;
+  disabled: boolean;
+  onSelect: (effort: ChatEffort) => void;
+}) {
+  return (
+    <MenuSub>
+      <MenuSubTrigger disabled={disabled}>
+        <span className="font-medium">Effort</span>
+        <span className="ml-auto text-muted-foreground">{CHAT_EFFORT_NAMES[value]}</span>
+        <ChevronRight className="size-3.5 opacity-60" aria-hidden />
+      </MenuSubTrigger>
+      <MenuSubContent className="min-w-36" aria-label="Effort">
+        <MenuRadioGroup
+          name="Effort"
+          value={value}
+          onValueChange={(next) => {
+            const effort = CHAT_EFFORTS.find((id) => id === next);
+            if (effort) onSelect(effort);
+          }}
+        >
+          {CHAT_EFFORTS.map((effort) => (
+            <MenuRadioItem
+              key={effort}
+              value={effort}
+              label={CHAT_EFFORT_NAMES[effort]}
+              closeOnSelect
+              compact
+            >
+              {CHAT_EFFORT_NAMES[effort]}
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuSubContent>
+    </MenuSub>
   );
 }
 
@@ -117,6 +176,7 @@ export function ModelPicker({
 
   const chatOptions = chatChoices(chat);
   const chatValue = `${chat.providerId}/${chat.modelId}`;
+  const chatChoice = chatOptions.find(({ value }) => value === chatValue)?.choice;
   const musicOptions = [
     { value: "elevenlabs", name: "ElevenLabs", configured: music.elevenLabsConfigured },
     { value: "lyria", name: "Lyria", configured: music.lyriaConfigured },
@@ -160,7 +220,15 @@ export function ModelPicker({
               const option = chatOptions.find(({ value }) => value === next);
               if (option) onChatSelect(option.choice);
             }}
-          />
+          >
+            {chatChoice && chat.effort && (
+              <EffortMenu
+                value={chat.effort}
+                disabled={chatDisabled}
+                onSelect={(effort) => onChatSelect({ ...chatChoice, effort })}
+              />
+            )}
+          </ModelSection>
           <ModelSection
             title="Music"
             options={musicOptions}

@@ -22,6 +22,8 @@ const inpaintMusic = vi.fn();
 const separateMusicStems = vi.fn();
 const generateMusicWithReference = vi.fn();
 const listen = vi.fn();
+const keep = vi.fn();
+const withProjectFolder = (task: (directory: string) => Promise<void>) => task("/project");
 const progressEmit = vi.fn();
 const progressRelease = vi.fn();
 
@@ -77,12 +79,14 @@ const INPAINT_INPUT = {
 };
 
 async function registerHandlers(registry: MusicRequestRegistry) {
+  keep.mockReset();
+  keep.mockResolvedValue(undefined);
   const { registerMusicIpcHandlers } = await import("./registerMusicIpcHandlers");
   const { MusicProviderRegistry } = await import("../music-providers");
   const noKey = { getStatus: async () => ({ configured: false }) };
   registerMusicIpcHandlers(
     trustedWindow,
-    { importAudioFromBytes, deleteStagedAsset } as never,
+    { importAudioFromBytes, deleteStagedAsset, withProjectFolder } as never,
     new MusicProviderRegistry({
       elevenLabsSettings: { ...noKey, resolveApiKey } as never,
       geminiSettings: noKey as never,
@@ -90,6 +94,7 @@ async function registerHandlers(registry: MusicRequestRegistry) {
       selection: { get: async () => "elevenlabs", set: vi.fn() },
     }),
     { listen },
+    { keep },
     registry,
   );
 }
@@ -352,6 +357,24 @@ describe("registerMusicIpcHandlers", () => {
         providerPrompt: "Warm pads",
       },
     });
+  });
+
+  it("keeps a copy for other projects, and survives that copy failing", async () => {
+    keep.mockRejectedValue(new Error("disk full"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(
+      handlers.get(IPC_CHANNELS.musicGenerate)?.({}, GENERATE_INPUT),
+    ).resolves.toMatchObject(IMPORTED_AUDIO);
+
+    expect(keep).toHaveBeenCalledWith({
+      audio: new Uint8Array([1, 2, 3]),
+      prompt: "Warm pads",
+      providerId: "elevenlabs",
+      sourceFile: "/project/assets/generated.mp3",
+    });
+    await vi.waitFor(() => expect(logged).toHaveBeenCalled());
+    logged.mockRestore();
   });
 
   it("returns structured failure without importing when generation metadata is invalid", async () => {

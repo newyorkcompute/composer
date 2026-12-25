@@ -35,8 +35,20 @@ function seedSampleLibrary(userDataDir) {
   );
 }
 
+/** Audio that Composer generated in another project. */
+function seedGeneratedAudio(userDataDir) {
+  const projects = path.join(userDataDir, "Projects");
+  fs.mkdirSync(path.join(projects, "Generated"), { recursive: true });
+  fs.writeFileSync(path.join(projects, "Generated", "Warm pads.wav"), LOOP_FILE.bytes);
+  fs.writeFileSync(
+    path.join(userDataDir, "projects-folder.json"),
+    JSON.stringify({ version: 1, path: projects }),
+  );
+}
+
 function seedProfile(userDataDir) {
   seedSampleLibrary(userDataDir);
+  seedGeneratedAudio(userDataDir);
   fs.writeFileSync(path.join(userDataDir, "appearance.json"), JSON.stringify({ appearance }));
 }
 

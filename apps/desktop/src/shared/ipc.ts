@@ -25,6 +25,7 @@ import type {
   AgentStreamRequest,
 } from "./agent-chat";
 import { AGENT_IPC_CHANNELS } from "./agent-chat";
+import type { AiSpend } from "./session-cost";
 import type { LoadedChat, StoredChat } from "./chat-file";
 import type { DictationRequest } from "./dictation";
 import type {
@@ -67,6 +68,7 @@ import type {
   MusicFinetuneUpdateRequest,
 } from "./music-finetune-schema";
 import type {
+  SampleLibraryEntry,
   SampleLibraryRoot,
   SampleLibraryScanProgress,
   SampleLibraryScanResult,
@@ -155,6 +157,8 @@ export const IPC_CHANNELS = {
   libraryRemoveRoot: "library:remove-root",
   libraryListEntries: "library:list-entries",
   libraryScanProgress: "library:scan-progress",
+  libraryListGenerated: "library:list-generated",
+  libraryGeneratedChanged: "library:generated-changed",
   libraryReadFile: "library:read-file",
   libraryImportEntry: "library:import-entry",
   projectGetGeneration: "project:get-generation",
@@ -168,6 +172,7 @@ export const IPC_CHANNELS = {
   chatSave: "chat:save",
   chatSaveCheckpoint: "chat:save-checkpoint",
   chatLoadCheckpoint: "chat:load-checkpoint",
+  aiSpend: "chat:ai-spend",
   mcpGetStatus: "mcp:get-status",
   mcpSetReady: "mcp:set-ready",
   mcpToolCall: "mcp:tool-call",
@@ -456,6 +461,9 @@ export interface ComposerDesktopApi {
     onScanProgress(
       listener: (progress: SampleLibraryScanProgress) => void,
     ): () => void;
+    /** Audio generated in any project, newest first. */
+    listGenerated(): Promise<SampleLibraryEntry[]>;
+    onGeneratedChanged(listener: () => void): () => void;
     readFile(entryId: string): Promise<{ name: string; data: Uint8Array }>;
     /** Stage a library sample into the current project (path-gated). */
     importEntry(
@@ -479,6 +487,8 @@ export interface ComposerDesktopApi {
     /** Keeps a state of the song in its folder, for `loadCheckpoint` with the same id. */
     saveCheckpoint(id: string, project: Project): Promise<void>;
     loadCheckpoint(id: string): Promise<Project | null>;
+    /** Hears of every paid request, to chat and music models alike. */
+    onSpend(listener: (spend: AiSpend) => void): () => void;
   };
   mcp: {
     status(): Promise<McpServerStatus>;

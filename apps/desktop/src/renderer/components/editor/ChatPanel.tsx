@@ -267,6 +267,7 @@ export const ChatPanel = memo(function ChatPanel({
           onAudioReferenceConditioningTargetClear
         }
         onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
+        cost={viewModel.cost}
         modelPicker={
           <ModelPicker
             chat={agentStatus}

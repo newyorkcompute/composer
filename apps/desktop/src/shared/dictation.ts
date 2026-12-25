@@ -25,11 +25,12 @@ export const dictationRequestSchema = z
   .strict();
 export type DictationRequest = z.infer<typeof dictationRequestSchema>;
 
-/** The services that turn speech into text. Claude can't. */
+/** The services that turn speech into text, at list price. Claude can't. */
 export const DICTATION_MODELS = {
-  openai: "gpt-transcribe",
-  gemini: "gemini-transcribe-1",
-} as const satisfies Partial<Record<ChatProviderId, string>>;
+  openai: { id: "gpt-transcribe", usdPerMinute: 0.0045 },
+  // Google charges by the token, and gives this as what a minute comes to.
+  gemini: { id: "gemini-transcribe-1", usdPerMinute: 0.0032 },
+} as const satisfies Partial<Record<ChatProviderId, { id: string; usdPerMinute: number }>>;
 export type DictationProviderId = keyof typeof DICTATION_MODELS;
 
 /** The service that answers chat if it can, or else another one with a key. */

@@ -89,7 +89,6 @@ export function DictateButton({
             type="button"
             variant="quiet"
             size="icon-sm"
-            className="ms-auto"
             aria-label="Dictate"
             // Disabled buttons can't show their tooltip to keyboard users.
             focusableWhenDisabled

@@ -3,10 +3,15 @@ import {
   generateElevenLabsMusic,
   type ElevenLabsGenerateDeps,
 } from "@composer/ai-music/elevenlabs";
+import { getCompositionPlanTotalDurationMs } from "@composer/ai-music/elevenlabs-timeouts";
 import type { MusicGenerationResult } from "@composer/ai-music/result";
 import { lyriaMusicModelIdSchema } from "@composer/song/music-generation-provenance";
 import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
-import { ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES } from "@composer/desktop/shared/music-provider";
+import {
+  ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES,
+  musicUsd,
+} from "@composer/desktop/shared/music-provider";
+import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 import type {
   MusicGenerationRequest,
   MusicPlanRequest,
@@ -27,6 +32,7 @@ import {
   type MusicReferenceConditioningOutcome,
   type MusicStemSeparationOutcome,
 } from "../music-service";
+import { fetchReportingSpend } from "./fetch-reporting-spend";
 import {
   MusicCapabilityUnsupportedError,
   type MusicAudioProvider,
@@ -36,6 +42,7 @@ import {
 export type ElevenLabsMusicProviderDeps = {
   settings: ElevenLabsSettingsService;
   finetuneSelection: MusicFinetuneSelectionService;
+  onSpend?: ReportSpend;
 };
 
 /** A clip made with Lyria carries an ID that ElevenLabs does not know. */
@@ -55,7 +62,13 @@ export class ElevenLabsMusicProvider implements MusicAudioProvider {
 
   private async buildServiceDeps(
     session: MusicProviderSession,
-    options: { includeFinetune?: boolean; includeProgress?: boolean } = {},
+    options: {
+      includeFinetune?: boolean;
+      includeProgress?: boolean;
+      /** Length of a new song. Nothing else has a published price. */
+      lengthMs?: number;
+      isFree?: boolean;
+    } = {},
   ): Promise<ElevenLabsGenerateDeps> {
     const apiKey = await this.deps.settings.resolveApiKey();
     const includeFinetune = options.includeFinetune ?? true;
@@ -66,6 +79,12 @@ export class ElevenLabsMusicProvider implements MusicAudioProvider {
       apiKey,
       signal: session.signal,
       finetune,
+      ...(!options.isFree && {
+        fetch: fetchReportingSpend(
+          musicUsd(this.id, { lengthMs: options.lengthMs }),
+          this.deps.onSpend,
+        ),
+      }),
       ...(options.includeProgress && session.onProgress
         ? { onProgress: session.onProgress }
         : {}),
@@ -78,6 +97,10 @@ export class ElevenLabsMusicProvider implements MusicAudioProvider {
   ): Promise<MusicGenerationResult> {
     const musicDeps = await this.buildServiceDeps(session, {
       includeProgress: true,
+      lengthMs:
+        "compositionPlan" in request
+          ? getCompositionPlanTotalDurationMs(request.compositionPlan)
+          : request.musicLengthMs,
     });
     return generateElevenLabsMusic(request, {
       ...musicDeps,
@@ -138,6 +161,7 @@ export class ElevenLabsMusicProvider implements MusicAudioProvider {
   async draftPlan(request: MusicPlanRequest, session: MusicProviderSession) {
     const musicDeps = await this.buildServiceDeps(session, {
       includeFinetune: false,
+      isFree: true,
     });
     return draftElevenLabsPlan(request, musicDeps);
   }

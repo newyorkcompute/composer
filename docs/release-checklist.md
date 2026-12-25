@@ -39,6 +39,7 @@ Run this against both `npm run dev` and the packaged macOS application.
 
 - [ ] **Fit song** shows the whole song, and the waveforms follow the new zoom.
 - [ ] Recording with the cycle on makes one clip with a take for each pass.
+- [ ] Generated audio is listed under **Generated** in the Browser of another project, and can be dragged in.
 - [ ] A loop dragged in from the Browser matches the project tempo, and **Original speed** switches it back.
 - [ ] A matched loop, a recording and a generated song follow a project tempo change. An import without a clear beat keeps its speed.
 - [ ] Asking the chat for another key moves notes and audio by the same amount and leaves drums alone. In Project settings, **Move the music to a new key** does the same.

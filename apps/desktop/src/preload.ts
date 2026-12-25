@@ -183,6 +183,8 @@ const api: ComposerDesktopApi = {
     listEntries: (forceRefresh) =>
       ipcRenderer.invoke(IPC_CHANNELS.libraryListEntries, forceRefresh),
     onScanProgress: subscribe(IPC_CHANNELS.libraryScanProgress),
+    listGenerated: () => ipcRenderer.invoke(IPC_CHANNELS.libraryListGenerated),
+    onGeneratedChanged: subscribe(IPC_CHANNELS.libraryGeneratedChanged),
     readFile: (entryId) =>
       ipcRenderer.invoke(IPC_CHANNELS.libraryReadFile, entryId),
     importEntry: (entryId, context) =>
@@ -194,6 +196,7 @@ const api: ComposerDesktopApi = {
     saveCheckpoint: (id, project) =>
       ipcRenderer.invoke(IPC_CHANNELS.chatSaveCheckpoint, id, project),
     loadCheckpoint: (id) => ipcRenderer.invoke(IPC_CHANNELS.chatLoadCheckpoint, id),
+    onSpend: subscribe(IPC_CHANNELS.aiSpend),
   },
   mcp: {
     status: () => ipcRenderer.invoke(IPC_CHANNELS.mcpGetStatus),

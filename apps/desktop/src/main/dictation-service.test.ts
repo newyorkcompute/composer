@@ -11,11 +11,14 @@ function setup(
   { active = "openai", keys = ["openai"] }: { active?: ChatProviderId; keys?: ChatProviderId[] } = {},
 ) {
   const fetchImpl = vi.fn(async (_url: unknown, _init?: RequestInit) => respond());
+  const onSpend = vi.fn();
   const service = new DictationService({
+    onSpend,
     chatProvider: {
       getStatus: async () => ({
         providerId: active,
         modelId: null,
+        effort: null,
         configured: true,
         providers: keys.map((id) => ({ id, configured: true, models: CHAT_MODELS[id] })),
       }),
@@ -30,7 +33,7 @@ function setup(
     gemini: { resolveApiKey: async () => KEY },
     fetch: fetchImpl as typeof fetch,
   });
-  return { service, fetchImpl };
+  return { service, fetchImpl, onSpend };
 }
 
 const openAiAnswer = (text: string) => Response.json({ text });
@@ -87,16 +90,24 @@ describe("DictationService", () => {
   });
 
   it("returns no text when no words were heard", async () => {
-    const { service } = setup(() => openAiAnswer(""));
+    const { service, onSpend } = setup(() => openAiAnswer(""));
     await expect(service.transcribe({ wav, names: [] })).resolves.toBe("");
+    expect(onSpend).toHaveBeenCalledOnce();
+  });
+
+  it("adds what a minute of speech costs to the cost of the chat", async () => {
+    const { service, onSpend } = setup(() => openAiAnswer("Add drums"));
+    await service.transcribe({ wav: new Uint8Array(16_000 * 2 * 60), names: [] });
+    expect(onSpend).toHaveBeenCalledExactlyOnceWith({ kind: "chat", usd: 0.0045 });
   });
 
   it("pays for one try only, and hides the key when it fails", async () => {
-    const { service, fetchImpl } = setup(() =>
+    const { service, fetchImpl, onSpend } = setup(() =>
       Response.json({ error: { message: `Overloaded for ${KEY}` } }, { status: 503 }),
     );
     const failure = await service.transcribe({ wav, names: [] }).catch((error: Error) => error);
     expect(String(failure)).toContain("Overloaded for [REDACTED]");
     expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(onSpend).not.toHaveBeenCalled();
   });
 });

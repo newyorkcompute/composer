@@ -6,6 +6,7 @@ import {
   type MusicProviderId,
   type MusicProviderStatus,
 } from "@composer/desktop/shared/music-provider";
+import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { GeminiSettingsService } from "../gemini-settings-service";
@@ -20,6 +21,7 @@ export type MusicProviderRegistryDeps = {
   geminiSettings: GeminiSettingsService;
   finetuneSelection: MusicFinetuneSelectionService;
   selection: Pick<ProviderSelectionStore<MusicProviderId>, "get" | "set">;
+  onSpend?: ReportSpend;
 };
 
 /**
@@ -34,8 +36,12 @@ export class MusicProviderRegistry {
       elevenlabs: new ElevenLabsMusicProvider({
         settings: deps.elevenLabsSettings,
         finetuneSelection: deps.finetuneSelection,
+        onSpend: deps.onSpend,
       }),
-      lyria: new LyriaMusicProvider({ settings: deps.geminiSettings }),
+      lyria: new LyriaMusicProvider({
+        settings: deps.geminiSettings,
+        onSpend: deps.onSpend,
+      }),
     };
   }
 

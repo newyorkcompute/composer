@@ -1,3 +1,5 @@
+import { MUSIC_PROVIDER_NAMES, type MusicProviderId } from "./music-provider";
+
 /** Custom MIME for dragging a library sample onto the arrangement. */
 export const LIBRARY_SAMPLE_MIME = "application/x-composer-library-sample";
 
@@ -33,6 +35,15 @@ export interface SampleLibraryRoot {
   addedAt: string;
 }
 
+/** How a sample in the generated folder was made. */
+export interface GeneratedSampleDetails {
+  prompt: string;
+  /** Null when Composer's record of the file is gone. */
+  providerId: MusicProviderId | null;
+  durationMs: number | null;
+  createdAt: string;
+}
+
 export interface SampleLibraryEntry {
   /** Stable id derived from absolute path. */
   id: string;
@@ -42,6 +53,8 @@ export interface SampleLibraryEntry {
   rootPath: string;
   tags: SampleLibraryInstrumentTag[];
   extension: string;
+  /** Only on audio that Composer generated. */
+  generated?: GeneratedSampleDetails;
 }
 
 export interface SampleLibraryScanResult {
@@ -199,6 +212,21 @@ export function formatPreviewClock(seconds: number): string {
   const minutes = Math.floor(total / 60);
   const remain = total % 60;
   return `${minutes}:${remain.toString().padStart(2, "0")}`;
+}
+
+/** Such as `Google Lyria · 0:32 · Dec 25`. */
+export function describeGeneratedSample({
+  providerId,
+  durationMs,
+  createdAt,
+}: GeneratedSampleDetails): string {
+  return [
+    providerId && MUSIC_PROVIDER_NAMES[providerId],
+    durationMs !== null && formatPreviewClock(durationMs / 1000),
+    new Date(createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /**

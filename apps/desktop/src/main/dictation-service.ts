@@ -3,10 +3,12 @@ import { NoTranscriptGeneratedError, transcribe, type TranscriptionModel } from 
 
 import {
   DICTATION_MODELS,
+  DICTATION_SAMPLE_RATE,
   dictationProvider,
   type DictationProviderId,
   type DictationRequest,
 } from "@composer/desktop/shared/dictation";
+import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 
 import type { ChatProviderService } from "./chat-provider-service";
 import type { GeminiSettingsService } from "./gemini-settings-service";
@@ -59,6 +61,7 @@ export interface DictationServiceDeps {
   chatProvider: Pick<ChatProviderService, "getStatus">;
   openAi: Pick<OpenAiSettingsService, "resolveConfig">;
   gemini: Pick<GeminiSettingsService, "resolveApiKey">;
+  onSpend?: ReportSpend;
   fetch?: typeof fetch;
 }
 
@@ -77,6 +80,11 @@ export class DictationService {
   async transcribe({ wav, names }: DictationRequest): Promise<string> {
     const providerId = dictationProvider(await this.deps.chatProvider.getStatus());
     if (!providerId) throw new Error("Dictation needs an OpenAI or Gemini key.");
+    const reportSpend = () => {
+      const minutes = wav.byteLength / (DICTATION_SAMPLE_RATE * 2) / 60;
+      const usd = minutes * DICTATION_MODELS[providerId].usdPerMinute;
+      this.deps.onSpend?.({ kind: "chat", usd });
+    };
     const { redact, ...request } = await this.resolveModel(providerId, toVocabulary(names));
     const timeout = AbortSignal.timeout(TIMEOUT_MS);
     try {
@@ -87,9 +95,13 @@ export class DictationService {
         maxRetries: 0,
         abortSignal: timeout,
       });
+      reportSpend();
       return text.trim();
     } catch (error) {
-      if (NoTranscriptGeneratedError.isInstance(error)) return "";
+      if (NoTranscriptGeneratedError.isInstance(error)) {
+        reportSpend();
+        return "";
+      }
       if (timeout.aborted) {
         throw new Error("Turning your speech into text took too long.", { cause: error });
       }
@@ -105,7 +117,7 @@ export class DictationService {
     providerId: DictationProviderId,
     vocabulary: string[],
   ): Promise<DictationModel> {
-    const modelId = DICTATION_MODELS[providerId];
+    const { id: modelId } = DICTATION_MODELS[providerId];
     if (providerId === "openai") {
       const config = await this.deps.openAi.resolveConfig();
       return {
