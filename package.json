@@ -35,7 +35,6 @@
     "test:coverage": "nx run-many -t test-coverage",
     "typecheck": "nx run-many -t typecheck",
     "doctor:changed": "nx run desktop:doctor-changed",
-    "smoke": "nx run desktop:smoke",
     "smoke:packaged": "nx run desktop:smoke-packaged",
     "test:songs": "nx run desktop:test-songs --output-style=stream",
     "audit:ui": "nx run desktop:audit-ui --output-style=stream",

@@ -218,7 +218,7 @@ describe("ProjectService manual save backups", () => {
       {} as never,
       { ...DEMO_PROJECT, name: "Version 0" },
     );
-    for (let index = 1; index <= DEFAULT_MANUAL_BACKUP_RETENTION; index += 1) {
+    for (let index = 1; index <= DEFAULT_MANUAL_BACKUP_RETENTION + 1; index += 1) {
       await service.save(
         {} as never,
         { ...DEMO_PROJECT, name: `Version ${index}` },
@@ -228,10 +228,10 @@ describe("ProjectService manual save backups", () => {
     const backups = await listProjectManualBackups(target);
     expect(backups).toHaveLength(DEFAULT_MANUAL_BACKUP_RETENTION);
     expect(await readFile(backups[0]!.filePath, "utf8")).toBe(
-      projectDocument("Version 0"),
+      projectDocument("Version 1"),
     );
     expect(await readFile(backups.at(-1)!.filePath, "utf8")).toBe(
-      projectDocument("Version 9"),
+      projectDocument(`Version ${DEFAULT_MANUAL_BACKUP_RETENTION}`),
     );
   });
 

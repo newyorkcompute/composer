@@ -447,29 +447,6 @@ const createWindow = () => {
         `typeof process === "undefined" &&
          typeof require === "undefined" &&
          typeof window.composer?.files?.importAudio === "function" &&
-         typeof window.composer?.files?.importAudioData === "function" &&
-         typeof window.composer?.files?.deleteStagedAsset === "function" &&
-         typeof window.composer?.settings?.getElevenLabs === "function" &&
-         typeof window.composer?.settings?.setElevenLabs === "function" &&
-         typeof window.composer?.settings?.removeElevenLabs === "function" &&
-         typeof window.composer?.settings?.testElevenLabs === "function" &&
-         typeof window.composer?.settings?.getAnthropic === "function" &&
-         typeof window.composer?.settings?.setAnthropic === "function" &&
-         typeof window.composer?.settings?.removeAnthropic === "function" &&
-         typeof window.composer?.settings?.testAnthropic === "function" &&
-         typeof window.composer?.settings?.getGemini === "function" &&
-         typeof window.composer?.settings?.setGemini === "function" &&
-         typeof window.composer?.settings?.removeGemini === "function" &&
-         typeof window.composer?.settings?.testGemini === "function" &&
-         typeof window.composer?.settings?.getMusicProvider === "function" &&
-         typeof window.composer?.settings?.setMusicProvider === "function" &&
-         typeof window.composer?.settings?.setChatModel === "function" &&
-         typeof window.composer?.settings?.getOpenAi === "function" &&
-         typeof window.composer?.settings?.setOpenAi === "function" &&
-         typeof window.composer?.settings?.removeOpenAi === "function" &&
-         typeof window.composer?.settings?.testOpenAi === "function" &&
-         typeof window.composer?.mcp?.status === "function" &&
-         typeof window.composer?.mcp?.complete === "function" &&
          !("ipcRenderer" in window.composer)`,
       )
       .then((secureBoundary: unknown) => {

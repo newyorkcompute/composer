@@ -45,38 +45,15 @@ describe("createOpenAiSdkFetch", () => {
         .mockResolvedValue(redirectResponse(status, "https://evil.example/v1"));
       const fetchImpl = createOpenAiSdkFetch(underlying);
 
-      await expect(
-        fetchImpl("https://api.openai.com/v1/models", {
-          headers: { Authorization: "Bearer sk-secret" },
-        }),
-      ).rejects.toBeInstanceOf(OpenAiRedirectRejectedError);
+      const error: unknown = await fetchImpl("https://api.openai.com/v1/models", {
+        headers: { Authorization: "Bearer sk-secret" },
+      }).catch((reason: unknown) => reason);
 
-      try {
-        await fetchImpl("https://api.openai.com/v1/models");
-      } catch (error) {
-        expect(String(error)).not.toContain("evil.example");
-        expect(String(error)).not.toContain("sk-secret");
-      }
-
-      expect(underlying).toHaveBeenCalledTimes(2);
+      expect(error).toBeInstanceOf(OpenAiRedirectRejectedError);
+      expect(String(error)).not.toMatch(/evil\.example|sk-secret/);
+      expect(underlying).toHaveBeenCalledOnce();
     },
   );
-
-  it("does not follow redirects to a second endpoint with Authorization", async () => {
-    const underlying = vi.fn().mockResolvedValue(redirectResponse(302));
-    const fetchImpl = createOpenAiSdkFetch(underlying);
-
-    await expect(
-      fetchImpl("https://api.openai.com/v1/chat/completions", {
-        headers: { Authorization: "Bearer sk-forward-me" },
-      }),
-    ).rejects.toThrow(/redirect/i);
-
-    expect(underlying).toHaveBeenCalledTimes(1);
-    expect(underlying.mock.calls[0]?.[0]).toBe(
-      "https://api.openai.com/v1/chat/completions",
-    );
-  });
 
   it("preserves caller signals and propagates abort failures", async () => {
     const controller = new AbortController();
