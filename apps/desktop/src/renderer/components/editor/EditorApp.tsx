@@ -56,10 +56,8 @@ import { useClipTarget } from "@/hooks/useClipTarget";
 import { reconcileAudioInpaintTarget } from "@/lib/music/audio-inpaint-target";
 import { reconcileAudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-target";
 import { reconcileAudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-target";
-import { shouldAutoApplyAudio } from "@composer/song/preview-apply";
-import { usePreviewActions, PreviewActionsProvider } from "@/hooks/PreviewActionsProvider";
+import { useCommitStagedEdits } from "@/hooks/useCommitStagedEdits";
 import { useEditorMcpBridge } from "@/hooks/useEditorMcpBridge";
-import { GlobalPreviewBanner } from "./GlobalPreviewBanner";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { projectWindowTitle } from "@/lib/editor/project-window-title";
 import { useDetailPanel } from "@/hooks/useDetailPanel";
@@ -68,7 +66,7 @@ import { useEditorFileImport } from "@/hooks/useEditorFileImport";
 import { useEditorShell } from "@/hooks/useEditorShell";
 
 function EditorAppInner() {
-  const { project, store, dispatch } = useProjectStore();
+  const { project, dispatch } = useProjectStore();
   const windowTitle = projectWindowTitle(project.name);
 
   useEffect(() => {
@@ -85,6 +83,7 @@ function EditorAppInner() {
   // Until the session is known, a sidebar shown now could close again at once.
   const browserOpen = projectSessionReady && projectBrowserOpen;
   useArrangementSessionProjectSync();
+  useCommitStagedEdits();
   useClearTrackSelectionOnOutsideClick();
   const { snapMode } = useArrangementSession();
   const clipCommands = useArrangementClipCommands();
@@ -125,15 +124,6 @@ function EditorAppInner() {
   const groupDialog = useTrackGroupDialog(project, dispatch, detail.openChannelDevices);
   const [planOpenRequest, setPlanOpenRequest] =
     useState<ExternalPlanOpenRequest | null>(null);
-  const {
-    applyPreview,
-    rejectPreview,
-    applyError,
-    rejectError,
-    controlsDisabled,
-  } = usePreviewActions();
-  const preview = shouldAutoApplyAudio(store) ? null : store.preview;
-
   const openKeySettings = useCallback(() => {
     setSettings({ open: true, page: "keys" });
   }, []);
@@ -411,19 +401,6 @@ function EditorAppInner() {
         keyboardOpen={softwareKeyboard.open}
         onKeyboardToggle={softwareKeyboard.toggle}
       />
-      {preview ? (
-        <GlobalPreviewBanner
-          project={store.committed}
-          preview={preview}
-          isBusy={controlsDisabled}
-          applyError={applyError}
-          rejectError={rejectError}
-          onSelectTake={(takeId) => dispatch({ type: "SET_ACTIVE_TAKE", takeId })}
-          onApply={applyPreview}
-          onReject={rejectPreview}
-          onRevealComposer={openComposer}
-        />
-      ) : null}
       <main
         className="editor-main"
         data-active-editing-surface={detail.editingSurface}
@@ -585,9 +562,7 @@ export function EditorApp() {
     <ArrangementZoomProvider>
       <ArrangementSessionProvider>
         <ScopeRangeSyncProvider>
-          <PreviewActionsProvider>
-            <EditorAppInner />
-          </PreviewActionsProvider>
+          <EditorAppInner />
         </ScopeRangeSyncProvider>
       </ArrangementSessionProvider>
     </ArrangementZoomProvider>

@@ -91,7 +91,7 @@ describe("generateAudioPreviewFromCompositionPlan", () => {
     expect(JSON.stringify(invokeMusicGenerate.mock.calls[0]?.[0])).not.toContain(
       "forceInstrumental",
     );
-    expect(result.status).toBe("preview-created");
+    expect(result.status).toBe("audio-generated");
     expect(dispatch).toHaveBeenCalledWith(
       expect.objectContaining({ type: "MERGE_PREVIEW" }),
     );

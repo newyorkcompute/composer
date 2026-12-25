@@ -9,8 +9,7 @@ import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-referen
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useComposerChat } from "@/hooks/useComposerChat";
-import { shouldAutoApplyAudio } from "@composer/song/preview-apply";
-import { usePreviewActions } from "@/hooks/PreviewActionsProvider";
+import { useComposerBusy } from "@/hooks/useComposerBusy";
 import { useChatPanelPlanEditor } from "@/hooks/useChatPanelPlanEditor";
 import { useStableChatToolDeps } from "@/hooks/useStableChatToolDeps";
 import { isToolRunning, toolNameOfPart } from "@/lib/agent/tool-parts";
@@ -105,13 +104,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
       audioReferenceConditioningTargetRef.current ?? null,
   });
 
-  const {
-    applyPreview,
-    rejectPreview,
-    applyError,
-    rejectError,
-    controlsDisabled,
-  } = usePreviewActions();
+  const controlsDisabled = useComposerBusy();
 
   const contextRefs = useMemo(
     () =>
@@ -146,7 +139,6 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
         .find((clip) => clip.id === audioStemSeparationTarget.clipId)
     : undefined;
 
-  const preview = shouldAutoApplyAudio(store) ? null : store.preview;
   const showThinking = isBusy && !showsActivity(messages.at(-1));
   const showMusicProgress = messages.some(messageHasActiveMusicTool);
   const persistenceKey = `${projectGeneration}:${store.committed.id}`;
@@ -190,8 +182,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
       ? undefined
       : () => retryLastTurn(contextRefs);
 
-  // A preview belongs to the song as it is now, so it is settled first.
-  const canRestoreSong = !isBusy && !controlsDisabled && store.preview === null;
+  const canRestoreSong = !isBusy && !controlsDisabled;
 
   const dismissContextRef = useCallback(
     (ref: AgentContextRef) => {
@@ -234,16 +225,11 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     isBusy,
     stop,
     clearError,
-    applyPreview,
-    rejectPreview,
-    applyError,
-    rejectError,
     controlsDisabled,
     contextRefs,
     audioTrack,
     referenceConditioningClip,
     stemSeparationClip,
-    preview,
     showThinking,
     showMusicProgress,
     persistenceKey,

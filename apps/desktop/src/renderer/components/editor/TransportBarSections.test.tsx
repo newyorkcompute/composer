@@ -143,20 +143,13 @@ describe("TransportPlaybackCluster metronome", () => {
 
 describe("TransportProjectStatus", () => {
   it("shows save state without the song name", () => {
-    const { rerender } = render(
-      <TransportProjectStatus isPreviewActive={false} isContentDirty />,
-    );
+    const { rerender } = render(<TransportProjectStatus isContentDirty />);
 
     expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
     expect(screen.queryByRole("heading")).not.toBeInTheDocument();
 
-    rerender(<TransportProjectStatus isPreviewActive isContentDirty={false} />);
-    expect(screen.getByText("Unapplied preview")).toBeInTheDocument();
+    rerender(<TransportProjectStatus isContentDirty={false} />);
     expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
-
-    rerender(<TransportProjectStatus isPreviewActive={false} isContentDirty={false} />);
-    expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
-    expect(screen.queryByText("Unapplied preview")).not.toBeInTheDocument();
   });
 });
 

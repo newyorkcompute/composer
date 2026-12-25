@@ -389,29 +389,19 @@ describe("generateAudioWithReference chat tool", () => {
   });
 
   it("keeps the paid part when the tempo changes meanwhile", async () => {
-    invokeMusicGenerateWithReference.mockResolvedValue(referenceSuccessPayload());
-    const store = projectWithAudioClip();
-    const dispatch = vi.fn();
-    let storeCalls = 0;
-    const getStore = vi.fn(() => {
-      storeCalls += 1;
-      if (storeCalls === 1) {
-        return store;
-      }
-      return {
-        ...store,
-        committed: {
-          ...store.committed,
-          tempo: store.committed.tempo + 5,
-        },
-      };
+    let store = projectWithAudioClip();
+    invokeMusicGenerateWithReference.mockImplementation(async () => {
+      const { committed } = store;
+      store = { ...store, committed: { ...committed, tempo: committed.tempo + 5 } };
+      return referenceSuccessPayload();
     });
+    const dispatch = vi.fn();
 
     const result = await executeChatTool(
       "generateAudioWithReference",
       { prompt: "Driving drums", outputBarRange: { startBar: 2, endBar: 4 } },
       {
-        getStore,
+        getStore: () => store,
         dispatch,
         getProjectGeneration: () => 0,
       },

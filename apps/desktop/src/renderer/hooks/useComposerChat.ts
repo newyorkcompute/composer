@@ -25,6 +25,7 @@ import { clearTrackedMusicProgress } from "@/lib/music/music-ipc";
 import { clearPreviewRegistryOnProjectLoad } from "@/lib/preview/preview-actions";
 import { setComposerChatBusy } from "@/lib/preview/composer-chat-activity";
 import { useProjectStore } from "@/hooks/useProjectStore";
+import { resolveProject } from "@composer/song";
 import { useSongCheckpoints, type UndoneRequests } from "@/hooks/useSongCheckpoints";
 
 export interface ComposerChatHelpers {
@@ -87,7 +88,7 @@ export function useComposerChat(
   const transport = useMemo(
     () =>
       new IpcChatTransport({
-        getContext: () => buildCompactProjectContext(storeRef.current.committed),
+        getContext: () => buildCompactProjectContext(resolveProject(storeRef.current)),
       }),
     [],
   );

@@ -117,7 +117,7 @@ export function runMixTracks(
     if (!track) {
       return {
         ok: false,
-        error: `Nothing changed. Track not found: ${change.trackId}. A track that is still in a preview can be mixed after Apply.`,
+        error: `Nothing changed. Track not found: ${change.trackId}.`,
       };
     }
     const result = changeMix(project, track, change);

@@ -166,7 +166,7 @@ export function commitGeneratedTake(
   if (isCommitted) {
     deps.dispatch({ type: "COMMIT_PATCHES", patches });
   } else {
-    // The clip was made earlier in this turn and is still a preview.
+    // The clip was made earlier in this turn and is still staged.
     const id = `take-${clip.id}-${clip.take!.number}`;
     const transaction = mergeIntoPreview(store, {
       takes: [{ id, name: clip.name, patches }],
@@ -174,7 +174,7 @@ export function commitGeneratedTake(
     });
     deps.dispatch({
       type: "START_PREVIEW",
-      transaction: { ...transaction, autoApply: store.preview?.autoApply },
+      transaction,
     });
     registerPendingPreviewAsset(take.assetPath, deps.getProjectGeneration());
   }

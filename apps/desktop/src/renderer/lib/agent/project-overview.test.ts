@@ -34,7 +34,7 @@ function note(id: string, startBeat: number): MidiClip["notes"][number] {
 
 describe("buildProjectOverview", () => {
   it("returns bounded tracks without asset paths", () => {
-    const overview = buildProjectOverview(DEMO_PROJECT, false);
+    const overview = buildProjectOverview(DEMO_PROJECT);
     expect(overview.tracks.length).toBeLessThanOrEqual(OVERVIEW_MAX_TRACKS);
     expect(overview.scopeFingerprint).toBeTruthy();
     expect(overview.scopedOverview.clipSummaries.length).toBeGreaterThan(0);
@@ -63,7 +63,7 @@ describe("buildProjectOverview", () => {
         barRange: { startBar: 0, endBar: 16 },
       },
     };
-    const overview = buildProjectOverview(project, false);
+    const overview = buildProjectOverview(project);
     expect(overview.sections.length).toBeLessThanOrEqual(4);
     expect(overview.sectionsTruncated).toBe(true);
   });
@@ -86,7 +86,7 @@ describe("buildProjectOverview", () => {
         trackIds: [],
       },
     };
-    const overview = buildProjectOverview(project, false);
+    const overview = buildProjectOverview(project);
     expect(overview.sections.length).toBe(16);
     expect(overview.sectionsTruncated).toBe(true);
   });
@@ -102,7 +102,7 @@ describe("buildProjectOverview", () => {
         trackIds: [],
       },
     };
-    const overview = buildProjectOverview(project, false);
+    const overview = buildProjectOverview(project);
     expect(overview.sections).toEqual([]);
     expect(overview.sectionsTruncated).toBe(false);
   });
@@ -117,7 +117,7 @@ describe("buildProjectOverview", () => {
         noteIds: Array.from({ length: 300 }, (_, index) => `note-${index}`),
       },
     };
-    const overview = buildProjectOverview(project, false);
+    const overview = buildProjectOverview(project);
     expect(overview.selection.trackIds.length).toBeLessThanOrEqual(64);
     expect(overview.selection.clipIds.length).toBeLessThanOrEqual(64);
     expect(overview.selection.noteIds.length).toBeLessThanOrEqual(256);
@@ -144,7 +144,7 @@ describe("buildProjectOverview", () => {
         noteIds: [],
       },
     };
-    const overview = buildProjectOverview(project, false);
+    const overview = buildProjectOverview(project);
     expect(overview.tracksTruncated).toBe(true);
     expect(overview.tracks.some((track) => track.id === "trk-200")).toBe(true);
   });

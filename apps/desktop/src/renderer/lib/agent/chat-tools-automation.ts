@@ -100,7 +100,7 @@ export function runAutomateTracks(
     const result = track
       ? changeAutomation(project, track, curve)
       : fail(
-          `Track not found: ${curve.trackId}. Only tracks have automation, and one that is still in a preview can get it after Apply.`,
+          `Track not found: ${curve.trackId}. Only tracks have automation.`,
         );
     if (!result.ok) return fail(`Nothing changed. ${result.error}`);
     const patch: ProjectPatch = {

@@ -545,19 +545,19 @@ export class ProjectService {
     const hasActivePreview = options?.hasActivePreview ?? false;
     const message =
       hasUnsavedContent && hasActivePreview
-        ? "Discard the unsaved project changes and reject the active preview?"
+        ? "Discard the unsaved changes and what the assistant is adding to this project?"
         : hasActivePreview
-          ? "Reject the active preview and discard its staged audio?"
+          ? "Discard what the assistant is adding to this project?"
           : "Discard the unsaved changes to this project?";
     const detail =
       hasActivePreview && !hasUnsavedContent
-        ? "This removes staged preview audio that has not been applied to the project."
+        ? "The assistant is still working. Audio it has just made will be deleted."
         : hasActivePreview
-          ? "Committed edits and staged preview audio will be discarded."
+          ? "The assistant is still working. Audio it has just made will be deleted too."
           : undefined;
     const result = await dialog.showMessageBox(parent, {
       type: "warning",
-      title: hasActivePreview ? "Discard preview?" : "Unsaved changes",
+      title: hasActivePreview ? "Assistant still working" : "Unsaved changes",
       message,
       detail,
       buttons: ["Cancel", "Discard"],
@@ -579,11 +579,11 @@ export class ProjectService {
     try {
       await dialog.showMessageBox(parent, {
         type: "warning",
-        title: "Unapplied preview",
+        title: "Assistant still working",
         message:
-          "Apply or reject the active preview in Composer before closing.",
+          "Wait for the assistant to finish, or stop it in the chat, before closing.",
         detail:
-          "Closing would discard staged preview audio. Use the preview banner or Composer panel to commit or reject your changes.",
+          "Closing now would lose what it has just made.",
         buttons: ["OK"],
         defaultId: 0,
         cancelId: 0,

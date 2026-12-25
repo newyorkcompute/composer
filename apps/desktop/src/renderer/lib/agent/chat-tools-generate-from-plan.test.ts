@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import { DEMO_PROJECT } from "@composer/song/demo";
-import { shouldAutoApplyAudio } from "@composer/song/preview-apply";
 import { createInitialStore, projectReducer } from "@composer/song/store";
 import type { StoreAction } from "@composer/song/types";
 import { executeChatTool } from "./chat-tools";
@@ -143,7 +142,6 @@ describe("generateAudioFromPlan chat tool", () => {
     );
 
     expect(result).toMatchObject({ status: "audio-generated" });
-    expect(shouldAutoApplyAudio(store)).toBe(true);
     store = projectReducer(store, { type: "APPLY_PREVIEW" });
     expect(store.committed.lengthBars).toBe(21);
     expect(store.committed.sections).toMatchObject([

@@ -192,7 +192,6 @@ describe("generateAudio with newTakeOfClipId", () => {
 
     await editor.run("generateAudio", { ...tryAgain, newTakeOfClipId: made.id });
 
-    expect(editor.store().preview?.autoApply).toBe(true);
     editor.dispatch({ type: "APPLY_PREVIEW" });
     expect(clipTakes(editor.clips().find(({ id }) => id === made.id)!)).toHaveLength(2);
   });

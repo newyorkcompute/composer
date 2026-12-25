@@ -191,6 +191,6 @@ export function buildFollowUpScope(
     trackIds: [...new Set(affectedClips.map((clip) => clip.trackId))],
     barRange,
     note:
-      "followUpScope clipIds are preview-only until Apply. After the user Applies, call editNotes on the committed selection or explicit clipId—no need to re-brief context.",
+      "To refine these clips, call editNotes with their clipId, now or in a later message.",
   };
 }

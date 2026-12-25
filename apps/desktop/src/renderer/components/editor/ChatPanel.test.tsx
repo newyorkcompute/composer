@@ -28,17 +28,7 @@ vi.mock("@/hooks/useAgentAvailability", () => ({
   useAgentAvailability: (...args: unknown[]) => mockUseAgentAvailability(...args),
 }));
 
-vi.mock("@/hooks/PreviewActionsProvider", () => ({
-  usePreviewActions: () => ({
-    applyPreview: vi.fn(),
-    rejectPreview: vi.fn(),
-    applyError: null,
-    rejectError: null,
-    isRejecting: false,
-    isComposerBusy: false,
-    controlsDisabled: false,
-  }),
-}));
+vi.mock("@/hooks/useComposerBusy", () => ({ useComposerBusy: () => false }));
 
 vi.mock("./CompositionPlanEditorSessionHost", () => ({
   CompositionPlanEditorSessionHost: ({

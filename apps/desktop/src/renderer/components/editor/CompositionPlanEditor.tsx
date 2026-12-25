@@ -37,7 +37,6 @@ export interface CompositionPlanEditorProps {
   onUseLatestChatDraft?: () => void;
   onProviderSuggestionApplied?: (plan: CompositionPlan) => void;
   composerBusy?: boolean;
-  previewActive?: boolean;
 }
 
 function buildSummary(
@@ -67,7 +66,6 @@ export function CompositionPlanEditor({
   onUseLatestChatDraft,
   onProviderSuggestionApplied,
   composerBusy = false,
-  previewActive = false,
 }: CompositionPlanEditorProps) {
   const [revisePrompt, setRevisePrompt] = useState("");
   const validation = useMemo(
@@ -128,12 +126,10 @@ export function CompositionPlanEditor({
     >
       {(generation) => {
         const generationBlocked =
-          composerBusy || previewActive || generation.busyOperation != null;
+          composerBusy || generation.busyOperation != null;
         const generationBlockedReason = composerBusy
           ? "Wait for the Composer assistant to finish before generating from this plan."
-          : previewActive
-            ? "Apply or reject the current preview before generating audio from this plan."
-            : null;
+          : null;
 
         const handleGenerate = async () => {
           if (!validation.isValid || generationBlocked) return;

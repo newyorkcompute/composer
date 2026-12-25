@@ -30,7 +30,7 @@ Until you pick Lyria or ElevenLabs, Composer uses whichever has a key, and Lyria
 | Sound Profiles | No | Yes |
 | List price | $0.10 per request | $0.15 per minute of music |
 
-A generated clip lands right on the timeline, with undo. A new intro or section moves everything after it later, on every track, unless there are enough empty bars for it. Stems and combined results wait for **Apply** or **Reject**.
+Everything the chat makes or changes lands right on the timeline, with undo. A new intro or section moves everything after it later, on every track, unless there are enough empty bars for it. Stems get their own tracks, and the original clip is muted.
 
 ## Uploads and cost
 

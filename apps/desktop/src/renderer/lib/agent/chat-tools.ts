@@ -78,6 +78,7 @@ import { findAudioClipById } from "@/lib/music/find-audio-clip";
 import { runExtendAudioClip } from "@/lib/agent/chat-tools-extend";
 import { importSplicedInpaint } from "@/lib/music/import-spliced-inpaint";
 import { toInpaintClipContext } from "@/lib/music/inpaint-selection";
+import { commitStagedEdits } from "@/lib/preview/preview-actions";
 import { mergeIntoPreview } from "@composer/song/preview-transaction";
 import {
   createEmptyAudioTrack,
@@ -137,11 +138,10 @@ export type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 
 type ToolResult = Record<string, unknown>;
 
-const PREVIEW_NOTE =
-  "Created a non-destructive preview. The user must click Apply to keep it or Reject to discard it.";
+const NOTES_EDITED_NOTE = "The notes are changed, with Undo.";
 
 const AUDIO_NOTE =
-  "Standalone audio goes straight onto the timeline with Undo. If combined with other preview edits, review and apply or reject them together.";
+  "The audio is on the timeline, with Undo.";
 
 const MUSIC_CANCELLED_RESULT: ToolResult = {
   status: "cancelled",
@@ -163,8 +163,8 @@ const STEM_SEPARATION_GENERATION_STALE_RESULT: ToolResult = {
   reason: "The project changed while stem separation was in progress.",
 };
 
-const STEM_PREVIEW_NOTE =
-  "Created a non-destructive preview. Apply keeps the original clip on its track (muted) and adds one track per stem; one Undo restores the original unmuted state. Reject discards the stems.";
+const STEM_NOTE =
+  "Each stem is on its own new track. The original clip is still on its track, muted. Undo takes the stems out and unmutes it.";
 
 function musicProviderFailureResult(error: MusicGenerationError): ToolResult {
   return {
@@ -250,7 +250,7 @@ function runEditNotesTool(
   });
   deps.dispatch({ type: "START_PREVIEW", transaction });
   return {
-    status: "preview-created",
+    status: "notes-edited",
     tool: "editNotes",
     clipId: result.clipId,
     editedNoteCount: result.editedNoteCount,
@@ -260,7 +260,7 @@ function runEditNotesTool(
       description: previewTake.description,
     })),
     targetTracks: describePatchTargets(store, result.patches),
-    note: PREVIEW_NOTE,
+    note: NOTES_EDITED_NOTE,
   };
 }
 
@@ -916,11 +916,10 @@ async function runGenerateAudioWithReference(
     const take: PreviewTake = {
       id: `take-reference-${sourceClip.id}`,
       name: preview.clip.name,
-      description: `Reference-conditioned preview for bars ${outputBarRange.startBar + 1}–${outputBarRange.endBar}`,
+      description: `Reference-conditioned audio for bars ${outputBarRange.startBar + 1}–${outputBarRange.endBar}`,
       patches: preview.patches,
     };
     const transaction = mergeIntoPreview(freshStore, {
-      autoApply: true,
       takes: [take],
       activeTakeId: take.id,
     });
@@ -1074,7 +1073,7 @@ async function runSeparateAudioStems(
     const take: PreviewTake = {
       id: `take-stems-${freshClip.id}`,
       name: freshClip.name,
-      description: `Stem preview for "${freshClip.name}" (original retained; muted on Apply)`,
+      description: `Stems of "${freshClip.name}"`,
       patches: preview.patches,
     };
     const transaction = mergeIntoPreview(freshStore, {
@@ -1087,7 +1086,7 @@ async function runSeparateAudioStems(
     }
 
     return {
-      status: "preview-created",
+      status: "stems-added",
       tool: "separateAudioStems",
       madeWith: madeWith("elevenlabs"),
       clipId: freshClip.id,
@@ -1099,7 +1098,7 @@ async function runSeparateAudioStems(
         description: previewTake.description,
       })),
       targetTracks: describePatchTargets(freshStore, preview.patches),
-      note: STEM_PREVIEW_NOTE,
+      note: STEM_NOTE,
     };
   } catch (error) {
     await cleanupImportedStems();
@@ -1108,7 +1107,7 @@ async function runSeparateAudioStems(
       error:
         error instanceof Error
           ? error.message
-          : "Stem separation preview could not be created.",
+          : "The stems could not be added.",
     };
   }
 }
@@ -1179,8 +1178,7 @@ async function runGenerateAudioFromPlan(
 }
 
 function projectOverview(deps: ChatToolDeps): ToolResult {
-  const project = deps.getStore().committed;
-  return { ...buildProjectOverview(project, deps.getStore().preview !== null) };
+  return { ...buildProjectOverview(resolveProject(deps.getStore())) };
 }
 
 function runGetMidiNotes(
@@ -1188,7 +1186,7 @@ function runGetMidiNotes(
   input: { barRange?: BarRange; clipId?: string; trackId?: string },
 ): ToolResult {
   const store = deps.getStore();
-  const project = store.committed;
+  const project = resolveProject(store);
   const scopeFingerprint = buildScopeFingerprint({
     trackIds: project.selection.trackIds,
     clipIds: project.selection.clipIds,
@@ -1265,6 +1263,21 @@ function runGetMidiNotes(
   };
 }
 
+/**
+ * These add to what the turn has staged, or read the song with it. Every other tool
+ * works on the song itself, so the staged parts go in first.
+ */
+const TOOLS_THAT_KEEP_EDITS_STAGED: ReadonlySet<AgentToolCallName> = new Set([
+  "getProjectOverview",
+  "getMidiNotes",
+  "editNotes",
+  "writeMidi",
+  "generateAudio",
+  "draftCompositionPlan",
+  "generateAudioFromPlan",
+  "addLayer",
+]);
+
 export async function executeChatTool(
   toolName: string,
   rawInput: unknown,
@@ -1275,6 +1288,9 @@ export async function executeChatTool(
   }
   const name: AgentToolCallName = toolName;
   const input = (rawInput ?? {}) as Record<string, unknown>;
+  if (!TOOLS_THAT_KEEP_EDITS_STAGED.has(name)) {
+    commitStagedEdits(deps.getStore(), deps.dispatch);
+  }
 
   switch (name) {
     case "getProjectOverview":

@@ -48,7 +48,7 @@ const newTakeOfClipId = z
   .min(1)
   .optional()
   .describe(
-    "Only for another version of an audio clip that is already in the project. The result becomes that clip's next take, in the same place. Leave it out for anything new, also when the user turned down a MIDI preview.",
+    "Only for another version of an audio clip that is already in the project. The result becomes that clip's next take, in the same place. Leave it out for anything new, also when the user turned down a MIDI part.",
   );
 
 const optionalTrackId = z
@@ -348,7 +348,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   editNotes: {
     description:
-      "Edit MIDI notes in a clip (velocity, transpose, quantize, delete, shorten) as a non-destructive preview the user can apply or reject. Defaults to the selected MIDI clip, timeline bar range, and selected notes when present. Pass trackId to disambiguate when multiple clips overlap the bar range. When a midiClip context ref or scopeBarRange is attached, treat them as authoritative: pass explicit clipId and barRange to editNotes (they override piano-roll selection). Never edit preview-only clips before Apply.",
+      "Edit MIDI notes in a clip (velocity, transpose, quantize, delete, shorten). The change applies immediately, with Undo. Defaults to the selected MIDI clip, timeline bar range, and selected notes when present. Pass trackId to disambiguate when multiple clips overlap the bar range. When a midiClip context ref or scopeBarRange is attached, treat them as authoritative: pass explicit clipId and barRange to editNotes (they override piano-roll selection).",
     inputSchema: z.object({
       clipId: z
         .string()
@@ -391,7 +391,7 @@ export const AGENT_TOOL_DEFINITIONS = {
     }),
   },
   writeMidi: {
-    description: `${MIDI_ONLY} Compose one part by writing its notes. Creates a preview the user can apply or reject. Write what a good player of that style would play: real voicings and voice leading, a rhythm with rests, accents and varied velocity. Avoid plain block chords on every bar unless asked for. Finish the phrase. Fit the key and the MIDI parts already there, which getMidiNotes shows. Call it once per part. To change a whole part, write it again with its trackId and exact bars. For small fixes use editNotes.`,
+    description: `${MIDI_ONLY} Compose one part by writing its notes. It goes straight onto the timeline, with Undo. Write what a good player of that style would play: real voicings and voice leading, a rhythm with rests, accents and varied velocity. Avoid plain block chords on every bar unless asked for. Finish the phrase. Fit the key and the MIDI parts already there, which getMidiNotes shows. Call it once per part. To change a whole part, write it again with its trackId and exact bars. For small fixes use editNotes.`,
     inputSchema: z.object({
       part: boundedNameSchema.describe(
         "Short name of the part, for example: Jazz chords. Also names the new track.",

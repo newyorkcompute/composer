@@ -65,8 +65,8 @@ describe("useEditorMcpBridge", () => {
 
     listener?.({
       id: "11111111-1111-4111-8111-111111111111",
-      name: "applyPreview",
-      arguments: {},
+      name: "setTempo",
+      arguments: { tempo: 128 },
     });
     expect(getComposerChatBusy()).toBe(true);
 
@@ -74,7 +74,7 @@ describe("useEditorMcpBridge", () => {
       expect(complete).toHaveBeenCalledWith({
         id: "11111111-1111-4111-8111-111111111111",
         ok: true,
-        output: { ok: false, error: "No preview to apply." },
+        output: expect.objectContaining({ ok: true }),
       });
     });
     await vi.waitFor(() => {

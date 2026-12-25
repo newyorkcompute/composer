@@ -85,7 +85,7 @@ export async function runAddLayer(
   }
 
   const projectGeneration = deps.getProjectGeneration();
-  // Includes a part added earlier in the same turn, which is still a preview.
+  // Includes a part added earlier in the same turn, which is still staged.
   const current = resolveProject(deps.getStore());
   let takeSource: AudioClip | undefined;
   if (toolInput.newTakeOfClipId) {
@@ -307,7 +307,6 @@ async function placeLayer({
       }),
     };
     const transaction = mergeIntoPreview(store, {
-      autoApply: true,
       takes: [take],
       activeTakeId: take.id,
     });
@@ -321,9 +320,7 @@ async function placeLayer({
       targetTrack: track.name,
       timingConfirmed,
       note: [
-        transaction.autoApply
-          ? "The layer is on its own new track, with Undo."
-          : "The layer is previewed on its own new track, together with other edits. The user must click Apply to keep it.",
+        "The layer is on its own new track, with Undo.",
         "The user's own audio was not changed.",
         ...notes,
       ].join(" "),

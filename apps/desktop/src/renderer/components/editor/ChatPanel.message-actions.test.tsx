@@ -33,9 +33,7 @@ vi.mock("@/hooks/useProjectStore", () => ({
 vi.mock("@/hooks/useAgentAvailability", () => ({
   useAgentAvailability: () => ({ availability: { status: "configured" }, refresh: vi.fn() }),
 }));
-vi.mock("@/hooks/PreviewActionsProvider", () => ({
-  usePreviewActions: () => ({ controlsDisabled: false }),
-}));
+vi.mock("@/hooks/useComposerBusy", () => ({ useComposerBusy: () => false }));
 
 import { ChatPanel } from "./ChatPanel";
 

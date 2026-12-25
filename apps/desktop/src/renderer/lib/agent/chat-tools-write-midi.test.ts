@@ -51,7 +51,7 @@ describe("writeMidi", () => {
     const result = await app.write({ notes: "D3 F3 A3 C4@0:3 v70, G2@4:4" });
 
     expect(result).toMatchObject({
-      status: "preview-created",
+      status: "midi-added",
       noteCount: 5,
       track: { name: "Jazz chords", isNew: true },
     });

@@ -10,12 +10,8 @@ import {
 } from "./mcp";
 
 describe("editor MCP tool catalog", () => {
-  it("publishes every chat tool plus preview commit and discard", () => {
-    expect(EDITOR_MCP_TOOLS.map((tool) => tool.name)).toEqual([
-      ...AGENT_TOOL_NAMES,
-      "applyPreview",
-      "rejectPreview",
-    ]);
+  it("publishes every chat tool", () => {
+    expect(EDITOR_MCP_TOOLS.map((tool) => tool.name)).toEqual(AGENT_TOOL_NAMES);
   });
 
   it("publishes object input schemas without the schema dialect key", () => {
@@ -68,7 +64,7 @@ describe("handleMcpRpc", () => {
         id: 1,
         result: {
           protocolVersion: "2025-06-18",
-          instructions: expect.stringContaining("applyPreview"),
+          instructions: expect.stringContaining("the user can undo it"),
         },
       },
     });
@@ -81,7 +77,6 @@ describe("handleMcpRpc", () => {
     if (listed.type !== "message") return;
     const tools = (listed.body.result as { tools: Array<{ name: string }> }).tools;
     expect(tools.map((tool) => tool.name)).toContain("setTempo");
-    expect(tools.map((tool) => tool.name)).toContain("applyPreview");
 
     const calls: Array<{ name: string; input: unknown }> = [];
     const called = await handleMcpRpc(
