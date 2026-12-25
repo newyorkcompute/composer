@@ -1,0 +1,31 @@
+name: Cache dependencies
+
+# A pull request can read only caches saved on main or by itself. This saves
+# main's packages whenever they change, so pull requests skip the install.
+on:
+  push:
+    branches: [main]
+    paths:
+      - package-lock.json
+      - .nvmrc
+      - .github/actions/**
+      - .github/workflows/cache-dependencies.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cache-dependencies
+  cancel-in-progress: true
+
+jobs:
+  save:
+    # The same kind of machine as the pull request checks in desktop.yml.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/install
+      - uses: ./.github/actions/cache-electron
+      # npm leaves the Electron download to its first use.
+      - run: node node_modules/electron/install.js
