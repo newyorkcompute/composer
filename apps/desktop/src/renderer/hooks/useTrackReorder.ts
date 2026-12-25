@@ -10,7 +10,6 @@ import {
 import { useRafCoalescedWindowPointerSession } from "@/hooks/useRafCoalescedWindowPointerSession";
 import { arrangementRows, resolveTrackDrop } from "@/lib/editor/arrangement-rows";
 import { resolveTrackReorderSlot } from "@/lib/editor/track-reorder";
-import { trackIndexInOrder } from "@composer/song/track-order";
 import {
   hideTrackReorderOverlay,
   paintTrackReorderOverlay,
@@ -130,7 +129,7 @@ export function useTrackReorder({
     (event: ReactPointerEvent<HTMLElement>, track: Track) => {
       if (event.button !== 0 || disabledRef.current) return;
 
-      const fromIndex = trackIndexInOrder(projectRef.current.tracks, track.id);
+      const fromIndex = projectRef.current.tracks.findIndex(({ id }) => id === track.id);
       if (fromIndex < 0) return;
 
       const rowRect = event.currentTarget

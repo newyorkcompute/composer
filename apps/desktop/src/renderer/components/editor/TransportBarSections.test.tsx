@@ -24,25 +24,12 @@ function Harness({
   onExportMidi?: () => void;
   onExportStems?: () => void;
 }) {
-  const [exportOpen, setExportOpen] = useState(false);
-
   return (
     <TransportEndControls
-      exportOpen={exportOpen}
-      onExportOpenChange={setExportOpen}
       canExportMidi={canExportMidi}
-      onExportWav={() => {
-        setExportOpen(false);
-        onExportWav();
-      }}
-      onExportMidi={() => {
-        setExportOpen(false);
-        onExportMidi();
-      }}
-      onExportStems={() => {
-        setExportOpen(false);
-        onExportStems();
-      }}
+      onExportWav={onExportWav}
+      onExportMidi={onExportMidi}
+      onExportStems={onExportStems}
       composerOpen
       onComposerToggle={vi.fn()}
     />

@@ -4,7 +4,6 @@ import type { MusicFinetune } from "../../../shared/music-finetune-schema";
 import { SoundProfileCard } from "./SoundProfileCard";
 import type {
   EditFormState,
-  SoundProfileStatusLabels,
   SoundProfilesLoadState,
 } from "./sound-profiles-ui";
 
@@ -15,7 +14,6 @@ export function SoundProfilesList({
   busyProfileId,
   editingId,
   edit,
-  statusLabels,
   onSelect,
   onEdit,
   onDelete,
@@ -29,7 +27,6 @@ export function SoundProfilesList({
   busyProfileId: string | null;
   editingId: string | null;
   edit: EditFormState;
-  statusLabels: SoundProfileStatusLabels;
   onSelect: (profile: MusicFinetune) => void;
   onEdit: (profile: MusicFinetune) => void;
   onDelete: (profile: MusicFinetune) => void;
@@ -56,7 +53,6 @@ export function SoundProfilesList({
           busyProfileId={busyProfileId}
           editingId={editingId}
           edit={edit}
-          statusLabels={statusLabels}
           onSelect={onSelect}
           onEdit={onEdit}
           onDelete={onDelete}

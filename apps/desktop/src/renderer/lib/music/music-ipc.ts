@@ -30,13 +30,11 @@ import {
   type MusicReferenceUpload,
 } from "../../../shared/music-reference-conditioning-schema";
 import {
-  cancelTrackedMusicRequest,
   isMusicRequestTracked,
   trackMusicRequest,
   untrackMusicRequest,
 } from "./music-request-tracker";
 import {
-  clearMusicProgressOwnership,
   registerMusicProgressOwnership,
   unregisterMusicProgressOwnership,
 } from "./music-progress-store";
@@ -50,19 +48,11 @@ export type MusicIpcOptions = {
   requestId?: string;
 };
 
-function createMusicRequestId(): string {
-  return crypto.randomUUID();
-}
-
 function resolveMusicRequestId(requestId?: string): string {
   if (requestId !== undefined) {
     return musicRequestIdSchema.parse(requestId);
   }
-  return createMusicRequestId();
-}
-
-export function cancelMusicRequest(requestId: string): void {
-  cancelTrackedMusicRequest(requestId);
+  return crypto.randomUUID();
 }
 
 export async function invokeTrackedMusicRequest<T>(
@@ -87,10 +77,6 @@ export async function invokeTrackedMusicRequest<T>(
     }
     untrackMusicRequest(requestId);
   }
-}
-
-export function clearTrackedMusicProgress(): void {
-  clearMusicProgressOwnership();
 }
 
 export function unwrapMusicIpcResult<T>(result: unknown): T {
@@ -151,7 +137,7 @@ export function invokeMusicExtend(
 async function invokeClipEdit(
   send: (requestId: string) => Promise<unknown>,
 ): Promise<ClipEditResult> {
-  const requestId = createMusicRequestId();
+  const requestId = crypto.randomUUID();
   return invokeTrackedMusicRequest(requestId, async () => {
     const result = await send(requestId);
     if (isMusicInpaintConfirmationRequiredEnvelope(result)) {
@@ -170,7 +156,7 @@ export async function invokeMusicGenerateWithReference(
 ): Promise<
   ImportedAudioFile | { requiresUploadConfirmation: true; message: string }
 > {
-  const requestId = createMusicRequestId();
+  const requestId = crypto.randomUUID();
   return invokeTrackedMusicRequest(requestId, async () => {
     const upload = await prepareUpload?.();
     // Stop can land while the upload is being prepared, before main knows it.
@@ -201,7 +187,7 @@ export async function invokeMusicAddLayer<
     assertActive: () => void,
   ) => Promise<Output>,
 ): Promise<Output> {
-  const requestId = createMusicRequestId();
+  const requestId = crypto.randomUUID();
   const assertActive = () => {
     if (!isMusicRequestTracked(requestId)) throw new MusicCancelledError();
   };
@@ -226,7 +212,7 @@ export async function invokeMusicListen(
   request: Omit<MusicListenRequest, "requestId" | "wav">,
   prepareWav: () => Promise<Uint8Array>,
 ): Promise<MusicListenResult> {
-  const requestId = createMusicRequestId();
+  const requestId = crypto.randomUUID();
   return invokeTrackedMusicRequest(requestId, async () => {
     const wav = await prepareWav();
     // Stop can land while the mix is being made, before main knows the request.

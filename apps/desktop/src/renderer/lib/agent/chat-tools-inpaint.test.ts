@@ -8,7 +8,8 @@ import {
   DEMO_PROJECT,
 } from "@composer/song";
 import { createInitialStore, projectReducer } from "@composer/song/store";
-import { executeChatTool, type ChatToolDeps } from "@/lib/agent/chat-tools";
+import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
+import { executeChatTool } from "@/lib/agent/chat-tools";
 import { clearPendingPreviewAssets } from "@/lib/music/pending-preview-assets";
 import { MusicGenerationError } from "@composer/ai-music/errors";
 

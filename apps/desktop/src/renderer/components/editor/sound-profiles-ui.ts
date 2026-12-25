@@ -1,8 +1,6 @@
-import { FINETUNE_STATUS_LABELS } from "../../../shared/music-finetune-constants";
 import type { MusicFinetune } from "../../../shared/music-finetune-schema";
 
 export type SoundProfilesLoadState = "idle" | "loading" | "loading-more";
-export type SoundProfileStatusLabels = typeof FINETUNE_STATUS_LABELS;
 export type SoundProfileStrengthSaveState = "idle" | "saving" | "error";
 
 export type CreateFormState = {

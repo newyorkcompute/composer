@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   waitForAnalysisWithRequest,
   type AudioAnalysisWaitCache,
-} from "./chat-tools-analyze-audio";
+} from "@/lib/audio/audio-analysis-await";
 import {
   AudioAnalysisCache,
   createAudioAnalysisRequestKey,

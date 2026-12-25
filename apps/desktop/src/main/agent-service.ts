@@ -269,5 +269,3 @@ export class AgentService {
     }
   }
 }
-
-export { formatProjectContext };

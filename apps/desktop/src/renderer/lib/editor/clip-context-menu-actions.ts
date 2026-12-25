@@ -1,5 +1,4 @@
 import type { ClipId, TrackId } from "@composer/song";
-import { CLIP_COLOR_SWATCHES } from "./clip-color";
 
 export type ClipContextMenuPayload = {
   trackId: TrackId;
@@ -42,5 +41,3 @@ export function runClipContextMenuAction(
     );
   }
 }
-
-export { CLIP_COLOR_SWATCHES };

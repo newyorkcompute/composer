@@ -10,8 +10,6 @@ export const LIVE_BOUNCE_TIMING_PARITY_TOLERANCE_MS = 0.5;
 
 /** Below about 1 ms of drift in 10 minutes, so not worth stretching. */
 const NATURAL_RATE_TOLERANCE = 1e-6;
-const MIN_PLAYBACK_RATE = SUPPORTED_STRETCH_PLAYBACK_RATE_MIN;
-const MAX_PLAYBACK_RATE = SUPPORTED_STRETCH_PLAYBACK_RATE_MAX;
 
 export interface AudioClipPlaybackTiming {
   sourceOffsetSeconds: number;
@@ -81,11 +79,11 @@ export function clampPlaybackRate(rate: number): {
   if (!Number.isFinite(rate) || rate <= 0) {
     return { rate: 1, limited: true };
   }
-  if (rate < MIN_PLAYBACK_RATE) {
-    return { rate: MIN_PLAYBACK_RATE, limited: true };
+  if (rate < SUPPORTED_STRETCH_PLAYBACK_RATE_MIN) {
+    return { rate: SUPPORTED_STRETCH_PLAYBACK_RATE_MIN, limited: true };
   }
-  if (rate > MAX_PLAYBACK_RATE) {
-    return { rate: MAX_PLAYBACK_RATE, limited: true };
+  if (rate > SUPPORTED_STRETCH_PLAYBACK_RATE_MAX) {
+    return { rate: SUPPORTED_STRETCH_PLAYBACK_RATE_MAX, limited: true };
   }
   return { rate, limited: false };
 }

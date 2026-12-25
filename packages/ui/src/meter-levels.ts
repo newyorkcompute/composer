@@ -79,10 +79,6 @@ export function peakRmsFromSamples(samples: Float32Array | readonly number[]): R
   };
 }
 
-export function extractChannelLevelsFromWaveform(waveform: Float32Array): RawChannelLevels {
-  return peakRmsFromSamples(waveform);
-}
-
 export function linearToDb(linear: number): number {
   if (linear <= 0) return Number.NEGATIVE_INFINITY;
   return 20 * Math.log10(linear);
@@ -121,8 +117,8 @@ export function normalizeMeterSamples(value: MeterWaveformValue): readonly [RawC
 
   if (Array.isArray(value)) {
     if (isChannelWaveformArray(value)) {
-      const left = extractChannelLevelsFromWaveform(value[0]!);
-      const right = value[1] ? extractChannelLevelsFromWaveform(value[1]) : left;
+      const left = peakRmsFromSamples(value[0]!);
+      const right = value[1] ? peakRmsFromSamples(value[1]) : left;
       return [left, right];
     }
 
@@ -131,7 +127,7 @@ export function normalizeMeterSamples(value: MeterWaveformValue): readonly [RawC
   }
 
   if (isFloat32Array(value)) {
-    const mono = extractChannelLevelsFromWaveform(value);
+    const mono = peakRmsFromSamples(value);
     return [mono, mono];
   }
 

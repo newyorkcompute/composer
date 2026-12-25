@@ -3,7 +3,10 @@ import "../../test/setup-react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComposerDesktopApi } from "../../shared/ipc";
-import { resetMusicProviderSelectionForTest } from "./music-provider-selection";
+import {
+  refreshMusicProviderSelection,
+  resetMusicProviderSelectionForTest,
+} from "./music-provider-selection";
 import { useMusicProviderSelection } from "./useMusicProviderSelection";
 
 function createComposerMock(): ComposerDesktopApi {
@@ -197,7 +200,7 @@ describe("useMusicProviderSelection", () => {
     });
 
     await act(async () => {
-      await result.current.refresh();
+      await refreshMusicProviderSelection();
     });
 
     await waitFor(() => {
