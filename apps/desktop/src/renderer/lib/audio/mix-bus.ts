@@ -1,6 +1,7 @@
 import * as Tone from "tone";
 import type { SharedEffect } from "@composer/song";
 import type { TrackInserts } from "@composer/song/track-inserts";
+import { HoldBack } from "./hold-back";
 import { rampParam } from "./insert-nodes";
 import { TrackInsertChain, type TrackInsertChainOptions } from "./track-insert-chain";
 
@@ -15,6 +16,8 @@ export function sharedEffectSound({ id, inserts, mute, volume }: SharedEffect) {
 export class MixBus {
   readonly insertChain: TrackInsertChain;
   readonly output: Tone.Gain;
+  /** Between here and the whole mix. */
+  readonly holdBack = new HoldBack();
 
   constructor(
     { inserts, volume }: BusSound,
@@ -25,7 +28,8 @@ export class MixBus {
     this.insertChain = new TrackInsertChain(inserts, secondsPerBeat, options);
     this.output = new Tone.Gain(volume);
     this.insertChain.output.connect(this.output);
-    this.output.connect(destination);
+    this.output.connect(this.holdBack.input);
+    this.holdBack.output.connect(destination);
   }
 
   sync({ inserts, volume }: BusSound, secondsPerBeat: number): void {
@@ -36,5 +40,6 @@ export class MixBus {
   dispose(): void {
     this.insertChain.dispose();
     this.output.dispose();
+    this.holdBack.dispose();
   }
 }

@@ -72,7 +72,11 @@ import {
   type ClipAudioFields,
 } from "./playback-resources";
 import type { Spectrum } from "./spectrum-path";
-import { TrackInsertChain, type TrackInsertChainOptions } from "./track-insert-chain";
+import {
+  insertLatencyFrames,
+  TrackInsertChain,
+  type TrackInsertChainOptions,
+} from "./track-insert-chain";
 import {
   clearAllTrackInsertWarnings,
   clearTrackInsertWarning,
@@ -81,8 +85,10 @@ import {
 } from "./track-insert-warning-store";
 import { TrackPanner } from "./track-panner";
 import { ChannelSends } from "./channel-sends";
+import { HoldBack } from "./hold-back";
 import { MixBus, sharedEffectSound } from "./mix-bus";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
+import { lineUpMix } from "@composer/song/mix-timing";
 import type { TrackInserts } from "@composer/song/track-inserts";
 import { trackAutomationPlaybackSignature } from "@composer/song/track-automation";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
@@ -117,6 +123,8 @@ type PlaybackTrackChannel = {
   panner: TrackPanner;
   automationGain: Tone.Gain;
   volume: Tone.Volume;
+  /** Between the volume and where it plays into. */
+  holdBack: HoldBack;
   /** Where it plays into: its group, or the whole mix. */
   destination: Tone.ToneAudioNode;
   sends: ChannelSends;
@@ -318,14 +326,17 @@ class PlaybackEngine implements AudioEngine {
     insertChain.output.connect(panner.input);
     panner.output.connect(automationGain);
     automationGain.connect(volume);
+    const holdBack = new HoldBack();
+    volume.connect(holdBack.input);
     const destination = this.trackDestination(track);
-    volume.connect(destination);
+    holdBack.output.connect(destination);
 
     const channel: PlaybackTrackChannel = {
       insertChain,
       panner,
       automationGain,
       volume,
+      holdBack,
       destination,
       sends: new ChannelSends(volume),
     };
@@ -342,8 +353,8 @@ class PlaybackEngine implements AudioEngine {
   private syncTrackDestination(channel: PlaybackTrackChannel, track: Track): void {
     const destination = this.trackDestination(track);
     if (destination === channel.destination) return;
-    channel.volume.disconnect(channel.destination);
-    channel.volume.connect(destination);
+    channel.holdBack.output.disconnect(channel.destination);
+    channel.holdBack.output.connect(destination);
     channel.destination = destination;
   }
 
@@ -442,6 +453,7 @@ class PlaybackEngine implements AudioEngine {
       channel.panner.dispose();
       channel.automationGain.dispose();
       channel.volume.dispose();
+      channel.holdBack.dispose();
       channel.sends.dispose();
     }
     this.trackChannels.delete(trackId);
@@ -526,6 +538,25 @@ class PlaybackEngine implements AudioEngine {
     return this.cycleEnabled ? this.cycleRange : null;
   }
 
+  /** Channels wait for the ones whose devices are late, so that all stay in time. */
+  private lineUpChannels(project: Project): void {
+    const { sampleRate } = Tone.getContext();
+    const timing = lineUpMix(project, (inserts) => insertLatencyFrames(inserts, sampleRate));
+    const waitSeconds = (fromId: string, toId: string) =>
+      timing.waitBetween(fromId, toId) / sampleRate;
+    for (const { id, groupId } of project.tracks) {
+      const channel = this.trackChannels.get(id);
+      const isGrouped = groupId !== undefined && this.groupBuses.has(groupId);
+      channel?.holdBack.set(waitSeconds(id, isGrouped ? groupId : MASTER_CHANNEL_ID));
+      channel?.sends.lineUp((effectId) => waitSeconds(id, effectId));
+    }
+    for (const [id, bus] of [...this.groupBuses, ...this.effectBuses]) {
+      bus.holdBack.set(waitSeconds(id, MASTER_CHANNEL_ID));
+      this.groupSends.get(id)?.lineUp((effectId) => waitSeconds(id, effectId));
+    }
+    this.getMaster().setDeviceLatency(timing.latency / sampleRate);
+  }
+
   private applyMixLevels(
     project: Project,
     audibility: Map<string, boolean>,
@@ -544,6 +575,7 @@ class PlaybackEngine implements AudioEngine {
     }
     this.disposeUnusedBuses(this.groupBuses, project.groups);
     this.disposeUnusedBuses(this.effectBuses, project.sharedEffects);
+    this.lineUpChannels(project);
     if (this.state !== "playing") {
       const audioTime = Tone.now();
       for (const track of project.tracks) {

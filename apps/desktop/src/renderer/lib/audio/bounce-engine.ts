@@ -19,8 +19,10 @@ import {
 import { loadInstruments } from "./note-player";
 import type { Project } from "@composer/song";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
+import { lineUpMix } from "@composer/song/mix-timing";
 import type { TrackInserts, TrackInsertType } from "@composer/song/track-inserts";
 import { ChannelSends } from "./channel-sends";
+import { HoldBack } from "./hold-back";
 import { MixBus } from "./mix-bus";
 import {
   BounceCancelledError,
@@ -31,7 +33,11 @@ import {
   type SongExportOptions,
   type StemBounceResult,
 } from "./song-export";
-import { TrackInsertChain, type TrackInsertChainOptions } from "./track-insert-chain";
+import {
+  insertLatencyFrames,
+  TrackInsertChain,
+  type TrackInsertChainOptions,
+} from "./track-insert-chain";
 import { TrackPanner } from "./track-panner";
 import { TrackSynths } from "./track-synths";
 import { applyTrackAutomationSchedule, captureBounceTrackAutomationEvents, type AppliedAutomationEvent } from "./track-automation-audio";
@@ -145,11 +151,10 @@ type BounceTransport = {
 };
 
 function createEmptyOfflineBuffer(
-  durationSeconds: number,
+  length: number,
   numberOfChannels: number,
   sampleRate: number,
 ): AudioBuffer {
-  const length = Math.max(1, Math.ceil(durationSeconds * sampleRate));
   if (typeof OfflineAudioContext !== "undefined") {
     const context = new OfflineAudioContext(numberOfChannels, length, sampleRate);
     return context.createBuffer(numberOfChannels, length, sampleRate);
@@ -327,6 +332,22 @@ export function scheduleAudioEvents(
   }
 }
 
+/** The browser's compressor starts out quiet, and needs up to this long to let sound through. */
+const LEAD_IN_SECONDS = 1;
+/** Settings that move only change between blocks, so the song has to start with one. */
+const BLOCK_FRAMES = 128;
+
+/** Leaves out what comes before the song in a render. */
+function withoutStart(buffer: AudioBuffer, frames: number): AudioBuffer {
+  if (frames === 0) return buffer;
+  const { numberOfChannels, sampleRate } = buffer;
+  const rest = createEmptyOfflineBuffer(buffer.length - frames, numberOfChannels, sampleRate);
+  for (let channel = 0; channel < numberOfChannels; channel += 1) {
+    rest.getChannelData(channel).set(buffer.getChannelData(channel).subarray(frames));
+  }
+  return rest;
+}
+
 async function renderSchedule(
   schedule: BounceSchedule,
   buffers: Map<string, AudioBuffer>,
@@ -339,7 +360,7 @@ async function renderSchedule(
 
   if (durationSeconds <= 0) {
     return {
-      audioBuffer: createEmptyOfflineBuffer(0, numberOfChannels, sampleRate),
+      audioBuffer: createEmptyOfflineBuffer(1, numberOfChannels, sampleRate),
       effectWarnings: [],
     };
   }
@@ -358,6 +379,16 @@ async function renderSchedule(
   );
   await loadInstruments(schedule.midiEvents.map((event) => event.instrumentId));
   throwIfAborted(options.signal);
+
+  const timing = lineUpMix(
+    { ...schedule, tracks: schedule.channels.map((channel) => ({ ...channel, id: channel.trackId })) },
+    (inserts) => insertLatencyFrames(inserts, sampleRate),
+  );
+  const leadInFrames =
+    timing.latency > 0 ? Math.ceil((LEAD_IN_SECONDS * sampleRate) / BLOCK_FRAMES) * BLOCK_FRAMES : 0;
+  const leadInSeconds = leadInFrames / sampleRate;
+  const waitSeconds = (fromId: string, toId: string) =>
+    timing.waitBetween(fromId, toId) / sampleRate;
 
   const rendered = await renderOffline(
     ({ transport }) => {
@@ -380,6 +411,7 @@ async function renderSchedule(
           insertChainOptions(channel.id),
         );
         insertChains.push(bus.insertChain);
+        bus.holdBack.set(waitSeconds(channel.id, MASTER_CHANNEL_ID));
         return bus;
       };
       const effectBuses = new Map(
@@ -388,7 +420,9 @@ async function renderSchedule(
       const groupInputs = new Map<string | undefined, Tone.ToneAudioNode>();
       for (const group of schedule.groups) {
         const bus = createBus(group);
-        new ChannelSends(bus.output).sync(group.sends, effectBuses);
+        const sends = new ChannelSends(bus.output);
+        sends.lineUp((effectId) => waitSeconds(group.id, effectId));
+        sends.sync(group.sends, effectBuses);
         groupInputs.set(group.id, bus.insertChain.input);
       }
 
@@ -396,7 +430,7 @@ async function renderSchedule(
         windowStartBeat: 0,
         windowEndBeat: schedule.projectEndBeat,
         secondsPerBeat: schedule.secondsPerBeat,
-        audioStartTime: 0,
+        audioStartTime: leadInSeconds,
       };
       // Only tracks have curves, but a tremolo on a group follows the song too.
       for (const insertChain of insertChains) insertChain.automate([], automationWindow);
@@ -410,8 +444,16 @@ async function renderSchedule(
         insertChain.output.connect(panner.input);
         panner.output.connect(automationGain);
         automationGain.connect(volume);
-        volume.connect(groupInputs.get(channel.groupId) ?? masterChain.input);
-        new ChannelSends(volume).sync(channel.sends, effectBuses);
+        const holdBack = new HoldBack();
+        const groupInput = groupInputs.get(channel.groupId);
+        holdBack.set(
+          waitSeconds(channel.trackId, (groupInput && channel.groupId) ?? MASTER_CHANNEL_ID),
+        );
+        volume.connect(holdBack.input);
+        holdBack.output.connect(groupInput ?? masterChain.input);
+        const sends = new ChannelSends(volume);
+        sends.lineUp((effectId) => waitSeconds(channel.trackId, effectId));
+        sends.sync(channel.sends, effectBuses);
         destinations.set(channel.trackId, insertChain.input);
         applyTrackAutomationSchedule({
           volumeParam: automationGain.gain,
@@ -430,10 +472,10 @@ async function renderSchedule(
         transport,
       );
 
-      transport.start(0);
+      transport.start(leadInSeconds);
       return Promise.all(insertChains.map((chain) => chain.ready));
     },
-    durationSeconds,
+    leadInSeconds + durationSeconds + timing.latency / sampleRate,
     numberOfChannels,
     sampleRate,
   );
@@ -441,7 +483,10 @@ async function renderSchedule(
   throwIfAborted(options.signal);
   report(options.onProgress, "rendering", 0.9, missingAssets);
 
-  const audioBuffer = rendered.get() as AudioBuffer;
+  const audioBuffer = withoutStart(
+    rendered.get() as AudioBuffer,
+    leadInFrames + timing.latency,
+  );
   return { audioBuffer, effectWarnings: warningCollector.warnings };
 }
 

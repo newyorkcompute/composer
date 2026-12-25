@@ -221,6 +221,7 @@ vi.mock("tone", () => {
     getTransport: () => transport,
     gainToDb: (gain: number) => gain,
     now: () => 0,
+    getContext: () => ({ sampleRate: 48_000 }),
     start: vi.fn().mockResolvedValue(undefined),
   };
 });
