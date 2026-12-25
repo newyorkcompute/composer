@@ -2344,26 +2344,17 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-clip-notes {
   position: absolute;
   z-index: 1;
-  inset: 17px 0 4px;
+  top: 17px;
+  left: 0;
+  width: 100%;
+  height: calc(100% - 21px);
   pointer-events: none;
   overflow: hidden;
+  fill: color-mix(in oklab, var(--clip-ink) 92%, transparent);
 }
 
-.editor-clip-note {
-  position: absolute;
-  left: var(--clip-note-left);
-  width: var(--clip-note-width);
-  top: var(--clip-note-top);
-  height: var(--clip-note-height);
-  border-radius: 1px;
-  background: color-mix(in oklab, var(--clip-ink) 92%, transparent);
-  min-width: 3px;
-  min-height: 2px;
-  box-shadow: none;
-}
-
-.editor-clip-note.is-repeat {
-  background: color-mix(in oklab, var(--clip-ink) 52%, transparent);
+.editor-clip-notes .is-repeat {
+  fill: color-mix(in oklab, var(--clip-ink) 52%, transparent);
 }
 
 .editor-waveform {
