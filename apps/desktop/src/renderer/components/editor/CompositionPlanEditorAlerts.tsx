@@ -29,11 +29,9 @@ export function CompositionPlanEditorAlerts({
     <>
       {exceedsPlacement && (
         <p className="editor-plan-warning" role="status">
-          Estimated length exceeds the project timeline
           {placementEndBar != null
-            ? ` or selected placement (bars ${startBar + 1}–${placementEndBar})`
-            : ""}
-          .
+            ? `Estimated length exceeds the selected placement (bars ${startBar + 1}–${placementEndBar}).`
+            : "Estimated length exceeds the longest a project can be."}
         </p>
       )}
 
