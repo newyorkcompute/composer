@@ -73,6 +73,7 @@ import {
   buildInpaintCompositionPlan,
 } from "@composer/desktop/shared/music-inpaint-plan";
 import {
+  MAX_GENERATION_CHUNK_MS,
   calculateMusicUploadTimeoutMs,
 } from "@composer/desktop/shared/music-inpaint-constants";
 import {
@@ -781,6 +782,12 @@ export async function inpaintMusic(
   deps: MusicInpaintDeps = {},
 ): Promise<MusicInpaintOutcome> {
   const parsed = musicInpaintRequestSchema.parse(request);
+  const { startMs, endMs } = parsed.replaceRangeMs;
+  if (endMs - startMs > MAX_GENERATION_CHUNK_MS) {
+    throw new MusicGenerationError(
+      `ElevenLabs can change up to ${MAX_GENERATION_CHUNK_MS / 1000} seconds at a time, and this is ${Math.ceil((endMs - startMs) / 1000)} seconds. Nothing was sent. Choose fewer bars, or make a new take of the whole clip.`,
+    );
+  }
   return composeAroundSourceSong(
     parsed,
     (songId) =>
@@ -794,10 +801,22 @@ export async function inpaintMusic(
   );
 }
 
+/**
+ * The longest clip that can be made longer. The result is saved as 16-bit stereo
+ * WAV at 48 kHz, with room for a service that returns a little more than asked.
+ */
+const MAX_EXTENDED_MS = Math.floor(MAX_IMPORT_FILE_BYTES / (48 * 4)) - 5_000;
+
 export async function extendMusic(
   request: MusicExtendRequest,
   deps: MusicInpaintDeps = {},
 ): Promise<MusicInpaintOutcome> {
+  const { startMs, endMs } = request.sourceWindowMs;
+  if (endMs - startMs + request.addedMs > MAX_EXTENDED_MS) {
+    throw new MusicGenerationError(
+      `The clip and its new part can be up to ${Math.floor(MAX_EXTENDED_MS / 1000)} seconds together, and this would be ${Math.ceil((endMs - startMs + request.addedMs) / 1000)} seconds. Nothing was sent. Split the clip near the new part, then make the shorter piece longer.`,
+    );
+  }
   return composeAroundSourceSong(
     request,
     (songId) => buildExtendCompositionPlan(songId, request),
