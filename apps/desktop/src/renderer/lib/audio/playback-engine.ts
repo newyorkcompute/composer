@@ -70,7 +70,7 @@ import {
   PlaybackResourceCache,
   type ClipAudioFields,
 } from "./playback-resources";
-import { bandLevels, type Spectrum } from "./spectrum-path";
+import type { Spectrum } from "./spectrum-path";
 import {
   insertLatencyFrames,
   TrackInsertChain,
@@ -487,12 +487,6 @@ class PlaybackEngine implements AudioEngine {
     if (this.state !== "playing") return null;
     const db = this.findChannel(channelId)?.insertChain.getSpectrum(insertId);
     return db ? { db, sampleRate: Tone.getContext().sampleRate } : null;
-  }
-
-  readMixBands(count: number): number[] | null {
-    if (this.state !== "playing" || !this.master) return null;
-    const db = this.master.readSpectrum();
-    return bandLevels({ db, sampleRate: Tone.getContext().sampleRate }, count);
   }
 
   isTrackAudibleById(trackId: string): boolean {
