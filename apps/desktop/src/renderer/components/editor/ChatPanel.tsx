@@ -11,7 +11,6 @@ import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { ChatRequest } from "@/lib/agent/chat-request";
-import { cn } from "@/lib/utils";
 import { useAgentAvailability } from "@/hooks/useAgentAvailability";
 import { AgentAvailabilityBanner } from "./AgentAvailabilityBanner";
 import { ChatErrorBar } from "./ChatErrorBar";
@@ -28,10 +27,6 @@ import {
 import { ChatPanelPlanSections } from "./ChatPanelPlanSections";
 
 export interface ChatPanelProps {
-  /** When true, render body only (chrome owned by RightRail). */
-  embedded?: boolean;
-  open?: boolean;
-  onClose?: () => void;
   /** Set when the user chose "Generate audio here" on a track lane. */
   audioTarget: AudioGenerationTarget | null;
   /** Set when the user chose "Regenerate selection" on an audio clip. */
@@ -47,22 +42,12 @@ export interface ChatPanelProps {
   onChatRequestHandled?: () => void;
   planOpenRequest?: import("@/hooks/useCompositionPlanEditorState").ExternalPlanOpenRequest | null;
   onPlanOpenRequestHandled?: () => void;
-  desktopWidth?: number;
-  onDesktopWidthPreview?: (width: number) => void;
-  onDesktopWidthChange?: (width: number) => void;
-  desktopWidthBounds?: { min: number; max: number; default: number };
-  mobileHeight?: number;
-  onMobileHeightPreview?: (height: number) => void;
-  onMobileHeightChange?: (height: number) => void;
-  mobileHeightBounds?: { min: number; max: number; default: number };
-  layoutBreakpoint?: number;
   onOpenSettings?: () => void;
   agentAvailabilityRefreshToken?: number;
 }
 
 /** Memoized so that zooming the arrangement does not redraw it. */
 export const ChatPanel = memo(function ChatPanel({
-  embedded = false,
   audioTarget,
   audioInpaintTarget,
   audioReferenceConditioningTarget,
@@ -144,13 +129,7 @@ export const ChatPanel = memo(function ChatPanel({
   }, [chatRequest, isAgentLoading]);
 
   return (
-    <div
-      className={cn(
-        "editor-chat-panel",
-        embedded ? "editor-chat-panel-embedded" : undefined,
-      )}
-      aria-label="Composer assistant"
-    >
+    <div className="editor-chat-panel" aria-label="Composer assistant">
       <MessageScrollerProvider autoScroll>
         <MessageScroller composer>
           <ChatMessageLog

@@ -1,47 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyAudioGenerationBarCount,
   resizeAudioGenerationRangeEnd,
   resizeAudioGenerationRangeStart,
 } from "./audio-generation-range";
-
-describe("applyAudioGenerationBarCount", () => {
-  it("preserves startBar and applies the requested bar count", () => {
-    expect(
-      applyAudioGenerationBarCount({ startBar: 4, endBar: 8 }, 4, 32),
-    ).toEqual({ startBar: 4, endBar: 8 });
-  });
-
-  it("clamps the end at the project length", () => {
-    expect(
-      applyAudioGenerationBarCount({ startBar: 5, endBar: 9 }, 8, 8),
-    ).toEqual({ startBar: 5, endBar: 8 });
-  });
-
-  it("clamps start to the final valid bar when it is at or after the project end", () => {
-    expect(
-      applyAudioGenerationBarCount({ startBar: 12, endBar: 16 }, 4, 8),
-    ).toEqual({ startBar: 7, endBar: 8 });
-  });
-
-  it("enforces a minimum one-bar range", () => {
-    expect(
-      applyAudioGenerationBarCount({ startBar: 2, endBar: 6 }, 0, 16),
-    ).toEqual({ startBar: 2, endBar: 3 });
-  });
-
-  it("floors fractional bar counts and rejects non-finite values", () => {
-    expect(
-      applyAudioGenerationBarCount({ startBar: 0, endBar: 4 }, 2.9, 16),
-    ).toEqual({ startBar: 0, endBar: 2 });
-    expect(
-      applyAudioGenerationBarCount({ startBar: 0, endBar: 4 }, Number.NaN, 16),
-    ).toEqual({ startBar: 0, endBar: 1 });
-    expect(
-      applyAudioGenerationBarCount({ startBar: 0, endBar: 4 }, Number.POSITIVE_INFINITY, 16),
-    ).toEqual({ startBar: 0, endBar: 1 });
-  });
-});
 
 describe("resizeAudioGenerationRangeStart", () => {
   const range = { startBar: 4, endBar: 8 };

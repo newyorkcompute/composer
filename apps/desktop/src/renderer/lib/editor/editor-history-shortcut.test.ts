@@ -3,10 +3,8 @@ import {
   hasOwnTextUndo,
   isEditorTextEntryTarget,
   resolveArrangementClipAction,
-  resolveEditorHistoryAction,
   resolveEditorMenuHistoryTarget,
   shouldHandleArrangementClipKey,
-  shouldHandleEditorHistoryKey,
   type EditorKeyboardDomNode,
 } from "./editor-history-shortcut";
 
@@ -23,94 +21,6 @@ function node(
     parent: options.parent ?? null,
   };
 }
-
-describe("resolveEditorHistoryAction", () => {
-  it("maps undo and redo shortcuts", () => {
-    expect(
-      resolveEditorHistoryAction({
-        key: "z",
-        shiftKey: false,
-        metaKey: true,
-        ctrlKey: false,
-      }),
-    ).toBe("undo");
-    expect(
-      resolveEditorHistoryAction({
-        key: "z",
-        shiftKey: true,
-        metaKey: true,
-        ctrlKey: false,
-      }),
-    ).toBe("redo");
-    expect(
-      resolveEditorHistoryAction({
-        key: "y",
-        shiftKey: false,
-        metaKey: false,
-        ctrlKey: true,
-      }),
-    ).toBe("redo");
-  });
-});
-
-describe("shouldHandleEditorHistoryKey", () => {
-  it("handles undo when available", () => {
-    expect(
-      shouldHandleEditorHistoryKey({
-        key: "z",
-        shiftKey: false,
-        metaKey: true,
-        ctrlKey: false,
-        repeat: false,
-        target: node("DIV"),
-        canUndo: true,
-        canRedo: false,
-      }),
-    ).toBe("undo");
-  });
-
-  it("ignores undo when unavailable or repeated", () => {
-    expect(
-      shouldHandleEditorHistoryKey({
-        key: "z",
-        shiftKey: false,
-        metaKey: true,
-        ctrlKey: false,
-        repeat: true,
-        target: node("DIV"),
-        canUndo: true,
-        canRedo: false,
-      }),
-    ).toBeNull();
-    expect(
-      shouldHandleEditorHistoryKey({
-        key: "z",
-        shiftKey: false,
-        metaKey: true,
-        ctrlKey: false,
-        repeat: false,
-        target: node("DIV"),
-        canUndo: false,
-        canRedo: true,
-      }),
-    ).toBeNull();
-  });
-
-  it("ignores text entry targets", () => {
-    expect(
-      shouldHandleEditorHistoryKey({
-        key: "z",
-        shiftKey: false,
-        metaKey: true,
-        ctrlKey: false,
-        repeat: false,
-        target: node("TEXTAREA"),
-        canUndo: true,
-        canRedo: false,
-      }),
-    ).toBeNull();
-  });
-});
 
 describe("resolveEditorMenuHistoryTarget", () => {
   it("routes to app history when available outside text entry", () => {

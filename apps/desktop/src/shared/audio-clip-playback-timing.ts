@@ -8,14 +8,6 @@ import {
 /** Live schedule and offline bounce must agree within this window. */
 export const LIVE_BOUNCE_TIMING_PARITY_TOLERANCE_MS = 0.5;
 
-export {
-  SUPPORTED_STRETCH_PLAYBACK_RATE_MAX,
-  SUPPORTED_STRETCH_PLAYBACK_RATE_MIN,
-  isStretchPlaybackRateSupported,
-  isStretchSupportedAtTempo,
-  stretchPlaybackRateAtTempo,
-} from "@composer/song/audio-clip-alignment";
-
 /** Below about 1 ms of drift in 10 minutes, so not worth stretching. */
 const NATURAL_RATE_TOLERANCE = 1e-6;
 const MIN_PLAYBACK_RATE = SUPPORTED_STRETCH_PLAYBACK_RATE_MIN;

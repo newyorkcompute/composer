@@ -110,8 +110,6 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     rejectPreview,
     applyError,
     rejectError,
-    clearActionErrors,
-    isRejecting,
     controlsDisabled,
   } = usePreviewActions();
 
@@ -240,14 +238,8 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     rejectPreview,
     applyError,
     rejectError,
-    clearActionErrors,
-    isRejecting,
     controlsDisabled,
     contextRefs,
-    audioTarget,
-    audioInpaintTarget,
-    audioReferenceConditioningTarget,
-    audioStemSeparationTarget,
     audioTrack,
     referenceConditioningClip,
     stemSeparationClip,
@@ -266,10 +258,6 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     restoreError,
     clearRestoreError,
     dismissContextRef,
-    onAudioTargetClear,
-    onAudioInpaintTargetClear,
-    onAudioReferenceConditioningTargetClear,
-    onAudioStemSeparationTargetClear,
     ...planEditor,
   };
 }

@@ -10,19 +10,9 @@ import {
 } from "@/lib/music/pending-preview-assets";
 import {
   handlePreviewDiscardedByMain,
-  parsePreviewDiscardedByMainEvent,
 } from "./preview-lifecycle";
 
 describe("preview lifecycle", () => {
-  it("validates preview discarded IPC payloads", () => {
-    expect(parsePreviewDiscardedByMainEvent({ projectGeneration: 2 })).toEqual({
-      projectGeneration: 2,
-    });
-    expect(() => parsePreviewDiscardedByMainEvent({ projectGeneration: 0 })).toThrow(
-      /Invalid preview discarded event/i,
-    );
-  });
-
   it("clears in-memory preview for the matching generation only", () => {
     clearPendingPreviewAssets();
     Object.assign(globalThis.window, {

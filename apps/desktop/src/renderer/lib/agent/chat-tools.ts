@@ -127,8 +127,6 @@ import {
 import { placeGeneratedAudioPreview } from "@/lib/music/generated-audio-preview";
 import { isGeneratedAudioPreviewStaleError } from "@/lib/music/generated-audio-preview-stale";
 
-export { resolveClipGroupItems } from "@/lib/agent/chat-tools-clip-edit";
-
 /**
  * Renderer-side execution of the chat agent's client tools. Every tool call
  * emitted by the main-process model loop lands here and runs against the
@@ -136,11 +134,6 @@ export { resolveClipGroupItems } from "@/lib/agent/chat-tools-clip-edit";
  */
 
 export type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
-export {
-  clearPendingPreviewAssets,
-  takePendingPreviewAssetsForGeneration as takePendingPreviewAssets,
-  registerPendingPreviewAsset,
-} from "@/lib/music/pending-preview-assets";
 
 type ToolResult = Record<string, unknown>;
 

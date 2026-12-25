@@ -37,9 +37,6 @@ export const SUPPORTED_STEM_AUDIO_EXTENSIONS = [
   "aif",
 ] as const;
 
-export type SupportedStemAudioExtension =
-  (typeof SUPPORTED_STEM_AUDIO_EXTENSIONS)[number];
-
 /** Minimum wall time for stem separation (fetch + ZIP body). */
 export const MIN_STEM_SEPARATION_TIMEOUT_MS = 120_000;
 

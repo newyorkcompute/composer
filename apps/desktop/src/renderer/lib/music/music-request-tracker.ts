@@ -18,11 +18,6 @@ export function isMusicRequestTracked(requestId: string): boolean {
   return activeMusicRequestIds.has(requestId);
 }
 
-export function getActiveMusicRequestId(): string | undefined {
-  const ids = [...activeMusicRequestIds];
-  return ids[ids.length - 1];
-}
-
 export function cancelTrackedMusicRequest(requestId: string): void {
   if (!activeMusicRequestIds.has(requestId)) {
     return;

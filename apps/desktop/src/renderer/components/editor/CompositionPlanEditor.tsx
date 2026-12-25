@@ -27,7 +27,6 @@ import { CompositionPlanRevisePanel } from "./CompositionPlanRevisePanel";
 
 export interface CompositionPlanEditorProps {
   session: CompositionPlanEditorSession;
-  unsupportedMessage?: string | null;
   project: Project;
   projectGeneration: number;
   audioTarget?: AudioGenerationTarget | null;
@@ -58,7 +57,6 @@ function buildSummary(
 
 export function CompositionPlanEditor({
   session,
-  unsupportedMessage,
   project,
   projectGeneration,
   audioTarget,
@@ -117,14 +115,6 @@ export function CompositionPlanEditor({
   );
 
   const generationHostKey = `${sessionIdentity.sourceKey}:${sessionIdentity.sourceKind}:${sessionIdentity.projectGeneration}`;
-
-  if (unsupportedMessage) {
-    return (
-      <section className="editor-plan-editor" aria-label="Composition plan editor">
-        <p className="editor-plan-unsupported">{unsupportedMessage}</p>
-      </section>
-    );
-  }
 
   const chunkValidationById = new Map(
     validation.chunkErrors.map((entry) => [entry.chunkId, entry]),

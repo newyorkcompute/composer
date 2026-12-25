@@ -130,17 +130,6 @@ export function showAutomationLane(
   });
 }
 
-export function setAutomationLaneTarget(target: TrackAutomationTarget): void {
-  if (state.visible === false) return;
-  if (state.target === target) return;
-  publish({
-    visible: true,
-    trackId: state.trackId,
-    target,
-    selectedPointIds: [],
-  });
-}
-
 export function clearAutomationPointSelection(): void {
   if (state.visible === false || state.selectedPointIds.length === 0) return;
   publish({
@@ -211,10 +200,6 @@ export function toggleAutomationPointSelection(
   });
 }
 
-export function isAutomationLaneActiveForTrack(trackId: string): boolean {
-  return state.visible === true && state.trackId === trackId;
-}
-
 export function getActiveAutomationLaneUi(): AutomationLaneUiVisibleState | null {
   return state.visible === true ? state : null;
 }
@@ -224,8 +209,4 @@ export function resetAutomationLaneUiStoreForTests(): void {
   activeProjectId = null;
   state = HIDDEN_SNAPSHOT;
   cachedSnapshot = HIDDEN_SNAPSHOT;
-}
-
-export function getAutomationLaneUiProjectIdForTests(): string | null {
-  return activeProjectId;
 }

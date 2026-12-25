@@ -17,15 +17,13 @@ import {
   nextNumberedTrackName,
   normalizeSectionName,
   normalizeTrackName,
-  notesInBeatRange,
   projectPlaybackAutomationLoadKey,
   projectPlaybackContentLoadKey,
-  projectPlaybackLoadKey,
   projectPlaybackMixLoadKey,
   unusedTrackIds,
 } from "./helpers";
 import { createInitialStore, projectReducer } from "./store";
-import { DEFAULT_AUDIO_CLIP_FIELDS, type MidiNote } from "./types";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "./types";
 
 const TIME_SIGNATURE = DEMO_PROJECT.timeSignature;
 
@@ -156,25 +154,6 @@ describe("applyPatches", () => {
   });
 });
 
-describe("notesInBeatRange", () => {
-  const notes: MidiNote[] = [
-    { id: "n1", pitch: 60, startBeat: 0, durationBeats: 2, velocity: 100 },
-    { id: "n2", pitch: 62, startBeat: 4, durationBeats: 1, velocity: 90 },
-    { id: "n3", pitch: 64, startBeat: 8, durationBeats: 2, velocity: 80 },
-  ];
-
-  it("returns notes overlapping the beat range", () => {
-    expect(notesInBeatRange(notes, 1, 5).map((note) => note.id)).toEqual([
-      "n1",
-      "n2",
-    ]);
-    expect(notesInBeatRange(notes, 9, 10).map((note) => note.id)).toEqual([
-      "n3",
-    ]);
-    expect(notesInBeatRange(notes, 3, 4)).toEqual([]);
-  });
-});
-
 describe("name normalization", () => {
   it("trims and caps track names", () => {
     expect(normalizeTrackName("  Drums  ")).toBe("Drums");
@@ -207,7 +186,6 @@ describe("playback load keys", () => {
 
     expect(projectPlaybackContentLoadKey(store)).toBe(contentBefore);
     expect(projectPlaybackMixLoadKey(store)).not.toBe(mixBefore);
-    expect(projectPlaybackLoadKey(store)).toBe(projectPlaybackContentLoadKey(store));
   });
 
   it("bumps content load key for tempo changes", () => {

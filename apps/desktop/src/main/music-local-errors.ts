@@ -4,9 +4,6 @@ import { AssetPathError } from "./project-asset-write";
 export const STALE_PROJECT_GENERATION_MESSAGE =
   "Import was cancelled because the project changed.";
 
-export const GENERIC_MUSIC_FAILURE_MESSAGE =
-  "ElevenLabs music generation failed.";
-
 export const UNSAFE_LOCAL_ASSET_MESSAGE =
   "The audio asset could not be read safely.";
 

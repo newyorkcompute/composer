@@ -58,14 +58,6 @@ export function barRangeToCycleRange(
   };
 }
 
-export function cycleRangesEqual(
-  a: CycleBeatRange | null,
-  b: CycleBeatRange | null,
-): boolean {
-  if (a === null || b === null) return a === b;
-  return a.startBeat === b.startBeat && a.endBeat === b.endBeat;
-}
-
 export function cycleRangesOverlap(a: CycleBeatRange, b: CycleBeatRange): boolean {
   return a.startBeat < b.endBeat && b.startBeat < a.endBeat;
 }

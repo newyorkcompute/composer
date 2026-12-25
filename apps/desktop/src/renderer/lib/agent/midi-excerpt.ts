@@ -1,5 +1,4 @@
 import type { MidiExcerptNote, MidiTrackExcerpt } from "@composer/desktop/shared/project-context-schema";
-import { formatMidiExcerptForPrompt } from "@composer/desktop/shared/composer-midi-excerpt-format";
 import {
   barRangeToBeatRange,
   materializeOverlappingMidiClipsNotes,
@@ -257,5 +256,3 @@ export function buildMidiExcerpt(
 ): MidiTrackExcerpt[] {
   return buildMidiExcerptResult(project, barRange, options).tracks;
 }
-
-export { formatMidiExcerptForPrompt };

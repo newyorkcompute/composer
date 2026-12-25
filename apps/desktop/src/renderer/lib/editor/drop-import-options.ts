@@ -83,11 +83,3 @@ export function resolveArrangementDrop(
     guide,
   };
 }
-
-export function resolveDropImportOptions(
-  clientX: number,
-  clientY: number,
-  params: Parameters<typeof resolveArrangementDrop>[2],
-): DropImportOptions {
-  return resolveArrangementDrop(clientX, clientY, params).options;
-}

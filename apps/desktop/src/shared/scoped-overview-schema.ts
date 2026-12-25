@@ -6,7 +6,6 @@ import {
   boundedIdSchema,
   boundedNameSchema,
   boundedSectionNameSchema,
-  clipBeatSpanSchema,
   finiteBeatSchema,
 } from "./agent-bounds";
 
@@ -75,10 +74,7 @@ export const scopedOverviewSchema = z
   })
   .strict();
 
-export type ScopedBeatRange = z.infer<typeof scopedBeatRangeSchema>;
 export type ScopedMidiStats = z.infer<typeof scopedMidiStatsSchema>;
 export type ScopedClipSummary = z.infer<typeof scopedClipSummarySchema>;
 export type ScopedSectionSummary = z.infer<typeof scopedSectionSummarySchema>;
 export type ScopedOverview = z.infer<typeof scopedOverviewSchema>;
-
-export { clipBeatSpanSchema };

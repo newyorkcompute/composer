@@ -6,7 +6,6 @@ import {
   CYCLE_RANGE_HORIZONTAL_DRAG_THRESHOLD_PX,
   cycleRangeLength,
   cycleRangeToBarRange,
-  cycleRangesEqual,
   drawCycleRange,
   hasExceededCycleRangeHorizontalDragThreshold,
   minCycleBeats,
@@ -273,16 +272,6 @@ describe("cycle-range-edit", () => {
         startBeat: 8,
         endBeat: 24,
       });
-    });
-  });
-
-  describe("cycleRangesEqual", () => {
-    it("compares beat edges and handles null", () => {
-      const range = { startBeat: 8, endBeat: 24 };
-      expect(cycleRangesEqual(range, { ...range })).toBe(true);
-      expect(cycleRangesEqual(range, { startBeat: 8, endBeat: 16 })).toBe(false);
-      expect(cycleRangesEqual(null, null)).toBe(true);
-      expect(cycleRangesEqual(range, null)).toBe(false);
     });
   });
 

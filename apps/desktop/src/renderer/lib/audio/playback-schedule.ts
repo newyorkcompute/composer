@@ -75,42 +75,9 @@ export interface PlaybackScheduleEvent {
   timelineOffsetBeats: number;
 }
 
-export function audioSourceOffsetBeats(
-  clipSourceOffset: number,
-  timelineOffsetBeats: number,
-): number {
-  return clipSourceOffset + timelineOffsetBeats;
-}
-
 const SCHEDULE_BOUNDARY_EPSILON = 1e-9;
 
 export { SCHEDULE_BOUNDARY_EPSILON };
-
-export function playbackScheduleEvent(
-  eventStartBeat: number,
-  eventDurationBeats: number,
-  playbackStartBeat: number,
-  scheduleHorizonBeat: number,
-  cycleEnabled: boolean,
-  cycleRange: CycleBeatRange | null,
-): PlaybackScheduleEvent | null {
-  const windows = clipScheduleWindowsForPlayback(
-    eventStartBeat,
-    eventDurationBeats,
-    playbackStartBeat,
-    scheduleHorizonBeat,
-    cycleEnabled,
-    cycleRange,
-  );
-  if (windows.length === 0) return null;
-
-  const window = windows[0]!;
-  return {
-    transportDelayBeats: Math.max(0, window.timelineStartBeat - playbackStartBeat),
-    playDurationBeats: window.durationBeats,
-    timelineOffsetBeats: window.clipOffsetBeats,
-  };
-}
 
 /**
  * Schedule an audio clip once when its play onset falls in the lookahead window.

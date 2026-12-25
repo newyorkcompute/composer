@@ -6,7 +6,7 @@ import type { Spectrum } from "./spectrum-path";
 import type { Project } from "@composer/song";
 import type { TrackInserts } from "@composer/song/track-inserts";
 
-export type PlaybackState = "stopped" | "playing" | "paused";
+export type PlaybackState = "stopped" | "playing";
 
 export interface PlaybackSnapshot {
   state: PlaybackState;

@@ -3,8 +3,6 @@
 import type { ClipTiming } from "@composer/song/clip-timing-schema";
 import { recordedAt } from "@composer/song/clip-timing";
 
-export type PeakSample = { min: number; max: number };
-
 export type WaveformPeakLevel = {
   samplesPerPeak: number;
   /** Interleaved min/max pairs: length = peakCount * 2 */

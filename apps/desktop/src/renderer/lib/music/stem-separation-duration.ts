@@ -1,7 +1,8 @@
 import type { AudioClip } from "@composer/song";
 
 /** MP3 frame padding tolerance when comparing returned stem lengths. */
-export const STEM_SEPARATION_DURATION_TOLERANCE_BEATS = 0.75;
+
+const STEM_SEPARATION_DURATION_TOLERANCE_BEATS = 0.75;
 
 export function computeRequiredStemCoverageBeats(
   sourceClip: Pick<
@@ -9,7 +10,7 @@ export function computeRequiredStemCoverageBeats(
     "sourceOffsetBeats" | "durationBeats" | "loopLengthBeats" | "reversedFromBeats"
   >,
 ): number {
-  const sourceOffsetBeats = sourceClip.sourceOffsetBeats ?? 0;
+  const sourceOffsetBeats = sourceClip.sourceOffsetBeats;
   if (sourceClip.reversedFromBeats !== undefined) {
     return sourceClip.reversedFromBeats - sourceOffsetBeats;
   }
@@ -23,16 +24,12 @@ export type StemDurationValidationResult =
 export function validateStemSeparationDurations(input: {
   requiredCoverageBeats: number;
   stemDurationBeats: readonly number[];
-  toleranceBeats?: number;
 }): StemDurationValidationResult {
-  const toleranceBeats =
-    input.toleranceBeats ?? STEM_SEPARATION_DURATION_TOLERANCE_BEATS;
-
   if (input.stemDurationBeats.length === 0) {
     return { ok: false, message: "Stem separation returned no audio to validate." };
   }
 
-  const minRequired = input.requiredCoverageBeats - toleranceBeats;
+  const minRequired = input.requiredCoverageBeats - STEM_SEPARATION_DURATION_TOLERANCE_BEATS;
   for (const [index, durationBeats] of input.stemDurationBeats.entries()) {
     if (!Number.isFinite(durationBeats) || durationBeats <= 0) {
       return {
@@ -51,7 +48,7 @@ export function validateStemSeparationDurations(input: {
 
   const shortest = Math.min(...input.stemDurationBeats);
   const longest = Math.max(...input.stemDurationBeats);
-  if (longest - shortest > toleranceBeats) {
+  if (longest - shortest > STEM_SEPARATION_DURATION_TOLERANCE_BEATS) {
     return {
       ok: false,
       message:

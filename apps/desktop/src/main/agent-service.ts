@@ -9,7 +9,6 @@ import {
 } from "ai";
 
 import {
-  AGENT_IPC_CHANNELS,
   type AgentChunkEnvelope,
   type AgentStatus,
   type AgentStreamRequest,
@@ -229,4 +228,4 @@ export class AgentService {
   }
 }
 
-export { AGENT_IPC_CHANNELS, formatProjectContext };
+export { formatProjectContext };

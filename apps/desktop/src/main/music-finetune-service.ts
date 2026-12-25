@@ -14,7 +14,6 @@ import {
   createMusicFinetuneCreateConfirmationRequiredEnvelope,
   createMusicFinetuneProviderFailureEnvelope,
   isFinetuneProfileNotFoundFailure,
-  isMusicFinetuneCreateConfirmationRequiredEnvelope,
   mapProviderFinetune,
   mapProviderFinetuneListPage,
   musicFinetuneCreateRequestSchema,
@@ -22,11 +21,8 @@ import {
   musicFinetuneUpdateRequestSchema,
   type MusicFinetune,
   type MusicFinetuneCreateConfirmationRequiredEnvelope,
-  type MusicFinetuneCreateRequest,
-  type MusicFinetuneListFilter,
   type MusicFinetuneListPage,
   type MusicFinetuneProviderFailureEnvelope,
-  type MusicFinetuneUpdateRequest,
 } from "@composer/desktop/shared/music-finetune-schema";
 import {
   ELEVENLABS_MUSIC_FINETUNES_URL,
@@ -46,11 +42,6 @@ export type MusicFinetuneServiceDeps = {
   signal?: AbortSignal;
   now?: () => number;
 };
-
-export type MusicFinetuneCreateOutcome =
-  | MusicFinetune
-  | MusicFinetuneCreateConfirmationRequiredEnvelope
-  | MusicFinetuneProviderFailureEnvelope;
 
 const FINETUNE_TIMEOUT_MESSAGE = "ElevenLabs sound profile request timed out.";
 
@@ -602,14 +593,3 @@ export class MusicFinetuneService {
     }
   }
 }
-
-export {
-  isMusicFinetuneCreateConfirmationRequiredEnvelope,
-};
-export { isMusicFinetuneProviderFailureEnvelope } from "@composer/desktop/shared/music-finetune-schema";
-
-export type {
-  MusicFinetuneCreateRequest,
-  MusicFinetuneListFilter,
-  MusicFinetuneUpdateRequest,
-};

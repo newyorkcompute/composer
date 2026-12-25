@@ -40,8 +40,6 @@ export const elevenLabsMusicModelIdSchema = z.union([
   z.literal(ELEVENLABS_MUSIC_MODEL_ID),
 ]);
 
-export type ElevenLabsMusicModelId = z.infer<typeof elevenLabsMusicModelIdSchema>;
-
 export const ELEVENLABS_MUSIC_OUTPUT_FORMAT = "mp3_48000_192" as const;
 export const ELEVENLABS_STEM_SEPARATION_OUTPUT_FORMAT =
   "mp3_44100_128" as const;
@@ -172,10 +170,6 @@ export const elevenLabsAudioGenerationMetadataV7Schema =
         .max(MUSIC_LENGTH_MS_MAX),
     })
     .strict();
-
-export type ElevenLabsAudioGenerationMetadataV7 = z.infer<
-  typeof elevenLabsAudioGenerationMetadataV7Schema
->;
 
 const elevenLabsAudioGenerationMetadataV8FieldsSchema = z
   .object({
@@ -378,8 +372,6 @@ export const lyriaMusicModelIdSchema = z.union([
   z.literal("lyria-3-clip-preview"),
 ]);
 
-export type LyriaMusicModelId = z.infer<typeof lyriaMusicModelIdSchema>;
-
 export const LYRIA_MUSIC_OUTPUT_FORMATS = ["audio/mpeg", "audio/wav"] as const;
 
 export const lyriaAudioGenerationMetadataSchema = z
@@ -538,9 +530,6 @@ export const credentialSafeElevenLabsAudioGenerationMetadataV7Schema =
 
 export const credentialSafeElevenLabsAudioGenerationMetadataSchema =
   credentialSafePipe(elevenLabsAudioGenerationMetadataSchema);
-
-export const credentialSafeLyriaAudioGenerationMetadataSchema =
-  credentialSafePipe(lyriaAudioGenerationMetadataSchema);
 
 export const credentialSafeAudioGenerationMetadataSchema = credentialSafePipe(
   audioGenerationMetadataSchema,

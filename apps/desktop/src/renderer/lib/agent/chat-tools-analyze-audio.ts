@@ -20,7 +20,6 @@ import {
 import { chordsByBar, type BarChords } from "@/lib/audio/chord-timeline";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import {
-  AGENT_ANALYSIS_TIMEOUT_MS,
   waitForAnalysisWithRequest,
   type AudioAnalysisWaitCache,
 } from "@/lib/audio/audio-analysis-await";
@@ -30,7 +29,7 @@ export type AnalyzeAudioToolInput = {
   barRange?: BarRange;
 };
 
-export { AGENT_ANALYSIS_TIMEOUT_MS, waitForAnalysisWithRequest, type AudioAnalysisWaitCache };
+export { waitForAnalysisWithRequest, type AudioAnalysisWaitCache };
 
 function resolveAudioClipId(project: Project, explicitClipId?: string): string | null {
   if (explicitClipId) return explicitClipId;

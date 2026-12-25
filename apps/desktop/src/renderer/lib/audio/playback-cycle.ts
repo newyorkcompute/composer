@@ -3,8 +3,6 @@ import { cycleRangeLength, type CycleBeatRange } from "@/lib/editor/cycle-range-
 
 export type { CycleBeatRange } from "@/lib/editor/cycle-range-edit";
 
-export type CycleBoundary = "start" | "end";
-
 export interface ClipScheduleWindow {
   timelineStartBeat: Beat;
   durationBeats: Beat;
@@ -42,15 +40,6 @@ export function resolveTransportPlayStartBeat(
   return playheadBeat;
 }
 
-export function activeCycleBoundary(
-  beat: Beat,
-  cycleRange: CycleBeatRange,
-): CycleBoundary | null {
-  if (beat <= cycleRange.startBeat + BOUNDARY_EPSILON) return "start";
-  if (beat >= cycleRange.endBeat - BOUNDARY_EPSILON) return "end";
-  return null;
-}
-
 export function normalizeBeatToCycle(beat: Beat, cycleRange: CycleBeatRange): Beat {
   const length = cycleRangeLength(cycleRange);
   if (length <= 0) return beat;
@@ -63,13 +52,6 @@ export function normalizeBeatToCycle(beat: Beat, cycleRange: CycleBeatRange): Be
 export function wrapBeatAtCycleEnd(beat: Beat, cycleRange: CycleBeatRange): Beat {
   if (beat < cycleRange.endBeat - BOUNDARY_EPSILON) return beat;
   return normalizeBeatToCycle(beat, cycleRange);
-}
-
-export function remainingDurationBeforeCycleEnd(
-  currentBeat: Beat,
-  cycleRange: CycleBeatRange,
-): Beat {
-  return Math.max(0, cycleRange.endBeat - currentBeat);
 }
 
 export function playbackScheduleHorizonBeat(
@@ -116,19 +98,4 @@ export function clipScheduleWindowsForPlayback(
       clipOffsetBeats: windowStart - clipStartBeat,
     },
   ];
-}
-
-export function clipOverlapsCycleBoundary(
-  clipStartBeat: Beat,
-  clipDurationBeats: Beat,
-  cycleRange: CycleBeatRange,
-): boolean {
-  const clipEndBeat = clipStartBeat + clipDurationBeats;
-  const crossesEnd =
-    clipStartBeat < cycleRange.endBeat - BOUNDARY_EPSILON &&
-    clipEndBeat > cycleRange.endBeat + BOUNDARY_EPSILON;
-  const crossesStart =
-    clipStartBeat < cycleRange.startBeat - BOUNDARY_EPSILON &&
-    clipEndBeat > cycleRange.startBeat + BOUNDARY_EPSILON;
-  return crossesEnd || crossesStart;
 }

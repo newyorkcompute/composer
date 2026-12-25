@@ -35,7 +35,6 @@ export interface PreviewActionsContextValue {
   rejectPreview(): Promise<void>;
   applyError: PreviewActionError | null;
   rejectError: PreviewActionError | null;
-  clearActionErrors(): void;
   isRejecting: boolean;
   isComposerBusy: boolean;
   controlsDisabled: boolean;
@@ -66,18 +65,14 @@ export function PreviewActionsProvider({ children }: { children: ReactNode }) {
     setIsComposerBusy(getComposerChatBusy());
   }), []);
 
-  const clearActionErrors = useCallback(() => {
-    setApplyError(null);
-    setRejectError(null);
-  }, []);
-
   const previewKey = store.preview
     ? `${store.preview.activeTakeId}:${store.preview.takes.length}`
     : null;
   const [errorsPreviewKey, setErrorsPreviewKey] = useState(previewKey);
   if (previewKey !== errorsPreviewKey) {
     setErrorsPreviewKey(previewKey);
-    clearActionErrors();
+    setApplyError(null);
+    setRejectError(null);
   }
 
   const syncManifest = useCallback(() => {
@@ -171,7 +166,6 @@ export function PreviewActionsProvider({ children }: { children: ReactNode }) {
       rejectPreview,
       applyError,
       rejectError,
-      clearActionErrors,
       isRejecting,
       isComposerBusy,
       controlsDisabled,
@@ -181,7 +175,6 @@ export function PreviewActionsProvider({ children }: { children: ReactNode }) {
       rejectPreview,
       applyError,
       rejectError,
-      clearActionErrors,
       isRejecting,
       isComposerBusy,
       controlsDisabled,

@@ -10,10 +10,8 @@ import {
   DEMO_PROJECT,
 } from "@composer/song";
 import { createInitialStore } from "@composer/song/store";
-import {
-  clearPendingPreviewAssets,
-  executeChatTool,
-} from "@/lib/agent/chat-tools";
+import { executeChatTool } from "@/lib/agent/chat-tools";
+import { clearPendingPreviewAssets } from "@/lib/music/pending-preview-assets";
 import { MusicGenerationError } from "@composer/ai-music/errors";
 import * as referencePreview from "@/lib/music/audio-reference-conditioning-preview";
 

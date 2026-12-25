@@ -361,30 +361,6 @@ export function isFinetuneFeatureUnavailableFailure(
   return failure.httpStatus === 403;
 }
 
-export function isFinetuneTransientProviderFailure(
-  failure: MusicFinetuneProviderFailureEnvelope,
-): boolean {
-  if (failure.httpStatus === undefined) {
-    return true;
-  }
-  if (failure.httpStatus === 404) {
-    return false;
-  }
-  if (failure.httpStatus === 401 || failure.httpStatus === 403) {
-    return true;
-  }
-  if (failure.httpStatus === 429) {
-    return true;
-  }
-  return failure.httpStatus >= 500;
-}
-
-export function isMusicFinetuneTerminalStatus(
-  status: MusicFinetuneStatus,
-): boolean {
-  return status === "completed" || status === "failed" || status === "blocked";
-}
-
 export function isMusicFinetuneSelectable(
   finetune: Pick<MusicFinetune, "status">,
 ): boolean {

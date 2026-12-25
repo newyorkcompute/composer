@@ -1,11 +1,7 @@
-export const SCROLL_SYNC_EPSILON = 0.05;
+const SCROLL_SYNC_EPSILON = 0.05;
 
-export function needsScrollSync(
-  current: number,
-  target: number,
-  epsilon = SCROLL_SYNC_EPSILON,
-): boolean {
-  return Math.abs(current - target) > epsilon;
+export function needsScrollSync(current: number, target: number): boolean {
+  return Math.abs(current - target) > SCROLL_SYNC_EPSILON;
 }
 
 export type ArrangementScrollElements = {
@@ -84,14 +80,6 @@ export function createArrangementScrollSync(
   return {
     cancel,
     applyFollowersFromClip,
-    queueFollowersFromClip(scrollLeft: number, scrollTop: number) {
-      pendingFromClip = { scrollLeft, scrollTop };
-      scheduleFlush();
-    },
-    queueClipFromTimeline(scrollLeft: number) {
-      pendingFromTimeline = scrollLeft;
-      scheduleFlush();
-    },
     handleClipScroll(scrollLeft: number, scrollTop: number) {
       if (suppressedClipScrollLeft !== null) {
         const isProgrammaticScroll = !needsScrollSync(

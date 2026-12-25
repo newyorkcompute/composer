@@ -57,15 +57,6 @@ export function sectionAtBar(
   return sections.find((section) => bar > section.startBar && bar < section.endBar);
 }
 
-export function nearestSectionAtOrBeforeBar(
-  sections: readonly Section[],
-  bar: Bar,
-): Section | undefined {
-  return sections
-    .toSorted((a, b) => b.startBar - a.startBar)
-    .find((section) => bar >= section.startBar);
-}
-
 export function barFromBeat(beat: number, beatsPerBar: number, lengthBars: Bar): Bar {
   if (beatsPerBar <= 0) return 0;
   return clampBar(Math.floor(beat / beatsPerBar), 0, Math.max(0, lengthBars));

@@ -372,14 +372,3 @@ export function fadesAfterTrim(
     fadeOutAnchorBeats: 0,
   };
 }
-
-/** Test helper: envelope gain at seconds from the scheduled event start. */
-export function envelopeGainAtEventTime(
-  clip: ClipEnvelopeParams,
-  timelineOffsetBeats: number,
-  eventTimeSeconds: number,
-  secondsPerBeat: number,
-): number {
-  const beatWithinClip = timelineOffsetBeats + eventTimeSeconds / secondsPerBeat;
-  return clipEnvelopeGainAtBeat(clip, beatWithinClip);
-}

@@ -142,12 +142,3 @@ export async function analyzeAudioWithWorker(
     worker!.postMessage(request, transferables);
   });
 }
-
-export function isAudioAnalysisWorkerAvailable(): boolean {
-  return typeof Worker !== "undefined";
-}
-
-/** @internal Test hook retained for compatibility. */
-export function resetAudioAnalysisWorkerClientForTests(): void {
-  // Per-request workers; nothing global to reset.
-}
