@@ -23,3 +23,5 @@ export const ACCEPTED_AUDITS = [
       "Chromium shows this notice to every page that uses MIDI keyboards without system messages. Composer already asks for the permission it announces.",
   },
 ];
+
+export const ACCEPTED = [...ACCEPTED_ELEMENTS, ...ACCEPTED_AUDITS];

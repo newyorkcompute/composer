@@ -9,9 +9,19 @@ description: "Score Composer's accessibility, best practices and load speed with
 npm run audit:ui
 ```
 
-This packages the app, opens it on an empty profile, and walks it through the scenes in `apps/desktop/scripts/ui-audit/scenes.mjs`. It goes through them twice, in dark and in light mode, which takes about four minutes. To check one, build with `npx nx run desktop:package` and run `node apps/desktop/scripts/ui-audit/run.mjs light`. CI runs it nightly. On Linux without a display it starts `xvfb-run` itself. It sends no paid requests.
+This packages the app, opens it on an empty profile, and walks it through the scenes in `apps/desktop/scripts/ui-audit/scenes.mjs`. It goes through them in dark and in light mode, split between one app per processor core, which takes a bit over a minute on four cores. CI runs it nightly. On Linux without a display it starts `xvfb-run` itself. It sends no paid requests.
 
 Each scene gets a contrast check of its text as drawn, every axe rule and a Lighthouse snapshot of the window as it stands, so an open menu counts. The last row, `app-load`, times a real load in the app's own window. Reports and a screenshot per scene land in `apps/desktop/ui-audit-report`.
+
+While you work on one surface, check only that. It takes seconds:
+
+```bash
+npx nx run desktop:package
+node apps/desktop/scripts/ui-audit/run.mjs export-menu        # one scene, dark and light
+node apps/desktop/scripts/ui-audit/run.mjs light chat devices # two scenes, light only
+```
+
+Name any scenes from `scenes.mjs`. The scenes before them still open, but aren't checked. Such a run doesn't time the load or look for accepted findings that no longer match, so run the whole audit once before you push.
 
 ## What fails
 
