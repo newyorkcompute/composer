@@ -29,6 +29,7 @@ async function loadModel(requestId: string, assertActive: () => void): Promise<U
     setStemProgress({ requestId, step: "model", fraction: loadedBytes / MODEL_BYTES });
     files.push(
       unwrapMusicIpcResult<Uint8Array>(
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- one after the other, so that Stop ends the download
         await window.composer.music.stemModelFile({ requestId, index }),
       ),
     );
@@ -107,6 +108,7 @@ export function splitOnComputer(request: {
       const wavs = await runSplit({ modelFiles, mix, vocalsOnly }, showSplit, assertActive);
       assertActive();
       for (const { label, wav } of wavs) {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- a stop or failure has to know which files to delete
         const { name, assetPath, url } = await window.composer.files.importAudioData(
           `${label.toLowerCase()}.wav`,
           wav,

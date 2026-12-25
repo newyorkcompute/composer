@@ -83,6 +83,7 @@ export async function splitStems(
     const waveform = new Float32Array(2 * SEGMENT_SAMPLES);
     waveform.set(left);
     waveform.set(right, SEGMENT_SAMPLES);
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop -- each stretch fades into the next
     const output = await runModel({ waveform, spectrum: toSpectrum(left, right) });
 
     const isLast = start + SEGMENT_STEP >= length;

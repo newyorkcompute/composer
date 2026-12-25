@@ -39,6 +39,7 @@ export async function startStemModel(files: readonly Uint8Array[]): Promise<RunS
   const sessions: ort.InferenceSession[] = [];
   for (const [index, file] of files.entries()) {
     sessions.push(
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- the graphics card sets up one file at a time
       await ort.InferenceSession.create(
         file,
         hasGpu
@@ -64,6 +65,7 @@ export async function startStemModel(files: readonly Uint8Array[]): Promise<RunS
         const inputs = Object.fromEntries(
           session.inputNames.map((name) => [name, tensors[name]!]),
         );
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- each file needs the results of those before it
         Object.assign(tensors, await session.run(inputs));
       }
       return {
