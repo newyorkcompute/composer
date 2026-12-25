@@ -54,7 +54,7 @@ Most AI music tools make one clip, and then you're stuck with it. Composer is a 
 - **Mix by asking:** the chat can set levels, effects, groups and shared effects, and draw automation such as a filter sweep. You can undo each step.
 - **Export:** the song or its stems as WAV, and MIDI.
 
-The [keyboard shortcuts](docs/shortcuts.md) are on their own page.
+The keyboard shortcuts are listed in the app, under **Help → Keyboard Shortcuts** (`Cmd/Ctrl+/`).
 
 ## Quick start
 
@@ -90,7 +90,7 @@ Audio you import, record or generate is copied into `assets/`, so you can move o
 
 ## Development
 
-The app lives in `apps/desktop`, the song format and editing rules in `packages/song`, and the code that finds tempo, key, chords and notes in audio in `packages/listen`. The code that calls Google's Lyria is in `packages/ai-music`. The knobs, faders, meters and colors are in `packages/ui`. An early native audio engine is in `packages/engine`.
+The app lives in `apps/desktop`, the song format and editing rules in `packages/song`, and the code that finds tempo, key, chords and notes in audio in `packages/listen`. The code that calls Lyria and ElevenLabs is in `packages/ai-music`. The knobs, faders, meters and colors are in `packages/ui`, and the sound of the effects is in `packages/effects`. A native audio engine, off by default, is in `packages/engine`.
 
 ```bash
 npm test

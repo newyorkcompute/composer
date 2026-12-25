@@ -9,7 +9,7 @@ An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, t
 
 - Follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `<type>[optional scope]: <description>`. Mark breaking changes with `!` or a `BREAKING CHANGE:` footer.
 - Never push to `main`. Work on a feature branch and open a pull request.
-- Keep one PR open at a time. Start the next one after the last is merged.
+- Several PRs can be open at once, each on its own branch.
 
 # Pull requests
 
