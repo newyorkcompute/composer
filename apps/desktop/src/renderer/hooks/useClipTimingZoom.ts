@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { stepZoom, zoomPercent } from "@/lib/editor/zoom";
-import { useHorizontalScrollViewport } from "./useHorizontalScrollViewport";
+import { useScrollViewport } from "./useScrollViewport";
 
 /** Wide enough to tell neighboring sixteenths apart. */
 const COMFORTABLE_PIXELS_PER_BEAT = 64;
@@ -12,7 +12,7 @@ export function useClipTimingZoom(
   scrollRef: RefObject<HTMLDivElement | null>,
   durationBeats: number,
 ) {
-  const { scrollLeft, viewportWidth } = useHorizontalScrollViewport({ scrollRef });
+  const { scrollLeft, viewportWidth } = useScrollViewport({ scrollRef });
   const fitted = viewportWidth / durationBeats;
   const normal = Math.max(COMFORTABLE_PIXELS_PER_BEAT, fitted);
   const [chosen, setChosen] = useState<number | null>(null);

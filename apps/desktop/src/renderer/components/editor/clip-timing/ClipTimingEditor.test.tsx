@@ -19,8 +19,8 @@ const { session, findFileHits } = vi.hoisted(() => ({
 vi.mock("@/hooks/useArrangementSession", () => ({ useArrangementSession: () => session }));
 vi.mock("@/lib/audio/file-hits", () => ({ findFileHits }));
 vi.mock("../AudioClipWaveform", () => ({ AudioClipWaveform: () => null }));
-vi.mock("@/hooks/useHorizontalScrollViewport", () => ({
-  useHorizontalScrollViewport: () => ({ scrollLeft: 0, viewportWidth: 800 }),
+vi.mock("@/hooks/useScrollViewport", () => ({
+  useScrollViewport: () => ({ scrollLeft: 0, viewportWidth: 800 }),
 }));
 
 /** At 120 BPM and 800 px for 8 beats, a second of the file is 200 px. */

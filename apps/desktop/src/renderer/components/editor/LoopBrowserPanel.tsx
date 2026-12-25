@@ -257,17 +257,22 @@ function FolderBranch({
   name,
   entries,
   selectedKey,
+  defaultOpen = false,
   onSelect,
+  onRemove,
 }: {
   rootPath: string;
+  /** Empty for the added folder itself. */
   path: string;
   name: string;
   entries: readonly SampleLibraryEntry[];
   selectedKey: string;
+  defaultOpen?: boolean;
   onSelect: (rootPath: string, directory: string) => void;
+  onRemove?: () => void;
 }) {
   const childFolders = listSampleFolder(entries, path).folders;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const selected = selectedKey === `location:${rootPath}:${path}`;
   return (
     <li>
@@ -287,13 +292,26 @@ function FolderBranch({
         <EditorButton
           editor="browser-folder"
           aria-current={selected ? "true" : undefined}
-          aria-label={`${name} folder`}
-          title={name}
+          aria-label={path ? `${name} folder` : undefined}
+          title={path ? name : rootPath}
           onClick={() => onSelect(rootPath, path)}
         >
           <Folder size={14} aria-hidden />
           <span>{name}</span>
         </EditorButton>
+        {onRemove && (
+          <span className="editor-browser-location-remove">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={`Remove ${name}`}
+              onClick={onRemove}
+            >
+              <X size={10} />
+            </Button>
+          </span>
+        )}
       </div>
       {open && childFolders.length > 0 ? (
         <ul className="editor-browser-folder-tree">
@@ -301,77 +319,6 @@ function FolderBranch({
             <FolderBranch
               key={folder.path}
               rootPath={rootPath}
-              path={folder.path}
-              name={folder.name}
-              entries={entries}
-              selectedKey={selectedKey}
-              onSelect={onSelect}
-            />
-          ))}
-        </ul>
-      ) : null}
-    </li>
-  );
-}
-
-function LocationBranch({
-  root,
-  entries,
-  selectedKey,
-  onSelect,
-  onRemove,
-}: {
-  root: SampleLibraryRoot;
-  entries: readonly SampleLibraryEntry[];
-  selectedKey: string;
-  onSelect: (rootPath: string, directory: string) => void;
-  onRemove: (rootPath: string) => void;
-}) {
-  const childFolders = listSampleFolder(entries, "").folders;
-  const [open, setOpen] = useState(true);
-  const selected = selectedKey === `location:${root.path}:`;
-  return (
-    <li>
-      <div className={cn("editor-browser-location", selected && "is-selected")}>
-        {childFolders.length > 0 ? (
-          <EditorButton
-            editor="browser-disclose"
-            aria-expanded={open}
-            aria-label={`${open ? "Collapse" : "Expand"} ${root.name}`}
-            onClick={() => setOpen((value) => !value)}
-          >
-            <ChevronRight size={12} className={cn(open && "is-open")} aria-hidden />
-          </EditorButton>
-        ) : (
-          <span className="editor-browser-location-spacer" aria-hidden />
-        )}
-        <EditorButton
-          editor="browser-folder"
-          aria-current={selected ? "true" : undefined}
-          title={root.path}
-          onClick={() => onSelect(root.path, "")}
-        >
-          <Folder size={14} aria-hidden />
-          <span>{root.name}</span>
-        </EditorButton>
-        <span className="editor-browser-location-remove">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={`Remove ${root.name}`}
-            onClick={() => onRemove(root.path)}
-          >
-            <X size={10} />
-          </Button>
-        </span>
-      </div>
-      {open && childFolders.length > 0 ? (
-        <ul className="editor-browser-folder-tree">
-          {childFolders.map((folder) => (
-            <FolderBranch
-              key={folder.path}
-              rootPath={root.path}
               path={folder.path}
               name={folder.name}
               entries={entries}
@@ -549,30 +496,12 @@ export const LoopBrowserPanel = memo(function LoopBrowserPanel({ active }: { act
 
   useEffect(() => {
     if (!active) return;
-    const requestId = refreshRequestRef.current + 1;
-    startScan(requestId);
-    void (async () => {
-      try {
-        const [nextRoots, scan] = await Promise.all([
-          window.composer.library.listRoots(),
-          window.composer.library.listEntries(false),
-        ]);
-        if (refreshRequestRef.current !== requestId) return;
-        setRoots(nextRoots);
-        setEntries(scan.entries);
-        setTruncated(scan.truncated);
-      } catch (err) {
-        if (refreshRequestRef.current !== requestId) return;
-        setError(errorMessage(err, "Failed to load library."));
-      } finally {
-        finishScan(requestId);
-      }
-    })();
+    void refresh();
     return () => {
       refreshRequestRef.current += 1;
       scanningRef.current = false;
     };
-  }, [active, finishScan, startScan]);
+  }, [active, refresh]);
 
   useEffect(() => {
     samplePreviewPlayer.setVolume(previewVolume);
@@ -759,13 +688,16 @@ export const LoopBrowserPanel = memo(function LoopBrowserPanel({ active }: { act
           {roots.length > 0 && (
             <ul className="editor-browser-locations" aria-label="Sample folders">
               {roots.map((root) => (
-                <LocationBranch
+                <FolderBranch
                   key={root.path}
-                  root={root}
+                  rootPath={root.path}
+                  path=""
+                  name={root.name}
+                  defaultOpen
                   entries={entries.filter((entry) => entry.rootPath === root.path)}
                   selectedKey={activeKey}
                   onSelect={selectFolder}
-                  onRemove={(rootPath) => void handleRemoveRoot(rootPath)}
+                  onRemove={() => void handleRemoveRoot(root.path)}
                 />
               ))}
             </ul>

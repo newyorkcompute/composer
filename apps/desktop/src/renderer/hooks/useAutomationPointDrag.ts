@@ -111,12 +111,10 @@ export function useAutomationPointDrag(input: UseAutomationPointDragInput) {
       return;
     }
     input.dispatch({
-      type: "MOVE_TRACK_AUTOMATION_POINT",
+      type: "MOVE_TRACK_AUTOMATION_POINTS",
       trackId: input.track.id,
       target: input.target,
-      pointId: moving.pointId,
-      beat: moving.beat,
-      value: moving.value,
+      moves: [{ pointId: moving.pointId, beat: moving.beat, value: moving.value }],
     });
   };
 

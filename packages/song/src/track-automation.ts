@@ -643,66 +643,6 @@ export function drawAutomationPoints(
   };
 }
 
-export function moveAutomationPoint(input: {
-  automation: TrackAutomation;
-  target: string;
-  pointId: string;
-  beat: number;
-  value?: number;
-  projectEndBeat: number;
-}): AutomationMutationResult {
-  const target = resolveMutationTarget(input.target);
-  if (!target) {
-    return { automation: input.automation, changed: false, reason: "unsupported_target" };
-  }
-
-  if (!Number.isFinite(input.projectEndBeat)) {
-    return { automation: input.automation, changed: false, reason: "invalid_input" };
-  }
-
-  const beat = resolveAuthoringBeat(input.beat, input.projectEndBeat);
-  if (beat === null) {
-    return { automation: input.automation, changed: false, reason: "invalid_input" };
-  }
-
-  const lane = getAutomationLane(input.automation, target);
-  if (!lane) {
-    return { automation: input.automation, changed: false, reason: "missing_lane" };
-  }
-
-  const moving = lane.points.find((point) => point.id === input.pointId);
-  if (!moving) {
-    return { automation: input.automation, changed: false, reason: "missing_point" };
-  }
-
-  const nextValue =
-    input.value === undefined
-      ? moving.value
-      : resolveAuthoringValue(target, input.value);
-  if (nextValue === null) {
-    return { automation: input.automation, changed: false, reason: "invalid_input" };
-  }
-
-  const withoutMoving = lane.points.filter((point) => point.id !== input.pointId);
-  const colliding = withoutMoving.find((point) => beatsEqual(point.beat, beat));
-  const resolvedPoints = colliding
-    ? withoutMoving.filter((point) => point.id !== colliding.id)
-    : withoutMoving;
-
-  const nextLane = normalizeTrackAutomationLane({
-    ...lane,
-    points: [...resolvedPoints, { ...moving, beat, value: nextValue }],
-  });
-  if (!nextLane) {
-    return { automation: input.automation, changed: false, reason: "unsupported_target" };
-  }
-  const nextAutomation = withLane(input.automation, target, nextLane);
-  if (lanesEqual(nextAutomation, input.automation)) {
-    return { automation: input.automation, changed: false };
-  }
-  return { automation: nextAutomation, changed: true };
-}
-
 export function findAutomationPointAtBeat(
   lane: TrackAutomationLane | undefined,
   beat: number,

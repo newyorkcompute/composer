@@ -51,13 +51,14 @@ import { trackInsertsSignature } from "./track-inserts";
 import {
   clearAutomationLane,
   deleteAutomationPoints,
-  moveAutomationPoint,
   moveAutomationPoints,
   setAutomationEnabled,
   upsertAutomationPoint,
+  type AutomationMutationResult,
 } from "./track-automation";
 import { isAutomationTarget } from "./automation-targets";
 import type {
+  Beat,
   HistoryEntry,
   MidiTrack,
   PreviewTake,
@@ -65,6 +66,10 @@ import type {
   ProjectPatch,
   ProjectStore,
   StoreAction,
+  Track,
+  TrackAutomation,
+  TrackAutomationTarget,
+  TrackId,
 } from "./types";
 import { MAX_PROJECT_BARS, MAX_TEMPO, MIN_TEMPO, NOTE_NAMES, SCALE_NAMES } from "./types";
 
@@ -133,12 +138,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       };
 
     case "SET_TRACK_MUTE":
-      return withCommitted(state, (project) => ({
-        ...project,
-        tracks: project.tracks.map((track) =>
-          track.id === action.trackId ? { ...track, mute: action.mute } : track,
-        ),
-      }));
+      return withTrack(state, action.trackId, { mute: action.mute });
 
     case "SET_CHANNEL_SOLO":
       return withCommitted(state, (project) => withSolo(project, action.channelId, action.solo));
@@ -196,25 +196,12 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       );
 
     case "SET_TRACK_VOLUME":
-      return withCommitted(state, (project) => ({
-        ...project,
-        tracks: project.tracks.map((track) =>
-          track.id === action.trackId
-            ? {
-                ...track,
-                volume: clamp(action.volume, 0, TRACK_VOLUME_MAX_LINEAR),
-              }
-            : track,
-        ),
-      }));
+      return withTrack(state, action.trackId, {
+        volume: clamp(action.volume, 0, TRACK_VOLUME_MAX_LINEAR),
+      });
 
     case "SET_TRACK_PAN":
-      return withCommitted(state, (project) => ({
-        ...project,
-        tracks: project.tracks.map((track) =>
-          track.id === action.trackId ? { ...track, pan: clamp(action.pan, -1, 1) } : track,
-        ),
-      }));
+      return withTrack(state, action.trackId, { pan: clamp(action.pan, -1, 1) });
 
     case "SET_MASTER_VOLUME":
       return withCommitted(state, (project) => ({
@@ -300,15 +287,6 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       );
 
     case "ADD_MIDI_TRACK":
-      return withCommitted(state, (project) => ({
-        ...project,
-        tracks: insertTrackAfter(
-          project.tracks,
-          withNewTrackColor(project.tracks, action.track),
-          action.afterTrackId,
-        ),
-      }));
-
     case "ADD_AUDIO_TRACK":
       return withCommitted(state, (project) => ({
         ...project,
@@ -331,12 +309,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       if (!normalized) return state;
       const track = state.committed.tracks.find((t) => t.id === action.trackId);
       if (!track || track.name === normalized) return state;
-      return withCommitted(state, (project) => ({
-        ...project,
-        tracks: project.tracks.map((t) =>
-          t.id === action.trackId ? { ...t, name: normalized } : t,
-        ),
-      }));
+      return withTrack(state, action.trackId, { name: normalized });
     }
 
     case "REMOVE_TRACKS": {
@@ -517,129 +490,28 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       return withCommitted(state, (project) => withChannelMix(project, channelId, { inserts }));
     }
 
-    case "UPSERT_TRACK_AUTOMATION_POINT": {
-      if (!isAutomationTarget(action.target)) return state;
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || track.locked) return state;
-      const endBeat = projectEndBeat(
-        state.committed.lengthBars,
-        barBeats(state.committed.timeSignature),
+    case "UPSERT_TRACK_AUTOMATION_POINT":
+      return withAutomation(state, action, (lane) =>
+        upsertAutomationPoint({ ...lane, point: action.point }),
       );
-      const result = upsertAutomationPoint({
-        automation: track.automation,
-        target: action.target,
-        point: action.point,
-        projectEndBeat: endBeat,
-      });
-      if (!result.changed) return state;
-      return withCommitted(state, (project) => ({
-        ...project,
-        tracks: project.tracks.map((t) =>
-          t.id === action.trackId ? { ...t, automation: result.automation } : t,
-        ),
-      }));
-    }
 
-    case "MOVE_TRACK_AUTOMATION_POINT": {
-      if (!isAutomationTarget(action.target)) return state;
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || track.locked) return state;
-      const endBeat = projectEndBeat(
-        state.committed.lengthBars,
-        barBeats(state.committed.timeSignature),
+    case "MOVE_TRACK_AUTOMATION_POINTS":
+      return withAutomation(state, action, (lane) =>
+        moveAutomationPoints({ ...lane, moves: action.moves }),
       );
-      const result = moveAutomationPoint({
-        automation: track.automation,
-        target: action.target,
-        pointId: action.pointId,
-        beat: action.beat,
-        value: action.value,
-        projectEndBeat: endBeat,
-      });
-      if (!result.changed) return state;
-      return withCommitted(state, (project) => ({
-        ...project,
-        tracks: project.tracks.map((t) =>
-          t.id === action.trackId ? { ...t, automation: result.automation } : t,
-        ),
-      }));
-    }
 
-    case "MOVE_TRACK_AUTOMATION_POINTS": {
-      if (!isAutomationTarget(action.target)) return state;
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || track.locked) return state;
-      const endBeat = projectEndBeat(
-        state.committed.lengthBars,
-        barBeats(state.committed.timeSignature),
+    case "DELETE_TRACK_AUTOMATION_POINTS":
+      return withAutomation(state, action, (lane) =>
+        deleteAutomationPoints({ ...lane, pointIds: action.pointIds }),
       );
-      const result = moveAutomationPoints({
-        automation: track.automation,
-        target: action.target,
-        moves: action.moves,
-        projectEndBeat: endBeat,
-      });
-      if (!result.changed) return state;
-      return withCommitted(state, (project) => ({
-        ...project,
-        tracks: project.tracks.map((t) =>
-          t.id === action.trackId ? { ...t, automation: result.automation } : t,
-        ),
-      }));
-    }
 
-    case "DELETE_TRACK_AUTOMATION_POINTS": {
-      if (!isAutomationTarget(action.target)) return state;
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || track.locked) return state;
-      const result = deleteAutomationPoints({
-        automation: track.automation,
-        target: action.target,
-        pointIds: action.pointIds,
-      });
-      if (!result.changed) return state;
-      return withCommitted(state, (project) => ({
-        ...project,
-        tracks: project.tracks.map((t) =>
-          t.id === action.trackId ? { ...t, automation: result.automation } : t,
-        ),
-      }));
-    }
+    case "SET_TRACK_AUTOMATION_ENABLED":
+      return withAutomation(state, action, (lane) =>
+        setAutomationEnabled({ ...lane, enabled: action.enabled }),
+      );
 
-    case "SET_TRACK_AUTOMATION_ENABLED": {
-      if (!isAutomationTarget(action.target)) return state;
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || track.locked) return state;
-      const result = setAutomationEnabled({
-        automation: track.automation,
-        target: action.target,
-        enabled: action.enabled,
-      });
-      if (!result.changed) return state;
-      return withCommitted(state, (project) => ({
-        ...project,
-        tracks: project.tracks.map((t) =>
-          t.id === action.trackId ? { ...t, automation: result.automation } : t,
-        ),
-      }));
-    }
-
-    case "CLEAR_TRACK_AUTOMATION_LANE": {
-      if (!isAutomationTarget(action.target)) return state;
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || track.locked) return state;
-      const result = clearAutomationLane({
-        automation: track.automation,
-        target: action.target,
-      });
-      if (!result.changed) return state;
-      return withCommitted(state, (project) => ({
-        ...project,
-        tracks: project.tracks.map((t) =>
-          t.id === action.trackId ? { ...t, automation: result.automation } : t,
-        ),
-      }));
-    }
+    case "CLEAR_TRACK_AUTOMATION_LANE":
+      return withAutomation(state, action, clearAutomationLane);
 
     case "UNDO": {
       if (state.past.length === 0) return state;
@@ -698,6 +570,41 @@ export function patchesForPreviewApply(take: PreviewTake): readonly ProjectPatch
 }
 
 /** `change` returns null to leave the track as it is. */
+function withTrack(
+  state: ProjectStore,
+  trackId: TrackId,
+  changes: Partial<Pick<Track, "mute" | "volume" | "pan" | "name" | "automation">>,
+): ProjectStore {
+  return withCommitted(state, (project) => ({
+    ...project,
+    tracks: project.tracks.map((track) =>
+      track.id === trackId ? { ...track, ...changes } : track,
+    ),
+  }));
+}
+
+/** Changes one automation lane, unless its track is locked or the edit does nothing. */
+function withAutomation(
+  state: ProjectStore,
+  { trackId, target }: { trackId: TrackId; target: TrackAutomationTarget },
+  edit: (lane: {
+    automation: TrackAutomation;
+    target: TrackAutomationTarget;
+    projectEndBeat: Beat;
+  }) => AutomationMutationResult,
+): ProjectStore {
+  if (!isAutomationTarget(target)) return state;
+  const { tracks, lengthBars, timeSignature } = state.committed;
+  const track = tracks.find((candidate) => candidate.id === trackId);
+  if (!track || track.locked) return state;
+  const { automation, changed } = edit({
+    automation: track.automation,
+    target,
+    projectEndBeat: projectEndBeat(lengthBars, barBeats(timeSignature)),
+  });
+  return changed ? withTrack(state, trackId, { automation }) : state;
+}
+
 function withMidiTrack(
   state: ProjectStore,
   trackId: string,

@@ -7,8 +7,6 @@ import {
 import {
   reconcileAudioStemSeparationTarget,
   resolveStemSeparationClipId,
-  stemSeparationTargetMatchesClip,
-  stemSeparationTargetMatchesTrack,
 } from "./audio-stem-separation-target";
 
 const track = createEmptyAudioTrack("Hook");
@@ -96,13 +94,5 @@ describe("resolveStemSeparationClipId", () => {
         selectedClipIds: [],
       }),
     ).toBeUndefined();
-  });
-});
-
-describe("stemSeparationTargetMatches", () => {
-  it("matches clip and track ids", () => {
-    expect(stemSeparationTargetMatchesClip(target, clip.id)).toBe(true);
-    expect(stemSeparationTargetMatchesTrack(target, track.id)).toBe(true);
-    expect(stemSeparationTargetMatchesClip(target, "clip-other")).toBe(false);
   });
 });

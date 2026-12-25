@@ -201,7 +201,13 @@ export function moveClipGroup(
   if (items.length === 0) return null;
 
   const bounds = clipGroupBounds(items);
-  const delta = clampedGroupMoveDelta(bounds, rawDeltaBeats, maxBeat, snap);
+  const delta = clampedMoveDelta(
+    bounds.minStartBeat,
+    bounds.maxEndBeat - bounds.minStartBeat,
+    rawDeltaBeats,
+    maxBeat,
+    snap,
+  );
   if (delta === 0) {
     return { items: [...items], deltaBeats: 0 };
   }
@@ -881,20 +887,6 @@ function clipGroupBounds(items: readonly ClipGroupItem[]): {
   return { minStartBeat, maxEndBeat };
 }
 
-function clampedGroupMoveDelta(
-  bounds: { minStartBeat: Beat; maxEndBeat: Beat },
-  rawDeltaBeats: Beat,
-  maxBeat: Beat,
-  snap: Beat | null,
-): Beat {
-  const rawNextStart = bounds.minStartBeat + rawDeltaBeats;
-  const snappedStart =
-    snap === null ? rawNextStart : snapClipBeat(rawNextStart, snap);
-  const groupDuration = bounds.maxEndBeat - bounds.minStartBeat;
-  const nextStart = clampBeat(snappedStart, 0, Math.max(0, maxBeat - groupDuration));
-  return nextStart - bounds.minStartBeat;
-}
-
 export function resolveDestinationTrack(
   destinationTracks: readonly DestinationTrackRef[],
   anchorTrackIndex: number,
@@ -946,8 +938,7 @@ function clampedMoveDelta(
   maxBeat: Beat,
   snap: Beat | null,
 ): Beat {
-  const rawNext = startBeat + rawDeltaBeats;
-  const snappedStart = snap === null ? rawNext : snapClipBeat(rawNext, snap);
+  const snappedStart = snapClipBeat(startBeat + rawDeltaBeats, snap);
   const nextStart = clampBeat(snappedStart, 0, Math.max(0, maxBeat - durationBeats));
   return nextStart - startBeat;
 }

@@ -1,8 +1,16 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
-export type VerticalScrollViewport = {
+export type ScrollViewport = {
+  scrollLeft: number;
   scrollTop: number;
+  viewportWidth: number;
   viewportHeight: number;
+};
+
+type UseScrollViewportOptions = {
+  scrollRef: RefObject<HTMLElement | null>;
+  /** Re-attach and re-measure when this value changes (e.g. panel collapse). */
+  measureKey?: unknown;
 };
 
 function bindScrollElementViewport(
@@ -18,25 +26,20 @@ function bindScrollElementViewport(
   };
 }
 
-type UseVerticalScrollViewportOptions = {
-  scrollRef: RefObject<HTMLElement | null>;
-  /** Re-attach and re-measure when this value changes (e.g. panel collapse). */
-  measureKey?: unknown;
-};
-
-/** RAF-coalesced vertical scroll viewport metrics for virtualized piano-roll rows. */
-export function useVerticalScrollViewport({
+/** What a scroll area shows, read at most once a frame, for virtualized content. */
+export function useScrollViewport({
   scrollRef,
   measureKey,
-}: UseVerticalScrollViewportOptions): VerticalScrollViewport {
-  const [viewport, setViewport] = useState<VerticalScrollViewport>({
+}: UseScrollViewportOptions): ScrollViewport {
+  const [viewport, setViewport] = useState<ScrollViewport>({
+    scrollLeft: 0,
     scrollTop: 0,
+    viewportWidth: 0,
     viewportHeight: 0,
   });
   const rafRef = useRef<number | null>(null);
 
   useLayoutEffect(() => {
-    let cancelled = false;
     let detach: (() => void) | null = null;
 
     const update = () => {
@@ -44,11 +47,15 @@ export function useVerticalScrollViewport({
       if (!scrollEl) return;
       setViewport((prev) => {
         const next = {
+          scrollLeft: scrollEl.scrollLeft,
           scrollTop: scrollEl.scrollTop,
+          viewportWidth: scrollEl.clientWidth,
           viewportHeight: scrollEl.clientHeight,
         };
         if (
+          prev.scrollLeft === next.scrollLeft &&
           prev.scrollTop === next.scrollTop &&
+          prev.viewportWidth === next.viewportWidth &&
           prev.viewportHeight === next.viewportHeight
         ) {
           return prev;
@@ -70,12 +77,10 @@ export function useVerticalScrollViewport({
     const attach = () => {
       const scrollEl = scrollRef.current;
       if (!scrollEl) {
-        if (!cancelled) {
-          rafRef.current = requestAnimationFrame(() => {
-            rafRef.current = null;
-            attach();
-          });
-        }
+        rafRef.current = requestAnimationFrame(() => {
+          rafRef.current = null;
+          attach();
+        });
         return;
       }
 
@@ -86,9 +91,7 @@ export function useVerticalScrollViewport({
     attach();
 
     return () => {
-      cancelled = true;
       detach?.();
-      detach = null;
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;

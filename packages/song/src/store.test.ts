@@ -1469,11 +1469,10 @@ describe("track automation store actions", () => {
     expect(state.committed.tracks[0]?.automation[0]?.points[0]?.value).toBe(0.6);
 
     state = projectReducer(state, {
-      type: "MOVE_TRACK_AUTOMATION_POINT",
+      type: "MOVE_TRACK_AUTOMATION_POINTS",
       trackId: "trk-drums",
       target: "track.volume",
-      pointId: "ap-1",
-      beat: 8,
+      moves: [{ pointId: "ap-1", beat: 8 }],
     });
     expect(state.committed.tracks[0]?.automation[0]?.points[0]?.beat).toBe(8);
 
@@ -1581,11 +1580,10 @@ describe("track automation store actions", () => {
     expect(state.contentRevision).toBe(revision);
 
     state = projectReducer(state, {
-      type: "MOVE_TRACK_AUTOMATION_POINT",
+      type: "MOVE_TRACK_AUTOMATION_POINTS",
       trackId: "trk-drums",
       target: "track.pan",
-      pointId: "missing",
-      beat: Number.POSITIVE_INFINITY,
+      moves: [{ pointId: "missing", beat: Number.POSITIVE_INFINITY }],
     });
     expect(state.contentRevision).toBe(revision);
   });

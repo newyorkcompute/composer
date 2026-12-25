@@ -13,8 +13,6 @@ import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separatio
 import { chatContextRefKey, formatContextRefLabel } from "@/lib/agent/chat-context-refs";
 import { findTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
 import type { Track } from "@composer/song";
-import { InpaintContextChip } from "./InpaintContextChip";
-import { ReferenceConditioningContextChip } from "./ReferenceConditioningContextChip";
 
 function contextChipMediaKind(
   ref: AgentContextRef,
@@ -23,6 +21,42 @@ function contextChipMediaKind(
   if (ref.kind === "audioClip") return "audio";
   if (ref.kind === "track") return ref.trackKind;
   return null;
+}
+
+function RemovableChip({
+  label,
+  clearLabel,
+  mediaKind = "audio",
+  accent,
+  onClear,
+}: {
+  label: string;
+  clearLabel: string;
+  mediaKind?: "midi" | "audio" | null;
+  accent?: string;
+  onClear: () => void;
+}) {
+  return (
+    <Badge
+      variant="outline"
+      composer
+      removable
+      data-context-kind={mediaKind ?? undefined}
+      style={accent ? { "--track-accent": accent } : undefined}
+    >
+      <span>{label}</span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        className="size-4 shrink-0"
+        onClick={onClear}
+        aria-label={clearLabel}
+      >
+        <X size={10} />
+      </Button>
+    </Badge>
+  );
 }
 
 interface ChatContextChipsProps {
@@ -71,94 +105,49 @@ export function ChatContextChips({
         </Badge>
       )}
       {contextRefs.map((ref) => {
-        const mediaKind = contextChipMediaKind(ref);
         const label = formatContextRefLabel(ref);
         return (
-          <Badge
+          <RemovableChip
             key={chatContextRefKey(ref)}
-            variant="outline"
-            composer
-            removable
-            data-context-kind={mediaKind ?? undefined}
-            style={{
-              "--track-accent": findTrackHeaderAccentColor(
-                "trackId" in ref ? ref.trackId : undefined,
-                tracks,
-              ),
-            }}
-          >
-            <span>{label}</span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="size-4 shrink-0"
-              onClick={() => onDismissContextRef(ref)}
-              aria-label={`Remove ${label} from context`}
-            >
-              <X size={10} />
-            </Button>
-          </Badge>
+            label={label}
+            clearLabel={`Remove ${label} from context`}
+            mediaKind={contextChipMediaKind(ref)}
+            accent={findTrackHeaderAccentColor(
+              "trackId" in ref ? ref.trackId : undefined,
+              tracks,
+            )}
+            onClear={() => onDismissContextRef(ref)}
+          />
         );
       })}
       {audioInpaintTarget && (
-        <InpaintContextChip
-          target={audioInpaintTarget}
+        <RemovableChip
+          label={`Inpaint selection · ${formatBarsLabel(audioInpaintTarget.barRange)}`}
+          clearLabel="Clear inpaint selection context"
           onClear={onAudioInpaintTargetClear}
         />
       )}
       {audioReferenceConditioningTarget && (
-        <ReferenceConditioningContextChip
-          target={audioReferenceConditioningTarget}
-          clipName={referenceConditioningClipName}
+        <RemovableChip
+          label={`Audio reference · ${referenceConditioningClipName ?? "selected clip"} · ${formatBarsLabel(audioReferenceConditioningTarget.barRange)}`}
+          clearLabel="Clear audio reference conditioning context"
           onClear={onAudioReferenceConditioningTargetClear}
         />
       )}
       {audioStemSeparationTarget && (
-        <Badge
-          variant="outline"
-          composer
-          removable
-          data-context-kind="audio"
-        >
-          <span>
-            Separate stems · {stemSeparationClipName ?? "selected clip"}
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="size-4 shrink-0"
-            onClick={onAudioStemSeparationTargetClear}
-            aria-label="Clear stem separation target"
-          >
-            <X size={10} />
-          </Button>
-        </Badge>
+        <RemovableChip
+          label={`Separate stems · ${stemSeparationClipName ?? "selected clip"}`}
+          clearLabel="Clear stem separation target"
+          onClear={onAudioStemSeparationTargetClear}
+        />
       )}
       {audioTarget && audioTrack && (
-        <Badge
-          variant="outline"
-          composer
-          removable
-          data-context-kind="audio"
-          style={{ "--track-accent": findTrackHeaderAccentColor(audioTrack.id, tracks) }}
-        >
-          <span>
-            Audio → {audioTrack.name} ·{" "}
-            {formatBarsLabel(audioTarget.barRange)}
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="size-4 shrink-0"
-            onClick={onAudioTargetClear}
-            aria-label="Clear audio generation target"
-          >
-            <X size={10} />
-          </Button>
-        </Badge>
+        <RemovableChip
+          label={`Audio → ${audioTrack.name} · ${formatBarsLabel(audioTarget.barRange)}`}
+          clearLabel="Clear audio generation target"
+          accent={findTrackHeaderAccentColor(audioTrack.id, tracks)}
+          onClear={onAudioTargetClear}
+        />
       )}
     </div>
   );

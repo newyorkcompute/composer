@@ -31,17 +31,3 @@ export function resolveStemSeparationClipId(input: {
   }
   return undefined;
 }
-
-export function stemSeparationTargetMatchesClip(
-  target: AudioStemSeparationTarget,
-  clipId: string,
-): boolean {
-  return target.clipId === clipId;
-}
-
-export function stemSeparationTargetMatchesTrack(
-  target: AudioStemSeparationTarget,
-  trackId: string,
-): boolean {
-  return target.trackId === trackId;
-}

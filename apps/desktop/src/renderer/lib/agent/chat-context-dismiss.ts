@@ -3,18 +3,7 @@ import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
-import {
-  inpaintTargetMatchesBarRange,
-  inpaintTargetMatchesClip,
-} from "@/lib/music/audio-inpaint-target";
-import {
-  referenceConditioningTargetMatchesBarRange,
-  referenceConditioningTargetMatchesClip,
-} from "@/lib/music/audio-reference-conditioning-target";
-import {
-  stemSeparationTargetMatchesClip,
-  stemSeparationTargetMatchesTrack,
-} from "@/lib/music/audio-stem-separation-target";
+import { barRangesEqual } from "@composer/song/section-edit";
 import type { Project, StoreAction } from "@composer/song";
 
 export function dismissChatContextRef(input: {
@@ -49,14 +38,10 @@ export function dismissChatContextRef(input: {
         input.audioTarget?.barRange.startBar === input.ref.startBar &&
         input.audioTarget?.barRange.endBar === input.ref.endBar;
       const matchesInpaintTarget =
-        inpaintTarget != null &&
-        inpaintTargetMatchesBarRange(inpaintTarget, input.ref);
+        inpaintTarget != null && barRangesEqual(inpaintTarget.barRange, input.ref);
       const matchesReferenceTarget =
         referenceConditioningTarget != null &&
-        referenceConditioningTargetMatchesBarRange(
-          referenceConditioningTarget,
-          input.ref,
-        );
+        barRangesEqual(referenceConditioningTarget.barRange, input.ref);
 
       if (matchesSelection) {
         input.dispatch({
@@ -93,10 +78,7 @@ export function dismissChatContextRef(input: {
       if (referenceConditioningTarget?.trackId === trackRef.trackId) {
         clearReferenceConditioning();
       }
-      if (
-        stemSeparationTarget != null &&
-        stemSeparationTargetMatchesTrack(stemSeparationTarget, trackRef.trackId)
-      ) {
+      if (stemSeparationTarget?.trackId === trackRef.trackId) {
         clearStemSeparation();
       }
       break;
@@ -109,35 +91,19 @@ export function dismissChatContextRef(input: {
       break;
     case "audioClip": {
       const clipRef = input.ref;
-      const matchesInpaintClip =
-        inpaintTarget != null &&
-        inpaintTargetMatchesClip(inpaintTarget, clipRef.clipId);
-      const matchesReferenceClip =
-        referenceConditioningTarget != null &&
-        referenceConditioningTargetMatchesClip(
-          referenceConditioningTarget,
-          clipRef.clipId,
-        );
+      const matchesInpaintClip = inpaintTarget?.clipId === clipRef.clipId;
+      const matchesReferenceClip = referenceConditioningTarget?.clipId === clipRef.clipId;
+      const clearsBarRange =
+        (matchesInpaintClip && barRangesEqual(inpaintTarget.barRange, selection.barRange)) ||
+        (matchesReferenceClip &&
+          barRangesEqual(referenceConditioningTarget.barRange, selection.barRange));
 
       input.dispatch({
         type: "SET_SELECTION",
         selection: {
           ...selection,
           clipIds: selection.clipIds.filter((id) => id !== clipRef.clipId),
-          ...(matchesInpaintClip &&
-          selection.barRange &&
-          inpaintTargetMatchesBarRange(inpaintTarget, selection.barRange)
-            ? { barRange: null }
-            : {}),
-          ...(matchesReferenceClip &&
-          selection.barRange &&
-          referenceConditioningTarget != null &&
-          referenceConditioningTargetMatchesBarRange(
-            referenceConditioningTarget,
-            selection.barRange,
-          )
-            ? { barRange: null }
-            : {}),
+          barRange: clearsBarRange ? null : selection.barRange,
         },
       });
 
@@ -147,10 +113,7 @@ export function dismissChatContextRef(input: {
       if (matchesReferenceClip) {
         clearReferenceConditioning();
       }
-      if (
-        stemSeparationTarget != null &&
-        stemSeparationTargetMatchesClip(stemSeparationTarget, clipRef.clipId)
-      ) {
+      if (stemSeparationTarget?.clipId === clipRef.clipId) {
         clearStemSeparation();
       }
       break;

@@ -49,7 +49,6 @@ export interface OverlappingMidiClipStats {
 interface OverlapIterationBounds {
   iterationMin: number;
   iterationMax: number;
-  count: number;
 }
 
 interface NoteRunState {
@@ -130,11 +129,7 @@ function overlapIterationBounds(
     Math.floor((rangeEndBeat - note.startBeat - EPSILON) / loopLength),
   );
   if (iterationMin > iterationMax) return null;
-  return {
-    iterationMin,
-    iterationMax,
-    count: iterationMax - iterationMin + 1,
-  };
+  return { iterationMin, iterationMax };
 }
 
 function runStartBeat(run: NoteRunState): Beat {
@@ -147,40 +142,24 @@ function compareRuns(a: NoteRunState, b: NoteRunState): number {
   return a.sourceNote.pitch - b.sourceNote.pitch;
 }
 
-function materializeRunOccurrence(run: NoteRunState): MidiNote | null {
-  const startBeat = runStartBeat(run);
-  const endBeat = startBeat + run.sourceNote.durationBeats;
-  if (startBeat >= run.loop.clipEndBeat || endBeat <= run.clip.startBeat) return null;
-
-  const durationBeats = Math.min(run.sourceNote.durationBeats, run.loop.clipEndBeat - startBeat);
+/** One repeat of a note, cut off at the clip's end. Null when none of it sounds. */
+function noteOccurrence(
+  note: MidiNote,
+  iteration: number,
+  loopLength: number,
+  clip: MidiClip,
+  clipEndBeat: Beat,
+): MidiNote | null {
+  const startBeat = note.startBeat + iteration * loopLength;
+  if (startBeat + note.durationBeats <= clip.startBeat) return null;
+  const durationBeats = Math.min(note.durationBeats, clipEndBeat - startBeat);
   if (durationBeats <= EPSILON) return null;
-
   return {
-    ...run.sourceNote,
-    id:
-      run.iteration === 0
-        ? run.sourceNote.id
-        : `${run.sourceNote.id}-loop-${run.iteration}`,
+    ...note,
+    id: iteration === 0 ? note.id : `${note.id}-loop-${iteration}`,
     startBeat,
     durationBeats,
   };
-}
-
-function pushOverlappingNote(
-  notes: MidiNote[],
-  note: MidiNote,
-  iteration: number,
-  clipEndBeat: Beat,
-  clipStartBeat: Beat,
-): void {
-  const endBeat = note.startBeat + note.durationBeats;
-  if (note.startBeat >= clipEndBeat || endBeat <= clipStartBeat) return;
-  notes.push({
-    ...note,
-    id: iteration === 0 ? note.id : `${note.id}-loop-${iteration}`,
-    startBeat: note.startBeat,
-    durationBeats: Math.min(note.durationBeats, clipEndBeat - note.startBeat),
-  });
 }
 
 function collectNoteRuns(
@@ -237,42 +216,9 @@ function collectNoteRuns(
   return runs;
 }
 
-function countOverlappingOccurrences(
-  clip: MidiClip,
-  rangeStartBeat: Beat,
-  rangeEndBeat: Beat,
-): number {
-  if (rangeEndBeat <= rangeStartBeat) return 0;
-
-  const loop = normalizeMidiClipLoop(clip);
-
-  if (!isMidiClipLooping(clip)) {
-    let count = 0;
-    for (const sourceNote of clip.notes) {
-      if (sourceNoteOverlapsRange(sourceNote, rangeStartBeat, rangeEndBeat)) {
-        count += 1;
-      }
-    }
-    return count;
-  }
-
-  const maxIteration = Math.max(
-    0,
-    Math.ceil((loop.clipEndBeat - loop.sourceStartBeat) / loop.loopLengthBeats) - 1,
-  );
-  let totalCount = 0;
-  for (const sourceNote of clip.notes) {
-    if (!sourceNoteInLoopWindow(sourceNote, loop)) continue;
-    const bounds = overlapIterationBounds(
-      sourceNote,
-      loop.loopLengthBeats,
-      maxIteration,
-      rangeStartBeat,
-      rangeEndBeat,
-    );
-    if (bounds) totalCount += bounds.count;
-  }
-  return totalCount;
+/** How many times the runs' notes sound in the range. */
+function countOccurrences(runs: readonly NoteRunState[]): number {
+  return runs.reduce((sum, run) => sum + run.iterationMax - run.iteration + 1, 0);
 }
 
 /**
@@ -287,21 +233,8 @@ export function computeOverlappingMidiClipStats(
   selectedSourceNoteIds: ReadonlySet<string>,
   pathologicalThreshold = MAX_OVERLAPPING_NOTE_MATERIALIZATION,
 ): OverlappingMidiClipStats {
-  if (rangeEndBeat <= rangeStartBeat) {
-    return {
-      noteCountInScope: 0,
-      selectedNoteCount: 0,
-      pitchMin: null,
-      pitchMax: null,
-      velocityMin: null,
-      velocityMax: null,
-      velocitySum: 0,
-      truncated: false,
-    };
-  }
-
-  const loop = normalizeMidiClipLoop(clip);
-  let noteCountInScope = 0;
+  const runs = collectNoteRuns(clip, rangeStartBeat, rangeEndBeat);
+  const noteCountInScope = countOccurrences(runs);
   let selectedNoteCount = 0;
   let pitchMin: number | null = null;
   let pitchMax: number | null = null;
@@ -309,51 +242,23 @@ export function computeOverlappingMidiClipStats(
   let velocityMax: number | null = null;
   let velocitySum = 0;
 
-  const accumulateSource = (sourceNote: MidiNote, occurrenceCount: number) => {
-    noteCountInScope += occurrenceCount;
-    if (selectedSourceNoteIds.has(sourceNote.id)) {
-      selectedNoteCount += 1;
-    }
-    pitchMin = pitchMin == null ? sourceNote.pitch : Math.min(pitchMin, sourceNote.pitch);
-    pitchMax = pitchMax == null ? sourceNote.pitch : Math.max(pitchMax, sourceNote.pitch);
-    velocityMin =
-      velocityMin == null ? sourceNote.velocity : Math.min(velocityMin, sourceNote.velocity);
-    velocityMax =
-      velocityMax == null ? sourceNote.velocity : Math.max(velocityMax, sourceNote.velocity);
-    velocitySum += sourceNote.velocity * occurrenceCount;
-  };
-
-  if (!isMidiClipLooping(clip)) {
-    for (const sourceNote of clip.notes) {
-      if (sourceNoteOverlapsRange(sourceNote, rangeStartBeat, rangeEndBeat)) {
-        accumulateSource(sourceNote, 1);
-      }
-    }
-  } else {
-    const maxIteration = Math.max(
-      0,
-      Math.ceil((loop.clipEndBeat - loop.sourceStartBeat) / loop.loopLengthBeats) - 1,
-    );
-    for (const sourceNote of clip.notes) {
-      if (!sourceNoteInLoopWindow(sourceNote, loop)) continue;
-      const bounds = overlapIterationBounds(
-        sourceNote,
-        loop.loopLengthBeats,
-        maxIteration,
-        rangeStartBeat,
-        rangeEndBeat,
-      );
-      if (bounds) accumulateSource(sourceNote, bounds.count);
-    }
+  for (const run of runs) {
+    const { id, pitch, velocity } = run.sourceNote;
+    if (selectedSourceNoteIds.has(id)) selectedNoteCount += 1;
+    pitchMin = Math.min(pitchMin ?? pitch, pitch);
+    pitchMax = Math.max(pitchMax ?? pitch, pitch);
+    velocityMin = Math.min(velocityMin ?? velocity, velocity);
+    velocityMax = Math.max(velocityMax ?? velocity, velocity);
+    velocitySum += velocity * countOccurrences([run]);
   }
 
   return {
     noteCountInScope,
     selectedNoteCount,
-    pitchMin: noteCountInScope > 0 ? pitchMin : null,
-    pitchMax: noteCountInScope > 0 ? pitchMax : null,
-    velocityMin: noteCountInScope > 0 ? velocityMin : null,
-    velocityMax: noteCountInScope > 0 ? velocityMax : null,
+    pitchMin,
+    pitchMax,
+    velocityMin,
+    velocityMax,
     velocitySum,
     truncated: noteCountInScope > pathologicalThreshold,
   };
@@ -368,39 +273,7 @@ export function sourceNoteIdsOverlappingRange(
   rangeStartBeat: Beat,
   rangeEndBeat: Beat,
 ): string[] {
-  if (rangeEndBeat <= rangeStartBeat) return [];
-
-  const loop = normalizeMidiClipLoop(clip);
-
-  if (!isMidiClipLooping(clip)) {
-    const ids: string[] = [];
-    for (const sourceNote of clip.notes) {
-      if (sourceNoteOverlapsRange(sourceNote, rangeStartBeat, rangeEndBeat)) {
-        ids.push(sourceNote.id);
-      }
-    }
-    return ids;
-  }
-
-  const maxIteration = Math.max(
-    0,
-    Math.ceil((loop.clipEndBeat - loop.sourceStartBeat) / loop.loopLengthBeats) - 1,
-  );
-  const ids: string[] = [];
-
-  for (const sourceNote of clip.notes) {
-    if (!sourceNoteInLoopWindow(sourceNote, loop)) continue;
-    const bounds = overlapIterationBounds(
-      sourceNote,
-      loop.loopLengthBeats,
-      maxIteration,
-      rangeStartBeat,
-      rangeEndBeat,
-    );
-    if (bounds) ids.push(sourceNote.id);
-  }
-
-  return ids;
+  return collectNoteRuns(clip, rangeStartBeat, rangeEndBeat).map((run) => run.sourceNote.id);
 }
 
 class RunMinHeap {
@@ -458,8 +331,8 @@ class RunMinHeap {
 function materializeFromRuns(
   runs: readonly NoteRunState[],
   maxNotes: number,
-  totalCount: number,
 ): MaterializedOverlappingNotes {
+  const totalCount = countOccurrences(runs);
   const limit = clampMaterializationLimit(maxNotes);
   if (limit === 0 || runs.length === 0) {
     return {
@@ -479,7 +352,13 @@ function materializeFromRuns(
     const run = heap.pop();
     if (!run) break;
 
-    const materialized = materializeRunOccurrence(run);
+    const materialized = noteOccurrence(
+      run.sourceNote,
+      run.iteration,
+      run.loopLength,
+      run.clip,
+      run.loop.clipEndBeat,
+    );
     if (materialized) notes.push(materialized);
 
     if (run.iteration < run.iterationMax) {
@@ -505,13 +384,7 @@ export function expandedMidiClipNotesOverlappingRange(
   rangeEndBeat: Beat,
   maxNotes: number,
 ): MaterializedOverlappingNotes {
-  if (rangeEndBeat <= rangeStartBeat) {
-    return { notes: [], truncated: false, totalCount: 0 };
-  }
-
-  const totalCount = countOverlappingOccurrences(clip, rangeStartBeat, rangeEndBeat);
-  const runs = collectNoteRuns(clip, rangeStartBeat, rangeEndBeat);
-  return materializeFromRuns(runs, maxNotes, totalCount);
+  return materializeFromRuns(collectNoteRuns(clip, rangeStartBeat, rangeEndBeat), maxNotes);
 }
 
 /** Merge overlapping notes across clips in chronological order. */
@@ -521,18 +394,8 @@ export function materializeOverlappingMidiClipsNotes(
   rangeEndBeat: Beat,
   maxNotes: number,
 ): MaterializedOverlappingNotes {
-  if (rangeEndBeat <= rangeStartBeat) {
-    return { notes: [], truncated: false, totalCount: 0 };
-  }
-
-  let totalCount = 0;
-  const runs: NoteRunState[] = [];
-  for (const clip of clips) {
-    totalCount += countOverlappingOccurrences(clip, rangeStartBeat, rangeEndBeat);
-    runs.push(...collectNoteRuns(clip, rangeStartBeat, rangeEndBeat));
-  }
-
-  return materializeFromRuns(runs, maxNotes, totalCount);
+  const runs = clips.flatMap((clip) => collectNoteRuns(clip, rangeStartBeat, rangeEndBeat));
+  return materializeFromRuns(runs, maxNotes);
 }
 
 export function expandedMidiClipNotes(clip: MidiClip): MidiNote[] {
@@ -546,19 +409,19 @@ export function expandedMidiClipNotes(clip: MidiClip): MidiNote[] {
   );
 
   for (let iteration = 0; iteration < iterations; iteration += 1) {
-    const offset = iteration * loop.loopLengthBeats;
     for (const note of sourceNotes) {
-      pushOverlappingNote(
-        notes,
-        { ...note, startBeat: note.startBeat + offset },
+      const occurrence = noteOccurrence(
+        note,
         iteration,
+        loop.loopLengthBeats,
+        clip,
         loop.clipEndBeat,
-        clip.startBeat,
       );
+      if (occurrence) notes.push(occurrence);
     }
   }
 
-  return notes.filter((note) => note.durationBeats > EPSILON);
+  return notes;
 }
 
 /**
@@ -600,18 +463,12 @@ export function expandedMidiClipNotesInRange(
     if (iterationMin > iterationMax) continue;
 
     for (let iteration = iterationMin; iteration <= iterationMax; iteration += 1) {
-      const offset = iteration * loopLength;
-      pushOverlappingNote(
-        notes,
-        { ...note, startBeat: note.startBeat + offset },
-        iteration,
-        loop.clipEndBeat,
-        clip.startBeat,
-      );
+      const occurrence = noteOccurrence(note, iteration, loopLength, clip, loop.clipEndBeat);
+      if (occurrence) notes.push(occurrence);
     }
   }
 
-  return notes.filter((note) => note.durationBeats > EPSILON);
+  return notes;
 }
 
 export function sourceDurationForMidiClip(clip: MidiClip): Beat {
