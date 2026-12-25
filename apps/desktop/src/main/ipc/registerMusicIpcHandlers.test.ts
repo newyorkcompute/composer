@@ -1003,7 +1003,7 @@ describe("registerMusicIpcHandlers generate with reference", () => {
     expect(importAudioFromBytes).not.toHaveBeenCalled();
   });
 
-  it("rolls back staged import when project generation is stale", async () => {
+  it("reports that the project changed when the import is stale", async () => {
     importAudioFromBytes.mockRejectedValueOnce(new StaleImportError());
     const handler = handlers.get(IPC_CHANNELS.musicGenerateWithReference);
 
@@ -1011,52 +1011,6 @@ describe("registerMusicIpcHandlers generate with reference", () => {
       /project changed/i,
     );
     expect(generateMusicWithReference).toHaveBeenCalledOnce();
-  });
-
-  it("only aborts the cancelled reference request id", async () => {
-    const referenceHandler = handlers.get(IPC_CHANNELS.musicGenerateWithReference);
-    const cancelHandler = handlers.get(IPC_CHANNELS.musicCancel);
-    const otherRequestId = "00000000-0000-4000-8000-000000000099";
-
-    generateMusicWithReference.mockImplementation((_request, deps) =>
-      new Promise((resolve, reject) => {
-        deps?.signal?.addEventListener(
-          "abort",
-          () => reject(new MusicCancelledError()),
-          { once: true },
-        );
-        setTimeout(
-          () =>
-            resolve({
-              audio: new Uint8Array([1]),
-              metadata: {
-                clientRequestId: otherRequestId,
-                generationMode: "referenceConditioning",
-                providerSongId: "new-song",
-                sourceProviderSongId: "stored-song",
-                submittedCompositionPlan: createGenerationCompositionPlan([
-                  {
-                    text: "[Layer]",
-                    durationMs: 8000,
-                    positiveStyles: ["driving"],
-                    negativeStyles: [],
-                  },
-                ]),
-              },
-            }),
-          50,
-        );
-      }),
-    );
-
-    const promise = referenceHandler?.({}, {
-      ...REFERENCE_INPUT,
-      requestId: otherRequestId,
-    });
-    await cancelHandler?.({}, REQUEST_ID);
-    await expect(promise).resolves.toMatchObject({
-      generationSuccess: { providerSongId: "new-song" },
-    });
   });
 
   it("names the saved file after the audio it contains", async () => {

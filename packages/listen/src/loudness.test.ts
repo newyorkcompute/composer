@@ -24,6 +24,10 @@ describe("integratedLoudness", () => {
     expect(Math.abs(integratedLoudness([channel, channel])! + 23)).toBeLessThan(0.2);
   });
 
+  it("measures audio shorter than one block", () => {
+    expect(integratedLoudness([tone(0.2, 0)])).toBeCloseTo(-3.01, 1);
+  });
+
   it("has no answer for silence", () => {
     expect(integratedLoudness([new Float32Array(SAMPLE_RATE)])).toBeNull();
     expect(integratedLoudness([])).toBeNull();

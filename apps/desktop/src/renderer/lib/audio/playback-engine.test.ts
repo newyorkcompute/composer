@@ -836,7 +836,9 @@ describe("playbackEngine play control", () => {
     const blockedLoad = new Promise<null>((resolve) => {
       releaseLoad = () => resolve(null);
     });
-    vi.spyOn(PlaybackResourceCache.prototype, "loadSource").mockReturnValue(blockedLoad);
+    const loadSource = vi
+      .spyOn(PlaybackResourceCache.prototype, "loadSource")
+      .mockReturnValue(blockedLoad);
 
     const audioTrack = createEmptyAudioTrack("Preload Lane");
     const project = cloneProject(DEMO_PROJECT);
@@ -860,7 +862,7 @@ describe("playbackEngine play control", () => {
     ];
 
     const playing = playbackEngine.play(project, 0);
-    await Promise.resolve();
+    await vi.waitFor(() => expect(loadSource).toHaveBeenCalled());
     playbackEngine.stop();
     releaseLoad?.();
     await playing;

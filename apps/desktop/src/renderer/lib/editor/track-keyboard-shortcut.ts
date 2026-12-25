@@ -16,7 +16,7 @@ export type ArrangementTrackAction =
 
 export type TrackNavigationDirection = "previous" | "next";
 
-export function resolveArrangementTrackAction(input: {
+function resolveArrangementTrackAction(input: {
   key: string;
   shiftKey?: boolean;
 }): ArrangementTrackAction | null {

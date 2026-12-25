@@ -25,7 +25,6 @@ const bounceToneState = vi.hoisted(() => ({
   playerStarts: [] as Array<{ buffer: unknown; args: unknown[] }>,
   effectCreations: [] as string[],
   connectEdges: [] as Array<{ from: string; to: string }>,
-  reverbGenerateCalls: 0,
   eqConstructorReject: false,
 }));
 
@@ -265,7 +264,6 @@ afterEach(() => {
   playerStarts.length = 0;
   effectCreations.length = 0;
   connectEdges.length = 0;
-  bounceToneState.reverbGenerateCalls = 0;
   bounceToneState.eqConstructorReject = false;
 });
 

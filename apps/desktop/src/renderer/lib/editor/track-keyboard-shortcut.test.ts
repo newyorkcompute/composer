@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type EditorKeyboardDomNode } from "./editor-history-shortcut";
 import {
-  resolveArrangementTrackAction,
   resolveExtendedTrackSelection,
   resolveNextTrackIndex,
   shouldHandleArrangementTrackKey,
@@ -40,14 +39,11 @@ function trackKeyInput(
   };
 }
 
-describe("resolveArrangementTrackAction", () => {
-  it("returns null for unrelated keys", () => {
-    expect(resolveArrangementTrackAction({ key: "a" })).toBeNull();
-    expect(resolveArrangementTrackAction({ key: "Enter" })).toBeNull();
-  });
-});
-
 describe("shouldHandleArrangementTrackKey", () => {
+  it.each(["a", "Enter"])("leaves %s alone", (key) => {
+    expect(shouldHandleArrangementTrackKey(trackKeyInput({ key }))).toBeNull();
+  });
+
   it("handles mute and solo in arrangement when unmodified", () => {
     expect(shouldHandleArrangementTrackKey(trackKeyInput({ key: "m" }))).toBe(
       "toggle-mute",

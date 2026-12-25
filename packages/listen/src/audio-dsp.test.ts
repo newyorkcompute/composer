@@ -218,13 +218,10 @@ describe("runAudioDspAnalysis landmarks", () => {
   });
 
   it("caps landmarks and section boundaries", async () => {
-    const mono = new Float32Array(SAMPLE_RATE);
-    for (let i = 0; i < mono.length; i += 97) {
-      mono[i] = Math.random() > 0.5 ? 0.8 : -0.8;
-    }
+    const mono = hitsAt(Array.from({ length: 24 }, (_, index) => index / 2), 12);
     const result = await runAudioDspAnalysis([mono], SAMPLE_RATE, baseOptions);
-    expect(result.waveformLandmarks.length).toBeLessThanOrEqual(16);
-    expect(result.sectionBoundaries.length).toBeLessThanOrEqual(8);
+    expect(result.waveformLandmarks).toHaveLength(16);
+    expect(result.sectionBoundaries).toHaveLength(8);
   });
 });
 

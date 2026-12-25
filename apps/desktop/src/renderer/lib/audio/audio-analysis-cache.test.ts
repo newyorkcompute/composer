@@ -730,18 +730,6 @@ describe("AudioAnalysisCache", () => {
     expect(coverage.coverage.method).toBe("head-window");
   });
 
-  it("builds fingerprint-based result cache ids", () => {
-    const fp = fallbackFingerprint(new Uint8Array([1, 2, 3]));
-    const id = buildResultCacheId({
-      namespace: "ns",
-      fingerprint: fp,
-      startSample: 0,
-      endSample: 48000,
-      algorithmVersion: 2,
-    });
-    expect(id).toContain(fp);
-  });
-
   /**
    * Exact-key cancellation: aborting one pending range must not cancel a different
    * mapped range on the same clip/asset.

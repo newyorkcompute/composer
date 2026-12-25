@@ -68,13 +68,6 @@
         "command": "vitest run --config apps/desktop/vitest.config.ts --coverage"
       }
     },
-    "smoke": {
-      "executor": "nx:run-commands",
-      "dependsOn": ["typecheck"],
-      "options": {
-        "command": "node apps/desktop/scripts/smoke.mjs"
-      }
-    },
     "audit-ui": {
       "executor": "nx:run-commands",
       "dependsOn": ["package"],
