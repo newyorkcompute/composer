@@ -1,5 +1,6 @@
 "use client";
 
+import type { ComponentProps, ReactNode } from "react";
 import {
   Circle,
   Download,
@@ -30,15 +31,30 @@ import { KEYBOARD_SHORTCUT_LABEL } from "@/lib/midi/typing-keys";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { InputLevelMeter } from "./InputLevelMeter";
 
-export function TransportBrowserToggle({
-  browserOpen,
-  onBrowserToggle,
+/** A round icon button in the transport bar, with its tooltip. */
+export function TransportButton({
+  label,
+  tooltip,
+  icon,
+  discClassName = "editor-transport-disc",
+  ...buttonProps
 }: {
-  browserOpen: boolean;
-  onBrowserToggle: () => void;
-}) {
+  label: string;
+  tooltip: ReactNode;
+  icon: ReactNode;
+  discClassName?: string;
+} & Pick<
+  ComponentProps<typeof Button>,
+  | "variant"
+  | "className"
+  | "aria-pressed"
+  | "disabled"
+  | "focusableWhenDisabled"
+  | "onClick"
+  | "onMouseDown"
+>) {
   return (
-    <span className="editor-transport-disc">
+    <span className={discClassName}>
       <Tooltip>
         <TooltipTrigger
           render={
@@ -46,18 +62,38 @@ export function TransportBrowserToggle({
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="shrink-0"
-              onClick={onBrowserToggle}
-              aria-label={browserOpen ? "Hide Browser" : "Show Browser"}
-              aria-pressed={browserOpen}
+              aria-label={label}
+              {...buttonProps}
             />
           }
         >
-          {browserOpen ? <PanelLeftClose size={16} /> : <PanelLeft size={16} />}
+          {icon}
         </TooltipTrigger>
-        <TooltipContent>{browserOpen ? "Hide Browser" : "Show Browser"}</TooltipContent>
+        <TooltipContent>{tooltip}</TooltipContent>
       </Tooltip>
     </span>
+  );
+}
+
+const TOGGLE_DISC = "editor-transport-disc editor-transport-disc-toggle";
+
+export function TransportBrowserToggle({
+  browserOpen,
+  onBrowserToggle,
+}: {
+  browserOpen: boolean;
+  onBrowserToggle: () => void;
+}) {
+  const label = browserOpen ? "Hide Browser" : "Show Browser";
+  return (
+    <TransportButton
+      label={label}
+      tooltip={label}
+      icon={browserOpen ? <PanelLeftClose size={16} /> : <PanelLeft size={16} />}
+      className="shrink-0"
+      aria-pressed={browserOpen}
+      onClick={onBrowserToggle}
+    />
   );
 }
 
@@ -83,180 +119,6 @@ interface TransportPlaybackClusterProps {
   onKeyboardToggle: () => void;
 }
 
-function RecordToggleButton({
-  isRecording,
-  canRecord,
-  onToggleRecording,
-}: {
-  isRecording: boolean;
-  canRecord: boolean;
-  onToggleRecording: () => void;
-}) {
-  return (
-    <span className="editor-transport-disc editor-transport-disc-record">
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={onToggleRecording}
-              aria-label={isRecording ? "Stop recording" : "Record"}
-              aria-pressed={isRecording}
-              disabled={!canRecord && !isRecording}
-              focusableWhenDisabled
-            />
-          }
-        >
-          <Circle
-            size={16}
-            className="text-destructive"
-            fill={isRecording ? "currentColor" : "none"}
-          />
-        </TooltipTrigger>
-        <TooltipContent>{isRecording ? "Stop recording (R)" : "Record (R)"}</TooltipContent>
-      </Tooltip>
-    </span>
-  );
-}
-
-function PlayStopButton({
-  active,
-  disabled,
-  onTransportToggle,
-}: {
-  active: boolean;
-  disabled: boolean;
-  onTransportToggle: () => void;
-}) {
-  return (
-    <span className="editor-transport-disc-play">
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              type="button"
-              size="icon-sm"
-              onClick={onTransportToggle}
-              aria-label={active ? "Stop" : "Play"}
-              disabled={disabled}
-              focusableWhenDisabled
-            />
-          }
-        >
-          {active ? (
-            <Square size={16} fill="currentColor" />
-          ) : (
-            <Play size={16} fill="currentColor" />
-          )}
-        </TooltipTrigger>
-        <TooltipContent>{active ? "Stop (Space)" : "Play (Space)"}</TooltipContent>
-      </Tooltip>
-    </span>
-  );
-}
-
-function CycleToggleButton({
-  cycleEnabled,
-  disabled,
-  onClick,
-}: {
-  cycleEnabled: boolean;
-  disabled: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <span className="editor-transport-disc editor-transport-disc-toggle">
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              onClick={onClick}
-              aria-label={cycleEnabled ? "Disable cycle" : "Enable cycle"}
-              aria-pressed={cycleEnabled}
-              disabled={disabled}
-              focusableWhenDisabled
-            />
-          }
-        >
-          <Repeat size={16} />
-        </TooltipTrigger>
-        <TooltipContent>
-          {cycleEnabled ? "Disable cycle playback" : "Enable cycle playback"}
-        </TooltipContent>
-      </Tooltip>
-    </span>
-  );
-}
-
-function MetronomeToggleButton({
-  metronomeEnabled,
-  disabled,
-  onMetronomeEnabledChange,
-}: {
-  metronomeEnabled: boolean;
-  disabled: boolean;
-  onMetronomeEnabledChange: (enabled: boolean) => void;
-}) {
-  return (
-    <span className="editor-transport-disc editor-transport-disc-toggle">
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              onClick={() => onMetronomeEnabledChange(!metronomeEnabled)}
-              aria-label="Metronome"
-              aria-pressed={metronomeEnabled}
-              disabled={disabled}
-              focusableWhenDisabled
-            />
-          }
-        >
-          <Metronome size={16} />
-        </TooltipTrigger>
-        <TooltipContent>
-          {metronomeEnabled ? "Disable metronome" : "Enable metronome"}
-        </TooltipContent>
-      </Tooltip>
-    </span>
-  );
-}
-
-function KeyboardToggleButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
-  return (
-    <span className="editor-transport-disc editor-transport-disc-toggle">
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              onClick={onToggle}
-              // Keeps focus off the button, so Space still plays the song.
-              onMouseDown={(event) => event.preventDefault()}
-              aria-label="On-screen keyboard"
-              aria-pressed={open}
-            />
-          }
-        >
-          <KeyboardMusic size={16} />
-        </TooltipTrigger>
-        <TooltipContent>
-          {open ? "Hide keyboard" : "Play notes with your keyboard"} ({KEYBOARD_SHORTCUT_LABEL})
-        </TooltipContent>
-      </Tooltip>
-    </span>
-  );
-}
-
 export function TransportPlaybackCluster({
   isRecording,
   showsInputLevel,
@@ -274,22 +136,46 @@ export function TransportPlaybackCluster({
   keyboardOpen,
   onKeyboardToggle,
 }: TransportPlaybackClusterProps) {
+  const active = isPlaying || isRecording;
   return (
     <div className="editor-transport-playback-cluster">
       {showsInputLevel && <InputLevelMeter className="editor-transport-input-level" />}
-      <RecordToggleButton
-        isRecording={isRecording}
-        canRecord={canRecord}
-        onToggleRecording={onToggleRecording}
+      <TransportButton
+        discClassName="editor-transport-disc editor-transport-disc-record"
+        label={isRecording ? "Stop recording" : "Record"}
+        tooltip={isRecording ? "Stop recording (R)" : "Record (R)"}
+        icon={
+          <Circle
+            size={16}
+            className="text-destructive"
+            fill={isRecording ? "currentColor" : "none"}
+          />
+        }
+        aria-pressed={isRecording}
+        disabled={!canRecord && !isRecording}
+        focusableWhenDisabled
+        onClick={onToggleRecording}
       />
-      <PlayStopButton
-        active={isPlaying || isRecording}
+      <TransportButton
+        discClassName="editor-transport-disc-play"
+        variant="default"
+        label={active ? "Stop" : "Play"}
+        tooltip={active ? "Stop (Space)" : "Play (Space)"}
+        icon={
+          active ? <Square size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />
+        }
         disabled={isBouncing}
-        onTransportToggle={onTransportToggle}
+        focusableWhenDisabled
+        onClick={onTransportToggle}
       />
-      <CycleToggleButton
-        cycleEnabled={cycleEnabled}
+      <TransportButton
+        discClassName={TOGGLE_DISC}
+        label={cycleEnabled ? "Disable cycle" : "Enable cycle"}
+        tooltip={cycleEnabled ? "Disable cycle playback" : "Enable cycle playback"}
+        icon={<Repeat size={16} />}
+        aria-pressed={cycleEnabled}
         disabled={isBouncing || isRecording}
+        focusableWhenDisabled
         onClick={() =>
           onToggleCycle({
             playheadBeat: audioEngine.getCurrentBeat(),
@@ -298,12 +184,26 @@ export function TransportPlaybackCluster({
           })
         }
       />
-      <MetronomeToggleButton
-        metronomeEnabled={metronomeEnabled}
+      <TransportButton
+        discClassName={TOGGLE_DISC}
+        label="Metronome"
+        tooltip={metronomeEnabled ? "Disable metronome" : "Enable metronome"}
+        icon={<Metronome size={16} />}
+        aria-pressed={metronomeEnabled}
         disabled={isBouncing}
-        onMetronomeEnabledChange={onMetronomeEnabledChange}
+        focusableWhenDisabled
+        onClick={() => onMetronomeEnabledChange(!metronomeEnabled)}
       />
-      <KeyboardToggleButton open={keyboardOpen} onToggle={onKeyboardToggle} />
+      <TransportButton
+        discClassName={TOGGLE_DISC}
+        label="On-screen keyboard"
+        tooltip={`${keyboardOpen ? "Hide keyboard" : "Play notes with your keyboard"} (${KEYBOARD_SHORTCUT_LABEL})`}
+        icon={<KeyboardMusic size={16} />}
+        aria-pressed={keyboardOpen}
+        onClick={onKeyboardToggle}
+        // Keeps focus off the button, so Space still plays the song.
+        onMouseDown={(event) => event.preventDefault()}
+      />
     </div>
   );
 }
@@ -434,26 +334,14 @@ export function TransportEndControls({
           </div>
         </MenuContent>
       </Menu>
-      <span className="editor-transport-disc">
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="shrink-0"
-                onClick={onComposerToggle}
-                aria-label="Ask Composer"
-                aria-pressed={composerOpen}
-              />
-            }
-          >
-            <MessageSquare size={16} />
-          </TooltipTrigger>
-          <TooltipContent>{composerOpen ? "Hide chat" : "Ask Composer"}</TooltipContent>
-        </Tooltip>
-      </span>
+      <TransportButton
+        label="Ask Composer"
+        tooltip={composerOpen ? "Hide chat" : "Ask Composer"}
+        icon={<MessageSquare size={16} />}
+        className="shrink-0"
+        aria-pressed={composerOpen}
+        onClick={onComposerToggle}
+      />
     </>
   );
 }

@@ -2,7 +2,7 @@
 import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { useHorizontalScrollViewport } from "./useHorizontalScrollViewport";
+import { useScrollViewport } from "./useScrollViewport";
 
 function flushRaf(): Promise<void> {
   return act(async () => {
@@ -12,25 +12,34 @@ function flushRaf(): Promise<void> {
   });
 }
 
-describe("useHorizontalScrollViewport", () => {
-  it("reads scrollLeft and viewport width from scrollRef", async () => {
+describe("useScrollViewport", () => {
+  it("reads the position and size from scrollRef", async () => {
     const scrollEl = document.createElement("div");
     Object.defineProperty(scrollEl, "clientWidth", {
       configurable: true,
       value: 300,
     });
+    Object.defineProperty(scrollEl, "clientHeight", {
+      configurable: true,
+      value: 180,
+    });
     scrollEl.scrollLeft = 48;
+    scrollEl.scrollTop = 36;
     const scrollRef = { current: scrollEl };
 
-    const { result } = renderHook(() => useHorizontalScrollViewport({ scrollRef }));
+    const { result } = renderHook(() => useScrollViewport({ scrollRef }));
 
     await flushRaf();
 
-    expect(result.current.scrollLeft).toBe(48);
-    expect(result.current.viewportWidth).toBe(300);
+    expect(result.current).toEqual({
+      scrollLeft: 48,
+      scrollTop: 36,
+      viewportWidth: 300,
+      viewportHeight: 180,
+    });
   });
 
-  it("updates scrollLeft after a scroll event", async () => {
+  it("updates the position after a scroll event", async () => {
     const scrollEl = document.createElement("div");
     Object.defineProperty(scrollEl, "clientWidth", {
       configurable: true,
@@ -40,17 +49,18 @@ describe("useHorizontalScrollViewport", () => {
     document.body.appendChild(scrollEl);
     const scrollRef = { current: scrollEl };
 
-    const { result } = renderHook(() => useHorizontalScrollViewport({ scrollRef }));
+    const { result } = renderHook(() => useScrollViewport({ scrollRef }));
 
     await flushRaf();
 
     act(() => {
       scrollEl.scrollLeft = 120;
+      scrollEl.scrollTop = 72;
       scrollEl.dispatchEvent(new Event("scroll"));
     });
     await flushRaf();
 
-    expect(result.current.scrollLeft).toBe(120);
+    expect(result.current).toMatchObject({ scrollLeft: 120, scrollTop: 72 });
     scrollEl.remove();
   });
 });

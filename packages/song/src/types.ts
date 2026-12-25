@@ -471,14 +471,6 @@ export type StoreAction =
       point: { id?: string; beat: Beat; value: number };
     }
   | {
-      type: "MOVE_TRACK_AUTOMATION_POINT";
-      trackId: TrackId;
-      target: TrackAutomationTarget;
-      pointId: string;
-      beat: Beat;
-      value?: number;
-    }
-  | {
       type: "MOVE_TRACK_AUTOMATION_POINTS";
       trackId: TrackId;
       target: TrackAutomationTarget;

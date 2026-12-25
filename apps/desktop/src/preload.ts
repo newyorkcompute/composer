@@ -1,18 +1,17 @@
-import type { EngineStatus, PluginReport } from "@composer/engine";
 import { contextBridge, ipcRenderer } from "electron";
 
-import {
-  IPC_CHANNELS,
-  type ComposerDesktopApi,
-  type MenuCommand,
-  type OpenProjectResult,
-  type PreviewDiscardedByMainEvent,
-} from "./shared/ipc";
-import type { AgentChunkEnvelope } from "./shared/agent-chat";
-import type { SampleLibraryScanProgress } from "./shared/sample-library";
-import type { MusicProgressEvent } from "./shared/music-progress-schema";
+import { IPC_CHANNELS, type ComposerDesktopApi } from "./shared/ipc";
 import type { MusicFinetuneClearSelectionRequest } from "./shared/music-finetune-schema";
-import type { McpToolCallRequest, McpToolCallResponse } from "./shared/mcp";
+import type { McpToolCallResponse } from "./shared/mcp";
+
+/** Passes on what the main process sends. The subscription returns its own undo. */
+const subscribe =
+  <Payload>(channel: string) =>
+  (listener: (payload: Payload) => void) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, payload: Payload) => listener(payload);
+    ipcRenderer.on(channel, wrapped);
+    return () => ipcRenderer.removeListener(channel, wrapped);
+  };
 
 const api: ComposerDesktopApi = {
   version: "0.1.0",
@@ -21,14 +20,7 @@ const api: ComposerDesktopApi = {
     abort: (requestId) =>
       ipcRenderer.invoke(IPC_CHANNELS.agentAbort, requestId),
     status: () => ipcRenderer.invoke(IPC_CHANNELS.agentStatus),
-    onChunk: (listener) => {
-      const wrapped = (
-        _event: Electron.IpcRendererEvent,
-        envelope: AgentChunkEnvelope,
-      ) => listener(envelope);
-      ipcRenderer.on(IPC_CHANNELS.agentChunk, wrapped);
-      return () => ipcRenderer.removeListener(IPC_CHANNELS.agentChunk, wrapped);
-    },
+    onChunk: subscribe(IPC_CHANNELS.agentChunk),
   },
   music: {
     generate: (request) =>
@@ -48,15 +40,7 @@ const api: ComposerDesktopApi = {
     plan: (request) => ipcRenderer.invoke(IPC_CHANNELS.musicPlan, request),
     cancel: (requestId) =>
       ipcRenderer.invoke(IPC_CHANNELS.musicCancel, requestId),
-    onProgress: (listener) => {
-      const wrapped = (
-        _event: Electron.IpcRendererEvent,
-        envelope: MusicProgressEvent,
-      ) => listener(envelope);
-      ipcRenderer.on(IPC_CHANNELS.musicProgress, wrapped);
-      return () =>
-        ipcRenderer.removeListener(IPC_CHANNELS.musicProgress, wrapped);
-    },
+    onProgress: subscribe(IPC_CHANNELS.musicProgress),
     finetunes: {
       list: (filter) =>
         ipcRenderer.invoke(IPC_CHANNELS.musicFinetuneList, filter ?? {}),
@@ -130,26 +114,10 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.nativeEngineSetEnabled, enabled),
     start: () => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineStart),
     send: (message) => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineSend, message),
-    onStatus: (listener) => {
-      const wrapped = (_event: Electron.IpcRendererEvent, status: EngineStatus) =>
-        listener(status);
-      ipcRenderer.on(IPC_CHANNELS.nativeEngineStatus, wrapped);
-      return () =>
-        ipcRenderer.removeListener(IPC_CHANNELS.nativeEngineStatus, wrapped);
-    },
-    onPlugin: (listener) => {
-      const wrapped = (_event: Electron.IpcRendererEvent, report: PluginReport) =>
-        listener(report);
-      ipcRenderer.on(IPC_CHANNELS.nativeEnginePlugin, wrapped);
-      return () =>
-        ipcRenderer.removeListener(IPC_CHANNELS.nativeEnginePlugin, wrapped);
-    },
+    onStatus: subscribe(IPC_CHANNELS.nativeEngineStatus),
+    onPlugin: subscribe(IPC_CHANNELS.nativeEnginePlugin),
     listPlugins: () => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineListPlugins),
-    onExit: (listener) => {
-      const wrapped = () => listener();
-      ipcRenderer.on(IPC_CHANNELS.nativeEngineExit, wrapped);
-      return () => ipcRenderer.removeListener(IPC_CHANNELS.nativeEngineExit, wrapped);
-    },
+    onExit: subscribe(IPC_CHANNELS.nativeEngineExit),
   },
   projects: {
     open: () => ipcRenderer.invoke(IPC_CHANNELS.projectOpen),
@@ -206,15 +174,7 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.libraryRemoveRoot, rootPath),
     listEntries: (forceRefresh) =>
       ipcRenderer.invoke(IPC_CHANNELS.libraryListEntries, forceRefresh),
-    onScanProgress: (listener) => {
-      const wrapped = (
-        _event: Electron.IpcRendererEvent,
-        progress: SampleLibraryScanProgress,
-      ) => listener(progress);
-      ipcRenderer.on(IPC_CHANNELS.libraryScanProgress, wrapped);
-      return () =>
-        ipcRenderer.removeListener(IPC_CHANNELS.libraryScanProgress, wrapped);
-    },
+    onScanProgress: subscribe(IPC_CHANNELS.libraryScanProgress),
     readFile: (entryId) =>
       ipcRenderer.invoke(IPC_CHANNELS.libraryReadFile, entryId),
     importEntry: (entryId, context) =>
@@ -230,62 +190,20 @@ const api: ComposerDesktopApi = {
   mcp: {
     status: () => ipcRenderer.invoke(IPC_CHANNELS.mcpGetStatus),
     setReady: (ready) => ipcRenderer.invoke(IPC_CHANNELS.mcpSetReady, ready),
-    onToolCall: (listener) => {
-      const wrapped = (
-        _event: Electron.IpcRendererEvent,
-        request: McpToolCallRequest,
-      ) => listener(request);
-      ipcRenderer.on(IPC_CHANNELS.mcpToolCall, wrapped);
-      return () =>
-        ipcRenderer.removeListener(IPC_CHANNELS.mcpToolCall, wrapped);
-    },
+    onToolCall: subscribe(IPC_CHANNELS.mcpToolCall),
     complete: (response: McpToolCallResponse) =>
       ipcRenderer.invoke(IPC_CHANNELS.mcpToolResult, response),
   },
   app: {
-    onMenuCommand: (listener) => {
-      const wrapped = (_event: Electron.IpcRendererEvent, command: MenuCommand) =>
-        listener(command);
-      ipcRenderer.on(IPC_CHANNELS.menuCommand, wrapped);
-      return () => ipcRenderer.removeListener(IPC_CHANNELS.menuCommand, wrapped);
-    },
+    onMenuCommand: subscribe(IPC_CHANNELS.menuCommand),
     setHistoryState: (state) =>
       ipcRenderer.invoke(IPC_CHANNELS.menuSetHistoryState, state),
-    onProjectOpened: (listener) => {
-      const wrapped = (
-        _event: Electron.IpcRendererEvent,
-        result: OpenProjectResult,
-      ) => listener(result);
-      ipcRenderer.on(IPC_CHANNELS.projectOpened, wrapped);
-      return () =>
-        ipcRenderer.removeListener(IPC_CHANNELS.projectOpened, wrapped);
-    },
-    onPreviewDiscardedByMain: (listener) => {
-      const wrapped = (
-        _event: Electron.IpcRendererEvent,
-        payload: PreviewDiscardedByMainEvent,
-      ) => listener(payload);
-      ipcRenderer.on(IPC_CHANNELS.previewDiscardedByMain, wrapped);
-      return () =>
-        ipcRenderer.removeListener(
-          IPC_CHANNELS.previewDiscardedByMain,
-          wrapped,
-        );
-    },
-    onSaveBeforeClose: (listener) => {
-      const wrapped = () => listener();
-      ipcRenderer.on(IPC_CHANNELS.requestSaveBeforeClose, wrapped);
-      return () =>
-        ipcRenderer.removeListener(
-          IPC_CHANNELS.requestSaveBeforeClose,
-          wrapped,
-        );
-    },
+    onProjectOpened: subscribe(IPC_CHANNELS.projectOpened),
+    onPreviewDiscardedByMain: subscribe(IPC_CHANNELS.previewDiscardedByMain),
+    onSaveBeforeClose: subscribe(IPC_CHANNELS.requestSaveBeforeClose),
     respondToClose: (saved) =>
       ipcRenderer.invoke(IPC_CHANNELS.closeResponse, saved),
   },
 };
 
 contextBridge.exposeInMainWorld("composer", api);
-
-export {};

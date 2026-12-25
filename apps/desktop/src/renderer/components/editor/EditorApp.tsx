@@ -53,8 +53,10 @@ import type { ExternalPlanOpenRequest } from "@/hooks/useCompositionPlanEditorSt
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import type { CompositionPlan } from "@composer/song/composition-plan";
 import { useClipTarget } from "@/hooks/useClipTarget";
-import { reconcileAudioInpaintTarget } from "@/lib/music/audio-inpaint-target";
-import { reconcileAudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-target";
+import {
+  reconcileAudioInpaintTarget,
+  reconcileAudioReferenceConditioningTarget,
+} from "@/lib/music/audio-inpaint-target";
 import { reconcileAudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-target";
 import { useCommitStagedEdits } from "@/hooks/useCommitStagedEdits";
 import { useEditorMcpBridge } from "@/hooks/useEditorMcpBridge";

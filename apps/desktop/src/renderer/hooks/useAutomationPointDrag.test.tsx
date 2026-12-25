@@ -89,9 +89,8 @@ describe("useAutomationPointDrag", () => {
 
     expect(dispatch).toHaveBeenCalledTimes(1);
     expect(dispatch.mock.calls[0]?.[0]).toMatchObject({
-      type: "MOVE_TRACK_AUTOMATION_POINT",
-      pointId: "p1",
-      beat: 7,
+      type: "MOVE_TRACK_AUTOMATION_POINTS",
+      moves: [{ pointId: "p1", beat: 7 }],
     });
     expect(button.releasePointerCapture).toHaveBeenCalledWith(1);
   });

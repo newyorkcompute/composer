@@ -32,8 +32,7 @@ import {
   visibleIndexRange,
   visiblePitchBandFromRowRange,
 } from "@/lib/editor/viewport-window";
-import { useHorizontalScrollViewport } from "./useHorizontalScrollViewport";
-import { useVerticalScrollViewport } from "./useVerticalScrollViewport";
+import { useScrollViewport } from "./useScrollViewport";
 
 const PIANO_PITCH_OVERSCAN_ROWS = 6;
 
@@ -283,14 +282,15 @@ export function usePianoRollClipContext(
     [pixelsPerBeat, selectedClip, store, trackId],
   );
 
-  const { scrollLeft, viewportWidth } = useHorizontalScrollViewport({
+  const {
+    scrollLeft,
+    viewportWidth,
+    scrollTop: gridScrollTop,
+    viewportHeight: gridViewportHeight,
+  } = useScrollViewport({
     scrollRef: gridScrollRef,
+    measureKey: `${collapsed}:${rowHeight}`,
   });
-  const { scrollTop: gridScrollTop, viewportHeight: gridViewportHeight } =
-    useVerticalScrollViewport({
-      scrollRef: gridScrollRef,
-      measureKey: `${collapsed}:${rowHeight}`,
-    });
 
   const contentWidth = pianoRollContentWidth(viewportWidth, clipPixelWidth);
   const rollHeight = pianoRollHeight(rowHeight);

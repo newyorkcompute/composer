@@ -1,7 +1,10 @@
+import { barRangesEqual } from "@composer/song/section-edit";
 import { barBeats } from "@composer/song/time-signature";
 import type { AudioClip, BarRange, Project, TrackId } from "@composer/song";
 import type { AudioInpaintTarget } from "./audio-inpaint-preview";
+import type { AudioReferenceConditioningTarget } from "./audio-reference-conditioning-preview";
 import { resolveInpaintTargetForClip } from "./inpaint-selection";
+import { resolveReferenceConditioningTargetForClip } from "./reference-conditioning-selection";
 
 export function findAudioClipOnProject(
   project: Project,
@@ -17,60 +20,43 @@ export function findAudioClipOnProject(
   return null;
 }
 
-function barRangesEqual(
-  left: BarRange | null | undefined,
-  right: BarRange | null | undefined,
-): boolean {
-  if (!left || !right) return false;
-  return left.startBar === right.startBar && left.endBar === right.endBar;
-}
+type ClipBarTarget = { trackId: TrackId; clipId: string; barRange: BarRange };
 
-/** Returns null when the inpaint attachment should be cleared. */
-export function reconcileAudioInpaintTarget(
+/**
+ * Follows the selected bars while the target's clip is selected. Returns null
+ * when the clip is gone from its track and the target should be cleared.
+ */
+function reconcileClipBarTarget<Target extends ClipBarTarget>(
   project: Project,
-  target: AudioInpaintTarget,
-): AudioInpaintTarget | null {
+  target: Target,
+  resolve: typeof resolveInpaintTargetForClip | typeof resolveReferenceConditioningTargetForClip,
+): Target | null {
   const located = findAudioClipOnProject(project, target.clipId);
-  if (!located || located.trackId !== target.trackId) {
-    return null;
-  }
+  if (located?.trackId !== target.trackId) return null;
 
   const { selection } = project;
-  const targetClipSelected = selection.clipIds.includes(target.clipId);
-  if (!targetClipSelected || !selection.barRange) {
-    return target;
-  }
+  if (!selection.clipIds.includes(target.clipId) || !selection.barRange) return target;
 
-  const synced = resolveInpaintTargetForClip({
+  const synced = resolve({
     clip: located.clip,
     tempoBpm: project.tempo,
     beatsPerBar: barBeats(project.timeSignature),
     selectionBarRange: selection.barRange,
   });
-  if (!synced) {
-    return target;
-  }
-
-  if (barRangesEqual(synced.barRange, target.barRange)) {
-    return target;
-  }
-
-  return {
-    ...target,
-    barRange: synced.barRange,
-  };
+  if (!synced || barRangesEqual(synced.barRange, target.barRange)) return target;
+  return { ...target, barRange: synced.barRange };
 }
 
-export function inpaintTargetMatchesBarRange(
+export function reconcileAudioInpaintTarget(
+  project: Project,
   target: AudioInpaintTarget,
-  barRange: { startBar: number; endBar: number },
-): boolean {
-  return barRangesEqual(target.barRange, barRange);
+): AudioInpaintTarget | null {
+  return reconcileClipBarTarget(project, target, resolveInpaintTargetForClip);
 }
 
-export function inpaintTargetMatchesClip(
-  target: AudioInpaintTarget,
-  clipId: string,
-): boolean {
-  return target.clipId === clipId;
+export function reconcileAudioReferenceConditioningTarget(
+  project: Project,
+  target: AudioReferenceConditioningTarget,
+): AudioReferenceConditioningTarget | null {
+  return reconcileClipBarTarget(project, target, resolveReferenceConditioningTargetForClip);
 }

@@ -11,13 +11,7 @@ import {
 } from "lucide-react";
 import { ProjectSettingsPopover } from "@/components/editor/ProjectSettingsPopover";
 import { ConfirmAlertDialog } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
 import { EditorButton } from "@/components/ui/editor-chrome";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { useProjectExport, type ExportNotice } from "@/hooks/useProjectExport";
 import { type RecordingNotice } from "@/hooks/useRecording";
@@ -35,6 +29,7 @@ import { barsToBeats, type TimeSignature } from "@composer/song";
 import {
   TransportBounceProgress,
   TransportBrowserToggle,
+  TransportButton,
   TransportEndControls,
   TransportPlaybackCluster,
   TransportProjectStatus,
@@ -214,46 +209,22 @@ export function TransportBar({
             {project.name}
           </span>
           <div className="flex shrink-0 items-center gap-1">
-            <span className="editor-transport-disc">
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() => dispatch({ type: "UNDO" })}
-                      disabled={!canUndo}
-                      focusableWhenDisabled
-                      aria-label="Undo"
-                    />
-                  }
-                >
-                  <Undo2 size={16} />
-                </TooltipTrigger>
-                <TooltipContent>Undo</TooltipContent>
-              </Tooltip>
-            </span>
-            <span className="editor-transport-disc">
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() => dispatch({ type: "REDO" })}
-                      disabled={!canRedo}
-                      focusableWhenDisabled
-                      aria-label="Redo"
-                    />
-                  }
-                >
-                  <Redo2 size={16} />
-                </TooltipTrigger>
-                <TooltipContent>Redo</TooltipContent>
-              </Tooltip>
-            </span>
+            <TransportButton
+              label="Undo"
+              tooltip="Undo"
+              icon={<Undo2 size={16} />}
+              disabled={!canUndo}
+              focusableWhenDisabled
+              onClick={() => dispatch({ type: "UNDO" })}
+            />
+            <TransportButton
+              label="Redo"
+              tooltip="Redo"
+              icon={<Redo2 size={16} />}
+              disabled={!canRedo}
+              focusableWhenDisabled
+              onClick={() => dispatch({ type: "REDO" })}
+            />
           </div>
           <TransportProjectStatus
             isContentDirty={isContentDirty}

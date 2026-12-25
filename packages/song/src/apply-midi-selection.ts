@@ -1,7 +1,6 @@
 import { barBeats } from "./time-signature";
 import {
   findMidiClip,
-  findMidiClipById,
 } from "./helpers";
 import type {
   BarRange,
@@ -112,16 +111,11 @@ export function derivePostApplyMidiSelection(
   const barRanges: BarRange[] = [];
 
   for (const patch of midiPatches) {
-    const clip =
-      findMidiClip(project, patch.trackId, patch.clip.id) ??
-      findMidiClipById(project, patch.clip.id)?.clip;
+    const clip = findMidiClip(project, patch.trackId, patch.clip.id);
     if (!clip) continue;
-    const trackId =
-      findMidiClipById(project, clip.id)?.trackId ?? patch.trackId;
-    if (trackId !== patch.trackId) continue;
 
     clipIds.push(clip.id);
-    trackIds.add(trackId);
+    trackIds.add(patch.trackId);
     barRanges.push(midiClipBarRange(clip, project.timeSignature));
   }
 
@@ -146,17 +140,12 @@ export function buildAffectedMidiClips(
   const clips: AffectedMidiClip[] = [];
 
   for (const patch of collectEffectiveMidiClipPatches(patches)) {
-    const clip =
-      findMidiClip(project, patch.trackId, patch.clip.id) ??
-      findMidiClipById(project, patch.clip.id)?.clip;
+    const clip = findMidiClip(project, patch.trackId, patch.clip.id);
     if (!clip) continue;
-    const trackId =
-      findMidiClipById(project, clip.id)?.trackId ?? patch.trackId;
-    if (trackId !== patch.trackId) continue;
 
     clips.push({
       clipId: clip.id,
-      trackId,
+      trackId: patch.trackId,
       name: clip.name,
       patch: patch.type === "addMidiClip" ? "add" : "replace",
       barRange: midiClipBarRange(clip, project.timeSignature),

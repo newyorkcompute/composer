@@ -10,7 +10,6 @@ import {
   createDefaultTrackAutomation,
   deleteAutomationPoints,
   evaluateAutomationAtBeat,
-  moveAutomationPoint,
   moveAutomationPoints,
   computeBoundedGroupBeatDelta,
   normalizeTrackAutomation,
@@ -376,34 +375,30 @@ describe("track automation mutations", () => {
       },
     ]);
 
-    const moved = moveAutomationPoint({
+    const moved = moveAutomationPoints({
       automation,
       target: "track.pan",
-      pointId: "a",
-      beat: 4,
+      moves: [{ pointId: "a", beat: 4 }],
       projectEndBeat: 16,
     });
     expect(moved.changed).toBe(true);
     expect(moved.automation[0]?.points.map((point) => point.id)).toEqual(["a"]);
     expect(moved.automation[0]?.points[0]?.beat).toBe(4);
 
-    const movedValue = moveAutomationPoint({
+    const movedValue = moveAutomationPoints({
       automation: moved.automation,
       target: "track.pan",
-      pointId: "a",
-      beat: 4,
-      value: 0.25,
+      moves: [{ pointId: "a", beat: 4, value: 0.25 }],
       projectEndBeat: 16,
     });
     expect(movedValue.changed).toBe(true);
     expect(movedValue.automation[0]?.points[0]?.value).toBe(0.25);
 
     expect(
-      moveAutomationPoint({
+      moveAutomationPoints({
         automation,
         target: "track.pan",
-        pointId: "a",
-        beat: 2,
+        moves: [{ pointId: "a", beat: 2 }],
         projectEndBeat: Number.NaN,
       }).reason,
     ).toBe("invalid_input");
