@@ -944,6 +944,38 @@ describe("playbackEngine play control", () => {
     expect(playbackEngine.isPlaying()).toBe(false);
   });
 
+  it("loads the audio at the playhead before Play is pressed", async () => {
+    const loadSource = vi
+      .spyOn(PlaybackResourceCache.prototype, "loadSource")
+      .mockResolvedValue(null);
+    const loaded = () => new Set(loadSource.mock.calls.map(([clip]) => clip.id));
+    const track = createEmptyAudioTrack("Stems");
+    const project = cloneProject(DEMO_PROJECT);
+    project.lengthBars = 32;
+    project.tracks = [
+      {
+        ...track,
+        clips: [0, 100].map((startBeat) => ({
+          id: `clip-at-${startBeat}`,
+          trackId: track.id,
+          name: "Stem",
+          startBeat,
+          durationBeats: 4,
+          assetPath: `assets/${startBeat}.wav`,
+          locked: false,
+          ...DEFAULT_AUDIO_CLIP_FIELDS,
+        })),
+      },
+    ];
+
+    playbackEngine.loadProject(project);
+    expect(loaded()).toEqual(new Set(["clip-at-0"]));
+
+    loadSource.mockClear();
+    playbackEngine.seek(100);
+    expect(loaded()).toEqual(new Set(["clip-at-100"]));
+  });
+
   it("updates the playhead without restarting transport when stopped", () => {
     const project = cloneProject(DEMO_PROJECT);
     playbackEngine.loadProject(project);
