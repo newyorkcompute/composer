@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  MAX_DETAILED_STREAM_WAVEFORM_SAMPLES,
   MAX_SONG_METADATA_GENRE_COUNT,
   MAX_SONG_METADATA_LANGUAGE_COUNT,
 } from "@composer/song/music-generation-provenance";
 import { MAX_DETAILED_STREAM_WORD_TIMESTAMPS } from "./elevenlabs-stream-limits";
 import {
   mergeStreamSongMetadata,
-  mergeStreamWaveformVisual,
   mergeStreamWordTimestamps,
 } from "./elevenlabs-stream-merge";
 
@@ -120,38 +118,5 @@ describe("elevenlabs-stream-merge", () => {
       { snapshot: true },
     );
     expect(overflow).toHaveLength(MAX_DETAILED_STREAM_WORD_TIMESTAMPS);
-  });
-
-  it("appends incremental waveform batches and detects prefix snapshots", () => {
-    const incremental = mergeStreamWaveformVisual(undefined, [1, 2, 3]);
-    expect(mergeStreamWaveformVisual(incremental, [4, 5])).toEqual([1, 2, 3, 4, 5]);
-
-    expect(mergeStreamWaveformVisual(incremental, [1, 2, 3, 4, 5, 6])).toEqual([
-      1, 2, 3, 4, 5, 6,
-    ]);
-
-    expect(mergeStreamWaveformVisual([1, 2, 3, 4, 5], [1, 2, 3])).toEqual([
-      1, 2, 3, 4, 5,
-    ]);
-  });
-
-  it("replaces waveform data for explicit snapshots without prefix overlap", () => {
-    const incremental = mergeStreamWaveformVisual(undefined, [1, 2, 3, 4, 5]);
-    expect(
-      mergeStreamWaveformVisual(incremental, [9, 8, 7], { snapshot: true }),
-    ).toEqual([9, 8, 7]);
-  });
-
-  it("caps waveform merges before exceeding sample limits", () => {
-    const base = mergeStreamWaveformVisual(
-      undefined,
-      Array.from({ length: MAX_DETAILED_STREAM_WAVEFORM_SAMPLES - 2 }, () => 1),
-    );
-    const merged = mergeStreamWaveformVisual(
-      base,
-      Array.from({ length: 10 }, () => 2),
-    );
-    expect(merged).toHaveLength(MAX_DETAILED_STREAM_WAVEFORM_SAMPLES);
-    expect(merged.at(-1)).toBe(2);
   });
 });

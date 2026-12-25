@@ -7,9 +7,6 @@ export const MAX_PROVIDER_ID_LENGTH = 128;
 /** Maximum word-timestamp entries per generation metadata payload. */
 export const MAX_WORD_TIMESTAMP_COUNT = 3_000;
 
-/** Maximum waveform preview samples (4 samples/sec × 10 minutes). */
-export const MAX_DETAILED_STREAM_WAVEFORM_SAMPLES = 4 * 600;
-
 export const MAX_SONG_METADATA_TITLE_LENGTH = 200;
 export const MAX_SONG_METADATA_DESCRIPTION_LENGTH = 2_000;
 export const MAX_SONG_METADATA_GENRE_COUNT = 20;
@@ -141,10 +138,6 @@ export const songMetadataSchema = z
 
 export type SongMetadata = z.infer<typeof songMetadataSchema>;
 
-export const waveformVisualSchema = z
-  .array(z.number().finite())
-  .max(MAX_DETAILED_STREAM_WAVEFORM_SAMPLES);
-
 export const MUSIC_LENGTH_MS_MAX = 600_000;
 export const MUSIC_LENGTH_MS_GENERATION_MIN = 3_000;
 export const MUSIC_LENGTH_MS_STEM_SEPARATION_MIN = 1;
@@ -183,7 +176,8 @@ const elevenLabsAudioGenerationMetadataV8FieldsSchema = z
     submittedCompositionPlan: compositionPlanSchema.optional(),
     providerCompositionPlan: compositionPlanSchema.optional(),
     songMetadata: songMetadataSchema.optional(),
-    waveformVisual: waveformVisualSchema.optional(),
+    /** No longer written, but songs saved before still have it: 4 numbers a second. */
+    waveformVisual: z.array(z.number().finite()).max(2_400).optional(),
     providerSongId: providerIdSchema.optional(),
     streamProviderSongId: providerIdSchema.optional(),
     providerSongIdConflict: z.literal(true).optional(),
@@ -437,7 +431,6 @@ export const musicGenerationSuccessMetadataSchema = z
       .array(wordTimestampSchema)
       .max(MAX_WORD_TIMESTAMP_COUNT)
       .optional(),
-    waveformVisual: waveformVisualSchema.optional(),
     providerRequestId: providerIdSchema.optional(),
     providerTraceId: providerIdSchema.optional(),
     providerSongId: providerIdSchema.optional(),
@@ -619,9 +612,6 @@ export function buildElevenLabsGenerationMetadata(
       : {}),
     ...(input.success.wordTimestamps
       ? { wordTimestamps: input.success.wordTimestamps }
-      : {}),
-    ...(input.success.waveformVisual
-      ? { waveformVisual: input.success.waveformVisual }
       : {}),
     ...(input.success.providerRequestId
       ? { providerRequestId: input.success.providerRequestId }

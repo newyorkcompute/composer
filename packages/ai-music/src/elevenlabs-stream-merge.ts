@@ -1,5 +1,4 @@
 import {
-  MAX_DETAILED_STREAM_WAVEFORM_SAMPLES,
   MAX_SONG_METADATA_GENRE_COUNT,
   MAX_SONG_METADATA_GENRE_LENGTH,
   MAX_SONG_METADATA_LANGUAGE_COUNT,
@@ -110,59 +109,6 @@ export function mergeStreamWordTimestamps(
     : [...existing, ...incoming];
 
   return mergeBoundedWordTimestamps(merged);
-}
-
-function isNumericPrefix(prefix: readonly number[], values: readonly number[]): boolean {
-  if (prefix.length > values.length) {
-    return false;
-  }
-  for (let index = 0; index < prefix.length; index += 1) {
-    if (prefix[index] !== values[index]) {
-      return false;
-    }
-  }
-  return true;
-}
-
-export function mergeStreamWaveformVisual(
-  existing: number[] | undefined,
-  incoming: number[],
-  options?: { snapshot?: boolean },
-): number[] {
-  if (options?.snapshot) {
-    return incoming.length <= MAX_DETAILED_STREAM_WAVEFORM_SAMPLES
-      ? incoming
-      : incoming.slice(0, MAX_DETAILED_STREAM_WAVEFORM_SAMPLES);
-  }
-
-  if (!existing || existing.length === 0) {
-    return incoming.length <= MAX_DETAILED_STREAM_WAVEFORM_SAMPLES
-      ? incoming
-      : incoming.slice(0, MAX_DETAILED_STREAM_WAVEFORM_SAMPLES);
-  }
-
-  if (isNumericPrefix(existing, incoming)) {
-    return incoming.length <= MAX_DETAILED_STREAM_WAVEFORM_SAMPLES
-      ? incoming
-      : incoming.slice(0, MAX_DETAILED_STREAM_WAVEFORM_SAMPLES);
-  }
-
-  if (isNumericPrefix(incoming, existing)) {
-    return existing.length <= MAX_DETAILED_STREAM_WAVEFORM_SAMPLES
-      ? existing
-      : existing.slice(0, MAX_DETAILED_STREAM_WAVEFORM_SAMPLES);
-  }
-
-  const remaining = MAX_DETAILED_STREAM_WAVEFORM_SAMPLES - existing.length;
-  if (remaining <= 0) {
-    return existing.slice(0, MAX_DETAILED_STREAM_WAVEFORM_SAMPLES);
-  }
-
-  const appendCount = Math.min(incoming.length, remaining);
-  const merged = existing.concat(incoming.slice(0, appendCount));
-  return merged.length <= MAX_DETAILED_STREAM_WAVEFORM_SAMPLES
-    ? merged
-    : merged.slice(0, MAX_DETAILED_STREAM_WAVEFORM_SAMPLES);
 }
 
 export function readSnapshotFlag(payload: unknown): boolean {

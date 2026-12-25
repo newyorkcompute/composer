@@ -132,6 +132,18 @@ describe("music-generation-provenance", () => {
     ).toBe(true);
   });
 
+  it("still opens songs that were saved with a waveform", () => {
+    expect(
+      safeParseElevenLabsAudioGenerationMetadata({
+        ...VALID_V7_METADATA,
+        generationMode: "prompt",
+        clientRequestId: REQUEST_ID,
+        providerPrompt: "Dark pad",
+        waveformVisual: [1, 2, 3],
+      }),
+    ).toMatchObject({ success: true, data: { waveformVisual: [1, 2, 3] } });
+  });
+
   it("accepts stored music_v2 and music_v2_5 model ids", () => {
     expect(
       safeParseElevenLabsAudioGenerationMetadata({

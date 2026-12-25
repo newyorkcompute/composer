@@ -15,7 +15,6 @@ import {
   MAX_DETAILED_STREAM_WORD_TIMESTAMPS,
 } from "./elevenlabs-stream-limits";
 import {
-  MAX_DETAILED_STREAM_WAVEFORM_SAMPLES,
   MAX_SONG_METADATA_DESCRIPTION_LENGTH,
   MAX_SONG_METADATA_GENRE_COUNT,
   MAX_SONG_METADATA_GENRE_LENGTH,
@@ -25,7 +24,6 @@ import {
 } from "@composer/song/music-generation-provenance";
 import {
   mergeStreamSongMetadata,
-  mergeStreamWaveformVisual,
   mergeStreamWordTimestamps,
   readSnapshotFlag,
   type StreamSongMetadata,
@@ -40,7 +38,6 @@ export type DetailedStreamRecognizedEventType =
   | "song_metadata"
   | "audio_chunk"
   | "word_timestamps"
-  | "waveform_visual"
   | "song_id"
   | "error"
   | "completion";
@@ -52,7 +49,6 @@ export type DetailedStreamAccumulatorState = {
   songMetadata?: DetailedStreamSongMetadata;
   providerSongId?: string;
   wordTimestamps?: WordTimestamp[];
-  waveformVisual?: number[];
   audioChunks: Uint8Array[];
   decodedAudioBytes: number;
   audioChunkCount: number;
@@ -86,9 +82,6 @@ const EVENT_TYPE_ALIASES: Record<string, DetailedStreamRecognizedEventType> = {
   word_timestamps: "word_timestamps",
   wordstimestamps: "word_timestamps",
   wordTimestamps: "word_timestamps",
-  waveform_visual: "waveform_visual",
-  waveformvisual: "waveform_visual",
-  waveformVisual: "waveform_visual",
   song_id: "song_id",
   songid: "song_id",
   songId: "song_id",
@@ -431,38 +424,6 @@ function parseWordTimestamps(payload: unknown): WordTimestamp[] {
   return parsed;
 }
 
-function parseWaveformVisual(payload: unknown): number[] {
-  const record =
-    payload && typeof payload === "object" && !Array.isArray(payload)
-      ? (payload as Record<string, unknown>)
-      : undefined;
-  const raw =
-    record?.waveform_visual ??
-    record?.waveformVisual ??
-    record?.waveform ??
-    payload;
-  if (!Array.isArray(raw)) {
-    throw new MusicDetailedStreamParserError(
-      "ElevenLabs returned invalid waveform preview.",
-    );
-  }
-  if (raw.length > MAX_DETAILED_STREAM_WAVEFORM_SAMPLES) {
-    throw new MusicDetailedStreamParserError(
-      "ElevenLabs returned oversized waveform preview.",
-    );
-  }
-  const parsed: number[] = [];
-  for (const entry of raw) {
-    if (typeof entry !== "number" || !Number.isFinite(entry)) {
-      throw new MusicDetailedStreamParserError(
-        "ElevenLabs returned invalid waveform preview.",
-      );
-    }
-    parsed.push(entry);
-  }
-  return parsed;
-}
-
 function parseProviderSongId(payload: unknown): string {
   if (typeof payload === "string") {
     const trimmed = payload.trim();
@@ -591,15 +552,6 @@ export function createDetailedStreamAccumulator(
         const incoming = parseWordTimestamps(payload);
         state.wordTimestamps = mergeStreamWordTimestamps(
           state.wordTimestamps,
-          incoming,
-          { snapshot: readSnapshotFlag(payload) },
-        );
-        return;
-      }
-      case "waveform_visual": {
-        const incoming = parseWaveformVisual(payload);
-        state.waveformVisual = mergeStreamWaveformVisual(
-          state.waveformVisual,
           incoming,
           { snapshot: readSnapshotFlag(payload) },
         );
