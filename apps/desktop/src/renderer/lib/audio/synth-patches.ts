@@ -1,27 +1,9 @@
+import type { EnginePatch } from "@composer/engine";
 import type { InstrumentId } from "@composer/song/instruments";
 
-/** One oscillator of a voice. */
-export type PatchOscillator = {
-  wave: OscillatorType;
-  level: number;
-  /** Multiple of the note's frequency. Default 1. */
-  ratio?: number;
-  cents?: number;
-  /** Fades out over this many seconds, and stands out more the harder the note is hit. */
-  strike?: number;
-};
-
-/** A synth sound. Times are in seconds, and playing softer darkens the sound. */
-export type SynthPatch = {
-  level: number;
-  oscillators: readonly PatchOscillator[];
-  envelope: { attack: number; decay: number; sustain: number; release: number };
-  /** Lowpass that opens by `sweep` octaves at the start of each note, then settles. */
-  filter?: { cutoff: number; q: number; sweep: number; decay: number };
-  /** Vowel resonances the oscillators pass through. */
-  formants?: readonly { frequency: number; q: number; level: number }[];
-  vibrato?: { rate: number; cents: number };
-};
+/** Both engines play the same ones. */
+export type SynthPatch = EnginePatch;
+export type PatchOscillator = SynthPatch["oscillators"][number];
 
 export type SynthInstrumentId = Exclude<InstrumentId, "drum-kit" | "piano">;
 

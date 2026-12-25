@@ -4,7 +4,9 @@ import type {
   EngineBus,
   EngineClick,
   EngineDevice,
+  EnginePatch,
   EnginePlay,
+  EngineSample,
   EngineScore,
   EngineSend,
   EngineSetting,
@@ -21,8 +23,11 @@ const COMMANDS = [
   "stop",
   "render",
   "addPlugin",
-  "removePlugin",
   "openPlugin",
+  "addSynth",
+  "addSampler",
+  "addSample",
+  "removeInstrument",
 ] as const;
 
 const HEADER_BYTES = 8;
@@ -30,8 +35,10 @@ const HEADER_BYTES = 8;
 const MAX_SAMPLES_PER_MESSAGE = 1 << 20;
 /** The order matches Shape in native/setting.h. */
 const SHAPES = ["set", "linear", "exponential"] as const;
+/** The order matches Wave in native/waves.h. */
+const WAVES = ["sine", "square", "sawtooth", "triangle"] as const;
 const NO_GROUP = -1;
-const NO_PLUGIN = 0;
+const NO_INSTRUMENT = 0;
 
 type Field = readonly [type: "u32" | "i32" | "f32" | "f64", value: number];
 
@@ -107,15 +114,58 @@ export class EngineCommands {
     return message("addPlugin", [u32(id), u32(pathBytes.length)], concat(pathBytes, state));
   }
 
-  /** A score that still uses the plugin keeps it until the next one. */
-  removePlugin(id: number): Uint8Array {
-    return message("removePlugin", [u32(id)]);
-  }
-
   /** Shows the plugin's own window. */
   openPlugin(id: number, title: string): Uint8Array {
     const titleBytes = new TextEncoder().encode(title);
     return message("openPlugin", [u32(id), u32(titleBytes.length)], titleBytes);
+  }
+
+  /** Plugins, synths and samplers share their ids. */
+  addSynth(id: number, patch: EnginePatch): Uint8Array {
+    const { envelope, filter, vibrato, formants = [] } = patch;
+    return message("addSynth", [
+      u32(id),
+      f32(patch.level),
+      f32(envelope.attack),
+      f32(envelope.decay),
+      f32(envelope.sustain),
+      f32(envelope.release),
+      flag(filter !== undefined),
+      ...(filter ? [filter.cutoff, filter.q, filter.sweep, filter.decay].map(f32) : []),
+      f32(vibrato?.rate ?? 0),
+      f32(vibrato?.cents ?? 0),
+      u32(formants.length),
+      ...formants.flatMap(({ frequency, q, level }) => [frequency, q, level].map(f32)),
+      u32(patch.oscillators.length),
+      ...patch.oscillators.flatMap(({ wave, level, ratio = 1, cents = 0, strike = 0 }) => [
+        u32(WAVES.indexOf(wave)),
+        ...[level, ratio, cents, strike].map(f32),
+      ]),
+    ]);
+  }
+
+  /** Plays notes with recordings. Notes that it has no sample for stay silent. */
+  addSampler(id: number): Uint8Array {
+    return message("addSampler", [u32(id)]);
+  }
+
+  /** Gives a sampler another recording, also while it plays. It keeps the audio for good. */
+  addSample(samplerId: number, sample: EngineSample): Uint8Array {
+    return message("addSample", [
+      u32(samplerId),
+      i32(sample.pitch),
+      f32(sample.minVelocity ?? 0),
+      f32(sample.maxVelocity ?? Infinity),
+      u32(sample.audioId),
+      f64(sample.playbackRate),
+      f32(sample.level),
+      f32(sample.releaseSeconds ?? 0),
+    ]);
+  }
+
+  /** A score that still uses the plugin, synth or sampler keeps it until the next one. */
+  removeInstrument(id: number): Uint8Array {
+    return message("removeInstrument", [u32(id)]);
   }
 
   /** Playback carries on from the same beat in the new score. */
@@ -137,11 +187,11 @@ export class EngineCommands {
       ...this.buses(effects),
       ...this.buses(groups),
       u32(tracks.length),
-      ...tracks.flatMap(({ gain, pan, group, pluginId, devices, holdBackSeconds, sends }) => [
+      ...tracks.flatMap(({ gain, pan, group, instrumentId, devices, holdBackSeconds, sends }) => [
         ...this.setting(gain),
         ...this.setting(pan),
         i32(group ?? NO_GROUP),
-        u32(pluginId ?? NO_PLUGIN),
+        u32(instrumentId ?? NO_INSTRUMENT),
         ...this.devices(devices),
         this.frames(holdBackSeconds),
         ...this.sends(sends),

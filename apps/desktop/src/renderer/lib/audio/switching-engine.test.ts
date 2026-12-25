@@ -31,8 +31,6 @@ function fakeEngine(beat: number) {
 }
 
 const song = audioSong();
-/** The native engine has no built-in instruments yet. */
-const withInstrument = pluginSong(undefined, { plugin: undefined });
 
 describe("SwitchingEngine", () => {
   let browser: ReturnType<typeof fakeEngine>;
@@ -52,11 +50,10 @@ describe("SwitchingEngine", () => {
     engine.setNativeEnabled(true);
   });
 
-  it("uses the browser's engine unless the native one is on and can play the song", async () => {
-    await engine.play(withInstrument, 3);
-    expect(browser.play).toHaveBeenCalledWith(withInstrument, 3, undefined);
+  it("uses the browser's engine unless the native one is on", async () => {
     engine.setNativeEnabled(false);
-    await engine.play(song);
+    await engine.play(song, 3);
+    expect(browser.play).toHaveBeenCalledExactlyOnceWith(song, 3, undefined);
     expect(native.play).not.toHaveBeenCalled();
     engine.setNativeEnabled(true);
     await engine.play(song, 4, 8);
@@ -82,14 +79,6 @@ describe("SwitchingEngine", () => {
     expect(native.loadProject).toHaveBeenCalledWith(louder);
   });
 
-  it("plays on in the browser after an edit the native engine can't play", async () => {
-    await engine.play(song);
-    engine.loadProject(withInstrument);
-    expect(native.stop).toHaveBeenCalled();
-    expect(browser.play).toHaveBeenCalledExactlyOnceWith(withInstrument, 2);
-    expect(engine.getCurrentBeat()).toBe(1);
-  });
-
   it("stops when another song is opened", async () => {
     await engine.play(song);
     engine.loadProject({ ...song, id: "another" });
@@ -102,6 +91,7 @@ describe("SwitchingEngine", () => {
     await engine.play(song);
     listeners.onFailure(5);
     expect(browser.play).toHaveBeenCalledExactlyOnceWith(song, 5);
+    expect(engine.getCurrentBeat()).toBe(1);
     await engine.play(song);
     expect(native.play).toHaveBeenCalledOnce();
   });
@@ -115,6 +105,12 @@ describe("SwitchingEngine", () => {
     expect(plugins.getSnapshot().notice).toBe(
       "The new audio engine is off. Saw Lead plays “Lead” instead of Serum.",
     );
+    engine.setNativeEnabled(true);
+    await engine.play(pluginSong({ name: "Massive" }));
+    expect(native.play).toHaveBeenCalledTimes(2);
+    expect(plugins.getSnapshot().notice).toBe(
+      "Some plugins aren’t available. Saw Lead plays “Lead” instead of Massive.",
+    );
   });
 
   it("passes on what someone sets in a plugin's window", () => {
@@ -124,12 +120,16 @@ describe("SwitchingEngine", () => {
     expect(listener).toHaveBeenCalledExactlyOnceWith("lead", { name: "Serum", state: "bmV3" });
   });
 
-  it("plays on in the browser without a plugin that can't be loaded", async () => {
+  it("plays on without a plugin that can't be loaded, and says why", async () => {
     const withPlugin = pluginSong();
     await engine.play(withPlugin);
     listeners.onPluginReport("lead", "Serum", { id: 1, problem: "it is broken", isLoaded: false });
-    expect(browser.play).toHaveBeenCalledExactlyOnceWith(withPlugin, 2);
-    expect(plugins.getSnapshot().available).toEqual([]);
+    expect(native.loadProject).toHaveBeenCalledExactlyOnceWith(withPlugin);
+    expect(browser.play).not.toHaveBeenCalled();
+    expect(plugins.getSnapshot()).toEqual({
+      available: [],
+      notice: "Serum couldn’t be loaded: it is broken.",
+    });
   });
 
   it("keeps the plugins up to date while nothing plays, and opens their windows", () => {

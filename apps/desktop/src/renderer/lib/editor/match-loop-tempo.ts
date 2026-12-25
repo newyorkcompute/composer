@@ -11,8 +11,7 @@ import {
   type LoopTempo,
 } from "@composer/listen/loop-tempo";
 import { downsampleMono } from "@composer/listen/mono";
-import { clampAudioClipFades } from "@/lib/editor/audio-clip-edit";
-import type { AudioClip, Beat } from "@composer/song";
+import { scaleClipAudio, type AudioClip, type Beat } from "@composer/song";
 import { MAX_ANALYSIS_SAMPLE_RATE } from "@composer/listen/audio-analysis-schema";
 
 /** Longer files are songs, not loops, even with a BPM in the name. */
@@ -97,32 +96,15 @@ export function toggleTempoMatch(
   if (!clip.alignment || !toggle) return clip;
   const ratio = originalBeatsPerMatchedBeat(clip.alignment, projectBpm);
   const scale = toggle === "original" ? ratio : 1 / ratio;
-  const scaled = <T extends number | undefined>(beats: T): T =>
-    (beats === undefined ? beats : beats * scale) as T;
-
-  const durationBeats = Math.min(
-    scaled(clip.durationBeats),
+  return scaleClipAudio(
+    {
+      ...clip,
+      alignment: {
+        ...clip.alignment,
+        mode: toggle === "original" ? "keep" : "stretch",
+      },
+    },
+    scale,
     projectEndBeat - clip.startBeat,
   );
-  const loopLengthBeats = scaled(clip.loopLengthBeats);
-
-  return clampAudioClipFades({
-    ...clip,
-    alignment: {
-      ...clip.alignment,
-      mode: toggle === "original" ? "keep" : "stretch",
-    },
-    durationBeats,
-    sourceOffsetBeats: scaled(clip.sourceOffsetBeats),
-    reversedFromBeats: scaled(clip.reversedFromBeats),
-    loopLengthBeats:
-      loopLengthBeats !== undefined && loopLengthBeats < durationBeats
-        ? loopLengthBeats
-        : undefined,
-    fadeInBeats: scaled(clip.fadeInBeats),
-    fadeOutBeats: scaled(clip.fadeOutBeats),
-    fadeInOffsetBeats: scaled(clip.fadeInOffsetBeats),
-    fadeOutOffsetBeats: scaled(clip.fadeOutOffsetBeats),
-    fadeOutAnchorBeats: scaled(clip.fadeOutAnchorBeats),
-  });
 }

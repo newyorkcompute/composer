@@ -5,9 +5,10 @@ stutter, and it can host plugins, which a browser can't.
 
 It plays audio clips with their cuts, fades and gain, track and group volume, pan, sends to shared
 effects, the cycle, the metronome with a count-in, and the limiter at the end. It plays notes
-through VST3 instruments. It runs Composer's own devices, and lets the other channels wait for the
-ones that look ahead. Volume, pan and knobs can move along curves. It doesn't play Composer's own
-instruments yet. It uses no libraries, only the computer's own audio output. So far that is macOS.
+through VST3 instruments, a synth, and a sampler. The app hands over the synth's patches and the
+sampler's recordings, which make up Composer's own instruments. It runs Composer's own devices, and
+lets the other channels wait for the ones that look ahead. Volume, pan and knobs can move along
+curves. It uses no libraries, only the computer's own audio output. So far that is macOS.
 Elsewhere it runs without sound, which is enough for the tests.
 
 ## How it works
@@ -23,6 +24,8 @@ them:
 5. `addPlugin` loads a VST3 instrument, for tracks to name in the score, and `openPlugin` shows its
    window. When someone changes its sound, the engine reports the plugin's settings. Hand them to
    `addPlugin` the next time, and it sounds the same.
+6. `addSynth` and `addSampler` make instruments that tracks can name too. `addSample` gives a
+   sampler a recording for one pitch, also while it plays.
 
 About 60 times a second the engine writes a line of JSON with the position and the levels, which
 `engineReportSchema` reads, as it does what the engine has to say about plugins. It ends when its input does.
@@ -45,6 +48,10 @@ through that VST3 plugin.
   Chromium's, so keep its credit there and in the app's About window. `src/browser-devices.json` is
   a recording of those, which the tests compare with.
   `apps/desktop/scripts/record-devices/record.mjs` makes it.
+- `native/voices.h` plays notes with a voice each, for the synth (`synth.cpp`) and the sampler
+  (`sampler.cpp`), with the rules of `note-player.ts` and `note-voices.ts` in the app. The waves of
+  the synth (`waves.cpp`) follow Chromium's, with the same credit as the compressor.
+  `src/browser-instruments.json` is a recording of the app's synths, made by the same script.
 - `native/vst3-plugin.cpp` hosts plugins. `native/vst3.h` declares the part of the VST3 interface
   that it needs, so there is no SDK to install. Plugins work on macOS, and well enough on Linux to
   test them, but without their windows. A plugin that delays its sound is heard late, and one that

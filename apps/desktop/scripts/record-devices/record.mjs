@@ -1,14 +1,14 @@
 /**
  * Records what the browser's audio engine makes of a test sound, for the tests of the native engine
- * to compare with. Run it from `apps/desktop` after changing the sound of a device that both have
- * their own code for: `node scripts/record-devices/record.mjs`. It needs a packaged app.
+ * to compare with. Run it from `apps/desktop` after changing the sound of a device or an
+ * instrument that both have their own code for: `node scripts/record-devices/record.mjs`. It needs a packaged app.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { build } from "vite";
 import { desktopRoot, withComposer } from "../composer-app/app.mjs";
 
-const recordingPath = path.join(desktopRoot, "../../packages/engine/src/browser-devices.json");
+const recordingsDir = path.join(desktopRoot, "../../packages/engine/src");
 
 const { output } = await build({
   configFile: false,
@@ -28,8 +28,13 @@ const { output } = await build({
 await withComposer(
   async (page) => {
     await page.evaluate(output[0].code);
-    const recording = await page.evaluate(() => globalThis.recordDevices());
-    fs.writeFileSync(recordingPath, `${JSON.stringify(recording, null, 2)}\n`);
+    const recordings = {
+      "browser-devices.json": await page.evaluate(() => globalThis.recordDevices()),
+      "browser-instruments.json": await page.evaluate(() => globalThis.recordInstruments()),
+    };
+    for (const [name, recording] of Object.entries(recordings)) {
+      fs.writeFileSync(path.join(recordingsDir, name), `${JSON.stringify(recording, null, 2)}\n`);
+    }
   },
   { extraArgs: ["--mute-audio"] },
 );

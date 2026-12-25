@@ -1,3 +1,4 @@
+import { alignAtNaturalSpeed } from "@composer/song/audio-clip-alignment";
 import { barBeats } from "@composer/song/time-signature";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import {
@@ -105,6 +106,11 @@ export function buildAudioReferenceConditioningPreviewResult(input: {
     assetPath: input.imported.assetPath,
     locked: false,
     ...DEFAULT_AUDIO_CLIP_FIELDS,
+    alignment: alignAtNaturalSpeed(
+      "stretch",
+      input.outputDurationMs / 1000,
+      input.project.tempo,
+    ),
     generationMetadata,
   };
 

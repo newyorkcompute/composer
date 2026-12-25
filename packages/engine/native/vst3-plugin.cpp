@@ -338,7 +338,7 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     component_->terminate();
   }
 
-  void process(const PluginBlock& block, float* left, float* right) override {
+  void process(const NoteBlock& block, float* left, float* right) override {
     // Only the first output is heard. The others need somewhere to go.
     float* main[2] = {left, right};
     float* spare[2] = {spare_[0].data(), spare_[1].data()};

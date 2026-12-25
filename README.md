@@ -33,6 +33,7 @@ Most AI music tools make one clip, and then you're stuck with it. Composer is a 
 ### Work with your own audio
 
 - **Loops lock to the tempo:** drop in a loop of up to 90 seconds with a clear beat and it follows the song. **Original speed** switches it back.
+- **Change the tempo any time:** notes, recordings and generated songs all follow, and keep their pitch.
 - **Chop and change:** slice at the hits, reverse, change the pitch, crossfade.
 - **Record:** the microphone or MIDI, after a one-bar count-in. With the cycle on, each pass becomes a take.
 - **Hum a part:** right-click a recorded melody and choose **Turn into notes**. This happens on your computer and uploads nothing.

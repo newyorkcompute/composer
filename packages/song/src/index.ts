@@ -1,5 +1,6 @@
 export * from "./types";
 export * from "./helpers";
+export * from "./change-tempo";
 export * from "./clip-loop";
 export * from "./clip-recorded-timing";
 export * from "./clip-reverse";

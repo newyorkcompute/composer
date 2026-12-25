@@ -4,34 +4,13 @@
 #include <string>
 #include <vector>
 
+#include "note-source.h"
+
 namespace composer {
 
-struct NoteEvent {
-  /// Frames into the block.
-  int offset;
-  bool isOn;
-  int pitch;
-  /// From 0 to 1.
-  float velocity;
-};
-
-struct PluginBlock {
-  const std::vector<NoteEvent>& events;
-  int frames;
-  bool isPlaying;
-  /// Where the song is, for sounds that follow it.
-  double beat;
-  double tempo;
-};
-
-/// An instrument made by someone else. All but `process` belongs to the main thread.
-class Plugin {
+/// An instrument made by someone else. What it adds to a `NoteSource` belongs to the main thread.
+class Plugin : public NoteSource {
  public:
-  virtual ~Plugin() = default;
-
-  /// Fills both sides. Runs on the audio thread.
-  virtual void process(const PluginBlock& block, float* left, float* right) = 0;
-
   /// All its settings, in a form only the plugin understands.
   virtual std::vector<char> state() = 0;
   /// True once after its settings have changed and then come to rest.

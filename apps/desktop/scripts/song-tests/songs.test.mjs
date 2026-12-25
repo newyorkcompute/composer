@@ -20,6 +20,8 @@ const TRACK_LEVEL = 0.85 * Math.SQRT1_2;
 const LEVEL_TOLERANCE = 0.03;
 /** Two hits this close sound like one. */
 const HIT_TOLERANCE_SECONDS = 0.001;
+/** Stretching softens the very start of a hit. */
+const STRETCH_TOLERANCE_SECONDS = 0.02;
 /** Piano recordings take a moment to get loud. */
 const NOTE_TOLERANCE_SECONDS = 0.03;
 /** About -60 dB. */
@@ -129,6 +131,61 @@ test("a filter sweep closes over the loop, and the rest of the song keeps its so
   const notesFrom = (song) => song.channels[0].slice(NOTES[0] * song.sampleRate + song.sampleRate / 4);
   const difference = largestDifference(notesFrom(plain), notesFrom(swept));
   assert.ok(difference < INAUDIBLE, `The piano changed by ${difference}`);
+});
+
+test("generated audio follows a slower tempo, and an import that keeps its speed plays the same part", async () => {
+  const saved = path.join(workDir, "Tempo.composer-project");
+  const file = path.join(saved, "project.composer");
+  await openSession(async (session) => {
+    await session.importSong();
+    await session.saveAs(saved);
+  });
+
+  const contents = JSON.parse(fs.readFileSync(file, "utf8"));
+  const [loop, keys] = contents.project.tracks;
+  const [clip] = loop.clips;
+  keys.mute = true;
+  const kept = {
+    ...clip,
+    id: "kept",
+    trackId: "kept-track",
+    startBeat: 16,
+    durationBeats: 4,
+    sourceOffsetBeats: 4,
+    alignment: { ...clip.alignment, mode: "keep" },
+  };
+  contents.project.tracks.push({ ...loop, id: "kept-track", name: "Kept", clips: [kept] });
+  clip.alignment = { ...clip.alignment, mode: "trim" };
+  clip.generationMetadata = {
+    provider: "lyria",
+    modelId: "lyria-3-clip-preview",
+    prompt: "Hits",
+    generatedAt: "2026-01-01T00:00:00.000Z",
+    barRange: { startBar: 0, endBar: 2 },
+    musicLengthMs: 4000,
+    outputFormat: "audio/mpeg",
+  };
+  fs.writeFileSync(file, JSON.stringify(contents));
+
+  const slower = await openSession(async (session) => {
+    await session.open(saved);
+    await session.setTempo(120, 90);
+    return session.exportSong("slower.wav");
+  });
+  const starts = slower.channels.map((channel) => findStarts(channel, slower.sampleRate));
+  const secondsPerBeat = 60 / 90;
+  const keptStart = 16 * secondsPerBeat;
+  [LEFT_HITS, RIGHT_HITS].forEach((hits, channel) => {
+    const stretched = hits.map((hit) => (hit / 0.5) * secondsPerBeat);
+    // The second half of the file, one second and two hits a side, as it was recorded.
+    const asRecorded = hits.filter((hit) => hit >= 2).map((hit) => keptStart + hit - 2);
+    assertStarts(
+      starts[channel],
+      [...stretched, ...asRecorded],
+      STRETCH_TOLERANCE_SECONDS,
+      `Hits on side ${channel}`,
+    );
+  });
 });
 
 test("Composer's own effects start in an export, and a tremolo follows the song", async () => {
