@@ -295,6 +295,13 @@ export class NativeEngine {
     return peaks ? peaks.map((peak) => Float32Array.of(peak)) : null;
   }
 
+  /** The loudest channel stands in for the mix, which the engine doesn't measure. */
+  readMixBands(count: number): number[] | null {
+    if (this.state !== "playing") return null;
+    const loudest = Math.max(0, ...[...this.peaks.values()].flat());
+    return new Array<number>(count).fill(20 * Math.log10(loudest));
+  }
+
   private snapshot(): PlaybackSnapshot {
     return {
       state: this.state,
@@ -535,7 +542,7 @@ export class NativeEngine {
     const { session } = this;
     if (!session || !this.isRequested) return;
     const channelIds = levels && session.scores.get(levels.revision)?.channelIds;
-    channelIds?.forEach((id, index) => this.peaks.set(id, levels!.peaks[index]!));
+    if (channelIds) this.peaks = new Map(channelIds.map((id, index) => [id, levels!.peaks[index]!]));
 
     if (position.play !== this.playId) return;
     if (!position.isPlaying) {

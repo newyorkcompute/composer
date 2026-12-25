@@ -201,8 +201,21 @@ describe("NativeEngine", () => {
     status({}, [[0.5, 0.25]]);
     expect(engine.readTrackWaveform("track")).toEqual([Float32Array.of(0.5), Float32Array.of(0.25)]);
     expect(engine.advanceMeter("track", 16)).toBe(true);
+    const [low, high] = engine.readMixBands(2)!;
+    expect(low).toBeCloseTo(-6, 1);
+    expect(high).toBe(low);
     engine.stop();
+    expect(engine.readMixBands(2)).toBeNull();
     expect(engine.readTrackWaveform("track")).toBeNull();
+  });
+
+  it("forgets the level of a track that is removed while it plays", async () => {
+    await start();
+    status({}, [[0.5, 0.25]]);
+    engine.loadProject({ ...audioSong(), tracks: [] });
+    await vi.waitFor(() => expect(lastScore().regions).toEqual([]));
+    status({}, []);
+    expect(engine.readMixBands(1)).toEqual([-Infinity]);
   });
 
   it("keeps its place when stopped, and moves to the end with the song", async () => {

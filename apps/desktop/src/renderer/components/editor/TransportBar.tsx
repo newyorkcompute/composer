@@ -34,6 +34,7 @@ import {
   TransportPlaybackCluster,
   TransportProjectStatus,
 } from "./TransportBarSections";
+import { ComposerLogo } from "./ComposerLogo";
 
 
 interface TransportBarProps {
@@ -237,6 +238,7 @@ export function TransportBar({
             browserOpen={browserOpen}
             onBrowserToggle={onBrowserToggle}
           />
+          <ComposerLogo className="size-6 shrink-0" />
           <span className="editor-transport-project" title={project.name}>
             {project.name}
           </span>
