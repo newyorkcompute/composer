@@ -1,8 +1,34 @@
 import { describe, expect, it } from "vitest";
 import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "@composer/song/composition-plan";
-import { tryMapElevenLabsCompositionPlanBody } from "./music-composition-plan-mapping";
+import { toElevenLabsCompositionPlan, tryMapElevenLabsCompositionPlanBody } from "./elevenlabs-plan";
 
 describe("tryMapElevenLabsCompositionPlanBody", () => {
+  it("reads back the plan that is sent", () => {
+    const plan = {
+      chunks: [
+        {
+          kind: "audioReference" as const,
+          songId: "song",
+          rangeMs: { startMs: 0, endMs: 3_000 },
+        },
+        {
+          kind: "generation" as const,
+          text: "Chorus",
+          durationMs: 4_000,
+          positiveStyles: ["warm"],
+          negativeStyles: ["harsh"],
+          contextAdherence: "high" as const,
+          conditioningRef: { songId: "song", rangeMs: { startMs: 0, endMs: 3_000 } },
+          conditionStrength: "medium" as const,
+        },
+      ],
+    };
+    expect(tryMapElevenLabsCompositionPlanBody(toElevenLabsCompositionPlan(plan))).toEqual({
+      ok: true,
+      plan,
+    });
+  });
+
   it("maps generation-only draft plans", () => {
     const result = tryMapElevenLabsCompositionPlanBody({
       chunks: [

@@ -1,13 +1,18 @@
 "use client";
 
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { getMidiClipMiniNoteRects } from "@/lib/editor/clip-mini-notes";
+import { midiClipNotePaths } from "@/lib/editor/clip-mini-notes";
 import { isMidiClipLooping, normalizeMidiClipLoop, type MidiClip } from "@composer/song";
 import { ClipBlockRightEdgeHandles } from "./ClipBlockRightEdgeHandles";
+
+/** What `.editor-clip-notes` leaves free above and below the notes. */
+const CLIP_LABEL_SPACE_PX = 21;
 
 export type ClipBlockMidiLayerProps = {
   midiClip: MidiClip;
   durationBeats: number;
+  clipWidthPx: number;
+  trackRowHeight: number;
   isDragging: boolean;
   isPreview: boolean;
   isLocked: boolean;
@@ -17,12 +22,15 @@ export type ClipBlockMidiLayerProps = {
 export function ClipBlockMidiLayer({
   midiClip,
   durationBeats,
+  clipWidthPx,
+  trackRowHeight,
   isDragging,
   isPreview,
   isLocked,
   onClipPointerDown,
 }: ClipBlockMidiLayerProps) {
-  const noteRects = getMidiClipMiniNoteRects(midiClip);
+  const notesHeightPx = trackRowHeight - CLIP_LABEL_SPACE_PX;
+  const { notes, repeats } = midiClipNotePaths(midiClip, clipWidthPx, notesHeightPx);
   const loop = normalizeMidiClipLoop(midiClip);
   const loopSeparators =
     isMidiClipLooping(midiClip) && loop
@@ -38,21 +46,17 @@ export function ClipBlockMidiLayer({
 
   return (
     <>
-      {noteRects.length > 0 && (
-        <div className="editor-clip-notes" aria-hidden>
-          {noteRects.map((rect) => (
-            <span
-              key={rect.id}
-              className={`editor-clip-note${rect.isRepeat ? " is-repeat" : ""}`}
-              style={{
-                "--clip-note-left": `${rect.leftPercent}%`,
-                "--clip-note-width": `${rect.widthPercent}%`,
-                "--clip-note-top": `${rect.topPercent}%`,
-                "--clip-note-height": `${rect.heightPercent}%`,
-              }}
-            />
-          ))}
-        </div>
+      {(notes || repeats) && (
+        // Stretches with the clip while zooming, until the clip has its new width.
+        <svg
+          className="editor-clip-notes"
+          viewBox={`0 0 ${clipWidthPx} ${notesHeightPx}`}
+          preserveAspectRatio="none"
+          aria-hidden
+        >
+          <path d={notes} />
+          {repeats && <path className="is-repeat" d={repeats} />}
+        </svg>
       )}
       {loopSeparators.map((beat) => (
         <span

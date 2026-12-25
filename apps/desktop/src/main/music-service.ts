@@ -13,23 +13,19 @@ import {
   ImportSizeError,
   MAX_IMPORT_FILE_BYTES,
 } from "@composer/desktop/shared/import-limits";
-import { tryMapElevenLabsCompositionPlanBody } from "@composer/desktop/shared/music-composition-plan-mapping";
-import { toElevenLabsCompositionPlan } from "@composer/desktop/shared/music-composition-plan-mapping";
+import {
+  toElevenLabsCompositionPlan,
+  tryMapElevenLabsCompositionPlanBody,
+} from "@composer/ai-music/elevenlabs-plan";
 import type { MusicExtendRequest } from "@composer/desktop/shared/music-extend-schema";
 import {
-  formatMusicProviderErrorMessage,
-  parseMusicProviderDiagnostics,
-  redactApiKey,
-  type MusicProviderDiagnostics,
-  musicProviderFailureDetailsFromDiagnostics,
-} from "@composer/desktop/shared/music-provider-diagnostics";
-import {
-  calculateRetryDelayMs,
-  MAX_RETRY_TOTAL_DELAY_MS,
-  shouldRetryCompose,
-  shouldRetryPlanDraft,
-  type RetryDelayDeps,
-} from "@composer/desktop/shared/music-retry-policy";
+  fetchMusicWithRetries,
+  normalizeElevenLabsError,
+  readResponseJsonWithAbort,
+  throwIfMusicCancelled,
+} from "@composer/ai-music/elevenlabs-request";
+import { redactApiKey } from "@composer/ai-music/elevenlabs-diagnostics";
+import type { RetryDelayDeps } from "@composer/ai-music/elevenlabs-retry";
 import {
   musicGenerationRequestSchema,
   musicPlanRequestSchema,
@@ -88,7 +84,7 @@ import {
 } from "@composer/song/music-generation-provenance";
 import {
   extractMusicGenerationResponseMetadata,
-} from "@composer/desktop/shared/music-response-headers";
+} from "@composer/ai-music/elevenlabs-headers";
 import {
   calculateComposeTimeoutMs,
   calculatePlanDraftTimeoutMs,
@@ -169,58 +165,24 @@ function applySelectedFinetuneToMetadata(
   };
 }
 
-class MusicProviderResponseError extends Error {
-  constructor(readonly diagnostics: MusicProviderDiagnostics) {
-    super(`ElevenLabs returned HTTP ${diagnostics.status}.`);
-    this.name = "MusicProviderResponseError";
-  }
-}
-
 function getApiKey(env: MusicServiceEnvironment | undefined): string | null {
   const apiKey = env?.ELEVENLABS_API_KEY ?? process.env.ELEVENLABS_API_KEY;
   const trimmed = apiKey?.trim();
   return trimmed ? trimmed : null;
 }
 
-function createFetchAbortSignal(
-  externalSignal: AbortSignal | undefined,
-  timeoutMs: number,
-): { signal: AbortSignal; dispose: () => void } {
-  const timeoutController = new AbortController();
-  const timeout = setTimeout(() => timeoutController.abort(), timeoutMs);
-  const signals: AbortSignal[] = [timeoutController.signal];
-  if (externalSignal) {
-    signals.push(externalSignal);
-  }
-  return {
-    signal: AbortSignal.any(signals),
-    dispose: () => clearTimeout(timeout),
-  };
-}
-
-function throwIfMusicCancelled(signal?: AbortSignal): void {
-  if (signal?.aborted) {
-    throw new MusicCancelledError();
-  }
-}
-
 function throwMusicFetchError(
   error: unknown,
   externalSignal: AbortSignal | undefined,
-  apiKey: string,
 ): never {
   if (externalSignal?.aborted) {
     throw new MusicCancelledError();
   }
-  if (error instanceof DOMException && error.name === "AbortError") {
-    throw new MusicGenerationError("ElevenLabs music generation timed out.");
-  }
-  throw normalizeMusicProviderError(error, apiKey);
+  throw normalizeMusicProviderError(error);
 }
 
 export function normalizeMusicProviderError(
   error: unknown,
-  apiKey: string,
 ): MusicGenerationError {
   if (error instanceof MusicGenerationError) {
     return error;
@@ -234,28 +196,12 @@ export function normalizeMusicProviderError(
   if (error instanceof MusicStemZipError) {
     return new MusicGenerationError(error.message);
   }
-  if (error instanceof DOMException && error.name === "AbortError") {
-    return new MusicGenerationError("ElevenLabs music generation timed out.");
-  }
-  if (error instanceof MusicProviderResponseError) {
-    return new MusicGenerationError(
-      formatMusicProviderErrorMessage(error.diagnostics),
-      musicProviderFailureDetailsFromDiagnostics(error.diagnostics),
-    );
-  }
-  if (error instanceof Error) {
-    const message = redactApiKey(error.message, apiKey);
-    if (message !== error.message) {
-      return new MusicGenerationError("ElevenLabs music generation failed.");
-    }
-  }
-  return new MusicGenerationError("ElevenLabs music generation failed.");
+  return normalizeElevenLabsError(error);
 }
 
 function rethrowMusicServiceError(
   error: unknown,
   signal: AbortSignal | undefined,
-  apiKey: string,
 ): never {
   if (
     error instanceof MusicNotConfiguredError ||
@@ -269,281 +215,7 @@ function rethrowMusicServiceError(
   if (localError) {
     throw localError;
   }
-  throwMusicFetchError(error, signal, apiKey);
-}
-
-async function defaultSleep(
-  ms: number,
-  signal?: AbortSignal,
-): Promise<void> {
-  throwIfMusicCancelled(signal);
-  await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      cleanup();
-      resolve();
-    }, ms);
-    const onAbort = () => {
-      cleanup();
-      reject(new MusicCancelledError());
-    };
-    const cleanup = () => {
-      clearTimeout(timer);
-      signal?.removeEventListener("abort", onAbort);
-    };
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
-}
-
-type MusicFetchMode = "compose" | "plan";
-
-export type MusicFetchAbortHandle = {
-  signal: AbortSignal;
-  dispose: () => void;
-};
-
-export type MusicFetchSuccess = {
-  response: Response;
-  abort: MusicFetchAbortHandle;
-};
-
-function throwIfDeadlineExpired(deadlineMs: number, now: () => number): void {
-  if (deadlineMs - now() <= 0) {
-    throw new MusicGenerationError("ElevenLabs music generation timed out.");
-  }
-}
-
-function throwIfConsumingAborted(
-  abortSignal: AbortSignal,
-  externalSignal?: AbortSignal,
-): void {
-  if (externalSignal?.aborted) {
-    throw new MusicCancelledError();
-  }
-  if (abortSignal.aborted) {
-    throw new MusicGenerationError("ElevenLabs music generation timed out.");
-  }
-}
-
-export async function readResponseJsonWithAbort(
-  response: Response,
-  abortSignal: AbortSignal,
-  externalSignal?: AbortSignal,
-): Promise<unknown> {
-  throwIfConsumingAborted(abortSignal, externalSignal);
-
-  return await new Promise<unknown>((resolve, reject) => {
-    let settled = false;
-    const settle = (handler: () => void) => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      cleanup();
-      handler();
-    };
-
-    const onAbort = () => {
-      void response.body?.cancel().catch(() => {});
-      if (externalSignal?.aborted) {
-        settle(() => reject(new MusicCancelledError()));
-        return;
-      }
-      settle(() =>
-        reject(
-          new MusicGenerationError("ElevenLabs music generation timed out."),
-        ),
-      );
-    };
-
-    const cleanup = () => {
-      abortSignal.removeEventListener("abort", onAbort);
-      externalSignal?.removeEventListener("abort", onAbort);
-    };
-
-    abortSignal.addEventListener("abort", onAbort);
-    externalSignal?.addEventListener("abort", onAbort);
-
-    void response.json().then(
-      (body) => settle(() => resolve(body)),
-      (error) => settle(() => reject(error)),
-    );
-  });
-}
-
-async function sleepBeforeRetry(
-  options: {
-    externalSignal?: AbortSignal;
-    deadlineMs: number;
-    now: () => number;
-    sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
-    attempt: number;
-    retryAfterMs?: number;
-    retryDelayDeps?: RetryDelayDeps;
-  },
-): Promise<number> {
-  throwIfMusicCancelled(options.externalSignal);
-  throwIfDeadlineExpired(options.deadlineMs, options.now);
-
-  const remainingMs = options.deadlineMs - options.now();
-  const requestedDelayMs = calculateRetryDelayMs(
-    { attempt: options.attempt, retryAfterMs: options.retryAfterMs },
-    options.retryDelayDeps,
-  );
-  const delayMs = Math.min(requestedDelayMs, remainingMs);
-  if (remainingMs <= 0) {
-    throw new MusicGenerationError("ElevenLabs music generation timed out.");
-  }
-  if (delayMs <= 0) {
-    return 0;
-  }
-
-  await options.sleep(delayMs, options.externalSignal);
-  return delayMs;
-}
-
-async function fetchMusicWithRetries(
-  url: string,
-  init: Omit<RequestInit, "signal">,
-  options: {
-    mode: MusicFetchMode;
-    externalSignal?: AbortSignal;
-    deadlineMs: number;
-    fetchMusic: typeof fetch;
-    apiKey: string;
-    retryDelayDeps?: RetryDelayDeps;
-    sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
-    now?: () => number;
-  },
-): Promise<MusicFetchSuccess> {
-  const sleep = options.sleep ?? defaultSleep;
-  const now = options.now ?? Date.now;
-  let attempt = 0;
-  let totalDelayMs = 0;
-
-  while (true) {
-    throwIfMusicCancelled(options.externalSignal);
-    throwIfDeadlineExpired(options.deadlineMs, now);
-
-    const remainingMs = options.deadlineMs - now();
-    const { signal, dispose } = createFetchAbortSignal(
-      options.externalSignal,
-      remainingMs,
-    );
-    let retainAbort = false;
-
-    try {
-      const response = await options.fetchMusic(url, { ...init, signal });
-      if (response.ok) {
-        retainAbort = true;
-        return { response, abort: { signal, dispose } };
-      }
-
-      throwIfMusicCancelled(options.externalSignal);
-      let diagnostics: MusicProviderDiagnostics;
-      try {
-        const errorBody = await readResponseJsonWithAbort(
-          response,
-          signal,
-          options.externalSignal,
-        );
-        throwIfConsumingAborted(signal, options.externalSignal);
-        diagnostics = parseMusicProviderDiagnostics(
-          response.status,
-          errorBody,
-          response.headers,
-          now(),
-        );
-      } catch (parseError) {
-        throwIfConsumingAborted(signal, options.externalSignal);
-        if (
-          parseError instanceof MusicCancelledError ||
-          parseError instanceof MusicGenerationError
-        ) {
-          throw parseError;
-        }
-        diagnostics = parseMusicProviderDiagnostics(
-          response.status,
-          undefined,
-          response.headers,
-          now(),
-        );
-      }
-
-      attempt += 1;
-      const shouldRetry =
-        options.mode === "compose"
-          ? shouldRetryCompose(response.status, attempt, totalDelayMs)
-          : shouldRetryPlanDraft(
-              response.status,
-              undefined,
-              attempt,
-              totalDelayMs,
-            );
-
-      if (!shouldRetry) {
-        throw new MusicProviderResponseError(diagnostics);
-      }
-
-      if (
-        totalDelayMs + calculateRetryDelayMs(
-          { attempt, retryAfterMs: diagnostics.retryAfterMs },
-          options.retryDelayDeps,
-        ) > MAX_RETRY_TOTAL_DELAY_MS
-      ) {
-        throw new MusicProviderResponseError(diagnostics);
-      }
-
-      const delayMs = await sleepBeforeRetry({
-        externalSignal: options.externalSignal,
-        deadlineMs: options.deadlineMs,
-        now,
-        sleep,
-        attempt,
-        retryAfterMs: diagnostics.retryAfterMs,
-        retryDelayDeps: options.retryDelayDeps,
-      });
-      totalDelayMs += delayMs;
-    } catch (error) {
-      if (
-        error instanceof MusicProviderResponseError ||
-        error instanceof MusicCancelledError ||
-        error instanceof MusicGenerationError
-      ) {
-        throw error;
-      }
-
-      attempt += 1;
-      const shouldRetry =
-        options.mode === "compose"
-          ? false
-          : shouldRetryPlanDraft(undefined, error, attempt, totalDelayMs);
-
-      if (!shouldRetry) {
-        throwMusicFetchError(error, options.externalSignal, options.apiKey);
-      }
-
-      if (
-        totalDelayMs + calculateRetryDelayMs({ attempt }, options.retryDelayDeps) >
-        MAX_RETRY_TOTAL_DELAY_MS
-      ) {
-        throwMusicFetchError(error, options.externalSignal, options.apiKey);
-      }
-
-      const delayMs = await sleepBeforeRetry({
-        externalSignal: options.externalSignal,
-        deadlineMs: options.deadlineMs,
-        now,
-        sleep,
-        attempt,
-        retryDelayDeps: options.retryDelayDeps,
-      });
-      totalDelayMs += delayMs;
-    } finally {
-      if (!retainAbort) {
-        dispose();
-      }
-    }
-  }
+  throwMusicFetchError(error, signal);
 }
 
 export type StreamSizeValidator = (byteLength: number) => void;
@@ -704,7 +376,6 @@ async function uploadMusicAsset(
           (deps.now ?? Date.now)() +
           calculateMusicUploadTimeoutMs(audio.byteLength),
         fetchMusic,
-        apiKey,
         retryDelayDeps: deps.retryDelayDeps,
         sleep: deps.sleep,
         now: deps.now,
@@ -732,7 +403,7 @@ async function uploadMusicAsset(
     }
     return parseUploadSongId(body, response.headers);
   } catch (error) {
-    rethrowMusicServiceError(error, deps.signal, apiKey);
+    rethrowMusicServiceError(error, deps.signal);
   } finally {
     disposeAbort();
   }
@@ -1006,7 +677,6 @@ async function composeMusicFromPlan(
         externalSignal: deps.signal,
         deadlineMs,
         fetchMusic,
-        apiKey,
         retryDelayDeps: deps.retryDelayDeps,
         sleep: deps.sleep,
         now,
@@ -1054,7 +724,7 @@ async function composeMusicFromPlan(
     if (error instanceof MusicGenerationError) {
       throw error;
     }
-    throwMusicFetchError(error, deps.signal, apiKey);
+    throwMusicFetchError(error, deps.signal);
   } finally {
     disposeResponseAbort();
   }
@@ -1105,7 +775,6 @@ export async function draftCompositionPlan(
         externalSignal: deps.signal,
         deadlineMs,
         fetchMusic,
-        apiKey,
         retryDelayDeps: deps.retryDelayDeps,
         sleep: deps.sleep,
         now,
@@ -1144,7 +813,7 @@ export async function draftCompositionPlan(
     ) {
       throw error;
     }
-    throwMusicFetchError(error, deps.signal, apiKey);
+    throwMusicFetchError(error, deps.signal);
   }
 }
 
@@ -1284,7 +953,6 @@ async function composeMusicFromPrompt(
         externalSignal: deps.signal,
         deadlineMs,
         fetchMusic,
-        apiKey,
         retryDelayDeps: deps.retryDelayDeps,
         sleep: deps.sleep,
         now,
@@ -1328,7 +996,7 @@ async function composeMusicFromPrompt(
     if (error instanceof MusicGenerationError) {
       throw error;
     }
-    throwMusicFetchError(error, deps.signal, apiKey);
+    throwMusicFetchError(error, deps.signal);
   } finally {
     disposeResponseAbort();
   }
@@ -1405,7 +1073,6 @@ export async function composeMusicWithDetailedStream(
         externalSignal: deps.signal,
         deadlineMs,
         fetchMusic,
-        apiKey,
         retryDelayDeps: deps.retryDelayDeps,
         sleep: deps.sleep,
         now: deps.now,
@@ -1516,7 +1183,7 @@ export async function composeMusicWithDetailedStream(
     if (error instanceof MusicGenerationError) {
       throw redactMusicGenerationError(error, apiKey);
     }
-    throwMusicFetchError(error, deps.signal, apiKey);
+    throwMusicFetchError(error, deps.signal);
   } finally {
     disposeResponseAbort();
   }
@@ -1650,7 +1317,7 @@ export async function separateMusicStems(
     if (error instanceof DOMException && error.name === "AbortError") {
       throw new MusicCancelledError();
     }
-    rethrowMusicServiceError(error, deps.signal, apiKey);
+    rethrowMusicServiceError(error, deps.signal);
   }
   throwIfMusicCancelled(deps.signal);
 
@@ -1686,7 +1353,6 @@ export async function separateMusicStems(
         externalSignal: deps.signal,
         deadlineMs,
         fetchMusic,
-        apiKey,
         retryDelayDeps: deps.retryDelayDeps,
         sleep: deps.sleep,
         now,
@@ -1736,7 +1402,7 @@ export async function separateMusicStems(
     ) {
       throw error;
     }
-    throwMusicFetchError(error, deps.signal, apiKey);
+    throwMusicFetchError(error, deps.signal);
   } finally {
     disposeResponseAbort();
   }

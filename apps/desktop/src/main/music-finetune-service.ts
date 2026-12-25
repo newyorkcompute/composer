@@ -8,7 +8,7 @@ import {
   formatMusicProviderErrorMessage,
   parseMusicProviderDiagnostics,
   redactApiKey,
-} from "@composer/desktop/shared/music-provider-diagnostics";
+} from "@composer/ai-music/elevenlabs-diagnostics";
 import {
   buildFinetuneListQuery,
   createMusicFinetuneCreateConfirmationRequiredEnvelope,

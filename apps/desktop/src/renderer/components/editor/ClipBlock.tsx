@@ -108,6 +108,8 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
         <ClipBlockMidiLayer
           midiClip={midiClip}
           durationBeats={clip.durationBeats}
+          clipWidthPx={clipWidthPx}
+          trackRowHeight={props.trackRowHeight}
           isDragging={isDragging}
           isPreview={isPreview}
           isLocked={isLocked}

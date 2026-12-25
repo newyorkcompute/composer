@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type MidiClip } from "@composer/song";
 import { resizeMidiClipLoop } from "@composer/song/clip-edit";
-import { getMidiClipMiniNoteRects, midiClipMiniNoteRects } from "./clip-mini-notes";
+import { getMidiClipMiniNoteRects, midiClipMiniNoteRects, midiClipNotePaths } from "./clip-mini-notes";
 
 const midiClip: MidiClip = {
   id: "clip-midi",
@@ -51,5 +51,27 @@ describe("clip mini notes", () => {
     expect(rects).toHaveLength(1);
     expect(rects[0].heightPercent).toBeGreaterThanOrEqual(12);
     expect(rects[0].heightPercent).toBeLessThanOrEqual(16);
+  });
+
+  it("draws notes in pixels, with repeats apart and nothing too small to see", () => {
+    // Two notes in four beats, then the same again.
+    const { notes, repeats } = midiClipNotePaths(resizeMidiClipLoop(midiClip, 8, 48), 800, 100);
+    const boxes = (path: string) =>
+      [...path.matchAll(/M(\d+) (\d+)h(\d+)/g)].map(([, x, y, width]) => [
+        Number(x) - 1,
+        Number(y),
+        Number(width) + 2,
+      ]);
+    expect(boxes(notes)).toEqual([
+      [0, 84, 100],
+      [200, 8, 50],
+    ]);
+    expect(boxes(repeats)).toEqual([
+      [400, 84, 100],
+      [600, 8, 50],
+    ]);
+
+    const tiny = midiClipNotePaths(midiClip, 8, 10).notes;
+    expect(boxes(tiny).map(([, , width]) => width)).toEqual([3, 3]);
   });
 });

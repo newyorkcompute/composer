@@ -5,7 +5,7 @@ import {
   formatMusicProviderErrorMessage,
   parseMusicProviderDiagnostics,
   redactApiKey,
-} from "./music-provider-diagnostics";
+} from "./elevenlabs-diagnostics";
 
 describe("music provider diagnostics", () => {
   it("extracts request IDs from headers and nested bodies", () => {

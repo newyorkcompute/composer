@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mapReferenceConditioningSelectionToSourceRangeMs } from "./music-reference-conditioning-range";
 import { buildReferenceConditioningCompositionPlan } from "./music-reference-conditioning-plan";
-import { toElevenLabsCompositionPlan } from "./music-composition-plan-mapping";
+import { toElevenLabsCompositionPlan } from "@composer/ai-music/elevenlabs-plan";
 
 const CLIP = {
   clipId: "clip-1",

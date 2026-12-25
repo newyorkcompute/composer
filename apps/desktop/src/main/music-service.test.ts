@@ -2541,7 +2541,7 @@ describe("normalizeMusicProviderError", () => {
     const apiKey = "super-secret-key";
     const error = new Error(`Request failed for key ${apiKey}`);
 
-    const normalized = normalizeMusicProviderError(error, apiKey);
+    const normalized = normalizeMusicProviderError(error);
 
     expect(normalized).toBeInstanceOf(MusicGenerationError);
     expect(normalized.message).toBe("ElevenLabs music generation failed.");

@@ -1,4 +1,4 @@
-import { tryMapElevenLabsCompositionPlanBody } from "./music-composition-plan-mapping";
+import { tryMapElevenLabsCompositionPlanBody } from "@composer/ai-music/elevenlabs-plan";
 import type { CompositionPlan } from "@composer/song/composition-plan";
 import { MAX_PROVIDER_ID_LENGTH } from "@composer/song/music-generation-provenance";
 

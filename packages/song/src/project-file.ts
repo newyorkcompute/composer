@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Project } from "./types";
+import { MAX_PROJECT_SECTIONS, type Project } from "./types";
 import { clipTimingSchema } from "./clip-timing-schema";
 import { NOTE_NAMES, SCALE_NAMES } from "./music-theory";
 import {
@@ -412,7 +412,7 @@ const legacyV8ProjectSchema = z.object({
   lengthBars: z.number().int().min(1).max(10_000),
   masterVolume: z.number().finite().min(0).max(1),
   tracks: z.array(legacyV8TrackSchema).max(256),
-  sections: z.array(sectionSchema).max(256),
+  sections: z.array(sectionSchema).max(MAX_PROJECT_SECTIONS),
   selection: selectionSchema,
 });
 
@@ -426,7 +426,7 @@ const legacyV10ProjectSchema = z.object({
   lengthBars: z.number().int().min(1).max(10_000),
   masterVolume: z.number().finite().min(0).max(1),
   tracks: z.array(legacyV10TrackSchema).max(256),
-  sections: z.array(sectionSchema).max(256),
+  sections: z.array(sectionSchema).max(MAX_PROJECT_SECTIONS),
   selection: selectionSchema,
 });
 
@@ -463,7 +463,7 @@ export const projectSchema = z.object({
   tracks: z.array(trackSchema).max(MAX_PROJECT_TRACKS),
   groups: z.array(trackGroupSchema).max(MAX_PROJECT_TRACKS).default([]),
   sharedEffects: z.array(sharedEffectSchema).max(MAX_PROJECT_TRACKS).default([]),
-  sections: z.array(sectionSchema).max(256),
+  sections: z.array(sectionSchema).max(MAX_PROJECT_SECTIONS),
   selection: selectionSchema,
   removedTakeAssets: z.array(audioAssetPathSchema).max(10_000).optional(),
 });
@@ -482,7 +482,7 @@ const legacyV9ProjectSchema = z.object({
   lengthBars: z.number().int().min(1).max(10_000),
   masterVolume: z.number().finite().min(0).max(1),
   tracks: z.array(legacyV9TrackSchema).max(256),
-  sections: z.array(sectionSchema).max(256),
+  sections: z.array(sectionSchema).max(MAX_PROJECT_SECTIONS),
   selection: selectionSchema,
 });
 
@@ -495,7 +495,7 @@ const legacyProjectSchema = z.object({
   timeSignature: timeSignatureSchema,
   lengthBars: z.number().int().min(1).max(10_000),
   tracks: z.array(legacyTrackSchema).max(256),
-  sections: z.array(sectionSchema).max(256),
+  sections: z.array(sectionSchema).max(MAX_PROJECT_SECTIONS),
   selection: selectionSchema,
 });
 
@@ -508,7 +508,7 @@ const v3ProjectSchema = z.object({
   timeSignature: timeSignatureSchema,
   lengthBars: z.number().int().min(1).max(10_000),
   tracks: z.array(v3TrackSchema).max(256),
-  sections: z.array(sectionSchema).max(256),
+  sections: z.array(sectionSchema).max(MAX_PROJECT_SECTIONS),
   selection: selectionSchema,
 });
 
@@ -523,7 +523,7 @@ const legacyV4ProjectSchema = z.object({
   tracks: z.array(
     z.discriminatedUnion("kind", [legacyMidiTrackSchema, legacyV4AudioTrackSchema]),
   ).max(256),
-  sections: z.array(sectionSchema).max(256),
+  sections: z.array(sectionSchema).max(MAX_PROJECT_SECTIONS),
   selection: selectionSchema,
 });
 
@@ -536,7 +536,7 @@ const legacyV5ProjectSchema = z.object({
   timeSignature: timeSignatureSchema,
   lengthBars: z.number().int().min(1).max(10_000),
   tracks: z.array(v5TrackSchema).max(256),
-  sections: z.array(sectionSchema).max(256),
+  sections: z.array(sectionSchema).max(MAX_PROJECT_SECTIONS),
   selection: selectionSchema,
 });
 
@@ -560,7 +560,7 @@ const legacyV6ProjectSchema = z.object({
   lengthBars: z.number().int().min(1).max(10_000),
   masterVolume: z.number().finite().min(0).max(1),
   tracks: z.array(legacyV6TrackSchema).max(256),
-  sections: z.array(sectionSchema).max(256),
+  sections: z.array(sectionSchema).max(MAX_PROJECT_SECTIONS),
   selection: selectionSchema,
 });
 
@@ -584,7 +584,7 @@ const legacyV7ProjectSchema = z.object({
   lengthBars: z.number().int().min(1).max(10_000),
   masterVolume: z.number().finite().min(0).max(1),
   tracks: z.array(legacyV7TrackSchema).max(256),
-  sections: z.array(sectionSchema).max(256),
+  sections: z.array(sectionSchema).max(MAX_PROJECT_SECTIONS),
   selection: selectionSchema,
 });
 
