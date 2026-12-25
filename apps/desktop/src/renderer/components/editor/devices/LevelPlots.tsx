@@ -4,9 +4,8 @@ import type { ReactNode } from "react";
 import { gatedDb, limitedDb } from "@/lib/audio/effect-shapes";
 import { formatTrackInsertParamValue } from "@composer/song/track-insert-format";
 import { TRACK_INSERT_PARAM_SPECS } from "@composer/song/track-inserts";
+import { curvePath, gridPath, Plot, PlotPoint } from "@composer/ui";
 import type { DevicePlotProps } from "./device-plot-props";
-import { curvePath, DevicePlot, gridPath } from "./DevicePlot";
-import { PlotPoint } from "./PlotPoint";
 
 const GRID = gridPath([25, 50, 75]);
 const STEPS = 200;
@@ -47,7 +46,7 @@ function LevelPlot({
   const path = (levelsDb: readonly number[]) =>
     curvePath((x) => dbToY(levelsDb[Math.round((x / 100) * STEPS)]!), STEPS);
   return (
-    <DevicePlot
+    <Plot
       grid={GRID}
       baseline={`M0 ${dbToY(lineDb)}H100`}
       behind={<path className="editor-plot-spectrum" d={`${path(inputDb)}L100 100L0 100Z`} />}
@@ -56,7 +55,7 @@ function LevelPlot({
       labels={[]}
     >
       {children}
-    </DevicePlot>
+    </Plot>
   );
 }
 
