@@ -251,7 +251,7 @@ export class ProjectService {
     return this.projectGeneration;
   }
 
-  private assertCurrentGeneration(projectGeneration: number): void {
+  assertCurrentGeneration(projectGeneration: number): void {
     if (projectGeneration !== this.projectGeneration) {
       throw new StaleImportError();
     }

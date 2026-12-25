@@ -121,6 +121,24 @@ describe("SpliceService", () => {
     });
   });
 
+  it("stops a download that grows past the import limit", async () => {
+    const service = createService();
+    await service.connect();
+    answer = () => ({ text: "**URL:** https://files.example.com/endless" });
+    const realFetch = fetch;
+    const megabytes = vi.fn((controller: ReadableStreamDefaultController<Uint8Array>) =>
+      controller.enqueue(new Uint8Array(1024 * 1024)),
+    );
+    vi.stubGlobal("fetch", (input: string | URL | Request, init?: RequestInit) =>
+      String(input).startsWith("https://files.")
+        ? Promise.resolve(new Response(new ReadableStream({ pull: megabytes })))
+        : realFetch(input, init),
+    );
+
+    await expect(service.download(LOOP)).rejects.toThrow("64 MB per-file import limit");
+    expect(megabytes.mock.calls.length).toBeLessThan(70);
+  });
+
   it("passes on why Splice refused a download", async () => {
     const service = createService();
     await service.connect();

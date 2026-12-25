@@ -106,8 +106,7 @@ export class SpliceService {
     if (!url) throw new Error(`Splice did not send “${name}”. ${plainText(text)}`.trim());
     const response = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
     if (!response.ok) throw new Error(`“${name}” could not be downloaded from Splice.`);
-    assertImportFileSize(Number(response.headers.get("content-length") ?? 1), name);
-    const data = new Uint8Array(await response.arrayBuffer());
+    const data = await readSoundFile(response, name);
     return { name: withAudioExtension(name, data), data };
   }
 
@@ -166,6 +165,18 @@ function needsSignIn(error: unknown): boolean {
     if (cause instanceof SpliceSignInRequiredError || cause instanceof UnauthorizedError) return true;
   }
   return false;
+}
+
+/** Stops at the import limit, also when the server does not say how much it sends. */
+async function readSoundFile(response: Response, name: string): Promise<Uint8Array> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of response.body ?? []) {
+    size += chunk.byteLength;
+    assertImportFileSize(size, name);
+    chunks.push(chunk);
+  }
+  return new Uint8Array(Buffer.concat(chunks));
 }
 
 const plainText = (markdown: string): string =>

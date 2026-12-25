@@ -56,6 +56,8 @@ export function registerSpliceIpcHandlers(
       trustedWindow(event);
       const ref = spliceSoundRefSchema.parse(sound);
       const generation = parseImportContext(context);
+      // Before the download, because that can cost a credit.
+      projectService.assertCurrentGeneration(generation);
       const { name, data } = await splice.download(ref);
       return projectService.importAudioFromBytes(name, data, generation, SPLICE_ASSET_DIRECTORY);
     },
