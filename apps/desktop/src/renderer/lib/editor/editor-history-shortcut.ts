@@ -65,11 +65,17 @@ export function resolveEditorMenuHistoryTarget(input: {
 }
 
 export type ArrangementClipAction =
+  | "select-all"
+  | "cut"
   | "copy"
   | "paste"
   | "duplicate"
   | "delete"
-  | "split";
+  | "split"
+  | "nudge-earlier"
+  | "nudge-later"
+  | "nudge-bar-earlier"
+  | "nudge-bar-later";
 
 export function resolveArrangementClipAction(input: {
   key: string;
@@ -82,6 +88,8 @@ export function resolveArrangementClipAction(input: {
   const key = input.key.toLowerCase();
 
   if (mod && !input.shiftKey && !input.altKey) {
+    if (key === "a") return "select-all";
+    if (key === "x") return "cut";
     if (key === "c") return "copy";
     if (key === "v") return "paste";
     if (key === "d") return "duplicate";
@@ -91,6 +99,12 @@ export function resolveArrangementClipAction(input: {
 
   if (!mod && !input.altKey) {
     if (input.key === "Delete" || input.key === "Backspace") return "delete";
+    if (input.key === "ArrowLeft") {
+      return input.shiftKey ? "nudge-bar-earlier" : "nudge-earlier";
+    }
+    if (input.key === "ArrowRight") {
+      return input.shiftKey ? "nudge-bar-later" : "nudge-later";
+    }
   }
 
   return null;
@@ -105,22 +119,33 @@ export function shouldHandleArrangementClipKey(input: {
   repeat: boolean;
   target: EditorKeyboardDomNode | null;
   activeEditingSurface: EditorEditingSurface;
+  /** Whether text on the page is selected, which is then what copying is about. */
+  hasTextSelection: boolean;
   hasCopySelection: boolean;
   hasClipboard: boolean;
   canDuplicate: boolean;
-  canDelete: boolean;
+  hasEditableSelection: boolean;
   canSplit: boolean;
 }): ArrangementClipAction | null {
-  if (input.repeat) return null;
   if (input.activeEditingSurface !== "arrangement") return null;
   if (isEditorTextEntryTarget(input.target)) return null;
 
   const action = resolveArrangementClipAction(input);
   if (!action) return null;
-  if (action === "copy" && !input.hasCopySelection) return null;
-  if (action === "paste" && !input.hasClipboard) return null;
-  if (action === "duplicate" && !input.canDuplicate) return null;
-  if (action === "delete" && !input.canDelete) return null;
-  if (action === "split" && !input.canSplit) return null;
-  return action;
+
+  const canRun: Record<ArrangementClipAction, boolean> = {
+    "select-all": true,
+    cut: input.hasEditableSelection && !input.hasTextSelection,
+    copy: input.hasCopySelection && !input.hasTextSelection,
+    paste: input.hasClipboard,
+    duplicate: input.canDuplicate,
+    delete: input.hasEditableSelection,
+    split: input.canSplit,
+    "nudge-earlier": input.hasEditableSelection,
+    "nudge-later": input.hasEditableSelection,
+    "nudge-bar-earlier": input.hasEditableSelection,
+    "nudge-bar-later": input.hasEditableSelection,
+  };
+  if (input.repeat && !action.startsWith("nudge")) return null;
+  return canRun[action] ? action : null;
 }

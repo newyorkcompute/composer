@@ -25,9 +25,11 @@ export type WindowPointerListenerHandlers = {
   move: (event: PointerEvent) => void;
   up: (event: PointerEvent) => void;
   cancel: (event: PointerEvent) => void;
+  /** Keys pressed or let go meanwhile, before anything else gets them. */
+  key?: (event: KeyboardEvent) => void;
 };
 
-/** Bind window pointer listeners; returns a dispose function with matching removeEventListener calls. */
+/** Bind window listeners for a drag; returns a dispose function with matching removeEventListener calls. */
 export function bindWindowPointerListeners(
   handlers: WindowPointerListenerHandlers,
   options?: { moveListenerOptions?: AddEventListenerOptions },
@@ -36,10 +38,18 @@ export function bindWindowPointerListeners(
   window.addEventListener("pointermove", handlers.move, moveListenerOptions);
   window.addEventListener("pointerup", handlers.up);
   window.addEventListener("pointercancel", handlers.cancel);
+  if (handlers.key) {
+    window.addEventListener("keydown", handlers.key, { capture: true });
+    window.addEventListener("keyup", handlers.key, { capture: true });
+  }
   return () => {
     window.removeEventListener("pointermove", handlers.move, moveListenerOptions);
     window.removeEventListener("pointerup", handlers.up);
     window.removeEventListener("pointercancel", handlers.cancel);
+    if (handlers.key) {
+      window.removeEventListener("keydown", handlers.key, { capture: true });
+      window.removeEventListener("keyup", handlers.key, { capture: true });
+    }
   };
 }
 

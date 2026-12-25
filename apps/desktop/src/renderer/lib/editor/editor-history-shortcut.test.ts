@@ -165,10 +165,11 @@ describe("shouldHandleArrangementClipKey", () => {
         repeat: false,
         target: node("DIV"),
         activeEditingSurface: "arrangement",
+        hasTextSelection: false,
         hasCopySelection: true,
         hasClipboard: false,
         canDuplicate: true,
-        canDelete: true,
+        hasEditableSelection: true,
         canSplit: true,
       }),
     ).toBe("copy");
@@ -182,10 +183,11 @@ describe("shouldHandleArrangementClipKey", () => {
         repeat: false,
         target: node("DIV"),
         activeEditingSurface: "arrangement",
+        hasTextSelection: false,
         hasCopySelection: false,
         hasClipboard: true,
         canDuplicate: false,
-        canDelete: false,
+        hasEditableSelection: false,
         canSplit: false,
       }),
     ).toBe("paste");
@@ -202,10 +204,11 @@ describe("shouldHandleArrangementClipKey", () => {
         repeat: false,
         target: node("DIV"),
         activeEditingSurface: "piano-roll",
+        hasTextSelection: false,
         hasCopySelection: true,
         hasClipboard: true,
         canDuplicate: true,
-        canDelete: true,
+        hasEditableSelection: true,
         canSplit: true,
       }),
     ).toBeNull();
@@ -219,10 +222,11 @@ describe("shouldHandleArrangementClipKey", () => {
         repeat: true,
         target: node("DIV"),
         activeEditingSurface: "arrangement",
+        hasTextSelection: false,
         hasCopySelection: true,
         hasClipboard: false,
         canDuplicate: true,
-        canDelete: true,
+        hasEditableSelection: true,
         canSplit: true,
       }),
     ).toBeNull();
@@ -236,10 +240,11 @@ describe("shouldHandleArrangementClipKey", () => {
         repeat: false,
         target: node("INPUT"),
         activeEditingSurface: "arrangement",
+        hasTextSelection: false,
         hasCopySelection: true,
         hasClipboard: false,
         canDuplicate: true,
-        canDelete: true,
+        hasEditableSelection: true,
         canSplit: true,
       }),
     ).toBeNull();
@@ -253,12 +258,45 @@ describe("shouldHandleArrangementClipKey", () => {
         repeat: false,
         target: node("DIV"),
         activeEditingSurface: "arrangement",
+        hasTextSelection: false,
         hasCopySelection: true,
         hasClipboard: true,
         canDuplicate: true,
-        canDelete: false,
+        hasEditableSelection: false,
         canSplit: true,
       }),
     ).toBeNull();
+  });
+
+  const press = (key: string, changes: Partial<Parameters<typeof shouldHandleArrangementClipKey>[0]> = {}) =>
+    shouldHandleArrangementClipKey({
+      key,
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      repeat: false,
+      target: node("DIV"),
+      activeEditingSurface: "arrangement",
+      hasTextSelection: false,
+      hasCopySelection: true,
+      hasClipboard: false,
+      canDuplicate: true,
+      hasEditableSelection: true,
+      canSplit: true,
+      ...changes,
+    });
+
+  it("nudges by the grid or by a bar, also while the key is held", () => {
+    expect(press("ArrowLeft")).toBe("nudge-earlier");
+    expect(press("ArrowRight", { repeat: true })).toBe("nudge-later");
+    expect(press("ArrowRight", { shiftKey: true })).toBe("nudge-bar-later");
+    expect(press("ArrowRight", { hasEditableSelection: false })).toBeNull();
+  });
+
+  it("copies the selected text instead of clips", () => {
+    expect(press("x", { metaKey: true })).toBe("cut");
+    expect(press("x", { metaKey: true, hasTextSelection: true })).toBeNull();
+    expect(press("c", { metaKey: true, hasTextSelection: true })).toBeNull();
   });
 });

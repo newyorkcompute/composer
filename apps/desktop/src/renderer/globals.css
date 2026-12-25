@@ -2275,6 +2275,11 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   cursor: grabbing !important;
 }
 
+:root[data-clip-drag-cursor="copy"],
+:root[data-clip-drag-cursor="copy"] * {
+  cursor: copy !important;
+}
+
 .editor-clip-label {
   position: absolute;
   z-index: 2;

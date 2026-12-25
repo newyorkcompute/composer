@@ -13,6 +13,15 @@ export function ClipContextMenuEditGroup({
     <>
       <MenuGroup>
         <MenuItem
+          value="cut"
+          shortcut="mod+x"
+          compact
+          disabled={!commands.canDelete}
+          onSelect={commands.cut}
+        >
+          Cut
+        </MenuItem>
+        <MenuItem
           value="copy"
           shortcut="mod+c"
           compact

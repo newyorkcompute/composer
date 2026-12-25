@@ -1,18 +1,22 @@
 "use client";
 
 import { barBeats } from "@composer/song/time-signature";
-import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import {
   buildClipDeletePatches,
+  buildClipGroupMovePatches,
   buildDuplicateClipPatches,
   buildEmptyMidiClipPatch,
   buildPasteClipPatches,
   canPasteClipClipboardAt,
+  extendProjectPatches,
   normalizeClipsForClipboard,
   projectEndBeat,
   snapBeatForwardForMode,
   snapBeatForMode,
+  snapBeatsForMode,
+  CLIP_SNAP_BEATS,
   type ClipClipboard,
   type ClipGroupItem,
   type SnapMode,
@@ -21,11 +25,14 @@ import {
   domElementToEditorKeyboardNode,
   shouldHandleArrangementClipKey,
 } from "@/lib/editor/editor-history-shortcut";
+import { buildClipGroupItems, selectionForClipIds } from "@/lib/editor/clip-lane-selection";
 import { buildSplitClipsPatches, resolveClipGroupItems } from "@/lib/editor/clip-group";
 import { getActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import {
   createClipId,
   createNoteId,
+  isPreviewOnlyClip,
+  MAX_PROJECT_BARS,
   type Project,
   type ProjectPatch,
   type Selection,
@@ -85,6 +92,24 @@ export function resolveSplitBeatAtActionTime(
   );
 }
 
+/** Copies may land after the end of the project, which then grows to hold them. */
+function withRoomForClips(
+  project: Project,
+  patches: readonly ProjectPatch[],
+): ProjectPatch[] {
+  const ends = patches.flatMap((patch) =>
+    patch.type === "addMidiClip" || patch.type === "addAudioClip"
+      ? [patch.clip.startBeat + patch.clip.durationBeats]
+      : [],
+  );
+  return [...extendProjectPatches(project, Math.max(0, ...ends)), ...patches];
+}
+
+interface Nudge {
+  steps: 1 | -1;
+  by: "grid" | "bar";
+}
+
 interface CopiedClips {
   clipboard: ClipClipboard;
   projectGeneration: number;
@@ -102,6 +127,7 @@ export function useArrangementClipCommands() {
 
   const beatsPerBar = barBeats(project.timeSignature);
   const maxBeat = projectEndBeat(project.lengthBars, beatsPerBar);
+  const maxCopyBeat = projectEndBeat(MAX_PROJECT_BARS, beatsPerBar);
   const { tracks } = project;
 
   const selectedItems = useMemo(
@@ -149,19 +175,20 @@ export function useArrangementClipCommands() {
       anchorBeat: snappedAnchorBeat,
       anchorTrackIndex,
       destinationTracks: tracks,
-      maxBeat,
+      maxBeat: maxCopyBeat,
       createClipId,
       createNoteId,
     });
     if (!batch) return false;
 
-    commitAndSelect(batch.patches, { clipIds: batch.newClipIds });
+    commitAndSelect(withRoomForClips(project, batch.patches), { clipIds: batch.newClipIds });
     return true;
   }, [
     beatsPerBar,
     clipboard,
     commitAndSelect,
-    maxBeat,
+    maxCopyBeat,
+    project,
     snapMode,
     tracks,
   ]);
@@ -174,9 +201,9 @@ export function useArrangementClipCommands() {
       anchorBeat: snapBeatForMode(anchorBeat, snapMode, beatsPerBar),
       anchorTrackIndex,
       destinationTracks: tracks,
-      maxBeat,
+      maxBeat: maxCopyBeat,
     });
-  }, [beatsPerBar, clipboard, maxBeat, snapMode, tracks]);
+  }, [beatsPerBar, clipboard, maxCopyBeat, snapMode, tracks]);
 
   const paste = useCallback(() => {
     const anchorBeat = audioEngine.getCurrentBeat();
@@ -211,17 +238,18 @@ export function useArrangementClipCommands() {
       anchorBeat,
       anchorTrackIndex,
       destinationTracks: tracks,
-      maxBeat,
+      maxBeat: maxCopyBeat,
       createClipId,
       createNoteId,
     });
     if (!batch) return;
 
-    commitAndSelect(batch.patches, { clipIds: batch.newClipIds });
+    commitAndSelect(withRoomForClips(project, batch.patches), { clipIds: batch.newClipIds });
   }, [
     beatsPerBar,
     commitAndSelect,
-    maxBeat,
+    maxCopyBeat,
+    project,
     selectedItems,
     snapMode,
     tracks,
@@ -239,6 +267,44 @@ export function useArrangementClipCommands() {
     });
   }, [commitAndSelect, editableItems, project.selection.clipIds]);
 
+  /** Locked clips stay, so they are not copied either. */
+  const cut = useCallback(() => {
+    const next = normalizeClipsForClipboard(editableItems);
+    if (!next) return;
+    setCopied({ clipboard: next, projectGeneration });
+    deleteClips();
+  }, [deleteClips, editableItems, projectGeneration]);
+
+  const selectAll = useCallback(() => {
+    const clipIds = buildClipGroupItems(tracks)
+      .filter(({ trackId, clip }) => !isPreviewOnlyClip(store, trackId, clip.id))
+      .map(({ clip }) => clip.id);
+    dispatch({
+      type: "SET_SELECTION",
+      selection: { ...project.selection, ...selectionForClipIds(tracks, clipIds) },
+    });
+  }, [dispatch, project.selection, store, tracks]);
+
+  /** Whether the arrow key held down now has moved the clips, so that one undo takes it all back. */
+  const nudgedWhileHeldRef = useRef(false);
+
+  const nudge = useCallback(
+    ({ steps, by }: Nudge, isKeyHeld: boolean) => {
+      if (!isKeyHeld) nudgedWhileHeldRef.current = false;
+      const stepBeats =
+        by === "bar" ? beatsPerBar : (snapBeatsForMode(snapMode, beatsPerBar) ?? CLIP_SNAP_BEATS);
+      const patches = buildClipGroupMovePatches(editableItems, steps * stepBeats, maxBeat, null);
+      if (!patches) return;
+      dispatch({
+        type: "COMMIT_PATCHES",
+        patches,
+        joinsLastEdit: nudgedWhileHeldRef.current,
+      });
+      nudgedWhileHeldRef.current = true;
+    },
+    [beatsPerBar, dispatch, editableItems, maxBeat, snapMode],
+  );
+
   const split = useCallback(() => {
     const splitBeat = resolveSplitBeatAtActionTime(snapMode, beatsPerBar);
     const { patches, newClipIds } = buildSplitClipsPatches(editableItems, splitBeat);
@@ -247,88 +313,53 @@ export function useArrangementClipCommands() {
     commitAndSelect(patches, { clipIds: newClipIds });
   }, [beatsPerBar, commitAndSelect, editableItems, snapMode]);
 
-  const commandStateRef = useRef({
-    canCopy,
-    canPaste,
-    canDuplicate,
-    canDelete,
-    canSplit,
-    copy,
-    paste,
-    pasteAt,
-    canPasteAt,
-    createEmptyMidiRegion,
-    duplicate,
-    deleteClips,
-    split,
-  });
-  useLayoutEffect(() => {
-    commandStateRef.current = {
-      canCopy,
-      canPaste,
+  const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented) return;
+
+    const action = shouldHandleArrangementClipKey({
+      key: event.key,
+      metaKey: event.metaKey,
+      ctrlKey: event.ctrlKey,
+      shiftKey: event.shiftKey,
+      altKey: event.altKey,
+      repeat: event.repeat,
+      target: domElementToEditorKeyboardNode(
+        event.target instanceof Element ? event.target : null,
+      ),
+      activeEditingSurface: getActiveEditingSurface(),
+      hasTextSelection: window.getSelection()?.isCollapsed === false,
+      hasCopySelection: canCopy,
+      hasClipboard: canPaste,
       canDuplicate,
-      canDelete,
+      hasEditableSelection: canDelete,
       canSplit,
+    });
+    if (!action) return;
+
+    event.preventDefault();
+    const run: Record<typeof action, () => void> = {
+      "select-all": selectAll,
+      cut,
       copy,
       paste,
-      pasteAt,
-      canPasteAt,
-      createEmptyMidiRegion,
       duplicate,
-      deleteClips,
+      delete: deleteClips,
       split,
+      "nudge-earlier": () => nudge({ steps: -1, by: "grid" }, event.repeat),
+      "nudge-later": () => nudge({ steps: 1, by: "grid" }, event.repeat),
+      "nudge-bar-earlier": () => nudge({ steps: -1, by: "bar" }, event.repeat),
+      "nudge-bar-later": () => nudge({ steps: 1, by: "bar" }, event.repeat),
     };
+    run[action]();
   });
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-
-      const action = shouldHandleArrangementClipKey({
-        key: event.key,
-        metaKey: event.metaKey,
-        ctrlKey: event.ctrlKey,
-        shiftKey: event.shiftKey,
-        altKey: event.altKey,
-        repeat: event.repeat,
-        target: domElementToEditorKeyboardNode(
-          event.target instanceof Element ? event.target : null,
-        ),
-        activeEditingSurface: getActiveEditingSurface(),
-        hasCopySelection: commandStateRef.current.canCopy,
-        hasClipboard: canPaste,
-        canDuplicate: commandStateRef.current.canDuplicate,
-        canDelete: commandStateRef.current.canDelete,
-        canSplit: commandStateRef.current.canSplit,
-      });
-      if (!action) return;
-
-      event.preventDefault();
-      const commands = commandStateRef.current;
-      switch (action) {
-        case "copy":
-          commands.copy();
-          break;
-        case "paste":
-          commands.paste();
-          break;
-        case "duplicate":
-          commands.duplicate();
-          break;
-        case "delete":
-          commands.deleteClips();
-          break;
-        case "split":
-          commands.split();
-          break;
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [canPaste]);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   return {
+    cut,
     copy,
     paste,
     pasteAt,

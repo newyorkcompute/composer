@@ -111,9 +111,9 @@ describe("ClipContextMenu", () => {
     target.focus();
     await user.pointer({ target, keys: "[MouseRight]" });
 
-    const copy = screen.getByRole("menuitem", { name: /^Copy/ });
+    const cut = screen.getByRole("menuitem", { name: /^Cut/ });
     await waitFor(() => {
-      expect(copy).toHaveFocus();
+      expect(cut).toHaveFocus();
     });
 
     await user.keyboard("{End}");
@@ -130,7 +130,7 @@ describe("ClipContextMenu", () => {
     await user.pointer({ target, keys: "[MouseRight]" });
     await waitFor(() => {
       expect(
-        screen.getByRole("menuitem", { name: /^Copy/ }),
+        screen.getByRole("menuitem", { name: /^Cut/ }),
       ).toHaveFocus();
     });
     await user.keyboard("{End}{Enter}");

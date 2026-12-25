@@ -30,6 +30,7 @@ vi.mock("@/lib/audio/audio-engine", async (importOriginal) => {
 
 function createCommands(): ArrangementClipCommands {
   return {
+    cut: vi.fn(),
     copy: vi.fn(),
     paste: vi.fn(() => true),
     pasteAt: vi.fn(() => true),

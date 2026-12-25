@@ -9,15 +9,15 @@ import {
 
 const POPUPS = "[role=dialog], [role=alertdialog], [role=menu], [role=listbox]";
 
-/** The button that a click on `target` leaves focused, unless it is in a popup. */
-function clickedButton(target: EventTarget | null): Element | null {
+/** The button or clip that a click on `target` leaves focused, unless it is in a popup. */
+function clickedControl(target: EventTarget | null): Element | null {
   if (!(target instanceof Element) || target.closest(POPUPS)) return null;
-  return target.closest("button");
+  return target.closest("button, [data-clip-id]");
 }
 
 /**
- * Space plays and stops the song. A button reached with the keyboard keeps Space for
- * itself, but one that was just clicked does not, or Space would press it again.
+ * Space plays and stops the song. A button or clip reached with the keyboard keeps Space
+ * for itself, but one that was just clicked does not, or Space would press it again.
  */
 export function useSpaceTransportShortcut(onToggle: () => void): void {
   const toggle = useEffectEvent(onToggle);
@@ -25,7 +25,7 @@ export function useSpaceTransportShortcut(onToggle: () => void): void {
   useEffect(() => {
     let clicked: Element | null = null;
     const onPointerDown = (event: PointerEvent) => {
-      clicked = clickedButton(event.target);
+      clicked = clickedControl(event.target);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Tab") clicked = null;
@@ -42,14 +42,16 @@ export function useSpaceTransportShortcut(onToggle: () => void): void {
       }
 
       event.preventDefault();
+      // Before a focused clip gets the key and selects only itself.
+      event.stopPropagation();
       toggle();
     };
 
     window.addEventListener("pointerdown", onPointerDown, { capture: true });
-    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, { capture: true });
     return () => {
       window.removeEventListener("pointerdown", onPointerDown, { capture: true });
-      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onKeyDown, { capture: true });
     };
   }, []);
 }

@@ -187,10 +187,17 @@ describe("clipsForTrackWithMovePreview", () => {
     ]);
 
     expect(
-      clipsForTrackWithMovePreview(midiTrack, [midiTrack, midiTrack2], preview),
+      clipsForTrackWithMovePreview(midiTrack, preview),
     ).toEqual([]);
     expect(
-      clipsForTrackWithMovePreview(midiTrack2, [midiTrack, midiTrack2], preview),
+      clipsForTrackWithMovePreview(midiTrack2, preview),
     ).toEqual([expect.objectContaining({ id: midiClip.id, trackId: "trk-midi-2" })]);
+  });
+
+  it("shows a copy next to its original", () => {
+    const copy = { ...midiClip, id: "clip-copy", startBeat: 20 };
+    expect(
+      clipsForTrackWithMovePreview(midiTrack, new Map([[copy.id, { kind: "midi", clip: copy }]])),
+    ).toEqual([midiClip, copy]);
   });
 });

@@ -12,7 +12,7 @@ import {
   resolveBatchFileOptions,
 } from "@/lib/editor/drop-import-batch";
 import type { DropImportOptions } from "@/lib/editor/drop-import-options";
-import { fitClipWithinProject } from "@composer/song/clip-edit";
+import { extendProjectPatches, fitClipWithinProject } from "@composer/song/clip-edit";
 import { startSongFromLoop } from "@/lib/editor/first-loop";
 import { alignLoop, readLoop } from "@/lib/editor/match-loop-tempo";
 import {
@@ -94,12 +94,9 @@ function placeImport(
     beatsPerBar,
   );
   if (!fitted) return { fitted, extend: [] };
-  const endBar = (fitted.startBeat + fitted.durationBeats) / beatsPerBar;
-  const lengthBars = Math.ceil(endBar - 1e-6);
   return {
     fitted,
-    extend:
-      lengthBars > project.lengthBars ? [{ type: "extendProject", lengthBars }] : [],
+    extend: extendProjectPatches(project, fitted.startBeat + fitted.durationBeats),
   };
 }
 

@@ -145,7 +145,6 @@ export function previewMapFromClipGroupItems(
 
 export function clipsForTrackWithMovePreview(
   track: Track,
-  tracks: readonly Track[],
   movePreviewByClipId: ReadonlyMap<ClipId, MovePreviewEntry> | null,
 ): readonly (MidiClip | AudioClip)[] {
   if (!movePreviewByClipId || movePreviewByClipId.size === 0) {
@@ -162,15 +161,9 @@ export function clipsForTrackWithMovePreview(
     seen.add(clip.id);
   }
 
-  for (const sourceTrack of tracks) {
-    if (sourceTrack.id === track.id) continue;
-    for (const clip of sourceTrack.clips) {
-      if (seen.has(clip.id)) continue;
-      const preview = movePreviewByClipId.get(clip.id);
-      if (!preview || preview.clip.trackId !== track.id) continue;
-      clips.push(preview.clip);
-      seen.add(clip.id);
-    }
+  // From other tracks, and copies that are in no track yet.
+  for (const { clip } of movePreviewByClipId.values()) {
+    if (clip.trackId === track.id && !seen.has(clip.id)) clips.push(clip);
   }
 
   return clips;

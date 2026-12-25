@@ -1,10 +1,13 @@
 import type { ClipDragMode } from "./clip-lane-selection";
 
-export type ClipDragCursorKind = "loop" | "trim" | "move";
+export type ClipDragCursorKind = "loop" | "trim" | "move" | "copy";
+
+/** A move becomes a copy while Option is held. */
+type ClipDragCursorMode = ClipDragMode | "copy";
 
 export const CLIP_DRAG_CURSOR_ATTR = "data-clip-drag-cursor";
 
-export function resolveClipDragCursorKind(mode: ClipDragMode): ClipDragCursorKind {
+export function resolveClipDragCursorKind(mode: ClipDragCursorMode): ClipDragCursorKind {
   switch (mode) {
     case "loop-end":
       return "loop";
@@ -15,12 +18,13 @@ export function resolveClipDragCursorKind(mode: ClipDragMode): ClipDragCursorKin
     case "fade-out":
       return "trim";
     case "move":
-      return "move";
+    case "copy":
+      return mode;
   }
 }
 
 export function applyActiveClipDragCursor(
-  mode: ClipDragMode,
+  mode: ClipDragCursorMode,
   target: HTMLElement | null = typeof document !== "undefined" ? document.documentElement : null,
 ): void {
   if (!target) return;
