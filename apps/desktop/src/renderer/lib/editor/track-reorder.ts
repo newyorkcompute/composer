@@ -1,6 +1,6 @@
 import type { TrackDrop } from "./arrangement-rows";
 import type { Project, TrackId } from "@composer/song";
-import { reorderProjectTracks, trackIndexInOrder } from "@composer/song/track-order";
+import { reorderProjectTracks } from "@composer/song/track-order";
 
 /**
  * How many of the other rows a dragged track goes below, from the pointer's Y position in
@@ -28,6 +28,6 @@ export function projectWithTrackReorderPreview(
 ): Project {
   if (!preview) return project;
   const { trackId, toIndex, groupId } = preview;
-  const fromIndex = trackIndexInOrder(project.tracks, trackId);
+  const fromIndex = project.tracks.findIndex(({ id }) => id === trackId);
   return reorderProjectTracks(project, fromIndex, toIndex, groupId) ?? project;
 }

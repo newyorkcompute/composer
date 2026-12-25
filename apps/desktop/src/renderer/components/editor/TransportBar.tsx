@@ -186,7 +186,6 @@ export function TransportBar({
     audioEngine.isMetronomeEnabled(),
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [exportOpen, setExportOpen] = useState(false);
   const beatsPerBar = barBeats(project.timeSignature);
   const projectEndBeat = barsToBeats(project.lengthBars, project.timeSignature);
 
@@ -309,21 +308,10 @@ export function TransportBar({
             />
           ) : (
             <TransportEndControls
-              exportOpen={exportOpen}
-              onExportOpenChange={setExportOpen}
               canExportMidi={canExportMidi}
-              onExportWav={() => {
-                setExportOpen(false);
-                void exportWav();
-              }}
-              onExportMidi={() => {
-                setExportOpen(false);
-                void exportMidi();
-              }}
-              onExportStems={() => {
-                setExportOpen(false);
-                void exportStems();
-              }}
+              onExportWav={() => void exportWav()}
+              onExportMidi={() => void exportMidi()}
+              onExportStems={() => void exportStems()}
               composerOpen={composerOpen}
               onComposerToggle={onComposerToggle}
             />

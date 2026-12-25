@@ -40,10 +40,6 @@ export function TrackRowIdentity({
     input?.select();
   }, [isRenaming]);
 
-  const handleRenameBlur = () => {
-    onRenameBlur();
-  };
-
   return (
     <div className="editor-track-identity">
       <div className="editor-track-name-row">
@@ -65,7 +61,7 @@ export function TrackRowIdentity({
                 onCancelRename();
               }
             }}
-            onBlur={handleRenameBlur}
+            onBlur={onRenameBlur}
             onClick={stopRowOverlay}
             onPointerDown={stopRowOverlay}
             aria-label={`Rename ${track.name}`}

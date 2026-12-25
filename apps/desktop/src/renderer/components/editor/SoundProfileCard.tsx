@@ -9,20 +9,12 @@ import {
   isMusicFinetuneSelectable,
   type MusicFinetune,
 } from "../../../shared/music-finetune-schema";
+import { FINETUNE_STATUS_LABELS } from "../../../shared/music-finetune-constants";
 import { describeMusicFinetuneCreator } from "../../hooks/useMusicFinetuneProfiles";
 import { SoundProfileEditForm } from "./SoundProfileEditForm";
-import type {
-  EditFormState,
-  SoundProfileStatusLabels,
-} from "./sound-profiles-ui";
+import type { EditFormState } from "./sound-profiles-ui";
 
-function SoundProfileCardMetadata({
-  profile,
-  statusLabels,
-}: {
-  profile: MusicFinetune;
-  statusLabels: SoundProfileStatusLabels;
-}) {
+function SoundProfileCardMetadata({ profile }: { profile: MusicFinetune }) {
   const failureReason = formatMusicFinetuneFailureReason(profile.failureReason);
   const progressPercent =
     profile.trainingProgress !== undefined
@@ -37,7 +29,7 @@ function SoundProfileCardMetadata({
       <h3 className="text-sm font-medium">{profile.name}</h3>
       <p className="mt-1 text-xs text-muted-foreground">
         {profile.primaryGenre ?? "Unspecified genre"} ·{" "}
-        {statusLabels[profile.status]} ·{" "}
+        {FINETUNE_STATUS_LABELS[profile.status]} ·{" "}
         {describeMusicFinetuneCreator(profile.createdBy)} · {profile.visibility}
       </p>
       {profile.tags.length > 0 && (
@@ -123,7 +115,6 @@ export function SoundProfileCard({
   busyProfileId,
   editingId,
   edit,
-  statusLabels,
   onSelect,
   onEdit,
   onDelete,
@@ -136,7 +127,6 @@ export function SoundProfileCard({
   busyProfileId: string | null;
   editingId: string | null;
   edit: EditFormState;
-  statusLabels: SoundProfileStatusLabels;
   onSelect: (profile: MusicFinetune) => void;
   onEdit: (profile: MusicFinetune) => void;
   onDelete: (profile: MusicFinetune) => void;
@@ -159,7 +149,7 @@ export function SoundProfileCard({
       aria-label={`Sound profile ${profile.name}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <SoundProfileCardMetadata profile={profile} statusLabels={statusLabels} />
+        <SoundProfileCardMetadata profile={profile} />
         <SoundProfileCardActions
           profile={profile}
           selectable={selectable}

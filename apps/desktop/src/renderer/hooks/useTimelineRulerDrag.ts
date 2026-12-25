@@ -10,12 +10,11 @@ import {
   resizeCycleRangeEnd,
   resizeCycleRangeStart,
   snapCycleRange,
-  snapBeatsForMode,
   type CycleBeatRange,
   type CycleRangeContext,
 } from "@/lib/editor/cycle-range-edit";
 import { useRafCoalescedWindowPointerSession } from "@/hooks/useRafCoalescedWindowPointerSession";
-import type { SnapMode } from "@composer/song/clip-edit";
+import { snapBeatsForMode, type SnapMode } from "@composer/song/clip-edit";
 import { pointerToSeekBeat, pxToBeat } from "@/lib/editor/zoom";
 import {
   beginArrangementPointerDrag,

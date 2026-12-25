@@ -17,6 +17,7 @@ import {
   isMusicFinetuneSelectable,
   type MusicFinetune,
 } from "../../../shared/music-finetune-schema";
+import { MUSIC_FINETUNE_FEATURE_UNAVAILABLE_MESSAGE } from "../../../shared/music-finetune-constants";
 import { useMusicFinetuneProfiles } from "../../hooks/useMusicFinetuneProfiles";
 import { SettingsRow } from "./SettingsParts";
 import { SoundProfileCreateForm } from "./SoundProfileCreateForm";
@@ -48,7 +49,6 @@ export function SoundProfilesSection({ enabled, onAddKey }: SoundProfilesSection
     error,
     setError,
     featureAvailability,
-    featureUnavailableMessage,
     strengthSaveState,
     refresh,
     loadMore,
@@ -57,7 +57,6 @@ export function SoundProfilesSection({ enabled, onAddKey }: SoundProfilesSection
     clearSelectedProfile,
     registerCreateRequest,
     clearCreateRequest,
-    statusLabels,
   } = useMusicFinetuneProfiles(enabled);
 
   const [ui, dispatch] = useReducer(uiReducer, initialUiState);
@@ -203,7 +202,7 @@ export function SoundProfilesSection({ enabled, onAddKey }: SoundProfilesSection
     >
       {enabled && featureAvailability === "unavailable" && (
         <p className="mt-4 text-xs text-muted-foreground" role="status">
-          {featureUnavailableMessage}
+          {MUSIC_FINETUNE_FEATURE_UNAVAILABLE_MESSAGE}
         </p>
       )}
 
@@ -227,7 +226,6 @@ export function SoundProfilesSection({ enabled, onAddKey }: SoundProfilesSection
             busyProfileId={ui.busyProfileId}
             editingId={ui.edit.id}
             edit={ui.edit}
-            statusLabels={statusLabels}
             onSelect={(profile) => void applySelection(profile)}
             onEdit={(profile) => dispatch({ type: "begin-edit", profile })}
             onDelete={(profile) => void deleteProfile(profile)}

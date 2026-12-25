@@ -31,8 +31,6 @@ import {
   type TrackId,
 } from "@composer/song";
 
-export type { EditNotesOp };
-
 const MAX_CLIP_CANDIDATES = 3;
 
 type MidiClipCandidate = { clipId: ClipId; trackId: TrackId; name: string };

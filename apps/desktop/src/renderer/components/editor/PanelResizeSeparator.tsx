@@ -2,10 +2,8 @@
 
 import { useCallback, useRef, useState } from "react";
 import {
-  applyHorizontalLeftEdgeDrag,
-  applyHorizontalRightEdgeDrag,
+  applySeparatorDrag,
   applySeparatorKeyboardResize,
-  applyVerticalTopEdgeDrag,
   type ResizeEdge,
   type ResizeOrientation,
 } from "@/lib/editor/panel-resize";
@@ -80,12 +78,7 @@ export function PanelResizeSeparator({
 
       const delta =
         orientation === "horizontal" ? e.clientY - start.pointer : e.clientX - start.pointer;
-      const next =
-        orientation === "horizontal"
-          ? applyVerticalTopEdgeDrag(start.value, delta, min, max)
-          : edge === "start"
-            ? applyHorizontalLeftEdgeDrag(start.value, delta, min, max)
-            : applyHorizontalRightEdgeDrag(start.value, delta, min, max);
+      const next = applySeparatorDrag(start.value, delta, orientation, min, max, edge);
 
       lastDragValueRef.current = next;
       setDragPreviewValue(next);

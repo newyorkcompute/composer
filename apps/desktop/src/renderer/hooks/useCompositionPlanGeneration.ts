@@ -17,10 +17,10 @@ import {
 import type { CompositionPlanEditorSourceKind } from "@composer/desktop/shared/composition-plan-editor-model";
 import type { CompositionPlan } from "@composer/song/composition-plan";
 import {
-  cancelMusicRequest,
   invokeMusicPlan,
   isMusicCancelledError,
 } from "@/lib/music/music-ipc";
+import { cancelTrackedMusicRequest } from "@/lib/music/music-request-tracker";
 
 export interface CompositionPlanOperationContext {
   sourceKey: string;
@@ -60,7 +60,6 @@ export interface UseCompositionPlanGenerationResult {
     },
   ) => Promise<CompositionPlan | null>;
   cancel: () => void;
-  cancelActiveOperation: () => void;
   clearProviderFailure: () => void;
   clearReviseFailure: () => void;
   clearBlockedMessage: () => void;
@@ -138,13 +137,13 @@ export function useCompositionPlanGeneration(
     [],
   );
 
-  const cancelActiveOperation = useCallback(() => {
+  const cancel = useCallback(() => {
     if (!inFlightRef.current) {
       return;
     }
     const requestId = activeRequestIdRef.current;
     if (requestId) {
-      cancelMusicRequest(requestId);
+      cancelTrackedMusicRequest(requestId);
     }
   }, []);
 
@@ -293,10 +292,6 @@ export function useCompositionPlanGeneration(
     [clearBusyIfCurrent, isOperationStillCurrent],
   );
 
-  const cancel = useCallback(() => {
-    cancelActiveOperation();
-  }, [cancelActiveOperation]);
-
   return {
     busyOperation,
     blockedMessage,
@@ -306,7 +301,6 @@ export function useCompositionPlanGeneration(
     generate,
     revise,
     cancel,
-    cancelActiveOperation,
     clearProviderFailure: () => setProviderFailure(null),
     clearReviseFailure: () => setReviseFailure(null),
     clearBlockedMessage: () => setBlockedMessage(null),

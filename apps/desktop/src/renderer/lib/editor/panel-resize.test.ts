@@ -9,10 +9,8 @@ import {
   TRACK_HEADER_DEFAULT_WIDTH,
   TRACK_HEADER_MAX_WIDTH_CAP,
   TRACK_HEADER_MIN_WIDTH,
-  applyHorizontalLeftEdgeDrag,
-  applyHorizontalRightEdgeDrag,
+  applySeparatorDrag,
   applySeparatorKeyboardResize,
-  applyVerticalTopEdgeDrag,
   composerPanelDesktopBounds,
   composerPanelMobileBounds,
   browserPanelBounds,
@@ -20,48 +18,48 @@ import {
   trackHeaderBounds,
 } from "./panel-resize";
 
-describe("applyVerticalTopEdgeDrag", () => {
+describe("applySeparatorDrag on a top edge", () => {
   it("increases size when dragging upward", () => {
-    expect(applyVerticalTopEdgeDrag(200, -20, 140, 520)).toBe(220);
+    expect(applySeparatorDrag(200, -20, "horizontal", 140, 520)).toBe(220);
   });
 
   it("decreases size when dragging downward", () => {
-    expect(applyVerticalTopEdgeDrag(200, 30, 140, 520)).toBe(170);
+    expect(applySeparatorDrag(200, 30, "horizontal", 140, 520)).toBe(170);
   });
 
   it("clamps to min and max", () => {
-    expect(applyVerticalTopEdgeDrag(150, 20, 140, 520)).toBe(140);
-    expect(applyVerticalTopEdgeDrag(510, -30, 140, 520)).toBe(520);
+    expect(applySeparatorDrag(150, 20, "horizontal", 140, 520)).toBe(140);
+    expect(applySeparatorDrag(510, -30, "horizontal", 140, 520)).toBe(520);
   });
 });
 
-describe("applyHorizontalLeftEdgeDrag", () => {
+describe("applySeparatorDrag on a left edge", () => {
   it("widens when dragging left", () => {
-    expect(applyHorizontalLeftEdgeDrag(360, -40, 320, 640)).toBe(400);
+    expect(applySeparatorDrag(360, -40, "vertical", 320, 640)).toBe(400);
   });
 
   it("narrows when dragging right", () => {
-    expect(applyHorizontalLeftEdgeDrag(360, 25, 320, 640)).toBe(335);
+    expect(applySeparatorDrag(360, 25, "vertical", 320, 640)).toBe(335);
   });
 
   it("clamps to min and max", () => {
-    expect(applyHorizontalLeftEdgeDrag(330, 20, 320, 640)).toBe(320);
-    expect(applyHorizontalLeftEdgeDrag(630, -20, 320, 640)).toBe(640);
+    expect(applySeparatorDrag(330, 20, "vertical", 320, 640)).toBe(320);
+    expect(applySeparatorDrag(630, -20, "vertical", 320, 640)).toBe(640);
   });
 });
 
-describe("applyHorizontalRightEdgeDrag", () => {
+describe("applySeparatorDrag on a right edge", () => {
   it("widens when dragging right", () => {
-    expect(applyHorizontalRightEdgeDrag(200, 40, 160, 480)).toBe(240);
+    expect(applySeparatorDrag(200, 40, "vertical", 160, 480, "end")).toBe(240);
   });
 
   it("narrows when dragging left", () => {
-    expect(applyHorizontalRightEdgeDrag(200, -25, 160, 480)).toBe(175);
+    expect(applySeparatorDrag(200, -25, "vertical", 160, 480, "end")).toBe(175);
   });
 
   it("clamps to min and max", () => {
-    expect(applyHorizontalRightEdgeDrag(165, -20, 160, 480)).toBe(160);
-    expect(applyHorizontalRightEdgeDrag(470, 20, 160, 480)).toBe(480);
+    expect(applySeparatorDrag(165, -20, "vertical", 160, 480, "end")).toBe(160);
+    expect(applySeparatorDrag(470, 20, "vertical", 160, 480, "end")).toBe(480);
   });
 });
 

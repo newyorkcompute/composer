@@ -19,17 +19,12 @@ import {
 } from "@/lib/audio/audio-analysis-source-stale";
 import { chordsByBar, type BarChords } from "@/lib/audio/chord-timeline";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
-import {
-  waitForAnalysisWithRequest,
-  type AudioAnalysisWaitCache,
-} from "@/lib/audio/audio-analysis-await";
+import { waitForAnalysisWithRequest } from "@/lib/audio/audio-analysis-await";
 
 export type AnalyzeAudioToolInput = {
   clipId?: string;
   barRange?: BarRange;
 };
-
-export { waitForAnalysisWithRequest, type AudioAnalysisWaitCache };
 
 function resolveAudioClipId(project: Project, explicitClipId?: string): string | null {
   if (explicitClipId) return explicitClipId;

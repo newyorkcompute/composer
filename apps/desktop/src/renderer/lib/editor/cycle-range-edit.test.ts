@@ -13,9 +13,9 @@ import {
   reconcileCycleRangeForProjectChange,
   resizeCycleRangeEnd,
   resizeCycleRangeStart,
-  snapBeatForMode,
   snapCycleRange,
 } from "./cycle-range-edit";
+import { snapBeatForMode } from "@composer/song/clip-edit";
 
 const context = {
   beatsPerBar: 4,

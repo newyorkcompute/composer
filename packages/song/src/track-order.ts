@@ -1,4 +1,4 @@
-import type { Project, TrackId } from "./index";
+import type { Project } from "./index";
 
 /** Reorder tracks top-to-bottom, into a group or out of one. Clips stay on their track. */
 export function reorderProjectTracks(
@@ -19,19 +19,11 @@ export function reorderProjectTracks(
   }
 
   const nextTracks = [...tracks];
-  const [moved] = nextTracks.splice(fromIndex, 1);
-  if (!moved) return null;
+  const moved = nextTracks.splice(fromIndex, 1)[0]!;
   nextTracks.splice(toIndex, 0, moved.groupId === groupId ? moved : { ...moved, groupId });
 
   return {
     ...project,
     tracks: nextTracks,
   };
-}
-
-export function trackIndexInOrder(
-  tracks: readonly { id: TrackId }[],
-  trackId: TrackId,
-): number {
-  return tracks.findIndex((track) => track.id === trackId);
 }

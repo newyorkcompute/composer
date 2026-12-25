@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
@@ -28,17 +28,9 @@ export function CompositionPlanGenerationHost({
     audioTarget,
     sessionIdentity,
   });
-  const cancelActiveOperationRef = useRef(generation.cancelActiveOperation);
+  const { cancel } = generation;
 
-  useLayoutEffect(() => {
-    cancelActiveOperationRef.current = generation.cancelActiveOperation;
-  }, [generation.cancelActiveOperation]);
-
-  useEffect(() => {
-    return () => {
-      cancelActiveOperationRef.current();
-    };
-  }, []);
+  useEffect(() => cancel, [cancel]);
 
   return children(generation);
 }

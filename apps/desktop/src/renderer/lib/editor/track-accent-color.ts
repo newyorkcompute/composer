@@ -16,32 +16,11 @@ type TrackForHeaderAccent = TrackClipsForHeaderAccent & { colorSlot?: number };
  * Derives the track list icon color from arrangement clip colors when they
  * share a single explicit swatch (typical one-region tracks).
  */
-export function deriveTrackHeaderAccentFromClips(
-  track: TrackClipsForHeaderAccent,
-): string | null {
-  const { clips } = track;
-  if (clips.length === 0) {
-    return null;
-  }
-
-  if (clips.length === 1) {
-    const onlyClip = clips[0]!;
-    return onlyClip.color ?? null;
-  }
-
-  const explicitColors = clips
-    .map((clip) => clip.color)
-    .filter((color): color is string => color !== undefined);
-  if (explicitColors.length !== clips.length) {
-    return null;
-  }
-
-  const unique = new Set(explicitColors);
-  if (unique.size === 1) {
-    return explicitColors[0]!;
-  }
-
-  return null;
+export function deriveTrackHeaderAccentFromClips({
+  clips,
+}: TrackClipsForHeaderAccent): string | null {
+  const color = clips[0]?.color;
+  return color !== undefined && clips.every((clip) => clip.color === color) ? color : null;
 }
 
 /** Track header tile color: shared clip swatch when unambiguous, else the track's own color. */

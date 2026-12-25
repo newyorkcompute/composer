@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "./index";
-import { reorderProjectTracks, trackIndexInOrder } from "./track-order";
+import { reorderProjectTracks } from "./track-order";
 
 describe("reorderProjectTracks", () => {
   it("moves a track and keeps its clips attached", () => {
@@ -20,12 +20,5 @@ describe("reorderProjectTracks", () => {
     expect(reorderProjectTracks(DEMO_PROJECT, 1, 1)).toBeNull();
     expect(reorderProjectTracks(DEMO_PROJECT, -1, 1)).toBeNull();
     expect(reorderProjectTracks(DEMO_PROJECT, 0, 99)).toBeNull();
-  });
-});
-
-describe("trackIndexInOrder", () => {
-  it("finds the track index", () => {
-    expect(trackIndexInOrder(DEMO_PROJECT.tracks, "trk-chords")).toBe(1);
-    expect(trackIndexInOrder(DEMO_PROJECT.tracks, "missing")).toBe(-1);
   });
 });

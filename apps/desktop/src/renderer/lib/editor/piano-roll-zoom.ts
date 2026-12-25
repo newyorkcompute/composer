@@ -1,14 +1,5 @@
 import { PIANO_ROW_HEIGHT } from "./piano-roll";
-import {
-  clampScrollOffset,
-  computeHorizontalZoomScroll,
-  computeVerticalZoomScroll,
-  stepZoom,
-  wheelZoomFactor,
-  zoomPercent,
-} from "./zoom";
-
-export { clampScrollOffset, computeHorizontalZoomScroll, computeVerticalZoomScroll };
+import { stepZoom, wheelZoomFactor, zoomPercent } from "./zoom";
 
 export const DEFAULT_PIANO_PIXELS_PER_BEAT = 24;
 export const MIN_PIANO_PIXELS_PER_BEAT = 12;

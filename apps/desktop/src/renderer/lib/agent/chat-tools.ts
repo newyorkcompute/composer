@@ -93,8 +93,8 @@ import {
   resolveProject,
   sourceDurationForAudioClip,
 } from "@composer/song";
+import { buildClipDeletePatches } from "@composer/song/clip-edit";
 import {
-  buildClipDeletePatches,
   buildRepeatClipPatches,
   buildRenameClipPatches,
   buildTrimClipPatches,
@@ -132,8 +132,6 @@ import { isGeneratedAudioPreviewStaleError } from "@/lib/music/generated-audio-p
  * emitted by the main-process model loop lands here and runs against the
  * project store; the JSON result is sent back so the loop can continue.
  */
-
-export type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 
 type ToolResult = Record<string, unknown>;
 

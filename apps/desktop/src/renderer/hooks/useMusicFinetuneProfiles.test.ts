@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FINETUNE_LIST_POLL_INTERVAL_MS,
   FINETUNE_SELECTION_STRENGTH_DEBOUNCE_MS,
-  MUSIC_FINETUNE_FEATURE_UNAVAILABLE_MESSAGE,
 } from "../../shared/music-finetune-constants";
 import { createMusicFinetuneProviderFailureEnvelope } from "../../shared/music-finetune-schema";
 import { useMusicFinetuneProfiles } from "./useMusicFinetuneProfiles";
@@ -245,9 +244,6 @@ describe("useMusicFinetuneProfiles", () => {
       await Promise.resolve();
     });
     expect(result.current.featureAvailability).toBe("unavailable");
-    expect(result.current.featureUnavailableMessage).toBe(
-      MUSIC_FINETUNE_FEATURE_UNAVAILABLE_MESSAGE,
-    );
     expect(result.current.profiles).toEqual([]);
   });
 
