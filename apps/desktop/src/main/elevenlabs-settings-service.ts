@@ -5,12 +5,12 @@ import {
   type ElevenLabsSettingsStatus,
 } from "@composer/desktop/shared/elevenlabs-settings";
 import {
-  generateMusic,
+  generateMusicWithDetailedStream,
   type MusicServiceEnvironment,
 } from "./music-service";
 import { ElevenLabsCredentialStore } from "./elevenlabs-credential-store";
 
-type GenerateMusic = typeof generateMusic;
+type GenerateMusic = typeof generateMusicWithDetailedStream;
 
 export interface ElevenLabsSettingsServiceDeps {
   env?: MusicServiceEnvironment;
@@ -65,7 +65,7 @@ export class ElevenLabsSettingsService {
 
   async testConnection(): Promise<ElevenLabsConnectionTestResult> {
     const apiKey = await this.resolveApiKey();
-    const runGeneration = this.deps.generateMusic ?? generateMusic;
+    const runGeneration = this.deps.generateMusic ?? generateMusicWithDetailedStream;
     await runGeneration(
       {
         prompt:

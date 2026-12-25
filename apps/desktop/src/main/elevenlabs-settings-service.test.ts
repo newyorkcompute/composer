@@ -93,7 +93,7 @@ describe("ElevenLabsSettingsService", () => {
   });
 
   it("tests the resolved key with a minimum-duration generation", async () => {
-    const generateMusic = vi.fn().mockResolvedValue(new Uint8Array([1]));
+    const generateMusic = vi.fn().mockResolvedValue({ audio: new Uint8Array([1]), metadata: {} });
     const { service } = await createService("env-secret", generateMusic);
 
     await expect(service.testConnection()).resolves.toEqual({ ok: true });
