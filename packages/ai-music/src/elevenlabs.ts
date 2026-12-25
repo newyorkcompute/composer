@@ -250,7 +250,7 @@ export type ElevenLabsGenerateInput = { requestId: string } & (
   | {
       prompt: string;
       musicLengthMs: number;
-      /** On unless set to false. */
+      /** On unless there are `lyrics`, or it is set to false. */
       forceInstrumental?: boolean;
       /** Words to sing. */
       lyrics?: string;
@@ -279,7 +279,7 @@ export async function generateElevenLabsMusic(
           body: {
             prompt: buildPrompt(input.prompt, input.lyrics),
             music_length_ms: input.musicLengthMs,
-            force_instrumental: input.forceInstrumental ?? true,
+            force_instrumental: input.forceInstrumental ?? !input.lyrics,
           },
           metadata: { generationMode: "prompt" as const, providerPrompt: input.prompt },
         };

@@ -21,6 +21,7 @@ export type LyriaGenerateInput = {
   requestId: string;
   prompt: string;
   musicLengthMs: number;
+  /** On unless there are `lyrics`, or it is set to false. */
   forceInstrumental?: boolean;
   /** Words to sing. */
   lyrics?: string;
@@ -214,9 +215,10 @@ async function readError(
 }
 
 export async function generateLyriaMusic(
-  input: LyriaGenerateInput,
+  { forceInstrumental, ...rest }: LyriaGenerateInput,
   deps: LyriaDeps = {},
 ): Promise<MusicGenerationResult> {
+  const input = { ...rest, forceInstrumental: forceInstrumental ?? !rest.lyrics };
   const apiKey = deps.apiKey?.trim();
   if (!apiKey) {
     throw new MusicNotConfiguredError("GEMINI_API_KEY is not configured");

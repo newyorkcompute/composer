@@ -75,7 +75,7 @@ export function buildReplacePlan({
   };
 }
 
-/** Returns part of a song with one section replaced. */
+/** Returns part of a song with one section replaced. The rest can differ slightly from the original. */
 export function replaceElevenLabsSection(
   { requestId, ...input }: ElevenLabsReplaceInput,
   deps: ElevenLabsComposeDeps,

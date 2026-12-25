@@ -238,6 +238,23 @@ describe("generateElevenLabsMusic requests", () => {
     expect(result.metadata).not.toHaveProperty("providerPrompt");
   });
 
+  it.each([
+    [undefined, undefined, true],
+    ["Turn it up", undefined, false],
+    ["Turn it up", true, true],
+  ])("sings when it gets lyrics (%s, instrumental: %s)", async (lyrics, forceInstrumental, sent) => {
+    const fetchMusic = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(detailedMusicStreamResponse(Uint8Array.from([1])));
+    await generateAudio(
+      { prompt: "Indie pop", musicLengthMs: 5000, requestId: REQUEST_ID, lyrics, forceInstrumental },
+      { apiKey: "test-key", fetch: fetchMusic },
+    );
+    expect(JSON.parse(String(fetchMusic.mock.calls[0][1]?.body))).toMatchObject({
+      force_instrumental: sent,
+    });
+  });
+
   it("sends force_instrumental false when forceInstrumental is false", async () => {
     const fetchMusic = vi.fn().mockResolvedValue(
       detailedMusicStreamResponse(Uint8Array.from([1])),
