@@ -53,12 +53,10 @@ function MetronomeClusterHarness({
       isPlaying={false}
       isBouncing={bouncing}
       cycleEnabled={false}
-      beatsPerBar={4}
-      projectEndBeat={128}
       metronomeEnabled={metronomeEnabled}
-      onMetronomeEnabledChange={(enabled) => {
-        onMetronomeEnabledChange?.(enabled);
-        setMetronomeEnabled(enabled);
+      onToggleMetronome={() => {
+        onMetronomeEnabledChange?.(!metronomeEnabled);
+        setMetronomeEnabled(!metronomeEnabled);
       }}
       onToggleRecording={vi.fn()}
       onTransportToggle={vi.fn()}

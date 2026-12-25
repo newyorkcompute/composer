@@ -2,12 +2,22 @@
 import "../../test/setup-react";
 import { fireEvent, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useSpaceTransportShortcut } from "./useSpaceTransportShortcut";
+import { useTransportShortcuts } from "./useTransportShortcuts";
 
 const locks = vi.hoisted(() => ({ bounceActive: false }));
 vi.mock("@/lib/audio/bounce-lock", () => ({ isBounceActive: () => locks.bounceActive }));
 
 const toggle = vi.fn();
+const goToStart = vi.fn();
+const toggleCycle = vi.fn();
+const actions = {
+  "toggle-playback": toggle,
+  "go-to-start": goToStart,
+  record: vi.fn(),
+  "toggle-cycle": toggleCycle,
+  "cycle-selection": vi.fn(),
+  "toggle-metronome": vi.fn(),
+};
 /** False when the shortcut took the key, so that the browser does not press the button. */
 const pressSpace = (target: Element) => fireEvent.keyDown(target, { key: " " });
 
@@ -16,11 +26,11 @@ function add(html: string, selector: string): Element {
   return document.querySelector(selector)!;
 }
 
-describe("useSpaceTransportShortcut", () => {
+describe("useTransportShortcuts", () => {
   beforeEach(() => {
-    toggle.mockClear();
+    vi.clearAllMocks();
     locks.bounceActive = false;
-    renderHook(() => useSpaceTransportShortcut(toggle));
+    renderHook(() => useTransportShortcuts(actions));
   });
   afterEach(() => {
     document.body.innerHTML = "";
@@ -69,5 +79,30 @@ describe("useSpaceTransportShortcut", () => {
     fireEvent.pointerDown(button);
     pressSpace(button);
     expect(toggle).not.toHaveBeenCalled();
+  });
+
+  it("goes to the start with Return, but not from a section or a dialog", () => {
+    const clip = add('<div role="button" data-clip-id="clip"></div>', "[data-clip-id]");
+    fireEvent.pointerDown(clip);
+    fireEvent.keyDown(clip, { key: "Enter" });
+    expect(goToStart).toHaveBeenCalledTimes(1);
+
+    const section = add('<button class="editor-section-chip">Verse</button>', "button");
+    fireEvent.pointerDown(section);
+    fireEvent.keyDown(section, { key: "Enter" });
+    fireEvent.keyDown(add('<div role="dialog"></div>', "div"), { key: "Enter" });
+    expect(goToStart).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes letters from a focused button, but not from text or the on-screen keyboard", () => {
+    fireEvent.keyDown(add("<button>Play</button>", "button"), { key: "c" });
+    expect(toggleCycle).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(add("<textarea></textarea>", "textarea"), { key: "c" });
+    const playNote = (event: Event) => event.stopImmediatePropagation();
+    window.addEventListener("keydown", playNote, { capture: true });
+    fireEvent.keyDown(document.body, { key: "c" });
+    window.removeEventListener("keydown", playNote, { capture: true });
+    expect(toggleCycle).toHaveBeenCalledTimes(1);
   });
 });

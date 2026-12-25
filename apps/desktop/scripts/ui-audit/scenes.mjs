@@ -261,6 +261,11 @@ export const SCENES = [
     shows: find("combobox", "Appearance"),
   },
   {
+    id: "app-settings-shortcuts",
+    open: (page) => press(page, "tab", "Shortcuts"),
+    shows: "kbd",
+  },
+  {
     id: "app-settings-music",
     open: (page) => press(page, "tab", "Music"),
     shows: find("combobox", "Music provider"),

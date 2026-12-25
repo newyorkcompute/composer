@@ -35,6 +35,7 @@ const SHORTCUTS: readonly Partial<Input>[] = [
 describe("resolvePianoRollNoteShortcut", () => {
   it.each([
     ["a", "select-all"],
+    ["x", "cut"],
     ["c", "copy"],
     ["V", "paste"],
     ["d", "duplicate"],

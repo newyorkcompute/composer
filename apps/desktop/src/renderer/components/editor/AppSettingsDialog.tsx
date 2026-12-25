@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { KeyRound, Mic, Music2, Plug, SlidersHorizontal, X } from "lucide-react";
+import { Keyboard, KeyRound, Mic, Music2, Plug, SlidersHorizontal, X } from "lucide-react";
 import {
   Dialog,
   DialogBackdrop,
@@ -23,10 +23,12 @@ import { OpenAiSettingsSection } from "./OpenAiSettingsSection";
 import { ProjectsFolderSettingsSection } from "./ProjectsFolderSettingsSection";
 import { RecordingSettingsSection } from "./RecordingSettingsSection";
 import { SettingsGroup } from "./SettingsParts";
+import { ShortcutsSettingsSection } from "./ShortcutsSettingsSection";
 import { SoundProfilesSection } from "./SoundProfilesSection";
 
 const PAGES = [
   { id: "general", title: "General", Icon: SlidersHorizontal },
+  { id: "shortcuts", title: "Shortcuts", Icon: Keyboard },
   { id: "keys", title: "API keys", Icon: KeyRound },
   { id: "music", title: "Music", Icon: Music2 },
   { id: "recording", title: "Recording", Icon: Mic },
@@ -100,6 +102,9 @@ function SettingsPages({ initialPage, onChatSettingsChange }: SettingsPagesProps
             <ProjectsFolderSettingsSection />
             <NativeEngineSettingsSection />
           </SettingsGroup>
+        </SettingsPage>
+        <SettingsPage id="shortcuts">
+          <ShortcutsSettingsSection />
         </SettingsPage>
         <SettingsPage
           id="keys"

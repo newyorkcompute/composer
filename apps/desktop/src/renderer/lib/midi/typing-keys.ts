@@ -1,4 +1,7 @@
-export const KEYBOARD_SHORTCUT_LABEL = /Mac/.test(navigator.userAgent) ? "⌘K" : "Ctrl+K";
+import { IS_MAC } from "@/lib/editor/is-mac";
+import { shortcutLabel } from "@/lib/editor/shortcut-list";
+
+export const KEYBOARD_SHORTCUT_LABEL = shortcutLabel("mod+K", IS_MAC);
 
 /** The letters that play notes, a semitone apart from C, as in Logic's Musical Typing. */
 const NOTE_LETTERS = ["A", "W", "S", "E", "D", "F", "T", "G", "Y", "H", "U", "J", "K", "O", "L", "P", ";", "'"];

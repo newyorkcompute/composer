@@ -41,6 +41,7 @@ export function focusClipById(
   if (!root) return;
   const clipEl = findClipElementById(root, clipId);
   if (clipEl) {
-    clipEl.focus();
+    // The clips were picked on screen, and the first may start far outside the view.
+    clipEl.focus({ preventScroll: true });
   }
 }

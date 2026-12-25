@@ -18,7 +18,7 @@ import { type RecordingNotice } from "@/hooks/useRecording";
 import { useProjectContent, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
 import { usePluginNotice } from "@/hooks/useTrackPlugins";
-import { useSpaceTransportShortcut } from "@/hooks/useSpaceTransportShortcut";
+import { useTransportShortcuts } from "@/hooks/useTransportShortcuts";
 import { projectWindowTitle } from "@/lib/editor/project-window-title";
 import type { RecordingKind } from "@/lib/editor/record-apply";
 import { cycleFocusRange } from "@/lib/editor/cycle-focus-range";
@@ -155,7 +155,7 @@ export function TransportBar({
 }: TransportBarProps) {
   const { project, dispatch, canUndo, canRedo } = useProjectContent();
   const { isContentDirty } = useProjectStoreMeta();
-  const { isPlaying, toggle } = usePlayback();
+  const { isPlaying, toggle, seek } = usePlayback();
   const {
     isRecording,
     recordingKind,
@@ -164,7 +164,7 @@ export function TransportBar({
     recordingNotice,
     canRecord,
   } = recording;
-  const { cycleEnabled, toggleCycle } = useArrangementSession();
+  const { cycleEnabled, toggleCycle, setCycleRange, setCycleEnabled } = useArrangementSession();
   const {
     exportWav,
     exportStems,
@@ -190,7 +190,39 @@ export function TransportBar({
     }
     toggle();
   };
-  useSpaceTransportShortcut(handleTransportToggle);
+  const handleRecordToggle = () => {
+    if (isRecording || canRecord) void toggleRecording();
+  };
+  const handleCycleToggle = () => {
+    const playheadBeat = audioEngine.getCurrentBeat();
+    toggleCycle({
+      playheadBeat,
+      beatsPerBar,
+      projectEndBeat,
+      focusRange: cycleFocusRange(project, playheadBeat),
+    });
+  };
+  const cycleSelection = () => {
+    const range = cycleFocusRange(project, audioEngine.getCurrentBeat());
+    if (!range) return;
+    setCycleRange(range);
+    setCycleEnabled(true);
+  };
+  const handleMetronomeToggle = () => {
+    audioEngine.setMetronomeEnabled(!metronomeEnabled);
+    setMetronomeEnabled(!metronomeEnabled);
+  };
+  const unlessRecording = (action: () => void) => () => {
+    if (!isRecording) action();
+  };
+  useTransportShortcuts({
+    "toggle-playback": handleTransportToggle,
+    "go-to-start": unlessRecording(() => seek(0)),
+    record: handleRecordToggle,
+    "toggle-cycle": unlessRecording(handleCycleToggle),
+    "cycle-selection": unlessRecording(cycleSelection),
+    "toggle-metronome": handleMetronomeToggle,
+  });
 
   const pluginNotice = usePluginNotice();
   const transportNotice: RecordingNotice | ExportNotice | null =
@@ -239,21 +271,11 @@ export function TransportBar({
             isPlaying={isPlaying}
             isBouncing={isBouncing}
             cycleEnabled={cycleEnabled}
-            beatsPerBar={beatsPerBar}
-            projectEndBeat={projectEndBeat}
-            onToggleRecording={() => void toggleRecording()}
+            onToggleRecording={handleRecordToggle}
             onTransportToggle={handleTransportToggle}
-            onToggleCycle={(context) =>
-              toggleCycle({
-                ...context,
-                focusRange: cycleFocusRange(project, context.playheadBeat),
-              })
-            }
+            onToggleCycle={handleCycleToggle}
             metronomeEnabled={metronomeEnabled}
-            onMetronomeEnabledChange={(enabled) => {
-              audioEngine.setMetronomeEnabled(enabled);
-              setMetronomeEnabled(enabled);
-            }}
+            onToggleMetronome={handleMetronomeToggle}
             keyboardOpen={keyboardOpen}
             onKeyboardToggle={onKeyboardToggle}
           />

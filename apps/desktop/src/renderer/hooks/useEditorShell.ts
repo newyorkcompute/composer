@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
+import { useFollowPlayhead } from "@/hooks/useFollowPlayhead";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import {
   BROWSER_LAYOUT_BREAKPOINT,
@@ -140,6 +141,7 @@ export function useEditorShell(params: {
   const timelineScrollRef = useRef<HTMLDivElement>(null);
   const clipScrollRef = useRef<HTMLDivElement>(null);
   const trackScrollRef = useRef<HTMLDivElement>(null);
+  useFollowPlayhead(clipScrollRef, { pixelsPerBeat });
   const scrollSyncRef = useRef<ReturnType<typeof createArrangementScrollSync> | null>(null);
   if (scrollSyncRef.current === null) {
     scrollSyncRef.current = createArrangementScrollSync(() => ({
