@@ -5,7 +5,7 @@ import { rampParam } from "./insert-nodes";
 import type { MixBus } from "./mix-bus";
 
 /** The first half of a send slider stays quiet, so small amounts are easy to set. */
-function sendGain(amount: number): number {
+export function sendGain(amount: number): number {
   return amount ** 1.5;
 }
 

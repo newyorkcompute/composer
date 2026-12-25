@@ -1,7 +1,7 @@
-import type { EngineClick, EngineDevice, EngineRegion, EngineScore } from "@composer/engine";
-import type { Project } from "@composer/song";
+import type { EngineClick, EngineDevice, EngineRegion, EngineScore, EngineSend } from "@composer/engine";
+import type { Project, Sends } from "@composer/song";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
-import { lineUpMix } from "@composer/song/mix-timing";
+import { lineUpMix, type MixTiming } from "@composer/song/mix-timing";
 import {
   activeInserts,
   TRACK_INSERT_PARAM_SPECS,
@@ -9,18 +9,20 @@ import {
   type TrackInserts,
 } from "@composer/song/track-inserts";
 import { buildBounceSchedule, type BounceAudioEvent, type BounceSchedule } from "./bounce-schedule";
+import { sendGain } from "./channel-sends";
 import { cutQ, HIGH_CUT_OPEN_HZ, LOW_CUT_OPEN_HZ } from "./filter-cuts";
 import { metronomeClicksInWindow } from "./metronome-schedule";
 import type { CycleBeatRange } from "./playback-cycle";
+import { sharedEffectSound } from "./mix-bus";
 import { isTrackAudible } from "./track-audible";
 import { insertLatencyFrames } from "./track-insert-chain";
 
 /**
  * Whether the native engine can play all that is heard: so far clips, notes for plugins, volume,
- * pan, groups and devices.
+ * pan, groups, shared effects and devices.
  */
 export function canPlayNatively(project: Project, hasPlugin: (name: string) => boolean): boolean {
-  const { channels, sharedEffects, midiEvents } = buildBounceSchedule(project);
+  const { channels, midiEvents } = buildBounceSchedule(project);
   const pluginTrackIds = new Set(
     project.tracks.flatMap((track) =>
       track.kind === "midi" && track.plugin && hasPlugin(track.plugin.name) ? [track.id] : [],
@@ -28,7 +30,6 @@ export function canPlayNatively(project: Project, hasPlugin: (name: string) => b
   );
   return (
     midiEvents.every(({ trackId }) => pluginTrackIds.has(trackId)) &&
-    sharedEffects.length === 0 &&
     channels.every(({ automation }) =>
       automation.every(({ enabled, points }) => !enabled || points.length === 0),
     )
@@ -136,6 +137,19 @@ function nativeDevices(
   }));
 }
 
+function nativeSends(
+  channelId: string,
+  sends: Sends = {},
+  { sharedEffects }: Project,
+  timing: MixTiming,
+): EngineSend[] {
+  return sharedEffects.flatMap(({ id }, effect) => {
+    const amount = sends[id];
+    if (!amount) return [];
+    return [{ effect, gain: sendGain(amount), holdBackSeconds: timing.waitBetween(channelId, id) }];
+  });
+}
+
 /** The mix and the timing of the song. The caller adds the regions whose audio is ready. */
 export function nativeSongSettings(
   project: Project,
@@ -159,10 +173,17 @@ export function nativeSongSettings(
     masterGain: project.masterVolume,
     masterDevices: nativeDevices(MASTER_CHANNEL_ID, project.masterInserts, context),
     latencySeconds: timing.latency,
-    groups: project.groups.map(({ id, volume, inserts }) => ({
+    effects: project.sharedEffects.map(sharedEffectSound).map(({ id, volume, inserts }) => ({
       gain: volume,
       devices: nativeDevices(id, inserts, context),
       holdBackSeconds: timing.waitBetween(id, MASTER_CHANNEL_ID),
+      sends: [],
+    })),
+    groups: project.groups.map(({ id, volume, inserts, sends }) => ({
+      gain: volume,
+      devices: nativeDevices(id, inserts, context),
+      holdBackSeconds: timing.waitBetween(id, MASTER_CHANNEL_ID),
+      sends: nativeSends(id, sends, project, timing),
     })),
     tracks: project.tracks.map((track) => {
       const group = project.groups.findIndex(({ id }) => id === track.groupId);
@@ -176,6 +197,7 @@ export function nativeSongSettings(
           track.id,
           project.groups[group]?.id ?? MASTER_CHANNEL_ID,
         ),
+        sends: nativeSends(track.id, track.sends, project, timing),
       };
     }),
     notes: nativeNotes(project, context.pluginIdOf),

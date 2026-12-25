@@ -1,5 +1,5 @@
 import { ENGINE_DEVICE_TYPES } from "./device-types";
-import type { EngineAudio, EngineClick, EngineDevice, EnginePlay, EngineScore } from "./score";
+import type { EngineAudio, EngineClick, EngineBus, EngineDevice, EnginePlay, EngineScore, EngineSend } from "./score";
 
 /** The order matches Commands::Type in native/commands.h. */
 const COMMANDS = [
@@ -121,7 +121,7 @@ export class EngineCommands {
 
   /** Playback carries on from the same beat in the new score. */
   setScore(score: EngineScore): Uint8Array {
-    const { cycle, groups, tracks, regions, notes } = score;
+    const { cycle, groups, effects, tracks, regions, notes } = score;
     return message("setScore", [
       u32(score.revision),
       this.frames(score.secondsPerBeat),
@@ -135,20 +135,17 @@ export class EngineCommands {
       u32(score.accentAudioId),
       ...deviceFields(score.masterDevices),
       this.frames(score.latencySeconds),
-      u32(groups.length),
-      ...groups.flatMap(({ gain, devices, holdBackSeconds }) => [
-        f32(gain),
-        ...deviceFields(devices),
-        this.frames(holdBackSeconds),
-      ]),
+      ...this.buses(effects),
+      ...this.buses(groups),
       u32(tracks.length),
-      ...tracks.flatMap(({ gain, pan, group, pluginId, devices, holdBackSeconds }) => [
+      ...tracks.flatMap(({ gain, pan, group, pluginId, devices, holdBackSeconds, sends }) => [
         f32(gain),
         f32(pan),
         i32(group ?? NO_GROUP),
         u32(pluginId ?? NO_PLUGIN),
         ...deviceFields(devices),
         this.frames(holdBackSeconds),
+        ...this.sends(sends),
       ]),
       ...this.clicks(score.clicks),
       u32(regions.length),
@@ -196,6 +193,29 @@ export class EngineCommands {
     return [
       u32(clicks.length),
       ...clicks.flatMap(({ atSeconds, isAccent }) => [this.frames(atSeconds), flag(isAccent)]),
+    ];
+  }
+
+  private buses(buses: readonly EngineBus[]): Field[] {
+    return [
+      u32(buses.length),
+      ...buses.flatMap(({ gain, devices, holdBackSeconds, sends }) => [
+        f32(gain),
+        ...deviceFields(devices),
+        this.frames(holdBackSeconds),
+        ...this.sends(sends),
+      ]),
+    ];
+  }
+
+  private sends(sends: readonly EngineSend[]): Field[] {
+    return [
+      u32(sends.length),
+      ...sends.flatMap(({ effect, gain, holdBackSeconds }) => [
+        i32(effect),
+        f32(gain),
+        this.frames(holdBackSeconds),
+      ]),
     ];
   }
 

@@ -436,7 +436,7 @@ export class NativeEngine {
       secondsPerBeat,
       endBeat: this.endBeat,
       cycle: cycleRange,
-      channelIds: [...project.tracks, ...project.groups].map(({ id }) => id),
+      channelIds: [...project.tracks, ...project.groups, ...project.sharedEffects].map(({ id }) => id),
     });
     this.send(
       session.commands.setScore({

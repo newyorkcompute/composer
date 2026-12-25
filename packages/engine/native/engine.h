@@ -61,7 +61,7 @@ class Engine {
 
   struct Meters {
     unsigned revision;
-    /// Tracks, then groups.
+    /// Tracks, then groups, then shared effects.
     std::vector<Peaks> channels;
   };
   /// Levels of the newest score, or null before the first.

@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import type { EngineDevice, EngineScore } from "./score";
 import {
+  bus,
   commands,
   play,
   region,
@@ -112,7 +113,7 @@ it("runs devices of a group and of the whole mix, before their volume, and leave
   const half = onTrack.map((sample) => sample / 2);
 
   const [onGroup] = renderSong(
-    score({ tracks: [track({ group: 0 })], groups: [{ gain: 0.5, devices, holdBackSeconds: 0 }] }),
+    score({ tracks: [track({ group: 0 })], groups: [bus({ gain: 0.5, devices })] }),
     { audio },
   );
   expect(largestDifference(onGroup, half)).toBeLessThan(1e-3);
@@ -269,6 +270,79 @@ it("keeps the echoes of a delay when its time or the tempo changes", () => {
   expect(echoAt({ ...echoing(0.5), secondsPerBeat: 0.4 })).toBeCloseTo(0.21, 2);
 });
 
+describe("shared effects", () => {
+  const [dry] = renderSong(withDevices(), { audio });
+  const times = (gain: number) => dry.map((sample) => sample * gain);
+  const upsideDown = -Math.SQRT2;
+
+  it("get the sound of a track after its fader, on top of what the track plays", () => {
+    const song = score({
+      tracks: [track({ gain: Math.SQRT2 / 2, sends: [{ effect: 1, gain: 0.5, holdBackSeconds: 0 }] })],
+      effects: [bus(), bus({ gain: 0.8 })],
+    });
+    expect(largestDifference(renderSong(song, { audio })[0], times(0.5 + 0.5 * 0.5 * 0.8))).toBeLessThan(1e-6);
+  });
+
+  it("get the sound of a group after its fader, and run their own devices", () => {
+    const devices = [device("distortion")];
+    const [distorted] = renderSong(withDevices(...devices), { audio });
+    const song = score({
+      tracks: [track({ group: 0, gain: 2 * Math.SQRT2 })],
+      groups: [bus({ gain: 0.5, sends: [{ effect: 0, gain: 1, holdBackSeconds: 0 }] })],
+      effects: [bus({ gain: 0.5, devices })],
+    });
+    const expected = dry.map((sample, frame) => sample + distorted[frame]! / 2);
+    expect(largestDifference(renderSong(song, { audio })[0], expected)).toBeLessThan(1e-3);
+  });
+
+  it("let what plays into them, and the rest of the mix, wait for late devices", () => {
+    const limiter = device("limiter", [0, 0, 0.2]);
+    const wait = effectLatencyFrames("limiter", SAMPLE_RATE) / SAMPLE_RATE;
+    // The late track and the second one cancel out, both in the mix and in the effect.
+    const song = (sendWait: number) =>
+      score({
+        latencySeconds: 2 * wait,
+        regions: [region(), region({ track: 1 })],
+        tracks: [
+          track({ devices: [limiter], holdBackSeconds: wait, sends: [{ effect: 0, gain: 1, holdBackSeconds: 0 }] }),
+          track({
+            gain: upsideDown,
+            holdBackSeconds: 2 * wait,
+            sends: [{ effect: 0, gain: 1, holdBackSeconds: sendWait }],
+          }),
+        ],
+        effects: [bus({ devices: [limiter] })],
+      });
+    expect(loudest(renderSong(song(wait), { audio })[0])).toBeLessThan(1e-4);
+    expect(loudest(renderSong(song(0), { audio })[0])).toBeGreaterThan(0.1);
+  });
+
+  it("ring on when a send ends", () => {
+    const echoing = (gain: number, revision: number) =>
+      score({
+        revision,
+        regions: [region({ durationSeconds: 0.1 })],
+        tracks: [track({ sends: gain ? [{ effect: 0, gain, holdBackSeconds: 0 }] : [] })],
+        effects: [bus({ devices: [{ id: 1, type: "delay", settings: [0.5, 0, 1] }] })],
+      });
+    const [left] = renderOffline([
+      ...audio,
+      commands.setScore(echoing(1, 1)),
+      play(),
+      commands.render(0.2),
+      commands.setScore(echoing(0, 2)),
+      commands.render(0.3),
+    ]);
+    // The echo of the first 100 ms comes a quarter of a second later.
+    expect(loudest(left.subarray(0.3 * SAMPLE_RATE))).toBeGreaterThan(0.1);
+  });
+
+  it("stop the engine when a send names one that isn't there", () => {
+    const song = score({ tracks: [track({ sends: [{ effect: 0, gain: 1, holdBackSeconds: 0 }] })] });
+    expect(() => renderSong(song, { audio })).toThrow("no such effect");
+  });
+});
+
 describe("devices that look ahead", () => {
   const latencyFrames = effectLatencyFrames("limiter", SAMPLE_RATE);
   const latencySeconds = latencyFrames / SAMPLE_RATE;
@@ -294,7 +368,7 @@ describe("devices that look ahead", () => {
       latencySeconds,
       regions,
       tracks: [track({ devices: [limiter] }), track({ ...upsideDown, group: 0 })],
-      groups: [{ gain: 1, devices: [], holdBackSeconds: latencySeconds }],
+      groups: [bus({ holdBackSeconds: latencySeconds })],
     });
     expect(loudest(renderSong(song, { audio })[0])).toBeLessThan(1e-4);
   });
