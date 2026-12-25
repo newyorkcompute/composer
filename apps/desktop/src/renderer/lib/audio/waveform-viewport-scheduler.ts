@@ -16,32 +16,18 @@ function scheduleFlush(): void {
   rafId = requestAnimationFrame(flush);
 }
 
-function isInsideZoomPreview(target: EventTarget | null): boolean {
-  if (target === null || typeof target !== "object" || !("closest" in target)) return false;
-  const element = target as { closest: (selector: string) => unknown };
-  return (
-    typeof element.closest === "function" &&
-    element.closest('[data-zoom-preview="true"]') !== null
-  );
-}
-
-function onViewportEvent(event: Event): void {
-  if (event.type === "scroll" && isInsideZoomPreview(event.target)) return;
-  scheduleFlush();
-}
-
 function attachListeners(): void {
   if (listenersAttached) return;
   listenersAttached = true;
-  window.addEventListener("scroll", onViewportEvent, true);
-  window.addEventListener("resize", onViewportEvent);
+  window.addEventListener("scroll", scheduleFlush, true);
+  window.addEventListener("resize", scheduleFlush);
 }
 
 function detachListeners(): void {
   if (!listenersAttached) return;
   listenersAttached = false;
-  window.removeEventListener("scroll", onViewportEvent, true);
-  window.removeEventListener("resize", onViewportEvent);
+  window.removeEventListener("scroll", scheduleFlush, true);
+  window.removeEventListener("resize", scheduleFlush);
   if (rafId !== null) {
     cancelAnimationFrame(rafId);
     rafId = null;

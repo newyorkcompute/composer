@@ -2,7 +2,12 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { waveformCache, type WaveformCacheStatus } from "@/lib/audio/waveform-cache";
-import { drawLoopedWaveform, drawWaveform, type LoopedWaveformSegment } from "@/lib/audio/waveform-draw";
+import {
+  computePeakNormalization,
+  drawLoopedWaveform,
+  drawWaveform,
+  type LoopedWaveformSegment,
+} from "@/lib/audio/waveform-draw";
 import { isRetimed } from "@composer/song/clip-timing";
 import {
   getPeaksForDisplay,
@@ -17,7 +22,6 @@ import {
   mapVisibleRegionToSource,
 } from "@/lib/audio/waveform-viewport";
 import { subscribeColorScheme } from "@/lib/ui/color-scheme";
-import { HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
 import {
   mapClipBeatsToSourceSeconds,
   mapFileBeatsToSeconds,
@@ -25,7 +29,34 @@ import {
 import type { AudioClipAlignment } from "@composer/song/audio-clip-alignment";
 import type { ClipTiming } from "@composer/song/clip-timing-schema";
 
-const WAVEFORM_CANVAS_LEFT_VAR = "--editor-waveform-canvas-left";
+/** Enough detail to find how loud a clip gets, whatever part of it is on screen. */
+const LOUDNESS_DETAIL = 256;
+
+/** The part of a clip that is on screen, which is all that the canvas covers. */
+function measureVisiblePart(container: HTMLElement) {
+  const { left, top, width, height } = container.getBoundingClientRect();
+  return {
+    width,
+    height,
+    ...intersectWithViewport(
+      { left, top, width, height },
+      { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight },
+    ),
+  };
+}
+
+type VisiblePart = ReturnType<typeof measureVisiblePart>;
+
+function coversSamePart(drawn: VisiblePart | null, next: VisiblePart): boolean {
+  if (!drawn || drawn.isIntersecting !== next.isIntersecting) return false;
+  const isClose = (a: number, b: number) => Math.abs(a - b) < 0.01;
+  return (
+    isClose(drawn.width, next.width) &&
+    isClose(drawn.height, next.height) &&
+    isClose(drawn.visibleLeft, next.visibleLeft) &&
+    isClose(drawn.visibleWidth, next.visibleWidth)
+  );
+}
 
 type AudioClipWaveformProps = {
   assetPath: string;
@@ -83,7 +114,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<WaveformCacheStatus>({ state: "idle" });
   const [isVisible, setIsVisible] = useState(false);
-  const [size, setSize] = useState({ width: 0, height: 0 });
+  const drawnPartRef = useRef<VisiblePart | null>(null);
 
   const namespace = cacheNamespace?.trim() || waveformCache.getNamespace();
   const cacheOptions = useMemo(() => ({ namespace }), [namespace]);
@@ -113,28 +144,6 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
       cacheOptions,
     );
   }, [assetPath, cacheOptions, isVisible]);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const updateSize = () => {
-      if (container.closest('[data-zoom-preview="true"]')) return;
-      const rect = container.getBoundingClientRect();
-      const width = Math.max(0, rect.width);
-      const height = Math.max(0, rect.height);
-      setSize((prev) =>
-        Math.abs(prev.width - width) < 0.5 && Math.abs(prev.height - height) < 0.5
-          ? prev
-          : { width, height },
-      );
-    };
-
-    updateSize();
-    const observer = new ResizeObserver(() => updateSize());
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, []);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -182,26 +191,10 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     const drawFadeInBeats = previewOverrides.fadeInBeats;
     const drawFadeOutBeats = previewOverrides.fadeOutBeats;
 
-    const containerRect = container.getBoundingClientRect();
-    const cssHeight = Math.max(size.height, containerRect.height);
+    const intersection = measureVisiblePart(container);
+    drawnPartRef.current = intersection;
+    const { width: fullCssWidth, height: cssHeight } = intersection;
     if (cssHeight <= 0) return;
-
-    const viewport = {
-      left: 0,
-      top: 0,
-      width: window.innerWidth,
-      height: window.innerHeight,
-    };
-    const cssWidth = containerRect.width;
-    const intersection = intersectWithViewport(
-      {
-        left: containerRect.left,
-        top: containerRect.top,
-        width: cssWidth,
-        height: cssHeight,
-      },
-      viewport,
-    );
 
     if (!intersection.isIntersecting || intersection.visibleWidth <= 0) {
       canvas.width = 0;
@@ -209,7 +202,6 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
       return;
     }
 
-    const fullCssWidth = cssWidth;
     const layout = computeCanvasLayout(
       intersection.visibleLeft,
       intersection.visibleWidth,
@@ -226,8 +218,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
       canvas.height = layout.canvasHeight;
     }
     canvas.style.position = "absolute";
-    canvas.style.setProperty(WAVEFORM_CANVAS_LEFT_VAR, `${layout.cssLeft}px`);
-    canvas.style.left = `calc(var(${WAVEFORM_CANVAS_LEFT_VAR}) * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`;
+    canvas.style.left = `${layout.cssLeft}px`;
     canvas.style.width = `${layout.cssWidth}px`;
     canvas.style.height = "100%";
     canvas.style.top = "0";
@@ -308,6 +299,9 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
         drawDurationBeats,
         fullCssWidth,
         intersection.visibleLeft,
+        computePeakNormalization(
+          getPeaksForDisplay(peaks, LOUDNESS_DETAIL, cycleStartSec, cycleSourceEndSec),
+        ),
       );
       return;
     }
@@ -355,6 +349,9 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
       visibleSource.audibleWidth,
       fullCssWidth,
       intersection.visibleLeft,
+      computePeakNormalization(
+        getPeaksForDisplay(peaks, LOUDNESS_DETAIL, startSec, sourceEndSec),
+      ),
     );
   }, [
     durationBeats,
@@ -364,18 +361,32 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     isVisible,
     loopLengthBeats,
     peaks,
-    size.height,
     sourceOffsetBeats,
     tempoBpm,
     alignment,
   ]);
 
-  // The width changes when the timeline zooms, and not every zoom also scrolls.
   useEffect(() => {
     redraw();
-  }, [accentColor, redraw, size.width]);
+  }, [accentColor, redraw]);
 
-  useEffect(() => subscribeWaveformViewport(redraw), [redraw]);
+  // Zooming resizes the clip in every frame and scrolling moves it. Observing the size
+  // draws the new width before that frame is shown, so the peaks never lag behind the clip.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const redrawIfMoved = () => {
+      if (!coversSamePart(drawnPartRef.current, measureVisiblePart(container))) redraw();
+    };
+    const observer = new ResizeObserver(redrawIfMoved);
+    observer.observe(container);
+    const unsubscribe = subscribeWaveformViewport(redrawIfMoved);
+    return () => {
+      observer.disconnect();
+      unsubscribe();
+    };
+  }, [redraw]);
 
   useEffect(() => subscribeColorScheme(redraw), [redraw]);
 

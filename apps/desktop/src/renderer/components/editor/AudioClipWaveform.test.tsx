@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { drawLoopedWaveform, drawWaveform } from "@/lib/audio/waveform-draw";
 import { AudioClipWaveform } from "./AudioClipWaveform";
 
-vi.mock("@/lib/audio/waveform-draw", () => ({
+vi.mock("@/lib/audio/waveform-draw", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/audio/waveform-draw")>()),
   drawWaveform: vi.fn(),
   drawLoopedWaveform: vi.fn(),
 }));
@@ -76,14 +77,16 @@ const READY_STATUS = {
 };
 
 /** What the element measures, and a way to tell the component that it changed. */
+let clipLeft = 0;
 let clipWidth = 320;
 let reportResize = () => {};
 
 describe("AudioClipWaveform", () => {
   beforeEach(() => {
+    clipLeft = 0;
     clipWidth = 320;
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
-      () => new DOMRect(0, 0, clipWidth, 48),
+      () => new DOMRect(clipLeft, 0, clipWidth, 48),
     );
     vi.mocked(drawWaveform).mockClear();
     vi.mocked(drawLoopedWaveform).mockClear();
@@ -155,6 +158,67 @@ describe("AudioClipWaveform", () => {
     act(() => reportResize());
 
     expect(drawWaveform).toHaveBeenCalled();
+  });
+
+  it("follows the clip while a pinch is still going, at the new zoom instead of stretched", async () => {
+    stubCanvasContext();
+    mockGetStatus.mockReturnValue(READY_STATUS);
+    const { container } = render(
+      <div data-zoom-preview="true">
+        <AudioClipWaveform assetPath="assets/kick.wav" durationBeats={8} tempoBpm={120} />
+      </div>,
+    );
+    await waitFor(() => expect(drawWaveform).toHaveBeenCalled());
+
+    clipLeft = -100;
+    clipWidth = 640;
+    act(() => reportResize());
+
+    expect(container.querySelector("canvas")).toHaveStyle({ left: "100px", width: "540px" });
+  });
+
+  it("does not draw again when a scroll leaves the same part of the clip on screen", async () => {
+    stubCanvasContext();
+    mockGetStatus.mockReturnValue(READY_STATUS);
+    render(<AudioClipWaveform assetPath="assets/kick.wav" durationBeats={8} tempoBpm={120} />);
+    await waitFor(() => expect(drawWaveform).toHaveBeenCalled());
+    vi.mocked(drawWaveform).mockClear();
+    const scroll = async () => {
+      window.dispatchEvent(new Event("scroll"));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    };
+
+    clipLeft = 50;
+    await scroll();
+    expect(drawWaveform).not.toHaveBeenCalled();
+
+    clipLeft = -50;
+    await scroll();
+    expect(drawWaveform).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the same height when the loudest part of the clip is off screen", async () => {
+    stubCanvasContext();
+    mockGetStatus.mockReturnValue({
+      ...READY_STATUS,
+      entry: {
+        ...READY_STATUS.entry,
+        peaks: {
+          ...READY_STATUS.entry.peaks,
+          sampleRate: 4,
+          levels: [{ samplesPerPeak: 1, peaks: new Float32Array([-1, 1, ...Array(14).fill(0.1)]) }],
+        },
+      },
+    });
+    render(<AudioClipWaveform assetPath="assets/kick.wav" durationBeats={4} tempoBpm={120} />);
+    await waitFor(() => expect(drawWaveform).toHaveBeenCalled());
+
+    clipLeft = -200;
+    act(() => reportResize());
+
+    const normalizations = vi.mocked(drawWaveform).mock.calls.map((call) => call.at(-1));
+    expect(normalizations.length).toBeGreaterThan(1);
+    expect(new Set(normalizations)).toEqual(new Set([1]));
   });
 
   it("renders a canvas without error chrome while waveform data is still idle", () => {

@@ -2360,12 +2360,6 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   height: 100%;
 }
 
-.editor-clip-area[data-zoom-preview="true"] .editor-clip-waveform canvas {
-  transform: scaleX(var(--editor-horizontal-zoom-preview-scale, 1));
-  transform-origin: left top;
-  will-change: transform;
-}
-
 /* Lies over the clips, so it shows whichever of the two is on top. */
 .editor-clip-crossfade {
   position: absolute;

@@ -185,7 +185,10 @@ function drawWaveformPeaksSegment(
   ctx.restore();
 }
 
-/** Draws the peaks in the context's current fill color. */
+/**
+ * Draws the peaks in the context's current fill color. `normalization` comes from the whole
+ * clip, so its height stays the same while zooming and scrolling.
+ */
 export function drawWaveform(
   ctx: CanvasRenderingContext2D,
   peaks: Float32Array,
@@ -198,6 +201,7 @@ export function drawWaveform(
   waveformWidth: number,
   clipWidth: number,
   visibleLeft: number,
+  normalization: number,
 ): void {
   const centerY = height / 2;
   const halfHeight = (height / 2) * PEAK_FILL_RATIO;
@@ -206,8 +210,7 @@ export function drawWaveform(
   ctx.clearRect(0, 0, width, height);
   if (peakCount === 0 || waveformWidth <= 0) return;
 
-  const normalize = computePeakNormalization(peaks);
-  const amplitudeScale = halfHeight * normalize;
+  const amplitudeScale = halfHeight * normalization;
 
   drawWaveformPeaksSegment(
     ctx,
@@ -242,6 +245,7 @@ export function drawLoopedWaveform(
   durationBeats: number,
   clipWidth: number,
   visibleLeft: number,
+  normalization: number,
 ): void {
   const centerY = height / 2;
   const halfHeight = (height / 2) * PEAK_FILL_RATIO;
@@ -249,17 +253,7 @@ export function drawLoopedWaveform(
   ctx.clearRect(0, 0, width, height);
   if (segments.length === 0) return;
 
-  let peakAbs = 0;
-  for (const segment of segments) {
-    const peakCount = segment.peaks.length / 2;
-    for (let peakIndex = 0; peakIndex < peakCount; peakIndex += 1) {
-      const min = segment.peaks[peakIndex * 2] ?? 0;
-      const max = segment.peaks[peakIndex * 2 + 1] ?? 0;
-      peakAbs = Math.max(peakAbs, Math.abs(min), Math.abs(max));
-    }
-  }
-  const normalize = peakAbs > 1e-6 ? 1 / peakAbs : 1;
-  const amplitudeScale = halfHeight * normalize;
+  const amplitudeScale = halfHeight * normalization;
 
   for (const segment of segments) {
     drawWaveformPeaksSegment(
