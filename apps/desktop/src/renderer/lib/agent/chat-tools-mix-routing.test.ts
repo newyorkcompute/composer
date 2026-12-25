@@ -64,6 +64,23 @@ describe("groups from the chat", () => {
   });
 });
 
+it("renames tracks and groups in one undo step", async () => {
+  const { call, project, group, undo } = setup();
+  const groupId = await group();
+  const before = project();
+  await call("renameTracks", {
+    names: [
+      { trackId: DRUMS, name: "808 kit" },
+      { trackId: CHORDS, name: "Rhodes" },
+      { trackId: groupId, name: "Band" },
+    ],
+  });
+  const nameOf = (id: string) => project().tracks.find((track) => track.id === id)?.name;
+  expect([nameOf(DRUMS), nameOf(CHORDS), project().groups[0]!.name]).toEqual(["808 kit", "Rhodes", "Band"]);
+  undo();
+  expect(project()).toEqual(before);
+});
+
 describe("shared effects from the chat", () => {
   it("adds one with its sends in one undo step", async () => {
     const { project, reverb, undo } = setup();
@@ -126,6 +143,7 @@ it.each<[string, AgentToolCallName, unknown]>([
   ["a send from the whole mix", "mixTracks", { tracks: [{ trackId: "master", sends: [{ effectId: "x", amount: 1 }] }] }],
   ["a send to a missing effect", "mixTracks", { tracks: [{ trackId: DRUMS, sends: [{ effectId: "x", amount: 1 }] }] }],
   ["a group of missing tracks", "groupTracks", { name: "Drums", trackIds: [DRUMS, "x"] }],
+  ["renaming a missing track", "renameTracks", { names: [{ trackId: DRUMS, name: "Kit" }, { trackId: "x", name: "Bass" }] }],
   ["a missing group", "groupTracks", { groupId: "x", name: "Drums", trackIds: [DRUMS] }],
   ["an effect on the whole mix", "addSharedEffect", { type: "delay", sends: [{ channelId: "master", amount: 1 }] }],
   ["removing a track", "removeGroupOrEffect", { id: DRUMS }],

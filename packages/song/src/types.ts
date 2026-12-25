@@ -316,6 +316,10 @@ export type ProjectPatch =
       type: "addSection";
       section: Pick<Section, "id" | "name" | "startBar" | "endBar" | "color">;
     }
+  /** Replaces every section. Build the list with `planSectionEdits`. */
+  | { type: "setSections"; sections: readonly Section[] }
+  /** The channel is a track or a group. */
+  | { type: "renameChannel"; channelId: string; name: string }
   | { type: "setTrackMute"; trackId: TrackId; mute: boolean }
   | { type: "setChannelMix"; channelId: string; mix: ChannelMix }
   | { type: "addSharedEffect"; effect: SharedEffect }
@@ -339,6 +343,8 @@ export const MAX_TEMPO = 300;
 
 /** The longest project a project file can hold. */
 export const MAX_PROJECT_BARS = 10_000;
+/** The most sections a project file can hold. */
+export const MAX_PROJECT_SECTIONS = 256;
 
 export interface PreviewTake {
   id: TakeId;

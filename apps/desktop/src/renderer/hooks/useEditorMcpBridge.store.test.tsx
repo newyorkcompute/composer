@@ -50,9 +50,9 @@ it("shows each tool the changes made by the tools before it", async () => {
   const requests: Array<[McpToolCallRequest["name"], Record<string, unknown>]> = [
     ["setKey", { key: "A" }],
     ["setTempo", { tempo: 97 }],
-    ["addSection", { name: "Intro", startBar: 0, endBar: 4 }],
-    ["addSection", { name: "Drop", startBar: 4, endBar: 8 }],
-    ["removeSection", { sectionId: "missing" }],
+    ["editSections", { add: [{ name: "Intro", startBar: 0, endBar: 4 }] }],
+    ["editSections", { add: [{ name: "Drop", startBar: 4, endBar: 8 }] }],
+    ["editSections", { remove: ["missing"] }],
   ];
   requests.forEach(([name, args], index) =>
     call!({ id: String(index), name, arguments: args }),

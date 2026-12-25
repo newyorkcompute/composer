@@ -18,6 +18,22 @@ const nothingChanged = (error: string): ToolResult => ({
   error: `Nothing changed. ${error}`,
 });
 
+/** Gives tracks and groups new names, in one undo step. */
+export function runRenameTracks(
+  { names }: AgentToolInput<"renameTracks">,
+  deps: ChatToolDeps,
+): ToolResult {
+  const { tracks, groups } = deps.getStore().committed;
+  const known = new Set([...tracks, ...groups].map(({ id }) => id));
+  const missing = names.find(({ trackId }) => !known.has(trackId));
+  if (missing) return nothingChanged(`Track or group not found: ${missing.trackId}.`);
+  deps.dispatch({
+    type: "COMMIT_PATCHES",
+    patches: names.map(({ trackId, name }) => ({ type: "renameChannel", channelId: trackId, name })),
+  });
+  return { ok: true, note: "Renamed them (undoable)." };
+}
+
 /** Makes a group, or changes the name and tracks of an existing one. */
 export function runGroupTracks(
   { groupId, name, trackIds }: AgentToolInput<"groupTracks">,

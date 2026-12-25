@@ -67,11 +67,11 @@ describe("recordToolChanges", () => {
     ]);
     const [section] = DEMO_PROJECT.sections;
     const { id, startBar, endBar } = section;
-    expect(await run("updateSection", { sectionId: id, name: "Start" })).toEqual([
+    expect(await run("editSections", { update: [{ sectionId: id, name: "Start" }] })).toEqual([
       `Section “Start”: renamed from “${section.name}”`,
     ]);
-    expect(await run("removeSection", { sectionId: id })).toEqual(["Removed section “Start”"]);
-    expect(await run("addSection", { name: "Intro", startBar, endBar })).toEqual([
+    expect(await run("editSections", { remove: [id] })).toEqual(["Removed section “Start”"]);
+    expect(await run("editSections", { add: [{ name: "Intro", startBar, endBar }] })).toEqual([
       `Added section “Intro”, bars ${startBar + 1}–${endBar}`,
     ]);
   });

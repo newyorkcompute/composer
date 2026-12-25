@@ -12,6 +12,9 @@ import { boundedNameSchema } from "./agent-bounds";
 import { MAX_GENERATION_PROMPT_LENGTH } from "@composer/song/music-generation-provenance";
 import { INSTRUMENT_IDS } from "@composer/song/instrument-ids";
 import { NOTE_NAMES } from "@composer/song/music-theory";
+import { PALETTE } from "@composer/song/palette";
+import type { SectionColor } from "@composer/song/section-edits";
+import { MAX_TRACK_NAME_LENGTH } from "@composer/song/helpers";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { AUTOMATABLE_INSERT_SETTINGS } from "@composer/song/automation-targets";
 import {
@@ -273,6 +276,16 @@ const automationCurveSchema = z
   });
 
 export type AutomationCurve = z.infer<typeof automationCurveSchema>;
+
+const MAX_SECTION_EDITS = 64;
+const sectionName = z.string().trim().min(1).max(64);
+const sectionStartBar = z.number().int().min(0).describe("0-based: bar 1 in the UI is 0.");
+const sectionEndBar = z
+  .number()
+  .int()
+  .min(1)
+  .describe("Exclusive: bars 1 to 8 in the UI are startBar 0 and endBar 8.");
+const sectionColor = z.enum(Object.keys(PALETTE) as [SectionColor, ...SectionColor[]]);
 
 export const AGENT_TOOL_DEFINITIONS = {
   getProjectOverview: {
@@ -829,6 +842,21 @@ export const AGENT_TOOL_DEFINITIONS = {
       curves: z.array(automationCurveSchema).min(1).max(64),
     }),
   },
+  renameTracks: {
+    description:
+      "Rename tracks and groups. Put every new name of one request in one call, so that one Undo reverts it all. Applied immediately (undoable).",
+    inputSchema: z.object({
+      names: z
+        .array(
+          z.object({
+            trackId: z.string().min(1).describe("Track or group id from getProjectOverview."),
+            name: z.string().trim().min(1).max(MAX_TRACK_NAME_LENGTH),
+          }),
+        )
+        .min(1)
+        .max(64),
+    }),
+  },
   groupTracks: {
     description:
       "Put tracks in a group, so one fader and one set of effects works on all of them, such as all the drums. Give groupId to rename an existing group or change its tracks. Applied immediately (undoable). Returns the group id for mixTracks.",
@@ -854,28 +882,47 @@ export const AGENT_TOOL_DEFINITIONS = {
       "Ungroup a group, which keeps its tracks, or remove a shared effect. Applied immediately (undoable).",
     inputSchema: z.object({ id: z.string().min(1).describe("Group or shared effect id.") }),
   },
-  addSection: {
+  editSections: {
     description:
-      "Add a named arrangement section (e.g. Intro, Verse, Drop) spanning a bar range. Applied immediately (undoable).",
-    inputSchema: z.object({
-      name: z.string().min(1).max(64),
-      startBar: z.number().int().min(0),
-      endBar: z.number().int().min(1),
-      color: z.string().optional(),
-    }),
-  },
-  updateSection: {
-    description: "Rename or move an existing section. Applied immediately (undoable).",
-    inputSchema: z.object({
-      sectionId: z.string().min(1),
-      name: z.string().min(1).max(64).optional(),
-      startBar: z.number().int().min(0).optional(),
-      endBar: z.number().int().min(1).optional(),
-    }),
-  },
-  removeSection: {
-    description: "Remove a section by id. Applied immediately (undoable).",
-    inputSchema: z.object({ sectionId: z.string().min(1) }),
+      "Add, change and remove the named sections of the song (Intro, Verse, Drop). Put every change of one request in one call, so that one Undo reverts it all. Only the result has to fit: sections cannot overlap, so to put one inside another, shorten that one in the same call. The song gets longer if a section ends after it. Sections are only labels: clips do not move with them. Applied immediately (undoable). Returns every section with its id.",
+    inputSchema: z
+      .object({
+        add: z
+          .array(
+            z.object({
+              name: sectionName,
+              startBar: sectionStartBar,
+              endBar: sectionEndBar,
+              color: sectionColor.optional().describe("Leave out to have one picked."),
+            }),
+          )
+          .min(1)
+          .max(MAX_SECTION_EDITS)
+          .optional(),
+        update: z
+          .array(
+            z.object({
+              sectionId: z.string().min(1),
+              name: sectionName.optional(),
+              startBar: sectionStartBar.optional(),
+              endBar: sectionEndBar.optional(),
+              color: sectionColor.optional(),
+            }),
+          )
+          .min(1)
+          .max(MAX_SECTION_EDITS)
+          .optional()
+          .describe("Renames, moves, resizes or recolors sections. What you leave out stays."),
+        remove: z
+          .array(z.string().min(1))
+          .min(1)
+          .max(MAX_SECTION_EDITS)
+          .optional()
+          .describe("Section ids. The music in those bars stays."),
+      })
+      .refine(({ add, update, remove }) => Boolean(add ?? update ?? remove), {
+        message: "Give at least one section to add, update or remove.",
+      }),
   },
   setTempo: {
     description: "Set the project tempo in BPM (20-300). Applied immediately (undoable).",
