@@ -45,7 +45,7 @@ vi.mock("@/lib/editor/active-editing-surface", async (importOriginal) => {
 
 import {
   resolveSplitBeatAtActionTime,
-  splitEligibleItems,
+  buildSplitPatches,
   useArrangementClipCommands,
 } from "./useArrangementClipCommands";
 
@@ -84,8 +84,8 @@ describe("resolveSplitBeatAtActionTime", () => {
   });
 });
 
-describe("splitEligibleItems", () => {
-  it("keeps only unlocked clips whose interior contains the split beat", () => {
+describe("buildSplitPatches", () => {
+  it("splits only unlocked clips whose interior contains the split beat", () => {
     const items = [
       midiItem(midiClip),
       midiItem({ ...midiClip, id: "clip-2", locked: true }),
@@ -97,11 +97,13 @@ describe("splitEligibleItems", () => {
       }),
     ];
 
-    expect(splitEligibleItems(items, 10).map((item) => item.clip.id)).toEqual([
-      "clip-1",
-    ]);
-    expect(splitEligibleItems(items, 8)).toEqual([]);
-    expect(splitEligibleItems(items, 12)).toEqual([]);
+    const splitClipIds = (splitBeat: number) =>
+      buildSplitPatches(items, splitBeat).patches.flatMap((patch) =>
+        patch.type === "replaceMidiClip" ? [patch.clip.id] : [],
+      );
+    expect(splitClipIds(10)).toEqual(["clip-1"]);
+    expect(splitClipIds(8)).toEqual([]);
+    expect(splitClipIds(12)).toEqual([]);
   });
 });
 

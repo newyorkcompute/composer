@@ -507,33 +507,9 @@ export class AudioAnalysisCache {
         return;
       }
 
-      const sampleRange = secondsToSampleRange(
-        requestKey.mappedRange.startSeconds,
-        requestKey.mappedRange.endSeconds,
-        1,
-      );
-      const provisionalResultKey: AudioAnalysisCacheKey = {
-        namespace: requestKey.namespace,
-        fingerprint,
-        startSample: sampleRange.startSample,
-        endSample: sampleRange.endSample,
-        algorithmVersion: AUDIO_ANALYSIS_ALGORITHM_VERSION,
-      };
-      const resultId = buildResultCacheId(provisionalResultKey);
-      const cachedReady = this.states.get(resultId);
-      if (cachedReady?.kind === "ready") {
-        this.states.set(pendingId, cachedReady);
-        this.touchLru(resultId);
-        this.notify(requestKey);
-        return;
-      }
-
-      const arrayBuffer = freshBytes;
-      if (isStale()) return;
-
       // Full-file decode via AudioContext is a platform limitation; import-size and
       // analyzed-range caps above bound work done per request.
-      const audioBuffer = await this.decodeAudioData(arrayBuffer);
+      const audioBuffer = await this.decodeAudioData(freshBytes);
       if (isStale()) return;
 
       const realSampleRange = secondsToSampleRange(

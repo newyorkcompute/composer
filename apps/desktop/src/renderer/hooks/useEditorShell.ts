@@ -23,7 +23,7 @@ import {
   clampToBounds,
   composerPanelDesktopBounds,
   composerPanelMobileBounds,
-  effectivePianoRollHeight,
+  PIANO_ROLL_COLLAPSED_HEIGHT,
   pianoRollBounds,
   setEditorShellCssVar,
   trackHeaderBounds,
@@ -126,11 +126,7 @@ export function useEditorShell(params: {
     pianoRollPanelHeight,
     pianoRollSizeBounds,
   );
-  const pianoRollHeight = effectivePianoRollHeight(
-    pianoRollExpandedHeight,
-    bottomEditorCollapsed,
-    pianoRollSizeBounds,
-  );
+  const pianoRollHeight = bottomEditorCollapsed ? PIANO_ROLL_COLLAPSED_HEIGHT : pianoRollExpandedHeight;
   const composerWidth = clampToBounds(composerPanelWidth, composerDesktopBounds);
   const editorMainWidth = composerOpen && viewport.width > COMPOSER_LAYOUT_BREAKPOINT
     ? viewport.width - composerWidth

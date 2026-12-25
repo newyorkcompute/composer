@@ -299,7 +299,5 @@
   :root {
     --color-border-subtle: var(--color-border-strong);
     --color-text-secondary: var(--color-accent-solid-hover);
-    --border-subtle: var(--color-border-strong);
-    --text-muted: var(--color-text-secondary);
   }
 }

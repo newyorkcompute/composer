@@ -66,7 +66,6 @@ import { useDetailPanel } from "@/hooks/useDetailPanel";
 import { useTrackGroupDialog } from "@/hooks/useTrackGroupDialog";
 import { useEditorFileImport } from "@/hooks/useEditorFileImport";
 import { useEditorShell } from "@/hooks/useEditorShell";
-import { cn } from "@/lib/utils";
 
 function EditorAppInner() {
   const { project, store, dispatch } = useProjectStore();
@@ -131,7 +130,6 @@ function EditorAppInner() {
     rejectPreview,
     applyError,
     rejectError,
-    isRejecting,
     controlsDisabled,
   } = usePreviewActions();
   const preview = shouldAutoApplyAudio(store) ? null : store.preview;
@@ -418,7 +416,6 @@ function EditorAppInner() {
           project={store.committed}
           preview={preview}
           isBusy={controlsDisabled}
-          isRejecting={isRejecting}
           applyError={applyError}
           rejectError={rejectError}
           onSelectTake={(takeId) => dispatch({ type: "SET_ACTIVE_TAKE", takeId })}
@@ -433,9 +430,7 @@ function EditorAppInner() {
         style={{ "--track-accent": detailAccentColor(project, detail) }}
       >
         <div
-          className={cn(
-            "editor-arrangement-pane",
-          )}
+          className="editor-arrangement-pane"
           aria-busy={projectSessionReady ? undefined : true}
           onPointerDownCapture={handleArrangementPanePointerDownCapture}
         >

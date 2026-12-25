@@ -10,7 +10,6 @@ import { pluginStandIns } from "@/lib/audio/plugins";
 import {
   BounceCancelledError,
   summarizeBounceEffectWarnings,
-  dedupeBounceEffectWarnings,
   type BounceProgress,
 } from "@/lib/audio/song-export";
 import { isBounceActive, setBounceActive } from "@/lib/audio/bounce-lock";
@@ -231,9 +230,7 @@ export function useProjectExport(): {
         if (!proceed) return;
       }
 
-      const effectWarnings = dedupeBounceEffectWarnings(
-        stems.flatMap((stem) => stem.effectWarnings),
-      );
+      const effectWarnings = stems.flatMap((stem) => stem.effectWarnings);
       if (effectWarnings.length > 0) {
         const proceed = await confirmExport({
           title: "Save stems with bypassed effects?",

@@ -1,7 +1,6 @@
 import {
   MusicCancelledError,
   MusicGenerationError,
-  MusicNotConfiguredError,
 } from "@composer/ai-music/errors";
 import {
   extractRequestId,
@@ -160,31 +159,10 @@ function resolveFinetuneFetchError(
   if (error instanceof DOMException && error.name === "AbortError") {
     return toFinetuneFailure(FINETUNE_TIMEOUT_MESSAGE);
   }
-  const normalized = normalizeFinetuneError(error, apiKey);
-  if (normalized instanceof MusicCancelledError) {
-    return normalized;
-  }
-  return normalized;
-}
-
-function normalizeFinetuneError(
-  error: unknown,
-  apiKey: string,
-): MusicFinetuneProviderFailureEnvelope | MusicCancelledError {
-  if (error instanceof MusicCancelledError) {
-    return error;
-  }
   if (error instanceof MusicGenerationError) {
     return toFinetuneFailure(redactApiKey(error.message, apiKey), {
       requestId: error.requestId,
     });
-  }
-  if (error instanceof Error) {
-    return toFinetuneFailure(
-      redactApiKey(error.message, apiKey) === error.message
-        ? "ElevenLabs sound profile request failed."
-        : "ElevenLabs sound profile request failed.",
-    );
   }
   return toFinetuneFailure("ElevenLabs sound profile request failed.");
 }
@@ -259,25 +237,13 @@ export class MusicFinetuneService {
     return new MusicFinetuneService(this.settings, { ...this.deps, signal });
   }
 
-  private async resolveApiKey(): Promise<string> {
-    return this.settings.resolveApiKey();
-  }
-
   async listFinetunes(
     input: unknown,
   ): Promise<
     MusicFinetuneListPage | MusicFinetuneProviderFailureEnvelope | MusicCancelledError
   > {
     const filter = musicFinetuneListFilterSchema.parse(input);
-    let apiKey: string;
-    try {
-      apiKey = await this.resolveApiKey();
-    } catch (error) {
-      if (error instanceof MusicNotConfiguredError) {
-        throw error;
-      }
-      throw error;
-    }
+    const apiKey = await this.settings.resolveApiKey();
 
     const query = buildFinetuneListQuery(filter);
     const result = await fetchFinetuneJson(
@@ -319,15 +285,7 @@ export class MusicFinetuneService {
   ): Promise<
     MusicFinetune | MusicFinetuneProviderFailureEnvelope | MusicCancelledError
   > {
-    let apiKey: string;
-    try {
-      apiKey = await this.resolveApiKey();
-    } catch (error) {
-      if (error instanceof MusicNotConfiguredError) {
-        throw error;
-      }
-      throw error;
-    }
+    const apiKey = await this.settings.resolveApiKey();
 
     const trimmedId = id.trim();
     const result = await fetchFinetuneJson(
@@ -370,15 +328,7 @@ export class MusicFinetuneService {
     MusicFinetune | MusicFinetuneProviderFailureEnvelope | MusicCancelledError
   > {
     const request = musicFinetuneUpdateRequestSchema.parse(input);
-    let apiKey: string;
-    try {
-      apiKey = await this.resolveApiKey();
-    } catch (error) {
-      if (error instanceof MusicNotConfiguredError) {
-        throw error;
-      }
-      throw error;
-    }
+    const apiKey = await this.settings.resolveApiKey();
 
     const body: Record<string, unknown> = {};
     if (request.name !== undefined) {
@@ -435,15 +385,7 @@ export class MusicFinetuneService {
   ): Promise<
     { deleted: true } | MusicFinetuneProviderFailureEnvelope | MusicCancelledError
   > {
-    let apiKey: string;
-    try {
-      apiKey = await this.resolveApiKey();
-    } catch (error) {
-      if (error instanceof MusicNotConfiguredError) {
-        throw error;
-      }
-      throw error;
-    }
+    const apiKey = await this.settings.resolveApiKey();
 
     const result = await fetchFinetuneJson(
       `${ELEVENLABS_MUSIC_FINETUNES_URL}/${encodeURIComponent(id.trim())}`,
@@ -487,15 +429,7 @@ export class MusicFinetuneService {
       return createMusicFinetuneCreateConfirmationRequiredEnvelope();
     }
 
-    let apiKey: string;
-    try {
-      apiKey = await this.resolveApiKey();
-    } catch (error) {
-      if (error instanceof MusicNotConfiguredError) {
-        throw error;
-      }
-      throw error;
-    }
+    const apiKey = await this.settings.resolveApiKey();
 
     let validatedTrainingFiles: FinetuneTrainingFile[];
     try {
@@ -579,15 +513,7 @@ export class MusicFinetuneService {
       }
       return finetune;
     } catch (error) {
-      const resolved = resolveFinetuneFetchError(
-        error,
-        this.deps.signal,
-        apiKey,
-      );
-      if (resolved instanceof MusicCancelledError) {
-        return resolved;
-      }
-      return resolved;
+      return resolveFinetuneFetchError(error, this.deps.signal, apiKey);
     } finally {
       dispose();
     }

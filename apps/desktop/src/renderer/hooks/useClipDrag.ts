@@ -95,11 +95,6 @@ type ClipDragState = {
   pendingMoveClient: { clientX: number; clientY: number } | null;
   movePreviewRafId: number | null;
   lastPreviewFingerprint: string | null;
-  windowHandlers: {
-    move: (event: PointerEvent) => void;
-    up: (event: PointerEvent) => void;
-    cancel: (event: PointerEvent) => void;
-  };
   unbindWindowListeners: (() => void) | null;
 };
 
@@ -349,13 +344,6 @@ export function useClipDrag({
     [applyMovePreview],
   );
 
-  const updateMovePreview = useCallback(
-    (drag: ClipDragState, clientX: number, clientY: number) => {
-      queueMovePreview(drag, clientX, clientY);
-    },
-    [queueMovePreview],
-  );
-
   const finishClipDrag = useCallback(
     (
       pointerId: number,
@@ -591,15 +579,10 @@ export function useClipDrag({
         pendingMoveClient: null,
         movePreviewRafId: null,
         lastPreviewFingerprint: null,
-        windowHandlers: {
-          move: () => {},
-          up: () => {},
-          cancel: () => {},
-        },
         unbindWindowListeners: null,
       };
 
-      dragState.windowHandlers = {
+      const windowHandlers = {
         move: (pointerEvent: PointerEvent) => {
           const active = clipDragRefTyped.current;
           if (!active || active.pointerId !== pointerEvent.pointerId || !active.canDrag) return;
@@ -619,7 +602,7 @@ export function useClipDrag({
           if (!active.didDrag) return;
 
           pointerEvent.preventDefault();
-          updateMovePreview(active, pointerEvent.clientX, pointerEvent.clientY);
+          queueMovePreview(active, pointerEvent.clientX, pointerEvent.clientY);
         },
         up: (pointerEvent: PointerEvent) => {
           finishClipDrag(
@@ -637,7 +620,7 @@ export function useClipDrag({
       clipDragRefTyped.current = dragState;
       event.currentTarget.setPointerCapture(event.pointerId);
       dragState.unbindWindowListeners = bindWindowPointerListeners(
-        dragState.windowHandlers,
+        windowHandlers,
         { moveListenerOptions: { passive: false } },
       );
     },
@@ -648,7 +631,7 @@ export function useClipDrag({
       projectRef,
       resolveMoveItems,
       setClipIdsSelection,
-      updateMovePreview,
+      queueMovePreview,
     ],
   );
 

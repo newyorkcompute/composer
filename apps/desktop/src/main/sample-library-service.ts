@@ -188,30 +188,14 @@ export class SampleLibraryService {
     this.latestScanRequest = scanRequest;
 
     const entries: SampleLibraryEntry[] = [];
-    const seenEntryIds = new Set<string>();
     let truncated = false;
     let indexed = 0;
-    let reportedIndexed = 0;
-    let reportedFound = 0;
     const emit = (progress: SampleLibraryScanProgress) => {
       if (!onProgress || scanRequest !== this.latestScanRequest) return;
-      const nextIndexed = Math.max(reportedIndexed, progress.indexed);
-      const nextFound = Math.max(reportedFound, progress.found, nextIndexed);
-      reportedIndexed = nextIndexed;
-      reportedFound = nextFound;
-      onProgress({
-        indexed: nextIndexed,
-        found: nextFound,
-        total:
-          progress.total === null
-            ? null
-            : Math.max(progress.total, nextIndexed, nextFound),
-      });
+      onProgress(progress);
     };
 
-    for (let rootIndex = 0; rootIndex < data.roots.length; rootIndex += 1) {
-      const root = data.roots[rootIndex];
-      if (!root) continue;
+    for (const [rootIndex, root] of data.roots.entries()) {
       const remaining = SAMPLE_LIBRARY_MAX_ENTRIES - entries.length;
       if (remaining <= 0) {
         truncated = true;
@@ -231,11 +215,7 @@ export class SampleLibraryService {
           });
         },
       );
-      for (const entry of scanned.entries) {
-        if (seenEntryIds.has(entry.id)) continue;
-        seenEntryIds.add(entry.id);
-        entries.push(entry);
-      }
+      for (const entry of scanned.entries) entries.push(entry);
       indexed = entries.length;
       if (scanned.truncated) truncated = true;
     }
@@ -482,38 +462,34 @@ export class SampleLibraryService {
 
   private async readStore(): Promise<PersistedLibrary> {
     const { roots: storedRoots } = await this.readPersistedStore();
-    try {
-      const canonicalRoots: SampleLibraryRoot[] = [];
-      for (const root of storedRoots) {
-        try {
-          const canonicalPath = await realpath(path.resolve(root.path));
-          const rootStat = await stat(canonicalPath);
-          if (!rootStat.isDirectory()) continue;
-          canonicalRoots.push({
-            ...root,
-            path: canonicalPath,
-            name: path.basename(canonicalPath) || canonicalPath,
-          });
-        } catch {
-          // Missing and malformed persisted roots are ignored.
-        }
+    const canonicalRoots: SampleLibraryRoot[] = [];
+    for (const root of storedRoots) {
+      try {
+        const canonicalPath = await realpath(path.resolve(root.path));
+        const rootStat = await stat(canonicalPath);
+        if (!rootStat.isDirectory()) continue;
+        canonicalRoots.push({
+          ...root,
+          path: canonicalPath,
+          name: path.basename(canonicalPath) || canonicalPath,
+        });
+      } catch {
+        // Missing and malformed persisted roots are ignored.
       }
-
-      const uniqueRoots = [
-        ...new Map(canonicalRoots.map((root) => [root.path, root])).values(),
-      ];
-      const roots = uniqueRoots.filter(
-        (root) =>
-          !uniqueRoots.some(
-            (candidate) =>
-              candidate.path !== root.path &&
-              isPathInsideRoot(candidate.path, root.path),
-          ),
-      );
-      return { roots };
-    } catch {
-      return emptyLibrary();
     }
+
+    const uniqueRoots = [
+      ...new Map(canonicalRoots.map((root) => [root.path, root])).values(),
+    ];
+    const roots = uniqueRoots.filter(
+      (root) =>
+        !uniqueRoots.some(
+          (candidate) =>
+            candidate.path !== root.path &&
+            isPathInsideRoot(candidate.path, root.path),
+        ),
+    );
+    return { roots };
   }
 
   private async writeStore(data: PersistedLibrary): Promise<void> {

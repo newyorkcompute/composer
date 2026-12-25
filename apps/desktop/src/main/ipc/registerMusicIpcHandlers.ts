@@ -5,7 +5,6 @@ import {
   isMusicGenerationError,
   MusicCancelledError,
   MusicGenerationError,
-  MusicNotConfiguredError,
   type MusicProviderFailureEnvelope,
   toMusicProviderFailureEnvelope,
 } from "@composer/ai-music/errors";
@@ -146,6 +145,7 @@ async function cleanupImportedStems(
   );
 }
 
+/** Turns a provider failure into a result. Anything else, such as a cancel, is thrown on. */
 function toMusicIpcResult<T>(
   error: unknown,
 ): T | MusicProviderFailureEnvelope {
@@ -229,12 +229,6 @@ export function registerMusicIpcHandlers(
       progress.emit("complete", generation.streamMetrics);
       return result;
     } catch (error) {
-      if (error instanceof MusicCancelledError) {
-        throw error;
-      }
-      if (error instanceof MusicNotConfiguredError) {
-        throw error;
-      }
       return toMusicIpcResult<ImportedAudioFile>(error);
     } finally {
       progress.release();
@@ -287,12 +281,6 @@ export function registerMusicIpcHandlers(
         request.projectGeneration,
       );
     } catch (error) {
-      if (error instanceof MusicCancelledError) {
-        throw error;
-      }
-      if (error instanceof MusicNotConfiguredError) {
-        throw error;
-      }
       return toMusicIpcResult<ImportedAudioFile>(error);
     } finally {
       registry.release(request.requestId);
@@ -361,12 +349,6 @@ export function registerMusicIpcHandlers(
           request.projectGeneration,
         );
       } catch (error) {
-        if (error instanceof MusicCancelledError) {
-          throw error;
-        }
-        if (error instanceof MusicNotConfiguredError) {
-          throw error;
-        }
         return toMusicIpcResult<ImportedAudioFile>(error);
       } finally {
         registry.release(request.requestId);
@@ -382,12 +364,6 @@ export function registerMusicIpcHandlers(
       const provider = await musicProviders.getFor("addLayer");
       return await provider.addLayer(request, { signal });
     } catch (error) {
-      if (
-        error instanceof MusicCancelledError ||
-        error instanceof MusicNotConfiguredError
-      ) {
-        throw error;
-      }
       return toMusicIpcResult<MusicLayerResult>(error);
     } finally {
       registry.release(request.requestId);
@@ -401,12 +377,6 @@ export function registerMusicIpcHandlers(
     try {
       return await audioListening.listen(request, signal);
     } catch (error) {
-      if (
-        error instanceof MusicCancelledError ||
-        error instanceof MusicNotConfiguredError
-      ) {
-        throw error;
-      }
       return toMusicIpcResult<MusicListenResult>(error);
     } finally {
       registry.release(request.requestId);
@@ -444,12 +414,6 @@ export function registerMusicIpcHandlers(
         signal,
       );
     } catch (error) {
-      if (error instanceof MusicCancelledError) {
-        throw error;
-      }
-      if (error instanceof MusicNotConfiguredError) {
-        throw error;
-      }
       return toMusicIpcResult<MusicStemSeparationSuccess>(error);
     } finally {
       registry.release(request.requestId);
@@ -468,12 +432,6 @@ export function registerMusicIpcHandlers(
       }
       return plan;
     } catch (error) {
-      if (error instanceof MusicCancelledError) {
-        throw error;
-      }
-      if (error instanceof MusicNotConfiguredError) {
-        throw error;
-      }
       return toMusicIpcResult<CompositionPlan>(error);
     } finally {
       registry.release(request.requestId);

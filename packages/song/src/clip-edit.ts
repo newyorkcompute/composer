@@ -312,21 +312,7 @@ export function buildPasteClipPatches(input: {
   const nextClipId = input.createClipId ?? createClipId;
   const nextNoteId = input.createNoteId ?? createNoteId;
 
-  for (const entry of input.clipboard.entries) {
-    const destinationTrackId = resolveDestinationTrack(
-      input.destinationTracks,
-      input.anchorTrackIndex,
-      entry.trackOffset,
-      entry.kind,
-    );
-    if (!destinationTrackId) return null;
-
-    const startBeat = input.anchorBeat + entry.beatOffset;
-    const endBeat = startBeat + entry.clip.durationBeats;
-    if (startBeat < 0 || endBeat > input.maxBeat + EPSILON) {
-      return null;
-    }
-  }
+  if (!canPasteClipClipboardAt(input)) return null;
 
   const patches: ProjectPatch[] = [];
   const newClipIds: ClipId[] = [];
@@ -365,7 +351,6 @@ export function buildPasteClipPatches(input: {
     patches.push({ type: "addAudioClip", trackId: destinationTrackId, clip });
   }
 
-  if (patches.length === 0) return null;
   return { patches, newClipIds };
 }
 

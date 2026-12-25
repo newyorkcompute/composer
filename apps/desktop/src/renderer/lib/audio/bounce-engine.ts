@@ -27,7 +27,6 @@ import { HoldBack } from "./hold-back";
 import { MixBus } from "./mix-bus";
 import {
   BounceCancelledError,
-  collectBounceEffectWarning,
   type BounceEffectWarning,
   type BouncePhase,
   type BounceResult,
@@ -48,11 +47,10 @@ function createBounceWarningCollector(): {
   onInsertWarning: (trackId: string, warning: { type: TrackInsertType; message: string }) => void;
 } {
   const warnings: BounceEffectWarning[] = [];
-  const seen = new Set<string>();
   return {
     warnings,
     onInsertWarning: (trackId, warning) => {
-      collectBounceEffectWarning(warnings, seen, { trackId, ...warning });
+      warnings.push({ trackId, ...warning });
     },
   };
 }

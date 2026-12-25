@@ -7,34 +7,6 @@ export type BounceEffectWarning = {
   message: string;
 };
 
-function bounceEffectWarningKey(warning: BounceEffectWarning): string {
-  return `${warning.trackId}:${warning.type}:${warning.message}`;
-}
-
-/** Collect a bounded bounce warning; dedupes by track, device type, and message. */
-export function collectBounceEffectWarning(
-  warnings: BounceEffectWarning[],
-  seen: Set<string>,
-  warning: BounceEffectWarning,
-): void {
-  const key = bounceEffectWarningKey(warning);
-  if (seen.has(key)) return;
-  seen.add(key);
-  warnings.push(warning);
-}
-
-/** Dedupe bounce warnings from one or more renders. */
-export function dedupeBounceEffectWarnings(
-  warnings: readonly BounceEffectWarning[],
-): BounceEffectWarning[] {
-  const seen = new Set<string>();
-  const deduped: BounceEffectWarning[] = [];
-  for (const warning of warnings) {
-    collectBounceEffectWarning(deduped, seen, warning);
-  }
-  return deduped;
-}
-
 /** Safe user-facing summary for export confirm dialogs. */
 export function summarizeBounceEffectWarnings(
   warnings: readonly BounceEffectWarning[],
@@ -46,11 +18,10 @@ export function summarizeBounceEffectWarnings(
     [MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME],
     ...channels.map(({ id, name }) => [id, name] as const),
   ]);
-  const parts = dedupeBounceEffectWarnings(warnings).map((warning) => {
-    const trackName = channelNames.get(warning.trackId) ?? "Track";
-    return `${TRACK_INSERT_LABELS[warning.type]} on ${trackName}`;
-  });
-  const uniqueParts = [...new Set(parts)];
+  const labels = warnings.map(({ trackId, type }) =>
+    `${TRACK_INSERT_LABELS[type]} on ${channelNames.get(trackId) ?? "Track"}`,
+  );
+  const uniqueParts = [...new Set(labels)];
   const listed = uniqueParts.slice(0, 5).join(", ");
   const overflow =
     uniqueParts.length > 5 ? ` and ${uniqueParts.length - 5} more` : "";

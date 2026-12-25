@@ -1,8 +1,5 @@
 import { applyPatches } from "./helpers";
-import {
-  addSectionToProject,
-  explainAddSectionRejection,
-} from "./section-mutations";
+import { addSectionToProject } from "./section-mutations";
 import type { PreviewTake, Project, ProjectPatch, ProjectStore, StoreAction } from "./types";
 
 /** Simulates commit-only section patches against the current committed project. */
@@ -15,7 +12,6 @@ export function preflightCommitOnlySectionPatches(
   let working = project;
   for (const patch of commitOnlyPatches) {
     if (patch.type !== "addSection") continue;
-    if (explainAddSectionRejection(working, patch.section)) return false;
     const next = addSectionToProject(working, patch.section);
     if (!next) return false;
     working = next;

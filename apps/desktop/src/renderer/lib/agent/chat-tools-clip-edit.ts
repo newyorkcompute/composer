@@ -54,7 +54,6 @@ export function resolveClipGroupItems(
 
   const items: ClipGroupItem[] = [];
   project.tracks.forEach((track, trackIndex) => {
-    if (track.kind !== "midi" && track.kind !== "audio") return;
     for (const clip of track.clips) {
       if (!ids.has(clip.id)) continue;
       if (isPreviewOnlyClip(store, track.id, clip.id)) continue;

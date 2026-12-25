@@ -117,7 +117,7 @@ function pasteAnchorTrackIndex(
   return 0;
 }
 
-function buildSplitPatches(
+export function buildSplitPatches(
   items: readonly ClipGroupItem[],
   splitBeat: number,
 ): { patches: ProjectPatch[]; newClipIds: ClipId[] } {
@@ -173,20 +173,6 @@ export function resolveSplitBeatAtActionTime(
     snapMode,
     beatsPerBar,
   );
-}
-
-export function splitEligibleItems(
-  items: readonly ClipGroupItem[],
-  splitBeat: number,
-): ClipGroupItem[] {
-  return items.filter((item) => {
-    if (item.clip.locked) return false;
-    const clipEnd = item.clip.startBeat + item.clip.durationBeats;
-    return (
-      splitBeat > item.clip.startBeat + EPSILON &&
-      splitBeat < clipEnd - EPSILON
-    );
-  });
 }
 
 interface CopiedClips {
@@ -366,8 +352,7 @@ export function useArrangementClipCommands() {
 
   const split = useCallback(() => {
     const splitBeat = resolveSplitBeatAtActionTime(snapMode, beatsPerBar);
-    const items = splitEligibleItems(editableItems, splitBeat);
-    const { patches, newClipIds } = buildSplitPatches(items, splitBeat);
+    const { patches, newClipIds } = buildSplitPatches(editableItems, splitBeat);
     if (patches.length === 0) return;
 
     dispatch({ type: "COMMIT_PATCHES", patches });

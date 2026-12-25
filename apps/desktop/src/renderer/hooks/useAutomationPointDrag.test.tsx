@@ -137,11 +137,7 @@ describe("useAutomationPointDrag", () => {
     });
 
     act(() => {
-      result.current.handleKeyDown({
-        key: "Escape",
-        preventDefault: vi.fn(),
-        stopPropagation: vi.fn(),
-      } as unknown as React.KeyboardEvent<HTMLElement>);
+      result.current.cancelDrag();
     });
 
     act(() => {
