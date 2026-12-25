@@ -31,11 +31,6 @@ import { useMidiKeyboard } from "@/hooks/useMidiKeyboard";
 import { usePluginChanges } from "@/hooks/useTrackPlugins";
 import { useRecording } from "@/hooks/useRecording";
 import { useTrackKeyboardShortcuts } from "@/hooks/useTrackKeyboardShortcuts";
-import { isBounceActive } from "@/lib/audio/bounce-lock";
-import {
-  domElementToSpaceTransportNode,
-  shouldHandleRecordShortcutKey,
-} from "@/lib/editor/space-transport-shortcut";
 import { detailAccentColor } from "@/lib/editor/track-accent-color";
 import {
   COMPOSER_LAYOUT_BREAKPOINT,
@@ -150,35 +145,11 @@ function EditorAppInner() {
     setBrowserOpen(!browserOpen);
   }, [browserOpen, setBrowserOpen]);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (isBounceActive()) return;
-      if (
-        !shouldHandleRecordShortcutKey({
-          key: event.key,
-          repeat: event.repeat,
-          target: domElementToSpaceTransportNode(
-            event.target instanceof Element ? event.target : null,
-          ),
-        })
-      ) {
-        return;
-      }
-
-      if (!recording.isRecording && !recording.canRecord) return;
-
-      event.preventDefault();
-      void recording.toggleRecording();
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [recording]);
-
   useEffect(
     () =>
       window.composer.app.onMenuCommand((command) => {
         if (command === "settings") setSettings({ open: true, page: "general" });
+        if (command === "shortcuts") setSettings({ open: true, page: "shortcuts" });
       }),
     [],
   );

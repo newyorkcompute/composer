@@ -4,7 +4,7 @@ import { isEditorTextEntryTarget, type EditorKeyboardDomNode } from "./editor-hi
 const SEMITONES_PER_OCTAVE = 12;
 
 export type PianoRollNoteShortcut =
-  | { type: "select-all" | "copy" | "paste" | "duplicate" | "delete" }
+  | { type: "select-all" | "cut" | "copy" | "paste" | "duplicate" | "delete" }
   | { type: "nudge"; gridSteps: number; semitones: number };
 
 type KeyPress = {
@@ -29,6 +29,8 @@ function shortcutForKey({
     switch (key.toLowerCase()) {
       case "a":
         return { type: "select-all" };
+      case "x":
+        return { type: "cut" };
       case "c":
         return { type: "copy" };
       case "v":

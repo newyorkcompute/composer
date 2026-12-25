@@ -28,7 +28,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { KEYBOARD_SHORTCUT_LABEL } from "@/lib/midi/typing-keys";
-import { audioEngine } from "@/lib/audio/audio-engine";
 import { InputLevelMeter } from "./InputLevelMeter";
 
 /** A round icon button in the transport bar, with its tooltip. */
@@ -104,17 +103,11 @@ interface TransportPlaybackClusterProps {
   isPlaying: boolean;
   isBouncing: boolean;
   cycleEnabled: boolean;
-  beatsPerBar: number;
-  projectEndBeat: number;
   onToggleRecording: () => void;
   onTransportToggle: () => void;
-  onToggleCycle: (input: {
-    playheadBeat: number;
-    beatsPerBar: number;
-    projectEndBeat: number;
-  }) => void;
+  onToggleCycle: () => void;
   metronomeEnabled: boolean;
-  onMetronomeEnabledChange: (enabled: boolean) => void;
+  onToggleMetronome: () => void;
   keyboardOpen: boolean;
   onKeyboardToggle: () => void;
 }
@@ -126,13 +119,11 @@ export function TransportPlaybackCluster({
   isPlaying,
   isBouncing,
   cycleEnabled,
-  beatsPerBar,
-  projectEndBeat,
   onToggleRecording,
   onTransportToggle,
   onToggleCycle,
   metronomeEnabled,
-  onMetronomeEnabledChange,
+  onToggleMetronome,
   keyboardOpen,
   onKeyboardToggle,
 }: TransportPlaybackClusterProps) {
@@ -171,28 +162,22 @@ export function TransportPlaybackCluster({
       <TransportButton
         discClassName={TOGGLE_DISC}
         label={cycleEnabled ? "Disable cycle" : "Enable cycle"}
-        tooltip={cycleEnabled ? "Disable cycle playback" : "Enable cycle playback"}
+        tooltip={cycleEnabled ? "Disable cycle playback (C)" : "Enable cycle playback (C)"}
         icon={<Repeat size={16} />}
         aria-pressed={cycleEnabled}
         disabled={isBouncing || isRecording}
         focusableWhenDisabled
-        onClick={() =>
-          onToggleCycle({
-            playheadBeat: audioEngine.getCurrentBeat(),
-            beatsPerBar,
-            projectEndBeat,
-          })
-        }
+        onClick={onToggleCycle}
       />
       <TransportButton
         discClassName={TOGGLE_DISC}
         label="Metronome"
-        tooltip={metronomeEnabled ? "Disable metronome" : "Enable metronome"}
+        tooltip={metronomeEnabled ? "Disable metronome (K)" : "Enable metronome (K)"}
         icon={<Metronome size={16} />}
         aria-pressed={metronomeEnabled}
         disabled={isBouncing}
         focusableWhenDisabled
-        onClick={() => onMetronomeEnabledChange(!metronomeEnabled)}
+        onClick={onToggleMetronome}
       />
       <TransportButton
         discClassName={TOGGLE_DISC}

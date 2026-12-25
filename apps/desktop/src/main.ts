@@ -273,6 +273,16 @@ async function rebuildApplicationMenu(): Promise<void> {
         { role: "togglefullscreen" },
       ],
     },
+    {
+      role: "help",
+      submenu: [
+        {
+          label: "Keyboard Shortcuts",
+          accelerator: "CmdOrCtrl+/",
+          click: () => sendMenuCommand("shortcuts"),
+        },
+      ],
+    },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }

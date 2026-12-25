@@ -47,6 +47,7 @@ it.each([
       rowHeight: 13,
       selectedSourceBounds: { startBeat: 0, durationBeats: 4 },
       snapBeats: null,
+      addNotes: vi.fn(),
       commitClipNotes: vi.fn(),
       handleNoteSelection: (noteId, additive) =>
         setNoteIds((ids) => {

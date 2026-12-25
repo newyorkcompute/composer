@@ -362,6 +362,10 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
         case "select-all":
           handleSelectAllNotes();
           break;
+        case "cut":
+          handleCopySelectedNotes();
+          handleDeleteSelectedNotes();
+          break;
         case "copy":
           handleCopySelectedNotes();
           break;
@@ -445,6 +449,7 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
   );
 
   return {
+    addNotes,
     commitClipNotes,
     commitVelocityDelta,
     handleQuantizeSelectedNotes,

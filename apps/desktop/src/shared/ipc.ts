@@ -178,6 +178,7 @@ export type MenuCommand =
   | "save"
   | "saveAs"
   | "settings"
+  | "shortcuts"
   | "undo"
   | "redo";
 

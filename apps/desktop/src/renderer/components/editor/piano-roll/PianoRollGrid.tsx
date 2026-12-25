@@ -23,6 +23,8 @@ export type PianoRollGridProps = {
   projectKey: NoteName;
   scale: ScaleName;
   visibleNotes: readonly MidiNote[];
+  /** Notes whose copies are being dragged. */
+  notesLeftInPlace: readonly MidiNote[];
   beatGridImage: string;
   marqueeRect: {
     left: number;
@@ -64,6 +66,7 @@ export function PianoRollGrid({
   projectKey,
   scale,
   visibleNotes,
+  notesLeftInPlace,
   beatGridImage,
   marqueeRect,
   isDisabled,
@@ -135,6 +138,7 @@ export function PianoRollGrid({
         )}
         {selectedClip && (
           <PianoRollPlayhead
+            scrollRef={gridScrollRef}
             clipStartBeat={selectedClip.startBeat}
             clipDurationBeats={selectedSourceDuration}
             pixelsPerBeat={pixelsPerBeat}
@@ -151,6 +155,27 @@ export function PianoRollGrid({
             }}
             aria-hidden
           />
+        )}
+        {selectedClip && notesLeftInPlace.length > 0 && (
+          <div className="contents" inert aria-hidden>
+            {notesLeftInPlace.map((note) => (
+              <PianoRollNote
+                key={note.id}
+                note={note}
+                clipStartBeat={selectedClip.startBeat}
+                pixelsPerBeat={pixelsPerBeat}
+                rowHeight={rowHeight}
+                noteHeight={noteHeight}
+                isSelected={false}
+                isDragging={false}
+                isNotesEditable={false}
+                isPreviewClip={isPreviewClip}
+                isLockedClip={isLockedClip}
+                isDisabled
+                getIsNoteDragActive={getIsNoteDragActive}
+              />
+            ))}
+          </div>
         )}
         {selectedClip &&
           visibleNotes.map((note) => (

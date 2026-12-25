@@ -1,16 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useRef, type RefObject, useLayoutEffect } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject, useLayoutEffect } from "react";
 import {
   buildNoteDragPreviewAtClient,
   clipBoundsFromClip,
+  getSelectedNotes,
   hasExceededDragThreshold,
   hitTestNoteEdge,
   isNoOpNoteEdit,
   type NoteDragMode,
 } from "@/lib/editor/piano-roll-note-edit";
 import { resolveClipDragFlushClient } from "@/lib/editor/clip-drag-flush";
-import { bindWindowPointerListeners } from "@/lib/editor/window-pointer-session";
+import { applyActiveClipDragCursor, clearActiveClipDragCursor } from "@/lib/editor/clip-cursors";
+import {
+  bindWindowPointerListeners,
+  type WindowPointerListenerHandlers,
+} from "@/lib/editor/window-pointer-session";
 import { paintNoteDragPreviewStyles } from "@/lib/editor/piano-roll-drag-preview";
 import { syncNoteDragPitchAudition } from "@/lib/editor/piano-roll-audition";
 import type { MidiClip, MidiNote, Project, StoreAction } from "@composer/song";
@@ -26,18 +31,18 @@ type NoteDragState = {
   /** Whether the note was selected before the click. */
   wasSelected: boolean;
   didDrag: boolean;
+  /** Option is held: the notes stay, and the drag moves copies of them. */
+  copies: boolean;
+  /** Command or Control is held. */
+  ignoresGrid: boolean;
   pointerId: number;
   previewNotes: readonly MidiNote[] | null;
   pendingMoveClient: { clientX: number; clientY: number } | null;
   movePreviewRafId: number | null;
   lastClientX: number;
+  lastClientY: number;
   /** Pitch currently sounding from drag audition; released on finish. */
   auditionedPitch: number | null;
-  windowHandlers: {
-    move: (event: PointerEvent) => void;
-    up: (event: PointerEvent) => void;
-    cancel: (event: PointerEvent) => void;
-  };
   unbindWindowListeners: (() => void) | null;
 };
 
@@ -55,6 +60,7 @@ export type UsePianoRollNoteDragOptions = {
   rowHeight: number;
   selectedSourceBounds: { startBeat: number; durationBeats: number } | null;
   snapBeats: number | null;
+  addNotes: (notes: readonly MidiNote[]) => void;
   commitClipNotes: (notes: readonly MidiNote[]) => void;
   handleNoteSelection: (noteId: string, additive: boolean) => void;
   auditionNoteOn?: (pitch: number, velocity: number) => void;
@@ -75,6 +81,7 @@ export function usePianoRollNoteDrag({
   rowHeight,
   selectedSourceBounds,
   snapBeats,
+  addNotes,
   commitClipNotes,
   handleNoteSelection,
   auditionNoteOn,
@@ -85,6 +92,9 @@ export function usePianoRollNoteDrag({
   const noteElementCallbacksRef = useRef(
     new Map<string, (element: HTMLElement | null) => void>(),
   );
+
+  /** Where notes stay while copies of them are dragged. */
+  const [notesLeftInPlace, setNotesLeftInPlace] = useState<readonly MidiNote[]>([]);
 
   const latest = useRef({
     selectedClip,
@@ -147,6 +157,7 @@ export function usePianoRollNoteDrag({
     (drag: NoteDragState, clientX: number, clientY: number) => {
       if (!selectedClip) return;
       drag.lastClientX = clientX;
+      drag.lastClientY = clientY;
       const nextNotes = buildNoteDragPreviewAtClient({
         startNotes: drag.startNotes,
         mode: drag.mode,
@@ -159,7 +170,7 @@ export function usePianoRollNoteDrag({
         pixelsPerBeat,
         rowHeight,
         bounds: clipBoundsFromClip(selectedSourceBounds ?? selectedClip),
-        snapBeats,
+        snapBeats: drag.ignoresGrid ? null : snapBeats,
       });
       drag.previewNotes = nextNotes;
       paintImperativeNoteDragPreview(nextNotes, drag.selectedIds);
@@ -221,7 +232,7 @@ export function usePianoRollNoteDrag({
           finalClientY,
           drag.pendingMoveClient,
           drag.lastClientX,
-          drag.startClientY,
+          drag.lastClientY,
         );
         drag.pendingMoveClient = null;
         applyNoteDragPreview(drag, flushed.clientX, flushed.clientY);
@@ -239,10 +250,17 @@ export function usePianoRollNoteDrag({
           drag.previewNotes &&
           !isNoOpNoteEdit(drag.startNotes, drag.previewNotes)
         ) {
-          commitClipNotes(drag.previewNotes);
+          if (drag.copies) {
+            paintImperativeNoteDragPreview(drag.startNotes, drag.selectedIds);
+            addNotes(getSelectedNotes(drag.previewNotes, drag.selectedIds));
+          } else {
+            commitClipNotes(drag.previewNotes);
+          }
         } else {
           paintImperativeNoteDragPreview(drag.startNotes, drag.selectedIds);
         }
+        clearActiveClipDragCursor();
+        setNotesLeftInPlace([]);
       } else if (!drag.additive || drag.wasSelected) {
         handleNoteSelection(drag.noteId, drag.additive);
       }
@@ -256,6 +274,7 @@ export function usePianoRollNoteDrag({
       setDraggingNoteIds(null);
     },
     [
+      addNotes,
       applyNoteDragPreview,
       commitClipNotes,
       handleNoteSelection,
@@ -282,6 +301,7 @@ export function usePianoRollNoteDrag({
         }
         drag.unbindWindowListeners?.();
         drag.unbindWindowListeners = null;
+        clearActiveClipDragCursor();
         noteDragRefTyped.current = null;
       }
     };
@@ -355,21 +375,31 @@ export function usePianoRollNoteDrag({
         additive,
         wasSelected: isSelected,
         didDrag: false,
+        copies: false,
+        ignoresGrid: false,
         pointerId: event.pointerId,
         previewNotes: null,
         pendingMoveClient: null,
         movePreviewRafId: null,
         lastClientX: event.clientX,
+        lastClientY: event.clientY,
         auditionedPitch: auditionNote?.pitch ?? null,
-        windowHandlers: {
-          move: () => {},
-          up: () => {},
-          cancel: () => {},
-        },
         unbindWindowListeners: null,
       };
 
-      dragState.windowHandlers = {
+      const readHeldKeys = ({ altKey, metaKey, ctrlKey }: PointerEvent | KeyboardEvent) => {
+        dragState.ignoresGrid = metaKey || ctrlKey;
+        const copies = altKey && dragState.mode === "move";
+        if (copies === dragState.copies) return;
+        dragState.copies = copies;
+        if (copies) applyActiveClipDragCursor("copy");
+        else clearActiveClipDragCursor();
+        setNotesLeftInPlace(
+          copies ? getSelectedNotes(dragState.startNotes, dragState.selectedIds) : [],
+        );
+      };
+
+      const windowHandlers: WindowPointerListenerHandlers = {
         move: (pointerEvent: PointerEvent) => {
           if (
             noteDragRefTyped.current?.pointerId !== pointerEvent.pointerId ||
@@ -388,6 +418,7 @@ export function usePianoRollNoteDrag({
             activeDrag.didDrag = true;
           }
           if (!activeDrag.didDrag) return;
+          readHeldKeys(pointerEvent);
 
           queueNoteDragPreviewRef.current(
             activeDrag,
@@ -396,6 +427,7 @@ export function usePianoRollNoteDrag({
           );
         },
         up: (pointerEvent: PointerEvent) => {
+          if (dragState.didDrag) readHeldKeys(pointerEvent);
           finishNoteDragRef.current(
             pointerEvent.pointerId,
             true,
@@ -406,20 +438,35 @@ export function usePianoRollNoteDrag({
         cancel: (pointerEvent: PointerEvent) => {
           finishNoteDragRef.current(pointerEvent.pointerId, false);
         },
+        /** Escape puts everything back. Other keys change what the drag does. */
+        key: (keyEvent: KeyboardEvent) => {
+          if (!dragState.didDrag) return;
+          if (keyEvent.key === "Escape") {
+            keyEvent.preventDefault();
+            keyEvent.stopImmediatePropagation();
+            finishNoteDragRef.current(dragState.pointerId, false);
+            return;
+          }
+          readHeldKeys(keyEvent);
+          const { clientX, clientY } = dragState.pendingMoveClient ?? {
+            clientX: dragState.lastClientX,
+            clientY: dragState.lastClientY,
+          };
+          queueNoteDragPreviewRef.current(dragState, clientX, clientY);
+        },
       };
 
       noteDragRefTyped.current = dragState;
       latest.current.setDraggingNoteIds(nextSelectedIds);
       event.currentTarget.setPointerCapture(event.pointerId);
-      dragState.unbindWindowListeners = bindWindowPointerListeners(
-        dragState.windowHandlers,
-      );
+      dragState.unbindWindowListeners = bindWindowPointerListeners(windowHandlers);
     },
     [noteDragRef],
   );
 
   return {
     handleNotePointerDown,
+    notesLeftInPlace,
     noteElementsByIdRef,
     bindNoteElement,
   };

@@ -190,6 +190,7 @@ export function ClipTimingView({
           )}
         </div>
         <PianoRollPlayhead
+          scrollRef={scrollRef}
           clipStartBeat={clip.startBeat}
           clipDurationBeats={clip.durationBeats}
           pixelsPerBeat={pixelsPerBeat}

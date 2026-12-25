@@ -18,6 +18,7 @@ import {
   type MarqueeRect,
 } from "@/lib/editor/clip-lane-selection";
 import { arrangementRows } from "@/lib/editor/arrangement-rows";
+import { createEdgeAutoScroll, type EdgeAutoScroll } from "@/lib/editor/edge-auto-scroll";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { pointerXToContentPx, pxToBeat } from "@/lib/editor/zoom";
 import {
@@ -37,6 +38,7 @@ type MarqueeDragState = {
   additive: boolean;
   preSelection: readonly ClipId[];
   previewClipIds: ClipId[];
+  edgeScroll: EdgeAutoScroll | null;
 };
 
 export type UseClipMarqueeSelectionOptions = {
@@ -72,6 +74,7 @@ export function useClipMarqueeSelection({
   const beginWindowPointerSession = useRafCoalescedWindowPointerSession();
 
   const clearMarqueeState = useCallback(() => {
+    marqueeDragRef.current?.edgeScroll?.stop();
     marqueeDragRef.current = null;
     setMarqueeRect(null);
     setMarqueePreviewClipIds(null);
@@ -150,6 +153,8 @@ export function useClipMarqueeSelection({
       setActiveEditingSurface("arrangement");
 
       const areaRect = area.getBoundingClientRect();
+      const timeline = area.closest<HTMLElement>(".editor-clip-scroll-wrap");
+      let pointer = { clientX: event.clientX, clientY: event.clientY };
       const marqueeState: MarqueeDragState = {
         pointerId: event.pointerId,
         startX: pointerXToContentPx(event.clientX, areaRect.left),
@@ -157,15 +162,23 @@ export function useClipMarqueeSelection({
         additive: event.shiftKey || event.metaKey || event.ctrlKey,
         preSelection: projectRef.current.selection.clipIds,
         previewClipIds: [...projectRef.current.selection.clipIds],
+        edgeScroll:
+          timeline &&
+          createEdgeAutoScroll(timeline, {
+            vertical: true,
+            onScroll: () => applyMarqueeAtClientPoint(pointer.clientX, pointer.clientY),
+          }),
       };
 
       marqueeDragRef.current = marqueeState;
 
       beginWindowPointerSession({
         pointerId: event.pointerId,
-        startClient: { clientX: event.clientX, clientY: event.clientY },
+        startClient: pointer,
         captureTarget: event.currentTarget,
         onMoveCoalesced: (client) => {
+          pointer = client;
+          marqueeState.edgeScroll?.update(client);
           applyMarqueeAtClientPoint(client.clientX, client.clientY);
         },
         onUp: (_client, ctx) => {

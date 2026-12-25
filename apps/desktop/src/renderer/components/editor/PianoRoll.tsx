@@ -136,6 +136,7 @@ export function PianoRoll({
   });
 
   const {
+    addNotes,
     commitClipNotes,
     commitVelocityDelta,
     handleQuantizeSelectedNotes,
@@ -179,7 +180,7 @@ export function PianoRoll({
     selectedClipTrackId: trackId,
   });
 
-  const { handleNotePointerDown, bindNoteElement } = usePianoRollNoteDrag({
+  const { handleNotePointerDown, notesLeftInPlace, bindNoteElement } = usePianoRollNoteDrag({
       noteDragRef,
       suppressGridClickRef,
       setDraggingNoteIds,
@@ -193,6 +194,7 @@ export function PianoRoll({
       rowHeight,
       selectedSourceBounds,
       snapBeats,
+      addNotes,
       commitClipNotes,
       handleNoteSelection,
       auditionNoteOn,
@@ -355,6 +357,7 @@ export function PianoRoll({
           projectKey={project.key}
           scale={project.scale}
           visibleNotes={visibleNotes}
+          notesLeftInPlace={notesLeftInPlace}
           beatGridImage={noteGridImage}
           marqueeRect={marqueeRect}
           isDisabled={isDisabled}

@@ -68,6 +68,7 @@ import {
   isMidiEdgeEditMode,
   type ClipDragMode,
 } from "@/lib/editor/clip-lane-selection";
+import { createEdgeAutoScroll, type EdgeAutoScroll } from "@/lib/editor/edge-auto-scroll";
 import { bindWindowPointerListeners } from "@/lib/editor/window-pointer-session";
 import {
   beginArrangementPointerDrag,
@@ -79,6 +80,8 @@ type ClipDragState = {
   pointerId: number;
   startClientX: number;
   startClientY: number;
+  /** The timeline, which can scroll during the drag. */
+  scroll: { element: HTMLElement; startLeft: number; atEdge: EdgeAutoScroll } | null;
   lastClientX: number;
   lastClientY: number;
   didDrag: boolean;
@@ -105,6 +108,12 @@ type ClipDragState = {
   lastPreviewFingerprint: string | null;
   unbindWindowListeners: (() => void) | null;
 };
+
+/** How far the pointer has gone along the song, in pixels, however far the view scrolled. */
+function draggedPx({ startClientX, scroll }: ClipDragState, clientX: number): number {
+  const scrolled = scroll ? scroll.element.scrollLeft - scroll.startLeft : 0;
+  return clientX - startClientX + scrolled;
+}
 
 type HeldKeys = Pick<PointerEvent | KeyboardEvent, "altKey" | "metaKey" | "ctrlKey">;
 
@@ -179,7 +188,7 @@ export function useClipDrag({
       const { tracks, lengthBars } = projectRef.current;
       return buildClipGroupArrangementMove({
         items: drag.copies ? copiesOf(drag, items) : items,
-        rawDeltaBeats: pxToBeat(clientX - drag.startClientX, pixelsPerBeatRef.current),
+        rawDeltaBeats: pxToBeat(draggedPx(drag, clientX), pixelsPerBeatRef.current),
         maxBeat: projectEndBeat(lengthBars, beatsPerBar),
         snap: snapFor(drag),
         trackOffset: resolveClipGroupTrackOffset(
@@ -201,7 +210,7 @@ export function useClipDrag({
       const currentProject = projectRef.current;
       const maxBeat = projectEndBeat(currentProject.lengthBars, beatsPerBar);
       const snap = snapFor(drag);
-      const rawDeltaBeats = pxToBeat(clientX - drag.startClientX, pixelsPerBeatRef.current);
+      const rawDeltaBeats = pxToBeat(draggedPx(drag, clientX), pixelsPerBeatRef.current);
       const geometricDragMode = isGeometricDragMode(drag.mode) ? drag.mode : null;
       const audioDragMode = isAudioEditMode(drag.mode) ? (drag.mode as AudioClipDragMode) : null;
 
@@ -268,16 +277,12 @@ export function useClipDrag({
 
         switch (drag.mode) {
           case "trim-start": {
-            const rawNewStart =
-              baseline.startBeat + pxToBeat(clientX - drag.startClientX, pixelsPerBeatRef.current);
+            const rawNewStart = baseline.startBeat + rawDeltaBeats;
             previewClip = trimAudioClipStart(baseline, rawNewStart, trimOptions);
             break;
           }
           case "trim-end": {
-            const rawNewEnd =
-              baseline.startBeat +
-              baseline.durationBeats +
-              pxToBeat(clientX - drag.startClientX, pixelsPerBeatRef.current);
+            const rawNewEnd = baseline.startBeat + baseline.durationBeats + rawDeltaBeats;
             previewClip = trimAudioClipEnd(baseline, rawNewEnd, trimOptions);
             break;
           }
@@ -384,6 +389,7 @@ export function useClipDrag({
 
       drag.unbindWindowListeners?.();
       drag.unbindWindowListeners = null;
+      drag.scroll?.atEdge.stop();
       if (drag.movePreviewRafId !== null) {
         cancelAnimationFrame(drag.movePreviewRafId);
         drag.movePreviewRafId = null;
@@ -570,6 +576,7 @@ export function useClipDrag({
         pointerId: event.pointerId,
         startClientX: event.clientX,
         startClientY: event.clientY,
+        scroll: null,
         lastClientX: event.clientX,
         lastClientY: event.clientY,
         didDrag: false,
@@ -594,6 +601,25 @@ export function useClipDrag({
         unbindWindowListeners: null,
       };
 
+      const previewAgain = () => {
+        const { clientX, clientY } = dragState.pendingMoveClient ?? {
+          clientX: dragState.lastClientX,
+          clientY: dragState.lastClientY,
+        };
+        queueMovePreview(dragState, clientX, clientY);
+      };
+      const timeline = event.currentTarget.closest<HTMLElement>(".editor-clip-scroll-wrap");
+      if (timeline) {
+        dragState.scroll = {
+          element: timeline,
+          startLeft: timeline.scrollLeft,
+          atEdge: createEdgeAutoScroll(timeline, {
+            vertical: mode === "move",
+            onScroll: previewAgain,
+          }),
+        };
+      }
+
       const windowHandlers = {
         move: (pointerEvent: PointerEvent) => {
           const active = clipDragRefTyped.current;
@@ -614,6 +640,7 @@ export function useClipDrag({
 
           pointerEvent.preventDefault();
           readHeldKeys(active, pointerEvent);
+          active.scroll?.atEdge.update(pointerEvent);
           queueMovePreview(active, pointerEvent.clientX, pointerEvent.clientY);
         },
         up: (pointerEvent: PointerEvent) => {
@@ -639,11 +666,7 @@ export function useClipDrag({
             return;
           }
           readHeldKeys(dragState, keyEvent);
-          const { clientX, clientY } = dragState.pendingMoveClient ?? {
-            clientX: dragState.lastClientX,
-            clientY: dragState.lastClientY,
-          };
-          queueMovePreview(dragState, clientX, clientY);
+          previewAgain();
         },
       };
 
@@ -673,6 +696,7 @@ export function useClipDrag({
         }
         drag.unbindWindowListeners?.();
         drag.unbindWindowListeners = null;
+        drag.scroll?.atEdge.stop();
         clearActiveClipDragCursor();
         endArrangementPointerDrag();
         clipDragRefTyped.current = null;
