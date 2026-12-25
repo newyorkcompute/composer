@@ -198,7 +198,7 @@ describe("registerProjectIpcHandlers", () => {
     expect(appState.projectContentDirty).toBe(true);
   });
 
-  it("saves a parsed project and clears the dirty flag", async () => {
+  it("saves a parsed project and leaves it to the page to say what is still unsaved", async () => {
     appState.projectContentDirty = true;
     save.mockResolvedValue({ saved: true });
 
@@ -207,8 +207,7 @@ describe("registerProjectIpcHandlers", () => {
     });
 
     expect(save).toHaveBeenCalledWith(mainWindow, PROJECT);
-    expect(appState.projectContentDirty).toBe(false);
-    expect(appState.dirtyProjectGeneration).toBe(6);
+    expect(appState.projectContentDirty).toBe(true);
     expect(rebuildApplicationMenu).toHaveBeenCalledOnce();
   });
 
@@ -230,7 +229,7 @@ describe("registerProjectIpcHandlers", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it("save-as updates the same session flags as save", async () => {
+  it("save-as treats the session flags as save does", async () => {
     appState.projectContentDirty = true;
     saveAs.mockResolvedValue({ saved: true });
 
@@ -239,8 +238,7 @@ describe("registerProjectIpcHandlers", () => {
     });
 
     expect(saveAs).toHaveBeenCalledWith(mainWindow, PROJECT);
-    expect(appState.projectContentDirty).toBe(false);
-    expect(appState.dirtyProjectGeneration).toBe(6);
+    expect(appState.projectContentDirty).toBe(true);
     expect(rebuildApplicationMenu).toHaveBeenCalledOnce();
   });
 
@@ -261,6 +259,16 @@ describe("registerProjectIpcHandlers", () => {
       previewActiveSuppressed: false,
       dirtyProjectGeneration: 9,
     });
+  });
+
+  it("starts over with the unsaved state when a page loads", async () => {
+    Object.assign(appState, { projectContentDirty: true, dirtyProjectGeneration: 6, dirtySequence: 12 });
+
+    await invoke(IPC_CHANNELS.projectGetGeneration);
+    expect(appState.projectContentDirty).toBe(false);
+
+    await invoke(IPC_CHANNELS.projectSetDirty, { ...DIRTY, projectGeneration: 6, sequence: 1 });
+    expect(appState.projectContentDirty).toBe(true);
   });
 
   it("returns the current project generation", async () => {

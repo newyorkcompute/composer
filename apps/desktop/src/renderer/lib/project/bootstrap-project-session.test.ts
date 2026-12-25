@@ -46,7 +46,7 @@ describe("bootstrapProjectSession", () => {
     };
 
     await expect(bootstrapProjectSession(api)).resolves.toEqual({
-      kind: "recovered",
+      kind: "opened",
       session,
       opened,
     });

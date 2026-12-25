@@ -92,18 +92,29 @@ export function useComposerChat(
     [],
   );
 
+  // The song that the current turn belongs to. After a switch, the turn may not touch the new one.
+  const turnGenerationRef = useRef(projectGeneration);
+  const isTurnStale = () => turnGenerationRef.current !== generationRef.current;
+
   const addToolResultRef = useRef<
     ReturnType<typeof useChat>["addToolResult"] | null
   >(null);
 
   const chat = useChat({
     transport,
-    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
+    sendAutomaticallyWhen: (options) =>
+      !isTurnStale() && lastAssistantMessageIsCompleteWithToolCalls(options),
     onToolCall: async ({ toolCall }) => {
+      const turnGeneration = turnGenerationRef.current;
+      const isStale = () => turnGeneration !== generationRef.current;
       await withEditorToolLock(async () => {
+        if (isStale()) return;
         const deps: ChatToolDeps = {
           getStore: () => storeRef.current,
-          dispatch: (action) => dispatchAndRender(dispatch, action),
+          dispatch: (action) => {
+            if (isStale()) throw new Error("Another song was opened.");
+            dispatchAndRender(dispatch, action);
+          },
           getProjectGeneration: () => generationRef.current,
           getAudioStemSeparationTarget: () =>
             getAudioStemSeparationTargetRef.current?.() ?? null,
@@ -116,12 +127,14 @@ export function useComposerChat(
           const output = await recordToolChanges(deps, (recordingDeps) =>
             executeChatTool(toolCall.toolName, toolCall.input, recordingDeps),
           );
+          if (isStale()) return;
           void addToolResult({
             tool: toolCall.toolName,
             toolCallId: toolCall.toolCallId,
             output,
           });
         } catch (error) {
+          if (isStale()) return;
           void addToolResult({
             state: "output-error",
             tool: toolCall.toolName,
@@ -137,13 +150,19 @@ export function useComposerChat(
     addToolResultRef.current = chat.addToolResult;
   }, [chat.addToolResult]);
 
+  const { sendMessage, regenerate, stop, clearError, status, messages, error, setMessages } =
+    chat;
+  const stopRef = useRef(stop);
+  useLayoutEffect(() => {
+    stopRef.current = stop;
+  }, [stop]);
+
   useEffect(() => {
     cancelTrackedMusicRequests();
     clearTrackedMusicProgress();
+    void stopRef.current();
   }, [projectGeneration]);
 
-  const { sendMessage, regenerate, stop, clearError, status, messages, error, setMessages } =
-    chat;
   const checkpoints = useSongCheckpoints({
     storeRef,
     generationRef,
@@ -162,6 +181,9 @@ export function useComposerChat(
     if (loadedKeyRef.current === persistenceKey) return;
     loadedKeyRef.current = persistenceKey;
     clearPreviewRegistryOnProjectLoad();
+    // Otherwise the last song's chat could be saved with this one before its own loads.
+    setMessages([]);
+    resetCheckpoints(null);
     let cancelled = false;
     void window.composer.chat
       .load()
@@ -205,6 +227,7 @@ export function useComposerChat(
       start: (options: { body: AgentSendBody }) => Promise<void>,
       contextRefs?: AgentContextRef[],
     ) => {
+      turnGenerationRef.current = generationRef.current;
       setTurnPending(true);
       forgetUndone();
       const body = contextRefs?.length ? { contextRefs } : {};

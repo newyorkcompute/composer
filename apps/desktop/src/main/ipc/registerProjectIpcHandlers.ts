@@ -59,11 +59,8 @@ export function registerProjectIpcHandlers(
         );
         return null;
       }
-      if (result) {
-        appState.projectContentDirty = false;
-        appState.dirtyProjectGeneration = service.getGeneration().projectGeneration;
-        await rebuildApplicationMenu();
-      }
+      // The page reports what is still unsaved: the song can change during a save.
+      if (result) await rebuildApplicationMenu();
       return result;
     });
   };
@@ -80,6 +77,11 @@ export function registerProjectIpcHandlers(
   });
   ipcMain.handle(IPC_CHANNELS.projectGetGeneration, (event) => {
     trustedWindow(event);
+    // Only a page that just loaded asks. It has no changes yet and counts from 1 again.
+    appState.projectContentDirty = false;
+    appState.previewActive = false;
+    appState.previewActiveSuppressed = false;
+    appState.dirtySequence = 0;
     return service.getGeneration();
   });
   ipcMain.handle(IPC_CHANNELS.projectAutosave, async (event, input: unknown) => {

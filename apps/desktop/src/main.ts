@@ -251,7 +251,8 @@ async function rebuildApplicationMenu(): Promise<void> {
     {
       label: "View",
       submenu: [
-        { role: "reload" },
+        // A reload drops unsaved changes, so it is only for development.
+        ...(app.isPackaged ? [] : [{ role: "reload" as const }]),
         { role: "toggleDevTools" },
         { type: "separator" },
         {

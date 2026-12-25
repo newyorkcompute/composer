@@ -6,7 +6,7 @@ export type ProjectSessionBootstrap =
       session: ProjectSessionResult;
     }
   | {
-      kind: "recovered";
+      kind: "opened";
       session: ProjectSessionResult;
       opened: OpenProjectResult;
     };
@@ -51,7 +51,7 @@ async function runBootstrap(
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- recovery depends on generation being resolved first (ordering contract)
   const opened = await api.loadRecovery();
   if (opened) {
-    return { kind: "recovered", session, opened };
+    return { kind: "opened", session, opened };
   }
   return { kind: "empty", session };
 }
