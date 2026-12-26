@@ -31,14 +31,11 @@ import type { CompositionPlan } from "@composer/song/composition-plan";
 
 import { MusicGenerationError } from "@composer/ai-music/errors";
 
+import type { ComposerCredits } from "../composer-credits";
 import type { GeminiSettingsService } from "../gemini-settings-service";
-import { generateLyriaMusic, type LyriaDeps } from "@composer/ai-music/lyria";
+import { directLyria, type LyriaService } from "@composer/ai-music/lyria-service";
 import {
-  addLyriaPart,
-  extendLyriaSong,
-  followLyriaReference,
   LyriaUploadNeededError,
-  replaceLyriaSection,
   type LyriaSongSource,
 } from "@composer/ai-music/lyria-song";
 import type {
@@ -55,6 +52,7 @@ import {
 
 export type LyriaMusicProviderDeps = {
   settings: GeminiSettingsService;
+  credits?: Pick<ComposerCredits, "activeClient">;
   onSpend?: ReportSpend;
 };
 
@@ -77,12 +75,15 @@ export class LyriaMusicProvider implements MusicAudioProvider {
 
   constructor(private readonly deps: LyriaMusicProviderDeps) {}
 
-  private async lyriaDeps(session: MusicProviderSession): Promise<LyriaDeps> {
-    return {
+  /** Lyria through Composer's server, or straight from Google with the user's own key. */
+  private async lyria({ signal }: MusicProviderSession): Promise<LyriaService> {
+    const server = await this.deps.credits?.activeClient();
+    if (server) return server.lyria(signal);
+    return directLyria({
       apiKey: await this.deps.settings.resolveApiKey(),
-      signal: session.signal,
+      signal,
       fetch: fetchReportingSpend(musicUsd(this.id), this.deps.onSpend),
-    };
+    });
   }
 
   async generate(
@@ -92,36 +93,30 @@ export class LyriaMusicProvider implements MusicAudioProvider {
     if (!isPromptGenerationRequest(request)) {
       throw new MusicCapabilityUnsupportedError(this.id, "compositionPlan");
     }
-    return generateLyriaMusic(
-      {
-        requestId: request.requestId,
-        prompt: request.prompt,
-        musicLengthMs: request.musicLengthMs,
-        forceInstrumental: request.forceInstrumental,
-        lyrics: request.lyrics,
-        generationMode: "prompt",
-      },
-      await this.lyriaDeps(session),
-    );
+    const lyria = await this.lyria(session);
+    return lyria.generate({
+      requestId: request.requestId,
+      prompt: request.prompt,
+      musicLengthMs: request.musicLengthMs,
+      forceInstrumental: request.forceInstrumental,
+      lyrics: request.lyrics,
+    });
   }
 
   async inpaint(
     request: MusicInpaintRequest,
     session: MusicProviderSession,
   ): Promise<MusicInpaintOutcome> {
-    const deps = await this.lyriaDeps(session);
+    const lyria = await this.lyria(session);
     return this.editSong(request, session, "edit these bars", (song) =>
-      replaceLyriaSection(
-        {
-          requestId: request.requestId,
-          song,
-          musicLengthMs:
-            request.sourceWindowMs.endMs - request.sourceWindowMs.startMs,
-          rangeMs: request.replaceRangeMs,
-          prompt: request.replacement.text,
-        },
-        deps,
-      ),
+      lyria.replaceSection({
+        requestId: request.requestId,
+        song,
+        musicLengthMs:
+          request.sourceWindowMs.endMs - request.sourceWindowMs.startMs,
+        rangeMs: request.replaceRangeMs,
+        prompt: request.replacement.text,
+      }),
     );
   }
 
@@ -141,21 +136,18 @@ export class LyriaMusicProvider implements MusicAudioProvider {
         }`,
       );
     }
-    const deps = await this.lyriaDeps(session);
+    const lyria = await this.lyria(session);
     return this.editSong(request, session, "make it longer", (song) =>
-      extendLyriaSong(
-        {
-          requestId: request.requestId,
-          song,
-          songMs: fileMs,
-          addedMs,
-          place: request.place,
-          atMs: request.atMs,
-          prompt: request.prompt,
-          lyrics: request.lyrics,
-        },
-        deps,
-      ),
+      lyria.extend({
+        requestId: request.requestId,
+        song,
+        songMs: fileMs,
+        addedMs,
+        place: request.place,
+        atMs: request.atMs,
+        prompt: request.prompt,
+        lyrics: request.lyrics,
+      }),
     );
   }
 
@@ -221,28 +213,24 @@ export class LyriaMusicProvider implements MusicAudioProvider {
     }
 
     const { wav, referenceRangeMs } = request.upload;
-    return followLyriaReference(
-      {
-        requestId: request.requestId,
-        prompt: request.generation.text,
-        musicLengthMs: request.outputDurationMs,
-        forceInstrumental: request.forceInstrumental,
-        reference: { bytes: wav, mimeType: "audio/wav" },
-        rangeMs: referenceRangeMs,
-      },
-      await this.lyriaDeps(session),
-    );
+    const lyria = await this.lyria(session);
+    return lyria.followReference({
+      requestId: request.requestId,
+      prompt: request.generation.text,
+      musicLengthMs: request.outputDurationMs,
+      forceInstrumental: request.forceInstrumental,
+      reference: { bytes: wav, mimeType: "audio/wav" },
+      rangeMs: referenceRangeMs,
+    });
   }
 
   async addLayer(
     request: MusicLayerRequest,
     session: MusicProviderSession,
   ): Promise<MusicLayerResult> {
-    const { wav: mix, ...rest } = request;
-    const { arrangement, part, metadata } = await addLyriaPart(
-      { ...rest, mix },
-      await this.lyriaDeps(session),
-    );
+    const { wav: mix, confirmUploadCost: _confirmed, ...rest } = request;
+    const lyria = await this.lyria(session);
+    const { arrangement, part, metadata } = await lyria.addPart({ ...rest, mix });
     return { arrangement, layer: part, generationSuccess: metadata };
   }
 

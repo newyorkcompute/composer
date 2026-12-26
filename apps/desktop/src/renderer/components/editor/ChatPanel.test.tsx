@@ -10,6 +10,7 @@ import { NO_COST } from "../../../shared/session-cost";
 import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import { compositionPlanSchema } from "@composer/song/composition-plan";
 import { resetMusicProviderSelectionForTest } from "@/hooks/music-provider-selection";
+import { mockComposerApi } from "../../../test/composer-api";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { createInitialStore } from "@composer/song/store";
 
@@ -137,6 +138,7 @@ function renderChatPanel(
 
 describe("ChatPanel plan editor lifecycle", () => {
   beforeEach(() => {
+    window.composer = mockComposerApi();
     resetMusicProviderSelectionForTest();
     mockUseAgentAvailability.mockReturnValue({
       availability: { status: "configured" },

@@ -14,7 +14,10 @@ describe("GeminiSettingsSection", () => {
       settings: {
         getElevenLabs: vi.fn().mockResolvedValue(STORED_KEY),
         setGemini: vi.fn().mockResolvedValue(STORED_KEY),
-        getMusicProvider: vi.fn().mockResolvedValue({ activeProviderId: "elevenlabs" }),
+        getMusicProvider: vi.fn().mockResolvedValue({
+          activeProviderId: "elevenlabs",
+          configuredProviderIds: ["elevenlabs"],
+        }),
       },
     });
   });

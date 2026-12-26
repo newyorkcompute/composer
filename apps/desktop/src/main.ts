@@ -23,6 +23,7 @@ import { ChatModelSelectionStore } from "./main/chat-model-selection-store";
 import { ChatProviderService } from "./main/chat-provider-service";
 import { ChatStore } from "./main/chat-store";
 import { ComposerAccount, parseServerUrl } from "./main/composer-account";
+import { ComposerCredits } from "./main/composer-credits";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
 import { finishClosing } from "./main/finish-closing";
 import { GeminiSettingsService } from "./main/gemini-settings-service";
@@ -33,6 +34,7 @@ import { ProviderSelectionStore } from "./main/provider-selection-store";
 import { MusicFinetuneSelectionService } from "./main/music-finetune-selection-service";
 import { MusicFinetuneSelectionStore } from "./main/music-finetune-selection-store";
 import { MusicFinetuneService } from "./main/music-finetune-service";
+import { aiPaymentSchema } from "./shared/credits";
 import { musicProviderIdSchema } from "./shared/music-provider-settings";
 import type { ReportSpend } from "./shared/session-cost";
 import { setInterfaceSize, stepInterfaceSize } from "./main/interface-size";
@@ -601,8 +603,20 @@ async function start(): Promise<void> {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     mainWindow.webContents.send(IPC_CHANNELS.aiSpend, spend);
   };
+  const credits = new ComposerCredits({
+    account,
+    selection: new ProviderSelectionStore(
+      path.join(app.getPath("userData"), "ai-payment.json"),
+      aiPaymentSchema,
+    ),
+    onChange: (status) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      mainWindow.webContents.send(IPC_CHANNELS.creditsChanged, status);
+    },
+  });
   const musicProviders = new MusicProviderRegistry({
     onSpend,
+    credits,
     elevenLabsSettings: settingsService,
     finetuneSelection: finetuneSelectionService,
     geminiSettings: geminiSettingsService,
@@ -618,9 +632,11 @@ async function start(): Promise<void> {
     selection: new ChatModelSelectionStore(
       path.join(app.getPath("userData"), "chat-provider-selection.json"),
     ),
+    credits,
   });
   const agentService = new AgentService({
     chatProvider,
+    credits,
     onSpend,
     getMusicProviders: () => musicProviders.getStatus(),
   });
@@ -656,6 +672,7 @@ async function start(): Promise<void> {
     anthropicSettings: anthropicSettingsService,
     musicProviders,
     chatProvider,
+    credits,
     audioListening: new AudioListeningService(geminiSettingsService, onSpend),
     dictation: new DictationService({
       chatProvider,

@@ -18,7 +18,9 @@ import {
 } from "@composer/ui/components/menu";
 import { isMusicProviderId } from "@/hooks/music-provider-selection";
 import { useMusicProviderSelection } from "@/hooks/useMusicProviderSelection";
+import { setAiPayment } from "@/hooks/credits";
 import type { AgentStatus } from "../../../shared/agent-chat";
+import { aiPaymentSchema, type AiPayment } from "../../../shared/credits";
 import {
   CHAT_EFFORT_NAMES,
   CHAT_EFFORTS,
@@ -30,6 +32,11 @@ import {
 const optionValue = ({ providerId, modelId }: ChatModelChoice) =>
   `${providerId}/${modelId}`;
 
+const PAYMENT_OPTIONS: ModelOption[] = [
+  { value: "credits", name: "Composer credits" },
+  { value: "keys", name: "My own keys" },
+];
+
 const keyNames = new Intl.ListFormat("en", { type: "disjunction" });
 
 interface ModelPickerProps {
@@ -38,6 +45,8 @@ interface ModelPickerProps {
   chatDisabled: boolean;
   chatError: string | null;
   onChatSelect: (choice: ChatModelChoice) => void;
+  /** Missing when nobody is signed in to Composer, so only their own keys can pay. */
+  payment?: AiPayment;
   onOpenSettings?: () => void;
 }
 
@@ -152,9 +161,9 @@ function AddKeyItem({
 const nameOf = (options: ModelOption[], value: string) =>
   options.find((option) => option.value === value)?.name;
 
-function chatChoices({ providers }: AgentStatus) {
+function chatChoices({ providers, paysWithCredits }: AgentStatus) {
   return providers
-    .filter((provider) => provider.configured)
+    .filter((provider) => provider.configured || paysWithCredits)
     .flatMap(({ id, models }) =>
       models.map(({ id: modelId, name }) => {
         const choice = { providerId: id, modelId };
@@ -169,6 +178,7 @@ export function ModelPicker({
   chatDisabled,
   chatError,
   onChatSelect,
+  payment,
   onOpenSettings,
 }: ModelPickerProps) {
   const music = useMusicProviderSelection();
@@ -184,7 +194,7 @@ export function ModelPicker({
 
   // Lyria uses the Gemini key, which chat already lists.
   const missingKeys = chat.providers
-    .filter((provider) => !provider.configured)
+    .filter((provider) => !provider.configured && !chat.paysWithCredits)
     .map(({ id }) => CHAT_PROVIDER_NAMES[id]);
   if (!music.elevenLabsConfigured) missingKeys.push("ElevenLabs");
 
@@ -211,6 +221,15 @@ export function ModelPicker({
           className="max-h-(--available-height) w-60 overflow-y-auto overscroll-contain"
           aria-label="Models"
         >
+          {payment && (
+            <ModelSection
+              title="Pay with"
+              options={PAYMENT_OPTIONS}
+              value={payment}
+              disabled={chatDisabled}
+              onSelect={(next) => void setAiPayment(aiPaymentSchema.parse(next))}
+            />
+          )}
           <ModelSection
             title="Chat"
             options={chatOptions}

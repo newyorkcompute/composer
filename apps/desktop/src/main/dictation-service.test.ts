@@ -20,6 +20,7 @@ function setup(
         modelId: null,
         effort: null,
         configured: true,
+        paysWithCredits: false,
         providers: keys.map((id) => ({ id, configured: true, models: CHAT_MODELS[id] })),
       }),
     },

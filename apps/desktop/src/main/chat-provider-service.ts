@@ -23,6 +23,7 @@ import {
   type AnthropicSettingsService,
 } from "./anthropic-settings-service";
 import type { ChatModelSelectionStore } from "./chat-model-selection-store";
+import type { ComposerCredits } from "./composer-credits";
 import type { GeminiSettingsService } from "./gemini-settings-service";
 import {
   createOpenAiProviderFromConfig,
@@ -41,6 +42,7 @@ export interface ChatProviderServiceDeps {
   gemini: Pick<GeminiSettingsService, "getStatus" | "resolveApiKey">;
   anthropic: Pick<AnthropicSettingsService, "getStatus" | "resolveApiKey">;
   selection: Pick<ChatModelSelectionStore, "get" | "set">;
+  credits?: Pick<ComposerCredits, "activeClient">;
 }
 
 /** Which provider answers until the user picks a model, if several have a key. */
@@ -52,18 +54,32 @@ export class ChatProviderService {
 
   /** Uses the model the user picked, or else the default of a provider that has a key. */
   async getStatus(): Promise<AgentStatus> {
-    const [chosen, ...providers] = await Promise.all([
+    const [chosen, cloud, ...ownProviders] = await Promise.all([
       this.deps.selection.get(),
+      this.deps.credits?.activeClient(),
       ...CHAT_PROVIDER_IDS.map((id) => this.getProviderStatus(id)),
     ]);
+    const paysWithCredits = Boolean(cloud);
+    const providers = paysWithCredits
+      ? ownProviders.map((own) => ({ ...own, models: CHAT_MODELS[own.id] }))
+      : ownProviders;
     const activeId =
       chosen?.providerId ??
       DEFAULT_ORDER.find((id) =>
-        providers.some((provider) => provider.id === id && provider.configured),
+        providers.some(
+          (provider) => provider.id === id && (provider.configured || paysWithCredits),
+        ),
       );
     const active = providers.find(({ id }) => id === activeId);
     if (!active) {
-      return { providerId: null, modelId: null, effort: null, configured: false, providers };
+      return {
+        providerId: null,
+        modelId: null,
+        effort: null,
+        configured: false,
+        paysWithCredits,
+        providers,
+      };
     }
     const model =
       active.models.find(({ id }) => id === chosen?.modelId) ?? active.models[0]!;
@@ -71,7 +87,8 @@ export class ChatProviderService {
       providerId: active.id,
       modelId: model.id,
       effort: model.defaultEffort ? (chosen?.effort ?? model.defaultEffort) : null,
-      configured: active.configured,
+      configured: active.configured || paysWithCredits,
+      paysWithCredits,
       providers,
     };
   }
