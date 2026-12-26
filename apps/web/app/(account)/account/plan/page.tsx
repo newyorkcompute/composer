@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { Button } from "@/components/form-controls";
+import { FormButton } from "@/components/form-controls";
 import { currentAccount } from "@/lib/account";
 import { signInPath } from "@/lib/next-path";
 import { liveSubscription } from "@/lib/plan";
@@ -62,7 +62,7 @@ async function PlanForm({ searchParams }: Pick<PageProps<"/account/plan">, "sear
           </label>
         ))}
       </fieldset>
-      <Button primary>Continue to payment</Button>
+      <FormButton primary>Continue to payment</FormButton>
       <p className="text-sm text-muted-foreground">
         Stripe takes the payment, so Composer never sees your card. Any tax is added there, and you can enter
         a promo code. Cancel any time.

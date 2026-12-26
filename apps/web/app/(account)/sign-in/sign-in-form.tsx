@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 
-import { Button, Problem, TextField } from "@/components/form-controls";
+import { FormButton, Problem, TextField } from "@/components/form-controls";
 
 import { finishSignIn, startSignIn, type SignInState } from "./actions";
 
@@ -69,9 +69,9 @@ function SignInSteps({
           </label>
           <Problem id="adult-problem">{problemWith("adult")}</Problem>
         </div>
-        <Button primary name="method" value="google" disabled={starting}>
+        <FormButton primary name="method" value="google" disabled={starting}>
           Continue with Google
-        </Button>
+        </FormButton>
         <p className="text-center text-sm text-muted-foreground">or</p>
         <TextField
           id="email"
@@ -83,9 +83,9 @@ function SignInSteps({
           defaultValue={start.typed?.email}
           problem={problemWith("email")}
         />
-        <Button name="method" value="email" disabled={starting}>
+        <FormButton name="method" value="email" disabled={starting}>
           Email me a code
-        </Button>
+        </FormButton>
         <Problem id="form-problem">{problemWith("form")}</Problem>
       </form>
     </>
@@ -120,12 +120,12 @@ function CodeStep({
           autoFocus
           problem={state.problem?.message}
         />
-        <Button primary disabled={checking}>
+        <FormButton primary disabled={checking}>
           Sign in
-        </Button>
-        <Button type="button" onClick={onStartOver}>
+        </FormButton>
+        <FormButton type="button" onClick={onStartOver}>
           Send a new code or use another way
-        </Button>
+        </FormButton>
       </form>
     </>
   );

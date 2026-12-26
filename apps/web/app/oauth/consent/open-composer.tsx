@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect } from "react";
 
-import { Button, Problem } from "@/components/form-controls";
+import { FormButton, Problem } from "@/components/form-controls";
 
 import { approve, type ConsentState } from "./actions";
 
@@ -42,9 +42,9 @@ export function OpenComposer({
         credits. Continue only if you just pressed Sign in there.
       </p>
       <input type="hidden" name="authorization_id" value={authorizationId} />
-      <Button primary disabled={approving}>
+      <FormButton primary disabled={approving}>
         Continue
-      </Button>
+      </FormButton>
       <Problem id="consent-problem">{state.problem}</Problem>
     </form>
   );
