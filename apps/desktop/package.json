@@ -16,6 +16,7 @@
     "@ai-sdk/react": "^4.0.214",
     "@composer/ai-music": "0.1.0",
     "@composer/assistant": "0.1.0",
+    "@composer/cloud": "0.1.0",
     "@composer/effects": "0.1.0",
     "@composer/engine": "0.1.0",
     "@composer/listen": "0.1.0",

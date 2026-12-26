@@ -52,6 +52,7 @@ function status(...keys: ChatProviderId[]): AgentStatus {
     modelId: CHAT_MODELS[keys[0]!][0]!.id,
     effort: null,
     configured: true,
+    paysWithCredits: false,
     providers: keys.map((id) => ({ id, configured: true, models: CHAT_MODELS[id] })),
   };
 }

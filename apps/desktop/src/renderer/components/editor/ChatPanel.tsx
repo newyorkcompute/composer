@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useEffectEvent, useRef } from "react";
+import { memo, useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";
 import {
   MessageScroller,
   MessageScrollerProvider,
@@ -10,6 +10,7 @@ import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { ChatRequest } from "@/lib/agent/chat-request";
+import { getCredits, subscribeCredits } from "@/hooks/credits";
 import { useAgentAvailability } from "@/hooks/useAgentAvailability";
 import { useDictation } from "@/hooks/useDictation";
 import { dictationProvider } from "../../../shared/dictation";
@@ -62,8 +63,10 @@ export const ChatPanel = memo(function ChatPanel({
   onOpenSettings,
   agentAvailabilityRefreshToken = 0,
 }: ChatPanelProps) {
+  const credits = useSyncExternalStore(subscribeCredits, getCredits);
+  const payment = credits?.payment;
   const { availability, agentStatus, selectError, refresh, selectModel } =
-    useAgentAvailability(agentAvailabilityRefreshToken);
+    useAgentAvailability(`${agentAvailabilityRefreshToken} ${payment}`);
   const agentSendBlocked =
     availability.status === "loading" ||
     availability.status === "unconfigured" ||
@@ -258,12 +261,14 @@ export const ChatPanel = memo(function ChatPanel({
           onAudioReferenceConditioningTargetClear
         }
         cost={viewModel.cost}
+        credits={payment === "credits" ? credits?.credits : undefined}
         modelPicker={
           <ModelPicker
             chat={agentStatus}
             // Every step of a turn asks for the model again.
             chatDisabled={viewModel.isBusy}
             chatError={selectError}
+            payment={payment}
             onChatSelect={(choice) => void selectModel(choice)}
             onOpenSettings={onOpenSettings}
           />

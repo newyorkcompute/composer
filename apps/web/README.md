@@ -52,6 +52,28 @@ Every request sets credits aside first and is charged its real cost afterwards. 
 
 Music takes minutes, so its route runs for up to 800 seconds. Vercel allows that from its Pro plan on.
 
+## Set up AI
+
+People with a Composer account can use AI without a key of their own, and pay with credits. These routes answer the desktop app:
+
+| Route | What it does |
+| --- | --- |
+| `POST /api/ai/chat` | One step of a chat, through [Vercel's AI Gateway](https://vercel.com/docs/ai-gateway) |
+| `POST /api/ai/music` | A song, an edit or a new part from Google's Lyria |
+| `GET /api/ai/credits` | What is left to spend |
+
+| Name | What it is |
+| --- | --- |
+| `AI_GATEWAY_API_KEY` | Pays for chat. A site on Vercel doesn't need it |
+| `GEMINI_API_KEY` | Pays for Lyria, which the Gateway doesn't have |
+| `RESEND_API_KEY`, `SPENDING_ALERTS_TO` | Email you at 50%, 80% and 100% of a spending cap, through [Resend](https://resend.com). Without them, alerts are only in the logs |
+| `SPENDING_ALERTS_FROM` | The sender of those emails. Without it, Resend only writes to the owner of the Resend account |
+| `VERCEL_SUPPORT_LARGE_REQUEST_BODY` | Set it to `1`, so that people can send Lyria more than 4.5 MB of audio. It is in beta and needs a function with 4 GB of memory |
+
+Every request sets credits aside first and is charged its real cost afterwards. The database decides whether it may run, and [its README](../../packages/database/README.md#credits-and-spending) says how to change the caps, stop all AI or block an account. As a second safety net, also set a budget at the AI Gateway and at Google. The Gateway's lets the request that crosses it finish.
+
+Music takes minutes, so its route runs for up to 800 seconds. Vercel allows that from its Pro plan on.
+
 ## Who is signed in
 
 - Pages and server actions call `currentAccount()` from `lib/account.ts`.

@@ -10,7 +10,14 @@ import { mockComposerApi } from "../../test/composer-api";
 const agentStatus = (
   providerId: AgentStatus["providerId"],
   configured: boolean,
-): AgentStatus => ({ providerId, modelId: null, effort: null, configured, providers: [] });
+): AgentStatus => ({
+  providerId,
+  modelId: null,
+  effort: null,
+  configured,
+  paysWithCredits: false,
+  providers: [],
+});
 
 describe("useAgentAvailability", () => {
   beforeEach(() => {

@@ -41,9 +41,7 @@ function hasSettingsApi(): boolean {
   return (
     typeof window !== "undefined" &&
     typeof window.composer?.settings?.getMusicProvider === "function" &&
-    typeof window.composer?.settings?.setMusicProvider === "function" &&
-    typeof window.composer?.settings?.getElevenLabs === "function" &&
-    typeof window.composer?.settings?.getGemini === "function"
+    typeof window.composer?.settings?.setMusicProvider === "function"
   );
 }
 
@@ -57,9 +55,6 @@ function publish(next: MusicProviderSelectionSnapshot): void {
 function patch(partial: Partial<MusicProviderSelectionSnapshot>): void {
   publish({ ...snapshot, ...partial });
 }
-
-/** A key that can't be read must not hide the other provider. Its Settings section shows why. */
-const unreadableKey = () => ({ configured: false });
 
 async function performLoad(generation: number): Promise<void> {
   if (!hasSettingsApi()) {
@@ -75,17 +70,13 @@ async function performLoad(generation: number): Promise<void> {
   patch({ isLoading: true, error: null });
 
   try {
-    const settings = window.composer.settings;
-    const [providerStatus, elevenLabsStatus, geminiStatus] = await Promise.all([
-      settings.getMusicProvider(),
-      settings.getElevenLabs().catch(unreadableKey),
-      settings.getGemini().catch(unreadableKey),
-    ]);
+    const { activeProviderId, configuredProviderIds } =
+      await window.composer.settings.getMusicProvider();
     if (generation !== loadGeneration) return;
     publish({
-      activeProviderId: providerStatus.activeProviderId,
-      elevenLabsConfigured: elevenLabsStatus.configured,
-      lyriaConfigured: geminiStatus.configured,
+      activeProviderId,
+      elevenLabsConfigured: configuredProviderIds.includes("elevenlabs"),
+      lyriaConfigured: configuredProviderIds.includes("lyria"),
       isLoading: false,
       isSelecting: false,
       error: null,

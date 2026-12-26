@@ -64,6 +64,14 @@ describe("CloudClient", () => {
     await expect(clientFor(answer).client.getCredits()).rejects.toThrow(message);
   });
 
+  it("explains when it can't renew the sign-in", async () => {
+    const client = new CloudClient({
+      baseUrl: "https://composer.test",
+      getAccessToken: () => Promise.reject(new TypeError("fetch failed")),
+    });
+    await expect(client.getCredits()).rejects.toMatchObject({ reason: "unreachable" });
+  });
+
   it("asks before it uploads, and refuses audio that is too large to send", async () => {
     const { client, send } = clientFor(refusal);
     const edit = { requestId, musicLengthMs: 60_000, rangeMs: { startMs: 0, endMs: 5_000 }, prompt: "" };

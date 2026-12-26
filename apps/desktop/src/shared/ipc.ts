@@ -26,6 +26,7 @@ import { AGENT_IPC_CHANNELS } from "./agent-chat";
 import type { AiSpend } from "./session-cost";
 import type { LoadedChat, StoredChat } from "./chat-file";
 import type { DictationRequest } from "./dictation";
+import type { AiPayment, CreditsStatus } from "./credits";
 import type {
   McpServerStatus,
   McpToolCallRequest,
@@ -177,6 +178,9 @@ export const IPC_CHANNELS = {
   chatSaveCheckpoint: "chat:save-checkpoint",
   chatLoadCheckpoint: "chat:load-checkpoint",
   aiSpend: "chat:ai-spend",
+  creditsGet: "credits:get",
+  creditsSetPayment: "credits:set-payment",
+  creditsChanged: "credits:changed",
   mcpGetStatus: "mcp:get-status",
   mcpSetReady: "mcp:set-ready",
   mcpToolCall: "mcp:tool-call",
@@ -275,6 +279,12 @@ export interface ComposerDesktopApi {
     abort(requestId: string): Promise<void>;
     status(): Promise<AgentStatus>;
     onChunk(listener: (envelope: AgentChunkEnvelope) => void): () => void;
+  };
+  credits: {
+    get(): Promise<CreditsStatus>;
+    setPayment(payment: AiPayment): Promise<CreditsStatus>;
+    /** Hears when someone signs in or out, and when a request was paid. */
+    onChange(listener: (status: CreditsStatus) => void): () => void;
   };
   dictation: {
     /** Uploads speech and returns its words, or an empty text if there were none. */

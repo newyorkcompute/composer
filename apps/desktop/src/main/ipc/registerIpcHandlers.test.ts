@@ -21,6 +21,7 @@ vi.mock("electron", () => ({
 const RENDERER_PUSH_CHANNELS = new Set<string>([
   IPC_CHANNELS.agentChunk,
   IPC_CHANNELS.aiSpend,
+  IPC_CHANNELS.creditsChanged,
   IPC_CHANNELS.libraryScanProgress,
   IPC_CHANNELS.musicProgress,
   IPC_CHANNELS.menuCommand,
@@ -61,6 +62,7 @@ describe("registerIpcHandlers", () => {
       projectsFolder: {} as never,
       appearance: {} as never,
       nativeEngine: {} as never,
+      credits: {} as never,
       sampleLibrary: {} as never,
       generatedLibrary: {} as never,
       stemModel: {} as never,

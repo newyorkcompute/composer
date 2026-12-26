@@ -17,7 +17,7 @@ function toAvailability(status: AgentStatus): AgentAvailabilityState {
     : { status: "unconfigured", providerId: status.providerId };
 }
 
-export function useAgentAvailability(refreshToken = 0) {
+export function useAgentAvailability(refreshToken: string | number = 0) {
   const [availability, setAvailability] = useState<AgentAvailabilityState>({
     status: "loading",
   });

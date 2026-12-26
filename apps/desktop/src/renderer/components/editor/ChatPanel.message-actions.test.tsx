@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import type { UIMessage } from "ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { mockComposerApi } from "../../../test/composer-api";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { createInitialStore } from "@composer/song/store";
 
@@ -66,6 +67,7 @@ const button = (name: string) => screen.queryByRole("button", { name });
 
 describe("chat message actions", () => {
   beforeEach(() => {
+    window.composer = mockComposerApi();
     chat.messages = [words("1", "user", "Add drums"), words("2", "assistant", "Which **kind**?")];
     chat.error = undefined;
     chat.isBusy = false;

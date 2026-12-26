@@ -126,9 +126,9 @@ export const MAX_PROMPT_MUSIC_LENGTH_MS = Math.max(
 );
 
 export interface MusicProviderStatus {
-  /** The provider the user picked, or else the preferred one that has a key. */
+  /** The provider the user picked, or else the preferred one that can be used. */
   activeProviderId: MusicProviderId;
-  /** Providers with a saved key. */
+  /** Providers that can be used: they have a saved key, or Composer credits pay for them. */
   configuredProviderIds: readonly MusicProviderId[];
 }
 
@@ -164,6 +164,8 @@ const ELEVENLABS_USD_PER_MINUTE = 0.15;
 interface MusicJob {
   lengthMs?: number;
   requests?: number;
+  /** Paid with Composer credits, which are worth a cent each. */
+  inCredits?: boolean;
 }
 
 /** What a job costs at list price, or null where the service publishes no price. */
@@ -177,6 +179,7 @@ export function musicUsd(
 
 export function musicPrice(providerId: MusicProviderId, job?: MusicJob): string | null {
   const usd = musicUsd(providerId, job);
+  if (usd !== null && job?.inCredits) return `${Math.round(usd * 100)} credits`;
   return usd === null ? null : `about $${Math.max(0.01, usd).toFixed(2)}`;
 }
 
