@@ -89,7 +89,15 @@ it("accepts either window after two clicks", async () => {
   expect(await account.finishSignIn(link)).toBe(true);
 });
 
-it("ignores a link that it didn't ask for",async () => {
+it("can try again after the server couldn't be reached", async () => {
+  const online = fetch;
+  vi.stubGlobal("fetch", async () => Promise.reject(new TypeError("fetch failed")));
+  await expect(account.signIn()).rejects.toThrow("fetch failed");
+  vi.stubGlobal("fetch", online);
+  expect(await signIn()).toBe(true);
+});
+
+it("ignores a link that it didn't ask for", async () => {
   await account.signIn();
   expect(await account.finishSignIn("composer://auth/callback?code=abc&state=other")).toBe(false);
   expect(asked).toEqual([]);
