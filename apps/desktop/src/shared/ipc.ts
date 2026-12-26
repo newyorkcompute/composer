@@ -14,6 +14,7 @@ import type {
 } from "./api-key-settings";
 import type { ChatModelChoice } from "./chat-provider";
 import type { MusicProviderId } from "./music-provider";
+import type { StemModelFileRequest } from "./stem-model";
 import type { MusicProviderStatus } from "./music-provider";
 import type {
   OpenAiConnectionTestResult,
@@ -84,6 +85,7 @@ export const IPC_CHANNELS = {
   musicAddLayer: "music:add-layer",
   musicListen: "music:listen",
   musicSeparateStems: "music:separate-stems",
+  musicStemModelFile: "music:stem-model-file",
   musicPlan: "music:plan",
   musicCancel: "music:cancel",
   musicProgress: "music:progress",
@@ -316,6 +318,10 @@ export interface ComposerDesktopApi {
       | MusicProviderFailureEnvelope
       | MusicStemSeparationConfirmationRequiredEnvelope
     >;
+    /** One file of the model that splits stems on this computer, downloaded the first time. */
+    stemModelFile(
+      request: StemModelFileRequest,
+    ): Promise<Uint8Array<ArrayBuffer> | MusicProviderFailureEnvelope>;
     /** Drafts a composition plan via the active music provider. */
     plan(
       request: MusicPlanRequest,

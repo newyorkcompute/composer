@@ -16,6 +16,10 @@ const { invokeMusicSeparateStems } = vi.hoisted(() => ({
   invokeMusicSeparateStems: vi.fn(),
 }));
 
+const { splitOnComputer } = vi.hoisted(() => ({ splitOnComputer: vi.fn() }));
+
+vi.mock("@/lib/stems/split-on-computer", () => ({ splitOnComputer }));
+
 const { loadAudioDurationBeats } = vi.hoisted(() => ({
   loadAudioDurationBeats: vi.fn(),
 }));
@@ -136,6 +140,7 @@ function stemSuccess() {
 describe("separateAudioStems chat tool", () => {
   beforeEach(() => {
     invokeMusicSeparateStems.mockReset();
+    splitOnComputer.mockReset();
     loadAudioDurationBeats.mockReset();
     buildAudioStemSeparationPreviewResult.mockClear();
     clearPendingPreviewAssets();
@@ -157,7 +162,7 @@ describe("separateAudioStems chat tool", () => {
     const store = projectWithAudioClip();
     const result = await executeChatTool(
       "separateAudioStems",
-      {},
+      { useElevenLabs: true },
       {
         getStore: () => store,
         dispatch: vi.fn(),
@@ -167,6 +172,7 @@ describe("separateAudioStems chat tool", () => {
     expect(result).toMatchObject({
       status: "confirmation-required",
       requiresPaidOperation: true,
+      clipId: "clip-audio",
     });
     expect(invokeMusicSeparateStems).toHaveBeenCalledWith({
       assetPath: "assets/hook.mp3",
@@ -175,13 +181,23 @@ describe("separateAudioStems chat tool", () => {
     });
   });
 
+  it("pays for no clip that was not named", async () => {
+    const result = await executeChatTool(
+      "separateAudioStems",
+      { useElevenLabs: true, confirmCost: true },
+      chatToolDeps(projectWithAudioClip(), vi.fn()),
+    );
+    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/clipId/) });
+    expect(invokeMusicSeparateStems).not.toHaveBeenCalled();
+  });
+
   it("stages stems that mute the source clip and tracks staged assets", async () => {
     invokeMusicSeparateStems.mockResolvedValue(stemSuccess());
     const store = projectWithAudioClip();
     const dispatch = vi.fn();
     const result = await executeChatTool(
       "separateAudioStems",
-      { confirmCost: true },
+      { clipId: "clip-audio", useElevenLabs: true, confirmCost: true },
       chatToolDeps(store, dispatch),
     );
     expect(result).toMatchObject({
@@ -205,7 +221,7 @@ describe("separateAudioStems chat tool", () => {
     let generation = 0;
     const result = await executeChatTool(
       "separateAudioStems",
-      { confirmCost: true },
+      { clipId: "clip-audio", useElevenLabs: true, confirmCost: true },
       {
         getStore: () => store,
         dispatch: vi.fn(),
@@ -236,7 +252,7 @@ describe("separateAudioStems chat tool", () => {
     const dispatch = vi.fn();
     const result = await executeChatTool(
       "separateAudioStems",
-      { confirmCost: true },
+      { clipId: "clip-audio", useElevenLabs: true, confirmCost: true },
       chatToolDeps(store, dispatch),
     );
     expect(result).toMatchObject({ status: "stems-added" });
@@ -256,7 +272,7 @@ describe("separateAudioStems chat tool", () => {
     });
     const result = await executeChatTool(
       "separateAudioStems",
-      { confirmCost: true },
+      { clipId: "clip-audio", useElevenLabs: true, confirmCost: true },
       { getStore: () => store, dispatch: vi.fn(), getProjectGeneration: () => 0 },
     );
     expect(result).toMatchObject({ status: "cancelled" });
@@ -269,7 +285,7 @@ describe("separateAudioStems chat tool", () => {
     const store = projectWithAudioClip();
     const result = await executeChatTool(
       "separateAudioStems",
-      { confirmCost: true },
+      { clipId: "clip-audio", useElevenLabs: true, confirmCost: true },
       { getStore: () => store, dispatch: vi.fn(), getProjectGeneration: () => 0 },
     );
     expect(result).toMatchObject({ status: "stems-added" });
@@ -281,7 +297,7 @@ describe("separateAudioStems chat tool", () => {
     const store = projectWithAudioClip();
     const result = await executeChatTool(
       "separateAudioStems",
-      { confirmCost: true },
+      { clipId: "clip-audio", useElevenLabs: true, confirmCost: true },
       {
         getStore: () => store,
         dispatch: vi.fn(),
@@ -298,7 +314,7 @@ describe("separateAudioStems chat tool", () => {
     const dispatch = vi.fn();
     await executeChatTool(
       "separateAudioStems",
-      { confirmCost: true },
+      { clipId: "clip-audio", useElevenLabs: true, confirmCost: true },
       chatToolDeps(store, dispatch),
     );
     const previewAction = dispatch.mock.calls.find(
@@ -329,7 +345,7 @@ describe("separateAudioStems chat tool", () => {
     const dispatch = vi.fn();
     const result = await executeChatTool(
       "separateAudioStems",
-      { confirmCost: true },
+      { clipId: "clip-audio", useElevenLabs: true, confirmCost: true },
       chatToolDeps(store, dispatch),
     );
     expect(result).toMatchObject({
@@ -357,7 +373,7 @@ describe("separateAudioStems chat tool", () => {
     const store = projectWithAudioClip();
     const result = await executeChatTool(
       "separateAudioStems",
-      { confirmCost: true },
+      { clipId: "clip-audio", useElevenLabs: true, confirmCost: true },
       {
         getStore: () => store,
         dispatch: vi.fn(),
@@ -371,63 +387,40 @@ describe("separateAudioStems chat tool", () => {
     expect(window.composer.files.deleteStagedAsset).toHaveBeenCalledTimes(2);
   });
 
-  it("uses the bound stem target clip when selection drifts and confirmCost is true", async () => {
-    invokeMusicSeparateStems.mockResolvedValue(stemSuccess());
-    const store = projectWithTwoAudioClips();
-    const boundTrack = store.committed.tracks.find((candidate) =>
-      candidate.clips.some((clip) => clip.id === "clip-bound"),
-    );
-    expect(boundTrack?.kind).toBe("audio");
-    if (!boundTrack || boundTrack.kind !== "audio") {
-      throw new Error("expected bound audio clip track");
-    }
-
+  it("splits the clip that is named, not the selected one", async () => {
+    splitOnComputer.mockResolvedValue(stemSuccess());
     await executeChatTool(
       "separateAudioStems",
-      { confirmCost: true },
-      {
-        getStore: () => store,
-        dispatch: vi.fn(),
-        getProjectGeneration: () => 0,
-        getAudioStemSeparationTarget: () => ({
-          clipId: "clip-bound",
-          trackId: boundTrack.id,
-        }),
-      },
+      { clipId: "clip-other" },
+      chatToolDeps(projectWithTwoAudioClips(), vi.fn()),
     );
-
-    expect(invokeMusicSeparateStems).toHaveBeenCalledWith(
-      expect.objectContaining({ assetPath: "assets/bound.mp3" }),
+    expect(splitOnComputer).toHaveBeenCalledWith(
+      expect.objectContaining({ assetPath: "assets/other.mp3" }),
     );
   });
 
-  it("uses an explicit clipId even when it mismatches the attached target", async () => {
-    invokeMusicSeparateStems.mockResolvedValue(stemSuccess());
-    const store = projectWithTwoAudioClips();
-    const boundTrack = store.committed.tracks.find((candidate) =>
-      candidate.clips.some((clip) => clip.id === "clip-bound"),
-    );
-    expect(boundTrack?.kind).toBe("audio");
-    if (!boundTrack || boundTrack.kind !== "audio") {
-      throw new Error("expected bound audio clip track");
-    }
-
-    await executeChatTool(
+  it("splits on this computer without asking, uploading or crediting a service", async () => {
+    splitOnComputer.mockResolvedValue(stemSuccess());
+    const dispatch = vi.fn();
+    const result = await executeChatTool(
       "separateAudioStems",
-      { confirmCost: true, clipId: "clip-other" },
-      {
-        getStore: () => store,
-        dispatch: vi.fn(),
-        getProjectGeneration: () => 0,
-        getAudioStemSeparationTarget: () => ({
-          clipId: "clip-bound",
-          trackId: boundTrack.id,
-        }),
-      },
+      { vocalsOnly: true },
+      chatToolDeps(projectWithAudioClip(), dispatch),
     );
-
-    expect(invokeMusicSeparateStems).toHaveBeenCalledWith(
-      expect.objectContaining({ assetPath: "assets/other.mp3" }),
-    );
+    expect(result).toMatchObject({
+      status: "stems-added",
+      madeWith: "On this computer · free",
+      stemCount: 2,
+    });
+    expect(splitOnComputer).toHaveBeenCalledWith({
+      assetPath: "assets/hook.mp3",
+      vocalsOnly: true,
+      projectGeneration: 0,
+    });
+    expect(invokeMusicSeparateStems).not.toHaveBeenCalled();
+    const { patches } = dispatch.mock.calls[0]![0].transaction.takes[0];
+    const clips = patches.flatMap(({ clip }: { clip?: object }) => clip ?? []);
+    expect(clips).toHaveLength(2);
+    for (const clip of clips) expect(clip).toMatchObject({ generationMetadata: undefined });
   });
 });

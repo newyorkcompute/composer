@@ -15,9 +15,13 @@ function writeString(view: DataView, offset: number, value: string): void {
   }
 }
 
-export function encodeWavFromChannels(input: EncodeWavInput): Uint8Array {
-  const { sampleRate, numberOfChannels, channelData } = input;
-  const sampleCount = channelData[0]?.length ?? 0;
+/** A silent 16-bit WAV file of a known length, to fill in one stretch at a time. */
+export function startWav(input: {
+  sampleRate: number;
+  numberOfChannels: number;
+  sampleCount: number;
+}) {
+  const { sampleRate, numberOfChannels, sampleCount } = input;
   const bytesPerSample = 2;
   const dataSize = sampleCount * numberOfChannels * bytesPerSample;
   const buffer = new ArrayBuffer(44 + dataSize);
@@ -39,22 +43,32 @@ export function encodeWavFromChannels(input: EncodeWavInput): Uint8Array {
   writeString(view, 36, "data");
   view.setUint32(40, dataSize, true);
 
-  let offset = 44;
-  for (let sampleIndex = 0; sampleIndex < sampleCount; sampleIndex++) {
-    for (
-      let channelIndex = 0;
-      channelIndex < numberOfChannels;
-      channelIndex++
-    ) {
-      const clamped = clampSample(channelData[channelIndex]?.[sampleIndex] ?? 0);
-      const int16 =
-        clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
-      view.setInt16(offset, Math.round(int16), true);
-      offset += 2;
-    }
-  }
+  return {
+    bytes: new Uint8Array(buffer),
+    write(startSample: number, channelData: readonly Float32Array[]): void {
+      let offset = 44 + startSample * numberOfChannels * bytesPerSample;
+      const samples = channelData[0]?.length ?? 0;
+      for (let sampleIndex = 0; sampleIndex < samples; sampleIndex++) {
+        for (let channelIndex = 0; channelIndex < numberOfChannels; channelIndex++) {
+          const clamped = clampSample(channelData[channelIndex]?.[sampleIndex] ?? 0);
+          const int16 = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
+          view.setInt16(offset, Math.round(int16), true);
+          offset += bytesPerSample;
+        }
+      }
+    },
+  };
+}
 
-  return new Uint8Array(buffer);
+export function encodeWavFromChannels(input: EncodeWavInput): Uint8Array {
+  const { sampleRate, numberOfChannels, channelData } = input;
+  const wav = startWav({
+    sampleRate,
+    numberOfChannels,
+    sampleCount: channelData[0]?.length ?? 0,
+  });
+  wav.write(0, channelData);
+  return wav.bytes;
 }
 
 export function encodeAudioBufferToWav(buffer: AudioBuffer): Uint8Array {

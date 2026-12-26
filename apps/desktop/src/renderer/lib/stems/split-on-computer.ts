@@ -1,0 +1,130 @@
+import { MusicGenerationError } from "@composer/ai-music/errors";
+import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
+import type { MusicStemSeparationSuccess } from "@composer/desktop/shared/music-stem-separation-schema";
+import { STEM_MODEL_FILES } from "@composer/desktop/shared/stem-model";
+import { assetByteCache } from "@/lib/audio/asset-byte-cache";
+import { cleanupStagedAsset } from "@/lib/music/cleanup-staged-asset";
+import { decodeChannels } from "@/lib/music/decode-asset-channels";
+import {
+  invokeTrackedMusicRequest,
+  MusicCancelledError,
+  unwrapMusicIpcResult,
+} from "@/lib/music/music-ipc";
+import { isMusicRequestTracked } from "@/lib/music/music-request-tracker";
+import { STEM_SAMPLE_RATE, type StereoAudio } from "./split-stems";
+import type { SplitStemsInput, SplitStemsOutput } from "./split-stems.worker";
+import { setStemProgress } from "./stem-progress";
+
+/** Each stem is a stereo 16-bit file, and has to fit through the import. */
+const MAX_SAMPLES = Math.floor((MAX_IMPORT_FILE_BYTES - 44) / 4);
+
+const STOP_CHECK_MS = 200;
+
+const MODEL_BYTES = STEM_MODEL_FILES.reduce((sum, { bytes }) => sum + bytes, 0);
+
+async function loadModel(requestId: string, assertActive: () => void): Promise<Uint8Array[]> {
+  const files: Uint8Array[] = [];
+  let loadedBytes = 0;
+  for (const [index, { bytes }] of STEM_MODEL_FILES.entries()) {
+    setStemProgress({ requestId, step: "model", fraction: loadedBytes / MODEL_BYTES });
+    files.push(
+      unwrapMusicIpcResult<Uint8Array>(
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- one after the other, so that Stop ends the download
+        await window.composer.music.stemModelFile({ requestId, index }),
+      ),
+    );
+    assertActive();
+    loadedBytes += bytes;
+  }
+  return files;
+}
+
+async function readStereo(assetPath: string): Promise<StereoAudio> {
+  const bytes = await assetByteCache.fetchBytes(assetByteCache.getNamespace(), assetPath);
+  const [left, right] = await decodeChannels(bytes, STEM_SAMPLE_RATE);
+  if (!left?.length) throw new MusicGenerationError("This clip has no audio to split.");
+  if (left.length > MAX_SAMPLES) {
+    const minutes = Math.floor(MAX_SAMPLES / STEM_SAMPLE_RATE / 60);
+    throw new MusicGenerationError(
+      `Only files of up to ${minutes} minutes can be split on this computer. ElevenLabs can split longer ones.`,
+    );
+  }
+  return [left, right ?? left];
+}
+
+type Stems = Extract<SplitStemsOutput, { kind: "done" }>["stems"];
+
+function runSplit(
+  input: SplitStemsInput,
+  onProgress: (fraction: number) => void,
+  assertActive: () => void,
+): Promise<Stems> {
+  const worker = new Worker(new URL("./split-stems.worker.ts", import.meta.url), {
+    type: "module",
+  });
+  let stopCheck: number | undefined;
+  return new Promise<Stems>((resolve, reject) => {
+    worker.onmessage = ({ data }: MessageEvent<SplitStemsOutput>) =>
+      data.kind === "done" ? resolve(data.stems) : onProgress(data.fraction);
+    worker.onerror = (event) => reject(new Error(event.message));
+    // Without a graphics card, the worker can be silent for half a minute.
+    stopCheck = window.setInterval(() => {
+      try {
+        assertActive();
+      } catch (error) {
+        reject(error);
+      }
+    }, STOP_CHECK_MS);
+    worker.postMessage(input, [
+      ...input.modelFiles.map(({ buffer }) => buffer as ArrayBuffer),
+      ...new Set(input.mix.map(({ buffer }) => buffer as ArrayBuffer)),
+    ]);
+  }).finally(() => {
+    window.clearInterval(stopCheck);
+    worker.terminate();
+  });
+}
+
+/** Splits a file into stems without uploading it. The first time, this downloads the model. */
+export function splitOnComputer(request: {
+  assetPath: string;
+  vocalsOnly?: boolean;
+  projectGeneration: number;
+}): Promise<MusicStemSeparationSuccess> {
+  const { assetPath, vocalsOnly = false, projectGeneration } = request;
+  const requestId = crypto.randomUUID();
+  const assertActive = () => {
+    if (!isMusicRequestTracked(requestId)) throw new MusicCancelledError();
+  };
+  return invokeTrackedMusicRequest(requestId, async () => {
+    const stems: MusicStemSeparationSuccess["stems"] = [];
+    try {
+      setStemProgress({ requestId, step: "model", fraction: 0 });
+      const mix = await readStereo(assetPath);
+      const modelFiles = await loadModel(requestId, assertActive);
+      const showSplit = (fraction: number) =>
+        setStemProgress({ requestId, step: "audio", fraction });
+      showSplit(0);
+      const wavs = await runSplit({ modelFiles, mix, vocalsOnly }, showSplit, assertActive);
+      assertActive();
+      for (const { label, wav } of wavs) {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- a stop or failure has to know which files to delete
+        const { name, assetPath, url } = await window.composer.files.importAudioData(
+          `${label.toLowerCase()}.wav`,
+          wav,
+          { projectGeneration },
+        );
+        stems.push({ name, assetPath, url, stemLabel: label });
+        assertActive();
+      }
+      return { stems, clientRequestId: requestId };
+    } catch (error) {
+      await Promise.all(
+        stems.map((stem) => cleanupStagedAsset(stem.assetPath, projectGeneration)),
+      );
+      throw error;
+    } finally {
+      setStemProgress(null);
+    }
+  });
+}

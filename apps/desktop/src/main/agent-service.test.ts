@@ -66,7 +66,7 @@ describe("AgentService", () => {
     });
 
     it.each([
-      ["lyria", ["separateAudioStems", "draftCompositionPlan"]],
+      ["lyria", ["draftCompositionPlan"]],
       ["elevenlabs", ["addLayer"]],
     ] as const)("says which key is missing with only %s", (id, tools) => {
       const prompt = buildAgentSystemPrompt({
@@ -74,6 +74,7 @@ describe("AgentService", () => {
         configuredProviderIds: [id],
       });
       for (const tool of tools) expect(prompt).toContain(`Do not call ${tool}`);
+      expect(prompt).toContain("use separateAudioStems");
       expect(prompt).toContain("Settings → API keys");
     });
 

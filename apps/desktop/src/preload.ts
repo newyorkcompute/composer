@@ -41,6 +41,8 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.musicListen, request),
     separateStems: (request) =>
       ipcRenderer.invoke(IPC_CHANNELS.musicSeparateStems, request),
+    stemModelFile: (request) =>
+      ipcRenderer.invoke(IPC_CHANNELS.musicStemModelFile, request),
     plan: (request) => ipcRenderer.invoke(IPC_CHANNELS.musicPlan, request),
     cancel: (requestId) =>
       ipcRenderer.invoke(IPC_CHANNELS.musicCancel, requestId),

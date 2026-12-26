@@ -11,7 +11,6 @@ import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
-import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { AgentContextRef } from "../../../shared/agent-chat";
 import type { SessionCost } from "../../../shared/session-cost";
 import { messageText } from "@/lib/agent/chat-retry";
@@ -133,11 +132,9 @@ interface ChatPanelComposerFormProps {
   audioTarget: AudioGenerationTarget | null;
   audioInpaintTarget?: AudioInpaintTarget | null;
   audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
-  audioStemSeparationTarget?: AudioStemSeparationTarget | null;
   audioTrack: Track | null | undefined;
   tracks: readonly Track[];
   referenceConditioningClipName?: string;
-  stemSeparationClipName?: string;
   onPromptChange: (value: string) => void;
   onSend: (text: string) => void;
   onStop: () => void;
@@ -145,7 +142,6 @@ interface ChatPanelComposerFormProps {
   onAudioTargetClear: () => void;
   onAudioInpaintTargetClear: () => void;
   onAudioReferenceConditioningTargetClear: () => void;
-  onAudioStemSeparationTargetClear: () => void;
   modelPicker?: ReactNode;
   cost: SessionCost;
 }
@@ -161,11 +157,9 @@ export function ChatPanelComposerForm({
   audioTarget,
   audioInpaintTarget,
   audioReferenceConditioningTarget,
-  audioStemSeparationTarget,
   audioTrack,
   tracks,
   referenceConditioningClipName,
-  stemSeparationClipName,
   onPromptChange,
   onSend,
   onStop,
@@ -173,7 +167,6 @@ export function ChatPanelComposerForm({
   onAudioTargetClear,
   onAudioInpaintTargetClear,
   onAudioReferenceConditioningTargetClear,
-  onAudioStemSeparationTargetClear,
   modelPicker,
   cost,
 }: ChatPanelComposerFormProps) {
@@ -206,18 +199,15 @@ export function ChatPanelComposerForm({
         audioTarget={audioTarget}
         audioInpaintTarget={audioInpaintTarget}
         audioReferenceConditioningTarget={audioReferenceConditioningTarget}
-        audioStemSeparationTarget={audioStemSeparationTarget}
         audioTrack={audioTrack}
         tracks={tracks}
         referenceConditioningClipName={referenceConditioningClipName}
-        stemSeparationClipName={stemSeparationClipName}
         onDismissContextRef={onDismissContextRef}
         onAudioTargetClear={onAudioTargetClear}
         onAudioInpaintTargetClear={onAudioInpaintTargetClear}
         onAudioReferenceConditioningTargetClear={
           onAudioReferenceConditioningTargetClear
         }
-        onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
       />
 
       <div className="editor-composer-box">

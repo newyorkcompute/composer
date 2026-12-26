@@ -91,54 +91,6 @@ describe("dismissChatContextRef inpaint attachment", () => {
     });
   });
 
-  it("clears stem separation target when its clip chip is dismissed", () => {
-    const dispatch = vi.fn();
-    const onAudioStemSeparationTargetClear = vi.fn();
-    const stemTarget = { clipId: "clip-hook", trackId: "trk-hook" };
-
-    dismissChatContextRef({
-      ref: audioClipRef("clip-hook", "trk-hook", "Hook"),
-      project: {
-        ...DEMO_PROJECT,
-        selection: {
-          ...DEMO_PROJECT.selection,
-          clipIds: ["clip-hook"],
-          trackIds: ["trk-hook"],
-        },
-      },
-      audioTarget: null,
-      audioStemSeparationTarget: stemTarget,
-      dispatch,
-      onAudioTargetClear: vi.fn(),
-      onAudioStemSeparationTargetClear,
-    });
-
-    expect(onAudioStemSeparationTargetClear).toHaveBeenCalledOnce();
-  });
-
-  it("clears stem separation target when its track chip is dismissed", () => {
-    const dispatch = vi.fn();
-    const onAudioStemSeparationTargetClear = vi.fn();
-    const stemTarget = { clipId: "clip-hook", trackId: "trk-hook" };
-
-    dismissChatContextRef({
-      ref: {
-        kind: "track",
-        trackId: "trk-hook",
-        name: "Hook",
-        trackKind: "audio",
-      },
-      project: DEMO_PROJECT,
-      audioTarget: null,
-      audioStemSeparationTarget: stemTarget,
-      dispatch,
-      onAudioTargetClear: vi.fn(),
-      onAudioStemSeparationTargetClear,
-    });
-
-    expect(onAudioStemSeparationTargetClear).toHaveBeenCalledOnce();
-  });
-
   it("preserves unrelated selection refs when dismissing a different bar range", () => {
     const dispatch = vi.fn();
     const onAudioInpaintTargetClear = vi.fn();

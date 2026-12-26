@@ -43,8 +43,6 @@ interface AudioEditorClipContentProps {
   onRegenerateSelection?: () => void;
   canUseAsReference: boolean;
   onUseAsReference?: () => void;
-  canSeparateStems: boolean;
-  onSeparateStems?: () => void;
   canEditPlan: boolean;
   onEditPlan?: () => void;
 }
@@ -75,8 +73,6 @@ export function AudioEditorClipContent({
   onRegenerateSelection,
   canUseAsReference,
   onUseAsReference,
-  canSeparateStems,
-  onSeparateStems,
   canEditPlan,
   onEditPlan,
 }: AudioEditorClipContentProps) {
@@ -132,8 +128,7 @@ export function AudioEditorClipContent({
           onRegenerateSelection={onRegenerateSelection}
           canUseAsReference={canUseAsReference}
           onUseAsReference={onUseAsReference}
-          canSeparateStems={canSeparateStems}
-          onSeparateStems={onSeparateStems}
+          onSeparateStems={clipEdits ? () => void clipEdits.separateStems(clip.id) : undefined}
           canEditPlan={canEditPlan}
           onEditPlan={onEditPlan}
         />
@@ -167,7 +162,7 @@ export function AudioEditorClipContent({
         </dl>
         <AudioEditorClipHints
           canUseAsReference={canUseAsReference}
-          canSeparateStems={canSeparateStems}
+          canSeparateStems={clipEdits !== null}
         />
         <AudioAnalysisSection
           clip={clip}

@@ -11,6 +11,7 @@ import type { EditorMcpServer } from "../mcp/editor-mcp-server";
 import type { RendererEditorToolBridge } from "../mcp/renderer-tool-bridge";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { GeneratedLibrary } from "../generated-library";
+import type { StemModelStore } from "../stem-model-store";
 import type { GeminiSettingsService } from "../gemini-settings-service";
 import type { MusicProviderRegistry } from "../music-providers";
 import type { OpenAiSettingsService } from "../openai-settings-service";
@@ -44,6 +45,7 @@ export interface RegisterIpcHandlersDeps {
   nativeEngine: NativeEngineService;
   sampleLibrary: SampleLibraryService;
   generatedLibrary: GeneratedLibrary;
+  stemModel: StemModelStore;
   settings: ElevenLabsSettingsService;
   geminiSettings: GeminiSettingsService;
   anthropicSettings: AnthropicSettingsService;

@@ -13,10 +13,8 @@ import {
   endEditorControlBusy,
 } from "@/lib/preview/composer-chat-activity";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
-import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 
 export interface EditorMcpBridgeOptions {
-  audioStemSeparationTarget: AudioStemSeparationTarget | null;
   audioReferenceConditioningTarget: AudioReferenceConditioningTarget | null;
 }
 
@@ -30,14 +28,12 @@ export function useEditorMcpBridge(options: EditorMcpBridgeOptions): void {
   const storeRef = useRef(store);
   const dispatchRef = useRef(dispatch);
   const generationRef = useRef(projectGeneration);
-  const stemTargetRef = useRef(options.audioStemSeparationTarget);
   const referenceTargetRef = useRef(options.audioReferenceConditioningTarget);
 
   useLayoutEffect(() => {
     storeRef.current = store;
     dispatchRef.current = dispatch;
     generationRef.current = projectGeneration;
-    stemTargetRef.current = options.audioStemSeparationTarget;
     referenceTargetRef.current = options.audioReferenceConditioningTarget;
   });
 
@@ -53,7 +49,6 @@ export function useEditorMcpBridge(options: EditorMcpBridgeOptions): void {
           getStore: () => storeRef.current,
           dispatch: (action) => dispatchAndRender(dispatchRef.current, action),
           getProjectGeneration: () => generationRef.current,
-          getAudioStemSeparationTarget: () => stemTargetRef.current,
           getAudioReferenceConditioningTarget: () =>
             referenceTargetRef.current,
         }),

@@ -67,7 +67,6 @@ describe("ChatPanel send guard", () => {
         onAudioTargetClear={vi.fn()}
         onAudioInpaintTargetClear={vi.fn()}
         onAudioReferenceConditioningTargetClear={vi.fn()}
-        onAudioStemSeparationTargetClear={vi.fn()}
       />,
     );
 
@@ -97,7 +96,6 @@ describe("ChatPanel send guard", () => {
         onAudioTargetClear={vi.fn()}
         onAudioInpaintTargetClear={vi.fn()}
         onAudioReferenceConditioningTargetClear={vi.fn()}
-        onAudioStemSeparationTargetClear={vi.fn()}
       />
     );
     const { rerender } = render(panel(null));
@@ -125,7 +123,6 @@ describe("ChatPanel send guard", () => {
         onAudioTargetClear={vi.fn()}
         onAudioInpaintTargetClear={vi.fn()}
         onAudioReferenceConditioningTargetClear={vi.fn()}
-        onAudioStemSeparationTargetClear={vi.fn()}
       />,
     );
     const input = screen.getByRole("textbox", { name: "Composer prompt" });

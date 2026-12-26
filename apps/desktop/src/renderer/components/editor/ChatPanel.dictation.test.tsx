@@ -64,7 +64,6 @@ function panel(isOpen: boolean) {
       onAudioTargetClear={noop}
       onAudioInpaintTargetClear={noop}
       onAudioReferenceConditioningTargetClear={noop}
-      onAudioStemSeparationTargetClear={noop}
     />
   );
 }

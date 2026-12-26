@@ -24,6 +24,7 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.musicProviders,
     deps.audioListening,
     deps.generatedLibrary,
+    deps.stemModel,
   );
   registerMusicFinetuneIpcHandlers(
     trustedWindow,

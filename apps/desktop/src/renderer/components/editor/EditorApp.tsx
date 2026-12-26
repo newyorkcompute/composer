@@ -52,8 +52,8 @@ import {
   reconcileAudioInpaintTarget,
   reconcileAudioReferenceConditioningTarget,
 } from "@/lib/music/audio-inpaint-target";
-import { reconcileAudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-target";
 import { useCommitStagedEdits } from "@/hooks/useCommitStagedEdits";
+import { StemProgressStatus } from "./StemProgressStatus";
 import { useEditorMcpBridge } from "@/hooks/useEditorMcpBridge";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { projectWindowTitle } from "@/lib/editor/project-window-title";
@@ -104,13 +104,7 @@ function EditorAppInner() {
     openTarget: openAudioReferenceConditioningTarget,
     clearTarget: clearAudioReferenceConditioningTarget,
   } = useClipTarget(reconcileAudioReferenceConditioningTarget);
-  const {
-    target: audioStemSeparationTarget,
-    openTarget: openAudioStemSeparationTarget,
-    clearTarget: clearAudioStemSeparationTarget,
-  } = useClipTarget(reconcileAudioStemSeparationTarget);
   useEditorMcpBridge({
-    audioStemSeparationTarget,
     audioReferenceConditioningTarget,
   });
   const softwareKeyboard = useSoftwareKeyboard();
@@ -253,10 +247,9 @@ function EditorAppInner() {
       setAudioGenerationTarget(target);
       clearAudioInpaintTarget();
       clearAudioReferenceConditioningTarget();
-      clearAudioStemSeparationTarget();
       openComposer();
     },
-    [clearAudioInpaintTarget, clearAudioReferenceConditioningTarget, clearAudioStemSeparationTarget, openComposer],
+    [clearAudioInpaintTarget, clearAudioReferenceConditioningTarget, openComposer],
   );
 
   const [chatRequest, setChatRequest] = useState<ChatRequest | null>(null);
@@ -267,10 +260,9 @@ function EditorAppInner() {
     setAudioGenerationTarget(null);
     clearAudioInpaintTarget();
     clearAudioReferenceConditioningTarget();
-    clearAudioStemSeparationTarget();
     setChatRequest(request);
     openComposer();
-  }, [clearAudioInpaintTarget, clearAudioReferenceConditioningTarget, clearAudioStemSeparationTarget, openComposer]);
+  }, [clearAudioInpaintTarget, clearAudioReferenceConditioningTarget, openComposer]);
 
   const handleTryAgain = useCallback(
     () => handleChatRequest(TRY_AGAIN_REQUEST),
@@ -282,10 +274,9 @@ function EditorAppInner() {
       openAudioInpaintTarget(target);
       setAudioGenerationTarget(null);
       clearAudioReferenceConditioningTarget();
-      clearAudioStemSeparationTarget();
       openComposer();
     },
-    [openAudioInpaintTarget, clearAudioReferenceConditioningTarget, clearAudioStemSeparationTarget, openComposer],
+    [openAudioInpaintTarget, clearAudioReferenceConditioningTarget, openComposer],
   );
 
   const handleOpenReferenceConditioning = useCallback(
@@ -293,26 +284,13 @@ function EditorAppInner() {
       openAudioReferenceConditioningTarget(target);
       setAudioGenerationTarget(null);
       clearAudioInpaintTarget();
-      clearAudioStemSeparationTarget();
       openComposer();
     },
     [
       clearAudioInpaintTarget,
-      clearAudioStemSeparationTarget,
       openAudioReferenceConditioningTarget,
       openComposer,
     ],
-  );
-
-  const handleOpenStemSeparation = useCallback(
-    (target: Parameters<typeof openAudioStemSeparationTarget>[0]) => {
-      openAudioStemSeparationTarget(target);
-      setAudioGenerationTarget(null);
-      clearAudioInpaintTarget();
-      clearAudioReferenceConditioningTarget();
-      openComposer();
-    },
-    [clearAudioInpaintTarget, clearAudioReferenceConditioningTarget, openAudioStemSeparationTarget, openComposer],
   );
 
   const handleAudioGenerationRangeChange = useCallback(
@@ -432,6 +410,7 @@ function EditorAppInner() {
                         {audioClipEdits.status}
                       </span>
                     )}
+                    <StemProgressStatus />
                     <ZoomControls onFitSong={fitSong} />
                   </>
                 }
@@ -483,7 +462,6 @@ function EditorAppInner() {
             onTryAgain={handleTryAgain}
             onOpenInpaintSelection={handleOpenInpaintSelection}
             onOpenReferenceConditioning={handleOpenReferenceConditioning}
-            onOpenStemSeparation={handleOpenStemSeparation}
             onOpenCompositionPlan={handleOpenCompositionPlan}
           />
         )}
@@ -498,11 +476,9 @@ function EditorAppInner() {
           audioTarget={audioGenerationTarget}
           audioInpaintTarget={audioInpaintTarget}
           audioReferenceConditioningTarget={audioReferenceConditioningTarget}
-          audioStemSeparationTarget={audioStemSeparationTarget}
           onAudioTargetClear={clearAudioGenerationTarget}
           onAudioInpaintTargetClear={clearAudioInpaintTarget}
           onAudioReferenceConditioningTargetClear={clearAudioReferenceConditioningTarget}
-          onAudioStemSeparationTargetClear={clearAudioStemSeparationTarget}
           chatRequest={chatRequest}
           onChatRequestHandled={handleChatRequestHandled}
           planOpenRequest={planOpenRequest}

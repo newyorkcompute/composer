@@ -130,7 +130,6 @@ function renderChatPanel(
       onAudioTargetClear={vi.fn()}
       onAudioInpaintTargetClear={vi.fn()}
       onAudioReferenceConditioningTargetClear={vi.fn()}
-      onAudioStemSeparationTargetClear={vi.fn()}
       {...props}
     />,
   );
@@ -179,7 +178,6 @@ describe("ChatPanel plan editor lifecycle", () => {
         onAudioTargetClear={vi.fn()}
         onAudioInpaintTargetClear={vi.fn()}
         onAudioReferenceConditioningTargetClear={vi.fn()}
-        onAudioStemSeparationTargetClear={vi.fn()}
         planOpenRequest={null}
         onPlanOpenRequestHandled={handled}
       />,
@@ -227,7 +225,6 @@ describe("ChatPanel plan editor lifecycle", () => {
         onAudioTargetClear={vi.fn()}
         onAudioInpaintTargetClear={vi.fn()}
         onAudioReferenceConditioningTargetClear={vi.fn()}
-        onAudioStemSeparationTargetClear={vi.fn()}
         planOpenRequest={null}
         onPlanOpenRequestHandled={handled}
       />,
@@ -335,7 +332,6 @@ describe("ChatPanel plan editor lifecycle", () => {
         onAudioTargetClear={vi.fn()}
         onAudioInpaintTargetClear={vi.fn()}
         onAudioReferenceConditioningTargetClear={vi.fn()}
-        onAudioStemSeparationTargetClear={vi.fn()}
         planOpenRequest={{ clipId: "clip-2", plan: unsupportedClipPlan() }}
         onPlanOpenRequestHandled={handled}
       />,
@@ -364,7 +360,6 @@ describe("ChatPanel plan editor lifecycle", () => {
         onAudioTargetClear={vi.fn()}
         onAudioInpaintTargetClear={vi.fn()}
         onAudioReferenceConditioningTargetClear={vi.fn()}
-        onAudioStemSeparationTargetClear={vi.fn()}
         planOpenRequest={{ clipId: "clip-2", plan: unsupportedClipPlan() }}
         onPlanOpenRequestHandled={handled}
       />,
@@ -417,7 +412,6 @@ describe("ChatPanel plan editor lifecycle", () => {
         onAudioTargetClear={vi.fn()}
         onAudioInpaintTargetClear={vi.fn()}
         onAudioReferenceConditioningTargetClear={vi.fn()}
-        onAudioStemSeparationTargetClear={vi.fn()}
       />,
     );
 

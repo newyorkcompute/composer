@@ -43,6 +43,7 @@ import {
   musicRequestIdSchema,
 } from "../../shared/music-generation-schema";
 import { IPC_CHANNELS } from "../../shared/ipc";
+import { stemModelFileRequestSchema } from "../../shared/stem-model";
 import {
   MusicCapabilityUnsupportedError,
   type MusicAudioProvider,
@@ -58,6 +59,7 @@ import {
 import type { GeneratedAudio, GeneratedLibrary } from "../generated-library";
 import type { AudioListeningService } from "../audio-listening-service";
 import type { ProjectService } from "../project-service";
+import type { StemModelStore } from "../stem-model-store";
 import type { TrustedWindow } from "./trusted-window";
 
 const defaultMusicRequestRegistry = new MusicRequestRegistry();
@@ -173,6 +175,7 @@ export function registerMusicIpcHandlers(
   musicProviders: MusicProviderRegistry,
   audioListening: Pick<AudioListeningService, "listen">,
   generatedLibrary: Pick<GeneratedLibrary, "keep">,
+  stemModel: Pick<StemModelStore, "read">,
   registry: MusicRequestRegistry = defaultMusicRequestRegistry,
 ): void {
   /** Also keeps a copy that every project can use. That copy failing never fails the import. */
@@ -466,6 +469,19 @@ export function registerMusicIpcHandlers(
       return toMusicIpcResult<MusicStemSeparationSuccess>(error);
     } finally {
       registry.release(request.requestId);
+    }
+  });
+
+  ipcMain.handle(IPC_CHANNELS.musicStemModelFile, async (event, input: unknown) => {
+    trustedWindow(event);
+    const { requestId, index } = stemModelFileRequestSchema.parse(input);
+    const signal = registry.register(requestId);
+    try {
+      return await stemModel.read(index, signal);
+    } catch (error) {
+      return toMusicIpcResult<Uint8Array>(error);
+    } finally {
+      registry.release(requestId);
     }
   });
 

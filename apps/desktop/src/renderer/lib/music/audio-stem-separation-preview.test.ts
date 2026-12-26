@@ -44,6 +44,7 @@ describe("buildAudioStemSeparationPreviewResult", () => {
     const preview = buildAudioStemSeparationPreviewResult({
       project,
       sourceClip: { ...clip, alignment, loopLengthBeats: 8 },
+      splitBy: "elevenlabs",
       clientRequestId: "00000000-0000-4000-8000-000000000001",
       separation: {
         clientRequestId: "00000000-0000-4000-8000-000000000001",
@@ -67,6 +68,7 @@ describe("buildAudioStemSeparationPreviewResult", () => {
     const preview = buildAudioStemSeparationPreviewResult({
       project,
       sourceClip: clip,
+      splitBy: "elevenlabs",
       clientRequestId: "00000000-0000-4000-8000-000000000001",
       separation: {
         clientRequestId: "00000000-0000-4000-8000-000000000001",
@@ -132,6 +134,7 @@ describe("buildAudioStemSeparationPreviewResult", () => {
     const preview = buildAudioStemSeparationPreviewResult({
       project: shortProject,
       sourceClip: shortClip,
+      splitBy: "elevenlabs",
       clientRequestId: "00000000-0000-4000-8000-000000000001",
       separation: {
         clientRequestId: "00000000-0000-4000-8000-000000000001",

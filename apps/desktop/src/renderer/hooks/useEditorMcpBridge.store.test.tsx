@@ -40,7 +40,6 @@ it("shows each tool the changes made by the tools before it", async () => {
   renderHook(
     () =>
       useEditorMcpBridge({
-        audioStemSeparationTarget: null,
         audioReferenceConditioningTarget: null,
       }),
     { wrapper: ProjectStoreProvider },
