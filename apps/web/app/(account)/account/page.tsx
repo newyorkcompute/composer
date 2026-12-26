@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { Button, buttonLook } from "@/components/form-controls";
+import { Button, PrimaryLink } from "@/components/form-controls";
 import { currentAccount } from "@/lib/account";
 import { signInPath } from "@/lib/next-path";
 import { creditsLeft, liveSubscription, planName, type Subscription } from "@/lib/plan";
@@ -97,11 +96,7 @@ async function AccountDetails({ searchParams }: Pick<PageProps<"/account">, "sea
 
 function PlanButtons({ subscription }: { subscription: Subscription | null }) {
   if (!subscription) {
-    return (
-      <Link href="/account/plan" className={buttonLook(true)}>
-        Choose a plan
-      </Link>
-    );
+    return <PrimaryLink href="/account/plan">Choose a plan</PrimaryLink>;
   }
   const { paid } = subscription;
   const canceled = subscription.endsAt !== null;

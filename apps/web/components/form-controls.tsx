@@ -1,10 +1,11 @@
+import Link, { type LinkProps } from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
 const BUTTON =
   "inline-flex min-h-12 cursor-pointer items-center justify-center rounded-lg border px-5 font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-default disabled:opacity-60";
 
-/** Big enough for a thumb, unlike the desktop app's buttons. Links can look like this too. */
-export const buttonLook = (primary = false) =>
+/** Big enough for a thumb, unlike the desktop app's buttons. */
+const buttonLook = (primary = false) =>
   `${BUTTON} ${
     primary
       ? "border-transparent bg-primary text-primary-foreground hover:opacity-90"
@@ -17,6 +18,10 @@ export function Button({
   ...props
 }: ComponentProps<"button"> & { primary?: boolean }) {
   return <button type="submit" className={`${buttonLook(primary)} ${className}`} {...props} />;
+}
+
+export function PrimaryLink<Path extends string>(props: LinkProps<Path>) {
+  return <Link className={buttonLook(true)} {...props} />;
 }
 
 export function TextField({
