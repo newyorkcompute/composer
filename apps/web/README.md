@@ -24,6 +24,15 @@ A hosted project needs these, in its dashboard:
 4. **IP address forwarding:** on. Without it, the limit on sign-ins counts all visitors together, since they all come from our server.
 5. **OAuth server:** on, with `/oauth/consent` as its path and dynamic registration off. Register one public client named Composer, with `composer://auth/callback` as its redirect address. The desktop app signs in with it.
 
+## Free credits
+
+Everyone gets 50 credits once, when they first sign in.
+
+- `packages/database` remembers a fingerprint of their mailbox, also after they delete the account. Other ways to write the same address, such as `ana+1@`, count as the same person.
+- Throwaway addresses can sign in and pay, but get nothing free. The list comes from `disposable-email-domains-js`, so update that package now and then.
+- On Vercel, BotID checks each start of a sign-in. It needs no setup. A page that calls `isBot()` has to be listed in `instrumentation-client.ts`, or everyone there counts as a bot.
+- What gets past all this is limited by the smaller spending cap for free credits.
+
 ## Set up payments
 
 [Stripe](https://stripe.com) takes the payments. Use a sandbox until launch: it works the same, and no money moves.

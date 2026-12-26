@@ -9,6 +9,9 @@ export const PLANS = {
 
 export const TOP_UP = { product: "composer_credits", name: "400 AI credits", dollars: 10, credits: 400 } as const;
 
+/** Free, once for each person. */
+export const TRIAL_CREDITS = 50;
+
 export type PaidPlan = keyof typeof PLANS;
 
 export const isPaidPlan = (value: unknown): value is PaidPlan => value === "plus" || value === "pro";
