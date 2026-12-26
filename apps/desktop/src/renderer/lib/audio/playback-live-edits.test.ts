@@ -204,12 +204,24 @@ describe("playbackEngine live edits", () => {
     expect(loadSource).toHaveBeenCalledOnce();
   });
 
-  it("plays on when it is put on standby", async () => {
+  it("plays on when it is put on standby, with its takes ready to be switched to", async () => {
     const releaseAudio = vi.spyOn(PlaybackResourceCache.prototype, "releaseAudio");
-    await playThenReachBeat(audioProject([[{ id: "clip", startBeat: 0, durationBeats: 8 }]]), 2);
+    const preload = vi.spyOn(PlaybackResourceCache.prototype, "preload").mockReturnValue();
+    const project = audioProject([[{ id: "clip", startBeat: 0, durationBeats: 8 }]]);
+    const takes = [{ ...DEFAULT_AUDIO_CLIP_FIELDS, assetPath: "assets/take.wav" }] as never;
+    await playThenReachBeat(project, 2);
     playbackEngine.setStandby(true);
     expectTransportUntouched();
     expect(releaseAudio).not.toHaveBeenCalled();
+
+    playbackEngine.preloadTakes(takes);
+    expect(preload).toHaveBeenLastCalledWith(takes, 120);
+    playbackEngine.loadProject({ ...project });
+    expect(preload).toHaveBeenLastCalledWith(takes, 120);
+
+    playbackEngine.stop();
+    expect(releaseAudio).toHaveBeenCalledOnce();
+    playbackEngine.preloadTakes([]);
     playbackEngine.setStandby(false);
   });
 
