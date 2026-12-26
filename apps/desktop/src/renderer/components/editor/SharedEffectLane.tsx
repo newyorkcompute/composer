@@ -2,7 +2,7 @@
 
 import type { PointerEventHandler } from "react";
 import { sendersOf, type Project, type SharedEffect } from "@composer/song";
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 
 /** The arrangement beside a shared effect's header. It says which tracks use the effect. */
 export function SharedEffectLane({

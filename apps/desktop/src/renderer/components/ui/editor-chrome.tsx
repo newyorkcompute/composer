@@ -1,7 +1,9 @@
 import * as React from "react";
 import { Button as UiButton } from "@ui-sdk/react/button";
 
-import { cn } from "@/lib/utils";
+import { Badge } from "@composer/ui/components/badge";
+import { Input } from "@composer/ui/components/input";
+import { cn } from "@composer/ui/lib/utils";
 
 type EditorChromeButtonProps = Omit<
   React.ComponentProps<typeof UiButton>,
@@ -44,6 +46,27 @@ function EditorButton({
       {...props}
     />
   );
+}
+
+const RENAME_INPUT_CLASS = {
+  section: "editor-section-rename-input",
+  track: "editor-track-rename-input",
+} as const;
+
+/** The field that takes the place of a section's or a track's name while it is renamed. */
+function RenameInput({
+  target,
+  className,
+  ...props
+}: React.ComponentProps<typeof Input> & {
+  target: keyof typeof RENAME_INPUT_CLASS;
+}) {
+  return <Input className={cn(RENAME_INPUT_CLASS[target], className)} {...props} />;
+}
+
+/** A badge above the chat's message box, for what the message is about. */
+function ContextChip({ className, ...props }: React.ComponentProps<typeof Badge>) {
+  return <Badge className={cn("editor-composer-chip", className)} {...props} />;
 }
 
 /** The look of a row in the track list. */
@@ -147,7 +170,9 @@ function ClipEdgeHandle({
 
 export {
   ClipEdgeHandle,
+  ContextChip,
   EditorButton,
+  RenameInput,
   trackHeaderClassName,
   TrackDevicesButton,
   TrackPluginButton,

@@ -3,8 +3,8 @@
 import { X } from "lucide-react";
 
 import { formatBarsLabel } from "@composer/song/format-bars";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ContextChip } from "@/components/ui/editor-chrome";
+import { Button } from "@composer/ui/components/button";
 import type { AgentContextRef } from "../../../shared/agent-chat";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
@@ -36,9 +36,8 @@ function RemovableChip({
   onClear: () => void;
 }) {
   return (
-    <Badge
+    <ContextChip
       variant="outline"
-      composer
       removable
       data-context-kind={mediaKind ?? undefined}
       style={accent ? { "--track-accent": accent } : undefined}
@@ -54,7 +53,7 @@ function RemovableChip({
       >
         <X size={10} />
       </Button>
-    </Badge>
+    </ContextChip>
   );
 }
 
@@ -92,9 +91,9 @@ export function ChatContextChips({
         !audioTarget &&
         !audioInpaintTarget &&
         !audioReferenceConditioningTarget && (
-        <Badge variant="secondary" composer>
+        <ContextChip variant="secondary">
           Full project
-        </Badge>
+        </ContextChip>
       )}
       {contextRefs.map((ref) => {
         const label = formatContextRefLabel(ref);

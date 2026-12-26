@@ -2,7 +2,7 @@
 
 import { useId, type CSSProperties } from "react";
 
-import { LOGO_SLICES } from "@/lib/ui/logo-motion";
+import { LOGO_SLICES } from "@composer/ui/logo-motion";
 
 const BARS = 52;
 const BAR_WIDTH = 3;

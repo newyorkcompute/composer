@@ -34,7 +34,7 @@ import {
   TransportPlaybackCluster,
   TransportProjectStatus,
 } from "./TransportBarSections";
-import { ComposerLogo } from "./ComposerLogo";
+import { ComposerLogo } from "@composer/ui/composer-logo";
 
 
 interface TransportBarProps {

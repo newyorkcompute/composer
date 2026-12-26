@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import type { ProjectsFolderStatus } from "../../../shared/projects-folder";
 import { SettingsError, SettingsRow } from "./SettingsParts";
 

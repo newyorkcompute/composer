@@ -9,7 +9,7 @@ import {
   SliderTrack as UiSliderTrack,
 } from "@ui-sdk/react/slider";
 
-import { mergePartClassName } from "@/components/ui/merge-part-class-name";
+import { mergePartClassName } from "@composer/ui/lib/utils";
 
 const SLIDER_EDITOR_CLASS = {
   master: "editor-master-volume-slider",

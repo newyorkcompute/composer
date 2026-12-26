@@ -26,6 +26,12 @@ export default defineConfig([
       },
     },
     plugins: { shadcn },
+    settings: {
+      shadcn: {
+        ui: ["@composer/ui/components", "@/components/ui"],
+        themeImports: ["^@composer/ui/"],
+      },
+    },
     rules: {
       "no-undef": "off",
       "@typescript-eslint/no-unused-vars": unusedVars,
@@ -101,7 +107,7 @@ export default defineConfig([
         {
           selector:
             "JSXOpeningElement[name.name=/^(button|input|select|textarea)$/]",
-          message: "Use a component from @/components/ui instead.",
+          message: "Use a component from @composer/ui/components instead.",
         },
         ...barLengthFromField,
       ],

@@ -9,10 +9,10 @@ import {
 } from "react";
 import { ArrowDown, ArrowUp, Copy, Trash2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@composer/ui/components/button";
+import { Input } from "@composer/ui/components/input";
 import { SelectField } from "@/components/ui/select-field";
-import { Textarea } from "@/components/ui/textarea";
+import { Textarea } from "@composer/ui/components/textarea";
 import {
   formatDurationSeconds,
   formatStyleCsv,

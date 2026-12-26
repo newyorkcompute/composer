@@ -11,9 +11,8 @@ import {
   PopoverTrigger as UiPopoverTrigger,
 } from "@ui-sdk/react/popover";
 
-import { buttonVariants, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
-import { mergePartClassName } from "@/components/ui/merge-part-class-name";
-import { cn } from "@/lib/utils";
+import { buttonVariants, type ButtonSize, type ButtonVariant } from "@composer/ui/components/button";
+import { cn, mergePartClassName } from "@composer/ui/lib/utils";
 
 const Popover = UiPopover;
 const PopoverClose = UiPopoverClose;

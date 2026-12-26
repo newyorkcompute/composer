@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import { SelectField } from "@/components/ui/select-field";
 import { closeMicrophone, openMicrophone, readMicrophone } from "@/lib/audio/microphone";
 import {

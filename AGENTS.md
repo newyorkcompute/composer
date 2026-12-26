@@ -1,6 +1,6 @@
 # Composer
 
-An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the first part of the AI music code is in `packages/ai-music`, the knobs, faders, meters and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
+An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the first part of the AI music code is in `packages/ai-music`, the knobs, faders, buttons, form fields and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
 
 - Audio comes first. Don't expand the MIDI features unless asked.
 - Prefer a simple, smooth experience over more options.
@@ -68,11 +68,18 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 
 # Interface package
 
-`packages/ui` holds controls that any music app could use: `Knob`, `Fader`, `LevelMeter`, `Plot` and `PlotPoint`, with the color tokens in `theme.css`. Import them from `@composer/ui`. Its README shows how.
+`packages/ui` holds the controls that the desktop app and the website share, with the color tokens in `theme.css`. Its README shows how to use them. There are two kinds:
+
+- `Knob`, `Fader`, `LevelMeter`, `Plot` and `PlotPoint` come from `@composer/ui`. Their styles are plain CSS in `controls.css`, not Tailwind classes, so they also work in apps without Tailwind.
+- Buttons, form fields and the other standard shadcn controls are in `src/components`. They need Tailwind and `tailwind.css`. Import one file, as `@composer/ui/components/button`, so that the index stays free of Tailwind.
+
+For both:
 
 - It knows nothing of the app or the song format. Pass it plain values and functions, as `DeviceKnob` does.
-- Its styles are plain CSS in `controls.css`, not Tailwind classes, so it also works in apps without Tailwind.
-- The standard shadcn buttons and menus stay in the app until a second app needs them.
+- A control with one of the editor's own looks is a wrapper in the app's `components/ui/editor-chrome.tsx`, not a prop here.
+- They have to work in Next.js too. Start a file that uses state, effects or ui-sdk parts with `"use client"`. `button.tsx` leaves it out so that server components can call `buttonVariants`.
+- The `xl` sizes are for touch on the website.
+- Controls that only the app uses, such as the chat's, are still in `apps/desktop/src/renderer/components/ui`.
 
 # Effects package
 
@@ -115,10 +122,10 @@ Before using `ui-sdk`, follow the `ui-sdk` skill and read `node_modules/@ui-sdk/
 
 # shadcn
 
-The `shadcn` skill covers adding, updating and composing the components in `apps/desktop/src/renderer/components/ui`. Where it disagrees with this file, the `ui-sdk` skill or lint, those win. In this repo:
+The `shadcn` skill covers adding, updating and composing the components in `packages/ui/src/components`. Where it disagrees with this file, the `ui-sdk` skill or lint, those win. In this repo:
 
 - Add `-c apps/desktop` to every `shadcn` command. From the root the CLI stops with "Couldn't find tsconfig.json".
 - The base is `ui-sdk`, not Base UI or Radix. Follow the skill's `rules/ui-sdk.md`, and check props in the installed docs named above, since ui-sdk.dev may describe a newer version.
 - Our components have local changes. Preview with `add <name> --dry-run` and `--diff`, and don't use `--overwrite`.
-- After an `add`, check that `@ui-sdk/core` and `@ui-sdk/react` are still pinned to the same exact version, and that `globals.css` gained no colors. Move any to `theme.css`, following the rules above.
+- After an `add`, check that `@ui-sdk/core` and `@ui-sdk/react` are still pinned to the same exact version, and that `packages/ui/src/tailwind.css` gained no colors. Move any to `theme.css`, following the rules above.
 - `SKILL.md` has one local change: its `info` command targets `apps/desktop` and falls back to `components.json`, because a failed command stops the skill from loading. Put it back after updating the skill.

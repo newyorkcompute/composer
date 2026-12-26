@@ -2,7 +2,7 @@
 
 import { Square } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import type { CompositionPlanOperationKind } from "@/hooks/useCompositionPlanGeneration";
 
 export interface CompositionPlanEditorFooterProps {

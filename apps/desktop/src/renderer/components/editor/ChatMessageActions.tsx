@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Check, Copy, Pencil, RotateCcw } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import { MessageActions } from "@/components/ui/message";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 

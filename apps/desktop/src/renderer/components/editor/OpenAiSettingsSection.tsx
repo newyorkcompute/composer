@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 
-import { Input } from "@/components/ui/input";
+import { Input } from "@composer/ui/components/input";
 import {
   DEFAULT_OPENAI_BASE_URL,
   DEFAULT_OPENAI_MODEL,

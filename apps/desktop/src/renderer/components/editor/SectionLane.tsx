@@ -4,8 +4,7 @@ import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus } from "lucide-react";
-import { EditorButton } from "@/components/ui/editor-chrome";
-import { Input } from "@/components/ui/input";
+import { EditorButton, RenameInput } from "@/components/ui/editor-chrome";
 import { createMenuController } from "@/components/ui/menu";
 import {
   SectionContextMenu,
@@ -440,8 +439,8 @@ export function SectionLane() {
               aria-hidden
             />
             {isEditing ? (
-              <Input
-                editor="section-rename"
+              <RenameInput
+                target="section"
                 value={editingName}
                 autoFocus
                 onChange={(event) => setEditingName(event.target.value)}

@@ -1,7 +1,7 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@composer/ui/components/button";
+import { Input } from "@composer/ui/components/input";
 import { SelectField } from "@/components/ui/select-field";
 import type { EditFormState } from "./sound-profiles-ui";
 

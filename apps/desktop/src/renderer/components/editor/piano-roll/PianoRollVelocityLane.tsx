@@ -7,7 +7,7 @@ import {
 } from "@/lib/editor/piano-roll-velocity-lane";
 import { beatToPx, previewScaledCssPx } from "@/lib/editor/zoom";
 import type { MidiNote } from "@composer/song";
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 
 export type PianoRollVelocityLaneProps = {
   /** The grid scrolls and zooms this through it, so the two move in the same frame. */

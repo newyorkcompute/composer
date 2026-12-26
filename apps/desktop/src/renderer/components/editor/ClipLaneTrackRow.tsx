@@ -2,7 +2,7 @@
 
 import type { ReactNode, MouseEvent, PointerEvent } from "react";
 import type { AutomationLaneUiSnapshot } from "@/lib/editor/automation-lane-ui-store";
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 
 export function resolveClipLaneAutomationActive(
   automationUi: AutomationLaneUiSnapshot,
