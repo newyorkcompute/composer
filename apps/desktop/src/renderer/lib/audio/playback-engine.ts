@@ -193,6 +193,8 @@ class PlaybackEngine implements AudioEngine {
   private auditionSynths = new TrackSynths();
   private resources = new PlaybackResourceCache();
   private takesToPreload: readonly ClipAudioFields[] = [];
+  /** Another engine plays, so this one holds no audio until it is played itself. */
+  private isStandby = false;
   /** Transport events that belong to no clip, with the time each one fires. */
   private scheduledEvents = new Map<number, number>();
   private metronomeClickIds = new Set<number>();
@@ -710,10 +712,25 @@ class PlaybackEngine implements AudioEngine {
   /** Get takes ready to be switched to while the song plays. */
   preloadTakes(takes: readonly ClipAudioFields[]): void {
     this.takesToPreload = takes;
-    if (!this.project) return;
+    if (!this.project || this.isStandby) return;
     const { tracks, tempo } = this.project;
     this.resources.preload(takes, tempo);
     this.resources.pruneToActiveClips(activeAudioClipResources(tracks, tempo));
+  }
+
+  /**
+   * Follow the song without holding its audio, which can take hundreds of megabytes, while
+   * another engine plays. Audio that is playing here stays until it stops.
+   */
+  setStandby(isStandby: boolean): void {
+    if (this.isStandby === isStandby) return;
+    this.isStandby = isStandby;
+    if (isStandby) {
+      if (this.activePlayGeneration === null) this.resources.releaseAudio();
+      return;
+    }
+    this.preloadTakes(this.takesToPreload);
+    if (this.activePlayGeneration === null) this.preloadForPlay();
   }
 
   /**
@@ -741,7 +758,7 @@ class PlaybackEngine implements AudioEngine {
     } else {
       this.resources.beginSession();
     }
-    this.resources.preload(this.takesToPreload, project.tempo);
+    this.resources.preload(this.isStandby ? [] : this.takesToPreload, project.tempo);
     this.resources.pruneToActiveClips(activeAudioClipResources(project.tracks, project.tempo));
 
     const activeTrackIds = new Set(project.tracks.map((track) => track.id));
@@ -1522,6 +1539,7 @@ class PlaybackEngine implements AudioEngine {
     this.auditionSynths.stopAll();
     this.startBeat = clampBeat(beat, this.endBeat);
     this.stopActivePlayback();
+    if (this.isStandby) this.resources.releaseAudio();
   }
 
   private stopActivePlayback(emit = true): void {
@@ -1578,7 +1596,7 @@ class PlaybackEngine implements AudioEngine {
 
   /** Load what Play needs from the playhead on, so that it starts at once. */
   private preloadForPlay(): void {
-    if (!this.project) return;
+    if (!this.project || this.isStandby) return;
     void this.preloadWindowAudio(this.project, this.createTimeline(this.project, 0), 0);
   }
 

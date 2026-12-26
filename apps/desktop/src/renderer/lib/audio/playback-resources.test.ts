@@ -395,6 +395,24 @@ describe("PlaybackResourceCache", () => {
     expect(stretch).not.toHaveBeenCalled();
   });
 
+  it("lets go of all audio, also of what is still loading, and loads it again later", async () => {
+    const cache = new PlaybackResourceCache();
+    const [loaded, late] = [testClip("loaded"), testClip("late")];
+    cache.preload([stretchClip("take")], 120);
+    await cache.loadSource(loaded, 120, cache.beginSession());
+    const finish = holdNextDecode();
+    const loading = cache.loadSource(late, 120, cache.getSessionGeneration());
+
+    cache.releaseAudio();
+    finish();
+
+    expect(await loading).toBeNull();
+    expect(cache.getLoadedSource("loaded")).toBeNull();
+    decode.mockClear();
+    await cache.loadSource(loaded, 120, cache.getSessionGeneration());
+    expect(decode).toHaveBeenCalledOnce();
+  });
+
   it("stops preloading at the memory limit", async () => {
     // Each take decodes to 160 MB, so the second one passes the limit.
     const big = { length: 20_000_000, numberOfChannels: 2 };

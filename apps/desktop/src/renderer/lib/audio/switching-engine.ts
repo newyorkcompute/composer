@@ -16,11 +16,16 @@ import type { SongExportOptions } from "./song-export";
 import type { Spectrum } from "./spectrum-path";
 
 type Exports = Pick<AudioEngine, "exportSong" | "exportStems">;
+type BrowserEngine = AudioEngine & {
+  /** While on standby, it follows the song but holds none of its audio. */
+  setStandby: (isStandby: boolean) => void;
+};
 type PluginChangeListener = (trackId: string, plugin: TrackPlugin) => void;
 
 /**
  * Plays songs through the native engine if that is on, and through the browser's engine otherwise.
  * The browser's engine always follows the song, because it takes over when the native one fails.
+ * It loads the song's audio only then, so that the audio isn't in memory twice.
  */
 export class SwitchingEngine implements AudioEngine {
   private isEnabled = false;
@@ -34,7 +39,7 @@ export class SwitchingEngine implements AudioEngine {
   private pluginListeners = new Set<PluginChangeListener>();
 
   constructor(
-    private readonly browser: AudioEngine,
+    private readonly browser: BrowserEngine,
     createNative: (on: NativeEngineListeners) => NativeEngine,
     private readonly nativeExports: Exports,
   ) {
@@ -68,13 +73,18 @@ export class SwitchingEngine implements AudioEngine {
   }
 
   setNativeEnabled(enabled: boolean): void {
-    if (enabled) this.isEnabled = true;
-    else this.turnNativeOff();
+    if (enabled) {
+      this.isEnabled = true;
+      this.browser.setStandby(true);
+    } else {
+      this.turnNativeOff();
+    }
     this.prepareNative();
   }
 
   private turnNativeOff(): void {
     this.isEnabled = false;
+    this.browser.setStandby(false);
     plugins.setAvailable([]);
   }
 

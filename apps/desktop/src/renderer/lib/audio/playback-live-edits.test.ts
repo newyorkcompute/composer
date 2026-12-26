@@ -185,6 +185,34 @@ describe("playbackEngine live edits", () => {
     expect(playbackEngine.isPlaying()).toBe(true);
   }
 
+  it("holds no audio on standby until it is played, and lets go of it again after", async () => {
+    const releaseAudio = vi.spyOn(PlaybackResourceCache.prototype, "releaseAudio");
+    const project = audioProject([[{ id: "clip", startBeat: 0, durationBeats: 2 }]]);
+    playbackEngine.setStandby(true);
+    playbackEngine.loadProject(project);
+    playbackEngine.seek(0);
+    expect(loadSource).not.toHaveBeenCalled();
+
+    await playbackEngine.play(project, 0);
+    expect(loadSource).toHaveBeenCalled();
+    releaseAudio.mockClear();
+    playbackEngine.stop();
+    expect(releaseAudio).toHaveBeenCalledOnce();
+
+    loadSource.mockClear();
+    playbackEngine.setStandby(false);
+    expect(loadSource).toHaveBeenCalledOnce();
+  });
+
+  it("plays on when it is put on standby", async () => {
+    const releaseAudio = vi.spyOn(PlaybackResourceCache.prototype, "releaseAudio");
+    await playThenReachBeat(audioProject([[{ id: "clip", startBeat: 0, durationBeats: 8 }]]), 2);
+    playbackEngine.setStandby(true);
+    expectTransportUntouched();
+    expect(releaseAudio).not.toHaveBeenCalled();
+    playbackEngine.setStandby(false);
+  });
+
   it("leaves a silenced clip out until it is brought back", async () => {
     const project = audioProject([
       [

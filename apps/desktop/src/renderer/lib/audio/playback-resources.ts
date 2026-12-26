@@ -189,6 +189,13 @@ export class PlaybackResourceCache {
     }
   }
 
+  /** Let go of all audio, also of what is still loading. It loads again when it is played. */
+  releaseAudio(): void {
+    this.beginSession();
+    this.preload([], 0);
+    this.pruneToActiveClips(new Map());
+  }
+
   /** Fade a sounding clip to silence, leaving its source loaded for reuse. */
   fadeOutClip(clipId: string, now = Tone.now()): void {
     const source = this.sources.get(clipId)?.source;
