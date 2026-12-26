@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import "@fontsource-variable/geist/index.css";
-import "@composer/ui/theme.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
