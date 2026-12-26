@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { JSONParseError, TypeValidationError } from "ai";
 
 /** Why an AI request was turned away before it cost anything. Composer shows the message as it is. */
 const REFUSALS = {
@@ -37,6 +38,16 @@ export class Refusal extends Error {
   }
 }
 
+/**
+ * Logs what went wrong with an AI request. The whole error can hold the chat it was about, which
+ * the privacy page says we don't keep.
+ */
+export function logAiFailure(what: string, error: unknown): void {
+  const { name, message } = error instanceof Error ? error : new Error("Unknown error");
+  const quotesContent = TypeValidationError.isInstance(error) || JSONParseError.isInstance(error);
+  console.error(`${what}: ${name}${quotesContent ? "" : `: ${message}`}`);
+}
+
 /** Answers an API request, with a refusal or an unexpected error in the form that Composer reads. */
 export async function answer(work: () => Promise<Response>): Promise<Response> {
   try {
@@ -46,7 +57,7 @@ export async function answer(work: () => Promise<Response>): Promise<Response> {
       const { reason, message } = error;
       return Response.json({ reason, message }, { status: REFUSALS[reason][0] });
     }
-    console.error("An AI request failed:", error);
+    logAiFailure("An AI request failed", error);
     return Response.json(
       { reason: "error", message: "Composer's server has a problem. Your credits are safe. Try again in a minute." },
       { status: 500 },

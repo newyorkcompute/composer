@@ -17,7 +17,7 @@ import { buildChatStep } from "@composer/assistant/chat-step";
 import { cloudChatRequestSchema } from "@composer/cloud/chat-contract";
 
 import { meter, requireAccountId, type MeteredRequest } from "./metering";
-import { Refusal } from "./refusal";
+import { logAiFailure, Refusal } from "./refusal";
 
 /** The names of the services at Vercel's AI Gateway. */
 const GATEWAY_PROVIDERS: Record<ChatProviderId, string> = {
@@ -133,7 +133,7 @@ export async function answerChat(
     onChunk: ({ chunk }) => {
       if (chunk.type.endsWith("-delta")) started = true;
     },
-    onError: ({ error }) => console.error(`Chat with ${modelId} failed:`, error),
+    onError: ({ error }) => logAiFailure(`Chat with ${modelId} failed`, error),
   });
   const settled = settleChat(metered, modelId, result, () => (started ? costOf(LEAST_ANSWER_TOKENS) : 0));
   after(() => settled);
