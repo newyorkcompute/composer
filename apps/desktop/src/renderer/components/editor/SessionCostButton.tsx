@@ -6,7 +6,7 @@ import {
   PopoverDescription,
   PopoverTitle,
   PopoverTrigger,
-} from "@/components/ui/popover";
+} from "@composer/ui/components/popover";
 import { formatUsd, hasCost, type SessionCost } from "../../../shared/session-cost";
 
 /** What the chat and music models have cost for this song. Hidden until something was paid for. */

@@ -2,8 +2,8 @@
 
 import { useSyncExternalStore, type ReactNode } from "react";
 import { ChevronDown, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Button } from "@composer/ui/components/button";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@composer/ui/components/menu";
 import {
   getTrackInsertWarnings,
   subscribeTrackInsertWarnings,

@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Fader, Knob, LevelMeter, meterAnimationRunner, Plot, PlotPoint } from "./index";
-
-afterEach(cleanup);
 
 function showKnob(props: Partial<React.ComponentProps<typeof Knob>> = {}) {
   const onCommit = vi.fn();

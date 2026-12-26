@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { SelectField } from "@/components/ui/select-field";
+import { SelectField } from "@composer/ui/components/select-field";
 import {
   INTERFACE_SIZES,
   interfaceSizeSchema,

@@ -7,7 +7,7 @@ import {
   MenuRadioGroup,
   MenuRadioItem,
   MenuTrigger,
-} from "@/components/ui/menu";
+} from "@composer/ui/components/menu";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { useProjectContent } from "@/hooks/useProjectStore";
 import { SNAP_GRIDS, snapModesFor, type SnapMode } from "@composer/song/snap-grid";

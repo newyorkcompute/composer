@@ -5,7 +5,7 @@ import {
   MenuGroupLabel,
   MenuItem,
   MenuSeparator,
-} from "@/components/ui/menu";
+} from "@composer/ui/components/menu";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import {
   formatSemitones,

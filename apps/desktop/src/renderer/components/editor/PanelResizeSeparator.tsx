@@ -7,7 +7,7 @@ import {
   type ResizeEdge,
   type ResizeOrientation,
 } from "@/lib/editor/panel-resize";
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 
 interface PanelResizeSeparatorProps {
   orientation: ResizeOrientation;

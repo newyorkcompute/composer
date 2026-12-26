@@ -80,7 +80,8 @@ SOFTWARE.
 
 ## shadcn/ui
 
-Components in `apps/desktop/src/renderer/components/ui` are adapted from
+Components in `packages/ui/src/components` and
+`apps/desktop/src/renderer/components/ui` are adapted from
 [shadcn/ui](https://github.com/shadcn-ui/ui).
 
 ```text

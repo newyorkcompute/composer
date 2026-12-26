@@ -6,7 +6,7 @@ import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import { waveformCache } from "@/lib/audio/waveform-cache";
 import type { AudioClip } from "@composer/song";
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 import { AudioEditorClipContent } from "./AudioEditorClipContent";
 import { AudioEditorHeader } from "./AudioEditorHeader";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";

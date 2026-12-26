@@ -6,7 +6,7 @@ import {
   MenuGroup,
   MenuGroupLabel,
   MenuItem,
-} from "@/components/ui/menu";
+} from "@composer/ui/components/menu";
 import { CLIP_COLOR_SWATCHES } from "@/lib/editor/clip-color";
 import type { ClipContextMenuColorAction } from "@/lib/editor/clip-context-menu-actions";
 

@@ -9,7 +9,7 @@ import {
   TabsTabIcon as UiTabsTabIcon,
 } from "@ui-sdk/react/tabs";
 
-import { mergePartClassName } from "@/components/ui/merge-part-class-name";
+import { mergePartClassName } from "@composer/ui/lib/utils";
 
 /* Tabs as a sidebar: a column of names with icons, beside the page of the selected one. */
 

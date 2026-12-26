@@ -4,8 +4,8 @@ import type { ReactNode, Ref } from "react";
 import type { UIMessage } from "ai";
 import { ArrowUp, Square, Undo2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@composer/ui/components/button";
+import { Textarea } from "@composer/ui/components/textarea";
 import { Message, MessageContent, MessageGroup } from "@/components/ui/message";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
@@ -216,7 +216,7 @@ export function ChatPanelComposerForm({
           value={prompt}
           onChange={(event) => onPromptChange(event.target.value)}
           placeholder="Ask Composer anything…"
-          composer
+          bare
           className="min-h-10 max-h-40 resize-none"
           rows={1}
           aria-label="Composer prompt"

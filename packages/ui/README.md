@@ -1,6 +1,6 @@
 # @composer/ui
 
-Controls for music apps in React: a knob, a volume fader, level meters and a graph with points to drag. Dark and light follow the system. It is not published yet.
+Controls for music apps in React: a knob, a volume fader, level meters, a graph with points to drag, and the buttons, menus and dialogs around them. Dark and light follow the system. It is not published yet.
 
 ```tsx
 import { Knob } from "@composer/ui";
@@ -27,7 +27,7 @@ import "@composer/ui/controls.css";
 
 `onPreview` runs while someone drags, and `onCommit` once when they let go, so each change can be one step to undo.
 
-Every color is a token in `theme.css`. To give one control its own color, set `--track-accent` on it or anything around it. The styles don't need Tailwind.
+Every color is a token in `theme.css`. To give one control its own color, set `--track-accent` on it or anything around it. The styles of these don't need Tailwind.
 
 ## A fader with a meter
 
@@ -91,6 +91,37 @@ import { curvePath, gridPath, Plot, PlotPoint } from "@composer/ui";
 
 Every position is in percent of the graph, from its top left, so turning them into hertz or decibels is up to you.
 
+## Buttons, menus and dialogs
+
+These are [shadcn/ui](https://ui.shadcn.com) controls in Composer's look:
+
+- **Form fields:** `button`, `input`, `textarea`, `checkbox`, `select-field` and `slider`
+- **Things that open:** `menu`, `popover`, `tooltip`, `dialog` and `alert-dialog`, which has a ready `ConfirmAlertDialog`
+- **Layout:** `tabs`, `scroll-area`, `separator` and `badge`
+
+They need Tailwind 4. One import in your CSS brings Tailwind, the colors and the classes they use:
+
+```css
+@import "@composer/ui/tailwind.css";
+```
+
+```tsx
+import { Button } from "@composer/ui/components/button";
+import { Input } from "@composer/ui/components/input";
+
+<Input type="email" aria-label="Email" size="xl" />
+<Button size="xl">Join</Button>
+<Button variant="outline" render={<a href="/pricing" />}>Pricing</Button>;
+```
+
+- `xl` is 48 px tall, for touch. The other sizes are for a dense desktop window.
+- In Next.js, add `transpilePackages: ["@composer/ui"]` to `next.config`. `Button`, `Input`, `Textarea` and `buttonVariants` work in server components.
+
+`ComposerLogo` from `@composer/ui/composer-logo` is Composer's logo. With `isPlaying`, a light crosses it.
+
 ## Credits
+
+The buttons, menus and dialogs are adapted from [shadcn/ui](https://github.com/shadcn-ui/ui), copyright © 2023 shadcn, MIT License.
+
 
 `Knob` and its dial are adapted from [audio/ui](https://github.com/ouestlabs/audio-ui), copyright © 2025 Ouest Labs, MIT License. Anything that ships this package has to show that credit.

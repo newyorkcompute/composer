@@ -22,12 +22,12 @@ import {
   type MenuController,
 } from "@ui-sdk/react/menu";
 
-import { buttonVariants, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
-import { trackHeaderClassName } from "@/components/ui/editor-chrome";
-import { mergePartClassName } from "@/components/ui/merge-part-class-name";
-import { cn } from "@/lib/utils";
+import type {} from "../css-custom-properties";
+import { buttonVariants, type ButtonSize, type ButtonVariant } from "@composer/ui/components/button";
+import { cn, mergePartClassName } from "@composer/ui/lib/utils";
 
 const Menu = UiMenu;
+const MenuContextTrigger = UiMenuContextTrigger;
 const MenuItemIndicator = UiMenuItemIndicator;
 
 function MenuTrigger({
@@ -43,27 +43,6 @@ function MenuTrigger({
     <UiMenuTrigger
       className={mergePartClassName(
         variant ? buttonVariants({ variant, size }) : "",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function MenuContextTrigger({
-  className,
-  selected,
-  dragging,
-  inaudible,
-  grouped,
-  density,
-  ...props
-}: React.ComponentProps<typeof UiMenuContextTrigger> &
-  Parameters<typeof trackHeaderClassName>[0]) {
-  return (
-    <UiMenuContextTrigger
-      className={mergePartClassName(
-        trackHeaderClassName({ selected, dragging, inaudible, grouped, density }),
         className,
       )}
       {...props}
@@ -92,16 +71,14 @@ function MenuGroupLabel({
   variant,
   ...props
 }: React.ComponentProps<typeof UiMenuGroupLabel> & {
-  variant?: "track" | "caption";
+  variant?: "caption";
 }) {
   return (
     <UiMenuGroupLabel
       className={mergePartClassName(
-        cn(
-          variant === "track" && "editor-track-menu-heading",
-          variant === "caption" &&
-            "flex items-center gap-1.5 px-2 py-1 text-[0.6875rem] font-medium text-muted-foreground",
-        ),
+        variant === "caption"
+          ? "flex items-center gap-1.5 px-2 py-1 text-[0.6875rem] font-medium text-muted-foreground"
+          : "",
         className,
       )}
       {...props}
@@ -128,19 +105,13 @@ function MenuRadioGroup({
 function MenuContent<Payload = unknown>({
   className,
   sideOffset = 4,
-  editor,
   ...props
-}: React.ComponentProps<typeof UiMenuContent<Payload>> & {
-  editor?: "track";
-}) {
+}: React.ComponentProps<typeof UiMenuContent<Payload>>) {
   return (
     <UiMenuContent<Payload>
       sideOffset={sideOffset}
       className={mergePartClassName(
-        cn(
-          "z-50 m-0 min-w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-(--shadow-floating) outline-none origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none",
-          editor === "track" && "editor-track-context-menu",
-        ),
+        "z-50 m-0 min-w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-(--shadow-floating) outline-none origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none",
         className,
       )}
       {...props}
@@ -262,19 +233,13 @@ function MenuSubTrigger({
 function MenuSubContent({
   className,
   sideOffset = 4,
-  editor,
   ...props
-}: React.ComponentProps<typeof UiMenuSubContent> & {
-  editor?: "track";
-}) {
+}: React.ComponentProps<typeof UiMenuSubContent>) {
   return (
     <UiMenuSubContent
       sideOffset={sideOffset}
       className={mergePartClassName(
-        cn(
-          "z-50 m-0 min-w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-(--shadow-floating) outline-none origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none",
-          editor === "track" && "editor-track-context-menu",
-        ),
+        "z-50 m-0 min-w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-(--shadow-floating) outline-none origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none",
         className,
       )}
       {...props}

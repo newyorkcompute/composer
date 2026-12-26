@@ -4,7 +4,7 @@ import type { PointerEventHandler } from "react";
 import { resolveTrackAccentColor } from "@/lib/editor/track-accent-color";
 import { HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
 import type { Track, TrackGroup } from "@composer/song";
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 
 const zoomedPx = (px: number) => `calc(${px}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`;
 

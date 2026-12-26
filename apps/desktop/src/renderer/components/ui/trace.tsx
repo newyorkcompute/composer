@@ -8,8 +8,7 @@ import {
 } from "@ui-sdk/react/collapsible";
 import { ChevronRight } from "lucide-react";
 
-import { mergePartClassName } from "@/components/ui/merge-part-class-name";
-import { cn } from "@/lib/utils";
+import { cn, mergePartClassName } from "@composer/ui/lib/utils";
 
 /* The steps an assistant takes. Adapted from the Trace component of shadcn/ui. */
 

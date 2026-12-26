@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { SelectField } from "@/components/ui/select-field";
+import { SelectField } from "@composer/ui/components/select-field";
 import type { MusicFinetuneListFilter } from "../../../shared/music-finetune-schema";
 
 export function SoundProfilesFilters({
