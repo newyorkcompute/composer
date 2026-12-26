@@ -24,7 +24,12 @@ const SUPABASE = `
 export async function createTestDatabase(): Promise<PGlite> {
   const db = await PGlite.create();
   await db.exec(SUPABASE);
+  const versions = new Set<string>();
   for (const file of (await readdir(MIGRATIONS)).sort()) {
+    // Supabase knows a migration by its number, so it stops at a second one with the same.
+    const version = file.split("_")[0];
+    if (versions.has(version)) throw new Error(`Two migrations are numbered ${version}. Rename ${file}.`);
+    versions.add(version);
     await db.exec(await readFile(path.join(MIGRATIONS, file), "utf8"));
   }
   return db;
