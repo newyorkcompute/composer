@@ -79,6 +79,24 @@ it("signs in with the browser and stays signed in after a restart", async () => 
   expect(saved).toContain("refresh second");
 });
 
+it("accepts either window after two clicks", async () => {
+  await account.signIn();
+  const first = opened.searchParams;
+  await account.signIn();
+  expect(opened.searchParams.get("code_challenge")).toBe(first.get("code_challenge"));
+  answers.push(tokens("first"));
+  const link = `composer://auth/callback?code=abc&state=${first.get("state")}`;
+  expect(await account.finishSignIn(link)).toBe(true);
+});
+
+it("can try again after the server couldn't be reached", async () => {
+  const online = fetch;
+  vi.stubGlobal("fetch", async () => Promise.reject(new TypeError("fetch failed")));
+  await expect(account.signIn()).rejects.toThrow("fetch failed");
+  vi.stubGlobal("fetch", online);
+  expect(await signIn()).toBe(true);
+});
+
 it("ignores a link that it didn't ask for", async () => {
   await account.signIn();
   expect(await account.finishSignIn("composer://auth/callback?code=abc&state=other")).toBe(false);
