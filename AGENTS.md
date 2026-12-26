@@ -109,6 +109,15 @@ Skills live in `.agents/skills/<name>/SKILL.md` and subagents in `.agents/agents
 
 Agents that make the same mistake in several threads need a better tool or a clearer line here. `evals/` replays such mistakes. Its README explains how to add one, and how to compare runs before and after a change to this file or a skill.
 
+# Stripe, Supabase, Vercel and Next.js
+
+These companies' own skills cover the web service: `stripe-best-practices`, `supabase`, `supabase-postgres-best-practices`, `vercel-cli`, `vercel-functions`, `vercel-firewall` and `next-dev-loop`. For how to write Next.js code, read the docs that ship with it in `node_modules/next/dist/docs/`. Where a skill disagrees with this file, this file wins. In this repo:
+
+- Credits and usage are counted in our own database, so don't add Metronome, which the Stripe skill recommends for usage billing.
+- Don't add `metric()` calls on your own, though `vercel-functions` says to. They need a paid Vercel add-on.
+- Ask the user before a production deploy, a paid upgrade, or a change to live Stripe or Supabase data.
+- Don't put secrets in a command, as some `vercel env add --value` examples do. Read them from a file or stdin.
+
 # UI SDK
 
 Before using `ui-sdk`, follow the `ui-sdk` skill and read `node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `core.md` in that folder by heading, and read `rendering.md`.
