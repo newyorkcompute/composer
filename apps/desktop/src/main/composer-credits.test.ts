@@ -51,10 +51,10 @@ beforeEach(() => {
 describe("ComposerCredits", () => {
   it("pays with credits once someone signs in, until they pick their own keys", async () => {
     const credits = createCredits();
-    expect(await credits.getStatus()).toEqual({ payment: "credits", credits: 742 });
+    expect(await credits.getStatus()).toMatchObject({ payment: "credits" });
     expect(await credits.activeClient()).not.toBeNull();
 
-    expect(await credits.setPayment("keys")).toEqual({ payment: "keys", credits: 742 });
+    expect(await credits.setPayment("keys")).toMatchObject({ payment: "keys" });
     expect(await credits.activeClient()).toBeNull();
   });
 
@@ -69,9 +69,40 @@ describe("ComposerCredits", () => {
     expect(server).not.toHaveBeenCalled();
   });
 
+  it("says who pays without waiting for the balance, which follows", async () => {
+    let answer!: (response: Response) => void;
+    server.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const credits = createCredits();
+    expect(await credits.getStatus()).toEqual({ payment: "credits", credits: null });
+    expect(onChange).not.toHaveBeenCalled();
+
+    answer(balance(7_429_999));
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith({ payment: "credits", credits: 742 }));
+    expect(await credits.getStatus()).toEqual({ payment: "credits", credits: 742 });
+  });
+
+  it("doesn't show one account's balance to the next", async () => {
+    let answerFirst!: (response: Response) => void;
+    server
+      .mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)))
+      .mockImplementation(async () => balance(50_000));
+    const credits = createCredits();
+    await credits.getStatus();
+    await vi.waitFor(() => expect(server).toHaveBeenCalledOnce());
+
+    email = "ben@example.com";
+    changeAccount();
+    await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ payment: "credits", credits: 5 }));
+    const announced = onChange.mock.calls.length;
+    answerFirst(balance(7_429_999));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(onChange).toHaveBeenCalledTimes(announced);
+  });
+
   it("still knows who pays when the server can't be reached", async () => {
     server.mockRejectedValue(new TypeError("fetch failed"));
-    expect(await createCredits().getStatus()).toEqual({ payment: "credits", credits: null });
+    await createCredits().getStatus();
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith({ payment: "credits", credits: null }));
   });
 
   it("tells the window when someone signs in, and when a request was paid", async () => {

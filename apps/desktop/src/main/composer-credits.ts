@@ -17,6 +17,9 @@ export interface ComposerCreditsDeps {
 /** AI requests that go through Composer's server, and what is left to pay for them. */
 export class ComposerCredits {
   private readonly client: CloudClient | null;
+  /** The last balance our server gave for this account. */
+  private balance: number | null = null;
+  private latestRefresh = 0;
 
   constructor(private readonly deps: ComposerCreditsDeps) {
     const { account } = deps;
@@ -26,22 +29,20 @@ export class ComposerCredits {
         : new CloudClient({
             baseUrl: account.serverUrl,
             getAccessToken: () => account.getAccessToken(),
-            onPaid: () => void this.announce(),
+            onPaid: () => void this.refreshBalance(),
             fetch: deps.fetch,
           });
-    account.onChange(() => void this.announce());
+    account.onChange(() => {
+      this.balance = null;
+      void this.announce();
+      void this.refreshBalance();
+    });
   }
 
+  /** Says who pays at once, because requests don't wait for the balance. That follows in `onChange`. */
   async getStatus(): Promise<CreditsStatus> {
-    if (!this.client || !(await this.isSignedIn())) return null;
-    const [payment, credits] = await Promise.all([
-      this.getPayment(),
-      this.client.getCredits(AbortSignal.timeout(BALANCE_TIMEOUT_MS)).then(
-        ({ totalMicros }) => toCredits(totalMicros),
-        () => null,
-      ),
-    ]);
-    return { payment, credits };
+    void this.refreshBalance();
+    return this.currentStatus();
   }
 
   async setPayment(payment: AiPayment): Promise<CreditsStatus> {
@@ -64,12 +65,31 @@ export class ComposerCredits {
     return this.client !== null && (await this.deps.account.getStatus()).email !== null;
   }
 
+  private async currentStatus(): Promise<CreditsStatus> {
+    if (!(await this.isSignedIn())) return null;
+    return { payment: await this.getPayment(), credits: this.balance };
+  }
+
+  private async refreshBalance(): Promise<void> {
+    const refresh = ++this.latestRefresh;
+    const balance = await this.fetchBalance().catch(() => null);
+    // A slower answer to an earlier question is out of date, or about another account.
+    if (refresh !== this.latestRefresh) return;
+    this.balance = balance;
+    await this.announce();
+  }
+
+  private async fetchBalance(): Promise<number | null> {
+    if (!this.client || !(await this.isSignedIn())) return null;
+    const { totalMicros } = await this.client.getCredits(AbortSignal.timeout(BALANCE_TIMEOUT_MS));
+    return toCredits(totalMicros);
+  }
+
   private async announce(): Promise<void> {
     try {
-      this.deps.onChange(await this.getStatus());
+      this.deps.onChange(await this.currentStatus());
     } catch (error) {
       console.error("The credit balance could not be updated:", error);
     }
   }
 }
-
