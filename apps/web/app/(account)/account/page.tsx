@@ -33,11 +33,14 @@ const credits = (micros: number) => toCredits(micros).toLocaleString("en-US");
 
 function planStatus(subscription: Subscription | null) {
   if (!subscription) return "The full editor, free. A plan adds AI every month.";
+  if (!subscription.paid) {
+    const next = subscription.endsAt
+      ? `Your plan is canceled and ends on ${day(subscription.endsAt)}.`
+      : "Check your card to continue.";
+    return `Your last payment didn't go through, so AI is paused. ${next}`;
+  }
   if (subscription.endsAt) {
     return `Canceled. You keep it until ${day(subscription.endsAt)}, then the free editor stays.`;
-  }
-  if (!subscription.paid) {
-    return "Your last payment didn't go through, so AI is paused. Check your card to continue.";
   }
   return `Renews on ${day(subscription.renewsAt)}.`;
 }
