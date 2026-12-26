@@ -1,0 +1,86 @@
+{
+  "name": "web",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/web",
+  "projectType": "application",
+  "tags": ["type:app", "platform:web"],
+  "targets": {
+    "dev": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "next dev",
+        "cwd": "apps/web",
+        "env": {
+          "NEXT_TELEMETRY_DISABLED": "1"
+        }
+      },
+      "continuous": true
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["typecheck"],
+      "options": {
+        "command": "next build",
+        "cwd": "apps/web",
+        "env": {
+          "NEXT_TELEMETRY_DISABLED": "1"
+        }
+      },
+      "cache": true,
+      "inputs": [
+        "default",
+        "^production"
+      ],
+      "outputs": [
+        "{projectRoot}/.next",
+        "!{projectRoot}/.next/cache"
+      ]
+    },
+    "start": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "next start",
+        "cwd": "apps/web",
+        "env": {
+          "NEXT_TELEMETRY_DISABLED": "1"
+        }
+      },
+      "dependsOn": ["build"],
+      "continuous": true
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "next typegen && tsc --noEmit",
+        "cwd": "apps/web",
+        "env": {
+          "NEXT_TELEMETRY_DISABLED": "1"
+        }
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "eslint --config apps/web/eslint.config.mjs apps/web --max-warnings=0"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --config apps/web/vitest.config.ts --passWithNoTests"
+      }
+    },
+    "test-changed": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --config apps/web/vitest.config.ts --changed origin/main --passWithNoTests"
+      }
+    },
+    "test-coverage": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --config apps/web/vitest.config.ts --coverage --passWithNoTests"
+      }
+    }
+  }
+}
