@@ -82,6 +82,26 @@ describe("useAgentAvailability", () => {
     });
   });
 
+  it("keeps chat usable while it is checked again", async () => {
+    vi.mocked(window.composer.agent.status).mockResolvedValueOnce(agentStatus("openai", true));
+    const seen: string[] = [];
+    const { result, rerender } = renderHook(
+      ({ refreshToken }) => {
+        const agent = useAgentAvailability(refreshToken);
+        seen.push(agent.availability.status);
+        return agent;
+      },
+      { initialProps: { refreshToken: 0 } },
+    );
+    await waitFor(() => expect(result.current.availability.status).toBe("configured"));
+
+    seen.length = 0;
+    vi.mocked(window.composer.agent.status).mockResolvedValueOnce(agentStatus("openai", false));
+    rerender({ refreshToken: 1 });
+    await waitFor(() => expect(result.current.availability.status).toBe("unconfigured"));
+    expect(seen).not.toContain("loading");
+  });
+
   it("ignores stale status responses when a newer request finishes first", async () => {
     let resolveFirst: ((value: AgentStatus) => void) | undefined;
     const first = new Promise<AgentStatus>((resolve) => {

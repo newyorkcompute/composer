@@ -28,7 +28,10 @@ export function useAgentAvailability(refreshToken: string | number = 0) {
 
   const refresh = useCallback(async () => {
     const requestId = ++requestIdRef.current;
-    setAvailability({ status: "loading" });
+    // Chat that works stays usable while it is checked again.
+    setAvailability((current) =>
+      current.status === "configured" ? current : { status: "loading" },
+    );
     try {
       const status = await window.composer.agent.status();
       if (requestId !== requestIdRef.current) {
