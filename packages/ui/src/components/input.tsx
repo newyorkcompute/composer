@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { cn } from "@/lib/utils"
+import { cn } from "@composer/ui/lib/utils"
 
 function Input({
   className,
@@ -8,14 +8,15 @@ function Input({
   mono = false,
   numeric = false,
   textSize,
-  editor,
+  size,
   inset,
   ...props
-}: React.ComponentProps<"input"> & {
+}: Omit<React.ComponentProps<"input">, "size"> & {
   mono?: boolean
   numeric?: boolean
   textSize?: "sm"
-  editor?: "section-rename" | "track-rename"
+  /** Big enough to touch, for web pages. */
+  size?: "xl"
   inset?: "start"
 }) {
   return (
@@ -27,9 +28,8 @@ function Input({
         mono && "font-mono",
         numeric && "tabular-nums",
         textSize === "sm" && "text-xs",
+        size === "xl" && "h-12 px-4 md:text-base",
         inset === "start" && "ps-8 text-sm",
-        editor === "section-rename" && "editor-section-rename-input",
-        editor === "track-rename" && "editor-track-rename-input",
         className
       )}
       {...props}

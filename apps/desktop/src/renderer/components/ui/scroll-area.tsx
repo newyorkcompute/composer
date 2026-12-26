@@ -10,7 +10,7 @@ import {
   ScrollAreaViewport as UiScrollAreaViewport,
 } from "@ui-sdk/react/scroll-area";
 
-import { mergePartClassName } from "@/components/ui/merge-part-class-name";
+import { mergePartClassName } from "@composer/ui/lib/utils";
 
 type ScrollAreaProps = Omit<
   React.ComponentProps<typeof UiScrollArea>,

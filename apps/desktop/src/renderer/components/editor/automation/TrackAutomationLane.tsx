@@ -31,7 +31,7 @@ import { useAutomationPointDrag } from "@/hooks/useAutomationPointDrag";
 import { useAutomationLaneKeyboard } from "@/hooks/useAutomationLaneKeyboard";
 import type { StoreAction, Track } from "@composer/song";
 import type { SnapMode } from "@composer/song/clip-edit";
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 
 function stopLaneBubble(event: { stopPropagation: () => void }) {
   event.stopPropagation();

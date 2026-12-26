@@ -13,9 +13,9 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
+import { Button } from "@composer/ui/components/button";
+import { Checkbox } from "@composer/ui/components/checkbox";
+import { Input } from "@composer/ui/components/input";
 import {
   Popover,
   PopoverContent,

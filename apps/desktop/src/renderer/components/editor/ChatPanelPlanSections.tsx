@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import type { Project } from "@composer/song";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { PlanEditorMountSource } from "@/hooks/useCompositionPlanEditorState";

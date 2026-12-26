@@ -22,10 +22,9 @@ import {
   type MenuController,
 } from "@ui-sdk/react/menu";
 
-import { buttonVariants, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
+import { buttonVariants, type ButtonSize, type ButtonVariant } from "@composer/ui/components/button";
 import { trackHeaderClassName } from "@/components/ui/editor-chrome";
-import { mergePartClassName } from "@/components/ui/merge-part-class-name";
-import { cn } from "@/lib/utils";
+import { cn, mergePartClassName } from "@composer/ui/lib/utils";
 
 const Menu = UiMenu;
 const MenuItemIndicator = UiMenuItemIndicator;

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Minus, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import {
   Tooltip,
   TooltipContent,

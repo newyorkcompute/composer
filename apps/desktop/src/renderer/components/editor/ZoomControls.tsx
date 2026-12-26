@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDownUp, Minus, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import { Slider } from "@/components/ui/slider";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import {

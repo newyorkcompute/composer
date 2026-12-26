@@ -15,8 +15,8 @@ import {
   type AlertDialogController,
 } from "@ui-sdk/react/alert-dialog";
 
-import { buttonVariants } from "@/components/ui/button";
-import { mergePartClassName } from "@/components/ui/merge-part-class-name";
+import { buttonVariants } from "@composer/ui/components/button";
+import { mergePartClassName } from "@composer/ui/lib/utils";
 
 const AlertDialog = UiAlertDialog;
 const AlertDialogTrigger = UiAlertDialogTrigger;

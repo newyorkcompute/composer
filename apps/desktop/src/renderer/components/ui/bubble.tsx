@@ -2,7 +2,7 @@ import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { renderElement, type RenderProp } from "@ui-sdk/react/primitive"
 
-import { cn } from "@/lib/utils"
+import { cn } from "@composer/ui/lib/utils"
 
 function BubbleGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
