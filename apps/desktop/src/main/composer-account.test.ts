@@ -80,15 +80,13 @@ it("signs in with the browser and stays signed in after a restart", async () => 
 });
 
 it("accepts either window after two clicks", async () => {
-  const windows: URL[] = [];
-  for (const click of [account.signIn(), account.signIn()]) {
-    await click;
-    windows.push(opened);
-  }
+  await account.signIn();
+  const first = opened.searchParams;
+  await account.signIn();
+  expect(opened.searchParams.get("code_challenge")).toBe(first.get("code_challenge"));
   answers.push(tokens("first"));
-  const state = windows[0].searchParams.get("state");
-  expect(await account.finishSignIn(`composer://auth/callback?code=abc&state=${state}`)).toBe(true);
-  expect(windows[1].searchParams.get("code_challenge")).toBe(windows[0].searchParams.get("code_challenge"));
+  const link = `composer://auth/callback?code=abc&state=${first.get("state")}`;
+  expect(await account.finishSignIn(link)).toBe(true);
 });
 
 it("ignores a link that it didn't ask for",async () => {
