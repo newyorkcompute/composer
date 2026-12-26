@@ -9,7 +9,7 @@ type WaitlistState =
 
 export async function joinWaitlist(_: WaitlistState, form: FormData): Promise<WaitlistState> {
   // Only a program fills in the hidden field. It gets the same answer as everyone else.
-  if (form.get("website")) return { status: "joined" };
+  if (form.get("leave-empty")) return { status: "joined" };
 
   const typed = String(form.get("email") ?? "");
   const email = parseEmail(typed);

@@ -44,10 +44,11 @@ export function WaitlistForm() {
           {isPending ? "Joining…" : "Join the waitlist"}
         </Button>
       </div>
-      {/* People never see this field. Programs that fill in every field do. */}
+      {/* People never see this field. Programs that fill in every field do. A name such as
+          "website" would let a browser's autofill put something in. */}
       <div hidden>
-        <label htmlFor={`${id}-website`}>Leave this empty</label>
-        <input id={`${id}-website`} name="website" tabIndex={-1} autoComplete="off" />
+        <label htmlFor={`${id}-leave-empty`}>Leave this empty</label>
+        <input id={`${id}-leave-empty`} name="leave-empty" tabIndex={-1} autoComplete="off" />
       </div>
       <p
         id={`${id}-note`}

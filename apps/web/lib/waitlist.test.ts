@@ -47,7 +47,7 @@ describe("joinWaitlist", () => {
   it("saves nothing when the hidden field is filled in", async () => {
     const fetch = connectDatabase(() => new Response(null, { status: 201 }));
 
-    expect(await submit({ email: "bot@example.com", website: "x" })).toEqual({ status: "joined" });
+    expect(await submit({ email: "bot@example.com", "leave-empty": "x" })).toEqual({ status: "joined" });
     expect(fetch).not.toHaveBeenCalled();
   });
 
