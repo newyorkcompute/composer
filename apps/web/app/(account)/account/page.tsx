@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { toCredits } from "@composer/cloud/credits";
 
-import { Button, PrimaryLink } from "@/components/form-controls";
+import { FormButton, PrimaryLink } from "@/components/form-controls";
 import { currentAccount } from "@/lib/account";
 import { creditBalance } from "@/lib/ai/metering";
 import { signInPath } from "@/lib/next-path";
@@ -75,9 +75,9 @@ async function AccountDetails({ searchParams }: Pick<PageProps<"/account">, "sea
         </div>
         {canPay && subscription?.paid ? (
           <form action={buyCredits}>
-            <Button className="w-full">
+            <FormButton className="w-full">
               Add {TOP_UP.credits} credits for ${TOP_UP.dollars}
-            </Button>
+            </FormButton>
           </form>
         ) : null}
       </section>
@@ -93,7 +93,7 @@ async function AccountDetails({ searchParams }: Pick<PageProps<"/account">, "sea
       <div className="flex flex-col gap-4">
         <p className="break-words text-muted-foreground">Signed in as {account.email}</p>
         <form action={signOut}>
-          <Button>Sign out</Button>
+          <FormButton>Sign out</FormButton>
         </form>
       </div>
     </>
@@ -109,17 +109,17 @@ function PlanButtons({ subscription }: { subscription: Subscription | null }) {
   return (
     <form action={openPortal} className="flex flex-col gap-3">
       {paid && !canceled ? (
-        <Button name="page" value="change">
+        <FormButton name="page" value="change">
           Change plan
-        </Button>
+        </FormButton>
       ) : null}
-      <Button name="page" value="home" primary={!paid || canceled}>
+      <FormButton name="page" value="home" primary={!paid || canceled}>
         {canceled ? "Keep my plan" : "Card and receipts"}
-      </Button>
+      </FormButton>
       {canceled ? null : (
-        <Button name="page" value="cancel">
+        <FormButton name="page" value="cancel">
           Cancel plan
-        </Button>
+        </FormButton>
       )}
     </form>
   );
