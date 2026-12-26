@@ -1,7 +1,12 @@
 import * as React from "react";
 import { Button as UiButton } from "@ui-sdk/react/button";
 
-import { cn } from "@/lib/utils";
+import { Badge } from "@composer/ui/components/badge";
+import { Input } from "@composer/ui/components/input";
+import { ScrollArea } from "@composer/ui/components/scroll-area";
+import { SelectField } from "@composer/ui/components/select-field";
+import { Slider } from "@composer/ui/components/slider";
+import { cn, mergePartClassName } from "@composer/ui/lib/utils";
 
 type EditorChromeButtonProps = Omit<
   React.ComponentProps<typeof UiButton>,
@@ -44,6 +49,63 @@ function EditorButton({
       {...props}
     />
   );
+}
+
+const RENAME_INPUT_CLASS = {
+  section: "editor-section-rename-input",
+  track: "editor-track-rename-input",
+} as const;
+
+/** The field that takes the place of a section's or a track's name while it is renamed. */
+function RenameInput({
+  target,
+  className,
+  ...props
+}: React.ComponentProps<typeof Input> & {
+  target: keyof typeof RENAME_INPUT_CLASS;
+}) {
+  return <Input className={cn(RENAME_INPUT_CLASS[target], className)} {...props} />;
+}
+
+const EDITOR_SLIDER_CLASS = {
+  master: "editor-master-volume-slider",
+  velocity: "editor-velocity-slider",
+  volume: "editor-track-volume-slider",
+  zoom: "editor-zoom-slider",
+} as const;
+
+/** A slider with one of the editor's own looks. Use `Slider` for the standard one. */
+function EditorSlider<Value extends number | number[] = number[]>({
+  editor,
+  className,
+  ...props
+}: React.ComponentProps<typeof Slider<Value>> & {
+  editor: keyof typeof EDITOR_SLIDER_CLASS;
+}) {
+  return (
+    <Slider<Value>
+      className={mergePartClassName(EDITOR_SLIDER_CLASS[editor], className)}
+      {...props}
+    />
+  );
+}
+
+function TrackInstrumentSelect({ className, ...props }: React.ComponentProps<typeof SelectField>) {
+  return <SelectField className={cn("editor-track-instrument-select", className)} {...props} />;
+}
+
+function LoopList({ className, ...props }: React.ComponentProps<typeof ScrollArea>) {
+  return (
+    <ScrollArea
+      className={mergePartClassName("editor-loop-browser-list", className)}
+      {...props}
+    />
+  );
+}
+
+/** A badge above the chat's message box, for what the message is about. */
+function ContextChip({ className, ...props }: React.ComponentProps<typeof Badge>) {
+  return <Badge className={cn("editor-composer-chip", className)} {...props} />;
 }
 
 /** The look of a row in the track list. */
@@ -147,9 +209,14 @@ function ClipEdgeHandle({
 
 export {
   ClipEdgeHandle,
+  ContextChip,
   EditorButton,
+  EditorSlider,
+  LoopList,
+  RenameInput,
   trackHeaderClassName,
   TrackDevicesButton,
+  TrackInstrumentSelect,
   TrackPluginButton,
   TrackMixButton,
   TrackPanControl,

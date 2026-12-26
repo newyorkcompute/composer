@@ -12,7 +12,7 @@ import {
   MenuItemIcon,
   MenuSeparator,
   type MenuController,
-} from "@/components/ui/menu";
+} from "@composer/ui/components/menu";
 import {
   planSectionInsertion,
   SECTION_COLOR_SWATCHES,

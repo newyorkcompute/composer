@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
-import { meterAnimationRunner } from "@composer/ui";
-import { LOGO_SLICE_PATHS, LogoSweep } from "@/lib/ui/logo-motion";
+import { meterAnimationRunner } from "./meter-animation-runner";
+import { LOGO_SLICE_PATHS, LogoSweep } from "./logo-motion";
 
 type ComposerLogoProps = {
-  isPlaying: boolean;
+  isPlaying?: boolean;
   className?: string;
 };
 
@@ -13,7 +13,7 @@ type ComposerLogoProps = {
  * The sliced C. A slow light crosses it while the song plays. It is still and fully lit otherwise,
  * and when the system asks for less motion.
  */
-export function ComposerLogo({ isPlaying, className }: ComposerLogoProps) {
+export function ComposerLogo({ isPlaying = false, className }: ComposerLogoProps) {
   const key = `logo:${useId()}`;
   const svgRef = useRef<SVGSVGElement>(null);
   const isPlayingRef = useRef(isPlaying);

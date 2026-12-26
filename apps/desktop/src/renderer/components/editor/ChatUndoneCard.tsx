@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import type { UndoneRequests } from "@/hooks/useSongCheckpoints";
 import { messageText } from "@/lib/agent/chat-retry";
 

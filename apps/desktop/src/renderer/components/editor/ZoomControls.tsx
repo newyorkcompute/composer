@@ -1,8 +1,8 @@
 "use client";
 
 import { ArrowDownUp, Minus, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Slider } from "@/components/ui/slider";
+import { Button } from "@composer/ui/components/button";
+import { EditorSlider } from "@/components/ui/editor-chrome";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import {
   MAX_PIXELS_PER_BEAT,
@@ -32,7 +32,7 @@ export function ZoomControls({ onFitSong }: { onFitSong: () => void }) {
         onDoubleClick={resetVerticalZoom}
       >
         <ArrowDownUp size={14} aria-hidden />
-        <Slider
+        <EditorSlider
           editor="zoom"
           min={MIN_TRACK_ROW_HEIGHT}
           max={MAX_TRACK_ROW_HEIGHT}

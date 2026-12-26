@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import "../../../test/setup-react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";

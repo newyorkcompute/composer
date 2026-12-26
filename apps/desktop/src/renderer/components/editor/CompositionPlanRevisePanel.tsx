@@ -2,8 +2,8 @@
 
 import { Sparkles } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@composer/ui/components/button";
+import { Textarea } from "@composer/ui/components/textarea";
 import type { CompositionPlanGenerationFailure } from "@/lib/music/composition-plan-generation";
 import type { CompositionPlanOperationKind } from "@/hooks/useCompositionPlanGeneration";
 

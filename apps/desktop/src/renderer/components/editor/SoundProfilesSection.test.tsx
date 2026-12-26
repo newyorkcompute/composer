@@ -8,7 +8,7 @@ import {
   DialogBackdrop,
   DialogContent,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@composer/ui/components/dialog";
 import type { MusicFinetune } from "../../../shared/music-finetune-schema";
 import { SoundProfilesSection } from "./SoundProfilesSection";
 

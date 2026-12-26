@@ -1,7 +1,6 @@
 "use client";
 
-import { EditorButton, TrackDevicesButton } from "@/components/ui/editor-chrome";
-import { Slider } from "@/components/ui/slider";
+import { EditorButton, EditorSlider, TrackDevicesButton } from "@/components/ui/editor-chrome";
 import { useDraftValue } from "@/hooks/useDraftValue";
 import { useProjectContent } from "@/hooks/useProjectStore";
 import {
@@ -31,7 +30,7 @@ export function MasterVolume({ onOpenDevices }: { onOpenDevices: () => void }) {
       >
         FX{activeInsertCount > 0 ? ` ${activeInsertCount}` : null}
       </TrackDevicesButton>
-      <Slider
+      <EditorSlider
         editor="master"
         min={0}
         max={1}

@@ -9,24 +9,15 @@ import {
   SliderTrack as UiSliderTrack,
 } from "@ui-sdk/react/slider";
 
-import { mergePartClassName } from "@/components/ui/merge-part-class-name";
-
-const SLIDER_EDITOR_CLASS = {
-  master: "editor-master-volume-slider",
-  zoom: "editor-zoom-slider",
-  volume: "editor-track-volume-slider",
-  velocity: "editor-velocity-slider",
-} as const;
+import { mergePartClassName } from "@composer/ui/lib/utils";
 
 type SliderProps<Value extends number | number[] = number[]> =
   React.ComponentProps<typeof UiSlider<Value>> & {
     "aria-valuetext"?: string;
-    editor?: keyof typeof SLIDER_EDITOR_CLASS;
   };
 
 function Slider<Value extends number | number[] = number[]>({
   className,
-  editor,
   defaultValue,
   value,
   min = 0,
@@ -59,7 +50,7 @@ function Slider<Value extends number | number[] = number[]>({
       max={max}
       format={resolvedFormat}
       className={mergePartClassName(
-        `relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col${editor ? ` ${SLIDER_EDITOR_CLASS[editor]}` : ""}`,
+        "relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col",
         className,
       )}
       {...props}

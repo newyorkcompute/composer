@@ -3,7 +3,7 @@
 import type { KeyboardEvent, PointerEvent } from "react";
 import { GripVertical, Power, X } from "lucide-react";
 import { EditorButton } from "@/components/ui/editor-chrome";
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 import type { TrackAutomation } from "@composer/song/track-automation";
 import {
   defaultInsertParams,

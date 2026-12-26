@@ -2,12 +2,12 @@
 
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@composer/ui/components/tooltip";
 import type { AudioClip } from "@composer/song";
 
 interface AudioEditorHeaderProps {
