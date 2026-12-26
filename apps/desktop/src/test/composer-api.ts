@@ -89,6 +89,12 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       getMusicProvider: vi.fn().mockResolvedValue({ activeProviderId: "lyria" }),
       setMusicProvider: vi.fn(),
     },
+    account: {
+      getStatus: vi.fn().mockResolvedValue({ isAvailable: false, email: null }),
+      signIn: vi.fn(),
+      signOut: vi.fn(),
+      onChange: vi.fn(() => () => undefined),
+    },
     nativeEngine: {
       getSetting: vi.fn().mockResolvedValue({ isAvailable: false, isEnabled: false }),
       setEnabled: vi.fn(),

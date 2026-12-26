@@ -114,6 +114,12 @@ const api: ComposerDesktopApi = {
     resetProjectsFolder: () =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsResetProjectsFolder),
   },
+  account: {
+    getStatus: () => ipcRenderer.invoke(IPC_CHANNELS.accountGetStatus),
+    signIn: () => ipcRenderer.invoke(IPC_CHANNELS.accountSignIn),
+    signOut: () => ipcRenderer.invoke(IPC_CHANNELS.accountSignOut),
+    onChange: subscribe(IPC_CHANNELS.accountChanged),
+  },
   nativeEngine: {
     getSetting: () => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineGetSetting),
     setEnabled: (enabled) =>

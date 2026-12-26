@@ -24,6 +24,7 @@ const RENDERER_PUSH_CHANNELS = new Set<string>([
   IPC_CHANNELS.libraryScanProgress,
   IPC_CHANNELS.musicProgress,
   IPC_CHANNELS.menuCommand,
+  IPC_CHANNELS.accountChanged,
   IPC_CHANNELS.nativeEngineStatus,
   IPC_CHANNELS.nativeEngineExit,
   IPC_CHANNELS.nativeEnginePlugin,
@@ -55,6 +56,7 @@ describe("registerIpcHandlers", () => {
     registerIpcHandlers({
       getMainWindow: () => null,
       appState,
+      account: { onChange: () => () => undefined } as never,
       projectService: {} as never,
       projectsFolder: {} as never,
       appearance: {} as never,
