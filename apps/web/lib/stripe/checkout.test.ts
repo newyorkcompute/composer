@@ -9,6 +9,8 @@ const ANA = { id: "ana", email: "ana@example.com" };
 const SITE = "https://composer.test";
 
 let savedCustomer: string | null;
+/** The checkouts that are open at Stripe, and when each was made. */
+let open: { id: string; created: number; url: string }[];
 /** Each change we asked Stripe for, as "path" and its settings. */
 let sent: { path: string; body: Record<string, string> }[];
 
@@ -38,10 +40,13 @@ vi.mock("./client", () => ({
         const path = new URL(String(url)).pathname.replace("/v1/", "");
         if (request?.method === "GET") {
           return path === "checkout/sessions"
-            ? Response.json({ data: [{ id: "cs_old" }], has_more: false })
+            ? Response.json({ data: open, has_more: false })
             : Response.json({ id: path.split("/")[1], default_price: `price_of_${path.split("/")[1]}` });
         }
         sent.push({ path, body: Object.fromEntries(new URLSearchParams(String(request?.body))) });
+        if (path === "checkout/sessions") {
+          open.push({ id: "cs_new", created: 2, url: "https://stripe.test/cs_new" });
+        }
         return Response.json({ id: path === "customers" ? "cus_new" : "x", url: `https://stripe.test/${path}` });
       }),
     }),
@@ -56,12 +61,13 @@ const have = (plan: "paid" | "unpaid" | null) =>
 beforeEach(() => {
   savedCustomer = "cus_ana";
   sent = [];
+  open = [];
   have(null);
 });
 
 describe("paying for a plan", () => {
   it("sends them to Stripe with the plan, a box for codes and tax handled by Stripe", async () => {
-    expect(await planCheckout(ANA, "pro", SITE)).toBe("https://stripe.test/checkout/sessions");
+    expect(await planCheckout(ANA, "pro", SITE)).toBe("https://stripe.test/cs_new");
     expect(sent.at(-1)?.body).toMatchObject({
       mode: "subscription",
       customer: "cus_ana",
@@ -72,8 +78,15 @@ describe("paying for a plan", () => {
   });
 
   it("closes a checkout left open in another tab", async () => {
+    open = [{ id: "cs_old", created: 1, url: "https://stripe.test/cs_old" }];
     await planCheckout(ANA, "plus", SITE);
-    expect(sent.map(({ path }) => path)).toEqual(["checkout/sessions/cs_old/expire", "checkout/sessions"]);
+    expect(sent.map(({ path }) => path)).toEqual(["checkout/sessions", "checkout/sessions/cs_old/expire"]);
+  });
+
+  it("goes to the checkout that another tab made a moment later", async () => {
+    open = [{ id: "cs_later", created: 3, url: "https://stripe.test/cs_later" }];
+    expect(await planCheckout(ANA, "plus", SITE)).toBe("https://stripe.test/cs_later");
+    expect(sent.at(-1)?.path).toBe("checkout/sessions/cs_new/expire");
   });
 
   it("makes a customer in Stripe the first time, and remembers it", async () => {

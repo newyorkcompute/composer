@@ -38,11 +38,7 @@ async function checkout(account: Account, productId: string, site: string, terms
   const [customer, product] = await Promise.all([customerOf(account), stripe.products.retrieve(productId)]);
   if (typeof product.default_price !== "string") throw new Error(`${productId} has no price in Stripe`);
 
-  // One left open in another tab could otherwise start a second plan.
-  const open = await stripe.checkout.sessions.list({ customer, status: "open" });
-  await Promise.all(open.data.map(({ id }) => stripe.checkout.sessions.expire(id)));
-
-  const session = await stripe.checkout.sessions.create({
+  await stripe.checkout.sessions.create({
     ...terms,
     customer,
     line_items: [{ price: product.default_price, quantity: 1 }],
@@ -50,8 +46,14 @@ async function checkout(account: Account, productId: string, site: string, terms
     integration_identifier: INTEGRATION,
     success_url: `${site}/account/paid?checkout={CHECKOUT_SESSION_ID}`,
   });
-  if (!session.url) throw new Error(`Checkout ${session.id} has no page`);
-  return session.url;
+
+  // Two tabs or a double click could otherwise each pay for a plan. So only the newest checkout
+  // stays open, and both go there. Looking only after making one means that two at once see each other.
+  const open = await stripe.checkout.sessions.list({ customer, status: "open", limit: 100 });
+  const [newest, ...older] = open.data.sort((a, b) => b.created - a.created || b.id.localeCompare(a.id));
+  await Promise.all(older.map(({ id }) => stripe.checkout.sessions.expire(id)));
+  if (!newest?.url) throw new Error("Stripe has no checkout to open");
+  return newest.url;
 }
 
 /** Stripe's page to pay for a plan, or null if they have one already. */

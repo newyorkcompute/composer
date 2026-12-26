@@ -31,7 +31,8 @@ A hosted project needs these, in its dashboard:
 1. Put `STRIPE_SECRET_KEY` in `apps/web/.env.local`. Vercel's Stripe integration sets the same name.
 2. Run `node --env-file=apps/web/.env.local apps/web/scripts/set-up-stripe.ts <address of the site>`. It creates the plans, the page where people change or cancel them, and the webhook. Run it again after changing a price or a name in `lib/stripe/catalog.ts`.
 3. Add the two settings it prints, `STRIPE_PORTAL_CONFIGURATION` and `STRIPE_WEBHOOK_SECRET`. Stripe shows the secret only once.
-4. After Stripe approves the account for Managed Payments, set `STRIPE_MANAGED_PAYMENTS=on`. Stripe then sells in its own name and files sales tax. Until then, nothing collects tax.
+4. In Stripe's checkout settings, limit customers to one subscription. The site already stops a second one, and this is a backstop.
+5. After Stripe approves the account for Managed Payments, set `STRIPE_MANAGED_PAYMENTS=on`. Stripe then sells in its own name and files sales tax. Until then, nothing collects tax.
 
 On your own computer, Stripe can't reach the webhook. `stripe listen --forward-to localhost:3000/api/stripe/webhook` passes the events on, and prints a secret to use instead.
 

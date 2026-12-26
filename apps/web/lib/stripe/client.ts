@@ -12,13 +12,20 @@ const settingsSchema = z.object({
   STRIPE_MANAGED_PAYMENTS: z.enum(["on", "off"]).default("off"),
 });
 
-/** Null where nobody has set up payments. */
+/**
+ * Null until payments are fully set up. Vercel's integration adds the key before the other two
+ * settings can exist, and the account pages have to work in between.
+ */
 export function stripeSettings() {
-  return process.env.STRIPE_SECRET_KEY ? settingsSchema.parse(process.env) : null;
+  const { data, error } = settingsSchema.safeParse(process.env);
+  if (error && process.env.STRIPE_SECRET_KEY) {
+    console.error("Payments are off. Check", error.issues.map(({ path }) => path.join()).join(", "));
+  }
+  return data ?? null;
 }
 
 export function requireStripe() {
   const settings = stripeSettings();
-  if (!settings) throw new Error("Payments need STRIPE_SECRET_KEY. apps/web/README.md says how to set them up.");
+  if (!settings) throw new Error("Payments aren't set up. apps/web/README.md says how.");
   return { settings, stripe: new Stripe(settings.STRIPE_SECRET_KEY) };
 }
