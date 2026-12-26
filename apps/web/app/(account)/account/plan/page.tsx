@@ -1,0 +1,72 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+
+import { Button } from "@/components/form-controls";
+import { currentAccount } from "@/lib/account";
+import { signInPath } from "@/lib/next-path";
+import { liveSubscription } from "@/lib/plan";
+import { isPaidPlan, PLANS, type PaidPlan } from "@/lib/stripe/catalog";
+import { stripeSettings } from "@/lib/stripe/client";
+
+import { choosePlan } from "../actions";
+
+export const metadata: Metadata = { title: "Choose a plan" };
+
+export default function PlanPage({ searchParams }: PageProps<"/account/plan">) {
+  return (
+    <>
+      <h1 className="text-3xl font-semibold tracking-tight">Choose a plan</h1>
+      <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+        <PlanForm searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
+}
+
+/** The pricing page links here with ?plan=pro, also for people who still have to sign in. */
+async function PlanForm({ searchParams }: Pick<PageProps<"/account/plan">, "searchParams">) {
+  const { plan } = await searchParams;
+  const chosen: PaidPlan = isPaidPlan(plan) ? plan : "plus";
+  const account = await currentAccount();
+  if (!account) redirect(signInPath(`/account/plan?plan=${chosen}`));
+  if (await liveSubscription(account.id)) redirect("/account");
+  if (!stripeSettings()) return <p>Paid plans aren&apos;t set up on this server.</p>;
+
+  return (
+    <form action={choosePlan} className="flex flex-col gap-6">
+      <fieldset className="flex flex-col gap-3">
+        <legend className="sr-only">Plan</legend>
+        {(["plus", "pro"] as const).map((id) => (
+          <label
+            key={id}
+            className="flex cursor-pointer items-center gap-4 rounded-xl border border-border bg-card p-5 has-checked:border-primary has-focus-visible:ring-2 has-focus-visible:ring-ring"
+          >
+            <input
+              type="radio"
+              name="plan"
+              value={id}
+              defaultChecked={id === chosen}
+              className="size-5 accent-primary"
+            />
+            <span className="flex flex-1 flex-col">
+              <span className="font-semibold">{PLANS[id].name}</span>
+              <span className="text-muted-foreground">
+                {PLANS[id].credits.toLocaleString("en-US")} credits every month
+              </span>
+            </span>
+            <span className="text-right">
+              <span className="text-xl font-semibold">${PLANS[id].dollars}</span>
+              <span className="block text-sm text-muted-foreground">a month</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <Button primary>Continue to payment</Button>
+      <p className="text-sm text-muted-foreground">
+        Stripe takes the payment, so Composer never sees your card. Tax is added there, and you can enter a
+        promo code. Cancel any time.
+      </p>
+    </form>
+  );
+}
