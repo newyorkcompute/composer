@@ -1,6 +1,6 @@
 # Composer
 
-An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the first part of the AI music code is in `packages/ai-music`, what the chat tells a model is in `packages/assistant`, the knobs, faders, meters and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. Composer's website is in `apps/web`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
+An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the first part of the AI music code is in `packages/ai-music`, what the chat tells a model is in `packages/assistant`, how the app talks to our server is in `packages/cloud`, the knobs, faders, meters and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. Composer's website is in `apps/web`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
 
 - Audio comes first. Don't expand the MIDI features unless asked.
 - Prefer a simple, smooth experience over more options.
@@ -72,6 +72,13 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 
 - The desktop app and the website's server both build their requests with `buildChatStep`, so change the chat here and not in one of them.
 - A tool needs its inputs in `agent-tools.ts` and the code that runs it in `renderer/lib/agent` of the app.
+
+# Cloud package
+
+`packages/cloud` is what the desktop app and our server say to each other when someone pays with credits. The server's side is in `apps/web/lib/ai`.
+
+- People don't update the app at the same moment as we deploy the server. New fields in a request have to be optional, and nothing in a reply can go away.
+- The server only takes jobs that Composer has, such as "extend this song". Never let it pass on a prompt or a request as it came, because our keys pay for it.
 
 # Database package
 
