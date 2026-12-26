@@ -1,0 +1,50 @@
+const QUESTIONS = [
+  {
+    question: "When can I use it?",
+    answer:
+      "We’ll invite people from the waitlist in small groups first, then open it to everyone.",
+  },
+  {
+    question: "What happens when I run out of credits?",
+    answer:
+      "The AI pauses until your next month starts, or you can add 400 credits for $10. You can keep editing, and we never charge you without asking.",
+  },
+  {
+    question: "Can I use my own API keys?",
+    answer:
+      "Yes, in the free app. You then pay Google, OpenAI, Anthropic or ElevenLabs directly.",
+  },
+  {
+    question: "What if I cancel?",
+    answer:
+      "Your songs stay on your Mac, and the editor stays free. You keep Plus or Pro until the month ends.",
+  },
+  {
+    question: "Does it run on Windows?",
+    answer: "Not yet. Composer is a Mac app for now.",
+  },
+];
+
+export function Questions() {
+  return (
+    <div>
+      {QUESTIONS.map(({ question, answer }) => (
+        <details key={question} className="group border-b border-(--color-border)">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 text-[1.0625rem] font-medium [&::-webkit-details-marker]:hidden">
+            {question}
+            <svg
+              aria-hidden
+              viewBox="0 0 16 16"
+              className="size-4 shrink-0 fill-none stroke-muted-foreground stroke-[1.75] transition-transform group-open:rotate-180 motion-reduce:transition-none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M4 6l4 4 4-4" />
+            </svg>
+          </summary>
+          <p className="max-w-[62ch] pr-8 pb-5 text-muted-foreground">{answer}</p>
+        </details>
+      ))}
+    </div>
+  );
+}
