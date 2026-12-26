@@ -50,5 +50,5 @@ yarn-error.log*
 # electron / desktop
 apps/desktop/**/.vite
 apps/desktop/out
-apps/desktop/node_modules
+apps/*/node_modules
 apps/desktop/ui-audit-report
