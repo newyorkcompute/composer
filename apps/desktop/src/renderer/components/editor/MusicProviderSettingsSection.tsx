@@ -1,6 +1,6 @@
 "use client";
 
-import { SelectField } from "@/components/ui/select-field";
+import { SelectField } from "@composer/ui/components/select-field";
 import { isMusicProviderId } from "@/hooks/music-provider-selection";
 import { useMusicProviderSelection } from "@/hooks/useMusicProviderSelection";
 import { SettingsError, SettingsRow } from "./SettingsParts";

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { Plus } from "lucide-react";
 import { EditorButton, RenameInput } from "@/components/ui/editor-chrome";
-import { createMenuController } from "@/components/ui/menu";
+import { createMenuController } from "@composer/ui/components/menu";
 import {
   SectionContextMenu,
   type SectionContextMenuPayload,

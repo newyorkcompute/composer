@@ -2,9 +2,8 @@
 
 import { stopRowOverlay } from "./stop-row-overlay";
 import { useState } from "react";
-import { TrackVolumeControl } from "@/components/ui/editor-chrome";
-import { Slider } from "@/components/ui/slider";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { EditorSlider, TrackVolumeControl } from "@/components/ui/editor-chrome";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@composer/ui/components/tooltip";
 import { useDraftValue } from "@/hooks/useDraftValue";
 import {
   formatTrackVolumeDb,
@@ -58,7 +57,7 @@ export function RowFader({
           }
         >
           <TrackLevelMeter trackId={channel.id} trackName={channel.name} />
-          <Slider
+          <EditorSlider
             editor="volume"
             min={TRACK_VOLUME_MIN_DB}
             max={TRACK_VOLUME_MAX_DB}

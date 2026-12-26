@@ -2,7 +2,7 @@
 
 import { stopRowOverlay } from "./stop-row-overlay";
 import { TrackDevicesButton, TrackMixButton } from "@/components/ui/editor-chrome";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@composer/ui/components/tooltip";
 import { activeInserts, type TrackInserts } from "@composer/song/track-inserts";
 
 const MIX_BUTTON = {

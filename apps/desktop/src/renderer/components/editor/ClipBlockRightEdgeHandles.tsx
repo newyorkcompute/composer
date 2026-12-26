@@ -10,7 +10,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@composer/ui/components/tooltip";
 
 export type ClipEdgeSliderConfig = {
   bounds: { min: number; max: number; now: number };
