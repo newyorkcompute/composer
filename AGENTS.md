@@ -66,6 +66,13 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 - A paid request to ElevenLabs is only repeated after a 429, because any other failure may have been charged.
 - The rest is still in the app: asking before a paid upload in `src/main/music-service.ts`, and picking a service, previews and takes.
 
+# Database package
+
+`packages/database` holds the tables behind accounts and subscriptions, as Supabase migrations. Its README has the rules for who may read and write what.
+
+- Tests run the real SQL in memory. Never point one at a hosted database.
+- Don't edit a migration that is on `main`. Add another.
+
 # Interface package
 
 `packages/ui` holds controls that any music app could use: `Knob`, `Fader`, `LevelMeter`, `Plot` and `PlotPoint`, with the color tokens in `theme.css`. Import them from `@composer/ui`. Its README shows how.
