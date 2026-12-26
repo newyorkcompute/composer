@@ -1,6 +1,6 @@
 {
   "$schema": "https://react.doctor/schema/config.json",
-  "projects": ["apps/desktop", "packages/ui"],
+  "projects": ["apps/desktop", "apps/web", "packages/ui"],
   // Electron/Vite entry graph is not visible to dead-code analysis (flags main.tsx,
   // EditorApp, etc. as unused). Keep lint/rules; skip dead-code only.
   "deadCode": false,
