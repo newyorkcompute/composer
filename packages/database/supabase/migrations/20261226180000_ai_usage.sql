@@ -4,9 +4,9 @@
 -- than a cent. One credit is a cent of what the AI companies charge, so 10,000 micros.
 --
 -- The server sets credits aside with reserve_ai_request before it asks an AI company for
--- anything, and settles the real cost with finish_ai_request. Both lock the one row of
--- ai_limits first, so requests sent at the same moment take turns, and can overspend
--- neither a balance nor the cap.
+-- anything, and settles the real cost with finish_ai_request. Everything that lowers a balance
+-- or a total locks the one row of ai_limits first. So requests and refunds that arrive at the
+-- same moment take turns, and can overspend neither a balance nor the cap.
 
 create table public.credit_grants (
   id bigint generated always as identity primary key,
@@ -155,6 +155,7 @@ as $$
 declare
   v_grant bigint;
 begin
+  perform from public.ai_limits for update;
   select id into v_grant from public.credit_grants where reference = p_reference;
   if not found then
     raise exception 'No credits were added for %', p_reference;
@@ -177,6 +178,7 @@ language plpgsql
 set search_path = ''
 as $$
 begin
+  perform from public.ai_limits for update;
   update public.credit_grants
   set expires_at = least(expires_at, now())
   where reference = p_reference;
@@ -261,7 +263,7 @@ end;
 $$;
 
 -- Records which alerts are new, and returns those. p_next_micros is the least that a refused
--- request needed, so the 100% alert comes when requests stop, not only at the exact cap.
+-- request needed, so the 100% alert also comes when requests stop just short of the cap.
 create function public.new_ai_spending_alerts(p_next_micros bigint default 0) returns jsonb
 language sql
 set search_path = ''
@@ -283,7 +285,7 @@ as $$
   added as (
     insert into public.ai_spending_alerts (period, starts_on, percent)
     select period, starts_on, percent from totals, unnest(array[50, 80, 100]) as percent
-    where spent_usd + p_next_micros / 1000000.0 > cap_usd * percent / 100
+    where spent_usd + p_next_micros / 1000000.0 >= cap_usd * percent / 100
     on conflict do nothing
     returning period, percent
   )

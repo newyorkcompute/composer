@@ -299,6 +299,12 @@ describe("the cap on spending", () => {
     });
     expect(await reserve(ana, DOLLAR)).toMatchObject({ alerts: [] });
   });
+
+  it("alerts when spending lands exactly on a limit", async () => {
+    await setLimits("monthly_usd = 1000");
+    expect((await spend(ana, 10 * DOLLAR)).alerts).toMatchObject([{ percent: 50 }]);
+    expect((await spend(ana, 10 * DOLLAR)).alerts).toMatchObject([{ percent: 80 }, { percent: 100 }]);
+  });
 });
 
 describe("the smaller cap for free credits", () => {
