@@ -13,6 +13,10 @@ folder is Composer's own, under the [MIT license](../LICENSE).
 | Copyright (c) 2026 Emil Kowalski | [emilkowalski/skills](https://github.com/emilkowalski/skills) | `animation-vocabulary`, `apple-design`, `emil-design-eng`, `improve-animations`, `review-animations` |
 | Copyright (c) 2024 ElevenLabs | [elevenlabs/skills](https://github.com/elevenlabs/skills) | `music` |
 | Copyright (c) 2023 shadcn | [shadcn-ui/ui](https://github.com/shadcn-ui/ui) | `shadcn` |
+| Copyright (c) 2024–2025 Stripe | [stripe/ai](https://github.com/stripe/ai) | `stripe-best-practices` |
+| Copyright (c) 2026 Supabase | [supabase/agent-skills](https://github.com/supabase/agent-skills) | `supabase`, `supabase-postgres-best-practices` |
+| Copyright (c) 2025 Vercel, Inc. | [vercel/next.js](https://github.com/vercel/next.js) | `next-dev-loop` |
+| Copyright (c) Vercel, Inc. | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills), which names MIT in its README and has no license file | `vercel-react-best-practices` |
 
 ```text
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -37,6 +41,10 @@ SOFTWARE.
 ## Other licenses
 
 - `ui-sdk`, from [vercel-labs/ui](https://github.com/vercel-labs/ui): [Apache License 2.0](licenses/ui-sdk.txt).
+- `ai-gateway`, `vercel-cli`, `vercel-firewall` and `vercel-functions`, from
+  [vercel/vercel-plugin](https://github.com/vercel/vercel-plugin), copyright 2026 Vercel, Inc.:
+  [Apache License 2.0](licenses/vercel-plugin.txt). `vercel-cli` leaves out the `upstream` folder and
+  `overlay.yaml`, which only Vercel's own build uses.
 - `react-doctor`, from [millionco/react-doctor](https://github.com/millionco/react-doctor), copyright (c) 2026
   Million Software, Inc.: [MIT with two extra limits](licenses/react-doctor.txt), on training AI models
   and on selling it.
