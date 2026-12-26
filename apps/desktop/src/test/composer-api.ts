@@ -1,9 +1,7 @@
 import { vi } from "vitest";
 import type { ComposerDesktopApi } from "../shared/ipc";
-import {
-  DEFAULT_OPENAI_BASE_URL,
-  DEFAULT_OPENAI_MODEL,
-} from "../shared/openai-settings";
+import { DEFAULT_OPENAI_BASE_URL } from "../shared/openai-settings";
+import { DEFAULT_OPENAI_MODEL } from "@composer/assistant/chat-models";
 
 export const NO_KEY = {
   configured: false,

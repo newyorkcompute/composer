@@ -13,6 +13,8 @@ The parts of Composer that other music apps can use, one at a time or together.
 
 "Anywhere" is a browser, a web worker, Node or Electron.
 
+[`assistant`](assistant/README.md), the instructions and tools of the chat, is only for Composer itself.
+
 [`database`](database/README.md) is only for Composer's own accounts, subscriptions and AI spending.
 
 ## Use them

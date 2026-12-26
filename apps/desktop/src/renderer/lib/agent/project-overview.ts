@@ -14,11 +14,11 @@ import {
   MAX_OVERVIEW_SELECTION_CLIP_IDS,
   MAX_OVERVIEW_SELECTION_NOTE_IDS,
   MAX_OVERVIEW_SELECTION_TRACK_IDS,
-} from "@composer/desktop/shared/agent-bounds";
+} from "@composer/assistant/agent-bounds";
 import {
   scopedOverviewSchema,
   type ScopedOverview,
-} from "@composer/desktop/shared/scoped-overview-schema";
+} from "@composer/assistant/scoped-overview-schema";
 
 export const OVERVIEW_MAX_TRACKS = 64;
 export const OVERVIEW_MAX_CLIPS_PER_TRACK = 16;

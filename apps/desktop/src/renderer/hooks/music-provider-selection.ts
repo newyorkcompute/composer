@@ -2,7 +2,7 @@ import {
   DEFAULT_MUSIC_PROVIDER_ID,
   MUSIC_PROVIDER_IDS,
   type MusicProviderId,
-} from "../../shared/music-provider";
+} from "@composer/ai-music/music-provider";
 
 type StoreListener = () => void;
 

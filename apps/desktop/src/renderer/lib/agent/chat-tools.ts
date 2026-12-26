@@ -13,7 +13,7 @@ import {
   type AgentToolCallName,
   type EditNotesOp,
   type AgentToolInput,
-} from "../../../shared/agent-tools";
+} from "@composer/assistant/agent-tools";
 import { buildMidiExcerptResult } from "@/lib/agent/midi-excerpt";
 import { runSetKey } from "@/lib/agent/chat-tools-key";
 import { runWriteMidi, type WriteMidiInput } from "@/lib/agent/chat-tools-write-midi";
@@ -35,7 +35,7 @@ import {
   madeWith,
   MUSIC_PROVIDER_CAPABILITIES,
   musicPrice,
-} from "@composer/desktop/shared/music-provider";
+} from "@composer/ai-music/music-provider";
 import type { CompositionPlan } from "@composer/song/composition-plan";
 import {
   invokeMusicGenerate,

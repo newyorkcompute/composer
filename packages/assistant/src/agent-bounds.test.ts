@@ -4,7 +4,7 @@ import {
   barRangeSchema,
   beatSpanSchema,
   finiteBeatSchema,
-} from "@composer/desktop/shared/agent-bounds";
+} from "./agent-bounds";
 
 describe("agent-bounds", () => {
   it("rejects inverted bar ranges", () => {

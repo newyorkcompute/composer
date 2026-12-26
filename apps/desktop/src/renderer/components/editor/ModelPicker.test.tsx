@@ -11,9 +11,9 @@ import {
   CHAT_PROVIDER_IDS,
   type ChatModelChoice,
   type ChatProviderId,
-} from "../../../shared/chat-provider";
+} from "@composer/assistant/chat-models";
 import type { ComposerDesktopApi } from "../../../shared/ipc";
-import type { MusicProviderId } from "../../../shared/music-provider";
+import type { MusicProviderId } from "@composer/ai-music/music-provider";
 import { ModelPicker } from "./ModelPicker";
 
 interface Setup {

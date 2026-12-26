@@ -1,7 +1,7 @@
 import type {
   MidiExcerptNote,
   MidiTrackExcerpt,
-} from "@composer/desktop/shared/project-context-schema";
+} from "@composer/assistant/project-context-schema";
 import {
   barRangeToBeatRange,
   materializeOverlappingMidiClipsNotes,

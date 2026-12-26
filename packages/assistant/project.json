@@ -1,0 +1,39 @@
+{
+  "name": "assistant",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/assistant/src",
+  "projectType": "library",
+  "tags": ["type:lib"],
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsc --noEmit -p packages/assistant/tsconfig.json"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "eslint --config packages/assistant/eslint.config.mjs packages/assistant/src --max-warnings=0"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --config packages/assistant/vitest.config.ts"
+      }
+    },
+    "test-changed": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --config packages/assistant/vitest.config.ts --changed origin/main --passWithNoTests"
+      }
+    },
+    "test-coverage": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --config packages/assistant/vitest.config.ts --coverage"
+      }
+    }
+  }
+}

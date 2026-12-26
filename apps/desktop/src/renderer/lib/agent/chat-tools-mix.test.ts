@@ -5,7 +5,7 @@ import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { trackVolumeDbToLinear } from "@composer/song/track-volume";
 import { DEMO_PROJECT, type Track, type TrackAutomationLane } from "@composer/song";
 import { createInitialStore, projectReducer } from "@composer/song/store";
-import { AGENT_TOOL_DEFINITIONS } from "@composer/desktop/shared/agent-tools";
+import { AGENT_TOOL_DEFINITIONS } from "@composer/assistant/agent-tools";
 import { createTrackInsert } from "@composer/song/track-inserts";
 
 const DRUMS = "trk-drums";

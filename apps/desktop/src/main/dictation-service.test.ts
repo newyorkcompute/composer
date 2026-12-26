@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { CHAT_MODELS, type ChatProviderId } from "@composer/desktop/shared/chat-provider";
+import { CHAT_MODELS, type ChatProviderId } from "@composer/assistant/chat-models";
 import { DictationService } from "./dictation-service";
 
 const KEY = "secret-key";

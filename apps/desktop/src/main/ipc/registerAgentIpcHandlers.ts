@@ -1,6 +1,6 @@
 import { ipcMain } from "electron";
 
-import { parseAgentStreamRequest } from "../../shared/agent-chat";
+import { parseAgentStreamRequest } from "@composer/assistant/chat-request";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { AgentService } from "../agent-service";
 import type { TrustedWindow } from "./trusted-window";

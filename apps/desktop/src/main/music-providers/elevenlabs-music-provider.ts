@@ -10,12 +10,12 @@ import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
 import {
   ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES,
   musicUsd,
-} from "@composer/desktop/shared/music-provider";
+} from "@composer/ai-music/music-provider";
 import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 import type {
   MusicGenerationRequest,
   MusicPlanRequest,
-} from "@composer/desktop/shared/music-generation-schema";
+} from "@composer/ai-music/music-generation-schema";
 import type { MusicExtendRequest } from "@composer/desktop/shared/music-extend-schema";
 import type { MusicInpaintRequest } from "@composer/desktop/shared/music-inpaint-schema";
 import type { MusicReferenceConditioningRequest } from "@composer/desktop/shared/music-reference-conditioning-schema";

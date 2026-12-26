@@ -1,7 +1,7 @@
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { createSectionId } from "@composer/song";
 import { planSectionEdits } from "@composer/song/section-edits";
-import type { AgentToolInput } from "@composer/desktop/shared/agent-tools";
+import type { AgentToolInput } from "@composer/assistant/agent-tools";
 
 /** Adds, changes and removes sections in one undo step, or changes nothing. */
 export function runEditSections(

@@ -1,6 +1,6 @@
 import { cleanupStagedAsset } from "@/lib/music/cleanup-staged-asset";
 import { barBeats } from "@composer/song/time-signature";
-import type { MusicLayerResult } from "@composer/desktop/shared/music-layer-schema";
+import type { MusicLayerResult } from "@composer/ai-music/music-layer-schema";
 import {
   analyzeGridDurationDrift,
   buildAudioClipAlignment,
@@ -16,7 +16,7 @@ import {
   musicPrice,
   missingMusicProviderMessage,
   musicProviderFor,
-} from "@composer/desktop/shared/music-provider";
+} from "@composer/ai-music/music-provider";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { placeTake } from "@/lib/agent/chat-tools-takes";

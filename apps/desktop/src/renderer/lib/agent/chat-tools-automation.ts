@@ -1,7 +1,7 @@
 import { findEffect } from "@/lib/agent/change-effects";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { mixOfChannels } from "@/lib/agent/chat-tools-mix";
-import type { AgentToolInput, AutomationCurve } from "@composer/desktop/shared/agent-tools";
+import type { AgentToolInput, AutomationCurve } from "@composer/assistant/agent-tools";
 import {
   applyPatches,
   barsToBeats,

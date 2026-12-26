@@ -18,7 +18,7 @@ import { musicExtendRequestSchema } from "@composer/desktop/shared/music-extend-
 import {
   musicLayerRequestSchema,
   type MusicLayerResult,
-} from "@composer/desktop/shared/music-layer-schema";
+} from "@composer/ai-music/music-layer-schema";
 import {
   musicListenRequestSchema,
   type MusicListenResult,
@@ -41,7 +41,7 @@ import {
   musicGenerationRequestSchema,
   musicPlanRequestSchema,
   musicRequestIdSchema,
-} from "../../shared/music-generation-schema";
+} from "@composer/ai-music/music-generation-schema";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import { stemModelFileRequestSchema } from "../../shared/stem-model";
 import {

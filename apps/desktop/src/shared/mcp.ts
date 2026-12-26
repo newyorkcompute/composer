@@ -1,6 +1,6 @@
 import { z, type ZodType } from "zod";
 
-import { AGENT_TOOL_DEFINITIONS, AGENT_TOOL_NAMES } from "./agent-tools";
+import { AGENT_TOOL_DEFINITIONS, AGENT_TOOL_NAMES } from "@composer/assistant/agent-tools";
 
 /**
  * Local MCP surface for the open Composer project.

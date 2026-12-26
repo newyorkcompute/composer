@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { musicRequestIdSchema } from "./music-generation-schema";
+import { musicRequestIdSchema } from "@composer/ai-music/music-generation-schema";
 import { timeSignatureLabelSchema } from "@composer/song/time-signature";
 
 /** Gemini mixes to mono and lowers the quality anyway, so send no more than it uses. */

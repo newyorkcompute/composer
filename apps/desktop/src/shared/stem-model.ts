@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { musicRequestIdSchema } from "./music-generation-schema";
+import { musicRequestIdSchema } from "@composer/ai-music/music-generation-schema";
 
 /**
  * Meta's HTDemucs (MIT), cut into pieces that run one after the other so that each

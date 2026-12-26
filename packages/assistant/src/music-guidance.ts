@@ -3,7 +3,7 @@ import {
   musicProviderFor,
   type MusicProviderId,
   type MusicProviderStatus,
-} from "@composer/desktop/shared/music-provider";
+} from "@composer/ai-music/music-provider";
 
 const ELEVENLABS_GUIDANCE = `- The active music provider is ElevenLabs. Use generateAudio for single parts and for full songs up to 10 minutes, with or without vocals. For a full song, set songLengthSeconds (about 180 unless the user gives a length), and pass lyrics when the user has some. Otherwise, use the bar range. ElevenLabs charges about $0.15 per minute of music. Its songs can be edited with inpaintAudioSelection as many times as the user likes, vocals included, on at least 3 seconds at a time.`;
 
