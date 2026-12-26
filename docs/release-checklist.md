@@ -25,7 +25,7 @@ Run this against both `npm run dev` and the packaged macOS application.
 - [ ] Undo and redo work from buttons, keyboard shortcuts, and the native Edit menu.
 - [ ] Native Edit menu Undo/Redo enablement tracks history availability (and stays available while typing in text fields).
 - [ ] MIDI and audio tracks can be added, renamed, muted, soloed, and removed.
-- [ ] Per-track FX (EQ, compressor, reverb, delay, filter) can be added, reordered, turned off, reset, removed, and adjusted in the Devices tab, which the track header FX button opens. EQ points can be dragged, and the live spectrum moves behind them during playback. Delay times follow the song's tempo.
+- [ ] Every effect in the Devices tab can be added, reordered, turned off, reset, removed, and adjusted. The track header FX button opens the tab. EQ points can be dragged, and the live spectrum moves behind them during playback. Delay times follow the song's tempo.
 - [ ] Tracks can be grouped, and the group's fader and effects change all of them. Ungroup restores them.
 - [ ] A shared reverb or delay takes sound from the tracks sent to it, live and in the WAV export.
 - [ ] Effects on **Master** change the whole mix, live and in the WAV export.

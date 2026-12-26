@@ -15,7 +15,6 @@ export class PlaybackMaster {
   /** The click skips the devices, but waits as long as devices hold the mix back. */
   readonly clickInput = new Tone.Delay(0, MAX_CLICK_DELAY_SECONDS);
   private readonly limiterInput = new Tone.Gain(1).toDestination();
-  private readonly analyser = new Tone.Analyser({ type: "fft", size: 2048, smoothing: 0 });
   /** Settles once the limiter is in place. Playback goes on without one if it can't load. */
   readonly ready: Promise<void>;
   private limiter: ReturnType<Tone.BaseContext["createAudioWorkletNode"]> | null = null;
@@ -30,7 +29,6 @@ export class PlaybackMaster {
     this.insertChain = new TrackInsertChain(inserts, secondsPerBeat, options);
     this.insertChain.output.connect(this.volume);
     this.volume.connect(this.limiterInput);
-    this.volume.connect(this.analyser);
     this.clickInput.connect(this.limiterInput);
     this.ready = this.insertLimiter().catch((error: unknown) => {
       console.warn("Master limiter unavailable", error);
@@ -57,11 +55,6 @@ export class PlaybackMaster {
     this.insertChain.sync(inserts, secondsPerBeat);
   }
 
-  /** The mix as it is right now, without the click. */
-  readSpectrum(): Float32Array {
-    return this.analyser.getValue() as Float32Array;
-  }
-
   /** How long devices anywhere in the song and the limiter hold the mix back. */
   get latencySeconds(): number {
     return this.deviceLatencySeconds + (this.limiter ? LOOKAHEAD_SECONDS : 0);
@@ -76,7 +69,6 @@ export class PlaybackMaster {
     this.disposed = true;
     this.insertChain.dispose();
     this.volume.dispose();
-    this.analyser.dispose();
     this.clickInput.dispose();
     this.limiterInput.dispose();
     this.limiter?.disconnect();

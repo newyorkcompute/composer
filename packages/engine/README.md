@@ -1,7 +1,8 @@
 # @composer/engine
 
 An audio engine in C++ that plays a song in a process of its own. A busy window can't make it
-stutter, and it can host plugins, which a browser can't.
+stutter, and it can host plugins, which a browser can't. It is not published yet, and in Composer
+it is off by default.
 
 It plays audio clips with their cuts, fades and gain, track and group volume, pan, sends to shared
 effects, the cycle, the metronome with a count-in, and the limiter at the end. It plays notes
@@ -10,6 +11,70 @@ sampler's recordings, which make up Composer's own instruments. It runs Composer
 lets the other channels wait for the ones that look ahead. Volume, pan and knobs can move along
 curves. It uses no libraries, only the computer's own audio output. So far that is macOS.
 Elsewhere it runs without sound, which is enough for the tests.
+
+## Try it
+
+This plays one note on a synth and gives you the samples, as fast as the computer can. It runs in
+Node and needs a C++20 compiler, which on a Mac comes with Xcode's command line tools:
+
+```ts
+import { spawn } from "node:child_process";
+import { EngineCommands, OfflineReplyReader, type EngineScore } from "@composer/engine";
+import { buildEngine } from "@composer/engine/build";
+
+const CLICK = 1;
+const SYNTH = 1;
+const score: EngineScore = {
+  revision: 1,
+  secondsPerBeat: 0.5,
+  endSeconds: 2,
+  cycle: null,
+  masterGain: 1,
+  masterDevices: [],
+  latencySeconds: 0,
+  groups: [],
+  effects: [],
+  tracks: [
+    { gain: 0.8, pan: 0, group: null, instrumentId: SYNTH, devices: [], holdBackSeconds: 0, sends: [] },
+  ],
+  regions: [],
+  notes: [{ track: 0, startSeconds: 0, durationSeconds: 1, pitch: 60, velocity: 0.8 }],
+  isMetronomeOn: false,
+  clicks: [],
+  pulseAudioId: CLICK,
+  accentAudioId: CLICK,
+};
+
+const engine = spawn(buildEngine(), ["--offline"], { stdio: ["pipe", "pipe", "inherit"] });
+const commands = new EngineCommands(48_000);
+for (const message of [
+  commands.configure(),
+  // Every score names a sound for the metronome, also when it is off.
+  ...commands.addAudio(CLICK, { sides: [new Float32Array(480)] }),
+  commands.addSynth(SYNTH, {
+    level: 0.5,
+    oscillators: [{ wave: "sawtooth", level: 1 }],
+    envelope: { attack: 0.01, decay: 0.2, sustain: 0.6, release: 0.3 },
+  }),
+  commands.setScore(score),
+  commands.startOffline(),
+  commands.render(2),
+]) {
+  engine.stdin.write(message);
+}
+engine.stdin.end();
+
+const reader = new OfflineReplyReader();
+for await (const bytes of engine.stdout) {
+  for (const { samples } of reader.read(bytes)) {
+    if (samples.length > 0) console.log(samples.length / 2, "samples for each side");
+  }
+}
+```
+
+To hear a song instead, start it without `--offline`, on a Mac, and send `play` in place of
+`startOffline` and `render`. Composer builds its scores from a song in
+[`native-score.ts`](../../apps/desktop/src/renderer/lib/audio/native-score.ts).
 
 ## How it works
 
@@ -43,6 +108,11 @@ leaves out the limiter.
 
 `composer-engine --is-instrument PLUGIN` only says, with exit code 0, whether it can play notes
 through that VST3 plugin.
+
+## Credits
+
+The compressor and the waves of the synth follow Chromium's. Anything that ships this package has to
+show [its license](../../THIRD_PARTY_NOTICES.md#chromium).
 
 ## Working on it
 

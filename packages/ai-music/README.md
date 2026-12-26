@@ -2,6 +2,22 @@
 
 Makes music with Google's Lyria and with ElevenLabs: write a song or a part from a prompt, sing given lyrics, follow a piece of audio, and change or extend a song. Lyria can also add one new part to a mix, and ElevenLabs can compose from a plan with sections and split a recording into stems. It is not published yet.
 
+## Which one to use
+
+| | Lyria | ElevenLabs |
+| --- | --- | --- |
+| Write a song, with or without lyrics | `generateLyriaMusic` | `generateElevenLabsMusic` |
+| Replace a section | `replaceLyriaSection` | `replaceElevenLabsSection` |
+| Make a song longer | `extendLyriaSong` | `extendElevenLabsSong` |
+| Follow a recording | `followLyriaReference` | `followElevenLabsReference` |
+| Add one part to a mix | `addLyriaPart` | |
+| Plan the sections first | | `draftElevenLabsPlan` |
+| Split into stems | | `splitElevenLabsStems` |
+
+You need a key from [Google AI Studio](https://aistudio.google.com/apikey) or from [ElevenLabs](https://elevenlabs.io/app/settings/api-keys), and pay them for what you make. Both keys belong on a server or in Electron's main process, never in a web page.
+
+`requestId` is any text of your own. It comes back in `metadata.clientRequestId`. `signal` is an `AbortSignal` that stops the request, and you can leave it out.
+
 ## Lyria
 
 ```ts
@@ -18,12 +34,31 @@ const { audio, metadata } = await generateLyriaMusic(
 );
 ```
 
+To change eight seconds of that song:
+
+```ts
+import { replaceLyriaSection } from "@composer/ai-music";
+
+const edited = await replaceLyriaSection(
+  {
+    requestId: crypto.randomUUID(),
+    song: { songId: metadata.providerSongId },
+    musicLengthMs: 60_000,
+    rangeMs: { startMs: 16_000, endMs: 24_000 },
+    prompt: "A drum break with no bass",
+  },
+  { apiKey: process.env.GEMINI_API_KEY },
+);
+```
+
+You get the whole song back, and the rest of it can change a little. Cut the new part out and place it in the original.
+
 - Every call costs money: Google charges for each request, however short the part.
 - `audio` holds the bytes of a WAV or MP3 file, and `metadata.lyriaOutputFormat` says which. Lyria returns 45 seconds or more, so cut out a shorter part yourself.
 - To change a song, use `replaceLyriaSection` or `extendLyriaSong` with its `metadata.providerSongId`. Lyria then continues its own version, which Google keeps for 55 days at most. For any other song, also pass `readAudio`, which uploads it. Lyria rejects uploads that contain vocals.
 - `addLyriaPart` writes one part that fits a mix, such as a bassline, and returns it on its own. It takes two paid requests, or three after a copyright block.
 - `followLyriaReference` writes a new track with the groove and sound of a recording.
-- Use it on a server or in Electron's main process, where the API key stays secret. `errors` and `lyria-limits` also work in a browser.
+- `errors` and `lyria-limits` also work in a browser.
 
 `LyriaRequestError` explains why Google refused a request, `LyriaUploadNeededError` means a song can only be changed from its audio, `MusicNotConfiguredError` that there is no key, and `MusicCancelledError` that `signal` stopped it.
 
@@ -36,6 +71,25 @@ const { audio, metadata } = await generateElevenLabsMusic(
   { requestId: crypto.randomUUID(), prompt: "Warm lo-fi beat", musicLengthMs: 30_000 },
   { apiKey: process.env.ELEVENLABS_API_KEY, signal, onProgress: (phase) => console.log(phase) },
 );
+```
+
+To split a recording into vocals and the rest:
+
+```ts
+import { readFile, writeFile } from "node:fs/promises";
+import { splitElevenLabsStems } from "@composer/ai-music";
+
+const { stems } = await splitElevenLabsStems(
+  {
+    requestId: crypto.randomUUID(),
+    bytes: await readFile("song.mp3"),
+    mimeType: "audio/mpeg",
+    filename: "song.mp3",
+    vocalsOnly: true,
+  },
+  { apiKey: process.env.ELEVENLABS_API_KEY },
+);
+for (const { label, bytes } of stems) await writeFile(`${label}.mp3`, bytes);
 ```
 
 - `audio` holds an MP3. Making music and uploading a song cost money. A paid request is only repeated after a rate limit, because any other failure may have been charged.

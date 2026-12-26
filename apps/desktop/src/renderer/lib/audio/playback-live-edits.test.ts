@@ -4,13 +4,14 @@ const tone = vi.hoisted(() => {
   const scheduledEvents: Array<{ id: number; time: number; callback: (time: number) => void }> =
     [];
   let nextId = 1;
-  return {
+  const tone = {
     scheduledEvents,
     noteOff: vi.fn(),
     noteOn: vi.fn(),
     transport: {
       bpm: { value: 120 },
       seconds: 0,
+      getSecondsAtTime: () => tone.transport.seconds,
       position: 0,
       stop: vi.fn(),
       cancel: vi.fn(),
@@ -22,6 +23,7 @@ const tone = vi.hoisted(() => {
       }),
     },
   };
+  return tone;
 });
 
 vi.mock("./note-player", () => ({
@@ -31,6 +33,14 @@ vi.mock("./note-player", () => ({
     noteOff = tone.noteOff;
     stop() {}
   },
+}));
+
+/** Speakers without any delay, so that what is heard is what the transport plays. */
+const NOW_MS = 1000;
+vi.mock("./live-audio-context", () => ({
+  liveAudioContext: () => ({
+    getOutputTimestamp: () => ({ contextTime: 0, performanceTime: NOW_MS }),
+  }),
 }));
 
 vi.mock("tone", () => {
@@ -149,6 +159,7 @@ describe("playbackEngine live edits", () => {
     fadeOutClip = vi.spyOn(PlaybackResourceCache.prototype, "fadeOutClip");
     vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
     vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    vi.spyOn(performance, "now").mockReturnValue(NOW_MS);
     tone.transport.seconds = 0;
   });
 

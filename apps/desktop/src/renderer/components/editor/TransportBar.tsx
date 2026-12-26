@@ -238,7 +238,7 @@ export function TransportBar({
             browserOpen={browserOpen}
             onBrowserToggle={onBrowserToggle}
           />
-          <ComposerLogo className="size-6 shrink-0" />
+          <ComposerLogo isPlaying={isPlaying} className="size-6 shrink-0" />
           <span className="editor-transport-project" title={project.name}>
             {project.name}
           </span>

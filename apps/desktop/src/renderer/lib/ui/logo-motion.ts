@@ -27,50 +27,38 @@ export const LOGO_SLICE_PATHS = Array.from({ length: LOGO_SLICES }, (_, index) =
   );
 });
 
-/** The light of a slice whose band is quiet. At rest every slice is fully lit. */
-const DIMMEST = 0.22;
-/** Below this the mix counts as silent, and the logo rests. */
-const SILENCE_DB = -80;
-/** How far below its recent peak a band still lights its slice. */
-const RANGE_DB = 32;
-const PEAK_FALL_DB_PER_MS = 0.0015;
-const RISE_MS = 30;
-const FALL_MS = 220;
-const SETTLE_MS = 200;
+/** How far right each slice sits, from 0 at the left edge of the C to 1 at its right edge. */
+const SLICE_POSITIONS = Array.from({ length: LOGO_SLICES }, (_, index) => {
+  const angle = FIRST_ANGLE + ((index + 0.5) * (LAST_ANGLE - FIRST_ANGLE)) / LOGO_SLICES;
+  return (1 + Math.cos(angle)) / (1 + Math.cos(FIRST_ANGLE));
+});
 
-/** Part of the way to a value that is approached in `timeMs`. */
-const step = (deltaMs: number, timeMs: number) => 1 - Math.exp(-deltaMs / timeMs);
+const SWEEP_MS = 3200;
+/** How much of one wave of light fits across the C. */
+const WAVES_ACROSS = 0.7;
+const DIMMEST = 0.4;
+const FADE_MS = 700;
+/** The longest step of one frame, so that the light doesn't jump when the app was busy. */
+const LONGEST_STEP_MS = 34;
 
-/** Turns the loudness of the mix into the light of each slice. The shape never changes. */
-export class LogoMotion {
+/** A slow wave of light that crosses the C from left to right. At rest every slice is fully lit. */
+export class LogoSweep {
   readonly lights = new Array<number>(LOGO_SLICES).fill(1);
-  private readonly peaks = new Array<number>(LOGO_SLICES).fill(SILENCE_DB);
+  private elapsedMs = 0;
+  /** 0 at rest, 1 once the wave has faded in. */
+  private strength = 0;
 
-  /** Move on by `deltaMs`, toward rest without `bands`. False once the logo is at rest. */
-  advance(bands: readonly number[] | null, deltaMs: number): boolean {
-    const isSounding = bands !== null && Math.max(...bands) > SILENCE_DB;
-    let isMoving = isSounding;
-    for (let index = 0; index < LOGO_SLICES; index += 1) {
-      const light = this.lights[index]!;
-      let target = 1;
-      let timeMs = SETTLE_MS;
-      if (isSounding) {
-        const level = bands[index]!;
-        // Every band has a peak of its own, because music gets quieter toward the top.
-        const peak = Math.max(level, this.peaks[index]! - PEAK_FALL_DB_PER_MS * deltaMs, SILENCE_DB);
-        this.peaks[index] = peak;
-        const height = Math.max(0, 1 + (level - peak) / RANGE_DB);
-        target = DIMMEST + (1 - DIMMEST) * height;
-        timeMs = target > light ? RISE_MS : FALL_MS;
-      } else {
-        // The next sound may be much quieter, so it starts afresh.
-        this.peaks[index] = SILENCE_DB;
-      }
-      const next = light + (target - light) * step(deltaMs, timeMs);
-      const isThere = !isSounding && Math.abs(next - 1) < 0.005;
-      this.lights[index] = isThere ? 1 : next;
-      if (!isThere) isMoving = true;
-    }
-    return isMoving;
+  /** Move on by `deltaMs`. False once the logo is at rest. */
+  advance(isPlaying: boolean, deltaMs: number): boolean {
+    const stepMs = Math.min(deltaMs, LONGEST_STEP_MS);
+    const fade = isPlaying ? stepMs / FADE_MS : -stepMs / FADE_MS;
+    this.strength = Math.min(1, Math.max(0, this.strength + fade));
+    this.elapsedMs = this.strength > 0 ? this.elapsedMs + stepMs : 0;
+    SLICE_POSITIONS.forEach((position, index) => {
+      const phase = this.elapsedMs / SWEEP_MS - position * WAVES_ACROSS;
+      const shade = (1 - Math.cos(2 * Math.PI * phase)) / 2;
+      this.lights[index] = 1 - (1 - DIMMEST) * this.strength * shade;
+    });
+    return this.strength > 0;
   }
 }
