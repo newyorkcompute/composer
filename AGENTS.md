@@ -1,6 +1,6 @@
 # Composer
 
-An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the first part of the AI music code is in `packages/ai-music`, the knobs, faders, meters and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
+An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the first part of the AI music code is in `packages/ai-music`, the knobs, faders, meters and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. Composer's website is in `apps/web`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
 
 - Audio comes first. Don't expand the MIDI features unless asked.
 - Prefer a simple, smooth experience over more options.
@@ -22,7 +22,7 @@ GitHub does not enforce any of this, so check it yourself.
 
 # Commands
 
-Run tasks from the repo root with `npm run <task>`: `dev`, `test`, `typecheck`, `lint`, `knip`, `doctor:changed`. Checks run in stages, to save CI minutes:
+Run tasks from the repo root with `npm run <task>`: `dev`, `dev:web`, `test`, `typecheck`, `lint`, `knip`, `doctor:changed`. Checks run in stages, to save CI minutes:
 
 - **Commit:** lint on the staged files.
 - **Push:** `typecheck`, `knip`, `doctor:changed`, which blocks new React Doctor warnings, and `test:changed`, which runs the tests related to your changes. Checks that passed on the same files are not run again.
@@ -105,6 +105,15 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 - Rules use tokens named for their role, such as `--color-text-secondary`. Lint rejects ramp steps such as `--neutral-500` there. If a role has no token, add one.
 - Track colors stay in one lightness band so dark text reads on them. `palette.test.ts` checks that, and that `PALETTE`, the hex copy saved in projects, matches. Songs keep the hex they were saved with, so a changed value does not reach them.
 - `npm run audit:ui` measures the contrast of text as drawn, in dark and light, at WCAG AA. For anything it can't see, follow the `better-colors` skill.
+
+# Website
+
+`apps/web` is a Next.js app: the public site, and later accounts, billing and the AI service. `npm run dev:web` starts it, and `npx nx run web:build` builds it.
+
+- This version of Next.js is newer than what most models know. Search `node_modules/next/dist/docs/llms.txt` for the topic and read that page before writing code.
+- Cache Components are on. Read cookies, headers and the database inside `<Suspense>`, or the build fails.
+- Colors and fonts come from `packages/ui/src/theme.css`, so the site and the app look alike. `app/globals.css` only gives them Tailwind names. Don't import the desktop app's `globals.css`, which turns off page scrolling.
+- The page has to work without API keys or a database, so that anyone can run and build it.
 
 # Agent delegation
 
