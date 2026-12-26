@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import type { ComposerAccountStatus } from "../../../shared/composer-account";
 import { SettingsError, SettingsRow } from "./SettingsParts";
 
