@@ -2,11 +2,11 @@
 
 import { Loader2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { SelectField } from "@/components/ui/select-field";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@composer/ui/components/button";
+import { Checkbox } from "@composer/ui/components/checkbox";
+import { Input } from "@composer/ui/components/input";
+import { SelectField } from "@composer/ui/components/select-field";
+import { Textarea } from "@composer/ui/components/textarea";
 import {
   MUSIC_FINETUNE_CREATE_CONFIRMATION_MESSAGE,
   MUSIC_FINETUNE_TRAINING_DURATION_NOTE,

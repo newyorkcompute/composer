@@ -20,7 +20,7 @@ import { usePianoRollKeyboardAudition } from "@/hooks/usePianoRollKeyboardAuditi
 import { getInstrument, resolveTrackInstrumentId } from "@composer/song/instruments";
 import { type MidiClip, type MidiNote } from "@composer/song";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 
 interface PianoRollProps {
   /** Switches the bottom panel to the track's devices and back. */

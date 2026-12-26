@@ -2,7 +2,7 @@ import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { renderElement, type RenderProp } from "@ui-sdk/react/primitive"
 
-import { cn } from "@/lib/utils"
+import { cn } from "@composer/ui/lib/utils"
 
 const badgeVariants = cva(
   "group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-4xl border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-[background-color,border-color,color,opacity] duration-150 ease-[var(--ease-out)] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3!",
@@ -31,13 +31,11 @@ function Badge({
   className,
   variant = "default",
   removable = false,
-  composer = false,
   render,
   ...props
 }: React.ComponentProps<"span"> &
   VariantProps<typeof badgeVariants> & {
     removable?: boolean
-    composer?: boolean
     render?: RenderProp
   }) {
   return renderElement(
@@ -47,7 +45,6 @@ function Badge({
       "data-variant": variant,
       className: cn(
         badgeVariants({ variant }),
-        composer && "editor-composer-chip",
         removable && "gap-1 pr-1",
         className,
       ),

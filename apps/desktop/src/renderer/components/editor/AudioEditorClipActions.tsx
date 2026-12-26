@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import { useStemProgress } from "@/lib/stems/stem-progress";
 
 interface AudioEditorClipActionsProps {

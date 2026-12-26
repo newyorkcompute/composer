@@ -2,7 +2,7 @@
 
 import { AlertTriangle, Trash2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import {
   formatMusicFinetuneFailureReason,
   isMusicFinetuneOwnedByUser,

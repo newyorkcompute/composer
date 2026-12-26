@@ -1,7 +1,7 @@
 "use client";
 
 import { FileAudio } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import { useProjectContent } from "@/hooks/useProjectStore";
 
 /** The first step, centered over the visible part of an empty arrangement. */

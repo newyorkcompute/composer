@@ -3,8 +3,8 @@
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@composer/ui/components/button";
+import { Input } from "@composer/ui/components/input";
 import type {
   ApiKeyConnectionTestResult,
   ApiKeySettingsStatus,

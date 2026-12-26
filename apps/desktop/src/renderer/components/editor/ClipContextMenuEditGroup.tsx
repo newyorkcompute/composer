@@ -1,6 +1,6 @@
 "use client";
 
-import { MenuGroup, MenuItem, MenuSeparator } from "@/components/ui/menu";
+import { MenuGroup, MenuItem, MenuSeparator } from "@composer/ui/components/menu";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 
 /** Acts on every selected clip. Opening the menu selects the clip under it. */

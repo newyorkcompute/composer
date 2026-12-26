@@ -8,8 +8,8 @@ import {
   DialogClose,
   DialogContent,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Tabs, TabsList, TabsPanel, TabsTab, TabsTabIcon } from "@/components/ui/tabs";
+} from "@composer/ui/components/dialog";
+import { Tabs, TabsList, TabsPanel, TabsTab, TabsTabIcon } from "@composer/ui/components/tabs";
 import { useMusicProviderSelection } from "@/hooks/useMusicProviderSelection";
 import { AccountSettingsSection } from "./AccountSettingsSection";
 import { AnthropicSettingsSection } from "./AnthropicSettingsSection";

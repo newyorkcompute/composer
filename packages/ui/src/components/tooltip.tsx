@@ -9,7 +9,7 @@ import {
   TooltipTrigger as UiTooltipTrigger,
 } from "@ui-sdk/react/tooltip";
 
-import { mergePartClassName } from "@/components/ui/merge-part-class-name";
+import { mergePartClassName } from "@composer/ui/lib/utils";
 
 function Tooltip({
   delay = 300,

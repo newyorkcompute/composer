@@ -3,16 +3,15 @@
 import type { ComponentProps } from "react";
 import { Check, ChevronRight } from "lucide-react";
 import {
-  MenuContent,
   MenuGroup,
   MenuGroupLabel,
   MenuItem,
   MenuSeparator,
   MenuShortcut,
   MenuSub,
-  MenuSubContent,
   MenuSubTrigger,
-} from "@/components/ui/menu";
+} from "@composer/ui/components/menu";
+import { TrackMenuContent, TrackMenuSubContent } from "@/components/ui/editor-overlays";
 import {
   INSTRUMENT_CATEGORIES,
   INSTRUMENT_CATEGORY_LABELS,
@@ -59,8 +58,7 @@ function ReassignMenu({
   ].filter(({ items }) => items.length > 0);
 
   return (
-    <MenuSubContent
-      editor="track"
+    <TrackMenuSubContent
       aria-label={`Reassign ${track.name}`}
       onContextMenu={(event) => event.preventDefault()}
     >
@@ -84,7 +82,7 @@ function ReassignMenu({
           ))}
         </MenuGroup>
       ))}
-    </MenuSubContent>
+    </TrackMenuSubContent>
   );
 }
 
@@ -112,7 +110,7 @@ export type TrackRowContextMenuProps = {
   onDuplicateTrack?: (includeContent: boolean) => void;
   onDeleteUnusedTracks?: () => void;
   unusedTrackCount?: number;
-  finalFocus?: ComponentProps<typeof MenuContent>["finalFocus"];
+  finalFocus?: ComponentProps<typeof TrackMenuContent>["finalFocus"];
 };
 
 export function TrackRowContextMenu({
@@ -128,13 +126,12 @@ export function TrackRowContextMenu({
   const canReassign = track.kind === "midi" && !track.locked;
 
   return (
-    <MenuContent
+    <TrackMenuContent
       side="bottom"
       align="start"
       sideOffset={2}
       collisionPadding={8}
       finalFocus={finalFocus}
-      editor="track"
       aria-label={`${track.name} track actions`}
       onContextMenu={(event) => event.preventDefault()}
     >
@@ -221,6 +218,6 @@ export function TrackRowContextMenu({
       >
         {track.solo ? "Unsolo" : "Solo"}
       </MenuItem>
-    </MenuContent>
+    </TrackMenuContent>
   );
 };

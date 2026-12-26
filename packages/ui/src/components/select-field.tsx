@@ -14,7 +14,7 @@ import {
   type ListData,
 } from "@ui-sdk/react/select";
 
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 
 interface SelectFieldChangeEvent {
   target: { value: string };
@@ -161,6 +161,7 @@ interface SelectFieldProps {
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
   title?: string;
+  size?: "sm";
   onChange?: (event: SelectFieldChangeEvent) => void;
   onValueChange?: (value: string) => void;
   onClick?: React.MouseEventHandler<HTMLElement>;
@@ -199,11 +200,7 @@ function SelectField({
   onDoubleClick,
   children,
   size,
-  editor,
-}: SelectFieldProps & {
-  size?: "sm";
-  editor?: "instrument";
-}) {
+}: SelectFieldProps) {
   const entries = React.useMemo(
     () => parseSelectChildren(children),
     [children],
@@ -239,7 +236,6 @@ function SelectField({
         className={cn(
           "ui-select-field",
           size === "sm" && "text-sm",
-          editor === "instrument" && "editor-track-instrument-select",
           className,
         )}
         aria-label={ariaLabel}

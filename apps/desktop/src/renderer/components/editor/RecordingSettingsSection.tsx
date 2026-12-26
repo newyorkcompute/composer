@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { SelectField } from "@/components/ui/select-field";
+import { Button } from "@composer/ui/components/button";
+import { SelectField } from "@composer/ui/components/select-field";
 import { closeMicrophone, openMicrophone, readMicrophone } from "@/lib/audio/microphone";
 import {
   getRecordingInputId,

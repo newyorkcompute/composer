@@ -15,7 +15,7 @@ import {
   MenuSubContent,
   MenuSubTrigger,
   MenuTrigger,
-} from "@/components/ui/menu";
+} from "@composer/ui/components/menu";
 import { isMusicProviderId } from "@/hooks/music-provider-selection";
 import { useMusicProviderSelection } from "@/hooks/useMusicProviderSelection";
 import type { AgentStatus } from "../../../shared/agent-chat";
