@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 
-import { confirmAdult } from "@/lib/confirm-adult";
 import { safeNextPath } from "@/lib/next-path";
 import { signInAuth } from "@/lib/supabase/clients";
+import { welcome } from "@/lib/welcome";
 
 /** Where Google sends people back to. */
 export async function GET(request: Request) {
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   if (code) {
     const { data, error } = await (await signInAuth()).exchangeCodeForSession(code);
     if (!error) {
-      await confirmAdult(data.user.id);
+      await welcome({ id: data.user.id, email: data.user.email ?? "" });
       return NextResponse.redirect(new URL(safeNextPath(url.searchParams.get("next")), url));
     }
     console.error("Google sign-in failed", error.code, error.message);

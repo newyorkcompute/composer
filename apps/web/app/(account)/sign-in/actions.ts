@@ -6,10 +6,11 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { confirmAdult } from "@/lib/confirm-adult";
+import { isBot } from "@/lib/bot-check";
 import { safeNextPath } from "@/lib/next-path";
 import { signInAuth } from "@/lib/supabase/clients";
 import { supabaseSettings } from "@/lib/supabase/settings";
+import { welcome } from "@/lib/welcome";
 
 type Field = "adult" | "email" | "code" | "form";
 
@@ -49,6 +50,10 @@ export async function startSignIn(_state: SignInState, form: FormData): Promise<
     return problem("adult", "Check this box to continue. Composer is for adults only.");
   }
 
+  if (await isBot()) {
+    return problem("form", "We couldn't tell that you're a person. Reload the page and try again.");
+  }
+
   const auth = await signInAuth();
   if (form.get("method") === "google") {
     const callback = new URL("/auth/callback", (await headers()).get("origin") ?? undefined);
@@ -76,6 +81,6 @@ export async function finishSignIn(state: SignInState, form: FormData): Promise<
   }
   const { data, error } = await (await signInAuth()).verifyOtp({ email, token, type: "email" });
   if (error) return { ...state, problem: { field: "code", message: describe(error) } };
-  if (data.user) await confirmAdult(data.user.id);
+  if (data.user) await welcome({ id: data.user.id, email });
   redirect(safeNextPath(form.get("next")) as Route);
 }
