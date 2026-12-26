@@ -127,7 +127,7 @@ For both:
 
 - This version of Next.js is newer than what most models know. Search `node_modules/next/dist/docs/llms.txt` for the topic and read that page before writing code.
 - Cache Components are on. Read cookies, headers and the database inside `<Suspense>`, or the build fails.
-- Colors and fonts come from `packages/ui/src/theme.css`, so the site and the app look alike. `app/globals.css` only gives them Tailwind names. Don't import the desktop app's `globals.css`, which turns off page scrolling.
+- Colors and fonts come from `packages/ui/src/theme.css`, so the site and the app look alike. `app/globals.css` gets them, with their Tailwind names, from `@composer/ui/tailwind.css`. Don't import the desktop app's `globals.css`, which turns off page scrolling.
 - The page has to work without API keys or a database, so that anyone can run and build it.
 - Settings can be missing during a build. Before code that checks one to decide what a page shows, `await connection()`, or the build keeps the answer for everyone.
 - `apps/web/README.md` says how accounts are set up, and how to know who is signed in.

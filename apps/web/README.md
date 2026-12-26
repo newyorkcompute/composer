@@ -1,6 +1,6 @@
 # Composer's website
 
-A Next.js app with the public site and accounts. `npm run dev:web` starts it. Without any settings, everything works but signing in.
+A Next.js app with the public site and accounts. `npm run dev:web` starts it. Without any settings, everything works but signing in and joining the waitlist.
 
 ## Set up accounts
 

@@ -1,0 +1,134 @@
+.edit-demo {
+  --demo-name-width: 76px;
+
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-bg-surface);
+}
+
+.edit-demo-song {
+  flex: 999 1 560px;
+  min-width: 0;
+}
+
+.edit-demo-requests {
+  display: flex;
+  flex: 1 1 300px;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  /* On top when it wraps below the song, on the left when it sits beside it. */
+  box-shadow:
+    0 -1px 0 var(--color-border),
+    -1px 0 0 var(--color-border);
+}
+
+.edit-demo-row {
+  display: grid;
+  grid-template-columns: var(--demo-name-width) minmax(0, 1fr);
+}
+
+.edit-demo-row + .edit-demo-row,
+.edit-demo-row:first-child {
+  border-top: 1px solid var(--color-border);
+}
+
+.edit-demo-row[data-track="guitar"] {
+  --track-color: var(--track-0);
+}
+
+.edit-demo-row[data-track="bass"] {
+  --track-color: var(--track-2);
+}
+
+.edit-demo-row[data-track="drums"] {
+  --track-color: var(--track-1);
+}
+
+.edit-demo-row[data-track="chords"] {
+  --track-color: var(--track-3);
+}
+
+.edit-demo-name {
+  display: flex;
+  align-items: center;
+  padding-left: 12px;
+  border-right: 1px solid var(--color-border);
+  box-shadow: inset 4px 0 0 var(--track-color, transparent);
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+
+.edit-demo-ruler {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+}
+
+.edit-demo-ruler span {
+  padding: 6px 0 6px 5px;
+  border-left: 1px solid var(--color-border);
+}
+
+.edit-demo-ruler span:first-child {
+  border-left: 0;
+}
+
+.edit-demo-lane {
+  position: relative;
+  height: 58px;
+  background: var(--color-bg-lane);
+}
+
+.edit-demo-clip {
+  position: absolute;
+  inset-block: 2px;
+  padding-right: 1px;
+}
+
+.edit-demo-clip svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--track-color);
+  fill: var(--color-text-on-bright);
+}
+
+.edit-demo-clip[data-newest] svg {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: -2px;
+}
+
+.edit-demo-playhead-area {
+  position: absolute;
+  inset: 0 0 0 var(--demo-name-width);
+  pointer-events: none;
+}
+
+.edit-demo-playhead {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 2px;
+  background: var(--playhead);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .edit-demo-clip[data-new] {
+    animation: edit-demo-land 450ms var(--ease-out);
+  }
+}
+
+@keyframes edit-demo-land {
+  from {
+    opacity: 0.2;
+    transform: translateY(6px);
+  }
+}
