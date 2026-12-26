@@ -1,6 +1,13 @@
 {
   "version": 2,
   "skills": {
+    "ai-gateway": {
+      "source": "vercel/vercel-plugin",
+      "commit": "7f509c81e0de4819345313a8e216f57ad2e447a1",
+      "sourceType": "github",
+      "skillPath": "skills/ai-gateway/SKILL.md",
+      "computedHash": "f86faf0be27b9cf9111d2ac85192aacdd79ddd176834076dacaabd0a68bf28b6"
+    },
     "architect": {
       "source": "cursor/plugins",
       "ref": "main",
@@ -534,6 +541,13 @@
       "sourceType": "github",
       "skillPath": "skills/vercel-functions/SKILL.md",
       "computedHash": "0630362d73899c816a0c05d47d4808945764f2a3fa363222b21ec67accefebe1"
+    },
+    "vercel-react-best-practices": {
+      "source": "vercel-labs/agent-skills",
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "sourceType": "github",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "computedHash": "5b2570ca07db182833ba721f0f2c4482370a91a2d4b494050c3388fb8efe6a05"
     },
     "why": {
       "source": "cursor/plugins",
