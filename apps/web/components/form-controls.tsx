@@ -1,14 +1,25 @@
 import { Button, buttonVariants } from "@composer/ui/components/button";
 import { Input } from "@composer/ui/components/input";
+import { cn } from "@composer/ui/lib/utils";
 import Link, { type LinkProps } from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
 /** Sends the form it is in, unless its type is "button". */
 export function FormButton({
   primary = false,
+  className,
   ...props
 }: Omit<ComponentProps<typeof Button>, "variant" | "size"> & { primary?: boolean }) {
-  return <Button type="submit" size="xl" variant={primary ? "default" : "outline"} {...props} />;
+  return (
+    <Button
+      type="submit"
+      size="xl"
+      variant={primary ? "default" : "outline"}
+      // Long labels wrap on a small phone.
+      className={cn("h-auto min-h-12 py-2 whitespace-normal", className)}
+      {...props}
+    />
+  );
 }
 
 export function PrimaryLink<Path extends string>(props: LinkProps<Path>) {
