@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 
 import { PLANS } from "./stripe/catalog";
-import { callDatabase, serverClient } from "./supabase/clients";
+import { serverClient } from "./supabase/clients";
 
 const LIVE = ["active", "trialing", "past_due", "unpaid", "paused"] as const;
 
@@ -39,16 +39,6 @@ export async function liveSubscription(accountId: string): Promise<Subscription 
     .maybeSingle();
   if (error) throw error;
   return data && subscriptionSchema.parse(data);
-}
-
-const MICROS_PER_CREDIT = 10_000;
-const balanceSchema = z.object({ totalMicros: z.number(), topUpMicros: z.number() });
-
-/** Whole credits. Someone who got a refund for credits they had used has none, not fewer. */
-export async function creditsLeft(accountId: string) {
-  const balance = balanceSchema.parse(await callDatabase("credit_balance", { p_account: accountId }));
-  const whole = (micros: number) => Math.max(0, Math.floor(micros / MICROS_PER_CREDIT));
-  return { total: whole(balance.totalMicros), bought: whole(balance.topUpMicros) };
 }
 
 export const planName = (subscription: Subscription | null) =>

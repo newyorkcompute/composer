@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { toCredits } from "@composer/cloud/credits";
+
 import { Button, PrimaryLink } from "@/components/form-controls";
 import { currentAccount } from "@/lib/account";
+import { creditBalance } from "@/lib/ai/metering";
 import { signInPath } from "@/lib/next-path";
-import { creditsLeft, liveSubscription, planName, type Subscription } from "@/lib/plan";
+import { liveSubscription, planName, type Subscription } from "@/lib/plan";
 import { TOP_UP } from "@/lib/stripe/catalog";
 import { stripeSettings } from "@/lib/stripe/client";
 
@@ -26,7 +29,7 @@ export default function AccountPage({ searchParams }: PageProps<"/account">) {
 
 const day = (date: Date) =>
   date.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
-const count = (credits: number) => credits.toLocaleString("en-US");
+const credits = (micros: number) => toCredits(micros).toLocaleString("en-US");
 
 function planStatus(subscription: Subscription | null) {
   if (!subscription) return "The full editor, free. A plan adds AI every month.";
@@ -42,10 +45,10 @@ function planStatus(subscription: Subscription | null) {
 async function AccountDetails({ searchParams }: Pick<PageProps<"/account">, "searchParams">) {
   const account = await currentAccount();
   if (!account) redirect(signInPath("/account"));
-  const [{ paid }, subscription, credits] = await Promise.all([
+  const [{ paid }, subscription, balance] = await Promise.all([
     searchParams,
     liveSubscription(account.id),
-    creditsLeft(account.id),
+    creditBalance(account.id),
   ]);
   const canPay = stripeSettings() !== null;
   return (
@@ -59,11 +62,11 @@ async function AccountDetails({ searchParams }: Pick<PageProps<"/account">, "sea
       <section className="flex flex-col gap-4 rounded-xl bg-card p-6">
         <div>
           <h2 className="text-4xl font-semibold tabular-nums">
-            {count(credits.total)} <span className="text-lg font-medium">AI credits left</span>
+            {credits(balance.totalMicros)} <span className="text-lg font-medium">AI credits left</span>
           </h2>
-          {credits.bought > 0 ? (
+          {toCredits(balance.topUpMicros) > 0 ? (
             <p className="mt-1 text-muted-foreground">
-              {count(credits.bought)} of them are ones you bought. Those don&apos;t run out.
+              {credits(balance.topUpMicros)} of them are ones you bought. Those don&apos;t run out.
             </p>
           ) : null}
         </div>
