@@ -44,6 +44,7 @@
   "lint-staged": {
     "apps/desktop/**/*.{ts,tsx,mjs,css}": "eslint --config apps/desktop/eslint.config.mjs --max-warnings=0",
     "packages/ai-music/**/*.ts": "eslint --config packages/ai-music/eslint.config.mjs --max-warnings=0",
+    "packages/database/**/*.ts": "eslint --config packages/database/eslint.config.mjs --max-warnings=0",
     "packages/effects/**/*.{ts,mjs}": "eslint --config packages/effects/eslint.config.mjs --max-warnings=0",
     "packages/engine/**/*.ts": "eslint --config packages/engine/eslint.config.mjs --max-warnings=0",
     "packages/listen/**/*.ts": "eslint --config packages/listen/eslint.config.mjs --max-warnings=0",
