@@ -6,7 +6,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { createMenuController } from "@/components/ui/menu";
+import { createMenuController } from "@composer/ui/components/menu";
 import { CLIP_COLOR_SWATCHES } from "@/lib/editor/clip-color";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";

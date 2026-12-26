@@ -18,11 +18,11 @@ import { Checkbox } from "@composer/ui/components/checkbox";
 import { Input } from "@composer/ui/components/input";
 import {
   Popover,
-  PopoverContent,
   PopoverTitle,
   PopoverTrigger,
-} from "@/components/ui/popover";
-import { SelectField } from "@/components/ui/select-field";
+} from "@composer/ui/components/popover";
+import { ProjectSettingsPopoverContent } from "@/components/ui/editor-overlays";
+import { SelectField } from "@composer/ui/components/select-field";
 import { useDraftValue } from "@/hooks/useDraftValue";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useTapTempo } from "@/hooks/useTapTempo";
@@ -167,11 +167,10 @@ export function ProjectSettingsPopover({
             </span>
           </PopoverTrigger>
         ))}
-      <PopoverContent
+      <ProjectSettingsPopoverContent
         align="center"
         side="bottom"
         sideOffset={8}
-        editor="project"
       >
         <div className="space-y-3">
           <PopoverTitle>
@@ -302,7 +301,7 @@ export function ProjectSettingsPopover({
             />
           </div>
         </div>
-      </PopoverContent>
+      </ProjectSettingsPopoverContent>
     </Popover>
   );
 }

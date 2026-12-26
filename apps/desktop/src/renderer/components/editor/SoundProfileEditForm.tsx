@@ -2,7 +2,7 @@
 
 import { Button } from "@composer/ui/components/button";
 import { Input } from "@composer/ui/components/input";
-import { SelectField } from "@/components/ui/select-field";
+import { SelectField } from "@composer/ui/components/select-field";
 import type { EditFormState } from "./sound-profiles-ui";
 
 export function SoundProfileEditForm({

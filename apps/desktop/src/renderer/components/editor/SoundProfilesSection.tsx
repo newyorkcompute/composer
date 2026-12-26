@@ -8,7 +8,7 @@ import {
   ConfirmAlertDialog,
   createConfirm,
   type ConfirmAlertDialogPayload,
-} from "@/components/ui/alert-dialog";
+} from "@composer/ui/components/alert-dialog";
 import { Button } from "@composer/ui/components/button";
 import {
   isMusicFinetuneCreateCancelledEnvelope,

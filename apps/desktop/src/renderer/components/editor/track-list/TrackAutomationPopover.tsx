@@ -6,16 +6,16 @@ import { useCallback, useRef, useState } from "react";
 import { Checkbox } from "@composer/ui/components/checkbox";
 import { EditorButton } from "@/components/ui/editor-chrome";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTitle,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+  AutomationPopoverContent,
+  AutomationPopoverTitle,
+  AutomationPopoverTrigger,
+} from "@/components/ui/editor-overlays";
+import { Popover } from "@composer/ui/components/popover";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@composer/ui/components/tooltip";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { projectEndBeat, snapBeatForMode } from "@composer/song/clip-edit";
 import {
@@ -120,8 +120,7 @@ export function TrackAutomationPopover({
       <Tooltip>
         <TooltipTrigger
           render={
-            <PopoverTrigger
-              editor="automation"
+            <AutomationPopoverTrigger
               active={isLaneVisible || activeCount > 0}
               aria-label={label}
               aria-pressed={isLaneVisible}
@@ -135,20 +134,17 @@ export function TrackAutomationPopover({
         </TooltipTrigger>
         <TooltipContent>{label}</TooltipContent>
       </Tooltip>
-      <PopoverContent
+      <AutomationPopoverContent
         align="start"
         side="bottom"
         sideOffset={6}
-        editor="automation"
         initialFocus={getInitialFocus}
         onClick={stopRowOverlay}
         onPointerDown={stopRowOverlay}
         onDoubleClick={stopRowOverlay}
       >
         <header className="editor-track-automation-heading">
-          <PopoverTitle editor="automation">
-            {track.name}
-          </PopoverTitle>
+          <AutomationPopoverTitle>{track.name}</AutomationPopoverTitle>
           {readOnly ? (
             <p
               ref={lockedNoteRef}
@@ -241,7 +237,7 @@ export function TrackAutomationPopover({
             </EditorButton>
           </div>
         ) : null}
-      </PopoverContent>
+      </AutomationPopoverContent>
     </Popover>
   );
 }

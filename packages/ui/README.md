@@ -1,6 +1,6 @@
 # @composer/ui
 
-Controls for music apps in React: a knob, a volume fader, level meters, a graph with points to drag, and the buttons and form fields around them. Dark and light follow the system. It is not published yet.
+Controls for music apps in React: a knob, a volume fader, level meters, a graph with points to drag, and the buttons, menus and dialogs around them. Dark and light follow the system. It is not published yet.
 
 ```tsx
 import { Knob } from "@composer/ui";
@@ -91,9 +91,15 @@ import { curvePath, gridPath, Plot, PlotPoint } from "@composer/ui";
 
 Every position is in percent of the graph, from its top left, so turning them into hertz or decibels is up to you.
 
-## Buttons and form fields
+## Buttons, menus and dialogs
 
-These are [shadcn/ui](https://ui.shadcn.com) controls in Composer's look: `button`, `input`, `textarea`, `checkbox`, `badge` and `separator`. They need Tailwind 4. One import in your CSS brings Tailwind, the colors and the classes they use:
+These are [shadcn/ui](https://ui.shadcn.com) controls in Composer's look:
+
+- **Form fields:** `button`, `input`, `textarea`, `checkbox`, `select-field` and `slider`
+- **Things that open:** `menu`, `popover`, `tooltip`, `dialog` and `alert-dialog`, which has a ready `ConfirmAlertDialog`
+- **Layout:** `tabs`, `scroll-area`, `separator` and `badge`
+
+They need Tailwind 4. One import in your CSS brings Tailwind, the colors and the classes they use:
 
 ```css
 @import "@composer/ui/tailwind.css";
@@ -115,7 +121,7 @@ import { Input } from "@composer/ui/components/input";
 
 ## Credits
 
-The buttons and form fields are adapted from [shadcn/ui](https://github.com/shadcn-ui/ui), copyright © 2023 shadcn, MIT License.
+The buttons, menus and dialogs are adapted from [shadcn/ui](https://github.com/shadcn-ui/ui), copyright © 2023 shadcn, MIT License.
 
 
 `Knob` and its dial are adapted from [audio/ui](https://github.com/ouestlabs/audio-ui), copyright © 2025 Ouest Labs, MIT License. Anything that ships this package has to show that credit.

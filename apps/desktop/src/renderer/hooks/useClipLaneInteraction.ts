@@ -44,7 +44,7 @@ import {
   resolveClipFromElement,
   selectionForClipIds,
 } from "@/lib/editor/clip-lane-selection";
-import { createMenuController } from "@/components/ui/menu";
+import { createMenuController } from "@composer/ui/components/menu";
 import type { LaneContextMenuState } from "@/components/editor/ClipLaneContextMenu";
 import type { ClipContextMenuState } from "@/components/editor/ClipContextMenu";
 import { buildSetClipColorPatches } from "@/lib/editor/clip-color";

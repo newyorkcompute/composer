@@ -23,7 +23,7 @@ export default defineConfig([
         {
           patterns: [
             {
-              group: ["@/*", "@composer/*", "!@composer/ui", "../*"],
+              group: ["@/*", "@composer/*", "!@composer/ui", "../../*"],
               message: "The interface package can't use code from the app or the song format.",
             },
           ],

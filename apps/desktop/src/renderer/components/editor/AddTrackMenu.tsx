@@ -5,11 +5,11 @@ import {
   Menu,
   MenuContent,
   MenuGroup,
-  MenuGroupLabel,
   MenuItem,
   MenuItemIcon,
   MenuTrigger,
-} from "@/components/ui/menu";
+} from "@composer/ui/components/menu";
+import { TrackKindLabel } from "@/components/ui/editor-overlays";
 import { SHARED_EFFECT_TYPES } from "@composer/song";
 import { TRACK_INSERT_LABELS } from "@composer/song/track-inserts";
 
@@ -40,9 +40,9 @@ export function AddTrackMenu({
       </MenuTrigger>
       <MenuContent align="start" className="w-56">
         <MenuGroup tight>
-          <MenuGroupLabel variant="track" data-track-kind="midi">
+          <TrackKindLabel data-track-kind="midi">
             MIDI
-          </MenuGroupLabel>
+          </TrackKindLabel>
           <MenuItem onClick={onAddMidiTrack}>
             <MenuItemIcon>
               <Plus size={14} aria-hidden />
@@ -57,9 +57,9 @@ export function AddTrackMenu({
           </MenuItem>
         </MenuGroup>
         <MenuGroup tight>
-          <MenuGroupLabel variant="track" data-track-kind="audio">
+          <TrackKindLabel data-track-kind="audio">
             Audio
-          </MenuGroupLabel>
+          </TrackKindLabel>
           <MenuItem onClick={onAddAudioTrack}>
             <MenuItemIcon>
               <Plus size={14} aria-hidden />
@@ -74,7 +74,7 @@ export function AddTrackMenu({
           </MenuItem>
         </MenuGroup>
         <MenuGroup tight>
-          <MenuGroupLabel variant="track">Mix</MenuGroupLabel>
+          <TrackKindLabel>Mix</TrackKindLabel>
           <MenuItem disabled={!hasTracks} onClick={onGroupTracks}>
             <MenuItemIcon>
               <Group size={14} aria-hidden />

@@ -3,12 +3,12 @@
 import type { ReactNode } from "react";
 import { ArrowDownUp, ArrowLeftRight, ChevronDown, Trash2 } from "lucide-react";
 import { Button } from "@composer/ui/components/button";
-import { Slider } from "@/components/ui/slider";
+import { EditorSlider } from "@/components/ui/editor-chrome";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@composer/ui/components/tooltip";
 import { pitchRangeLabel } from "@/lib/editor/piano-roll";
 import type { QuantizeFeel } from "@/lib/editor/piano-roll-note-edit";
 import { SNAP_GRIDS, type SnapMode } from "@composer/song/snap-grid";
@@ -80,7 +80,7 @@ function SelectedNoteControls({
     <>
       <div className="editor-piano-roll-velocity">
         <span>Vel</span>
-        <Slider
+        <EditorSlider
           editor="velocity"
           min={1}
           max={127}

@@ -18,10 +18,9 @@ import {
 
 import { errorMessage } from "@/lib/ipc-error-message";
 import { Button } from "@composer/ui/components/button";
-import { EditorButton } from "@/components/ui/editor-chrome";
+import { EditorButton, LoopList } from "@/components/ui/editor-chrome";
 import { Input } from "@composer/ui/components/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Slider } from "@/components/ui/slider";
+import { Slider } from "@composer/ui/components/slider";
 import {
   samplePreviewPlayer,
 } from "@/lib/audio/sample-preview";
@@ -741,7 +740,7 @@ export const LoopBrowserPanel = memo(function LoopBrowserPanel({ active }: { act
           )}
         </nav>
 
-        <ScrollArea editor="loops">
+        <LoopList>
           {roots.length === 0 &&
           generated.length === 0 &&
           selection.type !== "generated" &&
@@ -773,7 +772,7 @@ export const LoopBrowserPanel = memo(function LoopBrowserPanel({ active }: { act
               onPreview={(entry) => void handlePreview(entry)}
             />
           )}
-        </ScrollArea>
+        </LoopList>
       </div>
 
       <BrowserPreview
