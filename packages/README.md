@@ -13,7 +13,7 @@ The parts of Composer that other music apps can use, one at a time or together.
 
 "Anywhere" is a browser, a web worker, Node or Electron.
 
-[`database`](database/README.md) is only for Composer's own accounts and subscriptions.
+[`database`](database/README.md) is only for Composer's own accounts, subscriptions and AI spending.
 
 ## Use them
 
