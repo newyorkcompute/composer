@@ -16,6 +16,7 @@ folder is Composer's own, under the [MIT license](../LICENSE).
 | Copyright (c) 2024–2025 Stripe | [stripe/ai](https://github.com/stripe/ai) | `stripe-best-practices` |
 | Copyright (c) 2026 Supabase | [supabase/agent-skills](https://github.com/supabase/agent-skills) | `supabase`, `supabase-postgres-best-practices` |
 | Copyright (c) 2025 Vercel, Inc. | [vercel/next.js](https://github.com/vercel/next.js) | `next-dev-loop` |
+| Copyright (c) Vercel, Inc. | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills), which names MIT in its README and has no license file | `vercel-react-best-practices` |
 
 ```text
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -40,7 +41,7 @@ SOFTWARE.
 ## Other licenses
 
 - `ui-sdk`, from [vercel-labs/ui](https://github.com/vercel-labs/ui): [Apache License 2.0](licenses/ui-sdk.txt).
-- `vercel-cli`, `vercel-firewall` and `vercel-functions`, from
+- `ai-gateway`, `vercel-cli`, `vercel-firewall` and `vercel-functions`, from
   [vercel/vercel-plugin](https://github.com/vercel/vercel-plugin), copyright 2026 Vercel, Inc.:
   [Apache License 2.0](licenses/vercel-plugin.txt). `vercel-cli` leaves out the `upstream` folder and
   `overlay.yaml`, which only Vercel's own build uses.
