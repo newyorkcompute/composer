@@ -63,9 +63,9 @@ jobs:
       - name: Check changed React code with React Doctor
         if: matrix.part == 'checks'
         run: npx nx run desktop:doctor-changed --base="$(git rev-parse HEAD^1)" --outputStyle=static
-      - name: Lint and typecheck
+      - name: Lint, typecheck and build the website
         if: matrix.part == 'checks'
-        run: npx nx affected -t lint,typecheck --parallel=2 --outputStyle=static
+        run: npx nx affected -t lint,typecheck,build --parallel=2 --outputStyle=static
 
       - name: Unit tests of the app
         if: matrix.part == 'app tests'
@@ -100,8 +100,8 @@ jobs:
       - run: npm ci
       - name: Check for unused files and dependencies
         run: npm run knip
-      - name: Lint, typecheck and unit tests with coverage
-        run: npx nx run-many -t lint,typecheck,test-coverage --parallel=3 --outputStyle=static
+      - name: Lint, typecheck, website build and unit tests with coverage
+        run: npx nx run-many -t lint,typecheck,build,test-coverage --parallel=3 --outputStyle=static
       # These need the packaged app, which Nx builds once first. One at a time,
       # so they don't skew each other's timings.
       - name: Song tests in the real app, and the UI audit
