@@ -1,0 +1,81 @@
+"use server";
+
+import type { AuthError } from "@supabase/supabase-js";
+import type { Route } from "next";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+
+import { confirmAdult } from "@/lib/confirm-adult";
+import { safeNextPath } from "@/lib/next-path";
+import { signInAuth } from "@/lib/supabase/clients";
+import { supabaseSettings } from "@/lib/supabase/settings";
+
+type Field = "adult" | "email" | "code" | "form";
+
+export type SignInState = {
+  /** Set once a code is on its way there. */
+  sentTo?: string;
+  /** Put back after a problem, since React clears a form after each try. */
+  typed?: { adult: boolean; email: string };
+  problem?: { field: Field; message: string };
+};
+
+function describe(error: AuthError): string {
+  switch (error.code) {
+    case "otp_expired":
+      return "That code is wrong or has run out. Check it, or ask for a new one.";
+    case "over_email_send_rate_limit":
+    case "over_request_rate_limit":
+      return "That was a lot of tries. Wait a minute, then try again.";
+    case "email_address_invalid":
+    case "validation_failed":
+      return "Check the email address.";
+    default:
+      console.error("Sign-in failed", error.code, error.message);
+      return "Sign-in didn't work. Try again in a moment.";
+  }
+}
+
+/** Sends a code by email, or goes to Google. Both need the age box first. */
+// Nobody is signed in yet, so there is nobody to check. Supabase limits how often this can be used.
+// react-doctor-disable-next-line react-doctor/server-auth-actions
+export async function startSignIn(_state: SignInState, form: FormData): Promise<SignInState> {
+  const typed = { adult: form.get("adult") === "on", email: String(form.get("email") ?? "").trim() };
+  const problem = (field: Field, message: string) => ({ typed, problem: { field, message } });
+
+  if (!supabaseSettings()) return problem("form", "Sign-in isn't set up on this server.");
+  if (!typed.adult) {
+    return problem("adult", "Check this box to continue. Composer is for adults only.");
+  }
+
+  const auth = await signInAuth();
+  if (form.get("method") === "google") {
+    const callback = new URL("/auth/callback", (await headers()).get("origin") ?? undefined);
+    callback.searchParams.set("next", safeNextPath(form.get("next")));
+    const { data, error } = await auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: callback.href },
+    });
+    if (error) return problem("form", describe(error));
+    redirect(data.url as Route);
+  }
+
+  const email = z.email().safeParse(typed.email);
+  if (!email.success) return problem("email", "Enter your email address.");
+  const { error } = await auth.signInWithOtp({ email: email.data });
+  if (error) return problem("email", describe(error));
+  return { sentTo: email.data };
+}
+
+export async function finishSignIn(state: SignInState, form: FormData): Promise<SignInState> {
+  const email = String(form.get("email") ?? "");
+  const token = String(form.get("code") ?? "").replace(/\s/g, "");
+  if (!/^\d{6}$/.test(token)) {
+    return { ...state, problem: { field: "code", message: "Enter the six digits from the email." } };
+  }
+  const { data, error } = await (await signInAuth()).verifyOtp({ email, token, type: "email" });
+  if (error) return { ...state, problem: { field: "code", message: describe(error) } };
+  if (data.user) await confirmAdult(data.user.id);
+  redirect(safeNextPath(form.get("next")) as Route);
+}
