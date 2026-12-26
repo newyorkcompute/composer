@@ -59,7 +59,7 @@ export class ComposerAccount {
   private session: Session | null | undefined;
   private access: { token: string; renewAt: number } | null = null;
   private renewal: Promise<string | null> | null = null;
-  private started: { state: string; verifier: string; settings: SignInSettings } | null = null;
+  private started: { state: string; verifier: string } | null = null;
 
   constructor(options: {
     serverUrl: string | null;
@@ -84,9 +84,10 @@ export class ComposerAccount {
 
   /** Opens the sign-in page. The browser then calls `finishSignIn` through a link. */
   async signIn(): Promise<void> {
+    // Clicking twice opens two windows, and either one may be the one they finish.
+    this.started ??= { state: randomText(), verifier: randomText() };
+    const { state, verifier } = this.started;
     const settings = await this.loadSignInSettings();
-    const verifier = randomText();
-    const state = randomText();
     const url = new URL(settings.authorizeUrl);
     url.search = new URLSearchParams({
       response_type: "code",
@@ -97,7 +98,6 @@ export class ComposerAccount {
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
       code_challenge_method: "S256",
     }).toString();
-    this.started = { state, verifier, settings };
     await this.openInBrowser(url.toString());
   }
 
@@ -110,7 +110,7 @@ export class ComposerAccount {
     const code = answer.searchParams.get("code");
     if (!code) return false;
 
-    const tokens = await this.requestTokens(started.settings, {
+    const tokens = await this.requestTokens(await this.loadSignInSettings(), {
       grant_type: "authorization_code",
       code,
       redirect_uri: SIGN_IN_LINK,
