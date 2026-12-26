@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  DEFAULT_OPENAI_BASE_URL,
-  DEFAULT_OPENAI_MODEL,
-} from "../../shared/openai-settings";
+import { DEFAULT_OPENAI_BASE_URL } from "../../shared/openai-settings";
+import { DEFAULT_OPENAI_MODEL } from "@composer/assistant/chat-models";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import { handlers, rejectUntrusted } from "../../test/ipc-handlers";
 

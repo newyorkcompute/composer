@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AGENT_TOOL_NAMES } from "./agent-tools";
+import { AGENT_TOOL_NAMES } from "@composer/assistant/agent-tools";
 import { handleMcpRpc } from "./mcp-rpc";
 import {
   cursorMcpClientConfig,

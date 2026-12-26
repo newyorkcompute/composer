@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 
-import type { MusicProviderId } from "../../shared/music-provider";
+import type { MusicProviderId } from "@composer/ai-music/music-provider";
 import {
   getMusicProviderSelectionSnapshot,
   loadMusicProviderSelection,

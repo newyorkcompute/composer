@@ -6,7 +6,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ChatContextChips } from "./ChatContextChips";
-import type { AgentContextRef } from "../../../shared/agent-chat";
+import type { AgentContextRef } from "@composer/assistant/chat-request";
 
 const noop = () => {};
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { DEFAULT_OPENAI_MODEL } from "./openai-settings";
+export const DEFAULT_OPENAI_MODEL = "gpt-6.2-sol";
 
 export const CHAT_PROVIDER_IDS = ["openai", "anthropic", "gemini"] as const;
 export type ChatProviderId = (typeof CHAT_PROVIDER_IDS)[number];

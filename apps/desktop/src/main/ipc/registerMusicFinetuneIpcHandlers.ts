@@ -15,7 +15,7 @@ import {
   musicFinetuneListFilterSchema,
   musicFinetuneUpdateRequestSchema,
 } from "@composer/desktop/shared/music-finetune-schema";
-import { musicRequestIdSchema } from "../../shared/music-generation-schema";
+import { musicRequestIdSchema } from "@composer/ai-music/music-generation-schema";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import { MusicFinetuneService } from "../music-finetune-service";
 import { MusicFinetuneSelectionService } from "../music-finetune-selection-service";

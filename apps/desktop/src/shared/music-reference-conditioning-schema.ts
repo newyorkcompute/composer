@@ -5,7 +5,7 @@ import {
   conditioningReferenceStrengthSchema,
   millisecondRangeSchema,
 } from "@composer/song/composition-plan";
-import { musicRequestIdSchema } from "./music-generation-schema";
+import { musicRequestIdSchema } from "@composer/ai-music/music-generation-schema";
 import { providerIdSchema } from "@composer/song/music-generation-provenance";
 import {
   MAX_CONDITIONING_REFERENCE_RANGE_MS,

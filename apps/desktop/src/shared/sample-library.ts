@@ -1,4 +1,4 @@
-import { MUSIC_PROVIDER_NAMES, type MusicProviderId } from "./music-provider";
+import { MUSIC_PROVIDER_NAMES, type MusicProviderId } from "@composer/ai-music/music-provider";
 
 /** Custom MIME for dragging a library sample onto the arrangement. */
 export const LIBRARY_SAMPLE_MIME = "application/x-composer-library-sample";

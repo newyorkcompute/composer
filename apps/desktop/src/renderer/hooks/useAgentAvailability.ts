@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { AgentStatus } from "../../shared/agent-chat";
-import type { ChatModelChoice, ChatProviderId } from "../../shared/chat-provider";
+import type { ChatModelChoice, ChatProviderId } from "@composer/assistant/chat-models";
 
 export type AgentAvailabilityState =
   | { status: "loading" }

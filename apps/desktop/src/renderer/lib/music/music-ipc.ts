@@ -2,8 +2,8 @@ import type { CompositionPlan } from "@composer/song/composition-plan";
 import type {
   MusicGenerationRequestInput,
   MusicPlanRequestInput,
-} from "../../../shared/music-generation-schema";
-import { musicRequestIdSchema } from "../../../shared/music-generation-schema";
+} from "@composer/ai-music/music-generation-schema";
+import { musicRequestIdSchema } from "@composer/ai-music/music-generation-schema";
 import {
   isMusicCancelledError,
   isMusicProviderFailureEnvelope,
@@ -19,7 +19,7 @@ import type { MusicExtendRequest } from "../../../shared/music-extend-schema";
 import type {
   MusicLayerRequest,
   MusicLayerResult,
-} from "../../../shared/music-layer-schema";
+} from "@composer/ai-music/music-layer-schema";
 import type {
   MusicListenRequest,
   MusicListenResult,

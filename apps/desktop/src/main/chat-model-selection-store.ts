@@ -6,7 +6,7 @@ import {
   chatEffortSchema,
   chatProviderIdSchema,
   type ChatModelChoice,
-} from "@composer/desktop/shared/chat-provider";
+} from "@composer/assistant/chat-models";
 
 const storedChoiceSchema = z.object({
   activeProviderId: chatProviderIdSchema,

@@ -1,13 +1,13 @@
 import { LYRIA_SONG_MIN_MS } from "@composer/ai-music/lyria-limits";
-import { musicLayerPromptSchema, musicLayerVoiceSchema } from "./music-layer-schema";
+import { musicLayerPromptSchema, musicLayerVoiceSchema } from "@composer/ai-music/music-layer-schema";
 import { TIME_SIGNATURE_LABELS } from "@composer/song/time-signature";
 import {
   MAX_PROMPT_MUSIC_LENGTH_MS,
-} from "./music-provider";
+} from "@composer/ai-music/music-provider";
 import { z } from "zod";
 
 import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "@composer/song/composition-plan";
-import { musicLyricsSchema } from "./music-generation-schema";
+import { musicLyricsSchema } from "@composer/ai-music/music-generation-schema";
 import { boundedNameSchema } from "./agent-bounds";
 import { MAX_GENERATION_PROMPT_LENGTH } from "@composer/song/music-generation-provenance";
 import { MAX_PROJECT_TRACKS } from "@composer/song/project-file";

@@ -5,7 +5,7 @@ import {
   type MusicProviderCapability,
   type MusicProviderId,
   type MusicProviderStatus,
-} from "@composer/desktop/shared/music-provider";
+} from "@composer/ai-music/music-provider";
 import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";

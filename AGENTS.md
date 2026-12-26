@@ -1,6 +1,6 @@
 # Composer
 
-An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the first part of the AI music code is in `packages/ai-music`, the knobs, faders, meters and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
+An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the first part of the AI music code is in `packages/ai-music`, what the chat tells a model is in `packages/assistant`, the knobs, faders, meters and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
 
 - Audio comes first. Don't expand the MIDI features unless asked.
 - Prefer a simple, smooth experience over more options.
@@ -65,6 +65,13 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 - `errors`, `lyria-limits` and `elevenlabs-stem-limits` are also used in the window, so keep Node out of them.
 - A paid request to ElevenLabs is only repeated after a 429, because any other failure may have been charged.
 - The rest is still in the app: asking before a paid upload in `src/main/music-service.ts`, and picking a service, previews and takes.
+
+# Assistant package
+
+`packages/assistant` holds the chat's instructions, tools, models and prices. It follows the same rules as the AI music package, and makes no requests itself.
+
+- The desktop app and the website's server both build their requests with `buildChatStep`, so change the chat here and not in one of them.
+- A tool needs its inputs in `agent-tools.ts` and the code that runs it in `renderer/lib/agent` of the app.
 
 # Interface package
 

@@ -1,5 +1,5 @@
 import { moveToKey } from "@composer/song";
-import type { AgentToolInput } from "../../../shared/agent-tools";
+import type { AgentToolInput } from "@composer/assistant/agent-tools";
 import type { ChatToolDeps } from "./chat-tool-deps";
 
 /** Change the song's key, and say how the music moved with it. */

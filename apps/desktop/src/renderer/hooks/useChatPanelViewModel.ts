@@ -15,7 +15,7 @@ import { isToolRunning, toolNameOfPart } from "@/lib/agent/tool-parts";
 import { canRetryLastTurn } from "@/lib/agent/chat-retry";
 import { buildChatContextRefs } from "@/lib/agent/chat-context-refs";
 import { dismissChatContextRef } from "@/lib/agent/chat-context-dismiss";
-import type { AgentContextRef } from "../../shared/agent-chat";
+import type { AgentContextRef } from "@composer/assistant/chat-request";
 import type { ExternalPlanOpenRequest } from "@/hooks/useCompositionPlanEditorState";
 
 const MUSIC_TOOL_NAMES = new Set([

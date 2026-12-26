@@ -1,4 +1,4 @@
-import type { MidiTrackExcerpt } from "@composer/desktop/shared/project-context-schema";
+import type { MidiTrackExcerpt } from "./project-context-schema";
 
 export interface FormatMidiExcerptOptions {
   tracksTruncated?: boolean;

@@ -13,6 +13,8 @@ The parts of Composer that other music apps can use, one at a time or together.
 
 "Anywhere" is a browser, a web worker, Node or Electron.
 
+[`assistant`](assistant/README.md), the instructions and tools of the chat, is only for Composer itself.
+
 ## Use them
 
 They are not on npm yet, and their names and functions can still change. For now, work in a copy of this repository: run `npm install` at the top, add your app under `apps/`, and name the packages it uses in its `package.json`, as [`apps/desktop`](../apps/desktop/package.json) does.
