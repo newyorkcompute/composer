@@ -15,7 +15,10 @@ describe("MusicProviderSettingsSection", () => {
     window.composer = mockComposerApi({
       settings: {
         getElevenLabs: vi.fn().mockResolvedValue(STORED_KEY),
-        getMusicProvider: vi.fn().mockResolvedValue({ activeProviderId: "elevenlabs" }),
+        getMusicProvider: vi.fn().mockResolvedValue({
+          activeProviderId: "elevenlabs",
+          configuredProviderIds: ["elevenlabs"],
+        }),
         setMusicProvider: vi
           .fn()
           .mockImplementation(async (activeProviderId) => ({ activeProviderId })),

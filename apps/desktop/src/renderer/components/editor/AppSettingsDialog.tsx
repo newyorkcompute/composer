@@ -11,6 +11,7 @@ import {
 } from "@composer/ui/components/dialog";
 import { Tabs, TabsList, TabsPanel, TabsTab, TabsTabIcon } from "@composer/ui/components/tabs";
 import { useMusicProviderSelection } from "@/hooks/useMusicProviderSelection";
+import { AccountSettingsSection } from "./AccountSettingsSection";
 import { AnthropicSettingsSection } from "./AnthropicSettingsSection";
 import { AppearanceSettingsSection } from "./AppearanceSettingsSection";
 import { ElevenLabsSettingsSection } from "./ElevenLabsSettingsSection";
@@ -97,6 +98,7 @@ function SettingsPages({ initialPage, onChatSettingsChange }: SettingsPagesProps
       <div className="min-h-0">
         <SettingsPage id="general">
           <SettingsGroup>
+            <AccountSettingsSection />
             <AppearanceSettingsSection />
             <InterfaceSizeSettingsSection />
             <ProjectsFolderSettingsSection />

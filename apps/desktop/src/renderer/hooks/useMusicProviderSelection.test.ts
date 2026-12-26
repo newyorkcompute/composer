@@ -7,15 +7,17 @@ import {
   resetMusicProviderSelectionForTest,
 } from "./music-provider-selection";
 import { useMusicProviderSelection } from "./useMusicProviderSelection";
-import { mockComposerApi, STORED_KEY } from "../../test/composer-api";
+import { mockComposerApi } from "../../test/composer-api";
 
 describe("useMusicProviderSelection", () => {
   beforeEach(() => {
     resetMusicProviderSelectionForTest();
     window.composer = mockComposerApi({
       settings: {
-        getElevenLabs: vi.fn().mockResolvedValue(STORED_KEY),
-        getMusicProvider: vi.fn().mockResolvedValue({ activeProviderId: "elevenlabs" }),
+        getMusicProvider: vi.fn().mockResolvedValue({
+          activeProviderId: "elevenlabs",
+          configuredProviderIds: ["elevenlabs"],
+        }),
         setMusicProvider: vi
           .fn()
           .mockImplementation(async (activeProviderId) => ({ activeProviderId })),
@@ -63,10 +65,9 @@ describe("useMusicProviderSelection", () => {
       expect(result.current.hasLoaded).toBe(true);
     });
 
-    vi.mocked(window.composer.settings.getGemini).mockResolvedValueOnce({
-      configured: true,
-      source: "stored",
-      secureStorageAvailable: true,
+    vi.mocked(window.composer.settings.getMusicProvider).mockResolvedValueOnce({
+      activeProviderId: "elevenlabs",
+      configuredProviderIds: ["lyria", "elevenlabs"],
     });
 
     await act(async () => {

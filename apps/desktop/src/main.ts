@@ -9,6 +9,7 @@ import {
   nativeImage,
   protocol,
   safeStorage,
+  shell,
 } from "electron";
 
 import { appMetadata } from "./app-metadata";
@@ -21,6 +22,8 @@ import { ApiKeyCredentialStore } from "./main/api-key-credential-store";
 import { ChatModelSelectionStore } from "./main/chat-model-selection-store";
 import { ChatProviderService } from "./main/chat-provider-service";
 import { ChatStore } from "./main/chat-store";
+import { ComposerAccount, parseServerUrl } from "./main/composer-account";
+import { ComposerCredits } from "./main/composer-credits";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
 import { finishClosing } from "./main/finish-closing";
 import { GeminiSettingsService } from "./main/gemini-settings-service";
@@ -31,6 +34,7 @@ import { ProviderSelectionStore } from "./main/provider-selection-store";
 import { MusicFinetuneSelectionService } from "./main/music-finetune-selection-service";
 import { MusicFinetuneSelectionStore } from "./main/music-finetune-selection-store";
 import { MusicFinetuneService } from "./main/music-finetune-service";
+import { aiPaymentSchema } from "./shared/credits";
 import { musicProviderIdSchema } from "./shared/music-provider-settings";
 import type { ReportSpend } from "./shared/session-cost";
 import { setInterfaceSize, stepInterfaceSize } from "./main/interface-size";
@@ -65,6 +69,7 @@ protocol.registerSchemesAsPrivileged([
 
 let mainWindow: BrowserWindow | null = null;
 let projectService: ProjectService | null = null;
+let account: ComposerAccount | null = null;
 let nativeEngine: NativeEngineService | null = null;
 let editorToolBridge: RendererEditorToolBridge | null = null;
 
@@ -512,6 +517,21 @@ app.setAboutPanelOptions({
   credits: appMetadata.credits,
 });
 
+/** The browser opens a composer:// link once someone has signed in there. */
+async function finishSignIn(link: string): Promise<void> {
+  try {
+    if (!(await account?.finishSignIn(link))) return;
+    mainWindow?.show();
+    app.focus({ steal: true });
+  } catch (error) {
+    console.error("Sign-in failed:", error);
+    await dialogError(
+      "Composer couldn’t sign you in",
+      "Check your connection, then sign in again in Settings.",
+    );
+  }
+}
+
 async function start(): Promise<void> {
   loadDevelopmentEnvironment();
   setDevelopmentDockIcon();
@@ -556,6 +576,16 @@ async function start(): Promise<void> {
       "Claude",
     ),
   );
+  account = new ComposerAccount({
+    serverUrl: parseServerUrl(process.env.COMPOSER_SERVER_URL),
+    store: new ApiKeyCredentialStore(
+      app.getPath("userData"),
+      safeStorage,
+      "composer-account.json",
+      "Composer",
+    ),
+    openInBrowser: (url) => shell.openExternal(url),
+  });
   const openAiCredentialStore = new OpenAiCredentialStore(
     app.getPath("userData"),
     safeStorage,
@@ -573,8 +603,20 @@ async function start(): Promise<void> {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     mainWindow.webContents.send(IPC_CHANNELS.aiSpend, spend);
   };
+  const credits = new ComposerCredits({
+    account,
+    selection: new ProviderSelectionStore(
+      path.join(app.getPath("userData"), "ai-payment.json"),
+      aiPaymentSchema,
+    ),
+    onChange: (status) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      mainWindow.webContents.send(IPC_CHANNELS.creditsChanged, status);
+    },
+  });
   const musicProviders = new MusicProviderRegistry({
     onSpend,
+    credits,
     elevenLabsSettings: settingsService,
     finetuneSelection: finetuneSelectionService,
     geminiSettings: geminiSettingsService,
@@ -590,9 +632,11 @@ async function start(): Promise<void> {
     selection: new ChatModelSelectionStore(
       path.join(app.getPath("userData"), "chat-provider-selection.json"),
     ),
+    credits,
   });
   const agentService = new AgentService({
     chatProvider,
+    credits,
     onSpend,
     getMusicProviders: () => musicProviders.getStatus(),
   });
@@ -615,6 +659,7 @@ async function start(): Promise<void> {
   registerIpcHandlers({
     getMainWindow: () => mainWindow,
     appState,
+    account,
     projectService,
     projectsFolder,
     appearance,
@@ -627,6 +672,7 @@ async function start(): Promise<void> {
     anthropicSettings: anthropicSettingsService,
     musicProviders,
     chatProvider,
+    credits,
     audioListening: new AudioListeningService(geminiSettingsService, onSpend),
     dictation: new DictationService({
       chatProvider,
@@ -664,6 +710,11 @@ async function start(): Promise<void> {
     }
   });
 }
+
+app.on("open-url", (event, link) => {
+  event.preventDefault();
+  void finishSignIn(link);
+});
 
 app.whenReady().then(start).catch((error: unknown) => {
   console.error("Composer failed to start:", error);

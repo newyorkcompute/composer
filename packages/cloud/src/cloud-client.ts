@@ -25,6 +25,8 @@ export interface CloudClientDeps {
   baseUrl: string;
   /** Null when nobody is signed in. */
   getAccessToken(): Promise<string | null>;
+  /** Called when a paid request has ended, because the balance may have changed. */
+  onPaid?(): void;
   fetch?: typeof fetch;
 }
 
@@ -75,6 +77,7 @@ export class CloudClient {
           if (!chunk.success) throw chunk.error;
           controller.enqueue(chunk.value);
         },
+        flush: () => this.deps.onPaid?.(),
       }),
     );
   }
@@ -144,22 +147,24 @@ export class CloudClient {
       return await decodeMusicReply(await response.arrayBuffer());
     } catch (error) {
       throw error instanceof CloudError ? new MusicGenerationError(error.message) : error;
+    } finally {
+      this.deps.onPaid?.();
     }
   }
 
   private async send(path: string, init: RequestInit): Promise<Response> {
-    const token = await this.deps.getAccessToken();
-    if (!token) throw new CloudError("signed_out", "Sign in to Composer to use your credits.");
-    const headers = new Headers(init.headers);
-    headers.set("authorization", `Bearer ${token}`);
     let response: Response;
     try {
+      const token = await this.deps.getAccessToken();
+      if (!token) throw new CloudError("signed_out", "Sign in to Composer to use your credits.");
+      const headers = new Headers(init.headers);
+      headers.set("authorization", `Bearer ${token}`);
       response = await (this.deps.fetch ?? fetch)(new URL(path, this.deps.baseUrl), {
         ...init,
         headers,
       });
     } catch (error) {
-      if (init.signal?.aborted) throw error;
+      if (init.signal?.aborted || error instanceof CloudError) throw error;
       throw new CloudError(
         "unreachable",
         "Composer's server can't be reached. Check your internet connection and try again.",

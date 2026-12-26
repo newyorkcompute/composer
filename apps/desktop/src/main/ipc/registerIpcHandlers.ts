@@ -1,7 +1,9 @@
 import { createTrustedWindow } from "./trusted-window";
+import { registerAccountIpcHandlers } from "./registerAccountIpcHandlers";
 import { registerAgentIpcHandlers } from "./registerAgentIpcHandlers";
 import { registerChatIpcHandlers } from "./registerChatIpcHandlers";
 import { registerCloseIpcHandlers } from "./registerCloseIpcHandlers";
+import { registerCreditsIpcHandlers } from "./registerCreditsIpcHandlers";
 import { registerDictationIpcHandlers } from "./registerDictationIpcHandlers";
 import { registerImportExportIpcHandlers } from "./registerImportExportIpcHandlers";
 import { registerMusicFinetuneIpcHandlers } from "./registerMusicFinetuneIpcHandlers";
@@ -16,6 +18,7 @@ import type { RegisterIpcHandlersDeps } from "./types";
 export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
   const trustedWindow = createTrustedWindow(deps.getMainWindow);
 
+  registerAccountIpcHandlers(trustedWindow, deps.getMainWindow, deps.account);
   registerAgentIpcHandlers(trustedWindow, deps.agentService);
   registerDictationIpcHandlers(trustedWindow, deps.dictation);
   registerMusicIpcHandlers(
@@ -42,6 +45,7 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.projectsFolder,
     deps.appearance,
   );
+  registerCreditsIpcHandlers(trustedWindow, deps.credits);
   registerNativeEngineIpcHandlers(trustedWindow, deps.nativeEngine);
   registerProjectIpcHandlers(
     trustedWindow,

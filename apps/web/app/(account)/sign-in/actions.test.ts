@@ -2,13 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { finishSignIn, startSignIn } from "./actions";
 
-const { auth, confirmAdult } = vi.hoisted(() => ({
+const { auth, isBot, welcome } = vi.hoisted(() => ({
   auth: { signInWithOtp: vi.fn(), signInWithOAuth: vi.fn(), verifyOtp: vi.fn() },
-  confirmAdult: vi.fn(),
+  isBot: vi.fn(),
+  welcome: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/clients", () => ({ signInAuth: async () => auth }));
-vi.mock("@/lib/confirm-adult", () => ({ confirmAdult }));
+vi.mock("@/lib/bot-check", () => ({ isBot }));
+vi.mock("@/lib/welcome", () => ({ welcome }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ origin: "https://composer.test" }) }));
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => {
@@ -27,6 +29,7 @@ beforeEach(() => {
   vi.stubEnv("SUPABASE_URL", "https://project.supabase.test");
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "publishable");
   vi.stubEnv("SUPABASE_SECRET_KEY", "secret");
+  isBot.mockResolvedValue(false);
   auth.signInWithOtp.mockResolvedValue({ error: null });
   auth.signInWithOAuth.mockResolvedValue({ data: { url: "https://accounts.google.test/" }, error: null });
   auth.verifyOtp.mockResolvedValue({ data: { user: { id: "ana" } }, error: null });
@@ -59,6 +62,14 @@ describe("starting to sign in", () => {
     });
   });
 
+  it.each(["email", "google"])("turns away a bot that uses %s", async (method) => {
+    isBot.mockResolvedValue(true);
+    const state = await startSignIn({}, form({ adult: "on", method, email: "ana@example.com" }));
+    expect(state).toMatchObject({ problem: { field: "form" } });
+    expect(auth.signInWithOtp).not.toHaveBeenCalled();
+    expect(auth.signInWithOAuth).not.toHaveBeenCalled();
+  });
+
   it("says so where accounts aren't set up", async () => {
     vi.stubEnv("SUPABASE_URL", "");
     expect(await startSignIn({}, form({ adult: "on", email: "ana@example.com" }))).toMatchObject({
@@ -78,13 +89,13 @@ describe("finishing with a code", () => {
       token: "123456",
       type: "email",
     });
-    expect(confirmAdult).toHaveBeenCalledWith("ana");
+    expect(welcome).toHaveBeenCalledWith({ id: "ana", email: "ana@example.com" });
   });
 
   it("stays on the page when the code is wrong", async () => {
     auth.verifyOtp.mockResolvedValue({ data: { user: null }, error: { code: "otp_expired" } });
     const state = await finishSignIn({}, form({ email: "ana@example.com", code: "123456" }));
     expect(state.problem?.field).toBe("code");
-    expect(confirmAdult).not.toHaveBeenCalled();
+    expect(welcome).not.toHaveBeenCalled();
   });
 });

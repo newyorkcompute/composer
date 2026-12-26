@@ -29,6 +29,11 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       status: vi.fn().mockResolvedValue({ providerId: "openai", configured: true }),
       onChunk: vi.fn(() => () => undefined),
     },
+    credits: {
+      get: vi.fn().mockResolvedValue(null),
+      setPayment: vi.fn(),
+      onChange: vi.fn(() => () => undefined),
+    },
     dictation: { transcribe: vi.fn() },
     music: {
       generate: vi.fn(),
@@ -88,6 +93,12 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       testGemini: vi.fn(),
       getMusicProvider: vi.fn().mockResolvedValue({ activeProviderId: "lyria" }),
       setMusicProvider: vi.fn(),
+    },
+    account: {
+      getStatus: vi.fn().mockResolvedValue({ isAvailable: false, email: null }),
+      signIn: vi.fn(),
+      signOut: vi.fn(),
+      onChange: vi.fn(() => () => undefined),
     },
     nativeEngine: {
       getSetting: vi.fn().mockResolvedValue({ isAvailable: false, isEnabled: false }),

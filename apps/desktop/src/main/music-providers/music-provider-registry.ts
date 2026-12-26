@@ -8,6 +8,7 @@ import {
 } from "@composer/ai-music/music-provider";
 import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 
+import type { ComposerCredits } from "../composer-credits";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { GeminiSettingsService } from "../gemini-settings-service";
 import type { MusicFinetuneSelectionService } from "../music-finetune-selection-service";
@@ -21,6 +22,7 @@ export type MusicProviderRegistryDeps = {
   geminiSettings: GeminiSettingsService;
   finetuneSelection: MusicFinetuneSelectionService;
   selection: Pick<ProviderSelectionStore<MusicProviderId>, "get" | "set">;
+  credits?: Pick<ComposerCredits, "activeClient">;
   onSpend?: ReportSpend;
 };
 
@@ -40,6 +42,7 @@ export class MusicProviderRegistry {
       }),
       lyria: new LyriaMusicProvider({
         settings: deps.geminiSettings,
+        credits: deps.credits,
         onSpend: deps.onSpend,
       }),
     };
@@ -65,12 +68,12 @@ export class MusicProviderRegistry {
   }
 
   async getStatus(): Promise<MusicProviderStatus> {
-    const [chosen, hasKeys] = await Promise.all([
+    const [chosen, isUsable] = await Promise.all([
       this.deps.selection.get(),
-      Promise.all(MUSIC_PROVIDER_PREFERENCE.map((id) => this.hasKey(id))),
+      Promise.all(MUSIC_PROVIDER_PREFERENCE.map((id) => this.isUsable(id))),
     ]);
     const configuredProviderIds = MUSIC_PROVIDER_PREFERENCE.filter(
-      (_id, index) => hasKeys[index],
+      (_id, index) => isUsable[index],
     );
     return {
       activeProviderId:
@@ -84,7 +87,8 @@ export class MusicProviderRegistry {
   }
 
   /** A saved key that can't be read counts as none, so it can't block the other provider. */
-  private async hasKey(providerId: MusicProviderId): Promise<boolean> {
+  private async isUsable(providerId: MusicProviderId): Promise<boolean> {
+    if (providerId === "lyria" && (await this.deps.credits?.activeClient())) return true;
     const settings =
       providerId === "lyria" ? this.deps.geminiSettings : this.deps.elevenLabsSettings;
     try {

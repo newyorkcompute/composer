@@ -31,11 +31,8 @@ import {
   DEFAULT_MUSIC_BAR_COUNT,
 } from "@/lib/music/elevenlabs-generation";
 import { cutReferenceUpload } from "@/lib/music/cut-reference-upload";
-import {
-  madeWith,
-  MUSIC_PROVIDER_CAPABILITIES,
-  musicPrice,
-} from "@composer/ai-music/music-provider";
+import { MUSIC_PROVIDER_CAPABILITIES } from "@composer/ai-music/music-provider";
+import { madeWith, musicPrice } from "@/lib/music/music-prices";
 import type { CompositionPlan } from "@composer/song/composition-plan";
 import {
   invokeMusicGenerate,
