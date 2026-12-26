@@ -73,6 +73,14 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 - The desktop app and the website's server both build their requests with `buildChatStep`, so change the chat here and not in one of them.
 - A tool needs its inputs in `agent-tools.ts` and the code that runs it in `renderer/lib/agent` of the app.
 
+# Database package
+
+`packages/database` holds the tables behind accounts, subscriptions, credits and AI spending, as Supabase migrations. Its README has the rules for who may read and write what.
+
+- Tests run the real SQL in memory. Never point one at a hosted database.
+- Don't edit a migration that is on `main`. Add another.
+- The server reserves credits with `reserve_ai_request` before every paid AI request, and settles it with `finish_ai_request`. That is also where the spending cap is enforced.
+
 # Interface package
 
 `packages/ui` holds controls that any music app could use: `Knob`, `Fader`, `LevelMeter`, `Plot` and `PlotPoint`, with the color tokens in `theme.css`. Import them from `@composer/ui`. Its README shows how.

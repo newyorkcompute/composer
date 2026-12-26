@@ -1,0 +1,5 @@
+# Settings for running Supabase on your own computer. The hosted project is set up in its dashboard.
+project_id = "composer"
+
+[db]
+major_version = 17
