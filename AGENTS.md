@@ -1,6 +1,6 @@
 # Composer
 
-An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the first part of the AI music code is in `packages/ai-music`, the knobs, faders, buttons, form fields and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. Composer's website is in `apps/web`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
+An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the first part of the AI music code is in `packages/ai-music`, what the chat tells a model is in `packages/assistant`, the knobs, faders, buttons, form fields and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. Composer's website is in `apps/web`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
 
 - Audio comes first. Don't expand the MIDI features unless asked.
 - Prefer a simple, smooth experience over more options.
@@ -66,6 +66,21 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 - A paid request to ElevenLabs is only repeated after a 429, because any other failure may have been charged.
 - The rest is still in the app: asking before a paid upload in `src/main/music-service.ts`, and picking a service, previews and takes.
 
+# Assistant package
+
+`packages/assistant` holds the chat's instructions, tools, models and prices. It follows the same rules as the AI music package, and makes no requests itself.
+
+- The desktop app and the website's server both build their requests with `buildChatStep`, so change the chat here and not in one of them.
+- A tool needs its inputs in `agent-tools.ts` and the code that runs it in `renderer/lib/agent` of the app.
+
+# Database package
+
+`packages/database` holds the tables behind accounts, subscriptions, credits and AI spending, as Supabase migrations. Its README has the rules for who may read and write what.
+
+- Tests run the real SQL in memory. Never point one at a hosted database.
+- Don't edit a migration that is on `main`. Add another.
+- The server reserves credits with `reserve_ai_request` before every paid AI request, and settles it with `finish_ai_request`. That is also where the spending cap is enforced.
+
 # Interface package
 
 `packages/ui` holds the controls that the desktop app and the website share, with the color tokens in `theme.css`. Its README shows how to use them. There are two kinds:
@@ -114,6 +129,8 @@ For both:
 - Cache Components are on. Read cookies, headers and the database inside `<Suspense>`, or the build fails.
 - Colors and fonts come from `packages/ui/src/theme.css`, so the site and the app look alike. `app/globals.css` only gives them Tailwind names. Don't import the desktop app's `globals.css`, which turns off page scrolling.
 - The page has to work without API keys or a database, so that anyone can run and build it.
+- Settings can be missing during a build. Before code that checks one to decide what a page shows, `await connection()`, or the build keeps the answer for everyone.
+- `apps/web/README.md` says how accounts are set up, and how to know who is signed in.
 
 # Agent delegation
 

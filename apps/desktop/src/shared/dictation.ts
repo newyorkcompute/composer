@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { AgentStatus } from "./agent-chat";
-import type { ChatProviderId } from "./chat-provider";
+import type { ChatProviderId } from "@composer/assistant/chat-models";
 
 /** What the services listen in. More only makes the upload bigger. */
 export const DICTATION_SAMPLE_RATE = 16_000;

@@ -1,0 +1,90 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { finishSignIn, startSignIn } from "./actions";
+
+const { auth, confirmAdult } = vi.hoisted(() => ({
+  auth: { signInWithOtp: vi.fn(), signInWithOAuth: vi.fn(), verifyOtp: vi.fn() },
+  confirmAdult: vi.fn(),
+}));
+
+vi.mock("@/lib/supabase/clients", () => ({ signInAuth: async () => auth }));
+vi.mock("@/lib/confirm-adult", () => ({ confirmAdult }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ origin: "https://composer.test" }) }));
+vi.mock("next/navigation", () => ({
+  redirect: (path: string) => {
+    throw new Error(`redirect ${path}`);
+  },
+}));
+
+const form = (fields: Record<string, string>) => {
+  const data = new FormData();
+  for (const [name, value] of Object.entries(fields)) data.set(name, value);
+  return data;
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubEnv("SUPABASE_URL", "https://project.supabase.test");
+  vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "publishable");
+  vi.stubEnv("SUPABASE_SECRET_KEY", "secret");
+  auth.signInWithOtp.mockResolvedValue({ error: null });
+  auth.signInWithOAuth.mockResolvedValue({ data: { url: "https://accounts.google.test/" }, error: null });
+  auth.verifyOtp.mockResolvedValue({ data: { user: { id: "ana" } }, error: null });
+});
+
+describe("starting to sign in", () => {
+  it.each(["email", "google"])("needs the age box before using %s", async (method) => {
+    const state = await startSignIn({}, form({ method, email: "ana@example.com" }));
+    expect(state).toMatchObject({ problem: { field: "adult" }, typed: { email: "ana@example.com" } });
+    expect(auth.signInWithOtp).not.toHaveBeenCalled();
+    expect(auth.signInWithOAuth).not.toHaveBeenCalled();
+  });
+
+  it("sends a code to a valid address only", async () => {
+    expect(await startSignIn({}, form({ adult: "on", email: "ana" }))).toMatchObject({
+      problem: { field: "email" },
+    });
+    expect(auth.signInWithOtp).not.toHaveBeenCalled();
+    expect(await startSignIn({}, form({ adult: "on", email: " ana@example.com " }))).toEqual({
+      sentTo: "ana@example.com",
+    });
+  });
+
+  it("comes back from Google to this site", async () => {
+    const fields = { adult: "on", method: "google", next: "//evil.example" };
+    await expect(startSignIn({}, form(fields))).rejects.toThrow("redirect https://accounts.google.test/");
+    expect(auth.signInWithOAuth).toHaveBeenCalledWith({
+      provider: "google",
+      options: { redirectTo: "https://composer.test/auth/callback?next=%2Faccount" },
+    });
+  });
+
+  it("says so where accounts aren't set up", async () => {
+    vi.stubEnv("SUPABASE_URL", "");
+    expect(await startSignIn({}, form({ adult: "on", email: "ana@example.com" }))).toMatchObject({
+      problem: { field: "form" },
+    });
+  });
+});
+
+describe("finishing with a code", () => {
+  it("accepts a code pasted with spaces, notes the age and goes on", async () => {
+    const fields = { email: "ana@example.com", code: "123 456", next: "/oauth/consent?authorization_id=1" };
+    await expect(finishSignIn({}, form(fields))).rejects.toThrow(
+      "redirect /oauth/consent?authorization_id=1",
+    );
+    expect(auth.verifyOtp).toHaveBeenCalledWith({
+      email: "ana@example.com",
+      token: "123456",
+      type: "email",
+    });
+    expect(confirmAdult).toHaveBeenCalledWith("ana");
+  });
+
+  it("stays on the page when the code is wrong", async () => {
+    auth.verifyOtp.mockResolvedValue({ data: { user: null }, error: { code: "otp_expired" } });
+    const state = await finishSignIn({}, form({ email: "ana@example.com", code: "123456" }));
+    expect(state.problem?.field).toBe("code");
+    expect(confirmAdult).not.toHaveBeenCalled();
+  });
+});

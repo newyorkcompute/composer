@@ -1,0 +1,31 @@
+# Settings for running Supabase on your own computer. The hosted project is set up in its dashboard.
+project_id = "composer"
+
+[db]
+major_version = 17
+
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/**"]
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+otp_length = 6
+otp_expiry = 3600
+
+# Both hold a code instead of a link: the first is for new people, the second for everyone else.
+[auth.email.template.confirmation]
+subject = "Your Composer code"
+content_path = "./supabase/templates/code.html"
+
+[auth.email.template.magic_link]
+subject = "Your Composer code"
+content_path = "./supabase/templates/code.html"
+
+# Lets people sign in to the desktop app with their browser.
+[auth.oauth_server]
+enabled = true
+authorization_url_path = "/oauth/consent"
+allow_dynamic_registration = false

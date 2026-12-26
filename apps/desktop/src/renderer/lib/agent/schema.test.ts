@@ -3,8 +3,8 @@ import { DEMO_PROJECT } from "@composer/song/demo";
 import type { Project } from "@composer/song";
 import { buildCompactProjectContext } from "@/lib/agent/context";
 import { buildChatContextRefs } from "@/lib/agent/chat-context-refs";
-import { parseAgentStreamRequest } from "@composer/desktop/shared/agent-chat";
-import { MAX_CONTEXT_TRACKS, MAX_SELECTED_TRACK_IDS } from "@composer/desktop/shared/agent-bounds";
+import { parseAgentStreamRequest } from "@composer/assistant/chat-request";
+import { MAX_CONTEXT_TRACKS, MAX_SELECTED_TRACK_IDS } from "@composer/assistant/agent-bounds";
 import {
   buildMidiExcerptResult,
   CONTEXT_MAX_EXCERPT_TRACKS,

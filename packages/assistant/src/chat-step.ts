@@ -1,0 +1,137 @@
+import {
+  convertToModelMessages,
+  tool,
+  type FlexibleSchema,
+  type ModelMessage,
+  type ToolSet,
+  type UIMessage,
+} from "ai";
+
+import type { MusicProviderStatus } from "@composer/ai-music/music-provider";
+
+import { AGENT_TOOL_DEFINITIONS } from "./agent-tools";
+import type { ChatModelOptions } from "./chat-model-options";
+import type { AgentStreamRequest } from "./chat-request";
+import { formatProjectContext } from "./format-project-context";
+import { buildAgentSystemPrompt } from "./system-prompt";
+
+type CachePoint = ChatModelOptions["cachePoint"];
+
+export type ChatStepRequest = Pick<AgentStreamRequest, "messages" | "context" | "contextRefs">;
+
+const MIDI_REQUEST =
+  /(?<!\b(?:no|not|without|instead of|don['’]t (?:want|use|make)) )\bmidi\b|\b(?:notes?|editable|i can edit)\b/i;
+const MIDI_OFFER = /\bmidi\b[^.!?]*\?/i;
+const ACCEPTANCE =
+  /^\W*(?:yes|yeah|yep|sure|ok|okay|please|go ahead|go for it|do it|do that|sounds good)\b/i;
+
+function messageText(message: UIMessage | undefined): string {
+  return (message?.parts ?? [])
+    .map((part) => (part.type === "text" ? part.text : ""))
+    .join(" ");
+}
+
+/**
+ * Whether MIDI has come up: the user asked for it, said yes to an offer of it, or
+ * has a MIDI track selected. Told only in words, the model still answers "add
+ * drums" with MIDI.
+ */
+function isMidiWanted({ messages, context }: ChatStepRequest): boolean {
+  return (
+    messages.some((message, index) => {
+      if (message.role !== "user") return false;
+      const text = messageText(message);
+      return (
+        MIDI_REQUEST.test(text) ||
+        (ACCEPTANCE.test(text) && MIDI_OFFER.test(messageText(messages[index - 1])))
+      );
+    }) ||
+    // Not `contextRefs`: only the first step of a turn has those.
+    context.tracks.some(
+      ({ id, kind }) => kind === "midi" && context.selectedTrackIds.includes(id),
+    )
+  );
+}
+
+function buildAgentTools(request: ChatStepRequest): ToolSet {
+  const withMidi = isMidiWanted(request);
+  const tools: ToolSet = {};
+  for (const [name, definition] of Object.entries(AGENT_TOOL_DEFINITIONS)) {
+    if (name === "writeMidi" && !withMidi) continue;
+    // No `execute`: every tool runs client-side in the renderer.
+    tools[name] = tool({
+      description: definition.description,
+      inputSchema: definition.inputSchema as FlexibleSchema<unknown>,
+      // OpenAI otherwise makes every optional input required, and the model fills
+      // the ones it does not need with junk such as ".".
+      strict: false,
+    });
+  }
+  return tools;
+}
+
+/**
+ * Puts the project after the conversation. Services charge far less for text they
+ * have already read, up to the first difference, and most steps change the project.
+ * It also has to follow the tool results it reflects: a model that reads "107 BPM"
+ * before its own change to 107 can make the change again.
+ */
+function withProjectSnapshot(
+  messages: ModelMessage[],
+  snapshot: string,
+  cachePoint: CachePoint,
+): ModelMessage[] {
+  const canMark = ({ role }: ModelMessage) => role === "user" || role === "tool";
+  const latest = messages.findLastIndex(canMark);
+  // The one before it ends what the previous request stored.
+  const previous = messages.slice(0, Math.max(latest, 0)).findLastIndex(canMark);
+  return [
+    ...messages.map((message, index) =>
+      index === latest || index === previous ? withCachePoint(message, cachePoint) : message,
+    ),
+    {
+      role: "user",
+      content: `<project_snapshot>\n${snapshot}\n</project_snapshot>`,
+    },
+  ];
+}
+
+/** Marks the end of a message. OpenAI reads the mark only from the part itself. */
+function withCachePoint(
+  message: ModelMessage,
+  cachePoint: CachePoint,
+): ModelMessage {
+  if (!cachePoint) return message;
+  const mark = <Part extends object>(parts: Part[]) =>
+    parts.map((part, index) =>
+      index === parts.length - 1 ? { ...part, providerOptions: cachePoint } : part,
+    );
+  if (message.role === "tool") return { ...message, content: mark(message.content) };
+  if (message.role !== "user") return message;
+  const { content } = message;
+  return {
+    ...message,
+    content: mark(typeof content === "string" ? [{ type: "text", text: content }] : content),
+  };
+}
+
+/** What one step sends to the model: the instructions, the tools, and the chat with the project. */
+export async function buildChatStep(
+  request: ChatStepRequest,
+  { cachePoint }: ChatModelOptions,
+  musicProviders?: MusicProviderStatus,
+) {
+  return {
+    instructions: {
+      role: "system" as const,
+      content: buildAgentSystemPrompt(musicProviders),
+      providerOptions: cachePoint,
+    },
+    messages: withProjectSnapshot(
+      await convertToModelMessages(request.messages, { ignoreIncompleteToolCalls: true }),
+      formatProjectContext(request.context, request.contextRefs),
+      cachePoint,
+    ),
+    tools: buildAgentTools(request),
+  };
+}

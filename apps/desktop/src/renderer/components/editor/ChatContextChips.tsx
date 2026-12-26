@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import { formatBarsLabel } from "@composer/song/format-bars";
 import { ContextChip } from "@/components/ui/editor-chrome";
 import { Button } from "@composer/ui/components/button";
-import type { AgentContextRef } from "../../../shared/agent-chat";
+import type { AgentContextRef } from "@composer/assistant/chat-request";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";

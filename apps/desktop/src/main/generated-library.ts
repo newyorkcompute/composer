@@ -14,7 +14,7 @@ import { z } from "zod";
 
 import { detectAudioSignature } from "../shared/import-file-signatures";
 import { extensionOf, isAudioFileName } from "../shared/import-file-types";
-import { MUSIC_PROVIDER_IDS, type MusicProviderId } from "../shared/music-provider";
+import { MUSIC_PROVIDER_IDS, type MusicProviderId } from "@composer/ai-music/music-provider";
 import {
   inferSampleTags,
   type GeneratedSampleDetails,

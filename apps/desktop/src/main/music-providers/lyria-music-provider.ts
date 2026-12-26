@@ -4,12 +4,12 @@ import { LYRIA_SONG_MODEL_ID } from "@composer/ai-music/lyria-limits";
 import {
   LYRIA_MUSIC_PROVIDER_CAPABILITIES,
   musicUsd,
-} from "@composer/desktop/shared/music-provider";
+} from "@composer/ai-music/music-provider";
 import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 import type {
   MusicGenerationRequest,
   MusicPlanRequest,
-} from "@composer/desktop/shared/music-generation-schema";
+} from "@composer/ai-music/music-generation-schema";
 import {
   MUSIC_INPAINT_CONFIRMATION_REQUIRED_KIND,
   type MusicInpaintRequest,
@@ -25,7 +25,7 @@ import {
 import type {
   MusicLayerRequest,
   MusicLayerResult,
-} from "@composer/desktop/shared/music-layer-schema";
+} from "@composer/ai-music/music-layer-schema";
 import type { MusicStemSeparationRequest } from "@composer/desktop/shared/music-stem-separation-schema";
 import type { CompositionPlan } from "@composer/song/composition-plan";
 

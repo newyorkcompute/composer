@@ -1,7 +1,7 @@
 import type { MusicListenRequest, MusicListenResult } from "./music-listen-schema";
-import type { MusicLayerRequest, MusicLayerResult } from "./music-layer-schema";
+import type { MusicLayerRequest, MusicLayerResult } from "@composer/ai-music/music-layer-schema";
 import type { CompositionPlan } from "@composer/song/composition-plan";
-import type { MusicGenerationRequest, MusicPlanRequest } from "./music-generation-schema";
+import type { MusicGenerationRequest, MusicPlanRequest } from "@composer/ai-music/music-generation-schema";
 import type { MusicProviderFailureEnvelope } from "@composer/ai-music/errors";
 import type { MusicProgressEvent } from "./music-progress-schema";
 import type {
@@ -12,19 +12,16 @@ import type {
   ApiKeyConnectionTestResult,
   ApiKeySettingsStatus,
 } from "./api-key-settings";
-import type { ChatModelChoice } from "./chat-provider";
-import type { MusicProviderId } from "./music-provider";
+import type { ChatModelChoice } from "@composer/assistant/chat-models";
+import type { MusicProviderId } from "@composer/ai-music/music-provider";
 import type { StemModelFileRequest } from "./stem-model";
-import type { MusicProviderStatus } from "./music-provider";
+import type { MusicProviderStatus } from "@composer/ai-music/music-provider";
 import type {
   OpenAiConnectionTestResult,
   OpenAiSettingsStatus,
 } from "./openai-settings";
-import type {
-  AgentChunkEnvelope,
-  AgentStatus,
-  AgentStreamRequest,
-} from "./agent-chat";
+import type { AgentChunkEnvelope, AgentStatus } from "./agent-chat";
+import type { AgentStreamRequest } from "@composer/assistant/chat-request";
 import { AGENT_IPC_CHANNELS } from "./agent-chat";
 import type { AiSpend } from "./session-cost";
 import type { LoadedChat, StoredChat } from "./chat-file";

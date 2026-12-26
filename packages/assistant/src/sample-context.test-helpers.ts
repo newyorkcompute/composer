@@ -1,0 +1,65 @@
+import type { ComposerProjectContext } from "./project-context-schema";
+
+/** A small song with one MIDI and one audio track. */
+export const SAMPLE_CONTEXT: ComposerProjectContext = {
+  name: "Night Drive",
+  tempo: 97,
+  timeSignature: "4/4",
+  key: "A",
+  scale: "minor",
+  barRange: { startBar: 8, endBar: 16 },
+  selectedTrackIds: [],
+  tracks: [
+    { id: "trk-keys", name: "Keys", kind: "midi", clipCount: 1 },
+    { id: "trk-guitar", name: "Guitar", kind: "audio", clipCount: 2 },
+  ],
+  tracksTruncated: false,
+  selectedTracksTruncated: false,
+  scopeFingerprint: "fingerprint-1",
+  scopedOverview: {
+    scopeKind: "barRange",
+    scopeHasOverlap: true,
+    barRange: { startBar: 8, endBar: 16 },
+    beatRange: { startBeat: 32, endBeat: 64 },
+    clipSummaries: [
+      {
+        clipId: "clip-keys",
+        name: "Chords",
+        kind: "midi",
+        trackId: "trk-keys",
+        trackName: "Keys",
+        startBeat: 32,
+        endBeat: 64,
+        durationBeats: 32,
+        overlapStartBeat: 32,
+        overlapEndBeat: 64,
+        overlapBarRange: { startBar: 8, endBar: 16 },
+        scopeHasOverlap: true,
+        selected: false,
+        midiStats: {
+          noteCountInScope: 1,
+          selectedNoteCount: 0,
+          pitchMin: 57,
+          pitchMax: 57,
+          velocityMin: 90,
+          velocityMax: 90,
+          velocityAvg: 90,
+          truncated: false,
+        },
+      },
+    ],
+    clipSummariesTruncated: false,
+    sectionSummaries: [{ sectionId: "sec-verse", name: "Verse", startBar: 8, endBar: 16 }],
+    sectionSummariesTruncated: false,
+  },
+  midiExcerpt: [
+    {
+      id: "trk-keys",
+      name: "Keys",
+      scope: "inRange",
+      notes: [{ pitch: 57, startBeat: 32, durationBeats: 4, velocity: 90 }],
+    },
+  ],
+  midiExcerptTracksTruncated: false,
+  midiExcerptNotesTruncated: false,
+};

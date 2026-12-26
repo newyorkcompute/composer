@@ -1,22 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { buildCompactProjectContext } from "@/lib/agent/context";
-import { DEMO_PROJECT } from "@composer/song/demo";
-import {
-  agentContextRefSchema,
-  newestAgentMessages,
-  parseAgentStreamRequest,
-} from "@composer/desktop/shared/agent-chat";
+import { agentContextRefSchema, newestAgentMessages, parseAgentStreamRequest } from "./chat-request";
+import { SAMPLE_CONTEXT } from "./sample-context.test-helpers";
 
 describe("parseAgentStreamRequest", () => {
-  const validContext = buildCompactProjectContext(DEMO_PROJECT);
-
   it("accepts a valid request", () => {
     const request = parseAgentStreamRequest({
       requestId: "req-1",
       chatId: "chat-1",
       messages: [{ id: "m1", role: "user", parts: [{ type: "text", text: "hi" }] }],
-      context: validContext,
+      context: SAMPLE_CONTEXT,
       contextRefs: [
         {
           kind: "track",
@@ -52,7 +45,7 @@ describe("parseAgentStreamRequest", () => {
         requestId: "req-1",
         chatId: "chat-1",
         messages: [{ id: "m1", role: "user", parts: [] }],
-        context: validContext,
+        context: SAMPLE_CONTEXT,
         contextRefs: refs,
       }),
     ).toThrow(/Invalid agent request/);

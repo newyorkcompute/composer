@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { executeChatTool } from "@/lib/agent/chat-tools";
-import { AGENT_TOOL_DEFINITIONS } from "@composer/desktop/shared/agent-tools";
+import { AGENT_TOOL_DEFINITIONS } from "@composer/assistant/agent-tools";
 import { createInitialStore, projectReducer } from "@composer/song";
 import { EMPTY_PROJECT } from "@composer/song/empty";
 import { createProjectFile, parseProjectFile } from "@composer/song/project-file";

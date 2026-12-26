@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { lyricsSchema, providerIdSchema } from "@composer/song/music-generation-provenance";
 import { audioAssetPathSchema } from "@composer/song/project-file";
-import { musicLyricsSchema, musicRequestIdSchema } from "./music-generation-schema";
+import { musicLyricsSchema, musicRequestIdSchema } from "@composer/ai-music/music-generation-schema";
 import {
   MAX_GENERATION_CHUNK_MS,
   MIN_INPAINT_REPLACEMENT_MS,
 } from "./music-inpaint-constants";
-import { MUSIC_PROVIDER_IDS } from "./music-provider";
+import { MUSIC_PROVIDER_IDS } from "@composer/ai-music/music-provider";
 
 const fileMsSchema = z.number().int().min(0).max(600_000);
 

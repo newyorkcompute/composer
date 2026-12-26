@@ -1,4 +1,4 @@
-import type { AgentContextRef } from "./agent-chat";
+import type { AgentContextRef } from "./chat-request";
 import { formatMidiExcerptForPrompt } from "./composer-midi-excerpt-format";
 import { formatBarRangeUi, formatScopedOverviewForPrompt } from "./format-scoped-overview";
 import type { ComposerProjectContext } from "./project-context-schema";

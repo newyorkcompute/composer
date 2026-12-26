@@ -1,6 +1,6 @@
 import { ipcMain } from "electron";
 
-import { chatModelChoiceSchema } from "../../shared/chat-provider";
+import { chatModelChoiceSchema } from "@composer/assistant/chat-models";
 import { appearanceSchema } from "../../shared/appearance";
 import { interfaceSizeSchema } from "../../shared/interface-size";
 import { musicProviderIdSchema } from "../../shared/music-provider-settings";

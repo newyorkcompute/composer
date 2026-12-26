@@ -7,7 +7,7 @@ import {
   type UIMessage,
 } from "ai";
 
-import type { AgentContextRef } from "../../shared/agent-chat";
+import type { AgentContextRef } from "@composer/assistant/chat-request";
 import type { StoredChat } from "../../shared/chat-file";
 import { hasCost, NO_COST, type SessionCost } from "../../shared/session-cost";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";

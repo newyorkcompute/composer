@@ -1,5 +1,5 @@
-import type { AgentContextRef } from "../../../shared/agent-chat";
-import { MAX_CONTEXT_REFS } from "@composer/desktop/shared/agent-bounds";
+import type { AgentContextRef } from "@composer/assistant/chat-request";
+import { MAX_CONTEXT_REFS } from "@composer/assistant/agent-bounds";
 import { formatBarsLabel } from "@composer/song/format-bars";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import {

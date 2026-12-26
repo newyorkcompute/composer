@@ -25,7 +25,7 @@ import {
   CHAT_PROVIDER_NAMES,
   type ChatEffort,
   type ChatModelChoice,
-} from "../../../shared/chat-provider";
+} from "@composer/assistant/chat-models";
 
 const optionValue = ({ providerId, modelId }: ChatModelChoice) =>
   `${providerId}/${modelId}`;

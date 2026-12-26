@@ -1,6 +1,8 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogle } from "@ai-sdk/google";
-import type { LanguageModel, streamText } from "ai";
+import type { LanguageModel } from "ai";
+
+import { chatModelOptions, type ChatModelOptions } from "@composer/assistant/chat-model-options";
 
 import type {
   AgentStatus,
@@ -13,7 +15,7 @@ import {
   type ChatModelChoice,
   type ChatModelOption,
   type ChatProviderId,
-} from "@composer/desktop/shared/chat-provider";
+} from "@composer/assistant/chat-models";
 import { DEFAULT_OPENAI_BASE_URL } from "@composer/desktop/shared/openai-settings";
 
 import {
@@ -28,17 +30,8 @@ import {
   type OpenAiSettingsService,
 } from "./openai-settings-service";
 
-type ProviderOptions = Parameters<typeof streamText>[0]["providerOptions"];
-
-export interface ChatModel {
+export interface ChatModel extends ChatModelOptions {
   model: LanguageModel;
-  providerOptions?: ProviderOptions;
-  /**
-   * Goes on the end of a stretch that later requests repeat, so the provider stores
-   * it and rereads it cheaply. Gemini needs no mark. Claude takes four per request, and
-   * OpenAI three.
-   */
-  cachePoint?: ProviderOptions;
   /** Removes the API key from text that is logged or shown. */
   redact(text: string): string;
 }
@@ -121,9 +114,7 @@ export class ChatProviderService {
     const apiKey = await this.deps.gemini.resolveApiKey();
     return {
       model: createGoogle({ apiKey })(modelId),
-      ...(effort && {
-        providerOptions: { google: { thinkingConfig: { thinkingLevel: effort } } },
-      }),
+      ...chatModelOptions("gemini", effort),
       redact: (text) => redactSensitiveText(text, apiKey),
     };
   }
@@ -132,18 +123,7 @@ export class ChatProviderService {
     const apiKey = await this.deps.anthropic.resolveApiKey();
     return {
       model: createAnthropic({ apiKey, baseURL: ANTHROPIC_BASE_URL })(modelId),
-      providerOptions: {
-        anthropic: {
-          ...(effort && { effort }),
-          thinking: {
-            type: "adaptive",
-            // Claude can reject its earlier thinking once anything before it changes, and
-            // the project snapshot does with every edit. This drops it instead.
-            blockBinding: { prefixMismatchBehavior: "drop_block" },
-          },
-        },
-      },
-      cachePoint: { anthropic: { cacheControl: { type: "ephemeral" } } },
+      ...chatModelOptions("anthropic", effort),
       redact: (text) => redactSensitiveText(text, apiKey),
     };
   }
@@ -152,14 +132,9 @@ export class ChatProviderService {
     const config = await this.deps.openAi.resolveConfig();
     return {
       model: createOpenAiProviderFromConfig(config)(modelId),
-      // With an effort, the SDK also asks for a summary of the thinking, which chat never shows.
-      ...(effort && {
-        providerOptions: { openai: { reasoningEffort: effort, reasoningSummary: null } },
-      }),
+      ...chatModelOptions("openai", effort),
       // Another endpoint may reject a request with a mark it does not know.
-      ...(config.baseURL === DEFAULT_OPENAI_BASE_URL && {
-        cachePoint: { openai: { promptCacheBreakpoint: { mode: "explicit" } } },
-      }),
+      ...(config.baseURL !== DEFAULT_OPENAI_BASE_URL && { cachePoint: undefined }),
       redact: (text) => redactSensitiveText(text, config.apiKey, config.baseURL),
     };
   }

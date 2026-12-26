@@ -1,7 +1,7 @@
 import { createGoogle } from "@ai-sdk/google";
 import { generateText, Output } from "ai";
 
-import { LISTENING_MODEL } from "@composer/desktop/shared/chat-provider";
+import { LISTENING_MODEL } from "@composer/assistant/chat-models";
 import { MusicCancelledError, MusicGenerationError } from "@composer/ai-music/errors";
 import {
   musicListenResultSchema,
@@ -10,7 +10,7 @@ import {
 } from "@composer/desktop/shared/music-listen-schema";
 import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 
-import { chatUsd } from "./chat-prices";
+import { chatUsd } from "@composer/assistant/chat-prices";
 import type { GeminiSettingsService } from "./gemini-settings-service";
 import { redactSensitiveText } from "./openai-settings-service";
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { musicRequestIdSchema } from "./music-generation-schema";
+import { musicRequestIdSchema } from "@composer/ai-music/music-generation-schema";
 import {
   ELEVENLABS_MUSIC_MODEL_ID,
   MAX_FINETUNE_ID_LENGTH,

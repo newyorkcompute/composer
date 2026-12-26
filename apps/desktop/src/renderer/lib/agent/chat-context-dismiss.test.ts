@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AgentContextRef } from "../../../shared/agent-chat";
+import type { AgentContextRef } from "@composer/assistant/chat-request";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { dismissChatContextRef } from "./chat-context-dismiss";
 
