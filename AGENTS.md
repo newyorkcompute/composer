@@ -1,6 +1,6 @@
 # Composer
 
-An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the first part of the AI music code is in `packages/ai-music`, the knobs, faders, meters and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
+An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the first part of the AI music code is in `packages/ai-music`, the knobs, faders, meters and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. Composer's website is in `apps/web`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
 
 - Audio comes first. Don't expand the MIDI features unless asked.
 - Prefer a simple, smooth experience over more options.
@@ -22,7 +22,7 @@ GitHub does not enforce any of this, so check it yourself.
 
 # Commands
 
-Run tasks from the repo root with `npm run <task>`: `dev`, `test`, `typecheck`, `lint`, `knip`, `doctor:changed`. Checks run in stages, to save CI minutes:
+Run tasks from the repo root with `npm run <task>`: `dev`, `dev:web`, `test`, `typecheck`, `lint`, `knip`, `doctor:changed`. Checks run in stages, to save CI minutes:
 
 - **Commit:** lint on the staged files.
 - **Push:** `typecheck`, `knip`, `doctor:changed`, which blocks new React Doctor warnings, and `test:changed`, which runs the tests related to your changes. Checks that passed on the same files are not run again.
@@ -107,6 +107,15 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 - Track colors stay in one lightness band so dark text reads on them. `palette.test.ts` checks that, and that `PALETTE`, the hex copy saved in projects, matches. Songs keep the hex they were saved with, so a changed value does not reach them.
 - `npm run audit:ui` measures the contrast of text as drawn, in dark and light, at WCAG AA. For anything it can't see, follow the `better-colors` skill.
 
+# Website
+
+`apps/web` is a Next.js app: the public site, and later accounts, billing and the AI service. `npm run dev:web` starts it, and `npx nx run web:build` builds it.
+
+- This version of Next.js is newer than what most models know. Search `node_modules/next/dist/docs/llms.txt` for the topic and read that page before writing code.
+- Cache Components are on. Read cookies, headers and the database inside `<Suspense>`, or the build fails.
+- Colors and fonts come from `packages/ui/src/theme.css`, so the site and the app look alike. `app/globals.css` only gives them Tailwind names. Don't import the desktop app's `globals.css`, which turns off page scrolling.
+- The page has to work without API keys or a database, so that anyone can run and build it.
+
 # Agent delegation
 
 In Cursor, delegate small, well-scoped implementation tasks to the `composer-2.5` model. Planning, architecture decisions, and final synthesis stay with the parent session's model. Do not hardcode a frontier-model slug.
@@ -116,6 +125,18 @@ In Cursor, delegate small, well-scoped implementation tasks to the `composer-2.5
 Skills live in `.agents/skills/<name>/SKILL.md` and subagents in `.agents/agents/<name>.md`. Add new ones there only. `.cursor/skills`, `.cursor/agents`, and `.claude/skills` are symlinks to those folders, so keep them committed.
 
 Agents that make the same mistake in several threads need a better tool or a clearer line here. `evals/` replays such mistakes. Its README explains how to add one, and how to compare runs before and after a change to this file or a skill.
+
+# Stripe, Supabase, Vercel and Next.js
+
+These companies' own skills cover the web service: `stripe-best-practices`, `supabase`, `supabase-postgres-best-practices`, `vercel-cli`, `vercel-functions`, `vercel-firewall`, `ai-gateway`, `vercel-react-best-practices` and `next-dev-loop`. For how to write Next.js code, read the docs that ship with it in `node_modules/next/dist/docs/`. Where a skill disagrees with this file, this file wins. In this repo:
+
+- Credits and usage are counted in our own database, so don't add Metronome, which the Stripe skill recommends for usage billing.
+- Keep credits, plans and spending totals out of every cache. `vercel-react-best-practices` suggests an LRU cache for user data, which would let people spend credits they no longer have.
+- AI Gateway budgets let the request that crosses the limit finish, so they only back up the spending cap in our own database.
+- `vercel-react-best-practices` uses `swr`, `better-all` and `lru-cache` in examples. Don't add them just to follow a rule.
+- Don't add `metric()` calls on your own, though `vercel-functions` says to. They need a paid Vercel add-on.
+- Ask the user before a production deploy, a paid upgrade, or a change to live Stripe or Supabase data.
+- Don't put secrets in a command, as some `vercel env add --value` examples do. Read them from a file or stdin.
 
 # UI SDK
 
