@@ -32,7 +32,9 @@ vi.mock("../account", () => ({
     return id ? { id, email: "ana@example.com" } : null;
   },
 }));
-vi.mock("../supabase/clients", () => ({ serverClient: () => ({ rpc: ledger.rpc }) }));
+vi.mock("../supabase/clients", () => ({
+  callDatabase: (name: string, params: Record<string, unknown>) => ledger.call(name, params),
+}));
 
 /** Stands in for the AI Gateway. */
 let model: MockLanguageModelV4;

@@ -5,6 +5,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
+    // Postgres in memory starts in 3 seconds, but in over 10 on a busy computer.
+    hookTimeout: 60_000,
     // The migrations are SQL, so tests can't tell from imports that they changed.
     forceRerunTriggers: ["**/supabase/migrations/*.sql"],
     coverage: {

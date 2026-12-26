@@ -16,6 +16,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["**/*.test.{ts,tsx}"],
+    // Postgres in memory starts in 3 seconds, but in over 10 on a busy computer.
+    hookTimeout: 60_000,
     exclude: ["node_modules", ".next"],
     coverage: {
       provider: "v8",
