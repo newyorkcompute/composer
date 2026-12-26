@@ -20,6 +20,9 @@ import { encodeMusicReply, type MusicReply } from "@composer/cloud/music-reply";
 import { meter, requireAccountId, type MeteredRequest } from "./metering";
 import { Refusal } from "./refusal";
 
+/** Ends a job before Vercel would, which stops a route at its `maxDuration` and leaves the job unsettled. */
+const JOB_TIMEOUT_MS = 760_000;
+
 const LYRIA_USD = musicUsd("lyria") ?? 0;
 
 /** How many paid requests a job takes. A new part takes a third if Google blocks the second. */
@@ -87,9 +90,11 @@ async function runAndSettle(
   send: typeof fetch,
 ): Promise<MusicReply> {
   let accepted = 0;
-  const countingSend: typeof fetch = async (...args) => {
+  const outOfTime = AbortSignal.timeout(JOB_TIMEOUT_MS);
+  const countingSend: typeof fetch = async (url, init) => {
     if (cancelled.aborted) throw new MusicCancelledError();
-    const response = await send(...args);
+    const signal = init?.signal ? AbortSignal.any([init.signal, outOfTime]) : outOfTime;
+    const response = await send(url, { ...init, signal });
     if (response.ok) accepted += 1;
     return response;
   };

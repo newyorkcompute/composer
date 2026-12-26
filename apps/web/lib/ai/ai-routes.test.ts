@@ -349,6 +349,24 @@ describe("music", () => {
     ]);
   });
 
+  it("settles a part that would outlast the route", async () => {
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+    google
+      .mockImplementationOnce(async () => song("mix and bass"))
+      .mockImplementationOnce(async (_url, init) => {
+        limit.abort(new DOMException("Too slow", "TimeoutError"));
+        init!.signal!.throwIfAborted();
+        return song("bass");
+      });
+    await expect(addPart()).rejects.toThrow(/nothing was added/);
+    timeout.mockRestore();
+    expect(await credits()).toBe(100);
+    expect(await ledger.requests()).toMatchObject([
+      { status: "failed", cost_micros: 10 * CREDIT, charged_micros: 0 },
+    ]);
+  });
+
   it("sends nothing more to Google after a cancel, and charges what it had accepted", async () => {
     const cancel = new AbortController();
     google.mockImplementation(async () => {
