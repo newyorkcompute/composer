@@ -15,6 +15,8 @@ The parts of Composer that other music apps can use, one at a time or together.
 
 [`assistant`](assistant/README.md), the instructions and tools of the chat, is only for Composer itself.
 
+[`cloud`](cloud/README.md) connects the app to Composer's own server, for people who pay with credits.
+
 [`database`](database/README.md) is only for Composer's own accounts, subscriptions and AI spending.
 
 ## Use them

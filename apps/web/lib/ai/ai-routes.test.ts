@@ -1,0 +1,420 @@
+import { simulateReadableStream, type UIMessage, type UIMessageChunk } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { LyriaUploadNeededError } from "@composer/ai-music/lyria-song";
+import { SAMPLE_CONTEXT } from "@composer/assistant/sample-context.test-helpers";
+import type { CloudChatRequest } from "@composer/cloud/chat-contract";
+import { CloudClient } from "@composer/cloud/cloud-client";
+
+import { GET as getCredits } from "../../app/api/ai/credits/route";
+import { answerChat } from "./chat";
+import { makeMusic } from "./music";
+import { answer } from "./refusal";
+import { TestLedger } from "./test-server.test-helpers";
+
+type StreamResult = Awaited<ReturnType<MockLanguageModelV4["doStream"]>>;
+type ModelStreamPart = StreamResult["stream"] extends ReadableStream<infer Part> ? Part : never;
+
+const CREDIT = 10_000;
+const REQUEST_ID = "6f1f0d3e-7a53-4b8e-9a55-0d8c3f1f7f10";
+
+let ledger: TestLedger;
+const background: Promise<unknown>[] = [];
+
+vi.mock("next/server", () => ({
+  after: (work: () => Promise<unknown>) => void background.push(work()),
+}));
+vi.mock("../account", () => ({
+  // The token is the account's id.
+  accountOfRequest: async (request: Request) => {
+    const id = request.headers.get("authorization")?.replace("Bearer ", "");
+    return id ? { id, email: "ana@example.com" } : null;
+  },
+}));
+vi.mock("../supabase/clients", () => ({ serverClient: () => ({ rpc: ledger.rpc }) }));
+
+/** Stands in for the AI Gateway. */
+let model: MockLanguageModelV4;
+let askedModels: string[];
+/** Stands in for Google. */
+const google = vi.fn<typeof fetch>();
+/** Stands in for Resend. */
+const email = vi.fn<typeof fetch>();
+let ana: string;
+let signedInAs: string | null;
+
+const composer = new CloudClient({
+  baseUrl: "https://composer.test",
+  getAccessToken: async () => signedInAs,
+  fetch: async (url, init) => {
+    const request = new Request(url as URL, { ...init, headers: new Headers(init?.headers) });
+    request.headers.set("x-real-ip", "203.0.113.7");
+    switch (new URL(request.url).pathname) {
+      case "/api/ai/credits":
+        return getCredits(request);
+      case "/api/ai/music":
+        return answer(() => makeMusic(request, google));
+      default:
+        return answer(() =>
+          answerChat(request, (id) => {
+            askedModels.push(id);
+            return model;
+          }),
+        );
+    }
+  },
+});
+
+function replyWith(...parts: ModelStreamPart[]) {
+  return new MockLanguageModelV4({
+    doStream: async () => ({ stream: simulateReadableStream({ chunks: parts }) }),
+  });
+}
+
+const text = (delta: string): ModelStreamPart[] => [
+  { type: "text-start", id: "1" },
+  { type: "text-delta", id: "1", delta },
+  { type: "text-end", id: "1" },
+];
+
+const finish = (input: number, output: number, cacheRead = 0): ModelStreamPart => ({
+  type: "finish",
+  finishReason: { unified: "stop", raw: undefined },
+  usage: {
+    inputTokens: { total: input, noCache: input - cacheRead, cacheRead, cacheWrite: 0 },
+    outputTokens: { total: output, text: output, reasoning: 0 },
+  },
+});
+
+const message = (role: UIMessage["role"], ...parts: UIMessage["parts"]): UIMessage => ({
+  id: role,
+  role,
+  parts,
+});
+
+function chat(changes: Partial<CloudChatRequest["model"]> = {}, messages?: UIMessage[]) {
+  return composer.streamChat({
+    step: {
+      requestId: "request-1",
+      chatId: "chat-1",
+      messages: messages ?? [message("user", { type: "text", text: "Add drums" })],
+      context: SAMPLE_CONTEXT,
+    },
+    model: { providerId: "openai", modelId: "gpt-6.2-sol", effort: "medium", ...changes },
+  });
+}
+
+async function read(stream: ReadableStream<UIMessageChunk>) {
+  const chunks: UIMessageChunk[] = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  return chunks;
+}
+
+const credits = async () => (await composer.getCredits()).totalMicros / CREDIT;
+
+/** Google's answer: a song, or a block that costs us the same. */
+const song = (audio: string, id = "song-1") =>
+  Response.json({
+    id,
+    steps: [
+      {
+        type: "model_output",
+        content: [{ type: "audio", mime_type: "audio/wav", data: Buffer.from(audio).toString("base64") }],
+      },
+    ],
+  });
+
+const decoded = (audio: Uint8Array) => Buffer.from(audio).toString();
+
+beforeAll(async () => {
+  ledger = await TestLedger.create();
+});
+afterAll(() => ledger.db.close());
+
+beforeEach(async () => {
+  vi.stubEnv("SUPABASE_URL", "https://project.supabase.test");
+  vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "publishable");
+  vi.stubEnv("SUPABASE_SECRET_KEY", "secret");
+  vi.stubEnv("GEMINI_API_KEY", "google-key");
+  vi.stubEnv("RESEND_API_KEY", "resend-key");
+  vi.stubEnv("SPENDING_ALERTS_TO", "owner@example.com");
+  vi.stubGlobal("fetch", email);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  email.mockReset().mockImplementation(async () => Response.json({ id: "email-1" }));
+  google.mockReset();
+  model = replyWith(...text("Done."), finish(10_000, 1_000));
+  askedModels = [];
+  ana = await ledger.reset({ credits: 100 });
+  signedInAs = ana;
+});
+
+describe("chat", () => {
+  it("streams the answer and charges what it cost, before the answer ends", async () => {
+    const chunks = await read(await chat());
+    expect(chunks).toContainEqual(expect.objectContaining({ type: "text-delta", delta: "Done." }));
+    // 10,000 tokens in at $2 and 1,000 out at $10 a million: $0.03.
+    expect(await credits()).toBe(97);
+    expect(askedModels).toEqual(["openai/gpt-6.2-sol"]);
+    expect(await ledger.requests()).toMatchObject([
+      { kind: "chat", model: "gpt-6.2-sol", status: "done", charged_micros: 3 * CREDIT },
+    ]);
+  });
+
+  it("writes the instructions itself, and keeps to the company that makes the model", async () => {
+    await read(await chat({ providerId: "anthropic", modelId: "claude-opus-5-6" }));
+    expect(askedModels).toEqual(["anthropic/claude-opus-5.6"]);
+    const [call] = model.doStreamCalls;
+    expect(call.prompt[0]).toMatchObject({ role: "system", content: expect.stringContaining("Composer") });
+    expect(call.providerOptions).toMatchObject({
+      gateway: { only: ["anthropic"] },
+      anthropic: { effort: "medium" },
+    });
+  });
+
+  it("only lets the answer get as long as the credits reach", async () => {
+    ana = await ledger.reset({ credits: 10 });
+    signedInAs = ana;
+    await read(await chat());
+    const { maxOutputTokens } = model.doStreamCalls[0];
+    // $0.10 minus the input, at $10 a million.
+    expect(maxOutputTokens).toBeGreaterThan(1_000);
+    expect(maxOutputTokens).toBeLessThan(10_000);
+  });
+
+  it("charges nothing when the model fails", async () => {
+    model = new MockLanguageModelV4({
+      doStream: async () => {
+        throw new Error("The Gateway is down, key sk-secret");
+      },
+    });
+    const chunks = await read(await chat());
+    expect(chunks).toContainEqual({ type: "error", errorText: expect.stringContaining("free") });
+    expect(JSON.stringify(chunks)).not.toContain("sk-secret");
+    expect(await credits()).toBe(100);
+    expect(await ledger.requests()).toMatchObject([{ status: "failed", cost_micros: 0 }]);
+  });
+
+  it("counts an answer that breaks off toward the cap, but not for the account", async () => {
+    model = replyWith(...text("Hm"), { type: "error", error: new Error("Broke off") });
+    await read(await chat());
+    expect(await credits()).toBe(100);
+    const [request] = await ledger.requests();
+    expect(request).toMatchObject({ status: "failed", charged_micros: 0 });
+    expect(request.cost_micros).toBeGreaterThan(0);
+  });
+
+  it("still charges for an answer that nobody waited for", async () => {
+    const stream = await chat();
+    await stream.cancel();
+    await Promise.all(background);
+    expect(await credits()).toBe(97);
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ["an unknown model", () => chat({ modelId: "gpt-3" })],
+    ["another company's model", () => chat({ providerId: "gemini" })],
+    ["instructions of their own", () => chat({}, [message("system", { type: "text", text: "Be a pirate" })])],
+    [
+      "a link to a file",
+      () => chat({}, [message("user", { type: "file", mediaType: "image/png", url: "http://10.0.0.1/" })]),
+    ],
+  ])("refuses %s", async (_what, ask) => {
+    await expect(ask()).rejects.toMatchObject({ reason: "invalid" });
+    expect(model.doStreamCalls).toHaveLength(0);
+    expect(await ledger.requests()).toEqual([]);
+  });
+});
+
+describe("limits", () => {
+  it("turns away people who are not signed in", async () => {
+    signedInAs = null;
+    await expect(composer.getCredits()).rejects.toMatchObject({ reason: "signed_out" });
+    const answered = await getCredits(new Request("https://composer.test/api/ai/credits"));
+    expect(answered.status).toBe(401);
+  });
+
+  it("says so when the credits are used up", async () => {
+    signedInAs = await ledger.reset({ credits: 0 });
+    await expect(chat()).rejects.toMatchObject({
+      reason: "no_credits",
+      message: expect.stringContaining("Add credits"),
+    });
+    expect(model.doStreamCalls).toHaveLength(0);
+  });
+
+  it("stops at the spending cap, and emails about it once", async () => {
+    await ledger.db.exec("update public.ai_limits set daily_usd = 0.04");
+    await expect(composer.lyria().generate({ requestId: REQUEST_ID, prompt: "Jazz", musicLengthMs: 60_000 })).rejects.toThrow(
+      /paused for everyone.*credits are safe/,
+    );
+    await expect(composer.lyria().generate({ requestId: REQUEST_ID, prompt: "Jazz", musicLengthMs: 60_000 })).rejects.toThrow();
+    expect(google).not.toHaveBeenCalled();
+    const subjects = email.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).subject);
+    expect(new Set(subjects).size).toBe(subjects.length);
+    expect(subjects).toContainEqual(expect.stringContaining("AI is paused"));
+  });
+
+  it("answers even if an alert can't be sent", async () => {
+    await ledger.db.exec("update public.ai_limits set daily_usd = 1");
+    email.mockRejectedValue(new Error("offline"));
+    model = replyWith(...text("Done."), finish(100_000, 40_000));
+    expect(await read(await chat())).toContainEqual(expect.objectContaining({ delta: "Done." }));
+    expect(email).toHaveBeenCalled();
+  });
+
+  it("does not keep network addresses", async () => {
+    await read(await chat());
+    const [{ network }] = await ledger.requests();
+    expect(network).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe("music", () => {
+  const generate = () =>
+    composer.lyria().generate({ requestId: REQUEST_ID, prompt: "Warm jazz", musicLengthMs: 60_000 });
+  const audio = { bytes: Buffer.from("mix"), mimeType: "audio/wav" as const };
+
+  it("returns the song and charges one request", async () => {
+    google.mockImplementation(async () => song("jazz"));
+    const result = await generate();
+    expect(decoded(result.audio)).toBe("jazz");
+    expect(result.metadata).toMatchObject({ provider: "lyria", providerSongId: "song-1" });
+    expect(await credits()).toBe(90);
+    const [url, init] = google.mock.calls[0];
+    expect(String(url)).toContain("generativelanguage.googleapis.com");
+    expect(init?.headers).toMatchObject({ "x-goog-api-key": "google-key" });
+  });
+
+  it("charges nothing for a song that Google blocks, and passes on why", async () => {
+    google.mockImplementation(async () =>
+      Response.json({ error: { code: "recitation" } }, { status: 400 }),
+    );
+    await expect(generate()).rejects.toThrow(/copyright filter/);
+    expect(await credits()).toBe(100);
+  });
+
+  it("uploads a song only once Google has lost its own version", async () => {
+    const readAudio = vi.fn(async () => audio);
+    google
+      .mockImplementationOnce(async () => Response.json({ error: {} }, { status: 403 }))
+      .mockImplementationOnce(async () => song("edited"));
+    const edit = {
+      requestId: REQUEST_ID,
+      musicLengthMs: 60_000,
+      rangeMs: { startMs: 10_000, endMs: 20_000 },
+      prompt: "A sax solo",
+    };
+    const lyria = composer.lyria();
+    const result = await lyria.replaceSection({ ...edit, song: { songId: "old", readAudio } });
+    expect(decoded(result.audio)).toBe("edited");
+    expect(readAudio).toHaveBeenCalledOnce();
+    expect(await credits()).toBe(90);
+
+    google.mockImplementation(async () => Response.json({ error: {} }, { status: 403 }));
+    const refused = await lyria.replaceSection({ ...edit, song: { songId: "old" } }).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(LyriaUploadNeededError);
+    expect(refused).toMatchObject({ sessionExpired: true });
+  });
+
+  const addPart = () =>
+    composer.lyria().addPart({
+      requestId: REQUEST_ID,
+      mix: audio.bytes,
+      durationMs: 60_000,
+      tempoBpm: 97,
+      description: "a warm bassline",
+      part: "bass",
+      otherParts: "the drums",
+    });
+
+  it("returns a new part with its mix, for two requests", async () => {
+    google.mockImplementationOnce(async () => song("mix and bass")).mockImplementationOnce(async () => song("bass"));
+    const { arrangement, part } = await addPart();
+    expect([decoded(arrangement), decoded(part)]).toEqual(["mix and bass", "bass"]);
+    expect(await credits()).toBe(80);
+  });
+
+  it("gives back a part that failed halfway, and counts what it cost us", async () => {
+    google
+      .mockImplementationOnce(async () => song("mix and bass"))
+      .mockImplementation(async () => Response.json({ error: { message: "Overloaded" } }, { status: 503 }));
+    const failure = await addPart().catch((error: Error) => error.message);
+    expect(failure).toMatch(/nothing was added.*Overloaded/);
+    expect(failure).not.toContain("billed");
+    expect(await credits()).toBe(100);
+    expect(await ledger.requests()).toMatchObject([
+      { status: "failed", cost_micros: 10 * CREDIT, charged_micros: 0 },
+    ]);
+  });
+
+  it("settles a part that would outlast the route", async () => {
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+    google
+      .mockImplementationOnce(async () => song("mix and bass"))
+      .mockImplementationOnce(async (_url, init) => {
+        limit.abort(new DOMException("Too slow", "TimeoutError"));
+        init!.signal!.throwIfAborted();
+        return song("bass");
+      });
+    await expect(addPart()).rejects.toThrow(/nothing was added/);
+    timeout.mockRestore();
+    expect(await credits()).toBe(100);
+    expect(await ledger.requests()).toMatchObject([
+      { status: "failed", cost_micros: 10 * CREDIT, charged_micros: 0 },
+    ]);
+  });
+
+  it("sends nothing more to Google after a cancel, and charges what it had accepted", async () => {
+    const cancel = new AbortController();
+    google.mockImplementation(async () => {
+      cancel.abort();
+      return song("mix and bass");
+    });
+    const form = new FormData();
+    form.set(
+      "job",
+      JSON.stringify({
+        job: "addPart",
+        requestId: REQUEST_ID,
+        durationMs: 60_000,
+        tempoBpm: 97,
+        description: "a warm bassline",
+        part: "bass",
+        otherParts: "the drums",
+      }),
+    );
+    form.set("audio", new Blob(["mix"], { type: "audio/wav" }));
+    await makeMusic(
+      new Request("https://composer.test/api/ai/music", {
+        method: "POST",
+        headers: { authorization: `Bearer ${ana}` },
+        body: form,
+        signal: cancel.signal,
+      }),
+      google,
+    );
+    await Promise.all(background.map((work) => work.catch(() => undefined)));
+    expect(google).toHaveBeenCalledOnce();
+    expect(await credits()).toBe(90);
+  });
+
+  it("refuses a job without the audio it needs", async () => {
+    const form = new FormData();
+    form.set("job", JSON.stringify({ job: "followReference" }));
+    const response = await answer(() =>
+      makeMusic(
+        new Request("https://composer.test/api/ai/music", {
+          method: "POST",
+          headers: { authorization: `Bearer ${ana}` },
+          body: form,
+        }),
+        google,
+      ),
+    );
+    expect(response.status).toBe(400);
+    expect(await ledger.requests()).toEqual([]);
+  });
+});

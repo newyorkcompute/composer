@@ -15,6 +15,8 @@ export type LyriaDeps = {
   apiKey?: string;
   fetch?: typeof fetch;
   signal?: AbortSignal;
+  /** Whoever asks pays nothing for a job that fails, even if Google bills part of it. */
+  failuresAreFree?: boolean;
 };
 
 export type LyriaGenerateInput = {
