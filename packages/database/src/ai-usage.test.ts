@@ -372,6 +372,27 @@ describe("abuse prevention", () => {
     expect(await reserve(ben, CREDIT, music)).toMatchObject({ reason: "too_many_at_once" });
   });
 
+  it("makes others wait only for a request that can run", async () => {
+    await add(ana, 100);
+    const waits = async (work: string, ...params: unknown[]) => {
+      await db.exec("begin");
+      try {
+        await db.query(`select ${work}`, params);
+        const { rows } = await db.query(
+          "select from pg_locks where relation = 'public.ai_limits'::regclass and mode = 'RowShareLock'",
+        );
+        return rows.length > 0;
+      } finally {
+        await db.exec("rollback");
+      }
+    };
+    const request = "public.reserve_ai_request($1, 'home', 'chat', 'openai', 'gpt', 10000, 10000)";
+    expect(await waits(request, ana)).toBe(true);
+    const cleo = await signUp(db, "cleo@example.com");
+    expect(await waits(request, cleo)).toBe(false);
+    expect(await waits("public.credit_balance($1)", ana)).toBe(false);
+  });
+
   it("can pause one account", async () => {
     await db.query("insert into public.paused_accounts values ($1, 'Shared a login')", [ana]);
     expect(await reserve(ana, CREDIT)).toEqual({ allowed: false, reason: "account_paused" });

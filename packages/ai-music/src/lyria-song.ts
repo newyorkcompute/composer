@@ -264,7 +264,7 @@ export async function addLyriaPart(
     if (error instanceof MusicCancelledError) throw error;
     const reason = error instanceof Error ? ` ${error.message}` : "";
     throw new MusicGenerationError(
-      `Lyria wrote the ${part} but could not return it on its own, so nothing was added. The first request may still be billed.${reason}`,
+      `Lyria wrote the ${part} but could not return it on its own, so nothing was added.${deps.failuresAreFree ? "" : " The first request may still be billed."}${reason}`,
     );
   }
 }
