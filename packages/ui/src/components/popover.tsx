@@ -22,27 +22,20 @@ function PopoverTrigger({
   className,
   variant,
   size,
-  editor,
-  active = false,
   ...props
 }: React.ComponentProps<typeof UiPopoverTrigger> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  editor?: "automation";
-  active?: boolean;
 }) {
   return (
     <UiPopoverTrigger
       className={mergePartClassName(
-        cn(
-          variant &&
-            buttonVariants({
+        variant
+          ? buttonVariants({
               variant,
               size: size ?? (variant === "readout" ? "readout" : undefined),
-            }),
-          editor === "automation" && "editor-track-automation-btn",
-          active && "is-active",
-        ),
+            })
+          : "",
         className,
       )}
       {...props}
@@ -55,11 +48,9 @@ function PopoverContent({
   align = "center",
   sideOffset = 4,
   padding = "md",
-  editor,
   ...props
 }: React.ComponentProps<typeof UiPopoverContent> & {
   padding?: "sm" | "md";
-  editor?: "automation" | "project";
 }) {
   return (
     <UiPopoverContent
@@ -69,8 +60,6 @@ function PopoverContent({
         cn(
           "z-50 m-0 w-72 origin-(--transform-origin) rounded-lg border border-border bg-popover text-popover-foreground shadow-(--shadow-floating) outline-none transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none",
           padding === "sm" ? "p-2" : "p-3",
-          editor === "automation" && "editor-track-automation-popover",
-          editor === "project" && "editor-project-settings-popover",
         ),
         className,
       )}
@@ -82,11 +71,9 @@ function PopoverContent({
 function PopoverTitle({
   className,
   tone,
-  editor,
   ...props
 }: React.ComponentProps<typeof UiPopoverTitle> & {
   tone?: "muted";
-  editor?: "automation";
 }) {
   return (
     <UiPopoverTitle
@@ -94,7 +81,6 @@ function PopoverTitle({
         cn(
           "text-sm font-medium",
           tone === "muted" && "text-xs text-muted-foreground",
-          editor === "automation" && "editor-track-automation-title",
         ),
         className,
       )}

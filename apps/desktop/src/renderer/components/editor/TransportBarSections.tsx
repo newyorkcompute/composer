@@ -21,12 +21,12 @@ import {
   MenuContent,
   MenuItem,
   MenuTrigger,
-} from "@/components/ui/menu";
+} from "@composer/ui/components/menu";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@composer/ui/components/tooltip";
 import { KEYBOARD_SHORTCUT_LABEL } from "@/lib/midi/typing-keys";
 import { InputLevelMeter } from "./InputLevelMeter";
 

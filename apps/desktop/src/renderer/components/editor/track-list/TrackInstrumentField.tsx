@@ -2,9 +2,8 @@
 
 import { stopRowOverlay } from "./stop-row-overlay";
 import { AppWindow } from "lucide-react";
-import { TrackPluginButton } from "@/components/ui/editor-chrome";
-import { SelectField } from "@/components/ui/select-field";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { TrackInstrumentSelect, TrackPluginButton } from "@/components/ui/editor-chrome";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@composer/ui/components/tooltip";
 import { useTrackPlugins } from "@/hooks/useTrackPlugins";
 import {
   INSTRUMENT_CATEGORIES,
@@ -28,8 +27,7 @@ export function TrackInstrumentField({
   const { options, choose, openCurrent } = useTrackPlugins(track, dispatch);
   return (
     <div className="editor-track-instrument">
-      <SelectField
-        editor="instrument"
+      <TrackInstrumentSelect
         value={track.plugin ? PLUGIN_PREFIX + track.plugin.name : track.instrumentId}
         onValueChange={(value) => {
           if (value.startsWith(PLUGIN_PREFIX)) choose(value.slice(PLUGIN_PREFIX.length));
@@ -66,7 +64,7 @@ export function TrackInstrumentField({
             )}
           </optgroup>
         ))}
-      </SelectField>
+      </TrackInstrumentSelect>
       {openCurrent ? (
         <Tooltip>
           <TooltipTrigger

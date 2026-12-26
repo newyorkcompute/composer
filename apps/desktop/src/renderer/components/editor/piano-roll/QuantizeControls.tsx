@@ -7,13 +7,13 @@ import {
   PopoverContent,
   PopoverTitle,
   PopoverTrigger,
-} from "@/components/ui/popover";
-import { Slider } from "@/components/ui/slider";
+} from "@composer/ui/components/popover";
+import { Slider } from "@composer/ui/components/slider";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@composer/ui/components/tooltip";
 import type { QuantizeFeel } from "@/lib/editor/piano-roll-note-edit";
 import { SNAP_GRIDS, type SnapMode } from "@composer/song/snap-grid";
 

@@ -5,7 +5,7 @@ import { Check, Copy, Pencil, RotateCcw } from "lucide-react";
 
 import { Button } from "@composer/ui/components/button";
 import { MessageActions } from "@/components/ui/message";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@composer/ui/components/tooltip";
 
 const COPY_RESULT_MS = 2000;
 

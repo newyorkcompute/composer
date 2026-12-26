@@ -3,7 +3,7 @@
 import { ArrowLeftRight } from "lucide-react";
 import type { TimeSignature } from "@composer/song/time-signature";
 import { Button } from "@composer/ui/components/button";
-import { Slider } from "@/components/ui/slider";
+import { Slider } from "@composer/ui/components/slider";
 import type { ClipTimingEdits } from "@/hooks/useClipTiming";
 import type { ClipTimingZoom } from "@/hooks/useClipTimingZoom";
 import { isMoved, isRetimed } from "@composer/song/clip-timing";

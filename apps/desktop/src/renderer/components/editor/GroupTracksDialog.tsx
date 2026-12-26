@@ -10,7 +10,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@composer/ui/components/dialog";
 import { Input } from "@composer/ui/components/input";
 import { resolveTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
 import { groupTracks, type Project, type TrackGroup, type TrackId } from "@composer/song";

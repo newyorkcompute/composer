@@ -1,11 +1,8 @@
 "use client";
 
 import { memo, useRef, useState, type KeyboardEvent } from "react";
-import {
-  createMenuController,
-  Menu,
-  MenuContextTrigger,
-} from "@/components/ui/menu";
+import { createMenuController, Menu } from "@composer/ui/components/menu";
+import { TrackHeaderMenuTrigger } from "@/components/ui/editor-overlays";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import {
   areTrackRowPropsEqual,
@@ -100,7 +97,7 @@ export const TrackRow = memo(function TrackRow({
         }
       }}
     >
-      <MenuContextTrigger
+      <TrackHeaderMenuTrigger
         ref={rowRef}
         disabled={isRenaming}
         selected={isSelected}
@@ -191,7 +188,7 @@ export const TrackRow = memo(function TrackRow({
           aria-label={`Select ${track.name}`}
           title={`Select ${track.name} — drag to reorder`}
         />
-      </MenuContextTrigger>
+      </TrackHeaderMenuTrigger>
       <TrackRowContextMenu
         track={track}
         dispatch={dispatch}

@@ -13,7 +13,7 @@ import {
   MenuItem,
   MenuSeparator,
   MenuTrigger,
-} from "@/components/ui/menu";
+} from "@composer/ui/components/menu";
 import { useComposerBusy } from "@/hooks/useComposerBusy";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import { usePreloadTakes } from "@/hooks/usePreloadTakes";

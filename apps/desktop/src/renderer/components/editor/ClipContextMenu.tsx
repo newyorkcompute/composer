@@ -6,7 +6,7 @@ import {
   MenuItem,
   MenuSeparator,
   type MenuController,
-} from "@/components/ui/menu";
+} from "@composer/ui/components/menu";
 import {
   CLIP_CONTEXT_MENU_RESET_COLOR,
   runClipContextMenuAction,
