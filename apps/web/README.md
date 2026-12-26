@@ -1,6 +1,6 @@
 # Composer's website
 
-A Next.js app with the public site and accounts. `npm run dev:web` starts it. Without any settings, everything works but signing in and joining the waitlist.
+A Next.js app with the public site and accounts. `npm run dev:web` starts it. Without any settings, everything works but signing in, paying and joining the waitlist.
 
 ## Set up accounts
 
@@ -30,27 +30,35 @@ Set `COMPOSER_SERVER_URL` to this site's address when you build or start the des
 
 On a Mac, only a packaged app can receive the `composer://` link that ends a sign-in. With `npm run dev`, the browser can't open it.
 
-## Set up AI
+## Free credits
 
-People with a Composer account can use AI without a key of their own, and pay with credits. These routes answer the desktop app:
+Everyone gets 50 credits once, when they first sign in.
 
-| Route | What it does |
-| --- | --- |
-| `POST /api/ai/chat` | One step of a chat, through [Vercel's AI Gateway](https://vercel.com/docs/ai-gateway) |
-| `POST /api/ai/music` | A song, an edit or a new part from Google's Lyria |
-| `GET /api/ai/credits` | What is left to spend |
+- `packages/database` remembers a fingerprint of their mailbox, also after they delete the account. Other ways to write the same address, such as `ana+1@`, count as the same person.
+- Throwaway addresses can sign in and pay, but get nothing free. The list comes from `disposable-email-domains-js`, so update that package now and then.
+- On Vercel, BotID checks each start of a sign-in. It needs no setup. A page that calls `isBot()` has to be listed in `instrumentation-client.ts`, or everyone there counts as a bot.
+- What gets past all this is limited by the smaller spending cap for free credits.
 
-| Name | What it is |
-| --- | --- |
-| `AI_GATEWAY_API_KEY` | Pays for chat. A site on Vercel doesn't need it |
-| `GEMINI_API_KEY` | Pays for Lyria, which the Gateway doesn't have |
-| `RESEND_API_KEY`, `SPENDING_ALERTS_TO` | Email you at 50%, 80% and 100% of a spending cap, through [Resend](https://resend.com). Without them, alerts are only in the logs |
-| `SPENDING_ALERTS_FROM` | The sender of those emails. Without it, Resend only writes to the owner of the Resend account |
-| `VERCEL_SUPPORT_LARGE_REQUEST_BODY` | Set it to `1`, so that people can send Lyria more than 4.5 MB of audio. It is in beta and needs a function with 4 GB of memory |
+## Set up payments
 
-Every request sets credits aside first and is charged its real cost afterwards. The database decides whether it may run, and [its README](../../packages/database/README.md#credits-and-spending) says how to change the caps, stop all AI or block an account. As a second safety net, also set a budget at the AI Gateway and at Google. The Gateway's lets the request that crosses it finish.
+[Stripe](https://stripe.com) takes the payments. Use a sandbox until launch: it works the same, and no money moves.
 
-Music takes minutes, so its route runs for up to 800 seconds. Vercel allows that from its Pro plan on.
+1. Put `STRIPE_SECRET_KEY` in `apps/web/.env.local`. Vercel's Stripe integration sets the same name.
+2. Run `node --env-file=apps/web/.env.local apps/web/scripts/set-up-stripe.ts <address of the site>`. It creates the plans, the page where people change or cancel them, and the webhook. Run it again after changing a price or a name in `lib/stripe/catalog.ts`.
+3. Add the two settings it prints, `STRIPE_PORTAL_CONFIGURATION` and `STRIPE_WEBHOOK_SECRET`. Stripe shows the secret only once.
+4. In Stripe's checkout settings, limit customers to one subscription. The site already stops a second one, and this is a backstop.
+5. After Stripe approves the account for Managed Payments, set `STRIPE_MANAGED_PAYMENTS=on`. Stripe then sells in its own name and files sales tax. Until then, nothing collects tax.
+
+On your own computer, Stripe can't reach the webhook. `stripe listen --forward-to localhost:3000/api/stripe/webhook` passes the events on, and prints a secret to use instead.
+
+**Promo codes** are made in Stripe's dashboard, under Coupons. Give each creator or campaign its own code to see who brings in customers. People enter them when they start a plan, not when they buy credits.
+
+## How payments become credits
+
+- Everything starts from a webhook, in `lib/stripe/fulfil.ts`. Events can come late, twice or out of order, so each handler reads the current state from Stripe and can run again safely.
+- A paid month replaces what was left of the month before. Bought credits stay until they are used.
+- Moving to Pro starts a new month at once, and Stripe takes the unused part of Plus off the price. Moving to Plus waits for the end of the paid month.
+- A refund or a dispute takes back the same share of the credits. If you win a dispute, add them again by hand with `add_credits`.
 
 ## Set up AI
 

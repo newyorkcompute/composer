@@ -47,3 +47,10 @@ export function serverClient() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
+
+/** Calls one of the functions in packages/database that only the server may use. */
+export async function callDatabase(name: string, args: Record<string, unknown>): Promise<unknown> {
+  const { data, error } = await serverClient().rpc(name, args);
+  if (error) throw error;
+  return data;
+}

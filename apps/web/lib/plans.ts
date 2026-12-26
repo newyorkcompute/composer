@@ -1,3 +1,5 @@
+import { PLANS as SOLD, TOP_UP, TRIAL_CREDITS } from "./stripe/catalog";
+
 export type PlanId = "free" | "plus" | "pro";
 
 export type Plan = {
@@ -15,7 +17,7 @@ export const PLANS: Plan[] = [
     id: "free",
     name: "Free",
     price: 0,
-    credits: 50,
+    credits: TRIAL_CREDITS,
     features: [
       "The full editor, effects and instruments",
       "Split songs into stems on your Mac",
@@ -25,19 +27,19 @@ export const PLANS: Plan[] = [
   {
     id: "plus",
     name: "Plus",
-    price: 20,
-    credits: 800,
+    price: SOLD.plus.dollars,
+    credits: SOLD.plus.credits,
     features: [
       "Lyria for music, no API keys",
       "GPT, Claude and Gemini for chat",
-      "400 extra credits for $10, any time",
+      `${TOP_UP.credits} extra credits for $${TOP_UP.dollars}, any time`,
     ],
   },
   {
     id: "pro",
     name: "Pro",
-    price: 50,
-    credits: 2500,
+    price: SOLD.pro.dollars,
+    credits: SOLD.pro.credits,
     features: ["Everything in Plus", "Three times the credits", "25% more credits for each dollar"],
   },
 ];

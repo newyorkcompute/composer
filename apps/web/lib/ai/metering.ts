@@ -5,7 +5,7 @@ import { creditBalanceSchema, type CreditBalance } from "@composer/cloud/credits
 import { z } from "zod";
 
 import { accountOfRequest } from "../account";
-import { serverClient } from "../supabase/clients";
+import { callDatabase } from "../supabase/clients";
 import { requireSupabaseSettings } from "../supabase/settings";
 import { ledgerReasonSchema, Refusal } from "./refusal";
 import { sendSpendingAlerts, spendingAlertSchema } from "./spending-alerts";
@@ -26,12 +26,6 @@ const reservationSchema = z.discriminatedUnion("allowed", [
 ]);
 
 const settlementSchema = z.object({ alerts: alertsSchema });
-
-async function ledger(name: string, params: Record<string, unknown>): Promise<unknown> {
-  const { data, error } = await serverClient().rpc(name, params);
-  if (error) throw error;
-  return data;
-}
 
 /** Tells apart where requests come from, without keeping the address itself. */
 function networkOf(request: Request): string {
@@ -69,7 +63,7 @@ export async function meter(
   { kind, provider, model, leastUsd, mostUsd }: PlannedRequest,
 ): Promise<MeteredRequest> {
   const reservation = reservationSchema.parse(
-    await ledger("reserve_ai_request", {
+    await callDatabase("reserve_ai_request", {
       p_account: accountId,
       p_network: networkOf(request),
       p_kind: kind,
@@ -89,7 +83,7 @@ export async function meter(
     async settle({ succeeded, usd, usage }) {
       try {
         const { alerts } = settlementSchema.parse(
-          await ledger("finish_ai_request", {
+          await callDatabase("finish_ai_request", {
             p_request: requestId,
             p_succeeded: succeeded,
             p_cost_micros: toMicros(usd),
@@ -106,5 +100,5 @@ export async function meter(
 }
 
 export async function creditBalance(accountId: string): Promise<CreditBalance> {
-  return creditBalanceSchema.parse(await ledger("credit_balance", { p_account: accountId }));
+  return creditBalanceSchema.parse(await callDatabase("credit_balance", { p_account: accountId }));
 }

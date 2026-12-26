@@ -2,7 +2,7 @@ import { createTestDatabase, queryAs, signUp } from "@composer/database/test-dat
 
 type TestDatabase = Awaited<ReturnType<typeof createTestDatabase>>;
 
-/** The real tables and functions, called the way `serverClient().rpc` does. */
+/** The real tables and functions, called the way `callDatabase` does. */
 export class TestLedger {
   private constructor(readonly db: TestDatabase) {}
 
@@ -10,21 +10,17 @@ export class TestLedger {
     return new TestLedger(await createTestDatabase());
   }
 
-  readonly rpc = async (name: string, params: Record<string, unknown>) => {
+  async call(name: string, params: Record<string, unknown>): Promise<unknown> {
     const names = Object.keys(params);
     const places = names.map((param, index) => `${param} => $${index + 1}`).join(", ");
-    try {
-      const [row] = await queryAs<{ result: unknown }>(
-        this.db,
-        "service_role",
-        `select public.${name}(${places}) as result`,
-        Object.values(params),
-      );
-      return { data: row.result, error: null };
-    } catch (error) {
-      return { data: null, error };
-    }
-  };
+    const [row] = await queryAs<{ result: unknown }>(
+      this.db,
+      "service_role",
+      `select public.${name}(${places}) as result`,
+      Object.values(params),
+    );
+    return row.result;
+  }
 
   /** Starts over with one account, and returns its id. */
   async reset({ credits, source = "top_up" }: { credits: number; source?: string }) {
@@ -38,14 +34,13 @@ export class TestLedger {
     `);
     const account = await signUp(this.db, "ana@example.com");
     if (credits > 0) {
-      const { error } = await this.rpc("add_credits", {
+      await this.call("add_credits", {
         p_account: account,
         p_source: source,
         p_credits: credits,
         p_reference: `test:${account}`,
         p_expires_at: null,
       });
-      if (error) throw error;
     }
     return account;
   }

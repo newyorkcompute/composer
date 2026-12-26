@@ -31,6 +31,11 @@ export default function PrivacyPage() {
             picture from Google.
           </p>
           <p>
+            If you buy a plan or credits, Stripe takes your payment and keeps your card details. We
+            never see your full card number. We store which plan you have, the credits you got and
+            used, and Stripe’s numbers for your payments.
+          </p>
+          <p>
             We don’t sell your details or use them for advertising. The only cookies are the ones
             that sign you in and keep you signed in. This site has no analytics or trackers.
           </p>
@@ -40,7 +45,11 @@ export default function PrivacyPage() {
           <p>
             Supabase keeps the waitlist and accounts, and Vercel runs this site, both on our behalf. Like any web
             host, Vercel also sees technical details of each visit, such as your IP address and
-            browser.
+            browser. When you sign in, it also checks that you are a person and not a program.
+          </p>
+          <p>
+            Stripe handles payments. We give it your email address, and it asks you for your card and
+            billing details.
           </p>
         </Topic>
 
@@ -48,6 +57,10 @@ export default function PrivacyPage() {
           <p>
             We delete the waitlist <ToFillIn>12 months</ToFillIn> after Composer opens to everyone,
             or your address sooner if you ask. We keep an account until you ask us to delete it.
+          </p>
+          <p>
+            Free credits are for one time only. To tell that you had yours, we keep a scrambled code
+            made from your email address, also after your account is deleted.
           </p>
         </Topic>
 
