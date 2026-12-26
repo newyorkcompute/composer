@@ -1,10 +1,10 @@
 import { barBeats } from "@composer/song/time-signature";
 import type { BarRange, Project, Track } from "@composer/song";
-import type { TrackSummary } from "@composer/desktop/shared/project-context-schema";
+import type { TrackSummary } from "@composer/assistant/project-context-schema";
 import {
   MAX_CONTEXT_TRACKS,
   MAX_SELECTED_TRACK_IDS,
-} from "@composer/desktop/shared/agent-bounds";
+} from "@composer/assistant/agent-bounds";
 
 function clipOverlapsBarRange(
   clipStartBeat: number,

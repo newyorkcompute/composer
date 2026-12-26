@@ -4,10 +4,8 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  DEFAULT_OPENAI_BASE_URL,
-  DEFAULT_OPENAI_MODEL,
-} from "../../../shared/openai-settings";
+import { DEFAULT_OPENAI_BASE_URL } from "../../../shared/openai-settings";
+import { DEFAULT_OPENAI_MODEL } from "@composer/assistant/chat-models";
 import { OpenAiSettingsSection } from "./OpenAiSettingsSection";
 import { mockComposerApi, NO_KEY, STORED_KEY } from "../../../test/composer-api";
 

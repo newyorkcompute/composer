@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+
+import { buildAgentSystemPrompt } from "./system-prompt";
+
+describe("music guidance", () => {
+  const both = ["lyria", "elevenlabs"] as const;
+
+  it.each(both)("covers every job with %s active and both keys", (activeProviderId) => {
+    const prompt = buildAgentSystemPrompt({
+      activeProviderId,
+      configuredProviderIds: both,
+    });
+    expect(prompt).toContain("Audio comes first.");
+    expect(prompt).not.toContain("MUSIC_PROVIDER_GUIDANCE");
+    expect(prompt).not.toContain("Do not call");
+    expect(prompt).toContain("use addLayer");
+    expect(prompt).toContain("use separateAudioStems");
+    expect(prompt).toContain("use draftCompositionPlan");
+  });
+
+  it.each([
+    ["lyria", ["draftCompositionPlan"]],
+    ["elevenlabs", ["addLayer"]],
+  ] as const)("says which key is missing with only %s", (id, tools) => {
+    const prompt = buildAgentSystemPrompt({
+      activeProviderId: id,
+      configuredProviderIds: [id],
+    });
+    for (const tool of tools) expect(prompt).toContain(`Do not call ${tool}`);
+    expect(prompt).toContain("use separateAudioStems");
+    expect(prompt).toContain("Settings → API keys");
+  });
+
+  it("explains how to write prompts for the active provider only", () => {
+    const lyria = buildAgentSystemPrompt({
+      activeProviderId: "lyria",
+      configuredProviderIds: both,
+    });
+    expect(lyria).toContain("How to write prompts for Lyria");
+    expect(lyria).not.toContain("How to write prompts for ElevenLabs");
+    const elevenLabs = buildAgentSystemPrompt();
+    expect(elevenLabs).toContain("How to write prompts for ElevenLabs");
+    expect(elevenLabs).not.toContain("How to write prompts for Lyria");
+  });
+});

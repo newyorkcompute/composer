@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { MusicProviderStatus } from "../../shared/music-provider";
+import type { MusicProviderStatus } from "@composer/ai-music/music-provider";
 import "../../test/setup-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {

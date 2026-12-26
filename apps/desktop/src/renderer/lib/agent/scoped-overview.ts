@@ -4,7 +4,7 @@ import {
   type ScopedMidiStats,
   type ScopedOverview,
   type ScopedSectionSummary,
-} from "@composer/desktop/shared/scoped-overview-schema";
+} from "@composer/assistant/scoped-overview-schema";
 import {
   barRangeToBeatRange,
   beatsToBars,

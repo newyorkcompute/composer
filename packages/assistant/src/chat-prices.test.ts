@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CHAT_MODELS, LISTENING_MODEL } from "@composer/desktop/shared/chat-provider";
+import { CHAT_MODELS, LISTENING_MODEL } from "./chat-models";
 import { chatUsd } from "./chat-prices";
 
 const usage = (inputTokens: number, outputTokens: number, cacheRead = 0, cacheWrite = 0) => ({

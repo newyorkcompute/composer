@@ -1,5 +1,5 @@
 import { isAutomated, type MixChannel } from "@/lib/agent/mix-channel";
-import type { TrackMixChange } from "@composer/desktop/shared/agent-tools";
+import type { TrackMixChange } from "@composer/assistant/agent-tools";
 import {
   getAutomationTargetSpec,
   insertAutomationTarget,

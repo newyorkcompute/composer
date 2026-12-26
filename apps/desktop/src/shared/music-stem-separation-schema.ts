@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { audioAssetPathSchema } from "@composer/song/project-file";
-import { musicRequestIdSchema } from "./music-generation-schema";
+import { musicRequestIdSchema } from "@composer/ai-music/music-generation-schema";
 import { MAX_PROVIDER_ID_LENGTH } from "@composer/song/music-generation-provenance";
 import { MAX_STEM_LABEL_LENGTH } from "@composer/ai-music/elevenlabs-stem-limits";
 

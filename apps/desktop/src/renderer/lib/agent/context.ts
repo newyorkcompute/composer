@@ -3,7 +3,7 @@ import type { Project } from "@composer/song";
 import {
   composerProjectContextSchema,
   type ComposerProjectContext,
-} from "@composer/desktop/shared/project-context-schema";
+} from "@composer/assistant/project-context-schema";
 import {
   buildMidiExcerptResult,
   CONTEXT_MAX_EXCERPT_TRACKS,
@@ -12,7 +12,7 @@ import {
 import { buildScopedOverview } from "@/lib/agent/scoped-overview";
 import { buildContextTrackSummaries } from "@/lib/agent/context-tracks";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
-import { assertSerializedContextWithinBound } from "@composer/desktop/shared/format-project-context";
+import { assertSerializedContextWithinBound } from "@composer/assistant/format-project-context";
 
 export function buildCompactProjectContext(project: Project): ComposerProjectContext {
   const barRange = project.selection.barRange;

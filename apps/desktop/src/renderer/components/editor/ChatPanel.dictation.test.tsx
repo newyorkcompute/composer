@@ -9,7 +9,7 @@ import { createInitialStore } from "@composer/song/store";
 import { endDictation } from "@/lib/audio/dictation-lock";
 import { setRecordActive } from "@/lib/audio/record-lock";
 import type { AgentStatus } from "../../../shared/agent-chat";
-import { CHAT_MODELS, type ChatProviderId } from "../../../shared/chat-provider";
+import { CHAT_MODELS, type ChatProviderId } from "@composer/assistant/chat-models";
 import { DICTATION_MAX_SECONDS } from "../../../shared/dictation";
 import { mockComposerApi } from "../../../test/composer-api";
 

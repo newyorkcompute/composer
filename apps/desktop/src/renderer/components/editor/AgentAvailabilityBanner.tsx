@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import type { AgentAvailabilityState } from "@/hooks/useAgentAvailability";
-import { CHAT_PROVIDER_NAMES } from "../../../shared/chat-provider";
+import { CHAT_PROVIDER_NAMES } from "@composer/assistant/chat-models";
 
 export const AGENT_AVAILABILITY_MESSAGE_ID = "composer-agent-availability-message";
 

@@ -10,7 +10,7 @@ import {
   formatContextRefLabel,
 } from "@/lib/agent/chat-context-refs";
 import { buildCompactProjectContext } from "@/lib/agent/context";
-import { agentContextRefsSchema, parseAgentStreamRequest } from "@composer/desktop/shared/agent-chat";
+import { agentContextRefsSchema, parseAgentStreamRequest } from "@composer/assistant/chat-request";
 
 function projectWithSelection(
   selection: Partial<Project["selection"]>,

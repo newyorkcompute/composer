@@ -2,18 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildCompactProjectContext } from "@/lib/agent/context";
 import { DEMO_PROJECT } from "@composer/song/demo";
-import type {
-  AgentChunkEnvelope,
-  AgentStreamRequest,
-} from "@composer/desktop/shared/agent-chat";
+import type { AgentChunkEnvelope } from "@composer/desktop/shared/agent-chat";
+import type { AgentStreamRequest } from "@composer/assistant/chat-request";
 import {
   CHAT_EFFORTS,
   type ChatProviderId,
-} from "@composer/desktop/shared/chat-provider";
-import {
-  DEFAULT_OPENAI_BASE_URL,
-  DEFAULT_OPENAI_MODEL,
-} from "@composer/desktop/shared/openai-settings";
+} from "@composer/assistant/chat-models";
+import { DEFAULT_OPENAI_BASE_URL } from "@composer/desktop/shared/openai-settings";
+import { DEFAULT_OPENAI_MODEL } from "@composer/assistant/chat-models";
 import { AgentService } from "./agent-service";
 import type { StoredChatModelChoice } from "./chat-model-selection-store";
 import { ChatProviderService } from "./chat-provider-service";

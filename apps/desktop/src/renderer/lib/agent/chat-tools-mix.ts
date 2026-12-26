@@ -14,7 +14,7 @@ import {
   type Project,
   type ProjectPatch,
 } from "@composer/song";
-import type { TrackMixChange } from "@composer/desktop/shared/agent-tools";
+import type { TrackMixChange } from "@composer/assistant/agent-tools";
 import { getAutomationLane } from "@composer/song/track-automation";
 
 type MixResult = { ok: true; mix: ChannelMix } | { ok: false; error: string };

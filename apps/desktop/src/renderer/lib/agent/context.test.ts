@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_PROJECT } from "@composer/song";
-import { formatProjectContext } from "@composer/desktop/shared/format-project-context";
+import { formatProjectContext } from "@composer/assistant/format-project-context";
 import { buildCompactProjectContext } from "./context";
 
 describe("buildCompactProjectContext", () => {

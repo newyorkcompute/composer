@@ -10,9 +10,9 @@ import {
   assertSerializedContextWithinBound,
   formatProjectContext,
   MAX_SERIALIZED_PROJECT_CONTEXT_BYTES,
-} from "@composer/desktop/shared/format-project-context";
-import type { AgentContextRef } from "@composer/desktop/shared/agent-chat";
-import { formatMidiExcerptForPrompt } from "@composer/desktop/shared/composer-midi-excerpt-format";
+} from "@composer/assistant/format-project-context";
+import type { AgentContextRef } from "@composer/assistant/chat-request";
+import { formatMidiExcerptForPrompt } from "@composer/assistant/composer-midi-excerpt-format";
 
 describe("formatProjectContext", () => {
   it("includes scoped overview, midi excerpt, and fingerprint", () => {

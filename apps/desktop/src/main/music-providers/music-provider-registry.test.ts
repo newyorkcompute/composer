@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { MusicProviderId } from "@composer/desktop/shared/music-provider";
+import type { MusicProviderId } from "@composer/ai-music/music-provider";
 import { MusicProviderRegistry } from "./music-provider-registry";
 
 type Key = boolean | "unreadable";

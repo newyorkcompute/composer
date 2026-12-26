@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { musicRequestIdSchema } from "./music-generation-schema";
+import { musicRequestIdSchema } from "@composer/ai-music/music-generation-schema";
 
 export const musicProgressPhaseSchema = z.enum([
   "connecting",

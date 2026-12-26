@@ -1,4 +1,4 @@
-import type { EditNotesOp } from "../../../shared/agent-tools";
+import type { EditNotesOp } from "@composer/assistant/agent-tools";
 import {
   applyMoveEdit,
   applyResizeEndEdit,
