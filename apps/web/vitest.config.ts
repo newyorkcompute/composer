@@ -24,7 +24,7 @@ export default defineConfig({
       reportsDirectory: "./coverage",
       reporter: ["text", "text-summary", "html", "json-summary", "lcov"],
       include: ["{app,components,lib}/**/*.{ts,tsx}"],
-      exclude: ["**/*.test.{ts,tsx}"],
+      exclude: ["**/*.test.{ts,tsx}", "**/*.test-helpers.ts"],
     },
   },
 });
