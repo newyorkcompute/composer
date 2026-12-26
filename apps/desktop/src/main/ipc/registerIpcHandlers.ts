@@ -3,6 +3,7 @@ import { registerAccountIpcHandlers } from "./registerAccountIpcHandlers";
 import { registerAgentIpcHandlers } from "./registerAgentIpcHandlers";
 import { registerChatIpcHandlers } from "./registerChatIpcHandlers";
 import { registerCloseIpcHandlers } from "./registerCloseIpcHandlers";
+import { registerCreditsIpcHandlers } from "./registerCreditsIpcHandlers";
 import { registerDictationIpcHandlers } from "./registerDictationIpcHandlers";
 import { registerImportExportIpcHandlers } from "./registerImportExportIpcHandlers";
 import { registerMusicFinetuneIpcHandlers } from "./registerMusicFinetuneIpcHandlers";
@@ -44,6 +45,7 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.projectsFolder,
     deps.appearance,
   );
+  registerCreditsIpcHandlers(trustedWindow, deps.credits);
   registerNativeEngineIpcHandlers(trustedWindow, deps.nativeEngine);
   registerProjectIpcHandlers(
     trustedWindow,

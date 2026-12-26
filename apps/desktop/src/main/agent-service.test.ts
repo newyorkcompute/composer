@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AgentStreamRequest } from "@composer/assistant/chat-request";
 import { buildCompactProjectContext } from "@/lib/agent/context";
+import { CloudError, type CloudClient } from "@composer/cloud/cloud-client";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import {
   AgentNotConfiguredError,
@@ -38,6 +39,7 @@ const chatProvider = {
     modelId: "gpt-6.2-sol",
     effort: "medium" as const,
     configured: true,
+    paysWithCredits: false,
     providers: [],
   }),
   resolveModel: async () => chatModel,
@@ -173,5 +175,54 @@ describe("AgentService", () => {
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({ type: "done", requestId: "req-1" }),
     );
+  });
+
+  describe("with Composer credits", () => {
+    const withServer = (streamChat: CloudClient["streamChat"]) => {
+      const onSpend = vi.fn();
+      const streamText = vi.fn();
+      const service = new AgentService({
+        chatProvider: { ...chatProvider, resolveModel: async () => null },
+        credits: { activeClient: async () => ({ streamChat, lyria: vi.fn() }) },
+        getMusicProviders: async () => ({ activeProviderId: "lyria", configuredProviderIds: ["lyria"] }),
+        onSpend,
+        streamText,
+      });
+      return { service, onSpend, streamText };
+    };
+
+    it("has our server answer, without a key", async () => {
+      const chunk = { type: "text-delta", id: "1", delta: "hi" } as const;
+      const streamChat = vi.fn(async () => simulateReadableStream({ chunks: [chunk] }));
+      const { service, onSpend, streamText } = withServer(streamChat);
+      const send = vi.fn();
+      await service.stream(baseRequest, { send });
+
+      expect(streamChat).toHaveBeenCalledExactlyOnceWith(
+        {
+          step: baseRequest,
+          model: { providerId: "openai", modelId: "gpt-6.2-sol", effort: "medium" },
+          musicProviders: { activeProviderId: "lyria", configuredProviderIds: ["lyria"] },
+        },
+        expect.any(AbortSignal),
+      );
+      expect(send.mock.calls.map(([envelope]) => envelope)).toEqual([
+        { requestId: "req-1", type: "chunk", chunk },
+        { requestId: "req-1", type: "done" },
+      ]);
+      expect(streamText).not.toHaveBeenCalled();
+      expect(onSpend).not.toHaveBeenCalled();
+    });
+
+    it("shows why our server said no", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const message = "AI is paused for everyone right now. Your credits are safe.";
+      const { service } = withServer(async () => {
+        throw new CloudError("spending_cap", message);
+      });
+      const send = vi.fn();
+      await service.stream(baseRequest, { send });
+      expect(send).toHaveBeenCalledExactlyOnceWith({ requestId: "req-1", type: "error", message });
+    });
   });
 });

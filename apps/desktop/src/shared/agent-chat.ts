@@ -40,7 +40,9 @@ export interface AgentStatus {
   modelId: string | null;
   /** Null when the model may not take one. */
   effort: ChatEffort | null;
-  /** Whether the active provider has a key. */
+  /** Whether the active provider can answer. */
   configured: boolean;
+  /** Composer credits pay for chat, so no provider needs a key. */
+  paysWithCredits: boolean;
   providers: readonly ChatProviderStatus[];
 }

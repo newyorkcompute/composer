@@ -22,6 +22,11 @@ const api: ComposerDesktopApi = {
     status: () => ipcRenderer.invoke(IPC_CHANNELS.agentStatus),
     onChunk: subscribe(IPC_CHANNELS.agentChunk),
   },
+  credits: {
+    get: () => ipcRenderer.invoke(IPC_CHANNELS.creditsGet),
+    setPayment: (payment) => ipcRenderer.invoke(IPC_CHANNELS.creditsSetPayment, payment),
+    onChange: subscribe(IPC_CHANNELS.creditsChanged),
+  },
   dictation: {
     transcribe: (request) =>
       ipcRenderer.invoke(IPC_CHANNELS.dictationTranscribe, request),

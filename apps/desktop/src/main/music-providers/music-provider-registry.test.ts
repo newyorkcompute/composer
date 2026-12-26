@@ -8,6 +8,7 @@ type Key = boolean | "unreadable";
 function createRegistry(
   keys: Record<MusicProviderId, Key>,
   chosen?: MusicProviderId,
+  credits = false,
 ) {
   const settings = (providerId: MusicProviderId) =>
     ({
@@ -23,6 +24,7 @@ function createRegistry(
     elevenLabsSettings: settings("elevenlabs"),
     geminiSettings: settings("lyria"),
     finetuneSelection: { resolveForGeneration: vi.fn() } as never,
+    credits: { activeClient: async () => (credits ? ({} as never) : null) },
     selection: {
       get: async () => chosen,
       set: async (next) => {
@@ -44,6 +46,14 @@ describe("which provider makes music", () => {
     const registry = createRegistry(keys);
     expect((await registry.getStatus()).activeProviderId).toBe(providerId);
     expect((await registry.getFor("inpaint")).id).toBe(providerId);
+  });
+
+  it("makes music with Lyria without a key while credits pay", async () => {
+    const registry = createRegistry({ elevenlabs: false, lyria: false }, undefined, true);
+    expect(await registry.getStatus()).toEqual({
+      activeProviderId: "lyria",
+      configuredProviderIds: ["lyria"],
+    });
   });
 
   it("uses a key saved while the app is open", async () => {

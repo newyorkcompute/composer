@@ -12,6 +12,7 @@ import {
   type ChatModelChoice,
   type ChatProviderId,
 } from "@composer/assistant/chat-models";
+import type { AiPayment } from "../../../shared/credits";
 import type { ComposerDesktopApi } from "../../../shared/ipc";
 import type { MusicProviderId } from "@composer/ai-music/music-provider";
 import { ModelPicker } from "./ModelPicker";
@@ -23,6 +24,7 @@ interface Setup {
   chatDisabled?: boolean;
   chatError?: string;
   effort?: AgentStatus["effort"];
+  payment?: AiPayment;
 }
 
 async function openPicker({
@@ -32,23 +34,31 @@ async function openPicker({
   chatDisabled = false,
   chatError,
   effort = "medium",
+  payment,
 }: Setup) {
   const setMusicProvider = vi.fn(async (activeProviderId: MusicProviderId) => ({
     activeProviderId,
   }));
+  const setPayment = vi.fn(async (next: AiPayment) => ({ payment: next, credits: 800 }));
   window.composer = {
     settings: {
-      getMusicProvider: async () => ({ activeProviderId: music }),
+      getMusicProvider: async () => ({
+        activeProviderId: music,
+        configuredProviderIds: [
+          ...(keys.includes("gemini") || payment === "credits" ? ["lyria"] : []),
+          ...(keys.includes("elevenlabs") ? ["elevenlabs"] : []),
+        ],
+      }),
       setMusicProvider,
-      getElevenLabs: async () => ({ configured: keys.includes("elevenlabs") }),
-      getGemini: async () => ({ configured: keys.includes("gemini") }),
     },
+    credits: { setPayment },
   } as unknown as ComposerDesktopApi;
 
   const status: AgentStatus = {
     ...chat,
     effort,
-    configured: keys.includes(chat.providerId),
+    configured: payment === "credits" || keys.includes(chat.providerId),
+    paysWithCredits: payment === "credits",
     providers: CHAT_PROVIDER_IDS.map((id) => ({
       id,
       configured: keys.includes(id),
@@ -62,13 +72,14 @@ async function openPicker({
       chat={status}
       chatDisabled={chatDisabled}
       chatError={chatError ?? null}
+      payment={payment}
       onChatSelect={onChatSelect}
       onOpenSettings={onOpenSettings}
     />,
   );
   const button = await screen.findByRole("button", { name: /^Models: / });
   await userEvent.click(button);
-  return { button, onChatSelect, onOpenSettings, setMusicProvider };
+  return { button, onChatSelect, onOpenSettings, setMusicProvider, setPayment };
 }
 
 const option = (name: string) => screen.getByRole("menuitemradio", { name });
@@ -152,6 +163,26 @@ describe("ModelPicker", () => {
   it("has no effort for a model that may not take one", async () => {
     await openPicker({ keys: ["openai"], effort: null });
     expect(screen.queryByRole("menuitem", { name: /^Effort/ })).toBeNull();
+  });
+
+  it("offers every chat model and Lyria without a key while credits pay", async () => {
+    const { setPayment } = await openPicker({ keys: [], payment: "credits" });
+    expect(options()).toEqual([
+      "Composer credits",
+      "My own keys",
+      ...CHAT_PROVIDER_IDS.flatMap((id) => CHAT_MODELS[id].map(({ name }) => name)),
+      "Lyria",
+    ]);
+    expect(option("Composer credits")).toBeChecked();
+    expect(screen.getByRole("menuitem", { name: /key…/ })).toHaveTextContent("Add ElevenLabs key…");
+
+    await userEvent.click(option("My own keys"));
+    expect(setPayment).toHaveBeenCalledExactlyOnceWith("keys");
+  });
+
+  it("does not mention credits to people who are not signed in", async () => {
+    await openPicker({ keys: ["openai"] });
+    expect(screen.queryByText("Pay with")).toBeNull();
   });
 
   it("shows when a model could not be changed", async () => {

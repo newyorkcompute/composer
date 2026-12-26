@@ -23,6 +23,7 @@ import { ChatToolStep } from "./ChatToolStep";
 import { ChatContextChips } from "./ChatContextChips";
 import { DictateButton, DictationBar } from "./ChatDictation";
 import type { Dictation } from "@/hooks/useDictation";
+import { CreditsButton } from "./CreditsButton";
 import { SessionCostButton } from "./SessionCostButton";
 
 export function AssistantMessageParts({
@@ -144,6 +145,8 @@ interface ChatPanelComposerFormProps {
   onAudioReferenceConditioningTargetClear: () => void;
   modelPicker?: ReactNode;
   cost: SessionCost;
+  /** What is left, or undefined when the user's own keys pay. */
+  credits?: number | null;
 }
 
 export function ChatPanelComposerForm({
@@ -169,6 +172,7 @@ export function ChatPanelComposerForm({
   onAudioReferenceConditioningTargetClear,
   modelPicker,
   cost,
+  credits,
 }: ChatPanelComposerFormProps) {
   const isDictating =
     dictation.status === "listening" || dictation.status === "transcribing";
@@ -238,7 +242,11 @@ export function ChatPanelComposerForm({
           <div className="editor-composer-bar">
             {modelPicker}
             <div className="ms-auto flex shrink-0 items-end gap-1">
-              <SessionCostButton cost={cost} />
+              {credits === undefined ? (
+                <SessionCostButton cost={cost} />
+              ) : (
+                <CreditsButton credits={credits} />
+              )}
               <DictateButton dictation={dictation} disabled={agentSendBlocked} />
               {stopButton || (
                 <Button
