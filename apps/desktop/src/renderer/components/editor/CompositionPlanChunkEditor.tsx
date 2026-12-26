@@ -11,7 +11,7 @@ import { ArrowDown, ArrowUp, Copy, Trash2 } from "lucide-react";
 
 import { Button } from "@composer/ui/components/button";
 import { Input } from "@composer/ui/components/input";
-import { SelectField } from "@/components/ui/select-field";
+import { SelectField } from "@composer/ui/components/select-field";
 import { Textarea } from "@composer/ui/components/textarea";
 import {
   formatDurationSeconds,

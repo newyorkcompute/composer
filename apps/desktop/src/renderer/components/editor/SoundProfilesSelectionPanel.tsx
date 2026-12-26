@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@composer/ui/components/button";
-import { Slider } from "@/components/ui/slider";
+import { Slider } from "@composer/ui/components/slider";
 import {
   DEFAULT_FINETUNE_STRENGTH,
   MAX_FINETUNE_STRENGTH,

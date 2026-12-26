@@ -7,7 +7,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@composer/ui/components/tooltip";
 import type { AudioClip } from "@composer/song";
 
 interface AudioEditorHeaderProps {

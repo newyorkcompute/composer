@@ -1,6 +1,6 @@
 # Composer
 
-An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the first part of the AI music code is in `packages/ai-music`, what the chat tells a model is in `packages/assistant`, how the app talks to our server is in `packages/cloud`, the knobs, faders, buttons, form fields and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. Composer's website is in `apps/web`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
+An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the first part of the AI music code is in `packages/ai-music`, what the chat tells a model is in `packages/assistant`, how the app talks to our server is in `packages/cloud`, the knobs, faders, buttons, menus, dialogs and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. Composer's website is in `apps/web`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
 
 - Audio comes first. Don't expand the MIDI features unless asked.
 - Prefer a simple, smooth experience over more options.
@@ -93,12 +93,12 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 `packages/ui` holds the controls that the desktop app and the website share, with the color tokens in `theme.css`. Its README shows how to use them. There are two kinds:
 
 - `Knob`, `Fader`, `LevelMeter`, `Plot` and `PlotPoint` come from `@composer/ui`. Their styles are plain CSS in `controls.css`, not Tailwind classes, so they also work in apps without Tailwind.
-- Buttons, form fields and the other standard shadcn controls are in `src/components`. They need Tailwind and `tailwind.css`. Import one file, as `@composer/ui/components/button`, so that the index stays free of Tailwind.
+- Buttons, form fields, menus, dialogs and the other standard shadcn controls are in `src/components`. They need Tailwind and `tailwind.css`. Import one file, as `@composer/ui/components/button`, so that the index stays free of Tailwind.
 
 For both:
 
 - It knows nothing of the app or the song format. Pass it plain values and functions, as `DeviceKnob` does.
-- A control with one of the editor's own looks is a wrapper in the app's `components/ui/editor-chrome.tsx`, not a prop here.
+- A control with one of the editor's own looks is a wrapper in the app's `components/ui`, in `editor-chrome.tsx` or, for menus and popovers, `editor-overlays.tsx`. It is not a prop here.
 - They have to work in Next.js too. Start a file that uses state, effects or ui-sdk parts with `"use client"`. `button.tsx` leaves it out so that server components can call `buttonVariants`.
 - The `xl` sizes are for touch on the website.
 - Controls that only the app uses, such as the chat's, are still in `apps/desktop/src/renderer/components/ui`.

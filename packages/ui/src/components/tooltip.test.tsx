@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
-import "../../../test/setup-react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { Button } from "@composer/ui/components/button";
+import { Button } from "./button";
 import {
   Tooltip,
   TooltipContent,

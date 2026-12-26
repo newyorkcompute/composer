@@ -10,7 +10,7 @@ import {
   CircleAlert,
 } from "lucide-react";
 import { ProjectSettingsPopover } from "@/components/editor/ProjectSettingsPopover";
-import { ConfirmAlertDialog } from "@/components/ui/alert-dialog";
+import { ConfirmAlertDialog } from "@composer/ui/components/alert-dialog";
 import { EditorButton } from "@/components/ui/editor-chrome";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { useProjectExport, type ExportNotice } from "@/hooks/useProjectExport";
