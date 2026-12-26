@@ -1,4 +1,6 @@
-import { simulateReadableStream, type UIMessage, type UIMessageChunk } from "ai";
+import { inspect } from "node:util";
+
+import { APICallError, simulateReadableStream, type UIMessage, type UIMessageChunk } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -196,6 +198,23 @@ describe("chat", () => {
     expect(JSON.stringify(chunks)).not.toContain("sk-secret");
     expect(await credits()).toBe(100);
     expect(await ledger.requests()).toMatchObject([{ status: "failed", cost_micros: 0 }]);
+  });
+
+  it("logs why the model failed without the chat it was about", async () => {
+    model = new MockLanguageModelV4({
+      doStream: async ({ prompt }) => {
+        throw new APICallError({
+          message: "Unknown model",
+          url: "https://gateway.test",
+          requestBodyValues: { prompt },
+          statusCode: 404,
+        });
+      },
+    });
+    await read(await chat());
+    const logged = inspect(vi.mocked(console.error).mock.calls, { depth: null });
+    expect(logged).toContain("Unknown model");
+    expect(logged).not.toContain("prompt");
   });
 
   it("counts an answer that breaks off toward the cap, but not for the account", async () => {

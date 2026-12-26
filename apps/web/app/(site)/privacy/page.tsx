@@ -15,7 +15,8 @@ export default function PrivacyPage() {
             Privacy
           </h1>
           <p className="text-muted-foreground">
-            This page covers Composer’s website, its waitlist and Composer accounts. Last changed on{" "}
+            This page covers Composer’s website, its waitlist, Composer accounts and the AI you
+            use with your credits. Last changed on{" "}
             <ToFillIn>date of publishing</ToFillIn>.
           </p>
         </div>
@@ -36,6 +37,12 @@ export default function PrivacyPage() {
             used, and Stripe’s numbers for your payments.
           </p>
           <p>
+            If you use AI in the Composer app with your credits, we store a record of each request:
+            the time, the AI model, how much it used and what it cost. With it goes a scrambled form
+            of your IP address, which we use to stop abuse. Your chats, songs and audio pass through
+            our server, but we don’t keep them.
+          </p>
+          <p>
             We don’t sell your details or use them for advertising. The only cookies are the ones
             that sign you in and keep you signed in. This site has no analytics or trackers.
           </p>
@@ -51,12 +58,24 @@ export default function PrivacyPage() {
             Stripe handles payments. We give it your email address, and it asks you for your card and
             billing details.
           </p>
+          <p>
+            AI companies answer what you ask for with your credits. Chats, with a description of
+            your song, go through Vercel to the company whose model you pick: OpenAI, Anthropic or
+            Google. Requests for music go to Google, with your audio when you ask to change or build
+            on it. We don’t tell them who you are. They keep what they get for a time that their own
+            terms set. Google keeps songs for up to 55 days, so that you can still change them.
+          </p>
+          <p>
+            If you use your own keys in the app instead, your requests go straight to those
+            companies and not through us.
+          </p>
         </Topic>
 
         <Topic title="How long we keep it">
           <p>
             We delete the waitlist <ToFillIn>12 months</ToFillIn> after Composer opens to everyone,
-            or your address sooner if you ask. We keep an account until you ask us to delete it.
+            or your address sooner if you ask. We keep an account until you ask us to delete it. The records of what AI requests cost
+            stay after that, without a link to your account.
           </p>
           <p>
             Free credits are for one time only. To tell that you had yours, we keep a scrambled code
