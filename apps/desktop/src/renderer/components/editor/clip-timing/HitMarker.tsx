@@ -2,7 +2,7 @@
 
 import { useRef, type PointerEvent } from "react";
 import type { HitPlace } from "@/lib/editor/clip-timeline";
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 
 /** A shaky click should select a hit, not move it. */
 const DRAG_THRESHOLD_PX = 3;

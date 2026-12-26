@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@composer/ui/components/badge";
+import { Button } from "@composer/ui/components/button";
+import { Textarea } from "@composer/ui/components/textarea";
 import {
   cursorMcpClientConfig,
   type McpServerStatus,

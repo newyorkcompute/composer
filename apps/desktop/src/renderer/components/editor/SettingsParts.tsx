@@ -8,7 +8,7 @@ import {
 } from "@ui-sdk/react/collapsible";
 import { ChevronRight } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@composer/ui/components/badge";
 
 /** A box around settings that belong together. */
 export function SettingsGroup({ children }: { children: ReactNode }) {

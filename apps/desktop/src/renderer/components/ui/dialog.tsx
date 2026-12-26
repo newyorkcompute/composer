@@ -11,8 +11,8 @@ import {
   DialogTrigger as UiDialogTrigger,
 } from "@ui-sdk/react/dialog";
 
-import { buttonVariants, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
-import { mergePartClassName } from "@/components/ui/merge-part-class-name";
+import { buttonVariants, type ButtonSize, type ButtonVariant } from "@composer/ui/components/button";
+import { mergePartClassName } from "@composer/ui/lib/utils";
 
 const Dialog = UiDialog;
 const DialogTrigger = UiDialogTrigger;

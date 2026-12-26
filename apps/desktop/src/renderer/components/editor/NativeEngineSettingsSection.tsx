@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { Checkbox } from "@/components/ui/checkbox";
+import { Checkbox } from "@composer/ui/components/checkbox";
 import { setNativeEngineEnabled } from "@/lib/audio/audio-engine";
 import type { NativeEngineSetting } from "../../../shared/native-engine";
 import { SettingsRow } from "./SettingsParts";

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import {
   MAX_PITCH,
   takeLettersBack,
@@ -14,7 +14,7 @@ import { resolvePianoRollAuditionTrackId } from "@/lib/editor/piano-roll-auditio
 import { findTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
 import { midiKeyboards } from "@/lib/midi/midi-keyboards";
 import { letterForSemitone } from "@/lib/midi/typing-keys";
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 
 /** Three octaves and the C above them. */
 const KEY_COUNT = 37;

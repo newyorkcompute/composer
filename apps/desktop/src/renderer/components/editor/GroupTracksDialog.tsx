@@ -1,8 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Button } from "@composer/ui/components/button";
+import { Checkbox } from "@composer/ui/components/checkbox";
 import {
   Dialog,
   DialogBackdrop,
@@ -11,7 +11,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { Input } from "@composer/ui/components/input";
 import { resolveTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
 import { groupTracks, type Project, type TrackGroup, type TrackId } from "@composer/song";
 

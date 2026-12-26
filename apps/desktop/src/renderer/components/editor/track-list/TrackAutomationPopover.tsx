@@ -3,7 +3,7 @@
 import { stopRowOverlay } from "./stop-row-overlay";
 import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useRef, useState } from "react";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Checkbox } from "@composer/ui/components/checkbox";
 import { EditorButton } from "@/components/ui/editor-chrome";
 import {
   Popover,

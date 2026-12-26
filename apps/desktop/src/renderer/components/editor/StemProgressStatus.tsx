@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import { cancelTrackedMusicRequest } from "@/lib/music/music-request-tracker";
 import { stemProgressLabel, useStemProgress } from "@/lib/stems/stem-progress";
 

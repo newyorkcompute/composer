@@ -14,7 +14,7 @@ import {
   type ListData,
 } from "@ui-sdk/react/select";
 
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 
 interface SelectFieldChangeEvent {
   target: { value: string };

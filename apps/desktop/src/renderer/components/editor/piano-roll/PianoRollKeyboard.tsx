@@ -8,7 +8,7 @@ import {
   pitchToY,
 } from "@/lib/editor/piano-roll";
 import type { NoteName, ScaleName } from "@composer/song";
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 import { pianoRollRowClassName } from "./piano-roll-ui";
 
 export type PianoRollKeyboardProps = {

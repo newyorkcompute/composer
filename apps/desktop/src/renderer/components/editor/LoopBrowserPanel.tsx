@@ -17,9 +17,9 @@ import {
 } from "lucide-react";
 
 import { errorMessage } from "@/lib/ipc-error-message";
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import { EditorButton } from "@/components/ui/editor-chrome";
-import { Input } from "@/components/ui/input";
+import { Input } from "@composer/ui/components/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Slider } from "@/components/ui/slider";
 import {
@@ -27,7 +27,7 @@ import {
 } from "@/lib/audio/sample-preview";
 import { loadPreviewPeaks } from "@/lib/audio/sample-preview-waveform";
 import { useGeneratedSamples } from "@/hooks/useGeneratedSamples";
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 import {
   describeGeneratedSample,
   describeSamplePreview,

@@ -7,7 +7,7 @@ import {
   CheckboxIndicator as UiCheckboxIndicator,
 } from "@ui-sdk/react/checkbox";
 
-import { mergePartClassName } from "@/components/ui/merge-part-class-name";
+import { mergePartClassName } from "@composer/ui/lib/utils";
 
 /** `plain` leaves out the box, for rows that show only a check mark. */
 function Checkbox({

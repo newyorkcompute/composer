@@ -2,7 +2,7 @@
 
 import { stopRowOverlay } from "./stop-row-overlay";
 import { useEffect, useRef } from "react";
-import { Input } from "@/components/ui/input";
+import { RenameInput } from "@/components/ui/editor-chrome";
 import type { StoreAction, Track } from "@composer/song";
 import { TrackInstrumentField } from "./TrackInstrumentField";
 
@@ -44,10 +44,10 @@ export function TrackRowIdentity({
     <div className="editor-track-identity">
       <div className="editor-track-name-row">
         {isRenaming ? (
-          <Input
+          <RenameInput
             ref={inputRef}
             type="text"
-            editor="track-rename"
+            target="track"
             value={draftName}
             onChange={(event) => onDraftNameChange(event.target.value)}
             onKeyDown={(event) => {

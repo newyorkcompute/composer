@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Separator as UiSeparator } from "@ui-sdk/react/separator";
 
-import { mergePartClassName } from "@/components/ui/merge-part-class-name";
+import { mergePartClassName } from "@composer/ui/lib/utils";
 
 function Separator({
   className,
