@@ -6,6 +6,7 @@ import type { AppearanceSetting } from "../appearance-setting";
 import type { ChatProviderService } from "../chat-provider-service";
 import type { AudioListeningService } from "../audio-listening-service";
 import type { ChatStore } from "../chat-store";
+import type { ComposerAccount } from "../composer-account";
 import type { DictationService } from "../dictation-service";
 import type { EditorMcpServer } from "../mcp/editor-mcp-server";
 import type { RendererEditorToolBridge } from "../mcp/renderer-tool-bridge";
@@ -39,6 +40,7 @@ export interface MainAppState {
 export interface RegisterIpcHandlersDeps {
   getMainWindow: () => BrowserWindow | null;
   appState: MainAppState;
+  account: ComposerAccount;
   projectService: ProjectService;
   projectsFolder: ProjectsFolder;
   appearance: AppearanceSetting;

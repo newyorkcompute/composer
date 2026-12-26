@@ -22,7 +22,13 @@ A hosted project needs these, in its dashboard:
 2. **Email:** your own SMTP server, because Supabase's only writes to its own team. Then use [`code.html`](../../packages/database/supabase/templates/code.html) for both "Confirm sign up" and "Magic link", so people get a code and not a link.
 3. **Google:** a client id and secret from Google Cloud.
 4. **IP address forwarding:** on. Without it, the limit on sign-ins counts all visitors together, since they all come from our server.
-5. **OAuth server:** on, with `/oauth/consent` as its path and dynamic registration off. Register one public client named Composer, with `composer://auth/callback` as its redirect address. The desktop app signs in with it.
+5. **OAuth server:** on, with `/oauth/consent` as its path and dynamic registration off. Register one public client named Composer, with `composer://auth/callback` as its redirect address. The desktop app signs in with it. Put its client id in `COMPOSER_OAUTH_CLIENT_ID`.
+
+## Sign in from the desktop app
+
+Set `COMPOSER_SERVER_URL` to this site's address when you build or start the desktop app. Without it, the app shows nothing about accounts. It asks `/api/desktop/sign-in` for the rest, so changing a Supabase project needs no new build of the app.
+
+On a Mac, only a packaged app can receive the `composer://` link that ends a sign-in. With `npm run dev`, the browser can't open it.
 
 ## Who is signed in
 

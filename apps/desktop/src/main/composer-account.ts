@@ -1,0 +1,212 @@
+import { createHash, randomBytes } from "node:crypto";
+import { z } from "zod";
+
+import { SIGN_IN_LINK, type ComposerAccountStatus } from "../shared/composer-account";
+import type { ApiKeyCredentialStore } from "./api-key-credential-store";
+
+const REQUEST_TIMEOUT_MS = 15_000;
+/** Renews a token this long before it runs out, so it lasts for the request it is for. */
+const RENEW_EARLY_MS = 60_000;
+
+const signInSettingsSchema = z.object({
+  authorizeUrl: z.url(),
+  tokenUrl: z.url(),
+  clientId: z.string().min(1),
+});
+type SignInSettings = z.infer<typeof signInSettingsSchema>;
+
+const tokensSchema = z.object({
+  access_token: z.string().min(1),
+  refresh_token: z.string().min(1),
+  expires_in: z.number().positive(),
+});
+
+/** What stays on disk, encrypted: enough to stay signed in, but no access token. */
+const sessionSchema = z.object({ refreshToken: z.string().min(1), email: z.string().min(1) });
+type Session = z.infer<typeof sessionSchema>;
+
+const claimsSchema = z.object({ email: z.string().min(1) });
+
+/** Only to show who signed in. Our server checks the token's signature. */
+function emailIn(accessToken: string): string {
+  const claims = Buffer.from(accessToken.split(".")[1] ?? "", "base64url").toString();
+  return claimsSchema.parse(JSON.parse(claims)).email;
+}
+
+const randomText = () => randomBytes(32).toString("base64url");
+
+/** The address in COMPOSER_SERVER_URL, or null. Tokens go there, so only HTTPS or this computer will do. */
+export function parseServerUrl(value: string | undefined): string | null {
+  if (!value) return null;
+  const { origin, protocol, hostname } = new URL(value);
+  if (protocol !== "https:" && !["localhost", "127.0.0.1"].includes(hostname)) {
+    throw new Error("COMPOSER_SERVER_URL has to start with https://");
+  }
+  return origin;
+}
+
+/**
+ * Signs in to Composer's paid service with the browser, so this app never sees a password.
+ * It follows OAuth 2.1 with PKCE: another app that catches the link back can't use its code.
+ */
+export class ComposerAccount {
+  readonly serverUrl: string | null;
+  private readonly store: Pick<ApiKeyCredentialStore, "get" | "set" | "remove">;
+  private readonly openInBrowser: (url: string) => Promise<void>;
+  private readonly listeners = new Set<() => void>();
+
+  /** Undefined until the file was read. */
+  private session: Session | null | undefined;
+  private access: { token: string; renewAt: number } | null = null;
+  private renewal: Promise<string | null> | null = null;
+  private started: { state: string; verifier: string; settings: SignInSettings } | null = null;
+
+  constructor(options: {
+    serverUrl: string | null;
+    store: Pick<ApiKeyCredentialStore, "get" | "set" | "remove">;
+    openInBrowser: (url: string) => Promise<void>;
+  }) {
+    this.serverUrl = options.serverUrl;
+    this.store = options.store;
+    this.openInBrowser = options.openInBrowser;
+  }
+
+  async getStatus(): Promise<ComposerAccountStatus> {
+    const session = await this.loadSession();
+    return { isAvailable: this.serverUrl !== null, email: session?.email ?? null };
+  }
+
+  /** Calls back after someone signs in or out. Returns a function that stops it. */
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /** Opens the sign-in page. The browser then calls `finishSignIn` through a link. */
+  async signIn(): Promise<void> {
+    const settings = await this.loadSignInSettings();
+    const verifier = randomText();
+    const state = randomText();
+    const url = new URL(settings.authorizeUrl);
+    url.search = new URLSearchParams({
+      response_type: "code",
+      client_id: settings.clientId,
+      redirect_uri: SIGN_IN_LINK,
+      scope: "email",
+      state,
+      code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+      code_challenge_method: "S256",
+    }).toString();
+    this.started = { state, verifier, settings };
+    await this.openInBrowser(url.toString());
+  }
+
+  /** Returns false for a link that doesn't belong to a sign-in started here, or that was declined. */
+  async finishSignIn(link: string): Promise<boolean> {
+    const answer = URL.canParse(link) ? new URL(link) : null;
+    const started = this.started;
+    if (!answer || !started || answer.searchParams.get("state") !== started.state) return false;
+    this.started = null;
+    const code = answer.searchParams.get("code");
+    if (!code) return false;
+
+    const tokens = await this.requestTokens(started.settings, {
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: SIGN_IN_LINK,
+      code_verifier: started.verifier,
+    });
+    if (!tokens) throw new Error("Composer's server didn't accept the sign-in. Try again.");
+    await this.saveSession({ refreshToken: tokens.refresh_token, email: emailIn(tokens.access_token) });
+    this.keepAccess(tokens);
+    this.notify();
+    return true;
+  }
+
+  async signOut(): Promise<void> {
+    this.started = null;
+    this.access = null;
+    this.session = null;
+    await this.store.remove();
+    this.notify();
+  }
+
+  /** A token for our server, or null when signed out. Throws if the server can't be reached. */
+  async getAccessToken(): Promise<string | null> {
+    if (this.access && Date.now() < this.access.renewAt) return this.access.token;
+    // A refresh token works once, so requests that come together share one renewal.
+    this.renewal ??= this.renew().finally(() => {
+      this.renewal = null;
+    });
+    return this.renewal;
+  }
+
+  private async renew(): Promise<string | null> {
+    const session = await this.loadSession();
+    if (!session) return null;
+    const settings = await this.loadSignInSettings();
+    const tokens = await this.requestTokens(settings, {
+      grant_type: "refresh_token",
+      refresh_token: session.refreshToken,
+    });
+    // They signed out, or in as someone else, while this was on its way.
+    if (this.session !== session) return this.access?.token ?? null;
+    if (!tokens) {
+      await this.signOut();
+      return null;
+    }
+    await this.saveSession({ ...session, refreshToken: tokens.refresh_token });
+    this.keepAccess(tokens);
+    return tokens.access_token;
+  }
+
+  /** Null when the server says that the code or the refresh token is no longer good. */
+  private async requestTokens(settings: SignInSettings, fields: Record<string, string>) {
+    const response = await fetch(settings.tokenUrl, {
+      method: "POST",
+      body: new URLSearchParams({ ...fields, client_id: settings.clientId }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (response.status === 400 || response.status === 401) return null;
+    if (!response.ok) throw new Error(`Composer's sign-in server answered ${response.status}.`);
+    return tokensSchema.parse(await response.json());
+  }
+
+  private async loadSignInSettings(): Promise<SignInSettings> {
+    if (!this.serverUrl) throw new Error("This build of Composer has no server to sign in to.");
+    const response = await fetch(`${this.serverUrl}/api/desktop/sign-in`, {
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) throw new Error(`Composer's server answered ${response.status}.`);
+    return signInSettingsSchema.parse(await response.json());
+  }
+
+  private async loadSession(): Promise<Session | null> {
+    if (!this.serverUrl) return null;
+    if (this.session === undefined) {
+      // One that can't be read, such as after moving to another Mac, means signing in again.
+      const saved = await this.store
+        .get()
+        .then((text) => text && sessionSchema.parse(JSON.parse(text)))
+        .catch(() => null);
+      this.session ??= saved || null;
+    }
+    return this.session;
+  }
+
+  private async saveSession(session: Session): Promise<void> {
+    this.session = session;
+    await this.store.set(JSON.stringify(session));
+  }
+
+  private keepAccess(tokens: z.infer<typeof tokensSchema>): void {
+    this.access = {
+      token: tokens.access_token,
+      renewAt: Date.now() + tokens.expires_in * 1000 - RENEW_EARLY_MS,
+    };
+  }
+
+  private notify(): void {
+    for (const listener of this.listeners) listener();
+  }
+}

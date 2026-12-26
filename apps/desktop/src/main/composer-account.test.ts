@@ -1,0 +1,147 @@
+import { createHash } from "node:crypto";
+import { beforeEach, expect, it, vi } from "vitest";
+
+import { ComposerAccount, parseServerUrl } from "./composer-account";
+
+const SERVER = "https://composer.test";
+const SETTINGS = {
+  authorizeUrl: "https://auth.test/authorize",
+  tokenUrl: "https://auth.test/token",
+  clientId: "desktop",
+};
+
+let saved: string | null;
+let account: ComposerAccount;
+let opened: URL;
+/** What the token address answers next, and what it was asked. */
+let answers: (Response | Promise<Response>)[];
+let asked: Record<string, string>[];
+const changed = vi.fn<() => void>();
+
+const tokenFor = (email: string, id: string) =>
+  `x.${Buffer.from(JSON.stringify({ email, id })).toString("base64url")}.x`;
+
+const tokens = (id: string, expiresIn = 3600) =>
+  Response.json({
+    access_token: tokenFor("ana@example.com", id),
+    refresh_token: `refresh ${id}`,
+    expires_in: expiresIn,
+  });
+
+const start = () =>
+  new ComposerAccount({
+    serverUrl: SERVER,
+    store: {
+      get: async () => saved,
+      set: async (text) => void (saved = text),
+      remove: async () => void (saved = null),
+    },
+    openInBrowser: async (url) => void (opened = new URL(url)),
+  });
+
+async function signIn(expiresIn?: number) {
+  answers.push(tokens("first", expiresIn));
+  await account.signIn();
+  return account.finishSignIn(
+    `composer://auth/callback?code=abc&state=${opened.searchParams.get("state")}`,
+  );
+}
+
+beforeEach(() => {
+  saved = null;
+  answers = [];
+  asked = [];
+  changed.mockReset();
+  vi.stubGlobal("fetch", async (url: string, request?: RequestInit) => {
+    if (url === `${SERVER}/api/desktop/sign-in`) return Response.json(SETTINGS);
+    asked.push(Object.fromEntries(request?.body as URLSearchParams));
+    const answer = answers.shift();
+    if (!answer) throw new TypeError("fetch failed");
+    return answer;
+  });
+  account = start();
+  account.onChange(changed);
+});
+
+it("signs in with the browser and stays signed in after a restart", async () => {
+  expect(await signIn()).toBe(true);
+  expect(opened.origin + opened.pathname).toBe(SETTINGS.authorizeUrl);
+  expect(opened.searchParams.get("code_challenge")).toBe(
+    createHash("sha256").update(asked[0].code_verifier).digest("base64url"),
+  );
+  expect(changed).toHaveBeenCalledOnce();
+
+  account = start();
+  expect(await account.getStatus()).toEqual({ isAvailable: true, email: "ana@example.com" });
+  answers.push(tokens("second"));
+  expect(await account.getAccessToken()).toBe(tokenFor("ana@example.com", "second"));
+  expect(asked[1]).toMatchObject({ grant_type: "refresh_token", refresh_token: "refresh first" });
+  expect(saved).toContain("refresh second");
+});
+
+it("ignores a link that it didn't ask for", async () => {
+  await account.signIn();
+  expect(await account.finishSignIn("composer://auth/callback?code=abc&state=other")).toBe(false);
+  expect(asked).toEqual([]);
+  expect((await account.getStatus()).email).toBeNull();
+});
+
+it("reuses a token until it is about to run out", async () => {
+  await signIn();
+  expect(await account.getAccessToken()).toBe(tokenFor("ana@example.com", "first"));
+  expect(asked).toHaveLength(1);
+});
+
+it("renews once for requests that come together", async () => {
+  await signIn(30);
+  answers.push(tokens("second"));
+  const [one, two] = await Promise.all([account.getAccessToken(), account.getAccessToken()]);
+  expect(one).toBe(tokenFor("ana@example.com", "second"));
+  expect(two).toBe(one);
+});
+
+it("signs out when the server no longer knows it", async () => {
+  await signIn(30);
+  answers.push(Response.json({ error: "invalid_grant" }, { status: 400 }));
+  expect(await account.getAccessToken()).toBeNull();
+  expect(saved).toBeNull();
+  expect(changed).toHaveBeenCalledTimes(2);
+});
+
+it("stays signed in while the server can't be reached", async () => {
+  await signIn(30);
+  await expect(account.getAccessToken()).rejects.toThrow("fetch failed");
+  answers.push(Response.json({}, { status: 500 }));
+  await expect(account.getAccessToken()).rejects.toThrow("answered 500");
+  expect((await account.getStatus()).email).toBe("ana@example.com");
+});
+
+it("stays signed out when someone signs out during a renewal", async () => {
+  await signIn(30);
+  const late = Promise.withResolvers<Response>();
+  answers.push(late.promise);
+  const renewal = account.getAccessToken();
+  await vi.waitFor(() => expect(asked).toHaveLength(2));
+  await account.signOut();
+  late.resolve(tokens("second"));
+  expect(await renewal).toBeNull();
+  expect(saved).toBeNull();
+});
+
+it("has nobody signed in without a server", async () => {
+  saved = JSON.stringify({ refreshToken: "old", email: "ana@example.com" });
+  account = new ComposerAccount({
+    serverUrl: null,
+    store: { get: async () => saved, set: async () => {}, remove: async () => {} },
+    openInBrowser: async () => {},
+  });
+  expect(await account.getStatus()).toEqual({ isAvailable: false, email: null });
+  expect(await account.getAccessToken()).toBeNull();
+});
+
+it("only takes a server address that keeps tokens private", () => {
+  expect(parseServerUrl(undefined)).toBeNull();
+  expect(parseServerUrl("https://composer.test/path")).toBe("https://composer.test");
+  expect(parseServerUrl("http://localhost:3000")).toBe("http://localhost:3000");
+  expect(() => parseServerUrl("http://composer.test")).toThrow(/https/);
+});

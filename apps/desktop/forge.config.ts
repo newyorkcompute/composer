@@ -20,6 +20,8 @@ const config: ForgeConfig = {
     appCategoryType: appMetadata.appCategoryType,
     appCopyright: appMetadata.copyright,
     icon: "assets/Composer.icns",
+    // The website opens these links to finish a sign-in. See src/shared/composer-account.ts.
+    protocols: [{ name: appMetadata.productName, schemes: ["composer"] }],
     extraResource: [...(hasNativeEngine ? [enginePath] : []), "../../THIRD_PARTY_NOTICES.md"],
     extendInfo: {
       NSAppTransportSecurity: {
