@@ -1,4 +1,3 @@
-import type { PGlite } from "@electric-sql/pglite";
 import Stripe from "stripe";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,7 +8,7 @@ import { POST } from "./route";
 const SECRET = "whsec_test";
 const NEXT_MONTH = Math.floor(Date.now() / 1000) + 30 * 86_400;
 
-let db: PGlite;
+let db: Awaited<ReturnType<typeof createTestDatabase>>;
 let people = 0;
 let ana: string;
 let customer: string;

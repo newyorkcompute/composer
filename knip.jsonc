@@ -29,6 +29,10 @@
       // Vite's root is src/renderer, so PostCSS reads its config from there.
       "postcss": { "config": ["src/renderer/postcss.config.mjs"] }
     },
+    "apps/web": {
+      // Run by hand, as its README says.
+      "entry": ["scripts/set-up-stripe.ts"]
+    },
     "packages/effects": {
       // Nx targets run these.
       "entry": ["scripts/{build-wasm,compare-native}.mjs"]

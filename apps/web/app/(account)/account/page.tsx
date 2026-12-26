@@ -31,13 +31,13 @@ const count = (credits: number) => credits.toLocaleString("en-US");
 
 function planStatus(subscription: Subscription | null) {
   if (!subscription) return "The full editor, free. A plan adds AI every month.";
-  if (subscription.cancel_at) {
-    return `Canceled. You keep it until ${day(subscription.cancel_at)}, then the free editor stays.`;
+  if (subscription.endsAt) {
+    return `Canceled. You keep it until ${day(subscription.endsAt)}, then the free editor stays.`;
   }
-  if (subscription.status !== "active") {
+  if (!subscription.paid) {
     return "Your last payment didn't go through, so AI is paused. Check your card to continue.";
   }
-  return `Renews on ${day(subscription.current_period_end)}.`;
+  return `Renews on ${day(subscription.renewsAt)}.`;
 }
 
 async function AccountDetails({ searchParams }: Pick<PageProps<"/account">, "searchParams">) {
@@ -53,7 +53,7 @@ async function AccountDetails({ searchParams }: Pick<PageProps<"/account">, "sea
     <>
       {paid ? (
         <p role="status" className="rounded-xl border border-border px-5 py-4">
-          Thank you. If your credits aren&apos;t here yet, reload this page in a minute.
+          Thank you for your payment. New credits can take a minute to appear.
         </p>
       ) : null}
 
@@ -68,7 +68,7 @@ async function AccountDetails({ searchParams }: Pick<PageProps<"/account">, "sea
             </p>
           ) : null}
         </div>
-        {canPay && subscription?.status === "active" ? (
+        {canPay && subscription?.paid ? (
           <form action={buyCredits}>
             <Button className="w-full">
               Add {TOP_UP.credits} credits for ${TOP_UP.dollars}
@@ -103,16 +103,16 @@ function PlanButtons({ subscription }: { subscription: Subscription | null }) {
       </Link>
     );
   }
-  const active = subscription.status === "active";
-  const canceled = subscription.cancel_at !== null;
+  const { paid } = subscription;
+  const canceled = subscription.endsAt !== null;
   return (
     <form action={openPortal} className="flex flex-col gap-3">
-      {active && !canceled ? (
+      {paid && !canceled ? (
         <Button name="page" value="change">
           Change plan
         </Button>
       ) : null}
-      <Button name="page" value="home" primary={!active || canceled}>
+      <Button name="page" value="home" primary={!paid || canceled}>
         {canceled ? "Keep my plan" : "Card and receipts"}
       </Button>
       {canceled ? null : (

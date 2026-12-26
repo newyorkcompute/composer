@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { liveSubscription, type Subscription } from "@/lib/plan";
+import { liveSubscription } from "@/lib/plan";
 
 import { creditsCheckout, planCheckout, portal } from "./checkout";
 
@@ -48,9 +48,9 @@ vi.mock("./client", () => ({
   }),
 }));
 
-const have = (status: Subscription["status"] | null) =>
+const have = (plan: "paid" | "unpaid" | null) =>
   vi.mocked(liveSubscription).mockResolvedValue(
-    status && { id: "sub_1", plan: "plus", status, current_period_end: new Date(), cancel_at: null },
+    plan && { id: "sub_1", plan: "plus", paid: plan === "paid", renewsAt: new Date(), endsAt: null },
   );
 
 beforeEach(() => {
@@ -83,8 +83,8 @@ describe("paying for a plan", () => {
     expect(savedCustomer).toBe("cus_new");
   });
 
-  it.each(["active", "past_due"] as const)("never starts a second plan next to one that is %s", async (status) => {
-    have(status);
+  it.each(["paid", "unpaid"] as const)("never starts a second plan next to one that is %s", async (plan) => {
+    have(plan);
     expect(await planCheckout(ANA, "pro", SITE)).toBeNull();
     expect(sent).toEqual([]);
   });
@@ -92,17 +92,17 @@ describe("paying for a plan", () => {
 
 describe("buying credits", () => {
   it("is one payment, without a box for codes", async () => {
-    have("active");
+    have("paid");
     await creditsCheckout(ANA, SITE);
     expect(sent.at(-1)?.body).toMatchObject({
       mode: "payment",
       "line_items[0][price]": "price_of_composer_credits",
-      allow_promotion_codes: "false",
     });
+    expect(sent.at(-1)?.body).not.toHaveProperty("allow_promotion_codes");
   });
 
-  it.each([null, "past_due"] as const)("needs a plan that is paid for, not %s", async (status) => {
-    have(status);
+  it.each([null, "unpaid"] as const)("needs a plan that is paid for, not %s", async (plan) => {
+    have(plan);
     expect(await creditsCheckout(ANA, SITE)).toBeNull();
     expect(sent).toEqual([]);
   });
@@ -113,7 +113,7 @@ describe("Stripe's page for a plan", () => {
     ["change", "subscription_update"],
     ["cancel", "subscription_cancel"],
   ] as const)("opens on %s", async (page, type) => {
-    have("active");
+    have("paid");
     await portal(ANA, page, SITE);
     expect(sent.at(-1)?.body).toMatchObject({
       configuration: "bpc_1",
@@ -123,7 +123,7 @@ describe("Stripe's page for a plan", () => {
   });
 
   it("opens on the overview for the card and receipts", async () => {
-    have("past_due");
+    have("unpaid");
     await portal(ANA, "home", SITE);
     expect(Object.keys(sent.at(-1)?.body ?? {}).filter((key) => key.startsWith("flow_data"))).toEqual([]);
   });

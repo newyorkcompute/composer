@@ -64,8 +64,8 @@ async function PlanForm({ searchParams }: Pick<PageProps<"/account/plan">, "sear
       </fieldset>
       <Button primary>Continue to payment</Button>
       <p className="text-sm text-muted-foreground">
-        Stripe takes the payment, so Composer never sees your card. Tax is added there, and you can enter a
-        promo code. Cancel any time.
+        Stripe takes the payment, so Composer never sees your card. Any tax is added there, and you can enter
+        a promo code. Cancel any time.
       </p>
     </form>
   );

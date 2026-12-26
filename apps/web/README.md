@@ -1,6 +1,6 @@
 # Composer's website
 
-A Next.js app with the public site and accounts. `npm run dev:web` starts it. Without any settings, everything works but signing in.
+A Next.js app with the public site and accounts. `npm run dev:web` starts it. Without any settings, everything works but signing in and paying.
 
 ## Set up accounts
 
@@ -23,6 +23,26 @@ A hosted project needs these, in its dashboard:
 3. **Google:** a client id and secret from Google Cloud.
 4. **IP address forwarding:** on. Without it, the limit on sign-ins counts all visitors together, since they all come from our server.
 5. **OAuth server:** on, with `/oauth/consent` as its path and dynamic registration off. Register one public client named Composer, with `composer://auth/callback` as its redirect address. The desktop app signs in with it.
+
+## Set up payments
+
+[Stripe](https://stripe.com) takes the payments. Use a sandbox until launch: it works the same, and no money moves.
+
+1. Put `STRIPE_SECRET_KEY` in `apps/web/.env.local`. Vercel's Stripe integration sets the same name.
+2. Run `node --env-file=apps/web/.env.local apps/web/scripts/set-up-stripe.ts <address of the site>`. It creates the plans, the page where people change or cancel them, and the webhook. Run it again after changing a price or a name in `lib/stripe/catalog.ts`.
+3. Add the two settings it prints, `STRIPE_PORTAL_CONFIGURATION` and `STRIPE_WEBHOOK_SECRET`. Stripe shows the secret only once.
+4. After Stripe approves the account for Managed Payments, set `STRIPE_MANAGED_PAYMENTS=on`. Stripe then sells in its own name and files sales tax. Until then, nothing collects tax.
+
+On your own computer, Stripe can't reach the webhook. `stripe listen --forward-to localhost:3000/api/stripe/webhook` passes the events on, and prints a secret to use instead.
+
+**Promo codes** are made in Stripe's dashboard, under Coupons. Give each creator or campaign its own code to see who brings in customers. People enter them when they start a plan, not when they buy credits.
+
+## How payments become credits
+
+- Everything starts from a webhook, in `lib/stripe/fulfil.ts`. Events can come late, twice or out of order, so each handler reads the current state from Stripe and can run again safely.
+- A paid month replaces what was left of the month before. Bought credits stay until they are used.
+- Moving to Pro starts a new month at once, and Stripe takes the unused part of Plus off the price. Moving to Plus waits for the end of the paid month.
+- A refund or a dispute takes back the same share of the credits. If you win a dispute, add them again by hand with `add_credits`.
 
 ## Who is signed in
 

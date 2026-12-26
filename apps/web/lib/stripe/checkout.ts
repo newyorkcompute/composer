@@ -1,4 +1,5 @@
 import "server-only";
+import type Stripe from "stripe";
 
 import type { Account } from "@/lib/account";
 import { liveSubscription } from "@/lib/plan";
@@ -27,30 +28,27 @@ async function customerOf(account: Account): Promise<string> {
   return customer.id;
 }
 
-async function checkout(account: Account, item: PaidPlan | "top_up", site: string): Promise<string> {
-  const { stripe, settings } = requireStripe();
-  const [customer, product] = await Promise.all([
-    customerOf(account),
-    stripe.products.retrieve(item === "top_up" ? TOP_UP.product : PLANS[item].product),
-  ]);
-  if (typeof product.default_price !== "string") throw new Error(`${product.id} has no price in Stripe`);
+type Terms = Pick<
+  Stripe.Checkout.SessionCreateParams,
+  "mode" | "allow_promotion_codes" | "cancel_url"
+>;
 
-  if (item !== "top_up") {
-    // A checkout left open in another tab could otherwise start a second plan.
-    const open = await stripe.checkout.sessions.list({ customer, status: "open" });
-    await Promise.all(open.data.map(({ id }) => stripe.checkout.sessions.expire(id)));
-  }
+async function checkout(account: Account, productId: string, site: string, terms: Terms): Promise<string> {
+  const { stripe, settings } = requireStripe();
+  const [customer, product] = await Promise.all([customerOf(account), stripe.products.retrieve(productId)]);
+  if (typeof product.default_price !== "string") throw new Error(`${productId} has no price in Stripe`);
+
+  // One left open in another tab could otherwise start a second plan.
+  const open = await stripe.checkout.sessions.list({ customer, status: "open" });
+  await Promise.all(open.data.map(({ id }) => stripe.checkout.sessions.expire(id)));
 
   const session = await stripe.checkout.sessions.create({
-    mode: item === "top_up" ? "payment" : "subscription",
+    ...terms,
     customer,
     line_items: [{ price: product.default_price, quantity: 1 }],
-    // Codes are for plans. Credits already sell close to their cost.
-    allow_promotion_codes: item !== "top_up",
     managed_payments: { enabled: settings.STRIPE_MANAGED_PAYMENTS === "on" },
     integration_identifier: INTEGRATION,
     success_url: `${site}/account/paid?checkout={CHECKOUT_SESSION_ID}`,
-    cancel_url: item === "top_up" ? `${site}/account` : `${site}/account/plan?plan=${item}`,
   });
   if (!session.url) throw new Error(`Checkout ${session.id} has no page`);
   return session.url;
@@ -58,13 +56,19 @@ async function checkout(account: Account, item: PaidPlan | "top_up", site: strin
 
 /** Stripe's page to pay for a plan, or null if they have one already. */
 export async function planCheckout(account: Account, plan: PaidPlan, site: string) {
-  return (await liveSubscription(account.id)) ? null : checkout(account, plan, site);
+  if (await liveSubscription(account.id)) return null;
+  return checkout(account, PLANS[plan].product, site, {
+    mode: "subscription",
+    allow_promotion_codes: true,
+    cancel_url: `${site}/account/plan?plan=${plan}`,
+  });
 }
 
 /** Stripe's page to buy more credits, or null without a plan that is paid for. */
 export async function creditsCheckout(account: Account, site: string) {
-  const subscription = await liveSubscription(account.id);
-  return subscription?.status === "active" ? checkout(account, "top_up", site) : null;
+  if (!(await liveSubscription(account.id))?.paid) return null;
+  // No promo codes: credits already sell close to their cost.
+  return checkout(account, TOP_UP.product, site, { mode: "payment", cancel_url: `${site}/account` });
 }
 
 export type PortalPage = "home" | "change" | "cancel";
