@@ -2,18 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AudioWaveform,
-  ChevronRight,
-  Folder,
   FolderPlus,
   Pause,
   Play,
   RefreshCw,
-  Repeat,
   Search,
-  Sparkles,
   Volume2,
-  X,
 } from "lucide-react";
 
 import { errorMessage } from "@/lib/ipc-error-message";
@@ -26,15 +20,13 @@ import {
 } from "@/lib/audio/sample-preview";
 import { loadPreviewPeaks } from "@/lib/audio/sample-preview-waveform";
 import { useGeneratedSamples } from "@/hooks/useGeneratedSamples";
-import { cn } from "@composer/ui/lib/utils";
 import {
+  buildSampleTree,
   describeGeneratedSample,
   describeSamplePreview,
   filterSampleLibraryEntries,
   formatPreviewClock,
-  inferSampleKind,
   LIBRARY_SAMPLE_MIME,
-  listSampleFolder,
   parseSampleLibraryScanProgress,
   SAMPLE_LIBRARY_INSTRUMENT_TAGS,
   type SampleLibraryEntry,
@@ -43,16 +35,18 @@ import {
   type SampleLibraryRoot,
   type SampleLibraryScanProgress,
 } from "../../../shared/sample-library";
+import { SampleFolderTree, SampleRows, type SampleTreeRoot } from "./SampleFolderTree";
 import { SamplePreviewWaveform } from "./SamplePreviewWaveform";
 
 type BrowserSelection =
   | { type: "all" }
   | { type: "generated" }
   | { type: "kind"; kind: SampleLibraryKind }
-  | { type: "instrument"; tag: SampleLibraryInstrumentTag }
-  | { type: "location"; rootPath: string; directory: string };
+  | { type: "instrument"; tag: SampleLibraryInstrumentTag };
 
 const ALL_SAMPLES: BrowserSelection = { type: "all" };
+/** Stands in for a path in the tree. Real folders have absolute paths. */
+const GENERATED_ROOT = "generated";
 
 function selectionKey(selection: BrowserSelection): string {
   switch (selection.type) {
@@ -63,15 +57,12 @@ function selectionKey(selection: BrowserSelection): string {
       return `kind:${selection.kind}`;
     case "instrument":
       return `instrument:${selection.tag}`;
-    case "location":
-      return `location:${selection.rootPath}:${selection.directory}`;
   }
 }
 
 function filtersFor(selection: BrowserSelection): {
   instrument: SampleLibraryInstrumentTag | "All";
   kind?: SampleLibraryKind;
-  rootPath?: string;
 } {
   switch (selection.type) {
     case "all":
@@ -81,8 +72,6 @@ function filtersFor(selection: BrowserSelection): {
       return { instrument: "All", kind: selection.kind };
     case "instrument":
       return { instrument: selection.tag };
-    case "location":
-      return { instrument: "All", rootPath: selection.rootPath };
   }
 }
 
@@ -94,25 +83,45 @@ function emptySamplesMessage(search: string, selection: BrowserSelection): strin
   if (selection.type === "generated") {
     return "Audio you generate in any project is kept here, ready for your next song.";
   }
-  if (selection.type === "location") {
-    return "No samples in this folder yet.";
-  }
-  if (selection.type === "all") {
-    return "No samples in these folders yet. Add a folder or refresh the library.";
-  }
   return "No samples in this category.";
 }
 
-/** A folder shows its files as they are. Elsewhere, generated ones show their prompts. */
-function samplesFor(
-  selection: BrowserSelection,
+/** Scanned files, with the details of those that Composer generated, by any folder they are in. */
+function withGeneratedDetails(
   entries: SampleLibraryEntry[],
   generated: SampleLibraryEntry[],
 ): SampleLibraryEntry[] {
-  if (selection.type === "location") return entries;
-  if (selection.type === "generated") return generated;
-  const generatedIds = new Set(generated.map(({ id }) => id));
-  return [...generated, ...entries.filter(({ id }) => !generatedIds.has(id))];
+  const generatedById = new Map(generated.map((entry) => [entry.id, entry]));
+  return entries.map((entry) => {
+    const made = generatedById.get(entry.id);
+    return made ? { ...entry, name: made.name, tags: made.tags, generated: made.generated } : entry;
+  });
+}
+
+/** The added folders, then what Composer generated outside of them. */
+function sampleTreeRoots(
+  roots: SampleLibraryRoot[],
+  entries: SampleLibraryEntry[],
+  generated: SampleLibraryEntry[],
+  filtering: boolean,
+): SampleTreeRoot[] {
+  const byRoot = Map.groupBy(entries, (entry) => entry.rootPath);
+  const added = roots.map((root) => ({
+    path: root.path,
+    name: root.name,
+    removable: true,
+    contents: buildSampleTree(byRoot.get(root.path) ?? []),
+  }));
+  const own = {
+    path: GENERATED_ROOT,
+    name: "Generated",
+    removable: false,
+    contents: { folders: [], files: generated },
+  };
+  return [...added, own].filter(
+    ({ removable, contents }) =>
+      contents.folders.length > 0 || contents.files.length > 0 || (removable && !filtering),
+  );
 }
 
 function BrowserFilterChip({
@@ -180,181 +189,6 @@ function IndexingProgress({
         {status.label}
       </p>
     </div>
-  );
-}
-
-function SampleFileRow({
-  entry,
-  selected,
-  onDragStart,
-  onPreview,
-}: {
-  entry: SampleLibraryEntry;
-  selected: boolean;
-  onDragStart: (
-    event: React.DragEvent<HTMLButtonElement>,
-    entry: SampleLibraryEntry,
-  ) => void;
-  onPreview: (entry: SampleLibraryEntry) => void;
-}) {
-  const kind = inferSampleKind(entry.relativePath);
-  const Icon = entry.generated ? Sparkles : kind === "loop" ? Repeat : AudioWaveform;
-  return (
-    <li>
-      {/* eslint-disable-next-line no-restricted-syntax -- dragged onto the timeline */}
-      <button
-        type="button"
-        className={cn("editor-browser-row", selected && "is-selected")}
-        draggable
-        onDragStart={(event) => onDragStart(event, entry)}
-        onClick={() => onPreview(entry)}
-        aria-pressed={selected}
-        title={`${entry.name}\n${entry.relativePath}\nClick to preview. Drag onto the grid.`}
-      >
-        <Icon size={14} className="editor-browser-file-icon" aria-hidden />
-        <span className="editor-browser-row-name">
-          {entry.name}
-          {entry.generated && (
-            <span className="editor-browser-row-detail">
-              {describeGeneratedSample(entry.generated)}
-            </span>
-          )}
-        </span>
-      </button>
-    </li>
-  );
-}
-
-function sampleIsInsideFolder(relativePath: string, directory: string): boolean {
-  if (!directory) return true;
-  return relativePath.replace(/\\/g, "/").startsWith(`${directory}/`);
-}
-
-function LoopBrowserList({
-  loading,
-  progress,
-  filtered,
-  search,
-  selection,
-  selectedId,
-  onDragStart,
-  onPreview,
-}: {
-  loading: boolean;
-  progress: SampleLibraryScanProgress | null;
-  filtered: readonly SampleLibraryEntry[];
-  search: string;
-  selection: BrowserSelection;
-  selectedId: string | null;
-  onDragStart: (
-    event: React.DragEvent<HTMLButtonElement>,
-    entry: SampleLibraryEntry,
-  ) => void;
-  onPreview: (entry: SampleLibraryEntry) => void;
-}) {
-  if (loading) {
-    return <IndexingProgress progress={progress} />;
-  }
-  if (filtered.length === 0) {
-    return (
-      <div className="px-4 py-10 text-center text-sm text-pretty text-muted-foreground">
-        {emptySamplesMessage(search, selection)}
-      </div>
-    );
-  }
-  return (
-    <ul className="editor-browser-rows" aria-label="Samples">
-      {filtered.map((entry) => (
-        <SampleFileRow
-          key={entry.id}
-          entry={entry}
-          selected={entry.id === selectedId}
-          onDragStart={onDragStart}
-          onPreview={onPreview}
-        />
-      ))}
-    </ul>
-  );
-}
-
-function FolderBranch({
-  rootPath,
-  path,
-  name,
-  entries,
-  selectedKey,
-  defaultOpen = false,
-  onSelect,
-  onRemove,
-}: {
-  rootPath: string;
-  /** Empty for the added folder itself. */
-  path: string;
-  name: string;
-  entries: readonly SampleLibraryEntry[];
-  selectedKey: string;
-  defaultOpen?: boolean;
-  onSelect: (rootPath: string, directory: string) => void;
-  onRemove?: () => void;
-}) {
-  const childFolders = listSampleFolder(entries, path).folders;
-  const [open, setOpen] = useState(defaultOpen);
-  const selected = selectedKey === `location:${rootPath}:${path}`;
-  return (
-    <li>
-      <div className={cn("editor-browser-location", selected && "is-selected")}>
-        {childFolders.length > 0 ? (
-          <EditorButton
-            editor="browser-disclose"
-            aria-expanded={open}
-            aria-label={`${open ? "Collapse" : "Expand"} ${name}`}
-            onClick={() => setOpen((value) => !value)}
-          >
-            <ChevronRight size={12} className={cn(open && "is-open")} aria-hidden />
-          </EditorButton>
-        ) : (
-          <span className="editor-browser-location-spacer" aria-hidden />
-        )}
-        <EditorButton
-          editor="browser-folder"
-          aria-current={selected ? "true" : undefined}
-          aria-label={path ? `${name} folder` : undefined}
-          title={path ? name : rootPath}
-          onClick={() => onSelect(rootPath, path)}
-        >
-          <Folder size={14} aria-hidden />
-          <span>{name}</span>
-        </EditorButton>
-        {onRemove && (
-          <span className="editor-browser-location-remove">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label={`Remove ${name}`}
-              onClick={onRemove}
-            >
-              <X size={10} />
-            </Button>
-          </span>
-        )}
-      </div>
-      {open && childFolders.length > 0 ? (
-        <ul className="editor-browser-folder-tree">
-          {childFolders.map((folder) => (
-            <FolderBranch
-              key={folder.path}
-              rootPath={rootPath}
-              path={folder.path}
-              name={folder.name}
-              entries={entries}
-              selectedKey={selectedKey}
-              onSelect={onSelect}
-            />
-          ))}
-        </ul>
-      ) : null}
-    </li>
   );
 }
 
@@ -465,13 +299,8 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
   );
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [chosenSelection, setSelection] = useState<BrowserSelection>(ALL_SAMPLES);
-  // A folder that was removed, or is still being added, shows every sample.
-  const selection =
-    chosenSelection.type === "location" &&
-    !roots.some((root) => root.path === chosenSelection.rootPath)
-      ? ALL_SAMPLES
-      : chosenSelection;
+  const [selection, setSelection] = useState<BrowserSelection>(ALL_SAMPLES);
+  const addedRootRef = useRef<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [previewVolume, setPreviewVolume] = useState(0.8);
   const previewRequestRef = useRef(0);
@@ -549,30 +378,25 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
     };
   }, []);
 
-  const filtered = useMemo(() => {
-    const filters = filtersFor(selection);
-    const directory = selection.type === "location" ? selection.directory : "";
-    const matching = filterSampleLibraryEntries(samplesFor(selection, entries, generated), {
-      instrument: filters.instrument,
-      search,
-      rootPath: filters.rootPath,
-      kind: filters.kind,
-    });
+  const filterKey =
+    selection.type === "all" && !search.trim()
+      ? ""
+      : `${selectionKey(selection)}:${search.trim()}`;
+  const { filtered, treeRoots } = useMemo(() => {
+    const matching = (samples: SampleLibraryEntry[]) =>
+      filterSampleLibraryEntries(samples, { ...filtersFor(selection), search });
     // Already newest first.
-    if (selection.type === "generated") return matching;
-    return matching
-      .filter((entry) => sampleIsInsideFolder(entry.relativePath, directory))
-      .sort((a, b) =>
-        a.name.localeCompare(b.name, undefined, {
-          numeric: true,
-          sensitivity: "base",
-        }),
-      );
-  }, [entries, generated, search, selection]);
-
-  const selectFolder = useCallback((rootPath: string, directory: string) => {
-    setSelection({ type: "location", rootPath, directory });
-  }, []);
+    if (selection.type === "generated") {
+      return { filtered: matching(generated), treeRoots: [] };
+    }
+    const scannedIds = new Set(entries.map(({ id }) => id));
+    const scanned = matching(withGeneratedDetails(entries, generated));
+    const elsewhere = matching(generated.filter(({ id }) => !scannedIds.has(id)));
+    return {
+      filtered: [...scanned, ...elsewhere],
+      treeRoots: sampleTreeRoots(roots, scanned, elsewhere, filterKey !== ""),
+    };
+  }, [entries, filterKey, generated, roots, search, selection]);
 
   const selectedEntry = useMemo(
     () => filtered.find((entry) => entry.id === selectedId) ?? null,
@@ -588,7 +412,9 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
     try {
       const root = await window.composer.library.addRoot();
       if (!root) return;
-      setSelection({ type: "location", rootPath: root.path, directory: "" });
+      setSelection(ALL_SAMPLES);
+      setSearch("");
+      addedRootRef.current = root.path;
       await refresh(true);
     } catch (err) {
       setError(errorMessage(err, "Could not add folder."));
@@ -634,6 +460,8 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
   );
 
   const activeKey = selectionKey(selection);
+  // Later scans leave the folders in place and count in the footer.
+  const scanningFirst = loading && roots.length === 0 && selection.type !== "generated";
 
   return (
     <div className="editor-browser-panel">
@@ -720,23 +548,6 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
               />
             ))}
           </div>
-          {roots.length > 0 && (
-            <ul className="editor-browser-locations" aria-label="Sample folders">
-              {roots.map((root) => (
-                <FolderBranch
-                  key={root.path}
-                  rootPath={root.path}
-                  path=""
-                  name={root.name}
-                  defaultOpen
-                  entries={entries.filter((entry) => entry.rootPath === root.path)}
-                  selectedKey={activeKey}
-                  onSelect={selectFolder}
-                  onRemove={() => void handleRemoveRoot(root.path)}
-                />
-              ))}
-            </ul>
-          )}
         </nav>
 
         <LoopList>
@@ -760,16 +571,32 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
               </Button>
             </div>
           ) : (
-            <LoopBrowserList
-              loading={loading && selection.type !== "generated"}
-              progress={scanProgress}
-              filtered={filtered}
-              search={search}
-              selection={selection}
-              selectedId={selectedEntry?.id ?? null}
-              onDragStart={handleDragStart}
-              onPreview={(entry) => void handlePreview(entry)}
-            />
+            <>
+              {scanningFirst && <IndexingProgress progress={scanProgress} />}
+              {!scanningFirst && filtered.length === 0 && filterKey !== "" && (
+                <div className="px-4 py-10 text-center text-sm text-pretty text-muted-foreground">
+                  {emptySamplesMessage(search, selection)}
+                </div>
+              )}
+              {selection.type === "generated" ? (
+                <SampleRows
+                  entries={filtered}
+                  selectedId={selectedEntry?.id ?? null}
+                  onDragStart={handleDragStart}
+                  onPreview={(entry) => void handlePreview(entry)}
+                />
+              ) : (
+                <SampleFolderTree
+                  roots={treeRoots}
+                  filterKey={filterKey}
+                  revealRootRef={addedRootRef}
+                  selectedId={selectedEntry?.id ?? null}
+                  onDragStart={handleDragStart}
+                  onPreview={(entry) => void handlePreview(entry)}
+                  onRemoveRoot={(rootPath) => void handleRemoveRoot(rootPath)}
+                />
+              )}
+            </>
           )}
         </LoopList>
       </div>
@@ -781,8 +608,9 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
 
       <footer className="editor-browser-footer">
         <span className="min-w-0 flex-1 truncate tabular-nums">
-          {filtered.length.toLocaleString()}
-          {truncated && selection.type !== "generated" ? "+" : ""} Items
+          {loading && roots.length > 0
+            ? `Indexing: ${indexingCount(scanProgress).label}`
+            : `${filtered.length.toLocaleString()}${truncated && selection.type !== "generated" ? "+" : ""} Items`}
         </span>
         <Volume2 size={14} className="shrink-0 text-muted-foreground" aria-hidden />
         <div className="editor-browser-volume">

@@ -16,7 +16,6 @@ type EditorChromeButtonProps = Omit<
 const EDITOR_BUTTON_CLASS = {
   "automation-row": "editor-track-automation-row",
   "browser-chip": "editor-browser-chip editor-pressable",
-  "browser-disclose": "editor-browser-location-disclose editor-pressable",
   "browser-folder": "editor-browser-location-select",
   "detail-tab": "editor-detail-tab editor-pressable",
   device: "editor-device-button editor-pressable",
