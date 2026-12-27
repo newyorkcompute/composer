@@ -8,6 +8,7 @@ import {
 
 export const DEFAULT_CYCLE_BAR_COUNT = 4;
 export const CYCLE_RANGE_HORIZONTAL_DRAG_THRESHOLD_PX = 3;
+const BAR_LINE_PULL_PX = 10;
 /** Must match the --editor-cycle-lane-height CSS variable. */
 export const CYCLE_LANE_HEIGHT_PX = 24;
 
@@ -121,6 +122,20 @@ export function drawCycleRange(
     },
     context,
   );
+}
+
+/**
+ * The bar line, if the pointer is close enough to mean it. A loop that starts one
+ * grid step late skips the first hit, and on screen that is only a few pixels.
+ */
+export function pullToBarLine(
+  beat: Beat,
+  pixelsPerBeat: number,
+  { beatsPerBar, snapMode }: CycleRangeContext,
+): Beat {
+  if (snapMode === "off") return beat;
+  const barLine = Math.round(beat / beatsPerBar) * beatsPerBar;
+  return Math.abs(beat - barLine) * pixelsPerBeat <= BAR_LINE_PULL_PX ? barLine : beat;
 }
 
 export function resizeCycleRangeStart(

@@ -7,6 +7,7 @@ import {
   drawCycleRange,
   hasExceededCycleRangeHorizontalDragThreshold,
   moveCycleRange,
+  pullToBarLine,
   resizeCycleRangeEnd,
   resizeCycleRangeStart,
   snapCycleRange,
@@ -98,29 +99,32 @@ export function useTimelineRulerDrag({
 
   const applyCycleDrag = useCallback((drag: CycleDragState, clientX: number) => {
     const { mode, startRange, startClientX } = drag;
+    const { pixelsPerBeat, rangeContext } = latest.current;
+    // Edges move with the pointer from where they were, wherever they were grabbed.
+    const deltaBeat = pxToBeat(clientX - startClientX, pixelsPerBeat);
+    const pull = (beat: number) => pullToBarLine(beat, pixelsPerBeat, rangeContext);
     let nextRange: CycleBeatRange;
 
     if (mode === "draw") {
       nextRange = drawCycleRange(
-        drag.anchorBeat ?? startRange.startBeat,
-        beatFromClientX(clientX),
-        latest.current.rangeContext,
+        pull(drag.anchorBeat ?? startRange.startBeat),
+        pull(beatFromClientX(clientX)),
+        rangeContext,
       );
     } else if (mode === "start") {
       nextRange = resizeCycleRangeStart(
         startRange,
-        beatFromClientX(clientX),
-        latest.current.rangeContext,
+        pull(startRange.startBeat + deltaBeat),
+        rangeContext,
       );
     } else if (mode === "end") {
       nextRange = resizeCycleRangeEnd(
         startRange,
-        beatFromClientX(clientX),
-        latest.current.rangeContext,
+        pull(startRange.endBeat + deltaBeat),
+        rangeContext,
       );
     } else {
-      const deltaBeat = pxToBeat(clientX - startClientX, latest.current.pixelsPerBeat);
-      nextRange = moveCycleRange(startRange, deltaBeat, latest.current.rangeContext);
+      nextRange = moveCycleRange(startRange, deltaBeat, rangeContext);
     }
 
     setCyclePreview(nextRange);
@@ -189,7 +193,7 @@ export function useTimelineRulerDrag({
           );
           if (exceededDragThreshold) {
             cycleDidMoveRef.current = true;
-          } else if (active.mode === "move" || active.mode === "draw") {
+          } else if (!cycleDidMoveRef.current) {
             return;
           }
           queueCycleDrag(client.clientX);
@@ -198,12 +202,8 @@ export function useTimelineRulerDrag({
           const active = cycleDragRef.current;
           if (!active) return;
 
-          // move/draw ignore sub-threshold motion during pointermove — do not flush a
-          // click-sized offset into the preview on pointerup.
-          const shouldFlushPreview =
-            cycleDidMoveRef.current ||
-            (active.mode !== "move" && active.mode !== "draw");
-          if (shouldFlushPreview) {
+          // A click, or a movement as small as one, changes nothing.
+          if (cycleDidMoveRef.current) {
             flushCycleDrag(client.clientX);
           } else {
             cycleCoalescerRef.current!.cancel();
