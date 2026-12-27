@@ -39,6 +39,7 @@
     "smoke:packaged": "nx run desktop:smoke-packaged",
     "test:songs": "nx run desktop:test-songs --output-style=stream",
     "audit:ui": "nx run desktop:audit-ui --output-style=stream",
+    "audit:web": "nx run web:audit --output-style=stream",
     "package:mac": "nx run desktop:make",
     "prepare": "husky"
   },

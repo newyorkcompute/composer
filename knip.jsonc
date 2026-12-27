@@ -31,7 +31,9 @@
     },
     "apps/web": {
       // Run by hand, as its README says.
-      "entry": ["scripts/set-up-stripe.ts"]
+      "entry": ["scripts/set-up-stripe.ts"],
+      // layout.tsx gives next/font the path of its font file, which Knip doesn't read.
+      "ignoreDependencies": ["@fontsource-variable/geist"]
     },
     "packages/effects": {
       // Nx targets run these.

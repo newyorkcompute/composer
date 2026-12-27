@@ -1,6 +1,14 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/geist/index.css";
+import type { CSSProperties } from "react";
+import localFont from "next/font/local";
 import "./globals.css";
+
+/** Next.js preloads it, and gives the font shown until then the same width, so no text jumps. */
+const geist = localFont({
+  src: "../../../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2",
+  weight: "100 900",
+  fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
+});
 
 export const metadata: Metadata = {
   title: { default: "Composer", template: "%s · Composer" },
@@ -9,7 +17,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en">
+    // Takes the place of the font name in theme.css.
+    <html lang="en" style={{ "--font-family-sans": geist.style.fontFamily } as CSSProperties}>
       <body>{children}</body>
     </html>
   );

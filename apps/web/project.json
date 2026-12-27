@@ -48,6 +48,13 @@
       "dependsOn": ["build"],
       "continuous": true
     },
+    "audit": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "options": {
+        "command": "node apps/web/scripts/audit.mjs"
+      }
+    },
     "typecheck": {
       "executor": "nx:run-commands",
       "options": {

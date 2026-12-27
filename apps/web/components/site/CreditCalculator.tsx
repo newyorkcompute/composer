@@ -71,11 +71,14 @@ export function CreditCalculator() {
   );
 }
 
+/** `toLocaleString` would do, but its first call takes a phone long enough to delay the whole page. */
+const withCommas = (value: number) => String(value).replace(/\B(?=(\d{3})+$)/g, ",");
+
 function Amount({ value, label }: { value: number; label: string }) {
   return (
     <p>
       <span className="block text-[2.75rem] leading-tight font-semibold tracking-tight tabular-nums">
-        {value.toLocaleString("en-US")}
+        {withCommas(value)}
       </span>
       <span className="text-muted-foreground">{label}</span>
     </p>
