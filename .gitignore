@@ -21,6 +21,7 @@ packages/engine/build
 apps/web/.next
 apps/web/next-env.d.ts
 apps/web/coverage
+apps/web/lighthouse-report
 
 # production
 /build
