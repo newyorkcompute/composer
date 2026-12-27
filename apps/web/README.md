@@ -51,7 +51,7 @@ Everyone gets 50 credits once, when they first sign in.
 
 On your own computer, Stripe can't reach the webhook. `stripe listen --forward-to localhost:3000/api/stripe/webhook` passes the events on, and prints a secret to use instead.
 
-**Promo codes** are made in Stripe's dashboard, under Coupons. Give each creator or campaign its own code to see who brings in customers. People enter them when they start a plan, not when they buy credits.
+**Promo codes** are made in Stripe's dashboard, under Coupons. Give each creator or campaign its own code to see who brings in customers. People enter them when they start their first plan, not when they come back to one or buy credits. Limit how often a code can be redeemed, because the same person can make a second account.
 
 ## How payments become credits
 

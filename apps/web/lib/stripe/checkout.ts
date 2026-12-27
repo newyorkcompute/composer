@@ -2,7 +2,7 @@ import "server-only";
 import type Stripe from "stripe";
 
 import type { Account } from "@/lib/account";
-import { liveSubscription } from "@/lib/plan";
+import { hasHadPlan, liveSubscription } from "@/lib/plan";
 import { serverClient } from "@/lib/supabase/clients";
 
 import { PLANS, TOP_UP, type PaidPlan } from "./catalog";
@@ -61,7 +61,8 @@ export async function planCheckout(account: Account, plan: PaidPlan, site: strin
   if (await liveSubscription(account.id)) return null;
   return checkout(account, PLANS[plan].product, site, {
     mode: "subscription",
-    allow_promotion_codes: true,
+    // Stripe lets one person use a code again and again, so a free month could come every month.
+    allow_promotion_codes: !(await hasHadPlan(account.id)),
     cancel_url: `${site}/account/plan?plan=${plan}`,
   });
 }

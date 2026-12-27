@@ -80,8 +80,8 @@ const topUp = (more: object = {}) => ({
   ...more,
 });
 
-async function deliver(type: string, id: string, secret = SECRET) {
-  const payload = JSON.stringify({ id: "evt_1", object: "event", type, data: { object: { id } } });
+async function deliver(type: string, id: string, secret = SECRET, more: object = {}) {
+  const payload = JSON.stringify({ id: "evt_1", object: "event", type, data: { object: { id, ...more } } });
   const signature = await new Stripe("sk_test_1").webhooks.generateTestHeaderStringAsync({ payload, secret });
   return POST(
     new Request("https://composer.test/api/stripe/webhook", {
@@ -195,6 +195,17 @@ describe("Stripe's webhook", () => {
       await deliver("charge.refunded", "ch");
       await deliver("charge.refunded", "ch");
       expect(await credits()).toBe(300);
+    });
+
+    it("takes back a refund that was pending at first", async () => {
+      await deliver("checkout.session.completed", "cs");
+      const refund = { id: `re_${customer}`, status: "pending", amount: 1000 };
+      answers.refunds = list(refund);
+      await deliver("charge.refunded", "ch");
+      expect(await credits()).toBe(400);
+      answers.refunds = list({ ...refund, status: "succeeded" });
+      await deliver("refund.updated", refund.id, SECRET, { charge: "ch" });
+      expect(await credits()).toBe(0);
     });
 
     it("takes back a disputed month", async () => {
