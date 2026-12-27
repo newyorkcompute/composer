@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+/** Where people write about their data. */
+const CONTACT_EMAIL = "siddharthkul1995@gmail.com";
+
 export const metadata: Metadata = {
   title: "Privacy",
   description: "What Composer’s website stores about you, and how to have it deleted.",
@@ -85,9 +88,13 @@ export default function PrivacyPage() {
 
         <Topic title="Your choices">
           <p>
-            Write to <ToFillIn>contact email</ToFillIn> to see what we store about you, correct it,
-            have it deleted, close your account or leave the waitlist. Depending on where you live, you may also have
-            the right to complain to your data protection authority.
+            Write to{" "}
+            <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-4">
+              {CONTACT_EMAIL}
+            </a>{" "}
+            to see what we store about you, correct it, have it deleted, close your account or leave
+            the waitlist. Depending on where you live, you may also have the right to complain to
+            your data protection authority.
           </p>
         </Topic>
 
