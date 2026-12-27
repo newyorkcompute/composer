@@ -254,13 +254,22 @@ describe("registerProjectIpcHandlers", () => {
   });
 
   it("autosaves a parsed project", async () => {
-    autosave.mockResolvedValue(undefined);
+    autosave.mockResolvedValue({ isInProject: true, hasNewVersion: false });
 
     await expect(
-      invoke(IPC_CHANNELS.projectAutosave, { ...PROJECT, extra: "drop me" }),
-    ).resolves.toBeUndefined();
+      invoke(IPC_CHANNELS.projectAutosave, { ...PROJECT, extra: "drop me" }, 6),
+    ).resolves.toEqual({ isInProject: true });
 
-    expect(autosave).toHaveBeenCalledWith(PROJECT);
+    expect(autosave).toHaveBeenCalledWith(PROJECT, 6);
+    expect(rebuildApplicationMenu).not.toHaveBeenCalled();
+  });
+
+  it("lists a version that an autosave kept", async () => {
+    autosave.mockResolvedValue({ isInProject: true, hasNewVersion: true });
+
+    await invoke(IPC_CHANNELS.projectAutosave, PROJECT, 6);
+
+    expect(rebuildApplicationMenu).toHaveBeenCalledOnce();
   });
 
   it("rejects an invalid autosave payload", async () => {

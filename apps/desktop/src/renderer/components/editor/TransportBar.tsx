@@ -155,7 +155,7 @@ export function TransportBar({
   onKeyboardToggle,
 }: TransportBarProps) {
   const { project, dispatch, canUndo, canRedo } = useProjectContent();
-  const { isContentDirty, autosaveError } = useProjectStoreMeta();
+  const { needsSaving, autosaveError } = useProjectStoreMeta();
   const { isPlaying, toggle, seek } = usePlayback();
   const {
     isRecording,
@@ -261,7 +261,7 @@ export function TransportBar({
             />
           </div>
           <TransportProjectStatus
-            isContentDirty={isContentDirty}
+            needsSaving={needsSaving}
             autosaveError={autosaveError}
           />
         </div>

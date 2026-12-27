@@ -147,8 +147,8 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.projectSaveAs, project),
     startNew: () => ipcRenderer.invoke(IPC_CHANNELS.projectStartNew),
     getGeneration: () => ipcRenderer.invoke(IPC_CHANNELS.projectGetGeneration),
-    autosave: (project) =>
-      ipcRenderer.invoke(IPC_CHANNELS.projectAutosave, project),
+    autosave: (project, projectGeneration) =>
+      ipcRenderer.invoke(IPC_CHANNELS.projectAutosave, project, projectGeneration),
     loadRecovery: () => ipcRenderer.invoke(IPC_CHANNELS.projectRecovery),
     setDirty: (state) =>
       ipcRenderer.invoke(IPC_CHANNELS.projectSetDirty, state),
@@ -234,7 +234,11 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.menuSetHistoryState, state),
     onProjectOpened: subscribe(IPC_CHANNELS.projectOpened),
     onPreviewDiscardedByMain: subscribe(IPC_CHANNELS.previewDiscardedByMain),
+    onVersionRestored: subscribe(IPC_CHANNELS.versionRestored),
     onSaveBeforeClose: subscribe(IPC_CHANNELS.requestSaveBeforeClose),
+    onAutosaveRequested: subscribe(IPC_CHANNELS.requestAutosave),
+    respondToAutosave: (requestId, isInProject) =>
+      ipcRenderer.invoke(IPC_CHANNELS.autosaveResponse, requestId, isInProject),
     respondToClose: (saved) =>
       ipcRenderer.invoke(IPC_CHANNELS.closeResponse, saved),
   },

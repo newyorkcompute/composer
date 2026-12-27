@@ -21,6 +21,7 @@ import type { MusicFinetuneService } from "../music-finetune-service";
 import type { ComposerCredits } from "../composer-credits";
 import type { NativeEngineService } from "../native-engine-service";
 import type { ProjectsFolder } from "../projects-folder";
+import type { PendingChanges } from "../pending-changes";
 import type { ProjectService } from "../project-service";
 import type { SampleLibraryService } from "../sample-library-service";
 import type { SpliceService } from "../splice/splice-service";
@@ -44,6 +45,7 @@ export interface RegisterIpcHandlersDeps {
   appState: MainAppState;
   account: ComposerAccount;
   projectService: ProjectService;
+  pendingChanges: PendingChanges;
   projectsFolder: ProjectsFolder;
   appearance: AppearanceSetting;
   nativeEngine: NativeEngineService;

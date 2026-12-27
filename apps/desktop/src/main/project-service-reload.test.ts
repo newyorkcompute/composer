@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rename, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -51,8 +51,13 @@ describe("ProjectService after the page reloads", () => {
     expect(reopened?.isUnsaved).toBeUndefined();
   });
 
-  it("offers unsaved changes first", async () => {
-    await service.autosave({ ...DEMO_PROJECT, tempo: 97 });
+  it("offers changes first that could not be saved into the project", async () => {
+    await rename(songFile, `${songFile}.away`);
+    const { projectGeneration } = service.getGeneration();
+    await expect(
+      service.autosave({ ...DEMO_PROJECT, tempo: 97 }, projectGeneration),
+    ).rejects.toThrow();
+    await rename(`${songFile}.away`, songFile);
     showMessageBox.mockResolvedValue({ response: 0 });
 
     const recovered = await service.loadRecovery(WINDOW);

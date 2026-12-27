@@ -68,6 +68,7 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     trustedWindow,
     deps.getMainWindow,
     deps.appState,
+    deps.pendingChanges,
   );
   registerChatIpcHandlers(trustedWindow, deps.chatStore);
   registerMcpIpcHandlers(trustedWindow, deps.mcpServer, deps.toolBridge);

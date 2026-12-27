@@ -178,6 +178,7 @@ test("generated audio follows a slower tempo, and an import that keeps its speed
   const slower = await openSession(async (session) => {
     await session.open(saved);
     await session.setTempo(120, 90);
+    await session.waitForAutosave(saved, 90);
     return session.exportSong("slower.wav");
   });
   const starts = slower.channels.map((channel) => findStarts(channel, slower.sampleRate));

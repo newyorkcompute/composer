@@ -5,6 +5,7 @@ import type {
   PreviewDiscardedByMainEvent,
 } from "../shared/ipc";
 import { projectOpenErrorMessage } from "./file-error-message";
+import type { PendingChanges } from "./pending-changes";
 import type { ProjectService } from "./project-service";
 import type { MainAppState } from "./ipc/types";
 
@@ -12,6 +13,7 @@ export interface OpenRecentProjectDeps {
   mainWindow: BrowserWindow;
   projectService: ProjectService;
   appState: MainAppState;
+  pendingChanges: Pick<PendingChanges, "save">;
   filePath: string;
   notifyPreviewDiscarded: (event: PreviewDiscardedByMainEvent) => void;
   notifyProjectOpened: (result: OpenProjectResult) => void;
@@ -30,6 +32,7 @@ export async function openRecentProject(
     mainWindow,
     projectService,
     appState,
+    pendingChanges,
     filePath,
     notifyPreviewDiscarded,
     notifyProjectOpened,
@@ -37,7 +40,8 @@ export async function openRecentProject(
   } = deps;
 
   const hadActivePreview = appState.previewActive;
-  const hadUnsavedContent = appState.projectContentDirty;
+  const hadUnsavedContent =
+    appState.projectContentDirty && !(await pendingChanges.save());
 
   if (hadUnsavedContent || hadActivePreview) {
     const confirmed = await projectService.confirmDiscard(mainWindow, {

@@ -32,6 +32,8 @@ const RENDERER_PUSH_CHANNELS = new Set<string>([
   IPC_CHANNELS.projectOpened,
   IPC_CHANNELS.previewDiscardedByMain,
   IPC_CHANNELS.requestSaveBeforeClose,
+  IPC_CHANNELS.requestAutosave,
+  IPC_CHANNELS.versionRestored,
   IPC_CHANNELS.mcpToolCall,
   IPC_CHANNELS.libraryGeneratedChanged,
 ]);
@@ -59,6 +61,7 @@ describe("registerIpcHandlers", () => {
       appState,
       account: { onChange: () => () => undefined } as never,
       projectService: {} as never,
+      pendingChanges: {} as never,
       projectsFolder: {} as never,
       appearance: {} as never,
       nativeEngine: {} as never,

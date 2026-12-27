@@ -50,7 +50,7 @@ describe("preload IPC bridge", () => {
     await api.projects.saveAs(project as never);
     await api.projects.startNew();
     await api.projects.getGeneration();
-    await api.projects.autosave(project as never);
+    await api.projects.autosave(project as never, 3);
     await api.projects.loadRecovery();
     await api.projects.setDirty({
       contentDirty: true,
@@ -99,7 +99,7 @@ describe("preload IPC bridge", () => {
       [IPC_CHANNELS.projectSaveAs, project],
       [IPC_CHANNELS.projectStartNew],
       [IPC_CHANNELS.projectGetGeneration],
-      [IPC_CHANNELS.projectAutosave, project],
+      [IPC_CHANNELS.projectAutosave, project, 3],
       [IPC_CHANNELS.projectRecovery],
       [
         IPC_CHANNELS.projectSetDirty,

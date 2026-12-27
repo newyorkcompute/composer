@@ -194,13 +194,14 @@ export function TransportPlaybackCluster({
 }
 
 interface TransportProjectStatusProps {
-  isContentDirty: boolean;
-  /** Why the latest changes could not be autosaved, if they could not. */
+  /** The song has no project yet, so its changes are only in a recovery copy. */
+  needsSaving: boolean;
+  /** Why the latest changes could not be saved into the project, if they could not. */
   autosaveError: string | null;
 }
 
 export function TransportProjectStatus({
-  isContentDirty,
+  needsSaving,
   autosaveError,
 }: TransportProjectStatusProps) {
   if (autosaveError) {
@@ -215,7 +216,7 @@ export function TransportProjectStatus({
       </span>
     );
   }
-  if (!isContentDirty) return null;
+  if (!needsSaving) return null;
 
   return (
     <span className="editor-transport-status editor-transport-status-dirty">

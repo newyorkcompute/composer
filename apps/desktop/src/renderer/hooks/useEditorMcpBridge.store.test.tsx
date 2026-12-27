@@ -25,7 +25,9 @@ it("shows each tool the changes made by the tools before it", async () => {
       onMenuCommand: subscribe,
       onProjectOpened: subscribe,
       onPreviewDiscardedByMain: subscribe,
+      onVersionRestored: subscribe,
       onSaveBeforeClose: subscribe,
+      onAutosaveRequested: subscribe,
       setHistoryState: nothing,
     },
     mcp: {

@@ -48,7 +48,7 @@ describe("ProjectService recovery autosave integration", () => {
     const project = projectWithAudioClips(audioClip(imported.assetPath));
 
     const recoveryRoot = path.join(userData, "recovery");
-    await service.autosave(project);
+    await service.autosave(project, service.getGeneration().projectGeneration);
     expect(await readFile(path.join(recoveryRoot, imported.assetPath))).toBeTruthy();
 
     const saveTarget = path.join(await makeTempDir(), "saved-project");
@@ -72,7 +72,7 @@ describe("ProjectService recovery autosave integration", () => {
       1,
     );
     const project = projectWithAudioClips(audioClip(imported.assetPath));
-    await service.autosave(project);
+    await service.autosave(project, service.getGeneration().projectGeneration);
 
     const recoveryRoot = path.join(userData, "recovery");
     expect(
@@ -101,14 +101,14 @@ describe("ProjectService recovery autosave integration", () => {
       1,
     );
     const project = projectWithAudioClips(audioClip(imported.assetPath));
-    await service.autosave(project);
+    await service.autosave(project, service.getGeneration().projectGeneration);
 
     showMessageBox.mockResolvedValue({ response: 0 });
     const restored = await service.loadRecovery({} as never);
     expect(restored?.project.name).toBe(project.name);
 
     const updatedProject = { ...project, name: "Recovered Session" };
-    await service.autosave(updatedProject);
+    await service.autosave(updatedProject, service.getGeneration().projectGeneration);
 
     const recoveryRoot = path.join(userData, "recovery");
     expect(
@@ -133,7 +133,7 @@ describe("ProjectService recovery autosave integration", () => {
       1,
     );
     const project = projectWithAudioClips(audioClip(imported.assetPath));
-    await service.autosave(project);
+    await service.autosave(project, service.getGeneration().projectGeneration);
 
     let resolveDialog: (value: { response: number }) => void = () => {};
     const dialogGate = new Promise<{ response: number }>((resolve) => {

@@ -29,7 +29,7 @@ vi.mock("@/hooks/useProjectStore", async (importOriginal) => {
       canRedo: false,
     }),
     useProjectStoreMeta: () => ({
-      isContentDirty: false,
+      needsSaving: false,
       autosaveError: null,
       isPreviewActive: false,
     }),
