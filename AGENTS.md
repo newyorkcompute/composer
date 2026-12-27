@@ -27,7 +27,7 @@ Run tasks from the repo root with `npm run <task>`: `dev`, `dev:web`, `test`, `t
 - **Commit:** lint on the staged files.
 - **Push:** `typecheck`, `knip`, `doctor:changed`, which blocks new React Doctor warnings, and `test:changed`, which runs the tests related to your changes. Checks that passed on the same files are not run again.
 - **Pull request:** lint, the push checks, all unit tests and the song tests. This is what a merge waits for, because hooks can be skipped.
-- **Nightly on `main`, if it changed:** everything, plus `test:coverage`, which fails below the limits in each project's `vitest.config.ts`, `audit:ui` and `audit:web`. Merges to `main` don't start a run of their own.
+- **Nightly on `main`, if it changed:** everything, plus `test:coverage`, which fails below the limits in each project's `vitest.config.ts`, `audit:ui`, `audit:web` and `test:random`. Merges to `main` don't start a run of their own.
 
 `npm run knip` finds unused code. CI fails on unused files and on unused or unlisted dependencies. Unused exports only warn for now. Before deleting a finding, check that nothing loads it by name; if something does, tell Knip about it in `knip.jsonc`.
 
@@ -38,6 +38,12 @@ For a change the user can see or hear, run the app with the `verify-composer` sk
 After a change to playback, export, import or project files, run `npm run test:songs`. It makes songs in the packaged app through its real controls, then checks the exported audio and that nothing is lost on reopening. The unit tests use a fake audio engine and can't hear a difference.
 
 After an interface change, run `npm run audit:ui`. Pull requests don't run it, so a problem you miss shows up only that night. It scores accessibility and load speed with axe and Lighthouse and fails on new findings. The `ui-audit` skill explains the results. Add a scene for each new panel, menu or dialog.
+
+Every night `npm run test:random` uses the packaged app at random for four minutes with [Bombadil](https://github.com/antithesishq/bombadil), and checks what must always hold, such as that Undo and Redo bring back the same song. The rules and actions are in `apps/desktop/scripts/random-test/composer.spec.ts`.
+
+- When it fails, download the `random-test-report` artifact and run `npm run build && node apps/desktop/scripts/random-test/run.mjs <path to a .trace file>` to repeat that run. Repeating works best on the same kind of computer, and can still go another way.
+- Find out whether the app or the rule is wrong. Don't remove a rule or an action to make it pass.
+- Keep the chat, AI services, sign-in and file dialogs out of the actions.
 
 Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making real ones.
 

@@ -38,6 +38,7 @@
     "doctor:changed": "nx run desktop:doctor-changed",
     "smoke:packaged": "nx run desktop:smoke-packaged",
     "test:songs": "nx run desktop:test-songs --output-style=stream",
+    "test:random": "nx run desktop:test-random --output-style=stream",
     "audit:ui": "nx run desktop:audit-ui --output-style=stream",
     "audit:web": "nx run web:audit --output-style=stream",
     "package:mac": "nx run desktop:make",
@@ -63,6 +64,7 @@
     "nx": false
   },
   "devDependencies": {
+    "@antithesishq/bombadil": "^0.9.0",
     "@electron-forge/cli": "^8.1.2",
     "@electron-forge/maker-dmg": "^8.1.2",
     "@electron-forge/maker-zip": "^8.1.2",

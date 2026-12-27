@@ -82,6 +82,13 @@
         "command": "node --test --test-reporter=spec apps/desktop/scripts/song-tests/songs.test.mjs"
       }
     },
+    "test-random": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["package"],
+      "options": {
+        "command": "node apps/desktop/scripts/random-test/run.mjs"
+      }
+    },
     "smoke-packaged": {
       "executor": "nx:run-commands",
       "dependsOn": ["package"],
