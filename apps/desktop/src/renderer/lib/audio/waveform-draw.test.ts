@@ -1,37 +1,31 @@
 import { describe, expect, it, vi } from "vitest";
-import { computePeakNormalization, drawWaveform, PEAK_FILL_RATIO } from "./waveform-draw";
+import { computePeakNormalization, drawWaveform, OUTLINE_PX, PEAK_FILL_RATIO } from "./waveform-draw";
 
-function symmetricBarBounds(
-  height: number,
-  min: number,
-  max: number,
-): { top: number; bottom: number } {
-  const centerY = height / 2;
-  const halfHeight = (height / 2) * PEAK_FILL_RATIO;
-  const normalize = computePeakNormalization(new Float32Array([min, max]));
-  const amplitudeScale = halfHeight * normalize;
-  const amplitude = Math.max(Math.abs(min), Math.abs(max));
-  return {
-    top: centerY - amplitude * amplitudeScale,
-    bottom: centerY + amplitude * amplitudeScale,
-  };
-}
-
-function createSparseBarContext() {
-  const fillRect = vi.fn();
+/** Records the outline that is filled. */
+function createContext() {
+  const outline: [x: number, y: number][] = [];
+  const addPoint = vi.fn((x: number, y: number) => void outline.push([x, y]));
   const ctx = {
     clearRect: vi.fn(),
-    fillRect,
+    fillRect: vi.fn(),
     save: vi.fn(),
     restore: vi.fn(),
     beginPath: vi.fn(),
+    moveTo: addPoint,
+    lineTo: addPoint,
+    closePath: vi.fn(),
     rect: vi.fn(),
     clip: vi.fn(),
     fill: vi.fn(),
-    fillStyle: "",
     createLinearGradient: vi.fn(),
   } as unknown as CanvasRenderingContext2D;
-  return { ctx, fillRect };
+  return { ctx, outline };
+}
+
+function drawPeaks(peaks: Float32Array, height = 32) {
+  const { ctx, outline } = createContext();
+  drawWaveform(ctx, peaks, 100, height, 0, 0, 4, 0, 100, 100, 0, computePeakNormalization(peaks));
+  return { ctx, outline, ys: outline.map(([, y]) => y) };
 }
 
 describe("computePeakNormalization", () => {
@@ -42,155 +36,37 @@ describe("computePeakNormalization", () => {
 });
 
 describe("drawWaveform", () => {
-  it("clears the canvas and skips waveform fill when peaks are empty", () => {
-    const fillRect = vi.fn();
-    const clearRect = vi.fn();
-    const ctx = {
-      clearRect,
-      fillRect,
-      save: vi.fn(),
-      restore: vi.fn(),
-      beginPath: vi.fn(),
-      rect: vi.fn(),
-      clip: vi.fn(),
-      fill: vi.fn(),
-      fillStyle: "",
-      createLinearGradient: vi.fn(),
-    } as unknown as CanvasRenderingContext2D;
+  const height = 32;
+  const centerY = height / 2;
+  const fullHeight = centerY * PEAK_FILL_RATIO;
 
-    drawWaveform(ctx, new Float32Array(), 120, 32, 0, 0, 4, 0, 0, 120, 0, 1);
-
-    expect(clearRect).toHaveBeenCalledWith(0, 0, 120, 32);
-    expect(fillRect).not.toHaveBeenCalled();
+  it("clears the canvas and draws nothing when there are no peaks", () => {
+    const { ctx } = drawPeaks(new Float32Array());
+    expect(ctx.clearRect).toHaveBeenCalledWith(0, 0, 100, 32);
+    expect(ctx.fill).not.toHaveBeenCalled();
   });
 
-  it("uses a filled path for dense peak sets", () => {
-    const fill = vi.fn();
-    const ctx = {
-      clearRect: vi.fn(),
-      fillRect: vi.fn(),
-      save: vi.fn(),
-      restore: vi.fn(),
-      beginPath: vi.fn(),
-      moveTo: vi.fn(),
-      lineTo: vi.fn(),
-      closePath: vi.fn(),
-      rect: vi.fn(),
-      clip: vi.fn(),
-      fill,
-      fillStyle: "",
-      createLinearGradient: vi.fn(),
-    } as unknown as CanvasRenderingContext2D;
+  it("slopes from peak to peak when they are wider than a pixel", () => {
+    const { outline } = drawPeaks(new Float32Array([-1, 1, -0.5, 0.5]));
+    const top = outline.filter(([, y]) => y < centerY).map(([x]) => x);
+    expect(top).toEqual([0, 25, 75, 100]);
+  });
 
-    const peaks = new Float32Array(600);
-    for (let peakIndex = 0; peakIndex < 300; peakIndex += 1) {
-      peaks[peakIndex * 2] = -0.5;
-      peaks[peakIndex * 2 + 1] = 0.5;
+  it("draws how far the audio goes up and down, not a mirror image", () => {
+    const { ys } = drawPeaks(new Float32Array([-1, 0.25]), height);
+    expect(Math.min(...ys)).toBeCloseTo(centerY - fullHeight * 0.25 - OUTLINE_PX);
+    expect(Math.max(...ys)).toBeCloseTo(centerY + fullHeight + OUTLINE_PX);
+  });
+
+  it("draws silence as a thin line", () => {
+    const { ys } = drawPeaks(new Float32Array(8), height);
+    expect(Math.max(...ys) - Math.min(...ys)).toBe(OUTLINE_PX * 2);
+  });
+
+  it("fills the height however quiet the audio is", () => {
+    for (const level of [0.1, 0.9]) {
+      const { ys } = drawPeaks(new Float32Array([-level, level]), height);
+      expect(Math.min(...ys)).toBeCloseTo(centerY - fullHeight - OUTLINE_PX);
     }
-
-    drawWaveform(ctx, peaks, 100, 32, 0, 0, 4, 0, 100, 100, 0, 1);
-
-    expect(fill).toHaveBeenCalled();
-    expect(ctx.fillRect).not.toHaveBeenCalled();
-  });
-
-  it("renders asymmetric signed peaks symmetrically around center for sparse bars", () => {
-    const { ctx, fillRect } = createSparseBarContext();
-
-    const min = -0.8;
-    const max = 0.2;
-    const height = 32;
-    const { top, bottom } = symmetricBarBounds(height, min, max);
-
-    drawWaveform(
-      ctx,
-      new Float32Array([min, max]),
-      100,
-      height,
-      0,
-      0,
-      4,
-      0,
-      100,
-      100,
-      0,
-      computePeakNormalization(new Float32Array([min, max])),
-    );
-
-    expect(fillRect).toHaveBeenCalledTimes(1);
-    const [x, actualTop, barWidth, barHeight] = fillRect.mock.calls[0] ?? [];
-    expect(x).toBe(0);
-    expect(barWidth).toBe(100);
-    expect(actualTop).toBeCloseTo(top, 5);
-    expect(barHeight).toBeCloseTo(Math.max(1.5, bottom - top), 5);
-    expect(actualTop).toBeCloseTo(height / 2 - (bottom - height / 2), 5);
-  });
-
-  it("renders asymmetric signed peaks symmetrically around center for dense paths", () => {
-    const moveTo = vi.fn();
-    const lineTo = vi.fn();
-    const ctx = {
-      clearRect: vi.fn(),
-      fillRect: vi.fn(),
-      save: vi.fn(),
-      restore: vi.fn(),
-      beginPath: vi.fn(),
-      moveTo,
-      lineTo,
-      closePath: vi.fn(),
-      rect: vi.fn(),
-      clip: vi.fn(),
-      fill: vi.fn(),
-      fillStyle: "",
-      createLinearGradient: vi.fn(),
-    } as unknown as CanvasRenderingContext2D;
-
-    const min = -0.8;
-    const max = 0.2;
-    const height = 32;
-    const centerY = height / 2;
-    const { top, bottom } = symmetricBarBounds(height, min, max);
-
-    const peaks = new Float32Array(600);
-    for (let peakIndex = 0; peakIndex < 300; peakIndex += 1) {
-      peaks[peakIndex * 2] = min;
-      peaks[peakIndex * 2 + 1] = max;
-    }
-
-    drawWaveform(ctx, peaks, 100, height, 0, 0, 4, 0, 100, 100, 0, computePeakNormalization(peaks));
-
-    expect(moveTo).toHaveBeenCalledTimes(1);
-    const [, actualTop] = moveTo.mock.calls[0] ?? [];
-    expect(actualTop).toBeCloseTo(top, 5);
-    expect(actualTop).toBeCloseTo(centerY - (bottom - centerY), 5);
-
-    const lastX = ((300 - 1) / 300) * 100;
-    const bottomEdgeCall = lineTo.mock.calls.find(
-      ([x, y]) => Math.abs(x - lastX) < 1e-6 && y !== undefined && Math.abs(y - bottom) < 1e-5,
-    );
-    expect(bottomEdgeCall).toBeDefined();
-  });
-
-  it("best-fits peaks to available height regardless of sample magnitude", () => {
-    const height = 32;
-    const centerY = height / 2;
-    const halfHeight = (height / 2) * PEAK_FILL_RATIO;
-
-    const lowPeaks = new Float32Array([-0.1, 0.1]);
-    const highPeaks = new Float32Array([-0.9, 0.9]);
-
-    const { ctx: lowCtx, fillRect: lowFillRect } = createSparseBarContext();
-    const { ctx: highCtx, fillRect: highFillRect } = createSparseBarContext();
-
-    drawWaveform(lowCtx, lowPeaks, 100, height, 0, 0, 4, 0, 100, 100, 0, computePeakNormalization(lowPeaks));
-    drawWaveform(highCtx, highPeaks, 100, height, 0, 0, 4, 0, 100, 100, 0, computePeakNormalization(highPeaks));
-
-    const [, lowTop, , lowHeight] = lowFillRect.mock.calls[0] ?? [];
-    const [, highTop, , highHeight] = highFillRect.mock.calls[0] ?? [];
-
-    expect(lowTop).toBeCloseTo(centerY - halfHeight, 5);
-    expect(lowHeight).toBeCloseTo(halfHeight * 2, 5);
-    expect(highTop).toBeCloseTo(centerY - halfHeight, 5);
-    expect(highHeight).toBeCloseTo(halfHeight * 2, 5);
   });
 });
