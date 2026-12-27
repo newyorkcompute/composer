@@ -156,7 +156,8 @@ it("stays signed out when someone signs out during a renewal", async () => {
   late.resolve(tokens("second"));
   expect(await renewal).toBeNull();
   expect(saved).toBeNull();
-  expect(ended).toEqual([`Bearer ${tokenFor("ana@example.com", "second")}`]);
+  expect((await account.getStatus()).email).toBeNull();
+  await vi.waitFor(() => expect(ended).toContain(`Bearer ${tokenFor("ana@example.com", "first")}`));
 });
 
 it("ends the session at the server when signing out, so a copy of it is no use", async () => {
@@ -183,6 +184,51 @@ it("ends the session when signing out during a renewal that fails", async () => 
   late.resolve(new Response(null, { status: 503 }));
   await expect(renewal).rejects.toThrow("503");
   await vi.waitFor(() => expect(ended).toEqual([`Bearer ${tokenFor("ana@example.com", "first")}`]));
+});
+
+it("ends the session with a token that has not run out yet", async () => {
+  await signIn(30);
+  await account.signOut();
+  await vi.waitFor(() => expect(ended).toEqual([`Bearer ${tokenFor("ana@example.com", "first")}`]));
+  expect(asked).toHaveLength(1);
+});
+
+it("ends the session right away when a renewal is stuck", async () => {
+  await signIn(30);
+  answers.push(Promise.withResolvers<Response>().promise);
+  void account.getAccessToken();
+  await vi.waitFor(() => expect(asked).toHaveLength(2));
+  await account.signOut();
+  await vi.waitFor(() => expect(ended).toEqual([`Bearer ${tokenFor("ana@example.com", "first")}`]));
+});
+
+it("doesn't use a refresh token again after the renewal that used it up", async () => {
+  await signIn();
+  account = start();
+  const late = Promise.withResolvers<Response>();
+  answers.push(late.promise, tokens("third"));
+  const renewal = account.getAccessToken();
+  await vi.waitFor(() => expect(asked).toHaveLength(2));
+  await account.signOut();
+  late.resolve(tokens("second"));
+  expect(await renewal).toBeNull();
+  await new Promise((done) => setTimeout(done));
+  expect(ended).toEqual([`Bearer ${tokenFor("ana@example.com", "second")}`]);
+  expect(asked).toHaveLength(2);
+});
+
+it("ends the session when a renewal fails after a restart", async () => {
+  await signIn();
+  account = start();
+  const late = Promise.withResolvers<Response>();
+  answers.push(late.promise, tokens("second"));
+  const renewal = account.getAccessToken();
+  await vi.waitFor(() => expect(asked).toHaveLength(2));
+  await account.signOut();
+  late.reject(new TypeError("fetch failed"));
+  await expect(renewal).rejects.toThrow("fetch failed");
+  await vi.waitFor(() => expect(ended).toEqual([`Bearer ${tokenFor("ana@example.com", "second")}`]));
+  expect(saved).toBeNull();
 });
 
 it("signs out here even when the server can't be reached", async () => {

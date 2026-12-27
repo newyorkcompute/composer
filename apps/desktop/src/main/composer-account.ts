@@ -59,6 +59,8 @@ export class ComposerAccount {
   private session: Session | null | undefined;
   private access: { token: string; renewAt: number } | null = null;
   private renewal: Promise<string | null> | null = null;
+  /** A renewal that finished after sign-out ended the session with the new token. */
+  private renewalEndedSession = false;
   private started: { state: string; verifier: string; settings: Promise<SignInSettings> } | null = null;
 
   constructor(options: {
@@ -132,6 +134,7 @@ export class ComposerAccount {
   async signOut(): Promise<void> {
     const session = await this.loadSession();
     const { access, renewal } = this;
+    this.renewalEndedSession = false;
     await this.forgetSession();
     if (session) this.tellServer(this.endOldSession(session, access, renewal));
   }
@@ -169,7 +172,10 @@ export class ComposerAccount {
     });
     // They signed out, or in as someone else, while this was on its way.
     if (this.session !== session) {
-      if (tokens) this.tellServer(this.endSessionOf(tokens.access_token));
+      if (tokens) {
+        this.renewalEndedSession = true;
+        this.tellServer(this.endSessionOf(tokens.access_token));
+      }
       return this.access?.token ?? null;
     }
     if (!tokens) {
@@ -187,9 +193,11 @@ export class ComposerAccount {
     access: typeof this.access,
     renewal: typeof this.renewal,
   ): Promise<void> {
-    // A renewal on its way ends the session itself if it succeeds. The refresh token is then used up.
-    await renewal?.catch(() => null);
+    // A token Composer still accepts can end the session even while a renewal is failing.
     if (access && (await this.endSessionOf(access.token))) return;
+    // A refresh token works once. If a renewal is already using it, wait, then try it only if that failed.
+    await renewal?.catch(() => null);
+    if (this.renewalEndedSession) return;
     const tokens = await this.requestTokens(await this.loadSignInSettings(), {
       grant_type: "refresh_token",
       refresh_token: refreshToken,
