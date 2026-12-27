@@ -44,6 +44,17 @@ describe("AssistantMessageParts", () => {
     expect(container.querySelector("a, img")).toBeNull();
   });
 
+  it("shows text that is finished in full while a later step runs", () => {
+    const parts: UIMessage["parts"] = [
+      { type: "text", text: "| Bars | Chords |\n|---|---|", state: "done" },
+      runningTool("addLayer"),
+    ];
+    render(
+      <AssistantMessageParts message={{ id: "reply", role: "assistant", parts }} isStreaming />,
+    );
+    expect(screen.getAllByRole("columnheader")).toHaveLength(2);
+  });
+
   it("shows how long a slow tool has been running", () => {
     vi.useFakeTimers();
     renderParts(runningTool("addLayer"));

@@ -48,7 +48,7 @@ export function AssistantMessageParts({
         if (part.type === "text") {
           if (!part.text) return null;
           return (
-            <ChatMarkdown key={partKey} isStreaming={isStreaming}>
+            <ChatMarkdown key={partKey} isStreaming={isStreaming && part.state !== "done"}>
               {part.text}
             </ChatMarkdown>
           );
