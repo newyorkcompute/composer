@@ -981,9 +981,9 @@ body {
   opacity: 0.46;
 }
 
-/* Dimmed, but still in use: any fainter and the letters stop being readable. */
+/* Dimmed, but still in use: any fainter and the letters stop being readable. A pressed M stays bright. */
 .editor-track-header.is-inaudible .editor-track-fx,
-.editor-track-header.is-inaudible .editor-track-ms,
+.editor-track-header.is-inaudible .editor-track-ms-btn[aria-pressed="false"],
 .editor-track-header.is-inaudible .editor-track-mix-controls {
   opacity: var(--inaudible-opacity);
 }
@@ -1096,8 +1096,8 @@ body {
   background: color-mix(in oklab, var(--track-accent) 70%, var(--surface-1));
 }
 
-.editor-group-lane.is-inaudible .editor-group-lane-track {
-  opacity: 0.4;
+.editor-group-lane.is-inaudible .editor-group-lane-track > span {
+  background: var(--color-clip-inaudible);
 }
 
 .editor-group-lane-count {
@@ -1650,8 +1650,8 @@ body {
 }
 
 .editor-track-ms-btn.is-mute[aria-pressed="true"] {
-  background-color: var(--primary);
-  color: var(--primary-foreground);
+  background-color: var(--color-mute-solid);
+  color: var(--color-text-on-bright);
 }
 
 .editor-track-ms-btn.is-solo[aria-pressed="true"] {
@@ -2128,6 +2128,10 @@ body {
 .editor-clip-row:is(.is-inaudible, .has-automation-lane) .editor-clip {
   --clip-fill: var(--clip-dimmed-fill);
   --clip-label-ink: var(--color-text-primary);
+}
+
+.editor-clip-row.is-inaudible .editor-clip {
+  --clip-fill: var(--color-clip-inaudible);
 }
 
 .editor-clip-marquee {
