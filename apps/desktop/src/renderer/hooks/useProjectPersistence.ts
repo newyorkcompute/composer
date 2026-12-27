@@ -6,6 +6,7 @@ import {
   type ProjectStore,
   type StoreAction,
 } from "@composer/song";
+import { errorMessage } from "@/lib/ipc-error-message";
 import { discardActivePreview } from "@/lib/preview/preview-actions";
 
 export const PROJECT_AUTOSAVE_DEBOUNCE_MS = 1500;
@@ -13,11 +14,11 @@ export const PROJECT_AUTOSAVE_DEBOUNCE_MS = 1500;
 /** Schedules a debounced autosave; returns a cleanup that cancels the pending call. */
 export function scheduleDebouncedProjectAutosave(
   committed: Project,
-  onAutosave: (project: Project) => void | Promise<void>,
+  onAutosave: (project: Project) => Promise<void>,
   delayMs = PROJECT_AUTOSAVE_DEBOUNCE_MS,
 ): () => void {
   const timeout = setTimeout(() => {
-    void Promise.resolve(onAutosave(committed)).catch(console.error);
+    void onAutosave(committed);
   }, delayMs);
   return () => clearTimeout(timeout);
 }
@@ -52,6 +53,8 @@ export interface UseProjectPersistenceResult {
   isDirty: boolean;
   isContentDirty: boolean;
   isPreviewActive: boolean;
+  /** Why the latest changes have no recovery copy, or null if they do. */
+  autosaveError: string | null;
   savedRevision: number;
   setSavedRevision: (revision: number) => void;
   saveProject: () => Promise<boolean>;
@@ -66,6 +69,7 @@ export function useProjectPersistence({
   dispatch,
 }: UseProjectPersistenceOptions): UseProjectPersistenceResult {
   const [savedRevision, setSavedRevision] = useState(0);
+  const [autosaveError, setAutosaveError] = useState<string | null>(null);
   const generationRef = useRef(projectGeneration);
   const dirtySequenceRef = useRef(0);
   useLayoutEffect(() => {
@@ -134,7 +138,15 @@ export function useProjectPersistence({
     if (!dirtySnapshot.isContentDirty) return;
     return scheduleDebouncedProjectAutosave(
       store.committed,
-      (project) => window.composer.projects.autosave(project),
+      async (project) => {
+        try {
+          await window.composer.projects.autosave(project);
+          setAutosaveError(null);
+        } catch (error) {
+          console.error("Could not autosave Composer project:", error);
+          setAutosaveError(errorMessage(error, "Something went wrong."));
+        }
+      },
     );
   }, [dirtySnapshot.isContentDirty, store.committed]);
 
@@ -152,6 +164,8 @@ export function useProjectPersistence({
     isDirty: dirtySnapshot.isDirty,
     isContentDirty: dirtySnapshot.isContentDirty,
     isPreviewActive: dirtySnapshot.isPreviewActive,
+    // Saved changes need no recovery copy.
+    autosaveError: dirtySnapshot.isContentDirty ? autosaveError : null,
     savedRevision,
     setSavedRevision,
     saveProject,

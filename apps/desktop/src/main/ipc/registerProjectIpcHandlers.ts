@@ -3,7 +3,11 @@ import { ipcMain } from "electron";
 import { projectSchema } from "@composer/song/project-file";
 import { projectViewStateSchema } from "../../shared/project-view-state";
 import { IPC_CHANNELS, type SaveProjectResult } from "../../shared/ipc";
-import { fileErrorMessage, projectOpenErrorMessage } from "../file-error-message";
+import {
+  fileErrorMessage,
+  projectOpenErrorMessage,
+  withReadableFileErrors,
+} from "../file-error-message";
 import type { ProjectService } from "../project-service";
 import { parseEditHistoryState, parseConfirmDiscardOptions } from "./ipc-utils";
 import { applyProjectDirtyState } from "./project-dirty-state";
@@ -86,14 +90,17 @@ export function registerProjectIpcHandlers(
   });
   ipcMain.handle(IPC_CHANNELS.projectAutosave, async (event, input: unknown) => {
     trustedWindow(event);
-    await service.autosave(projectSchema.parse(input));
+    const project = projectSchema.parse(input);
+    await withReadableFileErrors("save", () => service.autosave(project));
   });
   ipcMain.handle(IPC_CHANNELS.projectRecovery, async (event) => {
     return service.loadRecovery(trustedWindow(event));
   });
-  ipcMain.handle(IPC_CHANNELS.projectSetDirty, (event, dirty: unknown) => {
+  ipcMain.handle(IPC_CHANNELS.projectSetDirty, async (event, dirty: unknown) => {
     trustedWindow(event);
+    const wasDirty = appState.projectContentDirty;
     applyProjectDirtyState(appState, dirty);
+    if (wasDirty && !appState.projectContentDirty) await service.dropRecovery();
   });
   ipcMain.handle(
     IPC_CHANNELS.projectSetViewState,

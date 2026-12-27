@@ -128,13 +128,16 @@ describe("TransportPlaybackCluster metronome", () => {
 
 describe("TransportProjectStatus", () => {
   it("shows save state without the song name", () => {
-    const { rerender } = render(<TransportProjectStatus isContentDirty />);
+    const { rerender } = render(<TransportProjectStatus isContentDirty autosaveError={null} />);
 
     expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
     expect(screen.queryByRole("heading")).not.toBeInTheDocument();
 
-    rerender(<TransportProjectStatus isContentDirty={false} />);
+    rerender(<TransportProjectStatus isContentDirty={false} autosaveError={null} />);
     expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
+
+    rerender(<TransportProjectStatus isContentDirty autosaveError="The disk is full." />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Auto-save failed. The disk is full.");
   });
 });
 

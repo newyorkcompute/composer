@@ -272,6 +272,10 @@ body {
   color: var(--text-muted);
 }
 
+.editor-transport-status-error {
+  color: var(--destructive);
+}
+
 .editor-transport-end {
   display: flex;
   align-items: center;
