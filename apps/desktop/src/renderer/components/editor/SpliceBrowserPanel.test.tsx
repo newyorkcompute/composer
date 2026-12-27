@@ -79,6 +79,16 @@ describe("SpliceBrowserPanel", () => {
     ]);
   });
 
+  it("asks for the same page again after it could not be loaded", async () => {
+    const user = await searchFor("drums");
+    splice.search.mockRejectedValueOnce(new Error("Splice did not answer."));
+    await user.click(screen.getByRole("button", { name: "Show more" }));
+    await screen.findByRole("alert");
+    await user.click(await screen.findByRole("button", { name: "Show more" }));
+    await screen.findByText(kick.name);
+    expect(splice.search.mock.calls.map(([request]) => request.page)).toEqual([1, 2, 2]);
+  });
+
   it("drags a sound with what a download needs, and opens its page to listen", async () => {
     const user = await searchFor("drums");
     const setData = vi.fn();

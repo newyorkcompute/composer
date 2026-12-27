@@ -164,6 +164,8 @@ export function SpliceBrowserPanel({ active }: { active: boolean }) {
     } catch (cause) {
       if (latestSearch.current !== id) return;
       setError(errorMessage(cause, "Splice could not be searched."));
+      // So that "Show more" asks for the same page again.
+      if (more) setAsked({ ...request, page: request.page - 1 });
       // Splice may have ended the sign-in.
       const status = await window.composer.splice.status().catch(() => null);
       if (status) setConnected(status.connected);
