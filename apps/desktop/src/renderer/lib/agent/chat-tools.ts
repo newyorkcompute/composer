@@ -119,7 +119,9 @@ import {
 import { runEditSections } from "@/lib/agent/chat-tools-sections";
 import { findMixChannel } from "@/lib/agent/mix-channel";
 import { runAnalyzeAudioTool } from "@/lib/agent/chat-tools-analyze-audio";
+import { errorMessage } from "@/lib/ipc-error-message";
 import { runListenToAudio } from "@/lib/agent/chat-tools-listen";
+import { runAddSpliceSound, runSearchSplice } from "@/lib/agent/chat-tools-splice";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import {
   registerPendingPreviewAsset,
@@ -1279,6 +1281,7 @@ const TOOLS_THAT_KEEP_EDITS_STAGED: ReadonlySet<AgentToolCallName> = new Set([
   "draftCompositionPlan",
   "generateAudioFromPlan",
   "addLayer",
+  "searchSplice",
 ]);
 
 export async function executeChatTool(
@@ -1413,6 +1416,16 @@ export async function executeChatTool(
           return musicProviderFailureResult(error);
         }
         throw error;
+      }
+
+    case "searchSplice":
+    case "addSpliceSound":
+      try {
+        return name === "searchSplice"
+          ? await runSearchSplice(input as AgentToolInput<"searchSplice">)
+          : await runAddSpliceSound(input as AgentToolInput<"addSpliceSound">, deps);
+      } catch (error) {
+        return { ok: false, error: errorMessage(error, "Splice did not answer.") };
       }
 
     case "separateAudioStems":

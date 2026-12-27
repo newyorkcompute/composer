@@ -21,7 +21,7 @@ export const EDITOR_MCP_INSTRUCTIONS = [
   "They do not use or reveal model API keys.",
   "Every edit goes straight into the project, and the user can undo it.",
   "Many tools default to the on-screen selection. Pass explicit ids from getProjectOverview when you need a specific target.",
-  "Paid audio tools still require confirmCost or confirmUploadCost.",
+  "Paid audio tools still require confirmCost or confirmUploadCost, and addSpliceSound requires confirmCredit. Ask the user before you set any of them.",
   "Making audio can take several minutes, and Composer finishes it even if your call times out or is cancelled. Then check getProjectOverview before calling again, because every call is charged.",
 ].join(" ");
 

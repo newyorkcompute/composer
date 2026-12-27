@@ -7,5 +7,7 @@ export interface ChatToolDeps {
   getStore(): ProjectStore;
   dispatch(action: StoreAction): void;
   getProjectGeneration(): number;
+  /** Counts the user's messages. Missing for tools that other apps call, which have no chat. */
+  getUserTurn?(): number;
   getAudioReferenceConditioningTarget?(): AudioReferenceConditioningTarget | null;
 }
