@@ -17,6 +17,7 @@ import {
 import { HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
 import { AudioClipWaveform } from "./AudioClipWaveform";
 import { ClipBlockRightEdgeHandles } from "./ClipBlockRightEdgeHandles";
+import { ClipLoopSeparators } from "./ClipLoopSeparators";
 
 export type ClipBlockAudioLayerProps = {
   clipId: string;
@@ -83,14 +84,11 @@ export function ClipBlockAudioLayer({
         alignment={audioClip.alignment}
         className="editor-clip-waveform"
       />
-      {loopSeparators.map((beat) => (
-        <span
-          key={beat}
-          className="editor-clip-loop-separator"
-          style={{ "--loop-separator-left": `${(beat / durationBeats) * 100}%` }}
-          aria-hidden="true"
-        />
-      ))}
+      <ClipLoopSeparators
+        beats={loopSeparators}
+        durationBeats={durationBeats}
+        clipWidthPx={clipWidthPx}
+      />
       {!isPreview && !isLocked && (
         <ClipBlockRightEdgeHandles
           trimAction="trim-end"

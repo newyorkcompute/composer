@@ -4,6 +4,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { midiClipNotePaths } from "@/lib/editor/clip-mini-notes";
 import { isMidiClipLooping, normalizeMidiClipLoop, type MidiClip } from "@composer/song";
 import { ClipBlockRightEdgeHandles } from "./ClipBlockRightEdgeHandles";
+import { ClipLoopSeparators } from "./ClipLoopSeparators";
 
 /** What `.editor-clip-notes` leaves free above and below the notes. */
 const CLIP_LABEL_SPACE_PX = 21;
@@ -58,14 +59,11 @@ export function ClipBlockMidiLayer({
           {repeats && <path className="is-repeat" d={repeats} />}
         </svg>
       )}
-      {loopSeparators.map((beat) => (
-        <span
-          key={beat}
-          className="editor-clip-loop-separator"
-          style={{ "--loop-separator-left": `${(beat / durationBeats) * 100}%` }}
-          aria-hidden
-        />
-      ))}
+      <ClipLoopSeparators
+        beats={loopSeparators}
+        durationBeats={durationBeats}
+        clipWidthPx={clipWidthPx}
+      />
       {!isPreview && !isLocked && (
         <ClipBlockRightEdgeHandles
           trimAction="content-end"
