@@ -18,6 +18,8 @@ let answers: (Response | Promise<Response>)[];
 let asked: Record<string, string>[];
 /** The tokens whose sessions the server was told to end. */
 let ended: (string | null)[];
+/** Tokens that the server says have run out. */
+let expired: string[];
 const changed = vi.fn<() => void>();
 
 const tokenFor = (email: string, id: string) =>
@@ -54,11 +56,14 @@ beforeEach(() => {
   answers = [];
   asked = [];
   ended = [];
+  expired = [];
   changed.mockReset();
   vi.stubGlobal("fetch", async (url: string, request?: RequestInit) => {
     if (url === `${SERVER}/api/desktop/sign-in`) return Response.json(SETTINGS);
     if (url === `${SERVER}/api/desktop/sign-out`) {
-      ended.push(new Headers(request?.headers).get("authorization"));
+      const token = new Headers(request?.headers).get("authorization");
+      if (expired.some((old) => token === `Bearer ${old}`)) return new Response(null, { status: 401 });
+      ended.push(token);
       return new Response(null, { status: 204 });
     }
     asked.push(Object.fromEntries(request?.body as URLSearchParams));
@@ -159,7 +164,8 @@ it("ends the session at the server when signing out, so a copy of it is no use",
   await account.signOut();
   await vi.waitFor(() => expect(ended).toEqual([`Bearer ${tokenFor("ana@example.com", "first")}`]));
 
-  await signIn(30);
+  await signIn();
+  expired = [tokenFor("ana@example.com", "first")];
   answers.push(tokens("second"));
   await account.signOut();
   await vi.waitFor(() => expect(ended.at(-1)).toBe(`Bearer ${tokenFor("ana@example.com", "second")}`));
@@ -167,9 +173,22 @@ it("ends the session at the server when signing out, so a copy of it is no use",
   expect(saved).toBeNull();
 });
 
+it("ends the session when signing out during a renewal that fails", async () => {
+  await signIn(30);
+  const late = Promise.withResolvers<Response>();
+  answers.push(late.promise);
+  const renewal = account.getAccessToken();
+  await vi.waitFor(() => expect(asked).toHaveLength(2));
+  await account.signOut();
+  late.resolve(new Response(null, { status: 503 }));
+  await expect(renewal).rejects.toThrow("503");
+  await vi.waitFor(() => expect(ended).toEqual([`Bearer ${tokenFor("ana@example.com", "first")}`]));
+});
+
 it("signs out here even when the server can't be reached", async () => {
   const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-  await signIn(30);
+  await signIn();
+  expired = [tokenFor("ana@example.com", "first")];
   await account.signOut();
   expect((await account.getStatus()).email).toBeNull();
   await vi.waitFor(() => expect(logged).toHaveBeenCalledOnce());
