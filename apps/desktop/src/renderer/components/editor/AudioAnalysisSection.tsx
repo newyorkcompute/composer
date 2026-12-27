@@ -11,8 +11,7 @@ import {
   type AudioAnalysisCacheStatus,
   type AudioAnalysisRequestKey,
 } from "@/lib/audio/audio-analysis-cache";
-import { analysisAsPlayed, audioAnalysisClipContext } from "@/lib/audio/audio-analysis-range";
-import { chordsByBar, type BarChords } from "@/lib/audio/chord-timeline";
+import { audioAnalysisClipContext } from "@/lib/audio/audio-analysis-range";
 import type { BarRange } from "@composer/song";
 import type {
   AudioAnalysisResult,
@@ -33,22 +32,6 @@ function formatApproxLoudness(field: ScalarAnalysisField): string {
     return `${field.value} ${field.unit} (approx., ~${Math.round(field.confidence * 100)}% ${field.method}; not LUFS)`;
   }
   return `${field.value} ${field.unit} (approx.; not LUFS)`;
-}
-
-function formatKey(
-  key: { kind: "estimated"; pitchClass: string; scale: string; confidence: number } | { kind: "unknown"; reason: string },
-): string {
-  if (key.kind === "unknown") return key.reason;
-  return `${key.pitchClass} ${key.scale} (~${Math.round(key.confidence * 100)}%)`;
-}
-
-/** Like a chord chart: a line between bars, and a dash where no chord is clear. */
-function formatChords(bars: BarChords[]): string {
-  if (bars.length === 0) return "No clear chords.";
-  const chart = bars.map(({ changes }) =>
-    changes.map(({ chord }) => chord?.name ?? "–").join(" "),
-  );
-  return `From bar ${bars[0]!.bar}: ${chart.join(" | ")}`;
 }
 
 interface UseAudioAnalysisOptions {
@@ -131,7 +114,7 @@ export function useAudioAnalysis({
   return { status, requestKey, analyze, retry, cancel };
 }
 
-function AnalysisResult({ result, chords }: { result: AudioAnalysisResult; chords: BarChords[] }) {
+function AnalysisResult({ result }: { result: AudioAnalysisResult }) {
   return (
     <dl className="editor-audio-editor-meta-list">
       <div>
@@ -149,20 +132,6 @@ function AnalysisResult({ result, chords }: { result: AudioAnalysisResult; chord
       <div>
         <dt>Silence</dt>
         <dd>{formatScalarField(result.silenceRatio)}</dd>
-      </div>
-      <div>
-        <dt>Tempo</dt>
-        <dd>{formatScalarField(result.bpm)}</dd>
-      </div>
-      <div>
-        <dt>Key</dt>
-        <dd>{formatKey(result.key)}</dd>
-      </div>
-      <div>
-        <dt>Chords</dt>
-        <dd>
-          {result.chords.kind === "unknown" ? result.chords.reason : formatChords(chords)}
-        </dd>
       </div>
       <div>
         <dt>Transients</dt>
@@ -217,8 +186,7 @@ export function AudioAnalysisSection({
   });
 
   const isBusy = status.state === "decoding" || status.state === "analyzing";
-  const result = status.state === "ready" ? analysisAsPlayed(status.entry.result, clip) : null;
-  const chords = result ? chordsByBar(result, clip, { tempoBpm, beatsPerBar, barRange }) : [];
+  const result = status.state === "ready" ? status.entry.result : null;
 
   return (
     <section className="editor-audio-editor-analysis" aria-label="Audio analysis">
@@ -263,11 +231,11 @@ export function AudioAnalysisSection({
         </p>
       )}
 
-      {result && <AnalysisResult result={result} chords={chords} />}
+      {result && <AnalysisResult result={result} />}
 
       {status.state === "idle" && (
         <p className="editor-audio-editor-analysis-hint">
-          Run analysis to inspect level, tempo, key and chord estimates, and spectral character for this clip.
+          Run analysis to measure this clip’s level, silence and brightness.
         </p>
       )}
     </section>

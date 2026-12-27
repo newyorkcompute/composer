@@ -19,6 +19,7 @@ import { ClipTimingEditor } from "./clip-timing/ClipTimingEditor";
 import { AudioProvenanceSection } from "./AudioProvenanceSection";
 import { AudioAlignmentSection } from "./AudioAlignmentSection";
 import { AudioAnalysisSection } from "./AudioAnalysisSection";
+import { SampleProfileSection } from "./SampleProfileSection";
 import { AudioEditorLyrics } from "./AudioEditorLyrics";
 import { AudioEditorTakes } from "./AudioEditorTakes";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
@@ -164,6 +165,14 @@ export function AudioEditorClipContent({
           canUseAsReference={canUseAsReference}
           canSeparateStems={clipEdits !== null}
         />
+        {clipEdits && (
+          <SampleProfileSection
+            key={clip.id}
+            clip={clip}
+            tempoBpm={tempoBpm}
+            beatsPerBar={barBeats(timeSignature)}
+          />
+        )}
         <AudioAnalysisSection
           clip={clip}
           tempoBpm={tempoBpm}

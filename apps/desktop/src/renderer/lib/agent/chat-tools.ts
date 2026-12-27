@@ -119,6 +119,7 @@ import {
 import { runEditSections } from "@/lib/agent/chat-tools-sections";
 import { findMixChannel } from "@/lib/agent/mix-channel";
 import { runAnalyzeAudioTool } from "@/lib/agent/chat-tools-analyze-audio";
+import { runUnderstandSample } from "@/lib/agent/chat-tools-understand-sample";
 import { errorMessage } from "@/lib/ipc-error-message";
 import { runListenToAudio } from "@/lib/agent/chat-tools-listen";
 import { runAddSpliceSound, runSearchSplice } from "@/lib/agent/chat-tools-splice";
@@ -1270,6 +1271,12 @@ export async function executeChatTool(
     case "analyzeAudio":
       return await runAnalyzeAudioTool(
         input as Parameters<typeof runAnalyzeAudioTool>[0],
+        deps,
+      );
+
+    case "understandSample":
+      return await runUnderstandSample(
+        input as Parameters<typeof runUnderstandSample>[0],
         deps,
       );
 

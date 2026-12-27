@@ -44,6 +44,7 @@ const TOOL_LABELS: Record<string, string> = {
   extendAudioClip: "Writing more of the song",
   generateAudioWithReference: "Generating audio with reference conditioning",
   analyzeAudio: "Analyzing audio",
+  understandSample: "Understanding the sample",
   listenToAudio: "Listening",
   addLayer: "Writing a layer that fits",
   switchTake: "Switching takes",
@@ -89,6 +90,9 @@ const FIXED_SERVICES: Record<string, string> = {
   addLayer: MUSIC_PROVIDER_NAMES.lyria,
 };
 
+/** The tools that split audio on this computer, which can take a while. */
+const STEM_TOOLS = new Set(["separateAudioStems", "understandSample"]);
+
 const OUTCOMES: Record<
   Exclude<ToolOutcome, "running">,
   { icon: ReactNode; status?: ReactNode }
@@ -112,7 +116,7 @@ export function ChatToolStep({ step: { toolName, outcome, details, madeWith } }:
           <ToolElapsedTime toolName={toolName} />
         </TraceLine>
         {COMPOSING_TOOLS.has(toolName) && <ComposingWave />}
-        {toolName === "separateAudioStems" && <StemProgressLabel />}
+        {STEM_TOOLS.has(toolName) && <StemProgressLabel />}
       </>
     );
   }

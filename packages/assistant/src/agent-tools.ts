@@ -41,6 +41,12 @@ const optionalBarRange = barRangeSchema
     "Bar range to operate on (0-based startBar, exclusive endBar). Defaults to the user's timeline selection.",
   );
 
+const CORRECTED_CHORDS = [
+  "none",
+  ...NOTE_NAMES,
+  ...NOTE_NAMES.map((note) => `${note}m` as const),
+] as const;
+
 const MIDI_ONLY =
   "Only for when the user wants MIDI. For a sound or a part in general, make audio.";
 
@@ -323,6 +329,67 @@ export const AGENT_TOOL_DEFINITIONS = {
         .optional()
         .describe("Audio clip id. Defaults to the sole selected audio clip."),
       barRange: optionalBarRange,
+    }),
+  },
+  understandSample: {
+    description:
+      "Find out what an audio clip plays, bar by bar: its tempo, key, chords, bass notes and drum pattern. Runs on the user's computer, is free and uploads nothing, so never ask first. The first time it splits the sound into stems, which takes up to a minute, or longer when it still has to download the 126 MB stem model. After that the answer is kept in the project and comes back at once. Bass notes are written NAME@BEAT:BEATS. Drum patterns have one character per sixteenth, x for a hit. When the user says that a chord, the key or the tempo is wrong, pass it in corrections: it is kept, and wins over what Composer hears.",
+    inputSchema: z.object({
+      clipId: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Audio clip id. Defaults to the sole selected audio clip."),
+      listenAgain: z
+        .boolean()
+        .optional()
+        .describe(
+          "True only when the user asks to listen again. Corrections are kept.",
+        ),
+      corrections: z
+        .object({
+          tempoBpm: z
+            .number()
+            .min(20)
+            .max(400)
+            .optional()
+            .describe("The tempo of the recording."),
+          key: z
+            .object({
+              root: z.enum(NOTE_NAMES),
+              scale: z.enum(["major", "minor"]),
+            })
+            .optional(),
+          chords: z
+            .array(
+              z.object({
+                bar: z
+                  .number()
+                  .int()
+                  .min(1)
+                  .describe("Counted from 1, as the user sees bars."),
+                beat: z
+                  .number()
+                  .min(1)
+                  .optional()
+                  .describe("Counted from 1. Defaults to 1."),
+                beats: z
+                  .number()
+                  .positive()
+                  .optional()
+                  .describe(
+                    "How long it lasts. Defaults to the end of the bar.",
+                  ),
+                chord: z
+                  .enum(CORRECTED_CHORDS)
+                  .describe("The nearest major or minor chord."),
+              }),
+            )
+            .max(200)
+            .optional(),
+        })
+        .optional()
+        .describe("Only what the user told you, never your own guess."),
     }),
   },
   listenToAudio: {

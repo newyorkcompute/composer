@@ -207,6 +207,7 @@ function soundChanges(before: Clip, after: Clip): string[] {
       ? []
       : [isReversed ? "reversed" : "no longer reversed"]),
     ...(isSame(fades[0], fades[1]) ? [] : ["fades changed"]),
+    ...(isSame(before.sampleProfile, after.sampleProfile) ? [] : ["sample details updated"]),
   ];
 }
 

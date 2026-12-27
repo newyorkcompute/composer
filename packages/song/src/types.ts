@@ -2,6 +2,7 @@
 
 import type { KeyChange } from "./change-key";
 import type { ClipTiming } from "./clip-timing-schema";
+import type { SampleProfile } from "./sample-profile";
 import type { InstrumentId } from "./instrument-ids";
 import type { AudioClipAlignment } from "./audio-clip-alignment";
 import type {
@@ -125,6 +126,8 @@ export interface AudioClip {
   pitchSemitones?: number;
   /** Hits of the file that play earlier or later than they were recorded. */
   timing?: ClipTiming;
+  /** What was heard in the file. Read it with `clipSampleProfile`. */
+  sampleProfile?: SampleProfile;
   /** Linear gain 0–2 (1 = unity). */
   gain: number;
   /** Fade-in ramp beats remaining from this clip's start. */
