@@ -80,6 +80,7 @@ interface ProjectStoreMetaContextValue {
   isDirty: boolean;
   isContentDirty: boolean;
   isPreviewActive: boolean;
+  autosaveError: string | null;
   newProject: () => Promise<void>;
   openProject: () => Promise<void>;
   saveProject: () => Promise<boolean>;
@@ -203,6 +204,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     isDirty,
     isContentDirty,
     isPreviewActive,
+    autosaveError,
     setSavedRevision,
     saveProject,
     saveProjectAs,
@@ -402,12 +404,14 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       isDirty,
       isContentDirty,
       isPreviewActive,
+      autosaveError,
       newProject,
       openProject,
       saveProject,
       saveProjectAs,
     }),
     [
+      autosaveError,
       browserOpen,
       isContentDirty,
       isDirty,

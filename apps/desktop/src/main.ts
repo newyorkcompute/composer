@@ -495,9 +495,10 @@ const createWindow = () => {
     event.preventDefault();
     void projectService
       .promptClose(mainWindow)
-      .then((choice) => {
+      .then(async (choice) => {
         if (choice === "discard" && mainWindow) {
-          finishClosing(mainWindow, appState);
+          await projectService?.discardChanges().catch(console.error);
+          if (mainWindow) finishClosing(mainWindow, appState);
         } else if (choice === "save" && mainWindow) {
           mainWindow.webContents.send(IPC_CHANNELS.requestSaveBeforeClose);
         } else {

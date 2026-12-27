@@ -195,9 +195,26 @@ export function TransportPlaybackCluster({
 
 interface TransportProjectStatusProps {
   isContentDirty: boolean;
+  /** Why the latest changes could not be autosaved, if they could not. */
+  autosaveError: string | null;
 }
 
-export function TransportProjectStatus({ isContentDirty }: TransportProjectStatusProps) {
+export function TransportProjectStatus({
+  isContentDirty,
+  autosaveError,
+}: TransportProjectStatusProps) {
+  if (autosaveError) {
+    return (
+      <span role="alert" className="editor-transport-status editor-transport-status-error">
+        <Tooltip>
+          <TooltipTrigger>
+            Auto-save failed<span className="sr-only">. {autosaveError}</span>
+          </TooltipTrigger>
+          <TooltipContent>{autosaveError}</TooltipContent>
+        </Tooltip>
+      </span>
+    );
+  }
   if (!isContentDirty) return null;
 
   return (

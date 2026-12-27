@@ -69,6 +69,11 @@ import {
   runRecoveryAutosave,
 } from "./recovery-autosave";
 import {
+  canResumeInSource,
+  readRecoverySource,
+  writeRecoverySource,
+} from "./recovery-source";
+import {
   cleanupStalePreviewManifest,
   migratePreviewManifest,
   rejectPreviewManifestAssets,
@@ -137,6 +142,8 @@ export class ProjectService {
   private pendingBootstrapSession: ProjectSessionResult | null = null;
   /** The offer in progress, so calls at the same time share one recovery dialog. */
   private recoveryOffer: Promise<OpenProjectResult | null> | null = null;
+  /** The person threw the open song's changes away, so a late autosave must not bring them back. */
+  private areChangesDiscarded = false;
 
   constructor(
     private readonly userDataDirectory: string,
@@ -249,6 +256,7 @@ export class ProjectService {
 
   private bumpProjectGeneration(): number {
     this.projectGeneration += 1;
+    this.areChangesDiscarded = false;
     return this.projectGeneration;
   }
 
@@ -437,8 +445,29 @@ export class ProjectService {
 
   async autosave(project: Project): Promise<void> {
     await this.enqueueOperation(async () => {
+      if (this.areChangesDiscarded) return;
+      if (!this.worksInRecovery()) {
+        await writeRecoverySource(this.recoveryDirectory, {
+          folder: this.assetRoot,
+          isSaved: this.currentProjectDirectory !== null,
+        });
+      }
       await runRecoveryAutosave(project, this.assetRoot, this.recoveryDirectory);
       await this.writeViewState(this.recoveryDirectory);
+    });
+  }
+
+  /** For a song that is back to how it was saved, so that there is nothing to recover. */
+  async dropRecovery(): Promise<void> {
+    await this.enqueueOperation(() => this.clearRecovery());
+  }
+
+  /** For closing without saving. The next launch must not offer the discarded changes. */
+  async discardChanges(): Promise<void> {
+    this.areChangesDiscarded = true;
+    await this.enqueueOperation(async () => {
+      await clearRecoveryDirectory(this.recoveryDirectory);
+      await this.cleanupWorkingRoot(this.assetRoot);
     });
   }
 
@@ -500,8 +529,12 @@ export class ProjectService {
       defaultId: 0,
       cancelId: 1,
     });
+    const source = await readRecoverySource(this.recoveryDirectory);
     if (choice.response === 1) {
       await this.clearRecovery();
+      if (source && path.resolve(source.folder) !== path.resolve(this.assetRoot)) {
+        await this.cleanupWorkingRoot(source.folder);
+      }
       return null;
     }
 
@@ -509,8 +542,12 @@ export class ProjectService {
       JSON.parse(await readFile(recoveryFile, "utf8")) as unknown,
     );
     return this.enqueueOperation(async () => {
-      this.currentProjectDirectory = null;
-      this.assetRoot = this.recoveryDirectory;
+      const resumed =
+        source && (await canResumeInSource(this.recoveryDirectory, source, document.project))
+          ? source
+          : null;
+      this.currentProjectDirectory = resumed?.isSaved ? resumed.folder : null;
+      this.assetRoot = resumed?.folder ?? this.recoveryDirectory;
       this.viewState = await readProjectViewState(this.assetRoot);
       const generation = this.bumpProjectGeneration();
       const cleanup = await this.cleanupPreviewManifestForProject(
@@ -866,10 +903,13 @@ export class ProjectService {
     await rename(temporaryPath, filePath);
   }
 
+  /** Whether the open song was recovered without the folder it came from. */
+  private worksInRecovery(): boolean {
+    return path.resolve(this.assetRoot) === path.resolve(this.recoveryDirectory);
+  }
+
   private async clearRecovery(): Promise<void> {
-    if (path.resolve(this.assetRoot) === path.resolve(this.recoveryDirectory)) {
-      return;
-    }
+    if (this.worksInRecovery()) return;
     await clearRecoveryDirectory(this.recoveryDirectory);
   }
 

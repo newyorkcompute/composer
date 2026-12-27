@@ -57,6 +57,7 @@ const syncPreviewManifest = vi.fn();
 const clearPreviewManifest = vi.fn();
 const rejectPreviewManifest = vi.fn();
 const confirmDiscard = vi.fn();
+const dropRecovery = vi.fn();
 const rebuildApplicationMenu = vi.fn();
 const dialogError = vi.fn();
 const syncEditHistoryMenuState = vi.fn();
@@ -85,6 +86,7 @@ describe("registerProjectIpcHandlers", () => {
         startNew,
         getGeneration,
         autosave,
+        dropRecovery,
         loadRecovery,
         setViewState,
         syncPreviewManifest,
@@ -299,9 +301,20 @@ describe("registerProjectIpcHandlers", () => {
   });
 
   it("rejects an invalid dirty-state payload", async () => {
-    expect(() =>
-      handlers.get(IPC_CHANNELS.projectSetDirty)?.({}, { contentDirty: true }),
-    ).toThrow(/invalid dirty state/i);
+    await expect(
+      invoke(IPC_CHANNELS.projectSetDirty, { contentDirty: true }),
+    ).rejects.toThrow(/invalid dirty state/i);
+  });
+
+  it("drops the recovery copy once changes are undone, but not when a page starts", async () => {
+    await invoke(IPC_CHANNELS.projectSetDirty, { ...DIRTY, contentDirty: false });
+    expect(dropRecovery).not.toHaveBeenCalled();
+
+    await invoke(IPC_CHANNELS.projectSetDirty, { ...DIRTY, sequence: 2 });
+    expect(dropRecovery).not.toHaveBeenCalled();
+
+    await invoke(IPC_CHANNELS.projectSetDirty, { ...DIRTY, contentDirty: false, sequence: 3 });
+    expect(dropRecovery).toHaveBeenCalledOnce();
   });
 
   it("saves view state only with a valid shape and generation", async () => {

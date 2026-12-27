@@ -4,6 +4,7 @@ import { act, renderHook } from "@testing-library/react";
 import { useLayoutEffect, useReducer, useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createInitialStore, DEMO_PROJECT, projectReducer } from "@composer/song";
+import type { SaveProjectResult } from "@composer/desktop/shared/ipc";
 import {
   PROJECT_AUTOSAVE_DEBOUNCE_MS,
   scheduleDebouncedProjectAutosave,
@@ -64,27 +65,58 @@ describe("scheduleDebouncedProjectAutosave", () => {
   });
 });
 
+function renderPersistence(projects: Partial<typeof window.composer.projects>) {
+  window.composer = {
+    projects: { setDirty: vi.fn().mockResolvedValue(undefined), autosave: vi.fn(), ...projects },
+    app: { onSaveBeforeClose: () => () => undefined },
+  } as unknown as typeof window.composer;
+  return renderHook(() => {
+    const [store, dispatch] = useReducer(projectReducer, DEMO_PROJECT, createInitialStore);
+    const storeRef = useRef(store);
+    useLayoutEffect(() => {
+      storeRef.current = store;
+    });
+    return {
+      dispatch,
+      ...useProjectPersistence({ store, storeRef, projectGeneration: 1, dispatch }),
+    };
+  });
+}
+
 describe("useProjectPersistence", () => {
+  it("says why changes could not be autosaved, until they are", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const autosave = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new Error("Error invoking remote method 'project:autosave': Error: The disk is full."),
+      )
+      .mockResolvedValue(undefined);
+    const { result } = renderPersistence({ autosave });
+    const changeTempo = (tempo: number) =>
+      act(async () => {
+        result.current.dispatch({ type: "SET_TEMPO", tempo });
+      });
+    const wait = () => act(() => vi.advanceTimersByTimeAsync(PROJECT_AUTOSAVE_DEBOUNCE_MS));
+
+    await changeTempo(100);
+    await wait();
+    expect(result.current.autosaveError).toBe("The disk is full.");
+
+    await changeTempo(101);
+    await wait();
+    expect(result.current.autosaveError).toBeNull();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
   it("keeps an edit made during a save as unsaved", async () => {
     let finishSave: (result: { saved: true; name: string }) => void = () => undefined;
     const save = vi.fn(
-      () => new Promise((resolve) => { finishSave = resolve; }),
+      () => new Promise<SaveProjectResult>((resolve) => { finishSave = resolve; }),
     );
-    window.composer = {
-      projects: { save, setDirty: vi.fn().mockResolvedValue(undefined), autosave: vi.fn() },
-      app: { onSaveBeforeClose: () => () => undefined },
-    } as unknown as typeof window.composer;
-    const { result } = renderHook(() => {
-      const [store, dispatch] = useReducer(projectReducer, DEMO_PROJECT, createInitialStore);
-      const storeRef = useRef(store);
-      useLayoutEffect(() => {
-        storeRef.current = store;
-      });
-      return {
-        dispatch,
-        ...useProjectPersistence({ store, storeRef, projectGeneration: 1, dispatch }),
-      };
-    });
+    const { result } = renderPersistence({ save });
     act(() => result.current.dispatch({ type: "SET_TEMPO", tempo: 100 }));
 
     let saving: Promise<boolean> | undefined;
