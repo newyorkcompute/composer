@@ -3,9 +3,9 @@ import type { AudioClip } from "@composer/song";
 import {
   audioAnalysisClipContext,
   playedSourceBeats,
-  sourceMsPerBeat,
   type AudioAnalysisTimelineContext,
 } from "./audio-analysis-range";
+import { fileSecondsAt } from "./clip-file-time";
 
 export interface ChordChange {
   /** Counted from 1 at the start of the bar, in quarter notes. */
@@ -28,27 +28,36 @@ export interface BarChords {
 export function chordsByBar(
   result: AudioAnalysisResult,
   clip: AudioClip,
-  { tempoBpm, beatsPerBar, barRange }: AudioAnalysisTimelineContext,
+  timeline: AudioAnalysisTimelineContext,
 ): BarChords[] {
   if (result.chords.kind !== "estimated") return [];
-  const { spans } = result.chords;
-  const context = audioAnalysisClipContext(clip);
-  const passBeats = playedSourceBeats(context);
-  const secondsPerBeat = sourceMsPerBeat(context, tempoBpm) / 1000;
+  const { startSeconds } = result.sourceRange;
+  return chordChart(
+    {
+      chords: result.chords.spans,
+      startSeconds,
+      endSeconds: startSeconds + result.analyzedCoverage.analyzedDurationSeconds,
+    },
+    clip,
+    timeline,
+  );
+}
+
+/** The same for chords from anywhere. The seconds say which part of the file they cover. */
+export function chordChart(
+  heard: { chords: readonly ChordSpan[]; startSeconds: number; endSeconds: number },
+  clip: AudioClip,
+  { tempoBpm, beatsPerBar, barRange }: AudioAnalysisTimelineContext,
+): BarChords[] {
+  const passBeats = playedSourceBeats(audioAnalysisClipContext(clip));
   const startBeat = barRange ? barRange.startBar * beatsPerBar : clip.startBeat;
   const endBeat = barRange ? barRange.endBar * beatsPerBar : clip.startBeat + passBeats;
-  const { startSeconds } = result.sourceRange;
-  const analyzedUntil = startSeconds + result.analyzedCoverage.analyzedDurationSeconds;
 
   const soundingAt = (beat: number): ChordChange["chord"] | undefined => {
     if (beat < startBeat || beat >= endBeat) return undefined;
-    const beatsIntoPass = (beat - clip.startBeat) % passBeats;
-    const sourceBeats =
-      context.sourceOffsetBeats +
-      (context.isReversed ? passBeats - beatsIntoPass : beatsIntoPass);
-    const seconds = sourceBeats * secondsPerBeat;
-    if (seconds >= analyzedUntil) return undefined;
-    const span = spans.find((s) => s.startSeconds <= seconds && seconds < s.endSeconds);
+    const seconds = fileSecondsAt(clip, tempoBpm, beat);
+    if (seconds < heard.startSeconds || seconds >= heard.endSeconds) return undefined;
+    const span = heard.chords.find((s) => s.startSeconds <= seconds && seconds < s.endSeconds);
     return span ? { name: chordName(span), confidence: span.confidence } : null;
   };
 

@@ -85,6 +85,44 @@ function runSplit(
   });
 }
 
+/** Gets the model, the first time from the internet, and splits the audio. Shows how far it is. */
+async function splitWithProgress(
+  requestId: string,
+  input: Omit<SplitStemsInput, "modelFiles">,
+  assertActive: () => void,
+): Promise<Stems> {
+  const modelFiles = await loadModel(requestId, assertActive);
+  const showSplit = (fraction: number) => setStemProgress({ requestId, step: "audio", fraction });
+  showSplit(0);
+  const stems = await runSplit({ ...input, modelFiles }, showSplit, assertActive);
+  assertActive();
+  return stems;
+}
+
+function trackSplit<Result>(
+  run: (requestId: string, assertActive: () => void) => Promise<Result>,
+): Promise<Result> {
+  const requestId = crypto.randomUUID();
+  const assertActive = () => {
+    if (!isMusicRequestTracked(requestId)) throw new MusicCancelledError();
+  };
+  return invokeTrackedMusicRequest(requestId, async () => {
+    setStemProgress({ requestId, step: "model", fraction: 0 });
+    try {
+      return await run(requestId, assertActive);
+    } finally {
+      setStemProgress(null);
+    }
+  });
+}
+
+/** Splits audio at `STEM_SAMPLE_RATE`, which this uses up, and adds nothing to the project. */
+export function splitSamples(mix: StereoAudio): Promise<Stems> {
+  return trackSplit((requestId, assertActive) =>
+    splitWithProgress(requestId, { mix, vocalsOnly: false }, assertActive),
+  );
+}
+
 /** Splits a file into stems without uploading it. The first time, this downloads the model. */
 export function splitOnComputer(request: {
   assetPath: string;
@@ -92,21 +130,11 @@ export function splitOnComputer(request: {
   projectGeneration: number;
 }): Promise<MusicStemSeparationSuccess> {
   const { assetPath, vocalsOnly = false, projectGeneration } = request;
-  const requestId = crypto.randomUUID();
-  const assertActive = () => {
-    if (!isMusicRequestTracked(requestId)) throw new MusicCancelledError();
-  };
-  return invokeTrackedMusicRequest(requestId, async () => {
+  return trackSplit(async (requestId, assertActive) => {
     const stems: MusicStemSeparationSuccess["stems"] = [];
     try {
-      setStemProgress({ requestId, step: "model", fraction: 0 });
       const mix = await readStereo(assetPath);
-      const modelFiles = await loadModel(requestId, assertActive);
-      const showSplit = (fraction: number) =>
-        setStemProgress({ requestId, step: "audio", fraction });
-      showSplit(0);
-      const wavs = await runSplit({ modelFiles, mix, vocalsOnly }, showSplit, assertActive);
-      assertActive();
+      const wavs = await splitWithProgress(requestId, { mix, vocalsOnly }, assertActive);
       for (const { label, wav } of wavs) {
         // react-doctor-disable-next-line react-doctor/async-await-in-loop -- a stop or failure has to know which files to delete
         const imported = await window.composer.files.importAudioData(
@@ -128,8 +156,6 @@ export function splitOnComputer(request: {
         stems.map((stem) => cleanupStagedAsset(stem.assetPath, projectGeneration)),
       );
       throw error;
-    } finally {
-      setStemProgress(null);
     }
   });
 }

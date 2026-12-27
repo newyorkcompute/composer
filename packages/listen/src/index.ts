@@ -1,8 +1,10 @@
 export { runAudioDspAnalysis } from "./audio-dsp";
 export type { AudioAnalysisResult, ChordSpan } from "./audio-analysis-schema";
 export { detectChords } from "./chord-detection";
+export { detectDrums, type Drum, type DrumHit } from "./detect-drums";
 export { detectHits } from "./detect-hits";
 export { fitBeatGrid, type BeatGrid } from "./fit-beat-grid";
+export { hearBass } from "./hear-bass";
 export { detectKey, type KeyEstimate } from "./key-detection";
 export { detectLoopTempo, type LoopTempo } from "./loop-tempo";
 export { integratedLoudness, peakLevel } from "./loudness";

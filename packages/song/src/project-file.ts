@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MAX_PROJECT_SECTIONS, type Project } from "./types";
 import { clipTimingSchema } from "./clip-timing-schema";
+import { sampleProfileSchema } from "./sample-profile";
 import { NOTE_NAMES, SCALE_NAMES } from "./music-theory";
 import {
   defaultInstrumentIdForTrackName,
@@ -229,6 +230,7 @@ export const audioClipSchema = legacyV8AudioClipSchema
       .max(MAX_PITCH_SEMITONES)
       .optional(),
     timing: clipTimingSchema.optional(),
+    sampleProfile: sampleProfileSchema.optional(),
     generationMetadata: credentialSafeAudioGenerationMetadataSchema.optional(),
     take: clipTakeFitSchema.optional(),
     otherTakes: z.array(clipTakeSchema).max(MAX_CLIP_TAKES).optional(),

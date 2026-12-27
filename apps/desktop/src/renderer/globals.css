@@ -3609,6 +3609,118 @@ body {
   color: var(--destructive);
 }
 
+.editor-sample-profile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+.editor-sample-profile > * {
+  margin: 0;
+}
+
+.editor-sample-profile-facts {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.editor-sample-profile-facts > * {
+  display: grid;
+  grid-template-columns: 3rem auto;
+  align-items: center;
+  gap: 0.15rem 0.5rem;
+}
+
+.editor-sample-profile-facts small {
+  grid-column: 2;
+}
+
+.editor-sample-profile-facts > * > span,
+.editor-sample-profile-facts small,
+.editor-sample-profile figcaption {
+  font-size: var(--type-caption-size);
+  color: var(--muted-foreground);
+}
+
+.editor-sample-profile-facts input {
+  width: 5.5rem;
+}
+
+.editor-sample-profile-bars {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr));
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0;
+  list-style: none;
+}
+
+.editor-sample-profile-bars > li {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.35rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.editor-sample-profile-bar-number,
+.editor-sample-profile-bass {
+  font-size: var(--type-caption-size);
+  color: var(--muted-foreground);
+}
+
+.editor-sample-profile-bass {
+  overflow-wrap: anywhere;
+}
+
+/* A chord that is more likely to be wrong, for the user to check first. */
+.editor-sample-profile-bars [data-unsure] {
+  border-bottom: 1px dashed var(--muted-foreground);
+}
+
+.editor-sample-profile-drums {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 18rem;
+}
+
+.editor-sample-profile-drums figure {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+}
+
+.editor-sample-profile-drums figure > div {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  align-items: center;
+  font-size: var(--type-caption-size);
+}
+
+.editor-sample-profile-drums [role="img"] {
+  display: flex;
+  gap: 1px;
+}
+
+.editor-sample-profile-drums i {
+  flex: 1;
+  height: 0.6rem;
+  border-radius: 1px;
+  background: var(--border-subtle);
+}
+
+.editor-sample-profile-drums i[data-beat]:not(:first-child) {
+  margin-left: 2px;
+}
+
+.editor-sample-profile-drums i[data-hit] {
+  background: var(--foreground);
+}
+
 .editor-audio-editor-empty {
   display: grid;
   flex: 1;

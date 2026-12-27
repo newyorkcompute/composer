@@ -5,7 +5,7 @@ import {
   type SongMetadata,
   type WordTimestamp,
 } from "@composer/song/music-generation-provenance";
-import type { BarRange, Project } from "@composer/song";
+import type { BarRange } from "@composer/song";
 import { findAudioClipById } from "@/lib/music/find-audio-clip";
 import {
   audioAnalysisCache,
@@ -18,6 +18,7 @@ import {
   captureAudioAnalysisSourceSnapshot,
 } from "@/lib/audio/audio-analysis-source-stale";
 import { chordsByBar, type BarChords } from "@/lib/audio/chord-timeline";
+import { resolveAudioClipId } from "@/lib/agent/resolve-audio-clip";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { waitForAnalysisWithRequest } from "@/lib/audio/audio-analysis-await";
 
@@ -25,14 +26,6 @@ export type AnalyzeAudioToolInput = {
   clipId?: string;
   barRange?: BarRange;
 };
-
-function resolveAudioClipId(project: Project, explicitClipId?: string): string | null {
-  if (explicitClipId) return explicitClipId;
-  const selected = project.selection.clipIds;
-  if (selected.length !== 1) return null;
-  const clip = findAudioClipById(project, selected[0]!);
-  return clip ? clip.id : null;
-}
 
 interface WordTimestampSummary {
   wordCount: number;

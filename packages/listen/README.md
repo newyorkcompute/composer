@@ -16,6 +16,8 @@ const chords = await detectChords(mono, 22_050); // null when no chord is clear
 | `detectKey`, `detectChords` | The key, and major or minor chords with their times |
 | `detectLoopTempo` | The tempo and length in beats of a loop |
 | `detectHits`, `fitBeatGrid` | Where each hit starts, and the steady beat that fits the hits |
+| `detectDrums` | Each kick, snare and hi-hat hit, best from a drum stem |
+| `hearBass` | The notes of a bass, down to its lowest string, from audio at `PITCH_SAMPLE_RATE` |
 | `trackPitch`, `findNotes`, `roundToKey` | The notes of one voice or instrument, from audio at `PITCH_SAMPLE_RATE` |
 | `integratedLoudness`, `peakLevel` | Loudness in LUFS, from audio at 48 kHz, and the highest sample |
 
