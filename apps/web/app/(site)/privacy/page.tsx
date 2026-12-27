@@ -76,7 +76,7 @@ export default function PrivacyPage() {
 
         <Topic title="How long we keep it">
           <p>
-            We delete the waitlist <ToFillIn>12 months</ToFillIn> after Composer opens to everyone,
+            We delete the waitlist 12 months after Composer opens to everyone,
             or your address sooner if you ask. We keep an account until you ask us to delete it. The records of what AI requests cost
             stay after that, without a link to your account.
           </p>
