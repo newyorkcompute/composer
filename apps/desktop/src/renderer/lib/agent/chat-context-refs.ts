@@ -46,6 +46,7 @@ function describeClipTakes(clip: AudioClip) {
 function effectiveClipScope(
   project: Project,
   clip: AudioClip | MidiClip,
+  scope: ReturnType<typeof resolveEffectiveScope>,
 ): {
   scopeStartBeat: Beat;
   scopeEndBeat: Beat;
@@ -53,7 +54,6 @@ function effectiveClipScope(
   scopeHasOverlap: boolean;
 } {
   const selectionBarRange = project.selection.barRange;
-  const scope = resolveEffectiveScope(project);
   const clipEnd = clip.startBeat + clip.durationBeats;
 
   if (!scope.beatRange) {
@@ -181,6 +181,7 @@ export function buildChatContextRefs(
   const seen = new Set<string>();
   const suppressedKeys = options?.suppressedKeys;
   const scopedOverview = buildScopedOverview(project);
+  const scope = resolveEffectiveScope(project);
   const midiStatsByClipId = new Map(
     scopedOverview.clipSummaries.map((summary) => [summary.clipId, summary.midiStats]),
   );
@@ -206,7 +207,7 @@ export function buildChatContextRefs(
     const located = findClipOnProject(project, clipId);
     if (!located) continue;
     const { track, clip } = located;
-    const clipScope = effectiveClipScope(project, clip);
+    const clipScope = effectiveClipScope(project, clip, scope);
     const clipEnd = clip.startBeat + clip.durationBeats;
     if (track.kind === "audio") {
       const audioClip = clip as AudioClip;
