@@ -111,7 +111,7 @@ function MenuContent<Payload = unknown>({
     <UiMenuContent<Payload>
       sideOffset={sideOffset}
       className={mergePartClassName(
-        "z-50 m-0 min-w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-(--shadow-floating) outline-none origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-100",
+        "z-50 m-0 min-w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-(--shadow-floating) outline-none origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-100 data-[modality=keyboard]:duration-0",
         className,
       )}
       {...props}
@@ -239,7 +239,7 @@ function MenuSubContent({
     <UiMenuSubContent
       sideOffset={sideOffset}
       className={mergePartClassName(
-        "z-50 m-0 min-w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-(--shadow-floating) outline-none origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-100",
+        "z-50 m-0 min-w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-(--shadow-floating) outline-none origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-100 data-[modality=keyboard]:duration-0",
         className,
       )}
       {...props}
