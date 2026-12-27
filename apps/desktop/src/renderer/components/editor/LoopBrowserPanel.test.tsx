@@ -208,6 +208,11 @@ describe("LoopBrowserPanel", () => {
     await user.click(screen.getByRole("button", { name: "All" }));
     expect(kickRow()).toBeInTheDocument();
     expect(loopRow()).not.toBeInTheDocument();
+    const search = screen.getByRole("textbox", { name: "Search samples" });
+    await user.type(search, "nothing like this");
+    expect(screen.getByText(/No samples match/)).toBeInTheDocument();
+    await user.clear(search);
+    expect(kickRow()).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Kit Folder folder" }));
     expect(kickRow()).not.toBeInTheDocument();
 

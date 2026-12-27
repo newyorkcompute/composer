@@ -81,9 +81,24 @@ export function SampleRows({
   );
 }
 
-interface FolderDisclosure {
+export interface FolderDisclosure {
   isOpen: (folderKey: string, isRoot: boolean) => boolean;
   setOpen: (folderKey: string, open: boolean) => void;
+}
+
+/**
+ * Which folders are open. Kept for each filter, so clearing a search brings back the folders
+ * that were open before it. `filterKey` is empty when every sample is shown.
+ */
+export function useFolderDisclosure(filterKey: string): FolderDisclosure {
+  const [openByView, setOpenByView] = useState<Record<string, boolean>>({});
+  const viewKey = (folderKey: string) => `${filterKey}\n${folderKey}`;
+  return {
+    // A filter opens every folder that has a match.
+    isOpen: (folderKey, isRoot) => openByView[viewKey(folderKey)] ?? (isRoot || filterKey !== ""),
+    setOpen: (folderKey, open) =>
+      setOpenByView((current) => ({ ...current, [viewKey(folderKey)]: open })),
+  };
 }
 
 function FolderBranch({
@@ -164,28 +179,18 @@ function FolderBranch({
 /** Each folder with its own samples inside it. */
 export function SampleFolderTree({
   roots,
-  filterKey,
+  disclosure,
   revealRootRef,
   onRemoveRoot,
   ...actions
 }: SampleRowActions & {
   roots: readonly SampleTreeRoot[];
-  /** Names the current filter and search. Empty when every sample is shown. */
-  filterKey: string;
+  disclosure: FolderDisclosure;
   /** The path of a folder to scroll to once it is here. */
   revealRootRef: RefObject<string | null>;
   onRemoveRoot: (rootPath: string) => void;
 }) {
   const listRef = useRef<HTMLUListElement>(null);
-  // Kept for each filter, so clearing a search brings back the folders that were open before it.
-  const [openByView, setOpenByView] = useState<Record<string, boolean>>({});
-  const viewKey = (folderKey: string) => `${filterKey}\n${folderKey}`;
-  const disclosure: FolderDisclosure = {
-    // A filter opens every folder that has a match.
-    isOpen: (folderKey, isRoot) => openByView[viewKey(folderKey)] ?? (isRoot || filterKey !== ""),
-    setOpen: (folderKey, open) =>
-      setOpenByView((current) => ({ ...current, [viewKey(folderKey)]: open })),
-  };
 
   useEffect(() => {
     const path = revealRootRef.current;

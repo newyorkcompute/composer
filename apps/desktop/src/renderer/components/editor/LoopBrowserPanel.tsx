@@ -36,7 +36,13 @@ import {
   type SampleLibraryRoot,
   type SampleLibraryScanProgress,
 } from "../../../shared/sample-library";
-import { SampleFolderTree, SampleRows, type SampleRowActions, type SampleTreeRoot } from "./SampleFolderTree";
+import {
+  SampleFolderTree,
+  SampleRows,
+  useFolderDisclosure,
+  type SampleRowActions,
+  type SampleTreeRoot,
+} from "./SampleFolderTree";
 import { SamplePreviewWaveform } from "./SamplePreviewWaveform";
 
 type BrowserSelection =
@@ -252,7 +258,7 @@ function AddFolderInvitation({ onAddFolder }: { onAddFolder: () => void }) {
 
 /** The samples, or what to show while there are none. */
 function LibrarySamples({
-  shown: { filterKey, filtered, treeRoots },
+  shown: { filtered, treeRoots, disclosure },
   emptyMessage,
   generatedOnly,
   libraryEmpty,
@@ -280,7 +286,7 @@ function LibrarySamples({
     return (
       <SampleFolderTree
         roots={treeRoots}
-        filterKey={filterKey}
+        disclosure={disclosure}
         revealRootRef={revealRootRef}
         onRemoveRoot={onRemoveRoot}
         {...rowActions}
@@ -473,7 +479,9 @@ function useShownSamples({
       treeRoots: sampleTreeRoots(roots, scanned, elsewhere, filterKey !== ""),
     };
   }, [entries, filterKey, generated, roots, search, selection]);
-  return { filterKey, ...shown };
+  // Held here because the tree goes away while nothing matches.
+  const disclosure = useFolderDisclosure(filterKey);
+  return { ...shown, disclosure };
 }
 
 /** Plays the chosen sample, for as long as it is listed and the panel is open. */
