@@ -17,7 +17,11 @@ const cycleRange: CycleBeatRange = { startBeat: 8, endBeat: 16 };
 
 function createHookOptions(
   rulerRef: { current: HTMLDivElement | null },
-  options?: { cycleRange?: CycleBeatRange | null },
+  options?: {
+    cycleRange?: CycleBeatRange | null;
+    snapMode?: CycleRangeContext["snapMode"];
+    pixelsPerBeat?: number;
+  },
 ) {
   const seek = vi.fn();
   const setCycleRange = vi.fn();
@@ -29,10 +33,10 @@ function createHookOptions(
   const { result } = renderHook(() =>
     useTimelineRulerDrag({
       rulerRef,
-      pixelsPerBeat: 10,
+      pixelsPerBeat: options?.pixelsPerBeat ?? 10,
       maxBeat: 64,
       beatsPerBar: 4,
-      rangeContext,
+      rangeContext: { ...rangeContext, snapMode: options?.snapMode ?? rangeContext.snapMode },
       cycleRange: activeCycleRange ?? null,
       setCycleRange,
       setCycleEnabled,
@@ -293,5 +297,61 @@ describe("useTimelineRulerDrag", () => {
 
     expect(setCycleRange).not.toHaveBeenCalled();
     expect(setCycleEnabled).not.toHaveBeenCalled();
+  });
+
+  describe("with a cycle of two bars from bar 1, 40 pixels a beat", () => {
+    const twoBars: CycleBeatRange = { startBeat: 0, endBeat: 8 };
+
+    function dragEdge(edge: "start" | "end", fromX: number, toX: number) {
+      const ruler = document.createElement("div");
+      ruler.getBoundingClientRect = () =>
+        ({ left: 100, top: 50, width: 4000, height: 40 }) as DOMRect;
+      const { result, setCycleRange } = createHookOptions(
+        { current: ruler },
+        { cycleRange: twoBars, snapMode: "1/16", pixelsPerBeat: 40 },
+      );
+      act(() => {
+        result.current.beginCycleDrag(
+          cycleBandPointerEvent(document.createElement("div"), fromX, 58),
+          edge,
+        );
+      });
+      dispatchWindowPointer("pointermove", toX, 58);
+      dispatchWindowPointer("pointerup", toX, 58);
+      return setCycleRange;
+    }
+
+    it("keeps an edge where it is when it is only clicked, wherever it is grabbed", () => {
+      expect(dragEdge("start", 108, 108)).not.toHaveBeenCalled();
+      expect(dragEdge("end", 412, 412)).not.toHaveBeenCalled();
+    });
+
+    it("keeps an edge on its bar line when it is nudged", () => {
+      expect(dragEdge("start", 104, 112)).not.toHaveBeenCalled();
+      expect(dragEdge("end", 416, 408)).not.toHaveBeenCalled();
+    });
+
+    it("moves an edge by as much as the pointer moved", () => {
+      expect(dragEdge("start", 108, 128)).toHaveBeenCalledWith({ startBeat: 0.5, endBeat: 8 });
+      expect(dragEdge("end", 412, 392)).toHaveBeenCalledWith({ startBeat: 0, endBeat: 7.5 });
+    });
+  });
+
+  it("starts and ends a drawn cycle on the bar lines that it was drawn near", () => {
+    const ruler = document.createElement("div");
+    ruler.getBoundingClientRect = () =>
+      ({ left: 100, top: 50, width: 4000, height: 40 }) as DOMRect;
+    const { result, setCycleRange } = createHookOptions(
+      { current: ruler },
+      { cycleRange: null, snapMode: "1/16", pixelsPerBeat: 40 },
+    );
+
+    act(() => {
+      result.current.handlePointerDown(rulerPointerEvent(ruler, "down", 109, 58));
+    });
+    dispatchWindowPointer("pointermove", 413, 58);
+    dispatchWindowPointer("pointerup", 413, 58);
+
+    expect(setCycleRange).toHaveBeenCalledWith({ startBeat: 0, endBeat: 8 });
   });
 });
