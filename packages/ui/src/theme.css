@@ -108,8 +108,11 @@
 
   --color-selection: var(--neutral-100);
   --color-clip-dimmed-base: var(--neutral-700);
-  /* A clip that is muted or not soloed. Gray, because every color is a track that plays. */
-  --color-clip-inaudible: oklch(0.35 0.008 286);
+  /*
+   * A clip that is muted or not soloed. Gray, because every color is a track that plays.
+   * Both dark and light notes and waveforms have to show on it.
+   */
+  --color-clip-inaudible: oklch(0.4 0.008 286);
   /* A pressed M. Solo has the warning yellow. */
   --color-mute-solid: var(--blue-400);
 
@@ -269,7 +272,7 @@
 
     --color-selection: oklch(0.32 0.011 286);
     --color-clip-dimmed-base: oklch(0.93 0.004 286);
-    --color-clip-inaudible: oklch(0.86 0.005 286);
+    --color-clip-inaudible: oklch(0.75 0.008 286);
     --color-grid-line: oklch(0.72 0.012 286);
     --color-ruler-mark: oklch(0.48 0.013 286);
     --color-generating: var(--pink-700);

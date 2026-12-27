@@ -2132,11 +2132,6 @@ body {
 
 .editor-clip-row.is-inaudible .editor-clip {
   --clip-fill: var(--color-clip-inaudible);
-  --clip-label-ink: var(--color-text-secondary);
-}
-
-.editor-clip-row.is-inaudible :is(.editor-clip-waveform, .editor-clip-notes) {
-  opacity: 0.7;
 }
 
 .editor-clip-marquee {
