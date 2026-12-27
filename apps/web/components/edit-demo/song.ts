@@ -12,23 +12,36 @@ export type Song = Record<TrackId, Clip[]>;
 /** On the drum track, these stand in for pitches. */
 export const DRUM = { kick: 0, snare: 1, hat: 2 };
 
-type Edit = { id: EditId; request: string; reply: string };
+type Edit = {
+  id: EditId;
+  request: string;
+  reply: string;
+  /** The bars it changes, counted from 0, up to but not including `toBar`. */
+  fromBar: number;
+  toBar: number;
+};
 
 export const EDITS: Edit[] = [
   {
     id: "bass",
     request: "Write a bass line for my guitar",
     reply: "The new bass line follows your guitar. Your recording is unchanged.",
+    fromBar: 0,
+    toBar: 8,
   },
   {
     id: "break",
     request: "Give bars 5 to 8 a drum break",
     reply: "Bars 5 to 8 have a new break. Bars 1 to 4 are exactly as they were.",
+    fromBar: 4,
+    toBar: 8,
   },
   {
     id: "lift",
     request: "Lift the chords at the end",
     reply: "The chords in bars 7 and 8 now play an octave higher, in short hits.",
+    fromBar: 6,
+    toBar: 8,
   },
 ];
 

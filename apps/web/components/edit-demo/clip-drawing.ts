@@ -26,7 +26,7 @@ export function clipPath(track: TrackId, clip: Clip): string {
   return clip.notes
     .map((note) => {
       const x = (note.start + 0.12).toFixed(2);
-      const y = (82 - ((note.pitch - low) / (high - low)) * 64).toFixed(1);
+      const y = (78 - ((note.pitch - low) / (high - low)) * 64).toFixed(1);
       const width = (note.length - 0.12).toFixed(2);
       return `M${x} ${y}h${width}v${thickness}h-${width}z`;
     })
