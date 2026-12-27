@@ -100,8 +100,9 @@ export default function PrivacyPage() {
 
         <Topic title="Who we are">
           <p>
-            Composer is made by <ToFillIn>legal name and postal address</ToFillIn>, who is
-            responsible for this data. The waitlist and accounts are only for people who are 18 or older.
+            Composer is made by New York Compute, which is responsible for this data. You can reach us
+            at the email address above. The waitlist and accounts are only for people who are 18 or
+            older.
           </p>
         </Topic>
       </div>
