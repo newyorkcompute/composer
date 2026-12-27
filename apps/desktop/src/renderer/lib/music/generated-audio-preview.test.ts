@@ -401,11 +401,15 @@ describe("placeGeneratedAudioPreview", () => {
     const { tempo } = DEMO_PROJECT;
 
     async function placeLyria(
-      grid: { bpm: number; firstBeatSeconds: number } | null,
-      lyrics?: string,
+      beatGrid: { bpm: number; firstBeatSeconds: number } | null,
+      {
+        lyrics,
+        soundStartSeconds = 0,
+        fileSeconds = SPARE_SECONDS,
+      }: { lyrics?: string; soundStartSeconds?: number; fileSeconds?: number } = {},
     ) {
       vi.mocked(loadAudioDurationBeats).mockResolvedValue(
-        (SPARE_SECONDS * tempo) / 60,
+        (fileSeconds * tempo) / 60,
       );
       const imported = generationImported();
       const { deps } = depsFor();
@@ -422,7 +426,7 @@ describe("placeGeneratedAudioPreview", () => {
         clipName: "Bass",
         userPrompt: "Bass",
         barRange: { startBar: 1, endBar: 5 },
-      }, { ...deps, findBeatGrid: async () => grid });
+      }, { ...deps, measureTiming: async () => ({ beatGrid, soundStartSeconds }) });
       return clip;
     }
 
@@ -445,7 +449,9 @@ describe("placeGeneratedAudioPreview", () => {
     });
 
     it("keeps the first words of a sung part, starting late instead", async () => {
-      const clip = await placeLyria({ bpm: tempo, firstBeatSeconds: -0.05 }, "Paper boats");
+      const clip = await placeLyria({ bpm: tempo, firstBeatSeconds: -0.05 }, {
+        lyrics: "Paper boats",
+      });
 
       expect(clip.sourceOffsetBeats).toBe(0);
       expect(clip.startBeat).toBeCloseTo(4 + (0.05 * tempo) / 60, 6);
@@ -458,6 +464,50 @@ describe("placeGeneratedAudioPreview", () => {
         durationBeats: 16,
         sourceOffsetBeats: 0,
         alignment: { mode: "trim" },
+      });
+    });
+
+    describe("that starts with silence", () => {
+      const barSeconds = (4 * 60) / tempo;
+
+      it("leaves out an empty first bar, but not the moment before a late first note", async () => {
+        const clip = await placeLyria(null, { soundStartSeconds: barSeconds + 0.04 });
+
+        expect(clip.alignment?.mode).toBe("trim");
+        expect(clip).toMatchObject({ startBeat: 4, durationBeats: 16 });
+        expect(clip.sourceOffsetBeats).toBeCloseTo(4, 6);
+      });
+
+      it("starts on the first note when it comes just before the bar", async () => {
+        const soundStartSeconds = 2 * barSeconds - 0.03;
+        const clip = await placeLyria(null, { soundStartSeconds });
+
+        expect(clip.sourceOffsetBeats).toBeCloseTo((soundStartSeconds * tempo) / 60, 6);
+      });
+
+      it("keeps a rest or a pickup within the first bar", async () => {
+        const clip = await placeLyria(null, { soundStartSeconds: barSeconds * 0.75 });
+
+        expect(clip.sourceOffsetBeats).toBe(0);
+      });
+
+      it("stays on the beat when it is clear, also for a sung part", async () => {
+        const clip = await placeLyria(
+          { bpm: tempo, firstBeatSeconds: -0.05 },
+          { soundStartSeconds: barSeconds, lyrics: "Paper boats" },
+        );
+
+        expect(clip).toMatchObject({ startBeat: 4, durationBeats: 16 });
+        expect(clip.sourceOffsetBeats).toBeCloseTo(4 - (0.05 * tempo) / 60, 6);
+      });
+
+      it("keeps the silence when the rest is too short for the bars", async () => {
+        const clip = await placeLyria(null, {
+          soundStartSeconds: barSeconds,
+          fileSeconds: 4.5 * barSeconds,
+        });
+
+        expect(clip.sourceOffsetBeats).toBe(0);
       });
     });
   });

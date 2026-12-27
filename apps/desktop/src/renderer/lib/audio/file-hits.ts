@@ -1,3 +1,4 @@
+import { findSoundStart } from "@composer/listen/sound-start";
 import { runWorker } from "@/lib/music/run-worker";
 import { assetByteCache } from "./asset-byte-cache";
 import { decodeMono } from "./decode-mono";
@@ -6,6 +7,8 @@ import type { FindHitsInput } from "./find-hits.worker";
 export interface FileHits {
   /** Where each hit starts, in seconds. */
   hits: number[];
+  /** Where the sound begins, in seconds, or null if the file is silent. */
+  soundStartSeconds: number | null;
   fileSeconds: number;
 }
 
@@ -28,6 +31,7 @@ export function findFileHits(assetPath: string): Promise<FileHits> {
 
 async function searchFile(assetPath: string): Promise<FileHits> {
   const { mono, sampleRate, durationSeconds } = await decodeMono(assetPath);
+  const soundStartSeconds = findSoundStart(mono, sampleRate);
   // The decoded file may share its memory with the browser, so the worker gets a copy.
   const samples = mono.slice();
   const hits = await runWorker<FindHitsInput, number[]>(
@@ -35,5 +39,5 @@ async function searchFile(assetPath: string): Promise<FileHits> {
     { mono: samples, sampleRate },
     [samples.buffer],
   );
-  return { hits, fileSeconds: durationSeconds };
+  return { hits, soundStartSeconds, fileSeconds: durationSeconds };
 }

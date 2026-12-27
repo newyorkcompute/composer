@@ -12,4 +12,5 @@ export { downsampleMono, mergeChannelsToMono } from "./mono";
 export { findNotes, roundToKey, type HeardNote } from "./pitch-notes";
 export { PITCH_SAMPLE_RATE, type PitchTrack } from "./pitch-track";
 export { trackPitch } from "./pitch-tracker";
+export { findSoundStart } from "./sound-start";
 export { bpmMatchesWithinOctave } from "./tempo-octave";

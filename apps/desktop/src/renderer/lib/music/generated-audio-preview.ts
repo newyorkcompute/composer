@@ -41,7 +41,7 @@ import { assembleClipGenerationMetadata } from "@composer/song/music-generation-
 import type { CompositionPlan } from "@composer/song/composition-plan";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import { buildGenerationSuccessMetadata } from "@/lib/music/audio-generation-preview";
-import { placeOnBeatGrid } from "@/lib/music/place-on-beat-grid";
+import { placeOnBeatGrid, skipEmptyBars } from "@/lib/music/place-on-beat-grid";
 import { registerPendingPreviewAsset } from "@/lib/music/pending-preview-assets";
 import {
   assertGeneratedAudioPreviewGenerationFresh,
@@ -131,18 +131,27 @@ function isLyriaTake(
   return input.imported.generationSuccess?.provider === "lyria";
 }
 
-/** Where the beats are in a Lyria part for a bar range, or null when it is unclear. */
-async function findLyriaBeatGrid(
+interface PartTiming {
+  /** Null when the beats are unclear. */
+  beatGrid: BeatGrid | null;
+  /** Null when the audio is silent or could not be measured. */
+  soundStartSeconds: number | null;
+}
+
+const UNKNOWN_TIMING: PartTiming = { beatGrid: null, soundStartSeconds: null };
+
+/** Where the sound and the beats start in a Lyria part for a bar range. */
+async function measureLyriaTiming(
   input: AlignmentInput,
   tempoBpm: number,
-): Promise<BeatGrid | null> {
-  if (input.fullSong || !isLyriaTake(input)) return null;
+): Promise<PartTiming> {
+  if (input.fullSong || !isLyriaTake(input)) return UNKNOWN_TIMING;
   try {
-    const { hits } = await findFileHits(input.imported.assetPath);
-    return fitBeatGrid(hits, tempoBpm);
+    const { hits, soundStartSeconds } = await findFileHits(input.imported.assetPath);
+    return { beatGrid: fitBeatGrid(hits, tempoBpm), soundStartSeconds };
   } catch {
     // The user has paid for this part, so add it even if it cannot be measured.
-    return null;
+    return UNKNOWN_TIMING;
   }
 }
 
@@ -224,7 +233,7 @@ export interface PlaceGeneratedAudioPreviewDeps extends ChatToolDeps {
   detectBeatEvidence?: (
     input: DetectGeneratedAudioBeatEvidenceInput,
   ) => Promise<BeatDetectionEvidence>;
-  findBeatGrid?: typeof findLyriaBeatGrid;
+  measureTiming?: typeof measureLyriaTiming;
 }
 
 type AlignmentInput = Pick<
@@ -264,7 +273,7 @@ async function resolveGeneratedAlignment(
   );
 
   const detectBeatEvidence = deps.detectBeatEvidence ?? detectGeneratedAudioBeatEvidence;
-  const [beatEvidence, beatGrid] = await Promise.all([
+  const [beatEvidence, { beatGrid, soundStartSeconds }] = await Promise.all([
     detectBeatEvidence({
       assetPath: input.imported.assetPath,
       sourceDurationBeats: sourceDurationBeatsForDetection,
@@ -274,7 +283,7 @@ async function resolveGeneratedAlignment(
       generationAtStart,
       getProjectGeneration: deps.getProjectGeneration,
     }).catch(() => UNAVAILABLE_BEAT_DETECTION_EVIDENCE),
-    (deps.findBeatGrid ?? findLyriaBeatGrid)(input, tempoForBeatDetection),
+    (deps.measureTiming ?? measureLyriaTiming)(input, tempoForBeatDetection),
   ]);
 
   assertGeneratedAudioPreviewGenerationFresh(
@@ -300,6 +309,7 @@ async function resolveGeneratedAlignment(
     beatGrid &&
     placeOnBeatGrid({
       beatGrid,
+      soundStartSeconds,
       sourceDurationSeconds,
       requestedDurationBeats,
       tempoBpm: projectAfterAwait.tempo,
@@ -326,6 +336,14 @@ async function resolveGeneratedAlignment(
     projectAfterAwait.tempo,
     placementBeatEvidence,
   );
+  const secondsPerBeat = 60 / projectAfterAwait.tempo;
+  const skippedSeconds = skipEmptyBars({
+    soundStartSeconds,
+    firstBeatSeconds: null,
+    barSeconds: barBeats(projectAfterAwait.timeSignature) * secondsPerBeat,
+    sourceDurationSeconds,
+    partSeconds: requestedDurationBeats * secondsPerBeat,
+  });
   return {
     projectAfterAwait,
     placementBeatEvidence,
@@ -333,13 +351,16 @@ async function resolveGeneratedAlignment(
     requestedDurationBeats,
     analysis,
     defaultMode,
-    modeChoices: listAlignmentModeChoices(
-      analysis,
-      projectAfterAwait.tempo,
-      placementBeatEvidence,
-      defaultMode,
-    ),
-    firstBeatOffset: 0,
+    // The other modes play the whole file, which would bring the empty bars back.
+    modeChoices: skippedSeconds
+      ? [defaultMode]
+      : listAlignmentModeChoices(
+          analysis,
+          projectAfterAwait.tempo,
+          placementBeatEvidence,
+          defaultMode,
+        ),
+    firstBeatOffset: skippedSeconds / secondsPerBeat,
   };
 }
 
