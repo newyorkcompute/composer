@@ -19,10 +19,37 @@ const ALLOWED_ELEMENTS = [
 ];
 
 /**
- * A table's first row at the end of the text, with no complete line of dashes below
- * it yet. Markdown reads that as plain text with | marks.
+ * A table's first row at the end of the text, until the dash line is complete.
+ * Markdown reads that as plain text with | marks. EOF finishes a delimiter row,
+ * so a header-only table is already complete and must stay.
  */
 const UNFINISHED_TABLE_START = /(?<!^\|.*\n)^\|.*(?:\n[|:\- ]*)?(?![^])/m;
+
+const DELIMITER_CELL = /^\s*:?-+:?\s*$/;
+
+function tableCells(line: string): string[] {
+  let row = line.trim();
+  if (row.startsWith("|")) row = row.slice(1);
+  if (row.endsWith("|")) row = row.slice(0, -1);
+  return row.split("|");
+}
+
+/** Header plus a delimiter GFM can already read, including at the end of the text. */
+function isFinishedTableHead(block: string): boolean {
+  const breakAt = block.indexOf("\n");
+  if (breakAt < 0) return false;
+  const delimiterCells = tableCells(block.slice(breakAt + 1));
+  return (
+    delimiterCells.length === tableCells(block.slice(0, breakAt)).length &&
+    delimiterCells.every((cell) => DELIMITER_CELL.test(cell))
+  );
+}
+
+function hideUnfinishedTableStart(markdown: string): string {
+  return markdown.replace(UNFINISHED_TABLE_START, (block) =>
+    isFinishedTableHead(block) ? block : "",
+  );
+}
 
 const heading: Components["h1"] = ({ children }) => (
   <p className="font-medium">{children}</p>
@@ -110,7 +137,7 @@ export function ChatMarkdown({
         unwrapDisallowed
         components={COMPONENTS}
       >
-        {isStreaming ? children.replace(UNFINISHED_TABLE_START, "") : children}
+        {isStreaming ? hideUnfinishedTableStart(children) : children}
       </Markdown>
     </div>
   );
