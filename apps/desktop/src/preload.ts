@@ -203,6 +203,16 @@ const api: ComposerDesktopApi = {
     importEntry: (entryId, context) =>
       ipcRenderer.invoke(IPC_CHANNELS.libraryImportEntry, entryId, context),
   },
+  splice: {
+    status: () => ipcRenderer.invoke(IPC_CHANNELS.spliceStatus),
+    connect: () => ipcRenderer.invoke(IPC_CHANNELS.spliceConnect),
+    cancelConnect: () => ipcRenderer.invoke(IPC_CHANNELS.spliceCancelConnect),
+    disconnect: () => ipcRenderer.invoke(IPC_CHANNELS.spliceDisconnect),
+    search: (request) => ipcRenderer.invoke(IPC_CHANNELS.spliceSearch, request),
+    openPage: (page) => ipcRenderer.invoke(IPC_CHANNELS.spliceOpenPage, page),
+    importSound: (sound, context) =>
+      ipcRenderer.invoke(IPC_CHANNELS.spliceImportSound, sound, context),
+  },
   chat: {
     load: () => ipcRenderer.invoke(IPC_CHANNELS.chatLoad),
     save: (chat) => ipcRenderer.invoke(IPC_CHANNELS.chatSave, chat),

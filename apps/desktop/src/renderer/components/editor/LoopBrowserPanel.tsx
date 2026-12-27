@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AudioWaveform,
   ChevronRight,
@@ -454,8 +454,7 @@ function BrowserPreview({
   );
 }
 
-/** Memoized so that zooming the arrangement does not redraw it. */
-export const LoopBrowserPanel = memo(function LoopBrowserPanel({ active }: { active: boolean }) {
+export function LoopBrowserPanel({ active }: { active: boolean }) {
   const [roots, setRoots] = useState<SampleLibraryRoot[]>([]);
   const [entries, setEntries] = useState<SampleLibraryEntry[]>([]);
   const { generated, refreshGenerated } = useGeneratedSamples(active);
@@ -799,4 +798,4 @@ export const LoopBrowserPanel = memo(function LoopBrowserPanel({ active }: { act
       </footer>
     </div>
   );
-});
+}

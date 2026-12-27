@@ -109,12 +109,17 @@ export function splitOnComputer(request: {
       assertActive();
       for (const { label, wav } of wavs) {
         // react-doctor-disable-next-line react-doctor/async-await-in-loop -- a stop or failure has to know which files to delete
-        const { name, assetPath, url } = await window.composer.files.importAudioData(
+        const imported = await window.composer.files.importAudioData(
           `${label.toLowerCase()}.wav`,
           wav,
-          { projectGeneration },
+          { projectGeneration, madeFrom: assetPath },
         );
-        stems.push({ name, assetPath, url, stemLabel: label });
+        stems.push({
+          name: imported.name,
+          assetPath: imported.assetPath,
+          url: imported.url,
+          stemLabel: label,
+        });
         assertActive();
       }
       return { stems, clientRequestId: requestId };

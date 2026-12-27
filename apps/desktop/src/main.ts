@@ -44,6 +44,8 @@ import { RendererEditorToolBridge } from "./main/mcp/renderer-tool-bridge";
 import { NativeEngineService } from "./main/native-engine-service";
 import { GeneratedLibrary } from "./main/generated-library";
 import { SampleLibraryService } from "./main/sample-library-service";
+import { SpliceCredentialStore } from "./main/splice/splice-oauth";
+import { SpliceService } from "./main/splice/splice-service";
 import { StemModelStore } from "./main/stem-model-store";
 import { ProjectsFolder } from "./main/projects-folder";
 import { ProjectService } from "./main/project-service";
@@ -550,6 +552,19 @@ async function start(): Promise<void> {
   );
   projectService = new ProjectService(app.getPath("userData"), projectsFolder);
   const sampleLibrary = new SampleLibraryService(app.getPath("userData"));
+  const splice = new SpliceService({
+    credentials: new SpliceCredentialStore(
+      new ApiKeyCredentialStore(
+        app.getPath("userData"),
+        safeStorage,
+        "splice-credentials.json",
+        "Splice",
+      ),
+    ),
+    openInBrowser: (url) => shell.openExternal(url),
+    // A stand-in for Splice, to try this without an account.
+    serverUrl: app.isPackaged ? undefined : process.env.COMPOSER_SPLICE_URL,
+  });
   const generatedLibrary = new GeneratedLibrary(projectsFolder, () => {
     mainWindow?.webContents.send(IPC_CHANNELS.libraryGeneratedChanged);
   });
@@ -665,6 +680,7 @@ async function start(): Promise<void> {
     appearance,
     nativeEngine,
     sampleLibrary,
+    splice,
     generatedLibrary,
     stemModel: new StemModelStore(app.getPath("userData")),
     settings: settingsService,

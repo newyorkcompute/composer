@@ -43,6 +43,7 @@ import {
   musicRequestIdSchema,
 } from "@composer/ai-music/music-generation-schema";
 import { IPC_CHANNELS } from "../../shared/ipc";
+import { isSpliceAsset, SPLICE_AI_REFUSAL } from "../../shared/splice";
 import { stemModelFileRequestSchema } from "../../shared/stem-model";
 import {
   MusicCapabilityUnsupportedError,
@@ -148,6 +149,13 @@ function toMusicIpcResult<T>(
     return toMusicProviderFailureEnvelope(new MusicGenerationError(error.message));
   }
   throw error;
+}
+
+/** Splice's terms keep its sounds away from generative AI. */
+function refuseSpliceAudio(assetPath: string): MusicProviderFailureEnvelope | null {
+  return isSpliceAsset(assetPath)
+    ? toMusicProviderFailureEnvelope(new MusicGenerationError(SPLICE_AI_REFUSAL))
+    : null;
 }
 
 function assetBasename(
@@ -332,6 +340,8 @@ export function registerMusicIpcHandlers(
   ipcMain.handle(IPC_CHANNELS.musicInpaint, async (event, input: unknown) => {
     trustedWindow(event);
     const request = musicInpaintRequestSchema.parse(input);
+    const refusal = refuseSpliceAudio(request.assetPath);
+    if (refusal) return refusal;
     return editClipAudio(
       request,
       "inpaint",
@@ -344,6 +354,8 @@ export function registerMusicIpcHandlers(
   ipcMain.handle(IPC_CHANNELS.musicExtend, async (event, input: unknown) => {
     trustedWindow(event);
     const request = musicExtendRequestSchema.parse(input);
+    const refusal = refuseSpliceAudio(request.assetPath);
+    if (refusal) return refusal;
     return editClipAudio(
       request,
       "extend",
@@ -358,6 +370,8 @@ export function registerMusicIpcHandlers(
     async (event, input: unknown) => {
       trustedWindow(event);
       const request = musicReferenceConditioningRequestSchema.parse(input);
+      const refusal = refuseSpliceAudio(request.assetPath);
+      if (refusal) return refusal;
       const signal = registry.register(request.requestId);
       const provider = await musicProviders.getFor("referenceConditioning");
       try {
@@ -431,6 +445,8 @@ export function registerMusicIpcHandlers(
   ipcMain.handle(IPC_CHANNELS.musicSeparateStems, async (event, input: unknown) => {
     trustedWindow(event);
     const request = musicStemSeparationRequestSchema.parse(input);
+    const refusal = refuseSpliceAudio(request.assetPath);
+    if (refusal) return refusal;
     const signal = registry.register(request.requestId);
     const provider = await musicProviders.getFor("stemSeparation");
     try {

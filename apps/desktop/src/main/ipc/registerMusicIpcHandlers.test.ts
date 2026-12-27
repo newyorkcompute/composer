@@ -547,6 +547,36 @@ describe("registerMusicIpcHandlers inpaint", () => {
     expect(inpaintMusic).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    IPC_CHANNELS.musicInpaint,
+    IPC_CHANNELS.musicExtend,
+    IPC_CHANNELS.musicGenerateWithReference,
+    IPC_CHANNELS.musicSeparateStems,
+  ])("never sends a Splice sound to an AI model over %s", async (channel) => {
+    const { SPLICE_AI_REFUSAL } = await import("../../shared/splice");
+    const schemas = await Promise.all([
+      import("../../shared/music-inpaint-schema"),
+      import("../../shared/music-extend-schema"),
+      import("../../shared/music-reference-conditioning-schema"),
+      import("../../shared/music-stem-separation-schema"),
+    ]);
+    const request = { ...INPAINT_INPUT, assetPath: "assets/splice/loop.wav" };
+    // Each request has fields of its own, which don't matter here.
+    const parsers = [
+      schemas[0].musicInpaintRequestSchema,
+      schemas[1].musicExtendRequestSchema,
+      schemas[2].musicReferenceConditioningRequestSchema,
+      schemas[3].musicStemSeparationRequestSchema,
+    ].map((schema) => vi.spyOn(schema, "parse").mockReturnValue(request as never));
+
+    expect(await handlers.get(channel)?.({}, request)).toEqual({
+      kind: "music-provider-failure",
+      message: SPLICE_AI_REFUSAL,
+    });
+    expect(inpaintMusic).not.toHaveBeenCalled();
+    for (const parser of parsers) parser.mockRestore();
+  });
+
   it("returns structured local asset read failures without importing audio", async () => {
     const handler = handlers.get(IPC_CHANNELS.musicInpaint);
     const { MusicGenerationError } = await import(

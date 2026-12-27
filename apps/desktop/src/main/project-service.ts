@@ -17,6 +17,7 @@ import {
   isAudioFileName,
   isMidiFileName,
 } from "../shared/import-file-types";
+import { SPLICE_ASSET_DIRECTORY } from "../shared/splice";
 import { assertImportFileSize, MAX_IMPORT_FILE_BYTES } from "../shared/import-limits";
 import {
   assertSupportedAudioBytes,
@@ -250,7 +251,7 @@ export class ProjectService {
     return this.projectGeneration;
   }
 
-  private assertCurrentGeneration(projectGeneration: number): void {
+  assertCurrentGeneration(projectGeneration: number): void {
     if (projectGeneration !== this.projectGeneration) {
       throw new StaleImportError();
     }
@@ -644,6 +645,7 @@ export class ProjectService {
     originalName: string,
     data: Uint8Array,
     projectGeneration: number,
+    directory: typeof ASSETS_DIRECTORY | typeof SPLICE_ASSET_DIRECTORY = ASSETS_DIRECTORY,
   ): Promise<ImportedAudioFile> {
     if (!isAudioFileName(originalName)) {
       throw new Error(
@@ -657,7 +659,7 @@ export class ProjectService {
     assertSupportedAudioBytes(data, originalName);
 
     const filename = safeFilename(path.basename(originalName));
-    const relativePath = `${ASSETS_DIRECTORY}/${filename}`;
+    const relativePath = `${directory}/${filename}`;
     return this.enqueueOperation(async () => {
       this.assertCurrentGeneration(projectGeneration);
       const originatingRoot = this.assetRoot;

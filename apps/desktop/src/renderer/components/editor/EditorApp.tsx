@@ -5,7 +5,7 @@ import { SoftwareKeyboard } from "./SoftwareKeyboard";
 import { TransportBar } from "./TransportBar";
 import { DetailPanel } from "./DetailPanel";
 import { RightRail } from "./RightRail";
-import { LoopBrowserPanel } from "./LoopBrowserPanel";
+import { BrowserPanel } from "./BrowserPanel";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { AppSettingsDialog, type SettingsPageId } from "./AppSettingsDialog";
 import { ImportNotice } from "./ImportNotice";
@@ -371,7 +371,7 @@ function EditorAppInner() {
               aria-hidden={!browserOpen}
               inert={!browserOpen ? true : undefined}
             >
-              <LoopBrowserPanel active={browserOpen} />
+              <BrowserPanel active={browserOpen} />
             </aside>
             <PanelResizeSeparator
               orientation="vertical"

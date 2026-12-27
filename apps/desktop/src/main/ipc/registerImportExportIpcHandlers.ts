@@ -6,6 +6,7 @@ import {
   assertImportFileSize,
 } from "../../shared/import-limits";
 import { IPC_CHANNELS } from "../../shared/ipc";
+import { isSpliceAsset, SPLICE_ASSET_DIRECTORY } from "../../shared/splice";
 import { withReadableFileErrors } from "../file-error-message";
 import type { ProjectService } from "../project-service";
 import { parseImportContext, toUint8Array } from "./ipc-utils";
@@ -36,6 +37,11 @@ export function registerImportExportIpcHandlers(
       }
       assertImportFileSize(bytes.byteLength, name);
       const generation = parseImportContext(context);
+      const { madeFrom } = context as { madeFrom?: unknown };
+      // Audio made from a Splice sound stays as recognizable as the sound itself.
+      if (typeof madeFrom === "string" && isSpliceAsset(madeFrom)) {
+        return service.importAudioFromBytes(name, bytes, generation, SPLICE_ASSET_DIRECTORY);
+      }
       return service.importAudioFromBytes(name, bytes, generation);
     },
   );

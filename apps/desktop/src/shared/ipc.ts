@@ -73,6 +73,13 @@ import type {
   SampleLibraryScanProgress,
   SampleLibraryScanResult,
 } from "./sample-library";
+import type {
+  SpliceNeedsPlan,
+  SpliceSearchRequest,
+  SpliceSearchResult,
+  SpliceSoundRef,
+  SpliceStatus,
+} from "./splice";
 
 export const IPC_CHANNELS = {
   ...AGENT_IPC_CHANNELS,
@@ -166,6 +173,13 @@ export const IPC_CHANNELS = {
   libraryGeneratedChanged: "library:generated-changed",
   libraryReadFile: "library:read-file",
   libraryImportEntry: "library:import-entry",
+  spliceStatus: "splice:status",
+  spliceConnect: "splice:connect",
+  spliceCancelConnect: "splice:cancel-connect",
+  spliceDisconnect: "splice:disconnect",
+  spliceSearch: "splice:search",
+  spliceOpenPage: "splice:open-page",
+  spliceImportSound: "splice:import-sound",
   projectGetGeneration: "project:get-generation",
   menuCommand: "menu:command",
   menuSetHistoryState: "menu:set-history-state",
@@ -470,7 +484,8 @@ export interface ComposerDesktopApi {
     importAudioData(
       name: string,
       data: Uint8Array,
-      context: ImportContext,
+      /** `madeFrom` is the project's file that this audio was made from, if any. */
+      context: ImportContext & { madeFrom?: string },
     ): Promise<ImportedAudioFile>;
     /** Remove a staged asset when renderer-side import validation fails. */
     deleteStagedAsset(assetPath: string, context: ImportContext): Promise<void>;
@@ -495,6 +510,20 @@ export interface ComposerDesktopApi {
       entryId: string,
       context: ImportContext,
     ): Promise<ImportedAudioFile>;
+  };
+  splice: {
+    status(): Promise<SpliceStatus>;
+    /** Signs in through the browser, and settles once the person is back. */
+    connect(): Promise<SpliceStatus>;
+    cancelConnect(): Promise<void>;
+    disconnect(): Promise<SpliceStatus>;
+    search(request: SpliceSearchRequest): Promise<SpliceSearchResult>;
+    openPage(page: string): Promise<void>;
+    /** Downloads a sound into the current project. A new one costs a Splice credit. */
+    importSound(
+      sound: SpliceSoundRef,
+      context: ImportContext,
+    ): Promise<ImportedAudioFile | SpliceNeedsPlan>;
   };
   app: {
     onMenuCommand(listener: (command: MenuCommand) => void): () => void;

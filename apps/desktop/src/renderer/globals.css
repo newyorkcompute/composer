@@ -4086,6 +4086,39 @@ body {
   height: 100%;
 }
 
+.editor-browser-sources {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.25rem;
+  padding: 0.5rem 0.5rem 0;
+}
+
+.editor-browser-source {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.editor-browser-source[hidden] {
+  display: none;
+}
+
+.editor-browser-splice-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.editor-browser-splice-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  font-size: var(--type-caption-size);
+  font-variant-numeric: tabular-nums;
+}
+
 .editor-browser-panel {
   display: flex;
   flex-direction: column;

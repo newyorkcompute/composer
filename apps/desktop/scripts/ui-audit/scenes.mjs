@@ -21,6 +21,12 @@ export const SCENES = [
     shows: find("button", "Add track or import"),
   },
   {
+    id: "splice-sign-in",
+    open: (page) => press(page, "button", "Splice"),
+    shows: find("button", "Connect Splice"),
+    close: (page) => press(page, "button", "My samples"),
+  },
+  {
     id: "generated-audio",
     open: async (page) => {
       await press(page, "button", "Generated");

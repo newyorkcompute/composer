@@ -4,12 +4,14 @@ import {
   LISTEN_MAX_SECONDS,
   LISTEN_SAMPLE_RATE,
 } from "@composer/desktop/shared/music-listen-schema";
+import { SPLICE_AI_REFUSAL } from "@composer/desktop/shared/splice";
 import { formatBars } from "@composer/song/format-bars";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { encodeWavFromChannels } from "@/lib/audio/encode-wav";
 import { isTrackAudible } from "@/lib/audio/track-audible";
 import {
   bounceSection,
+  hasSpliceAudio,
   isSilent,
   sectionFilter,
   sectionSeconds,
@@ -55,6 +57,7 @@ export async function runListenToAudio(
   if ("error" in target) return { ok: false, error: target.error };
 
   const { tracks, barRange } = target;
+  if (hasSpliceAudio(project, tracks, barRange)) return { ok: false, error: SPLICE_AI_REFUSAL };
   const seconds = sectionSeconds(project, barRange);
   if (seconds > LISTEN_MAX_SECONDS) {
     return {

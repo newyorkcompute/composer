@@ -65,6 +65,10 @@ describe("splitOnComputer", () => {
       ["Vocals", "assets/vocals.wav"],
       ["Instrumental", "assets/instrumental.wav"],
     ]);
+    expect(importAudioData).toHaveBeenCalledWith("vocals.wav", expect.anything(), {
+      projectGeneration: REQUEST.projectGeneration,
+      madeFrom: REQUEST.assetPath,
+    });
     expect(sent!.modelFiles).toHaveLength(STEM_MODEL_FILES.length);
     expect(sent!.mix[1]).toBe(sent!.mix[0]);
     expect(sent!.vocalsOnly).toBe(true);

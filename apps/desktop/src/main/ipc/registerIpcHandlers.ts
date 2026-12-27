@@ -13,6 +13,7 @@ import { registerNativeEngineIpcHandlers } from "./registerNativeEngineIpcHandle
 import { registerProjectIpcHandlers } from "./registerProjectIpcHandlers";
 import { registerSampleLibraryIpcHandlers } from "./registerSampleLibraryIpcHandlers";
 import { registerSettingsIpcHandlers } from "./registerSettingsIpcHandlers";
+import { registerSpliceIpcHandlers } from "./registerSpliceIpcHandlers";
 import type { RegisterIpcHandlersDeps } from "./types";
 
 export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
@@ -62,6 +63,7 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.generatedLibrary,
     deps.projectService,
   );
+  registerSpliceIpcHandlers(trustedWindow, deps.splice, deps.projectService);
   registerCloseIpcHandlers(
     trustedWindow,
     deps.getMainWindow,
