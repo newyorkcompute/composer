@@ -79,8 +79,8 @@ let account: ComposerAccount | null = null;
 let nativeEngine: NativeEngineService | null = null;
 let editorToolBridge: RendererEditorToolBridge | null = null;
 
-const pendingChanges = new PendingChanges(() =>
-  mainWindow?.webContents.send(IPC_CHANNELS.requestAutosave),
+const pendingChanges = new PendingChanges((requestId) =>
+  mainWindow?.webContents.send(IPC_CHANNELS.requestAutosave, requestId),
 );
 
 const appState: MainAppState = {

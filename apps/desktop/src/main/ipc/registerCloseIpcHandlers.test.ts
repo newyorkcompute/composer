@@ -99,7 +99,7 @@ describe("registerCloseIpcHandlers", () => {
   it("tells who waits for changes whether the page got them into the project", async () => {
     for (const isInProject of [true, false]) {
       const saving = pendingChanges.save();
-      await handlers.get(IPC_CHANNELS.autosaveResponse)?.({}, isInProject);
+      await handlers.get(IPC_CHANNELS.autosaveResponse)?.({}, requestAutosave.mock.lastCall![0], isInProject);
       await expect(saving).resolves.toBe(isInProject);
     }
     expect(requestAutosave).toHaveBeenCalledTimes(2);

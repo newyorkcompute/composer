@@ -549,8 +549,8 @@ export interface ComposerDesktopApi {
     onVersionRestored(listener: (version: RestoredVersion) => void): () => void;
     onSaveBeforeClose(listener: () => void): () => void;
     /** Composer is about to leave the song, so changes can't wait for the next autosave. */
-    onAutosaveRequested(listener: () => void): () => void;
-    respondToAutosave(isInProject: boolean): Promise<void>;
+    onAutosaveRequested(listener: (requestId: number) => void): () => void;
+    respondToAutosave(requestId: number, isInProject: boolean): Promise<void>;
     respondToClose(saved: boolean): Promise<void>;
   };
   chat: {

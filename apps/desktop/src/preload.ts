@@ -237,8 +237,8 @@ const api: ComposerDesktopApi = {
     onVersionRestored: subscribe(IPC_CHANNELS.versionRestored),
     onSaveBeforeClose: subscribe(IPC_CHANNELS.requestSaveBeforeClose),
     onAutosaveRequested: subscribe(IPC_CHANNELS.requestAutosave),
-    respondToAutosave: (isInProject) =>
-      ipcRenderer.invoke(IPC_CHANNELS.autosaveResponse, isInProject),
+    respondToAutosave: (requestId, isInProject) =>
+      ipcRenderer.invoke(IPC_CHANNELS.autosaveResponse, requestId, isInProject),
     respondToClose: (saved) =>
       ipcRenderer.invoke(IPC_CHANNELS.closeResponse, saved),
   },

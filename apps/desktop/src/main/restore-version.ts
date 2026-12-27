@@ -28,7 +28,13 @@ export async function restoreVersion({
   }
   const { projectGeneration } = projectService.getGeneration();
   // The version that is kept to return to should have the latest changes.
-  if (appState.projectContentDirty) await pendingChanges.save();
+  if (appState.projectContentDirty && !(await pendingChanges.save())) {
+    await dialogError(
+      "Could not go back to that version",
+      "Your latest changes could not be saved first, and going back could lose them. Choose File > Save to see why, then try again.",
+    );
+    return;
+  }
   try {
     const project = await projectService.readVersion(fileName);
     notifyVersionRestored({ project, projectGeneration });

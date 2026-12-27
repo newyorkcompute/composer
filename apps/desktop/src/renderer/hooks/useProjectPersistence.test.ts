@@ -46,7 +46,11 @@ describe("autosave", () => {
     autosave = vi.fn().mockResolvedValue({ isInProject: true }),
     confirmDiscard = vi.fn().mockResolvedValue(false),
   ) {
-    const { result } = renderPersistence({ autosave, confirmDiscard });
+    const { result } = renderPersistence({
+      autosave,
+      confirmDiscard,
+      save: vi.fn().mockResolvedValue({ saved: true, name: DEMO_PROJECT.name }),
+    });
     return {
       result,
       autosave,
@@ -97,6 +101,11 @@ describe("autosave", () => {
 
     expect(result.current.needsSaving).toBe(true);
     expect(result.current.isContentDirty).toBe(true);
+
+    await act(() => result.current.saveProject());
+    await changeTempo(101);
+    expect(result.current.isContentDirty).toBe(true);
+    expect(result.current.needsSaving).toBe(false);
   });
 
   it("says why changes could not be saved, until they are", async () => {

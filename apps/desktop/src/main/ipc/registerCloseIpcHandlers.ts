@@ -13,9 +13,10 @@ export function registerCloseIpcHandlers(
   appState: MainAppState,
   pendingChanges: PendingChanges,
 ): void {
-  ipcMain.handle(IPC_CHANNELS.autosaveResponse, (event, isInProject: unknown) => {
+  ipcMain.handle(IPC_CHANNELS.autosaveResponse, (event, requestId: unknown, isInProject: unknown) => {
     trustedWindow(event);
-    pendingChanges.settle(isInProject === true);
+    if (typeof requestId !== "number") throw new Error("Invalid autosave response.");
+    pendingChanges.settle(requestId, isInProject === true);
   });
   ipcMain.handle(IPC_CHANNELS.closeResponse, (event, saved: unknown) => {
     trustedWindow(event);

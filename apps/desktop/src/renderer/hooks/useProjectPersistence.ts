@@ -87,6 +87,8 @@ export function useProjectPersistence({
         if (!result) return false;
         dispatch({ type: "RENAME_PROJECT", name: result.name });
         setSavedRevision(contentRevision);
+        // The song has a project now, whatever the last autosave said.
+        setLastAutosave(null);
         return true;
       } catch (error) {
         console.error("Could not save Composer project:", error);
@@ -171,9 +173,9 @@ export function useProjectPersistence({
 
   useEffect(
     () =>
-      window.composer.app.onAutosaveRequested(() => {
+      window.composer.app.onAutosaveRequested((requestId) => {
         void autosave().then((isInProject) =>
-          window.composer.app.respondToAutosave(isInProject),
+          window.composer.app.respondToAutosave(requestId, isInProject),
         );
       }),
     [autosave],

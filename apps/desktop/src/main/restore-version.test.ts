@@ -5,8 +5,11 @@ import { createAppState } from "../test/ipc-handlers";
 import type { MainAppState } from "./ipc/types";
 import { restoreVersion } from "./restore-version";
 
-async function restore(state: Partial<MainAppState>, readVersion = vi.fn(async () => DEMO_PROJECT)) {
-  const save = vi.fn(async () => true);
+async function restore(
+  state: Partial<MainAppState>,
+  readVersion = vi.fn(async () => DEMO_PROJECT),
+  save = vi.fn(async () => true),
+) {
   const notifyVersionRestored = vi.fn();
   const dialogError = vi.fn(async () => undefined);
   await restoreVersion({
@@ -36,6 +39,18 @@ describe("restoreVersion", () => {
       project: DEMO_PROJECT,
       projectGeneration: 4,
     });
+  });
+
+  it("keeps the song when its latest changes can't be saved", async () => {
+    const { readVersion, notifyVersionRestored, dialogError } = await restore(
+      { projectContentDirty: true },
+      undefined,
+      vi.fn(async () => false),
+    );
+
+    expect(readVersion).not.toHaveBeenCalled();
+    expect(notifyVersionRestored).not.toHaveBeenCalled();
+    expect(dialogError).toHaveBeenCalledOnce();
   });
 
   it("waits for the assistant", async () => {
