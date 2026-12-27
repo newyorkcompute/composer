@@ -265,6 +265,22 @@ describe("playbackEngine live edits", () => {
     expect(pendingTimes()).toEqual([6 * SECONDS_PER_BEAT]);
   });
 
+  it("does not play a round that the window missed after its clip is deleted", async () => {
+    const loop = { id: "loop", startBeat: 0, durationBeats: 2, loopLengthBeats: 0.25 };
+    tone.scheduledEvents.length = 0;
+    tone.transport.clear.mockClear();
+    await playbackEngine.play(audioProject([[loop]]), 0);
+    tone.transport.seconds = SECONDS_PER_BEAT;
+    const missed = tone.scheduledEvents.filter(({ time }) => time < SECONDS_PER_BEAT);
+
+    playbackEngine.loadProject(audioProject([[]]));
+    await settle();
+
+    const cleared = new Set(tone.transport.clear.mock.calls.map(([id]) => id));
+    for (const { id, time, callback } of missed) if (!cleared.has(id)) callback(time);
+    expect(sources.get("loop")!.start).not.toHaveBeenCalled();
+  });
+
   it("fades a playing clip out when another is moved over its end", async () => {
     const playing = { id: "playing", startBeat: 0, durationBeats: 8 };
     await playThenReachBeat(

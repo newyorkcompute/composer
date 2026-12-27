@@ -962,8 +962,12 @@ class PlaybackEngine implements AudioEngine {
     const kept: ScheduledEvent[] = [];
     let cutsAudio = false;
     for (const event of entry.events) {
-      // Leave a finished event be: its release may not have fired yet.
-      if (event.endSeconds <= now) continue;
+      if (event.endSeconds <= now) {
+        // A note's release may not have fired yet. Audio that a busy window missed must not fire
+        // anymore, because its source may be gone by then.
+        if (!event.note) this.clearClipEvent(event);
+        continue;
+      }
       if (keeps(event)) {
         kept.push(event);
         continue;
