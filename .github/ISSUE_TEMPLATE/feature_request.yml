@@ -18,9 +18,3 @@ body:
     attributes:
       label: How should it work?
       description: A rough idea is fine. If another music app does this well, name it.
-  - type: checkboxes
-    id: help
-    attributes:
-      label: Would you like to build it?
-      options:
-        - label: I'd like to work on this myself
