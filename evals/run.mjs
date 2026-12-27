@@ -18,9 +18,13 @@ const { positionals, values } = parseArgs({
   },
 });
 const [command, ...names] = positionals;
-// The agents' files are what the evals test. The rest of the copy is the last commit.
 let ports = 0;
-const INSTRUCTION_FILES = ["AGENTS.md", ".agents"];
+// The agents' files are what the evals test. The rest of the copy is the last commit.
+const INSTRUCTION_FILES = [":(glob)**/AGENTS.md", ".agents"];
+const instructionFiles = (cwd) =>
+  git(cwd, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...INSTRUCTION_FILES)
+    .split("\0")
+    .filter((file) => file && fs.existsSync(path.join(cwd, file)));
 
 const cases = () =>
   fs.readdirSync(CASES).filter((name) => names.length === 0 || names.includes(name));
@@ -38,14 +42,13 @@ async function prepare(name, label) {
   const files = path.join(run, "files.tar");
   git(REPO, "archive", "-o", files, "HEAD");
   sh(repo, "tar", ["-xf", files]);
+  for (const file of instructionFiles(repo)) fs.rmSync(path.join(repo, file));
   if (values.instructions) {
     git(REPO, "archive", "-o", files, values.instructions, ...INSTRUCTION_FILES);
-    for (const file of INSTRUCTION_FILES) fs.rmSync(path.join(repo, file), { recursive: true });
     sh(repo, "tar", ["-xf", files]);
   } else {
-    for (const file of INSTRUCTION_FILES) {
-      fs.rmSync(path.join(repo, file), { recursive: true });
-      fs.cpSync(path.join(REPO, file), path.join(repo, file), { recursive: true, verbatimSymlinks: true });
+    for (const file of instructionFiles(REPO)) {
+      fs.cpSync(path.join(REPO, file), path.join(repo, file), { verbatimSymlinks: true });
     }
   }
   fs.rmSync(files);
@@ -53,6 +56,8 @@ async function prepare(name, label) {
   fs.rmSync(path.join(repo, "evals"), { recursive: true, force: true });
   // Links instead of copies: the packages take 900 MB.
   for (const folder of ["node_modules", "apps/desktop/node_modules"]) {
+    // npm only makes the second when a package can't be shared.
+    if (!fs.existsSync(path.join(REPO, folder))) continue;
     const link = process.platform === "darwin" ? ["-Rc"] : ["-al"];
     sh(REPO, "cp", [...link, path.join(REPO, folder), path.join(repo, folder)]);
   }
@@ -164,7 +169,7 @@ if (command === "prepare") {
 
   --runs <n>            Runs of each case. Default 3
   --parallel <n>        Agents at a time. Default 4
-  --instructions <ref>  Take AGENTS.md and .agents from this commit instead of the working tree
+  --instructions <ref>  Take every AGENTS.md and .agents from this commit instead of the working tree
   --model <name>        Model for Claude Code
   --out <folder>        Default ${path.join(os.tmpdir(), "composer-evals")}
 

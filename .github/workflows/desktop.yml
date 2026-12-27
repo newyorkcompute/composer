@@ -159,7 +159,7 @@ jobs:
       - uses: ./.github/actions/cache-electron
       - name: Use the real app at random
         run: npm run test:random
-      # The recording repeats the run. See AGENTS.md.
+      # The recording repeats the run. See apps/desktop/AGENTS.md.
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
