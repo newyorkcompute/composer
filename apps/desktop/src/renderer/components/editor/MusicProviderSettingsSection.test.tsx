@@ -40,7 +40,7 @@ describe("MusicProviderSettingsSection", () => {
     });
 
     await user.click(screen.getByRole("combobox", { name: "Music provider" }));
-    await user.click(await screen.findByRole("option", { name: "Lyria" }));
+    await user.click(await screen.findByRole("option", { name: "Google Lyria 4" }));
 
     await waitFor(() => {
       expect(shared.result.current.activeProviderId).toBe("lyria");

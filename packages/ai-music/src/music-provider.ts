@@ -9,6 +9,9 @@
  * Lyria runs on the Gemini key. Unsupported capabilities throw
  * MusicCapabilityUnsupportedError.
  */
+import { ELEVENLABS_MUSIC_MODEL_ID } from "@composer/song/music-generation-provenance";
+
+import { LYRIA_SONG_MODEL_ID } from "./lyria-limits";
 
 export const MUSIC_PROVIDER_IDS = ["elevenlabs", "lyria"] as const;
 
@@ -17,6 +20,27 @@ export type MusicProviderId = (typeof MUSIC_PROVIDER_IDS)[number];
 export const MUSIC_PROVIDER_NAMES: Record<MusicProviderId, string> = {
   elevenlabs: "ElevenLabs",
   lyria: "Google Lyria",
+};
+
+interface MusicModelName {
+  name: string;
+  /** Without the maker or the kind, for narrow places. */
+  shortName: string;
+}
+
+/** Keyed by the exact model ID, so a new model does not compile until it is named here. */
+const MUSIC_MODEL_NAMES: Record<
+  typeof ELEVENLABS_MUSIC_MODEL_ID | typeof LYRIA_SONG_MODEL_ID,
+  MusicModelName
+> = {
+  music_v2_5: { name: "ElevenLabs Music v2.5", shortName: "ElevenLabs v2.5" },
+  "lyria-4": { name: "Google Lyria 4", shortName: "Lyria 4" },
+};
+
+/** The model each provider makes new music with. */
+export const MUSIC_MODELS: Record<MusicProviderId, MusicModelName> = {
+  elevenlabs: MUSIC_MODEL_NAMES[ELEVENLABS_MUSIC_MODEL_ID],
+  lyria: MUSIC_MODEL_NAMES[LYRIA_SONG_MODEL_ID],
 };
 
 /** Active when the user has neither picked a provider nor saved a key. */
