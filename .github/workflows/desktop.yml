@@ -101,11 +101,14 @@ jobs:
           cache: npm
       - uses: ./.github/actions/cache-electron
       - run: npm ci
+      # A failed check doesn't stop the ones after it, or one problem would hide the others every night.
       - name: Check for unused files and dependencies
         run: npm run knip
       - name: Lint, typecheck, website build and unit tests with coverage
+        if: ${{ !cancelled() }}
         run: npx nx run-many -t lint,typecheck,build,test-coverage --parallel=3 --outputStyle=static
       - name: Lighthouse scores of the website
+        if: ${{ !cancelled() }}
         run: npx nx run web:audit --outputStyle=stream
       - uses: actions/upload-artifact@v7
         if: always()
@@ -118,6 +121,7 @@ jobs:
       # These need the packaged app, which Nx builds once first. One at a time,
       # so they don't skew each other's timings.
       - name: Song tests in the real app, and the UI audit
+        if: ${{ !cancelled() }}
         run: npx nx run-many -t test-songs,audit-ui --parallel=1 --outputStyle=stream
       - uses: actions/upload-artifact@v7
         if: always()

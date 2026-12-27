@@ -19,7 +19,7 @@ const DEVICES = [
   { name: "computer", appearance: "light", config: desktopConfig },
 ];
 /** Speed depends on the computer that measures it. The other scores don't. */
-const LOWEST = { performance: 90 };
+const LOWEST = { performance: 95 };
 
 const webRoot = path.join(import.meta.dirname, "..");
 const outputDir = path.join(webRoot, "lighthouse-report");
@@ -37,6 +37,13 @@ async function startSite() {
     server.once("exit", () => reject(new Error("The website didn't start. Its error is above.")));
   });
   return server;
+}
+
+/** On a fresh machine, the first page Chrome opens scored 81 on GitHub, and 100 when opened again. */
+async function warmUp(browser) {
+  const page = await browser.newPage();
+  await page.goto(site, { waitUntil: "networkidle0" });
+  await page.close();
 }
 
 async function audit(browser, pagePath, { name, appearance, config }) {
@@ -81,6 +88,7 @@ try {
     args: process.platform === "linux" ? ["--no-sandbox"] : [],
   });
   try {
+    await warmUp(browser);
     // One at a time, so that they don't slow each other down.
     for (const pagePath of named.length > 0 ? named : PAGES) {
       for (const device of DEVICES) passed = (await audit(browser, pagePath, device)) && passed;

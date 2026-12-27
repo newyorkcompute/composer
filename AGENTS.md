@@ -143,7 +143,7 @@ For both:
 - Colors and fonts come from `packages/ui/src/theme.css`, so the site and the app look alike. `app/globals.css` gets them, with their Tailwind names, from `@composer/ui/tailwind.css`. Don't import the desktop app's `globals.css`, which turns off page scrolling.
 - The page has to work without API keys or a database, so that anyone can run and build it.
 - Settings can be missing during a build. Before code that checks one to decide what a page shows, `await connection()`, or the build keeps the answer for everyone.
-- After changing a page, run `npm run audit:web`, and add new public pages to `apps/web/scripts/audit.mjs`. Aim for 100 in every Lighthouse score. The check allows 90 for performance, because that depends on the computer.
+- After changing a page, run `npm run audit:web`, and add new public pages to `apps/web/scripts/audit.mjs`. Aim for 100 in every Lighthouse score. The check allows 95 for performance, because that depends on the computer.
 - Keep public pages static. Read the address with `useSearchParams` in a small `<Suspense>`, as the sign-in form does, and not with `searchParams` in the page.
 - Load fonts with `next/font`, which keeps text from moving when the font arrives.
 - `apps/web/README.md` says how accounts are set up, and how to know who is signed in.
