@@ -76,8 +76,9 @@ export async function startSignIn(_state: SignInState, form: FormData): Promise<
 export async function finishSignIn(state: SignInState, form: FormData): Promise<SignInState> {
   const email = String(form.get("email") ?? "");
   const token = String(form.get("code") ?? "").replace(/\s/g, "");
-  if (!/^\d{6}$/.test(token)) {
-    return { ...state, problem: { field: "code", message: "Enter the six digits from the email." } };
+  // The length is a setting in Supabase.
+  if (!/^\d{6,10}$/.test(token)) {
+    return { ...state, problem: { field: "code", message: "Enter the numbers from the email." } };
   }
   const { data, error } = await (await signInAuth()).verifyOtp({ email, token, type: "email" });
   if (error) return { ...state, problem: { field: "code", message: describe(error) } };

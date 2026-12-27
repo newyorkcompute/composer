@@ -12,8 +12,10 @@ enable_anonymous_sign_ins = false
 [auth.email]
 enable_signup = true
 enable_confirmations = true
-otp_length = 6
-otp_expiry = 3600
+# Supabase only limits wrong codes per network address, so someone with many addresses could guess six
+# digits within an hour.
+otp_length = 8
+otp_expiry = 600
 
 # Both hold a code instead of a link: the first is for new people, the second for everyone else.
 [auth.email.template.confirmation]

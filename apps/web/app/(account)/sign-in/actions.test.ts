@@ -80,13 +80,13 @@ describe("starting to sign in", () => {
 
 describe("finishing with a code", () => {
   it("accepts a code pasted with spaces, notes the age and goes on", async () => {
-    const fields = { email: "ana@example.com", code: "123 456", next: "/oauth/consent?authorization_id=1" };
+    const fields = { email: "ana@example.com", code: "1234 5678", next: "/oauth/consent?authorization_id=1" };
     await expect(finishSignIn({}, form(fields))).rejects.toThrow(
       "redirect /oauth/consent?authorization_id=1",
     );
     expect(auth.verifyOtp).toHaveBeenCalledWith({
       email: "ana@example.com",
-      token: "123456",
+      token: "12345678",
       type: "email",
     });
     expect(welcome).toHaveBeenCalledWith({ id: "ana", email: "ana@example.com" });
@@ -94,7 +94,7 @@ describe("finishing with a code", () => {
 
   it("stays on the page when the code is wrong", async () => {
     auth.verifyOtp.mockResolvedValue({ data: { user: null }, error: { code: "otp_expired" } });
-    const state = await finishSignIn({}, form({ email: "ana@example.com", code: "123456" }));
+    const state = await finishSignIn({}, form({ email: "ana@example.com", code: "12345678" }));
     expect(state.problem?.field).toBe("code");
     expect(welcome).not.toHaveBeenCalled();
   });

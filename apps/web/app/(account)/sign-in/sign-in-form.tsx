@@ -106,7 +106,7 @@ function CodeStep({
     <>
       <header className="flex flex-col gap-2">
         <h1 className="text-3xl font-semibold tracking-tight">Check your email</h1>
-        <p className="text-muted-foreground">We sent a six-digit code to {email}.</p>
+        <p className="text-muted-foreground">We sent a code to {email}. It works for ten minutes.</p>
       </header>
       <form action={action} className="flex flex-col gap-4" noValidate>
         <input type="hidden" name="next" value={next} />

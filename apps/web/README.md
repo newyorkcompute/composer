@@ -19,7 +19,7 @@ To run Supabase on your own computer, use `npx supabase start` in `packages/data
 A hosted project needs these, in its dashboard:
 
 1. **URL configuration:** the site's address, and `<address>/auth/callback` as a redirect URL. Add `?next=*` to it as a second one.
-2. **Email:** your own SMTP server, because Supabase's only writes to its own team. Then use [`code.html`](../../packages/database/supabase/templates/code.html) for both "Confirm sign up" and "Magic link", so people get a code and not a link.
+2. **Email:** your own SMTP server, because Supabase's only writes to its own team. Then use [`code.html`](../../packages/database/supabase/templates/code.html) for both "Confirm sign up" and "Magic link", so people get a code and not a link. Set the code to 8 digits and 600 seconds. Supabase only limits wrong codes per network address, so someone with many addresses could guess a shorter one.
 3. **Google:** a client id and secret from Google Cloud.
 4. **IP address forwarding:** on. Without it, the limit on sign-ins counts all visitors together, since they all come from our server.
 5. **OAuth server:** on, with `/oauth/consent` as its path and dynamic registration off. Register one public client named Composer, with `composer://auth/callback` as its redirect address. The desktop app signs in with it. Put its client id in `COMPOSER_OAUTH_CLIENT_ID`.
