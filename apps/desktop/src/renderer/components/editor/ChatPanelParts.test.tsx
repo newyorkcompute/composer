@@ -62,6 +62,11 @@ describe("AssistantMessageParts", () => {
     expect(container.querySelector(".editor-composing-wave") !== null).toBe(isShown);
   });
 
+  it("names Google Lyria while it writes a layer, whichever music model is picked", () => {
+    renderParts(runningTool("addLayer"));
+    expect(screen.getByText("Google Lyria")).toBeVisible();
+  });
+
   it("opens a step to show what it changed", () => {
     renderParts(finishedTool({ ok: true, changes: ["Bass: volume 0.0 dB → −3.0 dB"] }));
     const step = screen.getByRole("button", { name: "Adjusting the mix" });
