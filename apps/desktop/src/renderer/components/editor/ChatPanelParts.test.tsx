@@ -80,7 +80,7 @@ describe("AssistantMessageParts", () => {
     [{ ok: false, error: "Track not found" }, "Didn’t work", "Track not found"],
     [{ status: "music-provider-error", message: "Out of credits" }, "Didn’t work", "Out of credits"],
     [{ status: "cancelled", reason: "It was stopped." }, "Stopped", "It was stopped."],
-    [{ status: "confirmation-required", message: "Costs $0.20" }, "Needs your OK", "Costs $0.20"],
+    [{ status: "confirmation-required", message: "Uses 1 credit" }, "Needs your OK", "Uses 1 credit"],
   ])("says so when a step did not go through: %o", (output, status, why) => {
     renderParts(finishedTool(output));
     fireEvent.click(screen.getByRole("button", { name: `Adjusting the mix ${status}` }));

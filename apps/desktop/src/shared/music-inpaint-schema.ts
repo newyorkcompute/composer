@@ -29,7 +29,6 @@ export const musicInpaintRequestSchema = z
     sourceWindowMs: millisecondRangeSchema,
     replaceRangeMs: millisecondRangeSchema,
     replacement: musicInpaintReplacementSchema,
-    confirmUploadCost: z.boolean(),
   })
   .strict()
   .superRefine((request, ctx) => {
@@ -55,33 +54,3 @@ export const musicInpaintRequestSchema = z
 export type MusicInpaintRequest = z.infer<typeof musicInpaintRequestSchema>;
 
 export type MusicInpaintRequestInput = Omit<MusicInpaintRequest, "requestId">;
-
-export const MUSIC_INPAINT_CONFIRMATION_REQUIRED_KIND =
-  "music-inpaint-confirmation-required" as const;
-
-export type MusicInpaintConfirmationRequiredEnvelope = {
-  kind: typeof MUSIC_INPAINT_CONFIRMATION_REQUIRED_KIND;
-  message: string;
-  requiresUpload: true;
-};
-
-export function isMusicInpaintConfirmationRequiredEnvelope(
-  value: unknown,
-): value is MusicInpaintConfirmationRequiredEnvelope {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as MusicInpaintConfirmationRequiredEnvelope).kind ===
-      MUSIC_INPAINT_CONFIRMATION_REQUIRED_KIND
-  );
-}
-
-export function createMusicInpaintConfirmationRequiredEnvelope(
-  message: string,
-): MusicInpaintConfirmationRequiredEnvelope {
-  return {
-    kind: MUSIC_INPAINT_CONFIRMATION_REQUIRED_KIND,
-    message,
-    requiresUpload: true,
-  };
-}

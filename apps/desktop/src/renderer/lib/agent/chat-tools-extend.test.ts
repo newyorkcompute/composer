@@ -238,14 +238,4 @@ describe("extendAudioClip", () => {
     });
     expect(invokeMusicExtend).not.toHaveBeenCalled();
   });
-
-  it("asks before an upload", async () => {
-    invokeMusicExtend.mockResolvedValue({ requiresUploadConfirmation: true, message: "Upload?" });
-    const song = setUp([clip("song", 0, 8)]);
-    expect(await song.run({ place: "end" })).toMatchObject({
-      status: "confirmation-required",
-      message: "Upload?",
-    });
-    expect(song.dispatch).not.toHaveBeenCalled();
-  });
 });

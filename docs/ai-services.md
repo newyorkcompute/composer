@@ -46,8 +46,8 @@ The first time, Composer downloads the model, [HTDemucs](https://huggingface.co/
 
 ## Uploads and cost
 
-- Chat asks before it uploads your audio. Dictation uploads your speech when you finish it.
-- Generating from a prompt costs money too, but starts without asking. Google charges $0.10 for each Lyria request, however short the part, and a layer takes two.
+- Asking the chat to add to, change or listen to your song can send that audio to Google or ElevenLabs. It starts right away, without asking first. Dictation uploads your speech when you finish it.
+- Generating from a prompt costs money too. Google charges $0.10 for each Lyria request, however short the part, and a layer takes two.
 - Tracks named as vocals are left out of layer uploads, because Lyria rejects vocals.
 - A Lyria song with vocals can be edited again and again, as long as Google keeps its editing session: 55 days at most, 1 day on the free plan. Parts of 30 seconds or less from before Composer used Lyria 4 for them have no session, so with vocals they can only be made again as a new take.
 

@@ -41,7 +41,6 @@ type ExtendInput = {
   prompt: string;
   lyrics?: string;
   sectionName?: string;
-  confirmUploadCost?: boolean;
 };
 
 /** Writes a new part before, inside or after a clip, and makes room for it. */
@@ -103,16 +102,7 @@ export async function runExtendAudioClip(
     addedMs,
     prompt: input.prompt,
     lyrics: input.lyrics,
-    confirmUploadCost: input.confirmUploadCost ?? false,
   });
-  if ("requiresUploadConfirmation" in extended) {
-    return {
-      status: "confirmation-required",
-      requiresUpload: true,
-      message: extended.message,
-      note: "Ask the user to confirm the upload cost, then call extendAudioClip again with confirmUploadCost:true.",
-    };
-  }
   const { generationSuccess } = extended;
   if (!generationSuccess) throw new Error("The longer audio is missing its metadata.");
   const isLyria = generationSuccess.provider === "lyria";

@@ -107,28 +107,6 @@ describe("generateAudioWithReference chat tool", () => {
     } as unknown as Window & typeof globalThis;
   });
 
-  it("returns confirmation-required without dispatching preview actions", async () => {
-    invokeMusicGenerateWithReference.mockResolvedValue({
-      requiresUploadConfirmation: true,
-      message: "Upload is paid and irreversible.",
-    });
-    const store = projectWithAudioClip();
-    const dispatch = vi.fn();
-
-    const result = await executeChatTool(
-      "generateAudioWithReference",
-      { prompt: "Driving drums" },
-      chatToolDeps(store, dispatch),
-    );
-
-    expect(result).toMatchObject({
-      status: "confirmation-required",
-      requiresUpload: true,
-    });
-    expect(dispatch).not.toHaveBeenCalled();
-    expect(invokeMusicGenerateWithReference).toHaveBeenCalledOnce();
-  });
-
   it("rejects output shorter than 3 seconds before IPC", async () => {
     const store = projectWithAudioClip();
     const dispatch = vi.fn();
@@ -301,7 +279,7 @@ describe("generateAudioWithReference chat tool", () => {
           endMs: expect.any(Number),
         }),
       }),
-      undefined,
+      expect.any(Function),
     );
   });
 
@@ -428,7 +406,7 @@ describe("generateAudioWithReference chat tool", () => {
       expect.objectContaining({
         outputDurationMs: MAX_REFERENCE_CONDITIONING_OUTPUT_MS,
       }),
-      undefined,
+      expect.any(Function),
     );
   });
 
@@ -437,14 +415,14 @@ describe("generateAudioWithReference chat tool", () => {
       wav: new Uint8Array([1]),
       referenceRangeMs: { startMs: 0, endMs: 4000 },
     };
-    const run = (confirmUploadCost: boolean) => {
+    const run = () => {
       window.composer.settings = {
         getMusicProvider: async () => ({ activeProviderId: "lyria" }),
       } as never;
       const store = projectWithAudioClip();
       return executeChatTool(
         "generateAudioWithReference",
-        { prompt: "Driving drums", confirmUploadCost },
+        { prompt: "Driving drums" },
         {
           getStore: () => store,
           dispatch: vi.fn(),
@@ -457,23 +435,18 @@ describe("generateAudioWithReference chat tool", () => {
       cutReferenceUpload.mockReset().mockResolvedValue(upload);
       invokeMusicGenerateWithReference.mockImplementation(
         async (_request, prepareUpload) => {
-          await prepareUpload?.();
+          await prepareUpload();
           throw new MusicGenerationError("Blocked.");
         },
       );
     });
 
     it("prepares only the selected part of the clip", async () => {
-      expect(await run(true)).toMatchObject({ message: "Blocked." });
+      expect(await run()).toMatchObject({ message: "Blocked." });
       expect(cutReferenceUpload).toHaveBeenCalledWith("assets/original.mp3", {
         startMs: 0,
         endMs: 4000,
       });
-    });
-
-    it("prepares nothing before the user agrees", async () => {
-      await run(false);
-      expect(cutReferenceUpload).not.toHaveBeenCalled();
     });
   });
 });

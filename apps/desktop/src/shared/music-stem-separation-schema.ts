@@ -9,7 +9,6 @@ export const musicStemSeparationRequestSchema = z
     requestId: musicRequestIdSchema,
     projectGeneration: z.number().int().min(0),
     assetPath: audioAssetPathSchema,
-    confirmCost: z.boolean(),
     /** Two stems, the vocals and the rest, instead of one per instrument group. */
     vocalsOnly: z.boolean().optional(),
   })
@@ -23,36 +22,6 @@ export type MusicStemSeparationRequestInput = Omit<
   MusicStemSeparationRequest,
   "requestId"
 >;
-
-export const MUSIC_STEM_SEPARATION_CONFIRMATION_REQUIRED_KIND =
-  "music-stem-separation-confirmation-required" as const;
-
-export type MusicStemSeparationConfirmationRequiredEnvelope = {
-  kind: typeof MUSIC_STEM_SEPARATION_CONFIRMATION_REQUIRED_KIND;
-  message: string;
-  requiresPaidOperation: true;
-};
-
-export function isMusicStemSeparationConfirmationRequiredEnvelope(
-  value: unknown,
-): value is MusicStemSeparationConfirmationRequiredEnvelope {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as MusicStemSeparationConfirmationRequiredEnvelope).kind ===
-      MUSIC_STEM_SEPARATION_CONFIRMATION_REQUIRED_KIND
-  );
-}
-
-export function createMusicStemSeparationConfirmationRequiredEnvelope(
-  message: string,
-): MusicStemSeparationConfirmationRequiredEnvelope {
-  return {
-    kind: MUSIC_STEM_SEPARATION_CONFIRMATION_REQUIRED_KIND,
-    message,
-    requiresPaidOperation: true,
-  };
-}
 
 const providerRequestIdSchema = z
   .string()

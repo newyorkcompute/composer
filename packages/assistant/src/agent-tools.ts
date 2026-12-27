@@ -327,7 +327,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   listenToAudio: {
     description:
-      "Let Google Gemini hear the selected bars, or one audio clip, and describe them: the instruments, the key, the chords in each bar, the drum pattern and what could be added. Works with any music provider. It cannot tell whether parts fit together, are in tune or are in time. Uploads audio and makes one paid request, so call it without confirmUpload first to get the message to show the user.",
+      "Let Google Gemini hear the selected bars, or one audio clip, and describe them: the instruments, the key, the chords in each bar, the drum pattern and what could be added. Works with any music provider. It cannot tell whether parts fit together, are in tune or are in time. Uploads that audio to Google and makes one paid request.",
     inputSchema: z.object({
       clipId: z
         .string()
@@ -341,10 +341,6 @@ export const AGENT_TOOL_DEFINITIONS = {
         .describe(
           "Bars to hear (0-based startBar, exclusive endBar). Defaults to the whole clip when clipId is set, otherwise to the user's timeline selection.",
         ),
-      confirmUpload: z
-        .boolean()
-        .optional()
-        .describe("True only after the user agreed to the upload and cost."),
     }),
   },
   editNotes: {
@@ -519,7 +515,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   inpaintAudioSelection: {
     description:
-      "Regenerate the selected bar range inside one audio clip using the active music provider while preserving surrounding audio. The result is a new take of that clip, and every earlier take is kept. Operates on the selected audio clip and timeline bar range. Requires confirmUploadCost:true before uploading clips that lack a stored provider song ID (including imported or recorded audio). Never silently falls back to text-only generation.",
+      "Regenerate the selected bar range inside one audio clip using the active music provider while preserving surrounding audio. The result is a new take of that clip, and every earlier take is kept. Operates on the selected audio clip and timeline bar range. Uploads the clip if the provider has no version of it, such as imported or recorded audio. Never silently falls back to text-only generation.",
     inputSchema: z.object({
       clipId: optionalTrackId.describe(
         "Audio clip to inpaint. Defaults to the sole selected audio clip.",
@@ -533,17 +529,11 @@ export const AGENT_TOOL_DEFINITIONS = {
       positiveStyles: z.array(z.string().max(200)).max(50).default([]),
       negativeStyles: z.array(z.string().max(200)).max(50).default([]),
       contextAdherence: z.enum(["low", "medium", "high"]).optional(),
-      confirmUploadCost: z
-        .boolean()
-        .optional()
-        .describe(
-          "Must be true before uploading source audio when no provider song ID is stored.",
-        ),
     }),
   },
   extendAudioClip: {
     description:
-      "Make a song or an audio clip longer: carry on after its end, put an intro before its start, or insert a new section inside it. The new part is a new clip beside the existing audio, which is not changed. Uses the service that made the clip if it has a key, and otherwise the active one. Whatever comes after an inserted part moves later on every track, and one Undo takes it all back. Requires confirmUploadCost:true before uploading a clip that lacks a stored provider song ID (including imported or recorded audio).",
+      "Make a song or an audio clip longer: carry on after its end, put an intro before its start, or insert a new section inside it. The new part is a new clip beside the existing audio, which is not changed. Uses the service that made the clip if it has a key, and otherwise the active one. Whatever comes after an inserted part moves later on every track, and one Undo takes it all back. Uploads the clip if the service has no version of it, such as imported or recorded audio.",
     inputSchema: z.object({
       clipId: optionalTrackId.describe(
         "Audio clip to make longer. Defaults to the sole selected audio clip. When a song is already several clips in a row, use the last one for its end, the first one for an intro, and the one that plays at atBar for a new section.",
@@ -576,17 +566,11 @@ export const AGENT_TOOL_DEFINITIONS = {
         .max(60)
         .optional()
         .describe("Set this when the new part is a section of the song, such as Intro, Breakdown or Outro."),
-      confirmUploadCost: z
-        .boolean()
-        .optional()
-        .describe(
-          "Must be true before uploading source audio when no provider song ID is stored.",
-        ),
     }),
   },
   generateAudioWithReference: {
     description:
-      "Generate a new audio layer conditioned on a selected owned clip or short range using the active music provider. The source clip stays unchanged; output is a separate undoable audio clip. Requires confirmUploadCost:true before uploading clips without a stored provider song ID. Never silently falls back to text-only generation.",
+      "Generate a new audio layer conditioned on a selected owned clip or short range using the active music provider. The source clip stays unchanged; output is a separate undoable audio clip. Uploads the source clip if the provider has no version of it. Never silently falls back to text-only generation.",
     inputSchema: z.object({
       clipId: optionalTrackId.describe(
         "Source audio clip for conditioning. Defaults to the attached reference target, then the sole selected audio clip.",
@@ -620,17 +604,11 @@ export const AGENT_TOOL_DEFINITIONS = {
         .describe(
           "True to allow vocals. Defaults to instrumental.",
         ),
-      confirmUploadCost: z
-        .boolean()
-        .optional()
-        .describe(
-          "Must be true before uploading source audio when no provider song ID is stored.",
-        ),
     }),
   },
   addLayer: {
     description:
-      "Always uses Google Lyria. Write one new part that fits what is already playing in the selected bars, such as a bassline, pad, drums or a sung lead vocal, and put it on its own new track. Lyria hears a mix of those bars. The user's audio is never changed. Makes two paid requests, so call it without confirmUploadCost first to get the message to show the user.",
+      "Always uses Google Lyria. Write one new part that fits what is already playing in the selected bars, such as a bassline, pad, drums or a sung lead vocal, and put it on its own new track. Lyria hears a mix of those bars. The user's audio is never changed. Uploads that mix to Google and makes two paid requests.",
     inputSchema: z.object({
       prompt: musicLayerPromptSchema.shape.description.describe(
         "The new part, starting with an article: its instrument, character and rhythm. For example: a warm, round, syncopated analog bassline. For singing, describe the voice and delivery, and what the song is about if there are no lyrics: a smoky, laid-back female alto lead vocal singing about late trains.",
@@ -652,10 +630,6 @@ export const AGENT_TOOL_DEFINITIONS = {
       ),
       barRange: optionalBarRange,
       newTakeOfClipId,
-      confirmUploadCost: z
-        .boolean()
-        .optional()
-        .describe("True only after the user agreed to the upload and cost."),
     }),
   },
   switchTake: {
@@ -689,10 +663,6 @@ export const AGENT_TOOL_DEFINITIONS = {
         .describe(
           "True to upload the clip to ElevenLabs instead, which costs money. Only for separate guitar and piano stems, for files too long for this computer, or when the user asks for ElevenLabs.",
         ),
-      confirmCost: z
-        .boolean()
-        .optional()
-        .describe("With useElevenLabs, must be true before the paid upload starts. Needs clipId."),
     }),
   },
   searchSplice: {

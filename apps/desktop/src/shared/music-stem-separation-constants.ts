@@ -1,2 +1,0 @@
-export const MUSIC_STEM_SEPARATION_CONFIRMATION_MESSAGE =
-  "Separating stems uploads the selected source audio to ElevenLabs. Stem separation is a paid operation and may require a qualifying ElevenLabs plan tier. You must own or have rights to the source audio. The original clip stays on its track and will be muted when you Apply the preview; one Undo restores it. Set confirmCost to true after the user agrees.";

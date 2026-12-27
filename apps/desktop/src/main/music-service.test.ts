@@ -54,7 +54,6 @@ describe("inpaintMusic", () => {
       positiveStyles: ["warm"],
       negativeStyles: [] as string[],
     },
-    confirmUploadCost: false,
   };
   const MP3_BYTES = Uint8Array.from([0xff, 0xfb, 0x90, 0x00, 0x00, 0x00, 0x00]);
 
@@ -84,7 +83,7 @@ describe("inpaintMusic", () => {
     });
   }
 
-  it("refuses to change more than ElevenLabs can make before asking to upload", async () => {
+  it("refuses to change more than ElevenLabs can make before uploading anything", async () => {
     const edit = (endMs: number) =>
       inpaintMusic(
         {
@@ -95,10 +94,10 @@ describe("inpaintMusic", () => {
         inpaintDeps(),
       );
     await expect(edit(120_001)).rejects.toThrow(/up to 120 seconds at a time/);
-    await expect(edit(120_000)).resolves.toMatchObject({ requiresUpload: true });
+    await expect(edit(120_000)).rejects.toThrow("Audio upload is unavailable");
   });
 
-  it("refuses to extend a clip past what can be saved before asking to upload", async () => {
+  it("refuses to extend a clip past what can be saved before uploading anything", async () => {
     const extend = (endMs: number) =>
       extendMusic(
         {
@@ -111,29 +110,14 @@ describe("inpaintMusic", () => {
           fileMs: endMs,
           addedMs: 60_000,
           prompt: "An outro",
-          confirmUploadCost: false,
         },
         inpaintDeps(),
       );
     await expect(extend(300_000)).rejects.toThrow(/up to 344 seconds together/);
-    await expect(extend(280_000)).resolves.toMatchObject({ requiresUpload: true });
+    await expect(extend(280_000)).rejects.toThrow("Audio upload is unavailable");
   });
 
-  it("returns confirmation required when upload is needed without consent", async () => {
-    const readAsset = vi.fn();
-    const result = await inpaintMusic(
-      { ...INPAINT_REQUEST, confirmUploadCost: false },
-      inpaintDeps({ readAsset }),
-    );
-
-    expect(result).toMatchObject({
-      kind: "music-inpaint-confirmation-required",
-      requiresUpload: true,
-    });
-    expect(readAsset).not.toHaveBeenCalled();
-  });
-
-  it("uploads with detected MIME type when confirmation is granted", async () => {
+  it("uploads with detected MIME type", async () => {
     const fetchMusic = mockInpaintFetch({
       upload: new Response(JSON.stringify({ song_id: "uploaded-song" }), {
         status: 200,
@@ -146,7 +130,7 @@ describe("inpaintMusic", () => {
     });
 
     await inpaintMusic(
-      { ...INPAINT_REQUEST, confirmUploadCost: true },
+      INPAINT_REQUEST,
       inpaintDeps({
         fetch: fetchMusic as typeof fetch,
         readAsset: async () => MP3_BYTES,
@@ -188,7 +172,6 @@ describe("inpaintMusic", () => {
       {
         ...INPAINT_REQUEST,
         assetPath: "assets/clip.wav",
-        confirmUploadCost: true,
       },
       inpaintDeps({
         fetch: fetchMusic as typeof fetch,
@@ -206,7 +189,7 @@ describe("inpaintMusic", () => {
   it("rejects unsupported audio before provider upload", async () => {
     await expect(
       inpaintMusic(
-        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        INPAINT_REQUEST,
         inpaintDeps({
           readAsset: async () => Uint8Array.from([0, 1, 2, 3]),
         }),
@@ -231,7 +214,6 @@ describe("inpaintMusic", () => {
         {
           ...INPAINT_REQUEST,
           assetPath: "assets/clip.mp3",
-          confirmUploadCost: true,
         },
         inpaintDeps({
           readAsset: async () => wavBytes,
@@ -323,7 +305,7 @@ describe("inpaintMusic", () => {
 
     await expect(
       inpaintMusic(
-        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        INPAINT_REQUEST,
         inpaintDeps({
           fetch: fetchMusic as typeof fetch,
           readAsset: async () => MP3_BYTES,
@@ -349,7 +331,7 @@ describe("inpaintMusic", () => {
 
     await expect(
       inpaintMusic(
-        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        INPAINT_REQUEST,
         inpaintDeps({
           fetch: fetchMusic as typeof fetch,
           readAsset: async () => MP3_BYTES,
@@ -378,7 +360,7 @@ describe("inpaintMusic", () => {
 
     await expect(
       inpaintMusic(
-        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        INPAINT_REQUEST,
         inpaintDeps({
           fetch: fetchMusic as typeof fetch,
           readAsset: async () => MP3_BYTES,
@@ -404,7 +386,7 @@ describe("inpaintMusic", () => {
 
     await expect(
       inpaintMusic(
-        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        INPAINT_REQUEST,
         inpaintDeps({
           fetch: fetchMusic as typeof fetch,
           readAsset: async () => MP3_BYTES,
@@ -432,11 +414,11 @@ describe("inpaintMusic", () => {
     });
 
     await expect(
-      inpaintMusic({ ...INPAINT_REQUEST, confirmUploadCost: true }, deps),
+      inpaintMusic(INPAINT_REQUEST, deps),
     ).rejects.toMatchObject({ name: "MusicGenerationError" });
 
     await expect(
-      inpaintMusic({ ...INPAINT_REQUEST, confirmUploadCost: true }, deps),
+      inpaintMusic(INPAINT_REQUEST, deps),
     ).rejects.toMatchObject({ name: "MusicGenerationError" });
 
     const uploadCalls = fetchMusic.mock.calls.filter(([url]) =>
@@ -475,12 +457,12 @@ describe("inpaintMusic", () => {
     });
 
     await expect(
-      inpaintMusic({ ...INPAINT_REQUEST, confirmUploadCost: true }, deps),
+      inpaintMusic(INPAINT_REQUEST, deps),
     ).rejects.toBeInstanceOf(MusicCancelledError);
 
     await expect(
       inpaintMusic(
-        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        INPAINT_REQUEST,
         { ...deps, signal: undefined },
       ),
     ).rejects.toMatchObject({ name: "MusicGenerationError" });
@@ -507,7 +489,7 @@ describe("inpaintMusic", () => {
     const uploadCache = createMusicUploadCache();
     for (const key of ["key-a", "key-a", "key-b"]) {
       await inpaintMusic(
-        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        INPAINT_REQUEST,
         inpaintDeps({
           apiKey: key,
           fetch: fetchMusic as typeof fetch,
@@ -536,12 +518,12 @@ describe("inpaintMusic", () => {
     });
 
     await expect(
-      inpaintMusic({ ...INPAINT_REQUEST, confirmUploadCost: true }, deps),
+      inpaintMusic(INPAINT_REQUEST, deps),
     ).rejects.toMatchObject({ name: "MusicGenerationError" });
 
     bytes = Uint8Array.from([...MP3_BYTES, 0xff]);
     await expect(
-      inpaintMusic({ ...INPAINT_REQUEST, confirmUploadCost: true }, deps),
+      inpaintMusic(INPAINT_REQUEST, deps),
     ).rejects.toMatchObject({ name: "MusicGenerationError" });
 
     const uploadCalls = fetchMusic.mock.calls.filter(([url]) =>
@@ -564,12 +546,12 @@ describe("inpaintMusic", () => {
     });
 
     await expect(
-      inpaintMusic({ ...INPAINT_REQUEST, confirmUploadCost: true }, deps),
+      inpaintMusic(INPAINT_REQUEST, deps),
     ).rejects.toMatchObject({ name: "MusicGenerationError" });
     expect(uploadCache.size()).toBe(0);
 
     await expect(
-      inpaintMusic({ ...INPAINT_REQUEST, confirmUploadCost: true }, deps),
+      inpaintMusic(INPAINT_REQUEST, deps),
     ).rejects.toMatchObject({ name: "MusicGenerationError" });
 
     const uploadCalls = fetchMusic.mock.calls.filter(([url]) =>
@@ -581,7 +563,7 @@ describe("inpaintMusic", () => {
   it("maps stale project generation read failures to a safe message", async () => {
     await expect(
       inpaintMusic(
-        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        INPAINT_REQUEST,
         inpaintDeps({
           readAsset: async () => {
             throw new StaleImportError();
@@ -597,7 +579,7 @@ describe("inpaintMusic", () => {
   it("redacts unknown readAsset failures to a generic provider message", async () => {
     await expect(
       inpaintMusic(
-        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        INPAINT_REQUEST,
         inpaintDeps({
           readAsset: async () => {
             throw new Error("ENOENT: /Users/me/secret/assets/clip.mp3");
@@ -624,7 +606,6 @@ describe("generateMusicWithReference", () => {
       negativeStyles: [] as string[],
     },
     conditionStrength: "high" as const,
-    confirmUploadCost: false,
   };
   const MP3_BYTES = Uint8Array.from([0xff, 0xfb, 0x90, 0x00, 0x00, 0x00, 0x00]);
 
@@ -654,20 +635,6 @@ describe("generateMusicWithReference", () => {
     });
   }
 
-  it("returns confirmation required when upload is needed without consent", async () => {
-    const readAsset = vi.fn();
-    const result = await generateMusicWithReference(
-      { ...REFERENCE_REQUEST, confirmUploadCost: false },
-      referenceDeps({ readAsset }),
-    );
-
-    expect(result).toMatchObject({
-      kind: "music-reference-conditioning-confirmation-required",
-      requiresUpload: true,
-    });
-    expect(readAsset).not.toHaveBeenCalled();
-  });
-
   it("sends conditioning_ref on a single generation chunk and stores the result for later edits", async () => {
     const fetchMusic = mockReferenceFetch({
       upload: new Response(JSON.stringify({ song_id: "uploaded-song" }), {
@@ -681,7 +648,7 @@ describe("generateMusicWithReference", () => {
     });
 
     await generateMusicWithReference(
-      { ...REFERENCE_REQUEST, confirmUploadCost: true },
+      REFERENCE_REQUEST,
       referenceDeps({
         fetch: fetchMusic as typeof fetch,
         readAsset: async () => MP3_BYTES,
@@ -754,14 +721,14 @@ describe("generateMusicWithReference", () => {
 
     await expect(
       generateMusicWithReference(
-        { ...REFERENCE_REQUEST, confirmUploadCost: true },
+        REFERENCE_REQUEST,
         deps,
       ),
     ).rejects.toMatchObject({ name: "MusicGenerationError" });
 
     await expect(
       generateMusicWithReference(
-        { ...REFERENCE_REQUEST, confirmUploadCost: true },
+        REFERENCE_REQUEST,
         deps,
       ),
     ).rejects.toMatchObject({ name: "MusicGenerationError" });
@@ -803,14 +770,14 @@ describe("generateMusicWithReference", () => {
 
     await expect(
       generateMusicWithReference(
-        { ...REFERENCE_REQUEST, confirmUploadCost: true },
+        REFERENCE_REQUEST,
         deps,
       ),
     ).rejects.toBeInstanceOf(MusicCancelledError);
 
     await expect(
       generateMusicWithReference(
-        { ...REFERENCE_REQUEST, confirmUploadCost: true },
+        REFERENCE_REQUEST,
         { ...deps, signal: undefined },
       ),
     ).rejects.toMatchObject({ name: "MusicGenerationError" });
@@ -839,7 +806,7 @@ describe("generateMusicWithReference", () => {
 
     await expect(
       generateMusicWithReference(
-        { ...REFERENCE_REQUEST, confirmUploadCost: true },
+        REFERENCE_REQUEST,
         deps,
       ),
     ).rejects.toMatchObject({ name: "MusicGenerationError" });
@@ -847,7 +814,7 @@ describe("generateMusicWithReference", () => {
     bytes = Uint8Array.from([...MP3_BYTES, 0xff]);
     await expect(
       generateMusicWithReference(
-        { ...REFERENCE_REQUEST, confirmUploadCost: true },
+        REFERENCE_REQUEST,
         deps,
       ),
     ).rejects.toMatchObject({ name: "MusicGenerationError" });
@@ -864,23 +831,8 @@ describe("separateMusicStems", () => {
     requestId: REQUEST_ID,
     projectGeneration: 0,
     assetPath: "assets/clip.mp3",
-    confirmCost: false,
   };
   const MP3_BYTES = Uint8Array.from([0xff, 0xfb, 0x90, 0x00, 0x00, 0x00, 0x00]);
-
-  it("returns confirmation required without side effects when confirmCost is false", async () => {
-    const readAsset = vi.fn();
-    const { separateMusicStems } = await import("./music-service");
-    const result = await separateMusicStems(STEM_REQUEST, {
-      apiKey: "test-key",
-      readAsset,
-    });
-    expect(result).toMatchObject({
-      kind: "music-stem-separation-confirmation-required",
-      requiresPaidOperation: true,
-    });
-    expect(readAsset).not.toHaveBeenCalled();
-  });
 
   it("posts multipart with output_format query and collects stems from ZIP", async () => {
     const { buildStoreOnlyZip, MP3_FRAME_BYTES } = await import(
@@ -905,7 +857,7 @@ describe("separateMusicStems", () => {
     });
     const { separateMusicStems } = await import("./music-service");
     const result = await separateMusicStems(
-      { ...STEM_REQUEST, confirmCost: true },
+      STEM_REQUEST,
       {
         apiKey: "test-key",
         fetch: fetchMusic as typeof fetch,
@@ -930,7 +882,7 @@ describe("separateMusicStems", () => {
     const { separateMusicStems } = await import("./music-service");
     await expect(
       separateMusicStems(
-        { ...STEM_REQUEST, confirmCost: true },
+        STEM_REQUEST,
         {
           apiKey: "test-key",
           fetch: async () => new Response(Buffer.from(zipBytes)),
@@ -948,7 +900,7 @@ describe("separateMusicStems", () => {
     const { separateMusicStems } = await import("./music-service");
     await expect(
       separateMusicStems(
-        { ...STEM_REQUEST, confirmCost: true },
+        STEM_REQUEST,
         {
           apiKey: "test-key",
           fetch: fetchMusic as typeof fetch,
@@ -1003,7 +955,6 @@ describe("selected finetune injection", () => {
           positiveStyles: ["warm"],
           negativeStyles: [],
         },
-        confirmUploadCost: true,
       },
       {
         apiKey: "test-key",
@@ -1049,7 +1000,6 @@ describe("selected finetune injection", () => {
           negativeStyles: [],
         },
         conditionStrength: "high",
-        confirmUploadCost: true,
       },
       {
         apiKey: "test-key",

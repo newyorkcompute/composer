@@ -37,7 +37,7 @@ export function AssistantMessageParts({
   isLast?: boolean;
   isStreaming?: boolean;
   onRetry?: () => void;
-  /** Says yes to what the message asks before it uploads or spends anything. */
+  /** Says yes to what the message asks before it uses a Splice credit. */
   onApprove?: () => void;
 }) {
   return (

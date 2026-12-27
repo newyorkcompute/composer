@@ -11,10 +11,7 @@ import {
   MusicGenerationError,
 } from "@composer/ai-music/errors";
 import type { ImportedAudioFile } from "../../../shared/ipc";
-import {
-  isMusicInpaintConfirmationRequiredEnvelope,
-  type MusicInpaintRequestInput,
-} from "../../../shared/music-inpaint-schema";
+import type { MusicInpaintRequestInput } from "../../../shared/music-inpaint-schema";
 import type { MusicExtendRequest } from "../../../shared/music-extend-schema";
 import type {
   MusicLayerRequest,
@@ -24,10 +21,9 @@ import type {
   MusicListenRequest,
   MusicListenResult,
 } from "../../../shared/music-listen-schema";
-import {
-  isMusicReferenceConditioningConfirmationRequiredEnvelope,
-  type MusicReferenceConditioningRequestInput,
-  type MusicReferenceUpload,
+import type {
+  MusicReferenceConditioningRequestInput,
+  MusicReferenceUpload,
 } from "../../../shared/music-reference-conditioning-schema";
 import {
   isMusicRequestTracked,
@@ -115,12 +111,9 @@ export async function invokeMusicPlan(
   });
 }
 
-type ClipEditResult =
-  ImportedAudioFile | { requiresUploadConfirmation: true; message: string };
-
 export function invokeMusicInpaint(
   request: MusicInpaintRequestInput,
-): Promise<ClipEditResult> {
+): Promise<ImportedAudioFile> {
   return invokeClipEdit((requestId) =>
     window.composer.music.inpaint({ ...request, requestId }),
   );
@@ -128,7 +121,7 @@ export function invokeMusicInpaint(
 
 export function invokeMusicExtend(
   request: Omit<MusicExtendRequest, "requestId">,
-): Promise<ClipEditResult> {
+): Promise<ImportedAudioFile> {
   return invokeClipEdit((requestId) =>
     window.composer.music.extend({ ...request, requestId }),
   );
@@ -136,29 +129,21 @@ export function invokeMusicExtend(
 
 async function invokeClipEdit(
   send: (requestId: string) => Promise<unknown>,
-): Promise<ClipEditResult> {
+): Promise<ImportedAudioFile> {
   const requestId = crypto.randomUUID();
   return invokeTrackedMusicRequest(requestId, async () => {
     const result = await send(requestId);
-    if (isMusicInpaintConfirmationRequiredEnvelope(result)) {
-      return {
-        requiresUploadConfirmation: true,
-        message: result.message,
-      };
-    }
     return unwrapMusicIpcResult(result);
   });
 }
 
 export async function invokeMusicGenerateWithReference(
   request: MusicReferenceConditioningRequestInput,
-  prepareUpload?: () => Promise<MusicReferenceUpload | undefined>,
-): Promise<
-  ImportedAudioFile | { requiresUploadConfirmation: true; message: string }
-> {
+  prepareUpload: () => Promise<MusicReferenceUpload | undefined>,
+): Promise<ImportedAudioFile> {
   const requestId = crypto.randomUUID();
   return invokeTrackedMusicRequest(requestId, async () => {
-    const upload = await prepareUpload?.();
+    const upload = await prepareUpload();
     // Stop can land while the upload is being prepared, before main knows it.
     if (!isMusicRequestTracked(requestId)) throw new MusicCancelledError();
     const result = await window.composer.music.generateWithReference({
@@ -166,12 +151,6 @@ export async function invokeMusicGenerateWithReference(
       ...(upload ? { upload } : {}),
       requestId,
     });
-    if (isMusicReferenceConditioningConfirmationRequiredEnvelope(result)) {
-      return {
-        requiresUploadConfirmation: true,
-        message: result.message,
-      };
-    }
     return unwrapMusicIpcResult(result);
   });
 }

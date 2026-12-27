@@ -57,7 +57,6 @@ export const musicReferenceConditioningRequestSchema = z
     generation: musicReferenceConditioningGenerationSchema,
     conditionStrength: conditioningReferenceStrengthSchema,
     forceInstrumental: z.boolean().optional(),
-    confirmUploadCost: z.boolean(),
     /** Only the selected audio. Lyria needs it; ElevenLabs reads the asset. */
     upload: musicReferenceUploadSchema.optional(),
   })
@@ -89,33 +88,3 @@ export type MusicReferenceConditioningRequestInput = Omit<
   MusicReferenceConditioningRequest,
   "requestId"
 >;
-
-export const MUSIC_REFERENCE_CONDITIONING_CONFIRMATION_REQUIRED_KIND =
-  "music-reference-conditioning-confirmation-required" as const;
-
-export type MusicReferenceConditioningConfirmationRequiredEnvelope = {
-  kind: typeof MUSIC_REFERENCE_CONDITIONING_CONFIRMATION_REQUIRED_KIND;
-  message: string;
-  requiresUpload: true;
-};
-
-export function isMusicReferenceConditioningConfirmationRequiredEnvelope(
-  value: unknown,
-): value is MusicReferenceConditioningConfirmationRequiredEnvelope {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as MusicReferenceConditioningConfirmationRequiredEnvelope).kind ===
-      MUSIC_REFERENCE_CONDITIONING_CONFIRMATION_REQUIRED_KIND
-  );
-}
-
-export function createMusicReferenceConditioningConfirmationRequiredEnvelope(
-  message: string,
-): MusicReferenceConditioningConfirmationRequiredEnvelope {
-  return {
-    kind: MUSIC_REFERENCE_CONDITIONING_CONFIRMATION_REQUIRED_KIND,
-    message,
-    requiresUpload: true,
-  };
-}

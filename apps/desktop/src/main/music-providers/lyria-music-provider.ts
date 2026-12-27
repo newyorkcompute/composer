@@ -10,14 +10,8 @@ import type {
   MusicGenerationRequest,
   MusicPlanRequest,
 } from "@composer/ai-music/music-generation-schema";
-import {
-  MUSIC_INPAINT_CONFIRMATION_REQUIRED_KIND,
-  type MusicInpaintRequest,
-} from "@composer/desktop/shared/music-inpaint-schema";
-import {
-  MUSIC_REFERENCE_CONDITIONING_CONFIRMATION_REQUIRED_KIND,
-  type MusicReferenceConditioningRequest,
-} from "@composer/desktop/shared/music-reference-conditioning-schema";
+import type { MusicInpaintRequest } from "@composer/desktop/shared/music-inpaint-schema";
+import type { MusicReferenceConditioningRequest } from "@composer/desktop/shared/music-reference-conditioning-schema";
 import {
   MIN_EXTENSION_MS,
   type MusicExtendRequest,
@@ -34,15 +28,8 @@ import { MusicGenerationError } from "@composer/ai-music/errors";
 import type { ComposerCredits } from "../composer-credits";
 import type { GeminiSettingsService } from "../gemini-settings-service";
 import { directLyria, type LyriaService } from "@composer/ai-music/lyria-service";
-import {
-  LyriaUploadNeededError,
-  type LyriaSongSource,
-} from "@composer/ai-music/lyria-song";
-import type {
-  MusicInpaintOutcome,
-  MusicReferenceConditioningOutcome,
-  MusicStemSeparationOutcome,
-} from "../music-service";
+import type { LyriaSongSource } from "@composer/ai-music/lyria-song";
+import type { MusicStemSeparationResult } from "../music-service";
 import { fetchReportingSpend } from "./fetch-reporting-spend";
 import {
   MusicCapabilityUnsupportedError,
@@ -106,9 +93,9 @@ export class LyriaMusicProvider implements MusicAudioProvider {
   async inpaint(
     request: MusicInpaintRequest,
     session: MusicProviderSession,
-  ): Promise<MusicInpaintOutcome> {
+  ): Promise<MusicGenerationResult> {
     const lyria = await this.lyria(session);
-    return this.editSong(request, session, "edit these bars", (song) =>
+    return this.editSong(request, session, (song) =>
       lyria.replaceSection({
         requestId: request.requestId,
         song,
@@ -123,7 +110,7 @@ export class LyriaMusicProvider implements MusicAudioProvider {
   async extend(
     request: MusicExtendRequest,
     session: MusicProviderSession,
-  ): Promise<MusicInpaintOutcome> {
+  ): Promise<MusicGenerationResult> {
     const { fileMs, addedMs } = request;
     const { maxMs } = this.capabilities.duration;
     if (fileMs + addedMs > maxMs) {
@@ -137,7 +124,7 @@ export class LyriaMusicProvider implements MusicAudioProvider {
       );
     }
     const lyria = await this.lyria(session);
-    return this.editSong(request, session, "make it longer", (song) =>
+    return this.editSong(request, session, (song) =>
       lyria.extend({
         requestId: request.requestId,
         song,
@@ -151,61 +138,35 @@ export class LyriaMusicProvider implements MusicAudioProvider {
     );
   }
 
-  /** Asks before the clip's audio is uploaded, which is a new paid request. */
-  private async editSong(
+  /** The clip's audio is only uploaded if Lyria has no version of it to continue. */
+  private editSong(
     request: Pick<
       MusicInpaintRequest,
-      | "assetPath"
-      | "providerSongId"
-      | "sourceModelId"
-      | "sourceLyrics"
-      | "confirmUploadCost"
+      "assetPath" | "providerSongId" | "sourceModelId" | "sourceLyrics"
     >,
     { readAsset, signal }: MusicProviderSession,
-    purpose: string,
     edit: (song: LyriaSongSource) => Promise<MusicGenerationResult>,
-  ): Promise<MusicInpaintOutcome> {
-    const { assetPath } = request;
-    const readAudio = async () => {
-      if (!readAsset) {
-        throw new MusicCapabilityUnsupportedError(this.id, "inpaint");
-      }
-      const bytes = await readAsset(assetPath, signal);
-      return { bytes, mimeType: lyriaMimeType(bytes) };
-    };
-    try {
-      return await edit({
-        songId:
-          request.sourceModelId === LYRIA_SONG_MODEL_ID
-            ? request.providerSongId
-            : undefined,
-        lyrics: request.sourceLyrics,
-        ...(request.confirmUploadCost && { readAudio }),
-      });
-    } catch (error) {
-      if (!(error instanceof LyriaUploadNeededError)) throw error;
-      return {
-        kind: MUSIC_INPAINT_CONFIRMATION_REQUIRED_KIND,
-        message: error.sessionExpired
-          ? `Google could not continue this song's editing session. It keeps one for 55 days at most, and less on a free plan. If the clip has vocals, Lyria can no longer edit it, because it rejects uploads that contain vocals. If it is instrumental, upload its audio to ${purpose} as a new paid request?`
-          : `Lyria has no editing session for this clip, so it needs the clip's audio to ${purpose}. If the clip has vocals, Lyria cannot edit it, because it rejects uploads that contain vocals. If it is instrumental, upload its audio for this paid request?`,
-        requiresUpload: true,
-      };
-    }
+  ): Promise<MusicGenerationResult> {
+    return edit({
+      songId:
+        request.sourceModelId === LYRIA_SONG_MODEL_ID
+          ? request.providerSongId
+          : undefined,
+      lyrics: request.sourceLyrics,
+      readAudio: async () => {
+        if (!readAsset) {
+          throw new MusicCapabilityUnsupportedError(this.id, "inpaint");
+        }
+        const bytes = await readAsset(request.assetPath, signal);
+        return { bytes, mimeType: lyriaMimeType(bytes) };
+      },
+    });
   }
 
   async generateWithReference(
     request: MusicReferenceConditioningRequest,
     session: MusicProviderSession,
-  ): Promise<MusicReferenceConditioningOutcome> {
-    if (!request.confirmUploadCost) {
-      return {
-        kind: MUSIC_REFERENCE_CONDITIONING_CONFIRMATION_REQUIRED_KIND,
-        message:
-          "Lyria conditions on the selected clip audio. Continue to upload it for this paid request?",
-        requiresUpload: true,
-      };
-    }
+  ): Promise<MusicGenerationResult> {
     if (!request.upload) {
       throw new MusicGenerationError(
         "The reference audio was not prepared for Lyria. Try again.",
@@ -228,7 +189,7 @@ export class LyriaMusicProvider implements MusicAudioProvider {
     request: MusicLayerRequest,
     session: MusicProviderSession,
   ): Promise<MusicLayerResult> {
-    const { wav: mix, confirmUploadCost: _confirmed, ...rest } = request;
+    const { wav: mix, ...rest } = request;
     const lyria = await this.lyria(session);
     const { arrangement, part, metadata } = await lyria.addPart({ ...rest, mix });
     return { arrangement, layer: part, generationSuccess: metadata };
@@ -237,7 +198,7 @@ export class LyriaMusicProvider implements MusicAudioProvider {
   async separateStems(
     _request: MusicStemSeparationRequest,
     _session: MusicProviderSession,
-  ): Promise<MusicStemSeparationOutcome> {
+  ): Promise<MusicStemSeparationResult> {
     throw new MusicCapabilityUnsupportedError(this.id, "stemSeparation");
   }
 

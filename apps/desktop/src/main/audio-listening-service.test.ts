@@ -19,7 +19,6 @@ const request: MusicListenRequest = {
   tempoBpm: 92.504,
   timeSignature: "3/4",
   bars: 4,
-  confirmUpload: true,
 };
 
 function setup(respond: (init: RequestInit) => Promise<Response>) {

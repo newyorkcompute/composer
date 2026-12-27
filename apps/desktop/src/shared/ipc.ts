@@ -43,15 +43,10 @@ import type { ProjectsFolderStatus } from "./projects-folder";
 import type { ProjectViewState } from "./project-view-state";
 import type { SongFormat } from "./song-formats";
 import type { MusicGenerationSuccessMetadata } from "@composer/song/music-generation-provenance";
-import type { MusicInpaintConfirmationRequiredEnvelope } from "@composer/desktop/shared/music-inpaint-schema";
 import type { MusicExtendRequest } from "@composer/desktop/shared/music-extend-schema";
 import type { MusicInpaintRequest } from "@composer/desktop/shared/music-inpaint-schema";
+import type { MusicReferenceConditioningRequest } from "@composer/desktop/shared/music-reference-conditioning-schema";
 import type {
-  MusicReferenceConditioningConfirmationRequiredEnvelope,
-  MusicReferenceConditioningRequest,
-} from "@composer/desktop/shared/music-reference-conditioning-schema";
-import type {
-  MusicStemSeparationConfirmationRequiredEnvelope,
   MusicStemSeparationRequest,
   MusicStemSeparationSuccess,
 } from "@composer/desktop/shared/music-stem-separation-schema";
@@ -324,26 +319,14 @@ export interface ComposerDesktopApi {
     ): Promise<ImportedAudioFile | MusicProviderFailureEnvelope>;
     inpaint(
       request: MusicInpaintRequest,
-    ): Promise<
-      | ImportedAudioFile
-      | MusicProviderFailureEnvelope
-      | MusicInpaintConfirmationRequiredEnvelope
-    >;
+    ): Promise<ImportedAudioFile | MusicProviderFailureEnvelope>;
     /** Returns the clip's audio with a new part before, inside or after it. */
     extend(
       request: MusicExtendRequest,
-    ): Promise<
-      | ImportedAudioFile
-      | MusicProviderFailureEnvelope
-      | MusicInpaintConfirmationRequiredEnvelope
-    >;
+    ): Promise<ImportedAudioFile | MusicProviderFailureEnvelope>;
     generateWithReference(
       request: MusicReferenceConditioningRequest,
-    ): Promise<
-      | ImportedAudioFile
-      | MusicProviderFailureEnvelope
-      | MusicReferenceConditioningConfirmationRequiredEnvelope
-    >;
+    ): Promise<ImportedAudioFile | MusicProviderFailureEnvelope>;
     addLayer(
       request: MusicLayerRequest,
     ): Promise<MusicLayerResult | MusicProviderFailureEnvelope>;
@@ -353,11 +336,7 @@ export interface ComposerDesktopApi {
     ): Promise<MusicListenResult | MusicProviderFailureEnvelope>;
     separateStems(
       request: MusicStemSeparationRequest,
-    ): Promise<
-      | MusicStemSeparationSuccess
-      | MusicProviderFailureEnvelope
-      | MusicStemSeparationConfirmationRequiredEnvelope
-    >;
+    ): Promise<MusicStemSeparationSuccess | MusicProviderFailureEnvelope>;
     /** One file of the model that splits stems on this computer, downloaded the first time. */
     stemModelFile(
       request: StemModelFileRequest,

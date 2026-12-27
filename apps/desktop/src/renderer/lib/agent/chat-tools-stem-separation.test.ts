@@ -154,41 +154,18 @@ describe("separateAudioStems chat tool", () => {
     } as unknown as Window & typeof globalThis;
   });
 
-  it("requires confirmCost before calling the provider", async () => {
-    invokeMusicSeparateStems.mockResolvedValue({
-      requiresCostConfirmation: true,
-      message: "Confirm paid stem separation.",
-    });
-    const store = projectWithAudioClip();
+  it("sends the selected clip to ElevenLabs without asking first", async () => {
+    invokeMusicSeparateStems.mockResolvedValue(stemSuccess());
     const result = await executeChatTool(
       "separateAudioStems",
       { useElevenLabs: true },
-      {
-        getStore: () => store,
-        dispatch: vi.fn(),
-        getProjectGeneration: () => 0,
-      },
-    );
-    expect(result).toMatchObject({
-      status: "confirmation-required",
-      requiresPaidOperation: true,
-      clipId: "clip-audio",
-    });
-    expect(invokeMusicSeparateStems).toHaveBeenCalledWith({
-      assetPath: "assets/hook.mp3",
-      confirmCost: false,
-      projectGeneration: 0,
-    });
-  });
-
-  it("pays for no clip that was not named", async () => {
-    const result = await executeChatTool(
-      "separateAudioStems",
-      { useElevenLabs: true, confirmCost: true },
       chatToolDeps(projectWithAudioClip(), vi.fn()),
     );
-    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/clipId/) });
-    expect(invokeMusicSeparateStems).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ status: "stems-added" });
+    expect(invokeMusicSeparateStems).toHaveBeenCalledExactlyOnceWith({
+      assetPath: "assets/hook.mp3",
+      projectGeneration: 0,
+    });
   });
 
   it("stages stems that mute the source clip and tracks staged assets", async () => {
@@ -197,7 +174,7 @@ describe("separateAudioStems chat tool", () => {
     const dispatch = vi.fn();
     const result = await executeChatTool(
       "separateAudioStems",
-      { clipId: "clip-audio", useElevenLabs: true, confirmCost: true },
+      { clipId: "clip-audio", useElevenLabs: true },
       chatToolDeps(store, dispatch),
     );
     expect(result).toMatchObject({
@@ -221,7 +198,7 @@ describe("separateAudioStems chat tool", () => {
     let generation = 0;
     const result = await executeChatTool(
       "separateAudioStems",
-      { clipId: "clip-audio", useElevenLabs: true, confirmCost: true },
+      { clipId: "clip-audio", useElevenLabs: true },
       {
         getStore: () => store,
         dispatch: vi.fn(),
@@ -252,7 +229,7 @@ describe("separateAudioStems chat tool", () => {
     const dispatch = vi.fn();
     const result = await executeChatTool(
       "separateAudioStems",
-      { clipId: "clip-audio", useElevenLabs: true, confirmCost: true },
+      { clipId: "clip-audio", useElevenLabs: true },
       chatToolDeps(store, dispatch),
     );
     expect(result).toMatchObject({ status: "stems-added" });
@@ -272,7 +249,7 @@ describe("separateAudioStems chat tool", () => {
     });
     const result = await executeChatTool(
       "separateAudioStems",
-      { clipId: "clip-audio", useElevenLabs: true, confirmCost: true },
+      { clipId: "clip-audio", useElevenLabs: true },
       { getStore: () => store, dispatch: vi.fn(), getProjectGeneration: () => 0 },
     );
     expect(result).toMatchObject({ status: "cancelled" });
@@ -285,7 +262,7 @@ describe("separateAudioStems chat tool", () => {
     const store = projectWithAudioClip();
     const result = await executeChatTool(
       "separateAudioStems",
-      { clipId: "clip-audio", useElevenLabs: true, confirmCost: true },
+      { clipId: "clip-audio", useElevenLabs: true },
       { getStore: () => store, dispatch: vi.fn(), getProjectGeneration: () => 0 },
     );
     expect(result).toMatchObject({ status: "stems-added" });
@@ -297,7 +274,7 @@ describe("separateAudioStems chat tool", () => {
     const store = projectWithAudioClip();
     const result = await executeChatTool(
       "separateAudioStems",
-      { clipId: "clip-audio", useElevenLabs: true, confirmCost: true },
+      { clipId: "clip-audio", useElevenLabs: true },
       {
         getStore: () => store,
         dispatch: vi.fn(),
@@ -314,7 +291,7 @@ describe("separateAudioStems chat tool", () => {
     const dispatch = vi.fn();
     await executeChatTool(
       "separateAudioStems",
-      { clipId: "clip-audio", useElevenLabs: true, confirmCost: true },
+      { clipId: "clip-audio", useElevenLabs: true },
       chatToolDeps(store, dispatch),
     );
     const previewAction = dispatch.mock.calls.find(
@@ -345,7 +322,7 @@ describe("separateAudioStems chat tool", () => {
     const dispatch = vi.fn();
     const result = await executeChatTool(
       "separateAudioStems",
-      { clipId: "clip-audio", useElevenLabs: true, confirmCost: true },
+      { clipId: "clip-audio", useElevenLabs: true },
       chatToolDeps(store, dispatch),
     );
     expect(result).toMatchObject({
@@ -373,7 +350,7 @@ describe("separateAudioStems chat tool", () => {
     const store = projectWithAudioClip();
     const result = await executeChatTool(
       "separateAudioStems",
-      { clipId: "clip-audio", useElevenLabs: true, confirmCost: true },
+      { clipId: "clip-audio", useElevenLabs: true },
       {
         getStore: () => store,
         dispatch: vi.fn(),

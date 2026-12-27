@@ -49,7 +49,7 @@ const project: Project = {
     audioTrack("Outro", 32, 6),
   ],
 };
-const agreed = { barRange: { startBar: 2, endBar: 4 }, confirmUpload: true };
+const bars = { barRange: { startBar: 2, endBar: 4 } };
 
 describe("listenToAudio chat tool", () => {
   const listen = vi.fn();
@@ -107,27 +107,17 @@ describe("listenToAudio chat tool", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("says what would be uploaded, and sends nothing, until the user agrees", async () => {
+  it("hears the selected bars without asking first", async () => {
     expect(await run({})).toMatchObject({
-      status: "confirmation-required",
-      message: expect.stringMatching(/a mix from bars 3–4 to Google.*cents/),
+      status: "heard",
       barRange: { startBar: 2, endBar: 4 },
-      uploads: ["Keys", "Lead Vocal"],
+      heardTracks: ["Keys", "Lead Vocal"],
     });
-    expect(exportSong).not.toHaveBeenCalled();
-    expect(listen).not.toHaveBeenCalled();
+    expect(listen).toHaveBeenCalledOnce();
   });
 
-  it("asks again for the bars instead of using a changed selection", async () => {
-    expect(await run({ confirmUpload: true })).toMatchObject({
-      ok: false,
-      error: expect.stringMatching(/barRange the user agreed to/),
-    });
-    expect(listen).not.toHaveBeenCalled();
-  });
-
-  it("uploads only the agreed bars, in mono, and numbers the chords as the user does", async () => {
-    const result = await run(agreed);
+  it("uploads only the bars it was given, in mono, and numbers the chords as the user does", async () => {
+    const result = await run(bars);
     expect(bouncedTracks().map(({ name }) => name)).toEqual(["Keys", "Lead Vocal"]);
 
     const request = listen.mock.calls[0]![0];
@@ -152,17 +142,17 @@ describe("listenToAudio chat tool", () => {
 
   it("can hear one clip alone, even on a muted track", async () => {
     expect(await run({ clipId: "clip-Outro" })).toMatchObject({
-      message: expect.stringContaining('"Outro clip" from bars 9–10'),
-      clipId: "clip-Outro",
+      heardTracks: ["Outro"],
       barRange: { startBar: 8, endBar: 10 },
     });
-    await run({ ...agreed, clipId: "clip-Muted" });
+    exportSong.mockClear();
+    await run({ ...bars, clipId: "clip-Muted" });
     expect(bouncedTracks()).toMatchObject([{ name: "Muted", mute: false }]);
   });
 
   it.each([
     [{ clipId: "gone" }, /not in the project/],
-    [{ ...agreed, clipId: "clip-Outro" }, /does not play in these bars/],
+    [{ ...bars, clipId: "clip-Outro" }, /does not play in these bars/],
     [{ barRange: { startBar: 70, endBar: 72 } }, /Nothing is playing/],
     [{ barRange: { startBar: 0, endBar: 61 } }, /up to 2 minutes/],
   ])("explains why %o cannot be heard", async (input, error) => {
@@ -183,14 +173,14 @@ describe("listenToAudio chat tool", () => {
 
   it("does not send silence or a section with missing audio", async () => {
     sample = 0;
-    expect(await run(agreed)).toMatchObject({
+    expect(await run(bars)).toMatchObject({
       message: expect.stringContaining("silent"),
     });
     exportSong.mockResolvedValue({
       wav: new Uint8Array(4),
       missingAssets: ["assets/Keys.wav"],
     });
-    expect(await run(agreed)).toMatchObject({
+    expect(await run(bars)).toMatchObject({
       message: expect.stringContaining("missing"),
     });
     expect(listen).not.toHaveBeenCalled();
@@ -202,7 +192,7 @@ describe("listenToAudio chat tool", () => {
       cancelTrackedMusicRequests();
       return { wav: new Uint8Array(4), missingAssets: [] };
     });
-    expect(await run(agreed)).toEqual(cancelled);
+    expect(await run(bars)).toEqual(cancelled);
     expect(listen).not.toHaveBeenCalled();
 
     const heard = await listen.getMockImplementation()!();
@@ -210,12 +200,12 @@ describe("listenToAudio chat tool", () => {
       generation += 1;
       return heard;
     });
-    expect(await run(agreed)).toEqual(cancelled);
+    expect(await run(bars)).toEqual(cancelled);
 
     listen.mockResolvedValueOnce({
       kind: "music-provider-failure",
       message: "Gemini took too long to listen.",
     });
-    expect(await run(agreed)).toMatchObject({ status: "music-provider-error" });
+    expect(await run(bars)).toMatchObject({ status: "music-provider-error" });
   });
 });

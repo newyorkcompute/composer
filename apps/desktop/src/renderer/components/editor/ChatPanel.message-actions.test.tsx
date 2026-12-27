@@ -129,11 +129,11 @@ describe("chat message actions", () => {
     expect(screen.getByLabelText("Composer prompt")).toHaveValue("");
   });
 
-  it("says yes to a paid step with one click, and keeps what is typed", async () => {
+  it("says yes to a Splice credit with one click, and keeps what is typed", async () => {
     const asking = {
       ...mixStep,
-      type: "tool-addLayer",
-      output: { status: "confirmation-required", message: "About $0.20." },
+      type: "tool-addSpliceSound",
+      output: { status: "confirmation-required", message: "Uses 1 Splice credit." },
     };
     chat.messages = [chat.messages[0], { id: "2", role: "assistant", parts: [asking] }];
     const user = renderPanel();

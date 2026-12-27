@@ -38,7 +38,6 @@ export const musicExtendRequestSchema = z
     addedMs: z.number().int().min(MIN_EXTENSION_MS).max(MAX_EXTENSION_MS),
     prompt: z.string().trim().min(1).max(2000),
     lyrics: musicLyricsSchema.optional(),
-    confirmUploadCost: z.boolean(),
   })
   .strict()
   .refine(

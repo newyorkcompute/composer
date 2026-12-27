@@ -107,30 +107,6 @@ describe("inpaintAudioSelection chat tool", () => {
     } as unknown as Window & typeof globalThis;
   });
 
-  it("returns confirmation-required without dispatching preview actions", async () => {
-    invokeMusicInpaint.mockResolvedValue({
-      requiresUploadConfirmation: true,
-      message: "Upload is paid and irreversible.",
-    });
-    const store = projectWithGeneratedAudioClip();
-    const dispatch = vi.fn();
-
-    const result = await executeChatTool(
-      "inpaintAudioSelection",
-      {
-        prompt: "Warmer tone",
-        barRange: { startBar: 2, endBar: 4 },
-      },
-      chatToolDeps(store, dispatch),
-    );
-
-    expect(result).toMatchObject({
-      status: "confirmation-required",
-      requiresUpload: true,
-    });
-    expect(dispatch).not.toHaveBeenCalled();
-  });
-
   it("returns provider failures without starting preview", async () => {
     invokeMusicInpaint.mockRejectedValue(
       new MusicGenerationError(
@@ -146,7 +122,6 @@ describe("inpaintAudioSelection chat tool", () => {
       {
         prompt: "Warmer tone",
         barRange: { startBar: 2, endBar: 4 },
-        confirmUploadCost: true,
       },
       chatToolDeps(store, dispatch),
     );
@@ -189,7 +164,6 @@ describe("inpaintAudioSelection chat tool", () => {
       {
         prompt: "Warmer tone",
         barRange: { startBar: 2, endBar: 4 },
-        confirmUploadCost: true,
       },
       chatToolDeps(store, dispatch, { getProjectGeneration: () => generation++ }),
     );
@@ -231,7 +205,6 @@ describe("inpaintAudioSelection chat tool", () => {
       {
         prompt: "Warmer tone",
         barRange: { startBar: 2, endBar: 4 },
-        confirmUploadCost: true,
       },
       chatToolDeps(store, dispatch),
     );
@@ -273,7 +246,6 @@ describe("inpaintAudioSelection chat tool", () => {
       {
         prompt: "Warmer tone",
         barRange: { startBar: 2, endBar: 4 },
-        confirmUploadCost: true,
       },
       chatToolDeps(store, dispatch),
     );
@@ -316,7 +288,6 @@ describe("inpaintAudioSelection chat tool", () => {
       {
         prompt: "Warmer tone",
         barRange: { startBar: 2, endBar: 4 },
-        confirmUploadCost: true,
       },
       chatToolDeps(store, dispatch),
     );
@@ -345,7 +316,6 @@ describe("inpaintAudioSelection chat tool", () => {
       {
         prompt: "Warmer tone",
         barRange: { startBar: 2, endBar: 4 },
-        confirmUploadCost: true,
       },
       chatToolDeps(store, dispatch),
     );
@@ -391,7 +361,6 @@ describe("inpaintAudioSelection chat tool", () => {
       {
         prompt: "Warmer tone",
         barRange: { startBar: 2, endBar: 4 },
-        confirmUploadCost: true,
       },
       chatToolDeps(store, dispatch),
     );
@@ -435,7 +404,6 @@ describe("inpaintAudioSelection chat tool", () => {
         {
           prompt: "Warmer tone",
           barRange: { startBar: 2, endBar: 4 },
-          confirmUploadCost: true,
         },
         { getStore: () => store, dispatch, getProjectGeneration },
       );
@@ -500,13 +468,11 @@ describe("inpaintAudioSelection chat tool", () => {
           assetPath: "assets/spliced-1.wav",
           providerSongId: "lyria-edit-1",
           sourceModelId: "lyria-4",
-          confirmUploadCost: false,
         },
         {
           assetPath: "assets/spliced-2.wav",
           providerSongId: "lyria-edit-2",
           sourceModelId: "lyria-4",
-          confirmUploadCost: false,
         },
       ]);
     });

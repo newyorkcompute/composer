@@ -12,12 +12,11 @@ import {
 } from "@composer/song/music-generation-provenance";
 import { MusicGenerationError } from "@composer/ai-music/errors";
 import { missingMusicProviderMessage, musicProviderFor } from "@composer/ai-music/music-provider";
-import { madeWith, musicPrice } from "@/lib/music/music-prices";
+import { madeWith } from "@/lib/music/music-prices";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { placeTake } from "@/lib/agent/chat-tools-takes";
 import { fitClipWithinProject } from "@composer/song/clip-edit";
-import { barRangesEqual } from "@composer/song/section-edit";
 import { resolveTakeClip, takeBarRange } from "@/lib/music/add-generated-take";
 import type { CutLayer, CutLayerInput } from "@/lib/music/cut-layer";
 import {
@@ -65,7 +64,6 @@ type AddLayerInput = {
   lyrics?: string;
   barRange?: BarRange;
   newTakeOfClipId?: string;
-  confirmUploadCost?: boolean;
 };
 
 /** The project was closed or replaced while the layer was being made. */
@@ -127,28 +125,6 @@ export async function runAddLayer(
 
   const tracks = layerTracks(project, barRange);
   const leftOutOfUpload = tracks.vocals.map(({ name }) => name);
-  if (
-    input.confirmUploadCost &&
-    (!input.barRange || (takeSource && !barRangesEqual(input.barRange, barRange)))
-  ) {
-    return {
-      ok: false,
-      error: takeSource
-        ? `The clip now covers ${formatBars(barRange)}. Pass the barRange the user agreed to, or ask again if the clip has moved.`
-        : "Pass the barRange the user agreed to. The selection may have changed since.",
-    };
-  }
-  if (!input.confirmUploadCost) {
-    return {
-      status: "confirmation-required",
-      requiresUpload: true,
-      message: `Composer will upload a mix of ${formatBars(barRange)} to Google and make two paid Google Lyria requests, ${musicPrice("lyria", LAYER_JOB)} in total. It takes about a minute.`,
-      barRange,
-      uploads: tracks.mixed.map(({ name }) => name),
-      leftOutOfUpload,
-      note: "Tell the user this, including which tracks are uploaded and left out. If any uploaded track has vocals, ask the user to mute it. If they agree, call addLayer again with confirmUploadCost:true and this barRange.",
-    };
-  }
 
   return await invokeMusicAddLayer(
     {
@@ -157,7 +133,6 @@ export async function runAddLayer(
       otherParts: input.otherParts,
       ...(isSung && { voice: { lyrics: input.lyrics } }),
       tempoBpm: project.tempo,
-      confirmUploadCost: true,
     },
     () => mixLayerSection(project, barRange),
     async ({ mix, result }, assertActive) => {
