@@ -30,7 +30,7 @@ function AlertDialogBackdrop({
   return (
     <UiAlertDialogBackdrop
       className={mergePartClassName(
-        "fixed inset-0 z-70 m-0 size-auto border-0 p-0 overscroll-contain bg-overlay backdrop-blur-[2px] transition-opacity duration-150 ease-(--ease-out) data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
+        "fixed inset-0 z-70 m-0 size-auto border-0 p-0 overscroll-contain bg-overlay backdrop-blur-[2px] transition-opacity duration-150 ease-(--ease-out) data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-100",
         className,
       )}
       {...props}
@@ -45,7 +45,7 @@ function AlertDialogContent<Payload = unknown>({
   return (
     <UiAlertDialogContent<Payload>
       className={mergePartClassName(
-        "fixed inset-0 z-70 m-auto h-fit w-[min(28rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-(--surface-floating) p-5 text-foreground shadow-(--shadow-floating) outline-none focus-visible:ring-2 focus-visible:ring-ring/50 transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none",
+        "fixed inset-0 z-70 m-auto h-fit w-[min(28rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-(--surface-floating) p-5 text-foreground shadow-(--shadow-floating) outline-none focus-visible:ring-2 focus-visible:ring-ring/50 transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-100",
         className,
       )}
       {...props}

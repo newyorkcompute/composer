@@ -45,6 +45,9 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --default-transition-timing-function: var(--ease-out);
+  /* A quicker spinner makes a wait feel shorter. */
+  --animate-spin: spin 700ms linear infinite;
   --radius-sm: calc(var(--radius) * 0.75);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) * 1.25);
@@ -68,8 +71,10 @@
   color: var(--primary-foreground);
 }
 
-[data-slot="button"][data-variant="default"]:hover:not(:disabled) {
-  background-color: var(--color-accent-solid-hover);
+@media (hover: hover) {
+  [data-slot="button"][data-variant="default"]:hover:not(:disabled) {
+    background-color: var(--color-accent-solid-hover);
+  }
 }
 
 [data-slot="button"][data-variant="outline"] {
@@ -78,8 +83,10 @@
   color: var(--foreground);
 }
 
-[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
-  background-color: var(--surface-3);
+@media (hover: hover) {
+  [data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
+    background-color: var(--surface-3);
+  }
 }
 
 .ui-select-field {
@@ -117,8 +124,10 @@
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring) 36%, transparent);
 }
 
-.ui-select-field:hover:not([data-disabled]) {
-  background: var(--surface-control-hover);
+@media (hover: hover) {
+  .ui-select-field:hover:not([data-disabled]) {
+    background: var(--surface-control-hover);
+  }
 }
 
 .ui-select-field[data-disabled] {
@@ -126,10 +135,19 @@
   opacity: 0.5;
 }
 
+/* Less motion, not none: nothing moves or grows, but fades and color changes stay. */
 @media (prefers-reduced-motion: reduce) {
-  [data-slot="tooltip-content"],
-  [data-slot="popover-content"] {
-    transform: none !important;
+  *:not([data-instant]),
+  *::before,
+  *::after {
+    transition-property:
+      opacity, color, background-color, border-color, outline-color, box-shadow, fill,
+      stroke !important;
+  }
+
+  [data-starting-style],
+  [data-ending-style] {
+    scale: none !important;
   }
 }
 

@@ -100,7 +100,7 @@ function MessageActions({
     <div
       data-slot="message-actions"
       className={cn(
-        "-mx-1 flex items-center gap-0.5 transition-opacity duration-150 ease-[var(--ease-out)] motion-reduce:transition-none",
+        "-mx-1 flex items-center gap-0.5 transition-opacity duration-150 ease-[var(--ease-out)]",
         !alwaysVisible &&
           "opacity-0 group-hover/message:opacity-100 focus-within:opacity-100",
         className

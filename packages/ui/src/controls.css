@@ -351,7 +351,7 @@ button.editor-device-value:hover:not(:disabled) {
   background: linear-gradient(var(--color-text-on-bright) 0 0) center / 0.75rem 2px no-repeat
     var(--color-control-thumb);
   cursor: grab;
-  transition: box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: box-shadow var(--motion-ui) var(--ease-out);
 }
 
 /* More room to grab. */

@@ -136,7 +136,7 @@ function SelectFieldOptionItem({ option }: { option: ParsedOption }) {
       value={option.value}
       label={option.label}
       disabled={option.disabled}
-      className="flex w-full cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[0.8125rem] font-medium outline-none select-none transition-colors data-selected:bg-secondary data-selected:text-secondary-foreground data-highlighted:bg-muted data-highlighted:text-foreground data-disabled:opacity-50"
+      className="flex w-full cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[0.8125rem] font-medium outline-none select-none data-selected:bg-secondary data-selected:text-secondary-foreground data-highlighted:bg-muted data-highlighted:text-foreground data-disabled:opacity-50"
     >
       <span className="min-w-0 flex-1 truncate">{option.label}</span>
       <UiSelectItemIndicator className="ml-auto inline-flex shrink-0 items-center">
@@ -251,7 +251,7 @@ function SelectField({
       </UiSelectTrigger>
       <UiSelectContent
         sideOffset={4}
-        className="z-50 m-0 min-w-(--anchor-width) max-h-[min(18rem,var(--available-height))] overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-(--shadow-floating) outline-none origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none"
+        className="z-50 m-0 min-w-(--anchor-width) max-h-[min(18rem,var(--available-height))] overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-(--shadow-floating) outline-none origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-100 data-[modality=keyboard]:duration-0"
         onClick={(event) => {
           // Prevent a wrapping <label> from activating the trigger when an option is clicked.
           event.preventDefault();

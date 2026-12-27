@@ -97,7 +97,7 @@ export function SettingsDisclosure({
         <ChevronRight
           size={16}
           aria-hidden
-          className="shrink-0 text-muted-foreground transition-transform duration-150 ease-(--ease-out) group-hover/disclosure:text-foreground group-has-aria-expanded/disclosure:rotate-90 motion-reduce:transition-none"
+          className="shrink-0 text-muted-foreground transition-transform duration-150 ease-(--ease-out) group-hover/disclosure:text-foreground group-has-aria-expanded/disclosure:rotate-90"
         />
       </div>
       {/* Stays mounted, so closing it doesn't lose a key that is typed but not saved. */}

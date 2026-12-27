@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Button } from "@composer/ui/components/button";
 import { clipPath } from "./clip-drawing";
 import { DemoPlayer } from "./player";
@@ -43,7 +43,7 @@ export function EditDemo() {
     } else {
       player.play(
         () => songWith(editsRef.current),
-        (fraction) => playheadRef.current?.style.setProperty("left", `${fraction * 100}%`),
+        (fraction) => playheadRef.current?.style.setProperty("transform", `translateX(${fraction * 100}%)`),
       );
     }
     setIsPlaying(!isPlaying);
@@ -122,10 +122,10 @@ export function EditDemo() {
         <div className="edit-demo-chat">
           <div aria-live="polite" className="edit-demo-talk">
             {lastEdit ? (
-              <>
+              <Fragment key={lastEdit.id}>
                 <p className="edit-demo-request">{lastEdit.request}</p>
                 <p>{lastEdit.reply}</p>
-              </>
+              </Fragment>
             ) : (
               <p>This is the song as it was recorded. Ask for a change and see which bars move.</p>
             )}

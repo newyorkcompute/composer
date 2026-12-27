@@ -175,12 +175,18 @@
   border-radius: 7px;
   color: var(--color-text-secondary);
   font-size: 0.875rem;
-  transition: background-color 150ms ease-out;
+  transition:
+    background-color var(--motion-ui) var(--ease-out),
+    scale var(--motion-ui) var(--ease-out);
 }
 
 .edit-demo-empty:focus-visible {
   outline: 2px solid var(--color-border-focus);
   outline-offset: -1px;
+}
+
+.edit-demo-empty:active {
+  scale: 0.98;
 }
 
 @media (hover: hover) {
@@ -197,11 +203,10 @@
 }
 
 .edit-demo-playhead {
+  /* As wide as the song, so that moving it by a share of itself needs no new layout. */
   position: absolute;
-  inset-block: 0;
-  left: 0;
-  width: 2px;
-  background: var(--playhead);
+  inset: 0;
+  border-left: 2px solid var(--playhead);
 }
 
 .edit-demo-chat {
@@ -245,15 +250,19 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .edit-demo-clip[data-new] {
-    animation: edit-demo-land 300ms var(--ease-out);
+/* A change lands on its track, then the chat says what it did. */
+.edit-demo-clip[data-new],
+.edit-demo-talk p {
+  transition:
+    opacity 240ms var(--ease-out),
+    translate 240ms var(--ease-out);
+
+  @starting-style {
+    translate: 0 8px;
+    opacity: 0;
   }
 }
 
-@keyframes edit-demo-land {
-  from {
-    opacity: 0.2;
-    transform: translateY(8px);
-  }
+.edit-demo-talk .edit-demo-request + p {
+  transition-delay: 60ms;
 }
