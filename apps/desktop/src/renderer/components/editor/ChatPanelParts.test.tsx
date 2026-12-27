@@ -47,9 +47,9 @@ describe("AssistantMessageParts", () => {
   it("shows how long a slow tool has been running", () => {
     vi.useFakeTimers();
     renderParts(runningTool("addLayer"));
-    expect(screen.queryByText(/usually about a minute/)).toBeNull();
+    expect(screen.queryByText(/about 1 min/)).toBeNull();
     act(() => vi.advanceTimersByTime(65_000));
-    expect(screen.getByText(/usually about a minute/)).toBeVisible();
+    expect(screen.getByText(/about 1 min/)).toBeVisible();
     expect(screen.getByText("1:05")).toBeVisible();
   });
 
