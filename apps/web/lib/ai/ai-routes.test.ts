@@ -226,6 +226,79 @@ describe("chat", () => {
     expect(request.cost_micros).toBeGreaterThan(0);
   });
 
+  it("charges for an answer that is cut off because it would outlast the route", async () => {
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+    model = new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: new ReadableStream<ModelStreamPart>({
+          start(controller) {
+            for (const part of text("A long answer")) controller.enqueue(part);
+            setTimeout(() => limit.abort(new DOMException("Too slow", "TimeoutError")), 20);
+          },
+        }),
+      }),
+    });
+    const answer = await read(await chat());
+    timeout.mockRestore();
+    expect(answer.at(-1)).toMatchObject({
+      type: "error",
+      errorText: expect.stringContaining("It still used credits."),
+    });
+    const [request] = await ledger.requests();
+    expect(request).toMatchObject({ status: "done", charged_micros: request.cost_micros });
+    expect(await credits()).toBeLessThan(90);
+  });
+
+  // Each of these has a token for every byte.
+  const rare = String.fromCodePoint(0x2a6d6).repeat(10_000);
+  it.each([
+    ["a message", message("user", { type: "text", text: rare })],
+    [
+      "what should be a model's notes",
+      message("assistant", {
+        type: "reasoning",
+        text: "",
+        providerMetadata: { openai: { reasoningEncryptedContent: rare } },
+      }),
+    ],
+  ])("sets enough aside for text that has far more tokens than it looks, in %s", async (_where, sent) => {
+    await read(await chat({}, [message("user", { type: "text", text: "Hi" }), sent]));
+    const { rows } = await ledger.db.query<{ held_micros: number }>("select held_micros from public.ai_requests");
+    // 40,000 tokens at $2.50 a million, before the instructions and the answer.
+    expect(rows[0].held_micros).toBeGreaterThan(100_000 + 160_000);
+  });
+
+  it("sends back a model's own notes, but nothing that makes OpenAI look up a stored answer", async () => {
+    const openai = { itemId: "msg_1", reasoningEncryptedContent: "secret notes" };
+    await read(
+      await chat({}, [
+        message("user", { type: "text", text: "Hi", providerMetadata: { openai } }),
+        message(
+          "assistant",
+          { type: "reasoning", text: "", providerMetadata: { openai } },
+          { type: "text", text: "Hello", providerMetadata: { openai, anthropic: { cacheControl: { ttl: "1h" } } } },
+          {
+            type: "tool-getProject",
+            toolCallId: "call_1",
+            state: "output-available",
+            input: {},
+            output: {},
+            providerExecuted: true,
+            callProviderMetadata: { openai },
+          },
+        ),
+        message("user", { type: "text", text: "Go on" }),
+      ]),
+    );
+    const [{ prompt, providerOptions }] = model.doStreamCalls;
+    const sent = JSON.stringify(prompt);
+    expect(sent).toContain("secret notes");
+    expect(sent).toContain("call_1");
+    expect(sent).not.toMatch(/itemId|cacheControl|"providerExecuted":true/);
+    expect(providerOptions?.openai).toMatchObject({ store: false, reasoningEffort: "medium" });
+  });
+
   it("still charges for an answer that nobody waited for", async () => {
     const stream = await chat();
     await stream.cancel();
@@ -370,6 +443,19 @@ describe("music", () => {
     ]);
   });
 
+  it("stops an account whose requests keep failing at our cost", async () => {
+    google.mockImplementation(async () =>
+      google.mock.calls.length % 2 === 1
+        ? song("mix and bass")
+        : Response.json({ error: { message: "Overloaded" } }, { status: 503 }),
+    );
+    await ledger.db.exec("update public.ai_limits set account_unpaid_daily_usd = 0.2");
+    await expect(addPart()).rejects.toThrow(/nothing was added/);
+    await expect(addPart()).rejects.toThrow(/nothing was added/);
+    await expect(addPart()).rejects.toThrow(/didn't finish today.*credits are safe/);
+    expect(google).toHaveBeenCalledTimes(4);
+  });
+
   it("settles a part that would outlast the route", async () => {
     const limit = new AbortController();
     const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
@@ -383,8 +469,9 @@ describe("music", () => {
     await expect(addPart()).rejects.toThrow(/nothing was added/);
     timeout.mockRestore();
     expect(await credits()).toBe(100);
+    // Google may bill the second request too, although its answer never came.
     expect(await ledger.requests()).toMatchObject([
-      { status: "failed", cost_micros: 10 * CREDIT, charged_micros: 0 },
+      { status: "failed", cost_micros: 20 * CREDIT, charged_micros: 0 },
     ]);
   });
 

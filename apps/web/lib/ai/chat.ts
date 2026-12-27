@@ -1,6 +1,5 @@
 import "server-only";
 import {
-  asSchema,
   createGateway,
   createUIMessageStreamResponse,
   streamText,
@@ -16,6 +15,7 @@ import { chatUsd } from "@composer/assistant/chat-prices";
 import { buildChatStep } from "@composer/assistant/chat-step";
 import { cloudChatRequestSchema } from "@composer/cloud/chat-contract";
 
+import { mostInputTokens, parseChatMessages } from "./chat-input";
 import { meter, requireAccountId, type MeteredRequest } from "./metering";
 import { logAiFailure, Refusal } from "./refusal";
 
@@ -33,8 +33,8 @@ const gatewayModelId = (providerId: ChatProviderId, modelId: string) =>
 const gatewayModel = (id: string): LanguageModel => createGateway()(id);
 
 const MAX_BODY_BYTES = 4_000_000;
-/** Text in English has about four bytes to a token, and JSON about three. */
-const BYTES_PER_TOKEN = 3;
+/** Ends an answer before Vercel would, which stops the route at its `maxDuration` and leaves it unpaid. */
+const ANSWER_TIMEOUT_MS = 760_000;
 const LEAST_ANSWER_TOKENS = 1_000;
 /** Thinking counts as part of the answer. */
 const MOST_ANSWER_TOKENS: Record<ChatEffort, number> = {
@@ -44,10 +44,6 @@ const MOST_ANSWER_TOKENS: Record<ChatEffort, number> = {
   xhigh: 32_000,
 };
 
-/** What Composer's chat puts in a message. Anything else, such as a link to a file, stays out. */
-const isOwnPart = (type: unknown) =>
-  typeof type === "string" && (/^(text|reasoning|step-start)$/.test(type) || type.startsWith("tool-"));
-
 async function readChatRequest(request: Request) {
   const body = await request.text();
   if (Buffer.byteLength(body) > MAX_BODY_BYTES) throw new Refusal("too_large");
@@ -55,11 +51,9 @@ async function readChatRequest(request: Request) {
     const parsed = cloudChatRequestSchema.parse(JSON.parse(body));
     const { providerId, modelId } = parsed.model;
     const known = CHAT_MODELS[providerId].some(({ id }) => id === modelId);
-    const own = parsed.step.messages.every(
-      ({ role, parts }) =>
-        (role === "user" || role === "assistant") && parts.every(({ type }) => isOwnPart(type)),
-    );
-    if (known && own) return parsed;
+    if (known) {
+      return { ...parsed, step: { ...parsed.step, messages: parseChatMessages(parsed.step.messages) } };
+    }
   } catch {
     // Refused below.
   }
@@ -81,20 +75,6 @@ function highestUsd(modelId: string, inputTokens: number, outputTokens: number):
   return usd;
 }
 
-type ChatStep = Awaited<ReturnType<typeof buildChatStep>>;
-
-async function estimateInputTokens({ instructions, messages, tools }: ChatStep) {
-  const described = await Promise.all(
-    Object.entries(tools).map(async ([name, { description, inputSchema }]) => [
-      name,
-      description,
-      await asSchema(inputSchema).jsonSchema,
-    ]),
-  );
-  const bytes = Buffer.byteLength(JSON.stringify([instructions.content, messages, described]));
-  return Math.ceil(bytes / BYTES_PER_TOKEN);
-}
-
 /** Answers one step of a chat, and charges it to whoever sent it. */
 export async function answerChat(
   request: Request,
@@ -108,7 +88,7 @@ export async function answerChat(
     throw new Refusal("invalid");
   });
 
-  const inputTokens = await estimateInputTokens(chatStep);
+  const inputTokens = await mostInputTokens(chatStep);
   const costOf = (answerTokens: number) => highestUsd(modelId, inputTokens, answerTokens);
   const metered = await meter(request, accountId, {
     kind: "chat",
@@ -119,6 +99,7 @@ export async function answerChat(
   });
 
   const usdPerAnswerToken = (costOf(LEAST_ANSWER_TOKENS) - costOf(0)) / LEAST_ANSWER_TOKENS;
+  const outOfTime = AbortSignal.timeout(ANSWER_TIMEOUT_MS);
   let started = false;
   // Not stopped when the person leaves or presses Stop: only a finished answer says what it cost.
   const result = streamText({
@@ -126,26 +107,43 @@ export async function answerChat(
     model: modelFor(gatewayModelId(providerId, modelId)),
     providerOptions: {
       ...options.providerOptions,
+      // OpenAI then hands us its thinking to send back, instead of keeping it to look up later.
+      ...(providerId === "openai" && { openai: { ...options.providerOptions?.openai, store: false } }),
       // Another company that runs the same model can charge more for it.
       gateway: { only: [GATEWAY_PROVIDERS[providerId]] },
     },
+    abortSignal: outOfTime,
     maxOutputTokens: Math.floor((metered.heldUsd - costOf(0)) / usdPerAnswerToken),
     onChunk: ({ chunk }) => {
       if (chunk.type.endsWith("-delta")) started = true;
     },
     onError: ({ error }) => logAiFailure(`Chat with ${modelId} failed`, error),
   });
-  const settled = settleChat(metered, modelId, result, () => (started ? costOf(LEAST_ANSWER_TOKENS) : 0));
+  const settled = settleChat(metered, modelId, result, () =>
+    // Nobody says what an answer cost that we cut off. After this long, it was about all that was held.
+    outOfTime.aborted
+      ? { succeeded: started, usd: metered.heldUsd }
+      : { succeeded: false, usd: started ? costOf(LEAST_ANSWER_TOKENS) : 0 },
+  );
   after(() => settled);
 
+  const failure = () =>
+    outOfTime.aborted && started
+      ? "The answer took too long, so it was cut off. It still used credits. Ask for less at once, or pick another model."
+      : "The model could not answer. This request was free. Try again, or pick another model.";
   return createUIMessageStreamResponse({
     stream: toUIMessageStream({
       stream: result.stream,
       sendReasoning: true,
-      onError: () => "The model could not answer. This request was free. Try again, or pick another model.",
+      onError: failure,
     }).pipeThrough(
-      // The app asks for the new balance when the answer ends.
-      new TransformStream<UIMessageChunk, UIMessageChunk>({ flush: () => settled }),
+      new TransformStream<UIMessageChunk, UIMessageChunk>({
+        // An answer that we cut off would otherwise just stop, without a reason.
+        transform: (chunk, controller) =>
+          controller.enqueue(chunk.type === "abort" ? { type: "error", errorText: failure() } : chunk),
+        // The app asks for the new balance when the answer ends.
+        flush: () => settled,
+      }),
     ),
   });
 }
@@ -154,7 +152,7 @@ async function settleChat(
   metered: MeteredRequest,
   modelId: string,
   result: Pick<ReturnType<typeof streamText>, "consumeStream" | "usage" | "finishReason">,
-  usdOfFailure: () => number,
+  unfinished: () => { succeeded: boolean; usd: number },
 ) {
   try {
     await result.consumeStream();
@@ -175,5 +173,5 @@ async function settleChat(
   } catch {
     // `onError` has logged it.
   }
-  await metered.settle({ succeeded: false, usd: usdOfFailure() });
+  await metered.settle(unfinished());
 }
