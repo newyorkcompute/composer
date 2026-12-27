@@ -77,6 +77,8 @@ export function registerProjectIpcHandlers(
     appState.previewActive = false;
     appState.previewActiveSuppressed = false;
     appState.dirtyProjectGeneration = result.projectGeneration;
+    // The menu lists the versions of the open project.
+    await rebuildApplicationMenu();
     return result;
   });
   ipcMain.handle(IPC_CHANNELS.projectGetGeneration, (event) => {
@@ -88,13 +90,19 @@ export function registerProjectIpcHandlers(
     appState.dirtySequence = 0;
     return service.getGeneration();
   });
-  ipcMain.handle(IPC_CHANNELS.projectAutosave, async (event, input: unknown) => {
+  ipcMain.handle(IPC_CHANNELS.projectAutosave, async (event, input: unknown, projectGeneration: unknown) => {
     trustedWindow(event);
     const project = projectSchema.parse(input);
-    await withReadableFileErrors("save", () => service.autosave(project));
+    const { isInProject, hasNewVersion } = await withReadableFileErrors("save", () =>
+      service.autosave(project, parseProjectGeneration(projectGeneration)),
+    );
+    if (hasNewVersion) await rebuildApplicationMenu();
+    return { isInProject };
   });
   ipcMain.handle(IPC_CHANNELS.projectRecovery, async (event) => {
-    return service.loadRecovery(trustedWindow(event));
+    const opened = await service.loadRecovery(trustedWindow(event));
+    if (opened) await rebuildApplicationMenu();
+    return opened;
   });
   ipcMain.handle(IPC_CHANNELS.projectSetDirty, async (event, dirty: unknown) => {
     trustedWindow(event);

@@ -186,6 +186,9 @@ export const IPC_CHANNELS = {
   projectOpened: "menu:project-opened",
   previewDiscardedByMain: "project:preview-discarded-by-main",
   requestSaveBeforeClose: "app:request-save-before-close",
+  requestAutosave: "app:request-autosave",
+  autosaveResponse: "app:autosave-response",
+  versionRestored: "menu:version-restored",
   closeResponse: "app:close-response",
   chatLoad: "chat:load",
   chatSave: "chat:save",
@@ -250,6 +253,16 @@ export interface SaveProjectResult {
   saved: true;
   /** What the project is called now. Save As names it after its folder. */
   name: string;
+}
+
+export interface AutosaveProjectResult {
+  /** False for a song without a project, which only got a recovery copy. */
+  isInProject: boolean;
+}
+
+export interface RestoredVersion {
+  project: Project;
+  projectGeneration: number;
 }
 
 export interface RejectPreviewManifestResult {
@@ -460,7 +473,7 @@ export interface ComposerDesktopApi {
     saveAs(project: Project): Promise<SaveProjectResult | null>;
     startNew(): Promise<ProjectSessionResult>;
     getGeneration(): Promise<ProjectSessionResult>;
-    autosave(project: Project): Promise<void>;
+    autosave(project: Project, projectGeneration: number): Promise<AutosaveProjectResult>;
     loadRecovery(): Promise<OpenProjectResult | null>;
     setDirty(state: ProjectDirtyState): Promise<void>;
     setViewState(
@@ -532,7 +545,12 @@ export interface ComposerDesktopApi {
     onPreviewDiscardedByMain(
       listener: (event: PreviewDiscardedByMainEvent) => void,
     ): () => void;
+    /** The person picked an older version of the open project. */
+    onVersionRestored(listener: (version: RestoredVersion) => void): () => void;
     onSaveBeforeClose(listener: () => void): () => void;
+    /** Composer is about to leave the song, so changes can't wait for the next autosave. */
+    onAutosaveRequested(listener: () => void): () => void;
+    respondToAutosave(isInProject: boolean): Promise<void>;
     respondToClose(saved: boolean): Promise<void>;
   };
   chat: {

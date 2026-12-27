@@ -50,6 +50,16 @@ async function importSong(service: ProjectService): Promise<Project> {
   return projectWithAudioClips(audioClip(assetPath));
 }
 
+/** Changes that can't get into the project, as when its folder can't be written to. */
+async function autosaveOutsideProject(service: ProjectService, song: Project): Promise<void> {
+  const file = path.join(service.getCurrentProjectDirectory()!, PROJECT_FILENAME);
+  await rename(file, `${file}.away`);
+  await expect(
+    service.autosave(song, service.getGeneration().projectGeneration),
+  ).rejects.toThrow();
+  await rename(`${file}.away`, file);
+}
+
 const readTempo = async (directory: string): Promise<number> =>
   JSON.parse(await readFile(path.join(directory, PROJECT_FILENAME), "utf8")).project.tempo;
 
@@ -69,7 +79,7 @@ describe("a song recovered after a crash", () => {
     const song = await importSong(before);
     await before.saveAs(WINDOW, song);
     await chatOf(before).save(CHAT);
-    await before.autosave({ ...song, tempo: 97 });
+    await autosaveOutsideProject(before, { ...song, tempo: 97 });
 
     const after = await launch();
     showMessageBox.mockResolvedValue(RESTORE);
@@ -88,7 +98,7 @@ describe("a song recovered after a crash", () => {
     const before = await launch();
     const song = await importSong(before);
     await chatOf(before).save(CHAT);
-    await before.autosave(song);
+    await before.autosave(song, before.getGeneration().projectGeneration);
 
     const after = await launch();
     showMessageBox.mockResolvedValue(RESTORE);
@@ -108,7 +118,7 @@ describe("a song recovered after a crash", () => {
     const before = await launch();
     const song = await importSong(before);
     await before.saveAs(WINDOW, song);
-    await before.autosave({ ...song, tempo: 97 });
+    await autosaveOutsideProject(before, { ...song, tempo: 97 });
     await rm(path.join(directory, "assets"), { recursive: true });
     await mkdir(path.join(directory, "assets"));
 
@@ -124,7 +134,7 @@ describe("a song recovered after a crash", () => {
     const before = await launch();
     const song = await importSong(before);
     await before.saveAs(WINDOW, song);
-    await before.autosave({ ...song, tempo: 97 });
+    await autosaveOutsideProject(before, { ...song, tempo: 97 });
     await rename(directory, `${directory}-unplugged`);
 
     const after = await launch();
@@ -141,11 +151,11 @@ describe("discarded changes", () => {
   it("are not offered again after closing without saving", async () => {
     const service = await launch();
     const song = await importSong(service);
-    await service.autosave(song);
+    await service.autosave(song, service.getGeneration().projectGeneration);
 
     await service.discardChanges();
     // One that was still waiting when the person chose.
-    await service.autosave(song);
+    await service.autosave(song, service.getGeneration().projectGeneration);
 
     expect(await (await launch()).loadRecovery(WINDOW)).toBeNull();
     expect(showMessageBox).not.toHaveBeenCalled();
@@ -154,7 +164,7 @@ describe("discarded changes", () => {
 
   it("are not offered again once undone", async () => {
     const service = await launch();
-    await service.autosave(await importSong(service));
+    await service.autosave(await importSong(service), service.getGeneration().projectGeneration);
 
     await service.dropRecovery();
 
@@ -163,7 +173,7 @@ describe("discarded changes", () => {
 
   it("take the working folder of a new song with them when the recovery is refused", async () => {
     const before = await launch();
-    await before.autosave(await importSong(before));
+    await before.autosave(await importSong(before), before.getGeneration().projectGeneration);
 
     showMessageBox.mockResolvedValue(DISCARD);
     await (await launch()).loadRecovery(WINDOW);

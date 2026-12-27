@@ -80,6 +80,7 @@ interface ProjectStoreMetaContextValue {
   isDirty: boolean;
   isContentDirty: boolean;
   isPreviewActive: boolean;
+  needsSaving: boolean;
   autosaveError: string | null;
   newProject: () => Promise<void>;
   openProject: () => Promise<void>;
@@ -204,6 +205,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     isDirty,
     isContentDirty,
     isPreviewActive,
+    needsSaving,
     autosaveError,
     setSavedRevision,
     saveProject,
@@ -341,6 +343,15 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(
     () =>
+      window.composer.app.onVersionRestored(({ project, projectGeneration: generation }) => {
+        if (generation !== projectGenerationRef.current) return;
+        dispatch({ type: "RESTORE_PROJECT", project });
+      }),
+    [dispatch],
+  );
+
+  useEffect(
+    () =>
       window.composer.app.onPreviewDiscardedByMain((event) => {
         handlePreviewDiscardedByMain(
           event,
@@ -404,6 +415,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       isDirty,
       isContentDirty,
       isPreviewActive,
+      needsSaving,
       autosaveError,
       newProject,
       openProject,
@@ -412,6 +424,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     }),
     [
       autosaveError,
+      needsSaving,
       browserOpen,
       isContentDirty,
       isDirty,

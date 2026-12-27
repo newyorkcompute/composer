@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import {
+  access,
   cp,
   mkdir,
   readFile,
@@ -34,6 +35,7 @@ import {
 import { EMPTY_PROJECT } from "@composer/song/empty";
 import type { Project } from "@composer/song";
 import type {
+  AutosaveProjectResult,
   ImportedAudioFile,
   ImportedMidiFile,
   OpenProjectResult,
@@ -57,7 +59,12 @@ import {
   projectNameFromDirectory,
   type ProjectsFolder,
 } from "./projects-folder";
-import { runManualSaveWithBackup } from "./project-manual-backup";
+import {
+  keepProjectVersion,
+  listProjectManualBackups,
+  readProjectVersion,
+  type ManualBackupEntry,
+} from "./project-manual-backup";
 import { readProjectViewState, VIEW_STATE_FILENAME } from "./project-view-state";
 import { copyChatFiles } from "./chat-store";
 import { deleteRemovedTakes } from "./removed-take-cleanup";
@@ -128,6 +135,11 @@ function stalePreviewTotals(
   };
 }
 
+export interface AutosaveOutcome extends AutosaveProjectResult {
+  /** Whether an older version was kept on the way. */
+  hasNewVersion: boolean;
+}
+
 export class ProjectService {
   private currentProjectDirectory: string | null = null;
   private assetRoot: string;
@@ -144,6 +156,8 @@ export class ProjectService {
   private recoveryOffer: Promise<OpenProjectResult | null> | null = null;
   /** The person threw the open song's changes away, so a late autosave must not bring them back. */
   private areChangesDiscarded = false;
+  /** The project folder whose song, as it was before this session's changes, is kept as a version. */
+  private folderWithKeptStart: string | null = null;
 
   constructor(
     private readonly userDataDirectory: string,
@@ -257,6 +271,7 @@ export class ProjectService {
   private bumpProjectGeneration(): number {
     this.projectGeneration += 1;
     this.areChangesDiscarded = false;
+    this.folderWithKeptStart = null;
     return this.projectGeneration;
   }
 
@@ -403,7 +418,7 @@ export class ProjectService {
     if (!directory) {
       return this.saveAs(parent, project);
     }
-    return this.enqueueOperation(() => this.writeProject(directory, project));
+    return this.enqueueOperation(() => this.saveVersion(directory, project));
   }
 
   async saveAs(
@@ -434,7 +449,7 @@ export class ProjectService {
       );
       await migratePreviewManifest(oldAssetRoot, targetDirectory);
       await this.writeViewState(targetDirectory);
-      const saved = await this.writeProject(targetDirectory, {
+      const saved = await this.saveVersion(targetDirectory, {
         ...project,
         name: projectNameFromDirectory(targetDirectory) || project.name,
       });
@@ -443,17 +458,59 @@ export class ProjectService {
     });
   }
 
-  async autosave(project: Project): Promise<void> {
-    await this.enqueueOperation(async () => {
-      if (this.areChangesDiscarded) return;
-      if (!this.worksInRecovery()) {
-        await writeRecoverySource(this.recoveryDirectory, {
-          folder: this.assetRoot,
-          isSaved: this.currentProjectDirectory !== null,
-        });
+  /**
+   * Saves changes into the project. A song that has none yet, or whose folder can't be
+   * written to, gets a recovery copy instead, and the second case still fails.
+   */
+  async autosave(project: Project, projectGeneration: number): Promise<AutosaveOutcome> {
+    return this.enqueueOperation(async () => {
+      // A late autosave of the song that was open before must not land in this one.
+      if (this.areChangesDiscarded || projectGeneration !== this.projectGeneration) {
+        return { isInProject: false, hasNewVersion: false };
       }
-      await runRecoveryAutosave(project, this.assetRoot, this.recoveryDirectory);
-      await this.writeViewState(this.recoveryDirectory);
+      const directory = this.currentProjectDirectory;
+      if (!directory) {
+        await this.writeRecovery(project);
+        return { isInProject: false, hasNewVersion: false };
+      }
+      try {
+        // Without its song file, the folder was moved or deleted. Don't start a new one there.
+        await access(path.join(directory, PROJECT_FILENAME));
+        const hasNewVersion = await this.writeSong(directory, project);
+        await this.clearRecovery();
+        return { isInProject: true, hasNewVersion };
+      } catch (error) {
+        await this.writeRecovery(project).catch(console.error);
+        throw error;
+      }
+    });
+  }
+
+  private async writeRecovery(project: Project): Promise<void> {
+    if (!this.worksInRecovery()) {
+      await writeRecoverySource(this.recoveryDirectory, {
+        folder: this.assetRoot,
+        isSaved: this.currentProjectDirectory !== null,
+      });
+    }
+    await runRecoveryAutosave(project, this.assetRoot, this.recoveryDirectory);
+    await this.writeViewState(this.recoveryDirectory);
+  }
+
+  /** Newest first. */
+  async listVersions(): Promise<ManualBackupEntry[]> {
+    const directory = this.currentProjectDirectory;
+    return directory ? (await listProjectManualBackups(directory)).reverse() : [];
+  }
+
+  /** Reads an older version of the open project, and keeps the latest one to return to. */
+  async readVersion(fileName: string): Promise<Project> {
+    return this.enqueueOperation(async () => {
+      const directory = this.currentProjectDirectory;
+      if (!directory) throw new Error("The song has no project yet.");
+      const project = await readProjectVersion(directory, fileName);
+      await keepProjectVersion(directory);
+      return project;
     });
   }
 
@@ -849,20 +906,30 @@ export class ProjectService {
     return (await pathExists(parent)) ? parent : null;
   }
 
-  private async writeProject(
+  /** For Save and Save As. The person can go back to what they saved. */
+  private async saveVersion(
     directory: string,
     project: Project,
   ): Promise<SaveProjectResult> {
     await mkdir(path.join(directory, ASSETS_DIRECTORY), { recursive: true });
-    const filePath = path.join(directory, PROJECT_FILENAME);
-    const contents = JSON.stringify(createProjectFile(project), null, 2);
-    await runManualSaveWithBackup(directory, contents, {
-      writeProjectDocument: (projectPath, projectContents) =>
-        this.atomicWrite(projectPath, projectContents),
-    });
-    await this.addRecent(project.name, filePath);
+    await this.writeSong(directory, project);
+    // The song itself is saved by now.
+    await keepProjectVersion(directory).catch(console.error);
+    await this.addRecent(project.name, path.join(directory, PROJECT_FILENAME));
     await this.clearRecovery();
     return { saved: true, name: project.name };
+  }
+
+  /** Returns whether it kept the song that it replaced as a version, which only the first write does. */
+  private async writeSong(directory: string, project: Project): Promise<boolean> {
+    const isFirst = this.folderWithKeptStart !== directory;
+    const hasNewVersion = isFirst && (await keepProjectVersion(directory));
+    this.folderWithKeptStart = directory;
+    await this.atomicWrite(
+      path.join(directory, PROJECT_FILENAME),
+      JSON.stringify(createProjectFile(project), null, 2),
+    );
+    return hasNewVersion;
   }
 
   private async writeViewState(directory: string): Promise<void> {

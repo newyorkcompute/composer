@@ -1,26 +1,26 @@
 import { randomUUID } from "node:crypto";
 import { constants, type Stats } from "node:fs";
 import {
-  access,
   lstat,
   open,
   readdir,
+  readFile,
   rename,
   rm,
   type FileHandle,
 } from "node:fs/promises";
 import path from "node:path";
 
-import { isOwnDirectory, makeOwnDirectory } from "./own-files";
+import { parseProjectFile } from "@composer/song/project-file";
+import type { Project } from "@composer/song";
+import { isOwnDirectory, makeOwnDirectory, readOwnFile } from "./own-files";
+import { pathExists } from "./path-exists";
 import { PROJECT_FILENAME } from "./recovery-autosave";
 
-/** Hidden directory inside each project that stores manual-save document backups. */
+/** Hidden directory inside each project with older versions of its song file. */
 export const MANUAL_BACKUP_DIRECTORY = ".composer-backups";
 
-/**
- * Default number of prior `project.composer` versions to retain after each
- * successful manual save that overwrites an existing project document.
- */
+/** How many older versions a project keeps. */
 export const DEFAULT_MANUAL_BACKUP_RETENTION = 10;
 
 const BACKUP_FILENAME_PATTERN =
@@ -44,45 +44,6 @@ export function createManualBackupFilename(now = new Date()): string {
 
 function isManualBackupFilename(filename: string): boolean {
   return BACKUP_FILENAME_PATTERN.test(filename);
-}
-
-async function atomicWriteProjectDocument(
-  projectPath: string,
-  contents: string,
-): Promise<void> {
-  const temporaryPath = `${projectPath}.tmp-${randomUUID()}`;
-  let temporaryHandle: FileHandle | null = null;
-  let temporaryCreated = false;
-  try {
-    temporaryHandle = await open(
-      temporaryPath,
-      constants.O_WRONLY |
-        constants.O_CREAT |
-        constants.O_EXCL |
-        constants.O_NOFOLLOW,
-      0o600,
-    );
-    temporaryCreated = true;
-    await temporaryHandle.writeFile(contents, "utf8");
-    await temporaryHandle.close();
-    temporaryHandle = null;
-    await rename(temporaryPath, projectPath);
-    temporaryCreated = false;
-  } finally {
-    await temporaryHandle?.close().catch(() => undefined);
-    if (temporaryCreated) {
-      await rm(temporaryPath, { force: true }).catch(() => undefined);
-    }
-  }
-}
-
-async function exists(filePath: string): Promise<boolean> {
-  try {
-    await access(filePath);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 async function atomicCopyRegularFile(
@@ -138,6 +99,8 @@ async function atomicCopyRegularFile(
       }
     }
 
+    // Dated by when that version of the song was written, not by when it was copied.
+    await targetHandle.utimes(sourceStat.atime, sourceStat.mtime);
     await targetHandle.close();
     targetHandle = null;
     await sourceHandle.close();
@@ -207,30 +170,51 @@ export async function listProjectManualBackups(
 }
 
 /**
- * Copies the current `project.composer` into the project's manual backup
- * directory. Returns `null` when no existing project document is present.
+ * Keeps the song file as it is on disk now, so the person can go back to it. The oldest
+ * version beyond the limit is deleted. Returns false if there is no song file, or if the
+ * newest version is the same.
  */
-export async function backupExistingProjectDocument(
+export async function keepProjectVersion(
   projectDirectory: string,
   options: { now?: Date } = {},
-): Promise<string | null> {
+): Promise<boolean> {
   const projectPath = path.join(projectDirectory, PROJECT_FILENAME);
-  if (!(await exists(projectPath))) return null;
+  if (!(await pathExists(projectPath))) return false;
+
+  const newest = (await listProjectManualBackups(projectDirectory)).at(-1);
+  if (newest && (await haveSameContents(newest.filePath, projectPath))) return false;
 
   const backupRoot = manualBackupDirectory(projectDirectory);
   await makeOwnDirectory(backupRoot);
-
-  const backupPath = path.join(
-    backupRoot,
-    createManualBackupFilename(options.now),
+  await atomicCopyRegularFile(
+    projectPath,
+    path.join(backupRoot, createManualBackupFilename(options.now)),
   );
-  await atomicCopyRegularFile(projectPath, backupPath);
-  return backupPath;
+  // Too many versions are no reason to fail. The next one tries again.
+  await pruneManualBackups(projectDirectory).catch(console.error);
+  return true;
+}
+
+async function haveSameContents(first: string, second: string): Promise<boolean> {
+  const [a, b] = await Promise.all([readFile(first), readFile(second)]);
+  return a.equals(b);
+}
+
+/** Throws if the version is gone or damaged, or `fileName` is not one. */
+export async function readProjectVersion(
+  projectDirectory: string,
+  fileName: string,
+): Promise<Project> {
+  const backupRoot = manualBackupDirectory(projectDirectory);
+  if (!isManualBackupFilename(fileName) || !(await isOwnDirectory(backupRoot))) {
+    throw new ManualBackupError("There is no such version of the project.");
+  }
+  const contents = await readOwnFile(path.join(backupRoot, fileName));
+  return parseProjectFile(JSON.parse(contents) as unknown).project;
 }
 
 /**
- * Removes the oldest manual backups once a new save has succeeded, keeping at
- * most `retention` files.
+ * Removes the oldest versions, keeping at most `retention` of them.
  */
 export async function pruneManualBackups(
   projectDirectory: string,
@@ -249,54 +233,4 @@ export async function pruneManualBackups(
   for (const backup of backups.slice(0, excess)) {
     await rm(backup.filePath, { force: true });
   }
-}
-
-export type ManualSaveBackupHooks = {
-  backupExistingProjectDocument?: typeof backupExistingProjectDocument;
-  pruneManualBackups?: typeof pruneManualBackups;
-  writeProjectDocument?: (projectPath: string, contents: string) => Promise<void>;
-};
-
-/**
- * Manual-save path: optionally back up the existing project document, write the
- * new document atomically, then prune old backups only after the write succeeds.
- */
-export async function runManualSaveWithBackup(
-  projectDirectory: string,
-  projectContents: string,
-  hooks: ManualSaveBackupHooks = {},
-): Promise<{
-  createdBackupPath: string | null;
-  pruneError?: unknown;
-}> {
-  const backupExisting =
-    hooks.backupExistingProjectDocument ?? backupExistingProjectDocument;
-  const pruneBackups = hooks.pruneManualBackups ?? pruneManualBackups;
-  const writeProjectDocument =
-    hooks.writeProjectDocument ?? atomicWriteProjectDocument;
-
-  const projectPath = path.join(projectDirectory, PROJECT_FILENAME);
-  const createdBackupPath = await backupExisting(projectDirectory);
-
-  try {
-    await writeProjectDocument(projectPath, projectContents);
-  } catch (error) {
-    if (createdBackupPath) {
-      await rm(createdBackupPath, { force: true }).catch(() => undefined);
-    }
-    throw error;
-  }
-
-  let pruneError: unknown;
-  if (createdBackupPath) {
-    try {
-      await pruneBackups(projectDirectory);
-    } catch (error) {
-      pruneError = error;
-    }
-  }
-
-  return pruneError === undefined
-    ? { createdBackupPath }
-    : { createdBackupPath, pruneError };
 }

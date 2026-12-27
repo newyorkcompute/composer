@@ -91,7 +91,9 @@ My Song.composer-project/
 └── assets/
 ```
 
-Audio you import, record or generate is copied into `assets/`, so you can move or back up the folder as it is. Composer saves a recovery copy as you work and offers it after a crash.
+Audio you import, record or generate is copied into `assets/`, so you can move or back up the folder as it is.
+
+Composer saves your changes into the project as you work, so you don't have to save before you close it. To take changes back, use Undo or **File → Go Back to Version**. A project keeps its last 10 versions: the song as it was when you opened it, and one for every time you choose Save. Until you first save a new song, Composer keeps a recovery copy of it and offers that after a crash.
 
 ## Development
 

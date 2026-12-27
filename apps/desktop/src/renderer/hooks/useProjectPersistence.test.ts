@@ -7,68 +7,17 @@ import { createInitialStore, DEMO_PROJECT, projectReducer } from "@composer/song
 import type { SaveProjectResult } from "@composer/desktop/shared/ipc";
 import {
   PROJECT_AUTOSAVE_DEBOUNCE_MS,
-  scheduleDebouncedProjectAutosave,
+  PROJECT_AUTOSAVE_MAX_WAIT_MS,
   useProjectPersistence,
 } from "./useProjectPersistence";
 
-describe("scheduleDebouncedProjectAutosave", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("does not autosave before the debounce delay", () => {
-    const onAutosave = vi.fn();
-    scheduleDebouncedProjectAutosave(DEMO_PROJECT, onAutosave);
-
-    vi.advanceTimersByTime(PROJECT_AUTOSAVE_DEBOUNCE_MS - 1);
-    expect(onAutosave).not.toHaveBeenCalled();
-  });
-
-  it("autosaves committed project after the debounce delay", () => {
-    const onAutosave = vi.fn();
-    scheduleDebouncedProjectAutosave(DEMO_PROJECT, onAutosave);
-
-    vi.advanceTimersByTime(PROJECT_AUTOSAVE_DEBOUNCE_MS);
-    expect(onAutosave).toHaveBeenCalledOnce();
-    expect(onAutosave).toHaveBeenCalledWith(DEMO_PROJECT);
-  });
-
-  it("cancels a pending autosave when cleanup runs before the delay", () => {
-    const onAutosave = vi.fn();
-    const cleanup = scheduleDebouncedProjectAutosave(DEMO_PROJECT, onAutosave);
-
-    vi.advanceTimersByTime(PROJECT_AUTOSAVE_DEBOUNCE_MS - 1);
-    cleanup();
-    vi.advanceTimersByTime(PROJECT_AUTOSAVE_DEBOUNCE_MS);
-
-    expect(onAutosave).not.toHaveBeenCalled();
-  });
-
-  it("reschedules when dirty content changes before the delay elapses", () => {
-    const onAutosave = vi.fn();
-    const firstProject = { ...DEMO_PROJECT, name: "First" };
-    const secondProject = { ...DEMO_PROJECT, name: "Second" };
-
-    const firstCleanup = scheduleDebouncedProjectAutosave(firstProject, onAutosave);
-    vi.advanceTimersByTime(PROJECT_AUTOSAVE_DEBOUNCE_MS - 1);
-    firstCleanup();
-
-    scheduleDebouncedProjectAutosave(secondProject, onAutosave);
-    vi.advanceTimersByTime(PROJECT_AUTOSAVE_DEBOUNCE_MS);
-
-    expect(onAutosave).toHaveBeenCalledOnce();
-    expect(onAutosave).toHaveBeenCalledWith(secondProject);
-  });
-});
-
 function renderPersistence(projects: Partial<typeof window.composer.projects>) {
   window.composer = {
-    projects: { setDirty: vi.fn().mockResolvedValue(undefined), autosave: vi.fn(), ...projects },
-    app: { onSaveBeforeClose: () => () => undefined },
+    projects: { setDirty: vi.fn().mockResolvedValue(undefined), autosave: vi.fn().mockResolvedValue({ isInProject: false }), ...projects },
+    app: {
+      onSaveBeforeClose: () => () => undefined,
+      onAutosaveRequested: () => () => undefined,
+    },
   } as unknown as typeof window.composer;
   return renderHook(() => {
     const [store, dispatch] = useReducer(projectReducer, DEMO_PROJECT, createInitialStore);
@@ -83,22 +32,83 @@ function renderPersistence(projects: Partial<typeof window.composer.projects>) {
   });
 }
 
-describe("useProjectPersistence", () => {
-  it("says why changes could not be autosaved, until they are", async () => {
+describe("autosave", () => {
+  beforeEach(() => {
     vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  function renderAutosave(
+    autosave = vi.fn().mockResolvedValue({ isInProject: true }),
+    confirmDiscard = vi.fn().mockResolvedValue(false),
+  ) {
+    const { result } = renderPersistence({ autosave, confirmDiscard });
+    return {
+      result,
+      autosave,
+      confirmDiscard,
+      changeTempo: (tempo: number) =>
+        act(async () => result.current.dispatch({ type: "SET_TEMPO", tempo })),
+      wait: (ms = PROJECT_AUTOSAVE_DEBOUNCE_MS) =>
+        act(() => vi.advanceTimersByTimeAsync(ms)),
+    };
+  }
+
+  it("saves the latest changes once they stop, and leaves nothing unsaved", async () => {
+    const { result, autosave, changeTempo, wait } = renderAutosave();
+
+    await changeTempo(100);
+    await wait(PROJECT_AUTOSAVE_DEBOUNCE_MS - 1);
+    await changeTempo(101);
+    await wait(PROJECT_AUTOSAVE_DEBOUNCE_MS - 1);
+    expect(autosave).not.toHaveBeenCalled();
+    expect(result.current.needsSaving).toBe(false);
+
+    await wait(1);
+    expect(autosave).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ tempo: 101 }),
+      1,
+    );
+    expect(result.current.isContentDirty).toBe(false);
+  });
+
+  it("saves changes that never stop", async () => {
+    const { autosave, changeTempo, wait } = renderAutosave();
+
+    for (let elapsed = 0; elapsed <= PROJECT_AUTOSAVE_MAX_WAIT_MS; elapsed += 1000) {
+      await changeTempo(100 + elapsed / 1000);
+      await wait(1000);
+    }
+
+    expect(autosave).toHaveBeenCalledOnce();
+  });
+
+  it("asks for a song without a project to be saved", async () => {
+    const { result, changeTempo, wait } = renderAutosave(
+      vi.fn().mockResolvedValue({ isInProject: false }),
+    );
+
+    await changeTempo(100);
+    await wait();
+
+    expect(result.current.needsSaving).toBe(true);
+    expect(result.current.isContentDirty).toBe(true);
+  });
+
+  it("says why changes could not be saved, until they are", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const autosave = vi
-      .fn()
-      .mockRejectedValueOnce(
-        new Error("Error invoking remote method 'project:autosave': Error: The disk is full."),
-      )
-      .mockResolvedValue(undefined);
-    const { result } = renderPersistence({ autosave });
-    const changeTempo = (tempo: number) =>
-      act(async () => {
-        result.current.dispatch({ type: "SET_TEMPO", tempo });
-      });
-    const wait = () => act(() => vi.advanceTimersByTimeAsync(PROJECT_AUTOSAVE_DEBOUNCE_MS));
+    const { result, changeTempo, wait } = renderAutosave(
+      vi
+        .fn()
+        .mockRejectedValueOnce(
+          new Error("Error invoking remote method 'project:autosave': Error: The disk is full."),
+        )
+        .mockResolvedValue({ isInProject: true }),
+    );
 
     await changeTempo(100);
     await wait();
@@ -107,10 +117,27 @@ describe("useProjectPersistence", () => {
     await changeTempo(101);
     await wait();
     expect(result.current.autosaveError).toBeNull();
-    vi.useRealTimers();
-    vi.restoreAllMocks();
   });
 
+  it("asks before another song only if the changes are not in a project", async () => {
+    for (const isInProject of [true, false]) {
+      const { result, confirmDiscard, changeTempo } = renderAutosave(
+        vi.fn().mockResolvedValue({ isInProject }),
+      );
+      await changeTempo(100);
+
+      let canReplace: boolean | undefined;
+      await act(async () => {
+        canReplace = await result.current.confirmReplacement();
+      });
+
+      expect(canReplace).toBe(isInProject);
+      expect(confirmDiscard).toHaveBeenCalledTimes(isInProject ? 0 : 1);
+    }
+  });
+});
+
+describe("useProjectPersistence", () => {
   it("keeps an edit made during a save as unsaved", async () => {
     let finishSave: (result: { saved: true; name: string }) => void = () => undefined;
     const save = vi.fn(

@@ -26,11 +26,36 @@ import { createAppState } from "../test/ipc-handlers";
 
 const makeTempDir = tempDirMaker();
 
+/** A song without a project, so its changes have nowhere to go. */
+const NOT_SAVED = { save: async () => false };
+
 afterEach(() => {
   showMessageBox.mockReset();
 });
 
 describe("openRecentProject", () => {
+  it("opens without asking when the changes are saved into their project", async () => {
+    const service = createTestProjectService(await makeTempDir());
+    await service.initialize();
+    const opened = { projectGeneration: 2 } as never;
+    vi.spyOn(service, "openPath").mockResolvedValue(opened);
+    const notifyProjectOpened = vi.fn();
+
+    await openRecentProject({
+      mainWindow: {} as never,
+      projectService: service,
+      appState: createAppState({ projectContentDirty: true }),
+      pendingChanges: { save: async () => true },
+      filePath: "/song/project.composer",
+      notifyPreviewDiscarded: vi.fn(),
+      notifyProjectOpened,
+      dialogError: vi.fn(),
+    });
+
+    expect(showMessageBox).not.toHaveBeenCalled();
+    expect(notifyProjectOpened).toHaveBeenCalledWith(opened);
+  });
+
   it("does not notify renderer or open when discard is cancelled", async () => {
     const userData = await makeTempDir("composer-open-recent-cancel-");
     const service = createTestProjectService(userData);
@@ -51,6 +76,7 @@ describe("openRecentProject", () => {
       mainWindow: {} as never,
       projectService: service,
       appState: createAppState({ dirtyProjectGeneration: 1, previewActive: true }),
+      pendingChanges: NOT_SAVED,
       filePath: path.join(projectDir, PROJECT_FILENAME),
       notifyPreviewDiscarded,
       notifyProjectOpened,
@@ -82,6 +108,7 @@ describe("openRecentProject", () => {
       mainWindow: {} as never,
       projectService: service,
       appState: createAppState({ dirtyProjectGeneration: 1, previewActive: true }),
+      pendingChanges: NOT_SAVED,
       filePath: path.join(await makeTempDir("missing-"), PROJECT_FILENAME),
       notifyPreviewDiscarded,
       notifyProjectOpened,
@@ -114,6 +141,7 @@ describe("openRecentProject", () => {
       mainWindow: {} as never,
       projectService: service,
       appState: state,
+      pendingChanges: NOT_SAVED,
       filePath: path.join(await makeTempDir("missing-"), PROJECT_FILENAME),
       notifyPreviewDiscarded: vi.fn(),
       notifyProjectOpened: vi.fn(),
@@ -142,6 +170,7 @@ describe("openRecentProject", () => {
       mainWindow: {} as never,
       projectService: service,
       appState: state,
+      pendingChanges: NOT_SAVED,
       filePath: path.join(await makeTempDir("missing-"), PROJECT_FILENAME),
       notifyPreviewDiscarded: vi.fn(),
       notifyProjectOpened: vi.fn(),
@@ -169,6 +198,7 @@ describe("openRecentProject", () => {
       mainWindow: {} as never,
       projectService: service,
       appState: state,
+      pendingChanges: NOT_SAVED,
       filePath: path.join(await makeTempDir("missing-"), PROJECT_FILENAME),
       notifyPreviewDiscarded: vi.fn(),
       notifyProjectOpened: vi.fn(),
@@ -210,6 +240,7 @@ describe("openRecentProject", () => {
       mainWindow: {} as never,
       projectService: service,
       appState: state,
+      pendingChanges: NOT_SAVED,
       filePath,
       notifyPreviewDiscarded,
       notifyProjectOpened,
@@ -247,6 +278,7 @@ describe("openRecentProject", () => {
       mainWindow: {} as never,
       projectService: service,
       appState: createAppState({ dirtyProjectGeneration: 1, projectContentDirty: true, previewActive: false }),
+      pendingChanges: NOT_SAVED,
       filePath,
       notifyPreviewDiscarded,
       notifyProjectOpened,

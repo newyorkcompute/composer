@@ -155,6 +155,16 @@ export async function withSongSession({ executable, workDir, usesNativeEngine = 
           return JSON.parse(await readWhenWritten(file)).project;
         },
 
+        /** Waits until Composer has saved the song by itself, with this tempo. */
+        async waitForAutosave(directory, tempo) {
+          const file = path.join(directory, "project.composer");
+          const deadline = Date.now() + SAVE_TIMEOUT_MS;
+          while (JSON.parse(fs.readFileSync(file, "utf8")).project.tempo !== tempo) {
+            if (Date.now() > deadline) throw new Error("Composer did not autosave the song.");
+            await setTimeout(50);
+          }
+        },
+
         async open(directory) {
           await native.answerFileDialogs(directory);
           await native.chooseMenuItem("File", "Open…");

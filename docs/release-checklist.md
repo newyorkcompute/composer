@@ -73,7 +73,9 @@ These use paid requests. Run them with your own keys.
 - [ ] Missing audio assets fail safely without crashing playback.
 - [ ] Malformed or unsupported `project.composer` files show an actionable error.
 - [ ] Closing a dirty project prompts to save, discard, or cancel.
-- [ ] An interrupted session offers the latest autosave for recovery.
+- [ ] Changes to a saved project are in it after a crash, without Save.
+- [ ] An interrupted session of a song that was never saved offers the latest autosave for recovery.
+- [ ] File > Go Back to Version brings an older version back, and Undo returns to the latest one.
 
 ## Packaged build
 

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import {
   isProjectCommittedContentDirty,
   isPreviewActive,
-  type Project,
   type ProjectStore,
   type StoreAction,
 } from "@composer/song";
@@ -11,16 +10,14 @@ import { discardActivePreview } from "@/lib/preview/preview-actions";
 
 export const PROJECT_AUTOSAVE_DEBOUNCE_MS = 1500;
 
-/** Schedules a debounced autosave; returns a cleanup that cancels the pending call. */
-export function scheduleDebouncedProjectAutosave(
-  committed: Project,
-  onAutosave: (project: Project) => Promise<void>,
-  delayMs = PROJECT_AUTOSAVE_DEBOUNCE_MS,
-): () => void {
-  const timeout = setTimeout(() => {
-    void onAutosave(committed);
-  }, delayMs);
-  return () => clearTimeout(timeout);
+/** Changes that keep coming are saved this often, instead of only once they stop. */
+export const PROJECT_AUTOSAVE_MAX_WAIT_MS = 10_000;
+
+/** How the last autosave of a song went. */
+interface AutosaveResult {
+  projectGeneration: number;
+  isInProject: boolean;
+  error: string | null;
 }
 
 export interface ProjectDirtySnapshot {
@@ -53,7 +50,9 @@ export interface UseProjectPersistenceResult {
   isDirty: boolean;
   isContentDirty: boolean;
   isPreviewActive: boolean;
-  /** Why the latest changes have no recovery copy, or null if they do. */
+  /** Whether the person has to save the song themselves, because it has no project yet. */
+  needsSaving: boolean;
+  /** Why the latest changes could not be saved into the project, or null if they were. */
   autosaveError: string | null;
   savedRevision: number;
   setSavedRevision: (revision: number) => void;
@@ -69,7 +68,8 @@ export function useProjectPersistence({
   dispatch,
 }: UseProjectPersistenceOptions): UseProjectPersistenceResult {
   const [savedRevision, setSavedRevision] = useState(0);
-  const [autosaveError, setAutosaveError] = useState<string | null>(null);
+  const [lastAutosave, setLastAutosave] = useState<AutosaveResult | null>(null);
+  const waitingSinceRef = useRef<number | null>(null);
   const generationRef = useRef(projectGeneration);
   const dirtySequenceRef = useRef(0);
   useLayoutEffect(() => {
@@ -98,13 +98,34 @@ export function useProjectPersistence({
   const saveProject = useCallback(() => writeProject("save"), [writeProject]);
   const saveProjectAs = useCallback(() => writeProject("saveAs"), [writeProject]);
 
+  /** Resolves to whether the changes are in the project, and not only in a recovery copy. */
+  const autosave = useCallback(async (): Promise<boolean> => {
+    const { committed, contentRevision } = storeRef.current;
+    const generation = generationRef.current;
+    const finish = (isInProject: boolean, error: string | null) => {
+      if (generation !== generationRef.current) return;
+      setLastAutosave({ projectGeneration: generation, isInProject, error });
+      if (isInProject) setSavedRevision(contentRevision);
+    };
+    try {
+      const { isInProject } = await window.composer.projects.autosave(committed, generation);
+      finish(isInProject, null);
+      return isInProject;
+    } catch (error) {
+      console.error("Could not autosave Composer project:", error);
+      finish(false, errorMessage(error, "Something went wrong."));
+      return false;
+    }
+  }, [storeRef]);
+
   const confirmReplacement = useCallback(async (): Promise<boolean> => {
     const current = storeRef.current;
     const snapshot = getProjectDirtySnapshot(current, savedRevision);
-    if (!snapshot.isDirty) return true;
+    const hasUnsavedContent = snapshot.isContentDirty && !(await autosave());
+    if (!hasUnsavedContent && !snapshot.isPreviewActive) return true;
 
     const confirmed = await window.composer.projects.confirmDiscard({
-      hasUnsavedContent: snapshot.isContentDirty,
+      hasUnsavedContent,
       hasActivePreview: snapshot.isPreviewActive,
       projectGeneration: generationRef.current,
     });
@@ -116,7 +137,7 @@ export function useProjectPersistence({
       });
     }
     return true;
-  }, [dispatch, savedRevision, storeRef]);
+  }, [autosave, dispatch, savedRevision, storeRef]);
 
   useEffect(() => {
     dirtySequenceRef.current += 1;
@@ -135,20 +156,28 @@ export function useProjectPersistence({
   ]);
 
   useEffect(() => {
-    if (!dirtySnapshot.isContentDirty) return;
-    return scheduleDebouncedProjectAutosave(
-      store.committed,
-      async (project) => {
-        try {
-          await window.composer.projects.autosave(project);
-          setAutosaveError(null);
-        } catch (error) {
-          console.error("Could not autosave Composer project:", error);
-          setAutosaveError(errorMessage(error, "Something went wrong."));
-        }
-      },
-    );
-  }, [dirtySnapshot.isContentDirty, store.committed]);
+    if (!dirtySnapshot.isContentDirty) {
+      waitingSinceRef.current = null;
+      return;
+    }
+    waitingSinceRef.current ??= Date.now();
+    const latest = waitingSinceRef.current + PROJECT_AUTOSAVE_MAX_WAIT_MS - Date.now();
+    const timeout = setTimeout(() => {
+      waitingSinceRef.current = null;
+      void autosave();
+    }, Math.max(0, Math.min(PROJECT_AUTOSAVE_DEBOUNCE_MS, latest)));
+    return () => clearTimeout(timeout);
+  }, [autosave, dirtySnapshot.isContentDirty, store.committed]);
+
+  useEffect(
+    () =>
+      window.composer.app.onAutosaveRequested(() => {
+        void autosave().then((isInProject) =>
+          window.composer.app.respondToAutosave(isInProject),
+        );
+      }),
+    [autosave],
+  );
 
   useEffect(
     () =>
@@ -160,12 +189,17 @@ export function useProjectPersistence({
     [saveProject],
   );
 
+  const autosaveOfChanges =
+    dirtySnapshot.isContentDirty && lastAutosave?.projectGeneration === projectGeneration
+      ? lastAutosave
+      : null;
+
   return {
     isDirty: dirtySnapshot.isDirty,
     isContentDirty: dirtySnapshot.isContentDirty,
     isPreviewActive: dirtySnapshot.isPreviewActive,
-    // Saved changes need no recovery copy.
-    autosaveError: dirtySnapshot.isContentDirty ? autosaveError : null,
+    needsSaving: autosaveOfChanges !== null && !autosaveOfChanges.isInProject,
+    autosaveError: autosaveOfChanges?.error ?? null,
     savedRevision,
     setSavedRevision,
     saveProject,

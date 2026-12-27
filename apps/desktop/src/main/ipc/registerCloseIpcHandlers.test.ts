@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
+import { PendingChanges } from "../pending-changes";
 import type { MainAppState } from "./types";
 import { createAppState, handlers, rejectUntrusted } from "../../test/ipc-handlers";
 
@@ -13,6 +14,8 @@ vi.mock("electron", async () => ({
 
 const trustedWindow = vi.fn();
 const getMainWindow = vi.fn();
+const requestAutosave = vi.fn();
+const pendingChanges = new PendingChanges(requestAutosave);
 
 let appState: MainAppState;
 
@@ -36,7 +39,7 @@ describe("registerCloseIpcHandlers", () => {
     const { registerCloseIpcHandlers } = await import(
       "./registerCloseIpcHandlers"
     );
-    registerCloseIpcHandlers(trustedWindow, getMainWindow, appState);
+    registerCloseIpcHandlers(trustedWindow, getMainWindow, appState, pendingChanges);
   });
 
   it("closes the window after a saved close response", async () => {
@@ -91,6 +94,15 @@ describe("registerCloseIpcHandlers", () => {
 
     expect(appState.projectContentDirty).toBe(true);
     expect(appState.forceClose).toBe(false);
+  });
+
+  it("tells who waits for changes whether the page got them into the project", async () => {
+    for (const isInProject of [true, false]) {
+      const saving = pendingChanges.save();
+      await handlers.get(IPC_CHANNELS.autosaveResponse)?.({}, isInProject);
+      await expect(saving).resolves.toBe(isInProject);
+    }
+    expect(requestAutosave).toHaveBeenCalledTimes(2);
   });
 
   it("rejects an untrusted close response before closing", async () => {

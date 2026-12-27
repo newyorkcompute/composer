@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -19,7 +19,7 @@ vi.mock("electron", () => ({
 import { DEMO_PROJECT } from "@composer/song";
 import { createProjectFile } from "@composer/song/project-file";
 import {
-  backupExistingProjectDocument,
+  keepProjectVersion,
   DEFAULT_MANUAL_BACKUP_RETENTION,
   listProjectManualBackups,
   MANUAL_BACKUP_DIRECTORY,
@@ -47,7 +47,7 @@ afterEach(() => {
 });
 
 describe("ProjectService manual save backups", () => {
-  it("creates no backup on first Save As", async () => {
+  it("keeps the first save as a version", async () => {
     const userData = await makeTempDir();
     const service = createTestProjectService(userData);
     await service.initialize();
@@ -56,7 +56,7 @@ describe("ProjectService manual save backups", () => {
 
     await service.saveAs({} as never, DEMO_PROJECT);
 
-    expect(await listProjectManualBackups(target)).toEqual([]);
+    expect(await listProjectManualBackups(target)).toHaveLength(1);
     expect(await readFile(path.join(target, PROJECT_FILENAME), "utf8")).toBe(
       projectDocument(DEMO_PROJECT.name),
     );
@@ -68,13 +68,13 @@ describe("ProjectService manual save backups", () => {
     await writeFile(path.join(project, PROJECT_FILENAME), projectDocument("Shared"));
     await symlink(outside, path.join(project, MANUAL_BACKUP_DIRECTORY));
 
-    await backupExistingProjectDocument(project);
+    await keepProjectVersion(project);
 
     expect(await readdir(outside)).toEqual([]);
     expect(await listProjectManualBackups(project)).toHaveLength(1);
   });
 
-  it("backs up prior project content on repeated manual saves", async () => {
+  it("keeps every save as a version", async () => {
     const userData = await makeTempDir();
     const service = createTestProjectService(userData);
     await service.initialize();
@@ -86,12 +86,15 @@ describe("ProjectService manual save backups", () => {
     await service.save({} as never, { ...DEMO_PROJECT, name: "Version Three" });
 
     const backups = await listProjectManualBackups(target);
-    expect(backups).toHaveLength(2);
+    expect(backups).toHaveLength(3);
     expect(await readFile(backups[0]!.filePath, "utf8")).toBe(
       projectDocument("Version One"),
     );
     expect(await readFile(backups[1]!.filePath, "utf8")).toBe(
       projectDocument("Version Two"),
+    );
+    expect(await readFile(backups[2]!.filePath, "utf8")).toBe(
+      projectDocument("Version Three"),
     );
     expect(await readFile(path.join(target, PROJECT_FILENAME), "utf8")).toBe(
       projectDocument("Version Three"),
@@ -115,7 +118,7 @@ describe("ProjectService manual save backups", () => {
     await service.saveAs({} as never, { ...DEMO_PROJECT, name: "Replacement" });
 
     const backups = await listProjectManualBackups(target);
-    expect(backups).toHaveLength(1);
+    expect(backups).toHaveLength(2);
     expect(await readFile(backups[0]!.filePath, "utf8")).toBe(
       projectDocument("Existing Project"),
     );
@@ -176,37 +179,78 @@ describe("ProjectService manual save backups", () => {
     const backups = await listProjectManualBackups(target);
     expect(backups).toHaveLength(DEFAULT_MANUAL_BACKUP_RETENTION);
     expect(await readFile(backups[0]!.filePath, "utf8")).toBe(
-      projectDocument("Version 1"),
+      projectDocument("Version 2"),
     );
     expect(await readFile(backups.at(-1)!.filePath, "utf8")).toBe(
-      projectDocument(`Version ${DEFAULT_MANUAL_BACKUP_RETENTION}`),
+      projectDocument(`Version ${DEFAULT_MANUAL_BACKUP_RETENTION + 1}`),
     );
   });
 
-  it("does not create manual backups during autosave", async () => {
-    const userData = await makeTempDir();
-    const service = createTestProjectService(userData);
-    await service.initialize();
-    const imported = await service.importAudioFromBytes(
-      "take.wav",
-      wavBytes(32),
-      1,
-    );
-    const project = projectWithAudioClips(audioClip(imported.assetPath));
-    const target = path.join(await makeTempDir(), "autosave-project");
-    showSaveDialog.mockResolvedValue({ canceled: false, filePath: target });
+  describe("with autosave", () => {
+    const readTempos = async (directory: string): Promise<number[]> =>
+      Promise.all(
+        (await listProjectManualBackups(directory)).map(
+          async ({ filePath }) => JSON.parse(await readFile(filePath, "utf8")).project.tempo,
+        ),
+      );
 
-    await service.saveAs({} as never, project);
-    const savedDocument = await readFile(
-      path.join(target, PROJECT_FILENAME),
-      "utf8",
-    );
-    await service.autosave({ ...project, name: "Autosaved Name" });
-    await service.autosave({ ...project, name: "Autosaved Again" });
+    /** A saved song at 90 BPM, opened again as in a later session. */
+    async function openSavedSong() {
+      const service = createTestProjectService(await makeTempDir());
+      await service.initialize();
+      const target = path.join(await makeTempDir(), "song");
+      const file = path.join(target, PROJECT_FILENAME);
+      await mkdir(target);
+      await writeFile(
+        file,
+        JSON.stringify(createProjectFile({ ...DEMO_PROJECT, tempo: 90 })),
+      );
+      const { project, projectGeneration } = await service.openPath(file);
+      return {
+        service,
+        target,
+        project,
+        autosave: (tempo: number) => service.autosave({ ...project, tempo }, projectGeneration),
+        savedTempo: async () => JSON.parse(await readFile(file, "utf8")).project.tempo,
+      };
+    }
 
-    expect(await listProjectManualBackups(target)).toEqual([]);
-    expect(await readFile(path.join(target, PROJECT_FILENAME), "utf8")).toBe(
-      savedDocument,
-    );
+    it("saves into the project, and keeps the song as it was opened", async () => {
+      const { target, autosave, savedTempo } = await openSavedSong();
+
+      expect(await autosave(100)).toEqual({ isInProject: true, hasNewVersion: true });
+      expect(await autosave(110)).toEqual({ isInProject: true, hasNewVersion: false });
+
+      expect(await savedTempo()).toBe(110);
+      expect(await readTempos(target)).toEqual([90]);
+    });
+
+    it("goes back to a version, and keeps the latest song to return to", async () => {
+      const { service, target, autosave } = await openSavedSong();
+      await autosave(100);
+      const [opened] = await service.listVersions();
+
+      expect((await service.readVersion(opened!.fileName)).tempo).toBe(90);
+
+      expect(await readTempos(target)).toEqual([90, 100]);
+    });
+
+    it("never writes the song that was open before into the one that is open now", async () => {
+      const { service, target, autosave, savedTempo } = await openSavedSong();
+      await service.openPath(path.join(target, PROJECT_FILENAME));
+
+      expect(await autosave(100)).toMatchObject({ isInProject: false });
+
+      expect(await savedTempo()).toBe(90);
+    });
+
+    it("does not start a new project where a moved one was", async () => {
+      const { target, autosave } = await openSavedSong();
+      await rename(target, `${target}-moved`);
+
+      await expect(autosave(100)).rejects.toMatchObject({ code: "ENOENT" });
+
+      await expect(readdir(target)).rejects.toThrow();
+    });
   });
 });

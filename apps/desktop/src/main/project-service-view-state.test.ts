@@ -93,7 +93,7 @@ describe("ProjectService view state", () => {
   it("restores the state of a recovered project", async () => {
     const service = await launch();
     await service.setViewState(CLOSED, currentGeneration(service));
-    await service.autosave(DEMO_PROJECT);
+    await service.autosave(DEMO_PROJECT, service.getGeneration().projectGeneration);
     showMessageBox.mockResolvedValue({ response: 0 });
 
     const recovered = await (await launch()).loadRecovery({} as never);
@@ -103,8 +103,7 @@ describe("ProjectService view state", () => {
 
   it("recovers a change made after the last autosave", async () => {
     const service = await launch();
-    await saveAs(service, "song");
-    await service.autosave(DEMO_PROJECT);
+    await service.autosave(DEMO_PROJECT, service.getGeneration().projectGeneration);
     await service.setViewState(CLOSED, currentGeneration(service));
     showMessageBox.mockResolvedValue({ response: 0 });
 

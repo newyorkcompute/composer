@@ -25,6 +25,8 @@ import { ComposerAccount, parseServerUrl } from "./main/composer-account";
 import { ComposerCredits } from "./main/composer-credits";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
 import { finishClosing } from "./main/finish-closing";
+import { PendingChanges } from "./main/pending-changes";
+import { restoreVersion } from "./main/restore-version";
 import { GeminiSettingsService } from "./main/gemini-settings-service";
 import { MusicProviderRegistry } from "./main/music-providers";
 import { openInBrowser } from "./main/open-in-browser";
@@ -70,10 +72,16 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let mainWindow: BrowserWindow | null = null;
+/** Closing twice while changes are saved must not ask twice. */
+let isClosingWithChanges = false;
 let projectService: ProjectService | null = null;
 let account: ComposerAccount | null = null;
 let nativeEngine: NativeEngineService | null = null;
 let editorToolBridge: RendererEditorToolBridge | null = null;
+
+const pendingChanges = new PendingChanges(() =>
+  mainWindow?.webContents.send(IPC_CHANNELS.requestAutosave),
+);
 
 const appState: MainAppState = {
   projectContentDirty: false,
@@ -124,8 +132,29 @@ function syncEditHistoryMenuState(): void {
   if (redoAltItem) redoAltItem.enabled = appState.menuCanRedo;
 }
 
+const VERSION_DATE = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "medium",
+});
+
+async function goBackToVersion(fileName: string): Promise<void> {
+  if (!projectService) return;
+  await restoreVersion({
+    projectService,
+    appState,
+    pendingChanges,
+    fileName,
+    notifyVersionRestored: (version) =>
+      mainWindow?.webContents.send(IPC_CHANNELS.versionRestored, version),
+    dialogError,
+  });
+  // Going back can keep another version.
+  await rebuildApplicationMenu();
+}
+
 async function rebuildApplicationMenu(): Promise<void> {
   const recent = (await projectService?.recent()) ?? [];
+  const versions = (await projectService?.listVersions()) ?? [];
   const template: Electron.MenuItemConstructorOptions[] = [
     ...(process.platform === "darwin"
       ? [
@@ -174,6 +203,7 @@ async function rebuildApplicationMenu(): Promise<void> {
                       mainWindow,
                       projectService,
                       appState,
+                      pendingChanges,
                       filePath: item.filePath,
                       notifyPreviewDiscarded: (event) => {
                         mainWindow!.webContents.send(
@@ -206,6 +236,16 @@ async function rebuildApplicationMenu(): Promise<void> {
           label: "Save As…",
           accelerator: "CmdOrCtrl+Shift+S",
           click: () => sendMenuCommand("saveAs"),
+        },
+        {
+          label: "Go Back to Version",
+          submenu:
+            versions.length > 0
+              ? versions.map(({ fileName, mtimeMs }) => ({
+                  label: VERSION_DATE.format(mtimeMs),
+                  click: () => void goBackToVersion(fileName),
+                }))
+              : [{ label: "No Older Versions", enabled: false }],
         },
         ...(process.platform === "darwin"
           ? []
@@ -386,6 +426,29 @@ async function revealDevRenderer(window: BrowserWindow): Promise<void> {
  */
 const MAC_WINDOW_CONTROLS_HEIGHT = 42;
 
+async function closeWithChanges(service: ProjectService): Promise<void> {
+  if (isClosingWithChanges) return;
+  isClosingWithChanges = true;
+  try {
+    if (await pendingChanges.save()) {
+      if (mainWindow) finishClosing(mainWindow, appState);
+      return;
+    }
+    if (!mainWindow) return;
+    const choice = await service.promptClose(mainWindow);
+    if (choice === "discard") {
+      await service.discardChanges().catch(console.error);
+      if (mainWindow) finishClosing(mainWindow, appState);
+    } else if (choice === "save") {
+      mainWindow?.webContents.send(IPC_CHANNELS.requestSaveBeforeClose);
+    } else {
+      appState.quitting = false;
+    }
+  } finally {
+    isClosingWithChanges = false;
+  }
+}
+
 const createWindow = () => {
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -493,18 +556,7 @@ const createWindow = () => {
     }
     if (!appState.projectContentDirty) return;
     event.preventDefault();
-    void projectService
-      .promptClose(mainWindow)
-      .then(async (choice) => {
-        if (choice === "discard" && mainWindow) {
-          await projectService?.discardChanges().catch(console.error);
-          if (mainWindow) finishClosing(mainWindow, appState);
-        } else if (choice === "save" && mainWindow) {
-          mainWindow.webContents.send(IPC_CHANNELS.requestSaveBeforeClose);
-        } else {
-          appState.quitting = false;
-        }
-      });
+    void closeWithChanges(projectService);
   });
 
   mainWindow.on("closed", () => {
@@ -677,6 +729,7 @@ async function start(): Promise<void> {
     appState,
     account,
     projectService,
+    pendingChanges,
     projectsFolder,
     appearance,
     nativeEngine,
@@ -723,7 +776,10 @@ async function start(): Promise<void> {
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      void projectService?.startNew().then(() => createWindow());
+      void projectService?.startNew().then(() => {
+        createWindow();
+        return rebuildApplicationMenu();
+      });
     }
   });
 }
