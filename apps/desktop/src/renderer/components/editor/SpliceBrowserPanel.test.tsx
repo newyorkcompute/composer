@@ -26,13 +26,13 @@ describe("SpliceBrowserPanel", () => {
     cancelConnect: vi.fn(),
     disconnect: vi.fn(),
     search: vi.fn(),
-    openSoundPage: vi.fn(),
+    openPage: vi.fn(),
   };
 
   beforeEach(() => {
     vi.resetAllMocks();
     splice.status.mockResolvedValue({ connected: true });
-    splice.openSoundPage.mockResolvedValue(undefined);
+    splice.openPage.mockResolvedValue(undefined);
     splice.search.mockImplementation(async ({ page }: SpliceSearchRequest) => ({
       sounds: page === 1 ? [loop] : [loop, kick],
       total: 2,
@@ -99,7 +99,7 @@ describe("SpliceBrowserPanel", () => {
     );
 
     await user.click(screen.getByRole("button", { name: `Listen to ${loop.name} on Splice` }));
-    expect(splice.openSoundPage).toHaveBeenCalledExactlyOnceWith(loop.page);
+    expect(splice.openPage).toHaveBeenCalledExactlyOnceWith(loop.page);
   });
 
   it("asks to connect again when Splice ended the sign-in", async () => {

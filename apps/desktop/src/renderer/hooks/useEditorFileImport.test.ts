@@ -145,6 +145,23 @@ describe("useEditorFileImport", () => {
     );
   });
 
+  it("offers Splice's plans when a download needs one", async () => {
+    const sound = { id: "acceda74-af55-443a-ae22-5b56172fca3e", name: "loop.wav" };
+    Object.assign(window.composer, {
+      splice: { importSound: vi.fn(async () => ({ needsPlan: true })) },
+    });
+    const { result } = renderHook(() => useEditorFileImport(hookParams));
+    await act(async () => {
+      await result.current.handleFileDrop(
+        createDragEvent(document.createElement("div"), [SPLICE_SOUND_MIME], {
+          spliceSound: JSON.stringify(sound),
+        }),
+      );
+    });
+    expect(result.current.importNotice).toMatchObject({ kind: "error", offersSplicePlans: true });
+    expect(applyImportedAudio).not.toHaveBeenCalled();
+  });
+
   it("does not import when the drop carries no files or library entry", async () => {
     const { result } = renderHook(() => useEditorFileImport(hookParams));
     const target = document.createElement("div");

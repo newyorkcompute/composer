@@ -3,7 +3,7 @@ import { ipcMain } from "electron";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import {
   SPLICE_ASSET_DIRECTORY,
-  splicePageSchema,
+  spliceOpenPageSchema,
   spliceSearchRequestSchema,
   spliceSoundRefSchema,
 } from "../../shared/splice";
@@ -45,9 +45,9 @@ export function registerSpliceIpcHandlers(
     return splice.search(spliceSearchRequestSchema.parse(request));
   });
 
-  ipcMain.handle(IPC_CHANNELS.spliceOpenSoundPage, (event, page: unknown) => {
+  ipcMain.handle(IPC_CHANNELS.spliceOpenPage, (event, page: unknown) => {
     trustedWindow(event);
-    return splice.openSoundPage(splicePageSchema.parse(page));
+    return splice.openPage(spliceOpenPageSchema.parse(page));
   });
 
   ipcMain.handle(
@@ -58,7 +58,9 @@ export function registerSpliceIpcHandlers(
       const generation = parseImportContext(context);
       // Before the download, because that can cost a credit.
       projectService.assertCurrentGeneration(generation);
-      const { name, data } = await splice.download(ref);
+      const file = await splice.download(ref);
+      if ("needsPlan" in file) return file;
+      const { name, data } = file;
       return projectService.importAudioFromBytes(name, data, generation, SPLICE_ASSET_DIRECTORY);
     },
   );

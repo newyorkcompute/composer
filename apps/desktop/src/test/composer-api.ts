@@ -157,7 +157,7 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       cancelConnect: vi.fn(),
       disconnect: vi.fn(async () => ({ connected: false })),
       search: vi.fn(),
-      openSoundPage: vi.fn(),
+      openPage: vi.fn(),
       importSound: vi.fn(),
     },
     app: {

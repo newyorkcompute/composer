@@ -84,7 +84,7 @@ describe("preload IPC bridge", () => {
     await api.splice.cancelConnect();
     await api.splice.disconnect();
     await api.splice.search({ query: "drums", page: 1 });
-    await api.splice.openSoundPage("sound-1");
+    await api.splice.openPage("sound-1");
     await api.splice.importSound({ id: "sound-1", name: "a.wav" }, context);
     await api.chat.load();
     await api.chat.save(chat as never);
@@ -140,7 +140,7 @@ describe("preload IPC bridge", () => {
       [IPC_CHANNELS.spliceCancelConnect],
       [IPC_CHANNELS.spliceDisconnect],
       [IPC_CHANNELS.spliceSearch, { query: "drums", page: 1 }],
-      [IPC_CHANNELS.spliceOpenSoundPage, "sound-1"],
+      [IPC_CHANNELS.spliceOpenPage, "sound-1"],
       [IPC_CHANNELS.spliceImportSound, { id: "sound-1", name: "a.wav" }, context],
       [IPC_CHANNELS.chatLoad],
       [IPC_CHANNELS.chatSave, chat],

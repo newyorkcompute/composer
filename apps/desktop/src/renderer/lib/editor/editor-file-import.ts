@@ -111,7 +111,12 @@ function importStartBeat(project: Project, options: DropImportOptions): Beat {
 export type ImportedFile = { placement: ImportPlacement; caveat: string | null };
 
 /** What to tell the person once an import is over. */
-export type ImportReport = { kind: "error" | "info"; message: string };
+export type ImportReport = {
+  kind: "error" | "info";
+  message: string;
+  /** Offers Splice's plans, for a download that needs one. */
+  offersSplicePlans?: boolean;
+};
 
 export function importReport(
   failure: string | null,

@@ -26,6 +26,20 @@ describe("ImportNotice", () => {
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
+  it("opens Splice's plans when a download needs one", () => {
+    const openPage = vi.fn(async () => undefined);
+    vi.stubGlobal("composer", { splice: { openPage } });
+    render(
+      <ImportNotice
+        notice={{ kind: "error", message: "No plan.", offersSplicePlans: true }}
+        onDismiss={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "See plans" }));
+    expect(openPage).toHaveBeenCalledExactlyOnceWith("https://splice.com/plans");
+    vi.unstubAllGlobals();
+  });
+
   it("shows what an import lost without raising an alert", () => {
     const onDismiss = vi.fn();
     render(

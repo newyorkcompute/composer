@@ -252,6 +252,13 @@ export function useEditorFileImport(params: {
       runImport(async (showProgress, token) => {
         showProgress(`Downloading ${sound.name} from Splice…`);
         const imported = await window.composer.splice.importSound(sound, importContext());
+        if ("needsPlan" in imported) {
+          return {
+            kind: "error",
+            message: "Splice needs an active plan with credits to download this sound.",
+            offersSplicePlans: true,
+          };
+        }
         await applyImportedAudio(imported, dropOptions, token, getImportDeps());
       }, "Splice import failed."),
     [getImportDeps, importContext, runImport],

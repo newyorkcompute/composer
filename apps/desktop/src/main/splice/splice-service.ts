@@ -3,11 +3,13 @@ import { auth, createMCPClient, UnauthorizedError, type MCPClient } from "@ai-sd
 import { detectAudioSignature } from "../../shared/import-file-signatures";
 import { extensionOf } from "../../shared/import-file-types";
 import { assertImportFileSize } from "../../shared/import-limits";
-import type {
-  SpliceSearchRequest,
-  SpliceSearchResult,
-  SpliceSoundRef,
-  SpliceStatus,
+import {
+  SPLICE_PLANS_PAGE,
+  type SpliceNeedsPlan,
+  type SpliceSearchRequest,
+  type SpliceSearchResult,
+  type SpliceSoundRef,
+  type SpliceStatus,
 } from "../../shared/splice";
 import { parseSpliceDownloadUrl, parseSpliceSearch } from "./parse-splice-results";
 import {
@@ -86,24 +88,31 @@ export class SpliceService {
   }
 
   async search({ query, kind, page }: SpliceSearchRequest): Promise<SpliceSearchResult> {
-    const text = await this.callTool("describe_a_sound", {
+    const { text, isError } = await this.askTool("describe_a_sound", {
       query,
       page,
       ...(kind ? { type: kind === "loop" ? "loop" : "oneshot" } : {}),
     });
+    if (isError) throw new Error(firstSentence(text) || "Splice could not be searched.");
     return parseSpliceSearch(text);
   }
 
   /** Splice sends no audio with a search, so listening happens on its own site. */
-  openSoundPage(page: string): Promise<void> {
+  openPage(page: string): Promise<void> {
     return this.options.openInBrowser(page);
   }
 
   /** Costs the person one credit, unless they downloaded the sound before. */
-  async download({ id, name }: SpliceSoundRef): Promise<{ name: string; data: Uint8Array }> {
-    const text = await this.callTool("download_asset", { asset_uuid: id });
-    const url = parseSpliceDownloadUrl(text);
-    if (!url) throw new Error(`Splice did not send “${name}”. ${plainText(text)}`.trim());
+  async download({
+    id,
+    name,
+  }: SpliceSoundRef): Promise<{ name: string; data: Uint8Array } | SpliceNeedsPlan> {
+    const { text, isError } = await this.askTool("download_asset", { asset_uuid: id });
+    const url = isError ? null : parseSpliceDownloadUrl(text);
+    if (!url) {
+      if (text.includes(SPLICE_PLANS_PAGE)) return { needsPlan: true };
+      throw new Error(`Splice did not send “${name}”. ${firstSentence(text)}`.trim());
+    }
     const response = await fetch(url, {
       // The address is https. A redirect could lead to a device on the person's own network.
       redirect: "error",
@@ -114,7 +123,10 @@ export class SpliceService {
     return { name: withAudioExtension(name, data), data };
   }
 
-  private async callTool(name: string, input: Record<string, unknown>): Promise<string> {
+  private async askTool(
+    name: string,
+    input: Record<string, unknown>,
+  ): Promise<{ text: string; isError: boolean }> {
     try {
       const client = await this.openClient();
       const result = await client.callTool({
@@ -126,8 +138,7 @@ export class SpliceService {
       const text = parts
         .map((part) => (part.type === "text" && "text" in part ? String(part.text) : ""))
         .join("\n");
-      if (result.isError) throw new Error(plainText(text) || "Splice could not do that.");
-      return text;
+      return { text, isError: result.isError === true };
     } catch (error) {
       if (needsSignIn(error)) {
         await this.disconnect();
@@ -183,8 +194,14 @@ async function readSoundFile(response: Response, name: string): Promise<Uint8Arr
   return new Uint8Array(Buffer.concat(chunks));
 }
 
-const plainText = (markdown: string): string =>
-  markdown.replace(/[*#]+/g, "").replace(/\s+/g, " ").trim().slice(0, 300);
+/** Splice writes for an AI assistant: what happened comes first, then what to tell the person. */
+const firstSentence = (markdown: string): string =>
+  markdown
+    .replace(/[*#]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/(?<=[.!?]) .*$/, "")
+    .slice(0, 300);
 
 function withAudioExtension(name: string, data: Uint8Array): string {
   const extension = detectAudioSignature(data);

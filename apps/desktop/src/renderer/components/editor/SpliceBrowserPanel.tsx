@@ -176,7 +176,7 @@ export function SpliceBrowserPanel({ active }: { active: boolean }) {
 
   const listen = (page: string) => {
     window.composer.splice
-      .openSoundPage(page)
+      .openPage(page)
       .catch((cause: unknown) => setError(errorMessage(cause, "Could not open Splice.")));
   };
 

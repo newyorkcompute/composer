@@ -209,7 +209,7 @@ const api: ComposerDesktopApi = {
     cancelConnect: () => ipcRenderer.invoke(IPC_CHANNELS.spliceCancelConnect),
     disconnect: () => ipcRenderer.invoke(IPC_CHANNELS.spliceDisconnect),
     search: (request) => ipcRenderer.invoke(IPC_CHANNELS.spliceSearch, request),
-    openSoundPage: (page) => ipcRenderer.invoke(IPC_CHANNELS.spliceOpenSoundPage, page),
+    openPage: (page) => ipcRenderer.invoke(IPC_CHANNELS.spliceOpenPage, page),
     importSound: (sound, context) =>
       ipcRenderer.invoke(IPC_CHANNELS.spliceImportSound, sound, context),
   },

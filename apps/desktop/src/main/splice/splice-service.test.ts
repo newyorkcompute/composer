@@ -113,8 +113,7 @@ describe("SpliceService", () => {
     );
 
     const file = await service.download(LOOP);
-    expect(file.name).toBe(LOOP.name);
-    expect(Buffer.from(file.data)).toEqual(WAV);
+    expect(file).toEqual({ name: LOOP.name, data: new Uint8Array(WAV) });
     expect(download).toHaveBeenCalledWith(expect.objectContaining({ redirect: "error" }));
     expect(splice.state.calls.at(-1)).toEqual({
       tool: "download_asset",
@@ -143,10 +142,18 @@ describe("SpliceService", () => {
   it("passes on why Splice refused a download", async () => {
     const service = createService();
     await service.connect();
-    answer = () => ({ text: "You have **no credits** left.", isError: true });
-    await expect(service.download(LOOP)).rejects.toThrow("You have no credits left.");
-    answer = () => ({ text: "Subscribe first: https://splice.com/plans" });
-    await expect(service.download(LOOP)).rejects.toThrow("Subscribe first");
+    answer = () => ({
+      text: "Download blocked: **100 downloads** a day reached. Tell the user to wait.",
+      isError: true,
+    });
+    await expect(service.download(LOOP)).rejects.toThrow(/100 downloads a day reached\.$/);
+    // Copied from a real answer.
+    const text =
+      "Download blocked: the Sounds 100 plan is no longer active. Offer the user a Splice plan to start again: https://splice.com/plans";
+    for (const isError of [true, false]) {
+      answer = () => ({ text, isError });
+      expect(await service.download(LOOP)).toEqual({ needsPlan: true });
+    }
   });
 
   it("renews an expired sign-in, and signs out when Splice refuses to", async () => {

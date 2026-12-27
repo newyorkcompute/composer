@@ -1,5 +1,6 @@
 import { CircleAlert, Info, LoaderCircle, X } from "lucide-react";
 import { Button } from "@composer/ui/components/button";
+import { SPLICE_PLANS_PAGE } from "@composer/desktop/shared/splice";
 import type { ImportNoticeState } from "@/hooks/useEditorFileImport";
 
 const ICONS = {
@@ -22,6 +23,17 @@ export function ImportNotice({
     <div className="editor-import-notice" role={notice.kind === "error" ? "alert" : "status"}>
       <Icon size={16} className={className} aria-hidden />
       <span>{notice.message}</span>
+      {notice.kind !== "progress" && notice.offersSplicePlans && (
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          className="shrink-0"
+          onClick={() => void window.composer.splice.openPage(SPLICE_PLANS_PAGE)}
+        >
+          See plans
+        </Button>
+      )}
       {notice.kind !== "progress" && (
         <Button
           type="button"

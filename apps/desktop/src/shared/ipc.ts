@@ -74,6 +74,7 @@ import type {
   SampleLibraryScanResult,
 } from "./sample-library";
 import type {
+  SpliceNeedsPlan,
   SpliceSearchRequest,
   SpliceSearchResult,
   SpliceSoundRef,
@@ -177,7 +178,7 @@ export const IPC_CHANNELS = {
   spliceCancelConnect: "splice:cancel-connect",
   spliceDisconnect: "splice:disconnect",
   spliceSearch: "splice:search",
-  spliceOpenSoundPage: "splice:open-sound-page",
+  spliceOpenPage: "splice:open-page",
   spliceImportSound: "splice:import-sound",
   projectGetGeneration: "project:get-generation",
   menuCommand: "menu:command",
@@ -517,9 +518,12 @@ export interface ComposerDesktopApi {
     cancelConnect(): Promise<void>;
     disconnect(): Promise<SpliceStatus>;
     search(request: SpliceSearchRequest): Promise<SpliceSearchResult>;
-    openSoundPage(page: string): Promise<void>;
+    openPage(page: string): Promise<void>;
     /** Downloads a sound into the current project. A new one costs a Splice credit. */
-    importSound(sound: SpliceSoundRef, context: ImportContext): Promise<ImportedAudioFile>;
+    importSound(
+      sound: SpliceSoundRef,
+      context: ImportContext,
+    ): Promise<ImportedAudioFile | SpliceNeedsPlan>;
   };
   app: {
     onMenuCommand(listener: (command: MenuCommand) => void): () => void;

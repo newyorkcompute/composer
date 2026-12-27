@@ -20,8 +20,18 @@ export const spliceSoundRefSchema = z.object({
 /** Enough to download a sound. */
 export type SpliceSoundRef = z.infer<typeof spliceSoundRefSchema>;
 
-/** A sound's own page. The only kind of address that Composer opens for Splice's sounds. */
+/** A sound's own page. */
 export const splicePageSchema = z.url().startsWith("https://splice.com/sounds/");
+
+export const SPLICE_PLANS_PAGE = "https://splice.com/plans";
+
+/** The only addresses that Composer opens for Splice. */
+export const spliceOpenPageSchema = z.union([splicePageSchema, z.literal(SPLICE_PLANS_PAGE)]);
+
+/** Splice refused a download until the person has a plan with credits. */
+export interface SpliceNeedsPlan {
+  needsPlan: true;
+}
 
 export interface SpliceSound extends SpliceSoundRef {
   kind: "loop" | "one-shot";
