@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { liveSubscription } from "@/lib/plan";
+import { hasHadPlan, liveSubscription } from "@/lib/plan";
 
 import { creditsCheckout, planCheckout, portal } from "./checkout";
 
@@ -14,7 +14,10 @@ let open: { id: string; created: number; url: string }[];
 /** Each change we asked Stripe for, as "path" and its settings. */
 let sent: { path: string; body: Record<string, string> }[];
 
-vi.mock("@/lib/plan", () => ({ liveSubscription: vi.fn<typeof liveSubscription>() }));
+vi.mock("@/lib/plan", () => ({
+  hasHadPlan: vi.fn<typeof hasHadPlan>(),
+  liveSubscription: vi.fn<typeof liveSubscription>(),
+}));
 
 vi.mock("@/lib/supabase/clients", () => ({
   serverClient: () => ({
@@ -62,6 +65,7 @@ beforeEach(() => {
   savedCustomer = "cus_ana";
   sent = [];
   open = [];
+  vi.mocked(hasHadPlan).mockResolvedValue(false);
   have(null);
 });
 
@@ -75,6 +79,12 @@ describe("paying for a plan", () => {
       allow_promotion_codes: "true",
       "managed_payments[enabled]": "true",
     });
+  });
+
+  it("has no box for codes when they had a plan before", async () => {
+    vi.mocked(hasHadPlan).mockResolvedValue(true);
+    await planCheckout(ANA, "plus", SITE);
+    expect(sent.at(-1)?.body).toMatchObject({ mode: "subscription", allow_promotion_codes: "false" });
   });
 
   it("closes a checkout left open in another tab", async () => {

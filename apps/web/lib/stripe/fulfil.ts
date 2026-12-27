@@ -148,6 +148,11 @@ export async function handleStripeEvent(event: Stripe.Event) {
       return fulfilCheckout(event.data.object.id);
     case "charge.refunded":
       return takeBackRefunds(event.data.object.id);
+    // A refund can stay pending for days, such as while our balance at Stripe is too low.
+    case "refund.updated": {
+      const charge = idOf(event.data.object.charge);
+      return charge ? takeBackRefunds(charge) : undefined;
+    }
     case "charge.dispute.created":
       return takeBackDispute(event.data.object.id);
   }

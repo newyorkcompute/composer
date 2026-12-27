@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { FormButton } from "@/components/form-controls";
 import { currentAccount } from "@/lib/account";
 import { signInPath } from "@/lib/next-path";
-import { liveSubscription } from "@/lib/plan";
+import { hasHadPlan, liveSubscription } from "@/lib/plan";
 import { isPaidPlan, PLANS, type PaidPlan } from "@/lib/stripe/catalog";
 import { stripeSettings } from "@/lib/stripe/client";
 
@@ -33,6 +33,7 @@ async function PlanForm({ searchParams }: Pick<PageProps<"/account/plan">, "sear
   if (await liveSubscription(account.id)) redirect("/account");
   if (!stripeSettings()) return <p>Paid plans aren&apos;t set up on this server.</p>;
 
+  const canUseCode = !(await hasHadPlan(account.id));
   return (
     <form action={choosePlan} className="flex flex-col gap-6">
       <fieldset className="flex flex-col gap-3">
@@ -64,8 +65,8 @@ async function PlanForm({ searchParams }: Pick<PageProps<"/account/plan">, "sear
       </fieldset>
       <FormButton primary>Continue to payment</FormButton>
       <p className="text-sm text-muted-foreground">
-        Stripe takes the payment, so Composer never sees your card. Any tax is added there, and you can enter
-        a promo code. Cancel any time.
+        Stripe takes the payment, so Composer never sees your card. Any tax is added there
+        {canUseCode ? ", and you can enter a promo code" : ""}. Cancel any time.
       </p>
     </form>
   );

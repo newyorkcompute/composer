@@ -16,6 +16,7 @@ const EVENTS: Stripe.WebhookEndpointCreateParams.EnabledEvent[] = [
   "checkout.session.completed",
   "checkout.session.async_payment_succeeded",
   "charge.refunded",
+  "refund.updated",
   "charge.dispute.created",
 ];
 

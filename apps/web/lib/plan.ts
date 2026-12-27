@@ -41,5 +41,18 @@ export async function liveSubscription(accountId: string): Promise<Subscription 
   return data && subscriptionSchema.parse(data);
 }
 
+/** Whether they have ever had a plan, also one that a promo code made free. */
+export async function hasHadPlan(accountId: string): Promise<boolean> {
+  const { data, error } = await serverClient()
+    .from("subscriptions")
+    .select("id")
+    .eq("account_id", accountId)
+    // Stripe's words for a plan whose first payment never went through.
+    .not("status", "in", "(incomplete,incomplete_expired)")
+    .limit(1);
+  if (error) throw error;
+  return data.length > 0;
+}
+
 export const planName = (subscription: Subscription | null) =>
   subscription ? PLANS[subscription.plan].name : "Composer Free";
