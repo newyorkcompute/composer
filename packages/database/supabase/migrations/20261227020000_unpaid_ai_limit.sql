@@ -2,7 +2,7 @@
 -- one account could use up the cap for everyone with requests that are made to fail.
 alter table public.ai_limits
   -- The most that one account's requests may cost us in 24 hours beyond what it paid for them.
-  add column account_unpaid_daily_usd numeric(10, 2) not null default 2 check (account_unpaid_daily_usd >= 0);
+  add column account_unpaid_daily_usd numeric(10, 2) not null default 2 check (account_unpaid_daily_usd > 0);
 
 -- Why an account can't make a request now, or null.
 create or replace function public.ai_request_refusal(

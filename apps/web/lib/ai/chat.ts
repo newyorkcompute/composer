@@ -127,14 +127,23 @@ export async function answerChat(
   );
   after(() => settled);
 
+  const failure = () =>
+    outOfTime.aborted && started
+      ? "The answer took too long, so it was cut off. It still used credits. Ask for less at once, or pick another model."
+      : "The model could not answer. This request was free. Try again, or pick another model.";
   return createUIMessageStreamResponse({
     stream: toUIMessageStream({
       stream: result.stream,
       sendReasoning: true,
-      onError: () => "The model could not answer. This request was free. Try again, or pick another model.",
+      onError: failure,
     }).pipeThrough(
-      // The app asks for the new balance when the answer ends.
-      new TransformStream<UIMessageChunk, UIMessageChunk>({ flush: () => settled }),
+      new TransformStream<UIMessageChunk, UIMessageChunk>({
+        // An answer that we cut off would otherwise just stop, without a reason.
+        transform: (chunk, controller) =>
+          controller.enqueue(chunk.type === "abort" ? { type: "error", errorText: failure() } : chunk),
+        // The app asks for the new balance when the answer ends.
+        flush: () => settled,
+      }),
     ),
   });
 }

@@ -10,7 +10,7 @@ import type { buildChatStep } from "@composer/assistant/chat-step";
  * answer of any length again, and `cacheControl` can ask Claude for dearer storage.
  */
 const modelNotesSchema = z.object({
-  openai: z.object({ reasoningEncryptedContent: z.string().nullish(), phase: z.string().nullish() }).optional(),
+  openai: z.object({ reasoningEncryptedContent: z.string().nullish(), phase: z.enum(["commentary", "final_answer"]).nullish() }).optional(),
   anthropic: z.object({ signature: z.string().nullish(), redactedData: z.string().nullish() }).optional(),
   google: z.object({ thoughtSignature: z.string().nullish() }).optional(),
 });
@@ -42,11 +42,16 @@ const messagesSchema = z.array(
 /** Throws for a chat that Composer wouldn't send. */
 export const parseChatMessages = (messages: unknown) => messagesSchema.parse(messages) as UIMessage[];
 
-/**
- * For what nobody can write to be expensive: our instructions and tools have four bytes to a token,
- * and a model's notes to itself are encoded, so they have more.
- */
+/** For our own instructions and tools, which have four bytes to a token. */
 const BYTES_PER_TOKEN = 3;
+
+/**
+ * A model's notes to itself are encoded, which takes more than four characters for a token. The
+ * company that wrote them refuses any that it can't decode. Anything else here is counted as text.
+ */
+function mostNoteTokens(notes: string): number {
+  return /^[\w+/=\-{}":,]*$/.test(notes) ? notes.length / 3 : mostTokens(notes);
+}
 
 /**
  * More tokens than a model finds in a text, also in one written to have as many as possible, such as
@@ -98,9 +103,9 @@ export async function mostInputTokens({
         : content.map((part) => {
             if (!("providerOptions" in part)) return part;
             const { providerOptions, ...rest } = part;
-            notes += JSON.stringify(providerOptions ?? "").length;
+            notes += mostNoteTokens(JSON.stringify(providerOptions ?? {}));
             return rest;
           }),
   }));
-  return Math.ceil((own + notes) / BYTES_PER_TOKEN) + mostTokens(JSON.stringify(said));
+  return Math.ceil(own / BYTES_PER_TOKEN + notes) + mostTokens(JSON.stringify(said));
 }

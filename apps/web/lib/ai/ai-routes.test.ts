@@ -239,17 +239,31 @@ describe("chat", () => {
         }),
       }),
     });
-    await read(await chat());
+    const answer = await read(await chat());
     timeout.mockRestore();
+    expect(answer.at(-1)).toMatchObject({
+      type: "error",
+      errorText: expect.stringContaining("It still used credits."),
+    });
     const [request] = await ledger.requests();
     expect(request).toMatchObject({ status: "done", charged_micros: request.cost_micros });
     expect(await credits()).toBeLessThan(90);
   });
 
-  it("sets enough aside for text that has far more tokens than it looks", async () => {
-    // Each of these has a token for every byte.
-    const rare = String.fromCodePoint(0x2a6d6).repeat(10_000);
-    await read(await chat({}, [message("user", { type: "text", text: rare })]));
+  // Each of these has a token for every byte.
+  const rare = String.fromCodePoint(0x2a6d6).repeat(10_000);
+  it.each([
+    ["a message", message("user", { type: "text", text: rare })],
+    [
+      "what should be a model's notes",
+      message("assistant", {
+        type: "reasoning",
+        text: "",
+        providerMetadata: { openai: { reasoningEncryptedContent: rare } },
+      }),
+    ],
+  ])("sets enough aside for text that has far more tokens than it looks, in %s", async (_where, sent) => {
+    await read(await chat({}, [message("user", { type: "text", text: "Hi" }), sent]));
     const { rows } = await ledger.db.query<{ held_micros: number }>("select held_micros from public.ai_requests");
     // 40,000 tokens at $2.50 a million, before the instructions and the answer.
     expect(rows[0].held_micros).toBeGreaterThan(100_000 + 160_000);
