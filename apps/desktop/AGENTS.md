@@ -1,0 +1,19 @@
+# Desktop app
+
+The window is in `src/renderer`, Electron's main process in `src/main`, and what both use in `src/shared`. Much of the app works through a package whose rules reach into this folder. Read that package's file before you change:
+
+- **Clips, volume, pan, the limiter or anything else that plays or exports sound:** [`packages/engine`](../../packages/engine/AGENTS.md). Both engines have to sound the same.
+- **The rules for editing a song, or the project file:** [`packages/song`](../../packages/song/AGENTS.md)
+- **Finding the tempo, key, chords or notes:** [`packages/listen`](../../packages/listen/AGENTS.md)
+- **Making music with AI:** [`packages/ai-music`](../../packages/ai-music/AGENTS.md)
+- **The chat and its tools:** [`packages/assistant`](../../packages/assistant/AGENTS.md)
+- **Paying with credits:** [`packages/cloud`](../../packages/cloud/AGENTS.md)
+- **Controls, colors, `ui-sdk` or shadcn:** [`packages/ui`](../../packages/ui/AGENTS.md)
+
+# Random test
+
+Every night `npm run test:random` uses the packaged app at random for four minutes with [Bombadil](https://github.com/antithesishq/bombadil), and checks what must always hold, such as that Undo and Redo bring back the same song. The rules and actions are in `apps/desktop/scripts/random-test/composer.spec.ts`.
+
+- When it fails, download the `random-test-report` artifact and run `npm run build && node apps/desktop/scripts/random-test/run.mjs <path to a .trace file>` to repeat that run. Repeating works best on the same kind of computer, and can still go another way.
+- Find out whether the app or the rule is wrong. Don't remove a rule or an action to make it pass.
+- Keep the chat, AI services, sign-in and file dialogs out of the actions.

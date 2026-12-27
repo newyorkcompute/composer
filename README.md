@@ -110,7 +110,7 @@ npm run build           # unsigned local .app
 npm run package:mac     # unsigned DMG and ZIP
 ```
 
-The [release checklist](docs/release-checklist.md) lists what to check by hand. [`AGENTS.md`](AGENTS.md) has the rules for AI coding agents.
+The [release checklist](docs/release-checklist.md) lists what to check by hand. [`AGENTS.md`](AGENTS.md) has the rules for AI coding agents, and each app and package adds its own.
 
 Found a bug or have an idea? Read [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see [SECURITY.md](SECURITY.md).
 

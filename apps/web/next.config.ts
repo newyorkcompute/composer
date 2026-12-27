@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
   headers: async () => [{ source: "/:path*", headers: SECURITY_HEADERS }],
   // Known to the browser too. BotID only exists on Vercel, and elsewhere its script would block the form.
   env: { ON_VERCEL: process.env.VERCEL ?? "" },
-  // The repository's own AGENTS.md says where to read Next's documentation.
+  // Our own AGENTS.md in this folder says where to read Next's documentation.
   agentRules: false,
   experimental: { agentUpgrade: false },
 };

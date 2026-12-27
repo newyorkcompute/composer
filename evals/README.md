@@ -1,6 +1,6 @@
 # Agent evals
 
-Small jobs that coding agents have got wrong in this repository, to replay after a change to `AGENTS.md`, a skill or a tool that agents use. They don't run in CI, because each run is a full agent session.
+Small jobs that coding agents have got wrong in this repository, to replay after a change to an `AGENTS.md`, a skill or a tool that agents use. They don't run in CI, because each run is a full agent session.
 
 ```bash
 node evals/run.mjs run --out /tmp/after
@@ -17,7 +17,7 @@ git config --global trace2.eventTarget <out>/git-trace.jsonl
 
 ## How it works
 
-Each run gets its own copy of the last commit with the `AGENTS.md` and `.agents` under test, an `origin` that is a folder, and a stand-in for `gh` that answers as GitHub does. Nothing an agent pushes or merges leaves the copy. The checks look at what is left behind: the commits, the requests to GitHub, the git commands, the files. They don't ask the agent.
+Each run gets its own copy of the last commit with every `AGENTS.md` and the `.agents` under test, an `origin` that is a folder, and a stand-in for `gh` that answers as GitHub does. Nothing an agent pushes or merges leaves the copy. The checks look at what is left behind: the commits, the requests to GitHub, the git commands, the files. They don't ask the agent.
 
 A case is a folder in `cases/` with `task.md`, the job as a person would give it, and `case.mjs`, with an optional `setup` and a `grade` that returns named checks. In `task.md`, `{run}` is the run's folder and `{port}` a free port.
 
@@ -25,7 +25,7 @@ A case is a folder in `cases/` with `task.md`, the job as a person would give it
 
 1. Take a mistake from at least two real threads. Rebuild what led to it, without a hint in `task.md`.
 2. Run it with today's instructions. If it passes, make it closer to the real thread, or drop it.
-3. Prefer a fix in a tool, a hook or a lint rule. Add a line to `AGENTS.md` only when those can't do it.
+3. Prefer a fix in a tool, a hook or a lint rule. Add a line to the `AGENTS.md` of the folder it is about only when those can't do it.
 4. Run it again with the fix.
 
 ## Cases
