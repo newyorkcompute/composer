@@ -6,6 +6,8 @@ const tone = vi.hoisted(() => {
   let nextId = 1;
   const tone = {
     scheduledEvents,
+    /** Where the sound is. It moves on while the window is busy. */
+    heardSeconds: 0,
     noteOff: vi.fn(),
     noteOn: vi.fn(),
     transport: {
@@ -82,6 +84,7 @@ vi.mock("tone", () => {
     getTransport: () => tone.transport,
     gainToDb: (gain: number) => gain,
     now: () => 0,
+    immediate: () => tone.heardSeconds,
     getContext: () => ({ sampleRate: 48_000 }),
     start: vi.fn().mockResolvedValue(undefined),
   };
@@ -106,7 +109,9 @@ describe("playbackEngine live edits", () => {
   let fadeOutClip: MockInstance<PlaybackResourceCache["fadeOutClip"]>;
 
   function audioProject(
-    tracks: Array<Array<{ id: string; startBeat: number; durationBeats: number }>>,
+    tracks: Array<
+      Array<{ id: string; startBeat: number; durationBeats: number; loopLengthBeats?: number }>
+    >,
     lengthBars = 8,
   ) {
     const project = cloneProject(DEMO_PROJECT);
@@ -655,6 +660,18 @@ describe("playbackEngine live edits", () => {
       expect(playbackEngine.getCurrentBeat()).toBeCloseTo(3, 9);
       // Events that have played are dropped rather than piling up.
       expect(pendingTimes().length).toBeLessThan(12);
+    });
+
+    it("leaves out the rounds of a short loop that ended while the window was busy", async () => {
+      await playFromStart(
+        audioProject([[{ id: "a", startBeat: 0, durationBeats: 8, loopLengthBeats: 1 }]]),
+      );
+      await advanceTo(1.5);
+      tone.heardSeconds = 4.5 * SECONDS_PER_BEAT;
+      await advanceTo(6);
+      tone.heardSeconds = 0;
+
+      expect(startBeats("a")).toEqual([0, 1, 4, 5, 6]);
     });
 
     it("applies an edit to passes that were already scheduled", async () => {

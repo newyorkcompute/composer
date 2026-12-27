@@ -1276,11 +1276,15 @@ class PlaybackEngine implements AudioEngine {
       );
       const { timing, envelope } = schedule;
       const startSeconds = window.originSeconds + schedule.transportDelaySeconds;
+      const durationSeconds = event.playDurationBeats * secondsPerBeat;
       const fadeInSeconds = event.timelineOffsetBeats > 0 ? joinFadeSeconds : 0;
 
       this.resources.ensureClipWired(clip.id, track.id, channel.insertChain.input);
 
       const eventId = this.scheduleSegmentEvent((t) => {
+        // After the window was busy, the rounds of a short loop it missed all come at once. Tone
+        // would start them at one time, which it refuses, and then nothing after them would play.
+        if (t + durationSeconds <= Tone.immediate()) return;
         const startTime = startPlaybackSource(source, timing, t);
         clipGain.gain.cancelAndHoldAtTime(startTime);
         clipGain.gain.setValueAtTime(
@@ -1298,7 +1302,7 @@ class PlaybackEngine implements AudioEngine {
       entry.events.push({
         eventId,
         startSeconds,
-        endSeconds: startSeconds + event.playDurationBeats * secondsPerBeat,
+        endSeconds: startSeconds + durationSeconds,
       });
     }
   }
