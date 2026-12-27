@@ -13,7 +13,7 @@ export default defineConfig([
   },
   {
     // These files run partly in Node and partly in the page they open.
-    files: ["**/scripts/{composer-app,song-tests,ui-audit}/*.mjs"],
+    files: ["**/scripts/{composer-app,random-test,song-tests,ui-audit}/*.mjs"],
     rules: { "no-undef": "off" },
   },
   globalIgnores(["**/.vite/**", "**/out/**"]),

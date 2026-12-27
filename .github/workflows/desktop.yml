@@ -139,6 +139,31 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
+  # On its own, so that a rare find in a random run doesn't hold up a release.
+  random-test:
+    needs: nightly-gate
+    if: >-
+      !cancelled() && (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'schedule' && needs.nightly-gate.outputs.should_run == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NX_NO_CLOUD: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/install
+      - uses: ./.github/actions/cache-electron
+      - name: Use the real app at random
+        run: npm run test:random
+      # The recording repeats the run. See AGENTS.md.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: random-test-report
+          path: apps/desktop/random-test-report
+          retention-days: 14
+          if-no-files-found: warn
+
   nightly-gate:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
