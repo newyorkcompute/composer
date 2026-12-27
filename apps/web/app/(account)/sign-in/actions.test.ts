@@ -11,7 +11,13 @@ const { auth, isBot, welcome } = vi.hoisted(() => ({
 vi.mock("@/lib/supabase/clients", () => ({ signInAuth: async () => auth }));
 vi.mock("@/lib/bot-check", () => ({ isBot }));
 vi.mock("@/lib/welcome", () => ({ welcome }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers({ origin: "https://composer.test" }) }));
+vi.mock("next/headers", () => ({
+  headers: async () =>
+    new Headers({
+      origin: "https://composer.test",
+      referer: "https://composer.test/sign-in?next=%2Faccount%2Fplan",
+    }),
+}));
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => {
     throw new Error(`redirect ${path}`);
@@ -59,6 +65,15 @@ describe("starting to sign in", () => {
     expect(auth.signInWithOAuth).toHaveBeenCalledWith({
       provider: "google",
       options: { redirectTo: "https://composer.test/auth/callback?next=%2Faccount" },
+    });
+  });
+
+  it("reads where to go from the address when the form was sent before it had that field", async () => {
+    const fields = { adult: "on", method: "google" };
+    await expect(startSignIn({}, form(fields))).rejects.toThrow("redirect https://accounts.google.test/");
+    expect(auth.signInWithOAuth).toHaveBeenCalledWith({
+      provider: "google",
+      options: { redirectTo: "https://composer.test/auth/callback?next=%2Faccount%2Fplan" },
     });
   });
 
