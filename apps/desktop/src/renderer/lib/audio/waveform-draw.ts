@@ -2,8 +2,8 @@
 
 export const PEAK_FILL_RATIO = 0.9;
 
-/** Dense enough that per-peak `fillRect` is slower than a single filled path. */
-const DENSE_PEAK_THRESHOLD = 1.5;
+/** How far the outline reaches past each peak, so silence is still drawn as a line. */
+export const OUTLINE_PX = 0.75;
 
 export function computePeakNormalization(peaks: Float32Array): number {
   const peakCount = peaks.length / 2;
@@ -16,85 +16,37 @@ export function computePeakNormalization(peaks: Float32Array): number {
   return peakAbs > 1e-6 ? 1 / peakAbs : 1;
 }
 
-function peakAmplitude(min: number, max: number): number {
-  return Math.max(Math.abs(min), Math.abs(max));
-}
-
+/** One outline through the middle of every peak, so peaks wider than a pixel don't show as steps. */
 function drawWaveformPath(
   ctx: CanvasRenderingContext2D,
   peaks: Float32Array,
-  peakCount: number,
   centerY: number,
   amplitudeScale: number,
   waveformLeft: number,
   waveformWidth: number,
 ): void {
-  if (peakCount === 1) {
-    const min = peaks[0] ?? 0;
-    const max = peaks[1] ?? 0;
-    const amplitude = peakAmplitude(min, max);
-    const x = waveformLeft;
-    const top = centerY - amplitude * amplitudeScale;
-    const bottom = centerY + amplitude * amplitudeScale;
-    ctx.fillRect(x, top, Math.max(1, waveformWidth), Math.max(1.5, bottom - top));
-    return;
-  }
+  const peakCount = peaks.length / 2;
+  const waveformRight = waveformLeft + waveformWidth;
+  const xAt = (peakIndex: number) =>
+    waveformLeft + ((peakIndex + 0.5) / peakCount) * waveformWidth;
+  const topAt = (peakIndex: number) =>
+    centerY - (peaks[peakIndex * 2 + 1] ?? 0) * amplitudeScale - OUTLINE_PX;
+  const bottomAt = (peakIndex: number) =>
+    centerY - (peaks[peakIndex * 2] ?? 0) * amplitudeScale + OUTLINE_PX;
 
   ctx.beginPath();
-  const firstAmplitude = peakAmplitude(peaks[0] ?? 0, peaks[1] ?? 0);
-  ctx.moveTo(waveformLeft, centerY - firstAmplitude * amplitudeScale);
-
-  for (let peakIndex = 1; peakIndex < peakCount; peakIndex += 1) {
-    const amplitude = peakAmplitude(
-      peaks[peakIndex * 2] ?? 0,
-      peaks[peakIndex * 2 + 1] ?? 0,
-    );
-    const x = waveformLeft + (peakIndex / peakCount) * waveformWidth;
-    ctx.lineTo(x, centerY - amplitude * amplitudeScale);
+  ctx.moveTo(waveformLeft, topAt(0));
+  for (let peakIndex = 0; peakIndex < peakCount; peakIndex += 1) {
+    ctx.lineTo(xAt(peakIndex), topAt(peakIndex));
   }
-
-  const lastAmplitude = peakAmplitude(
-    peaks[(peakCount - 1) * 2] ?? 0,
-    peaks[(peakCount - 1) * 2 + 1] ?? 0,
-  );
-  const lastX = waveformLeft + ((peakCount - 1) / peakCount) * waveformWidth;
-  ctx.lineTo(lastX, centerY + lastAmplitude * amplitudeScale);
-
-  for (let peakIndex = peakCount - 2; peakIndex >= 0; peakIndex -= 1) {
-    const amplitude = peakAmplitude(
-      peaks[peakIndex * 2] ?? 0,
-      peaks[peakIndex * 2 + 1] ?? 0,
-    );
-    const x = waveformLeft + (peakIndex / peakCount) * waveformWidth;
-    ctx.lineTo(x, centerY + amplitude * amplitudeScale);
+  ctx.lineTo(waveformRight, topAt(peakCount - 1));
+  ctx.lineTo(waveformRight, bottomAt(peakCount - 1));
+  for (let peakIndex = peakCount - 1; peakIndex >= 0; peakIndex -= 1) {
+    ctx.lineTo(xAt(peakIndex), bottomAt(peakIndex));
   }
-
+  ctx.lineTo(waveformLeft, bottomAt(0));
   ctx.closePath();
   ctx.fill();
-}
-
-function drawWaveformBars(
-  ctx: CanvasRenderingContext2D,
-  peaks: Float32Array,
-  peakCount: number,
-  centerY: number,
-  amplitudeScale: number,
-  waveformLeft: number,
-  waveformWidth: number,
-  waveformRight: number,
-): void {
-  const barWidth = Math.max(1, waveformWidth / peakCount);
-
-  for (let peakIndex = 0; peakIndex < peakCount; peakIndex += 1) {
-    const min = peaks[peakIndex * 2] ?? 0;
-    const max = peaks[peakIndex * 2 + 1] ?? 0;
-    const amplitude = peakAmplitude(min, max);
-    const x = waveformLeft + (peakIndex / peakCount) * waveformWidth;
-    const top = centerY - amplitude * amplitudeScale;
-    const bottom = centerY + amplitude * amplitudeScale;
-    const visibleBarWidth = Math.max(0, Math.min(barWidth, waveformRight - x));
-    ctx.fillRect(x, top, visibleBarWidth, Math.max(1.5, bottom - top));
-  }
 }
 
 function drawFadeOverlays(
@@ -148,40 +100,14 @@ function drawWaveformPeaksSegment(
   waveformWidth: number,
   opacity: number,
 ): void {
-  const peakCount = peaks.length / 2;
-  if (peakCount === 0 || waveformWidth <= 0) return;
+  if (peaks.length === 0 || waveformWidth <= 0) return;
 
-  const waveformRight = waveformLeft + waveformWidth;
   ctx.save();
   ctx.globalAlpha = opacity;
   ctx.beginPath();
   ctx.rect(waveformLeft, 0, waveformWidth, height);
   ctx.clip();
-
-  const isDense = peakCount > waveformWidth * DENSE_PEAK_THRESHOLD;
-  if (isDense) {
-    drawWaveformPath(
-      ctx,
-      peaks,
-      peakCount,
-      centerY,
-      amplitudeScale,
-      waveformLeft,
-      waveformWidth,
-    );
-  } else {
-    drawWaveformBars(
-      ctx,
-      peaks,
-      peakCount,
-      centerY,
-      amplitudeScale,
-      waveformLeft,
-      waveformWidth,
-      waveformRight,
-    );
-  }
-
+  drawWaveformPath(ctx, peaks, centerY, amplitudeScale, waveformLeft, waveformWidth);
   ctx.restore();
 }
 
