@@ -111,6 +111,16 @@ describe("audio-clip-edit", () => {
       expect(trimmed.durationBeats).toBe(6.75);
     });
 
+    it("keeps one grid step when the left edge is dragged past the right one", () => {
+      const options = { maxBeat: 48, sourceDurationBeats: 32 };
+
+      expect(trimAudioClipStart(baseClip, 30, { ...options, snap: 0.25 })).toMatchObject({
+        startBeat: 15.75,
+        durationBeats: 0.25,
+      });
+      expect(trimAudioClipStart(baseClip, 30, options).durationBeats).toBeCloseTo(0.001);
+    });
+
     it("returns the same reference for a no-op left trim", () => {
       const clip = { ...baseClip, sourceOffsetBeats: 2 };
       const trimmed = trimAudioClipStart(clip, 8, {
@@ -206,6 +216,17 @@ describe("audio-clip-edit", () => {
 
       expect(trimmed.startBeat + trimmed.durationBeats).toBe(15.25);
       expect(trimmed.durationBeats).toBe(7.25);
+    });
+
+    it("keeps one grid step when the right edge is dragged past the left one", () => {
+      const options = { maxBeat: 48, sourceDurationBeats: 32 };
+      const trim = (clip: AudioClip, snap: number | null) =>
+        trimAudioClipEnd(clip, 2, { ...options, snap }).durationBeats;
+
+      expect(trim(baseClip, 0.25)).toBe(0.25);
+      expect(trim(baseClip, null)).toBeCloseTo(0.001);
+      // A clip that is already shorter than the grid keeps its length.
+      expect(trim({ ...baseClip, durationBeats: 0.1 }, 0.25)).toBeCloseTo(0.1);
     });
 
     it("returns the same reference for a no-op right trim", () => {

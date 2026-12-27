@@ -89,6 +89,14 @@ export function audioSourceDurationBeats(
   return resolveAudioClipSourceDurationBeats(durationSeconds, tempoBpm, alignment);
 }
 
+/**
+ * How short an edge can make a clip. On a grid that is one step, so an edge dragged past the
+ * other one leaves a clip that can still be seen, played and looped.
+ */
+export function minTrimmedBeats(clip: AudioClip, snap: Beat | null | undefined): Beat {
+  return Math.max(MIN_CLIP_DURATION_BEATS, Math.min(snap ?? 0, clip.durationBeats));
+}
+
 export function trimAudioClipStart(
   clip: AudioClip,
   rawNewStartBeat: Beat,
@@ -103,7 +111,7 @@ export function trimAudioClipStart(
   const maxSourceBeats = resolvedSourceDurationBeats(options.sourceDurationBeats, clip);
 
   let newStart = snapIfProvided(rawNewStartBeat, options.snap);
-  newStart = clampRange(newStart, 0, rightEdge - MIN_CLIP_DURATION_BEATS);
+  newStart = clampRange(newStart, 0, rightEdge - minTrimmedBeats(clip, options.snap));
 
   if (maxSourceBeats == null) {
     newStart = Math.max(newStart, clip.startBeat);
@@ -166,7 +174,7 @@ export function trimAudioClipEnd(
   let newEnd = snapIfProvided(rawNewEndBeat, options.snap);
   newEnd = clampRange(
     newEnd,
-    clip.startBeat + MIN_CLIP_DURATION_BEATS,
+    clip.startBeat + minTrimmedBeats(clip, options.snap),
     options.maxBeat,
   );
 

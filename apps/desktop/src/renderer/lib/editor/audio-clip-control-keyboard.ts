@@ -1,6 +1,7 @@
 import { sourceDurationForAudioClip, type AudioClip, type Beat } from "@composer/song";
 import {
   MIN_CLIP_DURATION_BEATS,
+  minTrimmedBeats,
   resizeAudioClipLoop,
   resolvedSourceDurationBeats,
   setAudioClipFadeIn,
@@ -57,10 +58,10 @@ function sourceOffsetBeats(clip: AudioClip): Beat {
 
 export function audioTrimStartSliderBounds(
   clip: AudioClip,
-  options: Pick<AudioClipTrimOptions, "sourceDurationBeats">,
+  options: Pick<AudioClipTrimOptions, "snap" | "sourceDurationBeats">,
 ): { min: Beat; max: Beat; now: Beat } {
   const now = clip.startBeat;
-  const max = clip.startBeat + clip.durationBeats - MIN_CLIP_DURATION_BEATS;
+  const max = clip.startBeat + clip.durationBeats - minTrimmedBeats(clip, options.snap);
   let min = clip.startBeat;
   if (options.sourceDurationBeats != null) {
     min = Math.max(0, clip.startBeat - sourceOffsetBeats(clip));
@@ -73,7 +74,7 @@ export function audioTrimEndSliderBounds(
   options: AudioClipTrimOptions,
 ): { min: Beat; max: Beat; now: Beat } {
   const now = clip.startBeat + clip.durationBeats;
-  const min = clip.startBeat + MIN_CLIP_DURATION_BEATS;
+  const min = clip.startBeat + minTrimmedBeats(clip, options.snap);
   let max = options.maxBeat;
   const sourceDurationBeats = resolvedSourceDurationBeats(
     options.sourceDurationBeats,
