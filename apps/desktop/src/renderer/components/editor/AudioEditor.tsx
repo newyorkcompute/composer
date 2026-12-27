@@ -6,7 +6,7 @@ import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import { waveformCache } from "@/lib/audio/waveform-cache";
 import type { AudioClip } from "@composer/song";
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 import { AudioEditorClipContent } from "./AudioEditorClipContent";
 import { AudioEditorHeader } from "./AudioEditorHeader";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
@@ -14,7 +14,6 @@ import { useAudioEditorSelection } from "./useAudioEditorSelection";
 import { useTempoMatchToggle } from "./useTempoMatchToggle";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
-import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { findTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
 import type { CompositionPlan } from "@composer/song/composition-plan";
 import {
@@ -42,7 +41,6 @@ interface AudioEditorProps {
   onTryAgain?: () => void;
   onOpenInpaintSelection?: (target: AudioInpaintTarget) => void;
   onOpenReferenceConditioning?: (target: AudioReferenceConditioningTarget) => void;
-  onOpenStemSeparation?: (target: AudioStemSeparationTarget) => void;
   onOpenCompositionPlan?: (clipId: string, plan: CompositionPlan) => void;
 }
 
@@ -64,7 +62,6 @@ export function AudioEditor({
   onTryAgain,
   onOpenInpaintSelection,
   onOpenReferenceConditioning,
-  onOpenStemSeparation,
   onOpenCompositionPlan,
 }: AudioEditorProps) {
   const {
@@ -171,22 +168,6 @@ export function AudioEditor({
     selectedClipContext,
   ]);
 
-  const canSeparateStems =
-    selectedClip != null &&
-    !isPreviewClip &&
-    !isLocked &&
-    onOpenStemSeparation != null;
-
-  const handleSeparateStems = useCallback(() => {
-    if (!selectedClip || !selectedClipContext || !onOpenStemSeparation) {
-      return;
-    }
-    onOpenStemSeparation({
-      clipId: selectedClip.id,
-      trackId: selectedClipContext.trackId,
-    });
-  }, [onOpenStemSeparation, selectedClip, selectedClipContext]);
-
   const submittedPlan = submittedCompositionPlan(selectedClip);
   const canEditPlan =
     submittedPlan != null && onOpenCompositionPlan != null && !isPreviewClip;
@@ -256,8 +237,6 @@ export function AudioEditor({
             onRegenerateSelection={handleRegenerateSelection}
             canUseAsReference={canUseAsReference}
             onUseAsReference={handleUseAsReference}
-            canSeparateStems={canSeparateStems}
-            onSeparateStems={handleSeparateStems}
             canEditPlan={canEditPlan}
             onEditPlan={handleEditPlan}
           />

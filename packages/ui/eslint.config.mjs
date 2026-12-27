@@ -1,4 +1,5 @@
 import js from "@eslint/js";
+import { plugin as shadcn } from "@shadcn/lint";
 import reactHooks from "eslint-plugin-react-hooks";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
@@ -22,12 +23,23 @@ export default defineConfig([
         {
           patterns: [
             {
-              group: ["@/*", "@composer/*", "../*"],
+              group: ["@/*", "@composer/*", "!@composer/ui", "../../*"],
               message: "The interface package can't use code from the app or the song format.",
             },
           ],
         },
       ],
+    },
+  },
+  {
+    // Controls styled with Tailwind. They own their look, so the rules against
+    // restyling one, which the app has, are left out.
+    files: ["**/components/**/*.tsx"],
+    plugins: { shadcn },
+    rules: {
+      "shadcn/no-raw-colors": "error",
+      "shadcn/no-inline-styles": "error",
+      "shadcn/no-unknown-classes": "error",
     },
   },
   colorTokens,

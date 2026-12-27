@@ -6,6 +6,11 @@ export class PlaybackRequestState {
   private generation = 0;
   private playbackRequested = false;
 
+  /** Also true while playback starts up, or restarts after a seek. */
+  isRequested(): boolean {
+    return this.playbackRequested;
+  }
+
   requestPlay(): number {
     this.playbackRequested = true;
     this.generation += 1;

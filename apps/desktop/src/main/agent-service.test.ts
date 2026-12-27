@@ -1,13 +1,13 @@
 import { simulateReadableStream, type TextStreamPart, type ToolSet } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { AgentStreamRequest } from "@composer/desktop/shared/agent-chat";
+import type { AgentStreamRequest } from "@composer/assistant/chat-request";
 import { buildCompactProjectContext } from "@/lib/agent/context";
+import { CloudError, type CloudClient } from "@composer/cloud/cloud-client";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import {
   AgentNotConfiguredError,
   AgentService,
-  buildAgentSystemPrompt,
 } from "./agent-service";
 
 const baseRequest: AgentStreamRequest = {
@@ -39,6 +39,7 @@ const chatProvider = {
     modelId: "gpt-6.2-sol",
     effort: "medium" as const,
     configured: true,
+    paysWithCredits: false,
     providers: [],
   }),
   resolveModel: async () => chatModel,
@@ -49,48 +50,7 @@ describe("AgentService", () => {
     vi.restoreAllMocks();
   });
 
-  describe("music guidance", () => {
-    const both = ["lyria", "elevenlabs"] as const;
-
-    it.each(both)("covers every job with %s active and both keys", (activeProviderId) => {
-      const prompt = buildAgentSystemPrompt({
-        activeProviderId,
-        configuredProviderIds: both,
-      });
-      expect(prompt).toContain("Audio comes first.");
-      expect(prompt).not.toContain("MUSIC_PROVIDER_GUIDANCE");
-      expect(prompt).not.toContain("Do not call");
-      expect(prompt).toContain("use addLayer");
-      expect(prompt).toContain("use separateAudioStems");
-      expect(prompt).toContain("use draftCompositionPlan");
-    });
-
-    it.each([
-      ["lyria", ["separateAudioStems", "draftCompositionPlan"]],
-      ["elevenlabs", ["addLayer"]],
-    ] as const)("says which key is missing with only %s", (id, tools) => {
-      const prompt = buildAgentSystemPrompt({
-        activeProviderId: id,
-        configuredProviderIds: [id],
-      });
-      for (const tool of tools) expect(prompt).toContain(`Do not call ${tool}`);
-      expect(prompt).toContain("Settings → API keys");
-    });
-
-    it("explains how to write prompts for the active provider only", () => {
-      const lyria = buildAgentSystemPrompt({
-        activeProviderId: "lyria",
-        configuredProviderIds: both,
-      });
-      expect(lyria).toContain("How to write prompts for Lyria");
-      expect(lyria).not.toContain("How to write prompts for ElevenLabs");
-      const elevenLabs = buildAgentSystemPrompt();
-      expect(elevenLabs).toContain("How to write prompts for ElevenLabs");
-      expect(elevenLabs).not.toContain("How to write prompts for Lyria");
-    });
-  });
-
-  it("sends the active music provider guidance on stream", async () => {
+  it("tells the model about the project and the active music provider", async () => {
     const streamText = vi.fn().mockReturnValue(streamResult([textDelta]));
     const service = new AgentService({
       chatProvider,
@@ -103,94 +63,10 @@ describe("AgentService", () => {
 
     await service.stream(baseRequest, { send: vi.fn() });
 
-    const { tools } = streamText.mock.calls[0]![0];
-    // Strict tools would make the model fill in every optional input.
-    expect(tools.generateAudio.strict).toBe(false);
-
-    expect(streamText).toHaveBeenCalledWith(
-      expect.objectContaining({
-        instructions: expect.objectContaining({
-          content: expect.stringContaining("Google Lyria"),
-        }),
-      }),
-    );
-  });
-
-  describe("MIDI tools", () => {
-    const user = (text: string) => ({ role: "user", text }) as const;
-    const assistant = (text: string) => ({ role: "assistant", text }) as const;
-
-    async function offersMidi(
-      turns: Array<{ role: "user" | "assistant"; text: string }>,
-      selectedTrackIds: string[] = [],
-    ) {
-      const streamText = vi.fn().mockReturnValue(streamResult([]));
-      const service = new AgentService({
-        chatProvider,
-        streamText,
-      });
-      await service.stream(
-        {
-          ...baseRequest,
-          context: { ...baseRequest.context, selectedTrackIds },
-          messages: turns.map(({ role, text }, index) => ({
-            id: `m${index}`,
-            role,
-            parts: [{ type: "text" as const, text }],
-          })),
-        },
-        { send: vi.fn() },
-      );
-      const { tools } = streamText.mock.calls[0]![0];
-      expect(tools.generateAudio).toBeDefined();
-      return tools.writeMidi !== undefined;
-    }
-
-    it("are held back for a plain request, so it becomes audio", async () => {
-      expect(await offersMidi([user("Add four-on-the-floor drums")])).toBe(false);
-      expect(
-        await offersMidi([
-          user("Add drums"),
-          assistant("There is no MIDI track, so I made audio."),
-          user("Edit bars 5 to 8 to be louder"),
-          assistant("Done."),
-          user("Make a catchy lead melody"),
-        ]),
-      ).toBe(false);
-    });
-
-    it.each(["Give me MIDI chords", "Write a drum pattern I can edit", "Show me the notes"])(
-      "are offered for: %s",
-      async (text) => {
-        expect(await offersMidi([user(text)])).toBe(true);
-      },
-    );
-
-    const offer = assistant("No music key is set. Want MIDI instead?");
-
-    it("are offered once the user accepts an offer of MIDI", async () => {
-      const accepted = [user("Add drums"), offer, user("Yes please")];
-      expect(await offersMidi(accepted)).toBe(true);
-      expect(
-        await offersMidi([...accepted, assistant("Done."), user("Now a bassline")]),
-      ).toBe(true);
-    });
-
-    it.each([
-      ["the user declines", [user("Add drums"), offer, user("No, make a pad")]],
-      [
-        "the assistant only mentions MIDI",
-        [user("Add drums"), assistant("I made audio, not MIDI."), user("OK, add a pad")],
-      ],
-      ["the user rules MIDI out", [user("Add drums, not MIDI")]],
-    ])("are held back when %s", async (_when, turns) => {
-      expect(await offersMidi(turns)).toBe(false);
-    });
-
-    it("are offered when a MIDI track is selected", async () => {
-      const { id } = baseRequest.context.tracks.find(({ kind }) => kind === "midi")!;
-      expect(await offersMidi([user("Continue this")], [id])).toBe(true);
-    });
+    const { instructions, messages, tools } = streamText.mock.calls[0]![0];
+    expect(instructions.content).toContain("Google Lyria");
+    expect(messages.at(-1).content).toContain(DEMO_PROJECT.name);
+    expect(tools.generateAudio).toBeDefined();
   });
 
   it("uses resolved config per stream without restart", async () => {
@@ -299,5 +175,54 @@ describe("AgentService", () => {
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({ type: "done", requestId: "req-1" }),
     );
+  });
+
+  describe("with Composer credits", () => {
+    const withServer = (streamChat: CloudClient["streamChat"]) => {
+      const onSpend = vi.fn();
+      const streamText = vi.fn();
+      const service = new AgentService({
+        chatProvider: { ...chatProvider, resolveModel: async () => null },
+        credits: { activeClient: async () => ({ streamChat, lyria: vi.fn() }) },
+        getMusicProviders: async () => ({ activeProviderId: "lyria", configuredProviderIds: ["lyria"] }),
+        onSpend,
+        streamText,
+      });
+      return { service, onSpend, streamText };
+    };
+
+    it("has our server answer, without a key", async () => {
+      const chunk = { type: "text-delta", id: "1", delta: "hi" } as const;
+      const streamChat = vi.fn(async () => simulateReadableStream({ chunks: [chunk] }));
+      const { service, onSpend, streamText } = withServer(streamChat);
+      const send = vi.fn();
+      await service.stream(baseRequest, { send });
+
+      expect(streamChat).toHaveBeenCalledExactlyOnceWith(
+        {
+          step: baseRequest,
+          model: { providerId: "openai", modelId: "gpt-6.2-sol", effort: "medium" },
+          musicProviders: { activeProviderId: "lyria", configuredProviderIds: ["lyria"] },
+        },
+        expect.any(AbortSignal),
+      );
+      expect(send.mock.calls.map(([envelope]) => envelope)).toEqual([
+        { requestId: "req-1", type: "chunk", chunk },
+        { requestId: "req-1", type: "done" },
+      ]);
+      expect(streamText).not.toHaveBeenCalled();
+      expect(onSpend).not.toHaveBeenCalled();
+    });
+
+    it("shows why our server said no", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const message = "AI is paused for everyone right now. Your credits are safe.";
+      const { service } = withServer(async () => {
+        throw new CloudError("spending_cap", message);
+      });
+      const send = vi.fn();
+      await service.stream(baseRequest, { send });
+      expect(send).toHaveBeenCalledExactlyOnceWith({ requestId: "req-1", type: "error", message });
+    });
   });
 });

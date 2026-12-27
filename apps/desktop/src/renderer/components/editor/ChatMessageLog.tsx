@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import type { UIMessage } from "ai";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import {
   MessageScrollerButton,
   MessageScrollerContent,

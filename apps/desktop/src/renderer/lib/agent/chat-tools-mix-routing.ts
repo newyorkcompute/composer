@@ -9,7 +9,7 @@ import {
   type ProjectPatch,
   type StoreAction,
 } from "@composer/song";
-import type { AgentToolInput } from "@composer/desktop/shared/agent-tools";
+import type { AgentToolInput } from "@composer/assistant/agent-tools";
 
 type ToolResult = Record<string, unknown>;
 

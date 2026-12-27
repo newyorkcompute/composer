@@ -4,7 +4,7 @@ import {
   MAX_EXTENSION_MS,
   MIN_EXTENSION_MS,
 } from "@composer/desktop/shared/music-extend-schema";
-import { madeWith } from "@composer/desktop/shared/music-provider";
+import { madeWith } from "@/lib/music/music-prices";
 import { barBeats } from "@composer/song/time-signature";
 import { lockedAfterBar } from "@composer/song/insert-bars";
 import { MusicGenerationError } from "@composer/ai-music/errors";

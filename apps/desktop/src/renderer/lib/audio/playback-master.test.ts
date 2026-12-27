@@ -43,11 +43,6 @@ vi.mock("tone", () => {
         super("limiterInput");
       }
     },
-    Analyser: class extends MockNode {
-      constructor() {
-        super("analyser");
-      }
-    },
     connect,
     getDestination: () => destination,
     getContext: () => ({
@@ -76,7 +71,6 @@ import { PlaybackMaster } from "./playback-master";
 const MIX = [
   ["devices", "volume"],
   ["volume", "limiterInput"],
-  ["volume", "analyser"],
   ["clickInput", "limiterInput"],
 ];
 const DIRECT = [["limiterInput", "destination"], ...MIX];

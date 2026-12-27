@@ -2,7 +2,7 @@
   "name": "composer",
   "version": "0.1.0",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "engines": {
     "node": ">=22.22.1"
   },
@@ -25,6 +25,7 @@
   ],
   "scripts": {
     "dev": "nx run desktop:dev",
+    "dev:web": "nx run web:dev",
     "build": "nx run desktop:package",
     "start": "nx run desktop:dev",
     "lint": "nx run-many -t lint",
@@ -43,7 +44,11 @@
   },
   "lint-staged": {
     "apps/desktop/**/*.{ts,tsx,mjs,css}": "eslint --config apps/desktop/eslint.config.mjs --max-warnings=0",
+    "apps/web/**/*.{ts,tsx,css}": "eslint --config apps/web/eslint.config.mjs --max-warnings=0",
     "packages/ai-music/**/*.ts": "eslint --config packages/ai-music/eslint.config.mjs --max-warnings=0",
+    "packages/cloud/**/*.ts": "eslint --config packages/cloud/eslint.config.mjs --max-warnings=0",
+    "packages/database/**/*.ts": "eslint --config packages/database/eslint.config.mjs --max-warnings=0",
+    "packages/assistant/**/*.ts": "eslint --config packages/assistant/eslint.config.mjs --max-warnings=0",
     "packages/effects/**/*.{ts,mjs}": "eslint --config packages/effects/eslint.config.mjs --max-warnings=0",
     "packages/engine/**/*.ts": "eslint --config packages/engine/eslint.config.mjs --max-warnings=0",
     "packages/listen/**/*.ts": "eslint --config packages/listen/eslint.config.mjs --max-warnings=0",
@@ -66,6 +71,7 @@
     "@electron/fuses": "^2.1.3",
     "@eslint/css": "^2.0.1",
     "@eslint/js": "^10.0.1",
+    "@next/eslint-plugin-next": "^16.5.3",
     "@shadcn/lint": "^0.2.5",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
@@ -90,7 +96,6 @@
     "puppeteer-core": "^26.3.0",
     "react-doctor": "^0.9.23",
     "tailwind-csstree": "^0.4.4",
-    "tailwindcss": "^4.3.5",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.77.0",
     "vite": "^8.4.5",

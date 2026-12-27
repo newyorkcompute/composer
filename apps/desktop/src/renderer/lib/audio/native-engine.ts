@@ -171,10 +171,12 @@ export class NativeEngine {
     this.sync();
   }
 
-  /** While nothing plays, have the instruments ready to be played by hand. */
-  loadInstruments(project: Project): void {
-    const hasInstruments = project.tracks.some(({ kind }) => kind === "midi");
-    if (!hasInstruments && (!this.session || this.session.rack.isEmpty)) return;
+  /**
+   * While nothing plays, have the audio and the instruments ready, so that Play starts at once and
+   * notes can be played by hand.
+   */
+  prepare(project: Project): void {
+    if (!this.session && project.tracks.length === 0) return;
     this.session ??= this.startSession();
     this.loadProject(project);
   }
@@ -295,13 +297,6 @@ export class NativeEngine {
     return peaks ? peaks.map((peak) => Float32Array.of(peak)) : null;
   }
 
-  /** The loudest channel stands in for the mix, which the engine doesn't measure. */
-  readMixBands(count: number): number[] | null {
-    if (this.state !== "playing") return null;
-    const loudest = Math.max(0, ...[...this.peaks.values()].flat());
-    return new Array<number>(count).fill(20 * Math.log10(loudest));
-  }
-
   private snapshot(): PlaybackSnapshot {
     return {
       state: this.state,
@@ -394,10 +389,7 @@ export class NativeEngine {
     return resolveActivePlaybackStartBeat(beat, this.cycleEnabled, this.cycleRange, this.endBeat);
   }
 
-  /**
-   * Bring the engine up to date, once for all the calls that one edit causes. When nothing
-   * plays, the next start does that.
-   */
+  /** Bring the engine up to date, once for all the calls that one edit causes. */
   private sync(): void {
     if (this.isSyncQueued) return;
     this.isSyncQueued = true;
@@ -405,11 +397,10 @@ export class NativeEngine {
       this.isSyncQueued = false;
       const { session } = this;
       if (!session || !this.project) return;
-      if (this.isRequested) this.wantAudio(session);
-      const hadInstruments = !session.rack.isEmpty;
+      this.wantAudio(session);
       session.rack.follow(this.project);
-      // Instruments sound without playback too, from a keyboard.
-      if (this.isStarted || hadInstruments || !session.rack.isEmpty) this.sendScore(session);
+      // Also while nothing plays, for notes played by hand and to let go of audio that is not used.
+      this.sendScore(session);
       this.openWantedPlugin(session);
       this.playWaitingKeys(session);
     });
@@ -542,7 +533,7 @@ export class NativeEngine {
     const { session } = this;
     if (!session || !this.isRequested) return;
     const channelIds = levels && session.scores.get(levels.revision)?.channelIds;
-    if (channelIds) this.peaks = new Map(channelIds.map((id, index) => [id, levels!.peaks[index]!]));
+    channelIds?.forEach((id, index) => this.peaks.set(id, levels!.peaks[index]!));
 
     if (position.play !== this.playId) return;
     if (!position.isPlaying) {

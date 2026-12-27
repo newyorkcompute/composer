@@ -1,7 +1,6 @@
-import type { AgentContextRef } from "../../../shared/agent-chat";
-import { MAX_CONTEXT_REFS } from "@composer/desktop/shared/agent-bounds";
+import type { AgentContextRef } from "@composer/assistant/chat-request";
+import { MAX_CONTEXT_REFS } from "@composer/assistant/agent-bounds";
 import { formatBarsLabel } from "@composer/song/format-bars";
-import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import {
   barRangeToBeatRange,
@@ -175,7 +174,6 @@ export function buildChatContextRefs(
       barRange: { startBar: number; endBar: number };
     } | null;
     audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
-    audioStemSeparationTarget?: AudioStemSeparationTarget | null;
     suppressedKeys?: ReadonlySet<string>;
   },
 ): AgentContextRef[] {
@@ -357,39 +355,6 @@ export function buildChatContextRefs(
           project,
           audioReferenceConditioningTarget.barRange,
         ),
-      }, 1, true);
-    }
-  }
-
-  const audioStemSeparationTarget = options?.audioStemSeparationTarget;
-  if (audioStemSeparationTarget) {
-    const located = findClipOnProject(
-      project,
-      audioStemSeparationTarget.clipId,
-    );
-    if (located && located.track.kind === "audio") {
-      const audioClip = located.clip as AudioClip;
-      const clipScope = effectiveClipScope(project, audioClip);
-      const clipEnd = audioClip.startBeat + audioClip.durationBeats;
-      addScoredRef(scored, seen, suppressedKeys, {
-        kind: "audioClip",
-        clipId: audioClip.id,
-        trackId: located.track.id,
-        trackName: located.track.name,
-        name: audioClip.name,
-        clipStartBeat: audioClip.startBeat,
-        clipEndBeat: clipEnd,
-        scopeStartBeat: clipScope.scopeStartBeat,
-        scopeEndBeat: clipScope.scopeEndBeat,
-        scopeHasOverlap: clipScope.scopeHasOverlap,
-        ...(clipScope.scopeBarRange ? { scopeBarRange: clipScope.scopeBarRange } : {}),
-        ...describeClipTakes(audioClip),
-      }, 0, true);
-      addScoredRef(scored, seen, suppressedKeys, {
-        kind: "track",
-        trackId: located.track.id,
-        name: located.track.name,
-        trackKind: located.track.kind,
       }, 1, true);
     }
   }

@@ -1,18 +1,7 @@
 import { createOpenAI } from "@ai-sdk/openai";
 
-import {
-  DEFAULT_OPENAI_BASE_URL,
-  DEFAULT_OPENAI_MODEL,
-  openAiApiKeySchema,
-  openAiBaseUrlSchema,
-  openAiModelSchema,
-  openAiSetInputSchema,
-  type OpenAiConnectionTestResult,
-  type OpenAiResolvedConfig,
-  type OpenAiSettingsStatus,
-  type OpenAiStoredConfig,
-  OPENAI_CONNECTION_TEST_TIMEOUT_MS,
-} from "../shared/openai-settings";
+import { DEFAULT_OPENAI_BASE_URL, openAiApiKeySchema, openAiBaseUrlSchema, openAiModelSchema, openAiSetInputSchema, type OpenAiConnectionTestResult, type OpenAiResolvedConfig, type OpenAiSettingsStatus, type OpenAiStoredConfig, OPENAI_CONNECTION_TEST_TIMEOUT_MS } from "../shared/openai-settings";
+import { DEFAULT_OPENAI_MODEL } from "@composer/assistant/chat-models";
 import { OpenAiCredentialStore } from "./openai-credential-store";
 import {
   createOpenAiSdkFetch,

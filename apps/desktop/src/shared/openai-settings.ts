@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 export const DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1";
-export const DEFAULT_OPENAI_MODEL = "gpt-6.2-sol";
 
 const PROVIDER_MODEL_ID_PATTERN = /^[a-zA-Z0-9._:/-]+$/;
 

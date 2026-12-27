@@ -14,6 +14,7 @@ Run this against both `npm run dev` and the packaged macOS application.
 
 - [ ] Playback starts on the first explicit Play action and stops cleanly.
 - [ ] Record creates an audio or MIDI clip at the playhead, undo removes it, and denying microphone permission shows an explicit notice.
+- [ ] Dictate in the chat asks for the microphone, puts the words in the box without sending them, and Cancel uploads nothing.
 - [ ] Seeking from the ruler updates the transport and resumes safely when appropriate.
 - [ ] Arrangement horizontal zoom and track-height zoom preserve the pointer anchor.
 - [ ] Timeline, clip lanes, and track headers remain scroll-synchronized.
@@ -24,7 +25,7 @@ Run this against both `npm run dev` and the packaged macOS application.
 - [ ] Undo and redo work from buttons, keyboard shortcuts, and the native Edit menu.
 - [ ] Native Edit menu Undo/Redo enablement tracks history availability (and stays available while typing in text fields).
 - [ ] MIDI and audio tracks can be added, renamed, muted, soloed, and removed.
-- [ ] Per-track FX (EQ, compressor, reverb, delay, filter) can be added, reordered, turned off, reset, removed, and adjusted in the Devices tab, which the track header FX button opens. EQ points can be dragged, and the live spectrum moves behind them during playback. Delay times follow the song's tempo.
+- [ ] Every effect in the Devices tab can be added, reordered, turned off, reset, removed, and adjusted. The track header FX button opens the tab. EQ points can be dragged, and the live spectrum moves behind them during playback. Delay times follow the song's tempo.
 - [ ] Tracks can be grouped, and the group's fader and effects change all of them. Ungroup restores them.
 - [ ] A shared reverb or delay takes sound from the tracks sent to it, live and in the WAV export.
 - [ ] Effects on **Master** change the whole mix, live and in the WAV export.
@@ -57,6 +58,7 @@ These use paid requests. Run them with your own keys.
 - [ ] Stop cancels a request, and nothing is added.
 - [ ] Undo removes each generated clip and any track it added.
 - [ ] ElevenLabs generates a clip and splits it into stems.
+- [ ] **Separate stems** splits a clip with no key saved, the packaged app included, and **Stop splitting** ends it.
 - [ ] "Try again" adds a take to the clip. Switching takes while the song plays stays in time and at the same loudness, and takes survive save and reopen.
 
 ## Native files and recovery

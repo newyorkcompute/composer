@@ -1,7 +1,7 @@
 import { isBlackKey, isCNote } from "@/lib/editor/piano-roll";
 import { isPitchInScale } from "@/lib/music/scale";
 import type { NoteName, ScaleName } from "@composer/song";
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 
 export const PIANO_GESTURE_HELP =
   "Shift+wheel scrolls horizontally · Cmd/Ctrl+wheel zooms time · Option/Alt+wheel zooms pitch height";

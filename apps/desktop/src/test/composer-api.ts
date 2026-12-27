@@ -1,9 +1,7 @@
 import { vi } from "vitest";
 import type { ComposerDesktopApi } from "../shared/ipc";
-import {
-  DEFAULT_OPENAI_BASE_URL,
-  DEFAULT_OPENAI_MODEL,
-} from "../shared/openai-settings";
+import { DEFAULT_OPENAI_BASE_URL } from "../shared/openai-settings";
+import { DEFAULT_OPENAI_MODEL } from "@composer/assistant/chat-models";
 
 export const NO_KEY = {
   configured: false,
@@ -31,6 +29,12 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       status: vi.fn().mockResolvedValue({ providerId: "openai", configured: true }),
       onChunk: vi.fn(() => () => undefined),
     },
+    credits: {
+      get: vi.fn().mockResolvedValue(null),
+      setPayment: vi.fn(),
+      onChange: vi.fn(() => () => undefined),
+    },
+    dictation: { transcribe: vi.fn() },
     music: {
       generate: vi.fn(),
       inpaint: vi.fn(),
@@ -39,6 +43,7 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       addLayer: vi.fn(),
       listen: vi.fn(),
       separateStems: vi.fn(),
+      stemModelFile: vi.fn(),
       plan: vi.fn(),
       cancel: vi.fn(),
       onProgress: vi.fn(() => () => undefined),
@@ -88,6 +93,12 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       testGemini: vi.fn(),
       getMusicProvider: vi.fn().mockResolvedValue({ activeProviderId: "lyria" }),
       setMusicProvider: vi.fn(),
+    },
+    account: {
+      getStatus: vi.fn().mockResolvedValue({ isAvailable: false, email: null }),
+      signIn: vi.fn(),
+      signOut: vi.fn(),
+      onChange: vi.fn(() => () => undefined),
     },
     nativeEngine: {
       getSetting: vi.fn().mockResolvedValue({ isAvailable: false, isEnabled: false }),

@@ -2,18 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildCompactProjectContext } from "@/lib/agent/context";
 import { DEMO_PROJECT } from "@composer/song/demo";
-import type {
-  AgentChunkEnvelope,
-  AgentStreamRequest,
-} from "@composer/desktop/shared/agent-chat";
+import type { AgentChunkEnvelope } from "@composer/desktop/shared/agent-chat";
+import type { AgentStreamRequest } from "@composer/assistant/chat-request";
 import {
   CHAT_EFFORTS,
   type ChatProviderId,
-} from "@composer/desktop/shared/chat-provider";
-import {
-  DEFAULT_OPENAI_BASE_URL,
-  DEFAULT_OPENAI_MODEL,
-} from "@composer/desktop/shared/openai-settings";
+} from "@composer/assistant/chat-models";
+import { DEFAULT_OPENAI_BASE_URL } from "@composer/desktop/shared/openai-settings";
+import { DEFAULT_OPENAI_MODEL } from "@composer/assistant/chat-models";
 import { AgentService } from "./agent-service";
 import type { StoredChatModelChoice } from "./chat-model-selection-store";
 import { ChatProviderService } from "./chat-provider-service";
@@ -30,6 +26,7 @@ interface Setup {
   chosen?: StoredChatModelChoice;
   openAiModel?: string;
   openAiBaseURL?: string;
+  credits?: boolean;
 }
 
 function createService({
@@ -39,6 +36,7 @@ function createService({
   chosen,
   openAiModel = DEFAULT_OPENAI_MODEL,
   openAiBaseURL = DEFAULT_OPENAI_BASE_URL,
+  credits = false,
 }: Setup) {
   const status = (key: Key) => ({
     configured: key === true,
@@ -68,6 +66,7 @@ function createService({
     },
     gemini: keyService(gemini, GEMINI_KEY),
     anthropic: keyService(claude, CLAUDE_KEY),
+    credits: { activeClient: async () => (credits ? ({} as never) : null) },
     selection: {
       get: async () => chosen,
       set: async (next) => {
@@ -475,5 +474,34 @@ describe("a chat turn", () => {
       errorText: "Key [REDACTED] has no billing.",
     });
     expect(JSON.stringify(log.mock.calls)).not.toContain(GEMINI_KEY);
+  });
+});
+
+describe("paying with Composer credits", () => {
+  it("offers every model without a key, and leaves out one from a custom endpoint", async () => {
+    const service = createService({
+      openAi: true,
+      openAiModel: "my-llama",
+      openAiBaseURL: "http://localhost:8080/v1",
+      chosen: { providerId: "openai", modelId: "my-llama", effort: "low" },
+      credits: true,
+    });
+    const status = await service.getStatus();
+    expect(status).toMatchObject({
+      configured: true,
+      paysWithCredits: true,
+      providerId: "openai",
+      modelId: DEFAULT_OPENAI_MODEL,
+      effort: "low",
+    });
+    // Dictation still goes by the keys.
+    expect(status.providers.map(({ configured }) => configured)).toEqual([true, false, false]);
+  });
+
+  it("has a default model for someone who never picked one", async () => {
+    expect(await createService({ credits: true }).getStatus()).toMatchObject({
+      configured: true,
+      modelId: DEFAULT_OPENAI_MODEL,
+    });
   });
 });

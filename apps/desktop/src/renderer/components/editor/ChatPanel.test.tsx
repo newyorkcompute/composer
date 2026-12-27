@@ -10,6 +10,7 @@ import { NO_COST } from "../../../shared/session-cost";
 import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import { compositionPlanSchema } from "@composer/song/composition-plan";
 import { resetMusicProviderSelectionForTest } from "@/hooks/music-provider-selection";
+import { mockComposerApi } from "../../../test/composer-api";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { createInitialStore } from "@composer/song/store";
 
@@ -130,7 +131,6 @@ function renderChatPanel(
       onAudioTargetClear={vi.fn()}
       onAudioInpaintTargetClear={vi.fn()}
       onAudioReferenceConditioningTargetClear={vi.fn()}
-      onAudioStemSeparationTargetClear={vi.fn()}
       {...props}
     />,
   );
@@ -138,6 +138,7 @@ function renderChatPanel(
 
 describe("ChatPanel plan editor lifecycle", () => {
   beforeEach(() => {
+    window.composer = mockComposerApi();
     resetMusicProviderSelectionForTest();
     mockUseAgentAvailability.mockReturnValue({
       availability: { status: "configured" },
@@ -179,7 +180,6 @@ describe("ChatPanel plan editor lifecycle", () => {
         onAudioTargetClear={vi.fn()}
         onAudioInpaintTargetClear={vi.fn()}
         onAudioReferenceConditioningTargetClear={vi.fn()}
-        onAudioStemSeparationTargetClear={vi.fn()}
         planOpenRequest={null}
         onPlanOpenRequestHandled={handled}
       />,
@@ -227,7 +227,6 @@ describe("ChatPanel plan editor lifecycle", () => {
         onAudioTargetClear={vi.fn()}
         onAudioInpaintTargetClear={vi.fn()}
         onAudioReferenceConditioningTargetClear={vi.fn()}
-        onAudioStemSeparationTargetClear={vi.fn()}
         planOpenRequest={null}
         onPlanOpenRequestHandled={handled}
       />,
@@ -335,7 +334,6 @@ describe("ChatPanel plan editor lifecycle", () => {
         onAudioTargetClear={vi.fn()}
         onAudioInpaintTargetClear={vi.fn()}
         onAudioReferenceConditioningTargetClear={vi.fn()}
-        onAudioStemSeparationTargetClear={vi.fn()}
         planOpenRequest={{ clipId: "clip-2", plan: unsupportedClipPlan() }}
         onPlanOpenRequestHandled={handled}
       />,
@@ -364,7 +362,6 @@ describe("ChatPanel plan editor lifecycle", () => {
         onAudioTargetClear={vi.fn()}
         onAudioInpaintTargetClear={vi.fn()}
         onAudioReferenceConditioningTargetClear={vi.fn()}
-        onAudioStemSeparationTargetClear={vi.fn()}
         planOpenRequest={{ clipId: "clip-2", plan: unsupportedClipPlan() }}
         onPlanOpenRequestHandled={handled}
       />,
@@ -417,7 +414,6 @@ describe("ChatPanel plan editor lifecycle", () => {
         onAudioTargetClear={vi.fn()}
         onAudioInpaintTargetClear={vi.fn()}
         onAudioReferenceConditioningTargetClear={vi.fn()}
-        onAudioStemSeparationTargetClear={vi.fn()}
       />,
     );
 

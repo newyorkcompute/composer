@@ -13,9 +13,15 @@ One menu in the message box picks the chat model and the music service. It lists
 
 Listening to your audio always uses Gemini, whichever chat model you pick, and includes vocals. Gemini can mishear, and does not notice wrong notes or bad timing.
 
+### Dictation
+
+The microphone in the message box turns up to five minutes of speech into text, for you to check before you send it. OpenAI (`gpt-transcribe`) or Gemini (`gemini-transcribe-1`) does this, whichever answers the chat. Claude can't, so with a Claude model Composer uses one of those two if it has a key.
+
+The recording is uploaded when you press the check mark, along with the names of your tracks so that they are spelled right. Cancel uploads nothing, and neither does a recording without sound. Both services charge less than one cent a minute.
+
 ## Music
 
-Until you pick Lyria or ElevenLabs, Composer uses whichever has a key, and Lyria if both do. If the one you picked can't do a job, such as splitting stems with Lyria, Composer uses the other one when it has a key. Each finished step in chat says which service made it, with the price where it is published.
+Until you pick Lyria or ElevenLabs, Composer uses whichever has a key, and Lyria if both do. If the one you picked can't do a job, such as adding a layer with ElevenLabs, Composer uses the other one when it has a key. Each finished step in chat says which service made it, with the price where it is published.
 
 | | Google Lyria | ElevenLabs |
 | --- | --- | --- |
@@ -25,16 +31,22 @@ Until you pick Lyria or ElevenLabs, Composer uses whichever has a key, and Lyria
 | Edit selected bars | Yes | Yes, 3 seconds or more |
 | Make a song longer, or add an intro or section | Yes, up to 5 minutes in all | Yes, 3 seconds or more |
 | Use a clip as a reference | Yes | Yes |
-| Split into stems, or take the vocals out | No | Yes |
+| Separate guitar and piano stems | No | Yes |
 | Composition plans, up to 10 minutes | No | Yes |
 | Sound Profiles | No | Yes |
 | List price | $0.10 per request | $0.15 per minute of music |
 
 Everything the chat makes or changes lands right on the timeline, with undo. A new intro or section moves everything after it later, on every track, unless there are enough empty bars for it. Stems get their own tracks, and the original clip is muted.
 
+### Splitting stems
+
+Composer splits a clip into drums, bass, vocals and everything else on your own computer, or into just the vocals and the rest. This is free, needs no key and uploads nothing. Press **Separate stems** in the audio editor, or ask the chat.
+
+The first time, Composer downloads the model, [HTDemucs](https://huggingface.co/monteslu/htdemucs-web-onnx) (126 MB), and keeps it. It runs on the graphics card. Without one that it can use, it still works, but takes several times as long as the song. A file can be up to 6 minutes long. For longer ones, and for guitar and piano on their own tracks, ask the chat to use ElevenLabs, which costs money.
+
 ## Uploads and cost
 
-- Chat asks before it uploads your audio.
+- Chat asks before it uploads your audio. Dictation uploads your speech when you finish it.
 - Generating from a prompt costs money too, but starts without asking. Google charges $0.10 for each Lyria request, however short the part, and a layer takes two.
 - Tracks named as vocals are left out of layer uploads, because Lyria rejects vocals.
 - A Lyria song with vocals can be edited again and again, as long as Google keeps its editing session: 55 days at most, 1 day on the free plan. Parts of 30 seconds or less from before Composer used Lyria 4 for them have no session, so with vocals they can only be made again as a new take.

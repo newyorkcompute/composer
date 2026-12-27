@@ -4,15 +4,14 @@ import type { ReactNode, Ref } from "react";
 import type { UIMessage } from "ai";
 import { ArrowUp, Square, Undo2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@composer/ui/components/button";
+import { Textarea } from "@composer/ui/components/textarea";
 import { Message, MessageContent, MessageGroup } from "@/components/ui/message";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
-import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
-import type { AgentContextRef } from "../../../shared/agent-chat";
+import type { AgentContextRef } from "@composer/assistant/chat-request";
 import type { SessionCost } from "../../../shared/session-cost";
 import { messageText } from "@/lib/agent/chat-retry";
 import { needsApproval, readToolStep } from "@/lib/agent/tool-parts";
@@ -22,6 +21,9 @@ import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatMessageActions } from "./ChatMessageActions";
 import { ChatToolStep } from "./ChatToolStep";
 import { ChatContextChips } from "./ChatContextChips";
+import { DictateButton, DictationBar } from "./ChatDictation";
+import type { Dictation } from "@/hooks/useDictation";
+import { CreditsButton } from "./CreditsButton";
 import { SessionCostButton } from "./SessionCostButton";
 
 export function AssistantMessageParts({
@@ -122,6 +124,7 @@ export function UserMessageBubble({
 
 interface ChatPanelComposerFormProps {
   promptRef?: Ref<HTMLTextAreaElement>;
+  dictation: Dictation;
   prompt: string;
   inputDisabled: boolean;
   agentSendBlocked: boolean;
@@ -130,11 +133,9 @@ interface ChatPanelComposerFormProps {
   audioTarget: AudioGenerationTarget | null;
   audioInpaintTarget?: AudioInpaintTarget | null;
   audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
-  audioStemSeparationTarget?: AudioStemSeparationTarget | null;
   audioTrack: Track | null | undefined;
   tracks: readonly Track[];
   referenceConditioningClipName?: string;
-  stemSeparationClipName?: string;
   onPromptChange: (value: string) => void;
   onSend: (text: string) => void;
   onStop: () => void;
@@ -142,13 +143,15 @@ interface ChatPanelComposerFormProps {
   onAudioTargetClear: () => void;
   onAudioInpaintTargetClear: () => void;
   onAudioReferenceConditioningTargetClear: () => void;
-  onAudioStemSeparationTargetClear: () => void;
   modelPicker?: ReactNode;
   cost: SessionCost;
+  /** What is left, or undefined when the user's own keys pay. */
+  credits?: number | null;
 }
 
 export function ChatPanelComposerForm({
   promptRef,
+  dictation,
   prompt,
   inputDisabled,
   agentSendBlocked,
@@ -157,11 +160,9 @@ export function ChatPanelComposerForm({
   audioTarget,
   audioInpaintTarget,
   audioReferenceConditioningTarget,
-  audioStemSeparationTarget,
   audioTrack,
   tracks,
   referenceConditioningClipName,
-  stemSeparationClipName,
   onPromptChange,
   onSend,
   onStop,
@@ -169,16 +170,32 @@ export function ChatPanelComposerForm({
   onAudioTargetClear,
   onAudioInpaintTargetClear,
   onAudioReferenceConditioningTargetClear,
-  onAudioStemSeparationTargetClear,
   modelPicker,
   cost,
+  credits,
 }: ChatPanelComposerFormProps) {
+  const isDictating =
+    dictation.status === "listening" || dictation.status === "transcribing";
+  // While dictating, the words still to come belong to this message.
+  const submit = () => (isDictating ? dictation.finish() : onSend(prompt));
+  const stopButton = isBusy && (
+    <Button
+      type="button"
+      variant="outline"
+      size="icon-sm"
+      onClick={onStop}
+      aria-label="Stop generation"
+    >
+      <Square size={14} />
+    </Button>
+  );
+
   return (
     <form
       className="editor-composer-form"
       onSubmit={(event) => {
         event.preventDefault();
-        onSend(prompt);
+        submit();
       }}
     >
       <ChatContextChips
@@ -186,18 +203,15 @@ export function ChatPanelComposerForm({
         audioTarget={audioTarget}
         audioInpaintTarget={audioInpaintTarget}
         audioReferenceConditioningTarget={audioReferenceConditioningTarget}
-        audioStemSeparationTarget={audioStemSeparationTarget}
         audioTrack={audioTrack}
         tracks={tracks}
         referenceConditioningClipName={referenceConditioningClipName}
-        stemSeparationClipName={stemSeparationClipName}
         onDismissContextRef={onDismissContextRef}
         onAudioTargetClear={onAudioTargetClear}
         onAudioInpaintTargetClear={onAudioInpaintTargetClear}
         onAudioReferenceConditioningTargetClear={
           onAudioReferenceConditioningTargetClear
         }
-        onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
       />
 
       <div className="editor-composer-box">
@@ -206,7 +220,7 @@ export function ChatPanelComposerForm({
           value={prompt}
           onChange={(event) => onPromptChange(event.target.value)}
           placeholder="Ask Composer anything…"
-          composer
+          bare
           className="min-h-10 max-h-40 resize-none"
           rows={1}
           aria-label="Composer prompt"
@@ -218,36 +232,35 @@ export function ChatPanelComposerForm({
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
-              onSend(prompt);
+              submit();
             }
           }}
         />
-        <div className="editor-composer-bar">
-          {modelPicker}
-          <div className="ms-auto flex shrink-0 items-end gap-1">
-            <SessionCostButton cost={cost} />
-            {isBusy ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                onClick={onStop}
-                aria-label="Stop generation"
-              >
-                <Square size={14} />
-              </Button>
-            ) : (
-              <Button
-                type="submit"
-                size="icon-sm"
-                disabled={!prompt.trim() || inputDisabled}
-                aria-label="Send message"
-              >
-                <ArrowUp size={14} />
-              </Button>
-            )}
+        {isDictating ? (
+          <DictationBar dictation={dictation}>{stopButton}</DictationBar>
+        ) : (
+          <div className="editor-composer-bar">
+            {modelPicker}
+            <div className="ms-auto flex shrink-0 items-end gap-1">
+              {credits === undefined ? (
+                <SessionCostButton cost={cost} />
+              ) : (
+                <CreditsButton credits={credits} />
+              )}
+              <DictateButton dictation={dictation} disabled={agentSendBlocked} />
+              {stopButton || (
+                <Button
+                  type="submit"
+                  size="icon-sm"
+                  disabled={!prompt.trim() || inputDisabled}
+                  aria-label="Send message"
+                >
+                  <ArrowUp size={14} />
+                </Button>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </form>
   );

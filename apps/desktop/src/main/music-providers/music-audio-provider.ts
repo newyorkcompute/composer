@@ -3,20 +3,20 @@ import type { CompositionPlan } from "@composer/song/composition-plan";
 import type {
   MusicGenerationRequest,
   MusicPlanRequest,
-} from "@composer/desktop/shared/music-generation-schema";
+} from "@composer/ai-music/music-generation-schema";
 import type { MusicExtendRequest } from "@composer/desktop/shared/music-extend-schema";
 import type { MusicInpaintRequest } from "@composer/desktop/shared/music-inpaint-schema";
 import type {
   MusicLayerRequest,
   MusicLayerResult,
-} from "@composer/desktop/shared/music-layer-schema";
+} from "@composer/ai-music/music-layer-schema";
 import type { MusicProgressPhase } from "@composer/desktop/shared/music-progress-schema";
 import {
   missingMusicProviderMessage,
   type MusicProviderCapabilities,
   type MusicProviderCapability,
   type MusicProviderId,
-} from "@composer/desktop/shared/music-provider";
+} from "@composer/ai-music/music-provider";
 import type { MusicReferenceConditioningRequest } from "@composer/desktop/shared/music-reference-conditioning-schema";
 import type { MusicStemSeparationRequest } from "@composer/desktop/shared/music-stem-separation-schema";
 

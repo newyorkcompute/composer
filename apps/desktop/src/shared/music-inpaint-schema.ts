@@ -4,7 +4,7 @@ import {
   MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH,
   millisecondRangeSchema,
 } from "@composer/song/composition-plan";
-import { musicRequestIdSchema } from "./music-generation-schema";
+import { musicRequestIdSchema } from "@composer/ai-music/music-generation-schema";
 import { lyricsSchema, providerIdSchema } from "@composer/song/music-generation-provenance";
 
 export const musicInpaintReplacementSchema = z

@@ -18,11 +18,6 @@ import {
   type TrackId,
 } from "@composer/song";
 
-export interface AudioStemSeparationTarget {
-  clipId: string;
-  trackId: TrackId;
-}
-
 export interface AudioStemSeparationPreviewResult {
   patches: readonly ProjectPatch[];
   stemTrackIds: readonly TrackId[];
@@ -79,6 +74,7 @@ export function buildAudioStemSeparationPreviewResult(input: {
   project: Project;
   sourceClip: AudioClip;
   separation: MusicStemSeparationSuccess;
+  splitBy: "computer" | "elevenlabs";
   clientRequestId: string;
   generatedAt?: string;
 }): AudioStemSeparationPreviewResult {
@@ -100,6 +96,24 @@ export function buildAudioStemSeparationPreviewResult(input: {
   );
   const sourceProviderSongId =
     input.sourceClip.generationMetadata?.providerSongId;
+  const elevenLabsMetadata = (stemLabel: string) => {
+    const metadata = assembleClipGenerationMetadata({
+      userPrompt: `Stem: ${stemLabel}`,
+      barRange,
+      musicLengthMs,
+      generatedAt: input.generatedAt,
+      success: buildStemGenerationSuccess({
+        stemLabel,
+        clientRequestId: input.clientRequestId,
+        providerRequestId: input.separation.providerRequestId,
+        sourceProviderSongId,
+      }),
+      sourceClipId: input.sourceClip.id,
+    });
+    return metadata.provider === "elevenlabs"
+      ? { ...metadata, outputFormat: ELEVENLABS_STEM_SEPARATION_OUTPUT_FORMAT }
+      : metadata;
+  };
   const patches: ProjectPatch[] = [
     {
       type: "setTrackMute",
@@ -114,20 +128,6 @@ export function buildAudioStemSeparationPreviewResult(input: {
     const trackId = createTrackId("trk-stem");
     const trackName = buildStemTrackName(sourceTrack.name, stem.stemLabel);
     const clipId = createClipId("clip-stem");
-    const success = buildStemGenerationSuccess({
-      stemLabel: stem.stemLabel,
-      clientRequestId: input.clientRequestId,
-      providerRequestId: input.separation.providerRequestId,
-      sourceProviderSongId,
-    });
-    const generationMetadata = assembleClipGenerationMetadata({
-      userPrompt: `Stem: ${stem.stemLabel}`,
-      barRange,
-      musicLengthMs,
-      generatedAt: input.generatedAt,
-      success,
-      sourceClipId: input.sourceClip.id,
-    });
     const clip: AudioClip = {
       id: clipId,
       trackId,
@@ -162,13 +162,9 @@ export function buildAudioStemSeparationPreviewResult(input: {
         DEFAULT_AUDIO_CLIP_FIELDS.fadeOutAnchorBeats,
       locked: false,
       assetPath: stem.assetPath,
+      // Splitting on the computer makes nothing new, so there is no service to credit.
       generationMetadata:
-        generationMetadata.provider === "elevenlabs"
-          ? {
-              ...generationMetadata,
-              outputFormat: ELEVENLABS_STEM_SEPARATION_OUTPUT_FORMAT,
-            }
-          : generationMetadata,
+        input.splitBy === "elevenlabs" ? elevenLabsMetadata(stem.stemLabel) : undefined,
     };
 
     patches.push({

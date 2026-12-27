@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, RefreshCw, Square, AudioLines } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import type { AudioClip } from "@composer/song";
 import {
   audioAnalysisCache,

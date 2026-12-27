@@ -20,13 +20,15 @@ const config: ForgeConfig = {
     appCategoryType: appMetadata.appCategoryType,
     appCopyright: appMetadata.copyright,
     icon: "assets/Composer.icns",
-    extraResource: hasNativeEngine ? [enginePath] : [],
+    // The website opens these links to finish a sign-in. See src/shared/composer-account.ts.
+    protocols: [{ name: appMetadata.productName, schemes: ["composer"] }],
+    extraResource: [...(hasNativeEngine ? [enginePath] : []), "../../THIRD_PARTY_NOTICES.md"],
     extendInfo: {
       NSAppTransportSecurity: {
         NSAllowsArbitraryLoads: false,
       },
       NSMicrophoneUsageDescription:
-        "Composer will request microphone access only when audio recording is enabled.",
+        "Composer will request microphone access only when you record audio or dictate a message.",
     },
   },
   rebuildConfig: {},

@@ -3,7 +3,7 @@
 import type { RefObject } from "react";
 import { pitchToY } from "@/lib/editor/piano-roll";
 import type { MidiClip, MidiNote, NoteName, ScaleName } from "@composer/song";
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 import { PianoRollNote } from "./PianoRollNote";
 import { PianoRollPlayhead } from "./PianoRollPlayhead";
 import { PIANO_GESTURE_HELP, pianoRollRowClassName } from "./piano-roll-ui";

@@ -17,6 +17,11 @@ apps/desktop/coverage
 packages/*/coverage
 packages/engine/build
 
+# website
+apps/web/.next
+apps/web/next-env.d.ts
+apps/web/coverage
+
 # production
 /build
 /.next/
@@ -45,5 +50,5 @@ yarn-error.log*
 # electron / desktop
 apps/desktop/**/.vite
 apps/desktop/out
-apps/desktop/node_modules
+apps/*/node_modules
 apps/desktop/ui-audit-report

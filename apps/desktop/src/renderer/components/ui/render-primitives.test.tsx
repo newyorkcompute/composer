@@ -1,48 +1,15 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Attachment, AttachmentTrigger } from "./attachment";
-import { Badge } from "./badge";
 import { Bubble, BubbleContent } from "./bubble";
-import { Button } from "./button";
 import { Marker } from "./marker";
 
 describe("UI SDK render prop composition wrappers", () => {
-  it("composes Button with render prop and enforces focusableWhenDisabled", async () => {
-    const user = userEvent.setup();
-    const onDisabledClick = vi.fn();
-
+  it("composes AttachmentTrigger, BubbleContent, and Marker via render prop", () => {
     render(
       <div>
-        <Button render={<a href="#export" />} variant="outline">
-          Export link
-        </Button>
-        <Button disabled focusableWhenDisabled onClick={onDisabledClick}>
-          Blocked action
-        </Button>
-      </div>,
-    );
-
-    const link = screen.getByRole("link", { name: "Export link" });
-    expect(link).toHaveAttribute("data-slot", "button");
-    expect(link).toHaveAttribute("data-variant", "outline");
-    expect(link).toHaveAttribute("href", "#export");
-
-    const blocked = screen.getByRole("button", { name: "Blocked action" });
-    expect(blocked).toHaveAttribute("aria-disabled", "true");
-    expect(blocked).toHaveAttribute("data-disabled", "");
-    await user.click(blocked);
-    expect(onDisabledClick).not.toHaveBeenCalled();
-  });
-
-  it("composes Badge, AttachmentTrigger, BubbleContent, and Marker via render prop", () => {
-    render(
-      <div>
-        <Badge render={<a href="#tag" />} variant="secondary">
-          MIDI
-        </Badge>
         <Attachment>
           <AttachmentTrigger
             render={<a href="#clip" />}
@@ -59,10 +26,6 @@ describe("UI SDK render prop composition wrappers", () => {
         </Marker>
       </div>,
     );
-
-    const badgeLink = screen.getByRole("link", { name: "MIDI" });
-    expect(badgeLink).toHaveAttribute("data-slot", "badge");
-    expect(badgeLink).toHaveAttribute("data-variant", "secondary");
 
     const attachmentLink = screen.getByRole("link", {
       name: "Open attachment",

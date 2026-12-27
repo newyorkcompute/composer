@@ -4,13 +4,14 @@ const tone = vi.hoisted(() => {
   const scheduledEvents: Array<{ id: number; time: number; callback: (time: number) => void }> =
     [];
   let nextId = 1;
-  return {
+  const tone = {
     scheduledEvents,
     noteOff: vi.fn(),
     noteOn: vi.fn(),
     transport: {
       bpm: { value: 120 },
       seconds: 0,
+      getSecondsAtTime: () => tone.transport.seconds,
       position: 0,
       stop: vi.fn(),
       cancel: vi.fn(),
@@ -22,6 +23,7 @@ const tone = vi.hoisted(() => {
       }),
     },
   };
+  return tone;
 });
 
 vi.mock("./note-player", () => ({
@@ -31,6 +33,14 @@ vi.mock("./note-player", () => ({
     noteOff = tone.noteOff;
     stop() {}
   },
+}));
+
+/** Speakers without any delay, so that what is heard is what the transport plays. */
+const NOW_MS = 1000;
+vi.mock("./live-audio-context", () => ({
+  liveAudioContext: () => ({
+    getOutputTimestamp: () => ({ contextTime: 0, performanceTime: NOW_MS }),
+  }),
 }));
 
 vi.mock("tone", () => {
@@ -149,6 +159,7 @@ describe("playbackEngine live edits", () => {
     fadeOutClip = vi.spyOn(PlaybackResourceCache.prototype, "fadeOutClip");
     vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
     vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    vi.spyOn(performance, "now").mockReturnValue(NOW_MS);
     tone.transport.seconds = 0;
   });
 
@@ -173,6 +184,46 @@ describe("playbackEngine live edits", () => {
     expect(tone.transport.start).not.toHaveBeenCalled();
     expect(playbackEngine.isPlaying()).toBe(true);
   }
+
+  it("holds no audio on standby until it is played, and lets go of it again after", async () => {
+    const releaseAudio = vi.spyOn(PlaybackResourceCache.prototype, "releaseAudio");
+    const project = audioProject([[{ id: "clip", startBeat: 0, durationBeats: 2 }]]);
+    playbackEngine.setStandby(true);
+    playbackEngine.loadProject(project);
+    playbackEngine.seek(0);
+    expect(loadSource).not.toHaveBeenCalled();
+
+    await playbackEngine.play(project, 0);
+    expect(loadSource).toHaveBeenCalled();
+    releaseAudio.mockClear();
+    playbackEngine.stop();
+    expect(releaseAudio).toHaveBeenCalledOnce();
+
+    loadSource.mockClear();
+    playbackEngine.setStandby(false);
+    expect(loadSource).toHaveBeenCalledOnce();
+  });
+
+  it("plays on when it is put on standby, with its takes ready to be switched to", async () => {
+    const releaseAudio = vi.spyOn(PlaybackResourceCache.prototype, "releaseAudio");
+    const preload = vi.spyOn(PlaybackResourceCache.prototype, "preload").mockReturnValue();
+    const project = audioProject([[{ id: "clip", startBeat: 0, durationBeats: 8 }]]);
+    const takes = [{ ...DEFAULT_AUDIO_CLIP_FIELDS, assetPath: "assets/take.wav" }] as never;
+    await playThenReachBeat(project, 2);
+    playbackEngine.setStandby(true);
+    expectTransportUntouched();
+    expect(releaseAudio).not.toHaveBeenCalled();
+
+    playbackEngine.preloadTakes(takes);
+    expect(preload).toHaveBeenLastCalledWith(takes, 120);
+    playbackEngine.loadProject({ ...project });
+    expect(preload).toHaveBeenLastCalledWith(takes, 120);
+
+    playbackEngine.stop();
+    expect(releaseAudio).toHaveBeenCalledOnce();
+    playbackEngine.preloadTakes([]);
+    playbackEngine.setStandby(false);
+  });
 
   it("leaves a silenced clip out until it is brought back", async () => {
     const project = audioProject([

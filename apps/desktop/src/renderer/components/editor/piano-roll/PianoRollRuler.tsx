@@ -4,7 +4,7 @@ import type { RefObject } from "react";
 import { PIANO_KEYBOARD_WIDTH } from "@/lib/editor/piano-roll";
 import type { PianoRollRulerTick } from "@/lib/editor/piano-roll";
 import { beatToPx, previewScaledCssPx } from "@/lib/editor/zoom";
-import { cn } from "@/lib/utils";
+import { cn } from "@composer/ui/lib/utils";
 
 export type PianoRollRulerProps = {
   /** The grid scrolls and zooms this through it, so the two move in the same frame. */

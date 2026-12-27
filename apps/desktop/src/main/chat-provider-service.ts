@@ -1,6 +1,8 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogle } from "@ai-sdk/google";
-import type { LanguageModel, streamText } from "ai";
+import type { LanguageModel } from "ai";
+
+import { chatModelOptions, type ChatModelOptions } from "@composer/assistant/chat-model-options";
 
 import type {
   AgentStatus,
@@ -13,7 +15,7 @@ import {
   type ChatModelChoice,
   type ChatModelOption,
   type ChatProviderId,
-} from "@composer/desktop/shared/chat-provider";
+} from "@composer/assistant/chat-models";
 import { DEFAULT_OPENAI_BASE_URL } from "@composer/desktop/shared/openai-settings";
 
 import {
@@ -21,6 +23,7 @@ import {
   type AnthropicSettingsService,
 } from "./anthropic-settings-service";
 import type { ChatModelSelectionStore } from "./chat-model-selection-store";
+import type { ComposerCredits } from "./composer-credits";
 import type { GeminiSettingsService } from "./gemini-settings-service";
 import {
   createOpenAiProviderFromConfig,
@@ -28,17 +31,8 @@ import {
   type OpenAiSettingsService,
 } from "./openai-settings-service";
 
-type ProviderOptions = Parameters<typeof streamText>[0]["providerOptions"];
-
-export interface ChatModel {
+export interface ChatModel extends ChatModelOptions {
   model: LanguageModel;
-  providerOptions?: ProviderOptions;
-  /**
-   * Goes on the end of a stretch that later requests repeat, so the provider stores
-   * it and rereads it cheaply. Gemini needs no mark. Claude takes four per request, and
-   * OpenAI three.
-   */
-  cachePoint?: ProviderOptions;
   /** Removes the API key from text that is logged or shown. */
   redact(text: string): string;
 }
@@ -48,6 +42,7 @@ export interface ChatProviderServiceDeps {
   gemini: Pick<GeminiSettingsService, "getStatus" | "resolveApiKey">;
   anthropic: Pick<AnthropicSettingsService, "getStatus" | "resolveApiKey">;
   selection: Pick<ChatModelSelectionStore, "get" | "set">;
+  credits?: Pick<ComposerCredits, "activeClient">;
 }
 
 /** Which provider answers until the user picks a model, if several have a key. */
@@ -59,18 +54,32 @@ export class ChatProviderService {
 
   /** Uses the model the user picked, or else the default of a provider that has a key. */
   async getStatus(): Promise<AgentStatus> {
-    const [chosen, ...providers] = await Promise.all([
+    const [chosen, cloud, ...ownProviders] = await Promise.all([
       this.deps.selection.get(),
+      this.deps.credits?.activeClient(),
       ...CHAT_PROVIDER_IDS.map((id) => this.getProviderStatus(id)),
     ]);
+    const paysWithCredits = Boolean(cloud);
+    const providers = paysWithCredits
+      ? ownProviders.map((own) => ({ ...own, models: CHAT_MODELS[own.id] }))
+      : ownProviders;
     const activeId =
       chosen?.providerId ??
       DEFAULT_ORDER.find((id) =>
-        providers.some((provider) => provider.id === id && provider.configured),
+        providers.some(
+          (provider) => provider.id === id && (provider.configured || paysWithCredits),
+        ),
       );
     const active = providers.find(({ id }) => id === activeId);
     if (!active) {
-      return { providerId: null, modelId: null, effort: null, configured: false, providers };
+      return {
+        providerId: null,
+        modelId: null,
+        effort: null,
+        configured: false,
+        paysWithCredits,
+        providers,
+      };
     }
     const model =
       active.models.find(({ id }) => id === chosen?.modelId) ?? active.models[0]!;
@@ -78,7 +87,8 @@ export class ChatProviderService {
       providerId: active.id,
       modelId: model.id,
       effort: model.defaultEffort ? (chosen?.effort ?? model.defaultEffort) : null,
-      configured: active.configured,
+      configured: active.configured || paysWithCredits,
+      paysWithCredits,
       providers,
     };
   }
@@ -121,9 +131,7 @@ export class ChatProviderService {
     const apiKey = await this.deps.gemini.resolveApiKey();
     return {
       model: createGoogle({ apiKey })(modelId),
-      ...(effort && {
-        providerOptions: { google: { thinkingConfig: { thinkingLevel: effort } } },
-      }),
+      ...chatModelOptions("gemini", effort),
       redact: (text) => redactSensitiveText(text, apiKey),
     };
   }
@@ -132,18 +140,7 @@ export class ChatProviderService {
     const apiKey = await this.deps.anthropic.resolveApiKey();
     return {
       model: createAnthropic({ apiKey, baseURL: ANTHROPIC_BASE_URL })(modelId),
-      providerOptions: {
-        anthropic: {
-          ...(effort && { effort }),
-          thinking: {
-            type: "adaptive",
-            // Claude can reject its earlier thinking once anything before it changes, and
-            // the project snapshot does with every edit. This drops it instead.
-            blockBinding: { prefixMismatchBehavior: "drop_block" },
-          },
-        },
-      },
-      cachePoint: { anthropic: { cacheControl: { type: "ephemeral" } } },
+      ...chatModelOptions("anthropic", effort),
       redact: (text) => redactSensitiveText(text, apiKey),
     };
   }
@@ -152,14 +149,9 @@ export class ChatProviderService {
     const config = await this.deps.openAi.resolveConfig();
     return {
       model: createOpenAiProviderFromConfig(config)(modelId),
-      // With an effort, the SDK also asks for a summary of the thinking, which chat never shows.
-      ...(effort && {
-        providerOptions: { openai: { reasoningEffort: effort, reasoningSummary: null } },
-      }),
+      ...chatModelOptions("openai", effort),
       // Another endpoint may reject a request with a mark it does not know.
-      ...(config.baseURL === DEFAULT_OPENAI_BASE_URL && {
-        cachePoint: { openai: { promptCacheBreakpoint: { mode: "explicit" } } },
-      }),
+      ...(config.baseURL !== DEFAULT_OPENAI_BASE_URL && { cachePoint: undefined }),
       redact: (text) => redactSensitiveText(text, config.apiKey, config.baseURL),
     };
   }

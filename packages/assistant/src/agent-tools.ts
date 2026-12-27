@@ -1,0 +1,976 @@
+import { LYRIA_SONG_MIN_MS } from "@composer/ai-music/lyria-limits";
+import { musicLayerPromptSchema, musicLayerVoiceSchema } from "@composer/ai-music/music-layer-schema";
+import { TIME_SIGNATURE_LABELS } from "@composer/song/time-signature";
+import {
+  MAX_PROMPT_MUSIC_LENGTH_MS,
+} from "@composer/ai-music/music-provider";
+import { z } from "zod";
+
+import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "@composer/song/composition-plan";
+import { musicLyricsSchema } from "@composer/ai-music/music-generation-schema";
+import { boundedNameSchema } from "./agent-bounds";
+import { MAX_GENERATION_PROMPT_LENGTH } from "@composer/song/music-generation-provenance";
+import { MAX_PROJECT_TRACKS } from "@composer/song/project-file";
+import { INSTRUMENT_IDS } from "@composer/song/instrument-ids";
+import { NOTE_NAMES, SCALE_NAMES } from "@composer/song/music-theory";
+import { PALETTE } from "@composer/song/palette";
+import type { SectionColor } from "@composer/song/section-edits";
+import { MAX_TRACK_NAME_LENGTH } from "@composer/song/helpers";
+import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
+import { AUTOMATABLE_INSERT_SETTINGS } from "@composer/song/automation-targets";
+import {
+  insertParamsSchema,
+  MAX_TRACK_INSERTS,
+  TRACK_INSERT_TYPES,
+} from "@composer/song/track-inserts";
+import {
+  barRangeSchema,
+} from "./project-context-schema";
+
+/**
+ * Shared tool contract for the Composer chat agent.
+ *
+ * The main process declares these tools on `streamText` WITHOUT `execute`
+ * so the model can call them; the renderer executes each call against the
+ * project store (client-side tool pattern) and returns the result.
+ */
+
+const optionalBarRange = barRangeSchema
+  .optional()
+  .describe(
+    "Bar range to operate on (0-based startBar, exclusive endBar). Defaults to the user's timeline selection.",
+  );
+
+const MIDI_ONLY =
+  "Only for when the user wants MIDI. For a sound or a part in general, make audio.";
+
+const newTakeOfClipId = z
+  .string()
+  .min(1)
+  .optional()
+  .describe(
+    "Only for another version of an audio clip that is already in the project. The result becomes that clip's next take, in the same place. Leave it out for anything new, also when the user turned down a MIDI part.",
+  );
+
+const optionalTrackId = z
+  .string()
+  .optional()
+  .describe("Target track id from the project overview. Omit to auto-pick.");
+
+export const editNotesOpSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("delete") }),
+  z.object({
+    type: z.literal("setVelocity"),
+    velocity: z.number().int().min(1).max(127),
+  }),
+  z.object({
+    type: z.literal("scaleVelocity"),
+    factor: z.number().min(0).max(4),
+  }),
+  z.object({
+    type: z.literal("transpose"),
+    semitones: z.number().int().min(-48).max(48),
+  }),
+  z.object({
+    type: z.literal("quantize"),
+    snapBeats: z.number().positive().optional(),
+  }),
+  z.object({
+    type: z.literal("shorten"),
+    endBeat: z
+      .number()
+      .describe("Absolute timeline beat to trim note ends to."),
+  }),
+]);
+
+export type EditNotesOp = z.infer<typeof editNotesOpSchema>;
+
+const effectSwitch = {
+  enabled: z
+    .boolean()
+    .optional()
+    .describe("False turns the effect off. Changing any setting turns it on."),
+  id: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Effect id from getProjectOverview. Only needed when the track has several of this type."),
+  addAnother: z
+    .literal(true)
+    .optional()
+    .describe("Adds a new effect of this type beside the one the track has. Leave out id."),
+  position: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_TRACK_INSERTS)
+    .optional()
+    .describe(
+      "Where the effect goes in the chain. 1 is first, and the sound runs through them in order. A new effect goes last without it. On its own it only moves the effect.",
+    ),
+};
+
+const sendAmount = z.number().min(0).max(1).describe("0 is none, 0.3 is a little, 1 is all.");
+
+const trackMixChangeSchema = z
+  .object({
+    trackId: z
+      .string()
+      .min(1)
+      .describe(
+        `Id from getProjectOverview of a track, a group or a shared effect, or "${MASTER_CHANNEL_ID}" for the whole mix.`,
+      ),
+    changeVolumeDb: z
+      .number()
+      .min(-60)
+      .max(60)
+      .optional()
+      .describe(
+        "Louder or quieter by this many dB. 3 is clear, 6 is strong. Keeps volume automation in shape.",
+      ),
+    volumeDb: z
+      .number()
+      .min(-100)
+      .max(6)
+      .optional()
+      .describe("Exact fader level instead of a change. 0 plays the audio at its own level; new tracks start at -1.4."),
+    pan: z
+      .number()
+      .min(-1)
+      .max(1)
+      .optional()
+      .describe("Tracks only. -1 is full left, 0 is center, 1 is full right."),
+    eq: insertParamsSchema("eq")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe(
+        "low and high are shelves, lowMid and highMid are bells. A higher Q is narrower.",
+      ),
+    compressor: insertParamsSchema("compressor").partial().extend(effectSwitch).optional(),
+    limiter: insertParamsSchema("limiter")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe(
+        "Makes a sound louder without letting peaks pass ceilingDb. gainDb pushes it into the ceiling: 3 to 6 is moderate, more sounds squashed. The whole mix already ends with a limiter, so add one there only to make the song louder.",
+      ),
+    gate: insertParamsSchema("gate")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe(
+        "Turns down what is quieter than thresholdDb, such as hiss, room sound or drum ringing between hits. floorDb is how far down: -60 is silent. Too high a threshold cuts off soft notes and words.",
+      ),
+    reverb: insertParamsSchema("reverb")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe("wet is the amount: 0 is dry, 1 is only reverb. Shared effects are always at 1."),
+    delay: insertParamsSchema("delay")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe("Echoes in time with the song: timeBeats 0.5 is an eighth note. wet is the amount."),
+    filter: insertParamsSchema("filter")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe("Removes everything below lowCutHz and above highCutHz. 20 and 20000 are fully open."),
+    distortion: insertParamsSchema("distortion")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe(
+        "Hard, fuzzy drive for guitars, synths and drums. toneHz softens the harsh top: lower is darker. The loudness stays about the same whatever the drive.",
+      ),
+    saturator: insertParamsSchema("saturator")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe(
+        "Gentle warmth and grit, for example to bring out a bass on small speakers. warmth rounds the sound more on one side, like a tube.",
+      ),
+    bitcrusher: insertParamsSchema("bitcrusher")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe(
+        "Coarse, old digital sound, like early samplers and game consoles. Fewer bits are noisier, and a lower sampleRateHz is duller and more metallic. 12 bits is subtle, 4 is extreme.",
+      ),
+    chorus: insertParamsSchema("chorus")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe("Makes keys, guitars and voices wide and shimmering. rateHz 0.3 is slow, 2 is wobbly."),
+    flanger: insertParamsSchema("flanger")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe("A jet-like sweep. More feedback rings more. wet 0.5 is the strongest effect."),
+    phaser: insertParamsSchema("phaser")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe("A soft, swirling sweep for keys, guitars and pads. More feedback is sharper. wet 0.5 is the strongest effect."),
+    tremolo: insertParamsSchema("tremolo")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe(
+        "Turns the volume down and up. spread 1 moves the sound from side to side instead (auto-pan). For a pulse in time, set rateHz to tempo / 60 times the pulses in a beat.",
+      ),
+    removeEffects: z
+      .array(z.string().min(1))
+      .min(1)
+      .max(MAX_TRACK_INSERTS)
+      .optional()
+      .describe(
+        "Ids of effects to take off the track, with their automation. Use enabled: false to only switch one off.",
+      ),
+    sends: z
+      .array(z.object({ effectId: z.string().min(1), amount: sendAmount }))
+      .min(1)
+      .optional()
+      .describe("Tracks and groups only. How much goes into each named shared effect. Others stay as they are."),
+  })
+  .refine(
+    ({ volumeDb, changeVolumeDb }) =>
+      volumeDb === undefined || changeVolumeDb === undefined,
+    { message: "Set volumeDb or changeVolumeDb, not both." },
+  )
+  .refine(
+    (change) =>
+      TRACK_INSERT_TYPES.every((type) => !(change[type]?.addAnother && change[type].id !== undefined)),
+    { message: "Set id or addAnother, not both." },
+  )
+  .refine(({ trackId: _trackId, ...changes }) => Object.keys(changes).length > 0, {
+    message: "Give at least one thing to change on the track.",
+  });
+
+export type TrackMixChange = z.infer<typeof trackMixChangeSchema>;
+
+const automationCurveSchema = z
+  .object({
+    trackId: z.string().min(1).describe("Track id. Groups, shared effects and the whole mix have no automation."),
+    setting: z.enum(["volume", "pan", ...AUTOMATABLE_INSERT_SETTINGS]),
+    effectId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("Effect id from getProjectOverview. Only needed when the track has several of this type."),
+    points: z
+      .array(
+        z.object({
+          bar: z.number().min(0).describe("0-based: bar 1 in the UI is 0. 4.5 is halfway through bar 5."),
+          value: z.number().describe("In the unit of the setting in mixTracks. Volume is the fader level in dB."),
+        }),
+      )
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("The new curve. It replaces what is between its first and last point and keeps the rest."),
+    remove: z.literal(true).optional().describe("Takes the whole curve away instead."),
+  })
+  .refine(({ points, remove }) => (points === undefined) !== (remove === undefined), {
+    message: "Give points or remove, not both.",
+  });
+
+export type AutomationCurve = z.infer<typeof automationCurveSchema>;
+
+const MAX_SECTION_EDITS = 64;
+const sectionName = z.string().trim().min(1).max(64);
+const sectionStartBar = z.number().int().min(0).describe("0-based: bar 1 in the UI is 0.");
+const sectionEndBar = z
+  .number()
+  .int()
+  .min(1)
+  .describe("Exclusive: bars 1 to 8 in the UI are startBar 0 and endBar 8.");
+const sectionColor = z.enum(Object.keys(PALETTE) as [SectionColor, ...SectionColor[]]);
+
+export const AGENT_TOOL_DEFINITIONS = {
+  getProjectOverview: {
+    description:
+      "Read the current project: tempo, key/scale, length, tracks (ids, kinds, clips), sections, and the user's current selection. Call this before editing when you need ids or an up-to-date picture.",
+    inputSchema: z.object({}),
+  },
+  getMidiNotes: {
+    description:
+      "Read a compact MIDI excerpt (notes per track) for a bar range. Use it to understand existing musical material before generating complementary parts. Pass clipId and/or trackId to focus on one MIDI clip. Results include scopeFingerprint (selection staleness—refresh after selection changes) and queryFingerprint (this call's explicit barRange/clipId/trackId filters). truncated is true when notesTruncated or tracksTruncated.",
+    inputSchema: z.object({
+      barRange: optionalBarRange,
+      clipId: z
+        .string()
+        .min(1)
+        .max(128)
+        .optional()
+        .describe("MIDI clip id to read. Must exist and be on a MIDI track."),
+      trackId: z
+        .string()
+        .min(1)
+        .max(128)
+        .optional()
+        .describe("MIDI track id to read. Must exist and be a MIDI track."),
+    }),
+  },
+  analyzeAudio: {
+    description:
+      "Analyze a selected audio clip or explicit clipId with optional barRange. Returns compact structured DSP summary (levels, silence, tempo/key estimates with confidence, chords bar by bar, spectral character, landmarks). The key can name the relative major or minor, which has the same notes. Chords are named as major or minor only, so a seventh or suspended chord shows as the nearest of those. Each has a confidence, about how often such a chord is right, and stretches without a clear chord say unknown. Drums, single basslines and melodies have no chords. Bars and beats count from 1, as the user sees them, and assume the audio follows the project tempo. No provider credits. Call before audio-aware edits or alignment; treat estimates as non-ground-truth.",
+    inputSchema: z.object({
+      clipId: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Audio clip id. Defaults to the sole selected audio clip."),
+      barRange: optionalBarRange,
+    }),
+  },
+  listenToAudio: {
+    description:
+      "Let Google Gemini hear the selected bars, or one audio clip, and describe them: the instruments, the key, the chords in each bar, the drum pattern and what could be added. Works with any music provider. It cannot tell whether parts fit together, are in tune or are in time. Uploads audio and makes one paid request, so call it without confirmUpload first to get the message to show the user.",
+    inputSchema: z.object({
+      clipId: z
+        .string()
+        .min(1)
+        .optional()
+        .describe(
+          "Hear only this audio clip. Leave it out to hear everything that plays in the bars.",
+        ),
+      barRange: barRangeSchema
+        .optional()
+        .describe(
+          "Bars to hear (0-based startBar, exclusive endBar). Defaults to the whole clip when clipId is set, otherwise to the user's timeline selection.",
+        ),
+      confirmUpload: z
+        .boolean()
+        .optional()
+        .describe("True only after the user agreed to the upload and cost."),
+    }),
+  },
+  editNotes: {
+    description:
+      "Edit MIDI notes in a clip (velocity, transpose, quantize, delete, shorten). The change applies immediately, with Undo. Defaults to the selected MIDI clip, timeline bar range, and selected notes when present. Pass trackId to disambiguate when multiple clips overlap the bar range. When a midiClip context ref or scopeBarRange is attached, treat them as authoritative: pass explicit clipId and barRange to editNotes (they override piano-roll selection).",
+    inputSchema: z.object({
+      clipId: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("MIDI clip id. Defaults to the single selected MIDI clip."),
+      trackId: z
+        .string()
+        .min(1)
+        .max(128)
+        .optional()
+        .describe(
+          "MIDI track id to disambiguate clip resolution. clipId must belong to this track when both are set.",
+        ),
+      barRange: optionalBarRange,
+      noteIds: z
+        .array(z.string().min(1))
+        .optional()
+        .describe(
+          "Note ids to edit. Defaults to the piano-roll note selection when non-empty.",
+        ),
+      pitchMin: z
+        .number()
+        .int()
+        .min(0)
+        .max(127)
+        .optional()
+        .describe("Inclusive minimum MIDI pitch filter."),
+      pitchMax: z
+        .number()
+        .int()
+        .min(0)
+        .max(127)
+        .optional()
+        .describe("Inclusive maximum MIDI pitch filter."),
+      ops: z
+        .array(editNotesOpSchema)
+        .min(1)
+        .describe("Ordered note operations to apply to the resolved targets."),
+    }),
+  },
+  writeMidi: {
+    description: `${MIDI_ONLY} Compose one part by writing its notes. It goes straight onto the timeline, with Undo. Write what a good player of that style would play: real voicings and voice leading, a rhythm with rests, accents and varied velocity. Avoid plain block chords on every bar unless asked for. Finish the phrase. Fit the key and the MIDI parts already there, which getMidiNotes shows. Call it once per part. To change a whole part, write it again with its trackId and exact bars. For small fixes use editNotes.`,
+    inputSchema: z.object({
+      part: boundedNameSchema.describe(
+        "Short name of the part, for example: Jazz chords. Also names the new track.",
+      ),
+      instrument: z
+        .enum(INSTRUMENT_IDS)
+        .describe("Sound of the new track. Always drum-kit for drums. Ignored with trackId."),
+      barRange: optionalBarRange,
+      patternBars: z
+        .number()
+        .int()
+        .min(1)
+        .max(64)
+        .optional()
+        .describe(
+          "For a part that repeats, such as drums: how many bars you wrote. Composer repeats them to fill barRange. Leave it out when you wrote every bar.",
+        ),
+      notes: z
+        .string()
+        .min(1)
+        .max(40_000)
+        .describe(
+          "Comma-separated notes, each as PITCHES@START:LENGTH vVELOCITY, for example: D3 F3 A3 C4@0:1.5 v78, G2@4:0.5 v90. START and LENGTH are in beats and may be decimals. Beat 0 is the start of the part, not of the song. C4 is middle C. Drums: kick C2, snare D2, clap Eb2, closed hat F#2, open hat Bb2.",
+        ),
+      trackId: z
+        .string()
+        .min(1)
+        .max(128)
+        .optional()
+        .describe(
+          "An existing MIDI track to write on, such as the selected one. Leave it out to make a new track; createTrack is not needed.",
+        ),
+    }),
+  },
+  generateAudio: {
+    description:
+      "Generate an audio layer with the active music provider and place it on the timeline with Undo for standalone generation. Describe genre, instrumentation, mood, and energy in the prompt; the project tempo/key are appended automatically. It can be up to 10 minutes long with ElevenLabs or 5 minutes with Google Lyria. A Lyria part is cut to the bars and, when its beat is clear, matched to the project tempo, which also reports stretch. Takes roughly 15-60 seconds, or longer for a full song. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default alignment. Report autoSelectedStretch accurately.",
+    inputSchema: z.object({
+      prompt: z
+        .string()
+        .min(1)
+        .max(1600)
+        .describe("Musical description of the layer or song to generate."),
+      barRange: optionalBarRange,
+      songLengthSeconds: z
+        .number()
+        .int()
+        .min(LYRIA_SONG_MIN_MS / 1000)
+        .max(MAX_PROMPT_MUSIC_LENGTH_MS / 1000)
+        .optional()
+        .describe(
+          "Set this when the user asks for a full song rather than a layer for a bar range. The song starts at barRange.startBar or the selection, keeps its whole length, and the project grows to fit it.",
+        ),
+      trackId: optionalTrackId,
+      newTakeOfClipId,
+      vocals: z
+        .boolean()
+        .optional()
+        .describe("True to allow vocals. Defaults to instrumental."),
+      lyrics: musicLyricsSchema
+        .optional()
+        .describe(
+          "The words to sing, only when the user gave or asked you for some, with tags such as [Verse 1] and [Chorus] on their own lines and backing vocals in (round brackets). Leave it out to have them written.",
+        ),
+    }),
+  },
+  draftCompositionPlan: {
+    description:
+      "Draft an ElevenLabs composition plan (ordered song sections with styles, lyrics, and durations) from a prompt. Always uses ElevenLabs. Free to call. Use for multi-section songs; review/edit the returned chunks, discuss with the user, then generate with generateAudioFromPlan.",
+    inputSchema: z.object({
+      prompt: z
+        .string()
+        .min(1)
+        .max(2000)
+        .describe("Description of the full song or multi-section piece."),
+      lengthBars: z
+        .number()
+        .int()
+        .min(1)
+        .max(1024)
+        .optional()
+        .describe(
+          "Total length in bars; converted to milliseconds using the project tempo. Defaults to the selection or 32 bars.",
+        ),
+    }),
+  },
+  generateAudioFromPlan: {
+    description:
+      "Generate audio from an ElevenLabs composition plan (from draftCompositionPlan, optionally edited) and place it on the timeline with Undo for standalone generation. A plan longer than the project makes the project longer. Always uses ElevenLabs. Vocals vs instrumental is controlled by section text and styles in the plan—not a separate flag. When syncSections is enabled (default), matching timeline sections are added with the clip. Supports up to 10 minutes. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default alignment. Report autoSelectedStretch accurately.",
+    inputSchema: z.object({
+      compositionPlan: z.object({
+        chunks: z
+          .array(
+            z.object({
+              text: z
+                .string()
+                .max(MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH)
+                .describe(
+                  "Section label in [brackets], optional lyric lines, and short inline cues in {braces}.",
+                ),
+              durationMs: z.number().int().min(3000).max(120000),
+              positiveStyles: z.array(z.string().max(200)).max(50),
+              negativeStyles: z.array(z.string().max(200)).max(50).default([]),
+              contextAdherence: z.enum(["low", "medium", "high"]).optional(),
+            }),
+          )
+          .min(1)
+          .max(30),
+      }),
+      startBar: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe("Bar to place the audio at. Defaults to the selection start or bar 0."),
+      trackId: optionalTrackId,
+      syncSections: z
+        .boolean()
+        .optional()
+        .describe(
+          "When true (default), add timeline sections matching the plan chunks with the clip.",
+        ),
+    }),
+  },
+  inpaintAudioSelection: {
+    description:
+      "Regenerate the selected bar range inside one audio clip using the active music provider while preserving surrounding audio. The result is a new take of that clip, and every earlier take is kept. Operates on the selected audio clip and timeline bar range. Requires confirmUploadCost:true before uploading clips that lack a stored provider song ID (including imported or recorded audio). Never silently falls back to text-only generation.",
+    inputSchema: z.object({
+      clipId: optionalTrackId.describe(
+        "Audio clip to inpaint. Defaults to the sole selected audio clip.",
+      ),
+      barRange: optionalBarRange,
+      prompt: z
+        .string()
+        .min(1)
+        .max(MAX_GENERATION_PROMPT_LENGTH)
+        .describe("Describe how the selected range should change."),
+      positiveStyles: z.array(z.string().max(200)).max(50).default([]),
+      negativeStyles: z.array(z.string().max(200)).max(50).default([]),
+      contextAdherence: z.enum(["low", "medium", "high"]).optional(),
+      confirmUploadCost: z
+        .boolean()
+        .optional()
+        .describe(
+          "Must be true before uploading source audio when no provider song ID is stored.",
+        ),
+    }),
+  },
+  extendAudioClip: {
+    description:
+      "Make a song or an audio clip longer: carry on after its end, put an intro before its start, or insert a new section inside it. The new part is a new clip beside the existing audio, which is not changed. Uses the service that made the clip if it has a key, and otherwise the active one. Whatever comes after an inserted part moves later on every track, and one Undo takes it all back. Requires confirmUploadCost:true before uploading a clip that lacks a stored provider song ID (including imported or recorded audio).",
+    inputSchema: z.object({
+      clipId: optionalTrackId.describe(
+        "Audio clip to make longer. Defaults to the sole selected audio clip. When a song is already several clips in a row, use the last one for its end, the first one for an intro, and the one that plays at atBar for a new section.",
+      ),
+      place: z
+        .enum(["end", "start", "middle"])
+        .describe("end carries on after the clip, start adds an intro, middle inserts at atBar."),
+      atBar: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe(
+          "For middle only: the bar the new part starts at. 0-based, so bar 1 is 0. Take it from the project's sections or the selection, and ask if you don't know where a part of the song starts.",
+        ),
+      lengthBars: z.number().int().min(1).max(64).describe("Length of the new part, in bars."),
+      prompt: z
+        .string()
+        .min(1)
+        .max(MAX_GENERATION_PROMPT_LENGTH)
+        .describe(
+          "What happens in the new part, as a noun phrase: a sparse 8-bar breakdown with only pads and a filtered kick, building back up at the end.",
+        ),
+      lyrics: musicLyricsSchema
+        .optional()
+        .describe("The words to sing in the new part, only when the user gave or asked you for some."),
+      sectionName: z
+        .string()
+        .min(1)
+        .max(60)
+        .optional()
+        .describe("Set this when the new part is a section of the song, such as Intro, Breakdown or Outro."),
+      confirmUploadCost: z
+        .boolean()
+        .optional()
+        .describe(
+          "Must be true before uploading source audio when no provider song ID is stored.",
+        ),
+    }),
+  },
+  generateAudioWithReference: {
+    description:
+      "Generate a new audio layer conditioned on a selected owned clip or short range using the active music provider. The source clip stays unchanged; output is a separate undoable audio clip. Requires confirmUploadCost:true before uploading clips without a stored provider song ID. Never silently falls back to text-only generation.",
+    inputSchema: z.object({
+      clipId: optionalTrackId.describe(
+        "Source audio clip for conditioning. Defaults to the attached reference target, then the sole selected audio clip.",
+      ),
+      barRange: optionalBarRange.describe(
+        "Timeline bar range mapped to the source reference. Defaults to the attached reference target or selection.",
+      ),
+      outputBarRange: optionalBarRange.describe(
+        "Where to place the generated clip. Defaults to the reference bar range.",
+      ),
+      trackId: optionalTrackId.describe(
+        "Audio track for the generated clip. Defaults to a selected audio track or creates one.",
+      ),
+      prompt: z
+        .string()
+        .min(1)
+        .max(MAX_GENERATION_PROMPT_LENGTH)
+        .describe("Describe what the new layer should sound like."),
+      positiveStyles: z.array(z.string().max(200)).max(50).default([]),
+      negativeStyles: z.array(z.string().max(200)).max(50).default([]),
+      contextAdherence: z.enum(["low", "medium", "high"]).optional(),
+      conditionStrength: z
+        .enum(["low", "medium", "high", "xhigh"])
+        .optional()
+        .describe(
+          "How closely the output follows the reference groove and palette. Defaults to medium.",
+        ),
+      vocals: z
+        .boolean()
+        .optional()
+        .describe(
+          "True to allow vocals. Defaults to instrumental.",
+        ),
+      confirmUploadCost: z
+        .boolean()
+        .optional()
+        .describe(
+          "Must be true before uploading source audio when no provider song ID is stored.",
+        ),
+    }),
+  },
+  addLayer: {
+    description:
+      "Always uses Google Lyria. Write one new part that fits what is already playing in the selected bars, such as a bassline, pad, drums or a sung lead vocal, and put it on its own new track. Lyria hears a mix of those bars. The user's audio is never changed. Makes two paid requests, so call it without confirmUploadCost first to get the message to show the user.",
+    inputSchema: z.object({
+      prompt: musicLayerPromptSchema.shape.description.describe(
+        "The new part, starting with an article: its instrument, character and rhythm. For example: a warm, round, syncopated analog bassline. For singing, describe the voice and delivery, and what the song is about if there are no lyrics: a smoky, laid-back female alto lead vocal singing about late trains.",
+      ),
+      part: musicLayerPromptSchema.shape.part.describe(
+        "The short name of the new part, for example: synth bass.",
+      ),
+      otherParts: musicLayerPromptSchema.shape.otherParts.describe(
+        "What is already playing in those bars and must be left out of the new track, for example: the drums and the plucked synth. Take it from the project's tracks.",
+      ),
+      vocals: z
+        .boolean()
+        .optional()
+        .describe(
+          "True when the new part is sung. Needs a range of at least 15 seconds.",
+        ),
+      lyrics: musicLayerVoiceSchema.shape.lyrics.describe(
+        "The words to sing, only when the user gave or asked you for some, with tags such as [Verse] and [Chorus] on their own lines. Leave it out to let Lyria write them. To change some words of a sung clip, pass all of its lyrics with only those words changed.",
+      ),
+      barRange: optionalBarRange,
+      newTakeOfClipId,
+      confirmUploadCost: z
+        .boolean()
+        .optional()
+        .describe("True only after the user agreed to the upload and cost."),
+    }),
+  },
+  switchTake: {
+    description:
+      "Play another take of an audio clip, in the same place. Free. Use it to go back to an earlier version, also before changing that version with inpaintAudioSelection.",
+    inputSchema: z.object({
+      clipId: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Defaults to the sole selected audio clip."),
+      takeNumber: z.number().int().min(1).describe("The first take is 1."),
+    }),
+  },
+  separateAudioStems: {
+    description:
+      "Split one audio clip into stems on new tracks: drums, bass, vocals and everything else. Works on any clip, on the user's own computer: free, and nothing is uploaded, so never ask first. The first time, it downloads a 126 MB model.",
+    inputSchema: z.object({
+      clipId: optionalTrackId.describe(
+        "Audio clip to separate. Defaults to the sole selected audio clip.",
+      ),
+      vocalsOnly: z
+        .boolean()
+        .optional()
+        .describe(
+          "True for just two stems, the vocals and everything else. Use it to take the vocals out of a clip or get them on their own.",
+        ),
+      useElevenLabs: z
+        .boolean()
+        .optional()
+        .describe(
+          "True to upload the clip to ElevenLabs instead, which costs money. Only for separate guitar and piano stems, for files too long for this computer, or when the user asks for ElevenLabs.",
+        ),
+      confirmCost: z
+        .boolean()
+        .optional()
+        .describe("With useElevenLabs, must be true before the paid upload starts. Needs clipId."),
+    }),
+  },
+  createTrack: {
+    description:
+      "Create a new empty MIDI or audio track. Applied immediately (undoable). Use before MIDI generation when the project lacks a suitable track, or to set up song scaffolding (e.g. Drums, Bass, Chords, Lead).",
+    inputSchema: z.object({
+      kind: z.enum(["midi", "audio"]),
+      name: z.string().min(1).max(120).describe("Track name, e.g. 'Drums'."),
+    }),
+  },
+  repeatClips: {
+    description:
+      "Place consecutive copies of clip(s) end-to-end on the same track(s). Use for loop/repeat requests (e.g. repeat this clip 4 times). Applied immediately (undoable).",
+    inputSchema: z.object({
+      clipIds: z
+        .array(z.string().min(1))
+        .optional()
+        .describe("Clip ids to repeat. Defaults to the current clip selection."),
+      count: z
+        .number()
+        .int()
+        .min(2)
+        .max(32)
+        .describe(
+          "Total consecutive instances desired (original counts as 1). count=4 keeps the original and adds 3 copies after it.",
+        ),
+    }),
+  },
+  moveClips: {
+    description:
+      "Move selected clips along the timeline by a bar offset. Applied immediately (undoable).",
+    inputSchema: z.object({
+      clipIds: z
+        .array(z.string().min(1))
+        .optional()
+        .describe("Clip ids to move. Defaults to the current clip selection."),
+      deltaBars: z
+        .number()
+        .describe("Bars to move (negative moves earlier). Fractional bars are allowed."),
+    }),
+  },
+  deleteClips: {
+    description:
+      "Delete arrangement clips by id. Skips locked clips. Applied immediately (undoable).",
+    inputSchema: z.object({
+      clipIds: z
+        .array(z.string().min(1))
+        .optional()
+        .describe("Clip ids to delete. Defaults to the current clip selection."),
+    }),
+  },
+  renameClip: {
+    description: "Rename a single arrangement clip. Applied immediately (undoable).",
+    inputSchema: z.object({
+      clipId: z.string().min(1),
+      name: z.string().min(1).max(120),
+    }),
+  },
+  splitClips: {
+    description:
+      "Split clip(s) at a bar line or beat. Each clip crossing the split point becomes two adjacent clips. Skips locked clips. Applied immediately (undoable).",
+    inputSchema: z
+      .object({
+        clipIds: z
+          .array(z.string().min(1))
+          .optional()
+          .describe("Clip ids to split. Defaults to the current clip selection."),
+        atBar: z
+          .number()
+          .optional()
+          .describe(
+            "0-based bar index where the split occurs at the start of that bar (bar 1 in the UI is 0). Fractional values split mid-bar.",
+          ),
+        atBeat: z
+          .number()
+          .optional()
+          .describe("Absolute timeline beat for the split. If both atBar and atBeat are set, atBeat wins."),
+      })
+      .refine((value) => value.atBar !== undefined || value.atBeat !== undefined, {
+        message: "Provide atBar or atBeat for the split position.",
+      }),
+  },
+  trimClip: {
+    description:
+      "Trim a single clip to new absolute timeline bounds. Applied immediately (undoable).",
+    inputSchema: z
+      .object({
+        clipId: z.string().min(1),
+        startBar: z
+          .number()
+          .optional()
+          .describe("0-based absolute start bar (bar 1 in the UI is 0)."),
+        endBar: z
+          .number()
+          .optional()
+          .describe("0-based absolute end bar, exclusive (same as sections)."),
+        startBeat: z.number().optional().describe("Absolute timeline start beat."),
+        durationBeats: z
+          .number()
+          .positive()
+          .optional()
+          .describe("Resulting clip length in beats."),
+      })
+      .refine(
+        (value) =>
+          (value.startBar !== undefined && value.endBar !== undefined) ||
+          (value.startBeat !== undefined && value.durationBeats !== undefined),
+        {
+          message:
+            "Provide startBar and endBar (0-based, end exclusive) or startBeat and durationBeats.",
+        },
+      ),
+  },
+  moveClipsToTrack: {
+    description:
+      "Move clip(s) to another track of the same kind (MIDI→MIDI, audio→audio). Preserves timeline position. Applied immediately (undoable).",
+    inputSchema: z.object({
+      clipIds: z
+        .array(z.string().min(1))
+        .optional()
+        .describe("Clip ids to move. Defaults to the current clip selection."),
+      trackId: z.string().min(1).describe("Destination track id from getProjectOverview."),
+    }),
+  },
+  setTrackMute: {
+    description: "Mute or unmute a track, a group or a shared effect. Applied immediately (undoable).",
+    inputSchema: z.object({
+      trackId: optionalTrackId.describe(
+        "Track id. Defaults to the first selected track.",
+      ),
+      mute: z.boolean(),
+    }),
+  },
+  setTrackSolo: {
+    description: "Solo or unsolo a track or a group. Applied immediately (undoable).",
+    inputSchema: z.object({
+      trackId: optionalTrackId.describe(
+        "Track id. Defaults to the first selected track.",
+      ),
+      solo: z.boolean(),
+    }),
+  },
+  mixTracks: {
+    description:
+      "Change the volume, pan and effects (EQ, compressor, limiter, gate, reverb, delay, filter, distortion, saturator, bitcrusher, chorus, flanger, phaser, tremolo) of whole tracks, groups, shared effects or the whole mix, and how much of a track goes into shared effects. Also adds, removes and reorders effects. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track.",
+    inputSchema: z.object({
+      tracks: z.array(trackMixChangeSchema).min(1).max(64),
+    }),
+  },
+  automateTracks: {
+    description:
+      "Change the volume, pan or an effect setting of tracks over time, such as a filter sweep, a fade or a louder chorus. Each curve runs straight from point to point. Before its first point the track uses its own setting, and after its last point it stays there, so add a point to come back. For a jump, put two points 0.01 bar apart. The effect has to be on the track already. Put every curve of one request in one call. Applied immediately (undoable). Returns the new mix of each track.",
+    inputSchema: z.object({
+      curves: z.array(automationCurveSchema).min(1).max(64),
+    }),
+  },
+  renameTracks: {
+    description:
+      "Rename tracks and groups. Put every new name of one request in one call, so that one Undo reverts it all. Applied immediately (undoable).",
+    inputSchema: z.object({
+      names: z
+        .array(
+          z.object({
+            trackId: z.string().min(1).describe("Track or group id from getProjectOverview."),
+            name: z.string().trim().min(1).max(MAX_TRACK_NAME_LENGTH),
+          }),
+        )
+        .min(1)
+        .max(64),
+    }),
+  },
+  groupTracks: {
+    description:
+      "Put tracks in a group, so one fader and one set of effects works on all of them, such as all the drums. Give groupId to rename an existing group or change its tracks. Applied immediately (undoable). Returns the group id for mixTracks.",
+    inputSchema: z.object({
+      groupId: z.string().min(1).optional().describe("Leave out for a new group."),
+      name: z.string().trim().min(1).max(64),
+      trackIds: z.array(z.string().min(1)).min(1).max(64).describe("Every track the group should have."),
+    }),
+  },
+  addSharedEffect: {
+    description:
+      "Add one reverb or delay that several tracks or groups share, so they sound like they are in the same space. Applied immediately (undoable). Returns the effect id for mixTracks, which changes its settings.",
+    inputSchema: z.object({
+      type: z.enum(["reverb", "delay"]),
+      sends: z
+        .array(z.object({ channelId: z.string().min(1).describe("Track or group id."), amount: sendAmount }))
+        .min(1)
+        .max(64),
+    }),
+  },
+  removeGroupOrEffect: {
+    description:
+      "Ungroup a group, which keeps its tracks, or remove a shared effect. Applied immediately (undoable).",
+    inputSchema: z.object({ id: z.string().min(1).describe("Group or shared effect id.") }),
+  },
+  editSections: {
+    description:
+      "Add, change and remove the named sections of the song (Intro, Verse, Drop). Put every change of one request in one call, so that one Undo reverts it all. Only the result has to fit: sections cannot overlap, so to put one inside another, shorten that one in the same call. The song gets longer if a section ends after it. Sections are only labels: clips do not move with them. Applied immediately (undoable). Returns every section with its id.",
+    inputSchema: z
+      .object({
+        add: z
+          .array(
+            z.object({
+              name: sectionName,
+              startBar: sectionStartBar,
+              endBar: sectionEndBar,
+              color: sectionColor.optional().describe("Leave out to have one picked."),
+            }),
+          )
+          .min(1)
+          .max(MAX_SECTION_EDITS)
+          .optional(),
+        update: z
+          .array(
+            z.object({
+              sectionId: z.string().min(1),
+              name: sectionName.optional(),
+              startBar: sectionStartBar.optional(),
+              endBar: sectionEndBar.optional(),
+              color: sectionColor.optional(),
+            }),
+          )
+          .min(1)
+          .max(MAX_SECTION_EDITS)
+          .optional()
+          .describe("Renames, moves, resizes or recolors sections. What you leave out stays."),
+        remove: z
+          .array(z.string().min(1))
+          .min(1)
+          .max(MAX_SECTION_EDITS)
+          .optional()
+          .describe("Section ids. The music in those bars stays."),
+      })
+      .refine(({ add, update, remove }) => Boolean(add ?? update ?? remove), {
+        message: "Give at least one section to add, update or remove.",
+      }),
+  },
+  setTempo: {
+    description: 
+      "Set the project tempo in BPM (20-300). Notes, recordings, matched loops and generated audio follow and keep their pitch. Other imports keep their speed. Applied immediately (undoable).",
+    inputSchema: z.object({ tempo: z.number().min(20).max(300) }),
+  },
+  setTimeSignature: {
+    description:
+      "Set the project's time signature. Notes and audio stay where they are, and the bar lines move. The tempo keeps counting quarter notes. Applied immediately (undoable).",
+    inputSchema: z.object({ timeSignature: z.enum(TIME_SIGNATURE_LABELS) }),
+  },
+  setKey: {
+    description:
+      "Change the song's key, scale or both. Moves the notes and audio of the whole song to it by the shortest way, and leaves drums alone. Set moveMusic to false only to correct what the key is called, when the user says the song already is in that key. Audio cannot change from major to minor, only move up or down: the result says how the music moved, so tell the user. Applied immediately (undoable).",
+    inputSchema: z
+      .object({
+        key: z.enum(NOTE_NAMES).optional().describe("Leave out to keep the key."),
+        scale: z.enum(SCALE_NAMES).optional().describe("Leave out to keep the scale."),
+        moveMusic: z.boolean().optional().describe("Defaults to true."),
+        drumTrackIds: z
+          .array(z.string().min(1))
+          .max(MAX_PROJECT_TRACKS)
+          .optional()
+          .describe(
+            "Audio tracks that hold only drums or percussion, so they keep their pitch. Drum kits, and tracks with drums in their name, are left alone anyway.",
+          ),
+      })
+      .refine(({ key, scale }) => Boolean(key ?? scale), { message: "Give a key, a scale or both." }),
+  },
+} as const;
+
+export type AgentToolCallName = keyof typeof AGENT_TOOL_DEFINITIONS;
+
+export type AgentToolInput<Name extends AgentToolCallName> = z.infer<
+  (typeof AGENT_TOOL_DEFINITIONS)[Name]["inputSchema"]
+>;
+
+export const AGENT_TOOL_NAMES = Object.keys(
+  AGENT_TOOL_DEFINITIONS,
+) as AgentToolCallName[];
+
+export function isAgentToolName(name: string): name is AgentToolCallName {
+  return name in AGENT_TOOL_DEFINITIONS;
+}

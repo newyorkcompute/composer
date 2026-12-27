@@ -38,7 +38,6 @@ import { liveAudioContext } from "./live-audio-context";
 import { PlaybackMaster } from "./playback-master";
 import { PlaybackRequestState } from "./playback-request-state";
 import { SegmentGenerationState } from "./playback-segment-state";
-import { resolveStopBeat } from "./playback-stop-beat";
 import { isTrackAudible } from "./track-audible";
 import { loadInstruments } from "./note-player";
 import { TrackSynths, type TrackVoice } from "./track-synths";
@@ -71,7 +70,7 @@ import {
   PlaybackResourceCache,
   type ClipAudioFields,
 } from "./playback-resources";
-import { bandLevels, type Spectrum } from "./spectrum-path";
+import type { Spectrum } from "./spectrum-path";
 import {
   insertLatencyFrames,
   TrackInsertChain,
@@ -194,6 +193,8 @@ class PlaybackEngine implements AudioEngine {
   private auditionSynths = new TrackSynths();
   private resources = new PlaybackResourceCache();
   private takesToPreload: readonly ClipAudioFields[] = [];
+  /** Another engine plays the song from now on. */
+  private isStandby = false;
   /** Transport events that belong to no clip, with the time each one fires. */
   private scheduledEvents = new Map<number, number>();
   private metronomeClickIds = new Set<number>();
@@ -264,9 +265,10 @@ class PlaybackEngine implements AudioEngine {
       Tone.getTransport().getSecondsAtTime(now) - this.timeline.startSeconds;
     const startTime = now - elapsedSeconds + this.getMaster().latencySeconds;
 
-    const { contextTime = 0, performanceTime = 0 } =
-      liveAudioContext().getOutputTimestamp();
-    const startHeardAtMs = performanceTime + (startTime - contextTime) * 1000;
+    // Both are zero until the speakers get their first sound, which is about to be.
+    const { contextTime = 0, performanceTime } = liveAudioContext().getOutputTimestamp();
+    const leftSpeakersAtMs = performanceTime || performance.now();
+    const startHeardAtMs = leftSpeakersAtMs + (startTime - contextTime) * 1000;
     const heardAtMs = Math.max(startHeardAtMs, atMs);
     const heardSeconds = this.timeline.startSeconds + (heardAtMs - startHeardAtMs) / 1000;
     return {
@@ -276,10 +278,11 @@ class PlaybackEngine implements AudioEngine {
     };
   }
 
+  /** The beat that is being heard, so that the playhead moves with the sound. */
   private snapshot(): PlaybackSnapshot {
     return {
       state: this.state,
-      currentBeat: this.state === "playing" ? this.beatFromTransport() : this.startBeat,
+      currentBeat: this.getHeardPosition()?.beat ?? this.startBeat,
     };
   }
 
@@ -288,6 +291,7 @@ class PlaybackEngine implements AudioEngine {
     for (const l of this.listeners) l(snap);
   }
 
+  /** The beat to schedule from, which runs ahead of what is being heard. */
   private beatFromTransport(): number {
     if (!this.timeline) return this.startBeat;
     return timelineBeatAt(this.timeline, Tone.getTransport().seconds);
@@ -485,12 +489,6 @@ class PlaybackEngine implements AudioEngine {
     if (this.state !== "playing") return null;
     const db = this.findChannel(channelId)?.insertChain.getSpectrum(insertId);
     return db ? { db, sampleRate: Tone.getContext().sampleRate } : null;
-  }
-
-  readMixBands(count: number): number[] | null {
-    if (this.state !== "playing" || !this.master) return null;
-    const db = this.master.readSpectrum();
-    return bandLevels({ db, sampleRate: Tone.getContext().sampleRate }, count);
   }
 
   isTrackAudibleById(trackId: string): boolean {
@@ -714,10 +712,30 @@ class PlaybackEngine implements AudioEngine {
   /** Get takes ready to be switched to while the song plays. */
   preloadTakes(takes: readonly ClipAudioFields[]): void {
     this.takesToPreload = takes;
-    if (!this.project) return;
+    if (!this.project || !this.holdsAudio()) return;
     const { tracks, tempo } = this.project;
     this.resources.preload(takes, tempo);
     this.resources.pruneToActiveClips(activeAudioClipResources(tracks, tempo));
+  }
+
+  /**
+   * Follow the song without holding its audio, which can take hundreds of megabytes, while
+   * another engine plays. Audio that is playing here stays until it stops.
+   */
+  setStandby(isStandby: boolean): void {
+    if (this.isStandby === isStandby) return;
+    this.isStandby = isStandby;
+    if (this.playRequests.isRequested()) return;
+    if (isStandby) {
+      this.resources.releaseAudio();
+    } else {
+      this.preloadTakes(this.takesToPreload);
+      this.preloadForPlay();
+    }
+  }
+
+  private holdsAudio(): boolean {
+    return !this.isStandby || this.playRequests.isRequested();
   }
 
   /**
@@ -745,7 +763,7 @@ class PlaybackEngine implements AudioEngine {
     } else {
       this.resources.beginSession();
     }
-    this.resources.preload(this.takesToPreload, project.tempo);
+    this.resources.preload(this.holdsAudio() ? this.takesToPreload : [], project.tempo);
     this.resources.pruneToActiveClips(activeAudioClipResources(project.tracks, project.tempo));
 
     const activeTrackIds = new Set(project.tracks.map((track) => track.id));
@@ -981,7 +999,7 @@ class PlaybackEngine implements AudioEngine {
     const currentBeat = this.beatFromTransport();
     this.startBeat = this.resolvePlaybackStart(currentBeat);
     if (!this.cycleEnabled && this.startBeat >= this.endBeat) {
-      this.stop();
+      this.stopAtEnd();
       return;
     }
     const jumps = Math.abs(this.startBeat - currentBeat) > SCHEDULE_BOUNDARY_EPSILON;
@@ -1028,7 +1046,7 @@ class PlaybackEngine implements AudioEngine {
     if (!this.timeline) return;
     this.timeline = { ...this.timeline, projectEndBeat: this.endBeat };
     if (!this.cycleEnabled && this.beatFromTransport() >= this.endBeat) {
-      this.stop();
+      this.stopAtEnd();
       return;
     }
     this.scheduleEnd();
@@ -1309,7 +1327,7 @@ class PlaybackEngine implements AudioEngine {
     }
     const endSeconds = timelineEndSeconds(this.timeline);
     if (endSeconds === Infinity || endSeconds <= this.timeline.startSeconds) return;
-    this.boundaryEventId = transport.scheduleOnce(() => this.stop(), endSeconds);
+    this.boundaryEventId = this.scheduleSegmentEvent(() => this.stopAtEnd(), endSeconds);
     this.scheduledEvents.set(this.boundaryEventId, endSeconds);
   }
 
@@ -1497,7 +1515,7 @@ class PlaybackEngine implements AudioEngine {
     if (!this.playRequests.isCurrent(playGeneration)) return;
     if (this.startBeat > this.endBeat) {
       // The project was shortened past the playhead while loading.
-      this.stop();
+      this.stopAtEnd();
       return;
     }
 
@@ -1513,17 +1531,20 @@ class PlaybackEngine implements AudioEngine {
   }
 
   stop(): void {
+    this.stopAt(this.getCurrentBeat());
+  }
+
+  /** The last moment of the song may not have been heard yet. */
+  private stopAtEnd(): void {
+    this.stopAt(this.endBeat);
+  }
+
+  private stopAt(beat: number): void {
     this.playRequests.cancel();
     this.auditionSynths.stopAll();
-    this.startBeat = clampBeat(
-      resolveStopBeat(
-        this.state,
-        this.startBeat,
-        this.beatFromTransport(),
-      ),
-      this.endBeat,
-    );
+    this.startBeat = clampBeat(beat, this.endBeat);
     this.stopActivePlayback();
+    if (!this.holdsAudio()) this.resources.releaseAudio();
   }
 
   private stopActivePlayback(emit = true): void {
@@ -1580,7 +1601,7 @@ class PlaybackEngine implements AudioEngine {
 
   /** Load what Play needs from the playhead on, so that it starts at once. */
   private preloadForPlay(): void {
-    if (!this.project) return;
+    if (!this.project || !this.holdsAudio()) return;
     void this.preloadWindowAudio(this.project, this.createTimeline(this.project, 0), 0);
   }
 

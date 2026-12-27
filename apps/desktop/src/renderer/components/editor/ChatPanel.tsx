@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useEffectEvent, useRef } from "react";
+import { memo, useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";
 import {
   MessageScroller,
   MessageScrollerProvider,
@@ -9,9 +9,11 @@ import { useChatPanelViewModel } from "@/hooks/useChatPanelViewModel";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
-import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { ChatRequest } from "@/lib/agent/chat-request";
+import { getCredits, subscribeCredits } from "@/hooks/credits";
 import { useAgentAvailability } from "@/hooks/useAgentAvailability";
+import { useDictation } from "@/hooks/useDictation";
+import { dictationProvider } from "../../../shared/dictation";
 import { AgentAvailabilityBanner } from "./AgentAvailabilityBanner";
 import { ChatErrorBar } from "./ChatErrorBar";
 import { ChatMessageLog } from "./ChatMessageLog";
@@ -26,16 +28,16 @@ import {
 import { ChatPanelPlanSections } from "./ChatPanelPlanSections";
 
 export interface ChatPanelProps {
+  /** The panel stays mounted while it is hidden. */
+  isOpen?: boolean;
   /** Set when the user chose "Generate audio here" on a track lane. */
   audioTarget: AudioGenerationTarget | null;
   /** Set when the user chose "Regenerate selection" on an audio clip. */
   audioInpaintTarget?: AudioInpaintTarget | null;
   audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
-  audioStemSeparationTarget?: AudioStemSeparationTarget | null;
   onAudioTargetClear: () => void;
   onAudioInpaintTargetClear: () => void;
   onAudioReferenceConditioningTargetClear: () => void;
-  onAudioStemSeparationTargetClear: () => void;
   /** A message another panel wants sent. */
   chatRequest?: ChatRequest | null;
   onChatRequestHandled?: () => void;
@@ -47,14 +49,13 @@ export interface ChatPanelProps {
 
 /** Memoized so that zooming the arrangement does not redraw it. */
 export const ChatPanel = memo(function ChatPanel({
+  isOpen = true,
   audioTarget,
   audioInpaintTarget,
   audioReferenceConditioningTarget,
-  audioStemSeparationTarget,
   onAudioTargetClear,
   onAudioInpaintTargetClear,
   onAudioReferenceConditioningTargetClear,
-  onAudioStemSeparationTargetClear,
   chatRequest,
   onChatRequestHandled,
   planOpenRequest,
@@ -62,8 +63,10 @@ export const ChatPanel = memo(function ChatPanel({
   onOpenSettings,
   agentAvailabilityRefreshToken = 0,
 }: ChatPanelProps) {
+  const credits = useSyncExternalStore(subscribeCredits, getCredits);
+  const payment = credits?.payment;
   const { availability, agentStatus, selectError, refresh, selectModel } =
-    useAgentAvailability(agentAvailabilityRefreshToken);
+    useAgentAvailability(`${agentAvailabilityRefreshToken} ${payment}`);
   const agentSendBlocked =
     availability.status === "loading" ||
     availability.status === "unconfigured" ||
@@ -72,11 +75,9 @@ export const ChatPanel = memo(function ChatPanel({
     audioTarget,
     audioInpaintTarget,
     audioReferenceConditioningTarget,
-    audioStemSeparationTarget,
     onAudioTargetClear,
     onAudioInpaintTargetClear,
     onAudioReferenceConditioningTargetClear,
-    onAudioStemSeparationTargetClear,
     planOpenRequest,
     onPlanOpenRequestHandled,
   });
@@ -114,6 +115,15 @@ export const ChatPanel = memo(function ChatPanel({
     }
     promptRef.current?.focus();
   };
+  const dictation = useDictation({
+    isAvailable: agentStatus != null && dictationProvider(agentStatus) !== null,
+    isChatOpen: isOpen,
+    names: viewModel.store.committed.tracks.map(({ name }) => name),
+    onText: (text) => {
+      viewModel.setPrompt((typed) => (typed.trim() ? `${typed.trimEnd()} ${text}` : text));
+      promptRef.current?.focus();
+    },
+  });
   const { undone } = viewModel;
   const handleGoBack = async (messageId: string, text: string) => {
     if (await viewModel.goBackTo(messageId)) handleEdit(text);
@@ -194,6 +204,14 @@ export const ChatPanel = memo(function ChatPanel({
         />
       )}
 
+      {dictation.error && (
+        <ChatErrorBar
+          message={dictation.error}
+          onRetry={dictation.retry}
+          onDismiss={dictation.clearError}
+        />
+      )}
+
       <ChatPanelPlanSections
         canOpenAvailableChatDraft={viewModel.canOpenAvailableChatDraft}
         planUnsupportedMessage={viewModel.planUnsupportedMessage}
@@ -221,6 +239,7 @@ export const ChatPanel = memo(function ChatPanel({
 
       <ChatPanelComposerForm
         promptRef={promptRef}
+        dictation={dictation}
         prompt={viewModel.prompt}
         inputDisabled={inputDisabled}
         agentSendBlocked={agentSendBlocked}
@@ -229,11 +248,9 @@ export const ChatPanel = memo(function ChatPanel({
         audioTarget={audioTarget}
         audioInpaintTarget={audioInpaintTarget}
         audioReferenceConditioningTarget={audioReferenceConditioningTarget}
-        audioStemSeparationTarget={audioStemSeparationTarget}
         audioTrack={viewModel.audioTrack}
         tracks={viewModel.store.committed.tracks}
         referenceConditioningClipName={viewModel.referenceConditioningClip?.name}
-        stemSeparationClipName={viewModel.stemSeparationClip?.name}
         onPromptChange={viewModel.setPrompt}
         onSend={guardedHandleSend}
         onStop={viewModel.stop}
@@ -243,14 +260,15 @@ export const ChatPanel = memo(function ChatPanel({
         onAudioReferenceConditioningTargetClear={
           onAudioReferenceConditioningTargetClear
         }
-        onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
         cost={viewModel.cost}
+        credits={payment === "credits" ? credits?.credits : undefined}
         modelPicker={
           <ModelPicker
             chat={agentStatus}
             // Every step of a turn asks for the model again.
             chatDisabled={viewModel.isBusy}
             chatError={selectError}
+            payment={payment}
             onChatSelect={(choice) => void selectModel(choice)}
             onOpenSettings={onOpenSettings}
           />

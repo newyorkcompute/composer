@@ -3,13 +3,12 @@
 import { X } from "lucide-react";
 
 import { formatBarsLabel } from "@composer/song/format-bars";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import type { AgentContextRef } from "../../../shared/agent-chat";
+import { ContextChip } from "@/components/ui/editor-chrome";
+import { Button } from "@composer/ui/components/button";
+import type { AgentContextRef } from "@composer/assistant/chat-request";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
-import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { chatContextRefKey, formatContextRefLabel } from "@/lib/agent/chat-context-refs";
 import { findTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
 import type { Track } from "@composer/song";
@@ -37,9 +36,8 @@ function RemovableChip({
   onClear: () => void;
 }) {
   return (
-    <Badge
+    <ContextChip
       variant="outline"
-      composer
       removable
       data-context-kind={mediaKind ?? undefined}
       style={accent ? { "--track-accent": accent } : undefined}
@@ -55,7 +53,7 @@ function RemovableChip({
       >
         <X size={10} />
       </Button>
-    </Badge>
+    </ContextChip>
   );
 }
 
@@ -64,17 +62,14 @@ interface ChatContextChipsProps {
   audioTarget: AudioGenerationTarget | null;
   audioInpaintTarget: AudioInpaintTarget | null | undefined;
   audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
-  audioStemSeparationTarget: AudioStemSeparationTarget | null | undefined;
   audioTrack: Track | null | undefined;
   /** The project's tracks, for coloring each chip like its track. */
   tracks: readonly Track[];
   referenceConditioningClipName?: string | null;
-  stemSeparationClipName?: string | null;
   onDismissContextRef: (ref: AgentContextRef) => void;
   onAudioTargetClear: () => void;
   onAudioInpaintTargetClear: () => void;
   onAudioReferenceConditioningTargetClear: () => void;
-  onAudioStemSeparationTargetClear: () => void;
 }
 
 export function ChatContextChips({
@@ -82,27 +77,23 @@ export function ChatContextChips({
   audioTarget,
   audioInpaintTarget,
   audioReferenceConditioningTarget,
-  audioStemSeparationTarget,
   audioTrack,
   tracks,
   referenceConditioningClipName,
-  stemSeparationClipName,
   onDismissContextRef,
   onAudioTargetClear,
   onAudioInpaintTargetClear,
   onAudioReferenceConditioningTargetClear,
-  onAudioStemSeparationTargetClear,
 }: ChatContextChipsProps) {
   return (
     <div className="editor-composer-scope-chips">
       {contextRefs.length === 0 &&
         !audioTarget &&
         !audioInpaintTarget &&
-        !audioReferenceConditioningTarget &&
-        !audioStemSeparationTarget && (
-        <Badge variant="secondary" composer>
+        !audioReferenceConditioningTarget && (
+        <ContextChip variant="secondary">
           Full project
-        </Badge>
+        </ContextChip>
       )}
       {contextRefs.map((ref) => {
         const label = formatContextRefLabel(ref);
@@ -132,13 +123,6 @@ export function ChatContextChips({
           label={`Audio reference · ${referenceConditioningClipName ?? "selected clip"} · ${formatBarsLabel(audioReferenceConditioningTarget.barRange)}`}
           clearLabel="Clear audio reference conditioning context"
           onClear={onAudioReferenceConditioningTargetClear}
-        />
-      )}
-      {audioStemSeparationTarget && (
-        <RemovableChip
-          label={`Separate stems · ${stemSeparationClipName ?? "selected clip"}`}
-          clearLabel="Clear stem separation target"
-          onClear={onAudioStemSeparationTargetClear}
         />
       )}
       {audioTarget && audioTrack && (

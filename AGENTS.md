@@ -1,6 +1,6 @@
 # Composer
 
-An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the first part of the AI music code is in `packages/ai-music`, the knobs, faders, meters and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
+An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the first part of the AI music code is in `packages/ai-music`, what the chat tells a model is in `packages/assistant`, how the app talks to our server is in `packages/cloud`, the knobs, faders, buttons, menus, dialogs and colors are in `packages/ui`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. Composer's website is in `apps/web`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
 
 - Audio comes first. Don't expand the MIDI features unless asked.
 - Prefer a simple, smooth experience over more options.
@@ -9,20 +9,20 @@ An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, t
 
 - Follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `<type>[optional scope]: <description>`. Mark breaking changes with `!` or a `BREAKING CHANGE:` footer.
 - Never push to `main`. Work on a feature branch and open a pull request.
-- Keep one PR open at a time. Start the next one after the last is merged.
+- Several PRs can be open at once, each on its own branch.
 
 # Pull requests
 
 GitHub does not enforce any of this, so check it yourself.
 
 - Before opening a PR, review the branch with `.agents/skills/thermo-nuclear-code-quality-review/SKILL.md`. Read the file directly: agents can't start that skill by name.
-- Merge your own PR once CI is green and its comments are resolved. The user has agreed to this for every PR, so don't ask each time.
+- When you work for the maintainer, `siddharthkul`, merge your own PR once CI is green and its comments are resolved. They have agreed to this for every PR, so don't ask each time. When you work for anyone else, leave the merge to the maintainer.
 - Before merging, wait for CI (all three `verify` jobs) and Cursor Bugbot to finish. `verify` does not run on PRs that only change docs or skills. If Bugbot says that it couldn't run because of a usage limit, merge without its review.
 - Triage every Bugbot finding. Fix valid ones on the branch, and say briefly why any other is invalid. A `COMMENTED` or `NEUTRAL` Bugbot result is not approval.
 
 # Commands
 
-Run tasks from the repo root with `npm run <task>`: `dev`, `test`, `typecheck`, `lint`, `knip`, `doctor:changed`. Checks run in stages, to save CI minutes:
+Run tasks from the repo root with `npm run <task>`: `dev`, `dev:web`, `test`, `typecheck`, `lint`, `knip`, `doctor:changed`. Checks run in stages, to save CI minutes:
 
 - **Commit:** lint on the staged files.
 - **Push:** `typecheck`, `knip`, `doctor:changed`, which blocks new React Doctor warnings, and `test:changed`, which runs the tests related to your changes. Checks that passed on the same files are not run again.
@@ -66,13 +66,42 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 - A paid request to ElevenLabs is only repeated after a 429, because any other failure may have been charged.
 - The rest is still in the app: asking before a paid upload in `src/main/music-service.ts`, and picking a service, previews and takes.
 
+# Assistant package
+
+`packages/assistant` holds the chat's instructions, tools, models and prices. It follows the same rules as the AI music package, and makes no requests itself.
+
+- The desktop app and the website's server both build their requests with `buildChatStep`, so change the chat here and not in one of them.
+- A tool needs its inputs in `agent-tools.ts` and the code that runs it in `renderer/lib/agent` of the app.
+
+# Cloud package
+
+`packages/cloud` is what the desktop app and our server say to each other when someone pays with credits. The server's side is in `apps/web/lib/ai`.
+
+- People don't update the app at the same moment as we deploy the server. New fields in a request have to be optional, and nothing in a reply can go away.
+- The server only takes jobs that Composer has, such as "extend this song". Never let it pass on a prompt or a request as it came, because our keys pay for it.
+
+# Database package
+
+`packages/database` holds the tables behind accounts, subscriptions, credits and AI spending, as Supabase migrations. Its README has the rules for who may read and write what.
+
+- Tests run the real SQL in memory. Never point one at a hosted database.
+- Don't edit a migration that is on `main`. Add another.
+- The server reserves credits with `reserve_ai_request` before every paid AI request, and settles it with `finish_ai_request`. That is also where the spending cap is enforced.
+
 # Interface package
 
-`packages/ui` holds controls that any music app could use: `Knob`, `Fader`, `LevelMeter`, `Plot` and `PlotPoint`, with the color tokens in `theme.css`. Import them from `@composer/ui`. Its README shows how.
+`packages/ui` holds the controls that the desktop app and the website share, with the color tokens in `theme.css`. Its README shows how to use them. There are two kinds:
+
+- `Knob`, `Fader`, `LevelMeter`, `Plot` and `PlotPoint` come from `@composer/ui`. Their styles are plain CSS in `controls.css`, not Tailwind classes, so they also work in apps without Tailwind.
+- Buttons, form fields, menus, dialogs and the other standard shadcn controls are in `src/components`. They need Tailwind and `tailwind.css`. Import one file, as `@composer/ui/components/button`, so that the index stays free of Tailwind.
+
+For both:
 
 - It knows nothing of the app or the song format. Pass it plain values and functions, as `DeviceKnob` does.
-- Its styles are plain CSS in `controls.css`, not Tailwind classes, so it also works in apps without Tailwind.
-- The standard shadcn buttons and menus stay in the app until a second app needs them.
+- A control with one of the editor's own looks is a wrapper in the app's `components/ui`, in `editor-chrome.tsx` or, for menus and popovers, `editor-overlays.tsx`. It is not a prop here.
+- They have to work in Next.js too. Start a file that uses state, effects or ui-sdk parts with `"use client"`. `button.tsx` leaves it out so that server components can call `buttonVariants`.
+- The `xl` sizes are for touch on the website.
+- Controls that only the app uses, such as the chat's, are still in `apps/desktop/src/renderer/components/ui`.
 
 # Effects package
 
@@ -99,6 +128,17 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 - Track colors stay in one lightness band so dark text reads on them. `palette.test.ts` checks that, and that `PALETTE`, the hex copy saved in projects, matches. Songs keep the hex they were saved with, so a changed value does not reach them.
 - `npm run audit:ui` measures the contrast of text as drawn, in dark and light, at WCAG AA. For anything it can't see, follow the `better-colors` skill.
 
+# Website
+
+`apps/web` is a Next.js app: the public site, and later accounts, billing and the AI service. `npm run dev:web` starts it, and `npx nx run web:build` builds it.
+
+- This version of Next.js is newer than what most models know. Search `node_modules/next/dist/docs/llms.txt` for the topic and read that page before writing code.
+- Cache Components are on. Read cookies, headers and the database inside `<Suspense>`, or the build fails.
+- Colors and fonts come from `packages/ui/src/theme.css`, so the site and the app look alike. `app/globals.css` gets them, with their Tailwind names, from `@composer/ui/tailwind.css`. Don't import the desktop app's `globals.css`, which turns off page scrolling.
+- The page has to work without API keys or a database, so that anyone can run and build it.
+- Settings can be missing during a build. Before code that checks one to decide what a page shows, `await connection()`, or the build keeps the answer for everyone.
+- `apps/web/README.md` says how accounts are set up, and how to know who is signed in.
+
 # Agent delegation
 
 In Cursor, delegate small, well-scoped implementation tasks to the `composer-2.5` model. Planning, architecture decisions, and final synthesis stay with the parent session's model. Do not hardcode a frontier-model slug.
@@ -109,16 +149,28 @@ Skills live in `.agents/skills/<name>/SKILL.md` and subagents in `.agents/agents
 
 Agents that make the same mistake in several threads need a better tool or a clearer line here. `evals/` replays such mistakes. Its README explains how to add one, and how to compare runs before and after a change to this file or a skill.
 
+# Stripe, Supabase, Vercel and Next.js
+
+These companies' own skills cover the web service: `stripe-best-practices`, `supabase`, `supabase-postgres-best-practices`, `vercel-cli`, `vercel-functions`, `vercel-firewall`, `ai-gateway`, `vercel-react-best-practices` and `next-dev-loop`. For how to write Next.js code, read the docs that ship with it in `node_modules/next/dist/docs/`. Where a skill disagrees with this file, this file wins. In this repo:
+
+- Credits and usage are counted in our own database, so don't add Metronome, which the Stripe skill recommends for usage billing.
+- Keep credits, plans and spending totals out of every cache. `vercel-react-best-practices` suggests an LRU cache for user data, which would let people spend credits they no longer have.
+- AI Gateway budgets let the request that crosses the limit finish, so they only back up the spending cap in our own database.
+- `vercel-react-best-practices` uses `swr`, `better-all` and `lru-cache` in examples. Don't add them just to follow a rule.
+- Don't add `metric()` calls on your own, though `vercel-functions` says to. They need a paid Vercel add-on.
+- Ask the user before a production deploy, a paid upgrade, or a change to live Stripe or Supabase data.
+- Don't put secrets in a command, as some `vercel env add --value` examples do. Read them from a file or stdin.
+
 # UI SDK
 
 Before using `ui-sdk`, follow the `ui-sdk` skill and read `node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `core.md` in that folder by heading, and read `rendering.md`.
 
 # shadcn
 
-The `shadcn` skill covers adding, updating and composing the components in `apps/desktop/src/renderer/components/ui`. Where it disagrees with this file, the `ui-sdk` skill or lint, those win. In this repo:
+The `shadcn` skill covers adding, updating and composing the components in `packages/ui/src/components`. Where it disagrees with this file, the `ui-sdk` skill or lint, those win. In this repo:
 
 - Add `-c apps/desktop` to every `shadcn` command. From the root the CLI stops with "Couldn't find tsconfig.json".
 - The base is `ui-sdk`, not Base UI or Radix. Follow the skill's `rules/ui-sdk.md`, and check props in the installed docs named above, since ui-sdk.dev may describe a newer version.
 - Our components have local changes. Preview with `add <name> --dry-run` and `--diff`, and don't use `--overwrite`.
-- After an `add`, check that `@ui-sdk/core` and `@ui-sdk/react` are still pinned to the same exact version, and that `globals.css` gained no colors. Move any to `theme.css`, following the rules above.
+- After an `add`, check that `@ui-sdk/core` and `@ui-sdk/react` are still pinned to the same exact version, and that `packages/ui/src/tailwind.css` gained no colors. Move any to `theme.css`, following the rules above.
 - `SKILL.md` has one local change: its `info` command targets `apps/desktop` and falls back to `components.json`, because a failed command stops the skill from loading. Put it back after updating the skill.

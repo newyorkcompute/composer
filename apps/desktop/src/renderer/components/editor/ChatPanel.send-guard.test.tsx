@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NO_COST } from "../../../shared/session-cost";
 import { resetMusicProviderSelectionForTest } from "@/hooks/music-provider-selection";
 import { TRY_AGAIN_REQUEST, type ChatRequest } from "@/lib/agent/chat-request";
+import { mockComposerApi } from "../../../test/composer-api";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { createInitialStore } from "@composer/song/store";
 
@@ -38,6 +39,7 @@ import { ChatPanel } from "./ChatPanel";
 
 describe("ChatPanel send guard", () => {
   beforeEach(() => {
+    window.composer = mockComposerApi();
     resetMusicProviderSelectionForTest();
     mockUseAgentAvailability.mockReturnValue({
       availability: { status: "configured" },
@@ -67,7 +69,6 @@ describe("ChatPanel send guard", () => {
         onAudioTargetClear={vi.fn()}
         onAudioInpaintTargetClear={vi.fn()}
         onAudioReferenceConditioningTargetClear={vi.fn()}
-        onAudioStemSeparationTargetClear={vi.fn()}
       />,
     );
 
@@ -97,7 +98,6 @@ describe("ChatPanel send guard", () => {
         onAudioTargetClear={vi.fn()}
         onAudioInpaintTargetClear={vi.fn()}
         onAudioReferenceConditioningTargetClear={vi.fn()}
-        onAudioStemSeparationTargetClear={vi.fn()}
       />
     );
     const { rerender } = render(panel(null));
@@ -125,7 +125,6 @@ describe("ChatPanel send guard", () => {
         onAudioTargetClear={vi.fn()}
         onAudioInpaintTargetClear={vi.fn()}
         onAudioReferenceConditioningTargetClear={vi.fn()}
-        onAudioStemSeparationTargetClear={vi.fn()}
       />,
     );
     const input = screen.getByRole("textbox", { name: "Composer prompt" });

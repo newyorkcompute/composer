@@ -6,7 +6,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ChatContextChips } from "./ChatContextChips";
-import type { AgentContextRef } from "../../../shared/agent-chat";
+import type { AgentContextRef } from "@composer/assistant/chat-request";
 
 const noop = () => {};
 
@@ -17,14 +17,12 @@ function renderChips(contextRefs: AgentContextRef[]) {
       audioTarget={null}
       audioInpaintTarget={null}
       audioReferenceConditioningTarget={null}
-      audioStemSeparationTarget={null}
       audioTrack={null}
       tracks={[]}
       onDismissContextRef={noop}
       onAudioTargetClear={noop}
       onAudioInpaintTargetClear={noop}
       onAudioReferenceConditioningTargetClear={noop}
-      onAudioStemSeparationTargetClear={noop}
     />,
   );
 }
@@ -68,14 +66,12 @@ describe("ChatContextChips", () => {
         audioTarget={null}
         audioInpaintTarget={null}
         audioReferenceConditioningTarget={null}
-        audioStemSeparationTarget={null}
         audioTrack={null}
         tracks={[]}
         onDismissContextRef={onDismiss}
         onAudioTargetClear={noop}
         onAudioInpaintTargetClear={noop}
         onAudioReferenceConditioningTargetClear={noop}
-        onAudioStemSeparationTargetClear={noop}
       />,
     );
 

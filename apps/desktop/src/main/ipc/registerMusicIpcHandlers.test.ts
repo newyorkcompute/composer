@@ -23,6 +23,7 @@ const separateMusicStems = vi.fn();
 const generateMusicWithReference = vi.fn();
 const listen = vi.fn();
 const keep = vi.fn();
+const readStemModel = vi.fn();
 const withProjectFolder = (task: (directory: string) => Promise<void>) => task("/project");
 const progressEmit = vi.fn();
 const progressRelease = vi.fn();
@@ -95,12 +96,30 @@ async function registerHandlers(registry: MusicRequestRegistry) {
     }),
     { listen },
     { keep },
+    { read: readStemModel },
     registry,
   );
 }
 
 describe("registerMusicIpcHandlers", () => {
   let registry: MusicRequestRegistry;
+
+  it("stops the download of the stem model on cancel, and reports a failed one", async () => {
+    const load = () => handlers.get(IPC_CHANNELS.musicStemModelFile)!({}, { requestId: REQUEST_ID, index: 2 });
+    readStemModel.mockImplementationOnce(
+      (_index: number, signal: AbortSignal) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener("abort", () => reject(new MusicCancelledError()));
+        }),
+    );
+    const loading = load();
+    await handlers.get(IPC_CHANNELS.musicCancel)!({}, REQUEST_ID);
+    await expect(loading).rejects.toThrow(MusicCancelledError);
+    expect(readStemModel).toHaveBeenCalledWith(2, expect.any(AbortSignal));
+
+    readStemModel.mockRejectedValueOnce(new MusicGenerationError("No internet"));
+    await expect(load()).resolves.toMatchObject({ message: "No internet" });
+  });
 
   beforeEach(async () => {
     handlers.clear();

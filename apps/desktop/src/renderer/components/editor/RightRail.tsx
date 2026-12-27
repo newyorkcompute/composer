@@ -3,11 +3,10 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
-import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { ChatRequest } from "@/lib/agent/chat-request";
 import { ChatPanel } from "./ChatPanel";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
@@ -18,7 +17,6 @@ export interface RightRailProps {
   audioTarget: AudioGenerationTarget | null;
   audioInpaintTarget?: AudioInpaintTarget | null;
   audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
-  audioStemSeparationTarget?: AudioStemSeparationTarget | null;
   /** A message another panel wants sent. */
   chatRequest?: ChatRequest | null;
   onChatRequestHandled?: () => void;
@@ -27,7 +25,6 @@ export interface RightRailProps {
   onAudioTargetClear: () => void;
   onAudioInpaintTargetClear: () => void;
   onAudioReferenceConditioningTargetClear: () => void;
-  onAudioStemSeparationTargetClear: () => void;
   desktopWidth: number;
   onDesktopWidthPreview: (width: number) => void;
   onDesktopWidthChange: (width: number) => void;
@@ -47,7 +44,6 @@ export function RightRail({
   audioTarget,
   audioInpaintTarget,
   audioReferenceConditioningTarget,
-  audioStemSeparationTarget,
   chatRequest,
   onChatRequestHandled,
   planOpenRequest,
@@ -55,7 +51,6 @@ export function RightRail({
   onAudioTargetClear,
   onAudioInpaintTargetClear,
   onAudioReferenceConditioningTargetClear,
-  onAudioStemSeparationTargetClear,
   desktopWidth,
   onDesktopWidthPreview,
   onDesktopWidthChange,
@@ -128,10 +123,10 @@ export function RightRail({
           )}
         </header>
         <ChatPanel
+          isOpen={open}
           audioTarget={audioTarget}
           audioInpaintTarget={audioInpaintTarget}
           audioReferenceConditioningTarget={audioReferenceConditioningTarget}
-          audioStemSeparationTarget={audioStemSeparationTarget}
           chatRequest={chatRequest}
           onChatRequestHandled={onChatRequestHandled}
           planOpenRequest={planOpenRequest}
@@ -141,7 +136,6 @@ export function RightRail({
           onAudioReferenceConditioningTargetClear={
             onAudioReferenceConditioningTargetClear
           }
-          onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
           onOpenSettings={onOpenSettings}
           agentAvailabilityRefreshToken={agentAvailabilityRefreshToken}
         />

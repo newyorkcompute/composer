@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Plus, SlidersHorizontal } from "lucide-react";
 import { Toolbar, ToolbarButton, ToolbarSeparator } from "@ui-sdk/react/toolbar";
 import { formatBars } from "@composer/song/format-bars";
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import {
   Menu,
   MenuContent,
@@ -13,7 +13,7 @@ import {
   MenuItem,
   MenuSeparator,
   MenuTrigger,
-} from "@/components/ui/menu";
+} from "@composer/ui/components/menu";
 import { useComposerBusy } from "@/hooks/useComposerBusy";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import { usePreloadTakes } from "@/hooks/usePreloadTakes";

@@ -2,22 +2,33 @@
   "name": "@composer/ui",
   "version": "0.1.0",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "sideEffects": [
     "**/*.css"
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./logo-motion": "./src/logo-motion.ts",
     "./meter-animation-runner": "./src/meter-animation-runner.ts",
     "./meter-levels": "./src/meter-levels.ts",
+    "./composer-logo": "./src/ComposerLogo.tsx",
     "./controls.css": "./src/controls.css",
-    "./theme.css": "./src/theme.css"
+    "./theme.css": "./src/theme.css",
+    "./tailwind.css": "./src/tailwind.css",
+    "./components/*": "./src/components/*.tsx",
+    "./lib/utils": "./src/lib/utils.ts",
+    "./test/jsdom-shims": "./src/test/jsdom-shims.ts"
   },
   "dependencies": {
     "@ui-sdk/core": "0.1.0-beta.26",
     "@ui-sdk/react": "0.1.0-beta.26",
-    "clsx": "^2.1.1"
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.96.0",
+    "shadcn": "^4.24.1",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5"
   },
   "peerDependencies": {
     "react": "^19.3.1"

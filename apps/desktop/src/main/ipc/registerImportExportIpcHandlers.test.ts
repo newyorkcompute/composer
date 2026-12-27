@@ -81,6 +81,15 @@ describe("registerImportExportIpcHandlers", () => {
     );
   });
 
+  it("keeps audio made from a Splice sound with the Splice sounds", async () => {
+    const importFrom = (madeFrom: string) =>
+      invoke(IPC_CHANNELS.importAudioData, "vocals.wav", AUDIO, { ...CONTEXT, madeFrom });
+    await importFrom("assets/splice/loop.wav");
+    expect(importAudioFromBytes).toHaveBeenLastCalledWith("vocals.wav", AUDIO, 4, "assets/splice");
+    await importFrom("assets/loop.wav");
+    expect(importAudioFromBytes).toHaveBeenLastCalledWith("vocals.wav", AUDIO, 4);
+  });
+
   it("rejects malformed audio-byte imports before writing", async () => {
     await expect(
       invoke(IPC_CHANNELS.importAudioData, "", AUDIO, CONTEXT),

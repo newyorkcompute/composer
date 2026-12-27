@@ -2,7 +2,7 @@
   "name": "@composer/effects",
   "version": "0.1.0",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "exports": {
     "./effect-voices": "./src/effect-voices.ts",

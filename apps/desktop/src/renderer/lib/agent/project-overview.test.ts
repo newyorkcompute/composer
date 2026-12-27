@@ -22,7 +22,7 @@ import {
 import { createInitialStore } from "@composer/song/store";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
 import { buildQueryFingerprint } from "@composer/desktop/shared/query-fingerprint";
-import { formatMidiExcerptForPrompt } from "@composer/desktop/shared/composer-midi-excerpt-format";
+import { formatMidiExcerptForPrompt } from "@composer/assistant/composer-midi-excerpt-format";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 
 function makeDeps(project = DEMO_PROJECT): ChatToolDeps {

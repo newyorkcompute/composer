@@ -1,8 +1,7 @@
-import type { AgentContextRef } from "../../../shared/agent-chat";
+import type { AgentContextRef } from "@composer/assistant/chat-request";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
-import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { barRangesEqual } from "@composer/song/section-edit";
 import type { Project, StoreAction } from "@composer/song";
 
@@ -12,22 +11,17 @@ export function dismissChatContextRef(input: {
   audioTarget: AudioGenerationTarget | null;
   audioInpaintTarget?: AudioInpaintTarget | null;
   audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
-  audioStemSeparationTarget?: AudioStemSeparationTarget | null;
   dispatch: (action: StoreAction) => void;
   onAudioTargetClear: () => void;
   onAudioInpaintTargetClear?: () => void;
   onAudioReferenceConditioningTargetClear?: () => void;
-  onAudioStemSeparationTargetClear?: () => void;
 }): void {
   const selection = input.project.selection;
   const clearInpaint = input.onAudioInpaintTargetClear ?? input.onAudioTargetClear;
   const clearReferenceConditioning =
     input.onAudioReferenceConditioningTargetClear ?? input.onAudioTargetClear;
-  const clearStemSeparation =
-    input.onAudioStemSeparationTargetClear ?? input.onAudioTargetClear;
   const inpaintTarget = input.audioInpaintTarget;
   const referenceConditioningTarget = input.audioReferenceConditioningTarget;
-  const stemSeparationTarget = input.audioStemSeparationTarget;
 
   switch (input.ref.kind) {
     case "barRange": {
@@ -78,9 +72,6 @@ export function dismissChatContextRef(input: {
       if (referenceConditioningTarget?.trackId === trackRef.trackId) {
         clearReferenceConditioning();
       }
-      if (stemSeparationTarget?.trackId === trackRef.trackId) {
-        clearStemSeparation();
-      }
       break;
     }
     case "section":
@@ -112,9 +103,6 @@ export function dismissChatContextRef(input: {
       }
       if (matchesReferenceClip) {
         clearReferenceConditioning();
-      }
-      if (stemSeparationTarget?.clipId === clipRef.clipId) {
-        clearStemSeparation();
       }
       break;
     }

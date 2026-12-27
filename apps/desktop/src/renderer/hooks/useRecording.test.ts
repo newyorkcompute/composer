@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { applyPatches, createEmptyAudioTrack, takeChoice, type Project } from "@composer/song";
 import type { MidiKeyEvent } from "@/lib/midi/midi-keyboards";
+import { setDictationRelease } from "@/lib/audio/dictation-lock";
 import { useRecording } from "./useRecording";
 
 const play = vi.fn().mockResolvedValue(undefined);
@@ -133,6 +134,20 @@ describe("useRecording", () => {
       expect.objectContaining({ type: "COMMIT_PATCHES" }),
     );
     expect(result.current.isRecording).toBe(false);
+  });
+
+  it("takes the microphone from dictation before it opens it", async () => {
+    const { AudioRecorder } = await import("@/lib/audio/audio-recorder");
+    const start = vi.spyOn(AudioRecorder.prototype, "start").mockResolvedValue(undefined);
+    const release = vi.fn(() => expect(start).not.toHaveBeenCalled());
+    setDictationRelease(release);
+
+    const { result } = renderHook(() => useRecording());
+    await act(() => result.current.toggleRecording());
+    setDictationRelease(null);
+
+    expect(release).toHaveBeenCalledOnce();
+    expect(start).toHaveBeenCalledOnce();
   });
 
   it("keeps what was recorded when the microphone is unplugged, and says so", async () => {

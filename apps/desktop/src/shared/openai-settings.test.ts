@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  DEFAULT_OPENAI_BASE_URL,
-  DEFAULT_OPENAI_MODEL,
-  openAiBaseUrlSchema,
-  openAiSetInputSchema,
-  openAiStoredConfigSchema,
-} from "./openai-settings";
+import { DEFAULT_OPENAI_BASE_URL, openAiBaseUrlSchema, openAiSetInputSchema, openAiStoredConfigSchema } from "./openai-settings";
+import { DEFAULT_OPENAI_MODEL } from "@composer/assistant/chat-models";
 
 describe("openai-settings schema", () => {
   it("uses secure defaults", () => {

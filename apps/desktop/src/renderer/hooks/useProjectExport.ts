@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   createConfirm,
   type ConfirmAlertDialogPayload,
-} from "@/components/ui/alert-dialog";
+} from "@composer/ui/components/alert-dialog";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { pluginStandIns } from "@/lib/audio/plugins";
 import {

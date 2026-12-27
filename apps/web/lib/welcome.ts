@@ -1,0 +1,25 @@
+import "server-only";
+import { isDisposableEmail } from "disposable-email-domains-js";
+
+import type { Account } from "./account";
+import { TRIAL_CREDITS } from "./stripe/catalog";
+import { callDatabase, serverClient } from "./supabase/clients";
+
+/**
+ * For everyone who has just signed in, by code or with Google, so the address is really theirs.
+ * Only the first time changes anything.
+ */
+export async function welcome({ id, email }: Account) {
+  // Codes and trips to Google only start with the age box checked, so they have said it.
+  const { error } = await serverClient()
+    .from("accounts")
+    .update({ adult_confirmed_at: new Date().toISOString() })
+    .eq("id", id)
+    .is("adult_confirmed_at", null);
+  if (error) throw error;
+
+  // Anyone can make throwaway addresses without end. They can sign in and pay, but get nothing free.
+  if (!isDisposableEmail(email)) {
+    await callDatabase("claim_trial_credits", { p_account: id, p_credits: TRIAL_CREDITS });
+  }
+}

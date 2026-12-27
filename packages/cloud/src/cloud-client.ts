@@ -1,0 +1,176 @@
+import { parseJsonEventStream, uiMessageChunkSchema, type UIMessageChunk } from "ai";
+import { z } from "zod";
+
+import { MusicGenerationError } from "@composer/ai-music/errors";
+import type { LyriaService } from "@composer/ai-music/lyria-service";
+import {
+  LyriaUploadNeededError,
+  type LyriaAudio,
+  type LyriaSongSource,
+} from "@composer/ai-music/lyria-song";
+import type { MusicGenerationResult } from "@composer/ai-music/result";
+
+import type { CloudChatRequest } from "./chat-contract";
+import { creditBalanceSchema, type CreditBalance } from "./credits";
+import {
+  MAX_MUSIC_UPLOAD_BYTES,
+  MUSIC_AUDIO_FIELD,
+  MUSIC_JOB_FIELD,
+  type MusicJob,
+} from "./music-contract";
+import { decodeMusicReply, type MusicReply } from "./music-reply";
+
+export interface CloudClientDeps {
+  /** Such as `https://composer.example`. */
+  baseUrl: string;
+  /** Null when nobody is signed in. */
+  getAccessToken(): Promise<string | null>;
+  /** Called when a paid request has ended, because the balance may have changed. */
+  onPaid?(): void;
+  fetch?: typeof fetch;
+}
+
+/** Composer's server refused a request, or could not be reached. Its message is for the user. */
+export class CloudError extends Error {
+  /** `reason` is one of the server's reasons, `signed_out` or `unreachable`. */
+  constructor(
+    readonly reason: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "CloudError";
+  }
+}
+
+const refusalSchema = z.object({ reason: z.string(), message: z.string() });
+
+async function toCloudError(response: Response): Promise<CloudError> {
+  const refusal = refusalSchema.safeParse(await response.json().catch(() => null));
+  if (refusal.success) return new CloudError(refusal.data.reason, refusal.data.message);
+  return new CloudError("unreachable", "Composer's server has a problem. Try again in a minute.");
+}
+
+/** Composer's own server, for people who use AI through their Composer account. */
+export class CloudClient {
+  constructor(private readonly deps: CloudClientDeps) {}
+
+  async getCredits(signal?: AbortSignal): Promise<CreditBalance> {
+    const response = await this.send("/api/ai/credits", { signal });
+    return creditBalanceSchema.parse(await response.json());
+  }
+
+  /** Sends one step of a chat, and returns the answer while it is being written. */
+  async streamChat(
+    request: CloudChatRequest,
+    signal?: AbortSignal,
+  ): Promise<ReadableStream<UIMessageChunk>> {
+    const { body } = await this.send("/api/ai/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(request),
+      signal,
+    });
+    if (!body) throw new CloudError("unreachable", "Composer's server sent no answer. Try again.");
+    return parseJsonEventStream({ stream: body, schema: uiMessageChunkSchema }).pipeThrough(
+      new TransformStream({
+        transform(chunk, controller) {
+          if (!chunk.success) throw chunk.error;
+          controller.enqueue(chunk.value);
+        },
+        flush: () => this.deps.onPaid?.(),
+      }),
+    );
+  }
+
+  /** Lyria, paid for with credits. */
+  lyria(signal?: AbortSignal): LyriaService {
+    const make = async (job: MusicJob, audio?: LyriaAudio): Promise<MusicGenerationResult> => {
+      const reply = await this.runMusicJob(job, audio, signal);
+      return { audio: reply.audio[0]!, metadata: reply.metadata };
+    };
+    /** Uploads the song only if Lyria can't continue its own version of it. */
+    const edit = async (
+      { songId, lyrics, readAudio }: LyriaSongSource,
+      jobFor: (song: { songId?: string; lyrics?: string }) => MusicJob,
+    ) => {
+      if (songId) {
+        try {
+          return await make(jobFor({ songId, lyrics }));
+        } catch (error) {
+          if (!(error instanceof LyriaUploadNeededError && readAudio)) throw error;
+        }
+      }
+      if (!readAudio) throw new LyriaUploadNeededError(false);
+      return make(jobFor({ lyrics }), await readAudio());
+    };
+    return {
+      generate: (input) => make({ job: "generate", ...input }),
+      replaceSection: ({ song, ...input }) =>
+        edit(song, (source) => ({ job: "replaceSection", ...input, song: source })),
+      extend: ({ song, ...input }) =>
+        edit(song, (source) => ({ job: "extend", ...input, song: source })),
+      followReference: ({ reference, ...input }) =>
+        make({ job: "followReference", ...input }, reference),
+      addPart: async ({ mix, ...input }) => {
+        const { audio, metadata } = await this.runMusicJob(
+          { job: "addPart", ...input },
+          { bytes: mix, mimeType: "audio/wav" },
+          signal,
+        );
+        const [arrangement, part] = audio;
+        if (!arrangement || !part) {
+          throw new MusicGenerationError("Composer's server left out the new part. Try again.");
+        }
+        return { arrangement, part, metadata };
+      },
+    };
+  }
+
+  private async runMusicJob(
+    job: MusicJob,
+    audio: LyriaAudio | undefined,
+    signal: AbortSignal | undefined,
+  ): Promise<MusicReply> {
+    const body = new FormData();
+    body.set(MUSIC_JOB_FIELD, JSON.stringify(job));
+    if (audio) {
+      if (audio.bytes.byteLength > MAX_MUSIC_UPLOAD_BYTES) {
+        const megabytes = Math.floor(MAX_MUSIC_UPLOAD_BYTES / 1024 / 1024);
+        throw new MusicGenerationError(
+          `This audio is too long to send with a Composer plan, which takes up to ${megabytes} MB. Use a shorter part, or your own Gemini key.`,
+        );
+      }
+      body.set(MUSIC_AUDIO_FIELD, new Blob([Buffer.from(audio.bytes)], { type: audio.mimeType }));
+    }
+    try {
+      const response = await this.send("/api/ai/music", { method: "POST", body, signal });
+      return await decodeMusicReply(await response.arrayBuffer());
+    } catch (error) {
+      throw error instanceof CloudError ? new MusicGenerationError(error.message) : error;
+    } finally {
+      this.deps.onPaid?.();
+    }
+  }
+
+  private async send(path: string, init: RequestInit): Promise<Response> {
+    let response: Response;
+    try {
+      const token = await this.deps.getAccessToken();
+      if (!token) throw new CloudError("signed_out", "Sign in to Composer to use your credits.");
+      const headers = new Headers(init.headers);
+      headers.set("authorization", `Bearer ${token}`);
+      response = await (this.deps.fetch ?? fetch)(new URL(path, this.deps.baseUrl), {
+        ...init,
+        headers,
+      });
+    } catch (error) {
+      if (init.signal?.aborted || error instanceof CloudError) throw error;
+      throw new CloudError(
+        "unreachable",
+        "Composer's server can't be reached. Check your internet connection and try again.",
+      );
+    }
+    if (!response.ok) throw await toCloudError(response);
+    return response;
+  }
+}

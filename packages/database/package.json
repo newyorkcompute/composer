@@ -1,0 +1,13 @@
+{
+  "name": "@composer/database",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./test-database": "./src/test-database.ts"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4"
+  }
+}

@@ -1,0 +1,109 @@
+import type { UIMessage } from "ai";
+import { describe, expect, it } from "vitest";
+
+import { chatModelOptions } from "./chat-model-options";
+import { buildChatStep } from "./chat-step";
+import { SAMPLE_CONTEXT } from "./sample-context.test-helpers";
+
+const says = (role: "user" | "assistant", text: string): UIMessage => ({
+  id: text,
+  role,
+  parts: [{ type: "text", text }],
+});
+
+const CHAT = [says("user", "Add drums"), says("assistant", "Done."), says("user", "Louder")];
+
+describe("buildChatStep", () => {
+  it("puts the project after the chat, so the chat before it can be reused", async () => {
+    const { messages } = await buildChatStep({ messages: CHAT, context: SAMPLE_CONTEXT }, {});
+    expect(messages).toHaveLength(4);
+    expect(messages[2]).toEqual({ role: "user", content: [{ type: "text", text: "Louder" }] });
+    expect(messages[3]?.content).toMatch(/^<project_snapshot>[^]*Night Drive[^]*<\/project_snapshot>$/);
+  });
+
+  it("marks what the next request repeats, and never the project", async () => {
+    const options = chatModelOptions("anthropic", "medium");
+    const step = await buildChatStep({ messages: CHAT, context: SAMPLE_CONTEXT }, options);
+    const marked = { providerOptions: options.cachePoint };
+    expect(step.instructions).toMatchObject(marked);
+    expect(step.messages[0]?.content).toMatchObject([marked]);
+    expect(step.messages[2]?.content).toMatchObject([marked]);
+    expect(JSON.stringify(step.messages[1])).not.toContain("cacheControl");
+    expect(JSON.stringify(step.messages[3])).not.toContain("cacheControl");
+  });
+
+  it("lets the model leave out optional inputs", async () => {
+    const { tools } = await buildChatStep({ messages: CHAT, context: SAMPLE_CONTEXT }, {});
+    expect(tools.generateAudio?.strict).toBe(false);
+  });
+});
+
+describe("MIDI tools", () => {
+  const user = (text: string) => ({ role: "user", text }) as const;
+  const assistant = (text: string) => ({ role: "assistant", text }) as const;
+
+  async function offersMidi(
+    turns: Array<{ role: "user" | "assistant"; text: string }>,
+    selectedTrackIds: string[] = [],
+  ) {
+    const { tools } = await buildChatStep(
+      {
+        context: { ...SAMPLE_CONTEXT, selectedTrackIds },
+        messages: turns.map(({ role, text }, index) => ({
+          id: `m${index}`,
+          role,
+          parts: [{ type: "text" as const, text }],
+        })),
+      },
+      {},
+    );
+    expect(tools.generateAudio).toBeDefined();
+    return tools.writeMidi !== undefined;
+  }
+
+  it("are held back for a plain request, so it becomes audio", async () => {
+    expect(await offersMidi([user("Add four-on-the-floor drums")])).toBe(false);
+    expect(
+      await offersMidi([
+        user("Add drums"),
+        assistant("There is no MIDI track, so I made audio."),
+        user("Edit bars 5 to 8 to be louder"),
+        assistant("Done."),
+        user("Make a catchy lead melody"),
+      ]),
+    ).toBe(false);
+  });
+
+  it.each(["Give me MIDI chords", "Write a drum pattern I can edit", "Show me the notes"])(
+    "are offered for: %s",
+    async (text) => {
+      expect(await offersMidi([user(text)])).toBe(true);
+    },
+  );
+
+  const offer = assistant("No music key is set. Want MIDI instead?");
+
+  it("are offered once the user accepts an offer of MIDI", async () => {
+    const accepted = [user("Add drums"), offer, user("Yes please")];
+    expect(await offersMidi(accepted)).toBe(true);
+    expect(
+      await offersMidi([...accepted, assistant("Done."), user("Now a bassline")]),
+    ).toBe(true);
+  });
+
+  it.each([
+    ["the user declines", [user("Add drums"), offer, user("No, make a pad")]],
+    [
+      "the assistant only mentions MIDI",
+      [user("Add drums"), assistant("I made audio, not MIDI."), user("OK, add a pad")],
+    ],
+    ["the user rules MIDI out", [user("Add drums, not MIDI")]],
+  ])("are held back when %s", async (_when, turns) => {
+    expect(await offersMidi(turns)).toBe(false);
+  });
+
+  it("are offered when a MIDI track is selected", async () => {
+    const { id } = SAMPLE_CONTEXT.tracks.find(({ kind }) => kind === "midi")!;
+    expect(await offersMidi([user("Continue this")], [id])).toBe(true);
+  });
+});

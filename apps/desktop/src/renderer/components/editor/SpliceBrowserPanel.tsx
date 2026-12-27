@@ -3,10 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { AudioWaveform, ExternalLink, Repeat, Search } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { EditorButton } from "@/components/ui/editor-chrome";
-import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { Button } from "@composer/ui/components/button";
+import { EditorButton, LoopList } from "@/components/ui/editor-chrome";
+import { Input } from "@composer/ui/components/input";
 import { errorMessage } from "@/lib/ipc-error-message";
 import {
   SPLICE_SOUND_MIME,
@@ -233,7 +232,7 @@ export function SpliceBrowserPanel({ active }: { active: boolean }) {
         </div>
       )}
 
-      <ScrollArea editor="loops">
+      <LoopList>
         {connected === false && (
           <ConnectSplice
             connecting={connecting}
@@ -276,7 +275,7 @@ export function SpliceBrowserPanel({ active }: { active: boolean }) {
             )}
           </>
         )}
-      </ScrollArea>
+      </LoopList>
 
       {connected && (
         <footer className="editor-browser-footer">

@@ -1,6 +1,6 @@
 import { cleanupStagedAsset } from "@/lib/music/cleanup-staged-asset";
 import { barBeats } from "@composer/song/time-signature";
-import type { MusicLayerResult } from "@composer/desktop/shared/music-layer-schema";
+import type { MusicLayerResult } from "@composer/ai-music/music-layer-schema";
 import {
   analyzeGridDurationDrift,
   buildAudioClipAlignment,
@@ -11,12 +11,8 @@ import {
   MAX_GENERATION_PROMPT_LENGTH,
 } from "@composer/song/music-generation-provenance";
 import { MusicGenerationError } from "@composer/ai-music/errors";
-import {
-  madeWith,
-  musicPrice,
-  missingMusicProviderMessage,
-  musicProviderFor,
-} from "@composer/desktop/shared/music-provider";
+import { missingMusicProviderMessage, musicProviderFor } from "@composer/ai-music/music-provider";
+import { madeWith, musicPrice } from "@/lib/music/music-prices";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { placeTake } from "@/lib/agent/chat-tools-takes";

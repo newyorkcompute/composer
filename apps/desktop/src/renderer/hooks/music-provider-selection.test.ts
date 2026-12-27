@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { MusicProviderStatus } from "../../shared/music-provider";
+import type { MusicProviderStatus } from "@composer/ai-music/music-provider";
 import "../../test/setup-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -10,15 +10,17 @@ import {
   selectMusicProvider,
   subscribeMusicProviderSelection,
 } from "./music-provider-selection";
-import { mockComposerApi, STORED_KEY } from "../../test/composer-api";
+import { mockComposerApi } from "../../test/composer-api";
 
 describe("music-provider-selection", () => {
   beforeEach(() => {
     resetMusicProviderSelectionForTest();
     window.composer = mockComposerApi({
       settings: {
-        getElevenLabs: vi.fn().mockResolvedValue(STORED_KEY),
-        getMusicProvider: vi.fn().mockResolvedValue({ activeProviderId: "elevenlabs" }),
+        getMusicProvider: vi.fn().mockResolvedValue({
+          activeProviderId: "elevenlabs",
+          configuredProviderIds: ["elevenlabs"],
+        }),
         setMusicProvider: vi.fn().mockResolvedValue({ activeProviderId: "lyria" }),
       },
     });
@@ -32,8 +34,6 @@ describe("music-provider-selection", () => {
     await loadMusicProviderSelection();
 
     expect(window.composer.settings.getMusicProvider).toHaveBeenCalled();
-    expect(window.composer.settings.getElevenLabs).toHaveBeenCalled();
-    expect(window.composer.settings.getGemini).toHaveBeenCalled();
     expect(getMusicProviderSelectionSnapshot()).toMatchObject({
       activeProviderId: "elevenlabs",
       elevenLabsConfigured: true,
@@ -65,30 +65,6 @@ describe("music-provider-selection", () => {
     );
   });
 
-  it("still shows the active provider when the other key can't be read", async () => {
-    vi.mocked(window.composer.settings.getMusicProvider).mockResolvedValue({
-      activeProviderId: "lyria",
-      configuredProviderIds: ["lyria"],
-    });
-    vi.mocked(window.composer.settings.getElevenLabs).mockRejectedValue(
-      new Error("could not be decrypted"),
-    );
-    vi.mocked(window.composer.settings.getGemini).mockResolvedValue({
-      configured: true,
-      source: "stored",
-      secureStorageAvailable: true,
-    });
-
-    await loadMusicProviderSelection();
-
-    expect(getMusicProviderSelectionSnapshot()).toMatchObject({
-      activeProviderId: "lyria",
-      elevenLabsConfigured: false,
-      lyriaConfigured: true,
-      error: null,
-    });
-  });
-
   it("notifies subscribers when the active provider changes", async () => {
     const listener = vi.fn();
     subscribeMusicProviderSelection(listener);
@@ -118,10 +94,9 @@ describe("music-provider-selection", () => {
 
   it("refresh reloads configured flags", async () => {
     await loadMusicProviderSelection();
-    vi.mocked(window.composer.settings.getGemini).mockResolvedValueOnce({
-      configured: true,
-      source: "stored",
-      secureStorageAvailable: true,
+    vi.mocked(window.composer.settings.getMusicProvider).mockResolvedValueOnce({
+      activeProviderId: "elevenlabs",
+      configuredProviderIds: ["lyria", "elevenlabs"],
     });
 
     await refreshMusicProviderSelection();

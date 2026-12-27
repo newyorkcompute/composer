@@ -41,13 +41,13 @@
     "doctor": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "react-doctor --project apps/desktop,packages/ui"
+        "command": "react-doctor --project apps/desktop,apps/web,packages/ui"
       }
     },
     "doctor-changed": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "react-doctor --project apps/desktop,packages/ui --scope changed --base origin/main --blocking warning --no-telemetry --no-supply-chain --yes"
+        "command": "react-doctor --project apps/desktop,apps/web,packages/ui --scope changed --base origin/main --blocking warning --no-telemetry --no-supply-chain --yes"
       }
     },
     "test": {

@@ -14,6 +14,9 @@
 
 Most AI music tools make one clip, and then you're stuck with it. Composer is a desktop DAW you can stay in: bring your own audio, ask for a part that fits, change a few bars, and keep going.
 
+> [!NOTE]
+> Composer is in early development and made for macOS. There is no download yet, so you build it yourself, as [Quick start](#quick-start) shows. It also runs on Linux. Windows is untested.
+
 ## What you can do
 
 ### Make parts that fit
@@ -28,6 +31,7 @@ Most AI music tools make one clip, and then you're stuck with it. Composer is a 
 - **Keep every take:** say "try again" or "less busy" and switch between versions while the song plays, at matched loudness.
 - **Change only some bars:** regenerate the bars you select and leave the rest of the clip alone.
 - **Ask what it hears:** Gemini listens to the bars you select and tells you the chords, or what is missing.
+- **Say it instead:** press the microphone in the chat box, speak, and your words appear there to check and send. Needs an OpenAI or Gemini key.
 - **Go back:** return the song to how it was before any of your last 50 chat requests.
 
 ### Work with your own audio
@@ -53,13 +57,15 @@ Most AI music tools make one clip, and then you're stuck with it. Composer is a 
 - **Mix by asking:** the chat can set levels, effects, groups and shared effects, and draw automation such as a filter sweep. You can undo each step.
 - **Export:** the song or its stems as WAV, and MIDI.
 
-The [keyboard shortcuts](docs/shortcuts.md) are on their own page.
+The keyboard shortcuts are listed in the app, under **Help → Keyboard Shortcuts** (`Cmd/Ctrl+/`).
 
 ## Quick start
 
 You need Node.js 22.22.1+ and npm 10.9.4 or later, up to 11.x. npm refuses to install with other versions. `nvm use` picks Node 24, which CI uses.
 
 ```bash
+git clone https://github.com/newyorkcompute/composer.git
+cd composer
 npm install
 npm run dev
 ```
@@ -71,7 +77,7 @@ The editor works without any keys. To use AI, open **Settings → API keys** (`C
 | Google Gemini | Gemini in chat, listening to your audio, and music from Lyria. One paid key covers all three |
 | OpenAI | GPT in chat |
 | Anthropic | Claude in chat |
-| ElevenLabs | Music and stem splitting. Needs a paid account |
+| ElevenLabs | Music, and stems for guitar and piano. Needs a paid account |
 
 A Gemini key is the best one to start with. [AI services](docs/ai-services.md) explains what each can do, what gets uploaded, what costs money, and how to control Composer from other AI apps.
 
@@ -89,7 +95,7 @@ Audio you import, record or generate is copied into `assets/`, so you can move o
 
 ## Development
 
-The app lives in `apps/desktop`, the song format and editing rules in `packages/song`, and the code that finds tempo, key, chords and notes in audio in `packages/listen`. The code that calls Google's Lyria is in `packages/ai-music`. The knobs, faders, meters and colors are in `packages/ui`. An early native audio engine is in `packages/engine`.
+The app lives in `apps/desktop`, the song format and editing rules in `packages/song`, and the code that finds tempo, key, chords and notes in audio in `packages/listen`. The code that calls Lyria and ElevenLabs is in `packages/ai-music`. The knobs, faders, buttons, menus, dialogs and colors are in `packages/ui`, and the sound of the effects is in `packages/effects`. A native audio engine, off by default, is in `packages/engine`. Composer's website is in `apps/web`. The packages are meant to be used in other music apps too, but are not on npm yet. [Start here](packages/README.md) to pick one.
 
 ```bash
 npm test
@@ -106,8 +112,10 @@ npm run package:mac     # unsigned DMG and ZIP
 
 The [release checklist](docs/release-checklist.md) lists what to check by hand. [`AGENTS.md`](AGENTS.md) has the rules for AI coding agents.
 
+Want to help? Read [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see [SECURITY.md](SECURITY.md).
+
 Building a DMG needs macOS build tools and Python 3.8+. If an older Python comes first on `PATH`, run `PYTHON=/usr/bin/python3 npm install`.
 
 ## License
 
-Proprietary. See [LICENSE](LICENSE). All rights reserved © newyorkcompute.
+[MIT](LICENSE) © newyorkcompute. Recordings, models and code from other projects keep their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

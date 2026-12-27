@@ -48,10 +48,6 @@ export class NativeInstrumentRack {
     private readonly sampleRate: number,
   ) {}
 
-  get isEmpty(): boolean {
-    return this.loaded.size === 0;
-  }
-
   /** The engine's name for the instrument of a track. */
   idOf(trackId: string): number | undefined {
     return this.loaded.get(trackId)?.id;

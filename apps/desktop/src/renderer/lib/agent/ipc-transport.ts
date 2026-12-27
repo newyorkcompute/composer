@@ -1,11 +1,7 @@
 import type { ChatTransport, UIMessage, UIMessageChunk } from "ai";
 
-import {
-  newestAgentMessages,
-  type AgentContextRef,
-  type AgentStreamRequest,
-} from "../../../shared/agent-chat";
-import type { ComposerProjectContext } from "@composer/desktop/shared/project-context-schema";
+import { newestAgentMessages, type AgentContextRef, type AgentStreamRequest } from "@composer/assistant/chat-request";
+import type { ComposerProjectContext } from "@composer/assistant/project-context-schema";
 
 /** Per-send options passed through `sendMessage(..., { body })`. */
 export interface AgentSendBody {

@@ -6,7 +6,6 @@ import type { UIMessage } from "ai";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
-import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useComposerChat } from "@/hooks/useComposerChat";
 import { useComposerBusy } from "@/hooks/useComposerBusy";
@@ -16,7 +15,7 @@ import { isToolRunning, toolNameOfPart } from "@/lib/agent/tool-parts";
 import { canRetryLastTurn } from "@/lib/agent/chat-retry";
 import { buildChatContextRefs } from "@/lib/agent/chat-context-refs";
 import { dismissChatContextRef } from "@/lib/agent/chat-context-dismiss";
-import type { AgentContextRef } from "../../shared/agent-chat";
+import type { AgentContextRef } from "@composer/assistant/chat-request";
 import type { ExternalPlanOpenRequest } from "@/hooks/useCompositionPlanEditorState";
 
 const MUSIC_TOOL_NAMES = new Set([
@@ -46,11 +45,9 @@ export interface UseChatPanelViewModelOptions {
   audioTarget: AudioGenerationTarget | null;
   audioInpaintTarget?: AudioInpaintTarget | null;
   audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
-  audioStemSeparationTarget?: AudioStemSeparationTarget | null;
   onAudioTargetClear: () => void;
   onAudioInpaintTargetClear: () => void;
   onAudioReferenceConditioningTargetClear: () => void;
-  onAudioStemSeparationTargetClear: () => void;
   planOpenRequest?: ExternalPlanOpenRequest | null;
   onPlanOpenRequestHandled?: () => void;
 }
@@ -60,25 +57,19 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     audioTarget,
     audioInpaintTarget,
     audioReferenceConditioningTarget,
-    audioStemSeparationTarget,
     onAudioTargetClear,
     onAudioInpaintTargetClear,
     onAudioReferenceConditioningTargetClear,
-    onAudioStemSeparationTargetClear,
     planOpenRequest,
     onPlanOpenRequestHandled,
   } = options;
 
   const { store, dispatch, projectGeneration } = useProjectStore();
   const [prompt, setPrompt] = useState("");
-  const audioStemSeparationTargetRef = useRef(audioStemSeparationTarget);
   const audioReferenceConditioningTargetRef = useRef(
     audioReferenceConditioningTarget,
   );
 
-  useLayoutEffect(() => {
-    audioStemSeparationTargetRef.current = audioStemSeparationTarget;
-  });
   useLayoutEffect(() => {
     audioReferenceConditioningTargetRef.current = audioReferenceConditioningTarget;
   });
@@ -99,8 +90,6 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     stop,
     clearError,
   } = useComposerChat({
-    getAudioStemSeparationTarget: () =>
-      audioStemSeparationTargetRef.current ?? null,
     getAudioReferenceConditioningTarget: () =>
       audioReferenceConditioningTargetRef.current ?? null,
   });
@@ -113,12 +102,10 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
         audioTarget,
         audioInpaintTarget,
         audioReferenceConditioningTarget,
-        audioStemSeparationTarget,
       }),
     [
       audioInpaintTarget,
       audioReferenceConditioningTarget,
-      audioStemSeparationTarget,
       audioTarget,
       store.committed,
     ],
@@ -132,12 +119,6 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     ? store.committed.tracks
         .flatMap((track) => (track.kind === "audio" ? track.clips : []))
         .find((clip) => clip.id === audioReferenceConditioningTarget.clipId)
-    : undefined;
-
-  const stemSeparationClip = audioStemSeparationTarget
-    ? store.committed.tracks
-        .flatMap((track) => (track.kind === "audio" ? track.clips : []))
-        .find((clip) => clip.id === audioStemSeparationTarget.clipId)
     : undefined;
 
   const showThinking = isBusy && !showsActivity(messages.at(-1));
@@ -162,7 +143,6 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
         audioTarget,
         audioInpaintTarget,
         audioReferenceConditioningTarget,
-        audioStemSeparationTarget,
       });
       sendChatMessage(trimmed, refs.length > 0 ? refs : undefined);
       setPrompt("");
@@ -170,7 +150,6 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     [
       audioInpaintTarget,
       audioReferenceConditioningTarget,
-      audioStemSeparationTarget,
       audioTarget,
       controlsDisabled,
       sendChatMessage,
@@ -193,23 +172,19 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
         audioTarget,
         audioInpaintTarget,
         audioReferenceConditioningTarget,
-        audioStemSeparationTarget,
         dispatch,
         onAudioTargetClear,
         onAudioInpaintTargetClear,
         onAudioReferenceConditioningTargetClear,
-        onAudioStemSeparationTargetClear,
       });
     },
     [
       audioInpaintTarget,
       audioReferenceConditioningTarget,
-      audioStemSeparationTarget,
       audioTarget,
       dispatch,
       onAudioInpaintTargetClear,
       onAudioReferenceConditioningTargetClear,
-      onAudioStemSeparationTargetClear,
       onAudioTargetClear,
       store.committed,
     ],
@@ -230,7 +205,6 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     contextRefs,
     audioTrack,
     referenceConditioningClip,
-    stemSeparationClip,
     showThinking,
     showMusicProgress,
     persistenceKey,

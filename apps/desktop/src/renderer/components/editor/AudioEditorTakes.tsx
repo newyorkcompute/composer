@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import { useComposerBusy } from "@/hooks/useComposerBusy";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { activeTakeFit, clipTakes, type AudioClip } from "@composer/song";

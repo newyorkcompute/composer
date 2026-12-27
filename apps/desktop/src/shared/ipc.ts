@@ -1,7 +1,7 @@
 import type { MusicListenRequest, MusicListenResult } from "./music-listen-schema";
-import type { MusicLayerRequest, MusicLayerResult } from "./music-layer-schema";
+import type { MusicLayerRequest, MusicLayerResult } from "@composer/ai-music/music-layer-schema";
 import type { CompositionPlan } from "@composer/song/composition-plan";
-import type { MusicGenerationRequest, MusicPlanRequest } from "./music-generation-schema";
+import type { MusicGenerationRequest, MusicPlanRequest } from "@composer/ai-music/music-generation-schema";
 import type { MusicProviderFailureEnvelope } from "@composer/ai-music/errors";
 import type { MusicProgressEvent } from "./music-progress-schema";
 import type {
@@ -12,21 +12,21 @@ import type {
   ApiKeyConnectionTestResult,
   ApiKeySettingsStatus,
 } from "./api-key-settings";
-import type { ChatModelChoice } from "./chat-provider";
-import type { MusicProviderId } from "./music-provider";
-import type { MusicProviderStatus } from "./music-provider";
+import type { ChatModelChoice } from "@composer/assistant/chat-models";
+import type { MusicProviderId } from "@composer/ai-music/music-provider";
+import type { StemModelFileRequest } from "./stem-model";
+import type { MusicProviderStatus } from "@composer/ai-music/music-provider";
 import type {
   OpenAiConnectionTestResult,
   OpenAiSettingsStatus,
 } from "./openai-settings";
-import type {
-  AgentChunkEnvelope,
-  AgentStatus,
-  AgentStreamRequest,
-} from "./agent-chat";
+import type { AgentChunkEnvelope, AgentStatus } from "./agent-chat";
+import type { AgentStreamRequest } from "@composer/assistant/chat-request";
 import { AGENT_IPC_CHANNELS } from "./agent-chat";
 import type { AiSpend } from "./session-cost";
 import type { LoadedChat, StoredChat } from "./chat-file";
+import type { DictationRequest } from "./dictation";
+import type { AiPayment, CreditsStatus } from "./credits";
 import type {
   McpServerStatus,
   McpToolCallRequest,
@@ -36,6 +36,7 @@ import type { Project } from "@composer/song";
 import type { SyncPreviewManifestInput } from "./preview-manifest";
 import type { EngineStatus, OfflineReply, PluginReport } from "@composer/engine";
 import type { Appearance } from "./appearance";
+import type { ComposerAccountStatus } from "./composer-account";
 import type { InstalledPlugin, NativeEngineSetting } from "./native-engine";
 import type { InterfaceSize } from "./interface-size";
 import type { ProjectsFolderStatus } from "./projects-folder";
@@ -81,6 +82,7 @@ import type {
 
 export const IPC_CHANNELS = {
   ...AGENT_IPC_CHANNELS,
+  dictationTranscribe: "dictation:transcribe",
   musicGenerate: "music:generate",
   musicInpaint: "music:inpaint",
   musicExtend: "music:extend",
@@ -88,6 +90,7 @@ export const IPC_CHANNELS = {
   musicAddLayer: "music:add-layer",
   musicListen: "music:listen",
   musicSeparateStems: "music:separate-stems",
+  musicStemModelFile: "music:stem-model-file",
   musicPlan: "music:plan",
   musicCancel: "music:cancel",
   musicProgress: "music:progress",
@@ -126,6 +129,10 @@ export const IPC_CHANNELS = {
   settingsGetProjectsFolder: "settings:projects-folder:get",
   settingsChooseProjectsFolder: "settings:projects-folder:choose",
   settingsResetProjectsFolder: "settings:projects-folder:reset",
+  accountGetStatus: "account:get-status",
+  accountSignIn: "account:sign-in",
+  accountSignOut: "account:sign-out",
+  accountChanged: "account:changed",
   nativeEngineGetSetting: "native-engine:get-setting",
   nativeEngineSetEnabled: "native-engine:set-enabled",
   nativeEngineStart: "native-engine:start",
@@ -184,6 +191,9 @@ export const IPC_CHANNELS = {
   chatSaveCheckpoint: "chat:save-checkpoint",
   chatLoadCheckpoint: "chat:load-checkpoint",
   aiSpend: "chat:ai-spend",
+  creditsGet: "credits:get",
+  creditsSetPayment: "credits:set-payment",
+  creditsChanged: "credits:changed",
   mcpGetStatus: "mcp:get-status",
   mcpSetReady: "mcp:set-ready",
   mcpToolCall: "mcp:tool-call",
@@ -283,6 +293,16 @@ export interface ComposerDesktopApi {
     status(): Promise<AgentStatus>;
     onChunk(listener: (envelope: AgentChunkEnvelope) => void): () => void;
   };
+  credits: {
+    get(): Promise<CreditsStatus>;
+    setPayment(payment: AiPayment): Promise<CreditsStatus>;
+    /** Hears when someone signs in or out, and when a request was paid. */
+    onChange(listener: (status: CreditsStatus) => void): () => void;
+  };
+  dictation: {
+    /** Uploads speech and returns its words, or an empty text if there were none. */
+    transcribe(request: DictationRequest): Promise<string>;
+  };
   music: {
     generate(
       request: MusicGenerationRequest,
@@ -323,6 +343,10 @@ export interface ComposerDesktopApi {
       | MusicProviderFailureEnvelope
       | MusicStemSeparationConfirmationRequiredEnvelope
     >;
+    /** One file of the model that splits stems on this computer, downloaded the first time. */
+    stemModelFile(
+      request: StemModelFileRequest,
+    ): Promise<Uint8Array<ArrayBuffer> | MusicProviderFailureEnvelope>;
     /** Drafts a composition plan via the active music provider. */
     plan(
       request: MusicPlanRequest,
@@ -403,6 +427,13 @@ export interface ComposerDesktopApi {
     chooseProjectsFolder(): Promise<ProjectsFolderStatus | null>;
     resetProjectsFolder(): Promise<ProjectsFolderStatus>;
   };
+  account: {
+    getStatus(): Promise<ComposerAccountStatus>;
+    /** Opens the browser. `onChange` tells when they are signed in. */
+    signIn(): Promise<void>;
+    signOut(): Promise<void>;
+    onChange(listener: (status: ComposerAccountStatus) => void): () => void;
+  };
   nativeEngine: {
     getSetting(): Promise<NativeEngineSetting>;
     setEnabled(enabled: boolean): Promise<void>;
@@ -452,7 +483,8 @@ export interface ComposerDesktopApi {
     importAudioData(
       name: string,
       data: Uint8Array,
-      context: ImportContext,
+      /** `madeFrom` is the project's file that this audio was made from, if any. */
+      context: ImportContext & { madeFrom?: string },
     ): Promise<ImportedAudioFile>;
     /** Remove a staged asset when renderer-side import validation fails. */
     deleteStagedAsset(assetPath: string, context: ImportContext): Promise<void>;

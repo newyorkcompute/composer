@@ -1,0 +1,124 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+
+/** Where people write about their data. */
+const CONTACT_EMAIL = "siddharthkul1995@gmail.com";
+
+export const metadata: Metadata = {
+  title: "Privacy",
+  description: "What Composer’s website stores about you, and how to have it deleted.",
+};
+
+export default function PrivacyPage() {
+  return (
+    <main className="site-width pt-[clamp(36px,6vw,80px)]">
+      <div className="flex max-w-[65ch] flex-col gap-10">
+        <div className="flex flex-col gap-3">
+          <h1 className="text-[clamp(2.25rem,5vw,3.25rem)] leading-tight font-semibold tracking-[-0.035em]">
+            Privacy
+          </h1>
+          <p className="text-muted-foreground">
+            This page covers Composer’s website, its waitlist, Composer accounts and the AI you
+            use with your credits. Last changed on{" "}
+            <ToFillIn>date of publishing</ToFillIn>.
+          </p>
+        </div>
+
+        <Topic title="What we store">
+          <p>
+            If you join the waitlist, we store your email address and when you joined. We use them
+            only to email you about Composer’s launch and to invite you to try it.
+          </p>
+          <p>
+            If you make an account, we store your email address, when you signed up and when you
+            told us that you are 18 or older. If you sign in with Google, we also get your name and
+            picture from Google.
+          </p>
+          <p>
+            If you buy a plan or credits, Stripe takes your payment and keeps your card details. We
+            never see your full card number. We store which plan you have, the credits you got and
+            used, and Stripe’s numbers for your payments.
+          </p>
+          <p>
+            If you use AI in the Composer app with your credits, we store a record of each request:
+            the time, the AI model, how much it used and what it cost. With it goes a scrambled form
+            of your IP address, which we use to stop abuse. Your chats, songs and audio pass through
+            our server, but we don’t keep them.
+          </p>
+          <p>
+            We don’t sell your details or use them for advertising. The only cookies are the ones
+            that sign you in and keep you signed in. This site has no analytics or trackers.
+          </p>
+        </Topic>
+
+        <Topic title="Who else handles it">
+          <p>
+            Supabase keeps the waitlist and accounts, and Vercel runs this site, both on our behalf. Like any web
+            host, Vercel also sees technical details of each visit, such as your IP address and
+            browser. When you sign in, it also checks that you are a person and not a program.
+          </p>
+          <p>
+            Stripe handles payments. We give it your email address, and it asks you for your card and
+            billing details.
+          </p>
+          <p>
+            AI companies answer what you ask for with your credits. Chats, with a description of
+            your song, go through Vercel to the company whose model you pick: OpenAI, Anthropic or
+            Google. Requests for music go to Google, with your audio when you ask to change or build
+            on it. We don’t tell them who you are. They keep what they get for a time that their own
+            terms set. Google keeps songs for up to 55 days, so that you can still change them.
+          </p>
+          <p>
+            If you use your own keys in the app instead, your requests go straight to those
+            companies and not through us.
+          </p>
+        </Topic>
+
+        <Topic title="How long we keep it">
+          <p>
+            We delete the waitlist <ToFillIn>12 months</ToFillIn> after Composer opens to everyone,
+            or your address sooner if you ask. We keep an account until you ask us to delete it. The records of what AI requests cost
+            stay after that, without a link to your account.
+          </p>
+          <p>
+            Free credits are for one time only. To tell that you had yours, we keep a scrambled code
+            made from your email address, also after your account is deleted.
+          </p>
+        </Topic>
+
+        <Topic title="Your choices">
+          <p>
+            Write to{" "}
+            <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-4">
+              {CONTACT_EMAIL}
+            </a>{" "}
+            to see what we store about you, correct it, have it deleted, close your account or leave
+            the waitlist. Depending on where you live, you may also have the right to complain to
+            your data protection authority.
+          </p>
+        </Topic>
+
+        <Topic title="Who we are">
+          <p>
+            Composer is made by <ToFillIn>legal name and postal address</ToFillIn>, who is
+            responsible for this data. The waitlist and accounts are only for people who are 18 or older.
+          </p>
+        </Topic>
+      </div>
+    </main>
+  );
+}
+
+function Topic({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+/** Something the owner has to fill in or confirm before the site is published. */
+function ToFillIn({ children }: { children: string }) {
+  return <mark className="rounded-sm bg-warning px-1 text-(--color-text-on-bright)">[{children}]</mark>;
+}

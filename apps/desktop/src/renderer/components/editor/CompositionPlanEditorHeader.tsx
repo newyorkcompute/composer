@@ -2,7 +2,7 @@
 
 import { Plus, X } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@composer/ui/components/button";
 import type { CompositionPlanEditorSession } from "@composer/desktop/shared/composition-plan-editor-model";
 
 export interface CompositionPlanEditorHeaderProps {

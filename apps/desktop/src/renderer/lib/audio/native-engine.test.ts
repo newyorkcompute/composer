@@ -124,14 +124,31 @@ describe("NativeEngine", () => {
 
   it("sends the audio, the song and the start, then follows the engine's position", async () => {
     await start(audioSong(), 2, 4);
+    // The score goes out as soon as the song is known, once its audio has loaded, and at the start.
     expect(sent.map(({ type }) => type)).toEqual([
-      "configure", "addAudio", "addAudio", "addAudio", "setScore", "play",
+      "configure", "addAudio", "addAudio", "addAudio", "setScore", "setScore", "setScore", "play",
     ]);
     expect(lastScore().regions).toHaveLength(1);
     expect(last("play")).toMatchObject({ fromSeconds: 1, countInSeconds: 2 });
     expect((last("play")!.countInClicks as unknown[])).toHaveLength(4);
     expect(engine.isPlaying()).toBe(true);
     expect(engine.getCurrentBeat()).toBeCloseTo(3, 1);
+  });
+
+  it("loads the audio while nothing plays, so that Play starts at once", async () => {
+    engine.prepare(audioSong());
+    await vi.waitFor(() => expect(lastScore().regions).toHaveLength(1));
+    expect(last("play")).toBeUndefined();
+    loadClipAudio.mockClear();
+
+    await start();
+
+    expect(loadClipAudio).not.toHaveBeenCalled();
+  });
+
+  it("starts nothing for an empty song", () => {
+    engine.prepare({ ...audioSong(), tracks: [] });
+    expect(sent).toEqual([]);
   });
 
   it("waits for clips near the start, but not for later ones", async () => {
@@ -201,21 +218,8 @@ describe("NativeEngine", () => {
     status({}, [[0.5, 0.25]]);
     expect(engine.readTrackWaveform("track")).toEqual([Float32Array.of(0.5), Float32Array.of(0.25)]);
     expect(engine.advanceMeter("track", 16)).toBe(true);
-    const [low, high] = engine.readMixBands(2)!;
-    expect(low).toBeCloseTo(-6, 1);
-    expect(high).toBe(low);
     engine.stop();
-    expect(engine.readMixBands(2)).toBeNull();
     expect(engine.readTrackWaveform("track")).toBeNull();
-  });
-
-  it("forgets the level of a track that is removed while it plays", async () => {
-    await start();
-    status({}, [[0.5, 0.25]]);
-    engine.loadProject({ ...audioSong(), tracks: [] });
-    await vi.waitFor(() => expect(lastScore().regions).toEqual([]));
-    status({}, []);
-    expect(engine.readMixBands(1)).toEqual([-Infinity]);
   });
 
   it("keeps its place when stopped, and moves to the end with the song", async () => {
@@ -259,7 +263,7 @@ describe("NativeEngine", () => {
   });
 
   it("says so when the engine crashes while nothing plays", () => {
-    engine.loadInstruments(pluginSong());
+    engine.prepare(pluginSong());
     crash();
     expect(onFailure).toHaveBeenCalledExactlyOnceWith(null);
   });
@@ -328,7 +332,7 @@ describe("NativeEngine", () => {
       engine.openPlugin(pluginSong(undefined, { plugin: undefined }), "lead");
       await vi.waitFor(() => expect(last("addAudio")).toBeDefined());
       expect(last("openPlugin")).toBeUndefined();
-      engine.loadInstruments(withState());
+      engine.prepare(withState());
       await vi.waitFor(() => expect(last("openPlugin")).toMatchObject({ id: 2, title: "Lead" }));
       await vi.waitFor(() => expect(lastScore().tracks[1]!.instrumentId).toBe(2));
       expect(last("play")).toBeUndefined();
@@ -397,13 +401,14 @@ describe("NativeEngine", () => {
       const keys = () => sent.filter(({ type }) => /^note|^stop/.test(type)).map(({ type }) => type);
 
       it("sounds without playback, as soon as the instrument is there", async () => {
-        engine.loadInstruments(withInstrument("saw-lead", 100));
+        engine.prepare(withInstrument("saw-lead", 100));
         engine.noteOn("lead", 60, 127);
         engine.noteOff("lead", 60);
         expect(keys()).toEqual([]);
         await vi.waitFor(() => expect(keys()).toEqual(["noteOn", "noteOff"]));
         expect(last("noteOn")).toEqual({ type: "noteOn", id: 1, pitch: 60, velocity: 1 });
-        expect(sent.indexOf(last("setScore")!)).toBeLessThan(sent.indexOf(last("noteOn")!));
+        const types = sent.map(({ type }) => type);
+        expect(types.indexOf("setScore")).toBeLessThan(types.indexOf("noteOn"));
         engine.noteOn("lead", 64, 127);
         expect(last("noteOn")).toMatchObject({ pitch: 64 });
         engine.stop();
@@ -412,7 +417,7 @@ describe("NativeEngine", () => {
       });
 
       it("waits for a drum that the song doesn't use", async () => {
-        engine.loadInstruments(withInstrument("drum-kit", 100));
+        engine.prepare(withInstrument("drum-kit", 100));
         await vi.waitFor(() => expect(samples()).toHaveLength(1));
         engine.noteOn("lead", 38, 100);
         expect(keys()).toEqual([]);
@@ -422,16 +427,11 @@ describe("NativeEngine", () => {
       });
 
       it("skips a track that is gone", async () => {
-        engine.loadInstruments(withInstrument("saw-lead", 100));
+        engine.prepare(withInstrument("saw-lead", 100));
         engine.noteOn("gone", 60, 100);
         engine.noteOn("lead", 60, 100);
         await vi.waitFor(() => expect(keys()).toEqual(["noteOn"]));
       });
-    });
-
-    it("starts nothing for a song without instruments", () => {
-      engine.loadInstruments(audioSong());
-      expect(sent).toEqual([]);
     });
 
     it("lets it stand in for a plugin that isn't there", async () => {

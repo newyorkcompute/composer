@@ -1,7 +1,7 @@
 import { createTrackInsert } from "@composer/song/track-inserts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AudioEngine, PlaybackSnapshot } from "./audio-engine-types";
+import type { PlaybackSnapshot } from "./audio-engine-types";
 import type { NativeEngine, NativeEngineListeners } from "./native-engine";
 import { audioSong, pluginSong } from "./native-test-song";
 import { plugins } from "./plugins";
@@ -18,7 +18,8 @@ function fakeEngine(beat: number) {
     applyMix: vi.fn(),
     previewInserts: vi.fn(),
     previewSend: vi.fn(),
-    loadInstruments: vi.fn(),
+    prepare: vi.fn(),
+    setStandby: vi.fn(),
     noteOn: vi.fn(),
     noteOff: vi.fn(),
     auditionMidiNoteOn: vi.fn(),
@@ -50,7 +51,7 @@ describe("SwitchingEngine", () => {
     plugins.setNotice(null);
     browser = fakeEngine(1);
     native = fakeEngine(2);
-    engine = new SwitchingEngine(browser as unknown as AudioEngine, (on) => {
+    engine = new SwitchingEngine(browser as never, (on) => {
       listeners = on;
       return native as unknown as NativeEngine;
     }, nativeExports);
@@ -84,6 +85,21 @@ describe("SwitchingEngine", () => {
     engine.applyMix(louder);
     expect(browser.applyMix).toHaveBeenCalledWith(louder);
     expect(native.loadProject).toHaveBeenCalledWith(louder);
+  });
+
+  it("has the browser's engine hold no audio while the native one is on", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(browser.setStandby).toHaveBeenLastCalledWith(true);
+    engine.setNativeEnabled(false);
+    expect(browser.setStandby).toHaveBeenLastCalledWith(false);
+
+    engine.setNativeEnabled(true);
+    await engine.play(song);
+    browser.play.mockImplementationOnce(async () => {
+      expect(browser.setStandby).toHaveBeenLastCalledWith(false);
+    });
+    listeners.onFailure(5);
+    expect(browser.play).toHaveBeenCalledOnce();
   });
 
   it("stops when another song is opened", async () => {
@@ -142,12 +158,12 @@ describe("SwitchingEngine", () => {
   it("keeps the instruments up to date while nothing plays, and opens plugins' windows", () => {
     const withPlugin = pluginSong();
     engine.loadProject(withPlugin);
-    expect(native.loadInstruments).toHaveBeenCalledExactlyOnceWith(withPlugin);
+    expect(native.prepare).toHaveBeenCalledExactlyOnceWith(withPlugin);
     engine.setNativeEnabled(false);
     engine.loadProject(withPlugin);
-    expect(native.loadInstruments).toHaveBeenCalledOnce();
+    expect(native.prepare).toHaveBeenCalledOnce();
     engine.setNativeEnabled(true);
-    expect(native.loadInstruments).toHaveBeenCalledTimes(2);
+    expect(native.prepare).toHaveBeenCalledTimes(2);
     engine.openPlugin("lead");
     expect(native.openPlugin).toHaveBeenCalledWith(withPlugin, "lead");
   });

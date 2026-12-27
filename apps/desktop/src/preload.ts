@@ -22,6 +22,15 @@ const api: ComposerDesktopApi = {
     status: () => ipcRenderer.invoke(IPC_CHANNELS.agentStatus),
     onChunk: subscribe(IPC_CHANNELS.agentChunk),
   },
+  credits: {
+    get: () => ipcRenderer.invoke(IPC_CHANNELS.creditsGet),
+    setPayment: (payment) => ipcRenderer.invoke(IPC_CHANNELS.creditsSetPayment, payment),
+    onChange: subscribe(IPC_CHANNELS.creditsChanged),
+  },
+  dictation: {
+    transcribe: (request) =>
+      ipcRenderer.invoke(IPC_CHANNELS.dictationTranscribe, request),
+  },
   music: {
     generate: (request) =>
       ipcRenderer.invoke(IPC_CHANNELS.musicGenerate, request),
@@ -37,6 +46,8 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.musicListen, request),
     separateStems: (request) =>
       ipcRenderer.invoke(IPC_CHANNELS.musicSeparateStems, request),
+    stemModelFile: (request) =>
+      ipcRenderer.invoke(IPC_CHANNELS.musicStemModelFile, request),
     plan: (request) => ipcRenderer.invoke(IPC_CHANNELS.musicPlan, request),
     cancel: (requestId) =>
       ipcRenderer.invoke(IPC_CHANNELS.musicCancel, requestId),
@@ -107,6 +118,12 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.settingsChooseProjectsFolder),
     resetProjectsFolder: () =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsResetProjectsFolder),
+  },
+  account: {
+    getStatus: () => ipcRenderer.invoke(IPC_CHANNELS.accountGetStatus),
+    signIn: () => ipcRenderer.invoke(IPC_CHANNELS.accountSignIn),
+    signOut: () => ipcRenderer.invoke(IPC_CHANNELS.accountSignOut),
+    onChange: subscribe(IPC_CHANNELS.accountChanged),
   },
   nativeEngine: {
     getSetting: () => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineGetSetting),

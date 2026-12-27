@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { AgentStatus } from "../../shared/agent-chat";
-import type { ChatModelChoice, ChatProviderId } from "../../shared/chat-provider";
+import type { ChatModelChoice, ChatProviderId } from "@composer/assistant/chat-models";
 
 export type AgentAvailabilityState =
   | { status: "loading" }
@@ -17,7 +17,7 @@ function toAvailability(status: AgentStatus): AgentAvailabilityState {
     : { status: "unconfigured", providerId: status.providerId };
 }
 
-export function useAgentAvailability(refreshToken = 0) {
+export function useAgentAvailability(refreshToken: string | number = 0) {
   const [availability, setAvailability] = useState<AgentAvailabilityState>({
     status: "loading",
   });
@@ -28,7 +28,10 @@ export function useAgentAvailability(refreshToken = 0) {
 
   const refresh = useCallback(async () => {
     const requestId = ++requestIdRef.current;
-    setAvailability({ status: "loading" });
+    // Chat that works stays usable while it is checked again.
+    setAvailability((current) =>
+      current.status === "configured" ? current : { status: "loading" },
+    );
     try {
       const status = await window.composer.agent.status();
       if (requestId !== requestIdRef.current) {
