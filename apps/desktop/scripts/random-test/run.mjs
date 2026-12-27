@@ -20,7 +20,10 @@ const SECONDS = process.env.RANDOM_TEST_SECONDS ?? "240";
 /** Bombadil's exit code when a rule was broken. */
 const BROKEN_RULE = 2;
 
-const outputDir = path.join(desktopRoot, "random-test-report");
+const recording = process.argv[2];
+const reportDir = path.join(desktopRoot, "random-test-report");
+/** A new run clears the report. A repeat doesn't, because its recording is often in there. */
+const outputDir = recording ? path.join(reportDir, "repeat") : reportDir;
 const bombadil = path.join(desktopRoot, "../../node_modules/.bin/bombadil");
 const specification = path.join(outputDir, "composer.spec.js");
 
@@ -100,7 +103,6 @@ fs.rmSync(outputDir, { recursive: true, force: true });
 fs.mkdirSync(outputDir, { recursive: true });
 await bundleSpecification();
 
-const recording = process.argv[2];
 const runs = recording
   ? [explore("repeat", ["--reproduce", path.resolve(recording)])]
   : Array.from({ length: APPS }, (_, index) =>
