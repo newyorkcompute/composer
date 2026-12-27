@@ -119,10 +119,11 @@ export async function listenForSignIn(signal: AbortSignal): Promise<SignInListen
   callback.catch(() => undefined);
 
   const server = http.createServer((request, response) => {
-    const url = new URL(request.url ?? "/", "http://127.0.0.1");
-    const code = url.searchParams.get("code");
-    const failure = url.searchParams.get("error");
-    if (url.pathname !== CALLBACK_PATH || (!code && !failure)) {
+    // Null for a path such as `//`, which any program on this computer can ask for.
+    const url = URL.parse(request.url ?? "/", "http://127.0.0.1");
+    const code = url?.searchParams.get("code");
+    const failure = url?.searchParams.get("error");
+    if (url?.pathname !== CALLBACK_PATH || (!code && !failure)) {
       response.writeHead(404).end();
       return;
     }

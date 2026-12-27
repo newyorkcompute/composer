@@ -3,7 +3,6 @@ import { constants, type Stats } from "node:fs";
 import {
   access,
   lstat,
-  mkdir,
   open,
   readdir,
   rename,
@@ -12,6 +11,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 
+import { isOwnDirectory, makeOwnDirectory } from "./own-directory";
 import { PROJECT_FILENAME } from "./recovery-autosave";
 
 /** Hidden directory inside each project that stores manual-save document backups. */
@@ -189,7 +189,7 @@ export async function listProjectManualBackups(
   projectDirectory: string,
 ): Promise<ManualBackupEntry[]> {
   const backupRoot = manualBackupDirectory(projectDirectory);
-  if (!(await exists(backupRoot))) return [];
+  if (!(await isOwnDirectory(backupRoot))) return [];
 
   const entries = await Promise.all(
     (await readdir(backupRoot)).map((fileName) =>
@@ -218,7 +218,7 @@ export async function backupExistingProjectDocument(
   if (!(await exists(projectPath))) return null;
 
   const backupRoot = manualBackupDirectory(projectDirectory);
-  await mkdir(backupRoot, { recursive: true });
+  await makeOwnDirectory(backupRoot);
 
   const backupPath = path.join(
     backupRoot,

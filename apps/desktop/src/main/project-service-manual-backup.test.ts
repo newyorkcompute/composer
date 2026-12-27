@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -19,6 +19,7 @@ vi.mock("electron", () => ({
 import { DEMO_PROJECT } from "@composer/song";
 import { createProjectFile } from "@composer/song/project-file";
 import {
+  backupExistingProjectDocument,
   DEFAULT_MANUAL_BACKUP_RETENTION,
   listProjectManualBackups,
   MANUAL_BACKUP_DIRECTORY,
@@ -59,6 +60,18 @@ describe("ProjectService manual save backups", () => {
     expect(await readFile(path.join(target, PROJECT_FILENAME), "utf8")).toBe(
       projectDocument(DEMO_PROJECT.name),
     );
+  });
+
+  it("keeps backups in the project when their folder is a link to another place", async () => {
+    const outside = await makeTempDir();
+    const project = await makeTempDir();
+    await writeFile(path.join(project, PROJECT_FILENAME), projectDocument("Shared"));
+    await symlink(outside, path.join(project, MANUAL_BACKUP_DIRECTORY));
+
+    await backupExistingProjectDocument(project);
+
+    expect(await readdir(outside)).toEqual([]);
+    expect(await listProjectManualBackups(project)).toHaveLength(1);
   });
 
   it("backs up prior project content on repeated manual saves", async () => {

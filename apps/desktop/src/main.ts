@@ -9,7 +9,6 @@ import {
   nativeImage,
   protocol,
   safeStorage,
-  shell,
 } from "electron";
 
 import { appMetadata } from "./app-metadata";
@@ -28,6 +27,7 @@ import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
 import { finishClosing } from "./main/finish-closing";
 import { GeminiSettingsService } from "./main/gemini-settings-service";
 import { MusicProviderRegistry } from "./main/music-providers";
+import { openInBrowser } from "./main/open-in-browser";
 import { OpenAiCredentialStore } from "./main/openai-credential-store";
 import { OpenAiSettingsService } from "./main/openai-settings-service";
 import { ProviderSelectionStore } from "./main/provider-selection-store";
@@ -561,7 +561,7 @@ async function start(): Promise<void> {
         "Splice",
       ),
     ),
-    openInBrowser: (url) => shell.openExternal(url),
+    openInBrowser,
     // A stand-in for Splice, to try this without an account.
     serverUrl: app.isPackaged ? undefined : process.env.COMPOSER_SPLICE_URL,
   });
@@ -599,7 +599,7 @@ async function start(): Promise<void> {
       "composer-account.json",
       "Composer",
     ),
-    openInBrowser: (url) => shell.openExternal(url),
+    openInBrowser,
   });
   const openAiCredentialStore = new OpenAiCredentialStore(
     app.getPath("userData"),

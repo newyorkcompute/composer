@@ -224,7 +224,8 @@ function hostAllowed(host: string | undefined, port: number | null): boolean {
 }
 
 function originAllowed(origin: string | undefined): boolean {
-  if (origin === undefined || origin === "null") return true;
+  // Apps send none. Any website can send "null", from a sandboxed frame.
+  if (origin === undefined) return true;
   try {
     const url = new URL(origin);
     return (

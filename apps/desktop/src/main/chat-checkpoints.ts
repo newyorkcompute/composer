@@ -1,9 +1,11 @@
-import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { Project } from "@composer/song";
 import { UNDONE_CHECKPOINT_ID } from "../shared/chat-file";
 import { createProjectFile, parseProjectFile } from "@composer/song/project-file";
+import { isOwnDirectory, makeOwnDirectory } from "./own-directory";
+import { placeFile } from "./place-file";
 
 /** Hidden directory inside each project with the song as it was before each chat request. */
 export const CHECKPOINTS_DIRECTORY = ".composer-checkpoints";
@@ -16,7 +18,9 @@ const checkpointPath = (projectDirectory: string, id: string): string =>
   path.join(checkpointsDirectory(projectDirectory), `${id}${EXTENSION}`);
 
 export async function listCheckpoints(projectDirectory: string): Promise<string[]> {
-  const names = await readdir(checkpointsDirectory(projectDirectory)).catch(() => []);
+  const directory = checkpointsDirectory(projectDirectory);
+  if (!(await isOwnDirectory(directory))) return [];
+  const names = await readdir(directory).catch(() => []);
   return names
     .filter((name) => name.endsWith(EXTENSION))
     .map((name) => name.slice(0, -EXTENSION.length));
@@ -27,11 +31,10 @@ export async function writeCheckpoint(
   id: string,
   project: Project,
 ): Promise<void> {
-  const filePath = checkpointPath(projectDirectory, id);
-  const temporaryPath = `${filePath}.tmp`;
-  await mkdir(checkpointsDirectory(projectDirectory), { recursive: true });
-  await writeFile(temporaryPath, JSON.stringify(createProjectFile(project)), "utf8");
-  await rename(temporaryPath, filePath);
+  await makeOwnDirectory(checkpointsDirectory(projectDirectory));
+  await placeFile(checkpointPath(projectDirectory, id), (temporaryPath) =>
+    writeFile(temporaryPath, JSON.stringify(createProjectFile(project)), "utf8"),
+  );
 }
 
 /** Null if it is gone or damaged. */

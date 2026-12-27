@@ -1,5 +1,6 @@
 "use server";
 
+import { isBot } from "@/lib/bot-check";
 import { addToWaitlist, parseEmail } from "@/lib/waitlist";
 
 type WaitlistState =
@@ -17,6 +18,13 @@ export async function joinWaitlist(_: WaitlistState, form: FormData): Promise<Wa
     return {
       status: "error",
       message: "Check your email address. It should look like you@example.com.",
+      email: typed,
+    };
+  }
+  if (await isBot()) {
+    return {
+      status: "error",
+      message: "We couldn’t tell that you’re a person. Reload the page and try again.",
       email: typed,
     };
   }

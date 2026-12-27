@@ -20,11 +20,10 @@ describe("EditorMcpServer", () => {
     expect(status.running).toBe(true);
     expect(status.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
 
-    const forbidden = await post(status.url!, {
-      origin: "https://evil.example",
-      body: initializeBody(),
-    });
-    expect(forbidden.status).toBe(403);
+    for (const origin of ["https://evil.example", "null"]) {
+      const forbidden = await post(status.url!, { origin, body: initializeBody() });
+      expect(forbidden.status).toBe(403);
+    }
 
     const wrongHost = await post(status.url!, {
       host: "evil.example",

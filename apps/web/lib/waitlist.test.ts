@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { joinWaitlist } from "../app/(site)/join-waitlist";
 
+const { isBot } = vi.hoisted(() => ({ isBot: vi.fn(async () => false) }));
+vi.mock("./bot-check", () => ({ isBot }));
+
 function submit(fields: Record<string, string>) {
   const form = new FormData();
   for (const [name, value] of Object.entries(fields)) form.set(name, value);
@@ -48,6 +51,15 @@ describe("joinWaitlist", () => {
     const fetch = connectDatabase(() => new Response(null, { status: 201 }));
 
     expect(await submit({ email: "bot@example.com", "leave-empty": "x" })).toEqual({ status: "joined" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("saves nothing for a program that gets past the hidden field", async () => {
+    const fetch = connectDatabase(() => new Response(null, { status: 201 }));
+    isBot.mockResolvedValueOnce(true);
+
+    const email = "bot@example.com";
+    expect(await submit({ email })).toMatchObject({ status: "error", email });
     expect(fetch).not.toHaveBeenCalled();
   });
 

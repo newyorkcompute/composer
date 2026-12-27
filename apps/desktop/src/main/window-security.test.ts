@@ -17,5 +17,8 @@ describe("window security", () => {
     const html = source("../renderer/index.html");
     expect(html).toContain("Content-Security-Policy");
     expect(html).toContain("worker-src 'self' blob:");
+    for (const closed of ["object-src", "frame-src", "base-uri", "form-action"]) {
+      expect(html).toContain(`${closed} 'none'`);
+    }
   });
 });

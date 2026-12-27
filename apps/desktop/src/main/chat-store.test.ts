@@ -1,4 +1,4 @@
-import { readdir, writeFile } from "node:fs/promises";
+import { readdir, readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -84,5 +84,22 @@ describe("ChatStore", () => {
     const [name] = await readdir(path.join(directory, ".composer-checkpoints"));
     await writeFile(path.join(directory, ".composer-checkpoints", name), "{");
     await expect(store.loadCheckpoint("m1")).resolves.toBeNull();
+  });
+
+  it("changes nothing outside a project whose hidden files are links", async () => {
+    const outside = await makeTempDir();
+    const otherSong = path.join(outside, "project.composer");
+    await writeFile(otherSong, "mine");
+    const directory = await makeTempDir();
+    await symlink(otherSong, path.join(directory, "chat.json.tmp"));
+    await symlink(outside, path.join(directory, ".composer-checkpoints"));
+    const store = storeIn(directory);
+
+    await store.save(sampleChat());
+    await store.saveCheckpoint("msg-0", DEMO_PROJECT);
+
+    expect(await readdir(outside)).toEqual(["project.composer"]);
+    expect(await readFile(otherSong, "utf8")).toBe("mine");
+    expect((await store.load())?.checkpointIds).toEqual(["msg-0"]);
   });
 });

@@ -1,4 +1,6 @@
 // @vitest-environment node
+import http from "node:http";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -66,6 +68,21 @@ describe("SpliceService", () => {
 
     await restarted.disconnect();
     expect(await store.get()).toBeNull();
+  });
+
+  it("keeps waiting when something else on this computer calls with a broken address", async () => {
+    const service = createService();
+    openInBrowser.mockImplementationOnce(async (url) => {
+      const { port } = new URL(new URL(url).searchParams.get("redirect_uri")!);
+      const status = await new Promise((resolve, reject) => {
+        http
+          .get({ host: "127.0.0.1", port, path: "//" }, (answer) => resolve(answer.resume().statusCode))
+          .on("error", reject);
+      });
+      expect(status).toBe(404);
+      await fetch(url);
+    });
+    expect(await service.connect()).toEqual({ connected: true });
   });
 
   it("stops waiting for the browser when the person cancels", async () => {
