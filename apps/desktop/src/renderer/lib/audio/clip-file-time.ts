@@ -17,15 +17,38 @@ export function fileSecondsAt(clip: AudioClip, tempoBpm: number, beat: Beat): nu
   return isRetimed(clip.timing) ? recordedAt(seconds, clip.timing) : seconds;
 }
 
-/** The beat of the song where a moment of the file first plays, or null when the clip cuts it off. */
-export function songBeatAt(clip: AudioClip, tempoBpm: number, fileSeconds: number): Beat | null {
+/** Beats into the clip's first pass where a moment of the file plays. Outside of the pass when it is cut off. */
+function beatsIntoPassAt(clip: AudioClip, tempoBpm: number, fileSeconds: number): Beat {
   const context = audioAnalysisClipContext(clip);
-  const passBeats = playedSourceBeats(context);
   const seconds = isRetimed(clip.timing) ? playedAt(fileSeconds, clip.timing) : fileSeconds;
   const forwardBeats =
     (seconds * 1000) / sourceMsPerBeat(context, tempoBpm) - context.sourceOffsetBeats;
-  if (forwardBeats < 0 || forwardBeats >= passBeats) return null;
-  return clip.startBeat + (context.isReversed ? passBeats - forwardBeats : forwardBeats);
+  return context.isReversed ? playedSourceBeats(context) - forwardBeats : forwardBeats;
+}
+
+/** The beat of the song where a moment of the file first plays, or null when the clip cuts it off. */
+export function songBeatAt(clip: AudioClip, tempoBpm: number, fileSeconds: number): Beat | null {
+  const beat = beatsIntoPassAt(clip, tempoBpm, fileSeconds);
+  const passBeats = playedSourceBeats(audioAnalysisClipContext(clip));
+  return beat < 0 || beat >= passBeats ? null : clip.startBeat + beat;
+}
+
+/** Where in the song a part of the file first plays, as far as the clip plays it, or null if it doesn't. */
+export function songStretch(
+  clip: AudioClip,
+  tempoBpm: number,
+  startSeconds: number,
+  endSeconds: number,
+): { startBeat: Beat; endBeat: Beat; isCut: boolean } | null {
+  const edges = [startSeconds, endSeconds].map((at) => beatsIntoPassAt(clip, tempoBpm, at));
+  const [from, to] = [Math.min(...edges), Math.max(...edges)];
+  const passBeats = playedSourceBeats(audioAnalysisClipContext(clip));
+  if (to <= 0 || from >= passBeats) return null;
+  return {
+    startBeat: clip.startBeat + Math.max(0, from),
+    endBeat: clip.startBeat + Math.min(passBeats, to),
+    isCut: from < 0 || to > passBeats,
+  };
 }
 
 const JUST_BEFORE = 1e-6;

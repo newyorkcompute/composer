@@ -3,7 +3,7 @@ import type { AudioClip } from "@composer/song";
 import { transposeProfile, type SampleProfile } from "@composer/song/sample-profile";
 import { chordChart, type ChordChange } from "@/lib/audio/chord-timeline";
 import { audioAnalysisClipContext, playedSourceBeats } from "@/lib/audio/audio-analysis-range";
-import { songBeatAt } from "@/lib/audio/clip-file-time";
+import { songBeatAt, songStretch } from "@/lib/audio/clip-file-time";
 import { midiPitchLabel } from "@/lib/editor/piano-roll";
 
 /** Drum patterns are written in sixteenths. */
@@ -60,16 +60,15 @@ export function sampleBars(
   };
 
   for (const { pitch, startSeconds, endSeconds } of played.bass ?? []) {
-    const edges = [startSeconds, endSeconds].map((seconds) => songBeatAt(clip, tempoBpm, seconds));
-    // A reversed clip plays a note from its end, and a cut-off end lasts until the clip's.
-    const start = clip.reversedFromBeats === undefined ? edges[0] : edges[1];
-    const end = clip.reversedFromBeats === undefined ? edges[1] : edges[0];
-    const at = start == null ? null : stepAt(start);
-    if (start == null || !at) continue;
-    const beats = Math.round(((end ?? start) - start) * STEPS_PER_BEAT) / STEPS_PER_BEAT;
+    const stretch = songStretch(clip, tempoBpm, startSeconds, endSeconds);
+    const at = stretch && stepAt(stretch.startBeat);
+    if (!at) continue;
+    const steps = Math.round((stretch.endBeat - stretch.startBeat) * STEPS_PER_BEAT);
+    // Next to nothing is left of a note that the clip cuts off here.
+    if (steps === 0 && stretch.isCut) continue;
     barAt(at.bar).bass.push({
       beat: at.step / STEPS_PER_BEAT + 1,
-      beats: Math.max(1 / STEPS_PER_BEAT, beats),
+      beats: Math.max(1, steps) / STEPS_PER_BEAT,
       name: midiPitchLabel(pitch),
     });
   }

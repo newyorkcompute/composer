@@ -70,6 +70,19 @@ describe("sampleBars", () => {
   });
 });
 
+describe("a bass note that the clip cuts into", () => {
+  // The first note plays from 0.02 to 1 second, which is two beats.
+  it("lasts for as long as the clip plays it", () => {
+    expect(read({ ...clip, durationBeats: 1 })[0]).toContain("C2@1:1");
+    expect(read({ ...clip, sourceOffsetBeats: 1, durationBeats: 4 })[0]).toContain("C2@1:1");
+    expect(read({ ...clip, durationBeats: 7, reversedFromBeats: 8 })[1]).toContain("C2@3:1");
+  });
+
+  it("is left out when only its last moment plays", () => {
+    expect(read({ ...clip, sourceOffsetBeats: 1.95, durationBeats: 2 })[0]).not.toContain("C2");
+  });
+});
+
 describe("drumPatterns", () => {
   it("lists each different bar once", () => {
     const bar = (number: number, kick: string) => ({
