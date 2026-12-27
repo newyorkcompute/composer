@@ -102,6 +102,21 @@ describe("useEditorFileImport", () => {
     });
   });
 
+  it("leaves a drag that the chat has claimed alone", async () => {
+    resolveArrangementDrop.mockReturnValue({ guide: null, options: {} });
+    const { result } = renderHook(() => useEditorFileImport(hookParams));
+    const target = document.createElement("div");
+    const picture = new File(["png"], "notes.png", { type: "image/png" });
+    const drag = createDragEvent(target, ["Files"], { files: [picture] });
+    act(() => result.current.handleFileDragOver(drag));
+    expect(result.current.showExternalDropOverlay).toBe(true);
+    const claimed = { ...drag, defaultPrevented: true };
+    act(() => result.current.handleFileDragOver(claimed));
+    expect(result.current.showExternalDropOverlay).toBe(false);
+    await act(async () => result.current.handleFileDrop(claimed));
+    expect(importDroppedFiles).not.toHaveBeenCalled();
+  });
+
   it("imports dropped files with resolved drop options", async () => {
     const { result } = renderHook(() => useEditorFileImport(hookParams));
     const target = document.createElement("div");

@@ -8,6 +8,7 @@ import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useComposerChat } from "@/hooks/useComposerChat";
+import { useDraftPictures } from "@/hooks/useDraftPictures";
 import { useComposerBusy } from "@/hooks/useComposerBusy";
 import { useChatPanelPlanEditor } from "@/hooks/useChatPanelPlanEditor";
 import { useStableChatToolDeps } from "@/hooks/useStableChatToolDeps";
@@ -15,6 +16,7 @@ import { isToolRunning, toolNameOfPart } from "@/lib/agent/tool-parts";
 import { canRetryLastTurn } from "@/lib/agent/chat-retry";
 import { buildChatContextRefs } from "@/lib/agent/chat-context-refs";
 import { dismissChatContextRef } from "@/lib/agent/chat-context-dismiss";
+import type { ChatPicture } from "@composer/assistant/chat-pictures";
 import type { AgentContextRef } from "@composer/assistant/chat-request";
 import type { ExternalPlanOpenRequest } from "@/hooks/useCompositionPlanEditorState";
 
@@ -66,6 +68,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
 
   const { store, dispatch, projectGeneration } = useProjectStore();
   const [prompt, setPrompt] = useState("");
+  const draftPictures = useDraftPictures();
   const audioReferenceConditioningTargetRef = useRef(
     audioReferenceConditioningTarget,
   );
@@ -134,24 +137,27 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
 
   const planToolDeps = useStableChatToolDeps(store, dispatch, projectGeneration);
 
+  const { remove: removeDraftPictures } = draftPictures;
   const handleSend = useCallback(
-    (text: string) => {
+    (text: string, pictures: readonly ChatPicture[] = []) => {
       const trimmed = text.trim();
-      if (!trimmed || controlsDisabled) return;
+      if ((!trimmed && pictures.length === 0) || controlsDisabled) return;
 
       const refs = buildChatContextRefs(store.committed, {
         audioTarget,
         audioInpaintTarget,
         audioReferenceConditioningTarget,
       });
-      sendChatMessage(trimmed, refs.length > 0 ? refs : undefined);
+      sendChatMessage(trimmed, refs.length > 0 ? refs : undefined, pictures);
       setPrompt("");
+      removeDraftPictures(pictures);
     },
     [
       audioInpaintTarget,
       audioReferenceConditioningTarget,
       audioTarget,
       controlsDisabled,
+      removeDraftPictures,
       sendChatMessage,
       store.committed,
     ],
@@ -196,6 +202,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     projectGeneration,
     prompt,
     setPrompt,
+    draftPictures,
     messages,
     error,
     isBusy,

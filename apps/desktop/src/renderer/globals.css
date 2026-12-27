@@ -4942,7 +4942,8 @@ body {
   transition: border-color var(--motion-fast) var(--ease-out);
 }
 
-.editor-composer-box:has(textarea:focus-visible) {
+.editor-composer-box:has(textarea:focus-visible),
+.editor-composer-box[data-drop-target] {
   border-color: var(--ring);
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
 }

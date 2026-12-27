@@ -1,5 +1,6 @@
 import type { ChatTransport, UIMessage, UIMessageChunk } from "ai";
 
+import { withNewestPictures } from "@composer/assistant/chat-pictures";
 import { newestAgentMessages, type AgentContextRef, type AgentStreamRequest } from "@composer/assistant/chat-request";
 import type { ComposerProjectContext } from "@composer/assistant/project-context-schema";
 
@@ -31,7 +32,7 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
     const request: AgentStreamRequest = {
       requestId,
       chatId,
-      messages: newestAgentMessages(messages),
+      messages: withNewestPictures(newestAgentMessages(messages)),
       context: this.options.getContext(),
       ...(sendBody.contextRefs && sendBody.contextRefs.length > 0
         ? { contextRefs: sendBody.contextRefs }

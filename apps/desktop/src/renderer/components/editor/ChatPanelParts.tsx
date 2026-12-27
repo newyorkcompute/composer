@@ -11,9 +11,11 @@ import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
+import { messagePictures } from "@composer/assistant/chat-pictures";
 import type { AgentContextRef } from "@composer/assistant/chat-request";
 import type { SessionCost } from "../../../shared/session-cost";
 import { messageText } from "@/lib/agent/chat-retry";
+import { pastedPictures } from "@/lib/agent/read-picture";
 import { needsApproval, readToolStep } from "@/lib/agent/tool-parts";
 import type { Track } from "@composer/song";
 import { AGENT_AVAILABILITY_MESSAGE_ID } from "./AgentAvailabilityBanner";
@@ -21,8 +23,10 @@ import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatMessageActions } from "./ChatMessageActions";
 import { ChatToolStep } from "./ChatToolStep";
 import { ChatContextChips } from "./ChatContextChips";
+import { AddPictureButton, DraftPictureList, SentPictures } from "./ChatPictures";
 import { DictateButton, DictationBar } from "./ChatDictation";
 import type { Dictation } from "@/hooks/useDictation";
+import type { DraftPictures } from "@/hooks/useDraftPictures";
 import { CreditsButton } from "./CreditsButton";
 import { SessionCostButton } from "./SessionCostButton";
 
@@ -82,26 +86,24 @@ export function UserMessageBubble({
 }: {
   message: UIMessage;
   disabled?: boolean;
-  onEdit?: (text: string) => void;
+  onEdit?: () => void;
   goBackDisabled?: boolean;
   /** Returns the song to how it was before this message. */
-  onGoBack?: (text: string) => void;
+  onGoBack?: () => void;
 }) {
-  let text = "";
-  for (const part of message.parts) {
-    if (part.type === "text") {
-      text += part.text;
-    }
-  }
-
-  if (!text) return null;
+  const text = messageText(message);
+  const pictures = messagePictures(message);
+  if (!text && pictures.length === 0) return null;
 
   return (
     <Message align="end">
       <MessageContent>
-        <Bubble variant="secondary" align="end">
-          <BubbleContent>{text}</BubbleContent>
-        </Bubble>
+        <SentPictures pictures={pictures} />
+        {text && (
+          <Bubble variant="secondary" align="end">
+            <BubbleContent>{text}</BubbleContent>
+          </Bubble>
+        )}
         <div data-slot="message-footer" className="flex items-center gap-2">
           <ChatMessageActions text={text} disabled={disabled} onEdit={onEdit} />
           {onGoBack && (
@@ -110,7 +112,7 @@ export function UserMessageBubble({
               variant="quiet"
               size="xs"
               disabled={goBackDisabled}
-              onClick={() => onGoBack(text)}
+              onClick={onGoBack}
             >
               <Undo2 data-icon="inline-start" />
               Go back to before this
@@ -126,6 +128,9 @@ interface ChatPanelComposerFormProps {
   promptRef?: Ref<HTMLTextAreaElement>;
   dictation: Dictation;
   prompt: string;
+  draftPictures: DraftPictures;
+  /** Whether pictures are being dragged over the chat. */
+  isPictureDrag: boolean;
   inputDisabled: boolean;
   agentSendBlocked: boolean;
   isBusy: boolean;
@@ -137,7 +142,7 @@ interface ChatPanelComposerFormProps {
   tracks: readonly Track[];
   referenceConditioningClipName?: string;
   onPromptChange: (value: string) => void;
-  onSend: (text: string) => void;
+  onSend: () => void;
   onStop: () => void;
   onDismissContextRef: (ref: AgentContextRef) => void;
   onAudioTargetClear: () => void;
@@ -153,6 +158,8 @@ export function ChatPanelComposerForm({
   promptRef,
   dictation,
   prompt,
+  draftPictures,
+  isPictureDrag,
   inputDisabled,
   agentSendBlocked,
   isBusy,
@@ -177,7 +184,7 @@ export function ChatPanelComposerForm({
   const isDictating =
     dictation.status === "listening" || dictation.status === "transcribing";
   // While dictating, the words still to come belong to this message.
-  const submit = () => (isDictating ? dictation.finish() : onSend(prompt));
+  const submit = () => (isDictating ? dictation.finish() : onSend());
   const stopButton = isBusy && (
     <Button
       type="button"
@@ -214,12 +221,16 @@ export function ChatPanelComposerForm({
         }
       />
 
-      <div className="editor-composer-box">
+      <div className="editor-composer-box" data-drop-target={isPictureDrag || undefined}>
+        <DraftPictureList
+          pictures={draftPictures.pictures}
+          onRemove={(picture) => draftPictures.remove([picture])}
+        />
         <Textarea
           ref={promptRef}
           value={prompt}
           onChange={(event) => onPromptChange(event.target.value)}
-          placeholder="Ask Composer anything…"
+          placeholder={isPictureDrag ? "Drop the picture here…" : "Ask Composer anything…"}
           bare
           className="min-h-10 max-h-40 resize-none"
           rows={1}
@@ -229,6 +240,12 @@ export function ChatPanelComposerForm({
           }
           // Kept open while the assistant works, to write what comes next.
           disabled={agentSendBlocked}
+          onPaste={(event) => {
+            const files = pastedPictures(event.clipboardData);
+            if (files.length === 0) return;
+            event.preventDefault();
+            void draftPictures.addFiles(files);
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
@@ -247,12 +264,20 @@ export function ChatPanelComposerForm({
               ) : (
                 <CreditsButton credits={credits} />
               )}
+              <AddPictureButton
+                disabled={agentSendBlocked}
+                onFiles={(files) => void draftPictures.addFiles(files)}
+              />
               <DictateButton dictation={dictation} disabled={agentSendBlocked} />
               {stopButton || (
                 <Button
                   type="submit"
                   size="icon-sm"
-                  disabled={!prompt.trim() || inputDisabled}
+                  disabled={
+                    (!prompt.trim() && draftPictures.pictures.length === 0) ||
+                    draftPictures.isReading ||
+                    inputDisabled
+                  }
                   aria-label="Send message"
                 >
                   <ArrowUp size={14} />

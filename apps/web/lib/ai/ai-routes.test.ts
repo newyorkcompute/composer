@@ -269,6 +269,23 @@ describe("chat", () => {
     expect(rows[0].held_micros).toBeGreaterThan(100_000 + 160_000);
   });
 
+  it("shows the model a picture, and sets aside what one costs at most", async () => {
+    const heldFor = async (...parts: UIMessage["parts"]) => {
+      await read(await chat({}, [message("user", ...parts, { type: "text", text: "Play these notes" })]));
+      const { rows } = await ledger.db.query<{ held_micros: number }>(
+        "select held_micros from public.ai_requests order by created_at desc limit 1",
+      );
+      return rows[0].held_micros;
+    };
+    const url = `data:image/webp;base64,${"9f3K".repeat(100_000)}`;
+    const withPicture = await heldFor({ type: "file", mediaType: "image/webp", url });
+    expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain("image/webp");
+    // 5,000 tokens at $2.50 a million.
+    const more = withPicture - (await heldFor());
+    expect(more).toBeGreaterThanOrEqual(12_500);
+    expect(more).toBeLessThan(13_000);
+  });
+
   it("sends back a model's own notes, but nothing that makes OpenAI look up a stored answer", async () => {
     const openai = { itemId: "msg_1", reasoningEncryptedContent: "secret notes" };
     await read(
@@ -313,6 +330,17 @@ describe("chat", () => {
     [
       "a link to a file",
       () => chat({}, [message("user", { type: "file", mediaType: "image/png", url: "http://10.0.0.1/" })]),
+    ],
+    [
+      "a picture larger than the app sends",
+      () =>
+        chat({}, [
+          message("user", {
+            type: "file",
+            mediaType: "image/webp",
+            url: "data:image/webp;base64,".padEnd(600_001, "A"),
+          }),
+        ]),
     ],
   ])("refuses %s", async (_what, ask) => {
     await expect(ask()).rejects.toMatchObject({ reason: "invalid" });

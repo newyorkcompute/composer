@@ -253,6 +253,21 @@ export const SCENES = [
     shows: find("button", "Hide Composer"),
   },
   {
+    id: "chat-picture",
+    open: async (page) => {
+      await page.evaluate(async () => {
+        const canvas = new OffscreenCanvas(400, 300);
+        canvas.getContext("2d").fillRect(0, 0, 400, 150);
+        const data = new DataTransfer();
+        data.items.add(new File([await canvas.convertToBlob()], "cover.png", { type: "image/png" }));
+        document
+          .querySelector('[aria-label="Composer prompt"]')
+          .dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
+      });
+    },
+    shows: find("button", "Remove picture 1"),
+  },
+  {
     id: "dictation",
     open: (page) => press(page, "button", "Dictate"),
     shows: find("button", "Finish dictation"),
