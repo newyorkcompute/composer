@@ -89,6 +89,48 @@ describe("CloudClient", () => {
   });
 });
 
+describe("CloudClient chat", () => {
+  const request = {
+    step: { messages: [], tools: [] },
+    model: { providerId: "openai", modelId: "a-model", effort: null },
+  } as unknown as Parameters<CloudClient["streamChat"]>[0];
+  const chatClient = (body: string | null) => {
+    const onPaid = vi.fn();
+    const client = new CloudClient({
+      baseUrl: "https://composer.test",
+      getAccessToken: async () => "token",
+      onPaid,
+      fetch: async () => new Response(body),
+    });
+    return { client, onPaid };
+  };
+
+  it("passes the answer on in pieces, and says when it has been paid for", async () => {
+    const chunks = [
+      { type: "text-start", id: "1" },
+      { type: "text-delta", id: "1", delta: "Hello" },
+      { type: "text-end", id: "1" },
+    ];
+    const { client, onPaid } = chatClient(
+      chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join(""),
+    );
+    const answer = await client.streamChat(request);
+    expect(onPaid).not.toHaveBeenCalled();
+    const received = [];
+    for await (const chunk of answer) received.push(chunk);
+    expect(received).toEqual(chunks);
+    expect(onPaid).toHaveBeenCalledOnce();
+  });
+
+  it("fails on an answer it can't read, or none at all", async () => {
+    const garbled = await chatClient('data: {"type":"nonsense"}\n\n').client.streamChat(request);
+    await expect(garbled.getReader().read()).rejects.toThrow();
+    await expect(chatClient(null).client.streamChat(request)).rejects.toMatchObject({
+      reason: "unreachable",
+    });
+  });
+});
+
 describe("toCredits", () => {
   it("never shows a credit that can't be spent", () => {
     expect([1_239_999, 9_999, 0, -20_000].map(toCredits)).toEqual([123, 0, 0, 0]);
