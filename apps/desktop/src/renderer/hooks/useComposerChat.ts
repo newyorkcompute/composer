@@ -87,6 +87,7 @@ export function useComposerChat(
 
   // The song that the current turn belongs to. After a switch, the turn may not touch the new one.
   const turnGenerationRef = useRef(projectGeneration);
+  const userTurnRef = useRef(0);
   const isTurnStale = () => turnGenerationRef.current !== generationRef.current;
 
   const addToolResultRef = useRef<
@@ -109,6 +110,7 @@ export function useComposerChat(
             dispatchAndRender(dispatch, action);
           },
           getProjectGeneration: () => generationRef.current,
+          getUserTurn: () => userTurnRef.current,
           getAudioReferenceConditioningTarget: () =>
             getAudioReferenceConditioningTargetRef.current?.() ?? null,
         };
@@ -236,6 +238,7 @@ export function useComposerChat(
     (text: string, contextRefs?: AgentContextRef[]) => {
       const id = crypto.randomUUID();
       saveCheckpoint(id);
+      userTurnRef.current += 1;
       runTurn(
         (options) =>
           sendMessage({ id, role: "user", parts: [{ type: "text", text }] }, options),

@@ -47,6 +47,8 @@ const TOOL_LABELS: Record<string, string> = {
   addLayer: "Writing a layer that fits",
   switchTake: "Switching takes",
   separateAudioStems: "Separating audio stems",
+  searchSplice: "Searching Splice",
+  addSpliceSound: "Adding a Splice sound",
   createTrack: "Creating track",
   repeatClips: "Repeating clips",
   moveClips: "Moving clips",
