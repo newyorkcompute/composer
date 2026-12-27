@@ -30,6 +30,22 @@ async function readWhenWritten(file) {
 process.env.COMPOSER_ENGINE_OUTPUT = "clock";
 
 /** Runs `use` with the app open and the steps of making a song. Files land in `workDir`. */
+/** Reads any audio file that Chromium can play, in the same shape as decodeWav. */
+async function decodeInBrowser(page, bytes) {
+  const { channels, ...song } = await page.evaluate(async (base64) => {
+    const file = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+    const audio = await new OfflineAudioContext(2, 1, 44_100).decodeAudioData(file.buffer);
+    return {
+      sampleRate: audio.sampleRate,
+      seconds: audio.duration,
+      channels: Array.from({ length: audio.numberOfChannels }, (_, channel) =>
+        Array.from(audio.getChannelData(channel)),
+      ),
+    };
+  }, bytes.toString("base64"));
+  return { ...song, channels: channels.map((channel) => Float32Array.from(channel)) };
+}
+
 export async function withSongSession({ executable, workDir, usesNativeEngine = false }, use) {
   const port = await findFreePort();
   const native = nativeControls(port);
@@ -166,15 +182,17 @@ export async function withSongSession({ executable, workDir, usesNativeEngine = 
           return isEnabled;
         },
 
-        async exportSong(name) {
+        /** Exports the song, and reads the file back as the format says. */
+        async exportSong(name, format = "WAV") {
           const file = path.join(workDir, name);
           await native.answerFileDialogs(file);
           await press(page, "button", "Export");
-          await pointAt(page, "::-p-text(Song as WAV)");
-          await page.waitForSelector("::-p-text(Song exported as WAV.)", {
+          await pointAt(page, `::-p-text(Song as ${format})`);
+          await page.waitForSelector(`::-p-text(Song exported as ${format}.)`, {
             timeout: EXPORT_TIMEOUT_MS,
           });
-          return decodeWav(fs.readFileSync(file));
+          const bytes = fs.readFileSync(file);
+          return format === "WAV" ? decodeWav(bytes) : decodeInBrowser(page, bytes);
         },
       }),
     {

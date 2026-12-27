@@ -41,6 +41,7 @@ import type { InstalledPlugin, NativeEngineSetting } from "./native-engine";
 import type { InterfaceSize } from "./interface-size";
 import type { ProjectsFolderStatus } from "./projects-folder";
 import type { ProjectViewState } from "./project-view-state";
+import type { SongFormat } from "./song-formats";
 import type { MusicGenerationSuccessMetadata } from "@composer/song/music-generation-provenance";
 import type { MusicInpaintConfirmationRequiredEnvelope } from "@composer/desktop/shared/music-inpaint-schema";
 import type { MusicExtendRequest } from "@composer/desktop/shared/music-extend-schema";
@@ -162,7 +163,7 @@ export const IPC_CHANNELS = {
   importAudioData: "file:import-audio-data",
   deleteStagedAsset: "file:delete-staged-asset",
   exportMidi: "file:export-midi",
-  exportWav: "file:export-wav",
+  exportSong: "file:export-song",
   exportWavStems: "file:export-wav-stems",
   libraryListRoots: "library:list-roots",
   libraryAddRoot: "library:add-root",
@@ -490,7 +491,11 @@ export interface ComposerDesktopApi {
     /** Remove a staged asset when renderer-side import validation fails. */
     deleteStagedAsset(assetPath: string, context: ImportContext): Promise<void>;
     exportMidi(suggestedName: string, data: Uint8Array): Promise<boolean>;
-    exportWav(suggestedName: string, data: Uint8Array): Promise<boolean>;
+    exportSong(
+      suggestedName: string,
+      format: SongFormat,
+      data: Uint8Array,
+    ): Promise<boolean>;
     exportWavStems(stems: StemWavExport[]): Promise<boolean>;
   };
   library: {

@@ -55,7 +55,7 @@ Most AI music tools make one clip, and then you're stuck with it. Composer is a 
 - **Groups and shared effects:** put the drums under one fader, or several tracks in the same reverb.
 - **Automation:** draw changes to a track's volume, pan and most effect settings.
 - **Mix by asking:** the chat can set levels, effects, groups and shared effects, and draw automation such as a filter sweep. You can undo each step.
-- **Export:** the song or its stems as WAV, and MIDI.
+- **Export:** the song as WAV, MP3, M4A or FLAC, its stems as WAV, and MIDI.
 
 The keyboard shortcuts are listed in the app, under **Help → Keyboard Shortcuts** (`Cmd/Ctrl+/`).
 

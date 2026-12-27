@@ -27,6 +27,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@composer/ui/components/tooltip";
+import {
+  isSongFormat,
+  SONG_FORMAT_IDS,
+  SONG_FORMATS,
+  type SongFormat,
+} from "../../../shared/song-formats";
 import { KEYBOARD_SHORTCUT_LABEL } from "@/lib/midi/typing-keys";
 import { InputLevelMeter } from "./InputLevelMeter";
 
@@ -254,7 +260,7 @@ export function TransportBounceProgress({
 
 interface TransportEndControlsProps {
   canExportMidi: boolean;
-  onExportWav: () => void;
+  onExportSong: (format: SongFormat) => void;
   onExportMidi: () => void;
   onExportStems: () => void;
   composerOpen: boolean;
@@ -263,7 +269,7 @@ interface TransportEndControlsProps {
 
 export function TransportEndControls({
   canExportMidi,
-  onExportWav,
+  onExportSong,
   onExportMidi,
   onExportStems,
   composerOpen,
@@ -274,15 +280,14 @@ export function TransportEndControls({
       <Menu
         onAction={(value) => {
           switch (value) {
-            case "wav":
-              onExportWav();
-              break;
             case "midi":
               onExportMidi();
               break;
             case "stems":
               onExportStems();
               break;
+            default:
+              if (isSongFormat(value)) onExportSong(value);
           }
         }}
       >
@@ -300,16 +305,15 @@ export function TransportEndControls({
         </span>
         <MenuContent align="end" className="w-60">
           <div className="flex flex-col gap-0.5">
-            <MenuItem
-              value="wav"
-              label="Song as WAV"
-              stack
-            >
-              <span>Song as WAV</span>{" "}
-              <span className="text-xs font-normal text-muted-foreground">
-                Full audible mix
-              </span>
-            </MenuItem>
+            {SONG_FORMAT_IDS.map((format) => {
+              const { label, hint } = SONG_FORMATS[format];
+              return (
+                <MenuItem key={format} value={format} label={`Song as ${label}`} stack>
+                  <span>Song as {label}</span>{" "}
+                  <span className="text-xs font-normal text-muted-foreground">{hint}</span>
+                </MenuItem>
+              );
+            })}
             <MenuItem
               value="midi"
               label="MIDI tracks"

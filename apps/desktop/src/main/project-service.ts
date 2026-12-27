@@ -19,6 +19,7 @@ import {
 } from "../shared/import-file-types";
 import { SPLICE_ASSET_DIRECTORY } from "../shared/splice";
 import { assertImportFileSize, MAX_IMPORT_FILE_BYTES } from "../shared/import-limits";
+import { SONG_FORMATS, type SongFormat } from "../shared/song-formats";
 import {
   assertSupportedAudioBytes,
   assertSupportedMidiBytes,
@@ -780,15 +781,17 @@ export class ProjectService {
     return true;
   }
 
-  async exportWav(
+  async exportSong(
     parent: BrowserWindow,
     suggestedName: string,
+    format: SongFormat,
     data: Uint8Array,
   ): Promise<boolean> {
+    const { label } = SONG_FORMATS[format];
     const result = await dialog.showSaveDialog(parent, {
-      title: "Export WAV",
+      title: `Export ${label}`,
       defaultPath: suggestedName,
-      filters: [{ name: "WAV audio", extensions: ["wav"] }],
+      filters: [{ name: `${label} audio`, extensions: [format] }],
     });
     if (result.canceled || !result.filePath) return false;
     await writeFile(result.filePath, data);

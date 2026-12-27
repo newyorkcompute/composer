@@ -2,10 +2,11 @@ import { ipcMain } from "electron";
 
 import {
   assertExportStemBatch,
-  assertExportWavSize,
+  assertExportSongSize,
   assertImportFileSize,
 } from "../../shared/import-limits";
 import { IPC_CHANNELS } from "../../shared/ipc";
+import { isSongFormat } from "../../shared/song-formats";
 import { isSpliceAsset, SPLICE_ASSET_DIRECTORY } from "../../shared/splice";
 import { withReadableFileErrors } from "../file-error-message";
 import type { ProjectService } from "../project-service";
@@ -74,20 +75,21 @@ export function registerImportExportIpcHandlers(
     },
   );
   ipcMain.handle(
-    IPC_CHANNELS.exportWav,
-    (event, suggestedName: unknown, data: unknown) => {
+    IPC_CHANNELS.exportSong,
+    (event, suggestedName: unknown, format: unknown, data: unknown) => {
       const window = trustedWindow(event);
       if (
         typeof suggestedName !== "string" ||
         suggestedName.length < 1 ||
         suggestedName.length > 240 ||
+        !isSongFormat(format) ||
         !(data instanceof Uint8Array)
       ) {
-        throw new Error("Invalid WAV export request.");
+        throw new Error("Invalid song export request.");
       }
-      assertExportWavSize(data.byteLength);
+      assertExportSongSize(data.byteLength);
       return withReadableFileErrors("export", () =>
-        service.exportWav(window, suggestedName, data),
+        service.exportSong(window, suggestedName, format, data),
       );
     },
   );

@@ -72,7 +72,7 @@ describe("ProjectService path imports", () => {
   });
 });
 
-describe("ProjectService exportWav", () => {
+describe("ProjectService exportSong", () => {
   it("writes WAV bytes when save dialog returns a path", async () => {
     const userData = await makeTempDir();
     const exportPath = path.join(await makeTempDir(), "bounce.wav");
@@ -81,7 +81,7 @@ describe("ProjectService exportWav", () => {
     showSaveDialog.mockResolvedValue({ canceled: false, filePath: exportPath });
 
     const data = wavBytes(128);
-    const result = await service.exportWav({} as never, "bounce.wav", data);
+    const result = await service.exportSong({} as never, "bounce.wav", "wav", data);
 
     expect(result).toBe(true);
     expect(new Uint8Array(await readFile(exportPath))).toEqual(data);
@@ -93,7 +93,7 @@ describe("ProjectService exportWav", () => {
     await service.initialize();
     showSaveDialog.mockResolvedValue({ canceled: true });
 
-    const result = await service.exportWav({} as never, "bounce.wav", wavBytes());
+    const result = await service.exportSong({} as never, "bounce.wav", "wav", wavBytes());
 
     expect(result).toBe(false);
   });

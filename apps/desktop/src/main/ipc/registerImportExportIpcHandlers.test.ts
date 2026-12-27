@@ -14,7 +14,7 @@ const importAudio = vi.fn();
 const importAudioFromBytes = vi.fn();
 const deleteStagedAsset = vi.fn();
 const exportMidi = vi.fn();
-const exportWav = vi.fn();
+const exportSong = vi.fn();
 const exportWavStems = vi.fn();
 
 const CONTEXT = { projectGeneration: 4 };
@@ -35,7 +35,7 @@ describe("registerImportExportIpcHandlers", () => {
       importAudioFromBytes,
       deleteStagedAsset,
       exportMidi,
-      exportWav,
+      exportSong,
       exportWavStems,
     } as never);
   });
@@ -151,20 +151,23 @@ describe("registerImportExportIpcHandlers", () => {
     expect(exportMidi).not.toHaveBeenCalled();
   });
 
-  it("exports a WAV and rejects an empty buffer", async () => {
-    exportWav.mockResolvedValue("/tmp/mix.wav");
+  it("exports a song and rejects an empty buffer", async () => {
+    exportSong.mockResolvedValue(true);
 
     await expect(
-      invoke(IPC_CHANNELS.exportWav, "mix.wav", AUDIO),
-    ).resolves.toBe("/tmp/mix.wav");
-    expect(exportWav).toHaveBeenCalledWith(mainWindow, "mix.wav", AUDIO);
+      invoke(IPC_CHANNELS.exportSong, "mix.mp3", "mp3", AUDIO),
+    ).resolves.toBe(true);
+    expect(exportSong).toHaveBeenCalledWith(mainWindow, "mix.mp3", "mp3", AUDIO);
 
     await expect(
-      invoke(IPC_CHANNELS.exportWav, "mix.wav", new Uint8Array()),
-    ).rejects.toThrow(/wav export is empty or invalid/i);
+      invoke(IPC_CHANNELS.exportSong, "mix.mp3", "mp3", new Uint8Array()),
+    ).rejects.toThrow(/audio export is empty or invalid/i);
     await expect(
-      invoke(IPC_CHANNELS.exportWav, "mix.wav", [1, 2]),
-    ).rejects.toThrow(/invalid wav export request/i);
+      invoke(IPC_CHANNELS.exportSong, "mix.mp3", "mp3", [1, 2]),
+    ).rejects.toThrow(/invalid song export request/i);
+    await expect(
+      invoke(IPC_CHANNELS.exportSong, "mix.exe", "exe", AUDIO),
+    ).rejects.toThrow(/invalid song export request/i);
   });
 
   it("exports stem WAVs and rejects a malformed batch", async () => {
@@ -196,7 +199,7 @@ describe("registerImportExportIpcHandlers", () => {
       invoke(IPC_CHANNELS.exportWavStems, [
         { fileName: "drums.wav", data: new Uint8Array() },
       ]),
-    ).rejects.toThrow(/wav export is empty or invalid/i);
+    ).rejects.toThrow(/audio export is empty or invalid/i);
     expect(exportWavStems).not.toHaveBeenCalled();
   });
 
@@ -208,7 +211,7 @@ describe("registerImportExportIpcHandlers", () => {
       [IPC_CHANNELS.importAudioData, ["take.wav", AUDIO, CONTEXT]],
       [IPC_CHANNELS.deleteStagedAsset, ["assets/take.wav", CONTEXT]],
       [IPC_CHANNELS.exportMidi, ["part.mid", AUDIO]],
-      [IPC_CHANNELS.exportWav, ["mix.wav", AUDIO]],
+      [IPC_CHANNELS.exportSong, ["mix.mp3", "mp3", AUDIO]],
       [IPC_CHANNELS.exportWavStems, [[{ fileName: "drums.wav", data: AUDIO }]]],
     ];
 
@@ -223,7 +226,7 @@ describe("registerImportExportIpcHandlers", () => {
     expect(importAudioFromBytes).not.toHaveBeenCalled();
     expect(deleteStagedAsset).not.toHaveBeenCalled();
     expect(exportMidi).not.toHaveBeenCalled();
-    expect(exportWav).not.toHaveBeenCalled();
+    expect(exportSong).not.toHaveBeenCalled();
     expect(exportWavStems).not.toHaveBeenCalled();
   });
 });
