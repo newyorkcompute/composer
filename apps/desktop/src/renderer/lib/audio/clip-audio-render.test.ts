@@ -9,6 +9,8 @@ import {
   generateWaveformPeaks,
   retimeWaveformPeaks,
   reverseWaveformPeaks,
+  slicePeaksForWindow,
+  type WaveformPeaks,
 } from "./waveform-peaks";
 
 const movedHit = (to: number) => ({ fileSeconds: 4, tightened: 0, hits: [{ at: 1, to }] });
@@ -55,6 +57,9 @@ describe("reverseSamples", () => {
   });
 });
 
+const finestPeaks = (peaks: WaveformPeaks) =>
+  slicePeaksForWindow(peaks, peaks.levels[0]!, 0, peaks.durationSeconds);
+
 describe("reverseWaveformPeaks", () => {
   it("draws what reversed audio would draw", () => {
     const sampleRate = 256;
@@ -67,8 +72,17 @@ describe("reverseWaveformPeaks", () => {
       );
       const reversed = reverseWaveformPeaks(forward, seconds);
       expect(reversed.durationSeconds).toBe(seconds);
-      expect(reversed.levels[0]).toEqual(expected.levels[0]);
+      expect(finestPeaks(reversed)).toEqual(finestPeaks(expected));
     }
+  });
+
+  it("reverses hits that have moved", () => {
+    const samples = new Float32Array(4096);
+    samples[1024] = 1;
+    const moved = retimeWaveformPeaks(generateWaveformPeaks([samples], 1024), movedHit(2));
+    const secondsPerPeak = 16 / 1024;
+    const peak = finestPeaks(reverseWaveformPeaks(moved, 3)).indexOf(1) >> 1;
+    expect(Math.abs(peak * secondsPerPeak - 1)).toBeLessThanOrEqual(secondsPerPeak);
   });
 });
 
@@ -77,10 +91,9 @@ describe("retimeWaveformPeaks", () => {
     const samples = new Float32Array(4096);
     samples[1024] = 1;
     const recorded = generateWaveformPeaks([samples], 1024);
-    const moved = retimeWaveformPeaks(recorded, movedHit(2));
-    const hitAt = ({ levels }: typeof recorded) => levels[0]!.peaks.indexOf(1);
-    expect(hitAt(recorded)).toBe(4 * 2 + 1);
-    expect(hitAt(moved)).toBe(8 * 2 + 1);
-    expect(moved.levels[0]!.peaks.length).toBe(recorded.levels[0]!.peaks.length);
+    const moved = finestPeaks(retimeWaveformPeaks(recorded, movedHit(2)));
+    expect(finestPeaks(recorded).indexOf(1)).toBe((1024 / 16) * 2 + 1);
+    expect(moved.indexOf(1)).toBe((2048 / 16) * 2 + 1);
+    expect(moved.length).toBe(finestPeaks(recorded).length);
   });
 });

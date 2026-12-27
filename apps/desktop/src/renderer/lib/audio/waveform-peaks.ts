@@ -22,13 +22,18 @@ export type WaveformPeaks = {
    * Each level is a Float32Array of interleaved [min, max, min, max, ...]
    */
   levels: readonly WaveformPeakLevel[];
+  /** Where in the file the audio at a given time comes from, if it was moved or reversed. */
+  fileSecondsAt?: (seconds: number) => number;
 };
 
-/** Bucket sizes (source samples per peak) from fine to coarse */
-export const PEAK_BUCKET_SIZES = [256, 1024, 4096, 16384, 65536] as const;
+/**
+ * Bucket sizes (source samples per peak) from fine to coarse. The finest one lets a single
+ * hit fill the clip editor without steps. All of them together take about 2 MB per minute of audio.
+ */
+export const PEAK_BUCKET_SIZES = [16, 64, 256, 1024, 4096, 16384, 65536] as const;
 
 /** Peaks processed per cooperative yield slice within a single level. */
-export const PEAK_GENERATION_CHUNK_SIZE = 512;
+export const PEAK_GENERATION_CHUNK_SIZE = 8192;
 
 export type GenerateWaveformPeaksOptions = {
   yieldEveryPeaks?: number;
@@ -433,29 +438,30 @@ export function selectPeakLevel(
 }
 
 export function slicePeaksForWindow(
-  level: WaveformPeakLevel,
-  sampleRate: number,
+  { sampleRate, durationSeconds, fileSecondsAt }: WaveformPeaks,
+  { peaks, samplesPerPeak }: WaveformPeakLevel,
   sourceStartSeconds: number,
   sourceEndSeconds: number,
 ): Float32Array {
-  const { peaks, samplesPerPeak } = level;
   if (peaks.length === 0 || samplesPerPeak <= 0 || sampleRate <= 0) {
     return new Float32Array(0);
   }
 
-  const peakCount = peaks.length / 2;
+  const peakCount = Math.ceil(Math.round(durationSeconds * sampleRate) / samplesPerPeak);
   const startSample = Math.max(0, sourceStartSeconds * sampleRate);
   const endSample = Math.max(startSample, sourceEndSeconds * sampleRate);
+  const startPeak = Math.min(Math.floor(startSample / samplesPerPeak), peakCount);
+  const endPeak = Math.min(Math.ceil(endSample / samplesPerPeak), peakCount);
+  if (!fileSecondsAt) return peaks.slice(startPeak * 2, endPeak * 2);
 
-  let startPeak = Math.floor(startSample / samplesPerPeak);
-  let endPeak = Math.ceil(endSample / samplesPerPeak);
-
-  startPeak = Math.max(0, Math.min(startPeak, peakCount));
-  endPeak = Math.max(startPeak, Math.min(endPeak, peakCount));
-
-  const sliceLength = (endPeak - startPeak) * 2;
-  const slice = new Float32Array(sliceLength);
-  slice.set(peaks.subarray(startPeak * 2, endPeak * 2));
+  const secondsPerPeak = samplesPerPeak / sampleRate;
+  const slice = new Float32Array((endPeak - startPeak) * 2);
+  for (let index = 0; index < slice.length; index += 2) {
+    const seconds = fileSecondsAt((startPeak + index / 2 + 0.5) * secondsPerPeak);
+    const filePeak = Math.max(0, Math.floor(seconds / secondsPerPeak)) * 2;
+    slice[index] = peaks[filePeak] ?? 0;
+    slice[index + 1] = peaks[filePeak + 1] ?? 0;
+  }
   return slice;
 }
 
@@ -466,7 +472,7 @@ export function getPeaksForDisplay(
   sourceEndSeconds: number,
 ): Float32Array {
   const level = selectPeakLevel(peaks, pixelsWide, sourceStartSeconds, sourceEndSeconds);
-  return slicePeaksForWindow(level, peaks.sampleRate, sourceStartSeconds, sourceEndSeconds);
+  return slicePeaksForWindow(peaks, level, sourceStartSeconds, sourceEndSeconds);
 }
 
 /**
@@ -477,20 +483,11 @@ export function reverseWaveformPeaks(
   peaks: WaveformPeaks,
   fromSeconds: number,
 ): WaveformPeaks {
-  const fromSample = fromSeconds * peaks.sampleRate;
+  const { fileSecondsAt = (seconds) => seconds } = peaks;
   return {
     ...peaks,
     durationSeconds: fromSeconds,
-    levels: peaks.levels.map(({ samplesPerPeak, peaks: forward }) => {
-      const reversed = new Float32Array(Math.ceil(fromSample / samplesPerPeak) * 2);
-      for (let index = 0; index < reversed.length; index += 2) {
-        const sample = fromSample - (index / 2 + 0.5) * samplesPerPeak;
-        const source = Math.max(0, Math.floor(sample / samplesPerPeak)) * 2;
-        reversed[index] = forward[source] ?? 0;
-        reversed[index + 1] = forward[source + 1] ?? 0;
-      }
-      return { samplesPerPeak, peaks: reversed };
-    }),
+    fileSecondsAt: (seconds) => fileSecondsAt(fromSeconds - seconds),
   };
 }
 
@@ -499,18 +496,5 @@ export function retimeWaveformPeaks(
   peaks: WaveformPeaks,
   timing: ClipTiming,
 ): WaveformPeaks {
-  return {
-    ...peaks,
-    levels: peaks.levels.map(({ samplesPerPeak, peaks: recorded }) => {
-      const secondsPerPeak = samplesPerPeak / peaks.sampleRate;
-      const retimed = new Float32Array(recorded.length);
-      for (let index = 0; index < retimed.length; index += 2) {
-        const seconds = recordedAt((index / 2 + 0.5) * secondsPerPeak, timing);
-        const source = Math.floor(seconds / secondsPerPeak) * 2;
-        retimed[index] = recorded[source] ?? 0;
-        retimed[index + 1] = recorded[source + 1] ?? 0;
-      }
-      return { samplesPerPeak, peaks: retimed };
-    }),
-  };
+  return { ...peaks, fileSecondsAt: (seconds) => recordedAt(seconds, timing) };
 }
