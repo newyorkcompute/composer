@@ -387,12 +387,13 @@ export function usePianoRollNoteDrag({
         unbindWindowListeners: null,
       };
 
+      const noteElement = event.currentTarget;
       const readHeldKeys = ({ altKey, metaKey, ctrlKey }: PointerEvent | KeyboardEvent) => {
         dragState.ignoresGrid = metaKey || ctrlKey;
         const copies = altKey && dragState.mode === "move";
         if (copies === dragState.copies) return;
         dragState.copies = copies;
-        if (copies) applyActiveClipDragCursor("copy");
+        if (copies) applyActiveClipDragCursor("copy", noteElement);
         else clearActiveClipDragCursor();
         setNotesLeftInPlace(
           copies ? getSelectedNotes(dragState.startNotes, dragState.selectedIds) : [],
@@ -458,7 +459,7 @@ export function usePianoRollNoteDrag({
 
       noteDragRefTyped.current = dragState;
       latest.current.setDraggingNoteIds(nextSelectedIds);
-      event.currentTarget.setPointerCapture(event.pointerId);
+      noteElement.setPointerCapture(event.pointerId);
       dragState.unbindWindowListeners = bindWindowPointerListeners(windowHandlers);
     },
     [noteDragRef],

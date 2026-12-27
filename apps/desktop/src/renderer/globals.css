@@ -7,6 +7,46 @@
   --cursor-clip-trim: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'24'%20height%3D'24'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%3E%3Cpath%20d%3D'M12%205V19M8.5%2012H4M6.5%209.5L4%2012L6.5%2014.5M15.5%2012H20M17.5%209.5L20%2012L17.5%2014.5'%20stroke%3D'%230b0c0e'%20stroke-width%3D'3.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%2F%3E%3Cpath%20d%3D'M12%205V19M8.5%2012H4M6.5%209.5L4%2012L6.5%2014.5M15.5%2012H20M17.5%209.5L20%2012L17.5%2014.5'%20stroke%3D'%23ffffff'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%2F%3E%3C%2Fsvg%3E") 12 12, ew-resize;
 }
 
+/*
+ * Zooming and dragging change these for every clip in each frame. If they were inherited, all
+ * the parts inside the clips would get new styles too, which takes too long in a big song.
+ */
+@property --editor-horizontal-zoom-preview-scale {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --clip-area-width {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --clip-area-background {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --clip-left {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --clip-width {
+  syntax: "*";
+  inherits: false;
+}
+
+/* What is placed along the song, and the elements in between. */
+:is(.editor-timeline-scroll, .editor-piano-roll-ruler, .editor-velocity-lane) *,
+.editor-clip-area > *,
+.editor-clip-row > *,
+.editor-group-lane-track > *,
+.editor-clip-fade-handle,
+.editor-clip-action-area::before,
+.editor-clip-action-area::after {
+  --editor-horizontal-zoom-preview-scale: inherit;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -934,7 +974,8 @@ body {
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 12%, transparent);
 }
 
-.editor-track-header.is-dragging * {
+/* `.is-dragging *` would also give all the parts of a dragged clip new styles. */
+.editor-track-header[data-dragging="true"] * {
   visibility: hidden !important;
 }
 
@@ -1903,7 +1944,7 @@ body {
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent);
 }
 
-.editor-clip-row.is-dragging * {
+.editor-clip-row[data-dragging="true"] * {
   visibility: hidden !important;
 }
 
@@ -2170,12 +2211,14 @@ body {
 }
 
 .editor-clip-action-area::before {
+  --clip-left: inherit;
   content: "";
   flex: 0 0 calc(var(--clip-left) * var(--editor-horizontal-zoom-preview-scale, 1));
 }
 
 /* Room for the bar to stay in view until the whole clip has scrolled away. */
 .editor-clip-action-area::after {
+  --clip-left: inherit;
   content: "";
   width: calc(
     (var(--clip-right) - var(--clip-left)) * var(--editor-horizontal-zoom-preview-scale, 1)
@@ -2209,6 +2252,7 @@ body {
 }
 
 .editor-clip-drop-guide {
+  --clip-area-width: inherit;
   position: absolute;
   z-index: 5;
   left: 0;
@@ -2239,23 +2283,19 @@ body {
   cursor: grabbing;
 }
 
-:root[data-clip-drag-cursor="loop"],
-:root[data-clip-drag-cursor="loop"] * {
+[data-clip-drag-cursor="loop"] {
   cursor: var(--cursor-clip-loop) !important;
 }
 
-:root[data-clip-drag-cursor="trim"],
-:root[data-clip-drag-cursor="trim"] * {
+[data-clip-drag-cursor="trim"] {
   cursor: var(--cursor-clip-trim) !important;
 }
 
-:root[data-clip-drag-cursor="move"],
-:root[data-clip-drag-cursor="move"] * {
+[data-clip-drag-cursor="move"] {
   cursor: grabbing !important;
 }
 
-:root[data-clip-drag-cursor="copy"],
-:root[data-clip-drag-cursor="copy"] * {
+[data-clip-drag-cursor="copy"] {
   cursor: copy !important;
 }
 
@@ -2517,7 +2557,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-top-right-radius: inherit;
+  /* Not `inherit`: with it, moving a clip gives all its parts new styles. */
+  border-top-right-radius: var(--radius-control);
   color: color-mix(in oklab, var(--clip-ink) 64%, transparent);
   cursor: var(--cursor-clip-loop);
 }
@@ -2549,7 +2590,8 @@ body {
 .editor-clip-edge-handle--trim {
   bottom: 0;
   height: 50%;
-  border-bottom-right-radius: inherit;
+  /* Not `inherit`: with it, moving a clip gives all its parts new styles. */
+  border-bottom-right-radius: var(--radius-control);
   cursor: var(--cursor-clip-trim);
 }
 

@@ -10,7 +10,7 @@ export type ImperativePlayheadOptions = {
   onBeat?: (projectBeat: number) => void;
 };
 
-/** X translation for imperative playheads; inherits clip-lane zoom preview scale when set. */
+/** X translation for imperative playheads; follows the clip lane's zoom preview. */
 export function playheadTranslateX(basePx: number): string {
   return `calc(${basePx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`;
 }

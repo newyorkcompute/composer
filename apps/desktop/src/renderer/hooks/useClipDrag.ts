@@ -4,6 +4,7 @@ import { findAudioClipById } from "@/lib/music/find-audio-clip";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -106,6 +107,8 @@ type ClipDragState = {
   pendingMoveClient: { clientX: number; clientY: number } | null;
   movePreviewRafId: number | null;
   lastPreviewFingerprint: string | null;
+  /** What holds the pointer, and so decides the cursor. */
+  captureElement: HTMLElement;
   unbindWindowListeners: (() => void) | null;
 };
 
@@ -170,6 +173,17 @@ export function useClipDrag({
     ClipId,
     MovePreviewEntry
   > | null>(null);
+
+  // On another track the clip is a new element, which has to take over the pointer.
+  useLayoutEffect(() => {
+    const drag = clipDragRefTyped.current;
+    if (!drag?.didDrag || drag.mode !== "move") return;
+    const element = clipElementsByIdRef.current.get(drag.clipId);
+    if (!element || element === drag.captureElement) return;
+    element.setPointerCapture(drag.pointerId);
+    drag.captureElement = element;
+    applyActiveClipDragCursor(drag.copies ? "copy" : "move", element);
+  }, [clipDragRefTyped, movePreviewByClipId]);
 
   const snapFor = useCallback(
     (drag: ClipDragState): Beat | null =>
@@ -354,7 +368,7 @@ export function useClipDrag({
         return;
       }
 
-      applyActiveClipDragCursor(drag.copies ? "copy" : "move");
+      applyActiveClipDragCursor(drag.copies ? "copy" : "move", drag.captureElement);
       const moved = moveTo(drag, drag.moveItems, clientX, clientY);
       commitPreview(previewMapFromClipGroupItems(moved?.items ?? drag.moveItems));
     },
@@ -558,7 +572,7 @@ export function useClipDrag({
 
       beginArrangementPointerDrag();
       if (canDrag && mode !== "move") {
-        applyActiveClipDragCursor(mode);
+        applyActiveClipDragCursor(mode, event.currentTarget);
       }
 
       const sourceDurationBeats =
@@ -598,6 +612,7 @@ export function useClipDrag({
         pendingMoveClient: null,
         movePreviewRafId: null,
         lastPreviewFingerprint: null,
+        captureElement: event.currentTarget,
         unbindWindowListeners: null,
       };
 

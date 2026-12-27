@@ -355,7 +355,6 @@ function EditorAppInner() {
       <main
         className="editor-main"
         data-active-editing-surface={detail.editingSurface}
-        style={{ "--track-accent": detailAccentColor(project, detail) }}
       >
         <div
           className="editor-arrangement-pane"
@@ -445,25 +444,28 @@ function EditorAppInner() {
         </div>
 
         {!detail.collapsed && (
-          <DetailPanel
-            project={project}
-            track={detail.track}
-            mixChannel={detail.mixChannel}
-            view={detail.view}
-            onViewChange={detail.setView}
-            onEditGroup={groupDialog.editGroup}
-            dispatch={dispatch}
-            onCollapsedChange={detail.setCollapsed}
-            panelHeight={pianoRollExpandedHeight}
-            onPanelHeightPreview={previewPianoRollHeight}
-            onPanelHeightChange={setPianoRollPanelHeight}
-            panelHeightBounds={pianoRollSizeBounds}
-            clipEdits={audioClipEdits}
-            onTryAgain={handleTryAgain}
-            onOpenInpaintSelection={handleOpenInpaintSelection}
-            onOpenReferenceConditioning={handleOpenReferenceConditioning}
-            onOpenCompositionPlan={handleOpenCompositionPlan}
-          />
+          // Not on <main>, where every new selection would give the whole arrangement new styles.
+          <div className="contents" style={{ "--track-accent": detailAccentColor(project, detail) }}>
+            <DetailPanel
+              project={project}
+              track={detail.track}
+              mixChannel={detail.mixChannel}
+              view={detail.view}
+              onViewChange={detail.setView}
+              onEditGroup={groupDialog.editGroup}
+              dispatch={dispatch}
+              onCollapsedChange={detail.setCollapsed}
+              panelHeight={pianoRollExpandedHeight}
+              onPanelHeightPreview={previewPianoRollHeight}
+              onPanelHeightChange={setPianoRollPanelHeight}
+              panelHeightBounds={pianoRollSizeBounds}
+              clipEdits={audioClipEdits}
+              onTryAgain={handleTryAgain}
+              onOpenInpaintSelection={handleOpenInpaintSelection}
+              onOpenReferenceConditioning={handleOpenReferenceConditioning}
+              onOpenCompositionPlan={handleOpenCompositionPlan}
+            />
+          </div>
         )}
         {softwareKeyboard.open && (
           <SoftwareKeyboard keyboard={softwareKeyboard} onAddMidiTrack={handleAddMidiTrack} />

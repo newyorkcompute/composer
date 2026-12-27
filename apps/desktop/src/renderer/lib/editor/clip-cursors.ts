@@ -23,17 +23,19 @@ export function resolveClipDragCursorKind(mode: ClipDragCursorMode): ClipDragCur
   }
 }
 
-export function applyActiveClipDragCursor(
-  mode: ClipDragCursorMode,
-  target: HTMLElement | null = typeof document !== "undefined" ? document.documentElement : null,
-): void {
-  if (!target) return;
-  target.setAttribute(CLIP_DRAG_CURSOR_ATTR, resolveClipDragCursorKind(mode));
+let cursorElement: HTMLElement | null = null;
+
+/**
+ * Shows the drag's cursor. `element` has to hold the pointer capture: the browser then takes
+ * the cursor from it wherever the pointer is, so nothing else needs a new style.
+ */
+export function applyActiveClipDragCursor(mode: ClipDragCursorMode, element: HTMLElement): void {
+  if (cursorElement !== element) clearActiveClipDragCursor();
+  cursorElement = element;
+  element.setAttribute(CLIP_DRAG_CURSOR_ATTR, resolveClipDragCursorKind(mode));
 }
 
-export function clearActiveClipDragCursor(
-  target: HTMLElement | null = typeof document !== "undefined" ? document.documentElement : null,
-): void {
-  if (!target) return;
-  target.removeAttribute(CLIP_DRAG_CURSOR_ATTR);
+export function clearActiveClipDragCursor(): void {
+  cursorElement?.removeAttribute(CLIP_DRAG_CURSOR_ATTR);
+  cursorElement = null;
 }
