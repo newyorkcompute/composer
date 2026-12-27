@@ -14,6 +14,8 @@ describe("safeNextPath", () => {
     "https://evil.example",
     "//evil.example",
     "/\\evil.example",
+    "/.//evil.example",
+    "/x/..//evil.example",
     "/\t/evil.example",
     "javascript:alert(1)",
   ])("replaces %j with the account page", (path) => {

@@ -130,6 +130,19 @@ export class ComposerAccount {
   }
 
   async signOut(): Promise<void> {
+    const session = await this.loadSession();
+    const { access } = this;
+    await this.forgetSession();
+    // A renewal that is on its way has used up the refresh token, and ends the session itself.
+    if (session && !this.renewal) this.tellServer(this.endOldSession(session, access));
+  }
+
+  /** Signing out also works offline. The session then lives on at the server, but not on this computer. */
+  private tellServer(ended: Promise<void>): void {
+    ended.catch((error: unknown) => console.error("The server could not be told about the sign-out:", error));
+  }
+
+  private async forgetSession(): Promise<void> {
     this.started = null;
     this.access = null;
     this.session = null;
@@ -156,14 +169,36 @@ export class ComposerAccount {
       refresh_token: session.refreshToken,
     });
     // They signed out, or in as someone else, while this was on its way.
-    if (this.session !== session) return this.access?.token ?? null;
+    if (this.session !== session) {
+      if (tokens) this.tellServer(this.endSessionOf(tokens.access_token));
+      return this.access?.token ?? null;
+    }
     if (!tokens) {
-      await this.signOut();
+      await this.forgetSession();
       return null;
     }
     await this.saveSession({ ...session, refreshToken: tokens.refresh_token });
     this.keepAccess(tokens);
     return tokens.access_token;
+  }
+
+  private async endOldSession({ refreshToken }: Session, access: typeof this.access): Promise<void> {
+    if (access && Date.now() < access.renewAt) return this.endSessionOf(access.token);
+    const tokens = await this.requestTokens(await this.loadSignInSettings(), {
+      grant_type: "refresh_token",
+      refresh_token: refreshToken,
+    });
+    if (tokens) await this.endSessionOf(tokens.access_token);
+  }
+
+  /** So that a copy of what was on disk can't be used any more. */
+  private async endSessionOf(accessToken: string): Promise<void> {
+    const response = await fetch(`${this.serverUrl}/api/desktop/sign-out`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) throw new Error(`Composer's server answered ${response.status}.`);
   }
 
   /** Null when the server says that the code or the refresh token is no longer good. */
