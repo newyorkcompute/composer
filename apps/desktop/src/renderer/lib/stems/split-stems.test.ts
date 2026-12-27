@@ -46,7 +46,8 @@ describe("stem spectrogram", () => {
   });
 });
 
-describe("splitStems", () => {
+// Each stretch is 8 seconds of sound, which takes CI a while with coverage on.
+describe("splitStems", { timeout: 30_000 }, () => {
   /** Puts half the mix in Bass as a waveform and the other half in Vocals as a spectrum. */
   const halveMix: RunStemModel = async ({ waveform, spectrum }) => {
     const output = {
