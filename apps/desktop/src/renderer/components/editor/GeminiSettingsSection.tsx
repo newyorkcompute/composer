@@ -22,7 +22,7 @@ export function GeminiSettingsSection({
       id="gemini"
       title="Google Gemini and Lyria"
       serviceName="Gemini"
-      description="For Gemini in chat, listening to your audio and Lyria 4 music. Needs a paid Gemini API key."
+      description="For Gemini in chat, listening to your audio and Lyria 4 music. Needs a paid Gemini API key. When you ask the chat to add to, change or listen to your song, that audio is sent to Google."
       note="The connection test lists Gemini models and does not generate music."
       api={api}
       onKeyChange={() => {
