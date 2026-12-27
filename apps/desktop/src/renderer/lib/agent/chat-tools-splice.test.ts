@@ -110,6 +110,21 @@ describe("Splice chat tools", () => {
     expect(await add({ confirmCredit: true })).toMatchObject(asks);
   });
 
+  it("takes a yes only for the last sound asked about, in the next message", async () => {
+    const kick = { ...loop, id: "39d355ef-0afd-46e2-80fd-6739129764da", name: "Kick.wav" };
+    splice.search.mockResolvedValue({ sounds: [loop, kick], total: 2, hasMore: false });
+    await run("searchSplice", { query: "drums" });
+    await add();
+    await add({ soundId: kick.id });
+    userTurn += 1;
+    expect(await add({ soundId: kick.id, confirmCredit: true })).toMatchObject({ ok: true });
+    expect(await add({ confirmCredit: true })).toMatchObject({ status: "confirmation-required" });
+
+    userTurn += 2;
+    expect(await add({ confirmCredit: true })).toMatchObject({ status: "confirmation-required" });
+    expect(splice.importSound).toHaveBeenCalledOnce();
+  });
+
   it.each([
     ["a new track", {}, 2],
     ["the given track", { trackId: drums.id }, 1],

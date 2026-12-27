@@ -11,8 +11,8 @@ const NOT_CONNECTED =
 /** What Splice found, so that the user is asked about a real sound by its real name. */
 const foundSounds = new Map<string, SpliceSound>();
 
-/** The user's message that each sound was offered in, until they agree. */
-const offeredSounds = new Map<string, number | undefined>();
+/** The last sound the user was asked about, and in which turn. One yes covers only this one. */
+let offer: { soundId: string; turn: number | undefined } | null = null;
 
 async function isConnected(): Promise<boolean> {
   return (await window.composer.splice.status()).connected;
@@ -53,20 +53,21 @@ export async function runAddSpliceSound(
     return { ok: false, error: `There is no audio track with the id ${trackId}.` };
   }
 
-  // The model cannot agree for the user: the yes has to come in a later message.
+  // The model cannot agree for the user: the yes has to be their next message.
   const turn = deps.getUserTurn?.();
   const wasOffered =
-    offeredSounds.has(soundId) && (turn === undefined || offeredSounds.get(soundId) !== turn);
+    offer?.soundId === soundId &&
+    (turn === undefined || offer.turn === undefined || turn === offer.turn + 1);
   if (!confirmCredit || !wasOffered) {
-    offeredSounds.set(soundId, turn);
+    offer = { soundId, turn };
     return {
       status: "confirmation-required",
       message: `Adding "${sound.name}" from Splice uses 1 Splice credit, unless you downloaded it before.`,
       soundId,
-      note: "Tell the user this and stop. Once they agree in their next message, call addSpliceSound again with the same input and confirmCredit:true.",
+      note: "Tell the user this and stop. Ask about one sound at a time: a yes covers only the last one. Once they agree in their next message, call addSpliceSound again with the same input and confirmCredit:true.",
     };
   }
-  offeredSounds.delete(soundId);
+  offer = null;
 
   const token = { projectGeneration: deps.getProjectGeneration(), importGeneration: 0 };
   const importContext = () => ({ projectGeneration: deps.getProjectGeneration() });
