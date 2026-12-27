@@ -11,7 +11,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 
-import { isOwnDirectory, makeOwnDirectory } from "./own-directory";
+import { isOwnDirectory, makeOwnDirectory } from "./own-files";
 import { PROJECT_FILENAME } from "./recovery-autosave";
 
 /** Hidden directory inside each project that stores manual-save document backups. */

@@ -1,4 +1,5 @@
-import { lstat, mkdir, unlink } from "node:fs/promises";
+import { constants } from "node:fs";
+import { lstat, mkdir, readFile, unlink } from "node:fs/promises";
 
 /**
  * A project can come from someone else, and its hidden folders can be links to other places on
@@ -14,4 +15,9 @@ export async function makeOwnDirectory(directory: string): Promise<void> {
   const entry = await lstat(directory).catch(() => null);
   if (entry?.isSymbolicLink()) await unlink(directory);
   await mkdir(directory, { recursive: true });
+}
+
+/** Fails for a link, as it does for a missing file. */
+export function readOwnFile(filePath: string): Promise<string> {
+  return readFile(filePath, { encoding: "utf8", flag: constants.O_RDONLY | constants.O_NOFOLLOW });
 }

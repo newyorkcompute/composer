@@ -1,4 +1,4 @@
-import { readdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -101,5 +101,31 @@ describe("ChatStore", () => {
     expect(await readdir(outside)).toEqual(["project.composer"]);
     expect(await readFile(otherSong, "utf8")).toBe("mine");
     expect((await store.load())?.checkpointIds).toEqual(["msg-0"]);
+  });
+
+  it("reads no chat or song through a link", async () => {
+    const other = await makeTempDir();
+    await storeIn(other).save(sampleChat());
+    await storeIn(other).saveCheckpoint("msg-0", DEMO_PROJECT);
+    const checkpoints = path.join(other, ".composer-checkpoints");
+
+    const linkedFolder = await makeTempDir();
+    await symlink(checkpoints, path.join(linkedFolder, ".composer-checkpoints"));
+    await expect(storeIn(linkedFolder).loadCheckpoint("msg-0")).resolves.toBeNull();
+
+    const directory = await makeTempDir();
+    const store = storeIn(directory);
+    await store.save(sampleChat());
+    await store.saveCheckpoint("own", DEMO_PROJECT);
+    await symlink(
+      path.join(checkpoints, "msg-0.composer"),
+      path.join(directory, ".composer-checkpoints", "msg-0.composer"),
+    );
+    await expect(store.loadCheckpoint("msg-0")).resolves.toBeNull();
+    expect((await store.load())?.checkpointIds).toEqual(["own"]);
+
+    await rm(path.join(directory, "chat.json"));
+    await symlink(path.join(other, "chat.json"), path.join(directory, "chat.json"));
+    await expect(store.load()).resolves.toBeNull();
   });
 });
