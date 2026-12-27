@@ -1,0 +1,96 @@
+/* global console, process */
+
+/**
+ * Scores the built website's public pages with Lighthouse, as a phone and as a computer.
+ * Run it with `npm run audit:web`. Name pages to check only those: `npm run audit:web -- /privacy`.
+ */
+
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+
+import lighthouse, { desktopConfig } from "lighthouse";
+import puppeteer from "puppeteer-core";
+
+const PAGES = ["/", "/privacy", "/sign-in"];
+/** Each device in one of the two appearances, so that the contrast of both is checked. */
+const DEVICES = [
+  { name: "phone", appearance: "dark", config: undefined },
+  { name: "computer", appearance: "light", config: desktopConfig },
+];
+/** Speed depends on the computer that measures it. The other scores don't. */
+const LOWEST = { performance: 90 };
+
+const webRoot = path.join(import.meta.dirname, "..");
+const outputDir = path.join(webRoot, "lighthouse-report");
+const port = 3210;
+const site = `http://localhost:${port}`;
+
+async function startSite() {
+  const nextBin = path.join(webRoot, "../../node_modules/next/dist/bin/next");
+  const server = spawn(process.execPath, [nextBin, "start", "-p", String(port)], {
+    cwd: webRoot,
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  await new Promise((resolve, reject) => {
+    server.stdout.on("data", (text) => String(text).includes("Ready") && resolve());
+    server.once("exit", () => reject(new Error("The website didn't start. Its error is above.")));
+  });
+  return server;
+}
+
+async function audit(browser, pagePath, { name, appearance, config }) {
+  const page = await browser.newPage();
+  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: appearance }]);
+  const { lhr, report } = await lighthouse(site + pagePath, { output: "html" }, config, page);
+  await page.close();
+  if (lhr.runtimeError) throw new Error(`Lighthouse: ${lhr.runtimeError.message}`);
+
+  const file = `${pagePath.slice(1).replaceAll("/", "-") || "home"}-${name}.html`;
+  fs.writeFileSync(path.join(outputDir, file), report);
+
+  const categories = Object.values(lhr.categories).map((category) => ({
+    ...category,
+    score: Math.round(category.score * 100),
+  }));
+  console.log(
+    `${pagePath} on a ${name}: ${categories.map(({ title, score }) => `${title} ${score}`).join(", ")}`,
+  );
+  const tooLow = categories.filter(({ id, score }) => score < (LOWEST[id] ?? 100));
+  for (const { auditRefs } of tooLow) {
+    for (const { id, weight } of auditRefs) {
+      const { score, title } = lhr.audits[id];
+      if (weight > 0 && score !== null && score < 0.9) console.log(`  - ${id}: ${title}`);
+    }
+  }
+  return tooLow.length === 0;
+}
+
+const named = process.argv.slice(2);
+fs.rmSync(outputDir, { recursive: true, force: true });
+fs.mkdirSync(outputDir, { recursive: true });
+
+const server = await startSite();
+let passed = true;
+try {
+  const browser = await puppeteer.launch({
+    ...(process.env.CHROME_PATH
+      ? { executablePath: process.env.CHROME_PATH }
+      : { channel: "chrome" }),
+    // The sandbox needs rights that containers and CI don't give. This only opens our own pages.
+    args: process.platform === "linux" ? ["--no-sandbox"] : [],
+  });
+  try {
+    // One at a time, so that they don't slow each other down.
+    for (const pagePath of named.length > 0 ? named : PAGES) {
+      for (const device of DEVICES) passed = (await audit(browser, pagePath, device)) && passed;
+    }
+  } finally {
+    await browser.close();
+  }
+} finally {
+  server.kill();
+}
+
+console.log(`\nReports: ${outputDir}`);
+process.exitCode = passed ? 0 : 1;

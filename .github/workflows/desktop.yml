@@ -102,6 +102,16 @@ jobs:
         run: npm run knip
       - name: Lint, typecheck, website build and unit tests with coverage
         run: npx nx run-many -t lint,typecheck,build,test-coverage --parallel=3 --outputStyle=static
+      - name: Lighthouse scores of the website
+        run: npx nx run web:audit --outputStyle=stream
+      - uses: actions/upload-artifact@v7
+        if: always()
+        continue-on-error: true
+        with:
+          name: website-lighthouse-report
+          path: apps/web/lighthouse-report
+          retention-days: 14
+          if-no-files-found: warn
       # These need the packaged app, which Nx builds once first. One at a time,
       # so they don't skew each other's timings.
       - name: Song tests in the real app, and the UI audit

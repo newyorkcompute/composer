@@ -695,6 +695,42 @@ export const AGENT_TOOL_DEFINITIONS = {
         .describe("With useElevenLabs, must be true before the paid upload starts. Needs clipId."),
     }),
   },
+  searchSplice: {
+    description:
+      "Search Splice's sample library with the user's own Splice account. Free. Returns up to 10 sounds a page, with name, pack, tempo, key and length. Use it when the user asks for Splice or for a real sample or loop to use.",
+    inputSchema: z.object({
+      query: z
+        .string()
+        .trim()
+        .min(1)
+        .max(200)
+        .describe("What it sounds like, such as 'dusty drum loop, 90 BPM' or 'warm piano in C minor'."),
+      kind: z.enum(["loop", "one-shot"]).optional().describe("Leave out for both."),
+      page: z.number().int().min(1).max(100).optional().describe("Defaults to 1."),
+    }),
+  },
+  addSpliceSound: {
+    description:
+      "Download one sound that searchSplice found and put it on the timeline. Uses 1 of the user's Splice credits, so call it without confirmCredit first to get the message to show the user. A loop follows the song's tempo, and the first loop in an empty song sets it. Applied immediately (undoable), but the credit does not come back.",
+    inputSchema: z.object({
+      soundId: z.uuid().describe("The soundId from searchSplice."),
+      startBar: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe("0-based bar where it starts. Defaults to the start of the user's selection."),
+      trackId: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Audio track to put it on. Leave out for a new track."),
+      confirmCredit: z
+        .boolean()
+        .optional()
+        .describe("True only after the user agreed, in a later message, to use a credit on this sound."),
+    }),
+  },
   createTrack: {
     description:
       "Create a new empty MIDI or audio track. Applied immediately (undoable). Use before MIDI generation when the project lacks a suitable track, or to set up song scaffolding (e.g. Drums, Bass, Chords, Lead).",

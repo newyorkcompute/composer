@@ -38,6 +38,14 @@ function describe(error: AuthError): string {
   }
 }
 
+/** Where to go afterwards. A form sent before the page's code ran has no `next` yet, but its address does. */
+async function nextPath(form: FormData): Promise<string> {
+  const field = form.get("next");
+  if (field !== null) return safeNextPath(field);
+  const page = URL.parse((await headers()).get("referer") ?? "");
+  return safeNextPath(page?.searchParams.get("next"));
+}
+
 /** Sends a code by email, or goes to Google. Both need the age box first. */
 // Nobody is signed in yet, so there is nobody to check. Supabase limits how often this can be used.
 // react-doctor-disable-next-line react-doctor/server-auth-actions
@@ -57,7 +65,7 @@ export async function startSignIn(_state: SignInState, form: FormData): Promise<
   const auth = await signInAuth();
   if (form.get("method") === "google") {
     const callback = new URL("/auth/callback", (await headers()).get("origin") ?? undefined);
-    callback.searchParams.set("next", safeNextPath(form.get("next")));
+    callback.searchParams.set("next", await nextPath(form));
     const { data, error } = await auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: callback.href },
@@ -83,5 +91,5 @@ export async function finishSignIn(state: SignInState, form: FormData): Promise<
   const { data, error } = await (await signInAuth()).verifyOtp({ email, token, type: "email" });
   if (error) return { ...state, problem: { field: "code", message: describe(error) } };
   if (data.user) await welcome({ id: data.user.id, email });
-  redirect(safeNextPath(form.get("next")) as Route);
+  redirect((await nextPath(form)) as Route);
 }
