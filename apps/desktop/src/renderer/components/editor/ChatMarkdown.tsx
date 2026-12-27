@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Markdown, { type Components } from "react-markdown";
+import Markdown, { type Components, type Options } from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 import { Button } from "@composer/ui/components/button";
 import { spliceOpenPageSchema } from "@composer/desktop/shared/splice";
@@ -12,9 +13,16 @@ import { spliceOpenPageSchema } from "@composer/desktop/shared/splice";
  */
 const ALLOWED_ELEMENTS = [
   "a",
-  "p", "strong", "em", "code", "pre", "br", "ul", "ol", "li",
+  "p", "strong", "em", "del", "code", "pre", "br", "ul", "ol", "li", "input",
   "h1", "h2", "h3", "h4", "h5", "h6",
+  "table", "thead", "tbody", "tr", "th", "td",
 ];
+
+/**
+ * A table's first row at the end of the text, with no complete line of dashes below
+ * it yet. Markdown reads that as plain text with | marks.
+ */
+const UNFINISHED_TABLE_START = /(?<!^\|.*\n)^\|.*(?:\n[|:\- ]*)?(?![^])/m;
 
 const heading: Components["h1"] = ({ children }) => (
   <p className="font-medium">{children}</p>
@@ -52,6 +60,29 @@ const COMPONENTS: Components = {
       {children}
     </ol>
   ),
+  table: ({ children }) => (
+    <div className="overflow-x-auto">
+      <table className="w-max min-w-full border-collapse">{children}</table>
+    </div>
+  ),
+  th: ({ children, style }) => (
+    <th
+      style={style}
+      className="max-w-36 border-b border-border py-1 pe-3 text-start align-bottom font-medium wrap-break-word last:pe-0"
+    >
+      {children}
+    </th>
+  ),
+  td: ({ children, style }) => (
+    <td
+      style={style}
+      className="max-w-36 border-b border-border py-1 pe-3 align-top wrap-break-word last:pe-0"
+    >
+      {children}
+    </td>
+  ),
+  // The only inputs are the boxes of a checklist.
+  input: ({ checked }) => (checked ? "☑" : "☐"),
   h1: heading,
   h2: heading,
   h3: heading,
@@ -60,16 +91,26 @@ const COMPONENTS: Components = {
   h6: heading,
 };
 
+/** One tilde means "about", as in "~90 to ~95 BPM", and must not strike text out. */
+const REMARK_PLUGINS: Options["remarkPlugins"] = [[remarkGfm, { singleTilde: false }]];
+
 /** Assistant replies come as Markdown. */
-export function ChatMarkdown({ children }: { children: string }) {
+export function ChatMarkdown({
+  children,
+  isStreaming = false,
+}: {
+  children: string;
+  isStreaming?: boolean;
+}) {
   return (
     <div className="grid gap-2 text-sm leading-relaxed">
       <Markdown
+        remarkPlugins={REMARK_PLUGINS}
         allowedElements={ALLOWED_ELEMENTS}
         unwrapDisallowed
         components={COMPONENTS}
       >
-        {children}
+        {isStreaming ? children.replace(UNFINISHED_TABLE_START, "") : children}
       </Markdown>
     </div>
   );

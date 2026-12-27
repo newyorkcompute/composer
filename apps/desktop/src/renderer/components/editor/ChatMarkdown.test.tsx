@@ -22,3 +22,37 @@ it("opens Splice's pages and leaves every other link as text", () => {
     "https://splice.com/sounds/sample/abc/dusty-top",
   );
 });
+
+const TABLE = "I used these chords:\n\n| Bars | Chords |\n|---|---|\n| 1–3 | **G#m** |\n| 4 | G#m → C# |\n";
+
+it("shows a table", () => {
+  render(<ChatMarkdown>{`${TABLE}\nGive it a listen.`}</ChatMarkdown>);
+  const rows = screen.getAllByRole("row").map((row) => row.textContent);
+  expect(rows).toEqual(["BarsChords", "1–3G#m", "4G#m → C#"]);
+  expect(screen.getAllByRole("columnheader")).toHaveLength(2);
+  expect(screen.getByText("Give it a listen.")).toBeVisible();
+});
+
+it("never shows a table's | marks while the reply is being written", () => {
+  const { container, rerender } = render(<ChatMarkdown isStreaming>{""}</ChatMarkdown>);
+  for (let end = 1; end <= TABLE.length; end += 1) {
+    const written = TABLE.slice(0, end);
+    rerender(<ChatMarkdown isStreaming>{written}</ChatMarkdown>);
+    expect(container.textContent, written).not.toMatch(/[|]|--/);
+  }
+  expect(screen.getAllByRole("row")).toHaveLength(3);
+});
+
+it("shows a line that starts with | once the reply is finished", () => {
+  render(<ChatMarkdown>{"| not a table"}</ChatMarkdown>);
+  expect(screen.getByText("| not a table")).toBeVisible();
+});
+
+it("keeps tildes and shows checklists", () => {
+  const { container } = render(
+    <ChatMarkdown>{"From ~90 to ~95 BPM\n\n- [x] Drums\n- [ ] Bass"}</ChatMarkdown>,
+  );
+  expect(container).toHaveTextContent("From ~90 to ~95 BPM");
+  expect(container).toHaveTextContent("☑ Drums");
+  expect(container).toHaveTextContent("☐ Bass");
+});
