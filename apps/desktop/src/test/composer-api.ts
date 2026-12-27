@@ -137,7 +137,7 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       importAudioData: vi.fn(),
       deleteStagedAsset: vi.fn().mockResolvedValue(undefined),
       exportMidi: vi.fn(),
-      exportWav: vi.fn(),
+      exportSong: vi.fn(),
       exportWavStems: vi.fn(),
     },
     library: {

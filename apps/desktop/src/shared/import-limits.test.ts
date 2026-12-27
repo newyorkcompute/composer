@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   assertExportStemBatch,
-  assertExportWavSize,
+  assertExportSongSize,
   assertImportBatchSize,
   assertImportFileSize,
   assertDeclaredFileSizeMatches,
   ExportSizeError,
   ImportSizeError,
   MAX_EXPORT_STEM_COUNT,
-  MAX_EXPORT_WAV_BYTES,
+  MAX_EXPORT_SONG_BYTES,
   MAX_IMPORT_BATCH_BYTES,
   MAX_IMPORT_FILE_BYTES,
   sumFileSizes,
@@ -72,20 +72,20 @@ describe("assertDeclaredFileSizeMatches", () => {
   });
 });
 
-describe("assertExportWavSize", () => {
-  it("accepts exports within the WAV size limit", () => {
-    expect(() => assertExportWavSize(1024)).not.toThrow();
+describe("assertExportSongSize", () => {
+  it("accepts exports within the size limit", () => {
+    expect(() => assertExportSongSize(1024)).not.toThrow();
   });
 
   it("rejects empty exports", () => {
-    expect(() => assertExportWavSize(0)).toThrow(ExportSizeError);
+    expect(() => assertExportSongSize(0)).toThrow(ExportSizeError);
   });
 
-  it("rejects exports above the WAV size limit", () => {
-    expect(() => assertExportWavSize(MAX_EXPORT_WAV_BYTES + 1)).toThrow(
+  it("rejects exports above the size limit", () => {
+    expect(() => assertExportSongSize(MAX_EXPORT_SONG_BYTES + 1)).toThrow(
       ExportSizeError,
     );
-    expect(() => assertExportWavSize(MAX_EXPORT_WAV_BYTES + 1)).toThrow(
+    expect(() => assertExportSongSize(MAX_EXPORT_SONG_BYTES + 1)).toThrow(
       /size limit/i,
     );
   });

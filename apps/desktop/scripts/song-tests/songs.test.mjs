@@ -26,6 +26,10 @@ const HIT_TOLERANCE_SECONDS = 0.001;
 const STRETCH_TOLERANCE_SECONDS = 0.02;
 /** Piano recordings take a moment to get loud. */
 const NOTE_TOLERANCE_SECONDS = 0.03;
+/** MP3 and AAC store whole blocks of sound, so a song can end a little later. */
+const ENCODER_PADDING_SECONDS = 0.1;
+/** What compression may change at any one sample. Sound that is late by one sample changes more. */
+const COMPRESSION_LOSS = 0.05;
 /** About -60 dB. */
 const INAUDIBLE = 0.001;
 
@@ -88,6 +92,39 @@ test("an exported song has the right length, timing, loudness and stereo", async
   assertStarts(findStarts(keysRight, song.sampleRate), notesInKeys, NOTE_TOLERANCE_SECONDS, "Piano notes");
   assert.ok(peak(keysRight) > 0.1 && peak(keysRight) < 1, `Piano peaks at ${peak(keysRight)}`);
   assert.ok(peak(keysLeft) < INAUDIBLE, `Piano panned right leaks ${peak(keysLeft)} to the left`);
+});
+
+test("a song exported as FLAC, MP3 or M4A sounds like its WAV", async () => {
+  const songs = await openSession(async (session) => {
+    await session.importSong();
+    return {
+      wav: await session.exportSong("formats.wav"),
+      flac: await session.exportSong("formats.flac", "FLAC"),
+      mp3: await session.exportSong("formats.mp3", "MP3"),
+      m4a: await session.exportSong("formats.m4a", "M4A"),
+    };
+  });
+  const { wav, flac, ...compressed } = songs;
+
+  assert.equal(flac.seconds, SONG_SECONDS);
+  wav.channels.forEach((channel, side) => {
+    const difference = largestDifference(channel, flac.channels[side]);
+    assert.ok(difference < 1 / 32_768, `FLAC is off by ${difference}`);
+  });
+
+  for (const [format, song] of Object.entries(compressed)) {
+    assert.equal(song.channels.length, 2);
+    assert.ok(
+      Math.abs(song.seconds - SONG_SECONDS) < ENCODER_PADDING_SECONDS,
+      `${format} lasts ${song.seconds} s`,
+    );
+    song.channels.forEach((channel, side) => {
+      const original = wav.channels[side];
+      assertLevel(peak(channel), peak(original), `Channel ${side} of the ${format}`);
+      const difference = largestDifference(original, channel);
+      assert.ok(difference < COMPRESSION_LOSS, `Channel ${side} of the ${format} is off by ${difference}`);
+    });
+  }
 });
 
 test("a filter sweep closes over the loop, and the rest of the song keeps its sound", async () => {

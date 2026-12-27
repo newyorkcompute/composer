@@ -15,19 +15,19 @@ const agent = createAgent();
 
 function Harness({
   canExportMidi = true,
-  onExportWav = vi.fn(),
+  onExportSong = vi.fn(),
   onExportMidi = vi.fn(),
   onExportStems = vi.fn(),
 }: {
   canExportMidi?: boolean;
-  onExportWav?: () => void;
+  onExportSong?: (format: string) => void;
   onExportMidi?: () => void;
   onExportStems?: () => void;
 }) {
   return (
     <TransportEndControls
       canExportMidi={canExportMidi}
-      onExportWav={onExportWav}
+      onExportSong={onExportSong}
       onExportMidi={onExportMidi}
       onExportStems={onExportStems}
       composerOpen
@@ -144,12 +144,12 @@ describe("TransportProjectStatus", () => {
 describe("TransportEndControls export menu", () => {
   it("opens the Export menu and invokes export callbacks", async () => {
     const user = userEvent.setup();
-    const onExportWav = vi.fn();
+    const onExportSong = vi.fn();
     const onExportMidi = vi.fn();
     const onExportStems = vi.fn();
     render(
       <Harness
-        onExportWav={onExportWav}
+        onExportSong={onExportSong}
         onExportMidi={onExportMidi}
         onExportStems={onExportStems}
       />,
@@ -158,7 +158,9 @@ describe("TransportEndControls export menu", () => {
     const trigger = screen.getByRole("button", { name: "Export" });
     await user.click(trigger);
     await user.click(screen.getByRole("menuitem", { name: /^Song as WAV/ }));
-    expect(onExportWav).toHaveBeenCalledTimes(1);
+    await user.click(trigger);
+    await user.click(screen.getByRole("menuitem", { name: /^Song as MP3/ }));
+    expect(onExportSong.mock.calls).toEqual([["wav"], ["mp3"]]);
 
     await user.click(trigger);
     await user.click(screen.getByRole("menuitem", { name: /^MIDI tracks/ }));
@@ -178,7 +180,7 @@ describe("TransportEndControls export menu", () => {
 
     const trigger = screen.getByRole("button", { name: "Export" });
     trigger.focus();
-    await user.keyboard("{ArrowDown}{ArrowDown}");
+    await user.keyboard("{ArrowDown>5}");
 
     const midiItem = screen.getByRole("menuitem", { name: /^MIDI tracks/ });
     expect(midiItem).toHaveFocus();

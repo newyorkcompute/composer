@@ -9,8 +9,8 @@ export const MAX_IMPORT_FILE_BYTES = 64 * 1024 * 1024;
 /** Maximum total bytes across a multi-file drop/import batch. */
 export const MAX_IMPORT_BATCH_BYTES = 100 * 1024 * 1024;
 
-/** Maximum bytes for a single WAV bounce export over IPC (~50 min stereo 44.1kHz 16-bit). */
-export const MAX_EXPORT_WAV_BYTES = 500 * 1024 * 1024;
+/** Maximum bytes for a single exported song or stem over IPC (~50 min of stereo 44.1kHz 16-bit WAV). */
+export const MAX_EXPORT_SONG_BYTES = 500 * 1024 * 1024;
 
 /** Maximum stems in a single batch export. */
 export const MAX_EXPORT_STEM_COUNT = 64;
@@ -77,13 +77,13 @@ export class ExportSizeError extends Error {
   }
 }
 
-export function assertExportWavSize(byteLength: number): void {
+export function assertExportSongSize(byteLength: number): void {
   if (!Number.isFinite(byteLength) || byteLength <= 0) {
-    throw new ExportSizeError("WAV export is empty or invalid.");
+    throw new ExportSizeError("Audio export is empty or invalid.");
   }
-  if (byteLength > MAX_EXPORT_WAV_BYTES) {
+  if (byteLength > MAX_EXPORT_SONG_BYTES) {
     throw new ExportSizeError(
-      `WAV export exceeds the ${formatMegabytes(MAX_EXPORT_WAV_BYTES)} size limit.`,
+      `Audio export exceeds the ${formatMegabytes(MAX_EXPORT_SONG_BYTES)} size limit.`,
     );
   }
 }
@@ -100,7 +100,7 @@ export function assertExportStemBatch(
     );
   }
   for (const stem of stems) {
-    assertExportWavSize(stem.data.byteLength);
+    assertExportSongSize(stem.data.byteLength);
   }
 }
 

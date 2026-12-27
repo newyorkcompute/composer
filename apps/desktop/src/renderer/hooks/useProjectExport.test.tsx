@@ -7,7 +7,8 @@ import { ConfirmAlertDialog } from "@composer/ui/components/alert-dialog";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { useProjectExport } from "./useProjectExport";
 
-const { exportSong, exportStems } = vi.hoisted(() => ({
+const { encodeSong, exportSong, exportStems } = vi.hoisted(() => ({
+  encodeSong: vi.fn(),
   exportSong: vi.fn(),
   exportStems: vi.fn(),
 }));
@@ -18,6 +19,8 @@ vi.mock("@/lib/audio/audio-engine", () => ({
     exportStems,
   },
 }));
+
+vi.mock("@/lib/audio/encode-song", () => ({ encodeSong }));
 
 vi.mock("@/lib/audio/bounce-lock", () => ({
   isBounceActive: () => false,
@@ -40,13 +43,16 @@ vi.mock("@/hooks/useProjectStore", () => ({
 }));
 
 function ExportHarness() {
-  const { exportWav, exportStems, cancelBounce, exportConfirmController } =
+  const { exportSong, exportStems, cancelBounce, exportConfirmController } =
     useProjectExport();
 
   return (
     <div>
-      <button type="button" onClick={() => void exportWav()}>
+      <button type="button" onClick={() => void exportSong("wav")}>
         Export WAV
+      </button>
+      <button type="button" onClick={() => void exportSong("mp3")}>
+        Export MP3
       </button>
       <button type="button" onClick={() => void exportStems()}>
         Export Stems
@@ -65,7 +71,7 @@ describe("useProjectExport", () => {
     exportStems.mockReset();
     window.composer = {
       files: {
-        exportWav: vi.fn().mockResolvedValue(true),
+        exportSong: vi.fn().mockResolvedValue(true),
         exportWavStems: vi.fn().mockResolvedValue(true),
         exportMidi: vi.fn().mockResolvedValue(true),
       },
@@ -103,9 +109,39 @@ describe("useProjectExport", () => {
 
     await user.click(screen.getByRole("button", { name: "Save WAV anyway" }));
     await waitFor(() => {
-      expect(window.composer.files.exportWav).toHaveBeenCalledTimes(1);
+      expect(window.composer.files.exportSong).toHaveBeenCalledTimes(1);
     });
     windowConfirmSpy.mockRestore();
+  });
+
+  it("saves another format under its own extension, encoded from the WAV", async () => {
+    const user = userEvent.setup();
+    const wav = new Uint8Array(48000);
+    const mp3 = new Uint8Array(1200);
+    exportSong.mockResolvedValue({
+      wav,
+      durationSeconds: 1,
+      missingAssets: [],
+      sampleRate: 44100,
+      effectWarnings: [],
+    });
+    encodeSong.mockResolvedValue(mp3);
+
+    render(<ExportHarness />);
+    await user.click(screen.getByRole("button", { name: "Export MP3" }));
+
+    await waitFor(() => {
+      expect(window.composer.files.exportSong).toHaveBeenCalledWith(
+        expect.stringMatching(/\.mp3$/),
+        "mp3",
+        mp3,
+      );
+    });
+    expect(encodeSong).toHaveBeenCalledWith(
+      wav,
+      "mp3",
+      expect.objectContaining({ title: DEMO_PROJECT.name }),
+    );
   });
 
   it("skips saving WAV when effect warning AlertDialog is declined via Cancel or Escape", async () => {
@@ -135,7 +171,7 @@ describe("useProjectExport", () => {
     await waitFor(() => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
-    expect(window.composer.files.exportWav).not.toHaveBeenCalled();
+    expect(window.composer.files.exportSong).not.toHaveBeenCalled();
   });
 
   it("confirms sequentially when WAV bounce reports both missing assets and effect warnings", async () => {
@@ -171,7 +207,7 @@ describe("useProjectExport", () => {
     await user.click(screen.getByRole("button", { name: "Save WAV anyway" }));
 
     await waitFor(() => {
-      expect(window.composer.files.exportWav).toHaveBeenCalledTimes(1);
+      expect(window.composer.files.exportSong).toHaveBeenCalledTimes(1);
     });
   });
 

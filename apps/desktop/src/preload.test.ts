@@ -71,7 +71,7 @@ describe("preload IPC bridge", () => {
     await api.files.importAudioData("take.wav", bytes, context);
     await api.files.deleteStagedAsset("assets/take.wav", context);
     await api.files.exportMidi("part.mid", bytes);
-    await api.files.exportWav("mix.wav", bytes);
+    await api.files.exportSong("mix.mp3", "mp3", bytes);
     await api.files.exportWavStems([{ fileName: "drums.wav", data: bytes }]);
     await api.library.listRoots();
     await api.library.addRoot();
@@ -127,7 +127,7 @@ describe("preload IPC bridge", () => {
       [IPC_CHANNELS.importAudioData, "take.wav", bytes, context],
       [IPC_CHANNELS.deleteStagedAsset, "assets/take.wav", context],
       [IPC_CHANNELS.exportMidi, "part.mid", bytes],
-      [IPC_CHANNELS.exportWav, "mix.wav", bytes],
+      [IPC_CHANNELS.exportSong, "mix.mp3", "mp3", bytes],
       [IPC_CHANNELS.exportWavStems, [{ fileName: "drums.wav", data: bytes }]],
       [IPC_CHANNELS.libraryListRoots],
       [IPC_CHANNELS.libraryAddRoot],

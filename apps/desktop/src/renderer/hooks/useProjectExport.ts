@@ -17,7 +17,8 @@ import { isRecordActive } from "@/lib/audio/record-lock";
 import { ipcErrorMessage } from "@/lib/ipc-error-message";
 import { exportProjectMidi, projectHasExportableMidi } from "@/lib/midi/io";
 import { endAtLastClip } from "@composer/song/song-end";
-import { assertExportStemBatch, assertExportWavSize } from "../../shared/import-limits";
+import { assertExportSongSize, assertExportStemBatch } from "../../shared/import-limits";
+import { SONG_FORMATS, type SongFormat } from "../../shared/song-formats";
 import { usePlayback } from "./usePlayback";
 import { useProjectContent } from "./useProjectStore";
 
@@ -43,7 +44,7 @@ function bounceProgressLabel(progress: BounceProgress): string {
   }
   if (progress.phase === "loading") return `Loading assets ${percent}%`;
   if (progress.phase === "rendering") return "Rendering audio…";
-  return "Encoding WAV…";
+  return `Encoding song ${percent}%`;
 }
 
 function suggestedExportStem(name: string): string {
@@ -61,7 +62,7 @@ function throwIfExportAborted(signal: AbortSignal): void {
 }
 
 export function useProjectExport(): {
-  exportWav: () => Promise<void>;
+  exportSong: (format: SongFormat) => Promise<void>;
   exportStems: () => Promise<void>;
   exportMidi: () => Promise<void>;
   bounceProgress: BounceProgress | null;
@@ -156,7 +157,7 @@ export function useProjectExport(): {
 
   /** Asks before saving a render that left something out. */
   const confirmProblems = async (
-    what: "WAV" | "stems",
+    what: string,
     missingAssetCount: number,
     effectWarnings: Parameters<typeof summarizeBounceEffectWarnings>[0],
     channels: Parameters<typeof summarizeBounceEffectWarnings>[1],
@@ -178,14 +179,15 @@ export function useProjectExport(): {
     });
   };
 
-  const exportWav = () =>
-    runBounce("Couldn’t export the song as WAV.", async (options) => {
+  const exportSong = (format: SongFormat) => {
+    const { label } = SONG_FORMATS[format];
+    return runBounce(`Couldn’t export the song as ${label}.`, async (options) => {
       const { tracks, groups, sharedEffects, name } = store.committed;
       const result = await audioEngine.exportSong(endAtLastClip(store.committed), options);
       throwIfExportAborted(options.signal);
 
       const proceed = await confirmProblems(
-        "WAV",
+        label,
         result.missingAssets.length,
         result.effectWarnings,
         [...tracks, ...groups, ...sharedEffects],
@@ -193,16 +195,32 @@ export function useProjectExport(): {
       if (!proceed) return;
 
       throwIfExportAborted(options.signal);
-      assertExportWavSize(result.wav.byteLength);
+      let data = result.wav;
+      if (format !== "wav") {
+        // Large, and most sessions never need it.
+        const { encodeSong } = await import("@/lib/audio/encode-song");
+        data = await encodeSong(result.wav, format, {
+          title: name,
+          signal: options.signal,
+          onProgress: (progress) => options.onProgress({ phase: "encoding", progress }),
+        });
+        throwIfExportAborted(options.signal);
+      }
+      assertExportSongSize(data.byteLength);
 
-      const saved = await window.composer.files.exportWav(
-        `${suggestedExportStem(name)}.wav`,
-        result.wav,
+      const saved = await window.composer.files.exportSong(
+        `${suggestedExportStem(name)}.${format}`,
+        format,
+        data,
       );
       if (saved) {
-        setExportNotice({ kind: "success", message: exportedMessage("Song exported as WAV.") });
+        setExportNotice({
+          kind: "success",
+          message: exportedMessage(`Song exported as ${label}.`),
+        });
       }
     });
+  };
 
   const exportStems = () =>
     runBounce("Couldn’t export track stems.", async (options) => {
@@ -245,7 +263,7 @@ export function useProjectExport(): {
     });
 
   return {
-    exportWav,
+    exportSong,
     exportStems,
     exportMidi,
     bounceProgress,

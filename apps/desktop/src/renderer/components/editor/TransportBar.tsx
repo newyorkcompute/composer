@@ -167,7 +167,7 @@ export function TransportBar({
   } = recording;
   const { cycleEnabled, toggleCycle, setCycleRange, setCycleEnabled } = useArrangementSession();
   const {
-    exportWav,
+    exportSong,
     exportStems,
     exportMidi,
     cancelBounce,
@@ -303,7 +303,7 @@ export function TransportBar({
           ) : (
             <TransportEndControls
               canExportMidi={canExportMidi}
-              onExportWav={() => void exportWav()}
+              onExportSong={(format) => void exportSong(format)}
               onExportMidi={() => void exportMidi()}
               onExportStems={() => void exportStems()}
               composerOpen={composerOpen}

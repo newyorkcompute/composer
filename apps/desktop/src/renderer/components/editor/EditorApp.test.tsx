@@ -151,7 +151,7 @@ vi.mock("@/hooks/useArrangementClipCommands", () => ({
 
 vi.mock("@/hooks/useProjectExport", () => ({
   useProjectExport: () => ({
-    exportWav: vi.fn(),
+    exportSong: vi.fn(),
     exportStems: vi.fn(),
     exportMidi: vi.fn(),
     cancelBounce: vi.fn(),
