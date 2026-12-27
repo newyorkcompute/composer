@@ -288,38 +288,11 @@ describe("music-ipc", () => {
         positiveStyles: ["warm"],
         negativeStyles: [],
       },
-      confirmUploadCost: true,
       projectGeneration: 0,
     });
 
     expect(window.composer.music.inpaint).toHaveBeenCalledOnce();
     expect(getTrackedMusicRequestIdsForTest()).toEqual([]);
-  });
-
-  it("rehydrates inpaint confirmation envelopes without throwing", async () => {
-    vi.mocked(window.composer.music.inpaint).mockResolvedValue({
-      kind: "music-inpaint-confirmation-required",
-      message: "Upload is paid and irreversible.",
-      requiresUpload: true,
-    });
-
-    const result = await invokeMusicInpaint({
-      assetPath: "assets/clip.mp3",
-      sourceWindowMs: { startMs: 0, endMs: 10_000 },
-      replaceRangeMs: { startMs: 3_000, endMs: 6_000 },
-      replacement: {
-        text: "[Edit]",
-        positiveStyles: ["warm"],
-        negativeStyles: [],
-      },
-      confirmUploadCost: false,
-      projectGeneration: 0,
-    });
-
-    expect(result).toEqual({
-      requiresUploadConfirmation: true,
-      message: "Upload is paid and irreversible.",
-    });
   });
 
   it("maps inpaint IPC cancellation failures to MusicCancelledError", async () => {
@@ -339,7 +312,6 @@ describe("music-ipc", () => {
           positiveStyles: ["warm"],
           negativeStyles: [],
         },
-        confirmUploadCost: true,
         projectGeneration: 0,
       }),
     ).rejects.toBeInstanceOf(MusicCancelledError);
@@ -352,7 +324,6 @@ describe("music-ipc", () => {
       outputDurationMs: 4000,
       generation: { text: "Pad", positiveStyles: [], negativeStyles: [] },
       conditionStrength: "medium" as const,
-      confirmUploadCost: true,
       projectGeneration: 0,
     };
     const upload = {

@@ -11,6 +11,3 @@ export const MIN_REFERENCE_CONDITIONING_OUTPUT_MS = 3_000;
 
 /** Maximum generated output duration for a single reference-conditioned chunk (ms). */
 export const MAX_REFERENCE_CONDITIONING_OUTPUT_MS = 120_000;
-
-export const MUSIC_REFERENCE_CONDITIONING_UPLOAD_CONFIRMATION_MESSAGE =
-  "Conditioning on this clip requires uploading the source audio to ElevenLabs. The upload is a separate paid charge and is irreversible even if generation is later cancelled or fails. ElevenLabs may reject the upload for copyright screening or plan-tier limits. Generation is billed separately after upload. There is no text-only fallback. Set confirmUploadCost to true after the user agrees to the upload charge.";

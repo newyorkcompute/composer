@@ -21,28 +21,17 @@ import {
 } from "@composer/desktop/shared/import-file-signatures";
 import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
 import type { MusicExtendRequest } from "@composer/desktop/shared/music-extend-schema";
+import { MAX_GENERATION_CHUNK_MS } from "@composer/desktop/shared/music-inpaint-constants";
 import {
-  MAX_GENERATION_CHUNK_MS,
-  MUSIC_INPAINT_CONFIRMATION_MESSAGE,
-} from "@composer/desktop/shared/music-inpaint-constants";
-import {
-  createMusicInpaintConfirmationRequiredEnvelope,
   musicInpaintRequestSchema,
-  type MusicInpaintConfirmationRequiredEnvelope,
   type MusicInpaintRequest,
 } from "@composer/desktop/shared/music-inpaint-schema";
-import { MUSIC_REFERENCE_CONDITIONING_UPLOAD_CONFIRMATION_MESSAGE } from "@composer/desktop/shared/music-reference-conditioning-constants";
 import {
-  createMusicReferenceConditioningConfirmationRequiredEnvelope,
   musicReferenceConditioningRequestSchema,
-  type MusicReferenceConditioningConfirmationRequiredEnvelope,
   type MusicReferenceConditioningRequest,
 } from "@composer/desktop/shared/music-reference-conditioning-schema";
-import { MUSIC_STEM_SEPARATION_CONFIRMATION_MESSAGE } from "@composer/desktop/shared/music-stem-separation-constants";
 import {
-  createMusicStemSeparationConfirmationRequiredEnvelope,
   musicStemSeparationRequestSchema,
-  type MusicStemSeparationConfirmationRequiredEnvelope,
   type MusicStemSeparationRequest,
 } from "@composer/desktop/shared/music-stem-separation-schema";
 
@@ -104,23 +93,14 @@ async function readSourceAudio(
   }
 }
 
-/**
- * Returns the ID of the song in ElevenLabs, uploading the clip if it has none.
- * Returns null when the upload still needs the user's consent.
- */
+/** Returns the ID of the song in ElevenLabs, uploading the clip if it has none. */
 async function resolveSourceSongId(
-  request: Pick<
-    MusicInpaintRequest,
-    "projectGeneration" | "assetPath" | "providerSongId" | "confirmUploadCost"
-  >,
+  request: Pick<MusicInpaintRequest, "projectGeneration" | "assetPath" | "providerSongId">,
   deps: MusicInpaintDeps,
-): Promise<string | null> {
+): Promise<string> {
   const apiKey = requireElevenLabsApiKey(deps);
   if (request.providerSongId) {
     return request.providerSongId;
-  }
-  if (!request.confirmUploadCost) {
-    return null;
   }
 
   const audio = await readSourceAudio(
@@ -146,18 +126,10 @@ async function resolveSourceSongId(
   return songId;
 }
 
-export type MusicInpaintOutcome =
-  | MusicGenerationResult
-  | MusicInpaintConfirmationRequiredEnvelope;
-
-function inpaintConfirmation(): MusicInpaintConfirmationRequiredEnvelope {
-  return createMusicInpaintConfirmationRequiredEnvelope(MUSIC_INPAINT_CONFIRMATION_MESSAGE);
-}
-
 export async function inpaintMusic(
   request: MusicInpaintRequest,
   deps: MusicInpaintDeps = {},
-): Promise<MusicInpaintOutcome> {
+): Promise<MusicGenerationResult> {
   const parsed = musicInpaintRequestSchema.parse(request);
   const { startMs, endMs } = parsed.replaceRangeMs;
   if (endMs - startMs > MAX_GENERATION_CHUNK_MS) {
@@ -166,7 +138,6 @@ export async function inpaintMusic(
     );
   }
   const songId = await resolveSourceSongId(parsed, deps);
-  if (!songId) return inpaintConfirmation();
   return replaceElevenLabsSection(
     {
       requestId: parsed.requestId,
@@ -188,7 +159,7 @@ const MAX_EXTENDED_MS = Math.floor(MAX_IMPORT_FILE_BYTES / (48 * 4)) - 5_000;
 export async function extendMusic(
   request: MusicExtendRequest,
   deps: MusicInpaintDeps = {},
-): Promise<MusicInpaintOutcome> {
+): Promise<MusicGenerationResult> {
   const { startMs, endMs } = request.sourceWindowMs;
   if (endMs - startMs + request.addedMs > MAX_EXTENDED_MS) {
     throw new MusicGenerationError(
@@ -196,7 +167,6 @@ export async function extendMusic(
     );
   }
   const songId = await resolveSourceSongId(request, deps);
-  if (!songId) return inpaintConfirmation();
   const { requestId, sourceWindowMs: windowMs, place, atMs, addedMs, prompt, lyrics } = request;
   return extendElevenLabsSong(
     { requestId, songId, windowMs, place, atMs, addedMs, prompt, lyrics },
@@ -204,21 +174,12 @@ export async function extendMusic(
   );
 }
 
-export type MusicReferenceConditioningOutcome =
-  | MusicGenerationResult
-  | MusicReferenceConditioningConfirmationRequiredEnvelope;
-
 export async function generateMusicWithReference(
   request: MusicReferenceConditioningRequest,
   deps: MusicInpaintDeps = {},
-): Promise<MusicReferenceConditioningOutcome> {
+): Promise<MusicGenerationResult> {
   const parsed = musicReferenceConditioningRequestSchema.parse(request);
   const songId = await resolveSourceSongId(parsed, deps);
-  if (!songId) {
-    return createMusicReferenceConditioningConfirmationRequiredEnvelope(
-      MUSIC_REFERENCE_CONDITIONING_UPLOAD_CONFIRMATION_MESSAGE,
-    );
-  }
   return followElevenLabsReference(
     {
       requestId: parsed.requestId,
@@ -235,21 +196,12 @@ export async function generateMusicWithReference(
 
 export type MusicStemSeparationResult = Awaited<ReturnType<typeof splitElevenLabsStems>>;
 
-export type MusicStemSeparationOutcome =
-  | MusicStemSeparationResult
-  | MusicStemSeparationConfirmationRequiredEnvelope;
-
 export async function separateMusicStems(
   request: MusicStemSeparationRequest,
   deps: MusicServiceDeps = {},
-): Promise<MusicStemSeparationOutcome> {
+): Promise<MusicStemSeparationResult> {
   const parsed = musicStemSeparationRequestSchema.parse(request);
   requireElevenLabsApiKey(deps);
-  if (!parsed.confirmCost) {
-    return createMusicStemSeparationConfirmationRequiredEnvelope(
-      MUSIC_STEM_SEPARATION_CONFIRMATION_MESSAGE,
-    );
-  }
 
   const audio = await readSourceAudio(
     parsed.assetPath,

@@ -20,11 +20,7 @@ import {
 import type { MusicReferenceConditioningRequest } from "@composer/desktop/shared/music-reference-conditioning-schema";
 import type { MusicStemSeparationRequest } from "@composer/desktop/shared/music-stem-separation-schema";
 
-import type {
-  MusicInpaintOutcome,
-  MusicReferenceConditioningOutcome,
-  MusicStemSeparationOutcome,
-} from "../music-service";
+import type { MusicStemSeparationResult } from "../music-service";
 
 export class MusicCapabilityUnsupportedError extends Error {
   readonly providerId: MusicProviderId;
@@ -69,18 +65,18 @@ export interface MusicAudioProvider {
   inpaint(
     request: MusicInpaintRequest,
     session: MusicProviderSession,
-  ): Promise<MusicInpaintOutcome>;
+  ): Promise<MusicGenerationResult>;
 
   /** Returns the clip's audio with a new part before, inside or after it. */
   extend(
     request: MusicExtendRequest,
     session: MusicProviderSession,
-  ): Promise<MusicInpaintOutcome>;
+  ): Promise<MusicGenerationResult>;
 
   generateWithReference(
     request: MusicReferenceConditioningRequest,
     session: MusicProviderSession,
-  ): Promise<MusicReferenceConditioningOutcome>;
+  ): Promise<MusicGenerationResult>;
 
   /** Writes one new part that fits a mix, and returns it on its own. */
   addLayer(
@@ -91,7 +87,7 @@ export interface MusicAudioProvider {
   separateStems(
     request: MusicStemSeparationRequest,
     session: MusicProviderSession,
-  ): Promise<MusicStemSeparationOutcome>;
+  ): Promise<MusicStemSeparationResult>;
 
   draftPlan(
     request: MusicPlanRequest,

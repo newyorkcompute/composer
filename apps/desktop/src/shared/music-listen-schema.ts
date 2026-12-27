@@ -21,8 +21,6 @@ export const musicListenRequestSchema = z
     tempoBpm: z.number().positive().max(400),
     timeSignature: timeSignatureLabelSchema,
     bars: z.number().int().positive(),
-    /** The user agreed to upload the audio and pay for the request. */
-    confirmUpload: z.literal(true),
   })
   .strict();
 

@@ -75,7 +75,6 @@ const INPAINT_INPUT = {
     positiveStyles: ["warm"],
     negativeStyles: [] as string[],
   },
-  confirmUploadCost: true,
   providerSongId: "stored-song",
 };
 
@@ -492,27 +491,6 @@ describe("registerMusicIpcHandlers inpaint", () => {
     await registerHandlers(registry);
   });
 
-  it("returns a confirmation envelope without importing audio", async () => {
-    const handler = handlers.get(IPC_CHANNELS.musicInpaint);
-    inpaintMusic.mockResolvedValue({
-      kind: "music-inpaint-confirmation-required",
-      message: "Upload confirmation required.",
-      requiresUpload: true,
-    });
-
-    const result = await handler?.({}, {
-      ...INPAINT_INPUT,
-      providerSongId: undefined,
-      confirmUploadCost: false,
-    });
-
-    expect(result).toMatchObject({
-      kind: "music-inpaint-confirmation-required",
-      requiresUpload: true,
-    });
-    expect(importAudioFromBytes).not.toHaveBeenCalled();
-  });
-
   it("imports inpainted audio with provenance metadata", async () => {
     const handler = handlers.get(IPC_CHANNELS.musicInpaint);
     const plan = createGenerationCompositionPlan([
@@ -589,7 +567,6 @@ describe("registerMusicIpcHandlers inpaint", () => {
     const result = await handler?.({}, {
       ...INPAINT_INPUT,
       providerSongId: undefined,
-      confirmUploadCost: true,
     });
 
     expect(result).toEqual({
@@ -719,7 +696,6 @@ describe("registerMusicIpcHandlers stem separation", () => {
     requestId: REQUEST_ID,
     projectGeneration: 2,
     assetPath: "assets/clip.mp3",
-    confirmCost: true,
   };
 
   let registry: MusicRequestRegistry;
@@ -767,21 +743,6 @@ describe("registerMusicIpcHandlers stem separation", () => {
       });
 
     await registerHandlers(registry);
-  });
-
-  it("returns confirmation without importing when confirmCost is false", async () => {
-    separateMusicStems.mockResolvedValue({
-      kind: "music-stem-separation-confirmation-required",
-      message: "Confirm paid stem separation.",
-      requiresPaidOperation: true,
-    });
-    const handler = handlers.get(IPC_CHANNELS.musicSeparateStems);
-    const result = await handler?.({}, { ...STEM_REQUEST, confirmCost: false });
-    expect(result).toMatchObject({
-      kind: "music-stem-separation-confirmation-required",
-      requiresPaidOperation: true,
-    });
-    expect(importAudioFromBytes).not.toHaveBeenCalled();
   });
 
   it("imports all stems and returns a validated success payload", async () => {
@@ -904,7 +865,6 @@ describe("registerMusicIpcHandlers generate with reference", () => {
       negativeStyles: [] as string[],
     },
     conditionStrength: "high" as const,
-    confirmUploadCost: true,
     providerSongId: "stored-song",
   };
 
@@ -949,27 +909,6 @@ describe("registerMusicIpcHandlers generate with reference", () => {
     });
 
     await registerHandlers(registry);
-  });
-
-  it("returns a confirmation envelope without importing audio", async () => {
-    const handler = handlers.get(IPC_CHANNELS.musicGenerateWithReference);
-    generateMusicWithReference.mockResolvedValue({
-      kind: "music-reference-conditioning-confirmation-required",
-      message: "Upload confirmation required.",
-      requiresUpload: true,
-    });
-
-    const result = await handler?.({}, {
-      ...REFERENCE_INPUT,
-      providerSongId: undefined,
-      confirmUploadCost: false,
-    });
-
-    expect(result).toMatchObject({
-      kind: "music-reference-conditioning-confirmation-required",
-      requiresUpload: true,
-    });
-    expect(importAudioFromBytes).not.toHaveBeenCalled();
   });
 
   it("imports reference-conditioned audio with provenance metadata", async () => {
@@ -1116,22 +1055,16 @@ describe("registerMusicIpcHandlers generate with reference", () => {
     expect(generateElevenLabsMusic).not.toHaveBeenCalled();
   });
 
-  it("never lets Gemini listen without the user's yes", async () => {
-    const request = {
-      requestId: REQUEST_ID,
-      wav: new Uint8Array(100),
-      tempoBpm: 120,
-      timeSignature: "4/4",
-      bars: 2,
-    };
+  it("lets Gemini listen", async () => {
     listen.mockResolvedValue({ summary: "A loop" });
-    const handler = handlers.get(IPC_CHANNELS.musicListen)!;
-
-    await expect(handler({}, request)).rejects.toThrow();
-    expect(listen).not.toHaveBeenCalled();
-
-    await expect(handler({}, { ...request, confirmUpload: true })).resolves.toEqual({
-      summary: "A loop",
-    });
+    await expect(
+      handlers.get(IPC_CHANNELS.musicListen)!({}, {
+        requestId: REQUEST_ID,
+        wav: new Uint8Array(100),
+        tempoBpm: 120,
+        timeSignature: "4/4",
+        bars: 2,
+      }),
+    ).resolves.toEqual({ summary: "A loop" });
   });
 });

@@ -72,10 +72,7 @@ describe("ElevenLabsMusicProvider", () => {
       settings: { resolveApiKey } as never,
       finetuneSelection: { resolveForGeneration } as never,
     });
-    separateMusicStems.mockResolvedValue({
-      kind: "music-stem-separation-confirmation-required",
-      message: "confirm",
-    });
+    separateMusicStems.mockResolvedValue({ stems: [], metadata: {} });
     draftElevenLabsPlan.mockResolvedValue({ chunks: [] });
 
     await provider.separateStems(
@@ -83,7 +80,6 @@ describe("ElevenLabsMusicProvider", () => {
         requestId: "00000000-0000-4000-8000-000000000002",
         projectGeneration: 1,
         assetPath: "assets/a.mp3",
-        confirmCost: false,
       },
       { signal },
     );

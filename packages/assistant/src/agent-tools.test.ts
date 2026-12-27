@@ -46,3 +46,12 @@ it.each(["inpaintAudioSelection", "extendAudioClip", "generateAudioWithReference
     expect(prompt.safeParse("x".repeat(MAX_GENERATION_PROMPT_LENGTH + 1)).success).toBe(false);
   },
 );
+
+it("only asks before it uses a Splice credit", () => {
+  const asking = Object.entries(AGENT_TOOL_DEFINITIONS)
+    .filter(([, { inputSchema }]) =>
+      Object.keys(inputSchema.shape).some((input) => input.startsWith("confirm")),
+    )
+    .map(([name]) => name);
+  expect(asking).toEqual(["addSpliceSound"]);
+});

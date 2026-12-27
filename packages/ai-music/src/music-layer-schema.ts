@@ -31,8 +31,6 @@ export const musicLayerRequestSchema = musicLayerPromptSchema
     durationMs: z.number().int().min(LYRIA_MIN_UPLOAD_MS).max(LYRIA_MAX_UPLOAD_MS),
     /** No key: a project's default key can be wrong, and Lyria hears it. */
     tempoBpm: z.number().positive().max(400),
-    /** The user agreed to upload the mix and pay for two requests. */
-    confirmUploadCost: z.literal(true),
   })
   .strict();
 

@@ -59,7 +59,7 @@ export class AudioListeningService {
             ],
           },
         ],
-        // The user agreed to pay for one request.
+        // One question from the user pays for one request.
         maxRetries: 0,
         abortSignal: AbortSignal.any([signal, timeout]),
         // Also called when the answer can't be read, which is billed too.

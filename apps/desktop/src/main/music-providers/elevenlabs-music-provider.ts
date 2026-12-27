@@ -28,9 +28,7 @@ import {
   generateMusicWithReference,
   inpaintMusic,
   separateMusicStems,
-  type MusicInpaintOutcome,
-  type MusicReferenceConditioningOutcome,
-  type MusicStemSeparationOutcome,
+  type MusicStemSeparationResult,
 } from "../music-service";
 import { fetchReportingSpend } from "./fetch-reporting-spend";
 import {
@@ -111,7 +109,7 @@ export class ElevenLabsMusicProvider implements MusicAudioProvider {
   async inpaint(
     request: MusicInpaintRequest,
     session: MusicProviderSession,
-  ): Promise<MusicInpaintOutcome> {
+  ): Promise<MusicGenerationResult> {
     const musicDeps = await this.buildServiceDeps(session);
     return inpaintMusic(withOwnSongId(request), {
       ...musicDeps,
@@ -122,7 +120,7 @@ export class ElevenLabsMusicProvider implements MusicAudioProvider {
   async extend(
     request: MusicExtendRequest,
     session: MusicProviderSession,
-  ): Promise<MusicInpaintOutcome> {
+  ): Promise<MusicGenerationResult> {
     const musicDeps = await this.buildServiceDeps(session);
     return extendMusic(withOwnSongId(request), {
       ...musicDeps,
@@ -133,7 +131,7 @@ export class ElevenLabsMusicProvider implements MusicAudioProvider {
   async generateWithReference(
     request: MusicReferenceConditioningRequest,
     session: MusicProviderSession,
-  ): Promise<MusicReferenceConditioningOutcome> {
+  ): Promise<MusicGenerationResult> {
     const musicDeps = await this.buildServiceDeps(session);
     return generateMusicWithReference(withOwnSongId(request), {
       ...musicDeps,
@@ -148,7 +146,7 @@ export class ElevenLabsMusicProvider implements MusicAudioProvider {
   async separateStems(
     request: MusicStemSeparationRequest,
     session: MusicProviderSession,
-  ): Promise<MusicStemSeparationOutcome> {
+  ): Promise<MusicStemSeparationResult> {
     const musicDeps = await this.buildServiceDeps(session, {
       includeFinetune: false,
     });

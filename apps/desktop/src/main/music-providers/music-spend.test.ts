@@ -41,7 +41,6 @@ describe("what music requests report as spent", () => {
         description: "a bassline",
         part: "bass",
         otherParts: "the drums",
-        confirmUploadCost: true,
       } as never,
       session,
     );

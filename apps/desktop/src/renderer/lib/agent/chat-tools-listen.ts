@@ -5,7 +5,6 @@ import {
   LISTEN_SAMPLE_RATE,
 } from "@composer/desktop/shared/music-listen-schema";
 import { SPLICE_AI_REFUSAL } from "@composer/desktop/shared/splice";
-import { formatBars } from "@composer/song/format-bars";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { encodeWavFromChannels } from "@/lib/audio/encode-wav";
 import { isTrackAudible } from "@/lib/audio/track-audible";
@@ -23,7 +22,6 @@ import { resolveProject } from "@composer/song/store";
 type ListenInput = {
   clipId?: string;
   barRange?: BarRange;
-  confirmUpload?: boolean;
 };
 
 type ListenTarget = { tracks: Track[]; barRange: BarRange };
@@ -44,13 +42,6 @@ export async function runListenToAudio(
 
   const projectGeneration = deps.getProjectGeneration();
   const project = resolveProject(deps.getStore());
-  if (input.confirmUpload && !input.barRange) {
-    return {
-      ok: false,
-      error:
-        "Pass the barRange the user agreed to. The selection may have changed since.",
-    };
-  }
   const target = input.clipId
     ? clipTarget(project, input.clipId, input.barRange)
     : mixTarget(project, input.barRange ?? project.selection.barRange);
@@ -65,24 +56,12 @@ export async function runListenToAudio(
       error: `Gemini can listen to up to ${LISTEN_MAX_SECONDS / 60} minutes at a time. Pick fewer bars.`,
     };
   }
-  if (!input.confirmUpload) {
-    return {
-      status: "confirmation-required",
-      requiresUpload: true,
-      message: `Composer will upload ${input.clipId ? `"${tracks[0]!.clips[0]!.name}"` : "a mix"} from ${formatBars(barRange)} to Google, so Gemini can listen to it. This is one paid request, usually 1 to 3 cents.`,
-      ...(input.clipId ? { clipId: input.clipId } : {}),
-      barRange,
-      uploads: tracks.map(({ name }) => name),
-      note: "Tell the user this, including which tracks are uploaded. If they agree, call listenToAudio again with confirmUpload:true, this barRange and the same clipId, if any.",
-    };
-  }
 
   const heard = await invokeMusicListen(
     {
       tempoBpm: project.tempo,
       timeSignature: timeSignatureLabel(project.timeSignature),
       bars: barRange.endBar - barRange.startBar,
-      confirmUpload: true,
     },
     () => renderForListening(project, target),
   );

@@ -519,7 +519,6 @@ async function runInpaintAudioSelection(
     positiveStyles?: string[];
     negativeStyles?: string[];
     contextAdherence?: "low" | "medium" | "high";
-    confirmUploadCost?: boolean;
   },
   deps: ChatToolDeps,
 ): Promise<ToolResult> {
@@ -577,11 +576,9 @@ async function runInpaintAudioSelection(
           ? { contextAdherence: input.contextAdherence }
           : {}),
       },
-      confirmUploadCost: input.confirmUploadCost ?? false,
       projectGeneration: generationAtStart,
     });
     if (
-      !("requiresUploadConfirmation" in imported) &&
       imported.generationSuccess?.provider === "lyria" &&
       deps.getProjectGeneration() === generationAtStart
     ) {
@@ -606,16 +603,6 @@ async function runInpaintAudioSelection(
       return musicProviderFailureResult(error);
     }
     throw error;
-  }
-
-  if ("requiresUploadConfirmation" in imported) {
-    return {
-      status: "confirmation-required",
-      requiresUpload: true,
-      message: imported.message,
-      note:
-        "Ask the user to confirm the upload cost, then call inpaintAudioSelection again with confirmUploadCost:true.",
-    };
   }
 
   if (deps.getProjectGeneration() !== generationAtStart) {
@@ -726,7 +713,6 @@ async function runGenerateAudioWithReference(
     contextAdherence?: "low" | "medium" | "high";
     conditionStrength?: "low" | "medium" | "high" | "xhigh";
     vocals?: boolean;
-    confirmUploadCost?: boolean;
   },
   deps: ChatToolDeps,
 ): Promise<ToolResult> {
@@ -839,10 +825,9 @@ async function runGenerateAudioWithReference(
         },
         conditionStrength,
         forceInstrumental: !input.vocals,
-        confirmUploadCost: input.confirmUploadCost ?? false,
         projectGeneration: generationAtStart,
       },
-      input.confirmUploadCost ? prepareUpload : undefined,
+      prepareUpload,
     );
   } catch (error) {
     if (
@@ -855,16 +840,6 @@ async function runGenerateAudioWithReference(
       return musicProviderFailureResult(error);
     }
     throw error;
-  }
-
-  if ("requiresUploadConfirmation" in imported) {
-    return {
-      status: "confirmation-required",
-      requiresUpload: true,
-      message: imported.message,
-      note:
-        "Ask the user to confirm the upload cost (separate from generation), then call generateAudioWithReference again with confirmUploadCost:true.",
-    };
   }
 
   if (deps.getProjectGeneration() !== generationAtStart) {
@@ -955,7 +930,6 @@ async function runSeparateAudioStems(
     clipId?: string;
     vocalsOnly?: boolean;
     useElevenLabs?: boolean;
-    confirmCost?: boolean;
   },
   deps: ChatToolDeps,
 ): Promise<ToolResult> {
@@ -972,11 +946,6 @@ async function runSeparateAudioStems(
     };
   }
 
-  if (input.useElevenLabs && input.confirmCost && !input.clipId) {
-    // The selection can change while the user decides, and another clip would be paid for.
-    return { ok: false, error: "Pass the clipId that the user agreed to pay for." };
-  }
-
   const sourceClip = findAudioClipById(project, clipId);
   if (!sourceClip) {
     return { ok: false, error: "The selected audio clip is no longer available." };
@@ -991,7 +960,7 @@ async function runSeparateAudioStems(
       projectGeneration: generationAtStart,
     };
     separation = input.useElevenLabs
-      ? await invokeMusicSeparateStems({ ...request, confirmCost: input.confirmCost ?? false })
+      ? await invokeMusicSeparateStems(request)
       : await splitOnComputer(request);
   } catch (error) {
     if (isMusicCancelledError(error)) {
@@ -1001,17 +970,6 @@ async function runSeparateAudioStems(
       return musicProviderFailureResult(error);
     }
     throw error;
-  }
-
-  if ("requiresCostConfirmation" in separation) {
-    return {
-      status: "confirmation-required",
-      requiresPaidOperation: true,
-      message: separation.message,
-      clipId,
-      note:
-        "Ask the user to confirm the paid stem separation cost, then call separateAudioStems again with this clipId, useElevenLabs:true and confirmCost:true.",
-    };
   }
 
   const cleanupImportedStems = async () => {

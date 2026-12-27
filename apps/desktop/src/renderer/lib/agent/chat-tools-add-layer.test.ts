@@ -64,7 +64,6 @@ const input = {
   part: "synth bass",
   otherParts: "the loop",
   barRange: { startBar: 2, endBar: 4 },
-  confirmUploadCost: true,
 };
 
 /** Samples stand in for encoded audio, so the decoder just reads them back. */
@@ -169,20 +168,15 @@ describe("addLayer chat tool", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("shows the cost and what is left out before sending anything", async () => {
-    const result = await setup().run({
-      confirmUploadCost: undefined,
-      barRange: undefined,
-    });
-    expect(result).toMatchObject({
-      status: "confirmation-required",
-      message: expect.stringMatching(/bars 3–4 .*\$0\.20/),
+  it("fits the selected bars without asking first, and says what Lyria did not hear", async () => {
+    expect(await setup().run({ barRange: undefined })).toMatchObject({
+      status: "audio-generated",
+      madeWith: expect.stringContaining("$0.20"),
       barRange: { startBar: 2, endBar: 4 },
-      uploads: ["Loop"],
       leftOutOfUpload: ["Lead Vocal"],
     });
-    expect(exportSong).not.toHaveBeenCalled();
-    expect(addLayer).not.toHaveBeenCalled();
+    expect(exportSong.mock.calls[0]![0].tracks).toMatchObject([{ name: "Loop" }]);
+    expect(addLayer).toHaveBeenCalledOnce();
   });
 
   it("puts the layer on its own track, over the selected bars", async () => {
@@ -256,14 +250,6 @@ describe("addLayer chat tool", () => {
     await setup({ ...project, tracks: soloed }).run();
     const bounced = exportSong.mock.calls[0]![0] as Project;
     expect(bounced.tracks.map((track) => track.name)).toEqual(["Loop"]);
-  });
-
-  it("asks again for the bars instead of using a changed selection", async () => {
-    expect(await setup().run({ barRange: undefined })).toMatchObject({
-      ok: false,
-      error: expect.stringMatching(/barRange the user agreed to/),
-    });
-    expect(addLayer).not.toHaveBeenCalled();
   });
 
   it("says when Lyria stopped early", async () => {
@@ -491,19 +477,13 @@ describe("addLayer chat tool", () => {
 
     it("goes into the clip, in time, without Lyria hearing the old take", async () => {
       const editor = setup(withBass);
-      const asked = await editor.run({
-        newTakeOfClipId: "clip-bass",
-        barRange: undefined,
-        confirmUploadCost: undefined,
-      });
-      expect(asked).toMatchObject({
+      const result = await editor.run({ newTakeOfClipId: "clip-bass", barRange: undefined });
+
+      expect(result).toMatchObject({
+        takeNumber: 2,
+        takeCount: 2,
         barRange: { startBar: 2, endBar: 4 },
-        uploads: ["Loop"],
       });
-
-      const result = await editor.run({ newTakeOfClipId: "clip-bass" });
-
-      expect(result).toMatchObject({ takeNumber: 2, takeCount: 2 });
       const tracks = editor.current().tracks;
       expect(tracks).toHaveLength(3);
       expect(tracks[2]!.clips).toMatchObject([
@@ -517,26 +497,17 @@ describe("addLayer chat tool", () => {
       ]);
       expect(exportSong.mock.calls[0]![0].tracks).toHaveLength(1);
     });
-
-    it("asks again if the clip moved after the user agreed", async () => {
-      const result = await setup(withBass).run({
-        newTakeOfClipId: "clip-bass",
-        barRange: { startBar: 4, endBar: 6 },
-      });
-      expect(result).toMatchObject({ ok: false });
-      expect(addLayer).not.toHaveBeenCalled();
-    });
   });
 
   it.each([
-    [["elevenlabs"], { ok: false, error: expect.stringContaining("Only Google Lyria") }],
-    [["lyria", "elevenlabs"], { status: "confirmation-required" }],
-  ])("with ElevenLabs chosen and keys for %o", async (configuredProviderIds, expected) => {
+    [["elevenlabs"], { ok: false, error: expect.stringContaining("Only Google Lyria") }, 0],
+    [["lyria", "elevenlabs"], { status: "audio-generated" }, 1],
+  ])("with ElevenLabs chosen and keys for %o", async (configuredProviderIds, expected, requests) => {
     getMusicProvider.mockResolvedValue({
       activeProviderId: "elevenlabs",
       configuredProviderIds,
     });
-    expect(await setup().run({ confirmUploadCost: undefined })).toMatchObject(expected);
-    expect(addLayer).not.toHaveBeenCalled();
+    expect(await setup().run()).toMatchObject(expected);
+    expect(addLayer).toHaveBeenCalledTimes(requests);
   });
 });

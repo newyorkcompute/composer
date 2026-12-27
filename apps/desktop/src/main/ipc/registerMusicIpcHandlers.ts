@@ -10,10 +10,7 @@ import {
   toMusicProviderFailureEnvelope,
 } from "@composer/ai-music/errors";
 import type { CompositionPlan } from "@composer/song/composition-plan";
-import {
-  isMusicInpaintConfirmationRequiredEnvelope,
-  musicInpaintRequestSchema,
-} from "@composer/desktop/shared/music-inpaint-schema";
+import { musicInpaintRequestSchema } from "@composer/desktop/shared/music-inpaint-schema";
 import { musicExtendRequestSchema } from "@composer/desktop/shared/music-extend-schema";
 import {
   musicLayerRequestSchema,
@@ -23,12 +20,8 @@ import {
   musicListenRequestSchema,
   type MusicListenResult,
 } from "@composer/desktop/shared/music-listen-schema";
+import { musicReferenceConditioningRequestSchema } from "@composer/desktop/shared/music-reference-conditioning-schema";
 import {
-  isMusicReferenceConditioningConfirmationRequiredEnvelope,
-  musicReferenceConditioningRequestSchema,
-} from "@composer/desktop/shared/music-reference-conditioning-schema";
-import {
-  isMusicStemSeparationConfirmationRequiredEnvelope,
   musicStemSeparationRequestSchema,
   type MusicStemSeparationSuccess,
 } from "@composer/desktop/shared/music-stem-separation-schema";
@@ -53,10 +46,8 @@ import {
 } from "../music-providers";
 import { createMusicProgressEmitter } from "../music-progress-emitter";
 import { MusicRequestRegistry } from "../music-request-registry";
-import {
-  type MusicInpaintOutcome,
-  type MusicStemSeparationResult,
-} from "../music-service";
+import type { MusicGenerationResult } from "@composer/ai-music/result";
+import type { MusicStemSeparationResult } from "../music-service";
 import type { GeneratedAudio, GeneratedLibrary } from "../generated-library";
 import type { AudioListeningService } from "../audio-listening-service";
 import type { ProjectService } from "../project-service";
@@ -301,7 +292,7 @@ export function registerMusicIpcHandlers(
     edit: (
       provider: MusicAudioProvider,
       session: MusicProviderSession,
-    ) => Promise<MusicInpaintOutcome>,
+    ) => Promise<MusicGenerationResult>,
   ) => {
     const signal = registry.register(request.requestId);
     try {
@@ -315,9 +306,6 @@ export function registerMusicIpcHandlers(
             readSignal,
           ),
       });
-      if (isMusicInpaintConfirmationRequiredEnvelope(outcome)) {
-        return outcome;
-      }
       if (signal.aborted) {
         throw new MusicCancelledError();
       }
@@ -384,9 +372,6 @@ export function registerMusicIpcHandlers(
               readSignal,
             ),
         });
-        if (isMusicReferenceConditioningConfirmationRequiredEnvelope(outcome)) {
-          return outcome;
-        }
         if (signal.aborted) {
           throw new MusicCancelledError();
         }
@@ -459,9 +444,6 @@ export function registerMusicIpcHandlers(
             readSignal,
           ),
       });
-      if (isMusicStemSeparationConfirmationRequiredEnvelope(outcome)) {
-        return outcome;
-      }
       if (signal.aborted) {
         throw new MusicCancelledError();
       }
