@@ -48,7 +48,7 @@ Most AI music tools make one clip, and then you're stuck with it. Composer is a 
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/screenshots/devices-light.png" />
-  <img src="docs/assets/screenshots/devices-dark.png" alt="The effects on a vocal: an EQ with the live sound behind its curve, a compressor, a delay and a shared reverb" width="100%" />
+  <img src="docs/assets/screenshots/devices-dark.png" alt="The effects on a vocal: an EQ with the live sound behind its curve, a compressor and a delay" width="100%" />
 </picture>
 
 - **Effects:** EQ, compressor, limiter, gate, reverb, delay, filter, distortion, saturator, bitcrusher, chorus, flanger, phaser and tremolo, on tracks, groups or the whole mix.

@@ -4,7 +4,7 @@ import { PLANS, type Plan } from "@/lib/plans";
 
 export function PlanCards() {
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(290px,100%),1fr))] gap-2">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(290px,100%),1fr))] gap-(--panel-gap)">
       {PLANS.map((plan) => (
         <PlanCard key={plan.id} plan={plan} />
       ))}
