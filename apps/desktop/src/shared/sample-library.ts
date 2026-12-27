@@ -186,9 +186,9 @@ function looksLikeOneShot(haystack: string): boolean {
 const SAMPLE_KEY_PATTERN =
   /(?:^|[_\-\s./])([A-G](?:#|b)?)(m|min|minor)?(?=[_\-\s./]|$)/i;
 
-/** BPM written into a sample name, such as `Beat_128bpm`. */
+/** BPM written into a sample name, such as `Beat_128bpm` or `100.98bpm`. */
 export function inferSampleBpm(relativePath: string): number | null {
-  const match = relativePath.match(/(\d{2,3})\s*bpm/i);
+  const match = relativePath.match(/(?<![\d.])(\d{2,3}(?:\.\d+)?)\s*bpm/i);
   if (!match?.[1]) return null;
   const bpm = Number(match[1]);
   if (bpm < 40 || bpm > 300) return null;
@@ -205,6 +205,11 @@ export function inferSampleKey(relativePath: string): string | null {
   const accidental = raw[1]?.toLowerCase() === "b" ? "b" : raw[1] === "#" ? "#" : "";
   const minor = Boolean(match?.[2]);
   return `${letter}${accidental}${minor ? "m" : ""}`;
+}
+
+/** The name of the folder that a sample is directly in. */
+export function sampleFolderName({ absolutePath }: Pick<SampleLibraryEntry, "absolutePath">): string {
+  return absolutePath.split(/[\\/]/).at(-2) ?? "";
 }
 
 export function formatPreviewClock(seconds: number): string {
@@ -289,54 +294,43 @@ export function entryMatchesSearch(
   );
 }
 
-export interface SampleLibraryFolder {
+/** What is directly inside a folder of samples. */
+export interface SampleFolderContents {
+  folders: SampleFolder[];
+  files: SampleLibraryEntry[];
+}
+
+export interface SampleFolder extends SampleFolderContents {
   name: string;
-  /** Path of this folder relative to its library root, using `/`. */
-  path: string;
 }
 
-export interface SampleFolderListing<T extends SampleLibraryEntry> {
-  folders: SampleLibraryFolder[];
-  files: T[];
-}
+const NAME_ORDER = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
-/**
- * One level of a library root. `directory` is a `/`-separated path with no
- * leading or trailing slash; `""` is the root itself.
- */
-export function listSampleFolder<T extends SampleLibraryEntry>(
-  entries: readonly T[],
-  directory: string,
-): SampleFolderListing<T> {
-  const prefix = directory === "" ? "" : `${directory}/`;
-  const folders = new Map<string, SampleLibraryFolder>();
-  const files: T[] = [];
+/** Sorts the samples of one library root into their folders, each in name order. */
+export function buildSampleTree(entries: readonly SampleLibraryEntry[]): SampleFolderContents {
+  const root: SampleFolderContents = { folders: [], files: [] };
+  const byPath = new Map<string, SampleFolderContents>([["", root]]);
+
+  const folderAt = (path: string): SampleFolderContents => {
+    const known = byPath.get(path);
+    if (known) return known;
+    const slash = path.lastIndexOf("/");
+    const folder: SampleFolder = { name: path.slice(slash + 1), folders: [], files: [] };
+    byPath.set(path, folder);
+    folderAt(slash === -1 ? "" : path.slice(0, slash)).folders.push(folder);
+    return folder;
+  };
 
   for (const entry of entries) {
     const relative = entry.relativePath.replace(/\\/g, "/");
-    if (prefix && !relative.startsWith(prefix)) continue;
-    const rest = prefix ? relative.slice(prefix.length) : relative;
-    if (!rest || rest === ".") continue;
-    const slash = rest.indexOf("/");
-    if (slash === -1) {
-      files.push(entry);
-      continue;
-    }
-    const name = rest.slice(0, slash);
-    if (!name || folders.has(name)) continue;
-    folders.set(name, {
-      name,
-      path: prefix ? `${directory}/${name}` : name,
-    });
+    const slash = relative.lastIndexOf("/");
+    folderAt(slash === -1 ? "" : relative.slice(0, slash)).files.push(entry);
   }
-
-  const byName = (a: { name: string }, b: { name: string }) =>
-    a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
-
-  return {
-    folders: [...folders.values()].sort(byName),
-    files: files.sort(byName),
-  };
+  for (const { folders, files } of byPath.values()) {
+    folders.sort((a, b) => NAME_ORDER.compare(a.name, b.name));
+    files.sort((a, b) => NAME_ORDER.compare(a.name, b.name));
+  }
+  return root;
 }
 
 export function filterSampleLibraryEntries<T extends SampleLibraryEntry>(
@@ -344,14 +338,12 @@ export function filterSampleLibraryEntries<T extends SampleLibraryEntry>(
   options: {
     instrument: SampleLibraryInstrumentTag | "All";
     search: string;
-    rootPath?: string;
     kind?: SampleLibraryKind;
   },
 ): T[] {
   return entries.filter((entry) => {
     if (!entryMatchesInstrumentFilter(entry, options.instrument)) return false;
     if (!entryMatchesSearch(entry, options.search)) return false;
-    if (options.rootPath && entry.rootPath !== options.rootPath) return false;
     if (options.kind && inferSampleKind(entry.relativePath) !== options.kind) {
       return false;
     }
