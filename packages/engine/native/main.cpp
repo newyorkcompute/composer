@@ -222,7 +222,7 @@ int runOffline() {
       separator = ",";
     }
     std::fprintf(replies, "],\"frames\":%zu}\n", samples.size() / 2);
-    std::fwrite(samples.data(), sizeof(float), samples.size(), replies);
+    if (!samples.empty()) std::fwrite(samples.data(), sizeof(float), samples.size(), replies);
     std::fflush(replies);
   };
   return runMessages(handle, [] {});

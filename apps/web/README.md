@@ -36,7 +36,7 @@ Everyone gets 50 credits once, when they first sign in.
 
 - `packages/database` remembers a fingerprint of their mailbox, also after they delete the account. Other ways to write the same address, such as `ana+1@`, count as the same person.
 - Throwaway addresses can sign in and pay, but get nothing free. The list comes from `disposable-email-domains-js`, so update that package now and then.
-- On Vercel, BotID checks each start of a sign-in. It needs no setup. A page that calls `isBot()` has to be listed in `instrumentation-client.ts`, or everyone there counts as a bot.
+- On Vercel, BotID checks each start of a sign-in, and each entry on the waitlist. It needs no setup. A page that calls `isBot()` has to be listed in `instrumentation-client.ts`, or everyone there counts as a bot.
 - What gets past all this is limited by the smaller spending cap for free credits.
 
 ## Set up payments

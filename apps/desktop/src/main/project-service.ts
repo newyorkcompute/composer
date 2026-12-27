@@ -48,6 +48,7 @@ import {
   assertRelativeAssetPath,
   deleteProjectAsset,
   readProjectAsset,
+  statReadableProjectAsset,
   writeProjectAsset,
 } from "./project-asset-write";
 import { pathExists } from "./path-exists";
@@ -286,28 +287,23 @@ export class ProjectService {
     }
   }
 
-  getAssetResponse(requestUrl: string): Promise<Response> | Response {
+  async getAssetResponse(requestUrl: string): Promise<Response> {
     try {
       const url = new URL(requestUrl);
       if (url.host !== "local") {
         return new Response("Not found", { status: 404 });
       }
 
-      const relativePath = assertAssetPath(
+      const { filePath } = await statReadableProjectAsset(
+        this.assetRoot,
         decodeURIComponent(url.pathname.replace(/^\/+/, "")),
       );
-      const filePath = path.resolve(this.assetRoot, relativePath);
-      const relative = path.relative(this.assetRoot, filePath);
-      if (
-        !relative ||
-        relative.startsWith("..") ||
-        path.isAbsolute(relative)
-      ) {
-        return new Response("Invalid asset path", { status: 400 });
-      }
-      return net.fetch(pathToFileURL(filePath).toString());
-    } catch {
-      return new Response("Invalid asset URL", { status: 400 });
+      return await net.fetch(pathToFileURL(filePath).toString());
+    } catch (error) {
+      const isMissing = (error as NodeJS.ErrnoException).code === "ENOENT";
+      return isMissing
+        ? new Response("Not found", { status: 404 })
+        : new Response("Invalid asset URL", { status: 400 });
     }
   }
 

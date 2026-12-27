@@ -198,13 +198,14 @@ async function openReadableProjectAsset(
 export async function statReadableProjectAsset(
   assetRoot: string,
   relativeAssetPath: string,
-): Promise<{ size: number; mtimeMs: number }> {
+): Promise<{ filePath: string; size: number; mtimeMs: number }> {
   const readable = await openReadableProjectAsset(
     assetRoot,
     relativeAssetPath,
   );
   try {
     return {
+      filePath: readable.filePath,
       size: readable.fileStat.size,
       mtimeMs: readable.fileStat.mtimeMs,
     };

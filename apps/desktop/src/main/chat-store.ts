@@ -1,4 +1,4 @@
-import { cp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { cp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { Project } from "@composer/song";
@@ -15,6 +15,8 @@ import {
   readCheckpoint,
   writeCheckpoint,
 } from "./chat-checkpoints";
+import { readOwnFile } from "./own-files";
+import { placeFile } from "./place-file";
 
 export { storedChatSchema, type StoredChat };
 
@@ -73,7 +75,7 @@ export class ChatStore {
     const filePath = path.join(projectDirectory, CHAT_FILENAME);
     let raw: string;
     try {
-      raw = await readFile(filePath, "utf8");
+      raw = await readOwnFile(filePath);
     } catch {
       return null;
     }
@@ -91,10 +93,9 @@ export class ChatStore {
   }
 
   /** Keeps the whole chat, however long it is. */
-  private async write(projectDirectory: string, chat: StoredChat): Promise<void> {
-    const filePath = path.join(projectDirectory, CHAT_FILENAME);
-    const temporaryPath = `${filePath}.tmp`;
-    await writeFile(temporaryPath, JSON.stringify(chat), "utf8");
-    await rename(temporaryPath, filePath);
+  private write(projectDirectory: string, chat: StoredChat): Promise<void> {
+    return placeFile(path.join(projectDirectory, CHAT_FILENAME), (temporaryPath) =>
+      writeFile(temporaryPath, JSON.stringify(chat), "utf8"),
+    );
   }
 }
