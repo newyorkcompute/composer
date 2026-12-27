@@ -76,7 +76,7 @@ export default function PrivacyPage() {
 
         <Topic title="How long we keep it">
           <p>
-            We delete the waitlist <ToFillIn>12 months</ToFillIn> after Composer opens to everyone,
+            We delete the waitlist 12 months after Composer opens to everyone,
             or your address sooner if you ask. We keep an account until you ask us to delete it. The records of what AI requests cost
             stay after that, without a link to your account.
           </p>
@@ -100,8 +100,9 @@ export default function PrivacyPage() {
 
         <Topic title="Who we are">
           <p>
-            Composer is made by <ToFillIn>legal name and postal address</ToFillIn>, who is
-            responsible for this data. The waitlist and accounts are only for people who are 18 or older.
+            Composer is made by New York Compute, which is responsible for this data. You can reach us
+            at the email address above. The waitlist and accounts are only for people who are 18 or
+            older.
           </p>
         </Topic>
       </div>
