@@ -81,9 +81,12 @@ describe("changing a song", () => {
   });
 
   it("does not upload after a blocked request", async () => {
-    fetchImpl.mockResolvedValueOnce(refusal(400, "recitation"));
+    fetchImpl.mockImplementation(async () => refusal(400, "recitation"));
     await expect(replace({ songId: "song-1", readAudio })).rejects.toThrow("copyright filter");
-    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(sent()).toMatchObject([
+      { uploaded: false, continues: "song-1" },
+      { uploaded: false, continues: "song-1" },
+    ]);
   });
 
   it("says when it needs audio that it was not given", async () => {
@@ -198,6 +201,26 @@ describe("adding a part", () => {
       .mockResolvedValueOnce(reply("voice"));
     await add({ part: "lead vocal", voice: {} });
     expect(sent()[0]!.prompt).not.toMatch(/Lyrics:|Instrumental only/);
+  });
+
+  it("asks for something original when the copyright filter blocks the new part", async () => {
+    fetchImpl
+      .mockResolvedValueOnce(refusal(400, "recitation"))
+      .mockResolvedValueOnce(reply("mix", "arrangement"))
+      .mockResolvedValueOnce(reply("bass"));
+    expect(Buffer.from((await add()).part).toString()).toBe("bass");
+    const [blocked, again, solo] = sent();
+    expect(blocked!.prompt).not.toContain("original");
+    expect(again).toMatchObject({ uploaded: true });
+    expect(again!.prompt).toContain("a warm analog bassline");
+    expect(again!.prompt).toContain("Make everything you add original");
+    expect(solo).toMatchObject({ continues: "arrangement" });
+  });
+
+  it("gives up after two copyright blocks in a row", async () => {
+    fetchImpl.mockImplementation(async () => refusal(400, "recitation"));
+    await expect(add()).rejects.toThrow("copyright filter");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
   it("rewords the second request once after a copyright block", async () => {

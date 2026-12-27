@@ -12,6 +12,7 @@ import {
   TraceTitle,
   TraceTrigger,
 } from "@/components/ui/trace";
+import { MUSIC_PROVIDER_NAMES } from "@composer/ai-music/music-provider";
 import type { ToolOutcome, ToolStep } from "@/lib/agent/tool-parts";
 import { ComposingWave } from "./ComposingWave";
 import { StemProgressLabel } from "./StemProgressStatus";
@@ -83,6 +84,11 @@ const COMPOSING_TOOLS = new Set([
   "addLayer",
 ]);
 
+/** Tools that use the same service whichever music model is picked, so the step always names it. */
+const FIXED_SERVICES: Record<string, string> = {
+  addLayer: MUSIC_PROVIDER_NAMES.lyria,
+};
+
 const OUTCOMES: Record<
   Exclude<ToolOutcome, "running">,
   { icon: ReactNode; status?: ReactNode }
@@ -96,11 +102,13 @@ const OUTCOMES: Record<
 /** One thing the assistant did. Opens to show what changed, or why nothing did. */
 export function ChatToolStep({ step: { toolName, outcome, details, madeWith } }: { step: ToolStep }) {
   const label = TOOL_LABELS[toolName] ?? toolName;
+  const service = madeWith ?? FIXED_SERVICES[toolName];
   if (outcome === "running") {
     return (
       <>
         <TraceLine>
           <TraceTitle running>{label}</TraceTitle>
+          {service && <TraceStatus>{service}</TraceStatus>}
           <ToolElapsedTime toolName={toolName} />
         </TraceLine>
         {COMPOSING_TOOLS.has(toolName) && <ComposingWave />}
@@ -115,7 +123,7 @@ export function ChatToolStep({ step: { toolName, outcome, details, madeWith } }:
       <TraceIcon>{icon}</TraceIcon>
       <TraceTitle>{label}</TraceTitle>{" "}
       {status}
-      {madeWith && <TraceStatus>{madeWith}</TraceStatus>}
+      {service && <TraceStatus>{service}</TraceStatus>}
     </>
   );
   if (details.length === 0) return <TraceLine>{line}</TraceLine>;

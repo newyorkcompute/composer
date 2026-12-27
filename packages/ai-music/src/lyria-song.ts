@@ -205,9 +205,9 @@ export type LyriaPartResult = {
 };
 
 /**
- * Writes one new part that fits a mix. Takes two paid requests, or three after a
- * copyright block: Lyria only leaves the other instruments out reliably in a
- * second step, so this adds the part to the mix first and then asks for it alone.
+ * Writes one new part that fits a mix. Takes two paid requests: Lyria only leaves
+ * the other instruments out reliably in a second step, so this adds the part to
+ * the mix first and then asks for it alone.
  */
 export async function addLyriaPart(
   input: LyriaPartInput,
@@ -238,21 +238,18 @@ export async function addLyriaPart(
     );
   }
 
-  const solo = (prompt: string) =>
-    generateLyriaMusic(
-      { ...shared, prompt, forceInstrumental: false, previousInteractionId },
-      deps,
-    );
   const performance = voice ? "sung, same notes, words and timing" : "played, same notes and timing";
   try {
-    const alone = await solo(
-      `Output a solo stem of only the ${part} that was added in the previous version, exactly as it was ${performance}. Mute everything else completely: ${otherParts}. Do not add, change or recompose anything.`,
-    ).catch((error: unknown) => {
-      if (!(error instanceof LyriaRequestError && error.isCopyrightBlock)) throw error;
-      return solo(
-        `Remove ${otherParts} across the entire song, leaving only the ${part} unchanged. Those parts should be completely silent from start to finish. Do not add anything.`,
-      );
-    });
+    const alone = await generateLyriaMusic(
+      {
+        ...shared,
+        prompt: `Output a solo stem of only the ${part} that was added in the previous version, exactly as it was ${performance}. Mute everything else completely: ${otherParts}. Do not add, change or recompose anything.`,
+        promptAfterBlock: `Remove ${otherParts} across the entire song, leaving only the ${part} unchanged. Those parts should be completely silent from start to finish. Do not add anything.`,
+        forceInstrumental: false,
+        previousInteractionId,
+      },
+      deps,
+    );
     // Only the first step returns the words.
     const lyrics = voice && arrangement.metadata.lyrics;
     return {

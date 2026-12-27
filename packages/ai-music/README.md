@@ -56,7 +56,8 @@ You get the whole song back, and the rest of it can change a little. Cut the new
 - Every call costs money: Google charges for each request, however short the part.
 - `audio` holds the bytes of a WAV or MP3 file, and `metadata.lyriaOutputFormat` says which. Lyria returns 45 seconds or more, so cut out a shorter part yourself.
 - To change a song, use `replaceLyriaSection` or `extendLyriaSong` with its `metadata.providerSongId`. Lyria then continues its own version, which Google keeps for 55 days at most. For any other song, also pass `readAudio`, which uploads it. Lyria rejects uploads that contain vocals.
-- `addLyriaPart` writes one part that fits a mix, such as a bassline, and returns it on its own. It takes two paid requests, or three after a copyright block.
+- `addLyriaPart` writes one part that fits a mix, such as a bassline, and returns it on its own. It takes two paid requests.
+- After a block by Google's copyright filter, every Lyria function asks once more in other words. Google does not bill the blocked request.
 - `followLyriaReference` writes a new track with the groove and sound of a recording.
 - `errors` and `lyria-limits` also work in a browser.
 

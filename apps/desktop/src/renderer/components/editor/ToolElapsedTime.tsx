@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 const HINTS: Record<string, string> = {
-  addLayer: "usually about a minute",
+  addLayer: "about 1 min",
 };
 
 /** Most tools finish before anyone wonders how long they take. */

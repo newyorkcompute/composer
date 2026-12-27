@@ -16,7 +16,7 @@ function describeBlock(
         ? "Google rejected the uploaded audio, most likely because it heard vocals or speech. Lyria only accepts instrumental audio. Use a clip without vocals."
         : "Google blocked this request. This can happen when a prompt imitates a real artist or voice, or uses existing lyrics. Describe the sound instead.";
     case "recitation":
-      return `Google's copyright filter blocked this request because the result was too close to existing music. ${REWORD_ADVICE}`;
+      return `Google's copyright filter blocked this request twice, the second time in other words, because it found the results too close to existing music. It can be wrong about original music. Google does not charge for blocked requests. ${REWORD_ADVICE}`;
     case "safety":
     case "blocklist":
     case "spii":
@@ -46,7 +46,7 @@ export class LyriaRequestError extends MusicGenerationError {
    * https://discuss.ai.google.dev/t/174672
    */
   readonly mayBeExpiredSession: boolean;
-  /** Google's copyright filter matched. Other wording often gets through. */
+  /** Google's copyright filter matched what Lyria wrote. */
   readonly isCopyrightBlock: boolean;
 
   constructor(input: {
