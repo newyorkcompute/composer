@@ -80,7 +80,7 @@ People with a Composer account can use AI without a key of their own, and pay wi
 
 Every request sets credits aside first and is charged its real cost afterwards. The database decides whether it may run, and [its README](../../packages/database/README.md#credits-and-spending) says how to change the caps, stop all AI or block an account. As a second safety net, also set a budget at the AI Gateway and at Google. The Gateway's lets the request that crosses it finish.
 
-Music takes minutes, so its route runs for up to 800 seconds. Vercel allows that from its Pro plan on.
+Music and long answers take minutes, so both routes run for up to 800 seconds. Vercel allows that from its Pro plan on.
 
 ## Who is signed in
 

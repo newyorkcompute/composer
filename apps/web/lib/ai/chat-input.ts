@@ -1,0 +1,106 @@
+import "server-only";
+import { asSchema, type UIMessage } from "ai";
+import { z } from "zod";
+
+import type { buildChatStep } from "@composer/assistant/chat-step";
+
+/**
+ * What a model needs to get back about its own earlier answer. Everything else that a provider
+ * takes here stays out, because it changes the price unseen: `itemId` makes OpenAI read a stored
+ * answer of any length again, and `cacheControl` can ask Claude for dearer storage.
+ */
+const modelNotesSchema = z.object({
+  openai: z.object({ reasoningEncryptedContent: z.string().nullish(), phase: z.string().nullish() }).optional(),
+  anthropic: z.object({ signature: z.string().nullish(), redactedData: z.string().nullish() }).optional(),
+  google: z.object({ thoughtSignature: z.string().nullish() }).optional(),
+});
+
+/** What Composer's chat puts in a message. Links to files are refused, and unknown fields are left out. */
+const partSchema = z.union([
+  z.object({ type: z.literal("step-start") }),
+  z.object({
+    type: z.enum(["text", "reasoning"]),
+    text: z.string(),
+    providerMetadata: modelNotesSchema.optional(),
+  }),
+  z.object({
+    type: z.templateLiteral(["tool-", z.string().min(1)]),
+    toolCallId: z.string(),
+    state: z.enum(["input-streaming", "input-available", "output-available", "output-error"]),
+    input: z.unknown().optional(),
+    rawInput: z.unknown().optional(),
+    output: z.unknown().optional(),
+    errorText: z.string().optional(),
+    callProviderMetadata: modelNotesSchema.optional(),
+  }),
+]);
+
+const messagesSchema = z.array(
+  z.object({ id: z.string(), role: z.enum(["user", "assistant"]), parts: z.array(partSchema) }),
+);
+
+/** Throws for a chat that Composer wouldn't send. */
+export const parseChatMessages = (messages: unknown) => messagesSchema.parse(messages) as UIMessage[];
+
+/**
+ * For what nobody can write to be expensive: our instructions and tools have four bytes to a token,
+ * and a model's notes to itself are encoded, so they have more.
+ */
+const BYTES_PER_TOKEN = 3;
+
+/**
+ * More tokens than a model finds in a text, also in one written to have as many as possible, such as
+ * random letters or rare symbols. Measured with OpenAI's tokenizer. Ordinary text has about half.
+ */
+export function mostTokens(text: string): number {
+  let tokens = 0;
+  let inWord = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    const isLowercase = code >= 97 && code <= 122;
+    const isLetter = isLowercase || (code >= 65 && code <= 90);
+    if (code >= 0x80) {
+      // One for each byte in UTF-8. The two halves of an emoji come one by one.
+      const isHalf = code >= 0xd800 && code <= 0xdfff;
+      tokens += code < 0x800 || isHalf ? 2 : 3;
+    } else if (isLowercase && inWord) {
+      tokens += 0.7;
+    } else if (code !== 32 || !/[a-z]/i.test(text.charAt(index + 1))) {
+      // A space before a word is part of it.
+      tokens += 1;
+    }
+    inWord = isLetter;
+  }
+  return Math.ceil(tokens);
+}
+
+/** The most tokens that a step can have. The credits set aside for it depend on this. */
+export async function mostInputTokens({
+  instructions,
+  messages,
+  tools,
+}: Awaited<ReturnType<typeof buildChatStep>>): Promise<number> {
+  const described = await Promise.all(
+    Object.entries(tools).map(async ([name, { description, inputSchema }]) => [
+      name,
+      description,
+      await asSchema(inputSchema).jsonSchema,
+    ]),
+  );
+  const own = Buffer.byteLength(JSON.stringify([instructions.content, described]));
+
+  let notes = 0;
+  const said = messages.map(({ role, content }) => ({
+    role,
+    content:
+      typeof content === "string"
+        ? content
+        : content.map((part) => {
+            if (!("providerOptions" in part)) return part;
+            const { providerOptions, ...rest } = part;
+            notes += JSON.stringify(providerOptions ?? "").length;
+            return rest;
+          }),
+  }));
+  return Math.ceil((own + notes) / BYTES_PER_TOKEN) + mostTokens(JSON.stringify(said));
+}

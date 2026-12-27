@@ -179,6 +179,20 @@ describe("paying for a request", () => {
     expect((await spentToday()).spent).toBe(25 * CREDIT);
   });
 
+  it("stops an account that costs us more than it pays, for a day and without stopping others", async () => {
+    await add(ana, 1000);
+    await add(ben, 1000);
+    for (let count = 0; count < 2; count += 1) {
+      const { requestId } = await reserved(ana, DOLLAR);
+      await finish(requestId, DOLLAR, false);
+    }
+    expect(await reserve(ana, CREDIT)).toEqual({ allowed: false, reason: "too_many_failures" });
+    expect(await reserve(ben, CREDIT)).toMatchObject({ allowed: true });
+
+    await db.exec("update public.ai_requests set created_at = created_at - interval '1 day'");
+    expect(await reserve(ana, CREDIT)).toMatchObject({ allowed: true });
+  });
+
   it("charges once when a request is settled twice", async () => {
     await add(ana, 100);
     const { requestId } = await reserved(ana, 10 * CREDIT);
