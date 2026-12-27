@@ -193,6 +193,30 @@ it("ends the session with a token that has not run out yet", async () => {
   expect(asked).toHaveLength(1);
 });
 
+it("ends the session right away when a renewal is stuck", async () => {
+  await signIn(30);
+  answers.push(Promise.withResolvers<Response>().promise);
+  void account.getAccessToken();
+  await vi.waitFor(() => expect(asked).toHaveLength(2));
+  await account.signOut();
+  await vi.waitFor(() => expect(ended).toEqual([`Bearer ${tokenFor("ana@example.com", "first")}`]));
+});
+
+it("doesn't use a refresh token again after the renewal that used it up", async () => {
+  await signIn();
+  account = start();
+  const late = Promise.withResolvers<Response>();
+  answers.push(late.promise, tokens("third"));
+  const renewal = account.getAccessToken();
+  await vi.waitFor(() => expect(asked).toHaveLength(2));
+  await account.signOut();
+  late.resolve(tokens("second"));
+  expect(await renewal).toBeNull();
+  await new Promise((done) => setTimeout(done));
+  expect(ended).toEqual([`Bearer ${tokenFor("ana@example.com", "second")}`]);
+  expect(asked).toHaveLength(2);
+});
+
 it("ends the session when a renewal fails after a restart", async () => {
   await signIn();
   account = start();
