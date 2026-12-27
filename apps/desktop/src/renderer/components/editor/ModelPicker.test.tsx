@@ -92,14 +92,14 @@ describe("ModelPicker", () => {
     const { button, onChatSelect, setMusicProvider } = await openPicker({
       keys: [...CHAT_PROVIDER_IDS, "elevenlabs"],
     });
-    expect(button).toHaveTextContent("GPT-6.2 Sol · Lyria");
+    expect(button).toHaveTextContent("GPT-6.2 Sol · Lyria 4");
     expect(options()).toEqual([
       ...CHAT_PROVIDER_IDS.flatMap((id) => CHAT_MODELS[id].map(({ name }) => name)),
-      "ElevenLabs",
-      "Lyria",
+      "ElevenLabs Music v2.5",
+      "Google Lyria 4",
     ]);
     expect(option("GPT-6.2 Sol")).toBeChecked();
-    expect(option("Lyria")).toBeChecked();
+    expect(option("Google Lyria 4")).toBeChecked();
     expect(screen.queryByRole("menuitem", { name: /key…/ })).toBeNull();
 
     await userEvent.click(option("Claude Sonnet 5.6"));
@@ -109,9 +109,9 @@ describe("ModelPicker", () => {
     });
 
     await userEvent.click(button);
-    await userEvent.click(option("ElevenLabs"));
+    await userEvent.click(option("ElevenLabs Music v2.5"));
     expect(setMusicProvider).toHaveBeenCalledExactlyOnceWith("elevenlabs");
-    expect(button).toHaveTextContent("GPT-6.2 Sol · ElevenLabs");
+    expect(button).toHaveTextContent("GPT-6.2 Sol · ElevenLabs v2.5");
   });
 
   it("leads to Settings for the missing keys, and says what needs Gemini", async () => {
@@ -132,7 +132,7 @@ describe("ModelPicker", () => {
       keys: ["gemini"],
       chat: { providerId: "anthropic", modelId: "claude-opus-5-6" },
     });
-    expect(button).toHaveTextContent("No chat model · Lyria");
+    expect(button).toHaveTextContent("No chat model · Lyria 4");
     expect(option("Gemini 4 Neon")).not.toBeChecked();
   });
 
@@ -143,7 +143,7 @@ describe("ModelPicker", () => {
       "aria-disabled",
       "true",
     );
-    expect(option("ElevenLabs")).not.toHaveAttribute("aria-disabled", "true");
+    expect(option("ElevenLabs Music v2.5")).not.toHaveAttribute("aria-disabled", "true");
   });
 
   it("sets how hard the chat model thinks", async () => {
@@ -171,7 +171,7 @@ describe("ModelPicker", () => {
       "Composer credits",
       "My own keys",
       ...CHAT_PROVIDER_IDS.flatMap((id) => CHAT_MODELS[id].map(({ name }) => name)),
-      "Lyria",
+      "Google Lyria 4",
     ]);
     expect(option("Composer credits")).toBeChecked();
     expect(screen.getByRole("menuitem", { name: /key…/ })).toHaveTextContent("Add ElevenLabs key…");

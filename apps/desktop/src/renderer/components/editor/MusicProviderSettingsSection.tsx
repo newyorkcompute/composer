@@ -1,6 +1,7 @@
 "use client";
 
 import { SelectField } from "@composer/ui/components/select-field";
+import { MUSIC_MODELS } from "@composer/ai-music/music-provider";
 import { isMusicProviderId } from "@/hooks/music-provider-selection";
 import { useMusicProviderSelection } from "@/hooks/useMusicProviderSelection";
 import { SettingsError, SettingsRow } from "./SettingsParts";
@@ -23,8 +24,8 @@ export function MusicProviderSettingsSection() {
             if (isMusicProviderId(next)) void selectProvider(next);
           }}
         >
-          <option value="elevenlabs">ElevenLabs</option>
-          <option value="lyria">Lyria</option>
+          <option value="elevenlabs">{MUSIC_MODELS.elevenlabs.name}</option>
+          <option value="lyria">{MUSIC_MODELS.lyria.name}</option>
         </SelectField>
       }
     >
