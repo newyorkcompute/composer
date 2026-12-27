@@ -29,13 +29,13 @@ export function Questions() {
   return (
     <div>
       {QUESTIONS.map(({ question, answer }) => (
-        <details key={question} className="group border-b border-(--color-border)">
+        <details key={question} className="group border-b border-(--color-border) motion-safe:details-content:-translate-y-1 details-content:opacity-0 details-content:transition-[opacity,translate] details-content:duration-200 open:details-content:translate-y-0 open:details-content:opacity-100">
           <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 text-[1.0625rem] font-medium [&::-webkit-details-marker]:hidden">
             {question}
             <svg
               aria-hidden
               viewBox="0 0 16 16"
-              className="size-4 shrink-0 fill-none stroke-muted-foreground stroke-[1.75] transition-transform group-open:rotate-180 motion-reduce:transition-none"
+              className="size-4 shrink-0 fill-none stroke-muted-foreground stroke-[1.75] transition-transform duration-200 group-open:rotate-180"
               strokeLinecap="round"
               strokeLinejoin="round"
             >

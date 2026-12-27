@@ -31,7 +31,7 @@ function TooltipContent({
     <UiTooltipContent
       sideOffset={sideOffset}
       className={mergePartClassName(
-        "z-50 m-0 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow-(--shadow-floating) transition-[opacity,scale] duration-125 ease-(--ease-out) has-data-[slot=kbd]:pr-1.5 data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-instant:transition-none motion-reduce:transition-none **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm",
+        "z-50 m-0 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow-(--shadow-floating) transition-[opacity,scale] duration-125 ease-(--ease-out) has-data-[slot=kbd]:pr-1.5 data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-75 data-instant:transition-none **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm",
         className,
       )}
       {...props}

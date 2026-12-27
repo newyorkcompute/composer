@@ -66,6 +66,11 @@ body {
   background: color-mix(in oklab, var(--background) 55%, transparent);
   border: 2px dashed var(--primary);
   border-radius: var(--radius);
+  transition: opacity var(--motion-fast) var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 .editor-file-drop-message {
@@ -533,9 +538,7 @@ body {
   touch-action: none;
   letter-spacing: 0.05em;
   cursor: grab;
-  transition:
-    opacity var(--motion-fast) var(--ease-out),
-    box-shadow var(--motion-fast) var(--ease-out);
+  transition: opacity var(--motion-fast) var(--ease-out);
   padding: 0 0.75rem;
   touch-action: none;
   user-select: none;
@@ -567,6 +570,7 @@ body {
   box-shadow:
     0 4px 12px rgb(0 0 0 / 35%),
     inset 0 0 0 1px color-mix(in oklab, var(--foreground) 28%, transparent);
+  transition: box-shadow var(--motion-fast) var(--ease-out);
 }
 
 .editor-section-chip.is-drag-source {
@@ -804,9 +808,9 @@ body {
   cursor: grab;
   touch-action: none;
   transition:
-    background-color 90ms ease-out,
-    border-color 90ms ease-out,
-    box-shadow 90ms ease-out;
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out);
 }
 
 .editor-cycle-body:focus-visible {
@@ -907,9 +911,6 @@ body {
   border-bottom: 1px solid color-mix(in oklab, var(--border-subtle) 82%, transparent);
   background: var(--surface-1);
   contain: layout style paint;
-  transition:
-    background-color var(--motion-ui) var(--ease-out),
-    box-shadow var(--motion-ui) var(--ease-out);
 }
 
 .editor-track-header.is-selected {
@@ -1275,10 +1276,6 @@ body {
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    transform var(--motion-fast) var(--ease-out),
-    background var(--motion-fast) var(--ease-out),
-    color var(--motion-fast) var(--ease-out);
 }
 
 .editor-track-ms-btn:hover,
@@ -1287,10 +1284,16 @@ body {
   color: var(--foreground);
 }
 
-.editor-track-ms-btn:active,
-.editor-track-fx-btn:active,
-.editor-track-automation-btn:active {
-  transform: scale(0.96);
+/* The editor's small buttons give a little when pressed, as the standard ones do. */
+.editor-pressable {
+  transition:
+    scale var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+}
+
+.editor-pressable:active:not(:disabled, [aria-disabled="true"]) {
+  scale: 0.96;
 }
 
 .editor-track-ms-btn:focus-visible,
@@ -1874,9 +1877,6 @@ body {
   height: var(--clip-row-height);
   border-bottom: 1px solid var(--border-subtle);
   contain: layout style paint;
-  transition:
-    background-color var(--motion-ui) var(--ease-out),
-    box-shadow var(--motion-ui) var(--ease-out);
 }
 
 .editor-clip-row.is-selected::before {
@@ -2084,9 +2084,7 @@ body {
   border-radius: var(--radius-control);
   padding: 0.25rem 0.5rem;
   opacity: 1;
-  transition:
-    opacity var(--motion-fast) var(--ease-out),
-    box-shadow var(--motion-fast) var(--ease-out);
+  transition: opacity var(--motion-fast) var(--ease-out);
   cursor: grab;
   touch-action: none;
   overflow: hidden;
@@ -2120,6 +2118,7 @@ body {
     inset 0 1px rgb(255 255 255 / 24%),
     0 6px 16px rgb(0 0 0 / 28%),
     0 0 0 1px color-mix(in oklab, var(--accent-selection) 32%, transparent);
+  transition: box-shadow var(--motion-fast) var(--ease-out);
 }
 
 .editor-clip-row:is(.is-inaudible, .has-automation-lane) .editor-clip {
@@ -2497,7 +2496,7 @@ body {
   width: min(14px, 25%);
   overflow: hidden;
   opacity: 0;
-  transition: opacity 80ms var(--ease-out), background 80ms var(--ease-out);
+  transition: opacity 80ms var(--ease-out);
   touch-action: none;
 }
 
@@ -2535,7 +2534,6 @@ body {
   height: 10px;
   flex: none;
   pointer-events: none;
-  transition: color 80ms var(--ease-out), transform 80ms var(--ease-out);
 }
 
 .editor-clip-edge-handle--loop:hover,
@@ -2561,12 +2559,12 @@ body {
   transform: translateY(-50%);
   border-radius: 999px;
   background: color-mix(in oklab, var(--clip-ink) 54%, transparent);
-  transition: background 80ms var(--ease-out), width 80ms var(--ease-out);
+  transition: background-color 80ms var(--ease-out), scale 80ms var(--ease-out);
 }
 
 .editor-clip-edge-handle--trim:hover::after,
 .editor-clip-edge-handle--trim:focus-visible::after {
-  width: 2.5px;
+  scale: 1.25 1;
   background: var(--clip-ink);
 }
 
@@ -3872,9 +3870,6 @@ body {
   cursor: pointer;
   touch-action: none;
   z-index: 1;
-  transition:
-    box-shadow var(--motion-fast) var(--ease-out),
-    border-color var(--motion-fast) var(--ease-out);
 }
 
 .editor-note[data-drag-mode="move"] {
@@ -3896,6 +3891,7 @@ body {
   box-shadow:
     inset 0 1px rgb(255 255 255 / 18%),
     0 4px 12px rgb(0 0 0 / 26%);
+  transition: box-shadow var(--motion-fast) var(--ease-out);
 }
 
 .editor-note:focus-visible {
@@ -4610,6 +4606,14 @@ body {
   line-height: 1.4;
   overflow-wrap: anywhere;
   box-shadow: var(--shadow-floating);
+  transition:
+    opacity var(--motion-slow) var(--ease-out),
+    translate var(--motion-slow) var(--ease-out);
+
+  @starting-style {
+    translate: 0 0.5rem;
+    opacity: 0;
+  }
 }
 
 .editor-stale-preview-notice {
@@ -4787,7 +4791,11 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
+  }
+
+  /* A spinner that stands still looks stuck, so it fades in and out instead. */
+  .animate-spin {
+    animation: editor-busy 900ms ease-in-out infinite alternate !important;
   }
 
   .editor-section-chip,
@@ -4795,6 +4803,12 @@ body {
   .editor-resize-handle::after,
   .editor-composer {
     transform: none !important;
+  }
+}
+
+@keyframes editor-busy {
+  to {
+    opacity: 0.35;
   }
 }
 

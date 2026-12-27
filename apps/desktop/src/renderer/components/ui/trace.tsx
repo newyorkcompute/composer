@@ -83,7 +83,7 @@ function TraceTrigger({
       {children}
       <ChevronRight
         aria-hidden="true"
-        className="size-3.5 shrink-0 transition-transform duration-150 ease-[var(--ease-out)] group-aria-expanded/trace-trigger:rotate-90 motion-reduce:transition-none"
+        className="size-3.5 shrink-0 transition-transform duration-150 ease-[var(--ease-out)] group-aria-expanded/trace-trigger:rotate-90"
       />
     </CollapsibleTrigger>
   );

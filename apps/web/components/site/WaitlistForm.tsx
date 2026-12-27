@@ -12,7 +12,7 @@ export function WaitlistForm() {
 
   if (state.status === "joined") {
     return (
-      <p role="status" className="flex min-h-12 items-center text-lg">
+      <p role="status" className="flex min-h-12 items-center text-lg transition-[opacity,translate] duration-300 starting:translate-y-1 starting:opacity-0">
         You’re on the list. We’ll email you when you can try Composer.
       </p>
     );

@@ -15,18 +15,18 @@ type EditorChromeButtonProps = Omit<
 
 const EDITOR_BUTTON_CLASS = {
   "automation-row": "editor-track-automation-row",
-  "browser-chip": "editor-browser-chip",
-  "browser-disclose": "editor-browser-location-disclose",
+  "browser-chip": "editor-browser-chip editor-pressable",
+  "browser-disclose": "editor-browser-location-disclose editor-pressable",
   "browser-folder": "editor-browser-location-select",
-  "detail-tab": "editor-detail-tab",
-  device: "editor-device-button",
-  "device-automate": "editor-device-automate",
-  "device-power": "editor-device-button editor-device-power",
-  "device-reset": "editor-device-button editor-device-reset",
-  "group-fold": "editor-group-fold",
+  "detail-tab": "editor-detail-tab editor-pressable",
+  device: "editor-device-button editor-pressable",
+  "device-automate": "editor-device-automate editor-pressable",
+  "device-power": "editor-device-button editor-device-power editor-pressable",
+  "device-reset": "editor-device-button editor-device-reset editor-pressable",
+  "group-fold": "editor-group-fold editor-pressable",
   "master-name": "editor-master-volume-label",
   "row-select": "editor-track-select-overlay",
-  "section-add": "editor-section-add",
+  "section-add": "editor-section-add editor-pressable",
   "transport-key":
     "editor-transport-readout-key-label text-muted-foreground transition-colors hover:text-foreground",
   "transport-tempo":
@@ -141,7 +141,7 @@ function TrackMixButton({
   return (
     <UiButton
       className={cn(
-        "editor-track-ms-btn",
+        "editor-track-ms-btn editor-pressable",
         kind === "mute" ? "is-mute" : "is-solo",
         className,
       )}
@@ -157,14 +157,14 @@ function TrackDevicesButton({
 }: EditorChromeButtonProps & { active: boolean }) {
   return (
     <UiButton
-      className={cn("editor-track-fx-btn", active && "is-active", className)}
+      className={cn("editor-track-fx-btn editor-pressable", active && "is-active", className)}
       {...props}
     />
   );
 }
 
 function TrackPluginButton({ className, ...props }: EditorChromeButtonProps) {
-  return <UiButton className={cn("editor-track-plugin-btn", className)} {...props} />;
+  return <UiButton className={cn("editor-track-plugin-btn editor-pressable", className)} {...props} />;
 }
 
 function TrackVolumeControl({

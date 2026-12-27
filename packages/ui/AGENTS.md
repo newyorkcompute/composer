@@ -24,6 +24,17 @@ These rules cover the desktop app and the website too.
 - Track colors stay in one lightness band so dark text reads on them. `palette.test.ts` checks that, and that `PALETTE`, the hex copy saved in projects, matches. Songs keep the hex they were saved with, so a changed value does not reach them.
 - `npm run audit:ui` measures the contrast of text as drawn, in dark and light, at WCAG AA. For anything it can't see, follow the `better-colors` skill.
 
+# Motion
+
+The `emil-design-eng` skill decides what moves and how. In this repo:
+
+- Take the curve and length from `--ease-out`, `--ease-drawer` and the `--motion-*` tokens in `theme.css`.
+- Selecting, moving through a list and anything done with a key change at once. People do them hundreds of times a day.
+- Tailwind's `scale-*`, `translate-*` and `rotate-*` set the CSS properties of those names, so a transition on `transform` alone doesn't animate them. Name them, as in `transition-[scale,opacity]`.
+- Small editor buttons get their press from `.editor-pressable`. `Button` has its own.
+- Something that closes takes less time than it took to open.
+- With reduced motion, `tailwind.css` keeps fades and color changes and drops movement everywhere, so a component needs no `motion-reduce:` class.
+
 # UI SDK
 
 Before using `ui-sdk`, follow the `ui-sdk` skill and read `node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `core.md` in that folder by heading, and read `rendering.md`.

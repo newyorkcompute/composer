@@ -78,7 +78,7 @@ function AutomationPopoverTrigger({
   return (
     <PopoverTrigger
       className={mergePartClassName(
-        cn("editor-track-automation-btn", active && "is-active"),
+        cn("editor-track-automation-btn editor-pressable", active && "is-active"),
         className,
       )}
       {...props}
