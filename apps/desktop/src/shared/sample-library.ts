@@ -186,9 +186,9 @@ function looksLikeOneShot(haystack: string): boolean {
 const SAMPLE_KEY_PATTERN =
   /(?:^|[_\-\s./])([A-G](?:#|b)?)(m|min|minor)?(?=[_\-\s./]|$)/i;
 
-/** BPM written into a sample name, such as `Beat_128bpm`. */
+/** BPM written into a sample name, such as `Beat_128bpm` or `100.98bpm`. */
 export function inferSampleBpm(relativePath: string): number | null {
-  const match = relativePath.match(/(\d{2,3})\s*bpm/i);
+  const match = relativePath.match(/(?<![\d.])(\d{2,3}(?:\.\d+)?)\s*bpm/i);
   if (!match?.[1]) return null;
   const bpm = Number(match[1]);
   if (bpm < 40 || bpm > 300) return null;
@@ -205,6 +205,11 @@ export function inferSampleKey(relativePath: string): string | null {
   const accidental = raw[1]?.toLowerCase() === "b" ? "b" : raw[1] === "#" ? "#" : "";
   const minor = Boolean(match?.[2]);
   return `${letter}${accidental}${minor ? "m" : ""}`;
+}
+
+/** The name of the folder that a sample is directly in. */
+export function sampleFolderName({ absolutePath }: Pick<SampleLibraryEntry, "absolutePath">): string {
+  return absolutePath.split(/[\\/]/).at(-2) ?? "";
 }
 
 export function formatPreviewClock(seconds: number): string {

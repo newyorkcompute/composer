@@ -355,7 +355,10 @@ describe("LoopBrowserPanel", () => {
     await openFolder("Drums");
     await user.click(screen.getByRole("button", { name: "Kick 01" }));
 
-    expect(screen.getByText("0:02")).toBeInTheDocument();
+    const player = within(screen.getByRole("group", { name: "Sample preview" }));
+    expect(player.getByText("Kick 01")).toBeInTheDocument();
+    expect(player.getByText("Drums")).toBeInTheDocument();
+    expect(player.getByText("0:02")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Pause preview" }));
     expect(previewMock.pause).toHaveBeenCalledOnce();
 

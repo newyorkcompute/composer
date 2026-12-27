@@ -29,6 +29,7 @@ import {
   formatPreviewClock,
   LIBRARY_SAMPLE_MIME,
   SAMPLE_LIBRARY_INSTRUMENT_TAGS,
+  sampleFolderName,
   type SampleLibraryEntry,
   type SampleLibraryInstrumentTag,
   type SampleLibraryKind,
@@ -367,12 +368,11 @@ function BrowserPreview({
   const currentTime = active ? Math.min(preview.currentTime, duration || preview.currentTime) : 0;
   const playing = active && preview.playing;
   const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
-  const caption = !entry
-    ? "Select a sample to preview"
-    : entry.generated
+  const details =
+    entry &&
+    (entry.generated
       ? describeGeneratedSample(entry.generated)
-      : describeSamplePreview(entry.relativePath, duration > 0 ? duration : null) ||
-      entry.name;
+      : describeSamplePreview(entry.relativePath, duration > 0 ? duration : null));
 
   const toggle = () => {
     if (!entry) return;
@@ -389,7 +389,7 @@ function BrowserPreview({
   };
 
   return (
-    <div className="editor-browser-preview">
+    <div className="editor-browser-preview" role="group" aria-label="Sample preview">
       <span className="editor-browser-preview-play">
         <Button
           type="button"
@@ -403,6 +403,18 @@ function BrowserPreview({
           {playing ? <Pause size={14} /> : <Play size={14} />}
         </Button>
       </span>
+      <div className="editor-browser-preview-title">
+        {entry ? (
+          <>
+            <p className="editor-browser-preview-name" title={entry.name}>
+              {entry.name}
+            </p>
+            <p className="editor-browser-preview-meta">{sampleFolderName(entry)}</p>
+          </>
+        ) : (
+          <p className="editor-browser-preview-meta">Select a sample to preview</p>
+        )}
+      </div>
       <div className="editor-browser-preview-track">
         {entry ? <SamplePreviewWaveform peaks={peaks} progress={progress} /> : null}
         {/* eslint-disable-next-line no-restricted-syntax -- invisible over the drawn waveform */}
@@ -423,7 +435,7 @@ function BrowserPreview({
           onChange={(event) => samplePreviewPlayer.seek(Number(event.target.value))}
         />
       </div>
-      <p className="editor-browser-preview-meta">{caption}</p>
+      <p className="editor-browser-preview-meta">{details}</p>
     </div>
   );
 }

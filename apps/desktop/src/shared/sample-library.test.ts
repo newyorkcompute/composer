@@ -54,6 +54,7 @@ describe("describeSamplePreview", () => {
     expect(describeSamplePreview("beats/Beat_128bpm.wav", 8)).toBe("128 bpm · 4 Bars");
     expect(describeSamplePreview("pads/Pad_140bpm_F#.wav", null)).toBe("140 bpm · F#");
     expect(describeSamplePreview("loops/Chord_Am.wav", null)).toBe("Am");
+    expect(describeSamplePreview("Lo-fi/100.98bpm.wav", 9.5)).toBe("100.98 bpm · 4 Bars");
   });
 
   it("uses duration for samples without a tempo", () => {
