@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   FolderPlus,
   Pause,
@@ -20,6 +20,7 @@ import {
 } from "@/lib/audio/sample-preview";
 import { loadPreviewPeaks } from "@/lib/audio/sample-preview-waveform";
 import { useGeneratedSamples } from "@/hooks/useGeneratedSamples";
+import { useSampleLibraryScan } from "@/hooks/useSampleLibraryScan";
 import {
   buildSampleTree,
   describeGeneratedSample,
@@ -27,7 +28,6 @@ import {
   filterSampleLibraryEntries,
   formatPreviewClock,
   LIBRARY_SAMPLE_MIME,
-  parseSampleLibraryScanProgress,
   SAMPLE_LIBRARY_INSTRUMENT_TAGS,
   type SampleLibraryEntry,
   type SampleLibraryInstrumentTag,
@@ -35,7 +35,7 @@ import {
   type SampleLibraryRoot,
   type SampleLibraryScanProgress,
 } from "../../../shared/sample-library";
-import { SampleFolderTree, SampleRows, type SampleTreeRoot } from "./SampleFolderTree";
+import { SampleFolderTree, SampleRows, type SampleRowActions, type SampleTreeRoot } from "./SampleFolderTree";
 import { SamplePreviewWaveform } from "./SamplePreviewWaveform";
 
 type BrowserSelection =
@@ -145,6 +145,48 @@ function BrowserFilterChip({
   );
 }
 
+function FilterChips({
+  selection,
+  onSelect,
+}: {
+  selection: BrowserSelection;
+  onSelect: (selection: BrowserSelection) => void;
+}) {
+  const activeKey = selectionKey(selection);
+  return (
+    <div className="editor-browser-chips">
+      <BrowserFilterChip
+        selected={activeKey === "all"}
+        label="All"
+        onClick={() => onSelect(ALL_SAMPLES)}
+      />
+      <BrowserFilterChip
+        selected={activeKey === "generated"}
+        label="Generated"
+        onClick={() => onSelect({ type: "generated" })}
+      />
+      <BrowserFilterChip
+        selected={activeKey === "kind:loop"}
+        label="Loops"
+        onClick={() => onSelect({ type: "kind", kind: "loop" })}
+      />
+      <BrowserFilterChip
+        selected={activeKey === "kind:one-shot"}
+        label="One-Shots"
+        onClick={() => onSelect({ type: "kind", kind: "one-shot" })}
+      />
+      {SAMPLE_LIBRARY_INSTRUMENT_TAGS.map((tag) => (
+        <BrowserFilterChip
+          key={tag}
+          selected={activeKey === `instrument:${tag}`}
+          label={tag}
+          onClick={() => onSelect({ type: "instrument", tag })}
+        />
+      ))}
+    </div>
+  );
+}
+
 function indexingCount(progress: SampleLibraryScanProgress | null): {
   determinate: boolean;
   indexed: number;
@@ -189,6 +231,104 @@ function IndexingProgress({
         {status.label}
       </p>
     </div>
+  );
+}
+
+function AddFolderInvitation({ onAddFolder }: { onAddFolder: () => void }) {
+  return (
+    <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+      <p className="text-sm font-medium">Sample library</p>
+      <p className="text-sm text-pretty text-muted-foreground">
+        Add a folder of samples to browse, preview, and drag onto the grid.
+      </p>
+      <Button type="button" variant="outline" size="sm" onClick={onAddFolder}>
+        <FolderPlus size={14} />
+        Add Sample Folder
+      </Button>
+    </div>
+  );
+}
+
+/** The samples, or what to show while there are none. */
+function LibrarySamples({
+  shown: { filterKey, filtered, treeRoots },
+  emptyMessage,
+  generatedOnly,
+  libraryEmpty,
+  loading,
+  scanProgress,
+  revealRootRef,
+  onAddFolder,
+  onRemoveRoot,
+  ...rowActions
+}: SampleRowActions & {
+  shown: ReturnType<typeof useShownSamples>;
+  emptyMessage: string;
+  generatedOnly: boolean;
+  libraryEmpty: boolean;
+  loading: boolean;
+  scanProgress: SampleLibraryScanProgress | null;
+  revealRootRef: RefObject<string | null>;
+  onAddFolder: () => void;
+  onRemoveRoot: (rootPath: string) => void;
+}) {
+  if (generatedOnly && filtered.length > 0) {
+    return <SampleRows entries={filtered} {...rowActions} />;
+  }
+  if (treeRoots.length > 0) {
+    return (
+      <SampleFolderTree
+        roots={treeRoots}
+        filterKey={filterKey}
+        revealRootRef={revealRootRef}
+        onRemoveRoot={onRemoveRoot}
+        {...rowActions}
+      />
+    );
+  }
+  if (libraryEmpty && !generatedOnly) {
+    return loading ? (
+      <IndexingProgress progress={scanProgress} />
+    ) : (
+      <AddFolderInvitation onAddFolder={onAddFolder} />
+    );
+  }
+  return (
+    <div className="px-4 py-10 text-center text-sm text-pretty text-muted-foreground">
+      {emptyMessage}
+    </div>
+  );
+}
+
+function BrowserFooter({
+  count,
+  scan,
+  volume,
+  onVolumeChange,
+}: {
+  /** Such as `5,000+`, when there are more than the scan lists. */
+  count: string;
+  scan: { progress: SampleLibraryScanProgress | null } | null;
+  volume: number;
+  onVolumeChange: (volume: number) => void;
+}) {
+  return (
+    <footer className="editor-browser-footer">
+      <span className="min-w-0 flex-1 truncate tabular-nums">
+        {scan ? `Indexing: ${indexingCount(scan.progress).label}` : `${count} Items`}
+      </span>
+      <Volume2 size={14} className="shrink-0 text-muted-foreground" aria-hidden />
+      <div className="editor-browser-volume">
+        <Slider
+          value={[volume]}
+          min={0}
+          max={1}
+          step={0.01}
+          aria-label="Preview volume"
+          onValueChange={([next]) => onVolumeChange(next)}
+        />
+      </div>
+    </footer>
   );
 }
 
@@ -288,77 +428,51 @@ function BrowserPreview({
   );
 }
 
-export function LoopBrowserPanel({ active }: { active: boolean }) {
-  const [roots, setRoots] = useState<SampleLibraryRoot[]>([]);
-  const [entries, setEntries] = useState<SampleLibraryEntry[]>([]);
-  const { generated, refreshGenerated } = useGeneratedSamples(active);
-  const [truncated, setTruncated] = useState(false);
-  const [loadingRequest, setLoadingRequest] = useState<number | null>(0);
-  const [scanProgress, setScanProgress] = useState<SampleLibraryScanProgress | null>(
-    null,
-  );
-  const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [selection, setSelection] = useState<BrowserSelection>(ALL_SAMPLES);
-  const addedRootRef = useRef<string | null>(null);
+/** The samples that match the filter and search, in a list and in their folders. */
+function useShownSamples({
+  selection,
+  search,
+  roots,
+  entries,
+  generated,
+}: {
+  selection: BrowserSelection;
+  search: string;
+  roots: SampleLibraryRoot[];
+  entries: SampleLibraryEntry[];
+  generated: SampleLibraryEntry[];
+}) {
+  const filterKey =
+    selection.type === "all" && !search.trim()
+      ? ""
+      : `${selectionKey(selection)}:${search.trim()}`;
+  const shown = useMemo(() => {
+    const matching = (samples: SampleLibraryEntry[]) =>
+      filterSampleLibraryEntries(samples, { ...filtersFor(selection), search });
+    // Already newest first.
+    if (selection.type === "generated") {
+      return { filtered: matching(generated), treeRoots: [] };
+    }
+    const scannedIds = new Set(entries.map(({ id }) => id));
+    const scanned = matching(withGeneratedDetails(entries, generated));
+    const elsewhere = matching(generated.filter(({ id }) => !scannedIds.has(id)));
+    return {
+      filtered: [...scanned, ...elsewhere],
+      treeRoots: sampleTreeRoots(roots, scanned, elsewhere, filterKey !== ""),
+    };
+  }, [entries, filterKey, generated, roots, search, selection]);
+  return { filterKey, ...shown };
+}
+
+/** Plays the chosen sample, for as long as it is listed and the panel is open. */
+function useSamplePreview(
+  active: boolean,
+  listed: readonly SampleLibraryEntry[],
+  onError: (message: string | null) => void,
+) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [previewVolume, setPreviewVolume] = useState(0.8);
   const previewRequestRef = useRef(0);
-  const refreshRequestRef = useRef(0);
-  const scanningRef = useRef(false);
-  const loading = loadingRequest !== null;
-
-  const startScan = useCallback((requestId: number) => {
-    refreshRequestRef.current = requestId;
-    scanningRef.current = true;
-    setScanProgress(null);
-    setLoadingRequest(requestId);
-    setError(null);
-  }, []);
-
-  const finishScan = useCallback((requestId: number) => {
-    if (refreshRequestRef.current !== requestId) return;
-    scanningRef.current = false;
-    setLoadingRequest(null);
-  }, []);
-
-  const refresh = useCallback(async (force = false) => {
-    const requestId = refreshRequestRef.current + 1;
-    startScan(requestId);
-    try {
-      const [nextRoots, scan] = await Promise.all([
-        window.composer.library.listRoots(),
-        window.composer.library.listEntries(force),
-      ]);
-      if (refreshRequestRef.current !== requestId) return;
-      setRoots(nextRoots);
-      setEntries(scan.entries);
-      setTruncated(scan.truncated);
-    } catch (err) {
-      if (refreshRequestRef.current !== requestId) return;
-      setError(errorMessage(err, "Failed to load library."));
-    } finally {
-      finishScan(requestId);
-    }
-  }, [finishScan, startScan]);
-
-  useEffect(() => {
-    return window.composer.library.onScanProgress((progress) => {
-      if (!scanningRef.current) return;
-      const parsed = parseSampleLibraryScanProgress(progress);
-      if (!parsed) return;
-      setScanProgress(parsed);
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!active) return;
-    void refresh();
-    return () => {
-      refreshRequestRef.current += 1;
-      scanningRef.current = false;
-    };
-  }, [active, refresh]);
 
   useEffect(() => {
     samplePreviewPlayer.setVolume(previewVolume);
@@ -378,34 +492,56 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
     };
   }, []);
 
-  const filterKey =
-    selection.type === "all" && !search.trim()
-      ? ""
-      : `${selectionKey(selection)}:${search.trim()}`;
-  const { filtered, treeRoots } = useMemo(() => {
-    const matching = (samples: SampleLibraryEntry[]) =>
-      filterSampleLibraryEntries(samples, { ...filtersFor(selection), search });
-    // Already newest first.
-    if (selection.type === "generated") {
-      return { filtered: matching(generated), treeRoots: [] };
-    }
-    const scannedIds = new Set(entries.map(({ id }) => id));
-    const scanned = matching(withGeneratedDetails(entries, generated));
-    const elsewhere = matching(generated.filter(({ id }) => !scannedIds.has(id)));
-    return {
-      filtered: [...scanned, ...elsewhere],
-      treeRoots: sampleTreeRoots(roots, scanned, elsewhere, filterKey !== ""),
-    };
-  }, [entries, filterKey, generated, roots, search, selection]);
-
   const selectedEntry = useMemo(
-    () => filtered.find((entry) => entry.id === selectedId) ?? null,
-    [filtered, selectedId],
+    () => listed.find((entry) => entry.id === selectedId) ?? null,
+    [listed, selectedId],
   );
   const hasSelectedEntry = selectedEntry !== null;
   useEffect(() => {
     if (!hasSelectedEntry) samplePreviewPlayer.stop();
   }, [hasSelectedEntry]);
+
+  const handlePreview = useCallback(async (entry: SampleLibraryEntry) => {
+    const requestId = previewRequestRef.current + 1;
+    previewRequestRef.current = requestId;
+    setSelectedId(entry.id);
+    onError(null);
+    try {
+      const { data } = await window.composer.library.readFile(entry.id);
+      if (previewRequestRef.current !== requestId) return;
+      await samplePreviewPlayer.play(entry.id, data);
+    } catch (err) {
+      if (previewRequestRef.current !== requestId) return;
+      onError(errorMessage(err, "Preview failed."));
+      samplePreviewPlayer.stop();
+    }
+  }, [onError]);
+
+  return { selectedEntry, handlePreview, previewVolume, setPreviewVolume };
+}
+
+export function LoopBrowserPanel({ active }: { active: boolean }) {
+  const { generated, refreshGenerated } = useGeneratedSamples(active);
+  const [error, setError] = useState<string | null>(null);
+  const { roots, entries, truncated, loading, scanProgress, refresh } = useSampleLibraryScan(
+    active,
+    setError,
+  );
+  const [search, setSearch] = useState("");
+  const [selection, setSelection] = useState<BrowserSelection>(ALL_SAMPLES);
+  const addedRootRef = useRef<string | null>(null);
+  const shown = useShownSamples({
+    selection,
+    search,
+    roots,
+    entries,
+    generated,
+  });
+  const { selectedEntry, handlePreview, previewVolume, setPreviewVolume } = useSamplePreview(
+    active,
+    shown.filtered,
+    setError,
+  );
 
   const handleAddFolder = useCallback(async () => {
     setError(null);
@@ -434,22 +570,6 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
     [refresh],
   );
 
-  const handlePreview = useCallback(async (entry: SampleLibraryEntry) => {
-    const requestId = previewRequestRef.current + 1;
-    previewRequestRef.current = requestId;
-    setSelectedId(entry.id);
-    setError(null);
-    try {
-      const { data } = await window.composer.library.readFile(entry.id);
-      if (previewRequestRef.current !== requestId) return;
-      await samplePreviewPlayer.play(entry.id, data);
-    } catch (err) {
-      if (previewRequestRef.current !== requestId) return;
-      setError(errorMessage(err, "Preview failed."));
-      samplePreviewPlayer.stop();
-    }
-  }, []);
-
   const handleDragStart = useCallback(
     (event: React.DragEvent<HTMLButtonElement>, entry: SampleLibraryEntry) => {
       event.dataTransfer.setData(LIBRARY_SAMPLE_MIME, entry.id);
@@ -459,9 +579,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
     [],
   );
 
-  const activeKey = selectionKey(selection);
-  // Later scans leave the folders in place and count in the footer.
-  const scanningFirst = loading && roots.length === 0 && selection.type !== "generated";
+  const generatedOnly = selection.type === "generated";
 
   return (
     <div className="editor-browser-panel">
@@ -518,86 +636,24 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
 
       <div className="editor-browser-body">
         <nav className="editor-browser-nav" aria-label="Sample library">
-          <div className="editor-browser-chips">
-            <BrowserFilterChip
-              selected={activeKey === "all"}
-              label="All"
-              onClick={() => setSelection(ALL_SAMPLES)}
-            />
-            <BrowserFilterChip
-              selected={activeKey === "generated"}
-              label="Generated"
-              onClick={() => setSelection({ type: "generated" })}
-            />
-            <BrowserFilterChip
-              selected={activeKey === "kind:loop"}
-              label="Loops"
-              onClick={() => setSelection({ type: "kind", kind: "loop" })}
-            />
-            <BrowserFilterChip
-              selected={activeKey === "kind:one-shot"}
-              label="One-Shots"
-              onClick={() => setSelection({ type: "kind", kind: "one-shot" })}
-            />
-            {SAMPLE_LIBRARY_INSTRUMENT_TAGS.map((tag) => (
-              <BrowserFilterChip
-                key={tag}
-                selected={activeKey === `instrument:${tag}`}
-                label={tag}
-                onClick={() => setSelection({ type: "instrument", tag })}
-              />
-            ))}
-          </div>
+          <FilterChips selection={selection} onSelect={setSelection} />
         </nav>
 
         <LoopList>
-          {roots.length === 0 &&
-          generated.length === 0 &&
-          selection.type !== "generated" &&
-          !loading ? (
-            <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-              <p className="text-sm font-medium">Sample library</p>
-              <p className="text-sm text-pretty text-muted-foreground">
-                Add a folder of samples to browse, preview, and drag onto the grid.
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void handleAddFolder()}
-              >
-                <FolderPlus size={14} />
-                Add Sample Folder
-              </Button>
-            </div>
-          ) : (
-            <>
-              {scanningFirst && <IndexingProgress progress={scanProgress} />}
-              {!scanningFirst && filtered.length === 0 && filterKey !== "" && (
-                <div className="px-4 py-10 text-center text-sm text-pretty text-muted-foreground">
-                  {emptySamplesMessage(search, selection)}
-                </div>
-              )}
-              {selection.type === "generated" ? (
-                <SampleRows
-                  entries={filtered}
-                  selectedId={selectedEntry?.id ?? null}
-                  onDragStart={handleDragStart}
-                  onPreview={(entry) => void handlePreview(entry)}
-                />
-              ) : (
-                <SampleFolderTree
-                  roots={treeRoots}
-                  filterKey={filterKey}
-                  revealRootRef={addedRootRef}
-                  selectedId={selectedEntry?.id ?? null}
-                  onDragStart={handleDragStart}
-                  onPreview={(entry) => void handlePreview(entry)}
-                  onRemoveRoot={(rootPath) => void handleRemoveRoot(rootPath)}
-                />
-              )}
-            </>
-          )}
+          <LibrarySamples
+            shown={shown}
+            emptyMessage={emptySamplesMessage(search, selection)}
+            generatedOnly={generatedOnly}
+            libraryEmpty={roots.length === 0 && generated.length === 0}
+            loading={loading}
+            scanProgress={scanProgress}
+            revealRootRef={addedRootRef}
+            onAddFolder={() => void handleAddFolder()}
+            onRemoveRoot={(rootPath) => void handleRemoveRoot(rootPath)}
+            selectedId={selectedEntry?.id ?? null}
+            onDragStart={handleDragStart}
+            onPreview={(entry) => void handlePreview(entry)}
+          />
         </LoopList>
       </div>
 
@@ -606,24 +662,12 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
         onPlay={(entry) => void handlePreview(entry)}
       />
 
-      <footer className="editor-browser-footer">
-        <span className="min-w-0 flex-1 truncate tabular-nums">
-          {loading && roots.length > 0
-            ? `Indexing: ${indexingCount(scanProgress).label}`
-            : `${filtered.length.toLocaleString()}${truncated && selection.type !== "generated" ? "+" : ""} Items`}
-        </span>
-        <Volume2 size={14} className="shrink-0 text-muted-foreground" aria-hidden />
-        <div className="editor-browser-volume">
-          <Slider
-            value={[previewVolume]}
-            min={0}
-            max={1}
-            step={0.01}
-            aria-label="Preview volume"
-            onValueChange={([volume]) => setPreviewVolume(volume)}
-          />
-        </div>
-      </footer>
+      <BrowserFooter
+        count={`${shown.filtered.length.toLocaleString()}${truncated && !generatedOnly ? "+" : ""}`}
+        scan={loading ? { progress: scanProgress } : null}
+        volume={previewVolume}
+        onVolumeChange={setPreviewVolume}
+      />
     </div>
   );
 }

@@ -26,7 +26,7 @@ export interface SampleTreeRoot {
   contents: SampleFolderContents;
 }
 
-interface SampleRowActions {
+export interface SampleRowActions {
   selectedId: string | null;
   onDragStart: (event: DragEvent<HTMLButtonElement>, entry: SampleLibraryEntry) => void;
   onPreview: (entry: SampleLibraryEntry) => void;
@@ -198,7 +198,6 @@ export function SampleFolderTree({
     row.scrollIntoView({ block: "start" });
   }, [revealRootRef, roots]);
 
-  if (roots.length === 0) return null;
   return (
     <ul ref={listRef} className="editor-browser-locations" aria-label="Sample folders">
       {roots.map((root) => (
