@@ -36,6 +36,14 @@ export const SCENES = [
     close: (page) => press(page, "button", "All"),
   },
   {
+    id: "sample-folder",
+    open: async (page) => {
+      await press(page, "button", "Drums folder");
+      await pointAt(page, "::-p-text(Kick Loop)");
+    },
+    shows: "::-p-text(Kick Loop)",
+  },
+  {
     id: "add-track-menu",
     open: (page) => press(page, "button", "Add track or import"),
     shows: find("menuitem", "New MIDI track"),

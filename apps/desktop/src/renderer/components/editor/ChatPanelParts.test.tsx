@@ -47,9 +47,9 @@ describe("AssistantMessageParts", () => {
   it("shows how long a slow tool has been running", () => {
     vi.useFakeTimers();
     renderParts(runningTool("addLayer"));
-    expect(screen.queryByText(/usually about a minute/)).toBeNull();
+    expect(screen.queryByText(/about 1 min/)).toBeNull();
     act(() => vi.advanceTimersByTime(65_000));
-    expect(screen.getByText(/usually about a minute/)).toBeVisible();
+    expect(screen.getByText(/about 1 min/)).toBeVisible();
     expect(screen.getByText("1:05")).toBeVisible();
   });
 
@@ -60,6 +60,11 @@ describe("AssistantMessageParts", () => {
   ])("shows a waveform while music is being made: %s", (toolName, isShown) => {
     const { container } = renderParts(runningTool(toolName));
     expect(container.querySelector(".editor-composing-wave") !== null).toBe(isShown);
+  });
+
+  it("names Google Lyria while it writes a layer, whichever music model is picked", () => {
+    renderParts(runningTool("addLayer"));
+    expect(screen.getByText("Google Lyria")).toBeVisible();
   });
 
   it("opens a step to show what it changed", () => {

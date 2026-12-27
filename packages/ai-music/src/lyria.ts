@@ -22,6 +22,8 @@ export type LyriaDeps = {
 export type LyriaGenerateInput = {
   requestId: string;
   prompt: string;
+  /** Sent instead of `prompt` after a copyright block. By default, `prompt` with a request for something original. */
+  promptAfterBlock?: string;
   musicLengthMs: number;
   /** On unless there are `lyrics`, or it is set to false. */
   forceInstrumental?: boolean;
@@ -216,9 +218,30 @@ async function readError(
   }
 }
 
+const ORIGINALITY_REQUEST =
+  "Make everything you add original, unlike any existing recording.";
+
+/**
+ * Google's copyright filter also blocks ordinary requests, by what Lyria happened
+ * to write. Lyria writes something else each time and Google does not bill a
+ * blocked request, so this asks once more in other words.
+ */
 export async function generateLyriaMusic(
-  { forceInstrumental, ...rest }: LyriaGenerateInput,
+  { promptAfterBlock, ...input }: LyriaGenerateInput,
   deps: LyriaDeps = {},
+): Promise<MusicGenerationResult> {
+  try {
+    return await sendLyriaRequest(input, deps);
+  } catch (error) {
+    if (!(error instanceof LyriaRequestError && error.isCopyrightBlock)) throw error;
+    const prompt = promptAfterBlock ?? `${input.prompt.trim()}\n${ORIGINALITY_REQUEST}`;
+    return sendLyriaRequest({ ...input, prompt }, deps);
+  }
+}
+
+async function sendLyriaRequest(
+  { forceInstrumental, ...rest }: Omit<LyriaGenerateInput, "promptAfterBlock">,
+  deps: LyriaDeps,
 ): Promise<MusicGenerationResult> {
   const input = { ...rest, forceInstrumental: forceInstrumental ?? !rest.lyrics };
   const apiKey = deps.apiKey?.trim();

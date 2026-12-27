@@ -17,7 +17,7 @@ export const HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR =
 export const HORIZONTAL_ZOOM_PREVIEW_INVERSE_SCALE_VAR =
   "--editor-horizontal-zoom-preview-inverse-scale";
 
-/** CSS length that scales committed layout px by the inherited zoom-preview factor. */
+/** CSS length that scales committed layout px by the zoom-preview factor, which globals.css passes down. */
 export function previewScaledCssPx(basePx: number): string {
   return `calc(${basePx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`;
 }
@@ -204,7 +204,7 @@ export function computeVerticalZoomScroll(
 
 /**
  * A 1px line at the start of every period, where ruler ticks, clips and notes start too.
- * Follows the inherited zoom preview, so lines keep up while zooming.
+ * Follows the zoom preview, so lines keep up while zooming.
  */
 function repeatingLines(periodPx: number, color: string): string {
   return `repeating-linear-gradient(90deg, ${color} 0, ${color} 1px, transparent 1px, transparent ${previewScaledCssPx(periodPx)})`;

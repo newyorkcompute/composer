@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -91,6 +91,11 @@ const generatedBass = {
   },
 };
 
+/** Opens a folder in the tree once it is listed. */
+async function openFolder(name: string) {
+  fireEvent.click(await screen.findByRole("button", { name: `${name} folder` }));
+}
+
 describe("LoopBrowserPanel", () => {
   const listGenerated = vi.fn();
   const onGeneratedChanged = vi.fn((_listener: () => void) => () => {});
@@ -164,7 +169,7 @@ describe("LoopBrowserPanel", () => {
     });
   });
 
-  it("filters by category and location, and removes a folder", async () => {
+  it("shows samples inside their folders, filters them, and removes a folder", async () => {
     const user = userEvent.setup();
     listRoots.mockResolvedValue([
       { name: "Kit Folder", path: "/samples/kits", addedAt: "2026-01-01" },
@@ -178,26 +183,38 @@ describe("LoopBrowserPanel", () => {
 
     render(<LoopBrowserPanel active />);
 
-    expect(await screen.findByRole("button", { name: "Kick 01" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sub Loop" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Drums folder" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Bass folder" })).toBeInTheDocument();
+    const kickRow = () => screen.queryByRole("button", { name: "Kick 01" });
+    const loopRow = () => screen.queryByRole("button", { name: "Sub Loop" });
 
-    await user.click(screen.getByRole("button", { name: "Drums" }));
-    expect(screen.getByRole("button", { name: "Kick 01" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Sub Loop" })).not.toBeInTheDocument();
+    // Each sample is inside its own folder, and only while that folder is open.
+    const drums = await screen.findByRole("button", { name: "Drums folder" });
+    expect(kickRow()).not.toBeInTheDocument();
+    await user.click(drums);
+    expect(
+      within(screen.getByRole("list", { name: "Inside Drums" })).getByRole("button", {
+        name: "Kick 01",
+      }),
+    ).toBeInTheDocument();
+    expect(loopRow()).not.toBeInTheDocument();
 
+    // A filter opens the folders that have a match and leaves out the others.
     await user.click(screen.getByRole("button", { name: "Loops" }));
-    expect(screen.getByRole("button", { name: "Sub Loop" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Kick 01" })).not.toBeInTheDocument();
+    expect(loopRow()).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Kit Folder folder" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Bass folder" }));
+    expect(loopRow()).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Kit Folder" }));
-    expect(screen.getByRole("button", { name: "Kick 01" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Sub Loop" })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Drums folder" }));
-    expect(screen.getByRole("button", { name: "Kick 01" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Sub Loop" })).not.toBeInTheDocument();
+    // Without the filter, the folders are as they were.
+    await user.click(screen.getByRole("button", { name: "All" }));
+    expect(kickRow()).toBeInTheDocument();
+    expect(loopRow()).not.toBeInTheDocument();
+    const search = screen.getByRole("textbox", { name: "Search samples" });
+    await user.type(search, "nothing like this");
+    expect(screen.getByText(/No samples match/)).toBeInTheDocument();
+    await user.clear(search);
+    expect(kickRow()).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Kit Folder folder" }));
+    expect(kickRow()).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Refresh library" }));
     await waitFor(() => {
@@ -213,7 +230,7 @@ describe("LoopBrowserPanel", () => {
     listRoots.mockResolvedValue([{ path: "/samples/kits", name: "kits" }]);
     listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
     render(<LoopBrowserPanel active />);
-    await screen.findByText("Kick 01");
+    await openFolder("Drums");
 
     await user.click(screen.getByRole("button", { name: "Generated" }));
     expect(screen.queryByText("Kick 01")).not.toBeInTheDocument();
@@ -226,22 +243,33 @@ describe("LoopBrowserPanel", () => {
   });
 
   it("lists a generated file once when its folder is also a sample folder", async () => {
-    const { generated: _details, ...asPlainFile } = generatedBass;
+    const { generated: _details, ...details } = generatedBass;
+    const asPlainFile = {
+      ...details,
+      rootPath: "/music",
+      relativePath: `Generated/${generatedBass.relativePath}`,
+    };
     listRoots.mockResolvedValue([{ path: "/music", name: "music" }]);
     listEntries.mockResolvedValue({ entries: [asPlainFile], truncated: false, rootCount: 1 });
     listGenerated.mockResolvedValue([generatedBass]);
     render(<LoopBrowserPanel active />);
 
-    expect(await screen.findByText(/Google Lyria/)).toBeInTheDocument();
+    await openFolder("Generated");
+    expect(screen.getByText(/Google Lyria/)).toBeInTheDocument();
     expect(screen.getAllByText(/Deep house bass/)).toHaveLength(1);
   });
 
   it("shows a folder once it is added", async () => {
     const user = userEvent.setup();
+    const scrolledTo: Element[] = [];
+    Element.prototype.scrollIntoView = function () {
+      scrolledTo.push(this);
+    };
     listRoots.mockResolvedValue([{ path: "/samples/kits", name: "kits" }]);
     listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
     render(<LoopBrowserPanel active />);
-    await screen.findByText("Kick 01");
+    await openFolder("Drums");
+    await user.type(screen.getByRole("textbox", { name: "Search samples" }), "kick");
 
     const added = { path: "/samples/bass", name: "bass" };
     addRoot.mockResolvedValue(added);
@@ -249,8 +277,10 @@ describe("LoopBrowserPanel", () => {
     listEntries.mockResolvedValue({ entries: [kick, subLoop], truncated: false, rootCount: 2 });
     await user.click(screen.getByRole("button", { name: "Add sample folder" }));
 
-    expect(await screen.findByText("Sub Loop")).toBeInTheDocument();
-    expect(screen.queryByText("Kick 01")).not.toBeInTheDocument();
+    const root = await screen.findByRole("button", { name: "bass folder" });
+    expect(root).toHaveAttribute("aria-expanded", "true");
+    expect(scrolledTo).toEqual([root.closest("li")]);
+    expect(screen.getByRole("textbox", { name: "Search samples" })).toHaveValue("");
   });
 
   it("stops the preview when a search hides its sample", async () => {
@@ -258,7 +288,8 @@ describe("LoopBrowserPanel", () => {
     listRoots.mockResolvedValue([{ path: "/samples/kits", name: "kits" }]);
     listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
     render(<LoopBrowserPanel active />);
-    await user.click(await screen.findByText("Kick 01"));
+    await openFolder("Drums");
+    await user.click(screen.getByText("Kick 01"));
     await waitFor(() => expect(previewMock.play).toHaveBeenCalled());
     previewMock.stop.mockClear();
 
@@ -279,7 +310,8 @@ describe("LoopBrowserPanel", () => {
     });
 
     render(<LoopBrowserPanel active />);
-    const row = await screen.findByRole("button", { name: "Kick 01" });
+    await openFolder("Drums");
+    const row = screen.getByRole("button", { name: "Kick 01" });
     expect(screen.queryByTestId("sample-preview-waveform")).not.toBeInTheDocument();
 
     await user.click(row);
@@ -325,9 +357,13 @@ describe("LoopBrowserPanel", () => {
     expect(screen.getByText("Select a sample to preview")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Play preview" })).toBeDisabled();
 
-    await user.click(await screen.findByRole("button", { name: "Kick 01" }));
+    await openFolder("Drums");
+    await user.click(screen.getByRole("button", { name: "Kick 01" }));
 
-    expect(screen.getByText("0:02")).toBeInTheDocument();
+    const player = within(screen.getByRole("group", { name: "Sample preview" }));
+    expect(player.getByText("Kick 01")).toBeInTheDocument();
+    expect(player.getByText("Drums")).toBeInTheDocument();
+    expect(player.getByText("0:02")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Pause preview" }));
     expect(previewMock.pause).toHaveBeenCalledOnce();
 
@@ -385,7 +421,7 @@ describe("LoopBrowserPanel", () => {
     expect(bar).toHaveAttribute("value", "2");
 
     resolveEntries({ entries: [kick], truncated: false, rootCount: 1 });
-    expect(await screen.findByRole("button", { name: "Kick 01" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Drums folder" })).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
 
     emit({ indexed: 1, found: 1, total: 1 });

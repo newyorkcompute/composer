@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildSampleTree,
   describeSamplePreview,
   entryMatchesInstrumentFilter,
   entryMatchesSearch,
   filterSampleLibraryEntries,
   inferSampleKind,
-  listSampleFolder,
   inferSampleTags,
   parseSampleLibraryScanProgress,
   type SampleLibraryEntry,
@@ -54,6 +54,7 @@ describe("describeSamplePreview", () => {
     expect(describeSamplePreview("beats/Beat_128bpm.wav", 8)).toBe("128 bpm · 4 Bars");
     expect(describeSamplePreview("pads/Pad_140bpm_F#.wav", null)).toBe("140 bpm · F#");
     expect(describeSamplePreview("loops/Chord_Am.wav", null)).toBe("Am");
+    expect(describeSamplePreview("Lo-fi/100.98bpm.wav", 9.5)).toBe("100.98 bpm · 4 Bars");
   });
 
   it("uses duration for samples without a tempo", () => {
@@ -120,30 +121,21 @@ describe("filter helpers", () => {
     ).toEqual(["Noise Sweep"]);
   });
 
-  it("filters by folder and loop kind", () => {
-    const withRoots = [
+  it("filters by loop kind", () => {
+    const samples = [
       entry({
         name: "Kick 01",
         relativePath: "Drums/Kick_01.wav",
         tags: ["Drums"],
-        rootPath: "/samples/drums",
       }),
       entry({
         name: "Sub Loop",
         relativePath: "Bass/sub_loop.wav",
         tags: ["Bass"],
-        rootPath: "/samples/bass",
       }),
     ];
     expect(
-      filterSampleLibraryEntries(withRoots, {
-        instrument: "All",
-        search: "",
-        rootPath: "/samples/drums",
-      }).map((item) => item.name),
-    ).toEqual(["Kick 01"]);
-    expect(
-      filterSampleLibraryEntries(withRoots, {
+      filterSampleLibraryEntries(samples, {
         instrument: "All",
         search: "",
         kind: "loop",
@@ -152,7 +144,7 @@ describe("filter helpers", () => {
   });
 });
 
-describe("listSampleFolder", () => {
+describe("buildSampleTree", () => {
   const samples = [
     entry({
       name: "Bob",
@@ -171,21 +163,24 @@ describe("listSampleFolder", () => {
     }),
   ];
 
-  it("lists the folders at the top of a library", () => {
-    const listing = listSampleFolder(samples, "");
-    expect(listing.files).toEqual([]);
-    expect(listing.folders.map((folder) => folder.name)).toEqual([
-      "Dreams Vol 2",
-      "Purity Demo",
-    ]);
+  it("puts each sample in its own folder", () => {
+    const tree = buildSampleTree(samples);
+    expect(tree.files).toEqual([]);
+    expect(tree.folders.map((folder) => folder.name)).toEqual(["Dreams Vol 2", "Purity Demo"]);
+
+    const [dreams] = tree.folders;
+    expect(dreams?.files.map((file) => file.name)).toEqual(["Marimba"]);
+    expect(dreams?.folders.map((folder) => folder.name)).toEqual(["Audio Samples"]);
+    expect(dreams?.folders[0]?.files.map((file) => file.name)).toEqual(["Bob"]);
   });
 
-  it("lists the open folder's files and child folders", () => {
-    const listing = listSampleFolder(samples, "Dreams Vol 2");
-    expect(listing.folders.map((folder) => folder.path)).toEqual([
-      "Dreams Vol 2/Audio Samples",
-    ]);
-    expect(listing.files.map((file) => file.name)).toEqual(["Marimba"]);
+  it("orders samples by the numbers in their names, and accepts Windows paths", () => {
+    const tree = buildSampleTree(
+      ["109bpm", "92bpm", "93.8bpm"].map((name) =>
+        entry({ name, relativePath: `Lo-fi\\${name}.wav`, tags: ["Other"] }),
+      ),
+    );
+    expect(tree.folders[0]?.files.map((file) => file.name)).toEqual(["92bpm", "93.8bpm", "109bpm"]);
   });
 });
 

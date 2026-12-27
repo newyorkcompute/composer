@@ -749,6 +749,46 @@ describe("useClipDrag", () => {
     target.remove();
   });
 
+  it("keeps the drag's cursor when the clip becomes a new element on another track", async () => {
+    const project = arrangementProject(MOVE_CLIP);
+    const options = createHookOptions(project, vi.fn(), undefined, () => 1);
+    const { result } = renderHook(() => useClipDrag(options.hookProps));
+    const [before, after] = [0, 1].map(() => {
+      const element = document.createElement("div");
+      element.setPointerCapture = vi.fn();
+      return element;
+    });
+    const movePointerTo = async (clientX: number) => {
+      window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX, clientY: 96 }));
+      await flushRaf();
+    };
+    const bindElement = result.current.bindClipElement(MOVE_CLIP.id);
+
+    bindElement(before);
+    act(() => {
+      result.current.beginClipDrag(
+        createBeginEvent(before, { clientX: 200, clientY: 40 }),
+        drumsTrack(project),
+        MOVE_CLIP,
+        "move",
+        false,
+      );
+    });
+    await movePointerTo(200);
+    expect(before.dataset.clipDragCursor).toBe("move");
+
+    bindElement(null);
+    bindElement(after);
+    await movePointerTo(240);
+    expect(after.setPointerCapture).toHaveBeenCalledWith(1);
+    expect(after.dataset.clipDragCursor).toBe("move");
+
+    act(() => {
+      window.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 1 }));
+    });
+    expect(after.dataset.clipDragCursor).toBeUndefined();
+  });
+
   it("relocates an audio clip onto another audio track", async () => {
     const dispatch = vi.fn<(action: StoreAction) => void>();
     const secondAudioTrack = {

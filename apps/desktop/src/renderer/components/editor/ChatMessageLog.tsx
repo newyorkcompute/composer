@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import type { UIMessage } from "ai";
 
 import { Button } from "@composer/ui/components/button";
@@ -9,6 +9,7 @@ import {
   MessageScrollerContent,
   MessageScrollerItem,
   MessageScrollerViewport,
+  useMessageScroller,
 } from "@/components/ui/message-scroller";
 
 const SUGGESTIONS = [
@@ -38,6 +39,13 @@ export function ChatMessageLog({
   renderUserMessage,
   renderAssistantMessage,
 }: ChatMessageLogProps) {
+  const { scrollToEnd } = useMessageScroller();
+  const lastRequestId = messages.findLast(({ role }) => role === "user")?.id;
+  // Scrolling up stops the log from following the reply. A new message starts it again.
+  useLayoutEffect(() => {
+    if (lastRequestId) scrollToEnd();
+  }, [lastRequestId, scrollToEnd]);
+
   return (
     <>
       <MessageScrollerViewport>

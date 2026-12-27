@@ -208,20 +208,20 @@ describe("slicePeaksForWindow", () => {
   const level = peaks.levels[0]!;
 
   it("clamps to level bounds and returns the expected slice length", () => {
-    const full = slicePeaksForWindow(level, SAMPLE_RATE, 0, peaks.durationSeconds);
+    const full = slicePeaksForWindow(peaks, level, 0, peaks.durationSeconds);
     expect(full.length).toBe(level.peaks.length);
 
-    const beforeStart = slicePeaksForWindow(level, SAMPLE_RATE, -1, 0);
+    const beforeStart = slicePeaksForWindow(peaks, level, -1, 0);
     expect(beforeStart.length).toBe(0);
 
-    const afterEnd = slicePeaksForWindow(level, SAMPLE_RATE, peaks.durationSeconds, peaks.durationSeconds + 1);
+    const afterEnd = slicePeaksForWindow(peaks, level, peaks.durationSeconds, peaks.durationSeconds + 1);
     expect(afterEnd.length).toBe(0);
   });
 
   it("returns peaks covering the requested time window", () => {
-    const startSeconds = 256 / SAMPLE_RATE;
-    const endSeconds = (256 * 3) / SAMPLE_RATE;
-    const slice = slicePeaksForWindow(level, SAMPLE_RATE, startSeconds, endSeconds);
+    const startSeconds = level.samplesPerPeak / SAMPLE_RATE;
+    const endSeconds = (level.samplesPerPeak * 3) / SAMPLE_RATE;
+    const slice = slicePeaksForWindow(peaks, level, startSeconds, endSeconds);
 
     expect(slice.length).toBe(4);
     expect(slice[0]).toBeCloseTo(level.peaks[2]!);
@@ -237,6 +237,13 @@ describe("getPeaksForDisplay", () => {
     expect(displayPeaks.length).toBeGreaterThan(0);
     expect(displayPeaks.length % 2).toBe(0);
     expect(displayPeaks.length / 2).toBeLessThanOrEqual(400);
+  });
+
+  it("has enough detail for one hit to fill the clip editor", () => {
+    const peaks = generateWaveformPeaks([sine(SAMPLE_RATE * 2)], SAMPLE_RATE);
+    const halfBeatAt96Bpm = 0.3125;
+    const wide = getPeaksForDisplay(peaks, 1200, 1, 1 + halfBeatAt96Bpm);
+    expect(wide.length / 2).toBeGreaterThan(900);
   });
 
   it("handles empty waveform data without throwing", () => {
