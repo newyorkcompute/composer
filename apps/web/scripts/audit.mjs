@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import lighthouse, { desktopConfig } from "lighthouse";
+import { computeMedianRun } from "lighthouse/core/lib/median-run.js";
 import puppeteer from "puppeteer-core";
 
 const PAGES = ["/", "/privacy", "/sign-in"];
@@ -20,6 +21,8 @@ const DEVICES = [
 ];
 /** Speed depends on the computer that measures it. The other scores don't. */
 const LOWEST = { performance: 95 };
+/** Two runs of the same page can be 5 apart for speed on GitHub, so the middle one of these counts. */
+const RUNS = 3;
 
 const webRoot = path.join(import.meta.dirname, "..");
 const outputDir = path.join(webRoot, "lighthouse-report");
@@ -47,11 +50,17 @@ async function warmUp(browser) {
 }
 
 async function audit(browser, pagePath, { name, appearance, config }) {
-  const page = await browser.newPage();
-  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: appearance }]);
-  const { lhr, report } = await lighthouse(site + pagePath, { output: "html" }, config, page);
-  await page.close();
-  if (lhr.runtimeError) throw new Error(`Lighthouse: ${lhr.runtimeError.message}`);
+  const runs = [];
+  while (runs.length < RUNS) {
+    const page = await browser.newPage();
+    await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: appearance }]);
+    const run = await lighthouse(site + pagePath, { output: "html" }, config, page);
+    await page.close();
+    if (run.lhr.runtimeError) throw new Error(`Lighthouse: ${run.lhr.runtimeError.message}`);
+    runs.push(run);
+  }
+  const middle = computeMedianRun(runs.map(({ lhr }) => lhr));
+  const { lhr, report } = runs.find((run) => run.lhr === middle);
 
   const file = `${pagePath.slice(1).replaceAll("/", "-") || "home"}-${name}.html`;
   fs.writeFileSync(path.join(outputDir, file), report);
