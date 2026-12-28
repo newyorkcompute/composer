@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -88,6 +90,28 @@ function defaultRecording(overrides: Partial<{
 }
 
 describe("TransportBar", () => {
+  it("keeps its popups out of the area that moves the window on macOS", () => {
+    const css = readFileSync(resolve(__dirname, "../../globals.css"), "utf8");
+    const [, noDrag] = css.match(/([^{}/]+)\{\s*-webkit-app-region: no-drag;/) ?? [];
+    if (!noDrag) throw new Error("globals.css has no no-drag rule.");
+    const { container } = render(
+      <TransportBar
+        composerOpen={false}
+        onComposerToggle={vi.fn()}
+        browserOpen={false}
+        keyboardOpen={false}
+        onKeyboardToggle={vi.fn()}
+        onBrowserToggle={vi.fn()}
+        recording={defaultRecording()}
+      />,
+    );
+
+    // A popup that inherits the drag area makes the buttons ignore clicks while it is open.
+    const popups = [...container.querySelectorAll('[popover], [role="tooltip"]')];
+    expect(popups.length).toBeGreaterThan(0);
+    expect(popups.filter((popup) => !popup.matches(noDrag))).toEqual([]);
+  });
+
   it("starts playback from the play control when idle", async () => {
     const user = userEvent.setup();
     render(
