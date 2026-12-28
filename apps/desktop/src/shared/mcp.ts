@@ -1,6 +1,7 @@
 import { z, type ZodType } from "zod";
 
 import { AGENT_TOOL_DEFINITIONS, AGENT_TOOL_NAMES } from "@composer/assistant/agent-tools";
+import { describeInputProblem } from "@composer/assistant/tool-call-problem";
 
 /**
  * Local MCP surface for the open Composer project.
@@ -93,11 +94,7 @@ function toEditorTool(
     parse(input: unknown) {
       const result = schema.safeParse(input);
       if (result.success) return { ok: true, data: result.data };
-      const message = result.error.issues
-        .map((issue) => issue.message)
-        .join("; ")
-        .slice(0, 2_000);
-      return { ok: false, message: message || "Invalid tool arguments." };
+      return { ok: false, message: describeInputProblem(result.error) };
     },
   };
 }

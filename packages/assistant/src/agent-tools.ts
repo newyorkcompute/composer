@@ -855,7 +855,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   trimClip: {
     description:
-      "Trim a single clip to new absolute timeline bounds. Applied immediately (undoable).",
+      "Trim a single clip to new absolute timeline bounds. Give only the start or only the end to leave the other where it is. Applied immediately (undoable).",
     inputSchema: z
       .object({
         clipId: z.string().min(1),
@@ -867,21 +867,20 @@ export const AGENT_TOOL_DEFINITIONS = {
           .number()
           .optional()
           .describe("0-based absolute end bar, exclusive (same as sections)."),
-        startBeat: z.number().optional().describe("Absolute timeline start beat."),
+        startBeat: z
+          .number()
+          .optional()
+          .describe("Absolute timeline start beat. Used instead of startBar."),
         durationBeats: z
           .number()
           .positive()
           .optional()
-          .describe("Resulting clip length in beats."),
+          .describe("Resulting clip length in beats, from its start. Used instead of endBar."),
       })
       .refine(
-        (value) =>
-          (value.startBar !== undefined && value.endBar !== undefined) ||
-          (value.startBeat !== undefined && value.durationBeats !== undefined),
-        {
-          message:
-            "Provide startBar and endBar (0-based, end exclusive) or startBeat and durationBeats.",
-        },
+        ({ startBar, endBar, startBeat, durationBeats }) =>
+          (startBar ?? endBar ?? startBeat ?? durationBeats) !== undefined,
+        { message: "Give a new start, a new end or a new length for the clip." },
       ),
   },
   moveClipsToTrack: {

@@ -1,6 +1,13 @@
-import { simulateReadableStream, type TextStreamPart, type ToolSet } from "ai";
+import {
+  InvalidToolInputError,
+  simulateReadableStream,
+  TypeValidationError,
+  type TextStreamPart,
+  type ToolSet,
+} from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { AGENT_TOOL_DEFINITIONS } from "@composer/assistant/agent-tools";
 import type { AgentStreamRequest } from "@composer/assistant/chat-request";
 import { buildCompactProjectContext } from "@/lib/agent/context";
 import { CloudError, type CloudClient } from "@composer/cloud/cloud-client";
@@ -143,6 +150,33 @@ describe("AgentService", () => {
     expect(consoleError).toHaveBeenCalledWith(
       "Composer agent stream failed:",
       expect.not.stringContaining("sk-super-secret"),
+    );
+  });
+
+  it("tells the chat what is wrong with a tool call, not the raw error", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const toolCall = { toolCallId: "call-1", toolName: "trimClip", input: { clipId: "clip-1" } };
+    const { error } = AGENT_TOOL_DEFINITIONS.trimClip.inputSchema.safeParse(toolCall.input);
+    const problem = new InvalidToolInputError({
+      toolName: toolCall.toolName,
+      toolInput: JSON.stringify(toolCall.input),
+      cause: new TypeValidationError({ value: toolCall.input, cause: error }),
+    });
+    const service = new AgentService({
+      chatProvider,
+      streamText: vi.fn().mockReturnValue(
+        streamResult([{ type: "tool-call", ...toolCall, dynamic: true, invalid: true, error: problem }]),
+      ),
+    });
+    const send = vi.fn();
+    await service.stream(baseRequest, { send });
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        chunk: expect.objectContaining({
+          type: "tool-input-error",
+          errorText: "Give a new start, a new end or a new length for the clip.",
+        }),
+      }),
     );
   });
 

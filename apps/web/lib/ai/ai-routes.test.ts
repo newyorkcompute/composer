@@ -200,6 +200,18 @@ describe("chat", () => {
     expect(await ledger.requests()).toMatchObject([{ status: "failed", cost_micros: 0 }]);
   });
 
+  it("says what is wrong with a tool call, not that the model failed", async () => {
+    const call = { toolCallId: "call-1", toolName: "trimClip", input: '{"clipId":"clip-1"}' };
+    model = replyWith({ type: "tool-call", ...call }, finish(10_000, 1_000));
+    expect(await read(await chat())).toContainEqual(
+      expect.objectContaining({
+        type: "tool-input-error",
+        errorText: expect.stringContaining("Give a new start"),
+      }),
+    );
+    expect(await credits()).toBe(97);
+  });
+
   it("logs why the model failed without the chat it was about", async () => {
     model = new MockLanguageModelV4({
       doStream: async ({ prompt }) => {

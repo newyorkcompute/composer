@@ -1,3 +1,4 @@
+import type { AgentToolInput } from "@composer/assistant/agent-tools";
 import { barBeats } from "@composer/song/time-signature";
 import {
   buildClipGroupMovePatches,
@@ -133,6 +134,22 @@ const EPSILON = 1e-6;
 export type TrimClipPatchesResult =
   | { ok: true; patches: ProjectPatch[] }
   | { ok: false; error: string };
+
+/** Where a trim puts both edges of a clip. An edge that the input leaves out stays where it is. */
+export function trimmedSpan(
+  clip: Pick<ClipGroupItem["clip"], "startBeat" | "durationBeats">,
+  { startBar, endBar, startBeat, durationBeats }: AgentToolInput<"trimClip">,
+  beatsPerBar: number,
+): { startBeat: Beat; endBeat: Beat } {
+  const barStart = startBar === undefined ? clip.startBeat : startBar * beatsPerBar;
+  const barEnd =
+    endBar === undefined ? clip.startBeat + clip.durationBeats : endBar * beatsPerBar;
+  const start = startBeat ?? barStart;
+  return {
+    startBeat: start,
+    endBeat: durationBeats === undefined ? barEnd : start + durationBeats,
+  };
+}
 
 export function buildTrimClipPatches(
   item: ClipGroupItem,

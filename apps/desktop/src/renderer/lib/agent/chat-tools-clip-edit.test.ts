@@ -1,9 +1,10 @@
+import { AGENT_TOOL_DEFINITIONS } from "@composer/assistant/agent-tools";
 import { barBeats } from "@composer/song/time-signature";
 import { describe, expect, it, vi } from "vitest";
 
 import { DEMO_PROJECT } from "@composer/song";
-import type { MidiClip } from "@composer/song/types";
-import { createInitialStore } from "@composer/song/store";
+import type { AudioClip, MidiClip } from "@composer/song/types";
+import { createInitialStore, projectReducer } from "@composer/song/store";
 import {
   buildMoveClipsToTrackPatches,
   buildRepeatClipPatches,
@@ -84,6 +85,33 @@ describe("chat-tools-clip-edit", () => {
       expect(result.patches[0].clip.startBeat).toBe(100);
       expect(result.patches[0].clip.durationBeats).toBe(20);
     }
+  });
+
+  // The clip runs from bar 24 to bar 32, or beat 96 to 128.
+  it.each([
+    [{ endBar: 30 }, 96, 120],
+    [{ startBar: 25 }, 100, 128],
+    [{ startBeat: 98 }, 98, 128],
+    [{ durationBeats: 8 }, 96, 104],
+    [{ startBar: 25, endBar: 30 }, 100, 120],
+    [{ startBar: 25, durationBeats: 8 }, 100, 108],
+    [{ startBeat: 98, durationBeats: 8 }, 98, 106],
+  ])("trimClip with %o keeps the edge that is left out", async (edges, start, end) => {
+    const input = { clipId: chordsClipId, ...edges };
+    expect(AGENT_TOOL_DEFINITIONS.trimClip.inputSchema.safeParse(input).success).toBe(true);
+    let store = createInitialStore(DEMO_PROJECT);
+    const result = await executeChatTool(
+      "trimClip",
+      input,
+      chatToolDeps(store, (action) => {
+        store = projectReducer(store, action);
+      }),
+    );
+    expect(result).toMatchObject({ ok: true, startBeat: start, endBeat: end });
+    const clip = store.committed.tracks
+      .flatMap(({ clips }): readonly (AudioClip | MidiClip)[] => clips)
+      .find(({ id }) => id === chordsClipId);
+    expect(clip).toMatchObject({ startBeat: start, durationBeats: end - start });
   });
 
   it("buildMoveClipsToTrackPatches removes from source and adds to destination", () => {

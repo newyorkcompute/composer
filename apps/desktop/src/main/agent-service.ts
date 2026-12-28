@@ -3,6 +3,7 @@ import { streamText, toUIMessageStream, type UIMessageChunk } from "ai";
 import type { AgentStreamRequest } from "@composer/assistant/chat-request";
 import { chatUsd } from "@composer/assistant/chat-prices";
 import { buildChatStep } from "@composer/assistant/chat-step";
+import { describeToolCallProblem } from "@composer/assistant/tool-call-problem";
 import type { MusicProviderStatus } from "@composer/ai-music/music-provider";
 import type { CloudClient } from "@composer/cloud/cloud-client";
 import type { AgentChunkEnvelope, AgentStatus } from "@composer/desktop/shared/agent-chat";
@@ -45,7 +46,8 @@ interface Answerer {
 
 function toSafeErrorMessage(error: unknown, redact: ChatModel["redact"]): string {
   const raw = error instanceof Error ? error.message : "Agent request failed.";
-  const message = redact(raw).slice(0, MAX_SAFE_ERROR_MESSAGE_CHARS);
+  const message =
+    describeToolCallProblem(error) ?? redact(raw).slice(0, MAX_SAFE_ERROR_MESSAGE_CHARS);
   console.error("Composer agent stream failed:", message);
   return message;
 }
