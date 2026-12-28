@@ -106,6 +106,33 @@ describe("inserting bars", () => {
     ]);
   });
 
+  it("moves the curves of groups and of the whole mix along", () => {
+    const automation = (target: "track.volume" | "master.volume") => [
+      {
+        target,
+        enabled: true,
+        interpolation: "linear" as const,
+        points: [{ id: "c", beat: 16, value: 1 }, { id: "d", beat: 32, value: 0 }],
+      },
+    ];
+    const group = {
+      id: "grp",
+      name: "All",
+      mute: false,
+      solo: false,
+      volume: 1,
+      inserts: [],
+      automation: automation("track.volume"),
+      colorSlot: 0,
+      collapsed: false,
+    };
+    const base = song({ groups: [group], masterAutomation: automation("master.volume") });
+    const opened = applyPatches(base, [insert()]);
+    for (const curves of [opened.groups[0]!.automation, opened.masterAutomation]) {
+      expect(curves[0]!.points.at(-1)).toMatchObject({ beat: 40, value: 0 });
+    }
+  });
+
   it("widens the section around the bar, or cuts it to make room for another", () => {
     const bars = (project: Project) =>
       project.sections.map(({ name, startBar, endBar }) => [name, startBar, endBar]);

@@ -1,6 +1,6 @@
 "use client";
 
-import type { PointerEventHandler } from "react";
+import type { PointerEventHandler, ReactNode } from "react";
 import { resolveTrackAccentColor } from "@/lib/editor/track-accent-color";
 import { HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
 import type { Track, TrackGroup } from "@composer/song";
@@ -17,6 +17,7 @@ export function GroupLane({
   trackRowHeight,
   onPointerDown,
   pixelsPerBeat,
+  automationLane,
 }: {
   group: TrackGroup;
   tracks: readonly Track[];
@@ -25,6 +26,8 @@ export function GroupLane({
   trackRowHeight: number;
   onPointerDown: PointerEventHandler<HTMLDivElement>;
   pixelsPerBeat: number;
+  /** The group's curves, while they are shown. */
+  automationLane: ReactNode;
 }) {
   return (
     <div
@@ -61,6 +64,7 @@ export function GroupLane({
           {tracks.length} {tracks.length === 1 ? "track" : "tracks"}
         </span>
       )}
+      {automationLane}
     </div>
   );
 }

@@ -11,6 +11,7 @@ export const EMPTY_PROJECT: Project = {
   lengthBars: 32,
   masterVolume: 1,
   masterInserts: [],
+  masterAutomation: [],
   groups: [],
   sharedEffects: [],
   sections: [],

@@ -408,7 +408,10 @@ function EditorAppInner() {
                   }
                   footer={
                     <>
-                      <MasterVolume onOpenDevices={() => detail.openChannelDevices(MASTER_CHANNEL_ID)} />
+                      <MasterVolume
+                        onOpenDevices={() => detail.openChannelDevices(MASTER_CHANNEL_ID)}
+                        onFadeOut={fitSong}
+                      />
                       {[joinAndBounceStatus, audioClipEdits.status].map(
                         (status) =>
                           status && (

@@ -52,6 +52,7 @@ vi.mock("tone", () => {
     cancelAndHoldAtTime: vi.fn(),
     setValueAtTime: vi.fn(),
     linearRampToValueAtTime: vi.fn(),
+    linearRampTo: vi.fn(),
   });
   class MockNode {
     gain = param();

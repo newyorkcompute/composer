@@ -36,7 +36,7 @@ describe("useAutomationLaneKeyboard", () => {
     const dispatch = vi.fn();
     const { result } = renderHook(() =>
       useAutomationLaneKeyboard({
-        track,
+        channel: track,
         target: "track.volume",
         dispatch,
         snapMode: "1/16",
@@ -86,7 +86,7 @@ describe("useAutomationLaneKeyboard", () => {
     const dispatch = vi.fn();
     const { result } = renderHook(() =>
       useAutomationLaneKeyboard({
-        track,
+        channel: track,
         target: "track.volume",
         dispatch,
         snapMode,
@@ -112,7 +112,7 @@ describe("useAutomationLaneKeyboard", () => {
     const dispatch = vi.fn();
     const { result } = renderHook(() =>
       useAutomationLaneKeyboard({
-        track,
+        channel: track,
         target: "track.volume",
         dispatch,
         snapMode: "1/16",

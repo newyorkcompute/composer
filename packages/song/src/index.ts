@@ -11,6 +11,7 @@ export * from "./demo";
 export * from "./join-clips";
 export * from "./device-channel";
 export * from "./empty";
+export * from "./fade-out";
 export * from "./track-groups";
 export * from "./track-samples";
 export * from "./shared-effects";

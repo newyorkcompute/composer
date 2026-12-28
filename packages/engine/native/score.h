@@ -79,7 +79,7 @@ struct Track {
 /// Where several channels come together: a group, or a shared effect.
 struct Bus {
   /// Zero when muted.
-  float gain;
+  Setting gain;
   /// Before the gain.
   Devices devices;
   /// As on a track.
@@ -106,7 +106,7 @@ struct Score {
   double framesPerBeat = 1;
   double end = 0;
   std::optional<Cycle> cycle;
-  float masterGain = 1;
+  Setting masterGain{1, {}};
   bool isMetronomeOn = false;
   AudioRef pulseSound;
   AudioRef accentSound;

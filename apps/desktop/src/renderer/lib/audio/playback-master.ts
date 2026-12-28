@@ -1,4 +1,7 @@
 import * as Tone from "tone";
+import { getAutomationLane, type TrackAutomation } from "@composer/song/track-automation";
+import { BusFader } from "./bus-fader";
+import type { AutomationWindow } from "./insert-automation";
 import { liveAudioContext } from "./live-audio-context";
 import { LOOKAHEAD_SECONDS } from "./lookahead-limiter";
 import limiterWorkletUrl from "./master-limiter.worklet?worker&url";
@@ -11,7 +14,7 @@ const MAX_CLICK_DELAY_SECONDS = 1;
 /** Where live playback comes together: the mix's devices, the master volume, then the limiter. */
 export class PlaybackMaster {
   readonly insertChain: TrackInsertChain;
-  readonly volume = new Tone.Volume(0);
+  private readonly fader = new BusFader(1);
   /** The click skips the devices, but waits as long as devices hold the mix back. */
   readonly clickInput = new Tone.Delay(0, MAX_CLICK_DELAY_SECONDS);
   private readonly limiterInput = new Tone.Gain(1).toDestination();
@@ -27,8 +30,8 @@ export class PlaybackMaster {
     options: TrackInsertChainOptions = {},
   ) {
     this.insertChain = new TrackInsertChain(inserts, secondsPerBeat, options);
-    this.insertChain.output.connect(this.volume);
-    this.volume.connect(this.limiterInput);
+    this.insertChain.output.connect(this.fader.node);
+    this.fader.node.connect(this.limiterInput);
     this.clickInput.connect(this.limiterInput);
     this.ready = this.insertLimiter().catch((error: unknown) => {
       console.warn("Master limiter unavailable", error);
@@ -51,6 +54,20 @@ export class PlaybackMaster {
     this.limiterInput.connect(this.limiter);
   }
 
+  setVolume(volume: number): void {
+    this.fader.setVolume(volume);
+  }
+
+  automate(automation: TrackAutomation, window: AutomationWindow): void {
+    this.fader.automate(getAutomationLane(automation, "master.volume"), window);
+    this.insertChain.automate(automation, window);
+  }
+
+  stopAutomation(): void {
+    this.fader.stopAutomation();
+    this.insertChain.stopAutomation();
+  }
+
   syncInserts(inserts: TrackInserts, secondsPerBeat: number): void {
     this.insertChain.sync(inserts, secondsPerBeat);
   }
@@ -68,7 +85,7 @@ export class PlaybackMaster {
   dispose(): void {
     this.disposed = true;
     this.insertChain.dispose();
-    this.volume.dispose();
+    this.fader.dispose();
     this.clickInput.dispose();
     this.limiterInput.dispose();
     this.limiter?.disconnect();

@@ -1,3 +1,4 @@
+import { automationChannels } from "./device-channel";
 import { barBeats, type TimeSignature } from "./time-signature";
 import { MAX_PROJECT_BARS, type BarRange, type Beat, type Project, type Section } from "./types";
 
@@ -35,11 +36,15 @@ export function withTimeSignature(project: Project, timeSignature: TimeSignature
   };
 }
 
-function lastMusicBeat({ tracks }: Project): Beat {
-  const ends = tracks.flatMap((track) => [
-    ...track.clips.map(({ startBeat, durationBeats }) => startBeat + durationBeats),
-    ...track.automation.flatMap(({ points }) => points.map(({ beat }) => beat)),
-  ]);
+function lastMusicBeat(project: Project): Beat {
+  const ends = [
+    ...project.tracks.flatMap(({ clips }) =>
+      clips.map(({ startBeat, durationBeats }) => startBeat + durationBeats),
+    ),
+    ...automationChannels(project).flatMap(({ automation }) =>
+      automation.flatMap(({ points }) => points.map(({ beat }) => beat)),
+    ),
+  ];
   return Math.max(0, ...ends);
 }
 

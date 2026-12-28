@@ -105,7 +105,7 @@ function automationUiEqual(
   if (left.visible !== right.visible) return false;
   if (left.visible === false && right.visible === false) return true;
   if (left.visible === false || right.visible === false) return false;
-  if (left.trackId !== right.trackId || left.target !== right.target) return false;
+  if (left.channelId !== right.channelId || left.target !== right.target) return false;
   if (left.selectedPointIds.length !== right.selectedPointIds.length) return false;
   for (let index = 0; index < left.selectedPointIds.length; index += 1) {
     if (left.selectedPointIds[index] !== right.selectedPointIds[index]) return false;

@@ -1,7 +1,7 @@
 "use client";
 
 import type { StoreAction, Track } from "@composer/song";
-import type { AutomationLaneUiSnapshot } from "@/lib/editor/automation-lane-ui-store";
+import { isAutomationShown, type AutomationLaneUiSnapshot } from "@/lib/editor/automation-lane-ui-store";
 import { getAutomationLane } from "@composer/song/track-automation";
 import { PanKnob } from "./PanKnob";
 import { RowFader } from "./RowFader";
@@ -17,7 +17,7 @@ function baselineTooltip(
   target: "track.volume" | "track.pan",
   automationUi: AutomationLaneUiSnapshot,
 ): string | undefined {
-  if (automationUi.visible === false || automationUi.trackId !== track.id) return undefined;
+  if (!isAutomationShown(automationUi, track.id)) return undefined;
   const lane = getAutomationLane(track.automation, target);
   if (!lane || lane.points.length === 0) return undefined;
   return target === "track.volume"

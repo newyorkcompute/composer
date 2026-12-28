@@ -80,6 +80,18 @@ describe("automateTracks", () => {
     expect(store().committed.tracks).toEqual(before);
   });
 
+  it("fades out the whole mix", async () => {
+    const { automate, store } = setup();
+    const points = [{ bar: 2, value: 0 }, { bar: 4, value: -100 }];
+    const result = await automate({ trackId: "master", setting: "volume", points });
+    expect(store().committed.masterAutomation).toMatchObject([
+      { target: "master.volume", points: [{ beat: 8, value: 1 }, { beat: 16, value: expect.closeTo(0) }] },
+    ]);
+    expect(result).toMatchObject({
+      tracks: [{ id: "master", automation: [{ setting: "volume", points }] }],
+    });
+  });
+
   it("replaces only the stretch it draws", async () => {
     const { automate, lanes } = setup({
       automation: [lane(true, [0, 500], [8, 600], [12, 700], [20, 800])],
@@ -107,7 +119,9 @@ describe("automateTracks", () => {
 
   const point = (value: number, bar = 0) => ({ points: [{ bar, value }] });
   it.each([
-    ["a group or the whole mix", {}, { trackId: "master", setting: "volume", ...point(0) }, /Only tracks/],
+    ["a shared effect", {}, { trackId: "fx-room", setting: "volume", ...point(0) }, /Shared effects/],
+    ["the pan of the whole mix", {}, { trackId: "master", setting: "pan", ...point(0) }, /no pan/],
+    ["the whole mix above its top", {}, { trackId: "master", setting: "volume", ...point(3) }, /from -100 to 0/],
     ["a locked track", { locked: true }, { setting: "volume", ...point(0) }, /locked/],
     ["an effect that isn't there", {}, { setting: "delay.wet", ...point(0.3) }, /no such delay/],
     [

@@ -62,7 +62,7 @@ export interface EngineSend {
 /** Where several channels come together: a group, or a shared effect. */
 export interface EngineBus {
   /** Zero when muted. */
-  gain: number;
+  gain: EngineSetting;
   devices: readonly EngineDevice[];
   /** As on a track. */
   holdBackSeconds: number;
@@ -146,7 +146,7 @@ export interface EngineScore {
   secondsPerBeat: number;
   endSeconds: number;
   cycle: { startSeconds: number; endSeconds: number } | null;
-  masterGain: number;
+  masterGain: EngineSetting;
   /** For the whole mix, before its gain. */
   masterDevices: readonly EngineDevice[];
   /** How late the whole mix comes out, because of devices that look ahead. */

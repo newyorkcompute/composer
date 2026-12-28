@@ -29,12 +29,15 @@ import {
   unusedTrackIds,
   type TrackId,
 } from "@composer/song";
+import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
 import {
   followAutomationView,
+  isAutomationShown,
   resetAutomationLaneUiForProject,
 } from "@/lib/editor/automation-lane-ui-store";
 import { GroupRow } from "./track-list/GroupRow";
+import { MasterRow } from "./track-list/MasterRow";
 import { SharedEffectRow } from "./track-list/SharedEffectRow";
 import { TrackRow } from "./track-list/TrackRow";
 
@@ -57,16 +60,16 @@ export function TrackList({
   useLayoutEffect(() => {
     selectionBarRangeRef.current = project.selection.barRange;
   });
-  const tracksRef = useRef(project.tracks);
+  const projectRef = useRef(project);
   useLayoutEffect(() => {
-    tracksRef.current = project.tracks;
+    projectRef.current = project;
   });
   const automationUi = useAutomationLaneUi();
   useLayoutEffect(() => {
-    resetAutomationLaneUiForProject(project.id, project.tracks);
-  }, [project.id, project.tracks]);
+    resetAutomationLaneUiForProject(project);
+  }, [project]);
   useLayoutEffect(() => {
-    followAutomationView(project.selection, tracksRef.current);
+    followAutomationView(projectRef.current);
   }, [project.selection]);
   const selectedTrackIdSet = new Set(project.selection.trackIds);
   const reorderPreview = useTrackReorderPreview();
@@ -77,7 +80,7 @@ export function TrackList({
   const rows = useMemo(() => arrangementRows(displayProject), [displayProject]);
   const resolveAccentColor = useCallback(
     (trackId: TrackId) =>
-      findTrackHeaderAccentColor(trackId, tracksRef.current) ?? "var(--color-uncolored-muted)",
+      findTrackHeaderAccentColor(trackId, projectRef.current.tracks) ?? "var(--color-uncolored-muted)",
     [],
   );
   const { beginTrackDrag } = useTrackReorder({
@@ -102,7 +105,7 @@ export function TrackList({
   );
   const handleOpenTrack = useCallback(
     (trackId: TrackId) => {
-      const track = tracksRef.current.find((candidate) => candidate.id === trackId);
+      const track = projectRef.current.tracks.find((candidate) => candidate.id === trackId);
       if (!track) return;
       dispatch({
         type: "SET_SELECTION",
@@ -125,7 +128,7 @@ export function TrackList({
   );
   const handleCreateTrack = useCallback(
     (afterTrackId: TrackId, kind: "midi" | "audio") => {
-      const tracks = tracksRef.current;
+      const tracks = projectRef.current.tracks;
       const name = nextNumberedTrackName(tracks, kind);
       if (kind === "midi") {
         const track = createEmptyMidiTrack(name);
@@ -141,7 +144,7 @@ export function TrackList({
   );
   const handleDuplicateTrack = useCallback(
     (trackId: TrackId, includeContent: boolean) => {
-      const source = tracksRef.current.find((candidate) => candidate.id === trackId);
+      const source = projectRef.current.tracks.find((candidate) => candidate.id === trackId);
       if (!source) return;
       const track = duplicateTrack(source, { includeContent });
       if (track.kind === "midi") {
@@ -154,7 +157,7 @@ export function TrackList({
     [dispatch, onSelectTrack],
   );
   const handleDeleteUnusedTracks = useCallback(() => {
-    const trackIds = unusedTrackIds(tracksRef.current);
+    const trackIds = unusedTrackIds(projectRef.current.tracks);
     if (trackIds.length === 0) return;
     dispatch({ type: "REMOVE_TRACKS", trackIds });
   }, [dispatch]);
@@ -188,6 +191,8 @@ export function TrackList({
                 isSelected={project.selection.channelId === row.group.id}
                 isAudible={isGroupAudible(row.group, displayProject)}
                 trackRowHeight={trackRowHeight}
+                project={project}
+                automationUi={automationUi}
                 dispatch={dispatch}
                 onOpenDevices={(groupId) => onOpenChannel?.(groupId)}
               />
@@ -240,6 +245,13 @@ export function TrackList({
           data-track-spacer="bottom"
           data-track-index={viewport.rowRange.endIndex}
           aria-hidden
+        />
+      )}
+      {isAutomationShown(automationUi, MASTER_CHANNEL_ID) && (
+        <MasterRow
+          isSelected={project.selection.channelId === MASTER_CHANNEL_ID}
+          trackRowHeight={trackRowHeight}
+          onOpenDevices={() => onOpenChannel?.(MASTER_CHANNEL_ID)}
         />
       )}
       {typeof document !== "undefined" &&

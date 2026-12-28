@@ -10,7 +10,7 @@ const project: Project = {
   ...DEMO_PROJECT,
   tracks: [{ ...first!, groupId: "drums" }, second!],
   groups: [
-    { ...channel, id: "drums", name: "Drums", solo: false, colorSlot: 0, collapsed: false },
+    { ...channel, id: "drums", name: "Drums", solo: false, colorSlot: 0, collapsed: false, automation: [] },
   ],
   sharedEffects: [{ ...channel, id: "room", name: "Room" }],
 };

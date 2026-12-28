@@ -47,6 +47,7 @@ export function saveTrackGroup(
           solo: false,
           collapsed: false,
           inserts: [],
+          automation: [],
           colorSlot: tracks.find((track) => track.groupId === id)?.colorSlot ?? 0,
         },
       ]

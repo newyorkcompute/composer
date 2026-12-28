@@ -33,7 +33,7 @@ import { createDefaultTrackAutomation } from "@composer/song/track-automation";
 const bounceToneState = vi.hoisted(() => ({
   Offline: vi.fn(),
   trackPans: [] as number[],
-  volumeDbs: [] as number[],
+  masterGains: [] as number[],
   playerStarts: [] as Array<{ buffer: unknown; args: unknown[] }>,
   effectCreations: [] as string[],
   connectEdges: [] as Array<{ from: string; to: string }>,
@@ -42,7 +42,7 @@ const bounceToneState = vi.hoisted(() => ({
 
 type BuildGraph = (context: unknown, schedule: () => void) => void | Promise<void>;
 
-const { Offline, trackPans, volumeDbs, playerStarts, effectCreations, connectEdges } =
+const { Offline, trackPans, masterGains, playerStarts, effectCreations, connectEdges } =
   bounceToneState;
 
 vi.mock("./clip-source", () => ({
@@ -75,9 +75,6 @@ vi.mock("tone", () => {
 
   class FakeVolume {
     id = toneId("Volume");
-    constructor(db?: number) {
-      bounceToneState.volumeDbs.push(db ?? 0);
-    }
     connect() {
       return this;
     }
@@ -168,7 +165,13 @@ vi.mock("tone", () => {
         setValueAtTime: vi.fn(),
         linearRampToValueAtTime: vi.fn(),
       };
-      constructor(_value?: number) {}
+      constructor(value?: number) {
+        this.gain.value = value ?? 1;
+      }
+      toDestination() {
+        bounceToneState.masterGains.push(this.gain.value);
+        return this;
+      }
       connect(target?: { id?: string }) {
         recordConnect(this.id, target);
         return this;
@@ -272,7 +275,7 @@ function fakeAudioBuffer(sampleRate = 44100, seconds = 0.1): AudioBuffer {
 afterEach(() => {
   Offline.mockReset();
   trackPans.length = 0;
-  volumeDbs.length = 0;
+  masterGains.length = 0;
   playerStarts.length = 0;
   effectCreations.length = 0;
   connectEdges.length = 0;
@@ -304,7 +307,7 @@ describe("bounceProjectToWav", () => {
     expect(result.wav.byteLength).toBeGreaterThan(44);
     expect(new TextDecoder().decode(result.wav.slice(0, 4))).toBe("RIFF");
     expect(trackPans).toEqual([0.2, -0.4]);
-    expect(volumeDbs[0]).toBeCloseTo(20 * Math.log10(0.5), 5);
+    expect(masterGains).toEqual([0.5]);
     expect(phases).toContain("loading");
     expect(phases).toContain("rendering");
     expect(phases).toContain("encoding");

@@ -38,7 +38,7 @@ describe("useAutomationPointDrag", () => {
 
     const { result } = renderHook(() =>
       useAutomationPointDrag({
-        track,
+        channel: track,
         target: "track.volume",
         dispatch,
         pixelsPerBeat: 20,
@@ -103,7 +103,7 @@ describe("useAutomationPointDrag", () => {
 
     const { result } = renderHook(() =>
       useAutomationPointDrag({
-        track,
+        channel: track,
         target: "track.volume",
         dispatch,
         pixelsPerBeat: 20,

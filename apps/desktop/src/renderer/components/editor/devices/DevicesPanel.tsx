@@ -114,7 +114,7 @@ function DeviceRow({
           insert={insert}
           editing={editing}
           isShared={isShared}
-          automation={track?.automation ?? null}
+          automation={channel.automation ?? null}
           disabled={channel.locked}
           dragging={insert.id === draggedId}
           warning={warnings.find(({ insertId }) => insertId === insert.id)?.message ?? null}

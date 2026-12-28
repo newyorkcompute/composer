@@ -7,7 +7,8 @@ import type {
   EngineSend,
   EngineSetting,
 } from "@composer/engine";
-import type { Project, Sends, Track } from "@composer/song";
+import { masterChannel, type AutomationChannel, type Project, type Sends } from "@composer/song";
+import { automationBaseValue, type TrackAutomationTarget } from "@composer/song/automation-targets";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { lineUpMix, type MixTiming } from "@composer/song/mix-timing";
 import {
@@ -149,12 +150,12 @@ export function nativeSettings(
 }
 
 export function nativeMixSetting(
-  track: Pick<Track, "volume" | "pan" | "automation">,
-  name: "volume" | "pan",
+  channel: Pick<AutomationChannel, "volume" | "pan" | "inserts" | "automation">,
+  target: TrackAutomationTarget,
   song: SongLength,
 ): EngineSetting {
-  const baseValue = track[name];
-  const lane = getAutomationLane(track.automation, `track.${name}`);
+  const baseValue = automationBaseValue(channel, target);
+  const lane = getAutomationLane(channel.automation, target);
   return nativeSetting(
     baseValue,
     buildTrackAutomationSchedule({ lane, baseValue, ...windowOf(song) }),
@@ -184,8 +185,7 @@ export function nativeSongSettings(
   const secondsPerBeat = 60 / project.tempo;
   const { sampleRate, deviceIdOf } = context;
   const song = { endBeat, secondsPerBeat };
-  /** Only tracks have curves. */
-  const devicesOf = (channelId: string, inserts: TrackInserts, automation: TrackAutomation = []) =>
+  const devicesOf = (channelId: string, inserts: TrackInserts, automation: TrackAutomation) =>
     activeInserts(inserts).map((insert): EngineDevice => ({
       id: deviceIdOf(channelId, insert.id),
       type: insert.type,
@@ -203,26 +203,26 @@ export function nativeSongSettings(
       startSeconds: cycle.startBeat * secondsPerBeat,
       endSeconds: cycle.endBeat * secondsPerBeat,
     },
-    masterGain: project.masterVolume,
-    masterDevices: devicesOf(MASTER_CHANNEL_ID, project.masterInserts),
+    masterGain: nativeMixSetting(masterChannel(project), "master.volume", song),
+    masterDevices: devicesOf(MASTER_CHANNEL_ID, project.masterInserts, project.masterAutomation),
     latencySeconds: timing.latency,
     effects: project.sharedEffects.map(sharedEffectSound).map(({ id, volume, inserts }) => ({
       gain: volume,
-      devices: devicesOf(id, inserts),
+      devices: devicesOf(id, inserts, []),
       holdBackSeconds: timing.waitBetween(id, MASTER_CHANNEL_ID),
       sends: [],
     })),
-    groups: project.groups.map(({ id, volume, inserts, sends }) => ({
-      gain: volume,
-      devices: devicesOf(id, inserts),
-      holdBackSeconds: timing.waitBetween(id, MASTER_CHANNEL_ID),
-      sends: nativeSends(id, sends, project, timing),
+    groups: project.groups.map((group) => ({
+      gain: nativeMixSetting(group, "track.volume", song),
+      devices: devicesOf(group.id, group.inserts, group.automation),
+      holdBackSeconds: timing.waitBetween(group.id, MASTER_CHANNEL_ID),
+      sends: nativeSends(group.id, group.sends, project, timing),
     })),
     tracks: project.tracks.map((track) => {
       const group = project.groups.findIndex(({ id }) => id === track.groupId);
       return {
-        gain: isTrackAudible(track, project) ? nativeMixSetting(track, "volume", song) : 0,
-        pan: nativeMixSetting(track, "pan", song),
+        gain: isTrackAudible(track, project) ? nativeMixSetting(track, "track.volume", song) : 0,
+        pan: nativeMixSetting(track, "track.pan", song),
         group: group === -1 ? null : group,
         instrumentId: context.instrumentIdOf(track.id),
         devices: devicesOf(track.id, track.inserts, track.automation),

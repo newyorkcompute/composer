@@ -1,6 +1,6 @@
 "use client";
 
-import type { StoreAction, Track } from "@composer/song";
+import type { AutomationChannel, StoreAction } from "@composer/song";
 import type { TrackAutomationTarget } from "@composer/song/automation-targets";
 import { nudgeAutomationValue } from "@composer/song/automation-targets";
 import {
@@ -15,7 +15,7 @@ import {
 } from "@/lib/editor/automation-lane-ui-store";
 
 type UseAutomationLaneKeyboardInput = {
-  track: Track;
+  channel: AutomationChannel;
   target: TrackAutomationTarget;
   dispatch: (action: StoreAction) => void;
   snapMode: SnapMode;
@@ -33,7 +33,7 @@ function dispatchBatchMoves(
   if (moves.length === 0) return false;
   input.dispatch({
     type: "MOVE_TRACK_AUTOMATION_POINTS",
-    trackId: input.track.id,
+    channelId: input.channel.id,
     target: input.target,
     moves,
   });
@@ -44,7 +44,7 @@ export function useAutomationLaneKeyboard(input: UseAutomationLaneKeyboardInput)
   /** Moves the selected points together, so that none lands on another. */
   const movePoints = (resolveDelta: (firstBeat: number) => number) => {
     if (input.disabled) return false;
-    const lane = getAutomationLane(input.track.automation, input.target);
+    const lane = getAutomationLane(input.channel.automation, input.target);
     const selectedIds = new Set(input.selectedPointIds);
     const selected = lane?.points.filter(({ id }) => selectedIds.has(id)) ?? [];
     if (selected.length === 0) return false;
@@ -72,7 +72,7 @@ export function useAutomationLaneKeyboard(input: UseAutomationLaneKeyboardInput)
 
   const nudgeValue = (direction: 1 | -1, multiplier = 1) => {
     if (input.disabled || input.selectedPointIds.length === 0) return false;
-    const lane = getAutomationLane(input.track.automation, input.target);
+    const lane = getAutomationLane(input.channel.automation, input.target);
     if (!lane) return false;
     const moves = input.selectedPointIds
       .map((pointId) => lane.points.find((candidate) => candidate.id === pointId))
@@ -99,7 +99,7 @@ export function useAutomationLaneKeyboard(input: UseAutomationLaneKeyboardInput)
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     const active = getActiveAutomationLaneUi();
-    if (!active || active.trackId !== input.track.id || active.target !== input.target) {
+    if (!active || active.channelId !== input.channel.id || active.target !== input.target) {
       return;
     }
 
@@ -124,7 +124,7 @@ export function useAutomationLaneKeyboard(input: UseAutomationLaneKeyboardInput)
       if (input.selectedPointIds.length === 0) return;
       input.dispatch({
         type: "DELETE_TRACK_AUTOMATION_POINTS",
-        trackId: input.track.id,
+        channelId: input.channel.id,
         target: input.target,
         pointIds: [...input.selectedPointIds],
       });

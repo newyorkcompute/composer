@@ -34,7 +34,7 @@ export function DeviceCard({
   editing: InsertEditing;
   /** On a shared effect, which has no dry sound to mix with. */
   isShared: boolean;
-  /** The curves of the track. Null on a channel that has none. */
+  /** Null on a shared effect, which has no curves. */
   automation: TrackAutomation | null;
   disabled: boolean;
   dragging: boolean;
@@ -48,7 +48,7 @@ export function DeviceCard({
 
   const automateButton = (param: string) =>
     automation && (
-      <AutomateButton trackId={channelId} automation={automation} insert={insert} param={param} />
+      <AutomateButton channelId={channelId} automation={automation} insert={insert} param={param} />
     );
 
   const handleGripKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {

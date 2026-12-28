@@ -223,7 +223,7 @@ describe("playback load keys", () => {
 
     store = projectReducer(store, {
       type: "UPSERT_TRACK_AUTOMATION_POINT",
-      trackId: "trk-drums",
+      channelId: "trk-drums",
       target: "track.volume",
       point: { beat: 4, value: 0.5 },
     });

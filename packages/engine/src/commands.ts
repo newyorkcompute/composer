@@ -231,7 +231,7 @@ export class EngineCommands {
       flag(cycle !== null),
       this.frames(cycle?.startSeconds ?? 0),
       this.frames(cycle?.endSeconds ?? 0),
-      f32(score.masterGain),
+      ...this.setting(score.masterGain),
       flag(score.isMetronomeOn),
       u32(score.pulseAudioId),
       u32(score.accentAudioId),
@@ -335,7 +335,7 @@ export class EngineCommands {
     return [
       u32(buses.length),
       ...buses.flatMap(({ gain, devices, holdBackSeconds, sends }) => [
-        f32(gain),
+        ...this.setting(gain),
         ...this.devices(devices),
         this.frames(holdBackSeconds),
         ...this.sends(sends),

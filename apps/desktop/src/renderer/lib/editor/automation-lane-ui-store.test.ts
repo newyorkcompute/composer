@@ -1,3 +1,6 @@
+import type { Project, Track, TrackGroup } from "@composer/song";
+import { EMPTY_PROJECT } from "@composer/song/empty";
+import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { createTrackInsert, type TrackInserts } from "@composer/song/track-inserts";
 import type { TrackAutomationTarget } from "@composer/song/automation-targets";
 import { upsertAutomationPoint } from "@composer/song/track-automation";
@@ -18,7 +21,8 @@ import {
   toggleAutomationView,
 } from "./automation-lane-ui-store";
 
-const track = (id: string, inserts: TrackInserts = []) => ({ id, inserts });
+const track = (id: string, inserts: TrackInserts = []) => createMidiTrackFixture({ id, inserts });
+const song = (id: string, tracks: Track[]): Project => ({ ...EMPTY_PROJECT, id, tracks });
 
 describe("automation lane ui store", () => {
   beforeEach(() => {
@@ -34,7 +38,7 @@ describe("automation lane ui store", () => {
     showAutomationLane("trk-1", "track.volume", ["p1"]);
     expect(getAutomationLaneUiSnapshot()).toEqual({
       visible: true,
-      trackId: "trk-1",
+      channelId: "trk-1",
       target: "track.volume",
       selectedPointIds: ["p1"],
     });
@@ -83,37 +87,37 @@ describe("automation lane ui store", () => {
   });
 
   it("resets on project id change even when track ids are reused", () => {
-    resetAutomationLaneUiForProject("project-a", [track("trk-1")]);
+    resetAutomationLaneUiForProject(song("project-a", [track("trk-1")]));
     showAutomationLane("trk-1", "track.volume", ["p1"]);
-    resetAutomationLaneUiForProject("project-b", [track("trk-1")]);
+    resetAutomationLaneUiForProject(song("project-b", [track("trk-1")]));
     expect(getAutomationLaneUiSnapshot()).toEqual({ visible: false });
   });
 
   it("keeps lane visible on same project when track still exists", () => {
-    resetAutomationLaneUiForProject("project-a", [track("trk-1")]);
+    resetAutomationLaneUiForProject(song("project-a", [track("trk-1")]));
     showAutomationLane("trk-1", "track.volume", ["p1"]);
-    resetAutomationLaneUiForProject("project-a", [track("trk-1"), track("trk-2")]);
+    resetAutomationLaneUiForProject(song("project-a", [track("trk-1"), track("trk-2")]));
     expect(getAutomationLaneUiSnapshot()).toMatchObject({
       visible: true,
-      trackId: "trk-1",
+      channelId: "trk-1",
       selectedPointIds: ["p1"],
     });
   });
 
   it("hides lane when active track is removed within the same project", () => {
-    resetAutomationLaneUiForProject("project-a", [track("trk-1")]);
+    resetAutomationLaneUiForProject(song("project-a", [track("trk-1")]));
     showAutomationLane("trk-1", "track.volume", ["p1"]);
-    resetAutomationLaneUiForProject("project-a", [track("trk-2")]);
+    resetAutomationLaneUiForProject(song("project-a", [track("trk-2")]));
     expect(getAutomationLaneUiSnapshot()).toEqual({ visible: false });
   });
 
   it("hides the lane of a device that is removed", () => {
     const filter = createTrackInsert("filter", "filter");
-    resetAutomationLaneUiForProject("project-a", [track("trk-1", [filter])]);
+    resetAutomationLaneUiForProject(song("project-a", [track("trk-1", [filter])]));
     showAutomationLane("trk-1", "insert:filter:highCutHz:filter");
-    resetAutomationLaneUiForProject("project-a", [track("trk-1", [filter])]);
+    resetAutomationLaneUiForProject(song("project-a", [track("trk-1", [filter])]));
     expect(getAutomationLaneUiSnapshot().visible).toBe(true);
-    resetAutomationLaneUiForProject("project-a", [track("trk-1")]);
+    resetAutomationLaneUiForProject(song("project-a", [track("trk-1")]));
     expect(getAutomationLaneUiSnapshot()).toEqual({ visible: false });
   });
 
@@ -141,57 +145,85 @@ describe("automation view", () => {
     return { ...base, automation };
   };
   const tracks = [songTrack("plain"), songTrack("swept", HIGH_CUT), songTrack("other")];
-  const selected = (...trackIds: string[]) => ({ trackIds, clipIds: [] as string[] });
+  const group: TrackGroup = {
+    id: "grp",
+    name: "Drums",
+    mute: false,
+    solo: false,
+    volume: 1,
+    inserts: [],
+    automation: [],
+    colorSlot: 0,
+    collapsed: false,
+  };
+  const withSelection = (selection: Partial<Project["selection"]>): Project => ({
+    ...song("song", tracks),
+    groups: [group],
+    selection: { trackIds: [], clipIds: [], noteIds: [], barRange: null, ...selection },
+  });
+  const selected = (...trackIds: string[]) => withSelection({ trackIds });
 
   beforeEach(() => {
     resetAutomationLaneUiStoreForTests();
   });
 
   it("shows the curve that has points, or volume, and hides it again", () => {
-    toggleAutomationView(selected("swept"), tracks);
-    expect(getAutomationLaneUiSnapshot()).toMatchObject({ trackId: "swept", target: HIGH_CUT });
-    toggleAutomationView(selected("swept"), tracks);
+    toggleAutomationView(selected("swept"));
+    expect(getAutomationLaneUiSnapshot()).toMatchObject({ channelId: "swept", target: HIGH_CUT });
+    toggleAutomationView(selected("swept"));
     expect(getAutomationLaneUiSnapshot().visible).toBe(false);
-    toggleAutomationView(selected("plain"), tracks);
-    expect(getAutomationLaneUiSnapshot()).toMatchObject({ trackId: "plain", target: "track.volume" });
+    toggleAutomationView(selected("plain"));
+    expect(getAutomationLaneUiSnapshot()).toMatchObject({ channelId: "plain", target: "track.volume" });
+  });
+
+  it("shows the volume of a group or the whole mix that is open", () => {
+    toggleAutomationView(withSelection({ channelId: "grp" }));
+    expect(getAutomationLaneUiSnapshot()).toMatchObject({ channelId: "grp", target: "track.volume" });
+    followAutomationView(withSelection({ channelId: MASTER_CHANNEL_ID }));
+    expect(getAutomationLaneUiSnapshot()).toMatchObject({
+      channelId: MASTER_CHANNEL_ID,
+      target: "master.volume",
+    });
+    toggleAutomationView(withSelection({ channelId: MASTER_CHANNEL_ID }));
+    expect(getAutomationLaneUiSnapshot().visible).toBe(false);
   });
 
   it("does nothing without a selected track", () => {
-    toggleAutomationView(selected(), tracks);
+    toggleAutomationView(selected());
     expect(getAutomationLaneUiSnapshot().visible).toBe(false);
   });
 
   it("follows the selected track until it is hidden", () => {
-    toggleAutomationView(selected("plain"), tracks);
-    followAutomationView(selected("swept"), tracks);
-    expect(getAutomationLaneUiSnapshot()).toMatchObject({ trackId: "swept", target: HIGH_CUT });
-    toggleAutomationView(selected("swept"), tracks);
-    followAutomationView(selected("plain"), tracks);
+    toggleAutomationView(selected("plain"));
+    followAutomationView(selected("swept"));
+    expect(getAutomationLaneUiSnapshot()).toMatchObject({ channelId: "swept", target: HIGH_CUT });
+    toggleAutomationView(selected("swept"));
+    followAutomationView(selected("plain"));
     expect(getAutomationLaneUiSnapshot().visible).toBe(false);
   });
 
   it("stays on its track while a clip of another is selected", () => {
-    toggleAutomationView(selected("plain"), tracks);
-    const clipSelection = { trackIds: ["swept"], clipIds: ["clip"] };
-    followAutomationView(clipSelection, tracks);
-    expect(getAutomationLaneUiSnapshot()).toMatchObject({ trackId: "plain" });
-    toggleAutomationView(clipSelection, tracks);
-    expect(getAutomationLaneUiSnapshot()).toMatchObject({ trackId: "swept" });
+    toggleAutomationView(selected("plain"));
+    const clipSelection = withSelection({ trackIds: ["swept"], clipIds: ["clip"] });
+    followAutomationView(clipSelection);
+    expect(getAutomationLaneUiSnapshot()).toMatchObject({ channelId: "plain" });
+    toggleAutomationView(clipSelection);
+    expect(getAutomationLaneUiSnapshot()).toMatchObject({ channelId: "swept" });
   });
 
   it("leaves a lane opened from the track's menu where it is", () => {
     showAutomationLane("plain", "track.pan");
-    followAutomationView(selected("swept"), tracks);
-    expect(getAutomationLaneUiSnapshot()).toMatchObject({ trackId: "plain", target: "track.pan" });
+    followAutomationView(selected("swept"));
+    expect(getAutomationLaneUiSnapshot()).toMatchObject({ channelId: "plain", target: "track.pan" });
   });
 
   it("returns to the curve last shown on a track, unless only another has points", () => {
     showAutomationLane("other", "track.pan");
     showAutomationLane("swept", "track.pan");
     hideAutomationLane();
-    toggleAutomationView(selected("other"), tracks);
+    toggleAutomationView(selected("other"));
     expect(getAutomationLaneUiSnapshot()).toMatchObject({ target: "track.pan" });
-    followAutomationView(selected("swept"), tracks);
+    followAutomationView(selected("swept"));
     expect(getAutomationLaneUiSnapshot()).toMatchObject({ target: HIGH_CUT });
   });
 });

@@ -36,7 +36,7 @@ const project: Project = {
   groups: [
     {
       ...{ id: "group", name: "Group", mute: false, solo: false, volume: 1 },
-      ...{ inserts: [], colorSlot: 0, collapsed: false },
+      ...{ inserts: [], automation: [], colorSlot: 0, collapsed: false },
     },
   ],
 };
