@@ -234,6 +234,49 @@ describe("generateAudio chat tool", () => {
     });
   });
 
+  describe("following the song", () => {
+    const run = (input: object) =>
+      executeChatTool(
+        "generateAudio",
+        { prompt: "Warm band", barRange: { startBar: 0, endBar: 4 }, ...input },
+        {
+          getStore: () => createInitialStore(DEMO_PROJECT),
+          dispatch: vi.fn(),
+          getProjectGeneration: () => 0,
+        },
+      );
+
+    beforeEach(() => {
+      getMusicProvider.mockResolvedValue({ activeProviderId: "acemusic" });
+      invokeMusicGenerate.mockRejectedValue(new MusicGenerationError("Stop here."));
+    });
+
+    it("sends the chords and the melody, for the whole length that ACE Music writes", async () => {
+      const melodyTrack = DEMO_PROJECT.tracks.find((track) => track.kind === "midi")!;
+      const startBar = Math.floor(melodyTrack.clips[0]!.startBeat / 4);
+      await run({
+        barRange: { startBar, endBar: startBar + 4 },
+        follow: { chords: ["Am", "F"], melodyTrackId: melodyTrack.id },
+      });
+      const { score } = invokeMusicGenerate.mock.calls[0]![0];
+      expect(score).toContain('"Am"');
+      expect(score).toMatch(/V: Ins\n.*[A-G]/);
+      const secondsPerBar = (4 * 60) / DEMO_PROJECT.tempo;
+      expect(score.match(/"Am"|"F"/g)).toHaveLength(Math.ceil(30 / secondsPerBar));
+    });
+
+    it.each([
+      [{}, "acemusic", "Give the chords or a melody"],
+      [{ chords: ["Cadd9"] }, "acemusic", 'the chord "Cadd9"'],
+      [{ melodyTrackId: "gone" }, "acemusic", "on a MIDI track"],
+      [{ chords: ["Am"] }, "elevenlabs", "Only ACE Music can follow"],
+    ])("pays for nothing when it can't: %j with %s", async (follow, activeProviderId, error) => {
+      getMusicProvider.mockResolvedValue({ activeProviderId });
+      expect(await run({ follow })).toMatchObject({ error: expect.stringContaining(error) });
+      expect(invokeMusicGenerate).not.toHaveBeenCalled();
+    });
+  });
+
   describe("with Google Lyria", () => {
     function lyriaDeps() {
       const dispatch = vi.fn();

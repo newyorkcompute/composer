@@ -533,6 +533,26 @@ export const AGENT_TOOL_DEFINITIONS = {
         .describe(
           "The words to sing, only when the user gave or asked you for some, with tags such as [Verse 1] and [Chorus] on their own lines and backing vocals in (round brackets). Leave it out to have them written.",
         ),
+      follow: z
+        .object({
+          chords: z
+            .array(z.string().trim().min(1).max(60))
+            .min(1)
+            .max(1024)
+            .optional()
+            .describe(
+              'The chords of each bar in order, from the first bar of the part: "Am", or "Am F" for two that share a bar, or "-" for none. A shorter list repeats, so four bars are enough for a loop.',
+            ),
+          melodyTrackId: z
+            .string()
+            .min(1)
+            .optional()
+            .describe("A MIDI track whose top notes in those bars are the melody."),
+        })
+        .optional()
+        .describe(
+          "Chords and a melody of the song to build the music around. Only ACE Music can do this.",
+        ),
     }),
   },
   draftCompositionPlan: {

@@ -120,6 +120,7 @@ const { audio, metadata } = await generateAceMusic(
 ```
 
 - `audio` holds a FLAC, or an MP3 if ACE Music made no FLAC. `metadata.aceMusicOutputFormat` says which. Songs are 30 seconds to 6 minutes long, so cut out a shorter part yourself.
+- To build a song around chords and a melody, pass `score` with the text that `writeAceMusicScore` from `@composer/ai-music/ace-music-score` writes. ACE Music follows it loosely.
 - ACE Music doesn't write lyrics. With `forceInstrumental: false` and no `lyrics`, it throws before it asks for anything.
 - `requestId` has to be new for each song: with the same one, you get the same song again.
 - Most accounts make one song at a time. Another request waits for its turn, for 15 minutes at most.
