@@ -2,6 +2,7 @@ import "server-only";
 import { asSchema, type UIMessage } from "ai";
 import { z } from "zod";
 
+import { isPicture, MAX_PICTURE_CHARS, MOST_PICTURE_TOKENS } from "@composer/assistant/chat-pictures";
 import type { buildChatStep } from "@composer/assistant/chat-step";
 
 /**
@@ -15,7 +16,7 @@ const modelNotesSchema = z.object({
   google: z.object({ thoughtSignature: z.string().nullish() }).optional(),
 });
 
-/** What Composer's chat puts in a message. Links to files are refused, and unknown fields are left out. */
+/** What Composer's chat puts in a message. Only pictures inside the message are taken as files, never links, and unknown fields are left out. */
 const partSchema = z.union([
   z.object({ type: z.literal("step-start") }),
   z.object({
@@ -33,6 +34,9 @@ const partSchema = z.union([
     errorText: z.string().optional(),
     callProviderMetadata: modelNotesSchema.optional(),
   }),
+  z
+    .object({ type: z.literal("file"), mediaType: z.string(), url: z.string().max(MAX_PICTURE_CHARS) })
+    .refine(isPicture),
 ]);
 
 const messagesSchema = z.array(
@@ -95,17 +99,22 @@ export async function mostInputTokens({
   const own = Buffer.byteLength(JSON.stringify([instructions.content, described]));
 
   let notes = 0;
+  let pictures = 0;
   const said = messages.map(({ role, content }) => ({
     role,
     content:
       typeof content === "string"
         ? content
         : content.map((part) => {
+            if (part.type === "file") {
+              pictures += 1;
+              return null;
+            }
             if (!("providerOptions" in part)) return part;
             const { providerOptions, ...rest } = part;
             notes += mostNoteTokens(JSON.stringify(providerOptions ?? {}));
             return rest;
           }),
   }));
-  return Math.ceil(own / BYTES_PER_TOKEN + notes) + mostTokens(JSON.stringify(said));
+  return Math.ceil(own / BYTES_PER_TOKEN + notes) + pictures * MOST_PICTURE_TOKENS + mostTokens(JSON.stringify(said));
 }

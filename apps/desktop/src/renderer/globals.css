@@ -233,9 +233,12 @@ body {
   -webkit-app-region: drag;
 }
 
-/* A drag area takes every click, also from what is drawn above it. */
+/*
+ * A drag area takes every click, also from what is drawn above it. What is inside
+ * the bar inherits it, so a tooltip left out here blocks its own button while open.
+ */
 .editor-transport :is(button, input, [role="progressbar"]),
-:is([role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]) {
+:is([role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tooltip"]) {
   -webkit-app-region: no-drag;
 }
 
@@ -4942,7 +4945,8 @@ body {
   transition: border-color var(--motion-fast) var(--ease-out);
 }
 
-.editor-composer-box:has(textarea:focus-visible) {
+.editor-composer-box:has(textarea:focus-visible),
+.editor-composer-box[data-drop-target] {
   border-color: var(--ring);
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
 }

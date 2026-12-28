@@ -73,15 +73,15 @@ export function ChatMessageActions({
   disabled?: boolean;
   /** Otherwise they show while the message is pointed at or focused. */
   alwaysVisible?: boolean;
-  onEdit?: (text: string) => void;
+  onEdit?: () => void;
   onRetry?: () => void;
 }) {
-  if (!text && !onRetry) return null;
+  if (!text && !onRetry && !onEdit) return null;
   return (
     <MessageActions alwaysVisible={alwaysVisible}>
       {text && <CopyButton text={text} />}
       {onEdit && (
-        <ActionButton label="Edit" disabled={disabled} onClick={() => onEdit(text)}>
+        <ActionButton label="Edit" disabled={disabled} onClick={onEdit}>
           <Pencil />
         </ActionButton>
       )}

@@ -1,4 +1,4 @@
-import { clipNameFromPrompt } from "@/lib/music/clip-name";
+import { shortName } from "@/lib/music/short-name";
 import { cleanupStagedAsset } from "@/lib/music/cleanup-staged-asset";
 import { MusicGenerationError } from "@composer/ai-music/errors";
 import {
@@ -22,6 +22,8 @@ import {
 } from "@/lib/music/music-ipc";
 export interface CompositionPlanGenerationInput {
   compositionPlan: CompositionPlan;
+  /** What to call the track and clip. Without one, they are named after the sections. */
+  name?: string;
   startBar?: number;
   trackId?: TrackId;
   syncSections?: boolean;
@@ -163,7 +165,7 @@ export async function generateAudioPreviewFromCompositionPlan(
     const preview = await placeGeneratedAudioPreview(
       {
         imported,
-        clipName: clipNameFromPrompt(planSummary || "Composition"),
+        clipName: shortName(input.name ?? planSummary) || "Song",
         userPrompt: `Composition plan: ${planSummary}`,
         compositionPlan: input.compositionPlan,
         musicLengthMs: totalMs,

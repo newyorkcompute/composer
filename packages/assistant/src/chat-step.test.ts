@@ -32,6 +32,17 @@ describe("buildChatStep", () => {
     expect(JSON.stringify(step.messages[3])).not.toContain("cacheControl");
   });
 
+  it("asks OpenAI for a bounded detail of pictures, also where it marks what to store", async () => {
+    const picture = { type: "file" as const, mediaType: "image/webp", url: "data:image/webp;base64,AAAA" };
+    const { messages } = await buildChatStep(
+      { messages: [{ id: "1", role: "user", parts: [picture] }], context: SAMPLE_CONTEXT },
+      chatModelOptions("openai", "medium"),
+    );
+    expect(messages[0]?.content).toMatchObject([
+      { type: "file", providerOptions: { openai: { imageDetail: "high", promptCacheBreakpoint: {} } } },
+    ]);
+  });
+
   it("lets the model leave out optional inputs", async () => {
     const { tools } = await buildChatStep({ messages: CHAT, context: SAMPLE_CONTEXT }, {});
     expect(tools.generateAudio?.strict).toBe(false);
@@ -39,6 +50,13 @@ describe("buildChatStep", () => {
 });
 
 describe("MIDI tools", () => {
+  it("are offered once the user sends a picture, which can be sheet music", async () => {
+    const picture = { type: "file" as const, mediaType: "image/webp", url: "data:image/webp;base64,AAAA" };
+    const messages = [{ ...CHAT[0]!, parts: [picture, ...CHAT[0]!.parts] }];
+    const { tools } = await buildChatStep({ messages, context: SAMPLE_CONTEXT }, {});
+    expect(tools.writeMidi).toBeDefined();
+  });
+
   const user = (text: string) => ({ role: "user", text }) as const;
   const assistant = (text: string) => ({ role: "assistant", text }) as const;
 

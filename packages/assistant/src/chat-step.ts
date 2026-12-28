@@ -11,6 +11,7 @@ import type { MusicProviderStatus } from "@composer/ai-music/music-provider";
 
 import { AGENT_TOOL_DEFINITIONS } from "./agent-tools";
 import type { ChatModelOptions } from "./chat-model-options";
+import { messagePictures } from "./chat-pictures";
 import type { AgentStreamRequest } from "./chat-request";
 import { formatProjectContext } from "./format-project-context";
 import { buildAgentSystemPrompt } from "./system-prompt";
@@ -32,8 +33,8 @@ function messageText(message: UIMessage | undefined): string {
 }
 
 /**
- * Whether MIDI has come up: the user asked for it, said yes to an offer of it, or
- * has a MIDI track selected. Told only in words, the model still answers "add
+ * Whether MIDI has come up: the user asked for it, said yes to an offer of it, sent a
+ * picture, which can be sheet music, or has a MIDI track selected. Told only in words, the model still answers "add
  * drums" with MIDI.
  */
 function isMidiWanted({ messages, context }: ChatStepRequest): boolean {
@@ -42,6 +43,7 @@ function isMidiWanted({ messages, context }: ChatStepRequest): boolean {
       if (message.role !== "user") return false;
       const text = messageText(message);
       return (
+        messagePictures(message).length > 0 ||
         MIDI_REQUEST.test(text) ||
         (ACCEPTANCE.test(text) && MIDI_OFFER.test(messageText(messages[index - 1])))
       );
@@ -115,6 +117,23 @@ function withCachePoint(
   };
 }
 
+/**
+ * Has OpenAI read a picture in enough detail for small notes, but no more. By default it takes
+ * up to 36,000 tokens for one.
+ */
+function withPictureDetail(message: ModelMessage): ModelMessage {
+  if (message.role !== "user" || typeof message.content === "string") return message;
+  return {
+    ...message,
+    content: message.content.map((part) => {
+      if (part.type !== "file") return part;
+      const { providerOptions } = part;
+      const openai = { ...providerOptions?.openai, imageDetail: "high" };
+      return { ...part, providerOptions: { ...providerOptions, openai } };
+    }),
+  };
+}
+
 /** What one step sends to the model: the instructions, the tools, and the chat with the project. */
 export async function buildChatStep(
   request: ChatStepRequest,
@@ -131,7 +150,7 @@ export async function buildChatStep(
       await convertToModelMessages(request.messages, { ignoreIncompleteToolCalls: true }),
       formatProjectContext(request.context, request.contextRefs),
       cachePoint,
-    ),
+    ).map(withPictureDetail),
     tools: buildAgentTools(request),
   };
 }

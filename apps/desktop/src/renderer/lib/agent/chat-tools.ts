@@ -1,5 +1,5 @@
 import { buildSplitClipsPatches, resolveClipGroupItems } from "@/lib/editor/clip-group";
-import { clipNameFromPrompt } from "@/lib/music/clip-name";
+import { shortName } from "@/lib/music/short-name";
 import { cleanupStagedAsset } from "@/lib/music/cleanup-staged-asset";
 import { MusicGenerationError } from "@composer/ai-music/errors";
 import { LYRIA_SONG_MIN_MS } from "@composer/ai-music/lyria-limits";
@@ -268,6 +268,7 @@ function runEditNotesTool(
 async function runGenerateAudio(
   input: {
     prompt: string;
+    name?: string;
     barRange?: BarRange;
     trackId?: string;
     vocals?: boolean;
@@ -417,7 +418,7 @@ async function runGenerateAudio(
     const preview = await placeGeneratedAudioPreview(
       {
         imported,
-        clipName: clipNameFromPrompt(input.prompt),
+        clipName: shortName(input.name ?? input.prompt),
         userPrompt: input.prompt.trim(),
         providerPrompt: enrichedPrompt,
         musicLengthMs: timing.musicLengthMs,
@@ -720,6 +721,7 @@ async function runGenerateAudioWithReference(
     outputBarRange?: BarRange;
     trackId?: string;
     prompt: string;
+    name?: string;
     positiveStyles?: string[];
     negativeStyles?: string[];
     contextAdherence?: "low" | "medium" | "high";
@@ -890,6 +892,7 @@ async function runGenerateAudioWithReference(
       targetTrackId: input.trackId,
       outputBarRange,
       imported,
+      name: shortName(input.name ?? input.prompt),
       userPrompt: input.prompt,
       outputDurationMs,
       compositionPlan: submittedPlan,
@@ -1090,6 +1093,7 @@ async function runSeparateAudioStems(
 async function runGenerateAudioFromPlan(
   input: {
     compositionPlan: { chunks: PlanChunkInput[] };
+    name?: string;
     startBar?: number;
     trackId?: string;
     syncSections?: boolean;
@@ -1110,6 +1114,7 @@ async function runGenerateAudioFromPlan(
   const result = await generateAudioPreviewFromCompositionPlan(
     {
       compositionPlan: normalizedPlan,
+      name: input.name,
       startBar,
       trackId: input.trackId,
       syncSections: input.syncSections,

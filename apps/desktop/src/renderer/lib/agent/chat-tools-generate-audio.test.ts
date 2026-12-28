@@ -312,6 +312,31 @@ describe("generateAudio chat tool", () => {
       });
     });
 
+    it.each([
+      [{ name: "upright bass" }, "Upright bass"],
+      // A server older than the app sends no name.
+      [{}, "Modern lo-fi hip hop"],
+    ])("gives a new track and its clip a short name, given %j", async (named, expected) => {
+      vi.mocked(loadAudioDurationBeats).mockResolvedValue(16);
+      const { deps, dispatch } = lyriaDeps();
+
+      await executeChatTool(
+        "generateAudio",
+        {
+          prompt: "Modern lo-fi hip hop upright bass, warm and round, played behind the beat",
+          barRange: { startBar: 0, endBar: 4 },
+          ...named,
+        },
+        deps,
+      );
+
+      const patches = dispatch.mock.calls[0]![0].transaction.takes[0].patches;
+      expect(patches).toMatchObject([
+        { type: "addAudioTrack", track: { name: expected } },
+        { type: "addAudioClip", clip: { name: expected } },
+      ]);
+    });
+
     it("requests a whole instrumental song and grows the project to hold it", async () => {
       const songBeats = DEMO_PROJECT.lengthBars * 4 + 401;
       vi.mocked(loadAudioDurationBeats).mockResolvedValue(songBeats);

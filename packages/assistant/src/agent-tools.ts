@@ -58,6 +58,10 @@ const newTakeOfClipId = z
     "Only for another version of an audio clip that is already in the project. The result becomes that clip's next take, in the same place. Leave it out for anything new, also when the user turned down a MIDI part.",
   );
 
+const partName = boundedNameSchema.describe(
+  "Name of the new track and clip: what plays, in 1 to 3 words and at most 16 characters, for example: Upright bass. Leave out the genre, mood, tempo and key, unless another track already has that name. When it is sung, include the word vocal. For a full song, a short title.",
+);
+
 const optionalTrackId = z
   .string()
   .optional()
@@ -457,9 +461,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   writeMidi: {
     description: `${MIDI_ONLY} Compose one part by writing its notes. It goes straight onto the timeline, with Undo. Write what a good player of that style would play: real voicings and voice leading, a rhythm with rests, accents and varied velocity. Avoid plain block chords on every bar unless asked for. Finish the phrase. Fit the key and the MIDI parts already there, which getMidiNotes shows. Call it once per part. To change a whole part, write it again with its trackId and exact bars. For small fixes use editNotes.`,
     inputSchema: z.object({
-      part: boundedNameSchema.describe(
-        "Short name of the part, for example: Jazz chords. Also names the new track.",
-      ),
+      part: partName,
       instrument: z
         .enum(INSTRUMENT_IDS)
         .describe("Sound of the new track. Always drum-kit for drums. Ignored with trackId."),
@@ -499,6 +501,7 @@ export const AGENT_TOOL_DEFINITIONS = {
         .min(1)
         .max(1600)
         .describe("Musical description of the layer or song to generate."),
+      name: partName,
       barRange: optionalBarRange,
       songLengthSeconds: z
         .number()
@@ -586,6 +589,7 @@ export const AGENT_TOOL_DEFINITIONS = {
           .min(1)
           .max(30),
       }),
+      name: partName,
       startBar: z
         .number()
         .int()
@@ -677,6 +681,7 @@ export const AGENT_TOOL_DEFINITIONS = {
         .min(1)
         .max(MAX_GENERATION_PROMPT_LENGTH)
         .describe("Describe what the new layer should sound like."),
+      name: partName,
       positiveStyles: z.array(z.string().max(200)).max(50).default([]),
       negativeStyles: z.array(z.string().max(200)).max(50).default([]),
       contextAdherence: z.enum(["low", "medium", "high"]).optional(),
@@ -702,7 +707,7 @@ export const AGENT_TOOL_DEFINITIONS = {
         "The new part, starting with an article: its instrument, character and rhythm. For example: a warm, round, syncopated analog bassline. For singing, describe the voice and delivery, and what the song is about if there are no lyrics: a smoky, laid-back female alto lead vocal singing about late trains.",
       ),
       part: musicLayerPromptSchema.shape.part.describe(
-        "The short name of the new part, for example: synth bass.",
+        "The instrument that plays the new part, in 1 to 3 words and at most 16 characters, for example: synth bass. Also names its track, so leave out the genre and mood.",
       ),
       otherParts: musicLayerPromptSchema.shape.otherParts.describe(
         "What is already playing in those bars and must be left out of the new track, for example: the drums and the plucked synth. Take it from the project's tracks.",
@@ -794,7 +799,7 @@ export const AGENT_TOOL_DEFINITIONS = {
       "Create a new empty MIDI or audio track. Applied immediately (undoable). Use before MIDI generation when the project lacks a suitable track, or to set up song scaffolding (e.g. Drums, Bass, Chords, Lead).",
     inputSchema: z.object({
       kind: z.enum(["midi", "audio"]),
-      name: z.string().min(1).max(120).describe("Track name, e.g. 'Drums'."),
+      name: z.string().min(1).max(120).describe("Short track name, e.g. 'Drums'."),
     }),
   },
   repeatClips: {
