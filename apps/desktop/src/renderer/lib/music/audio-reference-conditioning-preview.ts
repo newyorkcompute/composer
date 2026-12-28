@@ -38,6 +38,8 @@ export function buildAudioReferenceConditioningPreviewResult(input: {
   targetTrackId?: TrackId;
   outputBarRange: BarRange;
   imported: ImportedAudioFile;
+  /** Of the clip, and of its track when that is new. */
+  name: string;
   userPrompt: string;
   outputDurationMs: number;
   compositionPlan?: CompositionPlan;
@@ -65,7 +67,7 @@ export function buildAudioReferenceConditioningPreviewResult(input: {
   const patches: ProjectPatch[] = [];
   let trackId = requestedTrack?.id;
   if (!trackId) {
-    const track = createEmptyAudioTrack(`${input.sourceClip.name} (conditioned)`);
+    const track = createEmptyAudioTrack(input.name);
     trackId = track.id;
     patches.push({ type: "addAudioTrack", track });
   }
@@ -100,7 +102,7 @@ export function buildAudioReferenceConditioningPreviewResult(input: {
   const clip: AudioClip = {
     id: createClipId("audio-ref"),
     trackId,
-    name: `${input.sourceClip.name} (conditioned)`,
+    name: input.name,
     startBeat,
     durationBeats: targetDurationBeats,
     assetPath: input.imported.assetPath,

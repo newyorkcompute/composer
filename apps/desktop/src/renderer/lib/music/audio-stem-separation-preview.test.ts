@@ -64,6 +64,30 @@ describe("buildAudioStemSeparationPreviewResult", () => {
     });
   });
 
+  it("names each stem's track after the stem, and its clip after the source too", () => {
+    const preview = buildAudioStemSeparationPreviewResult({
+      project,
+      sourceClip: clip,
+      splitBy: "computer",
+      clientRequestId: "00000000-0000-4000-8000-000000000001",
+      separation: {
+        clientRequestId: "00000000-0000-4000-8000-000000000001",
+        stems: [
+          {
+            name: "drums.mp3",
+            assetPath: "assets/drums.mp3",
+            url: "composer-asset://drums.mp3",
+            stemLabel: "drums",
+          },
+        ],
+      },
+    });
+    expect(preview.patches.slice(-2)).toMatchObject([
+      { type: "addAudioTrack", track: { name: "Drums" } },
+      { type: "addAudioClip", clip: { name: `Drums · ${clip.name}` } },
+    ]);
+  });
+
   it("aligns trimmed stems, mutes the source track, and preserves provenance", () => {
     const preview = buildAudioStemSeparationPreviewResult({
       project,

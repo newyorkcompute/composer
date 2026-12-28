@@ -9,6 +9,7 @@ describe("generateAudioFromPlan tool schema", () => {
 
   function planWithChunkText(text: string) {
     return {
+      name: "Test song",
       compositionPlan: {
         chunks: [
           {

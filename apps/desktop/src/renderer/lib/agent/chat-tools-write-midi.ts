@@ -2,13 +2,13 @@ import { barBeats } from "@composer/song/time-signature";
 import type { InstrumentId } from "@composer/song/instrument-ids";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { parseNoteText } from "@/lib/music/note-text";
+import { shortName } from "@/lib/music/short-name";
 import {
   applyPatches,
   barRangeToBeatRange,
   createClipId,
   createEmptyMidiTrack,
   createNoteId,
-  normalizeTrackName,
   resolveProject,
   type BarRange,
   type MidiClip,
@@ -46,7 +46,7 @@ export function runWriteMidi(
   // Includes parts written earlier in the same turn, which are still staged.
   const project = resolveProject(store);
   const { barRange } = input;
-  const name = normalizeTrackName(input.part) ?? "MIDI";
+  const name = shortName(input.part) || "MIDI";
   const bars = barRange.endBar - barRange.startBar;
   if (bars > MAX_PART_BARS || barRange.startBar > project.lengthBars) {
     return {

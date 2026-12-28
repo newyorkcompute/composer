@@ -66,7 +66,7 @@ describe("writeMidi", () => {
   it("shortens a name that is too long for a track", async () => {
     const app = setup();
     await app.write({ notes: "C3@0:4", part: "Chords ".repeat(20) });
-    expect(midiTracks(app.preview())[0].name).toHaveLength(80);
+    expect(midiTracks(app.preview())[0].name).toBe("Chords Chords Chords");
   });
 
   it("repeats a short pattern over the bars", async () => {
