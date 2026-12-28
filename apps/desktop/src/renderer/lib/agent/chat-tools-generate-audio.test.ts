@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { UNAVAILABLE_BEAT_DETECTION_EVIDENCE } from "@composer/song/audio-clip-alignment";
 import { DEMO_PROJECT } from "@composer/song/demo";
-import { createInitialStore } from "@composer/song/store";
+import { createInitialStore, projectReducer } from "@composer/song/store";
+import type { StoreAction } from "@composer/song/types";
 import { executeChatTool } from "./chat-tools";
 import { detectGeneratedAudioBeatEvidence } from "@/lib/music/generated-audio-beat-detection";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
@@ -263,6 +264,30 @@ describe("generateAudio chat tool", () => {
       expect(score).toMatch(/V: Ins\n.*[A-G]/);
       const secondsPerBar = (4 * 60) / DEMO_PROJECT.tempo;
       expect(score.match(/"Am"|"F"/g)).toHaveLength(Math.ceil(30 / secondsPerBar));
+    });
+
+    it("hears a tune that the chat wrote in the same turn, which is only staged", async () => {
+      let store = createInitialStore(DEMO_PROJECT);
+      const deps = {
+        getStore: () => store,
+        dispatch: (action: StoreAction) => {
+          store = projectReducer(store, action);
+        },
+        getProjectGeneration: () => 0,
+      };
+      const barRange = { startBar: 0, endBar: 4 };
+      const written = await executeChatTool(
+        "writeMidi",
+        { part: "Tune", instrument: "piano", barRange, notes: "A4@0:4 v90" },
+        deps,
+      );
+      const { track } = written as { track: { id: string } };
+      await executeChatTool(
+        "generateAudio",
+        { prompt: "Warm band", barRange, follow: { melodyTrackId: track.id } },
+        deps,
+      );
+      expect(invokeMusicGenerate.mock.calls[0]![0].score).toContain("A16");
     });
 
     it.each([
