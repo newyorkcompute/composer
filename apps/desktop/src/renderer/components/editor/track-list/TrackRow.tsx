@@ -3,6 +3,8 @@
 import { memo, useRef, useState, type KeyboardEvent } from "react";
 import { createMenuController, Menu } from "@composer/ui/components/menu";
 import { TrackHeaderMenuTrigger } from "@/components/ui/editor-overlays";
+import { hasDrumPads } from "@composer/song";
+import { useSampleDrop } from "@/hooks/useSampleDrop";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import {
   areTrackRowPropsEqual,
@@ -43,6 +45,12 @@ export const TrackRow = memo(function TrackRow({
   const rowRef = useRef<HTMLDivElement>(null);
   const skipBlurCommitRef = useRef(false);
   const skipFinalFocusRef = useRef(false);
+
+  // A drum kit has a pad for each sound, so its header leaves the drag to the arrangement.
+  const takesSamples = track.kind === "midi" && !track.locked && !hasDrumPads(track);
+  const sampleDrop = useSampleDrop(() =>
+    takesSamples ? { trackId: track.id, pitch: null } : null,
+  );
 
   const selectTrack = () => {
     onSelectTrack(track.id);
@@ -103,6 +111,7 @@ export const TrackRow = memo(function TrackRow({
         selected={isSelected}
         dragging={isDragging}
         inaudible={!isAudible}
+        dropTarget={sampleDrop.target !== null}
         grouped={groupColor !== undefined}
         density={rowDensity}
         style={{
@@ -120,6 +129,7 @@ export const TrackRow = memo(function TrackRow({
         data-dragging={isDragging ? "true" : "false"}
         onPointerDownCapture={() => setActiveEditingSurface("arrangement")}
         onDoubleClick={openTrack}
+        {...sampleDrop.dropProps}
         onKeyDown={handleRowKeyDown}
       >
         <div className="editor-track-color-bar" aria-hidden />

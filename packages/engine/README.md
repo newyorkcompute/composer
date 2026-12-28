@@ -7,9 +7,10 @@ it is off by default.
 It plays audio clips with their cuts, fades and gain, track and group volume, pan, sends to shared
 effects, the cycle, the metronome with a count-in, and the limiter at the end. It plays notes
 through VST3 instruments, a synth, and a sampler. The app hands over the synth's patches and the
-sampler's recordings, which make up Composer's own instruments. It runs Composer's own devices, and
-lets the other channels wait for the ones that look ahead. Volume, pan and knobs can move along
-curves. It uses no libraries, only the computer's own audio output. So far that is macOS.
+sampler's recordings, which make up Composer's own instruments and play the user's own samples. It
+runs Composer's own devices, and lets the other channels wait for the ones that look ahead. Volume,
+pan and knobs can move along curves. It uses no libraries, only the computer's own audio output. So
+far that is macOS.
 Elsewhere it runs without sound, which is enough for the tests.
 
 ## Try it

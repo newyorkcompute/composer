@@ -13,6 +13,15 @@ import {
   type ImportReport,
 } from "@/lib/editor/editor-file-import";
 import {
+  isImportDrag,
+  readImportSource,
+  SplicePlanNeededError,
+  stageSound,
+  type SoundSource,
+} from "@/lib/editor/import-source";
+import { loadTrackSample } from "@/lib/editor/load-track-sample";
+import type { LoadTrackSample } from "./useTrackSampleLoader";
+import {
   resolveArrangementDrop,
   type ArrangementDropGuide,
   type DropImportOptions,
@@ -26,17 +35,7 @@ import {
 } from "@/lib/editor/import-guard";
 import { errorMessage } from "@/lib/ipc-error-message";
 import type { ImportContext } from "../../shared/ipc";
-import { LIBRARY_SAMPLE_MIME } from "../../shared/sample-library";
-import { SPLICE_SOUND_MIME, spliceSoundRefSchema, type SpliceSoundRef } from "../../shared/splice";
 import { useProjectStore } from "./useProjectStore";
-
-function isImportDrag(types: readonly string[]): boolean {
-  return (
-    types.includes("Files") ||
-    types.includes(LIBRARY_SAMPLE_MIME) ||
-    types.includes(SPLICE_SOUND_MIME)
-  );
-}
 
 function sameDropGuide(
   current: ArrangementDropGuide | null,
@@ -68,6 +67,8 @@ export function useEditorFileImport(params: {
   dropGuide: ArrangementDropGuide | null;
   handleMidiImport: () => void | Promise<void>;
   handleAudioImport: () => void | Promise<void>;
+  /** Puts a sound on a track's keys or on one of its drum pads. */
+  handleLoadTrackSample: LoadTrackSample;
   handleFileDragEnter: (event: React.DragEvent<HTMLDivElement>) => void;
   handleFileDragOver: (event: React.DragEvent<HTMLDivElement>) => void;
   handleFileDragLeave: (event: React.DragEvent<HTMLDivElement>) => void;
@@ -183,7 +184,11 @@ export function useEditorFileImport(params: {
       } catch (error) {
         // The person has moved on to another project.
         if (!isImportStale(getImportGuard(), token)) {
-          setReport({ kind: "error", message: errorMessage(error, fallback) });
+          setReport({
+            kind: "error",
+            message: errorMessage(error, fallback),
+            ...(error instanceof SplicePlanNeededError && { offersSplicePlans: true }),
+          });
         }
       } finally {
         setRunningImports((running) => {
@@ -207,15 +212,23 @@ export function useEditorFileImport(params: {
     [getImportDeps, runImport],
   );
 
-  const handleAudioImport = useCallback(
-    () =>
+  const importSound = useCallback(
+    (source: SoundSource, dropOptions: DropImportOptions) =>
       runImport(async (showProgress, token) => {
-        const imported = await window.composer.files.importAudio();
-        if (!imported) return;
-        showProgress(`Importing ${imported.name}…`);
-        await applyImportedAudio(imported, {}, token, getImportDeps());
+        const imported = await stageSound(source, importContext(), showProgress);
+        if (imported) await applyImportedAudio(imported, dropOptions, token, getImportDeps());
       }, "Audio import failed."),
-    [getImportDeps, runImport],
+    [getImportDeps, importContext, runImport],
+  );
+  const handleAudioImport = useCallback(() => importSound({ kind: "dialog" }, {}), [importSound]);
+
+  const handleLoadTrackSample = useCallback<LoadTrackSample>(
+    (target, source) =>
+      void runImport(async (showProgress, token) => {
+        const imported = await stageSound(source, importContext(), showProgress);
+        if (imported) await loadTrackSample(imported, target, token, getImportDeps());
+      }, "The sample could not be loaded."),
+    [getImportDeps, importContext, runImport],
   );
 
   const handleDroppedFiles = useCallback(
@@ -226,42 +239,6 @@ export function useEditorFileImport(params: {
         "Import failed.",
       ),
     [getImportDeps, runImport],
-  );
-
-  const handleLibrarySampleDrop = useCallback(
-    (entryId: string, dropOptions: DropImportOptions) =>
-      runImport(async (showProgress, token) => {
-        if (typeof window.composer.library?.importEntry !== "function") {
-          return {
-            kind: "error",
-            message: "Sample library import is unavailable. Restart Composer.",
-          };
-        }
-        showProgress("Importing sample…");
-        const imported = await window.composer.library.importEntry(
-          entryId,
-          importContext(),
-        );
-        await applyImportedAudio(imported, dropOptions, token, getImportDeps());
-      }, "Sample import failed."),
-    [getImportDeps, importContext, runImport],
-  );
-
-  const handleSpliceSoundDrop = useCallback(
-    (sound: SpliceSoundRef, dropOptions: DropImportOptions) =>
-      runImport(async (showProgress, token) => {
-        showProgress(`Downloading ${sound.name} from Splice…`);
-        const imported = await window.composer.splice.importSound(sound, importContext());
-        if ("needsPlan" in imported) {
-          return {
-            kind: "error",
-            message: "Splice needs an active plan with credits to download this sound.",
-            offersSplicePlans: true,
-          };
-        }
-        await applyImportedAudio(imported, dropOptions, token, getImportDeps());
-      }, "Splice import failed."),
-    [getImportDeps, importContext, runImport],
   );
 
   const noteImportDrag = useCallback(
@@ -299,22 +276,12 @@ export function useEditorFileImport(params: {
         event.clientX,
         event.clientY,
       ).options;
-      const libraryEntryId = event.dataTransfer.getData(LIBRARY_SAMPLE_MIME);
-      if (libraryEntryId) {
-        void handleLibrarySampleDrop(libraryEntryId, dropOptions);
-        return;
-      }
-      const spliceSound = event.dataTransfer.getData(SPLICE_SOUND_MIME);
-      if (spliceSound) {
-        const sound = spliceSoundRefSchema.parse(JSON.parse(spliceSound));
-        void handleSpliceSoundDrop(sound, dropOptions);
-        return;
-      }
-      if (event.dataTransfer.files.length > 0) {
-        void handleDroppedFiles(event.dataTransfer.files, dropOptions);
-      }
+      const source = readImportSource(event.dataTransfer);
+      if (!source) return;
+      if (source.kind === "files") void handleDroppedFiles(source.files, dropOptions);
+      else void importSound(source, dropOptions);
     },
-    [clearDrag, handleDroppedFiles, handleLibrarySampleDrop, handleSpliceSoundDrop, resolveDrop],
+    [clearDrag, handleDroppedFiles, importSound, resolveDrop],
   );
 
   const progress = [...runningImports.values()].at(-1);
@@ -331,6 +298,7 @@ export function useEditorFileImport(params: {
     dropGuide,
     handleMidiImport,
     handleAudioImport,
+    handleLoadTrackSample,
     handleFileDragEnter,
     handleFileDragOver,
     handleFileDragLeave,

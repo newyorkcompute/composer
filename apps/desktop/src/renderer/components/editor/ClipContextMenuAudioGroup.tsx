@@ -49,6 +49,12 @@ export function ClipContextMenuAudioGroup({
         >
           Turn into notes
         </MenuItem>
+        <MenuItem value="play-on-keys" compact onSelect={() => void edits.playOnKeys(clip)}>
+          Play on keys
+        </MenuItem>
+        <MenuItem value="play-on-pads" compact onSelect={() => void edits.playOnPads(clip.id)}>
+          Play on drum pads
+        </MenuItem>
       </MenuGroup>
       <MenuSeparator />
       <MenuGroup>

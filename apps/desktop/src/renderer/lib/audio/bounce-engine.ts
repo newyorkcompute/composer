@@ -227,11 +227,11 @@ export function scheduleMidiEvents(
   for (const event of events) {
     const destination = destinations.get(event.trackId);
     if (!destination) continue;
-    const { durationSeconds, instrumentId, pitch, startSeconds, trackId, velocity } = event;
+    const { durationSeconds, pitch, startSeconds, trackId, velocity } = event;
     const start = leadInSeconds + startSeconds;
     const end = start + durationSeconds;
     schedule(start, () => {
-      synths.noteOn({ trackId, instrumentId, destination }, pitch, start, velocity);
+      synths.noteOn({ ...event, destination }, pitch, start, velocity);
     });
     schedule(end, () => synths.releaseNote(trackId, pitch, end));
   }
@@ -394,7 +394,10 @@ async function renderProject(
 
 const renderInBrowser: RenderSong = async ({ schedule, sources, sampleRate, numberOfChannels }) => {
   const warningCollector = createBounceWarningCollector();
-  await loadInstruments(schedule.midiEvents.map((event) => event.instrumentId));
+  await loadInstruments(
+    new Map(schedule.midiEvents.map((event) => [event.trackId, event])).values(),
+    sampleRate,
+  ).catch((error: unknown) => console.error("Could not load an instrument", error));
 
   const timing = lineUpMix(
     { ...schedule, tracks: schedule.channels.map((channel) => ({ ...channel, id: channel.trackId })) },

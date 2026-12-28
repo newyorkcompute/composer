@@ -1,6 +1,8 @@
 import * as Tone from "tone";
 import { DRUM_SAMPLE_RATE, renderDrum } from "./drum-sounds";
+import type { TrackSample } from "@composer/song";
 import type { NoteDestination } from "./note-player";
+import { sampleSound } from "./sample-sounds";
 
 /** Fade applied when a sounding hit is cut by stopping playback. */
 const STOP_FADE_SECONDS = 0.01;
@@ -21,13 +23,20 @@ function drumBuffer(pitch: number): AudioBuffer {
 export class DrumKit {
   private readonly sounding = new Map<AudioBufferSourceNode, GainNode>();
 
-  constructor(private readonly destination: NoteDestination) {}
+  constructor(
+    private readonly destination: NoteDestination,
+    /** Each takes the place of the drum on its key. */
+    private readonly samples: readonly TrackSample[] = [],
+  ) {}
 
   hit(pitch: number, time: number, velocity: number): void {
     // During an export, Tone's current context is still the live one.
     const { context } = this.destination;
+    const sample = this.samples.find((other) => other.pitch === pitch);
+    const sound = sample ? sampleSound(sample, context.sampleRate) : drumBuffer(pitch);
+    if (!sound) return;
     const source = context.createBufferSource();
-    source.buffer = drumBuffer(pitch);
+    source.buffer = sound;
     const level = context.createGain();
     level.gain.value = velocity;
     source.connect(level);

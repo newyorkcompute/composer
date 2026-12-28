@@ -7,7 +7,8 @@ import {
   cNoteLabel,
   pitchToY,
 } from "@/lib/editor/piano-roll";
-import type { NoteName, ScaleName } from "@composer/song";
+import type { NoteName, ScaleName, TrackId } from "@composer/song";
+import { useSampleDrop } from "@/hooks/useSampleDrop";
 import { cn } from "@composer/ui/lib/utils";
 import { pianoRollRowClassName } from "./piano-roll-ui";
 
@@ -19,6 +20,10 @@ export type PianoRollKeyboardProps = {
   scale: ScaleName;
   /** Rows are drums, so they are named and look alike instead of like piano keys. */
   isDrumKit?: boolean;
+  /** The user's own sounds on drum pads, by pitch. */
+  sampleNames?: ReadonlyMap<number, string>;
+  /** The track that takes a sound dropped on a key. */
+  sampleTrackId?: TrackId | null;
   auditionEnabled?: boolean;
   pressedPitch?: number | null;
   onKeyPointerDown?: (pitch: number, event: React.PointerEvent<HTMLDivElement>) => void;
@@ -35,6 +40,8 @@ export const PianoRollKeyboard = forwardRef<HTMLDivElement, PianoRollKeyboardPro
       projectKey,
       scale,
       isDrumKit = false,
+      sampleNames,
+      sampleTrackId = null,
       auditionEnabled = false,
       pressedPitch = null,
       onKeyPointerDown,
@@ -43,27 +50,37 @@ export const PianoRollKeyboard = forwardRef<HTMLDivElement, PianoRollKeyboardPro
     },
     ref,
   ) {
+    const { target: dropTarget, dropProps } = useSampleDrop((event) => {
+      const key = (event.target as Element).closest<HTMLElement>("[data-pitch]");
+      return key && sampleTrackId
+        ? { trackId: sampleTrackId, pitch: Number(key.dataset.pitch) }
+        : null;
+    });
     return (
       <div
         ref={ref}
         className="editor-piano-keyboard-scroll"
         style={{ "--keyboard-width": `${PIANO_KEYBOARD_WIDTH}px` }}
         aria-hidden
+        {...dropProps}
       >
         <div
           className="editor-piano-keyboard"
           style={{ "--keyboard-height": `${rollHeight}px` }}
         >
           {visiblePitches.map((pitch) => {
-            const label = (isDrumKit ? drumName(pitch) : null) ?? cNoteLabel(pitch);
+            const label = sampleNames?.get(pitch) ?? (isDrumKit ? drumName(pitch) : null) ?? cNoteLabel(pitch);
             return (
               <div
                 key={pitch}
+                data-pitch={pitch}
+                title={sampleNames?.get(pitch)}
                 className={cn(
                   "editor-piano-key",
                   isDrumKit ? "is-white" : pianoRollRowClassName(pitch, projectKey, scale),
                   auditionEnabled && "can-audition",
                   pressedPitch === pitch && "is-pressed",
+                  dropTarget?.pitch === pitch && "is-drop-target",
                 )}
                 style={{
                   "--key-top": `${pitchToY(pitch, rowHeight)}px`,

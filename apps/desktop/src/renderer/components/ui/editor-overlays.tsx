@@ -24,6 +24,7 @@ function TrackHeaderMenuTrigger({
   dragging,
   inaudible,
   grouped,
+  dropTarget,
   density,
   ...props
 }: React.ComponentProps<typeof MenuContextTrigger> &
@@ -31,7 +32,7 @@ function TrackHeaderMenuTrigger({
   return (
     <MenuContextTrigger
       className={mergePartClassName(
-        trackHeaderClassName({ selected, dragging, inaudible, grouped, density }),
+        trackHeaderClassName({ selected, dragging, inaudible, grouped, dropTarget, density }),
         className,
       )}
       {...props}

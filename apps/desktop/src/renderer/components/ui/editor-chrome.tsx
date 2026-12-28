@@ -114,12 +114,14 @@ function trackHeaderClassName({
   dragging = false,
   inaudible = false,
   grouped = false,
+  dropTarget = false,
   density,
 }: {
   selected?: boolean;
   dragging?: boolean;
   inaudible?: boolean;
   grouped?: boolean;
+  dropTarget?: boolean;
   density?: "compact" | "default" | "spacious";
 }) {
   return cn(
@@ -128,6 +130,7 @@ function trackHeaderClassName({
     dragging && "is-dragging",
     inaudible && "is-inaudible",
     grouped && "is-grouped",
+    dropTarget && "is-drop-target",
     density === "compact" && "is-row-compact",
     density === "spacious" && "is-row-spacious",
   );

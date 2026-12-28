@@ -6,18 +6,20 @@
 
 namespace composer {
 
-void SampleVoice::render(float* samples, int frames) {
-  const auto& recording = audio->sides.front();
+void SampleVoice::render(float* const* sides, int frames) {
+  const auto& left = audio->sides.front();
+  const auto& right = audio->sides.back();
+  const size_t last = left.size() - 1;
   for (int frame = 0; frame < frames; frame += 1) {
     if (hasEnded()) {
-      std::fill(samples + frame, samples + frames, 0.f);
+      for (int side = 0; side < SIDES; side += 1) std::fill(sides[side] + frame, sides[side] + frames, 0.f);
       return;
     }
     const auto index = static_cast<size_t>(position);
-    const float here = recording[index];
-    const float next = recording[std::min(index + 1, recording.size() - 1)];
+    const size_t next = std::min(index + 1, last);
     const auto share = static_cast<float>(position - static_cast<double>(index));
-    samples[frame] = (here + (next - here) * share) * level;
+    sides[0][frame] = (left[index] + (left[next] - left[index]) * share) * level;
+    sides[1][frame] = (right[index] + (right[next] - right[index]) * share) * level;
     position += rate;
   }
 }

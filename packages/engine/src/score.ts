@@ -109,7 +109,7 @@ export interface EnginePatch {
 
 /** A recording that a sampler plays for the notes of one pitch. */
 export interface EngineSample {
-  /** With one side, at any sample rate. */
+  /** At any sample rate. */
   audioId: number;
   pitch: number;
   /** Only for notes hit this hard, up to but not including `maxVelocity`. All of them by default. */
