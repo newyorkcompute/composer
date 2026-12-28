@@ -12,6 +12,7 @@ vi.mock("../shared/stem-model", () => ({
   STEM_MODEL_REVISION: "0123456789abcdef",
   STEM_MODEL_FILES: [
     { name: "a.onnx", bytes: 5, sha256: createHash("sha256").update("model").digest("hex") },
+    { name: "b.onnx", bytes: 5, sha256: createHash("sha256").update("other").digest("hex") },
   ],
 }));
 
@@ -61,6 +62,66 @@ describe("StemModelStore", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe("downloading the whole model", () => {
+    const answer = async (url: unknown) =>
+      new Response(String(url).endsWith("a.onnx") ? "model" : "other");
+
+    it("gets every file at once, counts up to the end and only fetches what is missing", async () => {
+      fetchFile.mockImplementation(answer);
+      const store = new StemModelStore(directory, fetchFile);
+      const fractions: number[] = [];
+      expect(await store.isSaved()).toBe(false);
+      await store.download(signal, (fraction) => fractions.push(fraction));
+      expect(fractions.at(-1)).toBe(1);
+      expect(fractions).toEqual([...fractions].sort());
+      expect(await store.isSaved()).toBe(true);
+
+      await writeFile(path.join(directory, "models", "htdemucs-01234567", "b.onnx"), "ot");
+      expect(await store.isSaved()).toBe(false);
+      fetchFile.mockClear();
+      fractions.length = 0;
+      await store.download(signal, (fraction) => fractions.push(fraction));
+      expect(fetchFile).toHaveBeenCalledOnce();
+      expect(fractions[0]).toBeGreaterThanOrEqual(0.5);
+    });
+
+    it("keeps the files that finished before a stop", async () => {
+      const controller = new AbortController();
+      fetchFile.mockImplementation(async (url, init) => {
+        if (String(url).endsWith("a.onnx")) return await answer(url);
+        return await new Promise((_resolve, reject) => {
+          init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason));
+        });
+      });
+      const saved = path.join(directory, "models", "htdemucs-01234567", "a.onnx");
+      const downloading = new StemModelStore(directory, fetchFile).download(
+        controller.signal,
+        () => undefined,
+      );
+      await vi.waitFor(async () => expect(await readFile(saved)).toEqual(MODEL));
+      controller.abort();
+      await expect(downloading).rejects.toThrow(MusicCancelledError);
+      expect(await readFile(saved)).toEqual(MODEL);
+    });
+
+    it("stops the other files when one can't be downloaded", async () => {
+      let stopped = false;
+      fetchFile.mockImplementation(async (url, init) => {
+        if (String(url).endsWith("a.onnx")) return new Response("no", { status: 503 });
+        return await new Promise((_resolve, reject) => {
+          init!.signal!.addEventListener("abort", () => {
+            stopped = true;
+            reject(init!.signal!.reason);
+          });
+        });
+      });
+      await expect(
+        new StemModelStore(directory, fetchFile).download(signal, () => undefined),
+      ).rejects.toThrow("Check your internet connection");
+      expect(stopped).toBe(true);
+    });
   });
 
   it("replaces a damaged file", async () => {

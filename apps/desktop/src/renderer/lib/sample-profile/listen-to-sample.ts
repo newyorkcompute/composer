@@ -9,6 +9,7 @@ import { decodeMonoBytes } from "@/lib/audio/decode-mono";
 import { decodeChannels } from "@/lib/music/decode-asset-channels";
 import { runWorker } from "@/lib/music/run-worker";
 import { splitSamples } from "@/lib/stems/split-on-computer";
+import { downloadStemModelInBackground } from "@/lib/stems/stem-model-download";
 import { STEM_SAMPLE_RATE, type StereoAudio } from "@/lib/stems/split-stems";
 import type { HeardParts, HearPartsInput } from "./hear-parts.worker";
 
@@ -19,12 +20,18 @@ export interface ListenResult {
   profile: SampleProfile;
   /** Why the bass and drums are missing, if they are. */
   problem?: string;
+  /** They are missing only because the stem model has not been downloaded yet. */
+  needsStemModel?: true;
 }
+
+const NEEDS_STEM_MODEL =
+  "The bass and drums are not heard yet, because Composer first has to download its stem model (126 MB, only once). That goes on in the background unless the user stopped it. Carry on with the tempo, key and chords, and don't wait for it.";
 
 /**
  * Works out what a file plays: tempo, key and chords from the whole sound, then the bass
  * notes and drum hits from its stems. Runs on this computer and costs nothing. When the
- * stems can't be made, or the user stops them, the rest still counts.
+ * stems can't be made, or the user stops them, the rest still counts. The rest also comes back
+ * at once while the stem model is missing, because its download can take minutes.
  */
 export async function listenToSample(assetPath: string, playedFrom: number): Promise<ListenResult> {
   const bytes = await assetByteCache.fetchBytes(assetByteCache.getNamespace(), assetPath);
@@ -48,6 +55,10 @@ export async function listenToSample(assetPath: string, playedFrom: number): Pro
     fileSeconds,
     ...(await hearHarmony(mix, startSeconds, endSeconds)),
   };
+  if (!(await window.composer.music.isStemModelSaved())) {
+    downloadStemModelInBackground();
+    return { profile, problem: NEEDS_STEM_MODEL, needsStemModel: true };
+  }
   try {
     return { profile: { ...profile, ...(await hearParts(mix, startSeconds)) } };
   } catch (error) {

@@ -24,6 +24,7 @@ const generateMusicWithReference = vi.fn();
 const listen = vi.fn();
 const keep = vi.fn();
 const readStemModel = vi.fn();
+const downloadStemModel = vi.fn();
 const withProjectFolder = (task: (directory: string) => Promise<void>) => task("/project");
 const progressEmit = vi.fn();
 const progressRelease = vi.fn();
@@ -95,13 +96,29 @@ async function registerHandlers(registry: MusicRequestRegistry) {
     }),
     { listen },
     { keep },
-    { read: readStemModel },
+    { read: readStemModel, isSaved: vi.fn(), download: downloadStemModel },
     registry,
   );
 }
 
 describe("registerMusicIpcHandlers", () => {
   let registry: MusicRequestRegistry;
+
+  it("tells the window about each new percent of the stem model, and stops on cancel", async () => {
+    const webContents = { isDestroyed: () => false, send: vi.fn() };
+    trustedWindow.mockReturnValue({ webContents });
+    downloadStemModel.mockImplementationOnce(
+      (signal: AbortSignal, onProgress: (fraction: number) => void) =>
+        new Promise((_resolve, reject) => {
+          [0.101, 0.102, 0.11].forEach(onProgress);
+          signal.addEventListener("abort", () => reject(new MusicCancelledError()));
+        }),
+    );
+    const downloading = handlers.get(IPC_CHANNELS.musicStemModelDownload)!({}, REQUEST_ID);
+    await handlers.get(IPC_CHANNELS.musicCancel)!({}, REQUEST_ID);
+    await expect(downloading).rejects.toThrow(MusicCancelledError);
+    expect(webContents.send.mock.calls.map(([, fraction]) => fraction)).toEqual([0.101, 0.11]);
+  });
 
   it("stops the download of the stem model on cancel, and reports a failed one", async () => {
     const load = () => handlers.get(IPC_CHANNELS.musicStemModelFile)!({}, { requestId: REQUEST_ID, index: 2 });

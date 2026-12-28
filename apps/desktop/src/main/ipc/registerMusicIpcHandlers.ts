@@ -174,7 +174,7 @@ export function registerMusicIpcHandlers(
   musicProviders: MusicProviderRegistry,
   audioListening: Pick<AudioListeningService, "listen">,
   generatedLibrary: Pick<GeneratedLibrary, "keep">,
-  stemModel: Pick<StemModelStore, "read">,
+  stemModel: Pick<StemModelStore, "read" | "isSaved" | "download">,
   registry: MusicRequestRegistry = defaultMusicRequestRegistry,
 ): void {
   /** Also keeps a copy that every project can use. That copy failing never fails the import. */
@@ -467,6 +467,31 @@ export function registerMusicIpcHandlers(
       return toMusicIpcResult<MusicStemSeparationSuccess>(error);
     } finally {
       registry.release(request.requestId);
+    }
+  });
+
+  ipcMain.handle(IPC_CHANNELS.musicStemModelSaved, async (event) => {
+    trustedWindow(event);
+    return await stemModel.isSaved();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.musicStemModelDownload, async (event, input: unknown) => {
+    const { webContents } = trustedWindow(event);
+    const requestId = musicRequestIdSchema.parse(input);
+    const signal = registry.register(requestId);
+    let shownPercent = -1;
+    try {
+      await stemModel.download(signal, (fraction) => {
+        const percent = Math.floor(fraction * 100);
+        if (percent === shownPercent || webContents.isDestroyed()) return;
+        shownPercent = percent;
+        webContents.send(IPC_CHANNELS.musicStemModelProgress, fraction);
+      });
+      return null;
+    } catch (error) {
+      return toMusicIpcResult<null>(error);
+    } finally {
+      registry.release(requestId);
     }
   });
 

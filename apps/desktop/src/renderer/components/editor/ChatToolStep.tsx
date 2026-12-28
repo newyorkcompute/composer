@@ -15,7 +15,7 @@ import {
 import { MUSIC_PROVIDER_NAMES } from "@composer/ai-music/music-provider";
 import type { ToolOutcome, ToolStep } from "@/lib/agent/tool-parts";
 import { ComposingWave } from "./ComposingWave";
-import { StemProgressLabel } from "./StemProgressStatus";
+import { StemSplitLabel } from "./StemProgressStatus";
 import { ToolElapsedTime } from "./ToolElapsedTime";
 
 const TOOL_LABELS: Record<string, string> = {
@@ -119,7 +119,7 @@ export function ChatToolStep({ step: { toolName, outcome, details, madeWith } }:
           <ToolElapsedTime toolName={toolName} />
         </TraceLine>
         {COMPOSING_TOOLS.has(toolName) && <ComposingWave />}
-        {STEM_TOOLS.has(toolName) && <StemProgressLabel />}
+        {STEM_TOOLS.has(toolName) && <StemSplitLabel />}
       </>
     );
   }
