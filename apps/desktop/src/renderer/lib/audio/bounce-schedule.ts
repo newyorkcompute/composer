@@ -9,7 +9,6 @@ import {
   type Sends,
   type SharedEffect,
 } from "@composer/song";
-import type { InstrumentId } from "@composer/song/instrument-ids";
 import type { TrackInserts } from "@composer/song/track-inserts";
 import { cloneTrackInserts } from "@composer/song/track-inserts";
 import {
@@ -26,14 +25,14 @@ import {
 } from "@composer/song/clip-envelope";
 import { withCrossfades, type CrossfadedAudioClip } from "@composer/song/clip-crossfades";
 import { resolveClipAudioRender, type ClipAudioRender } from "./clip-audio-render";
-import { resolveTrackInstrumentId } from "@composer/song/instruments";
+import { trackSampleAssetPaths } from "@composer/song/track-samples";
 import { isTrackAudible } from "./track-audible";
 import { insertsAtTheirPeak } from "./insert-automation";
 import { insertTailSeconds } from "./track-insert-chain";
+import { trackInstrument, type TrackInstrument } from "./track-instrument";
 
-export type BounceMidiEvent = {
+export type BounceMidiEvent = TrackInstrument & {
   trackId: string;
-  instrumentId: InstrumentId;
   pitch: number;
   velocity: number;
   startSeconds: number;
@@ -96,7 +95,7 @@ function scheduleMidiClip(
   if (track.kind !== "midi") return;
   if (!clipOverlapsProject(clip, endBeat)) return;
 
-  const instrumentId = resolveTrackInstrumentId(track);
+  const instrument = trackInstrument(track);
   for (const note of expandedMidiClipNotes(clip)) {
     if (note.startBeat >= endBeat || note.startBeat + note.durationBeats <= 0) continue;
     const startSeconds = Math.max(0, note.startBeat) * secondsPerBeat;
@@ -109,7 +108,7 @@ function scheduleMidiClip(
 
     events.push({
       trackId: track.id,
-      instrumentId,
+      ...instrument,
       pitch: note.pitch,
       velocity: note.velocity / 127,
       startSeconds,
@@ -215,6 +214,9 @@ export function buildBounceSchedule(
     if (track.kind === "midi") {
       for (const clip of track.clips) {
         scheduleMidiClip(track, clip, secondsPerBeat, endBeat, midiEvents);
+      }
+      if (track.clips.length > 0) {
+        for (const assetPath of trackSampleAssetPaths(track)) assetPaths.add(assetPath);
       }
     } else {
       for (const clip of withCrossfades(track.clips)) {

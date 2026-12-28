@@ -23,6 +23,7 @@ import {
 } from "@composer/song";
 import { useArrangementSession } from "./useArrangementSession";
 import { useProjectStore } from "./useProjectStore";
+import { useSamplerTracks } from "./useSamplerTracks";
 import { useSplitStems } from "./useSplitStems";
 import { useTurnIntoNotes } from "./useTurnIntoNotes";
 
@@ -81,6 +82,7 @@ export function useAudioClipEdits() {
   );
   const { turnIntoNotes, isFindingNotes } = useTurnIntoNotes(reportProblem);
   const separateStems = useSplitStems(reportProblem);
+  const { playOnKeys, playOnPads } = useSamplerTracks(reportProblem);
 
   const updateClips = useCallback(
     (clipId: ClipId, update: (clip: AudioClip, tempoBpm: number) => AudioClip) => {
@@ -172,6 +174,14 @@ export function useAudioClipEdits() {
       [updateClips],
     ),
     turnIntoNotes,
+    playOnKeys,
+    playOnPads: useCallback(
+      (clipId: ClipId) => {
+        const { project, store } = latest.current;
+        return playOnPads(editTargets(project, store, clipId).map(({ clip }) => clip));
+      },
+      [playOnPads],
+    ),
     separateStems,
     isFindingNotes,
     /** What the last edit has to say, or null. */

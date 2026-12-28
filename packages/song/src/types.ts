@@ -208,11 +208,30 @@ export interface TrackPlugin {
   state?: string;
 }
 
+/** A recording of the user's own that a track plays its notes with. */
+export interface TrackSample {
+  name: string;
+  assetPath: string;
+  /** The key that plays it as it was recorded. */
+  pitch: number;
+  /** The only part of the file to play. */
+  part?: {
+    startSeconds: number;
+    endSeconds: number;
+    isReversed?: boolean;
+  };
+}
+
 export interface MidiTrack extends TrackBase {
   kind: "midi";
   /** Also plays the notes where the plugin can't. */
   instrumentId: InstrumentId;
   plugin?: TrackPlugin;
+  /**
+   * On a drum kit, each takes the place of the drum on its key. Any other instrument has at most
+   * one, which plays every key instead of it.
+   */
+  samples?: readonly TrackSample[];
   clips: readonly MidiClip[];
 }
 
@@ -421,9 +440,17 @@ export type StoreAction =
   | { type: "SET_TRACK_VOLUME"; trackId: TrackId; volume: number }
   | { type: "SET_TRACK_PAN"; trackId: TrackId; pan: number }
   | { type: "SET_MASTER_VOLUME"; volume: number }
-  /** Takes the place of the track's plugin, if any. */
+  /** Takes the place of the track's plugin and samples, if any. */
   | { type: "SET_TRACK_INSTRUMENT"; trackId: TrackId; instrumentId: InstrumentId }
   | { type: "SET_TRACK_PLUGIN"; trackId: TrackId; plugin: TrackPlugin }
+  /** All the samples of the track. They take the place of its plugin, if any. */
+  | {
+      type: "SET_TRACK_SAMPLES";
+      trackId: TrackId;
+      samples: readonly TrackSample[];
+      /** Which instrument they go on, if not the one it has. */
+      instrumentId?: InstrumentId;
+    }
   | { type: "START_PREVIEW"; transaction: PreviewTransaction }
   | { type: "MERGE_PREVIEW"; transaction: PreviewTransaction }
   | { type: "APPLY_PREVIEW" }

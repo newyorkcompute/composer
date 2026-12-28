@@ -18,6 +18,7 @@ import { ArrangementGrid } from "./ArrangementGrid";
 import { ArrangementZoomProvider } from "@/hooks/useArrangementZoom";
 import { useProjectStore, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { useAudioClipEdits } from "@/hooks/useAudioClipEdits";
+import { TrackSampleLoaderContext } from "@/hooks/useTrackSampleLoader";
 import { useArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import {
   ArrangementSessionProvider,
@@ -194,6 +195,7 @@ function EditorAppInner() {
     dropGuide,
     handleMidiImport,
     handleAudioImport,
+    handleLoadTrackSample,
     handleFileDragEnter,
     handleFileDragOver,
     handleFileDragLeave,
@@ -352,128 +354,130 @@ function EditorAppInner() {
         keyboardOpen={softwareKeyboard.open}
         onKeyboardToggle={softwareKeyboard.toggle}
       />
-      <main
-        className="editor-main"
-        data-active-editing-surface={detail.editingSurface}
-      >
-        <div
-          className="editor-arrangement-pane"
-          aria-busy={projectSessionReady ? undefined : true}
-          onPointerDownCapture={handleArrangementPanePointerDownCapture}
+      <TrackSampleLoaderContext value={handleLoadTrackSample}>
+        <main
+          className="editor-main"
+          data-active-editing-surface={detail.editingSurface}
         >
-          <div className="editor-arrangement-workspace">
-            <ImportNotice notice={importNotice} onDismiss={dismissImportReport} />
-            <aside
-              className="editor-browser"
-              data-state={browserOpen ? "open" : "closed"}
-              aria-label="Browser"
-              aria-hidden={!browserOpen}
-              inert={!browserOpen ? true : undefined}
-            >
-              <BrowserPanel active={browserOpen} />
-            </aside>
-            <PanelResizeSeparator
-              orientation="vertical"
-              edge="end"
-              value={browserWidth}
-              min={browserDesktopBounds.min}
-              max={browserDesktopBounds.max}
-              defaultValue={browserDesktopBounds.default}
-              onChange={previewBrowserPanelWidth}
-              onCommit={setBrowserPanelWidth}
-              className="editor-resize-handle-browser"
-              label="Resize browser. Drag right to widen, left to narrow. Double-click to reset."
-              hidden={!browserOpen}
-            />
-            {projectSessionReady ? (
-              <ArrangementGrid
-                toolbar={
-                  <>
-                    <AddTrackMenu
-                      onAddMidiTrack={handleAddMidiTrack}
-                      onAddAudioTrack={handleAddAudioTrack}
-                      onImportMidi={handleMidiImport}
-                      onImportAudio={handleAudioImport}
-                      hasTracks={project.tracks.length > 0}
-                      onAddSharedEffect={handleAddSharedEffect}
-                      onGroupTracks={groupDialog.newGroup}
-                    />
-                    <SnapMenu />
-                  </>
-                }
-                footer={
-                  <>
-                    <MasterVolume
-                      onOpenDevices={() => detail.openChannelDevices(MASTER_CHANNEL_ID)}
-                      onFadeOut={fitSong}
-                    />
-                    {audioClipEdits.status && (
-                      <span className="editor-arrangement-problem" role="status">
-                        {audioClipEdits.status}
-                      </span>
-                    )}
-                    <StemProgressStatus />
-                    <ZoomControls onFitSong={fitSong} />
-                  </>
-                }
-                timelineScrollRef={timelineScrollRef}
-                clipScrollRef={clipScrollRef}
-                trackScrollRef={trackScrollRef}
-                onTimelineScroll={handleTimelineScroll}
-                onClipScroll={handleClipScroll}
-                clipCommands={clipCommands}
-                audioClipEdits={audioClipEdits}
-                audioGenerationDraft={audioGenerationTarget}
-                onAudioGenerationDraftRangeChange={handleAudioGenerationRangeChange}
-                onGenerateAudioHere={handleOpenAudioGeneration}
-                onClipOpen={detail.openClipEditor}
-                onChatRequest={handleChatRequest}
-                onOpenTrack={detail.openClipEditor}
-                onOpenDevices={detail.openDevices}
-                onOpenChannel={detail.openChannelDevices}
-                trackHeaderWidth={trackHeaderWidth}
-                trackHeaderSizeBounds={trackHeaderSizeBounds}
-                onTrackHeaderWidthPreview={previewTrackHeaderWidth}
-                onTrackHeaderWidthChange={setTrackHeaderPanelWidth}
-                dropGuide={dropGuide}
-                onImportAudio={handleAudioImport}
+          <div
+            className="editor-arrangement-pane"
+            aria-busy={projectSessionReady ? undefined : true}
+            onPointerDownCapture={handleArrangementPanePointerDownCapture}
+          >
+            <div className="editor-arrangement-workspace">
+              <ImportNotice notice={importNotice} onDismiss={dismissImportReport} />
+              <aside
+                className="editor-browser"
+                data-state={browserOpen ? "open" : "closed"}
+                aria-label="Browser"
+                aria-hidden={!browserOpen}
+                inert={!browserOpen ? true : undefined}
+              >
+                <BrowserPanel active={browserOpen} />
+              </aside>
+              <PanelResizeSeparator
+                orientation="vertical"
+                edge="end"
+                value={browserWidth}
+                min={browserDesktopBounds.min}
+                max={browserDesktopBounds.max}
+                defaultValue={browserDesktopBounds.default}
+                onChange={previewBrowserPanelWidth}
+                onCommit={setBrowserPanelWidth}
+                className="editor-resize-handle-browser"
+                label="Resize browser. Drag right to widen, left to narrow. Double-click to reset."
+                hidden={!browserOpen}
               />
-            ) : (
-              <div className="editor-arrangement-bootstrap" role="status">
-                Opening project…
-              </div>
-            )}
+              {projectSessionReady ? (
+                <ArrangementGrid
+                  toolbar={
+                    <>
+                      <AddTrackMenu
+                        onAddMidiTrack={handleAddMidiTrack}
+                        onAddAudioTrack={handleAddAudioTrack}
+                        onImportMidi={handleMidiImport}
+                        onImportAudio={handleAudioImport}
+                        hasTracks={project.tracks.length > 0}
+                        onAddSharedEffect={handleAddSharedEffect}
+                        onGroupTracks={groupDialog.newGroup}
+                      />
+                      <SnapMenu />
+                    </>
+                  }
+                  footer={
+                    <>
+                      <MasterVolume
+                        onOpenDevices={() => detail.openChannelDevices(MASTER_CHANNEL_ID)}
+                        onFadeOut={fitSong}
+                      />
+                      {audioClipEdits.status && (
+                        <span className="editor-arrangement-problem" role="status">
+                          {audioClipEdits.status}
+                        </span>
+                      )}
+                      <StemProgressStatus />
+                      <ZoomControls onFitSong={fitSong} />
+                    </>
+                  }
+                  timelineScrollRef={timelineScrollRef}
+                  clipScrollRef={clipScrollRef}
+                  trackScrollRef={trackScrollRef}
+                  onTimelineScroll={handleTimelineScroll}
+                  onClipScroll={handleClipScroll}
+                  clipCommands={clipCommands}
+                  audioClipEdits={audioClipEdits}
+                  audioGenerationDraft={audioGenerationTarget}
+                  onAudioGenerationDraftRangeChange={handleAudioGenerationRangeChange}
+                  onGenerateAudioHere={handleOpenAudioGeneration}
+                  onClipOpen={detail.openClipEditor}
+                  onChatRequest={handleChatRequest}
+                  onOpenTrack={detail.openClipEditor}
+                  onOpenDevices={detail.openDevices}
+                  onOpenChannel={detail.openChannelDevices}
+                  trackHeaderWidth={trackHeaderWidth}
+                  trackHeaderSizeBounds={trackHeaderSizeBounds}
+                  onTrackHeaderWidthPreview={previewTrackHeaderWidth}
+                  onTrackHeaderWidthChange={setTrackHeaderPanelWidth}
+                  dropGuide={dropGuide}
+                  onImportAudio={handleAudioImport}
+                />
+              ) : (
+                <div className="editor-arrangement-bootstrap" role="status">
+                  Opening project…
+                </div>
+              )}
+            </div>
           </div>
-        </div>
 
-        {!detail.collapsed && (
-          // Not on <main>, where every new selection would give the whole arrangement new styles.
-          <div className="contents" style={{ "--track-accent": detailAccentColor(project, detail) }}>
-            <DetailPanel
-              project={project}
-              track={detail.track}
-              mixChannel={detail.mixChannel}
-              view={detail.view}
-              onViewChange={detail.setView}
-              onEditGroup={groupDialog.editGroup}
-              dispatch={dispatch}
-              onCollapsedChange={detail.setCollapsed}
-              panelHeight={pianoRollExpandedHeight}
-              onPanelHeightPreview={previewPianoRollHeight}
-              onPanelHeightChange={setPianoRollPanelHeight}
-              panelHeightBounds={pianoRollSizeBounds}
-              clipEdits={audioClipEdits}
-              onTryAgain={handleTryAgain}
-              onOpenInpaintSelection={handleOpenInpaintSelection}
-              onOpenReferenceConditioning={handleOpenReferenceConditioning}
-              onOpenCompositionPlan={handleOpenCompositionPlan}
-            />
-          </div>
-        )}
-        {softwareKeyboard.open && (
-          <SoftwareKeyboard keyboard={softwareKeyboard} onAddMidiTrack={handleAddMidiTrack} />
-        )}
-      </main>
+          {!detail.collapsed && (
+            // Not on <main>, where every new selection would give the whole arrangement new styles.
+            <div className="contents" style={{ "--track-accent": detailAccentColor(project, detail) }}>
+              <DetailPanel
+                project={project}
+                track={detail.track}
+                mixChannel={detail.mixChannel}
+                view={detail.view}
+                onViewChange={detail.setView}
+                onEditGroup={groupDialog.editGroup}
+                dispatch={dispatch}
+                onCollapsedChange={detail.setCollapsed}
+                panelHeight={pianoRollExpandedHeight}
+                onPanelHeightPreview={previewPianoRollHeight}
+                onPanelHeightChange={setPianoRollPanelHeight}
+                panelHeightBounds={pianoRollSizeBounds}
+                clipEdits={audioClipEdits}
+                onTryAgain={handleTryAgain}
+                onOpenInpaintSelection={handleOpenInpaintSelection}
+                onOpenReferenceConditioning={handleOpenReferenceConditioning}
+                onOpenCompositionPlan={handleOpenCompositionPlan}
+              />
+            </div>
+          )}
+          {softwareKeyboard.open && (
+            <SoftwareKeyboard keyboard={softwareKeyboard} onAddMidiTrack={handleAddMidiTrack} />
+          )}
+        </main>
+      </TrackSampleLoaderContext>
 
       <RightRail
           open={composerOpen}

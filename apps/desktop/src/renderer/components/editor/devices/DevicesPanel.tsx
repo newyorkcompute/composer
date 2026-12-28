@@ -29,6 +29,7 @@ import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { PanelResizeSeparator } from "../PanelResizeSeparator";
 import { DeviceCard } from "./DeviceCard";
 import { OutputCard } from "./OutputCard";
+import { SamplesCard } from "./SamplesCard";
 import { SendsCard } from "./SendsCard";
 import { useDeviceReorder } from "./useDeviceReorder";
 import { useInsertEditing } from "./useInsertEditing";
@@ -92,6 +93,7 @@ function DeviceRow({
 }) {
   const editing = useInsertEditing(channel, dispatch);
   const isShared = project.sharedEffects.some(({ id }) => id === channel.id);
+  const track = project.tracks.find(({ id }) => id === channel.id);
   const { rowRef, beginDrag, draggedId, ordered } = useDeviceReorder(
     editing.inserts,
     editing.commit,
@@ -104,6 +106,7 @@ function DeviceRow({
       {isShared ? (
         <EffectInputs project={project} effectId={channel.id} dispatch={dispatch} />
       ) : null}
+      {track?.kind === "midi" ? <SamplesCard track={track} dispatch={dispatch} /> : null}
       {ordered.map((insert, index) => (
         <DeviceCard
           key={insert.id}

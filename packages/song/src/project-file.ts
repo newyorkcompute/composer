@@ -16,6 +16,7 @@ import {
 } from "./music-generation-provenance";
 import { audioClipAlignmentSchema } from "./audio-clip-alignment";
 import { MAX_CLIP_TAKES } from "./clip-take-assets";
+import { MAX_TRACK_SAMPLES } from "./track-samples";
 import {
   cloneTrackInserts,
   trackInsertsSchema,
@@ -307,11 +308,28 @@ const trackPluginSchema = z.object({
   state: z.base64().max(MAX_PLUGIN_STATE_LENGTH).optional(),
 });
 
+const trackSampleSchema = z.object({
+  name: nameSchema,
+  assetPath: audioAssetPathSchema,
+  pitch: midiNoteSchema.shape.pitch,
+  part: z
+    .object({
+      startSeconds: z.number().finite().min(0),
+      endSeconds: z.number().finite().positive(),
+      isReversed: z.boolean().optional(),
+    })
+    .refine(({ startSeconds, endSeconds }) => endSeconds > startSeconds, {
+      message: "a part has to end after it starts",
+    })
+    .optional(),
+});
+
 export const midiTrackSchema = currentTrackBaseSchema.extend({
   kind: z.literal("midi"),
   clips: z.array(midiClipSchema).max(1024),
   instrumentId: instrumentIdSchema,
   plugin: trackPluginSchema.optional(),
+  samples: z.array(trackSampleSchema).max(MAX_TRACK_SAMPLES).optional(),
 });
 
 const legacyV9MidiTrackSchema = legacyV9TrackBaseSchema.extend({

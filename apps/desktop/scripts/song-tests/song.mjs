@@ -49,4 +49,23 @@ export const LOOP_FILE = {
     }),
   ),
 };
+const TONE_MIDDLE_C = 261.63;
+
+/** Two seconds of middle C, to play from the keys. */
+export const TONE_FILE = {
+  name: "Tone.wav",
+  type: "audio/wav",
+  bytes: Buffer.from(
+    encodeWavFromChannels({
+      sampleRate: SAMPLE_RATE,
+      numberOfChannels: 1,
+      channelData: [
+        Float32Array.from(
+          { length: 2 * SAMPLE_RATE },
+          (_, frame) => 0.4 * Math.sin((2 * Math.PI * TONE_MIDDLE_C * frame) / SAMPLE_RATE),
+        ),
+      ],
+    }),
+  ),
+};
 export const KEYS_FILE = { name: "Keys.mid", type: "audio/midi", bytes: pianoNotes() };

@@ -282,6 +282,29 @@ export const SCENES = [
     close: (page) => press(page, "button", "Collapse devices"),
   },
   {
+    id: "drum-pads",
+    open: async (page) => {
+      await pointAt(page, LOOP_CLIP, { button: "right" });
+      await pointAt(page, find("menuitem", "Play on drum pads"));
+      await press(page, "button", "Loop pads FX 0 on");
+    },
+    shows: find("button", "Load a sample on High tom"),
+    close: (page) => press(page, "button", "Undo"),
+  },
+  {
+    id: "sample-on-keys",
+    open: async (page) => {
+      await pointAt(page, LOOP_CLIP, { button: "right" });
+      await pointAt(page, find("menuitem", "Play on keys"));
+      await press(page, "button", "Loop keys FX 0 on");
+    },
+    shows: "::-p-text(Original note)",
+    close: async (page) => {
+      await press(page, "button", "Undo");
+      await press(page, "button", "Collapse devices");
+    },
+  },
+  {
     id: "on-screen-keyboard",
     open: (page) => press(page, "button", "On-screen keyboard"),
     shows: find("button", "Octave up"),

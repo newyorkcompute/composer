@@ -366,7 +366,6 @@ void Commands::addSample(Reader& reader) {
   sample.minVelocity = reader.next<float>();
   sample.maxVelocity = reader.next<float>();
   sample.audio = useAudio(reader.next<uint32_t>());
-  require(sample.audio->sides.size() == 1, "unsupported number of channels");
   sample.rate = reader.next<double>();
   require(sample.rate > 0, "bad speed");
   sample.level = reader.next<float>();

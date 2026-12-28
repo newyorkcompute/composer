@@ -5,6 +5,7 @@ import {
   type PluginReport,
 } from "@composer/engine";
 import { barsToBeats, type Project } from "@composer/song";
+import { trackSampleAssetPaths } from "@composer/song/track-samples";
 import * as Tone from "tone";
 import { clampBeat } from "@/lib/editor/zoom";
 import type { ComposerDesktopApi } from "../../../shared/ipc";
@@ -35,6 +36,7 @@ import {
 } from "./native-score";
 import type { CycleBeatRange } from "./playback-cycle";
 import { plugins } from "./plugins";
+import { keepSampleSounds } from "./sample-sounds";
 import { clipResource, type ClipAudioFields } from "./playback-resources";
 import { normalizeActiveCycleRange, resolveActivePlaybackStartBeat } from "./playback-schedule";
 import {
@@ -170,6 +172,7 @@ export class NativeEngine {
     this.project = project;
     this.endBeat = barsToBeats(project.lengthBars, project.timeSignature);
     this.startBeat = clampBeat(this.startBeat, this.endBeat);
+    keepSampleSounds(new Set(project.tracks.flatMap(trackSampleAssetPaths)));
     this.sync();
   }
 

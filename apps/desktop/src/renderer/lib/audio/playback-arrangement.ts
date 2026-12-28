@@ -3,13 +3,14 @@ import {
   type AudioClip,
   type MidiClip,
   type MidiNote,
+  type MidiTrack,
   type Project,
   type Track,
 } from "@composer/song";
 import { clipAudioRenderKey, resolveClipAudioRender } from "./clip-audio-render";
 import { withCrossfades, type CrossfadedAudioClip } from "@composer/song/clip-crossfades";
-import { resolveTrackInstrumentId, type InstrumentId } from "@composer/song/instruments";
 import { isTrackAudible } from "./track-audible";
+import { trackInstrument, trackInstrumentKey, type TrackInstrument } from "./track-instrument";
 
 /** One thing a clip plays, in transport time. A cycle schedules it again for each pass. */
 export interface ScheduledEvent {
@@ -29,10 +30,10 @@ interface ScheduledClipBase {
   events: ScheduledEvent[];
 }
 
-export interface ScheduledMidiClip extends ScheduledClipBase {
+export interface ScheduledMidiClip extends ScheduledClipBase, TrackInstrument {
   kind: "midi";
+  track: MidiTrack;
   clip: MidiClip;
-  instrumentId: InstrumentId;
 }
 
 export interface ScheduledAudioClip extends ScheduledClipBase {
@@ -48,7 +49,7 @@ export type ScheduledClip = ScheduledMidiClip | ScheduledAudioClip;
 export type PlaybackArrangement = Map<string, ScheduledClip>;
 
 /** Everything that changes how a clip sounds. Names, colors and locks are left out. */
-function clipSignature(clip: MidiClip | AudioClip, endBeat: number, instrumentId?: InstrumentId): string {
+function clipSignature(clip: MidiClip | AudioClip, endBeat: number, instrument?: TrackInstrument): string {
   const sound: Record<string, unknown> = { ...clip };
   delete sound.name;
   delete sound.color;
@@ -57,7 +58,7 @@ function clipSignature(clip: MidiClip | AudioClip, endBeat: number, instrumentId
   delete sound.otherTakes;
   return JSON.stringify({
     sound,
-    instrumentId,
+    instrument: instrument && trackInstrumentKey(instrument),
     // A clip hanging over the project end is cut there, so moving the end changes it.
     playedUntilBeat: Math.min(clip.startBeat + clip.durationBeats, endBeat),
   });
@@ -69,15 +70,15 @@ export function playbackArrangement(project: Project, endBeat: number): Playback
   for (const track of project.tracks) {
     if (!isTrackAudible(track, project)) continue;
     if (track.kind === "midi") {
-      const instrumentId = resolveTrackInstrumentId(track);
+      const instrument = trackInstrument(track);
       for (const clip of track.clips) {
-        const signature = clipSignature(clip, endBeat, instrumentId);
+        const signature = clipSignature(clip, endBeat, instrument);
         arrangement.set(`${track.id}:${clip.id}`, {
           kind: "midi",
           track,
           clip,
           signature,
-          instrumentId,
+          ...instrument,
           events: [],
         });
       }
@@ -117,7 +118,7 @@ export function sharesPlaybackSource(
   tempoBpm: number,
 ): boolean {
   if (current.kind === "midi") {
-    return next?.kind === "midi" && next.instrumentId === current.instrumentId;
+    return next?.kind === "midi" && trackInstrumentKey(next) === trackInstrumentKey(current);
   }
   return (
     next?.kind === "audio" &&

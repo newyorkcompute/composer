@@ -35,14 +35,10 @@ import { classifyImportFileName, type ImportFileKind } from "../../../shared/imp
 import { MAX_PROJECT_TRACKS } from "@composer/song/project-file";
 import {
   assertImportBatchSize,
-  assertImportFileSize,
-  assertDeclaredFileSizeMatches,
   sumFileSizes,
 } from "../../../shared/import-limits";
-import {
-  assertSupportedAudioBytes,
-  assertSupportedMidiBytes,
-} from "../../../shared/import-file-signatures";
+import { assertSupportedMidiBytes } from "../../../shared/import-file-signatures";
+import { readImportFile, stageAudioFile } from "@/lib/editor/import-source";
 import type {
   ImportedAudioFile,
   ImportedMidiFile,
@@ -251,21 +247,11 @@ async function importDroppedFile(
   token: ImportGuardSnapshot,
   deps: EditorFileImportDeps,
 ): Promise<ImportedFile> {
-  assertImportFileSize(file.size, file.name);
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  assertDeclaredFileSizeMatches(file.size, bytes.byteLength, file.name);
-
   if (kind === "midi") {
-    return applyImportedMidi({ name: file.name, data: bytes }, options, token, deps);
+    const data = await readImportFile(file);
+    return applyImportedMidi({ name: file.name, data }, options, token, deps);
   }
-
-  assertSupportedAudioBytes(bytes, file.name);
-  if (typeof deps.importAudioData !== "function") {
-    throw new Error(
-      "Audio drop import needs an app restart (preload out of date). Quit and relaunch Composer.",
-    );
-  }
-  const imported = await deps.importAudioData(file.name, bytes, deps.importContext());
+  const imported = await stageAudioFile(file, deps.importContext(), deps.importAudioData);
   return {
     placement: await applyImportedAudio(imported, options, token, deps),
     caveat: null,

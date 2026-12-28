@@ -16,7 +16,8 @@ import {
 } from "./track-inserts";
 import { activeTakeFit } from "./clip-takes";
 import { activeMidiTakeNumber } from "./midi-clip-takes";
-import { getInstrument, resolveTrackInstrumentId } from "./instruments";
+import { isSameData } from "./same-data";
+import { trackInstrumentName } from "./track-samples";
 import type {
   AudioClip,
   MidiClip,
@@ -168,15 +169,13 @@ function groupChange(before: Track, after: Track, groupNames: Map<string, string
 
 function instrumentChange(before: Track, after: Track): string[] {
   const [from, to] = [before, after].map((track) =>
-    track.kind === "midi"
-      ? (track.plugin?.name ?? getInstrument(resolveTrackInstrumentId(track)).label)
-      : "",
+    track.kind === "midi" ? trackInstrumentName(track) : "",
   );
   if (from !== to) return [`${after.name}: instrument ${fromTo(from, to)}`];
   const [set, reset] = [before, after].map((track) =>
-    track.kind === "midi" ? track.plugin?.state : undefined,
+    track.kind === "midi" ? [track.plugin?.state, track.samples] : undefined,
   );
-  return set === reset ? [] : [`${after.name}: ${to} settings changed`];
+  return isSameData(set, reset) ? [] : [`${after.name}: ${to} settings changed`];
 }
 
 const clipsOf = ({ tracks }: Project): Clip[] => tracks.flatMap((track) => [...track.clips]);

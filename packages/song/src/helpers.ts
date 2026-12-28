@@ -524,6 +524,7 @@ export function duplicateTrack(
       kind: "midi",
       instrumentId: track.instrumentId,
       plugin: track.plugin,
+      samples: track.samples,
       clips: options.includeContent ? cloneMidiClipsForTrack(track.clips, id) : [],
     };
   }
