@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import lighthouse, { desktopConfig } from "lighthouse";
+import { computeMedianRun } from "lighthouse/core/lib/median-run.js";
 import puppeteer from "puppeteer-core";
 
 const PAGES = ["/", "/privacy", "/sign-in"];
@@ -20,6 +21,8 @@ const DEVICES = [
 ];
 /** Speed depends on the computer that measures it. The other scores don't. */
 const LOWEST = { performance: 95 };
+/** Two runs of the same page can be 5 apart for speed on GitHub, so the middle one of these counts. */
+const RUNS = 3;
 
 const webRoot = path.join(import.meta.dirname, "..");
 const outputDir = path.join(webRoot, "lighthouse-report");
@@ -28,13 +31,22 @@ const site = `http://localhost:${port}`;
 
 async function startSite() {
   const nextBin = path.join(webRoot, "../../node_modules/next/dist/bin/next");
-  const server = spawn(process.execPath, [nextBin, "start", "-p", String(port)], {
-    cwd: webRoot,
-    stdio: ["ignore", "pipe", "inherit"],
-  });
+  const server = spawn(
+    process.execPath,
+    [nextBin, "start", "-p", String(port)],
+    {
+      cwd: webRoot,
+      stdio: ["ignore", "pipe", "inherit"],
+    },
+  );
   await new Promise((resolve, reject) => {
-    server.stdout.on("data", (text) => String(text).includes("Ready") && resolve());
-    server.once("exit", () => reject(new Error("The website didn't start. Its error is above.")));
+    server.stdout.on(
+      "data",
+      (text) => String(text).includes("Ready") && resolve(),
+    );
+    server.once("exit", () =>
+      reject(new Error("The website didn't start. Its error is above.")),
+    );
   });
   return server;
 }
@@ -47,11 +59,25 @@ async function warmUp(browser) {
 }
 
 async function audit(browser, pagePath, { name, appearance, config }) {
-  const page = await browser.newPage();
-  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: appearance }]);
-  const { lhr, report } = await lighthouse(site + pagePath, { output: "html" }, config, page);
-  await page.close();
-  if (lhr.runtimeError) throw new Error(`Lighthouse: ${lhr.runtimeError.message}`);
+  const runs = [];
+  while (runs.length < RUNS) {
+    const page = await browser.newPage();
+    await page.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: appearance },
+    ]);
+    const run = await lighthouse(
+      site + pagePath,
+      { output: "html" },
+      config,
+      page,
+    );
+    await page.close();
+    if (run.lhr.runtimeError)
+      throw new Error(`Lighthouse: ${run.lhr.runtimeError.message}`);
+    runs.push(run);
+  }
+  const middle = computeMedianRun(runs.map(({ lhr }) => lhr));
+  const { lhr, report } = runs.find((run) => run.lhr === middle);
 
   const file = `${pagePath.slice(1).replaceAll("/", "-") || "home"}-${name}.html`;
   fs.writeFileSync(path.join(outputDir, file), report);
@@ -63,11 +89,14 @@ async function audit(browser, pagePath, { name, appearance, config }) {
   console.log(
     `${pagePath} on a ${name}: ${categories.map(({ title, score }) => `${title} ${score}`).join(", ")}`,
   );
-  const tooLow = categories.filter(({ id, score }) => score < (LOWEST[id] ?? 100));
+  const tooLow = categories.filter(
+    ({ id, score }) => score < (LOWEST[id] ?? 100),
+  );
   for (const { auditRefs } of tooLow) {
     for (const { id, weight } of auditRefs) {
       const { score, title } = lhr.audits[id];
-      if (weight > 0 && score !== null && score < 0.9) console.log(`  - ${id}: ${title}`);
+      if (weight > 0 && score !== null && score < 0.9)
+        console.log(`  - ${id}: ${title}`);
     }
   }
   return tooLow.length === 0;
@@ -91,7 +120,8 @@ try {
     await warmUp(browser);
     // One at a time, so that they don't slow each other down.
     for (const pagePath of named.length > 0 ? named : PAGES) {
-      for (const device of DEVICES) passed = (await audit(browser, pagePath, device)) && passed;
+      for (const device of DEVICES)
+        passed = (await audit(browser, pagePath, device)) && passed;
     }
   } finally {
     await browser.close();
