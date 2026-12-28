@@ -6,6 +6,17 @@ import tseslint from "typescript-eslint";
 
 import { barLengthFromField, colorTokens, rawColor, unusedVars } from "../../eslint.shared.mjs";
 
+const importsMain = {
+  regex: "^((\\.\\./)+|@composer/desktop/)main(/|$)",
+  message:
+    "The window can't use code from Electron's main process. Move what both need to src/shared, or call it through window.composer.",
+};
+const importsRenderer = {
+  regex: "^(@/|((\\.\\.?/)+|@composer/desktop/)renderer(/|$))",
+  message:
+    "Only the window can use code from src/renderer. Move what both need to src/shared.",
+};
+
 export default defineConfig([
   {
     files: ["**/*.{js,mjs,ts,tsx}"],
@@ -54,6 +65,22 @@ export default defineConfig([
     },
   },
   {
+    // The window and Electron's main process are separate programs. Code that
+    // slips from one into the other can freeze the window.
+    files: ["src/renderer/**/*.{ts,tsx}", "**/src/renderer/**/*.{ts,tsx}"],
+    rules: { "no-restricted-imports": ["error", { patterns: [importsMain] }] },
+  },
+  {
+    files: ["**/src/{main,preload}.ts", "**/src/main/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: { "no-restricted-imports": ["error", { patterns: [importsRenderer] }] },
+  },
+  {
+    files: ["**/src/shared/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: { "no-restricted-imports": ["error", { patterns: [importsMain, importsRenderer] }] },
+  },
+  {
     // Everything outside lib/audio makes sound through one interface, so that the
     // engine behind it can be replaced.
     files: ["src/renderer/**/*.{ts,tsx}", "**/src/renderer/**/*.{ts,tsx}"],
@@ -63,6 +90,7 @@ export default defineConfig([
         "error",
         {
           patterns: [
+            importsMain,
             {
               group: [
                 "tone",
