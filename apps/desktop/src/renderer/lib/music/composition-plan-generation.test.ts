@@ -49,6 +49,43 @@ describe("generateAudioPreviewFromCompositionPlan", () => {
     );
   });
 
+  it.each([
+    [{ name: "Late trains" }, "Late trains"],
+    [{}, "Intro · Verse · Chorus"],
+  ])("names the clip after the song or else its sections, given %j", async (named, expected) => {
+    const plan = createGenerationCompositionPlan(
+      ["[Intro]", "[Verse]", "[Chorus]", "[Outro]"].map((text) => ({
+        text,
+        durationMs: 5000,
+        positiveStyles: ["ambient"],
+        negativeStyles: [],
+      })),
+    );
+    invokeMusicGenerate.mockResolvedValue({
+      assetPath: "assets/generated.mp3",
+      url: "composer-asset://generated.mp3",
+      generationSuccess: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "compositionPlan",
+        submittedCompositionPlan: plan,
+        providerRequestId: "req-123",
+      },
+    });
+    const dispatch = vi.fn();
+
+    await generateAudioPreviewFromCompositionPlan(
+      { compositionPlan: plan, startBar: 0, ...named },
+      {
+        getStore: () => createInitialStore(DEMO_PROJECT),
+        dispatch,
+        getProjectGeneration: () => 0,
+      },
+    );
+
+    const { takes } = dispatch.mock.calls[0]![0].transaction;
+    expect(takes[0].patches.at(-1)).toMatchObject({ clip: { name: expected } });
+  });
+
   it("generates from the exact plan without forceInstrumental", async () => {
     const plan = createGenerationCompositionPlan([
       {

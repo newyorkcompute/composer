@@ -37,6 +37,7 @@ import {
   isMusicCancelledError,
 } from "@/lib/music/music-ipc";
 import { registerPendingPreviewAsset } from "@/lib/music/pending-preview-assets";
+import { shortName } from "@/lib/music/short-name";
 import { runWorker } from "@/lib/music/run-worker";
 import {
   createClipId,
@@ -374,7 +375,7 @@ function buildLayer(
 ) {
   const beatsPerBar = barBeats(project.timeSignature);
   const durationBeats = (barRange.endBar - barRange.startBar) * beatsPerBar;
-  const name = input.part.charAt(0).toUpperCase() + input.part.slice(1);
+  const name = shortName(input.part);
   const track = createEmptyAudioTrack(name);
   // The song ID names Lyria's untrimmed solo. Without it, the next edit starts
   // from what the user actually hears.

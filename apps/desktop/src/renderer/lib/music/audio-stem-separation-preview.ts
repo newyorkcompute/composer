@@ -1,4 +1,5 @@
 import { barBeats } from "@composer/song/time-signature";
+import { shortName } from "@/lib/music/short-name";
 import type { MusicStemSeparationSuccess } from "../../../shared/music-stem-separation-schema";
 import {
   assembleClipGenerationMetadata,
@@ -11,7 +12,6 @@ import {
   createEmptyAudioTrack,
   createTrackId,
   DEFAULT_AUDIO_CLIP_FIELDS,
-  normalizeTrackName,
   type AudioClip,
   type Project,
   type ProjectPatch,
@@ -37,18 +37,6 @@ function beatsToBarRange(
 
 function beatsToMilliseconds(beats: number, tempoBpm: number): number {
   return Math.round((beats * 60_000) / tempoBpm);
-}
-
-function buildStemTrackName(sourceTrackName: string, stemLabel: string): string {
-  const normalizedStem = stemLabel.trim().slice(0, 40);
-  const candidate = normalizeTrackName(`${sourceTrackName} · ${normalizedStem}`);
-  return candidate ?? normalizedStem.slice(0, 80);
-}
-
-function buildStemClipName(sourceClipName: string, stemLabel: string): string {
-  const normalizedStem = stemLabel.trim().slice(0, 40);
-  const combined = `${sourceClipName} · ${normalizedStem}`.trim();
-  return combined.slice(0, 120);
 }
 
 function buildStemGenerationSuccess(input: {
@@ -126,12 +114,12 @@ export function buildAudioStemSeparationPreviewResult(input: {
 
   for (const stem of input.separation.stems) {
     const trackId = createTrackId("trk-stem");
-    const trackName = buildStemTrackName(sourceTrack.name, stem.stemLabel);
+    const stemName = shortName(stem.stemLabel);
     const clipId = createClipId("clip-stem");
     const clip: AudioClip = {
       id: clipId,
       trackId,
-      name: buildStemClipName(input.sourceClip.name, stem.stemLabel),
+      name: `${stemName} · ${input.sourceClip.name}`.slice(0, 120),
       startBeat: input.sourceClip.startBeat,
       durationBeats: input.sourceClip.durationBeats,
       sourceOffsetBeats: input.sourceClip.sourceOffsetBeats ?? 0,
@@ -169,7 +157,7 @@ export function buildAudioStemSeparationPreviewResult(input: {
 
     patches.push({
       type: "addAudioTrack",
-      track: { ...createEmptyAudioTrack(trackName), id: trackId },
+      track: { ...createEmptyAudioTrack(stemName), id: trackId },
     });
     patches.push({
       type: "addAudioClip",
