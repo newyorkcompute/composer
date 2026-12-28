@@ -65,6 +65,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { action: "Select more tracks", keys: ["shift+↑", "shift+↓"] },
       { action: "Mute", keys: ["M"] },
       { action: "Solo", keys: ["S"] },
+      { action: "Show or hide automation", keys: ["A"] },
       { action: "Delete the selected tracks", keys: ["Delete"] },
     ],
   },

@@ -15,6 +15,7 @@ import {
   findAutomationPointAtBeat,
   getAutomationLane,
   MAX_AUTOMATION_POINTS_PER_LANE,
+  type TrackAutomationLane as AutomationLane,
 } from "@composer/song/track-automation";
 import { beatToPx } from "@/lib/editor/zoom";
 import {
@@ -27,6 +28,7 @@ import {
   setAutomationPointSelection,
   toggleAutomationPointSelection,
 } from "@/lib/editor/automation-lane-ui-store";
+import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { useAutomationPointDrag } from "@/hooks/useAutomationPointDrag";
 import { useAutomationLaneKeyboard } from "@/hooks/useAutomationLaneKeyboard";
 import type { StoreAction, Track } from "@composer/song";
@@ -40,6 +42,38 @@ function stopLaneBubble(event: { stopPropagation: () => void }) {
 /** The room that the value above a point needs. Near an edge of the lane it moves aside. */
 const POINT_VALUE_HEIGHT = 18;
 const POINT_VALUE_WIDTH = 44;
+
+function AutomationCurve({
+  track,
+  lane,
+  target,
+  projectEndBeat,
+  pixelsPerBeat,
+  laneHeight,
+  className,
+}: {
+  track: Track;
+  lane: AutomationLane | undefined;
+  target: TrackAutomationTarget;
+  projectEndBeat: number;
+  pixelsPerBeat: number;
+  laneHeight: number;
+  className: string;
+}) {
+  const baseValue = automationBaseValue(track, target);
+  const path = useMemo(
+    () =>
+      automationDisplayPolylineToPath(
+        buildAutomationDisplayPolyline({ lane, baseValue, projectEndBeat, target }),
+        (vertex) => ({
+          x: beatToPx(vertex.beat, pixelsPerBeat),
+          y: laneYFromValue(vertex.value, laneHeight, target),
+        }),
+      ),
+    [baseValue, lane, laneHeight, pixelsPerBeat, projectEndBeat, target],
+  );
+  return <path d={path} className={className} />;
+}
 
 type TrackAutomationLaneProps = {
   track: Track;
@@ -65,10 +99,11 @@ export function TrackAutomationLane({
   selectedPointIds,
 }: TrackAutomationLaneProps) {
   const laneRef = useRef<HTMLDivElement>(null);
+  /** Selecting a track can open its lane between the two clicks of a double-click. */
+  const startedElsewhereRef = useRef<boolean | null>(null);
   const [isEditingSurface, setIsEditingSurface] = useState(false);
   const lane = getAutomationLane(track.automation, target);
   const spec = getAutomationTargetSpec(target);
-  const baseValue = automationBaseValue(track, target);
   const readOnly = track.locked;
   const enabled = lane?.enabled ?? true;
   const selectedPointIdSet = useMemo(
@@ -125,29 +160,20 @@ export function TrackAutomationLane({
     return { ...lane, points: displayPoints };
   }, [displayPoints, draft, lane]);
 
-  const vertices = useMemo(
-    () =>
-      buildAutomationDisplayPolyline({
-        lane: displayLane,
-        baseValue,
-        projectEndBeat,
-        target,
-      }),
-    [baseValue, displayLane, projectEndBeat, target],
+  const otherLanes = track.automation.filter(
+    (other) => other.target !== target && other.enabled && other.points.length > 0,
   );
 
-  const pathD = useMemo(
-    () =>
-      automationDisplayPolylineToPath(vertices, (vertex) => ({
-        x: beatToPx(vertex.beat, pixelsPerBeat),
-        y: laneYFromValue(vertex.value, trackRowHeight, target),
-      })),
-    [pixelsPerBeat, target, trackRowHeight, vertices],
-  );
+  const curveView = { track, projectEndBeat, pixelsPerBeat, laneHeight: trackRowHeight };
+
+  const handleMouseDown = (event: React.MouseEvent) => {
+    if (event.detail <= 1) startedElsewhereRef.current = false;
+    else if (startedElsewhereRef.current === null) startedElsewhereRef.current = true;
+  };
 
   const handleDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
     stopLaneBubble(event);
-    if (readOnly) return;
+    if (readOnly || startedElsewhereRef.current) return;
     const element = laneRef.current;
     if (!element) return;
     const beat = beatFromLaneElementPointer({
@@ -209,6 +235,8 @@ export function TrackAutomationLane({
         stopLaneBubble(event);
         setIsEditingSurface(true);
       }}
+      onPointerDownCapture={() => setActiveEditingSurface("arrangement")}
+      onMouseDown={handleMouseDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
@@ -224,6 +252,7 @@ export function TrackAutomationLane({
       </p>
       <span className="editor-automation-lane-label" aria-hidden>
         {targetLabel}
+        {otherLanes.length > 0 && ` + ${otherLanes.length} more`}
       </span>
       <svg
         className="editor-automation-lane-path"
@@ -231,7 +260,21 @@ export function TrackAutomationLane({
         height={trackRowHeight}
         aria-hidden
       >
-        <path d={pathD} className="editor-automation-lane-curve" />
+        {otherLanes.map((other) => (
+          <AutomationCurve
+            key={other.target}
+            {...curveView}
+            lane={other}
+            target={other.target}
+            className="editor-automation-lane-curve is-other"
+          />
+        ))}
+        <AutomationCurve
+          {...curveView}
+          lane={displayLane}
+          target={target}
+          className="editor-automation-lane-curve"
+        />
       </svg>
       {displayPoints.map((point) => {
         const left = beatToPx(point.beat, pixelsPerBeat);

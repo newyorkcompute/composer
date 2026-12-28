@@ -118,9 +118,10 @@ export function useAutomationLaneKeyboard(input: UseAutomationLaneKeyboardInput)
     const shift = event.shiftKey ? 4 : 1;
 
     if (event.key === "Delete" || event.key === "Backspace") {
-      if (input.selectedPointIds.length === 0) return;
+      // Without a selected point too, or the key would go on to delete the track.
       event.preventDefault();
       event.stopPropagation();
+      if (input.selectedPointIds.length === 0) return;
       input.dispatch({
         type: "DELETE_TRACK_AUTOMATION_POINTS",
         trackId: input.track.id,
