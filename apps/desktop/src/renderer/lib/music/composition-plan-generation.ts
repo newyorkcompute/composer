@@ -22,7 +22,7 @@ import {
 } from "@/lib/music/music-ipc";
 export interface CompositionPlanGenerationInput {
   compositionPlan: CompositionPlan;
-  /** What to call the track and clip. */
+  /** What to call the track and clip. Without one, they are named after the sections. */
   name?: string;
   startBar?: number;
   trackId?: TrackId;
@@ -165,7 +165,7 @@ export async function generateAudioPreviewFromCompositionPlan(
     const preview = await placeGeneratedAudioPreview(
       {
         imported,
-        clipName: shortName(input.name ?? "Song"),
+        clipName: shortName(input.name ?? planSummary) || "Song",
         userPrompt: `Composition plan: ${planSummary}`,
         compositionPlan: input.compositionPlan,
         musicLengthMs: totalMs,
