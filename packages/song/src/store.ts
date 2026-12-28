@@ -31,6 +31,7 @@ import {
   splitSectionAtBar,
   syncSelectionAfterSectionUpdate,
 } from "./section-edit";
+import { isSameData } from "./same-data";
 import { reorderProjectTracks } from "./track-order";
 import { isInstrumentId } from "./instruments";
 import { TRACK_VOLUME_MAX_LINEAR } from "./track-volume";
@@ -601,6 +602,13 @@ function withCommitted(
 ): ProjectStore {
   const next = withTidyGroups(fn(state.committed));
   if (next === state.committed) return state;
+  // An undo step that changes nothing would leave Undo lit with nothing to take back.
+  const { selection } = next;
+  if (isSameData({ ...next, selection: null }, { ...state.committed, selection: null })) {
+    return isSameData(selection, state.committed.selection)
+      ? state
+      : { ...state, committed: { ...state.committed, selection } };
+  }
   return {
     committed: next,
     contentRevision: nextRevision(state),

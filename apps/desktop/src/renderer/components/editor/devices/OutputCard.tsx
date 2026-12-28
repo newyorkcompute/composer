@@ -5,12 +5,12 @@ import { useDraftValue } from "@/hooks/useDraftValue";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import type { Project, StoreAction } from "@composer/song";
 import {
+  faderDb,
   formatTrackVolumeDb,
-  linearTrackVolumeToDb,
   TRACK_VOLUME_DB_STEP,
   TRACK_VOLUME_MAX_DB,
   TRACK_VOLUME_MIN_DB,
-  trackVolumeDbToLinear,
+  volumeFromFader,
 } from "@composer/song/track-volume";
 import { createMeterReader, Fader, LevelMeter, normalizeMeterSamples } from "@composer/ui";
 
@@ -83,9 +83,7 @@ export function OutputCard({
   dispatch: (action: StoreAction) => void;
 }) {
   const output = findOutput(project, channelId);
-  const { value: db, setDraft, clearDraft } = useDraftValue(
-    linearTrackVolumeToDb(output?.volume ?? 1),
-  );
+  const { value: db, setDraft, clearDraft } = useDraftValue(faderDb(output?.volume ?? 1));
   if (!output) return null;
   const text = formatTrackVolumeDb(db);
 
@@ -110,7 +108,7 @@ export function OutputCard({
         onCommit={(next) => {
           clearDraft();
           const volumeDb = next === FADER_MIN_DB ? TRACK_VOLUME_MIN_DB : next;
-          dispatch(output.setVolume(trackVolumeDbToLinear(volumeDb)));
+          dispatch(output.setVolume(volumeFromFader(volumeDb, output.volume)));
         }}
         onReset={() => dispatch(output.setVolume(1))}
         onCancel={clearDraft}

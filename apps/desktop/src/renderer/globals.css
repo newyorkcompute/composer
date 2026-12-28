@@ -307,7 +307,7 @@ body {
   color: var(--foreground);
 }
 
-.editor-transport-disc button:hover {
+.editor-transport-disc button:hover:not(:where(:disabled, [aria-disabled="true"])) {
   background: var(--surface-control-hover);
 }
 
