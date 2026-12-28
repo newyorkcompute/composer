@@ -32,7 +32,6 @@ import {
   DEFAULT_AUDIO_CLIP_FIELDS,
   type AudioClip,
   type AudioTrack,
-  type Track,
   type BarRange,
   type PreviewTake,
   type Project,
@@ -60,8 +59,6 @@ export interface PlaceGeneratedAudioPreviewInput {
   /** Keep the whole take and lengthen the project to hold it. */
   fullSong?: boolean;
   trackId?: string;
-  /** Clips that the audio plays along with, so it never lands on their tracks. */
-  besideClipIds?: readonly string[];
   description: string;
   /** Makes the project long enough for all of the audio, not just the bar range. */
   growProject?: boolean;
@@ -208,14 +205,15 @@ function resolvePlacementTarget(
   project: Project,
   input: PlaceGeneratedAudioPreviewInput,
 ): ResolvedPlacementTarget {
-  const besideClips = new Set(input.besideClipIds);
-  const isFree = (track: Track | undefined): track is AudioTrack =>
-    track?.kind === "audio" &&
-    !track.clips.some(({ id }) => besideClips.has(id));
-  const requestedTrack = project.tracks.filter(isFree).find(({ id }) => id === input.trackId);
+  const requestedTrack = input.trackId
+    ? project.tracks.find(
+        (track): track is AudioTrack =>
+          track.id === input.trackId && track.kind === "audio",
+      )
+    : undefined;
   const selectedAudioTrack = project.selection.trackIds
     .map((id) => project.tracks.find((track) => track.id === id))
-    .find(isFree);
+    .find((track): track is AudioTrack => track?.kind === "audio");
   const targetTrack = requestedTrack ?? selectedAudioTrack;
   const newTrack = targetTrack ? null : createEmptyAudioTrack(input.clipName);
   const trackId = targetTrack?.id ?? newTrack!.id;

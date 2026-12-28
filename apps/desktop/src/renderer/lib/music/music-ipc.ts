@@ -75,16 +75,6 @@ export async function invokeTrackedMusicRequest<T>(
   }
 }
 
-/** Runs work that comes before a paid request, and throws when the user pressed Stop meanwhile. */
-export function runWhileNotStopped<T>(work: () => Promise<T>): Promise<T> {
-  const requestId = crypto.randomUUID();
-  return invokeTrackedMusicRequest(requestId, async () => {
-    const result = await work();
-    if (!isMusicRequestTracked(requestId)) throw new MusicCancelledError();
-    return result;
-  });
-}
-
 export function unwrapMusicIpcResult<T>(result: unknown): T {
   if (isMusicProviderFailureEnvelope(result)) {
     throw MusicGenerationError.fromEnvelope(result);

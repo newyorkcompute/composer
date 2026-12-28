@@ -141,17 +141,6 @@ function parseChord(chord: string): ChordName | null {
   };
 }
 
-/** Whether a clip's own tempo differs from the speed it plays at in the song. */
-export function playsOffTempo(clip: AudioClip, songTempo: number): boolean {
-  const tempo = clipSampleProfile(clip)?.tempo;
-  return tempo !== undefined && isOffTempo(tempo.bpm, clip, songTempo);
-}
-
-function isOffTempo(recordedBpm: number, clip: AudioClip, songTempo: number): boolean {
-  const playsAtBpm = 60_000 / sourceMsPerBeat(audioAnalysisClipContext(clip), songTempo);
-  return !bpmMatchesWithinOctave(recordedBpm, playsAtBpm);
-}
-
 function describeSample(
   project: Project,
   clip: AudioClip,
@@ -163,7 +152,8 @@ function describeSample(
     beatsPerBar: barBeats(project.timeSignature),
   };
   const bars = sampleBars(profile, clip, timeline);
-  const offTempo = tempo !== undefined && isOffTempo(tempo.bpm, clip, project.tempo);
+  const playsAtBpm = 60_000 / sourceMsPerBeat(audioAnalysisClipContext(clip), project.tempo);
+  const isOffTempo = tempo !== undefined && !bpmMatchesWithinOctave(tempo.bpm, playsAtBpm);
   return {
     clipId: clip.id,
     clipName: clip.name,
@@ -178,7 +168,7 @@ function describeSample(
             ...drums,
           })),
     ...(profile.bass === undefined ? { bass: "not heard yet" } : {}),
-    note: [ACCURACY_NOTE, ...(offTempo ? [TIMING_NOTE] : [])].join(" "),
+    note: [ACCURACY_NOTE, ...(isOffTempo ? [TIMING_NOTE] : [])].join(" "),
   };
 }
 

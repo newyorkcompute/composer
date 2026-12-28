@@ -48,7 +48,7 @@ const CORRECTED_CHORDS = [
 ] as const;
 
 const MIDI_ONLY =
-  "Only for when the user wants MIDI. For a sound or a part in general, make audio.";
+  "Only for when the user wants MIDI, or when audio that fits the song was blocked or would need an unwanted upload. For a sound or a part in general, make audio.";
 
 const newTakeOfClipId = z
   .string()
@@ -514,27 +514,6 @@ export const AGENT_TOOL_DEFINITIONS = {
         ),
       trackId: optionalTrackId,
       newTakeOfClipId,
-      fit: z
-        .object({
-          clipIds: z
-            .array(z.string().min(1).max(128))
-            .min(1)
-            .max(3)
-            .describe(
-              "The audio clips it has to go with, the one with the clearest harmony first. Repeats of a clip on its track count too.",
-            ),
-          follow: z
-            .array(z.enum(["chords", "rhythm"]))
-            .min(1)
-            .max(2)
-            .describe(
-              "chords for a part with notes, rhythm for drums and percussion, both for a bass line or a riff.",
-            ),
-        })
-        .optional()
-        .describe(
-          "Set this when the part has to fit audio that is not uploaded. Composer works out what those clips play on the user's computer, for free, and adds their key, chords and drum pattern for these bars to the prompt.",
-        ),
       vocals: z
         .boolean()
         .optional()

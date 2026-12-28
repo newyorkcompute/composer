@@ -16,7 +16,6 @@ import {
 } from "@composer/assistant/agent-tools";
 import { buildMidiExcerptResult } from "@/lib/agent/midi-excerpt";
 import { runSetKey } from "@/lib/agent/chat-tools-key";
-import { fitPrompt, hearClipsToFit, type Fit } from "@/lib/agent/fit-to-clips";
 import { runWriteMidi, type WriteMidiInput } from "@/lib/agent/chat-tools-write-midi";
 import { buildProjectOverview } from "@/lib/agent/project-overview";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
@@ -275,20 +274,10 @@ async function runGenerateAudio(
     lyrics?: string;
     songLengthSeconds?: number;
     newTakeOfClipId?: string;
-    fit?: Fit;
   },
   deps: ChatToolDeps,
 ): Promise<ToolResult> {
   const generationAtStart = deps.getProjectGeneration();
-  if (input.fit) {
-    try {
-      await hearClipsToFit(input.fit, deps);
-    } catch (error) {
-      if (isMusicCancelledError(error)) return MUSIC_CANCELLED_RESULT;
-      if (error instanceof MusicGenerationError) return { ok: false, error: error.message };
-      throw error;
-    }
-  }
   const { activeProviderId } = await window.composer.settings.getMusicProvider();
   if (deps.getProjectGeneration() !== generationAtStart) {
     return MUSIC_CANCELLED_RESULT;
@@ -363,12 +352,14 @@ async function runGenerateAudio(
         Math.ceil((timing.barCount * LYRIA_SONG_MIN_MS) / timing.requestedLengthMs),
       )
     : timing.barCount;
-  const buildPrompt = (song: Project) =>
-    songLengthSeconds
-      ? buildSongPrompt(input.prompt, song, timing.barCount, instrumental)
-      : buildElevenLabsMusicPrompt(input.prompt, song, promptBarCount, instrumental);
-  const fitted = input.fit && fitPrompt(input.fit, project, barRange, buildPrompt);
-  const enrichedPrompt = fitted?.prompt ?? buildPrompt(project);
+  const enrichedPrompt = songLengthSeconds
+    ? buildSongPrompt(input.prompt, project, timing.barCount, instrumental)
+    : buildElevenLabsMusicPrompt(
+        input.prompt,
+        project,
+        promptBarCount,
+        instrumental,
+      );
 
   let imported;
   try {
@@ -410,7 +401,7 @@ async function runGenerateAudio(
         },
         deps,
       );
-      return { ...placed, madeWith: service, ...(fitted ? { fittedTo: fitted.report } : {}) };
+      return { ...placed, madeWith: service };
     }
     const targetDurationBeats =
       (barRange.endBar - barRange.startBar) *
@@ -425,7 +416,6 @@ async function runGenerateAudio(
         barRange,
         maxDurationBeats: targetDurationBeats,
         trackId: input.trackId,
-        besideClipIds: input.fit?.clipIds,
         fullSong: songLengthSeconds != null,
         description: songLengthSeconds ? "Generated song" : "Generated audio",
       },
@@ -456,7 +446,6 @@ async function runGenerateAudio(
                   songBeats / barBeats(placedProject.timeSignature),
                 ),
             },
-      ...(fitted ? { fittedTo: fitted.report } : {}),
       targetTrack: preview.trackName,
       alignment: preview.alignment,
       takes: preview.takes,

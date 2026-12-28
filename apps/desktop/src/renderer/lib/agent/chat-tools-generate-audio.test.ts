@@ -5,11 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { UNAVAILABLE_BEAT_DETECTION_EVIDENCE } from "@composer/song/audio-clip-alignment";
 import { DEMO_PROJECT } from "@composer/song/demo";
-import { createEmptyAudioTrack, DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song";
-import type { SampleProfile } from "@composer/song/sample-profile";
 import { createInitialStore } from "@composer/song/store";
-import { cancelTrackedMusicRequests } from "@/lib/music/music-request-tracker";
-import { listenToSample } from "@/lib/sample-profile/listen-to-sample";
 import { executeChatTool } from "./chat-tools";
 import { detectGeneratedAudioBeatEvidence } from "@/lib/music/generated-audio-beat-detection";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
@@ -27,8 +23,6 @@ vi.mock("@/lib/music/music-ipc", async (importOriginal) => {
     invokeMusicGenerateWithReference: vi.fn(),
   };
 });
-
-vi.mock("@/lib/sample-profile/listen-to-sample", () => ({ listenToSample: vi.fn() }));
 
 vi.mock("@/lib/editor/drop-import-audio", () => ({
   loadAudioDurationBeats: vi.fn(),
@@ -198,88 +192,6 @@ describe("generateAudio chat tool", () => {
     expect(result).toMatchObject({
       status: "cancelled",
       reason: "Music generation was stopped.",
-    });
-  });
-
-  describe("fitting audio that is not uploaded", () => {
-    const heard: SampleProfile = {
-      assetPath: "assets/loop.wav",
-      startSeconds: 0,
-      endSeconds: 8,
-      fileSeconds: 8,
-      key: { root: "G", scale: "minor", confidence: 0.9 },
-      chords: [
-        { root: "G", quality: "minor", startSeconds: 0, endSeconds: 8, confidence: 0.9 },
-      ],
-      bass: [],
-      drums: [],
-    };
-
-    function fitDeps({ assetPath = heard.assetPath, isHeard = true } = {}) {
-      const track = createEmptyAudioTrack("Loop");
-      const clip = {
-        ...DEFAULT_AUDIO_CLIP_FIELDS,
-        id: "loop",
-        trackId: track.id,
-        name: "Loop",
-        startBeat: 0,
-        durationBeats: 16,
-        assetPath,
-        locked: false,
-        ...(isHeard ? { sampleProfile: heard } : {}),
-      };
-      const store = createInitialStore({
-        ...DEMO_PROJECT,
-        tempo: 120,
-        tracks: [{ ...track, clips: [clip] }],
-        selection: { ...DEMO_PROJECT.selection, trackIds: [track.id], clipIds: [clip.id] },
-      });
-      return { getStore: () => store, dispatch: vi.fn(), getProjectGeneration: () => 0 };
-    }
-
-    const input = {
-      prompt: "x".repeat(1_600),
-      barRange: { startBar: 0, endBar: 4 },
-      fit: { clipIds: ["loop"], follow: ["chords"] },
-    };
-
-    it("tells the music model the recording's key and chords", async () => {
-      invokeMusicGenerate.mockResolvedValue({
-        assetPath: "assets/generated.mp3",
-        url: "composer-asset://generated.mp3",
-        name: "generated.mp3",
-        generationSuccess: { clientRequestId: REQUEST_ID, generationMode: "prompt" },
-      });
-      const result = await executeChatTool("generateAudio", input, fitDeps());
-      const { prompt } = invokeMusicGenerate.mock.calls[0]![0];
-      expect(prompt).toContain("120 BPM in G natural minor");
-      expect(prompt).toContain("one entry per bar: Gm.");
-      expect(prompt.length).toBeLessThanOrEqual(2_000);
-      expect(result).toMatchObject({
-        status: "audio-generated",
-        targetTrack: expect.stringMatching(/new track/),
-        fittedTo: { key: "G minor", chords: { bars: "1: Gm, 2: Gm, 3: Gm, 4: Gm" } },
-      });
-    });
-
-    it("pays for nothing when a clip is missing or comes from Splice", async () => {
-      const missing = { ...input, fit: { ...input.fit, clipIds: ["gone"] } };
-      expect(await executeChatTool("generateAudio", missing, fitDeps())).toMatchObject({ ok: false });
-      const splice = await executeChatTool("generateAudio", input, fitDeps({ assetPath: "assets/splice/loop.wav" }));
-      expect(splice.error).toMatch(/Splice/);
-      expect(invokeMusicGenerate).not.toHaveBeenCalled();
-    });
-
-    it("pays for nothing when the user stops it while Composer listens", async () => {
-      window.composer.music = { cancel: vi.fn() } as never;
-      vi.mocked(listenToSample).mockImplementation(async () => {
-        cancelTrackedMusicRequests();
-        return { profile: heard, problem: "Stopped before the bass and drums." };
-      });
-      const result = await executeChatTool("generateAudio", input, fitDeps({ isHeard: false }));
-      expect(listenToSample).toHaveBeenCalledOnce();
-      expect(result.status).toBe("cancelled");
-      expect(invokeMusicGenerate).not.toHaveBeenCalled();
     });
   });
 
