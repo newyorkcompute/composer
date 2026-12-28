@@ -295,7 +295,7 @@ export function TimelineRuler() {
           sideOffset={2}
           collisionPadding={8}
           aria-label="Bar actions"
-          finalFocus={rulerRef}
+          finalFocus={() => rulerRef.current}
           onContextMenu={(event) => event.preventDefault()}
         >
           {({ payload }) =>
