@@ -108,7 +108,9 @@ struct SynthVoice {
   /// A note that has faded away goes on in silence until it ends, as in the browser.
   bool hasEnded() const { return false; }
 
-  void render(float* samples, int frames) {
+  static constexpr int SIDES = 1;
+  void render(float* const* sides, int frames) {
+    float* samples = sides[0];
     std::fill_n(samples, frames, 0.f);
     addOscillators(samples, frames);
     if (patch->filter) runFilter(samples, frames);

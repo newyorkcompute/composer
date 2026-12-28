@@ -1,5 +1,5 @@
 import { barBeats, timeSignatureLabel } from "@composer/song/time-signature";
-import type { BarRange, Project } from "@composer/song";
+import { sampleOnKeys, samplesOnPads, type BarRange, type MidiTrack, type Project } from "@composer/song";
 import { resolveTrackInstrumentId, type InstrumentId } from "@composer/song/instruments";
 import { buildScopedOverview } from "@/lib/agent/scoped-overview";
 import {
@@ -40,6 +40,10 @@ export interface OverviewTrackSummary {
   instrument?: InstrumentId;
   /** Plays them instead of the instrument, where it can. */
   plugin?: string;
+  /** The user's own recording that plays every note instead of the instrument. */
+  ownSample?: string;
+  /** The user's own recordings in place of some drums of a drum kit. */
+  ownDrums?: { pitch: number; name: string }[];
   mute: boolean;
   solo: boolean;
   /** The group it plays through. */
@@ -49,6 +53,14 @@ export interface OverviewTrackSummary {
   clipCount: number;
   clipsTruncated: boolean;
   clips: OverviewClipSummary[];
+}
+
+function sampleNames(track: MidiTrack): Pick<OverviewTrackSummary, "ownSample" | "ownDrums"> {
+  const onPads = samplesOnPads(track);
+  return {
+    ownSample: sampleOnKeys(track)?.name,
+    ...(onPads.length > 0 && { ownDrums: onPads.map(({ pitch, name }) => ({ pitch, name })) }),
+  };
 }
 
 export interface ProjectOverviewResult {
@@ -237,6 +249,7 @@ export function buildProjectOverview(project: Project): ProjectOverviewResult {
       ...(track.kind === "midi" && {
         instrument: resolveTrackInstrumentId(track),
         plugin: track.plugin?.name,
+        ...sampleNames(track),
       }),
       mute: track.mute,
       solo: track.solo,

@@ -10,7 +10,8 @@
 namespace composer {
 
 /// Plays notes with one of its voices each, as NotePlayer in the app does. A `Voice` has
-/// - `void render(float* samples, int frames)`, for its next frames,
+/// - `static constexpr int SIDES`, 1 if it sounds the same on both sides, or else 2,
+/// - `void render(float* const* sides, int frames)`, for the next frames of each of its sides,
 /// - `bool hasEnded() const`, once it is silent for good,
 /// - `float releaseSeconds`, the time constant with which it fades once the note ends, or zero if
 ///   it rings on as if nothing had happened.
@@ -37,7 +38,9 @@ class Voices : public NoteSource {
   }
 
  protected:
-  explicit Voices(double sampleRate) : sampleRate_(sampleRate), notes_(2 * MAX_NOTES), samples_(MAX_BLOCK_FRAMES) {}
+  explicit Voices(double sampleRate) : sampleRate_(sampleRate), notes_(2 * MAX_NOTES) {
+    for (auto& side : sides_) side.resize(MAX_BLOCK_FRAMES);
+  }
 
   /// Gets a voice ready for a note. False if there is nothing to play.
   virtual bool start(Voice& voice, int pitch, float velocity) = 0;
@@ -114,15 +117,15 @@ class Voices : public NoteSource {
 
   void render(float* left, float* right, int frames) {
     if (frames <= 0) return;
+    float* const sides[] = {sides_[0].data(), sides_[Voice::SIDES - 1].data()};
     for (auto& note : notes_) {
       if (note.state == State::FREE) continue;
       const bool fades = note.levelPerFrame < 1;
       const int count = fades ? std::min(frames, note.framesLeft) : frames;
-      note.voice.render(samples_.data(), count);
+      note.voice.render(sides, count);
       for (int frame = 0; frame < count; frame += 1) {
-        const float sample = samples_[frame] * note.level;
-        left[frame] += sample;
-        right[frame] += sample;
+        left[frame] += sides[0][frame] * note.level;
+        right[frame] += sides[1][frame] * note.level;
         note.level *= note.levelPerFrame;
       }
       if (fades) note.framesLeft -= count;
@@ -131,7 +134,7 @@ class Voices : public NoteSource {
   }
 
   std::vector<PlayingNote> notes_;
-  std::vector<float> samples_;
+  std::vector<float> sides_[2];
   unsigned long long order_ = 0;
 };
 

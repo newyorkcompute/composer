@@ -13,7 +13,7 @@ struct Sample {
   int pitch;
   /// Up to but not including `maxVelocity`.
   float minVelocity, maxVelocity;
-  /// With one side.
+  /// With one side or two.
   AudioRef audio;
   /// Frames of the recording for each frame of the output.
   double rate;
@@ -31,7 +31,8 @@ struct SampleVoice {
   double position;
 
   bool hasEnded() const { return position >= static_cast<double>(audio->frames()); }
-  void render(float* samples, int frames);
+  static constexpr int SIDES = 2;
+  void render(float* const* sides, int frames);
 };
 
 /// Plays notes with recordings.

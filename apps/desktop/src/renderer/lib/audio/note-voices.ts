@@ -1,10 +1,12 @@
+import type { TrackSample } from "@composer/song";
 import { pianoLayers, pianoRegion } from "./piano-samples";
+import { sampleSound } from "./sample-sounds";
 import type { PatchOscillator, SynthPatch } from "./synth-patches";
 
 /** One of Tone's contexts, or the browser's own. */
 export type VoiceContext = Pick<
   BaseAudioContext,
-  "currentTime" | "createBiquadFilter" | "createBufferSource" | "createGain" | "createOscillator"
+  "currentTime" | "sampleRate" | "createBiquadFilter" | "createBufferSource" | "createGain" | "createOscillator"
 >;
 type VoiceSource = OscillatorNode | AudioBufferSourceNode;
 
@@ -64,6 +66,32 @@ export function startPianoVoice(
     sources: [source],
     releaseSeconds: pianoReleaseSeconds(pitch),
   };
+}
+
+/** How long a sample takes to die away once its key is let go, as a time constant. */
+export const SAMPLE_RELEASE_SECONDS = 0.05;
+
+/** The key that a sample was recorded at plays it as it is. Others play it faster or slower. */
+export const samplePlaybackRate = (sample: TrackSample, pitch: number) =>
+  2 ** ((pitch - sample.pitch) / 12);
+
+/** Null until the sample is loaded. */
+export function startSampleVoice(
+  context: VoiceContext,
+  sample: TrackSample,
+  pitch: number,
+  time: number,
+  velocity: number,
+): NoteVoice | null {
+  const sound = sampleSound(sample, context.sampleRate);
+  if (!sound) return null;
+  const source = context.createBufferSource();
+  source.buffer = sound;
+  source.playbackRate.value = samplePlaybackRate(sample, pitch);
+  const output = createGain(context, velocity);
+  source.connect(output);
+  source.start(time);
+  return { output, sources: [source], releaseSeconds: SAMPLE_RELEASE_SECONDS };
 }
 
 export function startSynthVoice(

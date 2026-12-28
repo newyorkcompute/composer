@@ -12,17 +12,15 @@ import {
   expandedAudioClipIterations,
   type AudioClip,
   type MidiNote,
+  type MidiTrack,
   type Project,
   type Track,
 } from "@composer/song";
 import { type MeterWaveformValue, type TrackMeterDisplay } from "@composer/ui/meter-levels";
 import { PlaybackMeters } from "./playback-meters";
 import { meterAnimationRunner } from "@composer/ui/meter-animation-runner";
-import {
-  getInstrument,
-  resolveTrackInstrumentId,
-  type InstrumentId,
-} from "@composer/song/instruments";
+import { getInstrument } from "@composer/song/instruments";
+import { trackSampleAssetPaths } from "@composer/song/track-samples";
 import {
   changedClipKeys,
   playbackArrangement,
@@ -40,6 +38,8 @@ import { PlaybackRequestState } from "./playback-request-state";
 import { SegmentGenerationState } from "./playback-segment-state";
 import { isTrackAudible } from "./track-audible";
 import { loadInstruments } from "./note-player";
+import { keepSampleSounds } from "./sample-sounds";
+import { trackInstrument, trackInstrumentKey, type TrackInstrument } from "./track-instrument";
 import { TrackSynths, type TrackVoice } from "./track-synths";
 import {
   PLAYBACK_LOOKAHEAD_BEATS,
@@ -190,7 +190,7 @@ class PlaybackEngine implements AudioEngine {
   private groupSends = new Map<string, ChannelSends>();
   private effectBuses = new Map<string, MixBus>();
   private meters = new PlaybackMeters();
-  private trackInstrumentIds = new Map<string, InstrumentId>();
+  private trackInstruments = new Map<string, TrackInstrument>();
   private synths = new TrackSynths();
   /** Keys held by hand. Kept apart so the song never lets go of them, or they of its notes. */
   private auditionSynths = new TrackSynths();
@@ -446,7 +446,7 @@ class PlaybackEngine implements AudioEngine {
   /** A failure leaves only that instrument silent, so the rest of the song still plays. */
   private async loadInstruments(): Promise<void> {
     try {
-      await loadInstruments(this.trackInstrumentIds.values());
+      await loadInstruments(this.trackInstruments.values(), Tone.getContext().sampleRate);
     } catch (error) {
       console.error("Could not load an instrument", error);
     }
@@ -469,7 +469,7 @@ class PlaybackEngine implements AudioEngine {
 
     this.synths.disposeTrack(trackId);
     this.auditionSynths.disposeTrack(trackId);
-    this.trackInstrumentIds.delete(trackId);
+    this.trackInstruments.delete(trackId);
   }
 
   readTrackWaveform(trackId: string): MeterWaveformValue {
@@ -501,10 +501,10 @@ class PlaybackEngine implements AudioEngine {
     return isTrackAudible(track, this.project);
   }
 
-  private trackVoice(track: Track): TrackVoice {
+  private trackVoice(track: MidiTrack): TrackVoice {
     return {
       trackId: track.id,
-      instrumentId: resolveTrackInstrumentId(track),
+      ...trackInstrument(track),
       destination: this.getChannel(track).insertChain.input,
     };
   }
@@ -776,18 +776,16 @@ class PlaybackEngine implements AudioEngine {
 
     for (const track of project.tracks) {
       if (track.kind === "midi") {
-        const instrumentId = resolveTrackInstrumentId(track);
-        const previousInstrumentId = this.trackInstrumentIds.get(track.id);
-        if (
-          previousInstrumentId !== undefined &&
-          previousInstrumentId !== instrumentId
-        ) {
+        const instrument = trackInstrument(track);
+        const previous = this.trackInstruments.get(track.id);
+        if (previous && trackInstrumentKey(previous) !== trackInstrumentKey(instrument)) {
           this.synths.disposeTrack(track.id);
           this.auditionSynths.disposeTrack(track.id);
         }
-        this.trackInstrumentIds.set(track.id, instrumentId);
+        this.trackInstruments.set(track.id, instrument);
       }
     }
+    keepSampleSounds(new Set(project.tracks.flatMap(trackSampleAssetPaths)));
     // Ahead of time, so that notes played by hand sound at once.
     void this.loadInstruments();
 

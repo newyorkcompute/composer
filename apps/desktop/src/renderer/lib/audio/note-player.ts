@@ -1,8 +1,17 @@
 import * as Tone from "tone";
 import type { InstrumentId } from "@composer/song/instruments";
-import { startPianoVoice, startSynthVoice, type NoteVoice, type VoiceContext } from "./note-voices";
+import type { TrackSample } from "@composer/song";
+import {
+  startPianoVoice,
+  startSampleVoice,
+  startSynthVoice,
+  type NoteVoice,
+  type VoiceContext,
+} from "./note-voices";
 import { loadPiano } from "./piano-samples";
+import { loadSampleSound } from "./sample-sounds";
 import { SYNTH_PATCHES } from "./synth-patches";
+import type { TrackInstrument } from "./track-instrument";
 
 /** Limits the load of dense MIDI. Past this, the oldest note gives way. */
 export const MAX_NOTES_PER_TRACK = 32;
@@ -26,9 +35,23 @@ export type NoteDestination = (Tone.ToneAudioNode | AudioNode) & { context: Voic
 
 export type PitchedInstrumentId = Exclude<InstrumentId, "drum-kit">;
 
-/** Wait for the recordings an instrument needs. Until then its notes are silent. */
-export async function loadInstruments(ids: Iterable<InstrumentId>): Promise<void> {
-  if ([...ids].includes("piano")) await loadPiano();
+/**
+ * Wait for the recordings that instruments need. Until then their notes are silent. If one can't
+ * be read, this fails once it has tried the others.
+ */
+export async function loadInstruments(
+  instruments: Iterable<TrackInstrument>,
+  sampleRate: number,
+): Promise<void> {
+  const all = [...instruments];
+  const loads: Promise<unknown>[] = all.flatMap(({ samples = [] }) =>
+    samples.map((sample) => loadSampleSound(sample, sampleRate)),
+  );
+  if (all.some(({ instrumentId, samples }) => instrumentId === "piano" && !samples)) {
+    loads.push(loadPiano());
+  }
+  const failed = (await Promise.allSettled(loads)).find(({ status }) => status === "rejected");
+  if (failed) throw (failed as PromiseRejectedResult).reason;
 }
 
 /** Plays one track's notes, in live playback and in export. */
@@ -39,6 +62,8 @@ export class NotePlayer {
   constructor(
     private readonly instrumentId: PitchedInstrumentId,
     private readonly destination: NoteDestination,
+    /** Plays every key instead of the instrument. */
+    private readonly sample?: TrackSample,
   ) {}
 
   /** Start a note that lasts until {@link noteOff}. */
@@ -77,6 +102,7 @@ export class NotePlayer {
   private startVoice(pitch: number, time: number, velocity: number): NoteVoice | null {
     // During an export, Tone's current context is still the live one.
     const { context } = this.destination;
+    if (this.sample) return startSampleVoice(context, this.sample, pitch, time, velocity);
     return this.instrumentId === "piano"
       ? startPianoVoice(context, pitch, time, velocity)
       : startSynthVoice(context, SYNTH_PATCHES[this.instrumentId], pitch, time, velocity);

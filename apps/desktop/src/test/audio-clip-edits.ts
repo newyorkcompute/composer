@@ -13,6 +13,8 @@ export function mockAudioClipEdits(
     setGain: vi.fn(),
     setTiming: vi.fn(),
     turnIntoNotes: vi.fn(async () => undefined),
+    playOnKeys: vi.fn(async () => undefined),
+    playOnPads: vi.fn(async () => undefined),
     separateStems: vi.fn(async () => undefined),
     isFindingNotes: false,
     status: null,
