@@ -1,16 +1,10 @@
-import type { TimeSignature } from "@composer/song";
-import { barAndBeat } from "./zoom";
+import { beatsToDurationSeconds } from "@composer/song/audio-clip-alignment";
 
-export type TransportBeatDigits = {
-  bar: string;
-  beat: string;
-};
-
-/** Bar and beat strings for the transport readout (1-based, zero-padded). */
-export function transportBeatDigits(
-  projectBeat: number,
-  timeSignature: TimeSignature,
-): TransportBeatDigits {
-  const { bar, beat } = barAndBeat(projectBeat, timeSignature);
-  return { bar: String(bar).padStart(2, "0"), beat: String(beat).padStart(2, "0") };
+/** How far into the song a beat is, in minutes and seconds, such as `01:05`. */
+export function transportClock(projectBeat: number, tempo: number): string {
+  // A beat that comes back from seconds can be a hair under the second it sits on.
+  const total = Math.max(0, Math.floor(beatsToDurationSeconds(projectBeat, tempo) + 0.001));
+  const minutes = String(Math.floor(total / 60)).padStart(2, "0");
+  const seconds = String(total % 60).padStart(2, "0");
+  return `${minutes}:${seconds}`;
 }
