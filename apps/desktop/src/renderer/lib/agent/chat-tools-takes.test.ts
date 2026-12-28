@@ -8,11 +8,8 @@ import {
   type AudioClip,
   type Project,
 } from "@composer/song";
-import {
-  createInitialStore,
-  projectReducer,
-  resolveProject,
-} from "@composer/song/store";
+import { resolveProject } from "@composer/song/helpers";
+import { createInitialStore, projectReducer } from "@composer/song/store";
 import type { MatchTakeGainInput } from "@/lib/music/match-take-gain";
 import { executeChatTool } from "./chat-tools";
 

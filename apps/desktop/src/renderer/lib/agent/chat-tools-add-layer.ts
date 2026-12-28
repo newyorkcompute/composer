@@ -47,7 +47,7 @@ import {
   type BarRange,
   type Project,
 } from "@composer/song";
-import { resolveProject } from "@composer/song/store";
+import { resolveProject } from "@composer/song/helpers";
 import { mergeIntoPreview } from "@composer/song/preview-transaction";
 
 const MAX_UNREPORTED_GAP_SECONDS = 0.25;

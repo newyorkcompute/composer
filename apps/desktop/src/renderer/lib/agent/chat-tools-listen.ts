@@ -17,7 +17,7 @@ import {
 } from "@/lib/music/bounce-section";
 import { invokeMusicListen, MusicCancelledError } from "@/lib/music/music-ipc";
 import type { BarRange, Project, Track } from "@composer/song";
-import { resolveProject } from "@composer/song/store";
+import { resolveProject } from "@composer/song/helpers";
 
 type ListenInput = {
   clipId?: string;

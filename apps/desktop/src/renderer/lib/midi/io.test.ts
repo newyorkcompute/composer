@@ -3,7 +3,8 @@ import { createDefaultTrackInserts } from "@composer/song/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/song/track-automation";
 import { Midi } from "@tonejs/midi";
 import { DEMO_PROJECT, type MidiTrack, type Project } from "@composer/song";
-import { createInitialStore, projectReducer, resolveProject } from "@composer/song/store";
+import { resolveProject } from "@composer/song/helpers";
+import { createInitialStore, projectReducer } from "@composer/song/store";
 import {
   exportProjectMidi,
   projectHasExportableMidi,

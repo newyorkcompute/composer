@@ -15,11 +15,8 @@ import {
   type AudioClip,
   type Project,
 } from "@composer/song";
-import {
-  createInitialStore,
-  projectReducer,
-  resolveProject,
-} from "@composer/song/store";
+import { resolveProject } from "@composer/song/helpers";
+import { createInitialStore, projectReducer } from "@composer/song/store";
 
 const { exportSong } = vi.hoisted(() => ({
   exportSong: vi.fn(),

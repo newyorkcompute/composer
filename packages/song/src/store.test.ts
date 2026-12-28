@@ -8,13 +8,13 @@ import {
   createInitialStore,
   isProjectContentDirty,
   projectReducer,
-  resolveProject,
 } from "./store";
 import {
   duplicateTrack,
   getActiveTake,
   projectPlaybackContentLoadKey,
   projectPlaybackMixLoadKey,
+  resolveProject,
 } from "./helpers";
 import { DEFAULT_AUDIO_CLIP_FIELDS, type MidiTrack, type ProjectStore } from "./types";
 import { createDefaultTrackInserts } from "./track-inserts";
