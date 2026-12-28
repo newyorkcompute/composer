@@ -64,6 +64,34 @@ describe("TrackAutomationLane", () => {
     );
   });
 
+  it("ignores a double-click that began before the lane opened", () => {
+    const dispatch = vi.fn();
+    render(
+      <TrackAutomationLane
+        track={createMidiTrackFixture()}
+        target="track.volume"
+        projectEndBeat={16}
+        pixelsPerBeat={20}
+        trackRowHeight={48}
+        snapMode="1/16"
+        beatsPerBar={4}
+        dispatch={dispatch}
+        selectedPointIds={[]}
+      />,
+    );
+    const lane = screen.getByTestId("automation-lane-overlay");
+    mockLaneLayout(lane);
+
+    fireEvent.mouseDown(lane, { detail: 2 });
+    fireEvent.doubleClick(lane, { clientX: 80, clientY: 24 });
+    expect(dispatch).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(lane, { detail: 1 });
+    fireEvent.mouseDown(lane, { detail: 2 });
+    fireEvent.doubleClick(lane, { clientX: 80, clientY: 24 });
+    expect(dispatch).toHaveBeenCalledTimes(1);
+  });
+
   it("updates an existing point value when double-clicking the same beat", () => {
     const dispatch = vi.fn();
     let track = createMidiTrackFixture();

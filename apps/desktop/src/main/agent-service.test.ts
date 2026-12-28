@@ -37,6 +37,7 @@ function streamResult(parts: TextStreamPart<ToolSet>[]) {
 }
 
 const chatModel = {
+  providerName: "OpenAI",
   model: "test-model",
   redact: (text: string) => text.replaceAll("sk-super-secret", "[REDACTED]"),
 };
@@ -146,11 +147,30 @@ describe("AgentService", () => {
       requestId: "req-1",
       type: "error",
       message: expect.not.stringContaining("sk-super-secret"),
+      isConnectionLost: false,
     });
     expect(consoleError).toHaveBeenCalledWith(
       "Composer agent stream failed:",
       expect.not.stringContaining("sk-super-secret"),
     );
+  });
+
+  it("says when the connection was lost partway through a reply", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const closed = Object.assign(new Error("other side closed"), { code: "UND_ERR_SOCKET" });
+    const error = new Error("Failed to process successful response", { cause: closed });
+    const service = new AgentService({
+      chatProvider,
+      streamText: vi.fn().mockReturnValue(streamResult([textDelta, { type: "error", error }])),
+    });
+    const send = vi.fn();
+    await service.stream(baseRequest, { send });
+    expect(send).toHaveBeenLastCalledWith({
+      requestId: "req-1",
+      type: "error",
+      message: "The connection to OpenAI was lost before the reply was finished.",
+      isConnectionLost: true,
+    });
   });
 
   it("tells the chat what is wrong with a tool call, not the raw error", async () => {
@@ -256,7 +276,12 @@ describe("AgentService", () => {
       });
       const send = vi.fn();
       await service.stream(baseRequest, { send });
-      expect(send).toHaveBeenCalledExactlyOnceWith({ requestId: "req-1", type: "error", message });
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        requestId: "req-1",
+        type: "error",
+        message,
+        isConnectionLost: false,
+      });
     });
   });
 });

@@ -40,7 +40,7 @@ function trackKeyInput(
 }
 
 describe("shouldHandleArrangementTrackKey", () => {
-  it.each(["a", "Enter"])("leaves %s alone", (key) => {
+  it.each(["x", "Enter"])("leaves %s alone", (key) => {
     expect(shouldHandleArrangementTrackKey(trackKeyInput({ key }))).toBeNull();
   });
 

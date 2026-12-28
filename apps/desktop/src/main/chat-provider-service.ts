@@ -11,6 +11,7 @@ import type {
 import {
   CHAT_MODELS,
   CHAT_PROVIDER_IDS,
+  CHAT_PROVIDER_NAMES,
   type ChatEffort,
   type ChatModelChoice,
   type ChatModelOption,
@@ -32,6 +33,8 @@ import {
 } from "./openai-settings-service";
 
 export interface ChatModel extends ChatModelOptions {
+  /** The company that answers, such as "OpenAI". */
+  providerName: string;
   model: LanguageModel;
   /** Removes the API key from text that is logged or shown. */
   redact(text: string): string;
@@ -130,6 +133,7 @@ export class ChatProviderService {
   private async geminiModel(modelId: string, effort: ChatEffort | null): Promise<ChatModel> {
     const apiKey = await this.deps.gemini.resolveApiKey();
     return {
+      providerName: CHAT_PROVIDER_NAMES.gemini,
       model: createGoogle({ apiKey })(modelId),
       ...chatModelOptions("gemini", effort),
       redact: (text) => redactSensitiveText(text, apiKey),
@@ -139,6 +143,7 @@ export class ChatProviderService {
   private async claudeModel(modelId: string, effort: ChatEffort | null): Promise<ChatModel> {
     const apiKey = await this.deps.anthropic.resolveApiKey();
     return {
+      providerName: CHAT_PROVIDER_NAMES.anthropic,
       model: createAnthropic({ apiKey, baseURL: ANTHROPIC_BASE_URL })(modelId),
       ...chatModelOptions("anthropic", effort),
       redact: (text) => redactSensitiveText(text, apiKey),
@@ -148,6 +153,7 @@ export class ChatProviderService {
   private async openAiModel(modelId: string, effort: ChatEffort | null): Promise<ChatModel> {
     const config = await this.deps.openAi.resolveConfig();
     return {
+      providerName: CHAT_PROVIDER_NAMES.openai,
       model: createOpenAiProviderFromConfig(config)(modelId),
       ...chatModelOptions("openai", effort),
       // Another endpoint may reject a request with a mark it does not know.

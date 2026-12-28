@@ -6,6 +6,7 @@ import {
   setActiveEditingSurface,
 } from "@/lib/editor/active-editing-surface";
 import { arrangementRows, rowOfTrack } from "@/lib/editor/arrangement-rows";
+import { toggleAutomationView } from "@/lib/editor/automation-lane-ui-store";
 import { domElementToEditorKeyboardNode } from "@/lib/editor/editor-history-shortcut";
 import {
   resolveExtendedTrackSelection,
@@ -60,6 +61,12 @@ export function useTrackKeyboardShortcuts(
           type: "SET_SELECTION",
           selection: nextSelection,
         });
+        return;
+      }
+
+      if (action === "toggle-automation") {
+        event.preventDefault();
+        toggleAutomationView(project.selection, project.tracks);
         return;
       }
 

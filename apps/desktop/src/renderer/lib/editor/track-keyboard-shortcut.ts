@@ -7,6 +7,7 @@ import {
 export type ArrangementTrackAction =
   | "toggle-mute"
   | "toggle-solo"
+  | "toggle-automation"
   | "delete-track"
   | "select-previous"
   | "select-next"
@@ -23,6 +24,7 @@ function resolveArrangementTrackAction(input: {
   const key = input.key.toLowerCase();
   if (key === "m") return "toggle-mute";
   if (key === "s") return "toggle-solo";
+  if (key === "a") return "toggle-automation";
   if (input.key === "Delete" || input.key === "Backspace") {
     return "delete-track";
   }
@@ -79,7 +81,7 @@ export function shouldHandleArrangementTrackKey(input: {
 
   if (
     input.repeat &&
-    (action === "toggle-mute" || action === "toggle-solo")
+    (action === "toggle-mute" || action === "toggle-solo" || action === "toggle-automation")
   ) {
     return null;
   }

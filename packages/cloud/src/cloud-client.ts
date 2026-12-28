@@ -1,6 +1,7 @@
 import { parseJsonEventStream, uiMessageChunkSchema, type UIMessageChunk } from "ai";
 import { z } from "zod";
 
+import { toMusicConnectionError } from "@composer/ai-music/connection-error";
 import { MusicGenerationError } from "@composer/ai-music/errors";
 import type { LyriaService } from "@composer/ai-music/lyria-service";
 import {
@@ -32,12 +33,13 @@ export interface CloudClientDeps {
 
 /** Composer's server refused a request, or could not be reached. Its message is for the user. */
 export class CloudError extends Error {
-  /** `reason` is one of the server's reasons, `signed_out` or `unreachable`. */
+  /** `reason` is one of the server's reasons, `signed_out`, `server_error` or `unreachable`. */
   constructor(
     readonly reason: string,
     message: string,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
     this.name = "CloudError";
   }
 }
@@ -47,7 +49,7 @@ const refusalSchema = z.object({ reason: z.string(), message: z.string() });
 async function toCloudError(response: Response): Promise<CloudError> {
   const refusal = refusalSchema.safeParse(await response.json().catch(() => null));
   if (refusal.success) return new CloudError(refusal.data.reason, refusal.data.message);
-  return new CloudError("unreachable", "Composer's server has a problem. Try again in a minute.");
+  return new CloudError("server_error", "Composer's server has a problem. Try again in a minute.");
 }
 
 /** Composer's own server, for people who use AI through their Composer account. */
@@ -70,7 +72,7 @@ export class CloudClient {
       body: JSON.stringify(request),
       signal,
     });
-    if (!body) throw new CloudError("unreachable", "Composer's server sent no answer. Try again.");
+    if (!body) throw new CloudError("server_error", "Composer's server sent no answer. Try again.");
     return parseJsonEventStream({ stream: body, schema: uiMessageChunkSchema }).pipeThrough(
       new TransformStream({
         transform(chunk, controller) {
@@ -146,7 +148,8 @@ export class CloudClient {
       const response = await this.send("/api/ai/music", { method: "POST", body, signal });
       return await decodeMusicReply(await response.arrayBuffer());
     } catch (error) {
-      throw error instanceof CloudError ? new MusicGenerationError(error.message) : error;
+      const lost = toMusicConnectionError(error, "Composer's server");
+      throw lost ?? (error instanceof CloudError ? new MusicGenerationError(error.message) : error);
     } finally {
       this.deps.onPaid?.();
     }
@@ -168,6 +171,7 @@ export class CloudClient {
       throw new CloudError(
         "unreachable",
         "Composer's server can't be reached. Check your internet connection and try again.",
+        { cause: error },
       );
     }
     if (!response.ok) throw await toCloudError(response);

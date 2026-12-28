@@ -1,5 +1,6 @@
 import type { MusicGenerationSuccessMetadata } from "@composer/song/music-generation-provenance";
 
+import { toMusicConnectionError } from "./connection-error";
 import { MusicCancelledError, MusicGenerationError, MusicNotConfiguredError } from "./errors";
 import { LYRIA_SONG_MIN_MS, LYRIA_SONG_MODEL_ID } from "./lyria-limits";
 import { parseLyriaLyrics } from "./lyria-lyrics";
@@ -333,7 +334,7 @@ async function sendLyriaRequest(
     if (timeout.signal.aborted) {
       throw new MusicGenerationError("Lyria request timed out.");
     }
-    throw error;
+    throw toMusicConnectionError(error, "Google", deps) ?? error;
   } finally {
     timeout.dispose();
   }

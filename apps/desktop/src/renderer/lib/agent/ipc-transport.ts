@@ -4,6 +4,40 @@ import { withNewestPictures } from "@composer/assistant/chat-pictures";
 import { newestAgentMessages, type AgentContextRef, type AgentStreamRequest } from "@composer/assistant/chat-request";
 import type { ComposerProjectContext } from "@composer/assistant/project-context-schema";
 
+/** No answer came, or only part of one. The same request can work later. */
+export class ChatConnectionError extends Error {
+  readonly name = "ChatConnectionError";
+}
+
+/** After this long offline without a word, a reply won't go on by itself. */
+const OFFLINE_SILENCE_MS = 10_000;
+
+/**
+ * A lost network often leaves a connection open but silent, for minutes. Calls `onLost` once a reply
+ * stays silent after the computer went offline. Only a word heard back online shows that it lives.
+ */
+function watchForLostNetwork(onLost: () => void) {
+  let timer: number | undefined;
+  const listen = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(onLost, OFFLINE_SILENCE_MS);
+  };
+  window.addEventListener("offline", listen);
+  return {
+    heard: () => {
+      if (timer === undefined) return;
+      // What was already on its way can still arrive while offline.
+      if (!navigator.onLine) return listen();
+      window.clearTimeout(timer);
+      timer = undefined;
+    },
+    stop: () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("offline", listen);
+    },
+  };
+}
+
 /** Per-send options passed through `sendMessage(..., { body })`. */
 export interface AgentSendBody {
   contextRefs?: AgentContextRef[];
@@ -12,6 +46,8 @@ export interface AgentSendBody {
 export interface IpcChatTransportOptions {
   /** Rebuilt each turn so the model always sees fresh project state. */
   getContext(): ComposerProjectContext;
+  /** Called when a step of a reply is complete. */
+  onStepDone?(): void;
 }
 
 /**
@@ -40,19 +76,29 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
     };
 
     let unsubscribe: (() => void) | null = null;
+    let network: ReturnType<typeof watchForLostNetwork> | null = null;
     let settled = false;
+    const { onStepDone } = this.options;
 
     const finish = () => {
       settled = true;
+      network?.stop();
       unsubscribe?.();
       unsubscribe = null;
     };
 
     const stream = new ReadableStream<UIMessageChunk>({
       start(controller) {
+        network = watchForLostNetwork(() => {
+          finish();
+          void window.composer.agent.abort(requestId);
+          controller.error(new ChatConnectionError("The connection was lost before the reply was finished."));
+        });
         unsubscribe = window.composer.agent.onChunk((envelope) => {
           if (settled || envelope.requestId !== requestId) return;
           if (envelope.type === "chunk") {
+            network?.heard();
+            if (envelope.chunk.type === "finish-step") onStepDone?.();
             controller.enqueue(envelope.chunk);
             return;
           }
@@ -62,7 +108,8 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
             return;
           }
           finish();
-          controller.error(new Error(envelope.message));
+          const { message, isConnectionLost } = envelope;
+          controller.error(isConnectionLost ? new ChatConnectionError(message) : new Error(message));
         });
 
         window.composer.agent.stream(request).catch((error: unknown) => {

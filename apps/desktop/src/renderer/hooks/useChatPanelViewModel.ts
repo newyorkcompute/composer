@@ -13,7 +13,7 @@ import { useComposerBusy } from "@/hooks/useComposerBusy";
 import { useChatPanelPlanEditor } from "@/hooks/useChatPanelPlanEditor";
 import { useStableChatToolDeps } from "@/hooks/useStableChatToolDeps";
 import { isToolRunning, toolNameOfPart } from "@/lib/agent/tool-parts";
-import { canRetryLastTurn } from "@/lib/agent/chat-retry";
+import { canResumeReply, canRetryLastTurn } from "@/lib/agent/chat-retry";
 import { buildChatContextRefs } from "@/lib/agent/chat-context-refs";
 import { dismissChatContextRef } from "@/lib/agent/chat-context-dismiss";
 import type { ChatPicture } from "@composer/assistant/chat-pictures";
@@ -77,28 +77,6 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     audioReferenceConditioningTargetRef.current = audioReferenceConditioningTarget;
   });
 
-  const {
-    messages,
-    error,
-    isBusy,
-    sendChatMessage,
-    retryLastTurn,
-    canGoBackTo,
-    goBackTo,
-    undone,
-    cost,
-    bringBackUndone,
-    restoreError,
-    clearRestoreError,
-    stop,
-    clearError,
-  } = useComposerChat({
-    getAudioReferenceConditioningTarget: () =>
-      audioReferenceConditioningTargetRef.current ?? null,
-  });
-
-  const controlsDisabled = useComposerBusy();
-
   const contextRefs = useMemo(
     () =>
       buildChatContextRefs(store.committed, {
@@ -113,6 +91,31 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
       store.committed,
     ],
   );
+
+  const {
+    messages,
+    error,
+    isBusy,
+    sendChatMessage,
+    retryLastTurn,
+    resumeReply,
+    connection,
+    canGoBackTo,
+    goBackTo,
+    undone,
+    cost,
+    bringBackUndone,
+    restoreError,
+    clearRestoreError,
+    stop,
+    clearError,
+  } = useComposerChat({
+    getAudioReferenceConditioningTarget: () =>
+      audioReferenceConditioningTargetRef.current ?? null,
+    contextRefs,
+  });
+
+  const controlsDisabled = useComposerBusy();
 
   const audioTrack = audioTarget
     ? store.committed.tracks.find((track) => track.id === audioTarget.trackId)
@@ -168,6 +171,9 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
       ? undefined
       : () => retryLastTurn(contextRefs);
 
+  const handleResume =
+    isBusy || controlsDisabled || !canResumeReply(messages) ? undefined : () => resumeReply(contextRefs);
+
   const canRestoreSong = !isBusy && !controlsDisabled;
 
   const dismissContextRef = useCallback(
@@ -218,6 +224,8 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     planToolDeps,
     handleSend,
     handleRetry,
+    handleResume,
+    connection,
     canRestoreSong,
     canGoBackTo,
     goBackTo,

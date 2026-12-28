@@ -20,11 +20,17 @@ import { executeChatTool } from "@/lib/agent/chat-tools";
 import { recordToolChanges } from "@/lib/agent/record-tool-changes";
 import { withEditorToolLock } from "@/lib/agent/editor-tool-lock";
 import { IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
+import {
+  withoutCutOffStep,
+  withoutHalfCalls,
+  withoutUnfinishedTools,
+} from "@/lib/agent/chat-retry";
 import { cancelTrackedMusicRequests } from "@/lib/music/music-request-tracker";
 import { clearPreviewRegistryOnProjectLoad } from "@/lib/preview/preview-actions";
 import { setComposerChatBusy } from "@/lib/preview/composer-chat-activity";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { resolveProject } from "@composer/song";
+import { useConnectionRetry, useRetryCount, type ChatConnection } from "@/hooks/useConnectionRetry";
 import { useSessionCost } from "@/hooks/useSessionCost";
 import { useSongCheckpoints, type UndoneRequests } from "@/hooks/useSongCheckpoints";
 
@@ -40,6 +46,9 @@ export interface ComposerChatHelpers {
   ): void;
   /** Runs the last request again, in place of its reply. */
   retryLastTurn(contextRefs?: AgentContextRef[]): void;
+  /** Goes on with a reply that failed, after what it already did. */
+  resumeReply(contextRefs?: AgentContextRef[]): void;
+  connection: ChatConnection;
   /** Whether the song can return to how it was before this message. */
   canGoBackTo(messageId: string): boolean;
   /** Returns the song and the chat to before a message. Resolves to whether that worked. */
@@ -57,6 +66,8 @@ export interface ComposerChatHelpers {
 
 export interface UseComposerChatOptions {
   getAudioReferenceConditioningTarget?: () => AudioReferenceConditioningTarget | null;
+  /** What a request made now would be about. */
+  contextRefs?: AgentContextRef[];
 }
 
 /**
@@ -83,12 +94,14 @@ export function useComposerChat(
     generationRef.current = projectGeneration;
   });
 
+  const { tries, setTries, resetTries } = useRetryCount();
   const transport = useMemo(
     () =>
       new IpcChatTransport({
+        onStepDone: resetTries,
         getContext: () => buildCompactProjectContext(resolveProject(storeRef.current), plugins.names()),
       }),
-    [],
+    [resetTries],
   );
 
   // The song that the current turn belongs to. After a switch, the turn may not touch the new one.
@@ -152,13 +165,17 @@ export function useComposerChat(
   const { sendMessage, regenerate, stop, clearError, status, messages, error, setMessages } =
     chat;
   const stopRef = useRef(stop);
+  const clearErrorRef = useRef(clearError);
   useLayoutEffect(() => {
     stopRef.current = stop;
-  }, [stop]);
+    clearErrorRef.current = clearError;
+  }, [clearError, stop]);
 
   useEffect(() => {
     cancelTrackedMusicRequests();
     void stopRef.current();
+    // Otherwise the last song's failed reply could go on in this one.
+    clearErrorRef.current();
   }, [projectGeneration]);
 
   const checkpoints = useSongCheckpoints({
@@ -208,7 +225,7 @@ export function useComposerChat(
   }, [persistenceKey, projectId, resetCheckpoints, setCost, setMessages]);
 
   useEffect(() => {
-    if (status !== "ready" || (messages.length === 0 && !undone && !hasCost(cost))) return;
+    if ((status !== "ready" && status !== "error") || (messages.length === 0 && !undone && !hasCost(cost))) return;
     if (loadedKeyRef.current !== persistenceKey) return;
     const timeout = window.setTimeout(() => {
       void window.composer.chat
@@ -216,7 +233,7 @@ export function useComposerChat(
           version: 1,
           chatId: projectId,
           updatedAt: new Date().toISOString(),
-          messages: messages as StoredChat["messages"],
+          messages: withoutUnfinishedTools(messages) as StoredChat["messages"],
           ...(undone && { undone: undone as StoredChat["undone"] }),
           ...(hasCost(cost) && { cost }),
         })
@@ -227,12 +244,14 @@ export function useComposerChat(
 
   // The SDK can briefly report ready between automatic tool continuations.
   const [turnPending, setTurnPending] = useState(false);
+  const [turnContextRefs, setTurnContextRefs] = useState<AgentContextRef[] | undefined>();
   const runTurn = useCallback(
     (
       start: (options: { body: AgentSendBody }) => Promise<void>,
       contextRefs?: AgentContextRef[],
     ) => {
       turnGenerationRef.current = generationRef.current;
+      setTurnContextRefs(contextRefs);
       setTurnPending(true);
       forgetUndone();
       const body = contextRefs?.length ? { contextRefs } : {};
@@ -252,19 +271,39 @@ export function useComposerChat(
       if (text) parts.push({ type: "text", text });
       saveCheckpoint(id);
       userTurnRef.current += 1;
+      resetTries();
       runTurn(
         (options) => sendMessage({ id, role: "user", parts }, options),
         contextRefs,
       );
     },
-    [runTurn, saveCheckpoint, sendMessage],
+    [resetTries, runTurn, saveCheckpoint, sendMessage],
   );
   const retryLastTurn = useCallback(
     (contextRefs?: AgentContextRef[]) => runTurn(regenerate, contextRefs),
     [runTurn, regenerate],
   );
+  const resume = (contextRefs?: AgentContextRef[]) =>
+    runTurn((options) => {
+      setMessages(withoutCutOffStep(messages));
+      return sendMessage(undefined, options);
+    }, contextRefs);
 
   const isBusy = turnPending || status === "submitted" || status === "streaming";
+
+  const connection = useConnectionRetry({
+    error,
+    messages,
+    status,
+    isBusy,
+    // Tools can use what is selected, so a request about one clip must not go on with another.
+    isRequestUnchanged:
+      !turnContextRefs?.length ||
+      JSON.stringify(turnContextRefs) === JSON.stringify(options.contextRefs),
+    resume: () => resume(turnContextRefs),
+    tries,
+    setTries,
+  });
 
   useEffect(() => {
     setComposerChatBusy(isBusy);
@@ -278,6 +317,11 @@ export function useComposerChat(
     isBusy,
     sendChatMessage,
     retryLastTurn,
+    resumeReply: (contextRefs) => {
+      resetTries();
+      resume(contextRefs);
+    },
+    connection,
     canGoBackTo: (messageId) => checkpoints.ids.has(messageId),
     goBackTo: async (messageId) => {
       const isBack = await checkpoints.goBack(messageId);
@@ -293,6 +337,9 @@ export function useComposerChat(
       cancelTrackedMusicRequests();
       void stop();
     },
-    clearError,
+    clearError: () => {
+      setMessages(withoutHalfCalls(messages));
+      clearError();
+    },
   };
 }
