@@ -142,6 +142,7 @@ export function runSetPluginSettings(
     const { changed, failed } = await changeAll(workbench, controls, changes);
     if (changed.length === 0) return { ok: false, error: "Nothing was changed.", failed: explain(failed, controls) };
     const after = await workbench.hear(pitch);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- the plugin answers in turn
     const controlsAfter = await workbench.controls();
     const now = new Map(controlsAfter.map((control) => [control.id, control.now]));
     const state = await workbench.save();
