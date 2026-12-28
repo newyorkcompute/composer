@@ -98,6 +98,8 @@ import {
   buildRepeatClipPatches,
   buildRenameClipPatches,
   buildTrimClipPatches,
+  projectMaxBeat,
+  trimmedSpan,
   buildMoveClipsToTrackPatches,
   resolveTrackIdOrDefault,
   buildMoveClipsPatches,
@@ -1602,37 +1604,19 @@ export async function executeChatTool(
     }
 
     case "trimClip": {
-      const body = input as {
-        clipId: string;
-        startBar?: number;
-        endBar?: number;
-        startBeat?: number;
-        durationBeats?: number;
-      };
+      const body = input as AgentToolInput<"trimClip">;
       const store = deps.getStore();
       const project = store.committed;
-      const bpb = barBeats(project.timeSignature);
-      const maxBeat = project.lengthBars * bpb;
-      let newStartBeat: number;
-      let newEndBeat: number;
-      if (body.startBeat !== undefined && body.durationBeats !== undefined) {
-        newStartBeat = body.startBeat;
-        newEndBeat = body.startBeat + body.durationBeats;
-      } else {
-        newStartBeat = (body.startBar as number) * bpb;
-        newEndBeat = (body.endBar as number) * bpb;
-      }
-      const items = resolveClipGroupItems(project, store, [body.clipId]);
-      const item = items[0];
+      const [item] = resolveClipGroupItems(project, store, [body.clipId]);
       if (!item) {
         return { ok: false, error: `Clip not found: ${body.clipId}` };
       }
-      const result = buildTrimClipPatches(
-        item,
-        newStartBeat,
-        newEndBeat,
-        maxBeat,
+      const { startBeat, endBeat } = trimmedSpan(
+        item.clip,
+        body,
+        barBeats(project.timeSignature),
       );
+      const result = buildTrimClipPatches(item, startBeat, endBeat, projectMaxBeat(project));
       if (!result.ok) {
         return { ok: false, error: result.error };
       }
@@ -1640,9 +1624,9 @@ export async function executeChatTool(
       return {
         ok: true,
         clipId: body.clipId,
-        startBeat: newStartBeat,
-        endBeat: newEndBeat,
-        durationBeats: newEndBeat - newStartBeat,
+        startBeat,
+        endBeat,
+        durationBeats: endBeat - startBeat,
         note: "Trimmed clip immediately (undoable).",
       };
     }

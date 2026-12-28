@@ -13,6 +13,7 @@ import { chatModelOptions } from "@composer/assistant/chat-model-options";
 import { CHAT_MODELS, type ChatEffort, type ChatProviderId } from "@composer/assistant/chat-models";
 import { chatUsd } from "@composer/assistant/chat-prices";
 import { buildChatStep } from "@composer/assistant/chat-step";
+import { describeToolCallProblem } from "@composer/assistant/tool-call-problem";
 import { cloudChatRequestSchema } from "@composer/cloud/chat-contract";
 
 import { mostInputTokens, parseChatMessages } from "./chat-input";
@@ -135,7 +136,7 @@ export async function answerChat(
     stream: toUIMessageStream({
       stream: result.stream,
       sendReasoning: true,
-      onError: failure,
+      onError: (error) => describeToolCallProblem(error) ?? failure(),
     }).pipeThrough(
       new TransformStream<UIMessageChunk, UIMessageChunk>({
         // An answer that we cut off would otherwise just stop, without a reason.
