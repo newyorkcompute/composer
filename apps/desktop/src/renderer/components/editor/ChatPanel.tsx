@@ -169,9 +169,13 @@ export const ChatPanel = memo(function ChatPanel({
   };
   const handleBringBack = async (request: UIMessage) => {
     if (!(await viewModel.bringBackUndone())) return;
-    if (viewModel.prompt.trim() !== messageText(request)) return;
+    const pictures = messagePictures(request);
+    const isUnchanged =
+      viewModel.prompt.trim() === messageText(request) &&
+      draftPictures.pictures.map(({ url }) => url).join() === pictures.map(({ url }) => url).join();
+    if (!isUnchanged) return;
     viewModel.setPrompt("");
-    draftPictures.remove(messagePictures(request));
+    draftPictures.remove(pictures);
   };
   const isAgentLoading = availability.status === "loading";
   useEffect(() => {

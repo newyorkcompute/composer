@@ -182,3 +182,16 @@ it("puts a message's own pictures back first when the box is full", async () => 
   await user.click(screen.getByRole("button", { name: "Send message" }));
   expect(lastSent()?.[2]).toEqual(["old", "a", "b", "c"].map(pictureOf));
 });
+
+it("keeps the whole message when its pictures changed before a request is brought back", async () => {
+  const words = { type: "text" as const, text: "Play this" };
+  chat.undone = { messages: [{ id: "1", role: "user", parts: [pictureOf("a"), words] }], changes: [] };
+  chat.bringBackUndone.mockResolvedValue(true);
+  const { user, box } = renderPanel();
+  await user.type(box, "Play this");
+  fireEvent.paste(box, { clipboardData: transfer([file("b")]) });
+  await screen.findByRole("button", { name: "Remove picture 1" });
+  await user.click(screen.getByRole("button", { name: "Bring it all back" }));
+  expect(box).toHaveValue("Play this");
+  expect(drafts()).toHaveLength(1);
+});
