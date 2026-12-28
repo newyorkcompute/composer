@@ -708,7 +708,7 @@ describe("projectReducer", () => {
     expect(state.committed.tracks.find((t) => t.id === "trk-lead")?.name).toBe("Lead");
   });
 
-  it("removes track content, cleans selection, and clears preview", () => {
+  it("removes track content, cleans selection, and keeps what the chat staged", () => {
     let state = createInitialStore();
     state = projectReducer(state, {
       type: "SET_SELECTION",
@@ -728,7 +728,7 @@ describe("projectReducer", () => {
     });
 
     state = projectReducer(state, { type: "REMOVE_TRACKS", trackIds: ["trk-lead"] });
-    expect(state.preview).toBeNull();
+    expect(state.preview).not.toBeNull();
     expect(state.committed.tracks.some((t) => t.id === "trk-lead")).toBe(false);
     expect(state.committed.selection.trackIds).toEqual(["trk-drums"]);
     expect(state.committed.selection.clipIds).toEqual(["clip-drums-drop1"]);
@@ -843,7 +843,8 @@ describe("projectReducer", () => {
 
     state = projectReducer(state, { type: "REMOVE_TRACKS", trackIds: ["trk-lead"] });
 
-    expect(state.preview).toBeNull();
+    expect(state.preview).not.toBeNull();
+    expect(resolveProject(state).tracks.some(({ id }) => id === "trk-lead")).toBe(false);
     expect(state.committed.selection.trackIds).toEqual([]);
     expect(state.committed.selection.clipIds).toEqual([]);
     expect(state.committed.selection.noteIds).toEqual([]);

@@ -120,4 +120,19 @@ describe("tracks that the chat has staged", () => {
     expect(projectPlaybackMixLoadKey(muted)).not.toBe(projectPlaybackMixLoadKey(staged));
     expect(projectPlaybackContentLoadKey(muted)).toBe(projectPlaybackContentLoadKey(staged));
   });
+
+  it.each<[string, StoreAction[]]>([
+    ["undo", [{ type: "UNDO" }]],
+    ["redo", [{ type: "UNDO" }, { type: "REDO" }]],
+    ["deleting another track", [{ type: "REMOVE_TRACKS", trackIds: ["trk-drums"] }]],
+  ])("survive %s, and go with one undo after the turn", (_name, actions) => {
+    const working = run(storeWithStagedTracks(), { type: "SET_TEMPO", tempo: 90 });
+    const edited = run(working, ...actions);
+    expect(track(edited, pads.id)).toBeDefined();
+
+    const applied = run(edited, { type: "APPLY_PREVIEW" });
+    expect(findTrack(applied.committed, pads.id)).toBeDefined();
+    const undone = run(applied, { type: "UNDO" });
+    expect(undone.committed).toEqual(edited.committed);
+  });
 });
