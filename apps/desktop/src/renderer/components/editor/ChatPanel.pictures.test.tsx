@@ -163,3 +163,22 @@ it("clears the box when a request with a picture is brought back", async () => {
   await user.click(screen.getByRole("button", { name: "Bring it all back" }));
   expect(drafts()).toHaveLength(0);
 });
+
+it("counts pictures that are still being read, and says when one is left out", async () => {
+  const { box } = renderPanel();
+  fireEvent.paste(box, { clipboardData: transfer(["a", "b", "c"].map((name) => file(name))) });
+  fireEvent.paste(box, { clipboardData: transfer(["d", "e"].map((name) => file(name))) });
+  expect(await screen.findByText("You can send 4 pictures with a message.")).toBeVisible();
+  expect(drafts()).toHaveLength(4);
+});
+
+it("puts a message's own pictures back first when the box is full", async () => {
+  chat.messages = [{ id: "1", role: "user", parts: [pictureOf("old")] }] satisfies UIMessage[];
+  const { user, box } = renderPanel();
+  fireEvent.paste(box, { clipboardData: transfer(["a", "b", "c", "d"].map((name) => file(name))) });
+  await screen.findByRole("button", { name: "Remove picture 4" });
+  await user.click(screen.getByRole("button", { name: "Edit" }));
+  expect(screen.getByText("You can send 4 pictures with a message.")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Send message" }));
+  expect(lastSent()?.[2]).toEqual(["old", "a", "b", "c"].map(pictureOf));
+});

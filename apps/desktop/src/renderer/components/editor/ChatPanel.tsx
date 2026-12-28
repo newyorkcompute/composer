@@ -146,7 +146,7 @@ export const ChatPanel = memo(function ChatPanel({
   };
   const handleEdit = (message: UIMessage) => {
     const text = messageText(message);
-    draftPictures.add(messagePictures(message));
+    draftPictures.restore(messagePictures(message));
     // Never lose what the user was typing.
     const typed = viewModel.prompt.trim();
     if (!typed.includes(text)) {
