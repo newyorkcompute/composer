@@ -192,7 +192,7 @@ describe("a chat turn", () => {
     vi.restoreAllMocks();
   });
 
-  async function runTurn(
+  async function sendTurn(
     messages: AgentStreamRequest["messages"],
     setup: Setup = { gemini: true },
     project = DEMO_PROJECT,
@@ -209,6 +209,11 @@ describe("a chat turn", () => {
       },
       { send: (envelope) => sent.push(envelope) },
     );
+    return sent;
+  }
+
+  async function runTurn(...turn: Parameters<typeof sendTurn>) {
+    const sent = await sendTurn(...turn);
     return sent.flatMap((envelope) =>
       envelope.type === "chunk" ? [envelope.chunk] : [],
     );
@@ -469,9 +474,11 @@ describe("a chat turn", () => {
         { status: 403 },
       ),
     );
-    expect(await runTurn([ask])).toContainEqual({
+    expect(await sendTurn([ask])).toContainEqual({
+      requestId: "r",
       type: "error",
-      errorText: "Key [REDACTED] has no billing.",
+      message: "Key [REDACTED] has no billing.",
+      isConnectionLost: false,
     });
     expect(JSON.stringify(log.mock.calls)).not.toContain(GEMINI_KEY);
   });

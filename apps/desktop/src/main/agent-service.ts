@@ -1,14 +1,20 @@
-import { streamText, toUIMessageStream, type UIMessageChunk } from "ai";
+import {
+  streamText,
+  toUIMessageStream,
+  type TextStreamPart,
+  type ToolSet,
+  type UIMessageChunk,
+} from "ai";
 
 import type { AgentStreamRequest } from "@composer/assistant/chat-request";
 import { chatUsd } from "@composer/assistant/chat-prices";
 import { buildChatStep } from "@composer/assistant/chat-step";
-import { describeToolCallProblem } from "@composer/assistant/tool-call-problem";
 import type { MusicProviderStatus } from "@composer/ai-music/music-provider";
 import type { CloudClient } from "@composer/cloud/cloud-client";
 import type { AgentChunkEnvelope, AgentStatus } from "@composer/desktop/shared/agent-chat";
 import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 
+import { describeChatFailure, type ChatFailure, type ChatService } from "./chat-failure";
 import type { ChatModel, ChatProviderService } from "./chat-provider-service";
 import type { ComposerCredits } from "./composer-credits";
 
@@ -35,21 +41,25 @@ export interface AgentChunkSender {
   send(envelope: AgentChunkEnvelope): void;
 }
 
-const MAX_SAFE_ERROR_MESSAGE_CHARS = 240;
-
-/** Whoever answers chat: Composer's server, or a provider that the user has a key for. */
-interface Answerer {
+interface Answerer extends ChatService {
   answer(request: AgentStreamRequest, signal: AbortSignal): Promise<AsyncIterable<UIMessageChunk>>;
-  /** Removes secrets from text that is logged or shown. */
-  redact: ChatModel["redact"];
 }
 
-function toSafeErrorMessage(error: unknown, redact: ChatModel["redact"]): string {
-  const raw = error instanceof Error ? error.message : "Agent request failed.";
-  const message =
-    describeToolCallProblem(error) ?? redact(raw).slice(0, MAX_SAFE_ERROR_MESSAGE_CHARS);
-  console.error("Composer agent stream failed:", message);
-  return message;
+/** Logs the failure too, without the key. */
+function reportFailure(error: unknown, service: ChatService): ChatFailure {
+  const failure = describeChatFailure(error, service);
+  console.error("Composer agent stream failed:", failure.message);
+  return failure;
+}
+
+/** Ends the stream at an error. As a chunk, it would keep only its message. */
+function throwingErrors() {
+  return new TransformStream<TextStreamPart<ToolSet>, TextStreamPart<ToolSet>>({
+    transform(part, controller) {
+      if (part.type === "error") throw part.error;
+      controller.enqueue(part);
+    },
+  });
 }
 
 export class AgentService {
@@ -97,8 +107,7 @@ export class AgentService {
         sender.send({ requestId: request.requestId, type: "done" });
         return;
       }
-      const message = toSafeErrorMessage(error, answerer.redact);
-      sender.send({ requestId: request.requestId, type: "error", message });
+      sender.send({ requestId: request.requestId, type: "error", ...reportFailure(error, answerer) });
     } finally {
       this.activeRequests.delete(request.requestId);
     }
@@ -114,6 +123,7 @@ export class AgentService {
 
   private serverAnswerer(server: Pick<CloudClient, "streamChat">): Answerer {
     return {
+      name: "Composer's server",
       redact: (text) => text,
       answer: async (step, signal) => {
         const { providerId, modelId, effort } = await this.chatProvider.getStatus();
@@ -128,16 +138,17 @@ export class AgentService {
   }
 
   private providerAnswerer(chatModel: ChatModel): Answerer {
-    const { model, providerOptions, redact } = chatModel;
+    const { model, providerOptions } = chatModel;
+    const service: ChatService = { name: chatModel.providerName, redact: chatModel.redact };
     return {
-      redact,
+      ...service,
       answer: async (request, signal) => {
         const { stream } = this.runStreamText({
           model,
           providerOptions,
           ...(await buildChatStep(request, chatModel, await this.getMusicProviders?.())),
           abortSignal: signal,
-          // The default logs the raw error. `toSafeErrorMessage` logs it without the key.
+          // The default logs the raw error. `reportFailure` logs it without the key.
           onError: () => undefined,
           onEnd: ({ usage }) => {
             const modelId = typeof model === "string" ? model : model.modelId;
@@ -145,9 +156,9 @@ export class AgentService {
           },
         });
         return toUIMessageStream({
-          stream,
+          stream: stream.pipeThrough(throwingErrors()),
           sendReasoning: true,
-          onError: (error) => toSafeErrorMessage(error, redact),
+          onError: (error) => reportFailure(error, service).message,
         });
       },
     };

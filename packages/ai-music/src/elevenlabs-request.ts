@@ -1,3 +1,4 @@
+import { toMusicConnectionError } from "./connection-error";
 import { MusicCancelledError, MusicGenerationError } from "./errors";
 import {
   formatMusicProviderErrorMessage,
@@ -45,7 +46,10 @@ export function normalizeElevenLabsError(error: unknown): MusicGenerationError {
   if (error instanceof DOMException && error.name === "AbortError") {
     return new MusicGenerationError("ElevenLabs music generation timed out.");
   }
-  return new MusicGenerationError("ElevenLabs music generation failed.");
+  return (
+    toMusicConnectionError(error, "ElevenLabs") ??
+    new MusicGenerationError("ElevenLabs music generation failed.")
+  );
 }
 
 function throwRequestError(

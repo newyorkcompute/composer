@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockComposerApi } from "../../../test/composer-api";
 import { DEMO_PROJECT } from "@composer/song/demo";
+import type { ChatConnection } from "@/hooks/useConnectionRetry";
 import { createInitialStore } from "@composer/song/store";
 
 const chat = vi.hoisted(() => ({
@@ -16,6 +17,8 @@ const chat = vi.hoisted(() => ({
   cost: { chatUsd: 0, musicUsd: 0, hasUnpriced: false },
   sendChatMessage: vi.fn(),
   retryLastTurn: vi.fn(),
+  resumeReply: vi.fn(),
+  connection: "ok" as ChatConnection,
   stop: vi.fn(),
   clearError: vi.fn(),
   canGoBackTo: (id: string) => id === "1",
@@ -73,6 +76,8 @@ describe("chat message actions", () => {
     chat.isBusy = false;
     chat.undone = null;
     chat.retryLastTurn.mockReset();
+    chat.resumeReply.mockReset();
+    chat.connection = "ok";
   });
 
   it("copies a message as it was written", async () => {
@@ -105,13 +110,32 @@ describe("chat message actions", () => {
     expect(button("Retry")).toBeNull();
   });
 
-  it("offers retry once, beside the error, when a request failed", async () => {
-    chat.messages = [chat.messages[0]];
+  it("offers to go on, beside the error, when a request failed after changing the song", async () => {
+    chat.messages = [chat.messages[0], { id: "2", role: "assistant", parts: [mixStep] }];
     chat.error = new Error("The network is down");
     const user = renderPanel();
     const bar = screen.getByText("The network is down").parentElement!;
     await user.click(within(bar).getByRole("button", { name: "Retry" }));
-    expect(chat.retryLastTurn).toHaveBeenCalledOnce();
+    expect(chat.resumeReply).toHaveBeenCalledOnce();
+    expect(chat.retryLastTurn).not.toHaveBeenCalled();
+  });
+
+  it("shows a quiet note, not an error, while a reply waits for the network", async () => {
+    chat.error = new Error("The network is down");
+    chat.connection = "waiting";
+    const user = renderPanel();
+    expect(screen.getByText(/Composer will answer when you’re back/)).toBeVisible();
+    expect(screen.queryByText("The network is down")).toBeNull();
+    await user.click(button("Cancel")!);
+    expect(chat.clearError).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the box usable while offline", async () => {
+    chat.connection = "offline";
+    const user = renderPanel();
+    expect(screen.getByText(/keep working on your song/)).toBeVisible();
+    await user.type(screen.getByLabelText("Composer prompt"), "Hey");
+    expect(screen.getByLabelText("Composer prompt")).toHaveValue("Hey");
   });
 
   it("goes back to before a request and puts its words in the box", async () => {

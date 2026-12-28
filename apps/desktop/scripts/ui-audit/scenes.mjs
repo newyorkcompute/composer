@@ -285,6 +285,21 @@ export const SCENES = [
     shows: find("button", "Remove picture 1"),
   },
   {
+    id: "chat-offline",
+    // Lighthouse would turn the browser's own offline mode off again.
+    open: (page) =>
+      page.evaluate(() => {
+        Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+        window.dispatchEvent(new Event("offline"));
+      }),
+    shows: "::-p-text(You’re offline.)",
+    close: (page) =>
+      page.evaluate(() => {
+        delete navigator.onLine;
+        window.dispatchEvent(new Event("online"));
+      }),
+  },
+  {
     id: "dictation",
     open: (page) => press(page, "button", "Dictate"),
     shows: find("button", "Finish dictation"),
