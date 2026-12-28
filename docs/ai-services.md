@@ -21,22 +21,31 @@ The recording is uploaded when you press the check mark, along with the names of
 
 ## Music
 
-Until you pick Lyria or ElevenLabs, Composer uses whichever has a key, and Lyria if both do. If the one you picked can't do a job, such as adding a layer with ElevenLabs, Composer uses the other one when it has a key. Each finished step in chat says which service made it, with the price where it is published.
+Until you pick one, Composer uses the first of Lyria, ElevenLabs and ACE Music that has a key. If the one you picked can't do a job, such as adding a layer with ElevenLabs, Composer uses another one that has a key. Each finished step in chat says which service made it, with the price where it is published.
 
-| | Google Lyria | ElevenLabs |
-| --- | --- | --- |
-| Songs, with your own lyrics if you like | Up to 5 minutes | Up to 10 minutes |
-| Add a layer that fits | Yes | No |
-| Sing over your track | Yes | No |
-| Edit selected bars | Yes | Yes, 3 seconds or more |
-| Make a song longer, or add an intro or section | Yes, up to 5 minutes in all | Yes, 3 seconds or more |
-| Use a clip as a reference | Yes | Yes |
-| Separate guitar and piano stems | No | Yes |
-| Composition plans, up to 10 minutes | No | Yes |
-| Sound Profiles | No | Yes |
-| List price | $0.10 per request | $0.15 per minute of music |
+| | Google Lyria | ElevenLabs | ACE Music |
+| --- | --- | --- | --- |
+| Songs, with your own lyrics if you like | Up to 5 minutes | Up to 10 minutes | Up to 6 minutes |
+| Add a layer that fits | Yes | No | No |
+| Sing over your track | Yes | No | No |
+| Edit selected bars | Yes | Yes, 3 seconds or more | No |
+| Make a song longer, or add an intro or section | Yes, up to 5 minutes in all | Yes, 3 seconds or more | No |
+| Use a clip as a reference | Yes | Yes | No |
+| Separate guitar and piano stems | No | Yes | No |
+| Composition plans, up to 10 minutes | No | Yes | No |
+| Sound Profiles | No | Yes | No |
+| List price | $0.10 per request | $0.15 per minute of music | $0.15 per song |
 
 Everything the chat makes or changes lands right on the timeline, with undo. A new intro or section moves everything after it later, on every track, unless there are enough empty bars for it. Stems get their own tracks, and the original clip is muted.
+
+### ACE Music
+
+Composer uses ACE Music v1.1 Preview. Get a key and prepaid credit from the [ACE Music developer console](https://acemusic.ai/developer/); a subscription on its website doesn't count. Composer credits don't cover it.
+
+- It only sings words that it is given, so the chat writes lyrics when you have none.
+- It follows the tempo and key loosely.
+- It makes one song at a time on most accounts, so a second one waits for the first.
+- A song that you stop is still charged, because ACE Music can't cancel one. A song that fails is free.
 
 ### Splitting stems
 

@@ -21,6 +21,7 @@ describe("music guidance", () => {
   it.each([
     ["lyria", ["draftCompositionPlan"]],
     ["elevenlabs", ["addLayer"]],
+    ["acemusic", ["inpaintAudioSelection", "addLayer", "draftCompositionPlan"]],
   ] as const)("says which key is missing with only %s", (id, tools) => {
     const prompt = buildAgentSystemPrompt({
       activeProviderId: id,
@@ -29,6 +30,13 @@ describe("music guidance", () => {
     for (const tool of tools) expect(prompt).toContain(`Do not call ${tool}`);
     expect(prompt).toContain("use separateAudioStems");
     expect(prompt).toContain("Settings → API keys");
+  });
+
+  it("changes a take only where a saved key can", () => {
+    const promptWith = (configuredProviderIds: ("acemusic" | "lyria")[]) =>
+      buildAgentSystemPrompt({ activeProviderId: "acemusic", configuredProviderIds });
+    expect(promptWith(["acemusic"])).not.toContain("use inpaintAudioSelection over the whole clip");
+    expect(promptWith(["acemusic", "lyria"])).toContain("use inpaintAudioSelection over the whole clip");
   });
 
   it("explains how to write prompts for the active provider only", () => {

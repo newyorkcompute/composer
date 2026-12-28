@@ -91,6 +91,7 @@ async function registerHandlers(registry: MusicRequestRegistry) {
     new MusicProviderRegistry({
       elevenLabsSettings: { ...noKey, resolveApiKey } as never,
       geminiSettings: noKey as never,
+      aceMusicSettings: noKey as never,
       finetuneSelection: { resolveForGeneration } as never,
       selection: { get: async () => "elevenlabs", set: vi.fn() },
     }),

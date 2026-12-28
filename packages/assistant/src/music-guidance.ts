@@ -48,14 +48,25 @@ const EXTEND_GUIDANCE = `
 - To make a song or clip longer, add an intro, or insert a section such as a breakdown, use extendAudioClip once per new part. It works on songs with vocals too, as long as the service that made them still has them. Never use generateAudio or inpaintAudioSelection for this. Pick 8 or 16 bars if the user gives no length. Tell the user if addedBars is less than they asked for, if replacedEndingBars says that the old ending gave way, or if other tracks have a gap over the new bars. If joinConfirmed is false, ask them to listen to where the new part joins.`;
 
 const LAYER_GUIDANCE = `
-- When something is already playing in the selected bars and the user wants a new part to go with it, use addLayer: Google Lyria hears those bars and the part lands on its own track. It writes one part per call. For singing over the user's track, set vocals:true, and pass lyrics when the user has some. Google rejects uploaded audio that contains vocals or speech. Tracks named as vocals are left out of what it hears. If another track in those bars has vocals, ask the user to mute it first. Change a sung layer with addLayer and newTakeOfClipId, never with inpaintAudioSelection. Say that this sings the whole part again. The selected clip lists its sung lyrics, so a small change to the words can keep the rest. If the copyright filter blocks an instrumental addLayer, don't stop to ask: write the part as notes with writeMidi in the same bars, which is free. Call understandSample first, on the audio clips it has to go with. Follow their chords bar by bar, or their drum pattern for drums and percussion, and where a chord is unknown, play little or rest. Do not use generateAudio instead, because it cannot hear the song and often lands in another key. Say that Google blocked the audio version, so this one is notes that Composer's own instrument plays and the user can edit, which chords you followed, and which you were unsure of. Do the same, without trying addLayer, when the user does not want their audio uploaded. A sung part cannot be written as notes: suggest other words for it instead. When ElevenLabs is the active provider, addLayer still goes to Google Lyria, because ElevenLabs cannot write a part to fit a mix: tell the user so whenever you use it, also when it fails.`;
+- When something is already playing in the selected bars and the user wants a new part to go with it, use addLayer: Google Lyria hears those bars and the part lands on its own track. It writes one part per call. For singing over the user's track, set vocals:true, and pass lyrics when the user has some. Google rejects uploaded audio that contains vocals or speech. Tracks named as vocals are left out of what it hears. If another track in those bars has vocals, ask the user to mute it first. Change a sung layer with addLayer and newTakeOfClipId, never with inpaintAudioSelection. Say that this sings the whole part again. The selected clip lists its sung lyrics, so a small change to the words can keep the rest. If the copyright filter blocks an instrumental addLayer, don't stop to ask: write the part as notes with writeMidi in the same bars, which is free. Call understandSample first, on the audio clips it has to go with. Follow their chords bar by bar, or their drum pattern for drums and percussion, and where a chord is unknown, play little or rest. Do not use generateAudio instead, because it cannot hear the song and often lands in another key. Say that Google blocked the audio version, so this one is notes that Composer's own instrument plays and the user can edit, which chords you followed, and which you were unsure of. Do the same, without trying addLayer, when the user does not want their audio uploaded. A sung part cannot be written as notes: suggest other words for it instead. When Google Lyria is not the active provider, addLayer still goes to it, because no other service can write a part to fit a mix: tell the user so whenever you use it, also when it fails.`;
 
 const STEMS_GUIDANCE = `
 - To split an audio clip into separate tracks, or to take its vocals out, use separateAudioStems on the selected clip. This is free and runs on the user's computer, so do it without asking. Set useElevenLabs only for separate guitar and piano stems, for a file that is too long, or when the user asks for it.`;
 
+const ACE_MUSIC_GUIDANCE = `- The active music provider is ACE Music. Use generateAudio for full songs up to 6 minutes, with or without vocals, and when there is nothing to fit. For a full song, set songLengthSeconds (about 180 unless the user gives a length). Otherwise, use the bar range. ACE Music charges about $0.15 per song, however short the part, and makes one at a time, so several take a few minutes. A song that the user stops is still charged. ACE Music can't change a song it made: inpaintAudioSelection and extendAudioClip use another service, and Google Lyria rejects songs with vocals. It follows the tempo and key only loosely, so ask the user to listen to how a part fits the song.`;
+
+/** From https://acemusic.ai/api-docs/song-generation/, cut to what the chat can act on. */
+const ACE_MUSIC_PROMPT_GUIDANCE = `
+- How to write prompts for ACE Music:
+  - Write in English. Give the genre, with its era if that helps (90s R&B), the mood, and one to three signature instruments. That works better than a pile of adjectives.
+  - ACE Music only sings words it is given. For a song with vocals, always pass lyrics: write them yourself when the user has none, and tell the user that you did. Describe the voice and its delivery in the prompt: a husky male voice, close and quiet.
+  - Put words to sing in lyrics, never in prompt: [Verse] and [Chorus] on their own lines. Write enough of them for songLengthSeconds.
+  - Leave tempo and key out of generateAudio prompts, because Composer adds them.
+  - Fill in detail the user left open, but never against what they asked for.`;
+
 /** Jobs that work the same whichever provider is active. */
 const SHARED_JOBS = [
-  { capability: "inpaint", tools: "extendAudioClip", guidance: EXTEND_GUIDANCE },
+  { capability: "inpaint", tools: "inpaintAudioSelection, extendAudioClip or generateAudioWithReference", guidance: EXTEND_GUIDANCE },
   { capability: "addLayer", tools: "addLayer", guidance: LAYER_GUIDANCE },
   {
     capability: "compositionPlan",
@@ -68,11 +79,17 @@ const SERVICE_GUIDANCE = `
 - Each tool picks the service that can do the job, so never ask the user to switch the music provider. Results say which service made them and the price in madeWith. If that is not the active provider, mention it in a few words.`;
 
 const TAKES_GUIDANCE = `
-- An audio clip keeps every version of itself as takes. When the user wants another go at a clip ("try again", "give me another one"), call the tool that made it again with newTakeOfClipId: addLayer if it is a layer that was written to fit other parts, otherwise generateAudio. Reuse the prompt the clip was originally generated from, and set songLengthSeconds again for a full song and lyrics again for a sung one. When the user wants the same thing changed ("less busy", "darker"), use inpaintAudioSelection over the whole clip, or only the bars they mean. Use switchTake to go back to an earlier take. Never add a second clip for a new version unless the user asks for one.`;
+- An audio clip keeps every version of itself as takes. When the user wants another go at a clip ("try again", "give me another one"), call the tool that made it again with newTakeOfClipId: addLayer if it is a layer that was written to fit other parts, otherwise generateAudio. Reuse the prompt the clip was originally generated from, and set songLengthSeconds again for a full song and lyrics again for a sung one. Use switchTake to go back to an earlier take. Never add a second clip for a new version unless the user asks for one.`;
+
+const CHANGE_TAKE_GUIDANCE = ` When the user wants the same thing changed ("less busy", "darker"), use inpaintAudioSelection over the whole clip, or only the bars they mean.`;
+
+/** For when no saved key can change part of a clip. */
+const REMAKE_TAKE_GUIDANCE = ` When the user wants the same thing changed ("less busy", "darker"), make a new take with that in the prompt, and say that the whole clip is made again.`;
 
 const PROVIDER_GUIDANCE: Record<MusicProviderId, string> = {
   elevenlabs: ELEVENLABS_GUIDANCE + ELEVENLABS_PROMPT_GUIDANCE,
   lyria: LYRIA_GUIDANCE + LYRIA_PROMPT_GUIDANCE,
+  acemusic: ACE_MUSIC_GUIDANCE + ACE_MUSIC_PROMPT_GUIDANCE,
 };
 
 /** What the chat needs to know to make music with the keys that are saved. */
@@ -93,5 +110,6 @@ export function buildMusicGuidance(
     STEMS_GUIDANCE,
     SERVICE_GUIDANCE,
     TAKES_GUIDANCE,
+    musicProviderFor(providers, "inpaint") ? CHANGE_TAKE_GUIDANCE : REMAKE_TAKE_GUIDANCE,
   ].join("");
 }

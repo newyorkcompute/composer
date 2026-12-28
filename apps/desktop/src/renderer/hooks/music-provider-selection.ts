@@ -8,8 +8,7 @@ type StoreListener = () => void;
 
 export type MusicProviderSelectionSnapshot = {
   activeProviderId: MusicProviderId;
-  elevenLabsConfigured: boolean;
-  lyriaConfigured: boolean;
+  configuredProviderIds: readonly MusicProviderId[];
   isLoading: boolean;
   isSelecting: boolean;
   error: string | null;
@@ -19,8 +18,7 @@ export type MusicProviderSelectionSnapshot = {
 
 const DEFAULT_SNAPSHOT: MusicProviderSelectionSnapshot = {
   activeProviderId: DEFAULT_MUSIC_PROVIDER_ID,
-  elevenLabsConfigured: false,
-  lyriaConfigured: false,
+  configuredProviderIds: [],
   isLoading: false,
   isSelecting: false,
   error: null,
@@ -75,8 +73,7 @@ async function performLoad(generation: number): Promise<void> {
     if (generation !== loadGeneration) return;
     publish({
       activeProviderId,
-      elevenLabsConfigured: configuredProviderIds.includes("elevenlabs"),
-      lyriaConfigured: configuredProviderIds.includes("lyria"),
+      configuredProviderIds,
       isLoading: false,
       isSelecting: false,
       error: null,

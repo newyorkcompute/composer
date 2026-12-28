@@ -75,7 +75,7 @@ describe("useMusicProviderSelection", () => {
     });
 
     await waitFor(() => {
-      expect(result.current.lyriaConfigured).toBe(true);
+      expect(result.current.configuredProviderIds).toContain("lyria");
     });
   });
 
@@ -89,6 +89,6 @@ describe("useMusicProviderSelection", () => {
       expect(result.current.hasLoaded).toBe(true);
     });
     expect(result.current.activeProviderId).toBe("elevenlabs");
-    expect(result.current.elevenLabsConfigured).toBe(false);
+    expect(result.current.configuredProviderIds).toEqual([]);
   });
 });

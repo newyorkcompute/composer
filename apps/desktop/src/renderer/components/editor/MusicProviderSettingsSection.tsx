@@ -1,7 +1,7 @@
 "use client";
 
 import { SelectField } from "@composer/ui/components/select-field";
-import { MUSIC_MODELS } from "@composer/ai-music/music-provider";
+import { MUSIC_MODELS, MUSIC_PROVIDER_IDS } from "@composer/ai-music/music-provider";
 import { isMusicProviderId } from "@/hooks/music-provider-selection";
 import { useMusicProviderSelection } from "@/hooks/useMusicProviderSelection";
 import { SettingsError, SettingsRow } from "./SettingsParts";
@@ -14,7 +14,7 @@ export function MusicProviderSettingsSection() {
     <SettingsRow
       titleId="music-provider-settings-title"
       title="Music provider"
-      description="Generates and edits audio. When it can’t do something, Composer uses the other one if it has a key."
+      description="Generates and edits audio. When it can’t do something, Composer uses another one that has a key."
       control={
         <SelectField
           value={activeProviderId}
@@ -24,8 +24,11 @@ export function MusicProviderSettingsSection() {
             if (isMusicProviderId(next)) void selectProvider(next);
           }}
         >
-          <option value="elevenlabs">{MUSIC_MODELS.elevenlabs.name}</option>
-          <option value="lyria">{MUSIC_MODELS.lyria.name}</option>
+          {MUSIC_PROVIDER_IDS.map((id) => (
+            <option key={id} value={id}>
+              {MUSIC_MODELS[id].name}
+            </option>
+          ))}
         </SelectField>
       }
     >

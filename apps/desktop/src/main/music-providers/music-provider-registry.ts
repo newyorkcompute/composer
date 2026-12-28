@@ -8,11 +8,13 @@ import {
 } from "@composer/ai-music/music-provider";
 import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 
+import type { AceMusicSettingsService } from "../ace-music-settings-service";
 import type { ComposerCredits } from "../composer-credits";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { GeminiSettingsService } from "../gemini-settings-service";
 import type { MusicFinetuneSelectionService } from "../music-finetune-selection-service";
 import type { ProviderSelectionStore } from "../provider-selection-store";
+import { AceMusicProvider } from "./ace-music-provider";
 import { ElevenLabsMusicProvider } from "./elevenlabs-music-provider";
 import { LyriaMusicProvider } from "./lyria-music-provider";
 import type { MusicAudioProvider } from "./music-audio-provider";
@@ -20,6 +22,7 @@ import type { MusicAudioProvider } from "./music-audio-provider";
 export type MusicProviderRegistryDeps = {
   elevenLabsSettings: ElevenLabsSettingsService;
   geminiSettings: GeminiSettingsService;
+  aceMusicSettings: AceMusicSettingsService;
   finetuneSelection: MusicFinetuneSelectionService;
   selection: Pick<ProviderSelectionStore<MusicProviderId>, "get" | "set">;
   credits?: Pick<ComposerCredits, "activeClient">;
@@ -43,6 +46,10 @@ export class MusicProviderRegistry {
       lyria: new LyriaMusicProvider({
         settings: deps.geminiSettings,
         credits: deps.credits,
+        onSpend: deps.onSpend,
+      }),
+      acemusic: new AceMusicProvider({
+        settings: deps.aceMusicSettings,
         onSpend: deps.onSpend,
       }),
     };
@@ -86,11 +93,14 @@ export class MusicProviderRegistry {
     await this.deps.selection.set(providerId);
   }
 
-  /** A saved key that can't be read counts as none, so it can't block the other provider. */
+  /** A saved key that can't be read counts as none, so it can't block the others. */
   private async isUsable(providerId: MusicProviderId): Promise<boolean> {
     if (providerId === "lyria" && (await this.deps.credits?.activeClient())) return true;
-    const settings =
-      providerId === "lyria" ? this.deps.geminiSettings : this.deps.elevenLabsSettings;
+    const settings = {
+      elevenlabs: this.deps.elevenLabsSettings,
+      lyria: this.deps.geminiSettings,
+      acemusic: this.deps.aceMusicSettings,
+    }[providerId];
     try {
       return (await settings.getStatus()).configured;
     } catch {

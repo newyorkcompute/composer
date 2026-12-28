@@ -47,6 +47,7 @@ const MUSIC_WORDS = [
   "stems",
   "Lyria",
   "ElevenLabs",
+  "ACE Music",
 ];
 
 /** OpenAI refuses the whole request if a keyword has a line break or an angle bracket. */

@@ -415,9 +415,12 @@ describe("generateAudioWithReference chat tool", () => {
       wav: new Uint8Array([1]),
       referenceRangeMs: { startMs: 0, endMs: 4000 },
     };
-    const run = () => {
+    const run = (activeProviderId = "lyria") => {
       window.composer.settings = {
-        getMusicProvider: async () => ({ activeProviderId: "lyria" }),
+        getMusicProvider: async () => ({
+          activeProviderId,
+          configuredProviderIds: ["lyria", "acemusic"],
+        }),
       } as never;
       const store = projectWithAudioClip();
       return executeChatTool(
@@ -441,8 +444,8 @@ describe("generateAudioWithReference chat tool", () => {
       );
     });
 
-    it("prepares only the selected part of the clip", async () => {
-      expect(await run()).toMatchObject({ message: "Blocked." });
+    it.each(["lyria", "acemusic"])("prepares only the selected part of the clip with %s chosen", async (chosen) => {
+      expect(await run(chosen)).toMatchObject({ message: "Blocked." });
       expect(cutReferenceUpload).toHaveBeenCalledWith("assets/original.mp3", {
         startMs: 0,
         endMs: 4000,

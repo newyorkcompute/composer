@@ -195,6 +195,45 @@ describe("generateAudio chat tool", () => {
     });
   });
 
+  it("cuts an ACE Music song to the bars of a short part, and keeps where it came from", async () => {
+    getMusicProvider.mockResolvedValue({ activeProviderId: "acemusic" });
+    invokeMusicGenerate.mockResolvedValue({
+      assetPath: "assets/generated.flac",
+      url: "composer-asset://generated.flac",
+      name: "generated.flac",
+      generationSuccess: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "prompt",
+        provider: "acemusic",
+        modelId: "acemusic1.1-preview",
+        providerRequestId: "t_1",
+        aceMusicOutputFormat: "audio/flac",
+      },
+    });
+    vi.mocked(loadAudioDurationBeats).mockResolvedValue(64);
+    const dispatch = vi.fn();
+
+    const result = await executeChatTool(
+      "generateAudio",
+      { prompt: "Warm pad", barRange: { startBar: 0, endBar: 4 } },
+      {
+        getStore: () => createInitialStore(DEMO_PROJECT),
+        dispatch,
+        getProjectGeneration: () => 0,
+      },
+    );
+
+    expect(result).toMatchObject({ madeWith: "ACE Music · about $0.15" });
+    const { clip } = dispatch.mock.calls[0]![0].transaction.takes[0].patches.at(-1);
+    expect(clip.durationBeats).toBe(16);
+    expect(clip.generationMetadata).toMatchObject({
+      provider: "acemusic",
+      modelId: "acemusic1.1-preview",
+      outputFormat: "audio/flac",
+      providerRequestId: "t_1",
+    });
+  });
+
   describe("with Google Lyria", () => {
     function lyriaDeps() {
       const dispatch = vi.fn();

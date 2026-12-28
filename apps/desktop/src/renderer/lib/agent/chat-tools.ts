@@ -2,7 +2,6 @@ import { buildSplitClipsPatches, resolveClipGroupItems } from "@/lib/editor/clip
 import { shortName } from "@/lib/music/short-name";
 import { cleanupStagedAsset } from "@/lib/music/cleanup-staged-asset";
 import { MusicGenerationError } from "@composer/ai-music/errors";
-import { LYRIA_SONG_MIN_MS } from "@composer/ai-music/lyria-limits";
 import {
   barBeats,
   parseTimeSignature,
@@ -34,7 +33,7 @@ import {
   DEFAULT_MUSIC_BAR_COUNT,
 } from "@/lib/music/elevenlabs-generation";
 import { cutReferenceUpload } from "@/lib/music/cut-reference-upload";
-import { MUSIC_PROVIDER_CAPABILITIES } from "@composer/ai-music/music-provider";
+import { MUSIC_PROVIDER_CAPABILITIES, musicProviderFor } from "@composer/ai-music/music-provider";
 import { madeWith, musicPrice } from "@/lib/music/music-prices";
 import type { CompositionPlan } from "@composer/song/composition-plan";
 import {
@@ -289,7 +288,7 @@ async function runGenerateAudio(
   }
   const { lyrics } = input;
   const instrumental = !input.vocals && !lyrics;
-  const { promptPathMaxMs } =
+  const { minMs, promptPathMaxMs } =
     MUSIC_PROVIDER_CAPABILITIES[activeProviderId].duration;
   const { songLengthSeconds } = input;
   if (songLengthSeconds && songLengthSeconds * 1000 > promptPathMaxMs) {
@@ -350,13 +349,11 @@ async function runGenerateAudio(
       promptPathMaxMs,
     );
   }
-  // Lyria writes about 45 seconds or more, and a short part is cut out of that.
-  const promptBarCount = activeProviderId === "lyria"
-    ? Math.max(
-        timing.barCount,
-        Math.ceil((timing.barCount * LYRIA_SONG_MIN_MS) / timing.requestedLengthMs),
-      )
-    : timing.barCount;
+  // Lyria and ACE Music write a minimum length, and a short part is cut out of that.
+  const promptBarCount = Math.max(
+    timing.barCount,
+    Math.ceil((timing.barCount * minMs) / timing.requestedLengthMs),
+  );
   const enrichedPrompt = songLengthSeconds
     ? buildSongPrompt(input.prompt, project, timing.barCount, instrumental)
     : buildElevenLabsMusicPrompt(
@@ -809,9 +806,8 @@ async function runGenerateAudioWithReference(
   let imported;
   const { referenceRangeMs } = mapped.range;
   const prepareUpload = async () => {
-    const { activeProviderId } =
-      await window.composer.settings.getMusicProvider();
-    return activeProviderId === "lyria"
+    const status = await window.composer.settings.getMusicProvider();
+    return musicProviderFor(status, "referenceConditioning") === "lyria"
       ? cutReferenceUpload(sourceClip.assetPath, referenceRangeMs)
       : undefined;
   };

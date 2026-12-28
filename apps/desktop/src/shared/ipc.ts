@@ -107,6 +107,10 @@ export const IPC_CHANNELS = {
   settingsSetElevenLabs: "settings:elevenlabs:set",
   settingsRemoveElevenLabs: "settings:elevenlabs:remove",
   settingsTestElevenLabs: "settings:elevenlabs:test",
+  settingsGetAceMusic: "settings:ace-music:get",
+  settingsSetAceMusic: "settings:ace-music:set",
+  settingsRemoveAceMusic: "settings:ace-music:remove",
+  settingsTestAceMusic: "settings:ace-music:test",
   settingsGetAnthropic: "settings:anthropic:get",
   settingsSetAnthropic: "settings:anthropic:set",
   settingsRemoveAnthropic: "settings:anthropic:remove",
@@ -409,6 +413,10 @@ export interface ComposerDesktopApi {
     setElevenLabs(apiKey: string): Promise<ElevenLabsSettingsStatus>;
     removeElevenLabs(): Promise<ElevenLabsSettingsStatus>;
     testElevenLabs(): Promise<ElevenLabsConnectionTestResult>;
+    getAceMusic(): Promise<ApiKeySettingsStatus>;
+    setAceMusic(apiKey: string): Promise<ApiKeySettingsStatus>;
+    removeAceMusic(): Promise<ApiKeySettingsStatus>;
+    testAceMusic(): Promise<ApiKeyConnectionTestResult>;
     getAnthropic(): Promise<ApiKeySettingsStatus>;
     setAnthropic(apiKey: string): Promise<ApiKeySettingsStatus>;
     removeAnthropic(): Promise<ApiKeySettingsStatus>;

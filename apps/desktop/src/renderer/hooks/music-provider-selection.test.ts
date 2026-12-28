@@ -36,8 +36,7 @@ describe("music-provider-selection", () => {
     expect(window.composer.settings.getMusicProvider).toHaveBeenCalled();
     expect(getMusicProviderSelectionSnapshot()).toMatchObject({
       activeProviderId: "elevenlabs",
-      elevenLabsConfigured: true,
-      lyriaConfigured: false,
+      configuredProviderIds: ["elevenlabs"],
       hasLoaded: true,
       settingsAvailable: true,
       error: null,
@@ -84,8 +83,7 @@ describe("music-provider-selection", () => {
     await expect(loadMusicProviderSelection()).resolves.toBeUndefined();
     expect(getMusicProviderSelectionSnapshot()).toMatchObject({
       activeProviderId: "elevenlabs",
-      elevenLabsConfigured: false,
-      lyriaConfigured: false,
+      configuredProviderIds: [],
       hasLoaded: true,
       settingsAvailable: false,
     });
@@ -101,7 +99,7 @@ describe("music-provider-selection", () => {
 
     await refreshMusicProviderSelection();
 
-    expect(getMusicProviderSelectionSnapshot().lyriaConfigured).toBe(true);
+    expect(getMusicProviderSelectionSnapshot().configuredProviderIds).toContain("lyria");
   });
 
   it("surfaces load errors", async () => {

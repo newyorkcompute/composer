@@ -125,10 +125,12 @@ function reconcilePlacementBeatEvidence(
   return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
 }
 
-function isLyriaTake(
+/** Lyria and ACE Music write a minimum length, however short the part that was asked for. */
+function isLongerThanAsked(
   input: Pick<PlaceGeneratedAudioPreviewInput, "imported">,
 ): boolean {
-  return input.imported.generationSuccess?.provider === "lyria";
+  const provider = input.imported.generationSuccess?.provider;
+  return provider === "lyria" || provider === "acemusic";
 }
 
 interface PartTiming {
@@ -140,12 +142,12 @@ interface PartTiming {
 
 const UNKNOWN_TIMING: PartTiming = { beatGrid: null, soundStartSeconds: null };
 
-/** Where the sound and the beats start in a Lyria part for a bar range. */
-async function measureLyriaTiming(
+/** Where the sound and the beats start in a Lyria or ACE Music part for a bar range. */
+async function measurePartTiming(
   input: AlignmentInput,
   tempoBpm: number,
 ): Promise<PartTiming> {
-  if (input.fullSong || !isLyriaTake(input)) return UNKNOWN_TIMING;
+  if (input.fullSong || !isLongerThanAsked(input)) return UNKNOWN_TIMING;
   try {
     const { hits, soundStartSeconds } = await findFileHits(input.imported.assetPath);
     return { beatGrid: fitBeatGrid(hits, tempoBpm), soundStartSeconds };
@@ -180,8 +182,8 @@ function resolvePlacementLengthBars(
 }
 
 /**
- * Lyria picks its own length, about 45 seconds or more, so a take made for
- * a bar range is cut to that range. The rest stays in the clip's source.
+ * A take that came back longer than the bar range it was made for is cut to
+ * that range. The rest stays in the clip's source.
  */
 function resolvePlacementMode(
   input: AlignmentInput,
@@ -190,7 +192,7 @@ function resolvePlacementMode(
   evidence: BeatDetectionEvidence,
 ): AudioClipAlignmentMode {
   if (input.fullSong) return "keep";
-  if (analysis.isOverrun && isLyriaTake(input)) return "trim";
+  if (analysis.isOverrun && isLongerThanAsked(input)) return "trim";
   return resolveDefaultAlignmentMode(analysis, tempoBpm, evidence);
 }
 
@@ -233,7 +235,7 @@ export interface PlaceGeneratedAudioPreviewDeps extends ChatToolDeps {
   detectBeatEvidence?: (
     input: DetectGeneratedAudioBeatEvidenceInput,
   ) => Promise<BeatDetectionEvidence>;
-  measureTiming?: typeof measureLyriaTiming;
+  measureTiming?: typeof measurePartTiming;
 }
 
 type AlignmentInput = Pick<
@@ -283,7 +285,7 @@ async function resolveGeneratedAlignment(
       generationAtStart,
       getProjectGeneration: deps.getProjectGeneration,
     }).catch(() => UNAVAILABLE_BEAT_DETECTION_EVIDENCE),
-    (deps.measureTiming ?? measureLyriaTiming)(input, tempoForBeatDetection),
+    (deps.measureTiming ?? measurePartTiming)(input, tempoForBeatDetection),
   ]);
 
   assertGeneratedAudioPreviewGenerationFresh(

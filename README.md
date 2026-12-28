@@ -80,6 +80,7 @@ The editor works without any keys. To use AI, open **Settings → API keys** (`C
 | OpenAI | GPT in chat |
 | Anthropic | Claude in chat |
 | ElevenLabs | Music, and stems for guitar and piano. Needs a paid account |
+| ACE Music | Whole songs. Needs prepaid API credit |
 
 A Gemini key is the best one to start with. [AI services](docs/ai-services.md) explains what each can do, what gets uploaded, what costs money, and how to control Composer from other AI apps.
 
@@ -99,7 +100,7 @@ Composer saves your changes into the project as you work, so you don't have to s
 
 ## Development
 
-The app lives in `apps/desktop`, the song format and editing rules in `packages/song`, and the code that finds tempo, key, chords and notes in audio in `packages/listen`. The code that calls Lyria and ElevenLabs is in `packages/ai-music`. The knobs, faders, buttons, menus, dialogs and colors are in `packages/ui`, and the sound of the effects is in `packages/effects`. A native audio engine, off by default, is in `packages/engine`. Composer's website is in `apps/web`. The packages are meant to be used in other music apps too, but are not on npm yet. [Start here](packages/README.md) to pick one.
+The app lives in `apps/desktop`, the song format and editing rules in `packages/song`, and the code that finds tempo, key, chords and notes in audio in `packages/listen`. The code that calls Lyria, ElevenLabs and ACE Music is in `packages/ai-music`. The knobs, faders, buttons, menus, dialogs and colors are in `packages/ui`, and the sound of the effects is in `packages/effects`. A native audio engine, off by default, is in `packages/engine`. Composer's website is in `apps/web`. The packages are meant to be used in other music apps too, but are not on npm yet. [Start here](packages/README.md) to pick one.
 
 ```bash
 npm test

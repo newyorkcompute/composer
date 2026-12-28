@@ -73,6 +73,7 @@ describe("registerIpcHandlers", () => {
       stemModel: {} as never,
       settings: {} as never,
       geminiSettings: {} as never,
+    aceMusicSettings: {} as never,
       anthropicSettings: {} as never,
       musicProviders: {} as never,
       chatProvider: {} as never,
