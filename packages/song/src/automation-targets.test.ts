@@ -1,3 +1,4 @@
+import { MASTER_CHANNEL_ID } from "./mix-channels";
 import { describe, expect, it } from "vitest";
 import {
   automationBaseValue,
@@ -50,7 +51,7 @@ describe("automation targets", () => {
   });
 
   it("offers only the settings that can change while the sound plays", () => {
-    const groups = listAutomationTargets([createTrackInsert("delay", "d"), filter]);
+    const groups = listAutomationTargets({ id: "trk", pan: 0, inserts: [createTrackInsert("delay", "d"), filter] });
     expect(groups.map(({ label, targets }) => [label, targets.map((target) => target.label)])).toEqual([
       ["Track", ["Volume", "Pan"]],
       ["Delay", ["Feedback", "Amount"]],
@@ -58,10 +59,19 @@ describe("automation targets", () => {
     ]);
   });
 
+  it.each([
+    [{ id: "trk", pan: 0 }, ["track.volume", "track.pan"]],
+    [{ id: "grp" }, ["track.volume"]],
+    [{ id: MASTER_CHANNEL_ID }, ["master.volume"]],
+  ])("gives %o only the faders and pans it has", (channel, targets) => {
+    const all = ["track.volume", "track.pan", "master.volume"] as const;
+    const has = all.filter((target) => hasAutomationTarget({ ...channel, inserts: [] }, target));
+    expect(has).toEqual(targets);
+  });
+
   it("knows whether the device is still there, and what it is set to", () => {
-    expect(hasAutomationTarget([filter], highCut)).toBe(true);
-    expect(hasAutomationTarget([], highCut)).toBe(false);
-    expect(hasAutomationTarget([], "track.pan")).toBe(true);
+    expect(hasAutomationTarget({ id: "trk", pan: 0, inserts: [filter] }, highCut)).toBe(true);
+    expect(hasAutomationTarget({ id: "trk", pan: 0, inserts: [] }, highCut)).toBe(false);
     const track = { volume: 0.5, pan: -1, inserts: [{ ...filter, highCutHz: 900 }] };
     expect(automationBaseValue(track, highCut)).toBe(900);
     expect(automationBaseValue(track, "track.volume")).toBe(0.5);

@@ -104,6 +104,7 @@ vi.mock("tone", () => {
         cancelAndHoldAtTime: vi.fn(),
         setValueAtTime: vi.fn(),
         linearRampToValueAtTime: vi.fn(),
+        linearRampTo: vi.fn(),
       };
       toDestination() {
         return this;
@@ -126,6 +127,7 @@ vi.mock("tone", () => {
     getTransport: () => transport,
     gainToDb: (gain: number) => gain,
     now: () => 0,
+    immediate: () => 0,
     getContext: () => ({ sampleRate: 48_000 }),
     start: vi.fn().mockResolvedValue(undefined),
   };

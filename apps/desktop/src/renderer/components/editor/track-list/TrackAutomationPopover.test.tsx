@@ -26,11 +26,10 @@ function TrackPopover({ track, dispatch }: { track: Track; dispatch: (action: St
   const laneUi = useAutomationLaneUi();
   return (
     <TrackAutomationPopover
-      track={track}
+      channel={track}
       project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
       dispatch={dispatch}
-      activeTarget={laneUi.visible ? laneUi.target : null}
-      isLaneVisible={laneUi.visible && laneUi.trackId === track.id}
+      automationUi={laneUi}
     />
   );
 }
@@ -54,7 +53,7 @@ describe("TrackAutomationPopover", () => {
     await user.click(screen.getByRole("button", { name: "Volume" }));
     expect(getAutomationLaneUiSnapshot()).toMatchObject({
       visible: true,
-      trackId: track.id,
+      channelId: track.id,
       target: "track.volume",
     });
     await user.click(screen.getByRole("button", { name: /Hide lane/i }));

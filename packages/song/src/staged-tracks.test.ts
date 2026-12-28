@@ -74,7 +74,7 @@ describe("tracks that the chat has staged", () => {
       storeWithStagedTracks(),
       {
         type: "UPSERT_TRACK_AUTOMATION_POINT",
-        trackId: pads.id,
+        channelId: pads.id,
         target: "track.volume",
         point: { id: "point", beat: 4, value: 0.5 },
       },

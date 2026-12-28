@@ -10,6 +10,7 @@ export * from "./midi-clip-takes";
 export * from "./demo";
 export * from "./device-channel";
 export * from "./empty";
+export * from "./fade-out";
 export * from "./track-groups";
 export * from "./shared-effects";
 export * from "./store";

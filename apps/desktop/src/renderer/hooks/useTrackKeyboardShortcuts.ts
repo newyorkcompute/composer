@@ -66,7 +66,7 @@ export function useTrackKeyboardShortcuts(
 
       if (action === "toggle-automation") {
         event.preventDefault();
-        toggleAutomationView(project.selection, project.tracks);
+        toggleAutomationView(project);
         return;
       }
 

@@ -141,6 +141,7 @@ export const DEMO_PROJECT: Project = {
   lengthBars: 48,
   masterVolume: 1,
   masterInserts: [],
+  masterAutomation: [],
   groups: [],
   sharedEffects: [],
   sections: [

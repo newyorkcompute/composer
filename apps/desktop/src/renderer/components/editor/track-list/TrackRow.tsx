@@ -160,11 +160,10 @@ export const TrackRow = memo(function TrackRow({
 
         <div className="editor-track-fx">
           <TrackAutomationPopover
-            track={track}
+            channel={track}
             project={project}
             dispatch={dispatch}
-            activeTarget={automationUi.visible ? automationUi.target : null}
-            isLaneVisible={automationUi.visible && automationUi.trackId === track.id}
+            automationUi={automationUi}
           />
           <RowDevicesButton channel={track} onOpen={() => onOpenDevices(track.id)} />
         </div>

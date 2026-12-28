@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { StoreAction, Track } from "@composer/song";
+import type { AutomationChannel, StoreAction } from "@composer/song";
 import type { TrackAutomationTarget } from "@composer/song/automation-targets";
 import { getAutomationLane } from "@composer/song/track-automation";
 import type { SnapMode } from "@composer/song/clip-edit";
@@ -17,7 +17,7 @@ export type AutomationPointDragDraft = {
 };
 
 type UseAutomationPointDragInput = {
-  track: Track;
+  channel: AutomationChannel;
   target: TrackAutomationTarget;
   dispatch: (action: StoreAction) => void;
   pixelsPerBeat: number;
@@ -101,7 +101,7 @@ export function useAutomationPointDrag(input: UseAutomationPointDragInput) {
     setDraft(null);
     pointerIdRef.current = null;
     if (!moving || input.disabled) return;
-    const lane = getAutomationLane(input.track.automation, input.target);
+    const lane = getAutomationLane(input.channel.automation, input.target);
     const original = lane?.points.find((point) => point.id === moving.pointId);
     if (!original) return;
     if (
@@ -112,7 +112,7 @@ export function useAutomationPointDrag(input: UseAutomationPointDragInput) {
     }
     input.dispatch({
       type: "MOVE_TRACK_AUTOMATION_POINTS",
-      trackId: input.track.id,
+      channelId: input.channel.id,
       target: input.target,
       moves: [{ pointId: moving.pointId, beat: moving.beat, value: moving.value }],
     });

@@ -392,6 +392,50 @@ test("a clip's volume changes that clip alone, the same in both engines", async 
   });
 });
 
+test("a group gets quieter and the whole song fades out, the same in both engines", async () => {
+  const saved = path.join(workDir, "Fade out.composer-project");
+  const file = path.join(saved, "project.composer");
+  const plain = await openSession(async (session) => {
+    await session.importSong();
+    await session.groupAllTracks();
+    const plain = await session.exportSong("before-fade-out.wav");
+    await session.fadeOutSong();
+    await session.saveAs(saved);
+    return plain;
+  });
+
+  const contents = JSON.parse(fs.readFileSync(file, "utf8"));
+  const points = [[0, 1], [8, 0.5]].map(([beat, value]) => ({ id: `ap-${beat}`, beat, value }));
+  contents.project.groups[0].automation = [
+    { target: "track.volume", enabled: true, interpolation: "linear", points },
+  ];
+  fs.writeFileSync(file, JSON.stringify(contents));
+
+  const exportWith = (usesNativeEngine) =>
+    openSession(
+      async (session) => {
+        assert.equal(await session.usesNativeEngine(), usesNativeEngine);
+        await session.open(saved);
+        return session.exportSong(`faded-out-${usesNativeEngine}.wav`);
+      },
+      { usesNativeEngine },
+    );
+
+  // The group's curve ends after four seconds. The last of the song's four bars fades out.
+  const levelAt = (seconds) =>
+    Math.max(0.5, 1 - seconds / 8) * Math.min(1, Math.max(0, (SONG_SECONDS - seconds) / 2));
+  for (const usesNativeEngine of [false, true]) {
+    const faded = await exportWith(usesNativeEngine);
+    faded.channels.forEach((channel, index) => {
+      const expected = plain.channels[index].map(
+        (sample, frame) => sample * levelAt(frame / plain.sampleRate),
+      );
+      const difference = largestDifference(channel, expected);
+      assert.ok(difference < INAUDIBLE, `Channel ${index} differs by ${difference}`);
+    });
+  }
+});
+
 for (const usesNativeEngine of [false, true]) {
   const engine = usesNativeEngine ? "native" : "browser's";
   test(`a recording made with the ${engine} engine starts with the song`, async () => {

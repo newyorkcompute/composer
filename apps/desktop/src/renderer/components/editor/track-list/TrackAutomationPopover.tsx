@@ -20,10 +20,12 @@ import { audioEngine } from "@/lib/audio/audio-engine";
 import { projectEndBeat, snapBeatForMode } from "@composer/song/clip-edit";
 import {
   hideAutomationLane,
+  isAutomationShown,
   showAutomationLane,
   setAutomationPointSelection,
+  type AutomationLaneUiSnapshot,
 } from "@/lib/editor/automation-lane-ui-store";
-import type { Project, StoreAction, Track } from "@composer/song";
+import type { AutomationChannel, Project, StoreAction } from "@composer/song";
 import {
   createAutomationPointId,
   evaluateAutomationAtBeat,
@@ -40,37 +42,38 @@ import {
 import { useArrangementSession } from "@/hooks/useArrangementSession";
 
 type TrackAutomationPopoverProps = {
-  track: Track;
+  channel: AutomationChannel;
   project: Pick<Project, "lengthBars" | "timeSignature">;
   dispatch: (action: StoreAction) => void;
-  activeTarget: TrackAutomationTarget | null;
-  isLaneVisible: boolean;
+  automationUi: AutomationLaneUiSnapshot;
+  /** On the whole mix. */
+  onFadeOut?: () => void;
 };
 
 /** Holds the button's own text, "A 3", as speech control goes by what is on screen. */
 function automationButtonLabel(
-  track: Track,
+  channel: AutomationChannel,
   target: TrackAutomationTarget | null,
   count: number,
 ): string {
   const subject = target ? `${getAutomationTargetSpec(target).label} automation` : "automation";
-  return count > 0 ? `${track.name} A ${count}, ${subject}` : `${track.name} ${subject}`;
+  return count > 0 ? `${channel.name} A ${count}, ${subject}` : `${channel.name} ${subject}`;
 }
 
 export function TrackAutomationPopover({
-  track,
+  channel,
   project,
   dispatch,
-  activeTarget,
-  isLaneVisible,
+  automationUi,
+  onFadeOut,
 }: TrackAutomationPopoverProps) {
   const [open, setOpen] = useState(false);
   const firstTargetRef = useRef<HTMLButtonElement>(null);
   const lockedNoteRef = useRef<HTMLParagraphElement>(null);
   const { snapMode } = useArrangementSession();
-  const groups = listAutomationTargets(track.inserts);
+  const groups = listAutomationTargets(channel);
   const endBeat = projectEndBeat(project.lengthBars, barBeats(project.timeSignature));
-  const readOnly = track.locked;
+  const readOnly = channel.locked;
 
   const getInitialFocus = useCallback(
     () => (readOnly ? lockedNoteRef.current : firstTargetRef.current),
@@ -80,14 +83,14 @@ export function TrackAutomationPopover({
   const addAtPlayhead = useCallback(
     (target: TrackAutomationTarget) => {
       if (readOnly) return;
-      const lane = getAutomationLane(track.automation, target);
+      const lane = getAutomationLane(channel.automation, target);
       if (lane && lane.points.length >= MAX_AUTOMATION_POINTS_PER_LANE) return;
       const beat = snapBeatForMode(
         Math.min(endBeat, Math.max(0, audioEngine.getCurrentBeat())),
         snapMode,
         barBeats(project.timeSignature),
       );
-      const baseValue = automationBaseValue(track, target);
+      const baseValue = automationBaseValue(channel, target);
       const value = evaluateAutomationAtBeat({
         lane,
         baseValue,
@@ -97,23 +100,24 @@ export function TrackAutomationPopover({
       const pointId = existing?.id ?? createAutomationPointId();
       dispatch({
         type: "UPSERT_TRACK_AUTOMATION_POINT",
-        trackId: track.id,
+        channelId: channel.id,
         target,
         point: { id: pointId, beat, value },
       });
-      showAutomationLane(track.id, target, [pointId]);
+      showAutomationLane(channel.id, target, [pointId]);
     },
-    [dispatch, endBeat, project.timeSignature, readOnly, snapMode, track],
+    [dispatch, endBeat, project.timeSignature, readOnly, snapMode, channel],
   );
 
-  const shownTarget = isLaneVisible ? activeTarget : null;
-  const shownLane = shownTarget ? getAutomationLane(track.automation, shownTarget) : undefined;
+  const shownTarget = isAutomationShown(automationUi, channel.id) ? automationUi.target : null;
+  const isLaneVisible = shownTarget !== null;
+  const shownLane = shownTarget ? getAutomationLane(channel.automation, shownTarget) : undefined;
   const shownCount = shownLane?.points.length ?? 0;
   const activeCount = shownTarget
     ? shownCount
-    : track.automation.reduce((sum, { points }) => sum + points.length, 0);
+    : channel.automation.reduce((sum, { points }) => sum + points.length, 0);
   const atCap = shownCount >= MAX_AUTOMATION_POINTS_PER_LANE;
-  const label = automationButtonLabel(track, shownTarget, activeCount);
+  const label = automationButtonLabel(channel, shownTarget, activeCount);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -144,7 +148,7 @@ export function TrackAutomationPopover({
         onDoubleClick={stopRowOverlay}
       >
         <header className="editor-track-automation-heading">
-          <AutomationPopoverTitle>{track.name}</AutomationPopoverTitle>
+          <AutomationPopoverTitle>{channel.name}</AutomationPopoverTitle>
           {readOnly ? (
             <p
               ref={lockedNoteRef}
@@ -167,7 +171,7 @@ export function TrackAutomationPopover({
               <h3 className="editor-track-automation-group-label">{group.label}</h3>
               {group.targets.map(({ target, label: targetLabel }, index) => {
                 const isActive = target === shownTarget;
-                const count = getAutomationLane(track.automation, target)?.points.length ?? 0;
+                const count = getAutomationLane(channel.automation, target)?.points.length ?? 0;
                 return (
                   <EditorButton
                     key={target}
@@ -175,7 +179,7 @@ export function TrackAutomationPopover({
                     editor="automation-row"
                     active={isActive}
                     aria-pressed={isActive}
-                    onClick={() => showAutomationLane(track.id, target)}
+                    onClick={() => showAutomationLane(channel.id, target)}
                   >
                     <span>{targetLabel}</span>
                     {count > 0 ? (
@@ -189,6 +193,20 @@ export function TrackAutomationPopover({
             </div>
           ))}
         </div>
+        {onFadeOut ? (
+          <div className="editor-track-automation-actions">
+            <EditorButton
+              editor="automation-row"
+              title="Brings the volume down to silence at the end of the song"
+              onClick={() => {
+                setOpen(false);
+                onFadeOut();
+              }}
+            >
+              Fade out the song
+            </EditorButton>
+          </div>
+        ) : null}
         {shownTarget ? (
           <div className="editor-track-automation-actions">
             <label
@@ -202,7 +220,7 @@ export function TrackAutomationPopover({
                 onCheckedChange={(checked) => {
                   dispatch({
                     type: "SET_TRACK_AUTOMATION_ENABLED",
-                    trackId: track.id,
+                    channelId: channel.id,
                     target: shownTarget,
                     enabled: checked,
                   });
@@ -224,7 +242,7 @@ export function TrackAutomationPopover({
               onClick={() => {
                 dispatch({
                   type: "CLEAR_TRACK_AUTOMATION_LANE",
-                  trackId: track.id,
+                  channelId: channel.id,
                   target: shownTarget,
                 });
                 setAutomationPointSelection([]);

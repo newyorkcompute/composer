@@ -23,8 +23,17 @@ import {
 } from "@/lib/editor/zoom";
 import { resolveTrackAccentColor } from "@/lib/editor/track-accent-color";
 import { projectWithTrackReorderPreview } from "@/lib/editor/track-reorder";
-import { groupTracks, isPreviewOnlyClip } from "@composer/song";
-import type { AudioClip, BarRange } from "@composer/song";
+import {
+  groupChannel,
+  groupTracks,
+  isPreviewOnlyClip,
+  masterChannel,
+  type AudioClip,
+  type AutomationChannel,
+  type BarRange,
+} from "@composer/song";
+import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
+import { isAutomationShown } from "@/lib/editor/automation-lane-ui-store";
 import { filterClipsInViewport } from "@/lib/editor/viewport-window";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { ArrangementDropGuide } from "@/lib/editor/drop-import-options";
@@ -38,7 +47,8 @@ import { GroupLane } from "./GroupLane";
 import { ClipLanePlayhead } from "./ClipLanePlayhead";
 import { SharedEffectLane } from "./SharedEffectLane";
 import { TrackAutomationLane } from "./automation/TrackAutomationLane";
-import { ClipLaneTrackRow, resolveClipLaneAutomationActive } from "./ClipLaneTrackRow";
+import { ClipLaneTrackRow } from "./ClipLaneTrackRow";
+import { MasterLane } from "./MasterLane";
 import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
 import type { ChatRequest } from "@/lib/agent/chat-request";
@@ -130,6 +140,21 @@ export function ClipLane({
     [project.selection.trackIds],
   );
 
+  const automationLane = (channel: AutomationChannel) =>
+    isAutomationShown(automationUi, channel.id) ? (
+      <TrackAutomationLane
+        channel={channel}
+        target={automationUi.target}
+        projectEndBeat={projectMaxBeat}
+        pixelsPerBeat={pixelsPerBeat}
+        trackRowHeight={trackRowHeight}
+        snapMode={snapMode}
+        beatsPerBar={beatsPerBar}
+        dispatch={dispatch}
+        selectedPointIds={automationUi.selectedPointIds}
+      />
+    ) : null;
+
   return (
     <div className="editor-clip-background" onPointerDown={handleBackgroundPointerDown}>
       <div
@@ -167,6 +192,7 @@ export function ClipLane({
                   onPointerDown={(event) => handleRowPointerDown(event, null)}
                   trackRowHeight={trackRowHeight}
                   pixelsPerBeat={pixelsPerBeat}
+                  automationLane={automationLane(groupChannel(row.group))}
                 />
               );
             }
@@ -194,7 +220,7 @@ export function ClipLane({
               audioGenerationDraft?.trackId === track.id
                 ? audioGenerationDraft.barRange
                 : null;
-            const automationActive = resolveClipLaneAutomationActive(automationUi, track.id);
+            const automationActive = isAutomationShown(automationUi, track.id);
 
             return (
               <ClipLaneTrackRow
@@ -266,19 +292,7 @@ export function ClipLane({
                     pixelsPerBeat={pixelsPerBeat}
                   />
                 )}
-                {automationActive && automationUi.visible ? (
-                  <TrackAutomationLane
-                    track={track}
-                    target={automationUi.target}
-                    projectEndBeat={projectMaxBeat}
-                    pixelsPerBeat={pixelsPerBeat}
-                    trackRowHeight={trackRowHeight}
-                    snapMode={snapMode}
-                    beatsPerBar={beatsPerBar}
-                    dispatch={dispatch}
-                    selectedPointIds={automationUi.selectedPointIds}
-                  />
-                ) : null}
+                {automationLane(track)}
               </ClipLaneTrackRow>
             );
           })}
@@ -293,6 +307,11 @@ export function ClipLane({
             onPointerDown={handleSpacerPointerDown}
             onContextMenu={handleSpacerContextMenu}
           />
+        )}
+        {isAutomationShown(automationUi, MASTER_CHANNEL_ID) && (
+          <MasterLane trackRowHeight={trackRowHeight}>
+            {automationLane(masterChannel(project))}
+          </MasterLane>
         )}
         <ClipActionBar
           audioClipEdits={audioClipEdits}

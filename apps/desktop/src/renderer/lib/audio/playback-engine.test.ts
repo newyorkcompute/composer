@@ -236,6 +236,7 @@ import {
 } from "./track-insert-warning-store";
 import { PlaybackResourceCache } from "./playback-resources";
 import { meterAnimationRunner } from "@composer/ui/meter-animation-runner";
+import { PlaybackMaster } from "./playback-master";
 import { playbackEngine } from "./playback-engine";
 
 transport.scheduleOnce.mockImplementation((callback: (time: number) => void, time?: number) => {
@@ -312,6 +313,28 @@ describe("playbackEngine heard position", () => {
 
     expect(playbackEngine.isPlaying()).toBe(false);
     expect(playbackEngine.getCurrentBeat()).toBe(16);
+  });
+
+  it("lets a fade-out go once it is stopped or a key is played, but not at the end", async () => {
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    const letGo = vi.spyOn(PlaybackMaster.prototype, "stopAutomation");
+    const playToEnd = async () => {
+      playbackToneState.scheduledEvents.length = 0;
+      await playbackEngine.play({ ...cloneProject(DEMO_PROJECT), tempo: 120, lengthBars: 4 }, 4);
+      letGo.mockClear();
+      playbackToneState.scheduledEvents.findLast(({ time }) => time === 6)!.callback(6);
+    };
+
+    await playToEnd();
+    expect(letGo).not.toHaveBeenCalled();
+    playbackEngine.stop();
+    expect(letGo).toHaveBeenCalled();
+
+    await playToEnd();
+    expect(letGo).not.toHaveBeenCalled();
+    playbackEngine.auditionMidiNoteOn("trk-chords", 60, 100);
+    expect(letGo).toHaveBeenCalled();
   });
 
   it("waits at the start while the speakers have not had any sound yet", async () => {

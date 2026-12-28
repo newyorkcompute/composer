@@ -7,7 +7,6 @@ import {
   isAutomationTarget,
   type TrackAutomationTarget,
 } from "./automation-targets";
-import type { TrackInserts } from "./track-inserts";
 
 /**
  * Track automation lanes and points (project-persisted).
@@ -281,13 +280,33 @@ export function normalizeTrackAutomation(
   return [...byTarget.values()].slice(0, MAX_AUTOMATION_LANES_PER_TRACK);
 }
 
-/** Drops the curves of devices that are gone. */
+/** Drops the curves of devices that are gone, and of settings that the channel doesn't have. */
 export function withoutOrphanedLanes(
   automation: TrackAutomation,
-  inserts: TrackInserts,
+  channel: Parameters<typeof hasAutomationTarget>[0],
 ): TrackAutomation {
-  const kept = automation.filter(({ target }) => hasAutomationTarget(inserts, target));
+  const kept = automation.filter(({ target }) => hasAutomationTarget(channel, target));
   return kept.length === automation.length ? automation : kept;
+}
+
+/** Points that are level with the fader move along with it, so that a fade still starts there. */
+export function followFader(
+  automation: TrackAutomation,
+  target: TrackAutomationTarget,
+  from: number,
+  to: number,
+): TrackAutomation {
+  return automation.map((lane) => {
+    if (lane.target !== target) return lane;
+    // The end of a fade-out stays silent. It is level with a fader that is all the way down too.
+    const end = from === 0 ? lane.points.at(-1) : undefined;
+    return {
+      ...lane,
+      points: lane.points.map((point) =>
+        point.value === from && point !== end ? { ...point, value: to } : point,
+      ),
+    };
+  });
 }
 
 export function getAutomationLane(

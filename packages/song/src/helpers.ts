@@ -1,5 +1,5 @@
 import { barBeats } from "./time-signature";
-import { withChannelMix } from "./device-channel";
+import { automationChannels, withChannelMix } from "./device-channel";
 import { withSections } from "./section-edits";
 import { addSectionToProject } from "./section-mutations";
 import { withTempo } from "./change-tempo";
@@ -581,13 +581,12 @@ export function projectPlaybackContentLoadKey(store: ProjectStore): string {
 
 /** Stable key for automation schedule updates; bumps on lane/point edits, not tempo. */
 export function projectPlaybackAutomationLoadKey(store: ProjectStore): string {
-  const project = resolveProject(store);
-  return JSON.stringify({
-    tracks: project.tracks.map(({ id, automation }) => ({
+  return JSON.stringify(
+    automationChannels(resolveProject(store)).map(({ id, automation }) => ({
       id,
       automation: trackAutomationPlaybackSignature(automation),
     })),
-  });
+  );
 }
 
 /** Stable key for live mix updates; bumps on master/track volume, pan, mute, solo, inserts, and automation. */

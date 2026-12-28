@@ -172,6 +172,17 @@ describe("NativeEngine", () => {
     expect(engine.isPlaying()).toBe(true);
   });
 
+  it("leaves the engine alone when the song ends, until a key is played", async () => {
+    await start(pluginSong(undefined));
+    status({ isPlaying: false });
+    expect(engine.isPlaying()).toBe(false);
+    expect(last("stop")).toBeUndefined();
+
+    engine.noteOn("midi", 60, 100);
+    engine.noteOn("midi", 64, 100);
+    expect(sent.filter(({ type }) => type === "stop")).toHaveLength(1);
+  });
+
   it("sends every change while it plays, also before the first beat is heard", async () => {
     const started = engine.play(audioSong());
     await vi.waitFor(() => expect(last("play")).toBeDefined());

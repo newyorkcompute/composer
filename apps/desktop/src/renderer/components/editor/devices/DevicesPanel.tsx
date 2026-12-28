@@ -92,7 +92,6 @@ function DeviceRow({
 }) {
   const editing = useInsertEditing(channel, dispatch);
   const isShared = project.sharedEffects.some(({ id }) => id === channel.id);
-  const track = project.tracks.find(({ id }) => id === channel.id);
   const { rowRef, beginDrag, draggedId, ordered } = useDeviceReorder(
     editing.inserts,
     editing.commit,
@@ -112,7 +111,7 @@ function DeviceRow({
           insert={insert}
           editing={editing}
           isShared={isShared}
-          automation={track?.automation ?? null}
+          automation={channel.automation ?? null}
           disabled={channel.locked}
           dragging={insert.id === draggedId}
           warning={warnings.find(({ insertId }) => insertId === insert.id)?.message ?? null}

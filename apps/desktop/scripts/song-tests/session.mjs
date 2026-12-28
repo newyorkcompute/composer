@@ -134,6 +134,12 @@ export async function withSongSession({ executable, workDir, usesNativeEngine = 
           await press(page, "button", `Automate ${setting}`);
         },
 
+        async fadeOutSong() {
+          await press(page, "button", "Master automation");
+          await press(page, "button", "Fade out the song");
+          await page.waitForSelector(find("group", "Master Volume automation lane"));
+        },
+
         /** Puts every track in one group, called Group 1. */
         async groupAllTracks() {
           await press(page, "button", "Add track or import");

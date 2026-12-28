@@ -111,6 +111,8 @@ export class NativeEngine {
   private isRequested = false;
   /** Whether the engine was told to play, so that it needs every change from then on. */
   private isStarted = false;
+  /** The song ended by itself, and the engine's volumes and knobs are still where its curves ended. */
+  private isAtEnd = false;
   private isSyncQueued = false;
   /** Its plugin's window opens as soon as the plugin is there. */
   private trackToOpen: string | null = null;
@@ -190,6 +192,9 @@ export class NativeEngine {
 
   /** Play a note by hand, as soon as its instrument can. It lasts until `noteOff` or `stop`. */
   noteOn(trackId: string, pitch: number, velocity: number): void {
+    // The song may have ended in silence.
+    if (this.isAtEnd && this.session) this.send(this.session.commands.stop());
+    this.isAtEnd = false;
     this.playKey({ trackId, pitch, velocity });
   }
 
@@ -323,6 +328,7 @@ export class NativeEngine {
     if (this.isStarted && this.session) this.send(this.session.commands.stop());
     this.isRequested = false;
     this.isStarted = false;
+    this.isAtEnd = false;
     this.playId += 1;
     this.state = "stopped";
     this.timeline = null;
@@ -538,7 +544,10 @@ export class NativeEngine {
     if (position.play !== this.playId) return;
     if (!position.isPlaying) {
       this.startBeat = this.endBeat;
+      // It has stopped by itself. Told to, it would let go of the curves while echoes ring on.
+      this.isStarted = false;
       this.halt();
+      this.isAtEnd = true;
       this.emit();
       return;
     }

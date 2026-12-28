@@ -5,14 +5,16 @@ import type { AgentToolInput, AutomationCurve } from "@composer/assistant/agent-
 import {
   applyPatches,
   barsToBeats,
-  findTrack,
+  findAutomationChannel,
+  type AutomationChannel,
   type Project,
   type ProjectPatch,
-  type Track,
 } from "@composer/song";
 import {
   getAutomationTargetSpec,
+  hasAutomationTarget,
   insertAutomationTarget,
+  volumeTargetOf,
   type TrackAutomationTarget,
 } from "@composer/song/automation-targets";
 import {
@@ -24,7 +26,7 @@ import {
 } from "@composer/song/track-automation";
 import type { TrackInsertType } from "@composer/song/track-inserts";
 import {
-  TRACK_VOLUME_MAX_DB,
+  linearTrackVolumeToDb,
   TRACK_VOLUME_MIN_DB,
   trackVolumeDbToLinear,
 } from "@composer/song/track-volume";
@@ -34,44 +36,49 @@ type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 const fail = (error: string) => ({ ok: false, error }) as const;
 
 function findTarget(
-  track: Track,
+  channel: AutomationChannel,
   { setting, effectId }: AutomationCurve,
 ): Result<TrackAutomationTarget> {
-  if (setting === "volume" || setting === "pan") return { ok: true, value: `track.${setting}` };
+  if (setting === "volume") return { ok: true, value: volumeTargetOf(channel) };
+  if (setting === "pan") {
+    return hasAutomationTarget(channel, "track.pan")
+      ? { ok: true, value: "track.pan" }
+      : fail(`"${channel.name}" has no pan. Only tracks do.`);
+  }
   const [type, param] = setting.split(".") as [TrackInsertType, string];
-  const effect = findEffect(track.inserts, type, effectId);
+  const effect = findEffect(channel.inserts, type, effectId);
   const target = effect && insertAutomationTarget(effect, param);
   if (!target) {
-    return fail(`"${track.name}" has no such ${type}. Add one with mixTracks first.`);
+    return fail(`"${channel.name}" has no such ${type}. Add one with mixTracks first.`);
   }
   if (effect.bypass) {
-    return fail(`The ${type} on "${track.name}" is off. Turn it on with mixTracks first.`);
+    return fail(`The ${type} on "${channel.name}" is off. Turn it on with mixTracks first.`);
   }
   return { ok: true, value: target };
 }
 
 function changeAutomation(
   project: Project,
-  track: Track,
+  channel: AutomationChannel,
   curve: AutomationCurve,
 ): Result<TrackAutomation> {
-  if (track.locked) return fail(`"${track.name}" is locked, so its automation can't change.`);
-  const found = findTarget(track, curve);
+  if (channel.locked) return fail(`"${channel.name}" is locked, so its automation can't change.`);
+  const found = findTarget(channel, curve);
   if (!found.ok) return found;
   const target = found.value;
-  const { automation } = track;
+  const { automation } = channel;
   if (!curve.points) {
     return getAutomationLane(automation, target)
       ? { ok: true, value: clearAutomationLane({ automation, target }).automation }
-      : fail(`"${track.name}" has no ${curve.setting} automation.`);
+      : fail(`"${channel.name}" has no ${curve.setting} automation.`);
   }
 
   if (curve.points.some(({ bar }) => bar > project.lengthBars)) {
     return fail(`The song is ${project.lengthBars} bars long, so a curve can't go past that.`);
   }
-  const isVolume = target === "track.volume";
+  const isVolume = target === volumeTargetOf(channel);
   const spec = getAutomationTargetSpec(target);
-  const [min, max] = isVolume ? [TRACK_VOLUME_MIN_DB, TRACK_VOLUME_MAX_DB] : [spec.min, spec.max];
+  const [min, max] = isVolume ? [TRACK_VOLUME_MIN_DB, Math.floor(linearTrackVolumeToDb(spec.max))] : [spec.min, spec.max];
   if (curve.points.some(({ value }) => value < min || value > max)) {
     return fail(`${curve.setting} goes from ${min} to ${max}.`);
   }
@@ -96,12 +103,10 @@ export function runAutomateTracks(
   let project = deps.getStore().committed;
   const patches: ProjectPatch[] = [];
   for (const curve of curves) {
-    const track = findTrack(project, curve.trackId);
-    const result = track
-      ? changeAutomation(project, track, curve)
-      : fail(
-          `Track not found: ${curve.trackId}. Only tracks have automation.`,
-        );
+    const channel = findAutomationChannel(project, curve.trackId);
+    const result = channel
+      ? changeAutomation(project, channel, curve)
+      : fail(`Track not found: ${curve.trackId}. Shared effects have no automation.`);
     if (!result.ok) return fail(`Nothing changed. ${result.error}`);
     const patch: ProjectPatch = {
       type: "setChannelMix",

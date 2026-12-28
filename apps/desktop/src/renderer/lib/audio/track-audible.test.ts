@@ -48,7 +48,7 @@ describe("track groups", () => {
     volume: 1,
     inserts: [],
     colorSlot: 0,
-    collapsed: false,
+    collapsed: false, automation: [],
   };
   const kick = track({ id: "kick", groupId: "drums" });
   const snare = track({ id: "snare", groupId: "drums" });

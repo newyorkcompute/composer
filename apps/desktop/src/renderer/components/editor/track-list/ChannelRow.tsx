@@ -21,6 +21,7 @@ export function ChannelRow({
   isAudible,
   beforeName,
   mixButtons,
+  automationButton,
   onVolumeChange,
   isSelected,
   trackRowHeight,
@@ -32,6 +33,7 @@ export function ChannelRow({
   isAudible: boolean;
   beforeName?: ReactNode;
   mixButtons: ReactNode;
+  automationButton?: ReactNode;
   onVolumeChange: (volume: number) => void;
 }) {
   const open = () => onOpenDevices(channel.id);
@@ -57,6 +59,7 @@ export function ChannelRow({
       </div>
       <div className="editor-track-ms">{mixButtons}</div>
       <div className="editor-track-fx">
+        {automationButton}
         <RowDevicesButton channel={channel} onOpen={open} />
       </div>
       <div className="editor-track-mix-controls">

@@ -1,15 +1,7 @@
 "use client";
 
 import type { ReactNode, MouseEvent, PointerEvent } from "react";
-import type { AutomationLaneUiSnapshot } from "@/lib/editor/automation-lane-ui-store";
 import { cn } from "@composer/ui/lib/utils";
-
-export function resolveClipLaneAutomationActive(
-  automationUi: AutomationLaneUiSnapshot,
-  trackId: string,
-): boolean {
-  return automationUi.visible === true && automationUi.trackId === trackId;
-}
 
 export type ClipLaneTrackRowProps = {
   trackId: string;

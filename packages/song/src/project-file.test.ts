@@ -1238,6 +1238,22 @@ describe("project file document schema", () => {
     );
   });
 
+  it("keeps the curves of the whole mix, and opens songs saved without any", () => {
+    const masterAutomation: Project["masterAutomation"] = [
+      {
+        target: "master.volume",
+        enabled: true,
+        interpolation: "linear",
+        points: [{ id: "ap-1", beat: 0, value: 1 }, { id: "ap-2", beat: 4, value: 0 }],
+      },
+    ];
+    const document = createProjectFile({ ...DEMO_WITH_AUDIO, masterAutomation });
+    expect(safeParseProjectFile(document).data?.project.masterAutomation).toEqual(masterAutomation);
+
+    const { masterAutomation: _curves, ...project } = document.project;
+    expect(safeParseProjectFile({ ...document, project }).data?.project.masterAutomation).toEqual([]);
+  });
+
   it("rejects invalid automation documents", () => {
     const base = createProjectFile(DEMO_WITH_AUDIO).project;
     const invalidDocuments = [

@@ -1,6 +1,8 @@
 import { linearTrackVolumeToDb, TRACK_VOLUME_MAX_LINEAR } from "@composer/song/track-volume";
 import {
   beatsToBars,
+  groupChannel as deviceChannelOfGroup,
+  masterChannel as deviceChannelOfMaster,
   type Project,
   type Sends,
   type SharedEffect,
@@ -8,8 +10,7 @@ import {
   type Track,
   type TrackGroup,
 } from "@composer/song";
-import { parseInsertTarget, type TrackAutomationTarget } from "@composer/song/automation-targets";
-import { MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME } from "@composer/song/mix-channels";
+import { isVolumeTarget, parseInsertTarget, type TrackAutomationTarget } from "@composer/song/automation-targets";
 import {
   getAutomationLane,
   type TrackAutomation,
@@ -62,8 +63,6 @@ export interface ChannelMixSummary {
   sends?: Sends;
 }
 
-const NOT_A_TRACK = { maxVolume: TRACK_VOLUME_MAX_LINEAR, automation: [], locked: false };
-
 export const trackChannel = (track: Track): MixChannel => ({
   ...track,
   maxVolume: TRACK_VOLUME_MAX_LINEAR,
@@ -71,20 +70,21 @@ export const trackChannel = (track: Track): MixChannel => ({
 });
 
 export const groupChannel = (group: TrackGroup): MixChannel => ({
-  ...NOT_A_TRACK,
-  ...group,
+  ...deviceChannelOfGroup(group),
+  maxVolume: TRACK_VOLUME_MAX_LINEAR,
   sends: group.sends ?? {},
 });
 
-export const effectChannel = (effect: SharedEffect): MixChannel => ({ ...NOT_A_TRACK, ...effect });
+export const effectChannel = (effect: SharedEffect): MixChannel => ({
+  ...effect,
+  maxVolume: TRACK_VOLUME_MAX_LINEAR,
+  automation: [],
+  locked: false,
+});
 
 export const masterChannel = (project: Project): MixChannel => ({
-  ...NOT_A_TRACK,
-  id: MASTER_CHANNEL_ID,
-  name: MASTER_CHANNEL_NAME,
-  volume: project.masterVolume,
+  ...deviceChannelOfMaster(project),
   maxVolume: 1,
-  inserts: project.masterInserts,
 });
 
 export function findMixChannel(project: Project, channelId: string): MixChannel | undefined {
@@ -113,13 +113,14 @@ function summarizeCurve(
   timeSignature: TimeSignature,
 ): CurveSummary {
   const insert = parseInsertTarget(target);
+  const isVolume = isVolumeTarget(target);
   return {
-    setting: insert ? `${insert.type}.${insert.param.name}` : target.replace("track.", ""),
+    setting: insert ? `${insert.type}.${insert.param.name}` : isVolume ? "volume" : "pan",
     ...(insert && { effectId: insert.insertId }),
     enabled,
     points: points.slice(0, MAX_LISTED_POINTS).map(({ beat, value }) => ({
       bar: roundTo(beatsToBars(beat, timeSignature), 3),
-      value: target === "track.volume" ? volumeInDb(value) : roundTo(value, 3),
+      value: isVolume ? volumeInDb(value) : roundTo(value, 3),
     })),
     ...(points.length > MAX_LISTED_POINTS && { pointCount: points.length }),
   };

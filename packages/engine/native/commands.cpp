@@ -148,9 +148,9 @@ class Commands::Reader {
   }
 
   std::vector<Bus> buses(size_t effectCount) {
-    std::vector<Bus> buses(count(20));
+    std::vector<Bus> buses(count(24));
     for (auto& bus : buses) {
-      bus.gain = next<float>();
+      bus.gain = setting();
       bus.devices = devices();
       bus.holdBack = wait();
       bus.sends = sends(effectCount);
@@ -412,7 +412,7 @@ void Commands::setScore(Reader& reader) {
     require(cycleStart >= 0 && cycleEnd - cycleStart >= 1, "bad cycle");
     score->cycle = Cycle{cycleStart, cycleEnd};
   }
-  score->masterGain = reader.next<float>();
+  score->masterGain = reader.setting();
   score->isMetronomeOn = reader.next<uint32_t>() != 0;
   score->pulseSound = useAudio(reader.next<uint32_t>());
   score->accentSound = useAudio(reader.next<uint32_t>());

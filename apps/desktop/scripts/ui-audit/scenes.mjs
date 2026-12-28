@@ -221,6 +221,21 @@ export const SCENES = [
     close: (page) => press(page, "button", "Collapse devices"),
   },
   {
+    id: "master-automation-menu",
+    open: (page) => press(page, "button", "Master automation"),
+    shows: find("button", "Fade out the song"),
+  },
+  {
+    id: "master-fade-out",
+    open: (page) => press(page, "button", "Fade out the song"),
+    shows: find("group", "Master Volume automation lane"),
+    close: async (page) => {
+      await press(page, "button", "Master A 2, Volume automation");
+      await press(page, "button", "Hide lane");
+      await escape(page);
+    },
+  },
+  {
     id: "group-tracks",
     open: async (page) => {
       await press(page, "button", "Add track or import");
@@ -236,6 +251,18 @@ export const SCENES = [
     open: (page) => page.waitForSelector(find("button", "Ungroup")),
     shows: find("group", "Group 1 group"),
     close: (page) => press(page, "button", "Collapse devices"),
+  },
+  {
+    id: "group-automation",
+    open: async (page) => {
+      await press(page, "button", "Group 1 automation");
+      await press(page, "button", "Volume");
+    },
+    shows: find("group", "Group 1 Volume automation lane"),
+    close: async (page) => {
+      await press(page, "button", "Hide lane");
+      await escape(page);
+    },
   },
   {
     id: "folded-group",

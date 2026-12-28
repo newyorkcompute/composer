@@ -14,6 +14,7 @@ import {
   type Project,
   type ProjectPatch,
 } from "@composer/song";
+import { volumeTargetOf } from "@composer/song/automation-targets";
 import type { TrackMixChange } from "@composer/assistant/agent-tools";
 import { getAutomationLane } from "@composer/song/track-automation";
 
@@ -24,8 +25,9 @@ type MixResult = { ok: true; mix: ChannelMix } | { ok: false; error: string };
  * A boost stops when the loudest point reaches the top, so the curve keeps its shape.
  */
 function scaleVolume(track: MixChannel, changeDb: number) {
-  const curve = isAutomated(track, "track.volume")
-    ? getAutomationLane(track.automation, "track.volume")
+  const target = volumeTargetOf(track);
+  const curve = isAutomated(track, target)
+    ? getAutomationLane(track.automation, target)
     : undefined;
   const loudest = Math.max(track.volume, ...(curve?.points ?? []).map(({ value }) => value));
   const headroom = Math.max(1, track.maxVolume / loudest);
@@ -45,13 +47,13 @@ function scaleVolume(track: MixChannel, changeDb: number) {
 
 function changeMix(project: Project, track: MixChannel, change: TrackMixChange): MixResult {
   const { volumeDb, changeVolumeDb, pan, sends } = change;
-  if (track.locked && changeVolumeDb !== undefined && isAutomated(track, "track.volume")) {
+  if (track.locked && changeVolumeDb !== undefined && isAutomated(track, volumeTargetOf(track))) {
     return {
       ok: false,
       error: `"${track.name}" is locked, so its volume automation can't change.`,
     };
   }
-  if (volumeDb !== undefined && isAutomated(track, "track.volume")) {
+  if (volumeDb !== undefined && isAutomated(track, volumeTargetOf(track))) {
     return {
       ok: false,
       error: `Automation controls the volume of "${track.name}". Use changeVolumeDb, which moves the whole curve, or automateTracks.`,

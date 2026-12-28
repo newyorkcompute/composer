@@ -83,7 +83,7 @@ describe("useTrackKeyboardShortcuts", () => {
     keyDown("a");
     expect(getAutomationLaneUiSnapshot()).toMatchObject({
       visible: true,
-      trackId: DEMO_PROJECT.tracks[0]!.id,
+      channelId: DEMO_PROJECT.tracks[0]!.id,
     });
     keyDown("a", document.body, { repeat: true });
     expect(getAutomationLaneUiSnapshot().visible).toBe(true);
