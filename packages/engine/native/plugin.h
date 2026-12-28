@@ -26,6 +26,8 @@ class Plugin : public NoteSource {
  public:
   /// All its settings, in a form only the plugin understands.
   virtual std::vector<char> state() = 0;
+  /// Whether the user has begun to change it, once until `takeChange`.
+  virtual bool takeStart() = 0;
   /// True once after its settings have changed and then come to rest.
   virtual bool takeChange() = 0;
   /// How many seconds its sound comes late, once after it loads or that changes. Often it is zero.

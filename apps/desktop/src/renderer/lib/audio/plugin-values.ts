@@ -22,6 +22,8 @@ export interface PluginControl {
 
 interface Quantity {
   amount: number;
+  /** As it was written, in small letters. */
+  shownUnit: string;
   /** In small letters. Empty if the text has none. */
   unit: string;
 }
@@ -47,7 +49,7 @@ function quantities(text: string): Quantity[] {
   return found.flatMap((match) => {
     if (!match) return [];
     const [factor, unit] = SCALES[match[2]!] ?? [1, match[2]!];
-    return [{ amount: Number(match[1]) * factor, unit }];
+    return [{ amount: Number(match[1]) * factor, shownUnit: match[2]!, unit }];
   });
 }
 
@@ -59,7 +61,7 @@ function firstSecond(texts: readonly string[]): number {
   const amounts = texts.map(Number);
   return amounts.findIndex((amount, index) => {
     const before = amounts[index - 1] ?? 0;
-    return before >= 100 && before >= 90 * amount;
+    return before >= 100 && amount > 0 && before >= 90 * amount;
   });
 }
 
@@ -100,13 +102,14 @@ export function toControls(
   settings: readonly PluginSetting[],
   texts: readonly (readonly string[])[],
 ): PluginControl[] {
-  const seen = new Map<string, number>();
+  const taken = new Set<string>();
   return settings.flatMap((setting, index) => {
     const control = toControl(setting, texts[index]!);
     if (!control) return [];
-    const count = (seen.get(plain(control.name)) ?? 0) + 1;
-    seen.set(plain(control.name), count);
-    return [count === 1 ? control : { ...control, name: `${control.name} #${count}` }];
+    let { name } = control;
+    for (let count = 2; taken.has(plain(name)); count += 1) name = `${control.name} #${count}`;
+    taken.add(plain(name));
+    return [{ ...control, name }];
   });
 }
 
@@ -151,12 +154,14 @@ export function findText(wanted: string, texts: readonly string[]): Found {
   const exact = texts.findIndex((_, step) => isWanted(step));
   if (exact !== -1) return { step: middle(exact, texts.length, isWanted), isExact: true };
 
-  const [goal] = quantities(wanted);
+  let [goal] = quantities(wanted);
   if (!goal) return { problem: "it has no such choice" };
   const shown = texts.map(quantities);
-  const isShownIn = (unit: RegExp) => texts.some((text) => unit.test(text));
-  if (goal.unit === "" && isShownIn(/\d ?ms$/i) && isShownIn(/\d ?s$/i)) {
-    return { problem: "say whether that is ms or s" };
+  if (goal.unit === "") {
+    const units = new Set(shown.flatMap(([first]) => (first && first.amount !== 0 ? [first.shownUnit] : [])));
+    const [unit, other] = units;
+    if (unit && other) return { problem: `say whether that is ${unit} or ${other}` };
+    if (unit && units.size === 1) goal = quantities(`${wanted} ${unit}`)[0] ?? goal;
   }
   const amounts = shown.map(
     (found) =>

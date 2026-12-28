@@ -74,6 +74,12 @@ interface SettingChange {
   value: string;
 }
 
+interface FailedChange extends SettingChange {
+  problem: string;
+  /** Of the setting, if there is one. */
+  id: number | undefined;
+}
+
 /** Makes the changes in order, and returns the ones that were not possible. */
 async function changeAll(
   workbench: PluginWorkbench,
@@ -81,15 +87,33 @@ async function changeAll(
   changes: readonly SettingChange[],
 ) {
   const changed = new Map<number, PluginControl>();
-  const failed: ToolResult[] = [];
+  const failed: FailedChange[] = [];
   for (const { setting, value } of changes) {
     const control = findControl(controls, setting);
     // react-doctor-disable-next-line react-doctor/async-await-in-loop -- one can depend on the last
     const problem = control ? await workbench.change(control, value) : "there is no such setting";
-    if (control && problem === null) changed.set(control.id, control);
-    else failed.push({ setting, value, problem, setTo: control && describeControls([control]) });
+    if (problem !== null) failed.push({ setting, value, problem, id: control?.id });
+    else if (control) changed.set(control.id, control);
   }
   return { changed: [...changed.values()], failed };
+}
+
+/** Says why, and what those settings are now. */
+function explain(failed: readonly FailedChange[], controls: readonly PluginControl[]): ToolResult[] {
+  return failed.map(({ id, ...change }) => ({
+    ...change,
+    setTo: describeControls(controls.filter((control) => control.id === id)) || undefined,
+  }));
+}
+
+/** Why the song can't take the change, which was made in a copy of the plugin. */
+function lateProblem(track: PluginTrack, projectGeneration: number, deps: ChatToolDeps): string | null {
+  if (deps.getProjectGeneration() !== projectGeneration) return "another song was opened meanwhile";
+  if (!plugins.find(track.plugin.name)) return "the plugin can't play any more";
+  const current = findPluginTrack(track.id, deps)?.plugin;
+  const isSame = current?.name === track.plugin.name && current.state === track.plugin.state;
+  if (isSame && !plugins.isChanging(track.id)) return null;
+  return "the user changed the plugin meanwhile. Read its settings again";
 }
 
 const inDb = ({ loudnessDb }: HeardSound) => (loudnessDb === null ? "silent" : `${loudnessDb.toFixed(1)} dB`);
@@ -106,6 +130,7 @@ export function runSetPluginSettings(
   { trackId, changes }: { trackId: string | null | undefined; changes: SettingChange[] },
   deps: ChatToolDeps,
 ): Promise<ToolResult> {
+  const projectGeneration = deps.getProjectGeneration();
   return withTrackPlugin(trackId, deps, async (workbench, track) => {
     const pitch = typicalPitch(track);
     const controls = await workbench.controls();
@@ -115,15 +140,14 @@ export function runSetPluginSettings(
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- one plugin plays them in turn
     const again = await workbench.hear(pitch);
     const { changed, failed } = await changeAll(workbench, controls, changes);
-    if (changed.length === 0) return { ok: false, error: "Nothing was changed.", failed };
+    if (changed.length === 0) return { ok: false, error: "Nothing was changed.", failed: explain(failed, controls) };
     const after = await workbench.hear(pitch);
-    const now = new Map((await workbench.controls()).map((control) => [control.id, control.now]));
+    const controlsAfter = await workbench.controls();
+    const now = new Map(controlsAfter.map((control) => [control.id, control.now]));
     const state = await workbench.save();
 
-    const current = findPluginTrack(track.id, deps);
-    if (current?.plugin.name !== track.plugin.name || current.plugin.state !== track.plugin.state) {
-      return { ok: false, error: "Nothing was changed, because the user changed the plugin meanwhile. Read its settings again." };
-    }
+    const problem = lateProblem(track, projectGeneration, deps);
+    if (problem) return { ok: false, error: `Nothing was changed, because ${problem}.` };
     deps.dispatch({
       type: "SET_TRACK_PLUGIN",
       trackId: track.id,
@@ -134,7 +158,7 @@ export function runSetPluginSettings(
       ok: true,
       track: { id: track.id, name: track.name },
       changed: changed.map(({ id, name, now: was }) => ({ setting: name, was, now: now.get(id) })),
-      failed: failed.length > 0 ? failed : undefined,
+      failed: failed.length > 0 ? explain(failed, controlsAfter) : undefined,
       sound: {
         hasChanged: isHeard,
         loudness: { before: inDb(before), after: inDb(after) },

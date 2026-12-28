@@ -254,9 +254,10 @@ describe("plugins", () => {
     engine.send(...audio, commands.openPlugin(PLUGIN_ID, "Test"));
     const { plugins } = engine;
     // The test plugin turns itself down when its window opens, and has no window to show.
-    await vi.waitFor(() => expect(plugins).toHaveLength(2), 5000);
+    await vi.waitFor(() => expect(plugins).toHaveLength(3), 5000);
     expect(plugins).toEqual([
       { id: PLUGIN_ID, problem: "the plugin has no window", isLoaded: true },
+      { id: PLUGIN_ID, isChanging: true },
       { id: PLUGIN_ID, state: Buffer.from(level(0.5)).toString("base64") },
     ]);
   });
@@ -306,7 +307,7 @@ describe("plugins", () => {
           id: PLUGIN_ID,
           settings: [
             { id: LEVEL, name: "Level", units: "%", value: 1, text: "100" },
-            { id: COLOR, name: "Color", units: "", value: 0, text: "Grün 🌿" },
+            { id: COLOR, name: "Color", units: "", value: 0, text: "Grün 🌿 ﾀ" },
           ],
         },
       ]);
@@ -319,7 +320,7 @@ describe("plugins", () => {
           commands.readSettings(PLUGIN_ID, [LEVEL], { from: 0.2, to: 0.3, steps: 1 }),
         ),
       ).toEqual([
-        { id: PLUGIN_ID, texts: [["-∞", "50", "100"], ["Grün 🌿", '€ "Rot"', '€ "Rot"']] },
+        { id: PLUGIN_ID, texts: [["-∞", "50", "100"], ["Grün 🌿 ﾀ", '€ "Rot"', '€ "Rot"']] },
         { id: PLUGIN_ID, texts: [["20", "30"]] },
       ]);
     });

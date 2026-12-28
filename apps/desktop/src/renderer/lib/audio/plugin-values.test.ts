@@ -32,6 +32,11 @@ describe("a plugin's settings", () => {
     expect(control("Attack", "ms", attack, 1)!.now).toBe("32.00 s");
   });
 
+  it("stay in milliseconds down to nothing", () => {
+    const falling = (value: number) => (20_000 * (1 - value)).toFixed(3);
+    expect(control("Decay", "ms", falling, 0.999)!.now).toBe("20.000 ms");
+  });
+
   it("are listed with their choices, and a long menu only once", () => {
     const long = Array.from({ length: 40 }, (_, index) => `Shape ${index}`);
     const shape = steps((value) => long[Math.min(39, Math.floor(value * 40))]!);
@@ -60,10 +65,11 @@ describe("a plugin's settings", () => {
         { ...setting, name: "Empty slot" },
         { ...setting, name: "Mix" },
         { ...setting, name: "mix " },
+        { ...setting, name: "Mix #2" },
       ],
-      [steps(() => "-"), steps((value) => (value > 0.9 ? "\uFFFD!" : filter(value))), steps(filter)],
+      [steps(() => "-"), steps((value) => (value > 0.9 ? "\uFFFD!" : filter(value))), steps(filter), steps(filter)],
     );
-    expect(controls.map(({ name }) => name)).toEqual(["Mix", "mix #2"]);
+    expect(controls.map(({ name }) => name)).toEqual(["Mix", "mix #2", "Mix #2 #2"]);
     expect(controls[0]!.options).toEqual(MENU);
     expect(findControl(controls, "MIX #2")).toBe(controls[1]);
   });
@@ -99,6 +105,12 @@ describe("finding a value", () => {
     expect(near("2 s")).toMatch(/^(1\.9|2\.0)\d s$/);
     expect(near("2 ms")).toBe("2 ms");
     expect(near("2")).toMatch(/ms or s/);
+  });
+
+  it("takes a number without a unit in the one that is shown", () => {
+    const hold = steps((value) => `${1000 * value} ms`);
+    expect(findText("500", hold)).toMatchObject({ step: 100 });
+    expect(findText("0.5", hold)).toMatchObject({ step: 0 });
   });
 
   it("reads the number in brackets if that has the unit", () => {

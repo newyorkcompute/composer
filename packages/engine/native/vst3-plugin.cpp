@@ -7,6 +7,7 @@
 #include <map>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 
 #include "engine.h"
 #include "platform.h"
@@ -34,16 +35,28 @@ void check(Result result, const char* step) {
   if (result != OK) throw std::runtime_error(std::string("the plugin failed at ") + step);
 }
 
+bool isUtf8(std::string_view text) {
+  int rest = 0;
+  for (const unsigned char byte : text) {
+    const bool isInside = (byte & 0xC0) == 0x80;
+    if (isInside != (rest > 0)) return false;
+    if (isInside) rest -= 1;
+    else if (byte >= 0x80) rest = byte >= 0xF0 ? 3 : byte >= 0xE0 ? 2 : 1;
+  }
+  return rest == 0;
+}
+
 /// As UTF-8. Some plugins put its bytes in the wider units one by one, with their sign, so those
 /// are only taken apart again.
 std::string toText(const char16_t* wide) {
   const std::u16string_view units(wide, std::find(wide, wide + TEXT_UNITS, u'\0'));
   const bool isBytes = std::all_of(
       units.begin(), units.end(), [](char16_t unit) { return unit < 0x80 || unit >= 0xFF80; });
+  if (const std::string bytes(units.begin(), units.end()); isBytes && isUtf8(bytes)) return bytes;
   std::string text;
   for (size_t at = 0; at < units.size(); at += 1) {
     uint32_t code = units[at];
-    if (isBytes || code < 0x80) {
+    if (code < 0x80) {
       text += static_cast<char>(code);
       continue;
     }
@@ -412,9 +425,14 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     return state;
   }
 
+  bool takeStart() override {
+    if (!hasChanged_ && !isHeld_) return false;
+    return !std::exchange(isStartTaken_, true);
+  }
+
   bool takeChange() override {
     if (!hasChanged_ || isHeld_ || SteadyClock::now() - changedAt_ < REST_AFTER_CHANGE) return false;
-    hasChanged_ = false;
+    hasChanged_ = isStartTaken_ = false;
     return true;
   }
 
@@ -568,6 +586,7 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
 
   bool hasChanged_ = false;
   bool isHeld_ = false;
+  bool isStartTaken_ = false;
   SteadyClock::time_point changedAt_;
   double latency_ = 0;
   std::atomic<bool> mayHaveNewLatency_{true};

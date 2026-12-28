@@ -389,6 +389,7 @@ Plugin& Commands::findPlugin(uint32_t id) {
 std::vector<PluginReport> Commands::takePluginReports() {
   for (const auto& [id, loaded] : instruments_) {
     if (!loaded.plugin) continue;
+    if (loaded.plugin->takeStart()) reports_.push_back({.id = id, .isChanging = true});
     if (loaded.plugin->takeChange()) reports_.push_back({.id = id, .state = loaded.plugin->state()});
     if (const auto latency = loaded.plugin->takeLatency()) {
       reports_.push_back({.id = id, .latencySeconds = latency});

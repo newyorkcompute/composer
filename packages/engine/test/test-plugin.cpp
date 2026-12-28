@@ -114,7 +114,7 @@ class TestPlugin final : public Component, public AudioProcessor, public Control
       write(text, value > 0 ? std::u16string(number.begin(), number.end()) : u"-\uFFE2\uFF88\uFF9E");
       return OK;
     }
-    write(text, value < 0.5 ? u"Gr\u00FCn \U0001F33F" : u"\u20AC \"Rot\"");
+    write(text, value < 0.5 ? u"Gr\u00FCn \U0001F33F \uFF80" : u"\u20AC \"Rot\"");
     return id == COLOR ? OK : FALSE_RESULT;
   }
   Result getParamValueByString(uint32_t, char16_t*, double&) override { return FALSE_RESULT; }

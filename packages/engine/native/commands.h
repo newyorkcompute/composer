@@ -21,6 +21,8 @@ struct PluginReport {
   /// Whether it can play in spite of its problem.
   bool isLoaded = true;
   std::optional<double> latencySeconds = {};
+  /// The user has begun to change it.
+  bool isChanging = false;
   std::vector<char> state = {};
   std::optional<std::vector<PluginSetting>> settings = {};
   /// For each setting that was asked about, how it looks at each value.

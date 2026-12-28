@@ -15,6 +15,8 @@ const LOOKS = 3;
 /** One note, long enough for most sounds to unfold, and then to fade. */
 const NOTE = { startSeconds: 0.1, durationSeconds: 1.5, velocity: 0.8 };
 const LISTEN_SECONDS = 3;
+/** Some plugins take long to load, but one that takes longer than this may never answer. */
+const MOST_WAIT_MS = 60_000;
 
 interface PluginToOpen {
   path: string;
@@ -22,6 +24,18 @@ interface PluginToOpen {
   state: string | undefined;
   /** Of the song, for sounds that follow it. */
   tempo: number;
+}
+
+async function beforeTimeout<Result>(answer: Promise<Result>): Promise<Result> {
+  let timer: number | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => reject(new Error("it stopped answering")), MOST_WAIT_MS);
+  });
+  try {
+    return await Promise.race([answer, timeout]);
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
 
 /**
@@ -80,7 +94,8 @@ export class PluginWorkbench {
   async hear(pitch: number): Promise<HeardSound> {
     this.revision += 1;
     const track = { gain: Math.SQRT2, pan: 0, group: null, devices: [], holdBackSeconds: 0, sends: [] };
-    const seconds = LISTEN_SECONDS + this.latencySeconds;
+    const late = this.latencySeconds;
+    const seconds = LISTEN_SECONDS + late;
     await this.send(
       this.commands.setScore({
         revision: this.revision,
@@ -103,7 +118,8 @@ export class PluginWorkbench {
     );
     await this.send(this.commands.startOffline());
     const { samples } = await this.send(this.commands.render(seconds));
-    return hearSound(samples, SAMPLE_RATE);
+    // The same stretch of the note each time, even if a change makes the plugin sound later.
+    return hearSound(samples.subarray(2 * Math.round(late * SAMPLE_RATE)), SAMPLE_RATE);
   }
 
   /** The plugin's sound, as songs keep it. Has a change in it only once that was heard. */
@@ -123,7 +139,7 @@ export class PluginWorkbench {
   }
 
   private async send(message: Uint8Array): Promise<OfflineReply> {
-    const reply = await this.host.sendOffline(this.engineId, message);
+    const reply = await beforeTimeout(this.host.sendOffline(this.engineId, message));
     for (const report of reply.plugins) {
       if ("problem" in report) throw new Error(report.problem);
       if ("latencySeconds" in report) this.latencySeconds = report.latencySeconds;

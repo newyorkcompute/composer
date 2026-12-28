@@ -127,13 +127,15 @@ void writeSetting(const PluginSetting& setting) {
 }
 
 void writePluginReport(const PluginReport& report) {
-  const auto& [id, problem, isLoaded, latencySeconds, state, settings, texts] = report;
+  const auto& [id, problem, isLoaded, latencySeconds, isChanging, state, settings, texts] = report;
   std::fprintf(replies, "{\"id\":%u,", id);
   if (!problem.empty()) {
     std::fprintf(replies, "\"isLoaded\":%s,\"problem\":", isLoaded ? "true" : "false");
     writeQuoted(problem);
   } else if (latencySeconds) {
     std::fprintf(replies, "\"latencySeconds\":%.9f", *latencySeconds);
+  } else if (isChanging) {
+    std::fputs("\"isChanging\":true", replies);
   } else if (settings) {
     std::fputs("\"settings\":", replies);
     writeList<PluginSetting>(*settings, writeSetting);

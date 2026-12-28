@@ -321,6 +321,19 @@ describe("NativeEngine", () => {
       expect(sent.slice(-2)).toMatchObject([{ type: "setScore" }, { type: "removeInstrument", id: 1 }]);
     });
 
+    it("knows that the user is changing it until the song does too, or it is gone", async () => {
+      await start(withState("a"));
+      reportPlugin({ id: 1, isChanging: true });
+      expect(plugins.isChanging("lead")).toBe(true);
+      reportPlugin({ id: 1, state: btoa("b") });
+      expect(plugins.isChanging("lead")).toBe(false);
+
+      reportPlugin({ id: 1, isChanging: true });
+      engine.loadProject(withState("other"));
+      await Promise.resolve();
+      expect(plugins.isChanging("lead")).toBe(false);
+    });
+
     it("removes it with its track", async () => {
       await start(withState());
       engine.loadProject(audioSong());

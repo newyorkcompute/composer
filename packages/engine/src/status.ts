@@ -46,6 +46,8 @@ export type PluginSetting = z.infer<typeof pluginSettingSchema>;
 
 /** Something happened to a plugin, or it was asked about. */
 const pluginReportSchema = z.union([
+  /** The user has begun to change it. `state` follows once they rest. */
+  z.object({ id: z.number(), isChanging: z.literal(true) }),
   /** All its settings, as base64, once they have changed. */
   z.object({ id: z.number(), state: z.string() }),
   /** How late its sound comes, once that isn't zero, and whenever it changes. */

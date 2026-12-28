@@ -24,7 +24,7 @@ const toDb = (power: number) => 10 * Math.log10(Math.max(power, 1e-20));
 
 /** Takes a sample of the left side, then one of the right, and so on. */
 export function hearSound(samples: Float32Array, sampleRate: number): HeardSound {
-  const frameCount = Math.floor(samples.length / 2 / FRAME);
+  const frameCount = Math.ceil(samples.length / 2 / FRAME);
   const bands = new Float32Array(frameCount * 2 * BANDS);
   const hzPerBin = sampleRate / FRAME;
   let total = 0;
@@ -35,7 +35,8 @@ export function hearSound(samples: Float32Array, sampleRate: number): HeardSound
     for (const [side, sign] of [1, -1].entries()) {
       const mixed = Float32Array.from({ length: FRAME }, (_, index) => {
         const at = 2 * (frame * FRAME + index);
-        return (samples[at]! + sign * samples[at + 1]!) / 2;
+        // The last frame can go on past the end.
+        return ((samples[at] ?? 0) + sign * (samples[at + 1] ?? 0)) / 2;
       });
       const powers = new Float64Array(BANDS);
       computeMagnitudeSpectrum(mixed).forEach((magnitude, bin) => {

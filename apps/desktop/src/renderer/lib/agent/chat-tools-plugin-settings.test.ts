@@ -33,6 +33,9 @@ class FakeSynth {
   sent: Sent[] = [];
   values = [0.5, 1, 0];
   problem: string | null = null;
+  isStuck = false;
+  /** Of its sound, once its color is blue. */
+  blueLatencySeconds = 0;
   onRender = () => {};
 
   text(id: number, value: number): string {
@@ -62,6 +65,7 @@ class FakeSynth {
       }
       case "changeSetting":
         this.values[message.settingId as number] = message.value as number;
+        if (this.values[2]! >= 0.5) return reply({ latencySeconds: this.blueLatencySeconds });
         break;
       case "savePlugin":
         return reply({ state: btoa(this.values.map((value) => value.toFixed(3)).join()) });
@@ -69,8 +73,9 @@ class FakeSynth {
         this.onRender();
         const hz = 100 + 1900 * this.values[PITCH]!;
         const level = 10 ** ((40 * this.values[LEVEL]! - 40) / 20);
-        const samples = Float32Array.from({ length: 2 * 48_000 }, (_, index) =>
-          level * Math.sin((2 * Math.PI * hz * Math.floor(index / 2)) / 48_000));
+        const late = this.values[2]! >= 0.5 ? this.blueLatencySeconds : 0;
+        const samples = Float32Array.from({ length: 2 * 48_000 * (message.seconds as number) }, (_, index) =>
+          level * Math.sin(2 * Math.PI * hz * (Math.floor(index / 2) / 48_000 - late)));
         return { plugins: [], samples };
       }
     }
@@ -81,28 +86,31 @@ class FakeSynth {
 describe("a plugin's settings in the chat", () => {
   let synth: FakeSynth;
   let store: ProjectStore;
+  let projectGeneration: number;
   const stopOffline = vi.fn();
   const plugin = () => (store.committed.tracks[1] as MidiTrack).plugin;
   const run = (tool: string, input: object, trackId = "lead") =>
     executeChatTool(tool, { trackId, ...input }, {
       getStore: () => store,
       dispatch: (action) => void (store = projectReducer(store, action)),
-      getProjectGeneration: () => 0,
+      getProjectGeneration: () => projectGeneration,
     });
   const set = (...changes: [setting: string, value: string][]) =>
     run("setPluginSettings", { changes: changes.map(([setting, value]) => ({ setting, value })) });
 
   beforeEach(() => {
     synth = new FakeSynth();
+    projectGeneration = 0;
     store = createInitialStore(pluginSong({ name: "Serum", state: btoa("saved") }));
     stopOffline.mockClear();
     plugins.setAvailable([{ name: "Serum", path: "/Serum.vst3" }]);
     const nativeEngine = {
       startOffline: async () => 7,
-      sendOffline: async (_: number, message: unknown) => synth.answer(message as Sent),
+      sendOffline: async (_: number, message: unknown) =>
+        synth.isStuck ? new Promise(() => {}) : synth.answer(message as Sent),
       stopOffline,
     };
-    vi.stubGlobal("window", { composer: { nativeEngine } });
+    vi.stubGlobal("window", { composer: { nativeEngine }, setTimeout, clearTimeout });
   });
 
   afterEach(() => vi.unstubAllGlobals());
@@ -141,7 +149,8 @@ describe("a plugin's settings in the chat", () => {
     expect(plugin()).toEqual(before);
   });
 
-  it("say so when the change can't be heard", async () => {
+  it("say so when the change can't be heard, even if it makes the plugin sound later", async () => {
+    synth.blueLatencySeconds = 0.25;
     expect(await set(["Color", "Blue"])).toMatchObject({
       ok: true,
       sound: { hasChanged: false },
@@ -158,6 +167,9 @@ describe("a plugin's settings in the chat", () => {
         { setting: "Reverb", problem: "there is no such setting" },
       ],
     });
+    expect(await set(["Color", "Blue"], ["Color", "Green"])).toMatchObject({
+      failed: [{ setTo: "Color | Blue | Red, Blue" }],
+    });
     const before = store;
     expect(await set(["Reverb", "10 %"])).toMatchObject({ ok: false });
     expect(store).toBe(before);
@@ -170,6 +182,29 @@ describe("a plugin's settings in the chat", () => {
     };
     expect(await set(["Level", "-20 dB"])).toMatchObject({ ok: false });
     expect(plugin()).toEqual(turned);
+  });
+
+  it.each<[string, () => void]>([
+    ["the user is turning a knob", () => plugins.setChanging("lead", true)],
+    ["another song is open", () => void (projectGeneration += 1)],
+    ["the plugins were turned off", () => plugins.setAvailable([])],
+  ])("aren't changed in the song when %s by then", async (_, happen) => {
+    const before = store;
+    synth.onRender = happen;
+    expect(await set(["Level", "-20 dB"])).toMatchObject({ ok: false });
+    expect(store).toBe(before);
+    plugins.setAvailable([]);
+  });
+
+  it("don't wait forever for a plugin that hangs", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("window", { ...window, setTimeout, clearTimeout });
+    synth.isStuck = true;
+    const result = run("getPluginSettings", {});
+    await vi.runAllTimersAsync();
+    expect(await result).toMatchObject({ ok: false, error: expect.stringMatching(/stopped answering/) });
+    expect(stopOffline).toHaveBeenCalledOnce();
+    vi.useRealTimers();
   });
 
   it("are out of reach without a plugin, or when it fails", async () => {
