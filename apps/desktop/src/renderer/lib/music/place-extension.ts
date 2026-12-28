@@ -1,3 +1,4 @@
+import { insertBarsPieces } from "@composer/song/arrange-bars";
 import {
   analyzeGridDurationDrift,
   buildAudioClipAlignment,
@@ -220,11 +221,13 @@ export function buildExtensionPatches({
   patches.push(
     movedLater
       ? {
-          type: "insertBars",
-          atBar: join.bar,
-          bars,
+          type: "arrangeBars",
+          pieces: insertBarsPieces(project, {
+            atBar: join.bar,
+            bars,
+            splitsSection: sectionName !== undefined,
+          }),
           idSeed: id,
-          splitsSection: sectionName !== undefined,
         }
       : { type: "extendProject", lengthBars: barRange.endBar },
     { type: "addAudioClip", trackId: clip.trackId, clip: newClip },

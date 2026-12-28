@@ -11,18 +11,16 @@ import {
 import { useRafCoalescedWindowPointerSession } from "@/hooks/useRafCoalescedWindowPointerSession";
 import {
   resizeSectionBounds,
-  sectionIndexInTimelineOrder,
+  sectionDropBar,
   sectionRange,
-  sortedProjectSections,
   type SectionResizeEdge,
 } from "@composer/song/section-edit";
-import { resolveSectionReorderTargetIndex } from "@/lib/editor/section-pointer";
 import {
   hideSectionReorderOverlay,
   paintSectionReorderOverlay,
   showSectionReorderOverlay,
 } from "@/lib/editor/section-reorder-overlay";
-import { pxToBeat } from "@/lib/editor/zoom";
+import { pointerXToContentPx, pxToBeat } from "@/lib/editor/zoom";
 import type { Bar, Project, Section, SectionId, StoreAction } from "@composer/song";
 
 const REORDER_DRAG_THRESHOLD_PX = 4;
@@ -36,7 +34,6 @@ type SectionDragState = {
   startClientY: number;
   startBar: Bar;
   startBounds: { startBar: Bar; endBar: Bar };
-  fromIndex: number;
   grabOffsetX: number;
   label: string;
   color: string;
@@ -53,6 +50,8 @@ export type UseSectionDragOptions = {
   beatsPerBar: number;
   editingSectionId: SectionId | null;
   laneRef: RefObject<HTMLDivElement | null>;
+  /** Drops a section, with its music, at a bar line of the song as it is now. */
+  onMoveSection: (section: Section, toBar: Bar) => void;
 };
 
 export function useSectionDrag({
@@ -62,6 +61,7 @@ export function useSectionDrag({
   beatsPerBar,
   editingSectionId,
   laneRef,
+  onMoveSection,
 }: UseSectionDragOptions) {
   const beginWindowPointerSession = useRafCoalescedWindowPointerSession();
   const dragRef = useRef<SectionDragState | null>(null);
@@ -70,9 +70,9 @@ export function useSectionDrag({
     startBar: Bar;
     endBar: Bar;
   } | null>(null);
-  const latest = useRef({ project, pixelsPerBeat, beatsPerBar, dispatch, laneRef });
+  const latest = useRef({ project, pixelsPerBeat, beatsPerBar, dispatch, laneRef, onMoveSection });
   useLayoutEffect(() => {
-    latest.current = { project, pixelsPerBeat, beatsPerBar, dispatch, laneRef };
+    latest.current = { project, pixelsPerBeat, beatsPerBar, dispatch, laneRef, onMoveSection };
   });
 
   const [dragPreview, setDragPreview] = useState<{
@@ -82,12 +82,17 @@ export function useSectionDrag({
   } | null>(null);
   const [reorderPreview, setReorderPreview] = useState<{
     sectionId: SectionId;
-    fromIndex: number;
-    toIndex: number;
+    /** Null where a drop changes nothing. */
+    toBar: Bar | null;
   } | null>(null);
 
-  const laneRectLeft = useCallback(() => {
-    return latest.current.laneRef.current?.getBoundingClientRect().left ?? 0;
+  const dropBarAt = useCallback((sectionId: SectionId, clientX: number): Bar | null => {
+    const { project, pixelsPerBeat, beatsPerBar, laneRef } = latest.current;
+    const section = project.sections.find(({ id }) => id === sectionId);
+    if (!section) return null;
+    const laneLeft = laneRef.current?.getBoundingClientRect().left ?? 0;
+    const beat = pxToBeat(pointerXToContentPx(clientX, laneLeft), pixelsPerBeat);
+    return sectionDropBar(project, section, beat / beatsPerBar);
   }, []);
 
   const applyResizeDragPreview = useCallback((clientX: number) => {
@@ -128,12 +133,6 @@ export function useSectionDrag({
     ) => {
       if (event.button !== 0 || editingSectionId) return;
 
-      const fromIndex = sectionIndexInTimelineOrder(
-        latest.current.project.sections,
-        section.id,
-      );
-      if (fromIndex < 0) return;
-
       const chipRect = event.currentTarget.getBoundingClientRect();
       const grabOffsetX =
         mode === "reorder" ? event.clientX - chipRect.left : chipRect.width / 2;
@@ -151,7 +150,6 @@ export function useSectionDrag({
               ? section.startBar
               : section.endBar,
         startBounds: sectionRange(section),
-        fromIndex,
         grabOffsetX,
         label: section.name,
         color: section.color ?? "var(--color-uncolored-muted)",
@@ -187,15 +185,6 @@ export function useSectionDrag({
             );
             if (distance < REORDER_DRAG_THRESHOLD_PX) return;
 
-            const toIndex = resolveSectionReorderTargetIndex(
-              latest.current.project,
-              drag.sectionId,
-              client.clientX,
-              laneRectLeft(),
-              latest.current.pixelsPerBeat,
-              latest.current.beatsPerBar,
-            );
-
             if (!drag.active) {
               drag.active = true;
               showSectionReorderOverlay({
@@ -213,8 +202,7 @@ export function useSectionDrag({
 
             setReorderPreview({
               sectionId: drag.sectionId,
-              fromIndex: drag.fromIndex,
-              toIndex,
+              toBar: dropBarAt(drag.sectionId, client.clientX),
             });
             return;
           }
@@ -234,22 +222,11 @@ export function useSectionDrag({
             );
             if (distance < REORDER_DRAG_THRESHOLD_PX) return;
 
-            const toIndex = resolveSectionReorderTargetIndex(
-              latest.current.project,
-              drag.sectionId,
-              client.clientX,
-              laneRectLeft(),
-              latest.current.pixelsPerBeat,
-              latest.current.beatsPerBar,
+            const toBar = dropBarAt(drag.sectionId, client.clientX);
+            const section = latest.current.project.sections.find(
+              ({ id }) => id === drag.sectionId,
             );
-            if (toIndex === drag.fromIndex) return;
-
-            const maxIndex = sortedProjectSections(latest.current.project.sections).length - 1;
-            latest.current.dispatch({
-              type: "REORDER_SECTIONS",
-              sectionId: drag.sectionId,
-              toIndex: Math.min(Math.max(0, toIndex), maxIndex),
-            });
+            if (section && toBar !== null) latest.current.onMoveSection(section, toBar);
             return;
           }
 
@@ -276,8 +253,8 @@ export function useSectionDrag({
       applyResizeDragPreview,
       beginWindowPointerSession,
       clearDrag,
+      dropBarAt,
       editingSectionId,
-      laneRectLeft,
     ],
   );
 

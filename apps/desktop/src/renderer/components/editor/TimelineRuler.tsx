@@ -1,7 +1,8 @@
 "use client";
 
 import { barBeats } from "@composer/song/time-signature";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { createMenuController, Menu, MenuContent } from "@composer/ui/components/menu";
 import {
   barToPx,
   beatToPx,
@@ -19,7 +20,10 @@ import { usePlayback } from "@/hooks/usePlayback";
 import { useImperativePlayhead } from "@/hooks/useImperativePlayhead";
 import { useTimelineRulerDrag } from "@/hooks/useTimelineRulerDrag";
 import { audioEngine } from "@/lib/audio/audio-engine";
-import { barsToBeats, type TimeSignature } from "@composer/song";
+import { barsToBeats, type Bar, type TimeSignature } from "@composer/song";
+import { barFromBeat } from "@composer/song/section-edit";
+import { barFromLaneClientX } from "@/lib/editor/section-pointer";
+import { DeleteBarsItem, InsertBarsMenu } from "./BarMenuItems";
 
 function TimelineRulerPlayhead({
   rulerRef,
@@ -67,6 +71,21 @@ export function TimelineRuler() {
   const totalWidth = barToPx(project.lengthBars, beatsPerBar, pixelsPerBeat);
 
   const rulerRef = useRef<HTMLDivElement>(null);
+  const [barMenu] = useState(() => createMenuController<{ bar: Bar }>());
+  const openBarMenu = (event: React.MouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    // The keyboard opens it without a position.
+    const isKeyboard = event.clientX === 0 && event.clientY === 0;
+    const rulerLeft = rulerRef.current?.getBoundingClientRect().left ?? 0;
+    const bar = isKeyboard
+      ? barFromBeat(audioEngine.getCurrentBeat(), beatsPerBar, project.lengthBars)
+      : barFromLaneClientX(event.clientX, rulerLeft, beatsPerBar, pixelsPerBeat, project.lengthBars);
+    void barMenu.open({
+      payload: { bar },
+      anchor: isKeyboard ? event.currentTarget : { x: event.clientX, y: event.clientY },
+      focus: "first",
+    });
+  };
   const { barRange, labelStep } = useVisibleRulerBars(
     rulerRef,
     beatsPerBar,
@@ -162,6 +181,7 @@ export function TimelineRuler() {
         "--ruler-width": previewScaledCssPx(totalWidth),
         "--ruler-bar-lines": rulerBarLines(barToPx(1, beatsPerBar, pixelsPerBeat)),
       }}
+      onContextMenu={openBarMenu}
     >
       <div
         ref={rulerRef}
@@ -267,6 +287,27 @@ export function TimelineRuler() {
           />
         </div>
       )}
+
+      <Menu controller={barMenu}>
+        <MenuContent<{ bar: Bar }>
+          side="bottom"
+          align="start"
+          sideOffset={2}
+          collisionPadding={8}
+          aria-label="Bar actions"
+          finalFocus={rulerRef}
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          {({ payload }) =>
+            payload ? (
+              <>
+                <InsertBarsMenu atBar={payload.bar} />
+                <DeleteBarsItem bar={payload.bar} />
+              </>
+            ) : null
+          }
+        </MenuContent>
+      </Menu>
     </div>
   );
 }

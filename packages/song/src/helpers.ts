@@ -4,7 +4,7 @@ import { withSections } from "./section-edits";
 import { addSectionToProject } from "./section-mutations";
 import { withTempo } from "./change-tempo";
 import { withTimeSignature } from "./change-time-signature";
-import { insertBars } from "./insert-bars";
+import { arrangeBars } from "./arrange-bars";
 import { withNewTrackColor } from "./track-colors";
 import { withNewTakeNoteIds } from "./midi-clip-takes";
 import type {
@@ -244,8 +244,8 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
         ...project,
         lengthBars: Math.max(project.lengthBars, patch.lengthBars),
       };
-    case "insertBars":
-      return insertBars(project, patch);
+    case "arrangeBars":
+      return arrangeBars(project, patch);
     default: {
       const _exhaustive: never = patch;
       return _exhaustive;

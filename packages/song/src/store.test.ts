@@ -946,28 +946,6 @@ describe("projectReducer", () => {
       .toBe(24);
   });
 
-  it("reorders sections with undo support", () => {
-    let state = createInitialStore();
-    const pastLen = state.past.length;
-    state = projectReducer(state, {
-      type: "REORDER_SECTIONS",
-      sectionId: "sec-intro",
-      toIndex: 2,
-    });
-    expect(state.committed.sections.map((section) => [section.id, section.startBar, section.endBar]))
-      .toEqual([
-        ["sec-drop1", 0, 16],
-        ["sec-break", 16, 24],
-        ["sec-intro", 24, 32],
-        ["sec-drop2", 32, 48],
-      ]);
-    expect(state.past).toHaveLength(pastLen + 1);
-    state = projectReducer(state, { type: "UNDO" });
-    expect(state.committed.sections.map((section) => section.id)).toEqual(
-      DEMO_PROJECT.sections.map((section) => section.id),
-    );
-  });
-
   it("reorders tracks with undo support and keeps clips on the moved track", () => {
     let state = createInitialStore();
     const pastLen = state.past.length;

@@ -92,7 +92,7 @@ export interface AudioSplitResult {
   trailing?: AudioClip;
 }
 
-const MIN_CLIP_DURATION_BEATS = 0.001;
+export const MIN_CLIP_DURATION_BEATS = 0.001;
 const EPSILON = 1e-6;
 
 export function snapClipBeat(beat: Beat, snap: Beat | null = CLIP_SNAP_BEATS): Beat {

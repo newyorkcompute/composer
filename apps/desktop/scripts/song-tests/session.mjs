@@ -14,6 +14,9 @@ const EXPORT_TIMEOUT_MS = 30_000;
 const PLAY_TIMEOUT_MS = 20_000;
 const SAVE_TIMEOUT_MS = 10_000;
 
+/** How long a new project is. */
+const PROJECT_BARS = 32;
+
 const LOOP_CLIP = '[aria-label^="Loop on Loop"]';
 
 /** Composer moves a finished file into place, so it is complete once it exists. */
@@ -46,6 +49,15 @@ async function decodeInBrowser(page, bytes) {
   return { ...song, channels: channels.map((channel) => Float32Array.from(channel)) };
 }
 
+/** Where a bar starts among the sections. */
+async function pointOfBar(page, bar) {
+  const lane = await page.waitForSelector(find("group", "Song sections"));
+  // Naming a long section scrolls to the middle of it.
+  await page.$eval(".editor-timeline-scroll", (element) => element.scrollTo({ left: 0 }));
+  const { x, y, width, height } = await lane.boundingBox();
+  return { x: x + ((bar - 1) * width) / PROJECT_BARS + 2, y: y + height / 2 };
+}
+
 export async function withSongSession({ executable, workDir, usesNativeEngine = false }, use) {
   const port = await findFreePort();
   const native = nativeControls(port);
@@ -63,6 +75,26 @@ export async function withSongSession({ executable, workDir, usesNativeEngine = 
         async panHardRight(track) {
           const knob = await page.waitForSelector(find("slider", `${track} pan`));
           await knob.press("End");
+        },
+
+        /** Starts a section at a bar. It ends where the section it cuts did, or the project. */
+        async addSection(bar) {
+          const { x, y } = await pointOfBar(page, bar);
+          await page.mouse.click(x, y, { button: "right" });
+          await pointAt(page, find("menuitem", "Add Section Here"));
+          const name = await page.waitForSelector(find("textbox", "Section name"));
+          await name.press("Enter");
+        },
+
+        async dragSection(name, toBar) {
+          const target = await pointOfBar(page, toBar);
+          // Styles set the name in capitals, for screen readers too.
+          const chip = await page.waitForSelector(find("button", name.toUpperCase()));
+          const { x, y, width, height } = await chip.boundingBox();
+          await page.mouse.move(x + width / 2, y + height / 2);
+          await page.mouse.down();
+          await page.mouse.move(target.x, target.y, { steps: 5 });
+          await page.mouse.up();
         },
 
         async reverseLoop() {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type EditorKeyboardDomNode } from "./editor-history-shortcut";
-import { shouldHandleSectionDeleteKey } from "./section-keyboard-shortcut";
+import { sectionKeyAction } from "./section-keyboard-shortcut";
 
 function node(
   tagName: string,
@@ -16,8 +16,8 @@ function node(
   };
 }
 
-function sectionDeleteInput(
-  overrides: Partial<Parameters<typeof shouldHandleSectionDeleteKey>[0]> = {},
+function sectionKeyInput(
+  overrides: Partial<Parameters<typeof sectionKeyAction>[0]> = {},
 ) {
   return {
     key: "Delete",
@@ -37,82 +37,74 @@ function sectionDeleteInput(
   };
 }
 
-describe("shouldHandleSectionDeleteKey", () => {
+describe("sectionKeyAction", () => {
   it("handles Delete and Backspace on arrangement with a selected section", () => {
-    expect(shouldHandleSectionDeleteKey(sectionDeleteInput({ key: "Delete" }))).toBe(
-      true,
-    );
+    expect(sectionKeyAction(sectionKeyInput({ key: "Delete" }))).toBe("delete");
     expect(
-      shouldHandleSectionDeleteKey(sectionDeleteInput({ key: "Backspace" })),
-    ).toBe(true);
+      sectionKeyAction(sectionKeyInput({ key: "Backspace" })),
+    ).toBe("delete");
+  });
+
+  it("duplicates on Command+D, or Control+D", () => {
+    expect(sectionKeyAction(sectionKeyInput({ key: "d", metaKey: true }))).toBe("duplicate");
+    expect(sectionKeyAction(sectionKeyInput({ key: "d", ctrlKey: true }))).toBe("duplicate");
+    expect(sectionKeyAction(sectionKeyInput({ key: "d" }))).toBeNull();
   });
 
   it("ignores other keys", () => {
-    expect(shouldHandleSectionDeleteKey(sectionDeleteInput({ key: "Enter" }))).toBe(
-      false,
-    );
+    expect(sectionKeyAction(sectionKeyInput({ key: "Enter" }))).toBeNull();
   });
 
   it("ignores key repeats and modifiers", () => {
-    expect(shouldHandleSectionDeleteKey(sectionDeleteInput({ repeat: true }))).toBe(
-      false,
-    );
-    expect(shouldHandleSectionDeleteKey(sectionDeleteInput({ metaKey: true }))).toBe(
-      false,
-    );
-    expect(shouldHandleSectionDeleteKey(sectionDeleteInput({ ctrlKey: true }))).toBe(
-      false,
-    );
-    expect(shouldHandleSectionDeleteKey(sectionDeleteInput({ altKey: true }))).toBe(
-      false,
-    );
-    expect(shouldHandleSectionDeleteKey(sectionDeleteInput({ shiftKey: true }))).toBe(
-      false,
-    );
+    expect(sectionKeyAction(sectionKeyInput({ repeat: true }))).toBeNull();
+    expect(sectionKeyAction(sectionKeyInput({ metaKey: true }))).toBeNull();
+    expect(sectionKeyAction(sectionKeyInput({ ctrlKey: true }))).toBeNull();
+    expect(sectionKeyAction(sectionKeyInput({ altKey: true }))).toBeNull();
+    expect(sectionKeyAction(sectionKeyInput({ shiftKey: true }))).toBeNull();
   });
 
   it("ignores non-arrangement surfaces", () => {
     expect(
-      shouldHandleSectionDeleteKey(
-        sectionDeleteInput({ activeEditingSurface: "piano-roll" }),
+      sectionKeyAction(
+        sectionKeyInput({ activeEditingSurface: "piano-roll" }),
       ),
-    ).toBe(false);
+    ).toBeNull();
   });
 
   it("ignores text entry targets and rename mode", () => {
     expect(
-      shouldHandleSectionDeleteKey(
-        sectionDeleteInput({ target: node("INPUT") }),
+      sectionKeyAction(
+        sectionKeyInput({ target: node("INPUT") }),
       ),
-    ).toBe(false);
+    ).toBeNull();
     expect(
-      shouldHandleSectionDeleteKey(sectionDeleteInput({ isRenaming: true })),
-    ).toBe(false);
+      sectionKeyAction(sectionKeyInput({ isRenaming: true })),
+    ).toBeNull();
   });
 
   it("ignores when no section is selected", () => {
     expect(
-      shouldHandleSectionDeleteKey(
-        sectionDeleteInput({ hasSelectedSection: false }),
+      sectionKeyAction(
+        sectionKeyInput({ hasSelectedSection: false }),
       ),
-    ).toBe(false);
+    ).toBeNull();
   });
 
   it("defers to track, clip, and note delete ownership", () => {
     expect(
-      shouldHandleSectionDeleteKey(
-        sectionDeleteInput({ hasTrackSelection: true }),
+      sectionKeyAction(
+        sectionKeyInput({ hasTrackSelection: true }),
       ),
-    ).toBe(false);
+    ).toBeNull();
     expect(
-      shouldHandleSectionDeleteKey(
-        sectionDeleteInput({ hasClipSelection: true }),
+      sectionKeyAction(
+        sectionKeyInput({ hasClipSelection: true }),
       ),
-    ).toBe(false);
+    ).toBeNull();
     expect(
-      shouldHandleSectionDeleteKey(
-        sectionDeleteInput({ hasNoteSelection: true }),
+      sectionKeyAction(
+        sectionKeyInput({ hasNoteSelection: true }),
       ),
-    ).toBe(false);
+    ).toBeNull();
   });
 });

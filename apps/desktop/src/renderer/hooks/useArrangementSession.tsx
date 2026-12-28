@@ -16,6 +16,7 @@ import {
 } from "@/lib/editor/cycle-range-edit";
 import { barRangesEqual } from "@composer/song/section-edit";
 import { resolveSnapMode } from "@composer/song/snap-grid";
+import { useCycleWithSong } from "./useCycleWithSong";
 import { useProjectContent, useProjectStore } from "./useProjectStore";
 
 export type { SnapMode } from "@composer/song/clip-edit";
@@ -43,6 +44,10 @@ type ArrangementSessionContextValue = {
   setCycleEnabled: (enabled: boolean, context?: CycleEnableContext) => void;
   setCycleRange: (range: CycleRangeUpdater) => void;
   toggleCycle: (context?: CycleEnableContext) => void;
+  /** Call it together with the edit that moves the bars under the cycle. */
+  moveCycleWithSong: (from: CycleBeatRange, to: CycleBeatRange) => void;
+  /** Whether the song put the cycle here, and not the user. */
+  wasMovedWithSong: (range: CycleBeatRange) => boolean;
   /** The clip that plays with its recorded timing for now, to compare. Never saved. */
   clipHeardAsRecorded: ClipId | null;
   setClipHeardAsRecorded: (clipId: ClipId | null) => void;
@@ -67,12 +72,16 @@ function rangeContext(
 }
 
 export function ArrangementSessionProvider({ children }: { children: ReactNode }) {
-  const { project } = useProjectContent();
+  const { project, store } = useProjectContent();
   const [chosenSnapMode, setSnapModeState] = useState<SnapMode>(DEFAULT_SNAP_MODE);
   const snapMode = resolveSnapMode(chosenSnapMode, project.timeSignature);
   const [quantizeFeel, setQuantizeFeel] = useState(DEFAULT_QUANTIZE_FEEL);
   const [cycleEnabled, setCycleEnabledState] = useState(false);
   const [cycleRange, setCycleRangeState] = useState<CycleBeatRange | null>(null);
+  const { moveCycleWithSong, wasMovedWithSong } = useCycleWithSong(
+    store.contentRevision,
+    setCycleRangeState,
+  );
   const [clipHeardAsRecorded, setClipHeardAsRecorded] = useState<ClipId | null>(null);
 
   const setSnapMode = useCallback((mode: SnapMode) => {
@@ -134,6 +143,8 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
       setCycleEnabled,
       setCycleRange,
       toggleCycle,
+      moveCycleWithSong,
+      wasMovedWithSong,
       clipHeardAsRecorded,
       setClipHeardAsRecorded,
     }),
@@ -146,6 +157,8 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
       setCycleEnabled,
       setCycleRange,
       toggleCycle,
+      moveCycleWithSong,
+      wasMovedWithSong,
       clipHeardAsRecorded,
     ],
   );
@@ -193,7 +206,7 @@ export function useSetSelectionBarRange(): ScopeRangeSyncContextValue["setSelect
 
 function useScopeRangeSyncValue(): ScopeRangeSyncContextValue {
   const { project, dispatch } = useProjectStore();
-  const { cycleRange } = useArrangementSession();
+  const { cycleRange, wasMovedWithSong } = useArrangementSession();
   const projectRef = useRef(project);
   useLayoutEffect(() => {
     projectRef.current = project;
@@ -229,6 +242,8 @@ function useScopeRangeSyncValue(): ScopeRangeSyncContextValue {
     if (!cycleRange) {
       return; // do not wipe document barRange when session cycle is unset
     }
+    // The bars that moved are selected now.
+    if (wasMovedWithSong(cycleRange)) return;
 
     const current = projectRef.current;
     const nextBarRange = cycleRangeToBarRange(cycleRange, beatsPerBar);
@@ -240,7 +255,7 @@ function useScopeRangeSyncValue(): ScopeRangeSyncContextValue {
       type: "SET_SELECTION",
       selection: { ...current.selection, barRange: nextBarRange },
     });
-  }, [beatsPerBar, cycleRange, dispatch, project.id]);
+  }, [beatsPerBar, cycleRange, dispatch, project.id, wasMovedWithSong]);
 
   return { setSelectionBarRange };
 }

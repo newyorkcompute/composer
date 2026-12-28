@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import { Palette, Plus, Trash2 } from "lucide-react";
+import { Palette } from "lucide-react";
 
 import {
   Menu,
@@ -9,7 +9,6 @@ import {
   MenuGroup,
   MenuGroupLabel,
   MenuItem,
-  MenuItemIcon,
   MenuSeparator,
   type MenuController,
 } from "@composer/ui/components/menu";
@@ -18,6 +17,7 @@ import {
   SECTION_COLOR_SWATCHES,
 } from "@composer/song/section-edit";
 import type { Bar, Section, SectionId } from "@composer/song";
+import { DeleteBarsItem, InsertBarsMenu } from "./BarMenuItems";
 
 export type SectionContextMenuPayload = {
   sectionId: SectionId | null;
@@ -31,7 +31,10 @@ type SectionContextMenuProps = {
   finalFocus?: ComponentProps<typeof MenuContent>["finalFocus"];
   onRename: (section: Section) => void;
   onSetColor: (sectionId: SectionId, color: string) => void;
-  onDelete: (sectionId: SectionId) => void;
+  onDuplicate: (section: Section) => void;
+  /** The music stays. */
+  onDeleteLabel: (sectionId: SectionId) => void;
+  onDeleteWithMusic: (section: Section) => void;
   onAddSectionHere: (clickedBar: Bar) => void;
 };
 
@@ -42,7 +45,9 @@ export function SectionContextMenu({
   finalFocus,
   onRename,
   onSetColor,
-  onDelete,
+  onDuplicate,
+  onDeleteLabel,
+  onDeleteWithMusic,
   onAddSectionHere,
 }: SectionContextMenuProps) {
   return (
@@ -71,12 +76,16 @@ export function SectionContextMenu({
             <>
               {section ? (
                 <>
-                  <MenuItem
-                    value="rename"
-                    compact
-                    onSelect={() => onRename(section)}
-                  >
+                  <MenuItem value="rename" compact onSelect={() => onRename(section)}>
                     Rename
+                  </MenuItem>
+                  <MenuItem
+                    value="duplicate"
+                    shortcut="mod+d"
+                    compact
+                    onSelect={() => onDuplicate(section)}
+                  >
+                    Duplicate with Music
                   </MenuItem>
                   <MenuGroup>
                     <MenuGroupLabel variant="caption">
@@ -100,17 +109,6 @@ export function SectionContextMenu({
                       ))}
                     </div>
                   </MenuGroup>
-                  <MenuItem
-                    value="delete"
-                    destructive
-                    compact
-                    onSelect={() => onDelete(section.id)}
-                  >
-                    <MenuItemIcon>
-                      <Trash2 size={12} aria-hidden />
-                    </MenuItemIcon>
-                    Delete
-                  </MenuItem>
                   <MenuSeparator />
                 </>
               ) : null}
@@ -120,11 +118,32 @@ export function SectionContextMenu({
                 compact
                 onSelect={() => onAddSectionHere(payload.clickedBar)}
               >
-                <MenuItemIcon>
-                  <Plus size={12} aria-hidden />
-                </MenuItemIcon>
                 Add Section Here
               </MenuItem>
+              <InsertBarsMenu atBar={payload.clickedBar} />
+              <MenuSeparator />
+              {section ? (
+                <>
+                  <MenuItem
+                    value="delete-label"
+                    shortcut="backspace"
+                    compact
+                    onSelect={() => onDeleteLabel(section.id)}
+                  >
+                    Delete Label
+                  </MenuItem>
+                  <MenuItem
+                    value="delete-with-music"
+                    destructive
+                    compact
+                    onSelect={() => onDeleteWithMusic(section)}
+                  >
+                    Delete with Music
+                  </MenuItem>
+                </>
+              ) : (
+                <DeleteBarsItem bar={payload.clickedBar} />
+              )}
             </>
           );
         }}

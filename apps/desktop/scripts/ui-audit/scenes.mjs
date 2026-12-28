@@ -77,6 +77,23 @@ export const SCENES = [
     close: escape,
   },
   {
+    id: "section-menu",
+    open: async (page) => {
+      await press(page, "button", "Add section at playhead marker. Right-click the section lane to add at a specific bar.");
+      await page.waitForSelector(find("textbox", "Section name"));
+      await page.keyboard.press("Enter");
+      await pointAt(page, find("button", "SECTION 1"), { button: "right" });
+    },
+    shows: find("menuitem", "Delete with Music"),
+    close: escape,
+  },
+  {
+    id: "bar-menu",
+    open: (page) => pointAt(page, ".editor-ruler", { button: "right", offset: { x: 250, y: 40 } }),
+    shows: "::-p-text(Insert Empty Bars at Bar)",
+    close: escape,
+  },
+  {
     id: "track-menu",
     open: (page) => pointAt(page, find("button", "Select Keys"), { button: "right" }),
     shows: find("menuitem", "Rename Track"),
