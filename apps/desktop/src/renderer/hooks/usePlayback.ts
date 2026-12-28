@@ -39,8 +39,8 @@ export function usePlayback() {
     [committed, preview],
   );
   const mixLoadKey = useMemo(
-    () => projectPlaybackMixLoadKey({ committed } as ProjectStore),
-    [committed],
+    () => projectPlaybackMixLoadKey({ committed, preview } as ProjectStore),
+    [committed, preview],
   );
   const projectRef = useRef(project);
   useLayoutEffect(() => {

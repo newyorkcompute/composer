@@ -4,7 +4,8 @@ import { buildChatContextRefs } from "@/lib/agent/chat-context-refs";
 import { executeChatTool } from "@/lib/agent/chat-tools";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
 import { DEMO_PROJECT } from "@composer/song";
-import { createInitialStore, projectReducer, resolveProject } from "@composer/song/store";
+import { resolveProject } from "@composer/song/helpers";
+import { createInitialStore, projectReducer } from "@composer/song/store";
 import type { Project, ProjectStore, StoreAction } from "@composer/song/types";
 
 function generativeLoopProject(): Project {

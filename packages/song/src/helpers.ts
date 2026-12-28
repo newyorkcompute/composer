@@ -125,6 +125,12 @@ export function applyPatches(
   return next;
 }
 
+/** The song with what the chat has staged so far. */
+export function resolveProject(store: ProjectStore): Project {
+  const take = getActiveTake(store);
+  return take ? applyPatches(store.committed, take.patches) : store.committed;
+}
+
 export function applyPatch(project: Project, patch: ProjectPatch): Project {
   switch (patch.type) {
     case "addMidiTrack":
@@ -550,26 +556,15 @@ export function isPreviewOnlyClip(
   });
 }
 
-function projectPlaybackPreviewKey(store: ProjectStore): string {
-  if (!store.preview) return "";
-  return JSON.stringify({
-    activeTakeId: store.preview.activeTakeId,
-    takes: store.preview.takes.map((take) => ({
-      id: take.id,
-      patches: take.patches,
-    })),
-  });
-}
-
 /** Stable key for full playback reload; bumps on content/tempo/preview, not mix or selection. */
 export function projectPlaybackContentLoadKey(store: ProjectStore): string {
-  const { committed } = store;
+  const project = resolveProject(store);
   return JSON.stringify({
-    id: committed.id,
-    tempo: committed.tempo,
-    lengthBars: committed.lengthBars,
-    timeSignature: committed.timeSignature,
-    tracks: committed.tracks.map(
+    id: project.id,
+    tempo: project.tempo,
+    lengthBars: project.lengthBars,
+    timeSignature: project.timeSignature,
+    tracks: project.tracks.map(
       ({
         volume: _volume,
         pan: _pan,
@@ -580,15 +575,15 @@ export function projectPlaybackContentLoadKey(store: ProjectStore): string {
         ...track
       }) => track,
     ),
-    preview: projectPlaybackPreviewKey(store),
+    activeTakeId: store.preview?.activeTakeId,
   });
 }
 
 /** Stable key for automation schedule updates; bumps on lane/point edits, not tempo. */
 export function projectPlaybackAutomationLoadKey(store: ProjectStore): string {
-  const { committed } = store;
+  const project = resolveProject(store);
   return JSON.stringify({
-    tracks: committed.tracks.map(({ id, automation }) => ({
+    tracks: project.tracks.map(({ id, automation }) => ({
       id,
       automation: trackAutomationPlaybackSignature(automation),
     })),
@@ -597,11 +592,11 @@ export function projectPlaybackAutomationLoadKey(store: ProjectStore): string {
 
 /** Stable key for live mix updates; bumps on master/track volume, pan, mute, solo, inserts, and automation. */
 export function projectPlaybackMixLoadKey(store: ProjectStore): string {
-  const { committed } = store;
+  const project = resolveProject(store);
   return JSON.stringify({
-    masterVolume: committed.masterVolume,
-    masterInserts: trackInsertsSignature(committed.masterInserts),
-    groups: committed.groups.map(({ id, sends, volume, mute, solo, inserts }) => ({
+    masterVolume: project.masterVolume,
+    masterInserts: trackInsertsSignature(project.masterInserts),
+    groups: project.groups.map(({ id, sends, volume, mute, solo, inserts }) => ({
       id,
       sends,
       volume,
@@ -610,8 +605,8 @@ export function projectPlaybackMixLoadKey(store: ProjectStore): string {
       inserts: trackInsertsSignature(inserts),
     })),
     automation: projectPlaybackAutomationLoadKey(store),
-    sharedEffects: committed.sharedEffects,
-    tracks: committed.tracks.map(({ id, groupId, sends, volume, pan, mute, solo, inserts }) => ({
+    sharedEffects: project.sharedEffects,
+    tracks: project.tracks.map(({ id, groupId, sends, volume, pan, mute, solo, inserts }) => ({
       id,
       groupId,
       sends,

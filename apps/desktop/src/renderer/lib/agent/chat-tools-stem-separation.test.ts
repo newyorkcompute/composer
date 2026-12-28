@@ -4,7 +4,8 @@ import {
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
 } from "@composer/song";
-import { createInitialStore, resolveProject } from "@composer/song/store";
+import { resolveProject } from "@composer/song/helpers";
+import { createInitialStore } from "@composer/song/store";
 import { executeChatTool } from "@/lib/agent/chat-tools";
 import {
   clearPendingPreviewAssets,

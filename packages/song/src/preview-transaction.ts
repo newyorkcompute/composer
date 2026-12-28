@@ -1,5 +1,12 @@
-import { getActiveTake } from "./helpers";
-import type { PreviewTake, PreviewTransaction, ProjectStore } from "./types";
+import { findAudioTrack, findMidiTrack, getActiveTake, resolveProject } from "./helpers";
+import type {
+  PreviewTake,
+  PreviewTransaction,
+  Project,
+  ProjectPatch,
+  ProjectStore,
+  TrackId,
+} from "./types";
 
 /** Merges active preview patches onto new takes so layered requests accumulate. */
 export function mergePreviewTransaction(
@@ -24,4 +31,56 @@ export function mergeIntoPreview(
   transaction: PreviewTransaction,
 ): PreviewTransaction {
   return mergePreviewTransaction(getActiveTake(store), transaction);
+}
+
+/** Whether the chat has added this track in a turn that still runs. */
+export function isStagedTrack(store: ProjectStore, trackId: TrackId): boolean {
+  return (
+    getActiveTake(store)?.patches.some(
+      (patch) =>
+        (patch.type === "addMidiTrack" || patch.type === "addAudioTrack") &&
+        patch.track.id === trackId,
+    ) ?? false
+  );
+}
+
+/** Applies an edit to the settings of the staged tracks. Their clips and the rest of the song stay. */
+export function withStagedTracks(
+  store: ProjectStore,
+  edit: (project: Project) => Project,
+): ProjectStore {
+  if (!store.preview) return store;
+  const edited = edit(resolveProject(store));
+  return withStagedPatches(store, (patches) =>
+    patches.map((patch) => {
+      if (patch.type === "addMidiTrack") {
+        const track = findMidiTrack(edited, patch.track.id);
+        return track ? { ...patch, track: { ...track, clips: patch.track.clips } } : patch;
+      }
+      if (patch.type === "addAudioTrack") {
+        const track = findAudioTrack(edited, patch.track.id);
+        return track ? { ...patch, track: { ...track, clips: patch.track.clips } } : patch;
+      }
+      return patch;
+    }),
+  );
+}
+
+/** Drops a mute that the chat staged for a track, as splitting it into stems does, so it can't undo the user's own. */
+export function withoutStagedMute(store: ProjectStore, trackId: TrackId): ProjectStore {
+  return withStagedPatches(store, (patches) =>
+    patches.filter((patch) => patch.type !== "setTrackMute" || patch.trackId !== trackId),
+  );
+}
+
+function withStagedPatches(
+  store: ProjectStore,
+  change: (patches: readonly ProjectPatch[]) => readonly ProjectPatch[],
+): ProjectStore {
+  const active = getActiveTake(store);
+  if (!store.preview || !active) return store;
+  const takes = store.preview.takes.map((take) =>
+    take === active ? { ...take, patches: change(take.patches) } : take,
+  );
+  return { ...store, preview: { ...store.preview, takes } };
 }

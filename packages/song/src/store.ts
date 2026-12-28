@@ -9,10 +9,13 @@ import { withTimeSignature } from "./change-time-signature";
 import {
   applyPatches,
   cloneProject,
+  findMidiTrack,
+  findTrack,
   getActiveTake,
   insertTrackAfter,
   normalizeSectionName,
   normalizeTrackName,
+  resolveProject,
   selectionAfterTrackRemoval,
 } from "./helpers";
 import {
@@ -20,7 +23,12 @@ import {
   selectTakeInProject,
 } from "./clip-takes";
 import { derivePostApplyMidiSelection } from "./apply-midi-selection";
-import { mergePreviewTransaction } from "./preview-transaction";
+import {
+  isStagedTrack,
+  mergePreviewTransaction,
+  withoutStagedMute,
+  withStagedTracks,
+} from "./preview-transaction";
 import { withNewTrackColor, withSavedTrackColors } from "./track-colors";
 import {
   addSectionToProject,
@@ -138,10 +146,20 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       };
 
     case "SET_TRACK_MUTE":
-      return withTrack(state, action.trackId, { mute: action.mute });
+      return withTrack(withoutStagedMute(state, action.trackId), action.trackId, {
+        mute: action.mute,
+      });
 
-    case "SET_CHANNEL_SOLO":
-      return withCommitted(state, (project) => withSolo(project, action.channelId, action.solo));
+    // Only one channel is soloed at a time, so this can change staged and committed ones together.
+    case "SET_CHANNEL_SOLO": {
+      const { channelId, solo } = action;
+      const edit = (project: Project) => withSolo(project, channelId, solo);
+      const next = withStagedTracks(state, edit);
+      const { tracks, groups } = state.committed;
+      const changesCommitted =
+        !isStagedTrack(state, channelId) || [...tracks, ...groups].some((channel) => channel.solo);
+      return changesCommitted ? withCommitted(next, edit) : next;
+    }
 
     case "SAVE_TRACK_GROUP": {
       const name = normalizeTrackName(action.group.name);
@@ -191,7 +209,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       return withCommitted(state, (project) => removeSharedEffect(project, action.effectId));
 
     case "SET_SEND":
-      return withCommitted(state, (project) =>
+      return withChannel(state, action.channelId, (project) =>
         withSend(project, action.channelId, action.effectId, action.amount),
       );
 
@@ -300,7 +318,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     case "RENAME_TRACK": {
       const normalized = normalizeTrackName(action.name);
       if (!normalized) return state;
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      const track = findTrack(resolveProject(state), action.trackId);
       if (!track || track.name === normalized) return state;
       return withTrack(state, action.trackId, { name: normalized });
     }
@@ -477,10 +495,12 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
 
     case "SET_CHANNEL_INSERTS": {
       const { channelId, inserts } = action;
-      const channel = findDeviceChannel(state.committed, channelId);
+      const channel = findDeviceChannel(resolveProject(state), channelId);
       if (!channel || channel.locked) return state;
       if (trackInsertsSignature(inserts) === trackInsertsSignature(channel.inserts)) return state;
-      return withCommitted(state, (project) => withChannelMix(project, channelId, { inserts }));
+      return withChannel(state, channelId, (project) =>
+        withChannelMix(project, channelId, { inserts }),
+      );
     }
 
     case "UPSERT_TRACK_AUTOMATION_POINT":
@@ -551,24 +571,17 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
   }
 }
 
-export function resolveProject(state: ProjectStore): Project {
-  const take = getActiveTake(state);
-  if (!take) return state.committed;
-  return applyPatches(state.committed, take.patches);
-}
-
 /** Visible preview patches plus commit-only patches applied together on Apply. */
 export function patchesForPreviewApply(take: PreviewTake): readonly ProjectPatch[] {
   return [...take.patches, ...(take.commitOnlyPatches ?? [])];
 }
 
-/** `change` returns null to leave the track as it is. */
 function withTrack(
   state: ProjectStore,
   trackId: TrackId,
   changes: Partial<Pick<Track, "mute" | "volume" | "pan" | "name" | "automation">>,
 ): ProjectStore {
-  return withCommitted(state, (project) => ({
+  return withChannel(state, trackId, (project) => ({
     ...project,
     tracks: project.tracks.map((track) =>
       track.id === trackId ? { ...track, ...changes } : track,
@@ -587,7 +600,7 @@ function withAutomation(
   }) => AutomationMutationResult,
 ): ProjectStore {
   if (!isAutomationTarget(target)) return state;
-  const { tracks, lengthBars, timeSignature } = state.committed;
+  const { tracks, lengthBars, timeSignature } = resolveProject(state);
   const track = tracks.find((candidate) => candidate.id === trackId);
   if (!track || track.locked) return state;
   const { automation, changed } = edit({
@@ -598,18 +611,34 @@ function withAutomation(
   return changed ? withTrack(state, trackId, { automation }) : state;
 }
 
+/** `change` returns null to leave the track as it is. */
 function withMidiTrack(
   state: ProjectStore,
   trackId: string,
   change: (track: MidiTrack) => MidiTrack | null,
 ): ProjectStore {
-  const track = state.committed.tracks.find(({ id }) => id === trackId);
-  const changed = track?.kind === "midi" ? change(track) : null;
-  if (!changed) return state;
-  return withCommitted(state, (project) => ({
+  const track = findMidiTrack(resolveProject(state), trackId);
+  if (!track || !change(track)) return state;
+  return withChannel(state, trackId, (project) => ({
     ...project,
-    tracks: project.tracks.map((other) => (other === track ? changed : other)),
+    tracks: project.tracks.map((other) =>
+      other.id === trackId && other.kind === "midi" ? (change(other) ?? other) : other,
+    ),
   }));
+}
+
+/**
+ * Changes the settings of a track, a group or another channel. A track that the chat has only
+ * staged so far is changed where it waits, and gets no undo step of its own.
+ */
+function withChannel(
+  state: ProjectStore,
+  channelId: string,
+  fn: (project: Project) => Project,
+): ProjectStore {
+  return isStagedTrack(state, channelId)
+    ? withStagedTracks(state, fn)
+    : withCommitted(state, fn);
 }
 
 function withCommitted(
