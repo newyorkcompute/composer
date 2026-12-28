@@ -348,7 +348,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         contentRevision: nextRevision(state),
         past: pushHistory(state.past, state.committed, state.contentRevision),
         future: [],
-        preview: null,
+        preview: state.preview,
       };
     }
 
@@ -510,6 +510,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     case "CLEAR_TRACK_AUTOMATION_LANE":
       return withAutomation(state, action, clearAutomationLane);
 
+    // What the chat has staged stays: it only becomes part of the history when its turn ends.
     case "UNDO": {
       if (state.past.length === 0) return state;
       const entry = state.past[state.past.length - 1];
@@ -521,7 +522,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
           { project: state.committed, contentRevision: state.contentRevision },
           ...state.future,
         ],
-        preview: null,
+        preview: state.preview,
       };
     }
 
@@ -533,7 +534,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         contentRevision: entry.contentRevision,
         past: pushHistory(state.past, state.committed, state.contentRevision),
         future: state.future.slice(1),
-        preview: null,
+        preview: state.preview,
       };
     }
 
