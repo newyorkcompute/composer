@@ -105,4 +105,29 @@ describe("useAutomationLaneKeyboard", () => {
     expect(beats[0]).toBeCloseTo(expected[0]);
     expect(beats[1]).toBeCloseTo(expected[1]);
   });
+
+  it("keeps Delete from reaching the track when no point is selected", () => {
+    const track = createMidiTrackFixture({ id: "trk-test" });
+    showAutomationLane(track.id, "track.volume");
+    const dispatch = vi.fn();
+    const { result } = renderHook(() =>
+      useAutomationLaneKeyboard({
+        track,
+        target: "track.volume",
+        dispatch,
+        snapMode: "1/16",
+        beatsPerBar: 4,
+        maxBeat: 16,
+        selectedPointIds: [],
+      }),
+    );
+    const stopPropagation = vi.fn();
+    result.current.handleKeyDown({
+      key: "Delete",
+      preventDefault: vi.fn(),
+      stopPropagation,
+    } as unknown as React.KeyboardEvent<HTMLElement>);
+    expect(stopPropagation).toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
+  });
 });

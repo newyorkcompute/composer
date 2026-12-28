@@ -13,6 +13,7 @@ Right-clicking a track header opens track actions: reassign instrument, add a tr
 - Add a track, then right-click that track header.
 - Focus the track header and press Shift+F10.
 - Click A on the track header to open automation.
+- Select a track and press the A key to show its automation. Selecting another track's header moves it there, and A hides it.
 
 ## Driving it with control-composer
 

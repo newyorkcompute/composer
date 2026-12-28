@@ -3,6 +3,10 @@ import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
+import {
+  getAutomationLaneUiSnapshot,
+  resetAutomationLaneUiStoreForTests,
+} from "@/lib/editor/automation-lane-ui-store";
 import { DEMO_PROJECT } from "@composer/song";
 import { useTrackKeyboardShortcuts } from "./useTrackKeyboardShortcuts";
 
@@ -68,6 +72,23 @@ describe("useTrackKeyboardShortcuts", () => {
       trackId: track.id,
       mute: !track.mute,
     });
+  });
+
+  it("shows and hides the selected track's automation with A", () => {
+    resetAutomationLaneUiStoreForTests();
+    renderHook(() => useTrackKeyboardShortcuts());
+
+    keyDown("a", document.body, { metaKey: true });
+    expect(getAutomationLaneUiSnapshot().visible).toBe(false);
+    keyDown("a");
+    expect(getAutomationLaneUiSnapshot()).toMatchObject({
+      visible: true,
+      trackId: DEMO_PROJECT.tracks[0]!.id,
+    });
+    keyDown("a", document.body, { repeat: true });
+    expect(getAutomationLaneUiSnapshot().visible).toBe(true);
+    keyDown("a");
+    expect(getAutomationLaneUiSnapshot().visible).toBe(false);
   });
 
   it("removes selected tracks on Delete", () => {

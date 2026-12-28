@@ -30,7 +30,10 @@ import {
   type TrackId,
 } from "@composer/song";
 import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
-import { resetAutomationLaneUiForProject } from "@/lib/editor/automation-lane-ui-store";
+import {
+  followAutomationView,
+  resetAutomationLaneUiForProject,
+} from "@/lib/editor/automation-lane-ui-store";
 import { GroupRow } from "./track-list/GroupRow";
 import { SharedEffectRow } from "./track-list/SharedEffectRow";
 import { TrackRow } from "./track-list/TrackRow";
@@ -60,6 +63,9 @@ export function TrackList({
   useLayoutEffect(() => {
     resetAutomationLaneUiForProject(project.id, project.tracks);
   }, [project.id, project.tracks]);
+  useLayoutEffect(() => {
+    followAutomationView(project.selection, tracksRef.current);
+  }, [project.selection]);
   const selectedTrackIdSet = new Set(project.selection.trackIds);
   const reorderPreview = useTrackReorderPreview();
   const displayProject = useMemo(
