@@ -286,9 +286,18 @@ export const SCENES = [
   },
   {
     id: "chat-offline",
-    open: (page) => page.setOfflineMode(true),
+    // Lighthouse would turn the browser's own offline mode off again.
+    open: (page) =>
+      page.evaluate(() => {
+        Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+        window.dispatchEvent(new Event("offline"));
+      }),
     shows: "::-p-text(You’re offline.)",
-    close: (page) => page.setOfflineMode(false),
+    close: (page) =>
+      page.evaluate(() => {
+        delete navigator.onLine;
+        window.dispatchEvent(new Event("online"));
+      }),
   },
   {
     id: "dictation",
