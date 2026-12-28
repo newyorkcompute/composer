@@ -27,7 +27,9 @@
         "scripts/record-devices/{record.mjs,page.ts}"
       ],
       // Vite's root is src/renderer, so PostCSS reads its config from there.
-      "postcss": { "config": ["src/renderer/postcss.config.mjs"] }
+      "postcss": { "config": ["src/renderer/postcss.config.mjs"] },
+      // reactCompilerPreset in vite.react.ts loads it by name.
+      "ignoreDependencies": ["babel-plugin-react-compiler"]
     },
     "apps/web": {
       // Run by hand, as its README says.
