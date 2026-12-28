@@ -10,6 +10,7 @@ import {
 import path from "node:path";
 
 import { clipAssetPaths } from "@composer/song/clip-take-assets";
+import { trackSampleAssetPaths } from "@composer/song/track-samples";
 import { createProjectFile } from "@composer/song/project-file";
 import type { Project } from "@composer/song";
 import {
@@ -61,13 +62,12 @@ function fingerprintEquals(
 export function collectReferencedAudioAssetPaths(project: Project): string[] {
   const paths = new Set<string>();
   for (const track of project.tracks) {
-    if (track.kind !== "audio") continue;
-    for (const clip of track.clips) {
-      for (const assetPath of clipAssetPaths(clip)) {
-        const normalized = assetPath.trim();
-        if (normalized.length === 0) continue;
-        paths.add(assertRelativeAssetPath(normalized));
-      }
+    const trackPaths =
+      track.kind === "audio" ? track.clips.flatMap(clipAssetPaths) : trackSampleAssetPaths(track);
+    for (const assetPath of trackPaths) {
+      const normalized = assetPath.trim();
+      if (normalized.length === 0) continue;
+      paths.add(assertRelativeAssetPath(normalized));
     }
   }
   return [...paths].sort();

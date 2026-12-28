@@ -14,6 +14,26 @@ export async function pointAt(page, selector, options) {
   await target.click(options);
 }
 
+/** Drops a file on a control. */
+export async function dropFileOn(page, selector, { name, type, bytes }) {
+  const target = await page.waitForSelector(selector, { visible: true });
+  await target.evaluate(
+    (element, fileName, fileType, base64) => {
+      const content = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File([content], fileName, { type: fileType }));
+      for (const eventType of ["dragenter", "dragover", "drop"]) {
+        element.dispatchEvent(
+          new DragEvent(eventType, { bubbles: true, cancelable: true, dataTransfer }),
+        );
+      }
+    },
+    name,
+    type,
+    bytes.toString("base64"),
+  );
+}
+
 /** Drops a file below the last track, where it makes a new one. `at` is "middle" or "start". */
 export async function dropFile(page, { name, type, bytes }, at = "middle") {
   await page.evaluate(

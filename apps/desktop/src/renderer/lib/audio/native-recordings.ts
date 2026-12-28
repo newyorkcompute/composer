@@ -39,7 +39,7 @@ export class NativeRecordings {
     for (const [recording, load] of this.wanted) {
       // react-doctor-disable-next-line react-doctor/async-await-in-loop -- more would fill the memory
       const id = await load()
-        .then((samples) => this.add([samples]))
+        .then((sides) => this.add(sides))
         .catch(() => null);
       this.ids.set(recording, id);
       this.wanted.delete(recording);

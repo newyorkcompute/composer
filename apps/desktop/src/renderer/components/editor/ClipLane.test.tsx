@@ -113,10 +113,13 @@ describe("ClipLane", () => {
     expect(screen.queryByText("Outro")).not.toBeInTheDocument();
   });
 
-  it("keeps the other selected clips when the menu opens on one of them", async () => {
+  it.each([
+    ["a right-click", (clip: HTMLElement) => fireEvent.contextMenu(clip)],
+    ["the keyboard", (clip: HTMLElement) => fireEvent.keyDown(clip, { key: "F10", shiftKey: true })],
+  ])("keeps the other selected clips when %s opens the menu on one", async (_, openMenu) => {
     render(<ClipLaneHarness seeded />);
 
-    fireEvent.contextMenu(await screen.findByRole("button", { name: /Verse/, pressed: true }));
+    openMenu(await screen.findByRole("button", { name: /Verse/, pressed: true }));
     expect(await screen.findByRole("menuitem", { name: /Join clips/ })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("clip-verse clip-outro");
   });

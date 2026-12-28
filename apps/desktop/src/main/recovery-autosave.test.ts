@@ -15,6 +15,7 @@ import {
   runRecoveryAutosave,
   type AssetFingerprint,
 } from "./recovery-autosave";
+import { createEmptyMidiTrack } from "@composer/song";
 import { audioClip, projectWithAudioClips, wavBytes } from "../test/audio-project";
 import { tempDirMaker } from "../test/temp-dirs";
 
@@ -39,6 +40,15 @@ describe("collectReferencedAudioAssetPaths", () => {
       "assets/take-a.wav",
       "assets/take-b.wav",
     ]);
+  });
+
+  it("collects the samples that tracks play their notes with", () => {
+    const samples = [{ name: "Vox", assetPath: "assets/vox.wav", pitch: 60 }];
+    const project = {
+      ...projectWithAudioClips(),
+      tracks: [{ ...createEmptyMidiTrack("Keys"), samples }],
+    };
+    expect(collectReferencedAudioAssetPaths(project)).toEqual(["assets/vox.wav"]);
   });
 });
 

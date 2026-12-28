@@ -3,7 +3,7 @@ import path from "node:path";
 import { setTimeout } from "node:timers/promises";
 
 import { withComposer } from "../composer-app/app.mjs";
-import { dropFile, find, pointAt, press } from "../composer-app/controls.mjs";
+import { dropFile, dropFileOn, find, pointAt, press } from "../composer-app/controls.mjs";
 import { findFreePort, nativeControls } from "../composer-app/main-process.mjs";
 import { KEYS_FILE, LOOP_FILE } from "./song.mjs";
 import { decodeWav } from "./wav.mjs";
@@ -100,6 +100,23 @@ export async function withSongSession({ executable, workDir, usesNativeEngine = 
         async reverseLoop() {
           await pointAt(page, LOOP_CLIP, { button: "right" });
           await pointAt(page, find("menuitem", "Reverse"));
+        },
+
+        /** Gives every hit of the loop a drum pad, and leaves only the pads. */
+        async moveLoopToPads() {
+          await pointAt(page, LOOP_CLIP, { button: "right" });
+          await pointAt(page, find("menuitem", "Play on drum pads"));
+          await page.waitForSelector(find("group", "Loop pads track"));
+          await pointAt(page, find("group", "Loop track"), { button: "right" });
+          await pointAt(page, find("menuitem", "Delete Track"));
+          await page.waitForSelector(find("group", "Loop track"), { hidden: true });
+        },
+
+        /** Plays a track's notes with a sound file. */
+        async loadSample(track, file) {
+          await dropFileOn(page, find("group", `${track} track`), file);
+          await press(page, "button", `${track} FX 0 on`);
+          await page.waitForSelector(find("button", `Hear ${path.parse(file.name).name}`));
         },
 
         /** Turns the loop's clip up as far as it goes, which is 6 dB. */

@@ -1,11 +1,11 @@
 import type { EngineCommands, PluginReport } from "@composer/engine";
 import type { MidiTrack, Project } from "@composer/song";
-import { resolveTrackInstrumentId, type InstrumentId } from "@composer/song/instruments";
 import type { InstalledPlugin } from "../../../shared/native-engine";
-import { instrumentSamples, isSampled, type SampledNote } from "./instrument-samples";
+import { instrumentSamples, type SampledNote } from "./instrument-samples";
 import type { NativeRecordings } from "./native-recordings";
 import { plugins, pluginStateBytes } from "./plugins";
-import { SYNTH_PATCHES } from "./synth-patches";
+import { SYNTH_PATCHES, type SynthInstrumentId } from "./synth-patches";
+import { trackInstrument, trackInstrumentKey, type TrackInstrument } from "./track-instrument";
 
 interface LoadedPlugin {
   kind: "plugin";
@@ -22,10 +22,17 @@ interface LoadedPlugin {
 interface LoadedBuiltIn {
   kind: "built-in";
   id: number;
-  instrumentId: InstrumentId;
+  instrument: TrackInstrument;
   /** The names of the samples it has. */
   samples: Set<string>;
 }
+
+const isSynth = (
+  instrument: TrackInstrument,
+): instrument is TrackInstrument & { instrumentId: SynthInstrumentId } =>
+  !instrument.samples &&
+  instrument.instrumentId !== "drum-kit" &&
+  instrument.instrumentId !== "piano";
 
 /**
  * Keeps an instrument in the native engine for each track with notes: its plugin, or else the
@@ -117,17 +124,20 @@ export class NativeInstrumentRack {
   }
 
   private loadBuiltIn(track: MidiTrack): void {
-    const instrumentId = resolveTrackInstrumentId(track);
+    const instrument = trackInstrument(track);
     let known = this.loaded.get(track.id);
-    if (known?.kind !== "built-in" || known.instrumentId !== instrumentId) {
+    if (
+      known?.kind !== "built-in" ||
+      trackInstrumentKey(known.instrument) !== trackInstrumentKey(instrument)
+    ) {
       this.retire(track.id);
       const id = this.nextId++;
       this.send(
-        isSampled(instrumentId)
-          ? this.commands.addSampler(id)
-          : this.commands.addSynth(id, SYNTH_PATCHES[instrumentId]),
+        isSynth(instrument)
+          ? this.commands.addSynth(id, SYNTH_PATCHES[instrument.instrumentId])
+          : this.commands.addSampler(id),
       );
-      known = { kind: "built-in", id, instrumentId, samples: new Set() };
+      known = { kind: "built-in", id, instrument, samples: new Set() };
       this.loaded.set(track.id, known);
     }
     this.loadSamples(
@@ -137,9 +147,8 @@ export class NativeInstrumentRack {
   }
 
   /** Hands over what the notes need, or else asks for it. */
-  private loadSamples({ id, instrumentId, samples }: LoadedBuiltIn, notes: readonly SampledNote[]) {
-    if (!isSampled(instrumentId)) return;
-    for (const [name, sample] of instrumentSamples(instrumentId, notes)) {
+  private loadSamples({ id, instrument, samples }: LoadedBuiltIn, notes: readonly SampledNote[]) {
+    for (const [name, sample] of instrumentSamples(instrument, notes, this.sampleRate) ?? []) {
       if (samples.has(name)) continue;
       const audioId = this.recordings.idOf(sample);
       if (audioId === null) continue;

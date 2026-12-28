@@ -14,8 +14,10 @@ import {
 } from "@composer/song";
 import { alignAtNaturalSpeed } from "@composer/song/audio-clip-alignment";
 import { MAX_CLIP_GAIN } from "@composer/song/clip-envelope";
+import { withoutMixAutomation } from "@composer/song/bounced-track";
 import { endAtLastClip } from "@composer/song/song-end";
 import { barBeats } from "@composer/song/time-signature";
+import { trackSampleAssetPaths } from "@composer/song/track-samples";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { encodeWavFromChannels } from "@/lib/audio/encode-wav";
 import { decodeChannels } from "@/lib/music/decode-asset-channels";
@@ -42,10 +44,10 @@ interface RenderRequest {
   projectGeneration: number;
 }
 
-/** The track's own sound from beat 0, before its fader and pan, with any level above full scale. */
+/** The track's own sound from beat 0, before its fader, pan and their automation. Goes above full scale. */
 async function renderTrack(project: Project, track: Track): Promise<Float32Array[]> {
   const [stem] = await audioEngine.exportStems(
-    { ...project, tracks: [{ ...track, ...UNPANNED }] },
+    { ...project, tracks: [{ ...withoutMixAutomation(track), ...UNPANNED }] },
     { sampleRate: RENDER_SAMPLE_RATE, stemFormat: "float32" },
   );
   if (!stem) throw new RenderToClipError("There is nothing to hear in it");
@@ -93,13 +95,13 @@ async function saveAsClip(
   if (wav.byteLength > MAX_IMPORT_FILE_BYTES) {
     throw new RenderToClipError("It is longer than the six minutes that fit in one clip");
   }
-  const spliceSource =
+  const sources =
     track.kind === "audio"
-      ? track.clips.find(({ assetPath }) => isSpliceAsset(assetPath))?.assetPath
-      : undefined;
+      ? track.clips.map(({ assetPath }) => assetPath)
+      : trackSampleAssetPaths(track);
   const { assetPath } = await window.composer.files.importAudioData("rendered.wav", wav, {
     projectGeneration,
-    madeFrom: spliceSource,
+    madeFrom: sources.find(isSpliceAsset),
   });
   return {
     ...DEFAULT_AUDIO_CLIP_FIELDS,

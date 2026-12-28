@@ -127,6 +127,24 @@ describe("samplers", () => {
     expect(left[4700]).toBeCloseTo(left[3900]!);
   });
 
+  it("keep the two sides of a stereo recording apart", () => {
+    const sides = [new Float32Array(4800).fill(0.5), new Float32Array(4800).fill(-0.25)];
+    const audio = [
+      ...setUp(),
+      ...commands.addAudio(RECORDING_ID, { sides }),
+      commands.addSampler(INSTRUMENT_ID),
+      commands.addSample(INSTRUMENT_ID, {
+        audioId: RECORDING_ID,
+        pitch: 60,
+        playbackRate: 1,
+        level: 1,
+      }),
+    ];
+    const [left, right] = renderSong(song([note(0, 4800)]), { seconds: 0.1, audio });
+    expect(left[1000]).toBeGreaterThan(0.01);
+    expect(right[1000]! / left[1000]!).toBeCloseTo(-0.5, 3);
+  });
+
   it("fade once the note ends, if they have a release", () => {
     const left = listen(withSamples(steady, { releaseSeconds: 0.01 }), [note(0, 4800)], 0.25);
     expect(left[4800]).toBeCloseTo(0.5);

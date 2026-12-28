@@ -11,12 +11,15 @@ import {
   INSTRUMENTS,
   type InstrumentId,
 } from "@composer/song/instruments";
-import type { MidiTrack, StoreAction } from "@composer/song";
+import { sampleOnKeys, type MidiTrack, type StoreAction } from "@composer/song";
+import { useTrackSampleLoader } from "@/hooks/useTrackSampleLoader";
 
 /** Tells a plugin apart from a built-in instrument in the list. */
 const PLUGIN_PREFIX = "plugin:";
+const OWN_SAMPLE = "own-sample";
+const LOAD_SAMPLE = "load-sample";
 
-/** What plays a track's notes. A plugin also gets a button for its window. */
+/** What plays a track's notes, with a button for its plugin's window */
 export function TrackInstrumentField({
   track,
   dispatch,
@@ -25,12 +28,23 @@ export function TrackInstrumentField({
   dispatch: (action: StoreAction) => void;
 }) {
   const { options, choose, openCurrent } = useTrackPlugins(track, dispatch);
+  const loadSample = useTrackSampleLoader();
+  const sample = sampleOnKeys(track);
   return (
     <div className="editor-track-instrument">
       <TrackInstrumentSelect
-        value={track.plugin ? PLUGIN_PREFIX + track.plugin.name : track.instrumentId}
+        value={
+          track.plugin
+            ? PLUGIN_PREFIX + track.plugin.name
+            : sample
+              ? OWN_SAMPLE
+              : track.instrumentId
+        }
         onValueChange={(value) => {
-          if (value.startsWith(PLUGIN_PREFIX)) choose(value.slice(PLUGIN_PREFIX.length));
+          if (value === LOAD_SAMPLE) {
+            loadSample({ trackId: track.id, pitch: null }, { kind: "dialog" });
+          } else if (value === OWN_SAMPLE) return;
+          else if (value.startsWith(PLUGIN_PREFIX)) choose(value.slice(PLUGIN_PREFIX.length));
           else {
             dispatch({
               type: "SET_TRACK_INSTRUMENT",
@@ -44,6 +58,12 @@ export function TrackInstrumentField({
         onDoubleClick={stopRowOverlay}
         aria-label={`${track.name} instrument`}
       >
+        <optgroup label="Your samples">
+          {sample ? <option value={OWN_SAMPLE}>{sample.name}</option> : null}
+          <option value={LOAD_SAMPLE} disabled={track.locked}>
+            Load a sample…
+          </option>
+        </optgroup>
         {options.length > 0 ? (
           <optgroup label="Plugins">
             {options.map(({ name, label }) => (

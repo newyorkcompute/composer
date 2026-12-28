@@ -229,14 +229,24 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
 
     case "SET_TRACK_INSTRUMENT": {
       if (!isInstrumentId(action.instrumentId)) return state;
-      return withMidiTrack(state, action.trackId, ({ plugin, ...track }) =>
-        plugin || track.instrumentId !== action.instrumentId
+      return withMidiTrack(state, action.trackId, ({ plugin, samples, ...track }) =>
+        plugin || samples || track.instrumentId !== action.instrumentId
           ? { ...track, instrumentId: action.instrumentId }
           : null,
       );
     }
     case "SET_TRACK_PLUGIN":
-      return withMidiTrack(state, action.trackId, (track) => ({ ...track, plugin: action.plugin }));
+      return withMidiTrack(state, action.trackId, ({ samples: _, ...track }) => ({
+        ...track,
+        plugin: action.plugin,
+      }));
+
+    case "SET_TRACK_SAMPLES":
+      return withMidiTrack(state, action.trackId, ({ plugin: _, samples: __, ...track }) => ({
+        ...track,
+        instrumentId: action.instrumentId ?? track.instrumentId,
+        ...(action.samples.length > 0 && { samples: action.samples }),
+      }));
 
     case "START_PREVIEW":
       return {

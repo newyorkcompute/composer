@@ -12,6 +12,7 @@ import { cleanupStagedAsset } from "@/lib/music/cleanup-staged-asset";
 import {
   findTrack,
   joinMidiClips,
+  keepsCrossfades,
   rejoinAudioClips,
   type AudioClip,
   type MidiClip,
@@ -21,7 +22,7 @@ import {
   type TrackId,
 } from "@composer/song";
 import type { ClipGroupItem } from "@composer/song/clip-edit";
-import { MAX_NOTES_PER_CLIP } from "@composer/song/project-file";
+import { MAX_NOTES_PER_CLIP, MAX_PROJECT_TRACKS } from "@composer/song/project-file";
 import { isSameData } from "@composer/song/same-data";
 import { dispatchAndRender } from "./dispatch-and-render";
 import { useProjectStore } from "./useProjectStore";
@@ -48,18 +49,25 @@ const soundOf = (project: Project, trackId: TrackId) => {
   if (!track) return null;
   const { clips, inserts, automation } = track;
   const { tempo, timeSignature } = project;
-  const instrument = track.kind === "midi" ? [track.instrumentId, track.plugin] : [];
+  const instrument = track.kind === "midi" ? [track.instrumentId, track.plugin, track.samples] : [];
   return { tempo, timeSignature, clips, inserts, automation, instrument };
 };
 
 /** Null for audio that only a new file can hold. */
 function joinWithoutRendering({ track, clips }: JoinedTrack): MidiClip | AudioClip | null {
   if (track.kind === "audio") return rejoinAudioClips(clips as AudioClip[]);
-  const joined = joinMidiClips(clips as MidiClip[]);
-  if (joined.notes.length > MAX_NOTES_PER_CLIP) {
-    throw new RenderToClipError("They have too many notes for one clip");
-  }
+  const joined = joinMidiClips(clips as MidiClip[], MAX_NOTES_PER_CLIP);
+  if (!joined) throw new RenderToClipError("They have too many notes for one clip");
   return joined;
+}
+
+/** An overlap with a clip that stays can only fade at the ends of the joined clip. */
+function checkCrossfades({ track, clips }: JoinedTrack, joined: MidiClip | RenderedClip): void {
+  if (track.kind === "midi") return;
+  const clip = { ...(joined as RenderedClip), trackId: track.id };
+  if (!keepsCrossfades(track.clips, clips as AudioClip[], clip)) {
+    throw new RenderToClipError("One of them crossfades with a clip that isn’t selected. Select that one too");
+  }
 }
 
 function replaceClips(
@@ -169,6 +177,7 @@ export function useJoinAndBounce() {
               joinWithoutRendering(target) ??
               // react-doctor-disable-next-line react-doctor/async-await-in-loop -- a failure has to know which files to delete
               stage(await renderJoinedClip(project, track, target.clips as AudioClip[], projectGeneration));
+            checkCrossfades(target, joined);
             joins.push({ target, joined });
           }
           return joins;
@@ -210,6 +219,9 @@ export function useJoinAndBounce() {
         },
         async (stage) => stage(await renderBouncedClip(project, track, projectGeneration)),
         (clip) => {
+          if (latest.current.project.tracks.length >= MAX_PROJECT_TRACKS) {
+            throw new RenderToClipError(`A song can have up to ${MAX_PROJECT_TRACKS} tracks`);
+          }
           dispatchAndRender(dispatch, { type: "ADD_BOUNCED_TRACK", sourceTrackId: trackId, clip });
           const standIns = pluginStandIns({ ...project, tracks: [track] });
           if (standIns) report(standIns);

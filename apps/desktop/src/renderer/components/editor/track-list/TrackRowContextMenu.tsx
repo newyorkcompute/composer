@@ -18,7 +18,8 @@ import {
   INSTRUMENTS,
 } from "@composer/song/instruments";
 import { useTrackPlugins } from "@/hooks/useTrackPlugins";
-import type { MidiTrack, StoreAction, Track } from "@composer/song";
+import { sampleOnKeys, type MidiTrack, type StoreAction, type Track } from "@composer/song";
+import { useTrackSampleLoader } from "@/hooks/useTrackSampleLoader";
 
 /** Brings the current choice into view when the menu opens. */
 function scrollIntoView(node: HTMLElement | null) {
@@ -33,7 +34,23 @@ function ReassignMenu({
   dispatch: (action: StoreAction) => void;
 }) {
   const { options, choose } = useTrackPlugins(track, dispatch);
+  const loadSample = useTrackSampleLoader();
+  const sample = sampleOnKeys(track);
   const groups = [
+    {
+      label: "Your samples",
+      items: [
+        ...(sample
+          ? [{ value: "own-sample", label: sample.name, isCurrent: true, onSelect: () => {} }]
+          : []),
+        {
+          value: "load-sample",
+          label: "Load a sample…",
+          isCurrent: false,
+          onSelect: () => loadSample({ trackId: track.id, pitch: null }, { kind: "dialog" }),
+        },
+      ],
+    },
     {
       label: "Plugins",
       items: options.map(({ name, label }) => ({
@@ -49,7 +66,7 @@ function ReassignMenu({
         ({ id, label }) => ({
           value: `instrument-${id}`,
           label,
-          isCurrent: !track.plugin && track.instrumentId === id,
+          isCurrent: !track.plugin && !sample && track.instrumentId === id,
           onSelect: () =>
             dispatch({ type: "SET_TRACK_INSTRUMENT", trackId: track.id, instrumentId: id }),
         }),

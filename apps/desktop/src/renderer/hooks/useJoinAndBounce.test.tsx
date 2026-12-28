@@ -133,6 +133,18 @@ describe("joinClips", () => {
     expect(importAudioData.mock.calls[0]![2]).toEqual({ projectGeneration: 3, madeFrom: assetPath });
   });
 
+  it("refuses to swallow a crossfade with a clip that stays", async () => {
+    const other = { ...loop, id: "other", startBeat: 7, assetPath: "assets/other.wav" };
+    const { result } = open({ tracks: [{ ...drums, clips: [loop, other, { ...louder, startBeat: 12 }] }] });
+    const ids = [loop.id, louder.id];
+    await act(() =>
+      result.current.joinClips(resolveClipGroupItems(context.project, context.store, ids)),
+    );
+    expect(result.current.status).toMatch(/crossfades with a clip that isn’t selected/);
+    expect(clipsOf(drums.id)).toHaveLength(3);
+    expect(deleteStagedAsset).toHaveBeenCalled();
+  });
+
   it("changes nothing when a file is missing, and says so", async () => {
     exportStems.mockResolvedValue([
       { wav: new Uint8Array(4), missingAssets: ["assets/loop.wav"], effectWarnings: [] },
@@ -163,6 +175,35 @@ describe("bounceTrack", () => {
       { id: bass.id, mute: true },
       { name: "Bass audio", clips: [{ name: "Bass", startBeat: 4, durationBeats: 5 }] },
     ]);
+  });
+
+  it("leaves volume automation to the new track, and keeps a Splice sample recognizable", async () => {
+    const lane = (target: "track.volume" | "insert:filter:highCutHz:f") => ({
+      ...{ id: target, target, enabled: true, interpolation: "linear" as const },
+      points: [],
+    });
+    const assetPath = "assets/splice/pad.wav";
+    const track = {
+      ...song.tracks[0]!,
+      automation: [lane("track.volume"), lane("insert:filter:highCutHz:f")],
+      samples: [{ name: "Pad", assetPath, pitch: 60 }],
+    };
+    const { result } = open({ ...song, tracks: [track] });
+    await act(() => result.current.bounceTrack(bass.id));
+
+    const [rendered] = exportStems.mock.calls[0] as [Project];
+    expect(rendered.tracks[0]!.automation).toMatchObject([{ target: "insert:filter:highCutHz:f" }]);
+    expect(context.project.tracks[1]!.automation).toMatchObject([{ target: "track.volume" }]);
+    expect(importAudioData.mock.calls[0]![2]).toMatchObject({ madeFrom: assetPath });
+  });
+
+  it("adds no track to a song that is full", async () => {
+    const others = Array.from({ length: 255 }, () => createEmptyMidiTrack("Other"));
+    const { result } = open({ ...song, tracks: [...song.tracks, ...others] });
+    await act(() => result.current.bounceTrack(bass.id));
+    expect(result.current.status).toBe("Could not bounce Bass. A song can have up to 256 tracks.");
+    expect(context.project.tracks).toHaveLength(256);
+    expect(deleteStagedAsset).toHaveBeenCalled();
   });
 
   it("throws the audio away if the track changed while it was rendered", async () => {

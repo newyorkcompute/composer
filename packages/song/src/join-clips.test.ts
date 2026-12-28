@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { splitAudioClipAtBeat, splitMidiClipAtBeat } from "./clip-edit";
 import { reverseAudioClip } from "./clip-reverse";
-import { joinMidiClips, rejoinAudioClips } from "./join-clips";
+import { joinMidiClips, keepsCrossfades, rejoinAudioClips } from "./join-clips";
 import { addMidiClipTake, selectMidiClipTake } from "./midi-clip-takes";
 import { DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip, type MidiClip, type MidiNote } from "./types";
 
@@ -37,11 +37,13 @@ const audioClip = (changes: Partial<AudioClip> = {}): AudioClip => ({
   ...changes,
 });
 
+const join = (clips: MidiClip[]) => joinMidiClips(clips, 100)!;
+
 describe("joinMidiClips", () => {
   it("keeps every note in its place, across a gap and in any order", () => {
     const first = midiClip({ notes: [note("a", 0)], color: "#123456" });
     const last = midiClip({ id: "last", startBeat: 8, name: "Later", notes: [note("b", 9)] });
-    expect(joinMidiClips([last, first])).toEqual(
+    expect(join([last, first])).toEqual(
       midiClip({
         durationBeats: 12,
         color: "#123456",
@@ -52,7 +54,7 @@ describe("joinMidiClips", () => {
 
   it("writes out loops", () => {
     const looped = midiClip({ loopLengthBeats: 2, notes: [note("a", 0)] });
-    const joined = joinMidiClips([looped, midiClip({ id: "next", startBeat: 4 })]);
+    const joined = join([looped, midiClip({ id: "next", startBeat: 4 })]);
     expect(joined.loopLengthBeats).toBeUndefined();
     expect(joined.notes.map(({ startBeat }) => startBeat)).toEqual([0, 2]);
   });
@@ -60,12 +62,28 @@ describe("joinMidiClips", () => {
   it("puts the takes of a split clip back together, and drops takes that only one clip has", () => {
     const clip = addMidiClipTake(midiClip({ notes: [note("a", 1), note("b", 3)] }), [note("c", 2)]);
     const { left, right } = splitMidiClipAtBeat(clip, 2)!;
-    const joined = joinMidiClips([left, right]);
+    const joined = join([left, right]);
     expect(joined.notes.map(({ startBeat }) => startBeat)).toEqual([2]);
     expect(selectMidiClipTake(joined, 1).notes.map(({ startBeat }) => startBeat)).toEqual([1, 3]);
 
-    const mixed = joinMidiClips([clip, midiClip({ id: "next", startBeat: 4 })]);
+    const mixed = join([clip, midiClip({ id: "next", startBeat: 4 })]);
     expect([mixed.take, mixed.otherTakes]).toEqual([undefined, undefined]);
+  });
+});
+
+describe("joinMidiClips with too many notes", () => {
+  const next = midiClip({ id: "next", startBeat: 1e6 });
+
+  it("gives up before it writes out a loop", () => {
+    const looped = midiClip({ durationBeats: 1e6, loopLengthBeats: 1e-3, notes: [note("a", 0, 1e-3)] });
+    expect(joinMidiClips([looped, next], 100)).toBeNull();
+  });
+
+  it("counts the takes that aren't playing", () => {
+    const clip = addMidiClipTake(midiClip({ notes: [note("a", 1), note("b", 3)] }), [note("c", 1)]);
+    const { left, right } = splitMidiClipAtBeat(clip, 2)!;
+    expect(joinMidiClips([left, right], 2)).not.toBeNull();
+    expect(joinMidiClips([left, right], 1)).toBeNull();
   });
 });
 
@@ -93,6 +111,12 @@ describe("rejoinAudioClips", () => {
     }
   });
 
+  it("puts the pieces of a loop back together when its fade out covers all of them", () => {
+    const clip = audioClip({ startBeat: 0, durationBeats: 4, loopLengthBeats: 2, fadeOutBeats: 3 });
+    const { left, right, trailing } = splitAudioClipAtBeat(clip, 0.25)!;
+    expect(rejoinAudioClips([left, right, trailing!])).toMatchObject({ durationBeats: 4, fadeOutBeats: 3 });
+  });
+
   it("turns two passes of the same audio into a loop", () => {
     const next = audioClip({ id: "next", startBeat: 10 });
     expect(rejoinAudioClips([audioClip(), next])).toMatchObject({
@@ -112,5 +136,28 @@ describe("rejoinAudioClips", () => {
     const { left, right } = splitAudioClipAtBeat(audioClip(), 6)!;
     expect(rejoinAudioClips([left, right])).not.toBeNull();
     expect(rejoinAudioClips([left, { ...right, ...changes }])).toBeNull();
+  });
+});
+
+describe("keepsCrossfades", () => {
+  const at = (id: string, startBeat: number, changes: Partial<AudioClip> = {}) =>
+    audioClip({ id, startBeat, durationBeats: 4, assetPath: `assets/${id}.wav`, ...changes });
+  const joined = at("joined", 0, { durationBeats: 12 });
+  const [first, last] = [at("first", 0), at("last", 8)];
+
+  it("allows clips on their own, and a crossfade at the end of the last one", () => {
+    expect(keepsCrossfades([first, last], [first, last], joined)).toBe(true);
+    const next = at("next", 11);
+    expect(keepsCrossfades([first, last, next], [first, last], joined)).toBe(true);
+  });
+
+  it("notices a crossfade that would end up inside the joined clip", () => {
+    const between = at("between", 3);
+    expect(keepsCrossfades([first, between, last], [first, last], joined)).toBe(false);
+  });
+
+  it("notices a crossfade that a fade set by hand had replaced", () => {
+    const faded = { ...last, fadeOutBeats: 1 };
+    expect(keepsCrossfades([first, faded, at("next", 11)], [first, faded], joined)).toBe(false);
   });
 });

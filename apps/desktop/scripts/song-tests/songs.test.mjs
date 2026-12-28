@@ -13,7 +13,7 @@ import { buildEngine } from "@composer/engine/build";
 
 import { copyInspectableApp } from "../composer-app/main-process.mjs";
 import { withSongSession } from "./session.mjs";
-import { HIT_LEVEL, LEFT_HITS, NOTES, RIGHT_HITS, SONG_SECONDS } from "./song.mjs";
+import { HIT_LEVEL, LEFT_HITS, NOTES, RIGHT_HITS, SONG_SECONDS, TONE_FILE } from "./song.mjs";
 import { decodeWav, findStarts, largestDifference, peak } from "./wav.mjs";
 
 /** A new track's volume, and the 3 dB that a centered track loses so panning keeps its loudness. */
@@ -392,6 +392,45 @@ test("a clip's volume changes that clip alone, the same in both engines", async 
   });
 });
 
+test("the user's own sounds play from drum pads and keys, the same in both engines", async () => {
+  const saved = path.join(workDir, "Samples.composer-project");
+  const { plain, browser, project } = await openSession(async (session) => {
+    await session.importSong();
+    const plain = await session.exportSong("before-samples.wav");
+    await session.moveLoopToPads();
+    await session.loadSample("Keys", TONE_FILE);
+    const project = await session.saveAs(saved);
+    return { plain, project, browser: await session.exportSong("samples.wav") };
+  });
+  const native = await openSession(
+    async (session) => {
+      assert.ok(await session.usesNativeEngine(), "The native engine is off");
+      await session.open(saved);
+      return session.exportSong("samples-native.wav");
+    },
+    { usesNativeEngine: true },
+  );
+
+  const samples = project.tracks.map((track) => track.samples.map(({ pitch }) => pitch));
+  assert.deepEqual(samples, [[36, 37, 38, 39, 40, 41, 42, 43], [60]]);
+
+  const loopEnd = NOTES[0] * browser.sampleRate;
+  const starts = (channel) => findStarts(channel.slice(0, loopEnd), browser.sampleRate);
+  assertStarts(starts(browser.channels[0]), LEFT_HITS, HIT_TOLERANCE_SECONDS, "Left hits");
+  assertStarts(starts(browser.channels[1]), RIGHT_HITS, HIT_TOLERANCE_SECONDS, "Right hits");
+
+  // The notes are an octave above the recording.
+  const note = browser.channels[0].slice(loopEnd, loopEnd + 0.2 * browser.sampleRate);
+  const rises = note.filter((sample, frame) => frame > 0 && note[frame - 1] < 0 && sample >= 0);
+  assert.ok(Math.abs(rises.length / 0.2 - 523.25) < 10, `The note is ${rises.length / 0.2} Hz`);
+
+  assert.equal(native.seconds, plain.seconds);
+  native.channels.forEach((channel, index) => {
+    const difference = largestDifference(channel, browser.channels[index]);
+    assert.ok(difference < INAUDIBLE, `Channel ${index} differs by ${difference}`);
+  });
+});
+
 for (const usesNativeEngine of [false, true]) {
   const engine = usesNativeEngine ? "native" : "browser's";
   test(`a recording made with the ${engine} engine starts with the song`, async () => {
@@ -587,6 +626,8 @@ for (const usesNativeEngine of [false, true]) {
     assert.ok(audio.inserts.length === 0 && keys.inserts.length === 1);
 
     for (const [what, song] of Object.entries({ joined, bounced })) {
+      const lengths = ({ channels }) => channels.map(({ length }) => length);
+      assert.deepEqual(lengths(song), lengths(before), `The length changed once ${what}`);
       before.channels.forEach((channel, side) => {
         assert.ok(peak(channel) > 0.1, `Channel ${side} is silent`);
         const difference = largestDifference(channel, song.channels[side]);

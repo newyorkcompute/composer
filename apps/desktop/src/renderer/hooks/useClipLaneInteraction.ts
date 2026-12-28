@@ -290,6 +290,19 @@ export function useClipLaneInteraction({
     [beatsPerBar],
   );
 
+  /** The menu acts on the whole selection, so opening it on one of its clips keeps the others. */
+  const selectForMenu = useCallback(
+    (clipId: ClipId, trackId: TrackId, additive: boolean) => {
+      if (projectRef.current.selection.clipIds.includes(clipId)) {
+        setActiveEditingSurface("arrangement");
+        focusClipById(clipAreaRef.current, clipId);
+      } else {
+        setClipSelectionRef.current(clipId, trackId, additive);
+      }
+    },
+    [clipAreaRef],
+  );
+
   const openClipContextMenu = useCallback(
     (
       event: ReactMouseEvent,
@@ -298,17 +311,7 @@ export function useClipLaneInteraction({
     ) => {
       event.preventDefault();
       event.stopPropagation();
-      // The menu acts on the whole selection, so opening it on one of its clips keeps the others.
-      if (projectRef.current.selection.clipIds.includes(clip.id)) {
-        setActiveEditingSurface("arrangement");
-        focusClipById(clipAreaRef.current, clip.id);
-      } else {
-        setClipSelectionRef.current(
-          clip.id,
-          track.id,
-          event.shiftKey || event.metaKey || event.ctrlKey,
-        );
-      }
+      selectForMenu(clip.id, track.id, event.shiftKey || event.metaKey || event.ctrlKey);
       const anchor =
         event.clientX === 0 &&
         event.clientY === 0 &&
@@ -325,7 +328,7 @@ export function useClipLaneInteraction({
         focus: "first",
       });
     },
-    [clipAreaRef, clipMenuController, laneMenuController],
+    [clipMenuController, laneMenuController, selectForMenu],
   );
 
   const resolveClipForContextMenu = useCallback(
@@ -565,7 +568,7 @@ export function useClipLaneInteraction({
       if (!resolved) return;
       event.preventDefault();
       event.stopPropagation();
-      setClipSelectionRef.current(resolved.clip.id, resolved.track.id, false);
+      selectForMenu(resolved.clip.id, resolved.track.id, false);
       laneMenuController.close({ reason: "imperative" });
       void clipMenuController.open({
         payload: {
@@ -587,7 +590,7 @@ export function useClipLaneInteraction({
       resolved.track.id,
       event.shiftKey || event.metaKey || event.ctrlKey,
     );
-  }, [clipMenuController, laneMenuController]);
+  }, [clipMenuController, laneMenuController, selectForMenu]);
 
   const projectMaxBeat = projectEndBeat(project.lengthBars, beatsPerBar);
   const audioSnap = snapBeatsForMode(snapMode, beatsPerBar);

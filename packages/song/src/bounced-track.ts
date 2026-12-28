@@ -10,6 +10,14 @@ import {
 } from "./helpers";
 import type { AudioClip, AudioTrack, Project, Track, TrackId } from "./types";
 
+/** The track with only the automation that is part of its sound, which is that of its devices. */
+export function withoutMixAutomation(track: Track): Track {
+  return {
+    ...track,
+    automation: track.automation.filter(({ target }) => parseInsertTarget(target)),
+  };
+}
+
 /** A track for the recorded sound of another one. Its mix still applies, but its devices are in the sound. */
 function createBouncedTrack(source: Track, clip: Omit<AudioClip, "trackId">): AudioTrack {
   const { volume, pan, sends, automation } = duplicateTrack(source, { includeContent: false });

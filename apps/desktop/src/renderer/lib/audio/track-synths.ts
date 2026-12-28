@@ -1,12 +1,11 @@
 import { getOrCreate } from "./get-or-create";
 import { DrumKit } from "./drum-kit";
-import type { InstrumentId } from "@composer/song/instruments";
 import { NotePlayer, type NoteDestination } from "./note-player";
+import type { TrackInstrument } from "./track-instrument";
 
 /** Where a track's notes sound: its instrument and the channel they feed. */
-export interface TrackVoice {
+export interface TrackVoice extends TrackInstrument {
   trackId: string;
-  instrumentId: InstrumentId;
   destination: NoteDestination;
 }
 
@@ -17,15 +16,19 @@ export class TrackSynths {
 
   /** Start a note. Drum hits ring out on their own; other notes last until released. */
   noteOn(voice: TrackVoice, pitch: number, time: number, velocity: number): void {
-    const { trackId, instrumentId, destination } = voice;
+    const { trackId, instrumentId, samples, destination } = voice;
     if (instrumentId === "drum-kit") {
-      getOrCreate(this.drums, trackId, () => new DrumKit(destination)).hit(pitch, time, velocity);
-    } else {
-      getOrCreate(this.pitched, trackId, () => new NotePlayer(instrumentId, destination)).noteOn(
+      getOrCreate(this.drums, trackId, () => new DrumKit(destination, samples)).hit(
         pitch,
         time,
         velocity,
       );
+    } else {
+      getOrCreate(
+        this.pitched,
+        trackId,
+        () => new NotePlayer(instrumentId, destination, samples?.[0]),
+      ).noteOn(pitch, time, velocity);
     }
   }
 

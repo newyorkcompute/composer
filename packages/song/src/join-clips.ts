@@ -1,5 +1,6 @@
 import { splitAudioClipAtBeat } from "./clip-edit";
-import { expandedMidiClipNotes } from "./clip-loop";
+import { trackCrossfades } from "./clip-crossfades";
+import { expandedMidiClipNotes, materializeOverlappingMidiClipsNotes } from "./clip-loop";
 import { activeMidiTakeNumber, midiClipTakes, selectMidiClipTake } from "./midi-clip-takes";
 import { isSameData } from "./same-data";
 import type { AudioClip, Beat, MidiClip } from "./types";
@@ -30,14 +31,27 @@ function sharedTakeNumbers([first, ...rest]: readonly MidiClip[]): number[] {
   );
 }
 
-/** One clip with the notes of all of them where they were. Loops are written out. */
-export function joinMidiClips(clips: readonly MidiClip[]): MidiClip {
+/**
+ * One clip with the notes of all of them where they were. Loops are written out.
+ * Null if a take would get more notes than `maxNotes`.
+ */
+export function joinMidiClips(clips: readonly MidiClip[], maxNotes: number): MidiClip | null {
   const ordered = inOrder(clips);
   const { startBeat, endBeat } = clipSpan(clips);
-  const otherTakes = sharedTakeNumbers(ordered).map((number) => ({
+  const takes = sharedTakeNumbers(ordered).map((number) => ({
+    number,
+    clips: ordered.map((clip) => selectMidiClipTake(clip, number)),
+  }));
+  // Counted first, because a short loop in a long clip can stand for millions of notes.
+  const isTooFull = [ordered, ...takes.map((take) => take.clips)].some(
+    (pieces) =>
+      materializeOverlappingMidiClipsNotes(pieces, startBeat, endBeat, 0).totalCount > maxNotes,
+  );
+  if (isTooFull) return null;
+  const otherTakes = takes.map(({ number, clips: pieces }) => ({
     number,
     startBeat,
-    notes: ordered.flatMap((clip) => expandedMidiClipNotes(selectMidiClipTake(clip, number))),
+    notes: pieces.flatMap(expandedMidiClipNotes),
   }));
   return {
     ...ordered[0]!,
@@ -73,7 +87,9 @@ function unsplit(left: AudioClip, right: AudioClip): AudioClip | null {
     fadeOutAnchorBeats,
   });
   // A split inside the fade out leaves its start with the left clip.
-  const fadeOuts = [fadeOut(right, right.fadeOutAnchorBeats), fadeOut(left, 0)];
+  // Anchors count from the start of their clip, and 0 stands for its end.
+  const anchor = right.fadeOutAnchorBeats && right.startBeat - left.startBeat + right.fadeOutAnchorBeats;
+  const fadeOuts = [fadeOut(right, anchor), fadeOut(left, 0)];
   const loopLengths = new Set([left.loopLengthBeats, right.loopLengthBeats, left.durationBeats]);
   for (const loopLengthBeats of loopLengths) {
     for (const fades of fadeOuts) {
@@ -100,5 +116,31 @@ export function rejoinAudioClips(clips: readonly AudioClip[]): AudioClip | null 
   return rest.reduce<AudioClip | null>(
     (joined, clip) => joined && unsplit(joined, clip),
     first ?? null,
+  );
+}
+
+/** Where these clips of a track crossfade with its other clips. */
+function crossfadesWithOthers(trackClips: readonly AudioClip[], clips: readonly AudioClip[]) {
+  const own = new Map(clips.map((clip) => [clip.id, clip]));
+  return trackCrossfades(trackClips).flatMap(({ outgoingId, incomingId, ...crossfade }) => {
+    const outgoing = own.get(outgoingId);
+    const incoming = own.get(incomingId);
+    if (!outgoing === !incoming) return [];
+    return outgoing
+      ? [{ ...crossfade, otherId: incomingId, hasOwnFade: outgoing.fadeOutBeats > 0 }]
+      : [{ ...crossfade, otherId: outgoingId, hasOwnFade: incoming!.fadeInBeats > 0 }];
+  });
+}
+
+/** Whether the other clips of the track still crossfade the same once these are one clip. */
+export function keepsCrossfades(
+  trackClips: readonly AudioClip[],
+  clips: readonly AudioClip[],
+  joined: AudioClip,
+): boolean {
+  const others = trackClips.filter(({ id }) => !clips.some((clip) => clip.id === id));
+  return isSameData(
+    crossfadesWithOthers(trackClips, clips),
+    crossfadesWithOthers([...others, joined], [joined]),
   );
 }
