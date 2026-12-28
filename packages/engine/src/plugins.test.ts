@@ -320,7 +320,7 @@ describe("plugins", () => {
           commands.readSettings(PLUGIN_ID, [LEVEL], { from: 0.2, to: 0.3, steps: 1 }),
         ),
       ).toEqual([
-        { id: PLUGIN_ID, texts: [["-∞", "50", "100"], ["Grün 🌿", '€ "Rot"', '€ "Rot"']] },
+        { id: PLUGIN_ID, texts: [["-∞", "50", "100"], ["Grün 🌿", '€ "Rot"', "R\uFFFD~"]] },
         { id: PLUGIN_ID, texts: [["20", "30"]] },
       ]);
     });

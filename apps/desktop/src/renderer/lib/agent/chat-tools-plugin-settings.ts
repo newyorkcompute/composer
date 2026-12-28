@@ -14,6 +14,7 @@ const MAX_LISTED = 400;
 /** For a track without notes. */
 const LOW_C = 48;
 
+const SAME_SETTINGS = "Nothing is different, because the settings were like that already.";
 const SAME_SOUND =
   "The settings changed, but a test note sounds the same as before, or nearly. Don't say that the sound changed. Something else in the plugin may control it, or the part they belong to is off. Try other settings, or tell the user.";
 
@@ -145,6 +146,7 @@ export function runSetPluginSettings(
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- the plugin answers in turn
     const controlsAfter = await workbench.controls();
     const now = new Map(controlsAfter.map((control) => [control.id, control.now]));
+    const isSame = changed.every((control) => control.now === now.get(control.id));
     const state = await workbench.save();
 
     const problem = lateProblem(track, projectGeneration, deps);
@@ -165,7 +167,7 @@ export function runSetPluginSettings(
         loudness: { before: inDb(before), after: inDb(after) },
         brightness: { before: inHz(before), after: inHz(after) },
       },
-      note: isHeard ? undefined : SAME_SOUND,
+      note: isHeard ? undefined : isSame ? SAME_SETTINGS : SAME_SOUND,
     };
   });
 }

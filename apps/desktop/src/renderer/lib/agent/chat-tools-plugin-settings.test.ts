@@ -156,6 +156,7 @@ describe("a plugin's settings in the chat", () => {
       sound: { hasChanged: false },
       note: expect.stringMatching(/sounds the same/),
     });
+    expect(await set(["Color", "Blue"])).toMatchObject({ note: expect.stringMatching(/already/) });
   });
 
   it("keep what is possible of a request, and explain the rest", async () => {

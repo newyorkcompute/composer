@@ -47,12 +47,13 @@ bool isUtf8(std::string_view text) {
 }
 
 /// As UTF-8. Some plugins put its bytes in the wider units one by one, with their sign, so those
-/// are only taken apart again.
+/// are only taken apart again. Broken ones stay broken, unless all are half-width letters.
 std::string toText(const char16_t* wide) {
   const std::u16string_view units(wide, std::find(wide, wide + TEXT_UNITS, u'\0'));
   const bool isBytes = std::all_of(
       units.begin(), units.end(), [](char16_t unit) { return unit < 0x80 || unit >= 0xFF80; });
-  if (const std::string bytes(units.begin(), units.end()); isBytes && isUtf8(bytes)) return bytes;
+  const bool hasAscii = std::any_of(units.begin(), units.end(), [](char16_t unit) { return unit < 0x80; });
+  if (const std::string bytes(units.begin(), units.end()); isBytes && (hasAscii || isUtf8(bytes))) return bytes;
   std::string text;
   for (size_t at = 0; at < units.size(); at += 1) {
     uint32_t code = units[at];

@@ -114,6 +114,8 @@ class TestPlugin final : public Component, public AudioProcessor, public Control
       write(text, value > 0 ? std::u16string(number.begin(), number.end()) : u"-\uFFE2\uFF88\uFF9E");
       return OK;
     }
+    // Some plugins read past the end of their own menu.
+    if (value == 1) return write(text, u"R\uFFB8~"), id == COLOR ? OK : FALSE_RESULT;
     write(text, value < 0.5 ? u"Gr\u00FCn \U0001F33F" : u"\u20AC \"Rot\"");
     return id == COLOR ? OK : FALSE_RESULT;
   }
