@@ -110,7 +110,13 @@ describe("playbackEngine live edits", () => {
 
   function audioProject(
     tracks: Array<
-      Array<{ id: string; startBeat: number; durationBeats: number; loopLengthBeats?: number }>
+      Array<{
+        id: string;
+        startBeat: number;
+        durationBeats: number;
+        loopLengthBeats?: number;
+        sourceOffsetBeats?: number;
+      }>
     >,
     lengthBars = 8,
   ) {
@@ -688,6 +694,23 @@ describe("playbackEngine live edits", () => {
       tone.heardSeconds = 0;
 
       expect(startBeats("a")).toEqual([0, 1, 4, 5, 6]);
+    });
+
+    it("leaves out a round when the next one is already fading in", async () => {
+      await playFromStart(
+        audioProject([
+          [{ id: "a", startBeat: 0, durationBeats: 8, loopLengthBeats: 1, sourceOffsetBeats: 1 }],
+        ]),
+      );
+      await advanceTo(1.5);
+      sources.get("a")!.start.mockClear();
+      // Beat 3 has not ended, but the fade into beat 4 has begun.
+      tone.heardSeconds = 4 * SECONDS_PER_BEAT - CUT_FADE_SECONDS / 2;
+      await advanceTo(4);
+      tone.heardSeconds = 0;
+
+      const starts = sources.get("a")!.start.mock.calls.map(([time]) => time);
+      expect(starts).toEqual([expect.closeTo(4 * SECONDS_PER_BEAT - CUT_FADE_SECONDS, 4)]);
     });
 
     it("applies an edit to passes that were already scheduled", async () => {

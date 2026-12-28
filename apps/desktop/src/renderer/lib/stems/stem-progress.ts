@@ -1,17 +1,17 @@
 import { useSyncExternalStore } from "react";
 
 export interface StemProgress {
-  requestId: string;
-  step: "model" | "audio";
-  /** From 0 to 1. */
-  fraction: number;
+  /** The split that is running, which Stop ends. */
+  split: { requestId: string; fraction: number } | null;
+  /** How much of the model is there while it downloads, from 0 to 1. */
+  download: number | null;
 }
 
-let current: StemProgress | null = null;
+let current: StemProgress = { split: null, download: null };
 const listeners = new Set<() => void>();
 
-export function setStemProgress(progress: StemProgress | null): void {
-  current = progress;
+export function setStemProgress(change: Partial<StemProgress>): void {
+  current = { ...current, ...change };
   for (const listener of listeners) listener();
 }
 
@@ -20,12 +20,23 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** How far splitting stems on this computer has come, or null while nothing is being split. */
-export function useStemProgress(): StemProgress | null {
+/** How far splitting stems on this computer has come, and the one-time download it needs. */
+export function useStemProgress(): StemProgress {
   return useSyncExternalStore(subscribe, () => current);
 }
 
-export function stemProgressLabel({ step, fraction }: StemProgress): string {
-  const percent = `${Math.floor(fraction * 100)}%`;
-  return step === "model" ? `Getting the stem model · ${percent}` : `Splitting stems · ${percent}`;
+/** `short` is for where there is little room, and says the whole thing on hover. */
+export function stemProgressLabel({
+  split,
+  download,
+}: StemProgress): { short: string; full: string } | null {
+  const label = (short: string, full: string, fraction: number) => {
+    const percent = `${Math.floor(fraction * 100)}%`;
+    return { short: `${short} · ${percent}`, full: `${full} · ${percent}` };
+  };
+  // A split waits for the download.
+  if (download !== null) {
+    return label("Model", "One-time download of the stem model", download);
+  }
+  return split && label("Splitting", "Splitting stems", split.fraction);
 }

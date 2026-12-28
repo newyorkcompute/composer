@@ -208,7 +208,7 @@ export function useClipLaneInteraction({
     handleLaneClick,
   });
 
-  const { movePreviewByClipId, beginClipDrag, bindClipElement } = useClipDrag({
+  const { draggedClipId, movePreviewByClipId, beginClipDrag, bindClipElement } = useClipDrag({
     clipDragRef,
     marqueeDragRef,
     suppressLaneClickRef,
@@ -229,13 +229,10 @@ export function useClipLaneInteraction({
     [displaySelectedClipIds],
   );
 
+  /** Drawn even out of view: what holds the pointer or the focus. A song can have hundreds selected. */
   const alwaysKeepClipIds = useMemo(() => {
-    const ids = new Set<string>(displaySelectedClipIds);
-    if (movePreviewByClipId) {
-      for (const id of movePreviewByClipId.keys()) {
-        ids.add(id);
-      }
-    }
+    const ids = new Set<string>();
+    if (draggedClipId) ids.add(draggedClipId);
     const active = document.activeElement;
     if (active && clipAreaRef.current?.contains(active)) {
       const clipElement = active.closest("[data-clip-id]") as HTMLElement | null;
@@ -246,7 +243,7 @@ export function useClipLaneInteraction({
   }, [
     clipAreaRef,
     displaySelectedClipIds,
-    movePreviewByClipId,
+    draggedClipId,
     viewportBeatRange,
     viewportRowRange,
   ]);

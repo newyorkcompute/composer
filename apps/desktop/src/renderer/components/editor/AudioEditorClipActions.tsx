@@ -25,7 +25,7 @@ type ClipAction = {
 export function AudioEditorClipActions(props: AudioEditorClipActionsProps) {
   const tempoLabel =
     props.tempoToggle === "match" ? "Match project tempo" : "Original speed";
-  const isSplitting = useStemProgress() !== null;
+  const isSplitting = useStemProgress().split !== null;
   const actions: ClipAction[] = [
     {
       enabled: props.tempoToggle !== null,
