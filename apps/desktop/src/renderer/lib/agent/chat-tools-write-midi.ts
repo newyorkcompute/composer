@@ -1,6 +1,8 @@
 import { barBeats } from "@composer/song/time-signature";
 import type { InstrumentId } from "@composer/song/instrument-ids";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
+import { missingPlugin } from "@/lib/agent/chat-tools-instrument";
+import { plugins } from "@/lib/audio/plugins";
 import { parseNoteText } from "@/lib/music/note-text";
 import { shortName } from "@/lib/music/short-name";
 import {
@@ -32,6 +34,7 @@ export type WriteMidiInput = {
   part: string;
   notes: string;
   instrument: InstrumentId;
+  plugin?: string;
   barRange: BarRange;
   patternBars?: number;
   trackId?: string;
@@ -125,13 +128,18 @@ type Target = { track: MidiTrack; isNew: boolean; replaces?: MidiClip };
 
 function resolveTarget(
   project: Project,
-  { trackId, part, instrument }: WriteMidiInput,
+  { trackId, part, instrument, plugin }: WriteMidiInput,
   startBeat: number,
   lengthBeats: number,
 ): Target | { error: string } {
   if (!trackId) {
+    if (plugin && !plugins.find(plugin)) return { error: missingPlugin(plugin) };
     return {
-      track: { ...createEmptyMidiTrack(part), instrumentId: instrument },
+      track: {
+        ...createEmptyMidiTrack(part),
+        instrumentId: instrument,
+        ...(plugin && { plugin: { name: plugin } }),
+      },
       isNew: true,
     };
   }

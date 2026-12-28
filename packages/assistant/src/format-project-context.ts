@@ -110,6 +110,7 @@ export function formatProjectContext(
     ...(context.tracks.length > 0
       ? [`Tracks${context.tracksTruncated ? " (truncated)" : ""}:`, trackLines]
       : ["Tracks: none yet. Tools that add audio create their own track."]),
+    ...(context.plugins ? [`Plugins that can play MIDI tracks: ${JSON.stringify(context.plugins)}`] : []),
     "",
     formatScopedOverviewForPrompt(context.scopedOverview),
     "",

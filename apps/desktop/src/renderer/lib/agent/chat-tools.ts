@@ -16,6 +16,8 @@ import {
 } from "@composer/assistant/agent-tools";
 import { buildMidiExcerptResult } from "@/lib/agent/midi-excerpt";
 import { runSetKey } from "@/lib/agent/chat-tools-key";
+import { runSetTrackInstrument, type SetTrackInstrumentInput } from "@/lib/agent/chat-tools-instrument";
+import { plugins } from "@/lib/audio/plugins";
 import { runWriteMidi, type WriteMidiInput } from "@/lib/agent/chat-tools-write-midi";
 import { buildProjectOverview } from "@/lib/agent/project-overview";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
@@ -1149,7 +1151,11 @@ async function runGenerateAudioFromPlan(
 }
 
 function projectOverview(deps: ChatToolDeps): ToolResult {
-  return { ...buildProjectOverview(resolveProject(deps.getStore())) };
+  const names = plugins.names();
+  return {
+    ...buildProjectOverview(resolveProject(deps.getStore())),
+    ...(names.length > 0 && { plugins: names }),
+  };
 }
 
 function runGetMidiNotes(
@@ -1426,6 +1432,12 @@ export async function executeChatTool(
         track: { id: track.id, name: track.name, kind },
         note: "Track created immediately (undoable).",
       };
+    }
+
+    case "setTrackInstrument": {
+      const change = input as Omit<SetTrackInstrumentInput, "trackId"> & { trackId?: string };
+      const trackId = resolveTrackIdOrDefault(deps.getStore().committed, change.trackId);
+      return runSetTrackInstrument({ ...change, trackId }, deps);
     }
 
     case "editSections":

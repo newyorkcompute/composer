@@ -14,6 +14,7 @@ import { hasCost, NO_COST, type SessionCost } from "../../shared/session-cost";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import { dispatchAndRender } from "@/hooks/dispatch-and-render";
 import { buildCompactProjectContext } from "@/lib/agent/context";
+import { plugins } from "@/lib/audio/plugins";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { executeChatTool } from "@/lib/agent/chat-tools";
 import { recordToolChanges } from "@/lib/agent/record-tool-changes";
@@ -85,7 +86,7 @@ export function useComposerChat(
   const transport = useMemo(
     () =>
       new IpcChatTransport({
-        getContext: () => buildCompactProjectContext(resolveProject(storeRef.current)),
+        getContext: () => buildCompactProjectContext(resolveProject(storeRef.current), plugins.names()),
       }),
     [],
   );

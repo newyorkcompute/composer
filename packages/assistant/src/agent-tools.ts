@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "@composer/song/composition-plan";
 import { musicLyricsSchema } from "@composer/ai-music/music-generation-schema";
-import { boundedNameSchema } from "./agent-bounds";
+import { boundedNameSchema, MAX_AGENT_NAME_LENGTH } from "./agent-bounds";
 import { MAX_GENERATION_PROMPT_LENGTH } from "@composer/song/music-generation-provenance";
 import { MAX_PROJECT_TRACKS } from "@composer/song/project-file";
 import { INSTRUMENT_IDS } from "@composer/song/instrument-ids";
@@ -61,6 +61,9 @@ const newTakeOfClipId = z
 const partName = boundedNameSchema.describe(
   "Name of the new track and clip: what plays, in 1 to 3 words and at most 16 characters, for example: Upright bass. Leave out the genre, mood, tempo and key, unless another track already has that name. When it is sung, include the word vocal. For a full song, a short title.",
 );
+
+const PLUGIN_NAME = "Exact name from the plugins in the project snapshot or getProjectOverview.";
+const pluginName = z.string().min(1).max(MAX_AGENT_NAME_LENGTH);
 
 const optionalTrackId = z
   .string()
@@ -465,6 +468,11 @@ export const AGENT_TOOL_DEFINITIONS = {
       instrument: z
         .enum(INSTRUMENT_IDS)
         .describe("Sound of the new track. Always drum-kit for drums. Ignored with trackId."),
+      plugin: pluginName
+        .optional()
+        .describe(
+          `${PLUGIN_NAME} Only when the user wants one of their plugins to play the new track. Then pick the closest instrument too, which stands in where the plugin can't play. Ignored with trackId: use setTrackInstrument for a track that exists.`,
+        ),
       barRange: optionalBarRange,
       patternBars: z
         .number()
@@ -780,6 +788,19 @@ export const AGENT_TOOL_DEFINITIONS = {
       kind: z.enum(["midi", "audio"]),
       name: z.string().min(1).max(120).describe("Short track name, e.g. 'Drums'."),
     }),
+  },
+  setTrackInstrument: {
+    description:
+      "Change what plays the notes of a MIDI track: one of Composer's own instruments, or a plugin on the user's computer. The notes stay. A plugin starts with its own first sound. Applied immediately (undoable).",
+    inputSchema: z
+      .object({
+        trackId: optionalTrackId.describe("MIDI track id. Defaults to the first selected track."),
+        instrument: z.enum(INSTRUMENT_IDS).optional().describe("One of Composer's own instruments."),
+        plugin: pluginName.optional().describe(PLUGIN_NAME),
+      })
+      .refine(({ instrument, plugin }) => (instrument === undefined) !== (plugin === undefined), {
+        message: "Give instrument or plugin, not both.",
+      }),
   },
   repeatClips: {
     description:

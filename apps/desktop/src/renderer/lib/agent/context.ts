@@ -12,9 +12,16 @@ import {
 import { buildScopedOverview } from "@/lib/agent/scoped-overview";
 import { buildContextTrackSummaries } from "@/lib/agent/context-tracks";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
+import { MAX_AGENT_NAME_LENGTH, MAX_CONTEXT_PLUGINS } from "@composer/assistant/agent-bounds";
 import { assertSerializedContextWithinBound } from "@composer/assistant/format-project-context";
 
-export function buildCompactProjectContext(project: Project): ComposerProjectContext {
+export function buildCompactProjectContext(
+  project: Project,
+  pluginNames: readonly string[] = [],
+): ComposerProjectContext {
+  const plugins = pluginNames
+    .filter((name) => name.length <= MAX_AGENT_NAME_LENGTH)
+    .slice(0, MAX_CONTEXT_PLUGINS);
   const barRange = project.selection.barRange;
   const scopedOverview = buildScopedOverview(project);
   const scopeFingerprint = buildScopeFingerprint({
@@ -56,6 +63,7 @@ export function buildCompactProjectContext(project: Project): ComposerProjectCon
     midiExcerpt,
     midiExcerptTracksTruncated,
     midiExcerptNotesTruncated,
+    ...(plugins.length > 0 && { plugins }),
   });
 
   assertSerializedContextWithinBound(context);

@@ -63,10 +63,11 @@ describe("MIDI tools", () => {
   async function offersMidi(
     turns: Array<{ role: "user" | "assistant"; text: string }>,
     selectedTrackIds: string[] = [],
+    plugins?: string[],
   ) {
     const { tools } = await buildChatStep(
       {
-        context: { ...SAMPLE_CONTEXT, selectedTrackIds },
+        context: { ...SAMPLE_CONTEXT, selectedTrackIds, plugins },
         messages: turns.map(({ role, text }, index) => ({
           id: `m${index}`,
           role,
@@ -98,6 +99,22 @@ describe("MIDI tools", () => {
       expect(await offersMidi([user(text)])).toBe(true);
     },
   );
+
+  it.each([
+    ["Make a bassline with serum", true],
+    ["Make a bassline with Serum 2", true],
+    ["Play it on my surge xt", true],
+    ["A pad on Surge, please", true],
+    ["Add a pad from one of my plugins", true],
+    ["Add drums", false],
+    ["Add a resurgent pad", false],
+  ])("follow whether the user names a plugin they have: %s", async (text, expected) => {
+    expect(await offersMidi([user(text)], [], ["Serum2", "Surge XT", "FM8 (x64)"])).toBe(expected);
+  });
+
+  it("are held back for a plugin that can't play", async () => {
+    expect(await offersMidi([user("Make a bassline with Serum")])).toBe(false);
+  });
 
   const offer = assistant("No music key is set. Want MIDI instead?");
 
