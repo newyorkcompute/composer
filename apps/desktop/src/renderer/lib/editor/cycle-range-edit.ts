@@ -234,14 +234,15 @@ export function reconcileCycleRangeForProjectChange(
           cycleRangeToBarRange(currentRange, next.beatsPerBar),
           next.beatsPerBar,
         );
-  return {
-    range: clampCycleRange(range, {
-      beatsPerBar: next.beatsPerBar,
-      projectEndBeat: next.lengthBars * next.beatsPerBar,
-      snapMode,
-    }),
-    resetCycle: false,
-  };
+  const clamped = clampCycleRange(range, {
+    beatsPerBar: next.beatsPerBar,
+    projectEndBeat: next.lengthBars * next.beatsPerBar,
+    snapMode,
+  });
+  // A new range would select its bars again.
+  const isUnchanged =
+    clamped.startBeat === currentRange.startBeat && clamped.endBeat === currentRange.endBeat;
+  return { range: isUnchanged ? currentRange : clamped, resetCycle: false };
 }
 
 export function snapCycleRange(

@@ -1,7 +1,7 @@
 "use client";
 
 import { barBeats } from "@composer/song/time-signature";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus } from "lucide-react";
 import { EditorButton, RenameInput } from "@/components/ui/editor-chrome";
@@ -13,6 +13,7 @@ import {
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useSetSelectionBarRange } from "@/hooks/useArrangementSession";
+import { useArrangeBars } from "@/hooks/useArrangeBars";
 import { useSectionDrag } from "@/hooks/useSectionDrag";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { getActiveEditingSurface } from "@/lib/editor/active-editing-surface";
@@ -26,13 +27,13 @@ import {
   planSectionInsertion,
   sectionMatchingBarRange,
   sectionRange,
-  sectionReorderDropIndicatorBar,
   type SectionInsertionPlan,
   type SectionResizeEdge,
 } from "@composer/song/section-edit";
+import { deleteBarsPieces, duplicateBarsPieces, moveBarsPieces } from "@composer/song/arrange-bars";
 import { barFromLaneClientX } from "@/lib/editor/section-pointer";
 import { bindSectionReorderOverlay } from "@/lib/editor/section-reorder-overlay";
-import { shouldHandleSectionDeleteKey } from "@/lib/editor/section-keyboard-shortcut";
+import { sectionKeyAction } from "@/lib/editor/section-keyboard-shortcut";
 import {
   barToPx as barToPxZoom,
   previewScaledCssPx,
@@ -179,6 +180,17 @@ export function SectionLane() {
   const skipMenuFinalFocusRef = useRef(false);
   const lastMenuTriggerRef = useRef<HTMLElement | null>(null);
 
+  const arrangeBars = useArrangeBars();
+  const moveSection = (section: Section, toBar: Bar) =>
+    arrangeBars(moveBarsPieces(project, sectionRange(section), toBar));
+  const duplicateSection = (section: Section) => {
+    const { startBar, endBar } = section;
+    arrangeBars(duplicateBarsPieces(project, sectionRange(section)), {
+      startBar: endBar,
+      endBar: endBar + (endBar - startBar),
+    });
+  };
+
   const overlayRef = useRef<HTMLDivElement>(null);
   const { dragPreview, reorderPreview, beginSectionDrag } = useSectionDrag({
     project,
@@ -187,6 +199,7 @@ export function SectionLane() {
     beatsPerBar,
     editingSectionId,
     laneRef,
+    onMoveSection: moveSection,
   });
 
   useLayoutEffect(() => {
@@ -194,14 +207,7 @@ export function SectionLane() {
     return () => bindSectionReorderOverlay(null);
   }, []);
 
-  const dropIndicatorBar =
-    reorderPreview == null
-      ? null
-      : sectionReorderDropIndicatorBar(
-          project.sections,
-          reorderPreview.fromIndex,
-          reorderPreview.toIndex,
-        );
+  const dropIndicatorBar = reorderPreview?.toBar ?? null;
   const dropIndicatorLeft =
     dropIndicatorBar == null
       ? null
@@ -249,43 +255,39 @@ export function SectionLane() {
     dispatch({ type: "REMOVE_SECTION", sectionId });
   };
 
+  const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented) return;
+    const selectedSection = sectionMatchingBarRange(
+      project.sections,
+      project.selection.barRange,
+    );
+    const action = sectionKeyAction({
+      key: event.key,
+      metaKey: event.metaKey,
+      ctrlKey: event.ctrlKey,
+      altKey: event.altKey,
+      shiftKey: event.shiftKey,
+      repeat: event.repeat,
+      target: domElementToEditorKeyboardNode(
+        event.target instanceof Element ? event.target : null,
+      ),
+      activeEditingSurface: getActiveEditingSurface(),
+      hasSelectedSection: selectedSection !== undefined,
+      hasTrackSelection: project.selection.trackIds.length > 0,
+      hasClipSelection: project.selection.clipIds.length > 0,
+      hasNoteSelection: project.selection.noteIds.length > 0,
+      isRenaming: editingSectionId !== null,
+    });
+    if (!action || !selectedSection) return;
+    event.preventDefault();
+    if (action === "duplicate") duplicateSection(selectedSection);
+    else removeSection(selectedSection.id);
+  });
+
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-
-      const selectedSection = sectionMatchingBarRange(
-        project.sections,
-        project.selection.barRange,
-      );
-      if (
-        !shouldHandleSectionDeleteKey({
-          key: event.key,
-          metaKey: event.metaKey,
-          ctrlKey: event.ctrlKey,
-          altKey: event.altKey,
-          shiftKey: event.shiftKey,
-          repeat: event.repeat,
-          target: domElementToEditorKeyboardNode(
-            event.target instanceof Element ? event.target : null,
-          ),
-          activeEditingSurface: getActiveEditingSurface(),
-          hasSelectedSection: selectedSection !== undefined,
-          hasTrackSelection: project.selection.trackIds.length > 0,
-          hasClipSelection: project.selection.clipIds.length > 0,
-          hasNoteSelection: project.selection.noteIds.length > 0,
-          isRenaming: editingSectionId !== null,
-        })
-      ) {
-        return;
-      }
-
-      event.preventDefault();
-      dispatch({ type: "REMOVE_SECTION", sectionId: selectedSection!.id });
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [dispatch, editingSectionId, project]);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   const startRename = (section: Section) => {
     skipMenuFinalFocusRef.current = true;
@@ -467,7 +469,7 @@ export function SectionLane() {
             ) : (
               <span
                 className="editor-section-label"
-                title={`${section.name} — drag to reorder`}
+                title={`${section.name}. Drag to move it with its music.`}
               >
                 {section.name}
               </span>
@@ -555,7 +557,11 @@ export function SectionLane() {
             color,
           })
         }
-        onDelete={removeSection}
+        onDuplicate={duplicateSection}
+        onDeleteLabel={removeSection}
+        onDeleteWithMusic={(section) =>
+          arrangeBars(deleteBarsPieces(project, sectionRange(section)))
+        }
         onAddSectionHere={handleAddSectionHere}
       />
       {typeof document !== "undefined" &&

@@ -8,7 +8,9 @@ import { ArrangementSessionProvider } from "@/hooks/useArrangementSession";
 import { SnapMenu } from "./SnapMenu";
 
 const project = vi.hoisted(() => ({ timeSignature: { beatsPerBar: 4, beatUnit: 4 } }));
-vi.mock("@/hooks/useProjectStore", () => ({ useProjectContent: () => ({ project }) }));
+vi.mock("@/hooks/useProjectStore", () => ({
+  useProjectContent: () => ({ project, store: { contentRevision: 0 } }),
+}));
 
 beforeEach(() => {
   project.timeSignature = { beatsPerBar: 4, beatUnit: 4 };

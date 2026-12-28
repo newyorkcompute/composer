@@ -44,6 +44,14 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   },
   {
+    title: "Sections",
+    shortcuts: [
+      { action: "Duplicate with its music", keys: ["mod+D"] },
+      { action: "Rename", keys: ["Return"] },
+      { action: "Delete the label", keys: ["Delete"] },
+    ],
+  },
+  {
     title: "Notes only",
     shortcuts: [
       { action: "Move by a semitone", keys: ["↑", "↓"] },

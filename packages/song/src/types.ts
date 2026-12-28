@@ -259,6 +259,15 @@ export interface BarRange {
   endBar: Bar;
 }
 
+/** Bars of a song, or new empty ones, listed in the order that they should play. */
+export type SongPiece =
+  | BarRange
+  | {
+      emptyBars: number;
+      /** Cut the section around the new bars in two, to make room for a new one. */
+      splitsSection?: boolean;
+    };
+
 export interface Selection {
   trackIds: readonly TrackId[];
   clipIds: readonly ClipId[];
@@ -332,14 +341,12 @@ export type ProjectPatch =
   | { type: "setTimeSignature"; timeSignature: TimeSignature }
   /** Never shortens the project. */
   | { type: "extendProject"; lengthBars: Bar }
+  /** Rearranges the whole song. Build the pieces with a function in `arrange-bars.ts`. */
   | {
-      type: "insertBars";
-      atBar: Bar;
-      bars: number;
-      /** Starts the ids of the clips, notes and points that a cut adds. */
+      type: "arrangeBars";
+      pieces: readonly SongPiece[];
+      /** Starts the ids of the clips, notes and points that a cut or a copy adds. */
       idSeed: string;
-      /** Cut the section around this bar in two, to make room for a new one. */
-      splitsSection: boolean;
     };
 
 export const MIN_TEMPO = 20;
@@ -456,7 +463,6 @@ export type StoreAction =
       endBar?: Bar;
     }
   | { type: "REMOVE_SECTION"; sectionId: SectionId }
-  | { type: "REORDER_SECTIONS"; sectionId: SectionId; toIndex: number }
   | { type: "SET_TEMPO"; tempo: number }
   | { type: "SET_TIME_SIGNATURE"; timeSignature: TimeSignature }
   /** Moves the music too. The two below only change what the key is called. */

@@ -11,8 +11,7 @@ import {
   resizeSectionBounds,
   sectionAtBar,
   sectionMatchingBarRange,
-  reorderProjectSections,
-  sectionReorderDropIndicatorBar,
+  sectionDropBar,
   splitSectionAtBar,
 } from "./section-edit";
 
@@ -81,36 +80,6 @@ describe("section-edit helpers", () => {
     });
   });
 
-  it("reorders sections while preserving durations and repacking from bar zero", () => {
-    const next = reorderProjectSections(DEMO_PROJECT, 0, 2);
-    expect(next?.sections.map((section) => [section.id, section.startBar, section.endBar]))
-      .toEqual([
-        ["sec-drop1", 0, 16],
-        ["sec-break", 16, 24],
-        ["sec-intro", 24, 32],
-        ["sec-drop2", 32, 48],
-      ]);
-    expect(next?.selection.barRange).toEqual({ startBar: 0, endBar: 16 });
-  });
-
-  it("ignores invalid section reorder indices", () => {
-    expect(reorderProjectSections(DEMO_PROJECT, 0, 0)).toBeNull();
-    expect(reorderProjectSections(DEMO_PROJECT, -1, 1)).toBeNull();
-    expect(reorderProjectSections(DEMO_PROJECT, 0, 99)).toBeNull();
-  });
-
-  it("places the section drop indicator in original layout geometry", () => {
-    // Move first section right → indicator at end of target slot section
-    expect(sectionReorderDropIndicatorBar(DEMO_PROJECT.sections, 0, 2)).toBe(
-      DEMO_PROJECT.sections.find((section) => section.id === "sec-break")!.endBar,
-    );
-    // Move last-ish section left → indicator at start of target slot section
-    expect(sectionReorderDropIndicatorBar(DEMO_PROJECT.sections, 2, 0)).toBe(
-      DEMO_PROJECT.sections.find((section) => section.id === "sec-intro")!.startBar,
-    );
-    expect(sectionReorderDropIndicatorBar(DEMO_PROJECT.sections, 1, 1)).toBeNull();
-  });
-
   it("splits a section and selects the new right-hand section", () => {
     const next = splitSectionAtBar(DEMO_PROJECT, "sec-drop1", 12, {
       id: "section-new",
@@ -123,6 +92,31 @@ describe("section-edit helpers", () => {
     expect(next?.sections.map((section) => [section.id, section.startBar, section.endBar]))
       .toContainEqual(["section-new", 12, 24]);
     expect(next?.selection.barRange).toEqual({ startBar: 12, endBar: 24 });
+  });
+});
+
+describe("sectionDropBar", () => {
+  const section = (id: string, startBar: number) => ({ id, name: id, startBar, endBar: startBar + 8 });
+  const sections = [section("a", 0), section("b", 8), section("c", 16), section("d", 32)];
+  const drop = (index: number, position: number) =>
+    sectionDropBar({ sections, lengthBars: 48 }, sections[index]!, position);
+
+  it("goes to the nearer end of the section under the pointer", () => {
+    expect(drop(0, 13)).toBe(16);
+    expect(drop(0, 18)).toBe(16);
+    expect(drop(2, 11)).toBe(8);
+    expect(drop(3, 1)).toBe(0);
+  });
+
+  it("goes to any bar line where there is no section", () => {
+    expect(drop(0, 26.6)).toBe(27);
+    expect(drop(0, 60)).toBe(48);
+  });
+
+  it("stays put on itself and beside itself", () => {
+    expect(drop(1, 14)).toBeNull();
+    expect(drop(1, 7)).toBeNull();
+    expect(drop(1, 17)).toBeNull();
   });
 });
 

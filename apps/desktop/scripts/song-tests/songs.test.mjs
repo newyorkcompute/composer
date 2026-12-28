@@ -447,6 +447,24 @@ test("two clips that overlap on a track crossfade", async () => {
   });
 });
 
+test("a section that is dragged to the start takes the music of every track along", async () => {
+  const song = await openSession(async (session) => {
+    await session.importSong();
+    // Bars 3 and 4, where the piano plays.
+    await session.addSection(3);
+    await session.addSection(5);
+    await session.dragSection("Section 1", 1);
+    return session.exportSong("moved-section.wav");
+  });
+
+  assert.equal(song.seconds, SONG_SECONDS);
+  const [left] = song.channels;
+  const middle = NOTES[0] * song.sampleRate;
+  const notes = NOTES.map((note) => note - NOTES[0]);
+  assertStarts(findStarts(left.slice(0, middle), song.sampleRate), notes, NOTE_TOLERANCE_SECONDS, "Piano notes");
+  assertLevel(peak(left.slice(middle)), HIT_LEVEL * TRACK_LEVEL, "The loop after the piano");
+});
+
 test("a song survives import, edit, play, save, reopen and export", async () => {
   const saved = path.join(workDir, "Demo.composer-project");
   const moved = path.join(workDir, "moved", "Demo.composer-project");

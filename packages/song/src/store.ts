@@ -26,8 +26,6 @@ import {
   addSectionToProject,
   barRangesEqual,
   clampSectionBounds,
-  reorderProjectSections,
-  sectionIndexInTimelineOrder,
   sectionRange,
   selectionAfterSectionRemoval,
   splitSectionAtBar,
@@ -417,21 +415,6 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         sections: project.sections.filter((section) => section.id !== action.sectionId),
         selection: selectionAfterSectionRemoval(project, removed),
       }));
-    }
-
-    case "REORDER_SECTIONS": {
-      const fromIndex = sectionIndexInTimelineOrder(
-        state.committed.sections,
-        action.sectionId,
-      );
-      if (fromIndex < 0) return state;
-      const next = reorderProjectSections(
-        state.committed,
-        fromIndex,
-        action.toIndex,
-      );
-      if (!next) return state;
-      return withCommitted(state, () => next);
     }
 
     case "SET_TEMPO": {

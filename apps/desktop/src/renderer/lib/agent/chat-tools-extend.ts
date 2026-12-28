@@ -6,7 +6,7 @@ import {
 } from "@composer/desktop/shared/music-extend-schema";
 import { madeWith } from "@/lib/music/music-prices";
 import { barBeats } from "@composer/song/time-signature";
-import { lockedAfterBar } from "@composer/song/insert-bars";
+import { lockedAfterBar } from "@composer/song/arrange-bars";
 import { MusicGenerationError } from "@composer/ai-music/errors";
 import {
   MAX_PROJECT_BARS,

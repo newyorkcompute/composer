@@ -4,7 +4,8 @@ import {
   type EditorKeyboardDomNode,
 } from "./editor-history-shortcut";
 
-export function shouldHandleSectionDeleteKey(input: {
+/** What a key does to the selected section. */
+export function sectionKeyAction(input: {
   key: string;
   metaKey: boolean;
   ctrlKey: boolean;
@@ -18,17 +19,17 @@ export function shouldHandleSectionDeleteKey(input: {
   hasClipSelection: boolean;
   hasNoteSelection: boolean;
   isRenaming: boolean;
-}): boolean {
-  if (input.repeat) return false;
-  if (input.metaKey || input.ctrlKey || input.altKey || input.shiftKey) {
-    return false;
-  }
-  if (input.activeEditingSurface !== "arrangement") return false;
-  if (isEditorTextEntryTarget(input.target)) return false;
-  if (input.isRenaming) return false;
-  if (!input.hasSelectedSection) return false;
+}): "delete" | "duplicate" | null {
+  if (input.repeat || input.altKey || input.shiftKey) return null;
+  if (input.activeEditingSurface !== "arrangement") return null;
+  if (isEditorTextEntryTarget(input.target)) return null;
+  if (input.isRenaming) return null;
+  if (!input.hasSelectedSection) return null;
   if (input.hasTrackSelection || input.hasClipSelection || input.hasNoteSelection) {
-    return false;
+    return null;
   }
-  return input.key === "Delete" || input.key === "Backspace";
+  if (input.metaKey || input.ctrlKey) {
+    return input.key.toLowerCase() === "d" ? "duplicate" : null;
+  }
+  return input.key === "Delete" || input.key === "Backspace" ? "delete" : null;
 }
