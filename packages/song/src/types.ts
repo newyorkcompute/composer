@@ -250,6 +250,7 @@ export interface TrackGroup {
   solo: boolean;
   volume: number;
   inserts: TrackInserts;
+  automation: TrackAutomation;
   colorSlot: number;
   /** Shows as one row, without its tracks. */
   collapsed: boolean;
@@ -307,6 +308,7 @@ export interface Project {
   masterVolume: number;
   /** Devices on the whole mix, before the master volume and the limiter. */
   masterInserts: TrackInserts;
+  masterAutomation: TrackAutomation;
   tracks: readonly Track[];
   groups: readonly TrackGroup[];
   sharedEffects: readonly SharedEffect[];
@@ -499,32 +501,33 @@ export type StoreAction =
   | { type: "SET_LENGTH_BARS"; lengthBars: Bar }
   /** The channel is a track, a group, or the whole mix. */
   | { type: "SET_CHANNEL_INSERTS"; channelId: string; inserts: TrackInserts }
+  /** From here on, the channel is a track, a group, or the whole mix. */
   | {
       type: "UPSERT_TRACK_AUTOMATION_POINT";
-      trackId: TrackId;
+      channelId: string;
       target: TrackAutomationTarget;
       point: { id?: string; beat: Beat; value: number };
     }
   | {
       type: "MOVE_TRACK_AUTOMATION_POINTS";
-      trackId: TrackId;
+      channelId: string;
       target: TrackAutomationTarget;
       moves: readonly { pointId: string; beat: Beat; value?: number }[];
     }
   | {
       type: "DELETE_TRACK_AUTOMATION_POINTS";
-      trackId: TrackId;
+      channelId: string;
       target: TrackAutomationTarget;
       pointIds: string[];
     }
   | {
       type: "SET_TRACK_AUTOMATION_ENABLED";
-      trackId: TrackId;
+      channelId: string;
       target: TrackAutomationTarget;
       enabled: boolean;
     }
   | {
       type: "CLEAR_TRACK_AUTOMATION_LANE";
-      trackId: TrackId;
+      channelId: string;
       target: TrackAutomationTarget;
     };

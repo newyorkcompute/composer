@@ -194,6 +194,8 @@ struct Engine::Plan {
   void addRegion(const Region& region, const Pass& pass, long long clock, int frames, long long cutFade);
   void addClick(const Click& click, double time, long long clock, int frames);
   void panTrack(size_t index, const Parts& parts);
+  /// The fader of a group, a shared effect or the whole mix.
+  static void turnFader(const Setting& gain, Sound& sound, const Parts& parts);
   /// The devices and the fader of a group or a shared effect, and on to the whole mix.
   void mixBus(size_t channel, const Bus& bus, Sound& sound, const Parts& parts, int frames);
   /// Play what leaves the fader of a channel into the shared effects, and into `target`.
@@ -332,9 +334,7 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
   runDevices(channel, mix, parts);
   isNew = false;
 
-  for (auto& side : mix.sides) {
-    for (int index = 0; index < frames; index += 1) side[index] *= score->masterGain;
-  }
+  turnFader(score->masterGain, mix, parts);
   if (!isPlaying) return;
   const long long clickClock = clock - static_cast<long long>(score->latency);
   for (const auto& click : play.countInClicks) {
@@ -454,11 +454,20 @@ void Engine::Plan::panTrack(size_t index, const Parts& parts) {
   }
 }
 
+void Engine::Plan::turnFader(const Setting& gain, Sound& sound, const Parts& parts) {
+  for (const auto& [offset, count, place, begins] : parts) {
+    const bool moves = gain.movesIn(place, count);
+    float level = gain.at(place);
+    for (int done = 0; done < count; done += 1) {
+      if (moves) level = gain.at(place.after(done));
+      for (auto& side : sound.sides) side[offset + done] *= level;
+    }
+  }
+}
+
 void Engine::Plan::mixBus(size_t channel, const Bus& bus, Sound& sound, const Parts& parts, int frames) {
   runDevices(channel, sound, parts);
-  for (auto& side : sound.sides) {
-    for (int frame = 0; frame < frames; frame += 1) side[frame] *= bus.gain;
-  }
+  turnFader(bus.gain, sound, parts);
   passOn(channel, bus.sends, sound, mix, frames);
 }
 

@@ -24,6 +24,7 @@ const PROJECT = {
   lengthBars: 8,
   masterVolume: 0.8,
   masterInserts: [],
+  masterAutomation: [],
   groups: [],
   sharedEffects: [],
   tracks: [],

@@ -1,31 +1,58 @@
 import { MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME } from "./mix-channels";
-import { withoutOrphanedLanes } from "./track-automation";
+import { withoutOrphanedLanes, type TrackAutomation } from "./track-automation";
 import type { TrackInserts } from "./track-inserts";
 import { withoutDrySound } from "./shared-effects";
-import type { ChannelMix, Project, Selection } from "./types";
+import type { ChannelMix, Project, Selection, TrackGroup } from "./types";
 
 /** Anything the sound runs through that can hold devices: a track, a group, a shared effect, or the whole mix. */
 export interface DeviceChannel {
   id: string;
   name: string;
+  volume: number;
+  /** Only tracks have one. */
+  pan?: number;
   inserts: TrackInserts;
+  /** Shared effects have none. */
+  automation?: TrackAutomation;
   locked: boolean;
 }
 
+/** Anything with curves that move its settings: a track, a group, or the whole mix. */
+export type AutomationChannel = DeviceChannel & { automation: TrackAutomation };
+
+export function masterChannel({
+  masterVolume,
+  masterInserts,
+  masterAutomation,
+}: Pick<Project, "masterVolume" | "masterInserts" | "masterAutomation">): AutomationChannel {
+  return {
+    id: MASTER_CHANNEL_ID,
+    name: MASTER_CHANNEL_NAME,
+    volume: masterVolume,
+    inserts: masterInserts,
+    automation: masterAutomation,
+    locked: false,
+  };
+}
+
+export const groupChannel = (group: TrackGroup): AutomationChannel => ({ ...group, locked: false });
+
+/** Every channel that can have curves. */
+export function automationChannels(project: Project): AutomationChannel[] {
+  return [...project.tracks, ...project.groups.map(groupChannel), masterChannel(project)];
+}
+
+export function findAutomationChannel(
+  project: Project,
+  channelId: string,
+): AutomationChannel | undefined {
+  return automationChannels(project).find(({ id }) => id === channelId);
+}
+
 export function findDeviceChannel(project: Project, channelId: string): DeviceChannel | null {
-  if (channelId === MASTER_CHANNEL_ID) {
-    return {
-      id: MASTER_CHANNEL_ID,
-      name: MASTER_CHANNEL_NAME,
-      inserts: project.masterInserts,
-      locked: false,
-    };
-  }
-  const group = project.groups.find(({ id }) => id === channelId);
-  if (group) return { ...group, locked: false };
   const effect = project.sharedEffects.find(({ id }) => id === channelId);
   if (effect) return { ...effect, locked: false };
-  return project.tracks.find((track) => track.id === channelId) ?? null;
+  return findAutomationChannel(project, channelId) ?? null;
 }
 
 /** What the devices of a channel work on, or where its sound goes next. */
@@ -43,14 +70,26 @@ export function describeChannel(
     : `Goes into ${MASTER_CHANNEL_NAME}`;
 }
 
+const withoutOrphanedCurves = <T extends Pick<AutomationChannel, "id" | "pan" | "inserts" | "automation">>(
+  channel: T,
+): T => ({ ...channel, automation: withoutOrphanedLanes(channel.automation, channel) });
+
 /** Leaves out what the channel doesn't have, such as a pan on a group. */
 export function withChannelMix(project: Project, channelId: string, mix: ChannelMix): Project {
-  const { volume, inserts, sends } = mix;
+  const { volume, inserts, sends, automation } = mix;
   if (channelId === MASTER_CHANNEL_ID) {
+    const master = masterChannel(project);
+    const mixed = withoutOrphanedCurves({
+      ...master,
+      volume: volume ?? master.volume,
+      inserts: inserts ?? master.inserts,
+      automation: automation ?? master.automation,
+    });
     return {
       ...project,
-      masterVolume: volume ?? project.masterVolume,
-      masterInserts: inserts ?? project.masterInserts,
+      masterVolume: mixed.volume,
+      masterInserts: mixed.inserts,
+      masterAutomation: mixed.automation,
     };
   }
   const set = <T extends { id: string }>(channel: T, changes: Partial<NoInfer<T>>): T =>
@@ -58,12 +97,19 @@ export function withChannelMix(project: Project, channelId: string, mix: Channel
   const bus = { ...(volume !== undefined && { volume }), ...(inserts && { inserts }) };
   return {
     ...project,
-    tracks: project.tracks.map((track) => {
-      if (track.id !== channelId) return track;
-      const mixed = { ...track, ...mix };
-      return { ...mixed, automation: withoutOrphanedLanes(mixed.automation, mixed.inserts) };
-    }),
-    groups: project.groups.map((group) => set(group, { ...bus, ...(sends && { sends }) })),
+    tracks: project.tracks.map((track) =>
+      track.id === channelId ? withoutOrphanedCurves({ ...track, ...mix }) : track,
+    ),
+    groups: project.groups.map((group) =>
+      group.id === channelId
+        ? withoutOrphanedCurves({
+            ...group,
+            ...bus,
+            ...(sends && { sends }),
+            ...(automation && { automation }),
+          })
+        : group,
+    ),
     sharedEffects: project.sharedEffects.map((effect) =>
       set(effect, { ...bus, ...(inserts && { inserts: withoutDrySound(inserts) }) }),
     ),

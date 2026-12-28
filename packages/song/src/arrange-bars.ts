@@ -1,6 +1,7 @@
 import { arrangeLane } from "./arrange-automation";
 import { MIN_CLIP_DURATION_BEATS, shiftNotes, splitAudioClipAtBeat, splitMidiClipAtBeat } from "./clip-edit";
 import { automationBaseValue } from "./automation-targets";
+import { automationChannels, masterChannel, type AutomationChannel } from "./device-channel";
 import { withNewTakeNoteIds } from "./midi-clip-takes";
 import { sortedProjectSections } from "./section-edit";
 import { barBeats } from "./time-signature";
@@ -98,16 +99,23 @@ export function arrangeBars(project: Project, { pieces, idSeed }: ArrangeBarsPat
   // The same patch has to give the same song each time it is applied.
   const createId: CreateId = (kind) => `${kind}-${idSeed}-${(created += 1)}`;
 
+  const arrangeAutomation = (
+    channel: Pick<AutomationChannel, "volume" | "pan" | "inserts" | "automation">,
+  ) =>
+    channel.automation.map((lane) =>
+      arrangeLane(lane, automationBaseValue(channel, lane.target), beats, () => createId("ap")),
+    );
+
   const tracks = project.tracks.map((track) => ({
     ...withClipsArranged(track, beats, createId),
-    automation: track.automation.map((lane) =>
-      arrangeLane(lane, automationBaseValue(track, lane.target), beats, () => createId("ap")),
-    ),
+    automation: arrangeAutomation(track),
   }));
   return {
     ...project,
     lengthBars: Math.max(1, lengthBars),
     tracks,
+    groups: project.groups.map((group) => ({ ...group, automation: arrangeAutomation(group) })),
+    masterAutomation: arrangeAutomation(masterChannel(project)),
     sections: arrangeSections(project.sections, placed, () => createId("section")),
     selection: arrangeSelection(project.selection, pieces, tracks),
   };
@@ -119,7 +127,7 @@ export function canArrangeBars(project: Project, pieces: readonly SongPiece[]): 
   return (
     arranged.lengthBars <= MAX_PROJECT_BARS &&
     arranged.sections.length <= MAX_PROJECT_SECTIONS &&
-    arranged.tracks.every(({ automation }) =>
+    automationChannels(arranged).every(({ automation }) =>
       automation.every(({ points }) => points.length <= MAX_AUTOMATION_POINTS_PER_LANE),
     ) &&
     lockedButChanged(project, arranged).length === 0

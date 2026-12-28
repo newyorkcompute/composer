@@ -38,7 +38,7 @@ describe("TrackAutomationLane", () => {
 
     render(
       <TrackAutomationLane
-        track={track}
+        channel={track}
         target="track.volume"
         projectEndBeat={16}
         pixelsPerBeat={20}
@@ -68,7 +68,7 @@ describe("TrackAutomationLane", () => {
     const dispatch = vi.fn();
     render(
       <TrackAutomationLane
-        track={createMidiTrackFixture()}
+        channel={createMidiTrackFixture()}
         target="track.volume"
         projectEndBeat={16}
         pixelsPerBeat={20}
@@ -106,7 +106,7 @@ describe("TrackAutomationLane", () => {
 
     render(
       <TrackAutomationLane
-        track={track}
+        channel={track}
         target="track.volume"
         projectEndBeat={16}
         pixelsPerBeat={20}
@@ -124,7 +124,7 @@ describe("TrackAutomationLane", () => {
 
     expect(dispatch).toHaveBeenCalledWith({
       type: "UPSERT_TRACK_AUTOMATION_POINT",
-      trackId: track.id,
+      channelId: track.id,
       target: "track.volume",
       point: expect.objectContaining({ id: "p-existing", beat: 4 }),
     });
@@ -147,7 +147,7 @@ describe("TrackAutomationLane", () => {
 
     render(
       <TrackAutomationLane
-        track={track}
+        channel={track}
         target="track.volume"
         projectEndBeat={16}
         pixelsPerBeat={20}
@@ -165,7 +165,7 @@ describe("TrackAutomationLane", () => {
 
     expect(dispatch).toHaveBeenCalledWith({
       type: "DELETE_TRACK_AUTOMATION_POINTS",
-      trackId: track.id,
+      channelId: track.id,
       target: "track.volume",
       pointIds: ["p1"],
     });

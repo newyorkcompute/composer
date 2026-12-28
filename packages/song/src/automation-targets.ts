@@ -1,3 +1,4 @@
+import { MASTER_CHANNEL_ID } from "./mix-channels";
 import { formatTrackInsertParamValue } from "./track-insert-format";
 import {
   TRACK_INSERT_LABELS,
@@ -9,15 +10,18 @@ import {
   type TrackInsertType,
 } from "./track-inserts";
 
-const TRACK_MIX_TARGETS = ["track.volume", "track.pan"] as const;
+const MIX_TARGETS = ["track.volume", "track.pan", "master.volume"] as const;
 
-type TrackMixTarget = (typeof TRACK_MIX_TARGETS)[number];
+type MixTarget = (typeof MIX_TARGETS)[number];
 
 /** The device's type, its setting, then the device's id. */
 export type InsertAutomationTarget = `insert:${TrackInsertType}:${string}:${string}`;
 
-/** What a curve on a track can move: its fader, its pan, or one setting of one of its devices. */
-export type TrackAutomationTarget = TrackMixTarget | InsertAutomationTarget;
+/**
+ * What a curve can move: a fader, a pan, or one setting of one device. A group's fader is a
+ * "track.volume" too. The whole mix has its own, because its fader ends at 0 dB.
+ */
+export type TrackAutomationTarget = MixTarget | InsertAutomationTarget;
 
 export interface AutomationTargetSpec {
   target: TrackAutomationTarget;
@@ -42,7 +46,7 @@ function formatPan(value: number): string {
   return rounded > 0 ? `R${rounded.toFixed(2)}` : `L${Math.abs(rounded).toFixed(2)}`;
 }
 
-const TRACK_MIX_SPECS: Record<TrackMixTarget, AutomationTargetSpec> = {
+const MIX_SPECS: Record<MixTarget, AutomationTargetSpec> = {
   "track.volume": {
     target: "track.volume",
     label: "Volume",
@@ -62,6 +66,16 @@ const TRACK_MIX_SPECS: Record<TrackMixTarget, AutomationTargetSpec> = {
     default: 0,
     scale: "linear",
     formatValue: formatPan,
+  },
+  "master.volume": {
+    target: "master.volume",
+    label: "Volume",
+    min: 0,
+    max: 1,
+    step: 0.01,
+    default: 1,
+    scale: "linear",
+    formatValue: formatLinearGain,
   },
 };
 
@@ -100,8 +114,8 @@ export const AUTOMATABLE_INSERT_SETTINGS = TRACK_INSERT_TYPES.flatMap((type) =>
   automatableParams(type).map(({ name }): InsertSettingName => `${type}.${name}`),
 );
 
-const isMixTarget = (target: string): target is TrackMixTarget =>
-  (TRACK_MIX_TARGETS as readonly string[]).includes(target);
+const isMixTarget = (target: string): target is MixTarget =>
+  (MIX_TARGETS as readonly string[]).includes(target);
 
 export function isAutomationTarget(target: string): target is TrackAutomationTarget {
   return isMixTarget(target) || parseInsertTarget(target) !== null;
@@ -128,7 +142,7 @@ function createInsertTargetSpec(target: InsertAutomationTarget): AutomationTarge
 const insertTargetSpecs = new Map<InsertAutomationTarget, AutomationTargetSpec>();
 
 export function getAutomationTargetSpec(target: TrackAutomationTarget): AutomationTargetSpec {
-  if (isMixTarget(target)) return TRACK_MIX_SPECS[target];
+  if (isMixTarget(target)) return MIX_SPECS[target];
   const known = insertTargetSpecs.get(target);
   if (known) return known;
   const spec = createInsertTargetSpec(target);
@@ -137,22 +151,44 @@ export function getAutomationTargetSpec(target: TrackAutomationTarget): Automati
 }
 
 export interface AutomationTargetGroup {
-  /** Unique on the track. */
+  /** Unique on the channel. */
   id: string;
   label: string;
   targets: readonly { target: TrackAutomationTarget; label: string }[];
 }
 
-/** Everything a curve can move on a track with these devices, in the order the sound meets them. */
-export function listAutomationTargets(inserts: TrackInserts): AutomationTargetGroup[] {
+/** A track, a group or the whole mix. Only tracks have a pan. */
+interface TargetChannel {
+  id: string;
+  pan?: number;
+  inserts: TrackInserts;
+}
+
+export function volumeTargetOf({ id }: Pick<TargetChannel, "id">): MixTarget {
+  return id === MASTER_CHANNEL_ID ? "master.volume" : "track.volume";
+}
+
+export function isVolumeTarget(target: TrackAutomationTarget): boolean {
+  return target === "track.volume" || target === "master.volume";
+}
+
+function mixTargetsOf(channel: Omit<TargetChannel, "inserts">): MixTarget[] {
+  return [volumeTargetOf(channel), ...(channel.pan === undefined ? [] : ["track.pan" as const])];
+}
+
+function kindOf({ id, pan }: Omit<TargetChannel, "inserts">): string {
+  if (id === MASTER_CHANNEL_ID) return "Whole mix";
+  return pan === undefined ? "Group" : "Track";
+}
+
+/** Everything a curve can move on a channel, its devices in the order the sound meets them. */
+export function listAutomationTargets(channel: TargetChannel): AutomationTargetGroup[] {
+  const { inserts } = channel;
   return [
     {
-      id: "track",
-      label: "Track",
-      targets: TRACK_MIX_TARGETS.map((target) => ({
-        target,
-        label: TRACK_MIX_SPECS[target].label,
-      })),
+      id: "mix",
+      label: kindOf(channel),
+      targets: mixTargetsOf(channel).map((target) => ({ target, label: MIX_SPECS[target].label })),
     },
     ...inserts.map((insert, index) => {
       const sameBefore = inserts.slice(0, index).filter(({ type }) => type === insert.type).length;
@@ -169,24 +205,25 @@ export function listAutomationTargets(inserts: TrackInserts): AutomationTargetGr
   ];
 }
 
-/** False once the device that the target belongs to is gone. */
+/** False for a setting the channel never had, or once the device that has it is gone. */
 export function hasAutomationTarget(
-  inserts: TrackInserts,
+  channel: TargetChannel,
   target: TrackAutomationTarget,
 ): boolean {
+  if (isMixTarget(target)) return mixTargetsOf(channel).includes(target);
   const parsed = parseInsertTarget(target);
-  return !parsed || inserts.some(({ id, type }) => id === parsed.insertId && type === parsed.type);
+  return parsed !== null && channel.inserts.some(({ id, type }) => id === parsed.insertId && type === parsed.type);
 }
 
-/** The value a track has while no curve moves it. */
+/** The value a setting has while no curve moves it. */
 export function automationBaseValue(
-  track: { volume: number; pan: number; inserts: TrackInserts },
+  channel: { volume: number; pan?: number; inserts: TrackInserts },
   target: TrackAutomationTarget,
 ): number {
-  if (target === "track.volume") return track.volume;
-  if (target === "track.pan") return track.pan;
+  if (target === "track.pan") return channel.pan ?? MIX_SPECS[target].default;
+  if (isMixTarget(target)) return channel.volume;
   const parsed = parseInsertTarget(target);
-  const insert = track.inserts.find(({ id }) => id === parsed?.insertId);
+  const insert = channel.inserts.find(({ id }) => id === parsed?.insertId);
   const values: Partial<Record<string, unknown>> = insert ?? {};
   return clampAutomationTargetValue(target, Number(values[parsed?.param.name ?? ""]));
 }

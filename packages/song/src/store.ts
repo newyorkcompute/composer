@@ -45,7 +45,13 @@ import { isInstrumentId } from "./instruments";
 import { TRACK_VOLUME_MAX_LINEAR } from "./track-volume";
 import { projectEndBeat } from "./clip-edit";
 import { DEMO_PROJECT } from "./demo";
-import { findDeviceChannel, withChannelMix, withoutHiddenChannel } from "./device-channel";
+import {
+  findAutomationChannel,
+  findDeviceChannel,
+  withChannelMix,
+  withoutHiddenChannel,
+} from "./device-channel";
+import { MASTER_CHANNEL_ID } from "./mix-channels";
 import {
   saveTrackGroup,
   ungroupTracks,
@@ -58,12 +64,13 @@ import { trackInsertsSignature } from "./track-inserts";
 import {
   clearAutomationLane,
   deleteAutomationPoints,
+  followFader,
   moveAutomationPoints,
   setAutomationEnabled,
   upsertAutomationPoint,
   type AutomationMutationResult,
 } from "./track-automation";
-import { isAutomationTarget } from "./automation-targets";
+import { hasAutomationTarget, volumeTargetOf } from "./automation-targets";
 import type {
   Beat,
   HistoryEntry,
@@ -221,10 +228,20 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       return withTrack(state, action.trackId, { pan: clamp(action.pan, -1, 1) });
 
     case "SET_MASTER_VOLUME":
-      return withCommitted(state, (project) => ({
-        ...project,
-        masterVolume: clamp(action.volume, 0, 1),
-      }));
+      return withCommitted(state, (project) => {
+        const masterVolume = clamp(action.volume, 0, 1);
+        const target = volumeTargetOf({ id: MASTER_CHANNEL_ID });
+        return {
+          ...project,
+          masterVolume,
+          masterAutomation: followFader(
+            project.masterAutomation,
+            target,
+            project.masterVolume,
+            masterVolume,
+          ),
+        };
+      });
 
     case "SET_TRACK_INSTRUMENT": {
       if (!isInstrumentId(action.instrumentId)) return state;
@@ -574,7 +591,7 @@ export function patchesForPreviewApply(take: PreviewTake): readonly ProjectPatch
 function withTrack(
   state: ProjectStore,
   trackId: TrackId,
-  changes: Partial<Pick<Track, "mute" | "volume" | "pan" | "name" | "automation">>,
+  changes: Partial<Pick<Track, "mute" | "volume" | "pan" | "name">>,
 ): ProjectStore {
   return withChannel(state, trackId, (project) => ({
     ...project,
@@ -584,26 +601,29 @@ function withTrack(
   }));
 }
 
-/** Changes one automation lane, unless its track is locked or the edit does nothing. */
+/** Changes one automation lane, unless its channel is locked or the edit does nothing. */
 function withAutomation(
   state: ProjectStore,
-  { trackId, target }: { trackId: TrackId; target: TrackAutomationTarget },
+  { channelId, target }: { channelId: string; target: TrackAutomationTarget },
   edit: (lane: {
     automation: TrackAutomation;
     target: TrackAutomationTarget;
     projectEndBeat: Beat;
   }) => AutomationMutationResult,
 ): ProjectStore {
-  if (!isAutomationTarget(target)) return state;
-  const { tracks, lengthBars, timeSignature } = resolveProject(state);
-  const track = tracks.find((candidate) => candidate.id === trackId);
-  if (!track || track.locked) return state;
+  const project = resolveProject(state);
+  const { lengthBars, timeSignature } = project;
+  const channel = findAutomationChannel(project, channelId);
+  if (!channel || channel.locked || !hasAutomationTarget(channel, target)) return state;
   const { automation, changed } = edit({
-    automation: track.automation,
+    automation: channel.automation,
     target,
     projectEndBeat: projectEndBeat(lengthBars, barBeats(timeSignature)),
   });
-  return changed ? withTrack(state, trackId, { automation }) : state;
+  if (!changed) return state;
+  return withChannel(state, channelId, (current) =>
+    withChannelMix(current, channelId, { automation }),
+  );
 }
 
 /** `change` returns null to leave the track as it is. */

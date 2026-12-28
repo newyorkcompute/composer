@@ -138,6 +138,21 @@ describe("knobs that move", () => {
     }
   });
 
+  it("move the volume of a group and of the whole mix", () => {
+    const fadeOut = curve(1, [0, 1, "set"], [0.5, 0, "linear"]);
+    const steady = setUp(new Float32Array(SAMPLE_RATE).fill(0.5));
+    const tracks = [track({ gain: Math.SQRT2, group: 0 })];
+    for (const song of [
+      score({ tracks, groups: [bus({ gain: fadeOut })] }),
+      score({ tracks, groups: [bus()], masterGain: fadeOut }),
+    ]) {
+      const [left] = renderSong(song, { audio: steady, seconds: 0.6 });
+      expect(left[0.1 * SAMPLE_RATE]).toBeCloseTo(0.4, 3);
+      expect(left[0.4 * SAMPLE_RATE]).toBeCloseTo(0.1, 3);
+      expect(loudest(left.subarray(0.51 * SAMPLE_RATE))).toBeLessThan(1e-4);
+    }
+  });
+
   it("start over with the cycle, and rest while stopped", () => {
     const gain = curve(0, [0.5, 0, "set"], [0.7, Math.SQRT2, "linear"]);
     const cycle = { startSeconds: 0.5, endSeconds: 0.7 };

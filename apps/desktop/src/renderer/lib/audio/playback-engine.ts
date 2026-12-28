@@ -8,6 +8,7 @@ import type {
 } from "./audio-engine-types";
 import { bounceProjectStemsToWav, bounceProjectToWav } from "./bounce-engine";
 import {
+  automationChannels,
   barsToBeats,
   expandedAudioClipIterations,
   type AudioClip,
@@ -94,7 +95,6 @@ import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import {
   applyTrackAutomationSchedule,
   cancelTrackAutomationSchedule,
-  restoreTrackAutomationStaticBase,
   type AppliedAutomationEvent,
 } from "./track-automation-audio";
 import {
@@ -141,14 +141,14 @@ function trackAudibilityById(project: Project | null): Map<string, boolean> {
   return audibility;
 }
 
-function trackMixAutomationSignature(project: Project | null): string {
+function mixAutomationSignature(project: Project | null): string {
   if (!project) return "";
   return JSON.stringify(
-    project.tracks.map((track) => ({
-      id: track.id,
-      volume: track.volume,
-      pan: track.pan,
-      automation: trackAutomationPlaybackSignature(track.automation),
+    automationChannels(project).map(({ id, volume, pan, automation }) => ({
+      id,
+      volume,
+      pan,
+      automation: trackAutomationPlaybackSignature(automation),
     })),
   );
 }
@@ -573,7 +573,7 @@ class PlaybackEngine implements AudioEngine {
     project: Project,
     audibility: Map<string, boolean>,
   ): void {
-    this.getMaster().volume.volume.value = Tone.gainToDb(project.masterVolume);
+    this.getMaster().setVolume(project.masterVolume);
     this.getMaster().syncInserts(project.masterInserts, this.secondsPerBeat);
     this.syncBuses(this.groupBuses, project.groups);
     this.syncBuses(this.effectBuses, project.sharedEffects.map(sharedEffectSound));
@@ -588,19 +588,7 @@ class PlaybackEngine implements AudioEngine {
     this.disposeUnusedBuses(this.groupBuses, project.groups);
     this.disposeUnusedBuses(this.effectBuses, project.sharedEffects);
     this.lineUpChannels(project);
-    if (this.state !== "playing") {
-      const audioTime = Tone.now();
-      for (const track of project.tracks) {
-        const channel = this.trackChannels.get(track.id);
-        if (!channel) continue;
-        restoreTrackAutomationStaticBase({
-          volumeParam: channel.automationGain.gain,
-          panParam: channel.panner.pan,
-          track,
-          audioTime,
-        });
-      }
-    }
+    if (this.state !== "playing") this.restoreStaticMix();
   }
 
   private scheduleTrackAutomationForWindow(
@@ -626,9 +614,12 @@ class PlaybackEngine implements AudioEngine {
       });
       channel.insertChain.automate(track.automation, window);
     }
-    // Only tracks have curves, but a tremolo on a group follows the song too.
-    const buses = [this.getMaster(), ...this.groupBuses.values(), ...this.effectBuses.values()];
-    for (const { insertChain } of buses) insertChain.automate([], window);
+    for (const { id, automation } of project.groups) {
+      this.groupBuses.get(id)?.automate(automation, window);
+    }
+    // They have no curves, but a tremolo in one follows the song too.
+    for (const bus of this.effectBuses.values()) bus.automate([], window);
+    this.getMaster().automate(project.masterAutomation, window);
   }
 
   /** Schedule automation for each pass that begins inside these windows. */
@@ -656,7 +647,8 @@ class PlaybackEngine implements AudioEngine {
     );
   }
 
-  private restoreAllTrackAutomationStaticBases(): void {
+  /** Puts every volume, pan and knob back where the user has it. */
+  private restoreStaticMix(): void {
     if (!this.project) return;
     const audioTime = Tone.now();
     for (const track of this.project.tracks) {
@@ -670,6 +662,10 @@ class PlaybackEngine implements AudioEngine {
       });
       channel.insertChain.stopAutomation();
     }
+    for (const bus of [...this.groupBuses.values(), ...this.effectBuses.values()]) {
+      bus.stopAutomation();
+    }
+    this.master?.stopAutomation();
   }
 
   /** Test hook: schedule automation on a playback channel without starting transport. */
@@ -699,12 +695,12 @@ class PlaybackEngine implements AudioEngine {
 
   applyMix(project: Project): void {
     const previousAudibility = trackAudibilityById(this.project);
-    const previousAutomationSignature = trackMixAutomationSignature(this.project);
+    const previousAutomationSignature = mixAutomationSignature(this.project);
     this.project = project;
     const nextAudibility = trackAudibilityById(project);
     const audibilityChanged = trackAudibilityChanged(previousAudibility, nextAudibility);
     const automationMixChanged =
-      previousAutomationSignature !== trackMixAutomationSignature(project);
+      previousAutomationSignature !== mixAutomationSignature(project);
 
     this.applyMixLevels(project, nextAudibility);
 
@@ -751,7 +747,7 @@ class PlaybackEngine implements AudioEngine {
     const isLiveEdit = this.activePlayGeneration !== null;
     const previousTempo = this.project?.tempo;
     const previousEndBeat = this.endBeat;
-    const previousAutomationSignature = trackMixAutomationSignature(this.project);
+    const previousAutomationSignature = mixAutomationSignature(this.project);
     this.project = project;
     if (projectChanged) {
       clearAllTrackInsertWarnings();
@@ -806,7 +802,7 @@ class PlaybackEngine implements AudioEngine {
       // Automation is scheduled up to the project end, so moving the end changes it too.
       if (
         endChanged ||
-        previousAutomationSignature !== trackMixAutomationSignature(project)
+        previousAutomationSignature !== mixAutomationSignature(project)
       ) {
         this.rescheduleTrackAutomationFromCurrentBeat();
       }
@@ -1413,7 +1409,7 @@ class PlaybackEngine implements AudioEngine {
     transport.stop();
     transport.cancel();
     this.clearSchedule();
-    this.restoreAllTrackAutomationStaticBases();
+    this.restoreStaticMix();
     this.stopPlayers();
     this.synths.stopAll();
     this.scheduledUntilSeconds = 0;
@@ -1546,25 +1542,28 @@ class PlaybackEngine implements AudioEngine {
     this.stopAt(this.getCurrentBeat());
   }
 
-  /** The last moment of the song may not have been heard yet. */
+  /**
+   * The last moment of the song may not have been heard yet, and echoes can ring on after it. So
+   * curves stay where they ended, or a song that has faded out would come back.
+   */
   private stopAtEnd(): void {
-    this.stopAt(this.endBeat);
+    this.stopAt(this.endBeat, true);
   }
 
-  private stopAt(beat: number): void {
+  private stopAt(beat: number, keepsCurves = false): void {
     this.playRequests.cancel();
     this.auditionSynths.stopAll();
     this.startBeat = clampBeat(beat, this.endBeat);
-    this.stopActivePlayback();
+    this.stopActivePlayback(true, keepsCurves);
     if (!this.holdsAudio()) this.resources.releaseAudio();
   }
 
-  private stopActivePlayback(emit = true): void {
+  private stopActivePlayback(emit = true, keepsCurves = false): void {
     const transport = Tone.getTransport();
     transport.stop();
     transport.cancel();
     this.clearSchedule();
-    this.restoreAllTrackAutomationStaticBases();
+    if (!keepsCurves) this.restoreStaticMix();
     this.stopPlayers();
     this.synths.stopAll();
     this.activePlayGeneration = null;
@@ -1585,6 +1584,8 @@ class PlaybackEngine implements AudioEngine {
     if (!track || track.kind !== "midi") return;
     if (!isTrackAudible(track, this.project)) return;
 
+    // The song may have ended in silence.
+    if (this.state !== "playing") this.restoreStaticMix();
     // Not awaited: a note released before audio starts would otherwise never end.
     void Tone.start();
     const level = Math.min(1, Math.max(0, velocity / 127));

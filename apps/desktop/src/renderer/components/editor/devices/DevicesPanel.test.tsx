@@ -407,7 +407,7 @@ describe("automation", () => {
     await user.click(automate);
     expect(automate).toHaveAttribute("aria-pressed", "true");
     expect(getAutomationLaneUiSnapshot()).toMatchObject({
-      trackId: "trk-test",
+      channelId: "trk-test",
       target: "insert:filter:highCutHz:filter",
     });
     await user.click(automate);

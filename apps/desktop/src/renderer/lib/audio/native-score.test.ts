@@ -84,7 +84,7 @@ describe("the score", () => {
 
   it("lets a track and a group wait for devices that play late", () => {
     const limiter = createTrackInsert("limiter");
-    const group = { ...DEMO_PROJECT.groups[0]!, id: "group", inserts: [limiter] };
+    const group = { ...DEMO_PROJECT.groups[0]!, id: "group", automation: [], inserts: [limiter] };
     const song = audioSong({ inserts: [limiter] }, { groups: [group], masterInserts: [limiter] });
     const [late] = song.tracks;
     const inGroup = { ...late!, id: "in-group", groupId: "group", inserts: [] };
@@ -104,7 +104,7 @@ describe("the score", () => {
     const reverb = createSharedEffect("reverb", []);
     const muted = { ...createSharedEffect("delay", []), mute: true };
     const sends = { [reverb.id]: 0.25 };
-    const group = { ...DEMO_PROJECT.groups[0]!, id: "group", inserts: [], sends };
+    const group = { ...DEMO_PROJECT.groups[0]!, id: "group", automation: [], inserts: [], sends };
     const song = audioSong(
       { inserts: [limiter], sends: { ...sends, [muted.id]: 1, gone: 1 } },
       { groups: [group], sharedEffects: [muted, reverb] },
@@ -154,7 +154,7 @@ describe("the score", () => {
   });
 
   it("has the mix, the end, the cycle and a click on every beat", () => {
-    const group = { ...DEMO_PROJECT.groups[0]!, id: "group", inserts: [], volume: 0.7, mute: false, solo: false };
+    const group = { ...DEMO_PROJECT.groups[0]!, id: "group", automation: [], inserts: [], volume: 0.7, mute: false, solo: false };
     const song = audioSong({ groupId: "group" }, { groups: [group], masterVolume: 0.9 });
     const settings = nativeSongSettings(song, 16, { startBeat: 4, endBeat: 8 }, context);
     expect(settings).toMatchObject({

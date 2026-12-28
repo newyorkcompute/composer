@@ -443,6 +443,7 @@ const trackGroupSchema = z.object({
   solo: z.boolean(),
   volume: z.number().finite().min(0).max(2),
   inserts: trackInsertsSchema,
+  automation: trackAutomationSchema.default([]),
   colorSlot: colorSlotSchema,
   collapsed: z.boolean(),
   sends: sendsSchema.optional(),
@@ -466,6 +467,7 @@ export const projectSchema = z.object({
   lengthBars: z.number().int().min(1).max(10_000),
   masterVolume: z.number().finite().min(0).max(1),
   masterInserts: trackInsertsSchema.default([]),
+  masterAutomation: trackAutomationSchema.default([]),
   tracks: z.array(trackSchema).max(MAX_PROJECT_TRACKS),
   groups: z.array(trackGroupSchema).max(MAX_PROJECT_TRACKS).default([]),
   sharedEffects: z.array(sharedEffectSchema).max(MAX_PROJECT_TRACKS).default([]),
@@ -789,6 +791,7 @@ function migrateProjectToV11(project: LegacyV10Project): LegacyV11Project {
   return {
     ...project,
     masterInserts: [],
+    masterAutomation: [],
     groups: [],
     sharedEffects: [],
     tracks: project.tracks.map((track) => ({
@@ -812,7 +815,12 @@ function canonicalizeProjectForSave(project: Project): Project {
   return {
     ...project,
     masterInserts: cloneTrackInserts(project.masterInserts),
-    groups: project.groups.map((group) => ({ ...group, inserts: cloneTrackInserts(group.inserts) })),
+    masterAutomation: cloneTrackAutomation(project.masterAutomation),
+    groups: project.groups.map((group) => ({
+      ...group,
+      inserts: cloneTrackInserts(group.inserts),
+      automation: cloneTrackAutomation(group.automation),
+    })),
     sharedEffects: project.sharedEffects.map((effect) => ({
       ...effect,
       inserts: cloneTrackInserts(effect.inserts),

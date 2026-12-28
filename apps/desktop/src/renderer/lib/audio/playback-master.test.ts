@@ -27,11 +27,6 @@ vi.mock("tone", () => {
     }
   }
   return {
-    Volume: class extends MockNode {
-      constructor() {
-        super("volume");
-      }
-    },
     Delay: class extends MockNode {
       delayTime = { value: 0 };
       constructor() {
@@ -52,6 +47,18 @@ vi.mock("tone", () => {
   };
 });
 
+vi.mock("./bus-fader", () => ({
+  BusFader: class {
+    node = {
+      name: "fader",
+      connect: ({ name }: { name: string }) => tone.edges.push(["fader", name]),
+    };
+    dispose() {
+      tone.edges = tone.edges.filter(([from]) => from !== "fader");
+    }
+  },
+}));
+
 vi.mock("./track-insert-chain", async (importActual) => ({
   ...(await importActual<typeof import("./track-insert-chain")>()),
   TrackInsertChain: class {
@@ -69,8 +76,8 @@ import { LOOKAHEAD_SECONDS } from "./lookahead-limiter";
 import { PlaybackMaster } from "./playback-master";
 
 const MIX = [
-  ["devices", "volume"],
-  ["volume", "limiterInput"],
+  ["devices", "fader"],
+  ["fader", "limiterInput"],
   ["clickInput", "limiterInput"],
 ];
 const DIRECT = [["limiterInput", "destination"], ...MIX];

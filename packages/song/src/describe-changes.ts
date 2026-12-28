@@ -4,7 +4,7 @@ import { formatTrackVolumeDb, linearTrackVolumeToDb } from "./track-volume";
 import { scaleLabel } from "./scale-labels";
 import { getAutomationTargetSpec } from "./automation-targets";
 import { formatBars } from "./format-bars";
-import { MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME } from "./mix-channels";
+import { masterChannel } from "./device-channel";
 import { formatTrackInsertParamValue } from "./track-insert-format";
 import {
   TRACK_INSERT_LABELS,
@@ -157,13 +157,6 @@ function channelChanges(before: Channel, after: Channel, effectNames: Map<string
   ];
   return lines.map((line) => `${after.name}: ${line}`);
 }
-
-const masterChannel = ({ masterVolume, masterInserts }: Project): Channel => ({
-  id: MASTER_CHANNEL_ID,
-  name: MASTER_CHANNEL_NAME,
-  volume: masterVolume,
-  inserts: masterInserts,
-});
 
 const namesById = (items: readonly { id: string; name: string }[]) =>
   new Map(items.map(({ id, name }) => [id, name]));

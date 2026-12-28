@@ -23,6 +23,8 @@ import type { Project } from "@composer/song";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { lineUpMix } from "@composer/song/mix-timing";
 import type { TrackInserts, TrackInsertType } from "@composer/song/track-inserts";
+import { getAutomationLane, type TrackAutomation } from "@composer/song/track-automation";
+import { BusFader } from "./bus-fader";
 import { ClipSource } from "./clip-source";
 import { ChannelSends } from "./channel-sends";
 import { HoldBack } from "./hold-back";
@@ -411,7 +413,18 @@ const renderInBrowser: RenderSong = async ({ schedule, sources, sampleRate, numb
 
   const rendered = await renderOffline(
     (_context, scheduleDuringRender) => {
-      const master = new Tone.Volume(Tone.gainToDb(schedule.masterVolume)).toDestination();
+      const automationWindow = {
+        windowStartBeat: 0,
+        windowEndBeat: schedule.projectEndBeat,
+        secondsPerBeat: schedule.secondsPerBeat,
+        audioStartTime: leadInSeconds,
+      };
+      const masterFader = new BusFader(schedule.masterVolume);
+      masterFader.node.toDestination();
+      masterFader.automate(
+        getAutomationLane(schedule.masterAutomation, "master.volume"),
+        automationWindow,
+      );
       const destinations = new Map<string, GainNode>();
       const insertChainOptions = (channelId: string): TrackInsertChainOptions => ({
         onInsertWarning: (warning) => warningCollector.onInsertWarning(channelId, warning),
@@ -419,10 +432,14 @@ const renderInBrowser: RenderSong = async ({ schedule, sources, sampleRate, numb
       const createInsertChain = (channelId: string, inserts: TrackInserts) =>
         new TrackInsertChain(inserts, schedule.secondsPerBeat, insertChainOptions(channelId));
       const masterChain = createInsertChain(MASTER_CHANNEL_ID, schedule.masterInserts);
-      masterChain.output.connect(master);
+      masterChain.output.connect(masterFader.node);
+      masterChain.automate(schedule.masterAutomation, automationWindow);
       const insertChains = [masterChain];
 
-      const createBus = (channel: { id: string; inserts: TrackInserts; volume: number }) => {
+      const createBus = (
+        channel: { id: string; inserts: TrackInserts; volume: number },
+        automation: TrackAutomation,
+      ) => {
         const bus = new MixBus(
           channel,
           schedule.secondsPerBeat,
@@ -430,29 +447,22 @@ const renderInBrowser: RenderSong = async ({ schedule, sources, sampleRate, numb
           insertChainOptions(channel.id),
         );
         insertChains.push(bus.insertChain);
+        bus.automate(automation, automationWindow);
         bus.holdBack.set(waitSeconds(channel.id, MASTER_CHANNEL_ID));
         return bus;
       };
       const effectBuses = new Map(
-        schedule.sharedEffects.map((effect) => [effect.id, createBus(effect)]),
+        // They have no curves, but a tremolo in one follows the song too.
+        schedule.sharedEffects.map((effect) => [effect.id, createBus(effect, [])]),
       );
       const groupInputs = new Map<string | undefined, Tone.ToneAudioNode>();
       for (const group of schedule.groups) {
-        const bus = createBus(group);
+        const bus = createBus(group, group.automation);
         const sends = new ChannelSends(bus.output);
         sends.lineUp((effectId) => waitSeconds(group.id, effectId));
         sends.sync(group.sends, effectBuses);
         groupInputs.set(group.id, bus.insertChain.input);
       }
-
-      const automationWindow = {
-        windowStartBeat: 0,
-        windowEndBeat: schedule.projectEndBeat,
-        secondsPerBeat: schedule.secondsPerBeat,
-        audioStartTime: leadInSeconds,
-      };
-      // Only tracks have curves, but a tremolo on a group follows the song too.
-      for (const insertChain of insertChains) insertChain.automate([], automationWindow);
 
       for (const channel of schedule.channels) {
         const insertChain = createInsertChain(channel.trackId, channel.inserts);

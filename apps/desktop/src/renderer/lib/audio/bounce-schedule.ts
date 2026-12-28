@@ -70,6 +70,7 @@ export type BounceSchedule = {
   secondsPerBeat: number;
   masterVolume: number;
   masterInserts: TrackInserts;
+  masterAutomation: TrackAutomation;
   channels: readonly BounceTrackChannel[];
   /** The groups that the channels play through. */
   groups: readonly TrackGroup[];
@@ -177,6 +178,7 @@ export function withOnlyTrack(project: Project, track: Track): Project {
     groups: [],
     sharedEffects: [],
     masterInserts: [],
+    masterAutomation: [],
     masterVolume: 1,
   };
 }
@@ -230,7 +232,10 @@ export function buildBounceSchedule(
   const masterInserts = cloneTrackInserts(project.masterInserts);
   const groups = project.groups.filter(({ id }) => channels.some(({ groupId }) => groupId === id));
   const groupTails = new Map(
-    groups.map(({ id, inserts }) => [id, insertTailSeconds(inserts, secondsPerBeat)]),
+    groups.map(({ id, inserts, automation }) => [
+      id,
+      insertTailSeconds(insertsAtTheirPeak(inserts, automation), secondsPerBeat),
+    ]),
   );
   const trackTailSeconds = Math.max(
     0,
@@ -248,7 +253,9 @@ export function buildBounceSchedule(
     ...sharedEffects.map(({ inserts }) => insertTailSeconds(inserts, secondsPerBeat)),
   );
   const effectTailSeconds =
-    trackTailSeconds + sharedTailSeconds + insertTailSeconds(masterInserts, secondsPerBeat);
+    trackTailSeconds +
+    sharedTailSeconds +
+    insertTailSeconds(insertsAtTheirPeak(masterInserts, project.masterAutomation), secondsPerBeat);
 
   return {
     durationSeconds: projectDurationSeconds + effectTailSeconds,
@@ -257,6 +264,7 @@ export function buildBounceSchedule(
     secondsPerBeat,
     masterVolume: project.masterVolume,
     masterInserts,
+    masterAutomation: cloneTrackAutomation(project.masterAutomation),
     channels,
     groups,
     sharedEffects,

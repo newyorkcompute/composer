@@ -1,17 +1,23 @@
 import {
   hasAutomationTarget,
+  volumeTargetOf,
   type TrackAutomationTarget,
 } from "@composer/song/automation-targets";
-import type { TrackInserts } from "@composer/song/track-inserts";
 import {
   getAutomationLane,
   MAX_AUTOMATION_POINTS_PER_LANE,
 } from "@composer/song/track-automation";
-import type { Selection, Track } from "@composer/song";
+import {
+  automationChannels,
+  findAutomationChannel,
+  type AutomationChannel,
+  type Project,
+} from "@composer/song";
 
 export type AutomationLaneUiVisibleState = {
   visible: true;
-  trackId: string;
+  /** A track, a group, or the whole mix. */
+  channelId: string;
   target: TrackAutomationTarget;
   selectedPointIds: readonly string[];
 };
@@ -20,13 +26,20 @@ export type AutomationLaneUiSnapshot =
   | { visible: false }
   | AutomationLaneUiVisibleState;
 
+export function isAutomationShown(
+  ui: AutomationLaneUiSnapshot,
+  channelId: string,
+): ui is AutomationLaneUiVisibleState {
+  return ui.visible && ui.channelId === channelId;
+}
+
 const HIDDEN_SNAPSHOT: AutomationLaneUiSnapshot = { visible: false };
 
 let state: AutomationLaneUiSnapshot = HIDDEN_SNAPSHOT;
 let activeProjectId: string | null = null;
-/** Opened with the A key, the lane moves to whichever track is selected. */
+/** Opened with the A key, the lane moves to whatever is selected. */
 let followsSelection = false;
-/** The curve each track last showed. */
+/** The curve each channel last showed. */
 const lastTargets = new Map<string, TrackAutomationTarget>();
 const listeners = new Set<() => void>();
 
@@ -46,7 +59,7 @@ function visibleStatesEqual(
   left: AutomationLaneUiVisibleState,
   right: AutomationLaneUiVisibleState,
 ): boolean {
-  if (left.trackId !== right.trackId || left.target !== right.target) return false;
+  if (left.channelId !== right.channelId || left.target !== right.target) return false;
   if (left.selectedPointIds.length !== right.selectedPointIds.length) return false;
   for (let index = 0; index < left.selectedPointIds.length; index += 1) {
     if (left.selectedPointIds[index] !== right.selectedPointIds[index]) return false;
@@ -65,7 +78,7 @@ function publish(next: AutomationLaneUiSnapshot): void {
   }
 
   state = next;
-  if (next.visible) lastTargets.set(next.trackId, next.target);
+  if (next.visible) lastTargets.set(next.channelId, next.target);
   else followsSelection = false;
 
   for (const listener of listeners) {
@@ -88,12 +101,9 @@ export function getAutomationLaneUiSnapshot(): AutomationLaneUiSnapshot {
   return state;
 }
 
-export function resetAutomationLaneUiForProject(
-  projectId: string,
-  tracks: readonly { id: string; inserts: TrackInserts }[],
-): void {
-  const projectChanged = activeProjectId !== null && activeProjectId !== projectId;
-  activeProjectId = projectId;
+export function resetAutomationLaneUiForProject(project: Project): void {
+  const projectChanged = activeProjectId !== null && activeProjectId !== project.id;
+  activeProjectId = project.id;
 
   if (projectChanged) {
     lastTargets.clear();
@@ -102,9 +112,8 @@ export function resetAutomationLaneUiForProject(
   }
 
   if (state.visible === false) return;
-  const { trackId, target } = state;
-  const track = tracks.find(({ id }) => id === trackId);
-  if (!track || !hasAutomationTarget(track.inserts, target)) {
+  const channel = findAutomationChannel(project, state.channelId);
+  if (!channel || !hasAutomationTarget(channel, state.target)) {
     publish(HIDDEN_SNAPSHOT);
   }
 }
@@ -114,57 +123,58 @@ export function hideAutomationLane(): void {
 }
 
 export function showAutomationLane(
-  trackId: string,
+  channelId: string,
   target: TrackAutomationTarget,
   selectedPointIds: readonly string[] = [],
 ): void {
   publish({
     visible: true,
-    trackId,
+    channelId,
     target,
     selectedPointIds: normalizeSelectedPointIds(selectedPointIds),
   });
 }
 
 /** The curve last shown, unless it's empty and another has points. */
-function resolveTargetToShow(track: Track): TrackAutomationTarget {
-  const lastTarget = lastTargets.get(track.id);
-  const last = lastTarget && hasAutomationTarget(track.inserts, lastTarget) ? lastTarget : undefined;
-  if (last && getAutomationLane(track.automation, last)?.points.length) return last;
-  const drawn = track.automation.find(({ points }) => points.length > 0);
-  return drawn?.target ?? last ?? "track.volume";
+function resolveTargetToShow(channel: AutomationChannel): TrackAutomationTarget {
+  const lastTarget = lastTargets.get(channel.id);
+  const last = lastTarget && hasAutomationTarget(channel, lastTarget) ? lastTarget : undefined;
+  if (last && getAutomationLane(channel.automation, last)?.points.length) return last;
+  const drawn = channel.automation.find(({ points }) => points.length > 0);
+  return drawn?.target ?? last ?? volumeTargetOf(channel);
 }
 
-function showSelectedTrack(selectedTrackIds: readonly string[], tracks: readonly Track[]): void {
-  const selected = new Set(selectedTrackIds);
-  const track = tracks.find(({ id }) => selected.has(id));
-  if (track) showAutomationLane(track.id, resolveTargetToShow(track));
+/** Tracks, or the one group, effect or whole mix that is open instead. */
+function selectedChannelIds({ selection }: Project): readonly string[] {
+  return selection.channelId === undefined ? selection.trackIds : [selection.channelId];
 }
 
-/** Shows the selected track's automation, or hides it if it's already in view. */
-export function toggleAutomationView(
-  { trackIds }: Pick<Selection, "trackIds">,
-  tracks: readonly Track[],
-): void {
-  if (state.visible && (trackIds.length === 0 || trackIds.includes(state.trackId))) {
+function showSelectedChannel(project: Project): void {
+  const selected = new Set(selectedChannelIds(project));
+  const channel = automationChannels(project).find(({ id }) => selected.has(id));
+  if (channel) showAutomationLane(channel.id, resolveTargetToShow(channel));
+}
+
+/** Shows the automation of the selected track, group or whole mix, or hides it if it's in view. */
+export function toggleAutomationView(project: Project): void {
+  const selected = selectedChannelIds(project);
+  if (state.visible && (selected.length === 0 || selected.includes(state.channelId))) {
     hideAutomationLane();
     return;
   }
-  showSelectedTrack(trackIds, tracks);
+  showSelectedChannel(project);
   followsSelection = state.visible;
 }
 
 /**
- * Moves the view to a newly selected track. Clicking a clip selects its track too, but leaves
- * the view where it is: a lane covers its track's clips, so they couldn't be moved or opened.
+ * Moves the view to a newly selected track or group. Clicking a clip selects its track too, but
+ * leaves the view where it is: a lane covers its track's clips, so they couldn't be moved or opened.
  */
-export function followAutomationView(
-  { trackIds, clipIds }: Pick<Selection, "trackIds" | "clipIds">,
-  tracks: readonly Track[],
-): void {
+export function followAutomationView(project: Project): void {
   if (!followsSelection || !state.visible) return;
-  if (clipIds.length > 0 || trackIds.includes(state.trackId)) return;
-  showSelectedTrack(trackIds, tracks);
+  if (project.selection.clipIds.length > 0) return;
+  if (selectedChannelIds(project).includes(state.channelId)) return;
+  showSelectedChannel(project);
 }
 
 export function clearAutomationPointSelection(): void {

@@ -1393,7 +1393,7 @@ describe("content revision dirty tracking", () => {
     for (const to of ["track.volume", target] as const) {
       state = projectReducer(state, {
         type: "UPSERT_TRACK_AUTOMATION_POINT",
-        trackId: "trk-drums",
+        channelId: "trk-drums",
         target: to,
         point: { beat: 0, value: 1 },
       });
@@ -1455,7 +1455,7 @@ describe("track automation store actions", () => {
 
     state = projectReducer(state, {
       type: "UPSERT_TRACK_AUTOMATION_POINT",
-      trackId: "trk-drums",
+      channelId: "trk-drums",
       target: "track.volume",
       point: { id: "ap-1", beat: 2, value: 0.6 },
     });
@@ -1464,7 +1464,7 @@ describe("track automation store actions", () => {
 
     state = projectReducer(state, {
       type: "MOVE_TRACK_AUTOMATION_POINTS",
-      trackId: "trk-drums",
+      channelId: "trk-drums",
       target: "track.volume",
       moves: [{ pointId: "ap-1", beat: 8 }],
     });
@@ -1472,7 +1472,7 @@ describe("track automation store actions", () => {
 
     state = projectReducer(state, {
       type: "SET_TRACK_AUTOMATION_ENABLED",
-      trackId: "trk-drums",
+      channelId: "trk-drums",
       target: "track.volume",
       enabled: false,
     });
@@ -1480,7 +1480,7 @@ describe("track automation store actions", () => {
 
     state = projectReducer(state, {
       type: "DELETE_TRACK_AUTOMATION_POINTS",
-      trackId: "trk-drums",
+      channelId: "trk-drums",
       target: "track.volume",
       pointIds: ["ap-1"],
     });
@@ -1488,7 +1488,7 @@ describe("track automation store actions", () => {
 
     state = projectReducer(state, {
       type: "UPSERT_TRACK_AUTOMATION_POINT",
-      trackId: "trk-drums",
+      channelId: "trk-drums",
       target: "track.pan",
       point: { id: "ap-2", beat: 1, value: -0.25 },
     });
@@ -1499,7 +1499,7 @@ describe("track automation store actions", () => {
 
     state = projectReducer(state, {
       type: "CLEAR_TRACK_AUTOMATION_LANE",
-      trackId: "trk-drums",
+      channelId: "trk-drums",
       target: "track.pan",
     });
     expect(state.committed.tracks[0]?.automation).toEqual([]);
@@ -1510,7 +1510,7 @@ describe("track automation store actions", () => {
     const revision = state.contentRevision;
     state = projectReducer(state, {
       type: "UPSERT_TRACK_AUTOMATION_POINT",
-      trackId: "missing",
+      channelId: "missing",
       target: "track.volume",
       point: { beat: 1, value: 1 },
     });
@@ -1528,7 +1528,7 @@ describe("track automation store actions", () => {
     };
     state = projectReducer(state, {
       type: "UPSERT_TRACK_AUTOMATION_POINT",
-      trackId: lockedTrack.id,
+      channelId: lockedTrack.id,
       target: "track.volume",
       point: { beat: 1, value: 1 },
     });
@@ -1539,14 +1539,14 @@ describe("track automation store actions", () => {
     let state = createInitialStore();
     state = projectReducer(state, {
       type: "UPSERT_TRACK_AUTOMATION_POINT",
-      trackId: "trk-drums",
+      channelId: "trk-drums",
       target: "track.volume",
       point: { id: "ap-1", beat: 2, value: 0.6 },
     });
     const revision = state.contentRevision;
     state = projectReducer(state, {
       type: "UPSERT_TRACK_AUTOMATION_POINT",
-      trackId: "trk-drums",
+      channelId: "trk-drums",
       target: "track.volume",
       point: { id: "ap-1", beat: 2, value: 0.6 },
     });
@@ -1559,7 +1559,7 @@ describe("track automation store actions", () => {
 
     state = projectReducer(state, {
       type: "UPSERT_TRACK_AUTOMATION_POINT",
-      trackId: "trk-drums",
+      channelId: "trk-drums",
       target: "track.insert.eq.lowDb" as "track.volume",
       point: { beat: 1, value: 1 },
     });
@@ -1567,7 +1567,7 @@ describe("track automation store actions", () => {
 
     state = projectReducer(state, {
       type: "UPSERT_TRACK_AUTOMATION_POINT",
-      trackId: "trk-drums",
+      channelId: "trk-drums",
       target: "track.volume",
       point: { beat: 1, value: Number.NaN },
     });
@@ -1575,7 +1575,7 @@ describe("track automation store actions", () => {
 
     state = projectReducer(state, {
       type: "MOVE_TRACK_AUTOMATION_POINTS",
-      trackId: "trk-drums",
+      channelId: "trk-drums",
       target: "track.pan",
       moves: [{ pointId: "missing", beat: Number.POSITIVE_INFINITY }],
     });
@@ -1586,7 +1586,7 @@ describe("track automation store actions", () => {
     let state = createInitialStore();
     state = projectReducer(state, {
       type: "UPSERT_TRACK_AUTOMATION_POINT",
-      trackId: "trk-drums",
+      channelId: "trk-drums",
       target: "track.volume",
       point: { beat: 9999, value: 0.5 },
     });
@@ -1599,13 +1599,13 @@ describe("track automation store actions", () => {
     let state = createInitialStore();
     state = projectReducer(state, {
       type: "UPSERT_TRACK_AUTOMATION_POINT",
-      trackId: "trk-drums",
+      channelId: "trk-drums",
       target: "track.volume",
       point: { id: "ap-1", beat: 2, value: 0.5 },
     });
     state = projectReducer(state, {
       type: "UPSERT_TRACK_AUTOMATION_POINT",
-      trackId: "trk-drums",
+      channelId: "trk-drums",
       target: "track.volume",
       point: { id: "ap-2", beat: 4, value: 1 },
     });
@@ -1613,7 +1613,7 @@ describe("track automation store actions", () => {
 
     state = projectReducer(state, {
       type: "MOVE_TRACK_AUTOMATION_POINTS",
-      trackId: "trk-drums",
+      channelId: "trk-drums",
       target: "track.volume",
       moves: [
         { pointId: "ap-1", beat: 3, value: 0.5 },

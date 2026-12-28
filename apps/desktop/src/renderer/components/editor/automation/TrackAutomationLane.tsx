@@ -8,6 +8,7 @@ import {
 import {
   automationBaseValue,
   getAutomationTargetSpec,
+  volumeTargetOf,
   type TrackAutomationTarget,
 } from "@composer/song/automation-targets";
 import {
@@ -31,7 +32,7 @@ import {
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { useAutomationPointDrag } from "@/hooks/useAutomationPointDrag";
 import { useAutomationLaneKeyboard } from "@/hooks/useAutomationLaneKeyboard";
-import type { StoreAction, Track } from "@composer/song";
+import type { AutomationChannel, StoreAction } from "@composer/song";
 import type { SnapMode } from "@composer/song/clip-edit";
 import { cn } from "@composer/ui/lib/utils";
 
@@ -44,7 +45,7 @@ const POINT_VALUE_HEIGHT = 18;
 const POINT_VALUE_WIDTH = 44;
 
 function AutomationCurve({
-  track,
+  channel,
   lane,
   target,
   projectEndBeat,
@@ -52,7 +53,7 @@ function AutomationCurve({
   laneHeight,
   className,
 }: {
-  track: Track;
+  channel: AutomationChannel;
   lane: AutomationLane | undefined;
   target: TrackAutomationTarget;
   projectEndBeat: number;
@@ -60,7 +61,7 @@ function AutomationCurve({
   laneHeight: number;
   className: string;
 }) {
-  const baseValue = automationBaseValue(track, target);
+  const baseValue = automationBaseValue(channel, target);
   const path = useMemo(
     () =>
       automationDisplayPolylineToPath(
@@ -76,7 +77,7 @@ function AutomationCurve({
 }
 
 type TrackAutomationLaneProps = {
-  track: Track;
+  channel: AutomationChannel;
   target: TrackAutomationTarget;
   projectEndBeat: number;
   pixelsPerBeat: number;
@@ -88,7 +89,7 @@ type TrackAutomationLaneProps = {
 };
 
 export function TrackAutomationLane({
-  track,
+  channel,
   target,
   projectEndBeat,
   pixelsPerBeat,
@@ -102,9 +103,9 @@ export function TrackAutomationLane({
   /** Selecting a track can open its lane between the two clicks of a double-click. */
   const startedElsewhereRef = useRef<boolean | null>(null);
   const [isEditingSurface, setIsEditingSurface] = useState(false);
-  const lane = getAutomationLane(track.automation, target);
+  const lane = getAutomationLane(channel.automation, target);
   const spec = getAutomationTargetSpec(target);
-  const readOnly = track.locked;
+  const readOnly = channel.locked;
   const enabled = lane?.enabled ?? true;
   const selectedPointIdSet = useMemo(
     () => new Set(selectedPointIds),
@@ -123,7 +124,7 @@ export function TrackAutomationLane({
     handlePointerCancel,
     cancelDrag,
   } = useAutomationPointDrag({
-    track,
+    channel,
     target,
     dispatch,
     pixelsPerBeat,
@@ -135,7 +136,7 @@ export function TrackAutomationLane({
   });
 
   const { handleKeyDown, handlePointKeyDown } = useAutomationLaneKeyboard({
-    track,
+    channel,
     target,
     dispatch,
     snapMode,
@@ -160,11 +161,11 @@ export function TrackAutomationLane({
     return { ...lane, points: displayPoints };
   }, [displayPoints, draft, lane]);
 
-  const otherLanes = track.automation.filter(
+  const otherLanes = channel.automation.filter(
     (other) => other.target !== target && other.enabled && other.points.length > 0,
   );
 
-  const curveView = { track, projectEndBeat, pixelsPerBeat, laneHeight: trackRowHeight };
+  const curveView = { channel, projectEndBeat, pixelsPerBeat, laneHeight: trackRowHeight };
 
   const handleMouseDown = (event: React.MouseEvent) => {
     if (event.detail <= 1) startedElsewhereRef.current = false;
@@ -190,7 +191,7 @@ export function TrackAutomationLane({
     if (existing) {
       dispatch({
         type: "UPSERT_TRACK_AUTOMATION_POINT",
-        trackId: track.id,
+        channelId: channel.id,
         target,
         point: { id: existing.id, beat, value },
       });
@@ -205,7 +206,7 @@ export function TrackAutomationLane({
     const id = createAutomationPointId();
     dispatch({
       type: "UPSERT_TRACK_AUTOMATION_POINT",
-      trackId: track.id,
+      channelId: channel.id,
       target,
       point: { id, beat, value },
     });
@@ -213,14 +214,14 @@ export function TrackAutomationLane({
   };
 
   const targetLabel = spec.label;
-  const ariaLabel = `${track.name} ${targetLabel} automation lane`;
+  const ariaLabel = `${channel.name} ${targetLabel} automation lane`;
 
   return (
     <div
       ref={laneRef}
       className={cn(
         "editor-automation-lane",
-        target === "track.volume" && "is-volume",
+        target === volumeTargetOf(channel) && "is-volume",
         target === "track.pan" && "is-pan",
         !enabled && "is-bypassed",
         isEditingSurface && "is-editing-surface",

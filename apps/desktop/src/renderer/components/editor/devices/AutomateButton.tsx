@@ -3,7 +3,11 @@
 import { Spline } from "lucide-react";
 import { EditorButton } from "@/components/ui/editor-chrome";
 import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
-import { hideAutomationLane, showAutomationLane } from "@/lib/editor/automation-lane-ui-store";
+import {
+  hideAutomationLane,
+  isAutomationShown,
+  showAutomationLane,
+} from "@/lib/editor/automation-lane-ui-store";
 import {
   getAutomationTargetSpec,
   insertAutomationTarget,
@@ -11,14 +15,14 @@ import {
 import { getAutomationLane, type TrackAutomation } from "@composer/song/track-automation";
 import type { TrackInsert } from "@composer/song/track-inserts";
 
-/** Shows a setting's curve on its track, where it can be drawn. */
+/** Shows a setting's curve in the arrangement, where it can be drawn. */
 export function AutomateButton({
-  trackId,
+  channelId,
   automation,
   insert,
   param,
 }: {
-  trackId: string;
+  channelId: string;
   automation: TrackAutomation;
   insert: TrackInsert;
   param: string;
@@ -29,7 +33,7 @@ export function AutomateButton({
 
   const { label } = getAutomationTargetSpec(target);
   const hasCurve = (getAutomationLane(automation, target)?.points.length ?? 0) > 0;
-  const isShown = laneUi.visible && laneUi.trackId === trackId && laneUi.target === target;
+  const isShown = isAutomationShown(laneUi, channelId) && laneUi.target === target;
   return (
     <EditorButton
       editor="device-automate"
@@ -37,7 +41,7 @@ export function AutomateButton({
       aria-pressed={isShown}
       aria-label={`Automate ${label}`}
       title={isShown ? "Hide the curve" : "Change this over time"}
-      onClick={() => (isShown ? hideAutomationLane() : showAutomationLane(trackId, target))}
+      onClick={() => (isShown ? hideAutomationLane() : showAutomationLane(channelId, target))}
     >
       <Spline size={11} aria-hidden />
     </EditorButton>

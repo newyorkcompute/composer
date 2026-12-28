@@ -35,6 +35,7 @@ export function audioSong(
     lengthBars: 4,
     masterVolume: 1,
     masterInserts: [],
+    masterAutomation: [],
     groups: [],
     sharedEffects: [],
     tracks: [

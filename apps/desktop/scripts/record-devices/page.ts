@@ -68,6 +68,7 @@ const curvesOf = (insert: TrackInsert, curves: Record<string, Points>): TrackAut
   Object.entries(curves).map(([name, points]) => lane(insertAutomationTarget(insert, name)!, points));
 
 const MIX = {
+  inserts: [],
   volume: 0.5,
   pan: -0.5,
   automation: [
@@ -172,8 +173,8 @@ async function recordDevices() {
   const movingDevices = [];
   for (const [insert, curves] of MOVING) movingDevices.push(await record(insert, curvesOf(insert, curves)));
   const mix = {
-    gain: nativeMixSetting(MIX, "volume", SONG),
-    pan: nativeMixSetting(MIX, "pan", SONG),
+    gain: nativeMixSetting(MIX, "track.volume", SONG),
+    pan: nativeMixSetting(MIX, "track.pan", SONG),
     output: (await play(createMix, input)).map(toBase64),
   };
   return {

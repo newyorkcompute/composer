@@ -267,7 +267,7 @@ export type TrackMixChange = z.infer<typeof trackMixChangeSchema>;
 
 const automationCurveSchema = z
   .object({
-    trackId: z.string().min(1).describe("Track id. Groups, shared effects and the whole mix have no automation."),
+    trackId: z.string().min(1).describe("Track or group id, or \"master\" for the whole mix. Shared effects have no automation. Only tracks have a pan."),
     setting: z.enum(["volume", "pan", ...AUTOMATABLE_INSERT_SETTINGS]),
     effectId: z
       .string()
@@ -997,7 +997,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   automateTracks: {
     description:
-      "Change the volume, pan or an effect setting of tracks over time, such as a filter sweep, a fade or a louder chorus. Each curve runs straight from point to point. Before its first point the track uses its own setting, and after its last point it stays there, so add a point to come back. For a jump, put two points 0.01 bar apart. The effect has to be on the track already. Put every curve of one request in one call. Applied immediately (undoable). Returns the new mix of each track.",
+      "Change the volume, pan or an effect setting of tracks, groups or the whole mix over time, such as a filter sweep, a fade or a louder chorus. Each curve runs straight from point to point. Before its first point the track uses its own setting, and after its last point it stays there, so add a point to come back. For a jump, put two points 0.01 bar apart. The effect has to be on the track already. Put every curve of one request in one call. Applied immediately (undoable). Returns the new mix of each track.",
     inputSchema: z.object({
       curves: z.array(automationCurveSchema).min(1).max(64),
     }),

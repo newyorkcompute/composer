@@ -3,19 +3,25 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { EditorButton } from "@/components/ui/editor-chrome";
 import { resolveTrackAccentColor } from "@/lib/editor/track-accent-color";
-import type { StoreAction, TrackGroup } from "@composer/song";
+import type { AutomationLaneUiSnapshot } from "@/lib/editor/automation-lane-ui-store";
+import { groupChannel, type Project, type StoreAction, type TrackGroup } from "@composer/song";
 import { ChannelRow, type ChannelRowProps } from "./ChannelRow";
 import { RowMixButton } from "./RowButtons";
+import { TrackAutomationPopover } from "./TrackAutomationPopover";
 
 /** The header of a track group, above the headers of its tracks. */
 export function GroupRow({
   group,
   isAudible,
+  project,
+  automationUi,
   dispatch,
   ...row
 }: ChannelRowProps & {
   group: TrackGroup;
   isAudible: boolean;
+  project: Pick<Project, "lengthBars" | "timeSignature">;
+  automationUi: AutomationLaneUiSnapshot;
   dispatch: (action: StoreAction) => void;
 }) {
   const groupId = group.id;
@@ -60,6 +66,14 @@ export function GroupRow({
             }
           />
         </>
+      }
+      automationButton={
+        <TrackAutomationPopover
+          channel={groupChannel(group)}
+          project={project}
+          dispatch={dispatch}
+          automationUi={automationUi}
+        />
       }
       onVolumeChange={(volume) =>
         dispatch({ type: "UPDATE_TRACK_GROUP", groupId, changes: { volume } })
