@@ -1,5 +1,6 @@
 import { barBeats, timeSignatureLabel } from "@composer/song/time-signature";
 import type { BarRange, Project } from "@composer/song";
+import { resolveTrackInstrumentId, type InstrumentId } from "@composer/song/instruments";
 import { buildScopedOverview } from "@/lib/agent/scoped-overview";
 import {
   effectChannel,
@@ -35,6 +36,10 @@ export interface OverviewTrackSummary {
   id: string;
   name: string;
   kind: "midi" | "audio";
+  /** What plays its notes, on a MIDI track. */
+  instrument?: InstrumentId;
+  /** Plays them instead of the instrument, where it can. */
+  plugin?: string;
   mute: boolean;
   solo: boolean;
   /** The group it plays through. */
@@ -229,6 +234,10 @@ export function buildProjectOverview(project: Project): ProjectOverviewResult {
       id: track.id,
       name: track.name,
       kind: track.kind,
+      ...(track.kind === "midi" && {
+        instrument: resolveTrackInstrumentId(track),
+        plugin: track.plugin?.name,
+      }),
       mute: track.mute,
       solo: track.solo,
       groupId: track.groupId,

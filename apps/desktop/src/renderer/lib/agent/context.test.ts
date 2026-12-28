@@ -11,4 +11,10 @@ describe("buildCompactProjectContext", () => {
       "Tracks: none yet. Tools that add audio create their own track.",
     );
   });
+
+  it("lists the plugins that can play, and doesn't mention them otherwise", () => {
+    const context = buildCompactProjectContext(EMPTY_PROJECT, ["Serum2", "x".repeat(500)]);
+    expect(formatProjectContext(context, undefined)).toContain('MIDI tracks: ["Serum2"]');
+    expect(buildCompactProjectContext(EMPTY_PROJECT, [])).not.toHaveProperty("plugins");
+  });
 });

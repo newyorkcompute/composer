@@ -29,6 +29,17 @@ const MIDI_OFFER = /\bmidi\b[^.!?]*\?/i;
 const ACCEPTANCE =
   /^\W*(?:yes|yeah|yep|sure|ok|okay|please|go ahead|go for it|do it|do that|sounds good)\b/i;
 
+/** People leave out the version: "Serum2" is also "serum" and "Serum 2", and "Surge XT" is "Surge". */
+function pluginRequest(plugins: readonly string[]): RegExp {
+  const names = plugins.map((plugin) =>
+    plugin
+      .replace(/(?<=\p{L})(?:\s+\p{L}{1,2}|[\s\d.]+)+$/u, "")
+      .replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")
+      .replace(/\s+/g, "\\s*"),
+  );
+  return new RegExp(`(?<![\\p{L}\\d])(?:vst3?|plug-?ins?|${names.join("|")})(?!\\p{L})`, "iu");
+}
+
 function messageText(message: UIMessage | undefined): string {
   return (message?.parts ?? [])
     .map((part) => (part.type === "text" ? part.text : ""))
@@ -49,11 +60,12 @@ function hasFailedLayer(answer: UIMessage | undefined): boolean {
 }
 
 /**
- * Whether MIDI has come up: the user asked for it, said yes to an offer of it, sent a
- * picture, which can be sheet music, has a MIDI track selected, or can't have a layer that
- * hears the song. Told only in words, the model still answers "add drums" with MIDI.
+ * Whether MIDI has come up: the user asked for it or for one of their plugins, said yes to an
+ * offer of it, sent a picture, which can be sheet music, has a MIDI track selected, or can't have
+ * a layer that hears the song. Told only in words, the model still answers "add drums" with MIDI.
  */
 function isMidiWanted({ messages, context }: ChatStepRequest): boolean {
+  const asksForPlugin = context.plugins && pluginRequest(context.plugins);
   return (
     messages.some((message, index) => {
       if (message.role !== "user") return false;
@@ -61,6 +73,7 @@ function isMidiWanted({ messages, context }: ChatStepRequest): boolean {
       return (
         messagePictures(message).length > 0 ||
         MIDI_REQUEST.test(text) ||
+        asksForPlugin?.test(text) ||
         NO_UPLOAD.test(text) ||
         (ACCEPTANCE.test(text) && MIDI_OFFER.test(messageText(messages[index - 1])))
       );

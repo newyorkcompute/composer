@@ -16,6 +16,7 @@ import {
 } from "./track-inserts";
 import { activeTakeFit } from "./clip-takes";
 import { activeMidiTakeNumber } from "./midi-clip-takes";
+import { getInstrument, resolveTrackInstrumentId } from "./instruments";
 import type {
   AudioClip,
   MidiClip,
@@ -172,6 +173,15 @@ function groupChange(before: Track, after: Track, groupNames: Map<string, string
   return [`${after.name}: ${name ? `now in group ${quote(name)}` : "no longer in a group"}`];
 }
 
+function instrumentChange(before: Track, after: Track): string[] {
+  const [from, to] = [before, after].map((track) =>
+    track.kind === "midi"
+      ? (track.plugin?.name ?? getInstrument(resolveTrackInstrumentId(track)).label)
+      : "",
+  );
+  return from === to ? [] : [`${after.name}: instrument ${fromTo(from, to)}`];
+}
+
 const clipsOf = ({ tracks }: Project): Clip[] => tracks.flatMap((track) => [...track.clips]);
 
 function clipBars({ startBeat, durationBeats }: Clip, { timeSignature }: Project): string {
@@ -276,7 +286,11 @@ export function describeProjectChanges(before: Project, after: Project): string[
     ...compareById(before.tracks, after.tracks, {
       added: ({ name }) => [`New track ${quote(name)}`],
       removed: ({ name }) => [`Removed track ${quote(name)}`],
-      changed: (from, to) => [...compareChannels(from, to), ...groupChange(from, to, groupNames)],
+      changed: (from, to) => [
+        ...compareChannels(from, to),
+        ...instrumentChange(from, to),
+        ...groupChange(from, to, groupNames),
+      ],
     }),
     ...compareChannels(masterChannel(before), masterChannel(after)),
     ...compareById(clipsOf(before), clipsOf(after), {

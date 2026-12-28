@@ -27,6 +27,10 @@ class Plugins {
     return this.snapshot.available.find((plugin) => plugin.name === name);
   }
 
+  names(): string[] {
+    return this.snapshot.available.map(({ name }) => name);
+  }
+
   setAvailable(available: readonly InstalledPlugin[]): void {
     this.update({ available });
   }

@@ -5,6 +5,7 @@ import {
   barRangeSchema,
   boundedIdSchema,
   boundedNameSchema,
+  MAX_CONTEXT_PLUGINS,
   midiExcerptNoteSchema,
 } from "./agent-bounds";
 import { scopedOverviewSchema } from "./scoped-overview-schema";
@@ -54,6 +55,8 @@ export const composerProjectContextSchema = z
     midiExcerpt: z.array(midiTrackExcerptSchema).max(16),
     midiExcerptTracksTruncated: z.boolean(),
     midiExcerptNotesTruncated: z.boolean(),
+    /** The plugins on this computer that can play a MIDI track. Left out when there are none. */
+    plugins: z.array(boundedNameSchema).min(1).max(MAX_CONTEXT_PLUGINS).optional(),
   })
   .strict();
 

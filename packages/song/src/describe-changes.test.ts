@@ -35,6 +35,16 @@ describe("describeProjectChanges", () => {
     ]);
   });
 
+  it("names what plays a MIDI track", () => {
+    const pad = DEMO_PROJECT.tracks.find((item) => item.name && item.kind === "midi")!;
+    const plays = (changes: object) =>
+      ({ ...DEMO_PROJECT, tracks: [{ ...pad, name: "Pad", ...changes }] }) as Project;
+    const synth = plays({ instrumentId: "warm-pad" });
+    const plugin = plays({ instrumentId: "warm-pad", plugin: { name: "Serum" } });
+    expect(describeProjectChanges(synth, plugin)).toEqual(["Pad: instrument Warm Pad → Serum"]);
+    expect(describeProjectChanges(plugin, plugin)).toEqual([]);
+  });
+
   it("never leaves out a clip that changed", () => {
     expect(describeProjectChanges(song({}), song({ sourceOffsetBeats: 1 }))).toEqual([
       "“Loop”: edited",
