@@ -40,13 +40,13 @@ function TooltipContent({
         (state) => (
           <>
             {children(state)}
-            <UiTooltipArrow className="size-2 rotate-45 rounded-[1px] bg-foreground data-[side=bottom]:-top-1 data-[side=left]:-right-1 data-[side=right]:-left-1 data-[side=top]:-bottom-1" />
+            <UiTooltipArrow className="pointer-events-none size-2 rotate-45 rounded-[1px] bg-foreground data-[side=bottom]:-top-1 data-[side=left]:-right-1 data-[side=right]:-left-1 data-[side=top]:-bottom-1" />
           </>
         )
       ) : (
         <>
           {children}
-          <UiTooltipArrow className="size-2 rotate-45 rounded-[1px] bg-foreground data-[side=bottom]:-top-1 data-[side=left]:-right-1 data-[side=right]:-left-1 data-[side=top]:-bottom-1" />
+          <UiTooltipArrow className="pointer-events-none size-2 rotate-45 rounded-[1px] bg-foreground data-[side=bottom]:-top-1 data-[side=left]:-right-1 data-[side=right]:-left-1 data-[side=top]:-bottom-1" />
         </>
       )}
     </UiTooltipContent>
