@@ -1,0 +1,195 @@
+// @vitest-environment jsdom
+import "../../test/setup-react";
+import { act, renderHook } from "@testing-library/react";
+import type { UIMessageChunk } from "ai";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { AgentStreamRequest } from "@composer/assistant/chat-request";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import { createInitialStore } from "@composer/song/store";
+import type { AgentChunkEnvelope } from "../../shared/agent-chat";
+import { mockComposerApi } from "../../test/composer-api";
+
+const executeChatTool = vi.hoisted(() => vi.fn());
+const session = vi.hoisted(() => ({ projectGeneration: 0 }));
+vi.mock("@/lib/agent/chat-tools", () => ({ executeChatTool }));
+vi.mock("@/hooks/useProjectStore", () => {
+  const store = createInitialStore(DEMO_PROJECT);
+  const dispatch = vi.fn();
+  return { useProjectStore: () => ({ store, dispatch, ...session }) };
+});
+
+import { useComposerChat } from "./useComposerChat";
+import { RETRY_DELAYS_MS } from "./useConnectionRetry";
+
+type Reply = (requestId: string) => AgentChunkEnvelope[];
+
+const LOST = "OpenAI can’t be reached.";
+const chunks = (requestId: string, ...parts: UIMessageChunk[]): AgentChunkEnvelope[] =>
+  parts.map((chunk) => ({ requestId, type: "chunk", chunk }));
+const lost = (requestId: string): AgentChunkEnvelope => ({
+  requestId,
+  type: "error",
+  message: LOST,
+  isConnectionLost: true,
+});
+const words = (delta: string): UIMessageChunk[] => [
+  { type: "text-start", id: delta },
+  { type: "text-delta", id: delta, delta },
+];
+
+const unreachable: Reply = (id) => [lost(id)];
+const answered: Reply = (id) => [
+  ...chunks(id, { type: "start-step" }, ...words("Done"), { type: "text-end", id: "Done" }, { type: "finish-step" }),
+  { requestId: id, type: "done" },
+];
+/** Uses a tool, starts to say something, and stops there. */
+const cutOffAfterTool = (toolName: string): Reply => (id) => [
+  ...chunks(
+    id,
+    { type: "start-step" },
+    { type: "tool-input-available", toolCallId: "call-1", toolName, input: {} },
+    ...words("I have cha"),
+  ),
+];
+
+describe("useComposerChat without a connection", () => {
+  let requests: AgentStreamRequest[];
+  let replies: Reply[];
+  let emit: (envelope: AgentChunkEnvelope) => void;
+
+  const setOnline = (isOnline: boolean) =>
+    act(async () => {
+      vi.spyOn(navigator, "onLine", "get").mockReturnValue(isOnline);
+      window.dispatchEvent(new Event(isOnline ? "online" : "offline"));
+    });
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const send = async () => {
+    const hook = renderHook(() => useComposerChat());
+    await wait(0);
+    act(() => hook.result.current.sendChatMessage("Make it faster"));
+    await wait(0);
+    return hook;
+  };
+  const failNow = async () => {
+    act(() => emit(lost(requests.at(-1)!.requestId)));
+    await wait(0);
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    requests = [];
+    replies = [];
+    session.projectGeneration = 0;
+    executeChatTool.mockReset().mockResolvedValue({ ok: true });
+    const listeners = new Set<typeof emit>();
+    emit = (envelope) => listeners.forEach((listener) => listener(envelope));
+    window.composer = mockComposerApi({
+      chat: {
+        load: async () => null,
+        save: async () => undefined,
+        saveCheckpoint: async () => undefined,
+      },
+      agent: {
+        onChunk: (listener) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+        stream: async (request) => {
+          requests.push(request);
+          for (const envelope of replies.shift()?.(request.requestId) ?? []) {
+            await Promise.resolve();
+            emit(envelope);
+          }
+        },
+      },
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("goes on after the tools that ran, without running them again", async () => {
+    replies = [cutOffAfterTool("setTempo"), answered];
+    const { result } = await send();
+    await failNow();
+    expect(result.current.connection).toBe("retrying");
+
+    await wait(RETRY_DELAYS_MS[0]!);
+    expect(requests).toHaveLength(2);
+    expect(requests[1]!.messages.at(-1)).toMatchObject({
+      role: "assistant",
+      parts: [{ type: "step-start" }, { toolCallId: "call-1", state: "output-available" }],
+    });
+    expect(executeChatTool).toHaveBeenCalledOnce();
+    expect(result.current).toMatchObject({ connection: "ok", error: undefined, isBusy: false });
+    expect(result.current.messages).toHaveLength(2);
+    expect(JSON.stringify(result.current.messages)).not.toContain("I have cha");
+  });
+
+  it("waits for the network, then sends the message again once", async () => {
+    replies = [unreachable, answered];
+    await setOnline(false);
+    const { result } = await send();
+    expect(result.current.connection).toBe("waiting");
+    await wait(10 * 60_000);
+    expect(requests).toHaveLength(1);
+
+    await setOnline(true);
+    await wait(RETRY_DELAYS_MS[0]!);
+    expect(requests).toHaveLength(2);
+    expect(requests[1]!.messages).toEqual(requests[0]!.messages);
+    expect(result.current.messages.map(({ role }) => role)).toEqual(["user", "assistant"]);
+  });
+
+  it("gives up after a few tries, until the user asks for more", async () => {
+    replies = [unreachable, unreachable, unreachable, unreachable, answered];
+    const { result } = await send();
+    for (const delay of RETRY_DELAYS_MS) await wait(delay);
+    await wait(10 * 60_000);
+    expect(requests).toHaveLength(1 + RETRY_DELAYS_MS.length);
+    expect(result.current).toMatchObject({ connection: "ok", error: { message: LOST } });
+
+    act(() => result.current.resumeReply());
+    await wait(0);
+    expect(result.current.error).toBeUndefined();
+    expect(result.current.messages).toHaveLength(2);
+  });
+
+  it("leaves it to the user when music may have been paid for", async () => {
+    executeChatTool.mockResolvedValue({ status: "music-provider-error", message: "Lost" });
+    replies = [cutOffAfterTool("addLayer")];
+    const { result } = await send();
+    await failNow();
+    await wait(10 * 60_000);
+    expect(requests).toHaveLength(1);
+    expect(result.current.error?.message).toBe(LOST);
+  });
+
+  it("stops waiting for a reply that went silent when the network did", async () => {
+    replies = [(id) => chunks(id, { type: "start-step" }, ...words("Let me"))];
+    const { result } = await send();
+    await wait(60_000);
+    expect(result.current.isBusy).toBe(true);
+    await setOnline(false);
+    await wait(10_000);
+    expect(window.composer.agent.abort).toHaveBeenCalledExactlyOnceWith(requests[0]!.requestId);
+    expect(result.current).toMatchObject({ connection: "waiting", isBusy: false });
+  });
+
+  it("doesn't go on in another song, or after the user cancelled", async () => {
+    replies = [unreachable, unreachable];
+    const { result, rerender } = await send();
+    session.projectGeneration = 1;
+    rerender();
+    await wait(60_000);
+    expect(requests).toHaveLength(1);
+
+    act(() => result.current.sendChatMessage("Again"));
+    await wait(0);
+    act(() => result.current.clearError());
+    await wait(60_000);
+    expect(requests).toHaveLength(2);
+  });
+});

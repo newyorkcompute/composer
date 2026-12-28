@@ -285,6 +285,12 @@ export const SCENES = [
     shows: find("button", "Remove picture 1"),
   },
   {
+    id: "chat-offline",
+    open: (page) => page.setOfflineMode(true),
+    shows: "::-p-text(You’re offline.)",
+    close: (page) => page.setOfflineMode(false),
+  },
+  {
     id: "dictation",
     open: (page) => press(page, "button", "Dictate"),
     shows: find("button", "Finish dictation"),

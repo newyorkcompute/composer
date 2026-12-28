@@ -24,7 +24,13 @@ export const AGENT_IPC_CHANNELS = {
 export type AgentChunkEnvelope =
   | { requestId: string; type: "chunk"; chunk: UIMessageChunk }
   | { requestId: string; type: "done" }
-  | { requestId: string; type: "error"; message: string };
+  | {
+      requestId: string;
+      type: "error";
+      message: string;
+      /** No answer came, or only part of one, so the same request can work later. */
+      isConnectionLost: boolean;
+    };
 
 export interface ChatProviderStatus {
   id: ChatProviderId;

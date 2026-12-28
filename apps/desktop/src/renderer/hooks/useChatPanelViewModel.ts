@@ -13,7 +13,7 @@ import { useComposerBusy } from "@/hooks/useComposerBusy";
 import { useChatPanelPlanEditor } from "@/hooks/useChatPanelPlanEditor";
 import { useStableChatToolDeps } from "@/hooks/useStableChatToolDeps";
 import { isToolRunning, toolNameOfPart } from "@/lib/agent/tool-parts";
-import { canRetryLastTurn } from "@/lib/agent/chat-retry";
+import { canResumeReply, canRetryLastTurn } from "@/lib/agent/chat-retry";
 import { buildChatContextRefs } from "@/lib/agent/chat-context-refs";
 import { dismissChatContextRef } from "@/lib/agent/chat-context-dismiss";
 import type { ChatPicture } from "@composer/assistant/chat-pictures";
@@ -83,6 +83,8 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     isBusy,
     sendChatMessage,
     retryLastTurn,
+    resumeReply,
+    connection,
     canGoBackTo,
     goBackTo,
     undone,
@@ -168,6 +170,9 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
       ? undefined
       : () => retryLastTurn(contextRefs);
 
+  const handleResume =
+    isBusy || controlsDisabled || !canResumeReply(messages) ? undefined : resumeReply;
+
   const canRestoreSong = !isBusy && !controlsDisabled;
 
   const dismissContextRef = useCallback(
@@ -218,6 +223,8 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     planToolDeps,
     handleSend,
     handleRetry,
+    handleResume,
+    connection,
     canRestoreSong,
     canGoBackTo,
     goBackTo,

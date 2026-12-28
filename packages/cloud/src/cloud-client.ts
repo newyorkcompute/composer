@@ -1,6 +1,7 @@
 import { parseJsonEventStream, uiMessageChunkSchema, type UIMessageChunk } from "ai";
 import { z } from "zod";
 
+import { toMusicConnectionError } from "@composer/ai-music/connection-error";
 import { MusicGenerationError } from "@composer/ai-music/errors";
 import type { LyriaService } from "@composer/ai-music/lyria-service";
 import {
@@ -36,8 +37,9 @@ export class CloudError extends Error {
   constructor(
     readonly reason: string,
     message: string,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
     this.name = "CloudError";
   }
 }
@@ -146,7 +148,8 @@ export class CloudClient {
       const response = await this.send("/api/ai/music", { method: "POST", body, signal });
       return await decodeMusicReply(await response.arrayBuffer());
     } catch (error) {
-      throw error instanceof CloudError ? new MusicGenerationError(error.message) : error;
+      const lost = toMusicConnectionError(error, "Composer's server");
+      throw lost ?? (error instanceof CloudError ? new MusicGenerationError(error.message) : error);
     } finally {
       this.deps.onPaid?.();
     }
@@ -168,6 +171,7 @@ export class CloudClient {
       throw new CloudError(
         "unreachable",
         "Composer's server can't be reached. Check your internet connection and try again.",
+        { cause: error },
       );
     }
     if (!response.ok) throw await toCloudError(response);

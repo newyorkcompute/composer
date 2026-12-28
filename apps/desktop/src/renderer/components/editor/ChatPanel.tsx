@@ -29,6 +29,7 @@ import { dictationProvider } from "../../../shared/dictation";
 import { AgentAvailabilityBanner } from "./AgentAvailabilityBanner";
 import { ChatErrorBar } from "./ChatErrorBar";
 import { ChatMessageLog } from "./ChatMessageLog";
+import { ChatReplyStatus } from "./ChatReplyStatus";
 import { ChatUndoneCard } from "./ChatUndoneCard";
 import { ModelPicker } from "./ModelPicker";
 import { MusicGenerationProgressMarker } from "./MusicGenerationProgress";
@@ -242,13 +243,12 @@ export const ChatPanel = memo(function ChatPanel({
         </MessageScroller>
       </MessageScrollerProvider>
 
-      {viewModel.error && (
-        <ChatErrorBar
-          message={viewModel.error.message}
-          onRetry={handleRetry}
-          onDismiss={viewModel.clearError}
-        />
-      )}
+      <ChatReplyStatus
+        connection={viewModel.connection}
+        error={viewModel.error}
+        onRetry={agentSendBlocked ? undefined : viewModel.handleResume}
+        onDismiss={viewModel.clearError}
+      />
       {viewModel.restoreError && (
         <ChatErrorBar
           message={viewModel.restoreError}
