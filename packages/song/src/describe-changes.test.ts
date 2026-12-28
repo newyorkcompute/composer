@@ -43,6 +43,8 @@ describe("describeProjectChanges", () => {
     const plugin = plays({ instrumentId: "warm-pad", plugin: { name: "Serum" } });
     expect(describeProjectChanges(synth, plugin)).toEqual(["Pad: instrument Warm Pad → Serum"]);
     expect(describeProjectChanges(plugin, plugin)).toEqual([]);
+    const reset = plays({ instrumentId: "warm-pad", plugin: { name: "Serum", state: "c291bmQ=" } });
+    expect(describeProjectChanges(plugin, reset)).toEqual(["Pad: Serum settings changed"]);
   });
 
   it("never leaves out a clip that changed", () => {

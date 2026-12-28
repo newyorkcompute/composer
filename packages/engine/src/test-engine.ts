@@ -9,6 +9,7 @@ import {
   engineReportSchema,
   OfflineReplyReader,
   type EngineStatus,
+  type OfflineReply,
   type PluginReport,
 } from "./status";
 
@@ -87,14 +88,23 @@ export function play(fromSeconds = 0): Uint8Array {
   return commands.play({ id: 1, fromSeconds, countInSeconds: 0, countInClicks: [] });
 }
 
-/** Runs the commands offline and returns both sides of everything they render. */
-export function renderOffline(messages: readonly Uint8Array[]): [Float32Array, Float32Array] {
+function runOffline(messages: readonly Uint8Array[]): OfflineReply[] {
   const { status, stdout, stderr } = spawnSync(enginePath, ["--offline"], {
     input: Buffer.concat(messages),
     maxBuffer: 1 << 28,
   });
   if (status !== 0) throw new Error(stderr.toString());
-  const replies = new OfflineReplyReader().read(new Uint8Array(stdout));
+  return new OfflineReplyReader().read(new Uint8Array(stdout));
+}
+
+/** Runs the commands offline and returns everything the engine says about plugins. */
+export function reportsOf(messages: readonly Uint8Array[]): PluginReport[] {
+  return runOffline(messages).flatMap(({ plugins }) => plugins);
+}
+
+/** Runs the commands offline and returns both sides of everything they render. */
+export function renderOffline(messages: readonly Uint8Array[]): [Float32Array, Float32Array] {
+  const replies = runOffline(messages);
   for (const report of replies.flatMap(({ plugins }) => plugins)) {
     if ("problem" in report) throw new Error(report.problem);
   }

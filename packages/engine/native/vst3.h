@@ -231,13 +231,29 @@ struct View : Unknown {
   virtual Result checkSizeConstraint(Rect*) = 0;
 };
 
+struct ParameterInfo {
+  enum Flags : int32_t {
+    CAN_AUTOMATE = 1,
+    IS_HIDDEN = 1 << 4,
+    IS_PROGRAM_CHANGE = 1 << 15,
+    IS_BYPASS = 1 << 16,
+  };
+  uint32_t id;
+  String128 title, shortTitle, units;
+  int32_t stepCount;
+  double defaultValue;
+  int32_t unitId, flags;
+};
+
+static_assert(sizeof(ParameterInfo) == 792);
+
 struct Controller : PluginBase {
   static constexpr Uid ID{0xDCD7BBE3, 0x7742448D, 0xA874AACC, 0x979C759E};
   virtual Result setComponentState(Stream*) = 0;
   virtual Result setState(Stream*) = 0;
   virtual Result getState(Stream*) = 0;
   virtual int32_t getParameterCount() = 0;
-  virtual Result getParameterInfo(int32_t index, void*) = 0;
+  virtual Result getParameterInfo(int32_t index, ParameterInfo&) = 0;
   virtual Result getParamStringByValue(uint32_t id, double value, String128) = 0;
   virtual Result getParamValueByString(uint32_t id, char16_t*, double& value) = 0;
   virtual double normalizedParamToPlain(uint32_t id, double) = 0;

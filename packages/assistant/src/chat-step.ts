@@ -9,7 +9,7 @@ import {
 
 import type { MusicProviderStatus } from "@composer/ai-music/music-provider";
 
-import { AGENT_TOOL_DEFINITIONS } from "./agent-tools";
+import { AGENT_TOOL_DEFINITIONS, type AgentToolCallName } from "./agent-tools";
 import type { ChatModelOptions } from "./chat-model-options";
 import { messagePictures } from "./chat-pictures";
 import type { AgentStreamRequest } from "./chat-request";
@@ -28,6 +28,9 @@ const NO_UPLOAD =
 const MIDI_OFFER = /\bmidi\b[^.!?]*\?/i;
 const ACCEPTANCE =
   /^\W*(?:yes|yeah|yep|sure|ok|okay|please|go ahead|go for it|do it|do that|sounds good)\b/i;
+
+/** Of no use to someone without plugins. */
+const PLUGIN_TOOLS: ReadonlySet<string> = new Set<AgentToolCallName>(["getPluginSettings", "setPluginSettings"]);
 
 /** People leave out the version: "Serum2" is also "serum" and "Serum 2", and "Surge XT" is "Surge". */
 function pluginRequest(plugins: readonly string[]): RegExp {
@@ -91,6 +94,7 @@ function buildAgentTools(request: ChatStepRequest): ToolSet {
   const tools: ToolSet = {};
   for (const [name, definition] of Object.entries(AGENT_TOOL_DEFINITIONS)) {
     if (name === "writeMidi" && !withMidi) continue;
+    if (PLUGIN_TOOLS.has(name) && !request.context.plugins) continue;
     // No `execute`: every tool runs client-side in the renderer.
     tools[name] = tool({
       description: definition.description,

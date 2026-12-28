@@ -10,6 +10,7 @@ import {
   region,
   renderOffline,
   renderSong,
+  reportsOf,
   SAMPLE_RATE,
   score,
   setUp,
@@ -253,9 +254,10 @@ describe("plugins", () => {
     engine.send(...audio, commands.openPlugin(PLUGIN_ID, "Test"));
     const { plugins } = engine;
     // The test plugin turns itself down when its window opens, and has no window to show.
-    await vi.waitFor(() => expect(plugins).toHaveLength(2), 5000);
+    await vi.waitFor(() => expect(plugins).toHaveLength(3), 5000);
     expect(plugins).toEqual([
       { id: PLUGIN_ID, problem: "the plugin has no window", isLoaded: true },
+      { id: PLUGIN_ID, isChanging: true },
       { id: PLUGIN_ID, state: Buffer.from(level(0.5)).toString("base64") },
     ]);
   });
@@ -292,6 +294,45 @@ describe("plugins", () => {
       [frames(0.25 + late), 0.75],
       [frames(0.5 + late), 0],
     ]);
+  });
+
+  describe("have settings", () => {
+    const LEVEL = 0;
+    const COLOR = 1;
+    const ask = (...messages: Uint8Array[]) => reportsOf([...audio, ...messages]);
+
+    it("that can be listed, without what only stands for a MIDI controller", () => {
+      expect(ask(commands.listSettings(PLUGIN_ID))).toEqual([
+        {
+          id: PLUGIN_ID,
+          settings: [
+            { id: LEVEL, name: "Level", units: "%", value: 1, text: "100" },
+            { id: COLOR, name: "Color", units: "ﾀ", value: 0, text: "Grün 🌿" },
+          ],
+        },
+      ]);
+    });
+
+    it("that say how they look at other values, whatever their letters", () => {
+      expect(
+        ask(
+          commands.readSettings(PLUGIN_ID, [LEVEL, COLOR], { steps: 2 }),
+          commands.readSettings(PLUGIN_ID, [LEVEL], { from: 0.2, to: 0.3, steps: 1 }),
+        ),
+      ).toEqual([
+        { id: PLUGIN_ID, texts: [["-∞", "50", "100"], ["Grün 🌿", '€ "Rot"', "R\uFFFD~"]] },
+        { id: PLUGIN_ID, texts: [["20", "30"]] },
+      ]);
+    });
+
+    it("that change the sound, and are saved with it", () => {
+      const change = commands.changeSetting(PLUGIN_ID, LEVEL, 0.5);
+      const [left] = renderSong(notesSong([note()]), { audio: [...audio, change] });
+      expect(steps(left)[0]).toEqual([frames(0.25), 0.25]);
+      expect(
+        ask(change, commands.setScore(notesSong([])), commands.render(0.1), commands.savePlugin(PLUGIN_ID)),
+      ).toEqual([{ id: PLUGIN_ID, state: Buffer.from(level(0.5)).toString("base64") }]);
+    });
   });
 
   it("say whether they play notes", () => {

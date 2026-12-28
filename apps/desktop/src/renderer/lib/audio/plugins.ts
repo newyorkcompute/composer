@@ -15,6 +15,7 @@ const NONE: PluginsSnapshot = { available: [], notice: null };
 class Plugins {
   private snapshot = NONE;
   private listeners = new Set<() => void>();
+  private changing = new Set<string>();
 
   readonly getSnapshot = (): PluginsSnapshot => this.snapshot;
 
@@ -31,7 +32,18 @@ class Plugins {
     return this.snapshot.available.map(({ name }) => name);
   }
 
+  /** Whether the user is changing the plugin of a track, which the song doesn't know yet. */
+  isChanging(trackId: string): boolean {
+    return this.changing.has(trackId);
+  }
+
+  setChanging(trackId: string, isChanging: boolean): void {
+    if (isChanging) this.changing.add(trackId);
+    else this.changing.delete(trackId);
+  }
+
   setAvailable(available: readonly InstalledPlugin[]): void {
+    if (available.length === 0) this.changing.clear();
     this.update({ available });
   }
 
@@ -51,6 +63,11 @@ class Plugins {
 }
 
 export const plugins = new Plugins();
+
+/** What the engine takes for the state of a plugin in a song. */
+export function pluginStateBytes(state: string): Uint8Array {
+  return Uint8Array.from(atob(state), (letter) => letter.charCodeAt(0));
+}
 
 /** Says which built-in instruments stand in for the plugins of a song, or null if none do. */
 export function pluginStandIns(project: Project): string | null {

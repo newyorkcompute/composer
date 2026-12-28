@@ -6,6 +6,8 @@
 #include <cstring>
 #include <map>
 #include <stdexcept>
+#include <string_view>
+#include <utility>
 
 #include "engine.h"
 #include "platform.h"
@@ -24,12 +26,52 @@ constexpr int32_t OFFLINE = 2;
 constexpr int32_t FLOAT_SAMPLES = 0;
 constexpr int MAX_BUSES = 32;
 constexpr int MAX_EVENTS = 1024;
+constexpr size_t TEXT_UNITS = 128;
 /// More than any instrument needs. Everything else in the song has to wait this long.
 constexpr double MAX_LATENCY_SECONDS = 1;
 constexpr auto REST_AFTER_CHANGE = std::chrono::milliseconds(500);
 
 void check(Result result, const char* step) {
   if (result != OK) throw std::runtime_error(std::string("the plugin failed at ") + step);
+}
+
+bool isUtf8(std::string_view text) {
+  int rest = 0;
+  for (const unsigned char byte : text) {
+    const bool isInside = (byte & 0xC0) == 0x80;
+    if (isInside != (rest > 0)) return false;
+    if (isInside) rest -= 1;
+    else if (byte >= 0x80) rest = byte >= 0xF0 ? 3 : byte >= 0xE0 ? 2 : 1;
+  }
+  return rest == 0;
+}
+
+/// As UTF-8. Some plugins put its bytes in the wider units one by one, with their sign, so those
+/// are only taken apart again. Broken ones stay broken, unless all are half-width letters.
+std::string toText(const char16_t* wide) {
+  const std::u16string_view units(wide, std::find(wide, wide + TEXT_UNITS, u'\0'));
+  const bool isBytes = std::all_of(
+      units.begin(), units.end(), [](char16_t unit) { return unit < 0x80 || unit >= 0xFF80; });
+  const bool hasAscii = std::any_of(units.begin(), units.end(), [](char16_t unit) { return unit < 0x80; });
+  if (const std::string bytes(units.begin(), units.end()); isBytes && (hasAscii || isUtf8(bytes))) return bytes;
+  std::string text;
+  for (size_t at = 0; at < units.size(); at += 1) {
+    uint32_t code = units[at];
+    if (code < 0x80) {
+      text += static_cast<char>(code);
+      continue;
+    }
+    const bool isPair = code >= 0xD800 && code < 0xDC00 && at + 1 < units.size() &&
+                        units[at + 1] >= 0xDC00 && units[at + 1] < 0xE000;
+    if (isPair) code = 0x10000 + ((code - 0xD800) << 10) + (units[at += 1] - 0xDC00);
+    else if (code >= 0xD800 && code < 0xE000) code = 0xFFFD;
+    if (code >= 0x10000) text += {static_cast<char>(0xF0 | code >> 18), static_cast<char>(0x80 | (code >> 12 & 63))};
+    else if (code >= 0x800) text += static_cast<char>(0xE0 | code >> 12);
+    if (code >= 0x800) text += static_cast<char>(0x80 | (code >> 6 & 63));
+    else text += static_cast<char>(0xC0 | code >> 6);
+    text += static_cast<char>(0x80 | (code & 63));
+  }
+  return text;
 }
 
 /// A reference to a plugin's object, counted the plugin's way.
@@ -384,9 +426,14 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     return state;
   }
 
+  bool takeStart() override {
+    if (!hasChanged_ && !isHeld_) return false;
+    return !std::exchange(isStartTaken_, true);
+  }
+
   bool takeChange() override {
     if (!hasChanged_ || isHeld_ || SteadyClock::now() - changedAt_ < REST_AFTER_CHANGE) return false;
-    hasChanged_ = false;
+    hasChanged_ = isStartTaken_ = false;
     return true;
   }
 
@@ -396,6 +443,30 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     if (latency == latency_) return std::nullopt;
     latency_ = latency;
     return latency;
+  }
+
+  std::vector<PluginSetting> settings() override {
+    constexpr int32_t NOT_A_KNOB =
+        ParameterInfo::IS_HIDDEN | ParameterInfo::IS_PROGRAM_CHANGE | ParameterInfo::IS_BYPASS;
+    std::vector<PluginSetting> settings;
+    for (int32_t index = 0; index < controller_->getParameterCount(); index += 1) {
+      ParameterInfo info{};
+      if (controller_->getParameterInfo(index, info) != OK) continue;
+      if (!(info.flags & ParameterInfo::CAN_AUTOMATE) || info.flags & NOT_A_KNOB) continue;
+      const double value = controller_->getParamNormalized(info.id);
+      settings.push_back({info.id, toText(info.title), toText(info.units), value, settingText(info.id, value)});
+    }
+    return settings;
+  }
+
+  std::string settingText(uint32_t id, double value) override {
+    String128 text{};
+    return controller_->getParamStringByValue(id, value, text) == OK ? toText(text) : "";
+  }
+
+  void changeSetting(uint32_t id, double value) override {
+    controller_->setParamNormalized(id, value);
+    moves_.push({id, value});
   }
 
   void openWindow(const std::string& title) override {
@@ -516,6 +587,7 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
 
   bool hasChanged_ = false;
   bool isHeld_ = false;
+  bool isStartTaken_ = false;
   SteadyClock::time_point changedAt_;
   double latency_ = 0;
   std::atomic<bool> mayHaveNewLatency_{true};

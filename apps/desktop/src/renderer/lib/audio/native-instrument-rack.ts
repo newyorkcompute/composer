@@ -4,6 +4,7 @@ import { resolveTrackInstrumentId, type InstrumentId } from "@composer/song/inst
 import type { InstalledPlugin } from "../../../shared/native-engine";
 import { instrumentSamples, isSampled, type SampledNote } from "./instrument-samples";
 import type { NativeRecordings } from "./native-recordings";
+import { plugins, pluginStateBytes } from "./plugins";
 import { SYNTH_PATCHES } from "./synth-patches";
 
 interface LoadedPlugin {
@@ -24,10 +25,6 @@ interface LoadedBuiltIn {
   instrumentId: InstrumentId;
   /** The names of the samples it has. */
   samples: Set<string>;
-}
-
-function fromBase64(text: string): Uint8Array {
-  return Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));
 }
 
 /**
@@ -99,7 +96,11 @@ export class NativeInstrumentRack {
   handleReport(report: PluginReport): { trackId: string; name: string } | null {
     for (const [trackId, plugin] of this.loaded) {
       if (plugin.id !== report.id || plugin.kind !== "plugin") continue;
-      if ("state" in report) plugin.reported.push(report.state);
+      if ("isChanging" in report) plugins.setChanging(trackId, true);
+      if ("state" in report) {
+        plugins.setChanging(trackId, false);
+        plugin.reported.push(report.state);
+      }
       if ("latencySeconds" in report) plugin.latencySeconds = report.latencySeconds;
       return { trackId, name: plugin.name };
     }
@@ -111,7 +112,7 @@ export class NativeInstrumentRack {
     if (known?.kind === "plugin" && known.name === name && this.matches(known, state)) return;
     this.retire(trackId);
     const id = this.nextId++;
-    this.send(this.commands.addPlugin(id, path, state ? fromBase64(state) : undefined));
+    this.send(this.commands.addPlugin(id, path, state ? pluginStateBytes(state) : undefined));
     this.loaded.set(trackId, { kind: "plugin", id, name, state, reported: [], latencySeconds: 0 });
   }
 
@@ -152,6 +153,7 @@ export class NativeInstrumentRack {
     const known = this.loaded.get(trackId);
     if (known) this.retired.push(known.id);
     this.loaded.delete(trackId);
+    plugins.setChanging(trackId, false);
   }
 
   /** Whether the plugin already sounds like the song says. After an undo it doesn't. */

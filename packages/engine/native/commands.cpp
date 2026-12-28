@@ -18,6 +18,7 @@ constexpr uint32_t MAX_SIDES = 2;
 constexpr uint32_t MAX_AUDIO_FRAMES = 192000u * 3600u;
 /// Far more than the devices of a song add up to.
 constexpr double MAX_WAIT_FRAMES = 192000;
+constexpr uint32_t MAX_SETTING_STEPS = 1000;
 
 void require(bool isTrue, const char* problem) {
   if (!isTrue) throw std::runtime_error(problem);
@@ -276,6 +277,22 @@ void Commands::run(Type type, const std::vector<char>& payload) {
       require(isOffline_, "only for an engine that runs offline");
       ready().startOffline();
       return;
+    case Type::LIST_SETTINGS: {
+      const auto id = reader.next<uint32_t>();
+      reports_.push_back({.id = id, .settings = findPlugin(id).settings()});
+      return;
+    }
+    case Type::READ_SETTINGS:
+      readSettings(reader);
+      return;
+    case Type::CHANGE_SETTING:
+      changeSetting(reader);
+      return;
+    case Type::SAVE_PLUGIN: {
+      const auto id = reader.next<uint32_t>();
+      reports_.push_back({.id = id, .state = findPlugin(id).state()});
+      return;
+    }
     case Type::RENDER:
       break;
   }
@@ -309,6 +326,32 @@ void Commands::openPlugin(Reader& reader) {
   }
 }
 
+void Commands::readSettings(Reader& reader) {
+  const auto id = reader.next<uint32_t>();
+  auto& plugin = findPlugin(id);
+  const auto from = reader.next<double>();
+  const auto to = reader.next<double>();
+  require(from >= 0 && from <= to && to <= 1, "bad range");
+  const auto steps = reader.next<uint32_t>();
+  require(steps >= 1 && steps <= MAX_SETTING_STEPS, "bad number of steps");
+  std::vector<std::vector<std::string>> texts(reader.count(4));
+  for (auto& setting : texts) {
+    const auto settingId = reader.next<uint32_t>();
+    for (uint32_t step = 0; step <= steps; step += 1) {
+      setting.push_back(plugin.settingText(settingId, std::lerp(from, to, double(step) / steps)));
+    }
+  }
+  reports_.push_back({.id = id, .texts = std::move(texts)});
+}
+
+void Commands::changeSetting(Reader& reader) {
+  auto& plugin = findPlugin(reader.next<uint32_t>());
+  const auto settingId = reader.next<uint32_t>();
+  const auto value = reader.next<double>();
+  require(value >= 0 && value <= 1, "bad value");
+  plugin.changeSetting(settingId, value);
+}
+
 void Commands::addSynth(Reader& reader) {
   const double sampleRate = ready().sampleRate();
   const auto id = reader.next<uint32_t>();
@@ -337,9 +380,16 @@ Commands::LoadedInstrument& Commands::findInstrument(uint32_t id) {
   return found->second;
 }
 
+Plugin& Commands::findPlugin(uint32_t id) {
+  auto* plugin = findInstrument(id).plugin;
+  require(plugin, "not a plugin");
+  return *plugin;
+}
+
 std::vector<PluginReport> Commands::takePluginReports() {
   for (const auto& [id, loaded] : instruments_) {
     if (!loaded.plugin) continue;
+    if (loaded.plugin->takeStart()) reports_.push_back({.id = id, .isChanging = true});
     if (loaded.plugin->takeChange()) reports_.push_back({.id = id, .state = loaded.plugin->state()});
     if (const auto latency = loaded.plugin->takeLatency()) {
       reports_.push_back({.id = id, .latencySeconds = latency});

@@ -30,12 +30,32 @@ export const engineStatusSchema = z.object({
 
 export type EngineStatus = z.infer<typeof engineStatusSchema>;
 
-/** Something happened to a plugin. */
+const pluginSettingSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  /** What the plugin says its numbers are in, such as "Hz". Not always right. */
+  units: z.string(),
+  /** From 0 to 1. */
+  value: z.number(),
+  /** How the plugin shows that. */
+  text: z.string(),
+});
+
+/** One of a plugin's knobs, switches or menus. */
+export type PluginSetting = z.infer<typeof pluginSettingSchema>;
+
+/** Something happened to a plugin, or it was asked about. */
 const pluginReportSchema = z.union([
+  /** The user has begun to change it. `state` follows once they rest. */
+  z.object({ id: z.number(), isChanging: z.literal(true) }),
   /** All its settings, as base64, once they have changed. */
   z.object({ id: z.number(), state: z.string() }),
   /** How late its sound comes, once that isn't zero, and whenever it changes. */
   z.object({ id: z.number(), latencySeconds: z.number().nonnegative() }),
+  /** What `listSettings` asked for. */
+  z.object({ id: z.number(), settings: z.array(pluginSettingSchema) }),
+  /** What `readSettings` asked for: for each setting, its text at each value. */
+  z.object({ id: z.number(), texts: z.array(z.array(z.string())) }),
   /** It could not be loaded, or it was, but its window could not be opened. */
   z.object({ id: z.number(), problem: z.string(), isLoaded: z.boolean() }),
 ]);
