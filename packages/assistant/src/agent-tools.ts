@@ -48,7 +48,7 @@ const CORRECTED_CHORDS = [
 ] as const;
 
 const MIDI_ONLY =
-  "Only for when the user wants MIDI. For a sound or a part in general, make audio.";
+  "Only for when the user wants MIDI, or when audio that fits the song was blocked or would need an unwanted upload. For a sound or a part in general, make audio.";
 
 const newTakeOfClipId = z
   .string()

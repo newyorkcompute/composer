@@ -120,6 +120,42 @@ describe("MIDI tools", () => {
     expect(await offersMidi(turns)).toBe(false);
   });
 
+  it.each([
+    ["Add a bass, but don't upload my song", true],
+    ["Add a bass without sending the loop to Google", true],
+    ["I uploaded a loop. Add drums", false],
+    ["Don't send the drums to the reverb", false],
+  ])("follow what the user says about uploads: %s", async (text, expected) => {
+    expect(await offersMidi([user(text)])).toBe(expected);
+  });
+
+  const layerAnswer = (output: unknown): UIMessage => ({
+    id: "layer",
+    role: "assistant",
+    parts: [
+      { type: "tool-addLayer", toolCallId: "call-1", state: "output-available", input: {}, output },
+    ],
+  });
+  const blocked = layerAnswer({ status: "music-provider-error", message: "Blocked." });
+
+  it.each([
+    ["offered after a blocked layer", [says("user", "Add a bass"), blocked], true],
+    [
+      "held back after a layer that worked",
+      [says("user", "Add a bass"), layerAnswer({ status: "audio-generated" })],
+      false,
+    ],
+    [
+      "held back again for the next request",
+      [says("user", "Add a bass"), blocked, says("user", "Now add drums")],
+      false,
+    ],
+  ])("are %s", async (_when, messages, expected) => {
+    const context = { ...SAMPLE_CONTEXT, selectedTrackIds: [] };
+    const { tools } = await buildChatStep({ messages, context }, {});
+    expect(tools.writeMidi !== undefined).toBe(expected);
+  });
+
   it("are offered when a MIDI track is selected", async () => {
     const { id } = SAMPLE_CONTEXT.tracks.find(({ kind }) => kind === "midi")!;
     expect(await offersMidi([user("Continue this")], [id])).toBe(true);

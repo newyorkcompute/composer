@@ -22,6 +22,9 @@ export type ChatStepRequest = Pick<AgentStreamRequest, "messages" | "context" | 
 
 const MIDI_REQUEST =
   /(?<!\b(?:no|not|without|instead of|don['’]t (?:want|use|make)) )\bmidi\b|\b(?:notes?|editable|i can edit)\b/i;
+/** "Don't upload my song": a part that fits it is then written as notes. */
+const NO_UPLOAD =
+  /\b(?:no|not|never|without|don['’]?t)\b[^.!?]*\b(?:upload|send[^.!?]*\b(?:google|lyria|elevenlabs))/i;
 const MIDI_OFFER = /\bmidi\b[^.!?]*\?/i;
 const ACCEPTANCE =
   /^\W*(?:yes|yeah|yep|sure|ok|okay|please|go ahead|go for it|do it|do that|sounds good)\b/i;
@@ -33,9 +36,22 @@ function messageText(message: UIMessage | undefined): string {
 }
 
 /**
+ * Whether the music service turned down a layer in the answer being written, such as Google's
+ * copyright filter. Only this answer counts, so that the next request becomes audio again.
+ */
+function hasFailedLayer(answer: UIMessage | undefined): boolean {
+  return (answer?.parts ?? []).some(
+    (part) =>
+      part.type === "tool-addLayer" &&
+      "output" in part &&
+      (part.output as { status?: unknown } | undefined)?.status === "music-provider-error",
+  );
+}
+
+/**
  * Whether MIDI has come up: the user asked for it, said yes to an offer of it, sent a
- * picture, which can be sheet music, or has a MIDI track selected. Told only in words, the model still answers "add
- * drums" with MIDI.
+ * picture, which can be sheet music, has a MIDI track selected, or can't have a layer that
+ * hears the song. Told only in words, the model still answers "add drums" with MIDI.
  */
 function isMidiWanted({ messages, context }: ChatStepRequest): boolean {
   return (
@@ -45,9 +61,11 @@ function isMidiWanted({ messages, context }: ChatStepRequest): boolean {
       return (
         messagePictures(message).length > 0 ||
         MIDI_REQUEST.test(text) ||
+        NO_UPLOAD.test(text) ||
         (ACCEPTANCE.test(text) && MIDI_OFFER.test(messageText(messages[index - 1])))
       );
     }) ||
+    hasFailedLayer(messages.at(-1)) ||
     // Not `contextRefs`: only the first step of a turn has those.
     context.tracks.some(
       ({ id, kind }) => kind === "midi" && context.selectedTrackIds.includes(id),
