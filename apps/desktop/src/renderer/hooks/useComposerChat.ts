@@ -7,6 +7,7 @@ import {
   type UIMessage,
 } from "ai";
 
+import type { ChatPicture } from "@composer/assistant/chat-pictures";
 import type { AgentContextRef } from "@composer/assistant/chat-request";
 import type { StoredChat } from "../../shared/chat-file";
 import { hasCost, NO_COST, type SessionCost } from "../../shared/session-cost";
@@ -31,7 +32,11 @@ export interface ComposerChatHelpers {
   status: ReturnType<typeof useChat>["status"];
   error: Error | undefined;
   isBusy: boolean;
-  sendChatMessage(text: string, contextRefs?: AgentContextRef[]): void;
+  sendChatMessage(
+    text: string,
+    contextRefs?: AgentContextRef[],
+    pictures?: readonly ChatPicture[],
+  ): void;
   /** Runs the last request again, in place of its reply. */
   retryLastTurn(contextRefs?: AgentContextRef[]): void;
   /** Whether the song can return to how it was before this message. */
@@ -235,13 +240,19 @@ export function useComposerChat(
     [forgetUndone],
   );
   const sendChatMessage = useCallback(
-    (text: string, contextRefs?: AgentContextRef[]) => {
+    (
+      text: string,
+      contextRefs?: AgentContextRef[],
+      pictures: readonly ChatPicture[] = [],
+    ) => {
       const id = crypto.randomUUID();
+      // Models read pictures better when they come before the words about them.
+      const parts: UIMessage["parts"] = [...pictures];
+      if (text) parts.push({ type: "text", text });
       saveCheckpoint(id);
       userTurnRef.current += 1;
       runTurn(
-        (options) =>
-          sendMessage({ id, role: "user", parts: [{ type: "text", text }] }, options),
+        (options) => sendMessage({ id, role: "user", parts }, options),
         contextRefs,
       );
     },

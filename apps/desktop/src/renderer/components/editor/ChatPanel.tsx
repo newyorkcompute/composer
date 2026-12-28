@@ -1,6 +1,15 @@
 "use client";
 
-import { memo, useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";
+import {
+  memo,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type DragEvent,
+} from "react";
+import type { UIMessage } from "ai";
 import {
   MessageScroller,
   MessageScrollerProvider,
@@ -9,7 +18,10 @@ import { useChatPanelViewModel } from "@/hooks/useChatPanelViewModel";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
+import { messagePictures } from "@composer/assistant/chat-pictures";
 import type { ChatRequest } from "@/lib/agent/chat-request";
+import { messageText } from "@/lib/agent/chat-retry";
+import { hasOnlyPictures } from "@/lib/agent/read-picture";
 import { getCredits, subscribeCredits } from "@/hooks/credits";
 import { useAgentAvailability } from "@/hooks/useAgentAvailability";
 import { useDictation } from "@/hooks/useDictation";
@@ -90,6 +102,31 @@ export const ChatPanel = memo(function ChatPanel({
   };
 
   const promptRef = useRef<HTMLTextAreaElement>(null);
+  const { draftPictures } = viewModel;
+  const handleSubmit = () => {
+    if (agentSendBlocked || draftPictures.isReading) return;
+    viewModel.handleSend(viewModel.prompt, draftPictures.pictures);
+  };
+
+  const [isPictureDrag, setIsPictureDrag] = useState(false);
+  // Claimed with `preventDefault`, so that the editor doesn't import them into the song.
+  const handleDrag = (event: DragEvent) => {
+    if (!hasOnlyPictures(event.dataTransfer)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    setIsPictureDrag(true);
+  };
+  const handleDragLeave = (event: DragEvent) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsPictureDrag(false);
+  };
+  const handleDrop = (event: DragEvent) => {
+    setIsPictureDrag(false);
+    if (!hasOnlyPictures(event.dataTransfer)) return;
+    event.preventDefault();
+    void draftPictures.addFiles([...event.dataTransfer.files]);
+    promptRef.current?.focus();
+  };
+
   const handleChatRequest = useEffectEvent(({ text, isDraft }: ChatRequest) => {
     const typed = viewModel.prompt;
     const canSend = !inputDisabled && !isDraft;
@@ -107,7 +144,9 @@ export const ChatPanel = memo(function ChatPanel({
     // Never lose what the user was typing.
     viewModel.setPrompt(typed);
   };
-  const handleEdit = (text: string) => {
+  const handleEdit = (message: UIMessage) => {
+    const text = messageText(message);
+    draftPictures.restore(messagePictures(message));
     // Never lose what the user was typing.
     const typed = viewModel.prompt.trim();
     if (!typed.includes(text)) {
@@ -125,12 +164,18 @@ export const ChatPanel = memo(function ChatPanel({
     },
   });
   const { undone } = viewModel;
-  const handleGoBack = async (messageId: string, text: string) => {
-    if (await viewModel.goBackTo(messageId)) handleEdit(text);
+  const handleGoBack = async (message: UIMessage) => {
+    if (await viewModel.goBackTo(message.id)) handleEdit(message);
   };
-  const handleBringBack = async (request: string) => {
+  const handleBringBack = async (request: UIMessage) => {
     if (!(await viewModel.bringBackUndone())) return;
-    if (viewModel.prompt.trim() === request) viewModel.setPrompt("");
+    const pictures = messagePictures(request);
+    const isUnchanged =
+      viewModel.prompt.trim() === messageText(request) &&
+      draftPictures.pictures.map(({ url }) => url).join() === pictures.map(({ url }) => url).join();
+    if (!isUnchanged) return;
+    viewModel.setPrompt("");
+    draftPictures.remove(pictures);
   };
   const isAgentLoading = availability.status === "loading";
   useEffect(() => {
@@ -138,7 +183,14 @@ export const ChatPanel = memo(function ChatPanel({
   }, [chatRequest, isAgentLoading]);
 
   return (
-    <div className="editor-chat-panel" aria-label="Composer assistant">
+    <div
+      className="editor-chat-panel"
+      aria-label="Composer assistant"
+      onDragEnter={handleDrag}
+      onDragOver={handleDrag}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       <MessageScrollerProvider autoScroll>
         <MessageScroller composer>
           <ChatMessageLog
@@ -159,11 +211,11 @@ export const ChatPanel = memo(function ChatPanel({
               <UserMessageBubble
                 message={message}
                 disabled={inputDisabled}
-                onEdit={handleEdit}
+                onEdit={() => handleEdit(message)}
                 goBackDisabled={!viewModel.canRestoreSong}
                 onGoBack={
                   viewModel.canGoBackTo(message.id)
-                    ? (text) => void handleGoBack(message.id, text)
+                    ? () => void handleGoBack(message)
                     : undefined
                 }
               />
@@ -212,6 +264,10 @@ export const ChatPanel = memo(function ChatPanel({
         />
       )}
 
+      {draftPictures.error && (
+        <ChatErrorBar message={draftPictures.error} onDismiss={draftPictures.clearError} />
+      )}
+
       <ChatPanelPlanSections
         canOpenAvailableChatDraft={viewModel.canOpenAvailableChatDraft}
         planUnsupportedMessage={viewModel.planUnsupportedMessage}
@@ -241,6 +297,8 @@ export const ChatPanel = memo(function ChatPanel({
         promptRef={promptRef}
         dictation={dictation}
         prompt={viewModel.prompt}
+        draftPictures={draftPictures}
+        isPictureDrag={isPictureDrag}
         inputDisabled={inputDisabled}
         agentSendBlocked={agentSendBlocked}
         isBusy={viewModel.isBusy}
@@ -252,7 +310,7 @@ export const ChatPanel = memo(function ChatPanel({
         tracks={viewModel.store.committed.tracks}
         referenceConditioningClipName={viewModel.referenceConditioningClip?.name}
         onPromptChange={viewModel.setPrompt}
-        onSend={guardedHandleSend}
+        onSend={handleSubmit}
         onStop={viewModel.stop}
         onDismissContextRef={viewModel.dismissContextRef}
         onAudioTargetClear={onAudioTargetClear}

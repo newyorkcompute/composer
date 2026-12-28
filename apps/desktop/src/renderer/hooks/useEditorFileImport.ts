@@ -266,6 +266,8 @@ export function useEditorFileImport(params: {
 
   const noteImportDrag = useCallback(
     (event: React.DragEvent<HTMLDivElement>) => {
+      // The chat takes pictures.
+      if (event.defaultPrevented) return clearDrag();
       const types = event.dataTransfer.types;
       if (!isImportDrag(types)) return;
       event.preventDefault();
@@ -275,7 +277,7 @@ export function useEditorFileImport(params: {
       const nextGuide = resolveDrop(event.clientX, event.clientY).guide;
       setDropGuide((current) => (sameDropGuide(current, nextGuide) ? current : nextGuide));
     },
-    [resolveDrop],
+    [clearDrag, resolveDrop],
   );
 
   const handleFileDragEnter = noteImportDrag;
@@ -290,9 +292,9 @@ export function useEditorFileImport(params: {
 
   const handleFileDrop = useCallback(
     (event: React.DragEvent<HTMLDivElement>) => {
+      clearDrag();
+      if (event.defaultPrevented) return;
       event.preventDefault();
-      setDragKind(null);
-      setDropGuide(null);
       const dropOptions: DropImportOptions = resolveDrop(
         event.clientX,
         event.clientY,
@@ -312,7 +314,7 @@ export function useEditorFileImport(params: {
         void handleDroppedFiles(event.dataTransfer.files, dropOptions);
       }
     },
-    [handleDroppedFiles, handleLibrarySampleDrop, handleSpliceSoundDrop, resolveDrop],
+    [clearDrag, handleDroppedFiles, handleLibrarySampleDrop, handleSpliceSoundDrop, resolveDrop],
   );
 
   const progress = [...runningImports.values()].at(-1);
