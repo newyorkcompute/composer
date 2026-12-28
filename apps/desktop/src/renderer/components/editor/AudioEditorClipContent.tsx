@@ -4,10 +4,8 @@ import {
   barBeats,
   type TimeSignature,
 } from "@composer/song/time-signature";
-import {
-  DEFAULT_AUDIO_GAIN,
-  gainToDb,
-} from "@/lib/editor/audio-clip-edit";
+import { formatTrackVolumeDb, linearTrackVolumeToDb } from "@composer/song/track-volume";
+import { DEFAULT_AUDIO_GAIN } from "@/lib/editor/audio-clip-edit";
 import {
   forwardSourceOffsetBeats,
   isAudioClipLooping,
@@ -24,6 +22,7 @@ import { AudioEditorLyrics } from "./AudioEditorLyrics";
 import { AudioEditorTakes } from "./AudioEditorTakes";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import { AudioEditorClipEdits } from "./AudioEditorClipEdits";
+import { AudioEditorClipVolume } from "./AudioEditorClipVolume";
 import { AudioEditorClipActions } from "./AudioEditorClipActions";
 import { AudioEditorClipHints } from "./AudioEditorClipHints";
 
@@ -50,13 +49,6 @@ interface AudioEditorClipContentProps {
 
 function formatBeats(beats: number): string {
   return beats.toFixed(beats % 1 === 0 ? 0 : 2);
-}
-
-function formatGainDb(gain: number): string {
-  if (gain <= 0) return "-∞ dB";
-  const db = gainToDb(gain);
-  const rounded = Math.round(db * 10) / 10;
-  return `${rounded > 0 ? "+" : ""}${rounded.toFixed(1)} dB`;
 }
 
 export function AudioEditorClipContent({
@@ -105,6 +97,7 @@ export function AudioEditorClipContent({
             durationBeats={clip.durationBeats}
             loopLengthBeats={clip.loopLengthBeats}
             tempoBpm={tempoBpm}
+            gain={gain}
             fadeInBeats={fadeIn}
             fadeOutBeats={fadeOut}
             alignment={clip.alignment}
@@ -121,7 +114,15 @@ export function AudioEditorClipContent({
           onTryAgain={onTryAgain}
         />
         <AudioEditorLyrics clip={clip} />
-        {clipEdits && <AudioEditorClipEdits clip={clip} edits={clipEdits} />}
+        {clipEdits && (
+          <>
+            <AudioEditorClipVolume
+              gain={gain}
+              onChange={(next) => clipEdits.setGain(clip.id, next)}
+            />
+            <AudioEditorClipEdits clip={clip} edits={clipEdits} />
+          </>
+        )}
         <AudioEditorClipActions
           tempoToggle={tempoToggle}
           onToggleTempoMatch={onToggleTempoMatch}
@@ -134,10 +135,12 @@ export function AudioEditorClipContent({
           onEditPlan={onEditPlan}
         />
         <dl className="editor-audio-editor-meta-list">
-          <div>
-            <dt>Gain</dt>
-            <dd>{formatGainDb(gain)}</dd>
-          </div>
+          {!clipEdits && (
+            <div>
+              <dt>Volume</dt>
+              <dd>{formatTrackVolumeDb(linearTrackVolumeToDb(gain))}</dd>
+            </div>
+          )}
           <div>
             <dt>Fade in</dt>
             <dd>{formatBeats(fadeIn)} beats</dd>

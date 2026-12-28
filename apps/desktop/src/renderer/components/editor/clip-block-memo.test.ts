@@ -93,6 +93,11 @@ describe("clipBlockPropsAreEqual", () => {
     expect(clipBlockPropsAreEqual(prev, next)).toBe(true);
   });
 
+  it("treats a clip's volume as visually different", () => {
+    const [prev, next] = baseProps(baseAudioClip(), baseAudioClip({ gain: 0.5 }));
+    expect(clipBlockPropsAreEqual(prev, next)).toBe(false);
+  });
+
   it("treats audio loopLengthBeats changes as visually different", () => {
     const prevClip = baseAudioClip({ durationBeats: 16 });
     const nextClip = baseAudioClip({ durationBeats: 16, loopLengthBeats: 8 });

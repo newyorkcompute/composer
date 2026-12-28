@@ -3,7 +3,6 @@ import type { AudioClip } from "@composer/song";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
 import {
   audioSourceDurationBeats,
-  gainToDb,
   resizeAudioClipLoop,
   setAudioClipFadeIn,
   setAudioClipFadeOut,
@@ -291,14 +290,6 @@ describe("audio-clip-edit", () => {
       };
       expect(setAudioClipFadeOut(part, 4)).toMatchObject({ fadeOutBeats: 4, fadeOutAnchorBeats: 0 });
       expect(setAudioClipFadeIn(part, 4)).toMatchObject({ fadeInBeats: 4, fadeInOffsetBeats: 0 });
-    });
-  });
-
-  describe("gain display helpers", () => {
-    it("converts linear gain and dB in both directions", () => {
-      expect(gainToDb(1)).toBeCloseTo(0);
-      expect(gainToDb(2)).toBeCloseTo(6.0206, 3);
-      expect(gainToDb(0)).toBe(Number.NEGATIVE_INFINITY);
     });
   });
 

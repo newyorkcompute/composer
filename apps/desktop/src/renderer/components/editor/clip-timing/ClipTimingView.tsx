@@ -148,6 +148,7 @@ export function ClipTimingView({
             durationBeats={clip.durationBeats}
             loopLengthBeats={clip.loopLengthBeats}
             tempoBpm={tempoBpm}
+            gain={clip.gain}
             fadeInBeats={clip.fadeInBeats}
             fadeOutBeats={clip.fadeOutBeats}
             alignment={clip.alignment}

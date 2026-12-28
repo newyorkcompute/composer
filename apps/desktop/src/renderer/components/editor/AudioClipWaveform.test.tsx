@@ -221,6 +221,21 @@ describe("AudioClipWaveform", () => {
     expect(new Set(normalizations)).toEqual(new Set([1]));
   });
 
+  it("draws a quieter clip with shorter peaks", async () => {
+    stubCanvasContext();
+    mockGetStatus.mockReturnValue(READY_STATUS);
+    const waveform = (gain: number) => (
+      <AudioClipWaveform assetPath="assets/kick.wav" durationBeats={4} tempoBpm={120} gain={gain} />
+    );
+    const { rerender } = render(waveform(1));
+    await waitFor(() => expect(drawWaveform).toHaveBeenCalled());
+    const drawnScale = () => vi.mocked(drawWaveform).mock.lastCall!.at(-1) as number;
+
+    const fullScale = drawnScale();
+    rerender(waveform(0.5));
+    expect(drawnScale()).toBeCloseTo(fullScale / 2);
+  });
+
   it("renders a canvas without error chrome while waveform data is still idle", () => {
     stubCanvasContext();
     mockGetStatus.mockReturnValue({ state: "idle" });

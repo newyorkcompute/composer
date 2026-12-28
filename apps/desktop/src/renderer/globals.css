@@ -1852,6 +1852,7 @@ body {
   background: transparent;
 }
 
+.editor-clip-volume-slider [data-slot="slider-thumb"],
 .editor-master-volume-slider [data-slot="slider-thumb"],
 .editor-track-volume-slider [data-slot="slider-thumb"] {
   width: 4px;
@@ -3536,18 +3537,31 @@ body {
 }
 
 .editor-audio-editor-takes,
-.editor-audio-editor-lyrics {
+.editor-audio-editor-lyrics,
+.editor-audio-editor-volume {
   margin-bottom: 0.75rem;
 }
 
 .editor-audio-editor-takes > h2,
-.editor-audio-editor-lyrics > h2 {
+.editor-audio-editor-lyrics > h2,
+.editor-audio-editor-volume h2 {
   margin: 0 0 0.35rem;
   font-size: var(--type-caption-size);
   font-weight: inherit;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted-foreground);
+}
+
+.editor-audio-editor-volume > div:first-child {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.editor-audio-editor-volume span {
+  font-size: var(--type-label-size);
+  font-variant-numeric: tabular-nums;
 }
 
 .editor-audio-editor-lyrics > p {

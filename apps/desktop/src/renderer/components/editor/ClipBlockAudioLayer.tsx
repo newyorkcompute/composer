@@ -79,6 +79,7 @@ export function ClipBlockAudioLayer({
         durationBeats={durationBeats}
         loopLengthBeats={audioClip.loopLengthBeats}
         tempoBpm={tempoBpm}
+        gain={audioClip.gain}
         fadeInBeats={audioClip.fadeInBeats}
         fadeOutBeats={audioClip.fadeOutBeats}
         alignment={audioClip.alignment}

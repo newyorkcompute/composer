@@ -121,6 +121,15 @@ describe("useAudioClipEdits", () => {
     expect(clips().map(({ reversedFromBeats }) => reversedFromBeats)).toEqual([4, 4, undefined]);
   });
 
+  it("changes a clip's volume in one undo step", () => {
+    const before = store.committed.tracks;
+    const { result } = renderHook(() => useAudioClipEdits());
+    act(() => result.current.setGain("a", 0.5));
+    expect(clips().map(({ gain }) => gain)).toEqual([0.5, 1, 1]);
+    dispatch({ type: "UNDO" });
+    expect(store.committed.tracks).toEqual(before);
+  });
+
   it("limits the pitch and clears it at zero", () => {
     const { result, rerender } = renderHook(() => useAudioClipEdits());
     const shift = (semitones: number) => {

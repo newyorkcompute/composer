@@ -358,6 +358,40 @@ test("the native engine exports the same song", async () => {
   });
 });
 
+test("a clip's volume changes that clip alone, the same in both engines", async () => {
+  const saved = path.join(workDir, "Clip volume.composer-project");
+  const { plain, browser, project } = await openSession(async (session) => {
+    await session.importSong();
+    const plain = await session.exportSong("clip-as-imported.wav");
+    await session.turnUpLoopClip();
+    const project = await session.saveAs(saved);
+    return { plain, project, browser: await session.exportSong("clip-turned-up.wav") };
+  });
+  const native = await openSession(
+    async (session) => {
+      assert.ok(await session.usesNativeEngine(), "The native engine is off");
+      await session.open(saved);
+      return session.exportSong("clip-turned-up-native.wav");
+    },
+    { usesNativeEngine: true },
+  );
+
+  assertLevel(project.tracks[0].clips[0].gain, 10 ** (6 / 20), "The saved clip");
+  browser.channels.forEach((channel, index) => {
+    const loopEnd = NOTES[0] * browser.sampleRate;
+    const before = plain.channels[index];
+    assertLevel(
+      peak(channel.slice(0, loopEnd)),
+      peak(before.slice(0, loopEnd)) * 10 ** (6 / 20),
+      `Side ${index} of the loop`,
+    );
+    const pianoChange = largestDifference(channel.slice(loopEnd), before.slice(loopEnd));
+    assert.ok(pianoChange < INAUDIBLE, `The piano changed by ${pianoChange}`);
+    const engineDifference = largestDifference(channel, native.channels[index]);
+    assert.ok(engineDifference < INAUDIBLE, `The engines differ by ${engineDifference}`);
+  });
+});
+
 for (const usesNativeEngine of [false, true]) {
   const engine = usesNativeEngine ? "native" : "browser's";
   test(`a recording made with the ${engine} engine starts with the song`, async () => {

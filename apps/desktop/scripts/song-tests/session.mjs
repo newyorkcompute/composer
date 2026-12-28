@@ -102,6 +102,15 @@ export async function withSongSession({ executable, workDir, usesNativeEngine = 
           await pointAt(page, find("menuitem", "Reverse"));
         },
 
+        /** Turns the loop's clip up as far as it goes, which is 6 dB. */
+        async turnUpLoopClip() {
+          await pointAt(page, LOOP_CLIP);
+          await press(page, "button", "More in the audio editor");
+          const volume = await page.waitForSelector(find("slider", "Clip volume"));
+          await volume.press("End");
+          await page.waitForSelector("::-p-text(+6.0 dB)");
+        },
+
         async addDevice(track, device) {
           await press(page, "button", `${track} FX 0 on`);
           await press(page, "button", "Add device");

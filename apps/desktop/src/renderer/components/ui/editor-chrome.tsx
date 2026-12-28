@@ -67,6 +67,7 @@ function RenameInput({
 }
 
 const EDITOR_SLIDER_CLASS = {
+  clip: "editor-clip-volume-slider",
   master: "editor-master-volume-slider",
   velocity: "editor-velocity-slider",
   volume: "editor-track-volume-slider",
