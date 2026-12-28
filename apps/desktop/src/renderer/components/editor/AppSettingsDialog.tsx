@@ -12,6 +12,7 @@ import {
 import { Tabs, TabsList, TabsPanel, TabsTab, TabsTabIcon } from "@composer/ui/components/tabs";
 import { useMusicProviderSelection } from "@/hooks/useMusicProviderSelection";
 import { AccountSettingsSection } from "./AccountSettingsSection";
+import { AceMusicSettingsSection } from "./AceMusicSettingsSection";
 import { AnthropicSettingsSection } from "./AnthropicSettingsSection";
 import { AppearanceSettingsSection } from "./AppearanceSettingsSection";
 import { ElevenLabsSettingsSection } from "./ElevenLabsSettingsSection";
@@ -70,7 +71,7 @@ interface SettingsPagesProps {
 
 function SettingsPages({ initialPage, onChatSettingsChange }: SettingsPagesProps) {
   const [page, setPage] = useState(initialPage);
-  const { elevenLabsConfigured } = useMusicProviderSelection();
+  const { configuredProviderIds } = useMusicProviderSelection();
 
   return (
     <Tabs
@@ -117,13 +118,14 @@ function SettingsPages({ initialPage, onChatSettingsChange }: SettingsPagesProps
             <AnthropicSettingsSection onKeyChange={onChatSettingsChange} />
             <GeminiSettingsSection onKeyChange={onChatSettingsChange} />
             <ElevenLabsSettingsSection />
+            <AceMusicSettingsSection />
           </SettingsGroup>
         </SettingsPage>
         <SettingsPage id="music">
           <SettingsGroup>
             <MusicProviderSettingsSection />
             <SoundProfilesSection
-              enabled={elevenLabsConfigured}
+              enabled={configuredProviderIds.includes("elevenlabs")}
               onAddKey={() => setPage("keys")}
             />
           </SettingsGroup>

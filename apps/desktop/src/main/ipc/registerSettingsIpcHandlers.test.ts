@@ -23,6 +23,8 @@ const setGeminiApiKey = vi.fn();
 const removeGeminiApiKey = vi.fn();
 const testGeminiConnection = vi.fn();
 const getAnthropicStatus = vi.fn();
+const getAceMusicStatus = vi.fn();
+const setAceMusicApiKey = vi.fn();
 const setAnthropicApiKey = vi.fn();
 const getMusicProviders = vi.fn();
 const MUSIC_PROVIDERS = {
@@ -134,6 +136,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
         removeApiKey: removeGeminiApiKey,
         testConnection: testGeminiConnection,
       } as never,
+      { getStatus: getAceMusicStatus, setApiKey: setAceMusicApiKey } as never,
       { getStatus: getAnthropicStatus, setApiKey: setAnthropicApiKey } as never,
       {
         getStatus: getMusicProviders,
@@ -200,6 +203,18 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
     const handler = handlers.get(IPC_CHANNELS.settingsGetElevenLabs);
 
     await expect(handler?.({}, {})).resolves.toEqual(ELEVENLABS_STATUS);
+  });
+
+  it("reads and saves the ACE Music key", async () => {
+    trustedWindow.mockReturnValue({ isDestroyed: () => false });
+    getAceMusicStatus.mockResolvedValue(ELEVENLABS_STATUS);
+    setAceMusicApiKey.mockResolvedValue(ELEVENLABS_STATUS);
+
+    await expect(handlers.get(IPC_CHANNELS.settingsGetAceMusic)?.({})).resolves.toEqual(
+      ELEVENLABS_STATUS,
+    );
+    await handlers.get(IPC_CHANNELS.settingsSetAceMusic)?.({}, "ace-test");
+    expect(setAceMusicApiKey).toHaveBeenCalledExactlyOnceWith("ace-test");
   });
 
   it("forwards ElevenLabs key changes and connection tests", async () => {

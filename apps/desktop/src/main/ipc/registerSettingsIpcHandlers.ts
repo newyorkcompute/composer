@@ -5,6 +5,7 @@ import { appearanceSchema } from "../../shared/appearance";
 import { interfaceSizeSchema } from "../../shared/interface-size";
 import { musicProviderIdSchema } from "../../shared/music-provider-settings";
 import { IPC_CHANNELS } from "../../shared/ipc";
+import type { AceMusicSettingsService } from "../ace-music-settings-service";
 import type { AnthropicSettingsService } from "../anthropic-settings-service";
 import type { AppearanceSetting } from "../appearance-setting";
 import type { ChatProviderService } from "../chat-provider-service";
@@ -21,6 +22,7 @@ export function registerSettingsIpcHandlers(
   elevenLabsSettings: ElevenLabsSettingsService,
   openAiSettings: OpenAiSettingsService,
   geminiSettings: GeminiSettingsService,
+  aceMusicSettings: AceMusicSettingsService,
   anthropicSettings: AnthropicSettingsService,
   musicProviders: MusicProviderRegistry,
   chatProvider: ChatProviderService,
@@ -96,6 +98,23 @@ export function registerSettingsIpcHandlers(
   ipcMain.handle(IPC_CHANNELS.settingsTestAnthropic, (event) => {
     trustedWindow(event);
     return anthropicSettings.testConnection();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.settingsGetAceMusic, (event) => {
+    trustedWindow(event);
+    return aceMusicSettings.getStatus();
+  });
+  ipcMain.handle(IPC_CHANNELS.settingsSetAceMusic, (event, apiKey: unknown) => {
+    trustedWindow(event);
+    return aceMusicSettings.setApiKey(apiKey);
+  });
+  ipcMain.handle(IPC_CHANNELS.settingsRemoveAceMusic, (event) => {
+    trustedWindow(event);
+    return aceMusicSettings.removeApiKey();
+  });
+  ipcMain.handle(IPC_CHANNELS.settingsTestAceMusic, (event) => {
+    trustedWindow(event);
+    return aceMusicSettings.testConnection();
   });
 
   ipcMain.handle(IPC_CHANNELS.settingsGetMusicProvider, (event) => {

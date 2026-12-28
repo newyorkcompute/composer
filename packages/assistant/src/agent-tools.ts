@@ -504,7 +504,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateAudio: {
     description:
-      "Generate an audio layer with the active music provider and place it on the timeline with Undo for standalone generation. Describe genre, instrumentation, mood, and energy in the prompt; the project tempo/key are appended automatically. It can be up to 10 minutes long with ElevenLabs or 5 minutes with Google Lyria. A Lyria part is cut to the bars and, when its beat is clear, matched to the project tempo, which also reports stretch. Empty bars before a Lyria part starts are left out. Takes roughly 15-60 seconds, or longer for a full song. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default alignment. Report autoSelectedStretch accurately.",
+      "Generate an audio layer with the active music provider and place it on the timeline with Undo for standalone generation. Describe genre, instrumentation, mood, and energy in the prompt; the project tempo/key are appended automatically. It can be up to 10 minutes long with ElevenLabs, 6 with ACE Music or 5 with Google Lyria. A Lyria or ACE Music part is cut to the bars and, when its beat is clear, matched to the project tempo, which also reports stretch. Empty bars before such a part starts are left out. Takes roughly 15-60 seconds, or longer for a full song. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default alignment. Report autoSelectedStretch accurately.",
     inputSchema: z.object({
       prompt: z
         .string()

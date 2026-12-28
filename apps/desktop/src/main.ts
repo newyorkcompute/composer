@@ -23,6 +23,7 @@ import { ChatProviderService } from "./main/chat-provider-service";
 import { ChatStore } from "./main/chat-store";
 import { ComposerAccount, parseServerUrl } from "./main/composer-account";
 import { ComposerCredits } from "./main/composer-credits";
+import { AceMusicSettingsService } from "./main/ace-music-settings-service";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
 import { finishClosing } from "./main/finish-closing";
 import { PendingChanges } from "./main/pending-changes";
@@ -636,6 +637,14 @@ async function start(): Promise<void> {
       "Gemini",
     ),
   );
+  const aceMusicSettingsService = new AceMusicSettingsService(
+    new ApiKeyCredentialStore(
+      app.getPath("userData"),
+      safeStorage,
+      "ace-music-credentials.json",
+      "ACE Music",
+    ),
+  );
   const anthropicSettingsService = new AnthropicSettingsService(
     new ApiKeyCredentialStore(
       app.getPath("userData"),
@@ -688,6 +697,7 @@ async function start(): Promise<void> {
     elevenLabsSettings: settingsService,
     finetuneSelection: finetuneSelectionService,
     geminiSettings: geminiSettingsService,
+    aceMusicSettings: aceMusicSettingsService,
     selection: new ProviderSelectionStore(
       path.join(app.getPath("userData"), "music-provider-selection.json"),
       musicProviderIdSchema,
@@ -739,6 +749,7 @@ async function start(): Promise<void> {
     stemModel: new StemModelStore(app.getPath("userData")),
     settings: settingsService,
     geminiSettings: geminiSettingsService,
+    aceMusicSettings: aceMusicSettingsService,
     anthropicSettings: anthropicSettingsService,
     musicProviders,
     chatProvider,

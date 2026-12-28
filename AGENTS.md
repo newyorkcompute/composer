@@ -15,7 +15,7 @@ Each folder below has its own `AGENTS.md`. Before you plan, change or review any
 | [`apps/web`](apps/web/AGENTS.md) | The website, accounts, billing and the AI service. Also the rules for Stripe, Supabase, Vercel and Next.js |
 | [`packages/song`](packages/song/AGENTS.md) | The song format and its editing rules |
 | [`packages/listen`](packages/listen/AGENTS.md) | Listening to audio: tempo, key, chords, notes |
-| [`packages/ai-music`](packages/ai-music/AGENTS.md) | The first part of the AI music code: Lyria and ElevenLabs |
+| [`packages/ai-music`](packages/ai-music/AGENTS.md) | The first part of the AI music code: Lyria, ElevenLabs and ACE Music |
 | [`packages/assistant`](packages/assistant/AGENTS.md) | What the chat tells a model |
 | [`packages/cloud`](packages/cloud/AGENTS.md) | How the app talks to our server |
 | [`packages/database`](packages/database/AGENTS.md) | The tables behind accounts, credits and AI spending |
@@ -27,7 +27,7 @@ Every color, in the app and on the website, is a token from `packages/ui/src/the
 
 # Ask first
 
-- Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making real ones.
+- Gemini, Lyria, ElevenLabs, ACE Music and OpenAI requests cost money. Ask before making real ones.
 - Ask the user before a production deploy, a paid upgrade, or a change to live Stripe or Supabase data.
 - Don't put secrets in a command, as some `vercel env add --value` examples do. Read them from a file or stdin.
 

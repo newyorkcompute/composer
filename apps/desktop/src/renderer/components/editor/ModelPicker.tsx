@@ -28,7 +28,11 @@ import {
   type ChatEffort,
   type ChatModelChoice,
 } from "@composer/assistant/chat-models";
-import { MUSIC_MODELS } from "@composer/ai-music/music-provider";
+import {
+  MUSIC_MODELS,
+  MUSIC_PROVIDER_IDS,
+  MUSIC_PROVIDER_NAMES,
+} from "@composer/ai-music/music-provider";
 
 const optionValue = ({ providerId, modelId }: ChatModelChoice) =>
   `${providerId}/${modelId}`;
@@ -188,16 +192,19 @@ export function ModelPicker({
   const chatOptions = chatChoices(chat);
   const chatValue = `${chat.providerId}/${chat.modelId}`;
   const chatChoice = chatOptions.find(({ value }) => value === chatValue)?.choice;
-  const musicOptions = [
-    { value: "elevenlabs", ...MUSIC_MODELS.elevenlabs, configured: music.elevenLabsConfigured },
-    { value: "lyria", ...MUSIC_MODELS.lyria, configured: music.lyriaConfigured },
-  ].filter((provider) => provider.configured);
+  const musicWithKey = new Set(music.configuredProviderIds);
+  const musicOptions = MUSIC_PROVIDER_IDS.filter((id) => musicWithKey.has(id)).map((id) => ({
+    value: id,
+    ...MUSIC_MODELS[id],
+  }));
 
   // Lyria uses the Gemini key, which chat already lists.
   const missingKeys = chat.providers
     .filter((provider) => !provider.configured && !chat.paysWithCredits)
     .map(({ id }) => CHAT_PROVIDER_NAMES[id]);
-  if (!music.elevenLabsConfigured) missingKeys.push("ElevenLabs");
+  for (const id of ["elevenlabs", "acemusic"] as const) {
+    if (!musicWithKey.has(id)) missingKeys.push(MUSIC_PROVIDER_NAMES[id]);
+  }
 
   const chatName = nameOf(chatOptions, chatValue) ?? "No chat model";
   const musicName =

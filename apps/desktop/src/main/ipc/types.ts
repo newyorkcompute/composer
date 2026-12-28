@@ -1,6 +1,7 @@
 import type { BrowserWindow } from "electron";
 
 import type { AgentService } from "../agent-service";
+import type { AceMusicSettingsService } from "../ace-music-settings-service";
 import type { AnthropicSettingsService } from "../anthropic-settings-service";
 import type { AppearanceSetting } from "../appearance-setting";
 import type { ChatProviderService } from "../chat-provider-service";
@@ -55,6 +56,7 @@ export interface RegisterIpcHandlersDeps {
   stemModel: StemModelStore;
   settings: ElevenLabsSettingsService;
   geminiSettings: GeminiSettingsService;
+  aceMusicSettings: AceMusicSettingsService;
   anthropicSettings: AnthropicSettingsService;
   musicProviders: MusicProviderRegistry;
   chatProvider: ChatProviderService;

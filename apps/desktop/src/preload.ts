@@ -88,6 +88,12 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.settingsRemoveElevenLabs),
     testElevenLabs: () =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsTestElevenLabs),
+    getAceMusic: () => ipcRenderer.invoke(IPC_CHANNELS.settingsGetAceMusic),
+    setAceMusic: (apiKey) =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsSetAceMusic, apiKey),
+    removeAceMusic: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsRemoveAceMusic),
+    testAceMusic: () => ipcRenderer.invoke(IPC_CHANNELS.settingsTestAceMusic),
     getAnthropic: () =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsGetAnthropic),
     setAnthropic: (apiKey) =>

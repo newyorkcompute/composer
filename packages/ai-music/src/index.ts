@@ -1,4 +1,6 @@
 export * from "./errors";
+export { generateAceMusic, type AceMusicDeps, type AceMusicGenerateInput } from "./ace-music";
+export * from "./ace-music-limits";
 export {
   draftElevenLabsPlan,
   generateElevenLabsMusic,

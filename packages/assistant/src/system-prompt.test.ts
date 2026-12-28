@@ -21,6 +21,7 @@ describe("music guidance", () => {
   it.each([
     ["lyria", ["draftCompositionPlan"]],
     ["elevenlabs", ["addLayer"]],
+    ["acemusic", ["inpaintAudioSelection", "addLayer", "draftCompositionPlan"]],
   ] as const)("says which key is missing with only %s", (id, tools) => {
     const prompt = buildAgentSystemPrompt({
       activeProviderId: id,

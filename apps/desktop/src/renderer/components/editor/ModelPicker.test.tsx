@@ -18,7 +18,7 @@ import type { MusicProviderId } from "@composer/ai-music/music-provider";
 import { ModelPicker } from "./ModelPicker";
 
 interface Setup {
-  keys: (ChatProviderId | "elevenlabs")[];
+  keys: (ChatProviderId | "elevenlabs" | "acemusic")[];
   chat?: ChatModelChoice;
   music?: MusicProviderId;
   chatDisabled?: boolean;
@@ -46,7 +46,7 @@ async function openPicker({
         activeProviderId: music,
         configuredProviderIds: [
           ...(keys.includes("gemini") || payment === "credits" ? ["lyria"] : []),
-          ...(keys.includes("elevenlabs") ? ["elevenlabs"] : []),
+          ...(["elevenlabs", "acemusic"] as const).filter((id) => keys.includes(id)),
         ],
       }),
       setMusicProvider,
@@ -90,13 +90,14 @@ describe("ModelPicker", () => {
 
   it("names both models, and offers every one that has a key", async () => {
     const { button, onChatSelect, setMusicProvider } = await openPicker({
-      keys: [...CHAT_PROVIDER_IDS, "elevenlabs"],
+      keys: [...CHAT_PROVIDER_IDS, "elevenlabs", "acemusic"],
     });
     expect(button).toHaveTextContent("GPT-6.2 Sol · Lyria 4");
     expect(options()).toEqual([
       ...CHAT_PROVIDER_IDS.flatMap((id) => CHAT_MODELS[id].map(({ name }) => name)),
       "ElevenLabs Music v2.5",
       "Google Lyria 4",
+      "ACE Music v1.1 Preview",
     ]);
     expect(option("GPT-6.2 Sol")).toBeChecked();
     expect(option("Google Lyria 4")).toBeChecked();
@@ -120,7 +121,7 @@ describe("ModelPicker", () => {
     expect(options()).toEqual(CHAT_MODELS.openai.map(({ name }) => name));
 
     const add = screen.getByRole("menuitem", {
-      name: /Add Claude, Gemini, or ElevenLabs key…/,
+      name: /Add Claude, Gemini, ElevenLabs, or ACE Music key…/,
     });
     expect(add).toHaveTextContent("Lyria and listening to your audio need Gemini.");
     await userEvent.click(add);
@@ -174,7 +175,7 @@ describe("ModelPicker", () => {
       "Google Lyria 4",
     ]);
     expect(option("Composer credits")).toBeChecked();
-    expect(screen.getByRole("menuitem", { name: /key…/ })).toHaveTextContent("Add ElevenLabs key…");
+    expect(screen.getByRole("menuitem", { name: /key…/ })).toHaveTextContent("Add ElevenLabs or ACE Music key…");
 
     await userEvent.click(option("My own keys"));
     expect(setPayment).toHaveBeenCalledExactlyOnceWith("keys");

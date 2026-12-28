@@ -6,7 +6,7 @@ import { MusicProviderRegistry } from "./music-provider-registry";
 type Key = boolean | "unreadable";
 
 function createRegistry(
-  keys: Record<MusicProviderId, Key>,
+  keys: Partial<Record<MusicProviderId, Key>>,
   chosen?: MusicProviderId,
   credits = false,
 ) {
@@ -16,13 +16,14 @@ function createRegistry(
         if (keys[providerId] === "unreadable") {
           throw new Error("could not be decrypted");
         }
-        return { configured: keys[providerId] };
+        return { configured: keys[providerId] ?? false };
       },
       resolveApiKey: vi.fn(),
     }) as never;
   return new MusicProviderRegistry({
     elevenLabsSettings: settings("elevenlabs"),
     geminiSettings: settings("lyria"),
+    aceMusicSettings: settings("acemusic"),
     finetuneSelection: { resolveForGeneration: vi.fn() } as never,
     credits: { activeClient: async () => (credits ? ({} as never) : null) },
     selection: {
@@ -42,6 +43,7 @@ describe("which provider makes music", () => {
     [{ elevenlabs: false, lyria: false }, "elevenlabs"],
     [{ elevenlabs: "unreadable", lyria: true }, "lyria"],
     [{ elevenlabs: true, lyria: "unreadable" }, "elevenlabs"],
+    [{ elevenlabs: true, acemusic: true }, "elevenlabs"],
   ] as const)("with keys %o and no choice, it is %s", async (keys, providerId) => {
     const registry = createRegistry(keys);
     expect((await registry.getStatus()).activeProviderId).toBe(providerId);
@@ -82,6 +84,20 @@ describe("which provider makes music", () => {
   ] as const)("with %s chosen and both keys, %s uses %s", async (chosen, job, expected) => {
     const registry = createRegistry({ elevenlabs: true, lyria: true }, chosen);
     expect((await registry.getFor(job)).id).toBe(expected);
+  });
+
+  it.each([
+    ["promptGenerate", "acemusic"],
+    ["inpaint", "lyria"],
+    ["referenceConditioning", "lyria"],
+    ["compositionPlan", "elevenlabs"],
+  ] as const)("with ACE Music chosen and every key, %s uses %s", async (job, expected) => {
+    const registry = createRegistry(
+      { elevenlabs: true, lyria: true, acemusic: true },
+      "acemusic",
+    );
+    expect((await registry.getFor(job)).id).toBe(expected);
+    expect((await registry.getFor(job, "acemusic")).id).toBe(expected);
   });
 
   it("lets the service that made a song continue it, if it has a key", async () => {

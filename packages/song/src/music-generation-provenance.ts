@@ -394,9 +394,22 @@ export type LyriaAudioGenerationMetadata = z.infer<
   typeof lyriaAudioGenerationMetadataSchema
 >;
 
+export const aceMusicModelIdSchema = z.literal("acemusic1.1-preview");
+
+const ACE_MUSIC_OUTPUT_FORMATS = ["audio/flac", "audio/mpeg"] as const;
+
+export const aceMusicAudioGenerationMetadataSchema = lyriaAudioGenerationMetadataSchema
+  .extend({
+    provider: z.literal("acemusic"),
+    modelId: aceMusicModelIdSchema,
+    outputFormat: z.enum(ACE_MUSIC_OUTPUT_FORMATS),
+  })
+  .strict();
+
 export const audioGenerationMetadataSchema = z.discriminatedUnion("provider", [
   elevenLabsAudioGenerationMetadataSchema,
   lyriaAudioGenerationMetadataSchema,
+  aceMusicAudioGenerationMetadataSchema,
 ]);
 
 export type AudioGenerationMetadata = z.infer<
@@ -409,9 +422,9 @@ export const musicGenerationSuccessMetadataSchema = z
   .object({
     clientRequestId: clientRequestIdSchema,
     generationMode: generationModeSchema,
-    provider: z.enum(["elevenlabs", "lyria"]).optional(),
+    provider: z.enum(["elevenlabs", "lyria", "acemusic"]).optional(),
     modelId: z
-      .union([elevenLabsMusicModelIdSchema, lyriaMusicModelIdSchema])
+      .union([elevenLabsMusicModelIdSchema, lyriaMusicModelIdSchema, aceMusicModelIdSchema])
       .optional(),
     providerPrompt: z
       .string()
@@ -419,7 +432,8 @@ export const musicGenerationSuccessMetadataSchema = z
       .min(1)
       .max(MAX_PROVIDER_PROMPT_LENGTH)
       .optional(),
-    lyriaOutputFormat: z.enum(LYRIA_MUSIC_OUTPUT_FORMATS).optional(),
+    /** Missing for ElevenLabs, which always returns the same format. */
+    outputFormat: z.enum(ACE_MUSIC_OUTPUT_FORMATS).or(z.enum(LYRIA_MUSIC_OUTPUT_FORMATS)).optional(),
     lyrics: lyricsSchema.optional(),
     submittedCompositionPlan: compositionPlanSchema.optional(),
     providerCompositionPlan: compositionPlanSchema.optional(),
@@ -688,7 +702,7 @@ export function buildLyriaGenerationMetadata(input: {
     generatedAt: input.generatedAt ?? new Date().toISOString(),
     musicLengthMs: input.musicLengthMs,
     barRange: input.barRange,
-    outputFormat: input.success.lyriaOutputFormat ?? "audio/mpeg",
+    outputFormat: input.success.outputFormat ?? "audio/mpeg",
     generationMode: input.success.generationMode,
     clientRequestId: input.success.clientRequestId,
     ...(input.success.providerPrompt
@@ -707,6 +721,29 @@ export function buildLyriaGenerationMetadata(input: {
   }) as LyriaAudioGenerationMetadata;
 }
 
+function buildAceMusicGenerationMetadata({
+  userPrompt,
+  barRange,
+  musicLengthMs,
+  generatedAt = new Date().toISOString(),
+  success: { modelId, generationMode, clientRequestId, providerPrompt, providerRequestId, lyrics, outputFormat },
+}: BuildElevenLabsGenerationMetadataInput): AudioGenerationMetadata {
+  return parseAudioGenerationMetadata({
+    provider: "acemusic",
+    modelId,
+    prompt: userPrompt.trim(),
+    generatedAt,
+    musicLengthMs,
+    barRange,
+    outputFormat,
+    generationMode,
+    clientRequestId,
+    providerPrompt,
+    providerRequestId,
+    lyrics,
+  });
+}
+
 export function assembleClipGenerationMetadata(input: {
   userPrompt: string;
   barRange: z.infer<typeof barRangeSchema>;
@@ -717,6 +754,10 @@ export function assembleClipGenerationMetadata(input: {
   compositionPlan?: CompositionPlan;
   sourceClipId?: string;
 }): AudioGenerationMetadata {
+  if (input.success.provider === "acemusic") {
+    return buildAceMusicGenerationMetadata(input);
+  }
+
   if (input.success.provider === "lyria") {
     const metadata = buildLyriaGenerationMetadata({
       userPrompt: input.userPrompt,
