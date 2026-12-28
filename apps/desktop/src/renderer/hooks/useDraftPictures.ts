@@ -29,6 +29,10 @@ export function useDraftPictures() {
 
   const addFiles = async (files: readonly File[]) => {
     if (files.length === 0) return;
+    if (draft.pictures.length >= MAX_MESSAGE_PICTURES) {
+      setDraft((now) => ({ ...now, error: TOO_MANY }));
+      return;
+    }
     setReading((count) => count + 1);
     const results = await Promise.allSettled(files.slice(0, MAX_MESSAGE_PICTURES).map(readPicture));
     const read = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));

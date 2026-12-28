@@ -172,6 +172,16 @@ it("counts pictures that are still being read, and says when one is left out", a
   expect(drafts()).toHaveLength(4);
 });
 
+it("doesn't hold up a full message to read a fifth picture", async () => {
+  const { box } = renderPanel();
+  fireEvent.paste(box, { clipboardData: transfer(["a", "b", "c", "d"].map((name) => file(name))) });
+  await screen.findByRole("button", { name: "Remove picture 4" });
+  fireEvent.paste(box, { clipboardData: transfer([file("e")]) });
+  expect(screen.getByRole("button", { name: "Send message" })).toBeEnabled();
+  expect(screen.getByText("You can send 4 pictures with a message.")).toBeVisible();
+  expect(drafts()).toHaveLength(4);
+});
+
 it("puts a message's own pictures back first when the box is full", async () => {
   chat.messages = [{ id: "1", role: "user", parts: [pictureOf("old")] }] satisfies UIMessage[];
   const { user, box } = renderPanel();
