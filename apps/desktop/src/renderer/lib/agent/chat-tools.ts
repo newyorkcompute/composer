@@ -34,6 +34,7 @@ import {
 } from "@/lib/music/elevenlabs-generation";
 import { cutReferenceUpload } from "@/lib/music/cut-reference-upload";
 import { MUSIC_PROVIDER_CAPABILITIES, musicProviderFor } from "@composer/ai-music/music-provider";
+import { writeSongScore, type FollowInput } from "@/lib/music/song-score";
 import { madeWith, musicPrice } from "@/lib/music/music-prices";
 import type { CompositionPlan } from "@composer/song/composition-plan";
 import {
@@ -278,6 +279,7 @@ async function runGenerateAudio(
     lyrics?: string;
     songLengthSeconds?: number;
     newTakeOfClipId?: string;
+    follow?: FollowInput;
   },
   deps: ChatToolDeps,
 ): Promise<ToolResult> {
@@ -288,8 +290,15 @@ async function runGenerateAudio(
   }
   const { lyrics } = input;
   const instrumental = !input.vocals && !lyrics;
-  const { minMs, promptPathMaxMs } =
-    MUSIC_PROVIDER_CAPABILITIES[activeProviderId].duration;
+  const { duration, score: canFollow } = MUSIC_PROVIDER_CAPABILITIES[activeProviderId];
+  const { minMs, promptPathMaxMs } = duration;
+  if (input.follow && !canFollow) {
+    return {
+      ok: false,
+      error:
+        "Only ACE Music can follow written chords or a melody, and it is not the active music provider. Nothing was generated. The user can pick it in the model menu.",
+    };
+  }
   const { songLengthSeconds } = input;
   if (songLengthSeconds && songLengthSeconds * 1000 > promptPathMaxMs) {
     return {
@@ -362,11 +371,20 @@ async function runGenerateAudio(
         promptBarCount,
         instrumental,
       );
+  const written =
+    input.follow &&
+    writeSongScore(project, input.follow, {
+      startBar: barRange.startBar,
+      barCount: songLengthSeconds ? timing.barCount : promptBarCount,
+      isSung: !instrumental,
+    });
+  if (written && "error" in written) return { ok: false, error: written.error };
 
   let imported;
   try {
     imported = await invokeMusicGenerate({
       prompt: enrichedPrompt,
+      score: written?.score,
       musicLengthMs: timing.musicLengthMs,
       forceInstrumental: instrumental,
       lyrics,

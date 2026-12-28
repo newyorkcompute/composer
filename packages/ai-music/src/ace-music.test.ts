@@ -68,6 +68,14 @@ describe("a song from ACE Music", () => {
     expect(onCharge).toHaveBeenCalledOnce();
   });
 
+  it("is built around a score", async () => {
+    const { song, fetch } = makeSong([json(TASK), json(DONE), new Response("fLaC")], {
+      score: "X:1",
+    });
+    await song;
+    expect(sentParams(fetch)).toMatchObject({ abc: "X:1" });
+  });
+
   it("keeps the key away from the download link", async () => {
     const { song, fetch } = makeSong([json(TASK), json(DONE), new Response("fLaC")]);
     await song;

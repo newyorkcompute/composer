@@ -45,6 +45,7 @@ Composer uses ACE Music v1.1 Preview. Get a key and prepaid credit from the [ACE
 - It only sings words that it is given, so the chat writes lyrics when you have none.
 - It follows the tempo and key loosely.
 - It makes one song at a time on most accounts, so a second one waits for the first.
+- It can build music around your song's chords and the tune on a MIDI track. Ask for that in the chat. It follows them loosely, not note for note.
 - A song that you stop is still charged, because ACE Music can't cancel one. A song that fails is free.
 
 ### Splitting stems

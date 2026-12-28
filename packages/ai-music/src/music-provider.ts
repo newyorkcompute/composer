@@ -65,6 +65,7 @@ export type MusicProviderCapability =
   | "referenceConditioning"
   | "stemSeparation"
   | "addLayer"
+  | "score"
   | "finetunes"
   | "progressStreaming"
   | "multiTurnEdit";
@@ -89,6 +90,8 @@ export interface MusicProviderCapabilities {
   stemSeparation: boolean;
   /** Writes one new part that fits a mix, returned on its own. */
   addLayer: boolean;
+  /** Builds new music around written chords and a melody. */
+  score: boolean;
   finetunes: boolean;
   /** Detailed SSE / incremental progress while audio arrives. */
   progressStreaming: boolean;
@@ -109,6 +112,7 @@ export const ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities =
     referenceConditioning: true,
     stemSeparation: true,
     addLayer: false,
+    score: false,
     finetunes: true,
     progressStreaming: true,
     multiTurnEdit: false,
@@ -130,6 +134,7 @@ export const LYRIA_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities = {
   referenceConditioning: true,
   stemSeparation: false,
   addLayer: true,
+  score: false,
   finetunes: false,
   progressStreaming: false,
   multiTurnEdit: true,
@@ -148,6 +153,7 @@ export const ACE_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities = {
   referenceConditioning: false,
   stemSeparation: false,
   addLayer: false,
+  score: true,
   finetunes: false,
   progressStreaming: false,
   multiTurnEdit: false,

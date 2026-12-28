@@ -35,6 +35,8 @@ export interface AceMusicGenerateInput {
   forceInstrumental?: boolean;
   /** Words to sing. */
   lyrics?: string;
+  /** From `writeAceMusicScore`. ACE Music follows it loosely, not note for note. */
+  score?: string;
 }
 
 const errorSchema = z.object({
@@ -127,7 +129,7 @@ async function makeSong(
   deps: AceMusicDeps,
   signal: AbortSignal,
 ): Promise<MusicGenerationResult> {
-  const { requestId, prompt } = input;
+  const { requestId, prompt, score } = input;
   const lyrics = input.forceInstrumental ? undefined : input.lyrics;
   const request = createRequest(deps, signal);
   const durationMs = Math.min(ACE_MUSIC_MAX_MS, Math.max(ACE_MUSIC_MIN_MS, input.musicLengthMs));
@@ -151,6 +153,7 @@ async function makeSong(
           model: ACE_MUSIC_MODEL_ID,
           caption: prompt,
           ...(lyrics ? { lyrics } : { instrumental: true }),
+          ...(score ? { abc: score } : {}),
           duration_sec: Math.ceil(durationMs / 1000),
           // Lossless, and half the size of a WAV. An MP3 always comes with it.
           formats: ["flac"],
