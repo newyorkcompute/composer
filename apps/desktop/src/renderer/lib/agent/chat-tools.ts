@@ -373,7 +373,7 @@ async function runGenerateAudio(
       );
   const written =
     input.follow &&
-    writeSongScore(project, input.follow, {
+    writeSongScore(resolveProject(store), input.follow, {
       startBar: barRange.startBar,
       barCount: songLengthSeconds ? timing.barCount : promptBarCount,
       isSung: !instrumental,
