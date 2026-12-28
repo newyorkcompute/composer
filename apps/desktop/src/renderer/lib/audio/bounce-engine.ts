@@ -719,7 +719,7 @@ async function renderStemToWav({
   onStemProgress(track.id, "rendering", 1);
   onStemProgress(track.id, "encoding", 0);
 
-  const wav = encodeAudioBufferToWav(audioBuffer);
+  const wav = encodeAudioBufferToWav(audioBuffer, options.stemFormat);
 
   throwIfAborted(options.signal);
   onStemProgress(track.id, "encoding", 1);

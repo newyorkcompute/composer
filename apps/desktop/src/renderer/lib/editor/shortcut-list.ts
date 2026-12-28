@@ -41,6 +41,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     shortcuts: [
       { action: "Move by one bar", keys: ["shift+←", "shift+→"] },
       { action: "Split at the playhead", keys: ["mod+E"] },
+      { action: "Join into one clip", keys: ["mod+J"] },
     ],
   },
   {

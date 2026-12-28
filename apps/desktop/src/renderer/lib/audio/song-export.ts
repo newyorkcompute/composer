@@ -1,3 +1,4 @@
+import type { WavSampleFormat } from "./encode-wav";
 import { MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME } from "@composer/song/mix-channels";
 import { TRACK_INSERT_LABELS, type TrackInsertType } from "@composer/song/track-inserts";
 
@@ -50,6 +51,8 @@ export type SongExportOptions = {
   signal?: AbortSignal;
   onProgress?: (progress: BounceProgress) => void;
   sampleRate?: number;
+  /** Only stems can be float, because the song is limited to what fits in 16 bits. */
+  stemFormat?: WavSampleFormat;
 };
 
 export type BounceResult = {

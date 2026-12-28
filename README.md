@@ -42,6 +42,7 @@ Most AI music tools make one clip, and then you're stuck with it. Composer is a 
 - **Change the tempo any time:** notes, recordings and generated songs all follow, and keep their pitch.
 - **Change the key:** ask the chat for another key and the notes and audio move there. Drums stay as they are.
 - **Chop and change:** slice at the hits, reverse, change the pitch or volume, crossfade.
+- **Join and bounce:** make one clip of several with **Join clips**, or turn a track with its instrument and effects into audio with **Bounce in Place**. The original track stays, muted.
 - **Record:** the microphone or MIDI, after a one-bar count-in. With the cycle on, each pass becomes a take.
 - **Hum a part:** right-click a recorded melody and choose **Turn into notes**. This happens on your computer and uploads nothing.
 - **Write MIDI:** in the piano roll, on a MIDI keyboard, with your computer's keys, or by asking the chat.

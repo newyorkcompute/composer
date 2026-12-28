@@ -31,6 +31,7 @@ export type TrackRowProps = {
   onBeginTrackDrag: (event: ReactPointerEvent<HTMLElement>, track: Track) => void;
   onCreateTrack?: (trackId: TrackId, kind: "midi" | "audio") => void;
   onDuplicateTrack?: (trackId: TrackId, includeContent: boolean) => void;
+  onBounceTrack?: (trackId: TrackId) => void | Promise<void>;
   onDeleteUnusedTracks?: () => void;
   unusedTrackCount?: number;
   automationUi: AutomationLaneUiSnapshot;
@@ -132,6 +133,7 @@ export function areTrackRowPropsEqual(
     previous.onOpenDevices === next.onOpenDevices &&
     previous.onBeginTrackDrag === next.onBeginTrackDrag &&
     previous.onCreateTrack === next.onCreateTrack &&
+    previous.onBounceTrack === next.onBounceTrack &&
     previous.onDuplicateTrack === next.onDuplicateTrack &&
     previous.onDeleteUnusedTracks === next.onDeleteUnusedTracks &&
     previous.unusedTrackCount === next.unusedTrackCount &&

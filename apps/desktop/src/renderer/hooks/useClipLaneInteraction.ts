@@ -298,11 +298,17 @@ export function useClipLaneInteraction({
     ) => {
       event.preventDefault();
       event.stopPropagation();
-      setClipSelectionRef.current(
-        clip.id,
-        track.id,
-        event.shiftKey || event.metaKey || event.ctrlKey,
-      );
+      // The menu acts on the whole selection, so opening it on one of its clips keeps the others.
+      if (projectRef.current.selection.clipIds.includes(clip.id)) {
+        setActiveEditingSurface("arrangement");
+        focusClipById(clipAreaRef.current, clip.id);
+      } else {
+        setClipSelectionRef.current(
+          clip.id,
+          track.id,
+          event.shiftKey || event.metaKey || event.ctrlKey,
+        );
+      }
       const anchor =
         event.clientX === 0 &&
         event.clientY === 0 &&
@@ -319,7 +325,7 @@ export function useClipLaneInteraction({
         focus: "first",
       });
     },
-    [clipMenuController, laneMenuController],
+    [clipAreaRef, clipMenuController, laneMenuController],
   );
 
   const resolveClipForContextMenu = useCallback(

@@ -42,10 +42,12 @@ export function TrackList({
   onOpenTrack,
   onOpenDevices,
   onOpenChannel,
+  onBounceTrack,
 }: {
   onOpenTrack?: () => void;
   onOpenDevices?: () => void;
   onOpenChannel?: (channelId: string) => void;
+  onBounceTrack?: (trackId: TrackId) => void | Promise<void>;
 } = {}) {
   const { project, dispatch } = useProjectStoreWithSelection();
   const { trackRowHeight } = useArrangementZoom();
@@ -222,6 +224,7 @@ export function TrackList({
               onOpenDevices={handleOpenDevices}
               onBeginTrackDrag={beginTrackDrag}
               onCreateTrack={handleCreateTrack}
+              onBounceTrack={onBounceTrack}
               onDuplicateTrack={handleDuplicateTrack}
               onDeleteUnusedTracks={handleDeleteUnusedTracks}
               unusedTrackCount={unusedTrackCount}

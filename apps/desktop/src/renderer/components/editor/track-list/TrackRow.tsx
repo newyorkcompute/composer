@@ -31,6 +31,7 @@ export const TrackRow = memo(function TrackRow({
   onBeginTrackDrag,
   onCreateTrack,
   onDuplicateTrack,
+  onBounceTrack,
   onDeleteUnusedTracks,
   unusedTrackCount = 0,
   automationUi,
@@ -195,6 +196,7 @@ export const TrackRow = memo(function TrackRow({
         onRename={() => startRename()}
         onCreateTrack={(kind) => onCreateTrack?.(track.id, kind)}
         onDuplicateTrack={(includeContent) => onDuplicateTrack?.(track.id, includeContent)}
+        onBounceTrack={() => void onBounceTrack?.(track.id)}
         onDeleteUnusedTracks={onDeleteUnusedTracks}
         unusedTrackCount={unusedTrackCount}
         finalFocus={() =>

@@ -111,6 +111,46 @@ export async function withSongSession({ executable, workDir, usesNativeEngine = 
           await page.waitForSelector("::-p-text(+6.0 dB)");
         },
 
+        /** Puts a copy of the loop after it, and turns the copy up as far as it goes. */
+        async addLouderLoop() {
+          await pointAt(page, LOOP_CLIP);
+          await page.keyboard.down("Control");
+          await page.keyboard.press("d");
+          await page.keyboard.up("Control");
+          await page.waitForFunction(
+            (selector) => document.querySelectorAll(selector).length === 2,
+            {},
+            LOOP_CLIP,
+          );
+          await press(page, "button", "More in the audio editor");
+          const volume = await page.waitForSelector(find("slider", "Clip volume"));
+          await volume.press("End");
+          await page.waitForSelector("::-p-text(+6.0 dB)");
+        },
+
+        async joinLoops() {
+          const clips = await page.$$(LOOP_CLIP);
+          await clips[0].click();
+          await page.keyboard.down("Shift");
+          await clips[1].click();
+          await page.keyboard.up("Shift");
+          await clips[1].click({ button: "right" });
+          await pointAt(page, "::-p-text(Join clips)");
+          await page.waitForFunction(
+            (selector) => document.querySelectorAll(selector).length === 1,
+            { timeout: EXPORT_TIMEOUT_MS },
+            LOOP_CLIP,
+          );
+        },
+
+        async bounce(track) {
+          await pointAt(page, find("group", `${track} track`), { button: "right" });
+          await pointAt(page, find("menuitem", "Bounce in Place"));
+          await page.waitForSelector(find("group", `${track} audio track`), {
+            timeout: EXPORT_TIMEOUT_MS,
+          });
+        },
+
         async addDevice(track, device) {
           await press(page, "button", `${track} FX 0 on`);
           await press(page, "button", "Add device");

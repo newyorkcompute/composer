@@ -440,6 +440,8 @@ export type StoreAction =
     }
   | { type: "ADD_MIDI_TRACK"; track: MidiTrack; afterTrackId?: TrackId }
   | { type: "ADD_AUDIO_TRACK"; track: AudioTrack; afterTrackId?: TrackId }
+  /** Puts a track's sound beside it as audio, and mutes the track itself. */
+  | { type: "ADD_BOUNCED_TRACK"; sourceTrackId: TrackId; clip: Omit<AudioClip, "trackId"> }
   | { type: "RENAME_TRACK"; trackId: TrackId; name: string }
   | { type: "REMOVE_TRACKS"; trackIds: TrackId[] }
   /** Without a group, the track leaves the one it is in. */

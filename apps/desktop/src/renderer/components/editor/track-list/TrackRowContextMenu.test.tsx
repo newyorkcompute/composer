@@ -129,7 +129,7 @@ describe("TrackRowContextMenu", () => {
       expect(screen.getByRole("menuitem", { name: "Reassign Track" })).toHaveFocus();
     });
     await user.keyboard(
-      "{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}",
+      "{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}",
     );
     expect(screen.getByRole("menuitem", { name: "Rename Track" })).toHaveFocus();
     await user.keyboard("{Enter}");
@@ -178,6 +178,24 @@ describe("TrackRowContextMenu", () => {
     await user.pointer({ target: row, keys: "[MouseRight]" });
     await user.click(screen.getByRole("menuitem", { name: "Delete unused Tracks" }));
     expect(onDeleteUnusedTracks).toHaveBeenCalledOnce();
+  });
+
+  it("bounces a track that has clips", async () => {
+    const user = userEvent.setup();
+    const onBounceTrack = vi.fn();
+    const { track, rerenderWith } = renderTrackRow({ onBounceTrack });
+    const row = screen.getByRole("group", { name: `${track.name} track` });
+    const openItem = async () => {
+      await user.pointer({ target: row, keys: "[MouseRight]" });
+      return screen.findByRole("menuitem", { name: "Bounce in Place" });
+    };
+    expect(await openItem()).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Escape}");
+
+    const clip = { id: "c", trackId: track.id, name: "Notes", startBeat: 0, durationBeats: 4 };
+    rerenderWith({ track: { ...track, clips: [{ ...clip, notes: [], locked: false }] } as MidiTrack });
+    await user.click(await openItem());
+    expect(onBounceTrack).toHaveBeenCalledExactlyOnceWith(track.id);
   });
 
   it("disables unused-track deletion when every track has clips", async () => {

@@ -39,6 +39,7 @@ import {
   type TrackId,
 } from "@composer/song";
 import { useArrangementSession } from "./useArrangementSession";
+import { clipsToJoin } from "./useJoinAndBounce";
 import { useProjectStore } from "./useProjectStore";
 
 function editableSelectedItems(items: readonly ClipGroupItem[]): ClipGroupItem[] {
@@ -115,7 +116,10 @@ interface CopiedClips {
   projectGeneration: number;
 }
 
-export function useArrangementClipCommands() {
+/** `joinClips` makes one clip of the clips on each track. */
+export function useArrangementClipCommands(
+  joinClips: (items: readonly ClipGroupItem[]) => void | Promise<void>,
+) {
   const { project, store, dispatch, projectGeneration } = useProjectStore();
   const { snapMode } = useArrangementSession();
   // Copied clips point at audio files of the project they came from.
@@ -146,6 +150,7 @@ export function useArrangementClipCommands() {
   const canDuplicate = selectedItems.length > 0;
   const canDelete = editableItems.length > 0;
   const canSplit = editableItems.length > 0;
+  const canJoin = clipsToJoin(project, editableItems).length > 0;
 
   const copy = useCallback(() => {
     const next = normalizeClipsForClipboard(selectedItems);
@@ -313,6 +318,8 @@ export function useArrangementClipCommands() {
     commitAndSelect(patches, { clipIds: newClipIds });
   }, [beatsPerBar, commitAndSelect, editableItems, snapMode]);
 
+  const join = useCallback(() => void joinClips(editableItems), [editableItems, joinClips]);
+
   const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented) return;
 
@@ -333,6 +340,7 @@ export function useArrangementClipCommands() {
       canDuplicate,
       hasEditableSelection: canDelete,
       canSplit,
+      canJoin,
     });
     if (!action) return;
 
@@ -345,6 +353,7 @@ export function useArrangementClipCommands() {
       duplicate,
       delete: deleteClips,
       split,
+      join,
       "nudge-earlier": () => nudge({ steps: -1, by: "grid" }, event.repeat),
       "nudge-later": () => nudge({ steps: 1, by: "grid" }, event.repeat),
       "nudge-bar-earlier": () => nudge({ steps: -1, by: "bar" }, event.repeat),
@@ -368,11 +377,13 @@ export function useArrangementClipCommands() {
     duplicate,
     deleteClips,
     split,
+    join,
     canCopy,
     canPaste,
     canDuplicate,
     canDelete,
     canSplit,
+    canJoin,
   };
 }
 

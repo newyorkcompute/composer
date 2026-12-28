@@ -71,6 +71,8 @@ function projectWithDrumsClipSelected(): Project {
   };
 }
 
+const joinClips = vi.fn();
+
 describe("useArrangementClipCommands", () => {
   beforeEach(() => {
     dispatch = vi.fn();
@@ -95,7 +97,7 @@ describe("useArrangementClipCommands", () => {
       ) as Project["tracks"],
     };
 
-    const { result } = renderHook(() => useArrangementClipCommands());
+    const { result } = renderHook(() => useArrangementClipCommands(joinClips));
 
     expect(result.current.canDelete).toBe(false);
 
@@ -107,7 +109,7 @@ describe("useArrangementClipCommands", () => {
   });
 
   it("deletes editable selected clips and trims selection", () => {
-    const { result } = renderHook(() => useArrangementClipCommands());
+    const { result } = renderHook(() => useArrangementClipCommands(joinClips));
 
     act(() => {
       result.current.deleteClips();
@@ -129,7 +131,7 @@ describe("useArrangementClipCommands", () => {
   });
 
   it("splits at the playhead beat and selects the newly created clip ids", () => {
-    const { result } = renderHook(() => useArrangementClipCommands());
+    const { result } = renderHook(() => useArrangementClipCommands(joinClips));
 
     act(() => {
       result.current.split();
@@ -156,7 +158,7 @@ describe("useArrangementClipCommands", () => {
 
   it("handles meta+c to copy then meta+v to paste at the playhead", () => {
     getCurrentBeat.mockReturnValue(48);
-    const { result } = renderHook(() => useArrangementClipCommands());
+    const { result } = renderHook(() => useArrangementClipCommands(joinClips));
 
     act(() => {
       result.current.copy();
@@ -181,7 +183,7 @@ describe("useArrangementClipCommands", () => {
   });
 
   it("forgets copied clips when a project opens, since their audio may be gone", () => {
-    const { result, rerender } = renderHook(() => useArrangementClipCommands());
+    const { result, rerender } = renderHook(() => useArrangementClipCommands(joinClips));
     act(() => result.current.copy());
     projectGeneration += 1;
     rerender();
@@ -194,7 +196,7 @@ describe("useArrangementClipCommands", () => {
   });
 
   it("runs delete from the arrangement keyboard shortcut", () => {
-    renderHook(() => useArrangementClipCommands());
+    renderHook(() => useArrangementClipCommands(joinClips));
 
     act(() => {
       window.dispatchEvent(
@@ -229,7 +231,7 @@ describe("useArrangementClipCommands", () => {
 
   it("selects every clip in the song", () => {
     useRealStore();
-    renderHook(() => useArrangementClipCommands());
+    renderHook(() => useArrangementClipCommands(joinClips));
     press("a", { metaKey: true });
     expect(project.selection.clipIds).toEqual(
       project.tracks.flatMap(({ clips }) => clips.map(({ id }) => id)),
@@ -238,7 +240,7 @@ describe("useArrangementClipCommands", () => {
 
   it("cuts a clip and pastes it at the playhead", () => {
     useRealStore();
-    const { rerender } = renderHook(() => useArrangementClipCommands());
+    const { rerender } = renderHook(() => useArrangementClipCommands(joinClips));
     const count = drumClips().length;
     press("x", { metaKey: true });
     rerender();
@@ -251,7 +253,7 @@ describe("useArrangementClipCommands", () => {
   it("makes the song longer when a copy does not fit", () => {
     useRealStore();
     const before = project.lengthBars;
-    const { rerender } = renderHook(() => useArrangementClipCommands());
+    const { rerender } = renderHook(() => useArrangementClipCommands(joinClips));
     press("c", { metaKey: true });
     rerender();
     getCurrentBeat.mockReturnValue(before * 4 - 1);
@@ -263,7 +265,7 @@ describe("useArrangementClipCommands", () => {
 
   it("moves clips with the arrow keys, and undoes a held key in one step", () => {
     const { undo } = useRealStore();
-    const { rerender } = renderHook(() => useArrangementClipCommands());
+    const { rerender } = renderHook(() => useArrangementClipCommands(joinClips));
     const start = () => drumClips().find(({ id }) => id === "clip-drums-drop1")!.startBeat;
     const before = start();
     press("ArrowRight");

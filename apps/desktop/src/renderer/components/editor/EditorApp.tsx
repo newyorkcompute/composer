@@ -61,6 +61,7 @@ import { useDetailPanel } from "@/hooks/useDetailPanel";
 import { useTrackGroupDialog } from "@/hooks/useTrackGroupDialog";
 import { useEditorFileImport } from "@/hooks/useEditorFileImport";
 import { useEditorShell } from "@/hooks/useEditorShell";
+import { useJoinAndBounce } from "@/hooks/useJoinAndBounce";
 
 function EditorAppInner() {
   const { project, dispatch } = useProjectStore();
@@ -83,8 +84,10 @@ function EditorAppInner() {
   useCommitStagedEdits();
   useClearTrackSelectionOnOutsideClick();
   const { snapMode } = useArrangementSession();
-  const clipCommands = useArrangementClipCommands();
+  const { joinClips, bounceTrack, status: joinAndBounceStatus } = useJoinAndBounce();
+  const clipCommands = useArrangementClipCommands(joinClips);
   const audioClipEdits = useAudioClipEdits();
+  const editStatus = joinAndBounceStatus ?? audioClipEdits.status;
   const [composerOpen, setComposerOpen] = useState(COMPOSER_PANEL_DEFAULT_OPEN);
   const [settings, setSettings] = useState<{ open: boolean; page: SettingsPageId }>({
     open: false,
@@ -404,9 +407,9 @@ function EditorAppInner() {
                 footer={
                   <>
                     <MasterVolume onOpenDevices={() => detail.openChannelDevices(MASTER_CHANNEL_ID)} />
-                    {audioClipEdits.status && (
+                    {editStatus && (
                       <span className="editor-arrangement-problem" role="status">
-                        {audioClipEdits.status}
+                        {editStatus}
                       </span>
                     )}
                     <StemProgressStatus />
@@ -428,6 +431,7 @@ function EditorAppInner() {
                 onOpenTrack={detail.openClipEditor}
                 onOpenDevices={detail.openDevices}
                 onOpenChannel={detail.openChannelDevices}
+                onBounceTrack={bounceTrack}
                 trackHeaderWidth={trackHeaderWidth}
                 trackHeaderSizeBounds={trackHeaderSizeBounds}
                 onTrackHeaderWidthPreview={previewTrackHeaderWidth}
