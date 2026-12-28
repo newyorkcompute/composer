@@ -207,7 +207,7 @@ describe("generateAudio chat tool", () => {
         provider: "acemusic",
         modelId: "acemusic1.1-preview",
         providerRequestId: "t_1",
-        outputFormat: "audio/flac",
+        aceMusicOutputFormat: "audio/flac",
       },
     });
     vi.mocked(loadAudioDurationBeats).mockResolvedValue(64);
@@ -258,7 +258,7 @@ describe("generateAudio chat tool", () => {
           generationMode: "prompt",
           provider: "lyria",
           modelId: "lyria-4",
-          outputFormat: "audio/wav",
+          lyriaOutputFormat: "audio/wav",
         },
       });
     });

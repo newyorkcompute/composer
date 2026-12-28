@@ -32,6 +32,13 @@ describe("music guidance", () => {
     expect(prompt).toContain("Settings → API keys");
   });
 
+  it("changes a take only where a saved key can", () => {
+    const promptWith = (configuredProviderIds: ("acemusic" | "lyria")[]) =>
+      buildAgentSystemPrompt({ activeProviderId: "acemusic", configuredProviderIds });
+    expect(promptWith(["acemusic"])).not.toContain("use inpaintAudioSelection over the whole clip");
+    expect(promptWith(["acemusic", "lyria"])).toContain("use inpaintAudioSelection over the whole clip");
+  });
+
   it("explains how to write prompts for the active provider only", () => {
     const lyria = buildAgentSystemPrompt({
       activeProviderId: "lyria",

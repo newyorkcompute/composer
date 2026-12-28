@@ -310,7 +310,7 @@ async function sendLyriaRequest(
         generationMode: input.generationMode,
         provider: "lyria",
         modelId: LYRIA_SONG_MODEL_ID,
-        outputFormat:
+        lyriaOutputFormat:
           isWav(parsed.audio)
             ? "audio/wav"
             : "audio/mpeg",

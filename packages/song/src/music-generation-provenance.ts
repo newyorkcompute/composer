@@ -432,8 +432,9 @@ export const musicGenerationSuccessMetadataSchema = z
       .min(1)
       .max(MAX_PROVIDER_PROMPT_LENGTH)
       .optional(),
-    /** Missing for ElevenLabs, which always returns the same format. */
-    outputFormat: z.enum(ACE_MUSIC_OUTPUT_FORMATS).or(z.enum(LYRIA_MUSIC_OUTPUT_FORMATS)).optional(),
+    /** The server sends this one to apps of any age, so it keeps its name. */
+    lyriaOutputFormat: z.enum(LYRIA_MUSIC_OUTPUT_FORMATS).optional(),
+    aceMusicOutputFormat: z.enum(ACE_MUSIC_OUTPUT_FORMATS).optional(),
     lyrics: lyricsSchema.optional(),
     submittedCompositionPlan: compositionPlanSchema.optional(),
     providerCompositionPlan: compositionPlanSchema.optional(),
@@ -702,7 +703,7 @@ export function buildLyriaGenerationMetadata(input: {
     generatedAt: input.generatedAt ?? new Date().toISOString(),
     musicLengthMs: input.musicLengthMs,
     barRange: input.barRange,
-    outputFormat: input.success.outputFormat ?? "audio/mpeg",
+    outputFormat: input.success.lyriaOutputFormat ?? "audio/mpeg",
     generationMode: input.success.generationMode,
     clientRequestId: input.success.clientRequestId,
     ...(input.success.providerPrompt
@@ -726,7 +727,7 @@ function buildAceMusicGenerationMetadata({
   barRange,
   musicLengthMs,
   generatedAt = new Date().toISOString(),
-  success: { modelId, generationMode, clientRequestId, providerPrompt, providerRequestId, lyrics, outputFormat },
+  success: { modelId, generationMode, clientRequestId, providerPrompt, providerRequestId, lyrics, aceMusicOutputFormat },
 }: BuildElevenLabsGenerationMetadataInput): AudioGenerationMetadata {
   return parseAudioGenerationMetadata({
     provider: "acemusic",
@@ -735,7 +736,7 @@ function buildAceMusicGenerationMetadata({
     generatedAt,
     musicLengthMs,
     barRange,
-    outputFormat,
+    outputFormat: aceMusicOutputFormat,
     generationMode,
     clientRequestId,
     providerPrompt,

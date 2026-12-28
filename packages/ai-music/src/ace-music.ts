@@ -127,29 +127,48 @@ async function makeSong(
   deps: AceMusicDeps,
   signal: AbortSignal,
 ): Promise<MusicGenerationResult> {
-  const { requestId, prompt, lyrics } = input;
+  const { requestId, prompt } = input;
+  const lyrics = input.forceInstrumental ? undefined : input.lyrics;
   const request = createRequest(deps, signal);
   const durationMs = Math.min(ACE_MUSIC_MAX_MS, Math.max(ACE_MUSIC_MIN_MS, input.musicLengthMs));
 
-  const submitted = await request(ACE_MUSIC_TASKS_URL, readJson, {
-    // Sending it again after a lost connection can't start, or charge for, a second song.
-    headers: { "Content-Type": "application/json", "Idempotency-Key": requestId },
-    method: "POST",
-    body: JSON.stringify({
-      capability: "song_generate",
-      params: {
-        model: ACE_MUSIC_MODEL_ID,
-        caption: prompt,
-        ...(lyrics ? { lyrics } : { instrumental: true }),
-        duration_sec: Math.ceil(durationMs / 1000),
-        // Lossless, and half the size of a WAV. An MP3 always comes with it.
-        formats: ["flac"],
-      },
-    }),
-  });
-  const { task_id: taskId } = readAnswer(submittedSchema, submitted);
-
-  const song = await finishedSong(taskId, request, deps, signal);
+  // ACE Music can't cancel a song, so once it takes one, only its own failure makes it free.
+  let isCharged = false;
+  const readAccepted = (response: Response) => {
+    isCharged = true;
+    return readJson(response);
+  };
+  let taskId: string;
+  let song;
+  try {
+    const submitted = await request(ACE_MUSIC_TASKS_URL, readAccepted, {
+      // Sending it again after a lost connection can't start, or charge for, a second song.
+      headers: { "Content-Type": "application/json", "Idempotency-Key": requestId },
+      method: "POST",
+      body: JSON.stringify({
+        capability: "song_generate",
+        params: {
+          model: ACE_MUSIC_MODEL_ID,
+          caption: prompt,
+          ...(lyrics ? { lyrics } : { instrumental: true }),
+          duration_sec: Math.ceil(durationMs / 1000),
+          // Lossless, and half the size of a WAV. An MP3 always comes with it.
+          formats: ["flac"],
+        },
+      }),
+    });
+    taskId = readAnswer(submittedSchema, submitted).task_id;
+    const task = await finishedTask(taskId, request, deps, signal);
+    if (task.status === "failed") {
+      isCharged = false;
+      throw new MusicGenerationError(
+        `ACE Music could not make this song, and did not charge for it. ${explain(task.error ?? {})}`,
+      );
+    }
+    song = task.result?.songs?.[0];
+  } finally {
+    if (isCharged) deps.onCharge?.();
+  }
   const link = song?.flac_url ?? song?.audio_url;
   if (!song || !link) throw new MusicGenerationError("ACE Music returned no audio.");
   const audio = await request(link, (response) => response.arrayBuffer(), { isPublic: true });
@@ -162,7 +181,7 @@ async function makeSong(
       modelId: ACE_MUSIC_MODEL_ID,
       providerPrompt: prompt,
       providerRequestId: taskId,
-      outputFormat: song.flac_url ? "audio/flac" : "audio/mpeg",
+      aceMusicOutputFormat: song.flac_url ? "audio/flac" : "audio/mpeg",
       ...(lyrics ? { lyrics } : {}),
     },
   };
@@ -215,27 +234,17 @@ function createRequest(
 
 const defaultWait = (ms: number, signal: AbortSignal) => sleep(ms, undefined, { signal });
 
-/** Follows a task to its end. ACE Music can't cancel one, so a song that is stopped here is still charged. */
-async function finishedSong(
+/** Follows a task until it succeeds or fails. */
+async function finishedTask(
   taskId: string,
   request: AceMusicRequest,
-  { onCharge, wait = defaultWait }: AceMusicDeps,
+  { wait = defaultWait }: AceMusicDeps,
   signal: AbortSignal,
-) {
-  let task: AceMusicTask | undefined;
-  try {
-    do {
-      await wait(POLL_MS, signal);
-      const url = `${ACE_MUSIC_TASKS_URL}/${encodeURIComponent(taskId)}`;
-      task = readAnswer(taskSchema, await request(url, readJson));
-    } while (task.status !== "succeeded" && task.status !== "failed");
-  } finally {
-    if (task?.status !== "failed") onCharge?.();
+): Promise<AceMusicTask> {
+  const url = `${ACE_MUSIC_TASKS_URL}/${encodeURIComponent(taskId)}`;
+  for (;;) {
+    await wait(POLL_MS, signal);
+    const task = readAnswer(taskSchema, await request(url, readJson));
+    if (task.status === "succeeded" || task.status === "failed") return task;
   }
-  if (task.status === "failed") {
-    throw new MusicGenerationError(
-      `ACE Music could not make this song, and did not charge for it. ${explain(task.error ?? {})}`,
-    );
-  }
-  return task.result?.songs?.[0];
 }

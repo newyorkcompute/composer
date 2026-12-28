@@ -53,7 +53,7 @@ describe("a song from ACE Music", () => {
     expect(new TextDecoder().decode(audio)).toBe("fLaC");
     expect(metadata).toMatchObject({
       provider: "acemusic",
-      outputFormat: "audio/flac",
+      aceMusicOutputFormat: "audio/flac",
       providerRequestId: "t_1",
       lyrics,
     });
@@ -80,7 +80,7 @@ describe("a song from ACE Music", () => {
   it("is an MP3 when there is no FLAC", async () => {
     const mp3Only = { ...DONE, result: { songs: [{ audio_url: MP3_URL, flac_url: null }] } };
     const { song, fetch } = makeSong([json(TASK), json(mp3Only), new Response("ID3")]);
-    expect((await song).metadata.outputFormat).toBe("audio/mpeg");
+    expect((await song).metadata.aceMusicOutputFormat).toBe("audio/mpeg");
     expect(fetch.mock.lastCall![0]).toBe(MP3_URL);
   });
 
@@ -94,6 +94,16 @@ describe("a song from ACE Music", () => {
     });
     await song;
     expect(sentParams(fetch)).toMatchObject({ duration_sec: seconds, instrumental: true });
+  });
+
+  it("stays instrumental when that is asked for, also with words", async () => {
+    const { song, fetch } = makeSong([json(TASK), json(DONE), new Response("fLaC")], {
+      forceInstrumental: true,
+      lyrics: "City lights are low",
+    });
+    expect((await song).metadata.lyrics).toBeUndefined();
+    expect(sentParams(fetch)).toMatchObject({ instrumental: true });
+    expect(sentParams(fetch)).not.toHaveProperty("lyrics");
   });
 
   it("with vocals but no words is refused before anything is sent", async () => {
@@ -170,6 +180,23 @@ describe("what a failed song says and costs", () => {
     const failed = { status: "failed", error: { type: "upstream_error", message: "Try again." } };
     const { song, onCharge } = makeSong([json(TASK), json(failed)]);
     await expect(song).rejects.toThrow("did not charge for it. Try again.");
+    expect(onCharge).not.toHaveBeenCalled();
+  });
+
+  it("is charged when it was accepted but the answer never came through whole", async () => {
+    const cutOff = () =>
+      new Response(
+        new ReadableStream({ start: (stream) => stream.error(new TypeError("terminated")) }),
+        { status: 202 },
+      );
+    const { song, onCharge } = makeSong(Array.from({ length: 5 }, cutOff));
+    await expect(song).rejects.toThrow("Could not reach ACE Music");
+    expect(onCharge).toHaveBeenCalledOnce();
+  });
+
+  it("is free when it never got through", async () => {
+    const { song, onCharge } = makeSong(Array.from({ length: 5 }, () => new TypeError("offline")));
+    await expect(song).rejects.toThrow("Could not reach ACE Music");
     expect(onCharge).not.toHaveBeenCalled();
   });
 

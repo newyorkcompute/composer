@@ -173,7 +173,7 @@ describe("lyria", () => {
       response_format: { type: "audio", mime_type: "audio/wav" },
     };
     expect(bodies).toMatchObject([wavFromLyria4, wavFromLyria4]);
-    expect(song.metadata.outputFormat).toBe("audio/wav");
+    expect(song.metadata.lyriaOutputFormat).toBe("audio/wav");
   });
 
   it("asks nothing of Google without a key, or once it is cancelled", async () => {

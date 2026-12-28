@@ -1,4 +1,4 @@
-import { LYRIA_SONG_MIN_MS } from "@composer/ai-music/lyria-limits";
+import { ACE_MUSIC_MIN_MS } from "@composer/ai-music/ace-music-limits";
 import { musicLayerPromptSchema, musicLayerVoiceSchema } from "@composer/ai-music/music-layer-schema";
 import { TIME_SIGNATURE_LABELS } from "@composer/song/time-signature";
 import {
@@ -516,7 +516,7 @@ export const AGENT_TOOL_DEFINITIONS = {
       songLengthSeconds: z
         .number()
         .int()
-        .min(LYRIA_SONG_MIN_MS / 1000)
+        .min(ACE_MUSIC_MIN_MS / 1000)
         .max(MAX_PROMPT_MUSIC_LENGTH_MS / 1000)
         .optional()
         .describe(

@@ -54,7 +54,7 @@ const edited = await replaceLyriaSection(
 You get the whole song back, and the rest of it can change a little. Cut the new part out and place it in the original.
 
 - Every call costs money: Google charges for each request, however short the part.
-- `audio` holds the bytes of a WAV or MP3 file, and `metadata.outputFormat` says which. Lyria returns 45 seconds or more, so cut out a shorter part yourself.
+- `audio` holds the bytes of a WAV or MP3 file, and `metadata.lyriaOutputFormat` says which. Lyria returns 45 seconds or more, so cut out a shorter part yourself.
 - To change a song, use `replaceLyriaSection` or `extendLyriaSong` with its `metadata.providerSongId`. Lyria then continues its own version, which Google keeps for 55 days at most. For any other song, also pass `readAudio`, which uploads it. Lyria rejects uploads that contain vocals.
 - `addLyriaPart` writes one part that fits a mix, such as a bassline, and returns it on its own. It takes two paid requests.
 - After a block by Google's copyright filter, every Lyria function asks once more in other words. Google does not bill the blocked request.
@@ -119,7 +119,7 @@ const { audio, metadata } = await generateAceMusic(
 );
 ```
 
-- `audio` holds a FLAC, or an MP3 if ACE Music made no FLAC. `metadata.outputFormat` says which. Songs are 30 seconds to 6 minutes long, so cut out a shorter part yourself.
+- `audio` holds a FLAC, or an MP3 if ACE Music made no FLAC. `metadata.aceMusicOutputFormat` says which. Songs are 30 seconds to 6 minutes long, so cut out a shorter part yourself.
 - ACE Music doesn't write lyrics. With `forceInstrumental: false` and no `lyrics`, it throws before it asks for anything.
 - `requestId` has to be new for each song: with the same one, you get the same song again.
 - Most accounts make one song at a time. Another request waits for its turn, for 15 minutes at most.
