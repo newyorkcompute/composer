@@ -1,6 +1,7 @@
 import path from "node:path";
-import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+
+import { reactPlugins } from "./vite.react";
 
 const desktopRoot = import.meta.dirname;
 
@@ -23,7 +24,7 @@ export default defineConfig((env) => {
       outDir: path.join(desktopRoot, ".vite/renderer", name),
       emptyOutDir: true,
     },
-    plugins: [react()],
+    plugins: reactPlugins,
     resolve: {
       // Forge turns this on. Our own packages would then load from node_modules,
       // where Vite tells the window to cache files for a year, so the app would
