@@ -1,6 +1,6 @@
 import { DRUMS, type Drum } from "@composer/listen/detect-drums";
 import type { AudioClip, BarRange } from "@composer/song";
-import { NOTE_NAMES } from "@composer/song/music-theory";
+import { spellInKey } from "@composer/song/music-theory";
 import {
   clipSampleProfile,
   transposeProfile,
@@ -38,11 +38,6 @@ const SURE = 0.7;
 const GROOVE_SHARE = 0.5;
 const DRUM_WORDS: Record<Drum, string> = { kick: "kick", snare: "snare", hat: "hi-hat" };
 const SIXTEENTHS = ["", "the e of ", "the and of ", "the a of "];
-/** Keys written with flats. Composer itself names every black key as a sharp. */
-const FLAT_KEYS: Record<ProfileKey["scale"], readonly string[]> = {
-  major: ["C#", "D#", "F", "G#", "A#"],
-  minor: ["C", "D", "D#", "F", "G", "A#"],
-};
 
 /**
  * Puts what clips play in some bars into words for a music model, in at most `room`
@@ -74,7 +69,7 @@ export function buildFitBrief(
     const source = heard.find(({ bars }) => [...bars.values()].some(hasChord)) ?? heard[0];
     const key = source && transposeProfile(source.profile, source.clip.pitchSemitones ?? 0).key;
     if (key) brief.key = key;
-    const spell = (name: string) => spellNote(name, key);
+    const spell = (name: string) => spellInKey(name, key && { root: key.root, third: key.scale });
     const perBar = barNumbers(timeline.barRange).map((bar) => {
       const played = heard.map(({ bars }) => bars.get(bar)).find((known) => known && hasChord(known));
       return { bar, changes: played?.chords ?? [] };
@@ -226,13 +221,4 @@ function describeSteps(steps: readonly number[], beatsPerBar: number): string {
 
 function joinWords(words: readonly string[]): string {
   return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
-}
-
-/** "D#m" is Ebm to a musician in a flat key, and music models learned from musicians. */
-function spellNote(name: string, key: ProfileKey | undefined): string {
-  if (!key || !FLAT_KEYS[key.scale].includes(key.root)) return name;
-  return name.replace(/^[A-G]#/, (sharp) => {
-    const index = NOTE_NAMES.findIndex((note) => note === sharp);
-    return `${NOTE_NAMES[(index + 1) % NOTE_NAMES.length]}b`;
-  });
 }

@@ -1,4 +1,5 @@
 import { barBeats, timeSignatureLabel } from "@composer/song/time-signature";
+import { spellInKey } from "@composer/song/music-theory";
 import type { BarRange, Project } from "@composer/song";
 
 export const MIN_MUSIC_LENGTH_MS = 3_000;
@@ -83,13 +84,20 @@ function prepareUserPrompt(userPrompt: string): string {
   return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
 }
 
+const MAJOR_THIRD_SCALES = new Set(["major", "mixolydian", "lydian"]);
+
+function thirdOf(scale: string): "major" | "minor" {
+  return MAJOR_THIRD_SCALES.has(scale) ? "major" : "minor";
+}
+
 function describeTempoAndKey(project: Project): string {
   const scale = project.scale
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .toLowerCase();
   const meter = timeSignatureLabel(project.timeSignature);
   const inMeter = meter === "4/4" ? "" : `, in ${meter} time (the tempo counts quarter notes)`;
-  return `${project.tempo} BPM in ${project.key} ${scale}${inMeter}`;
+  const key = spellInKey(project.key, { root: project.key, third: thirdOf(project.scale) });
+  return `${project.tempo} BPM in ${key} ${scale}${inMeter}`;
 }
 
 export function buildSongPrompt(

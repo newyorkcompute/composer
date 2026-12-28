@@ -62,6 +62,11 @@ describe("buildElevenLabsMusicPrompt", () => {
     );
   });
 
+  it("names a flat key as musicians do", () => {
+    const inFlats = { ...DEMO_PROJECT, key: "A#", scale: "major" } as const;
+    expect(buildElevenLabsMusicPrompt("Pad", inFlats, 4)).toContain("BPM in Bb major.");
+  });
+
   it("does not contradict an explicit vocal request", () => {
     const project = {
       ...DEMO_PROJECT,
