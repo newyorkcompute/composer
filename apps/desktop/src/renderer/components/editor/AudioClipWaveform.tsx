@@ -134,15 +134,9 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
       setStatus(waveformCache.request(assetPath, cacheOptions));
     }
 
-    return waveformCache.subscribe(
-      assetPath,
-      (nextStatus) => {
-        // The cache was cleared.
-        if (nextStatus.state === "idle") waveformCache.request(assetPath, cacheOptions);
-        else setStatus(nextStatus);
-      },
-      cacheOptions,
-    );
+    // The cache is only cleared when another song opens. This clip is about to go then, and its
+    // file is no longer in the open project, so don't ask for it again.
+    return waveformCache.subscribe(assetPath, setStatus, cacheOptions);
   }, [assetPath, cacheOptions, isVisible]);
 
   useEffect(() => {
