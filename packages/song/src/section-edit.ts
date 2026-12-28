@@ -98,15 +98,25 @@ export function planSectionInsertion(
   return { kind: "add", startBar: bar, endBar };
 }
 
+/** The base with the first number from `number` on that no section uses. */
+function numberedName(sections: readonly Section[], base: string, number: number): string {
+  const taken = new Set(sections.map((section) => section.name.toLowerCase()));
+  let free = number;
+  while (taken.has(`${base} ${free}`.toLowerCase())) free += 1;
+  return `${base} ${free}`;
+}
+
+/** Splitting "Chorus" makes a "Chorus 2", and splitting that makes a "Chorus 3". */
 export function defaultSectionInsertionName(
   sections: readonly Section[],
   plan: SectionInsertionPlan,
 ): string {
-  if (plan.kind === "split") {
-    const section = sections.find((candidate) => candidate.id === plan.sectionId);
-    return section ? `${section.name} 2` : "Section 2";
-  }
-  return `Section ${sections.length + 1}`;
+  if (plan.kind === "add") return numberedName(sections, "Section", sections.length + 1);
+
+  const name = sections.find((section) => section.id === plan.sectionId)?.name ?? "Section";
+  // A longer number, such as in "Summer 1999", belongs to the name.
+  const [, base = name, number = "1"] = /^(.*\S) (\d{1,2})$/.exec(name) ?? [];
+  return numberedName(sections, base, Number(number) + 1);
 }
 
 export function defaultSectionInsertionColor(sections: readonly Section[]): string {
