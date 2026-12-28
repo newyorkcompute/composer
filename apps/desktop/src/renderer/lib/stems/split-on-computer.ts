@@ -7,12 +7,14 @@ import { cleanupStagedAsset } from "@/lib/music/cleanup-staged-asset";
 import { decodeChannels } from "@/lib/music/decode-asset-channels";
 import {
   invokeTrackedMusicRequest,
+  isMusicCancelledError,
   MusicCancelledError,
   unwrapMusicIpcResult,
 } from "@/lib/music/music-ipc";
 import { isMusicRequestTracked } from "@/lib/music/music-request-tracker";
 import { STEM_SAMPLE_RATE, type StereoAudio } from "./split-stems";
 import type { SplitStemsInput, SplitStemsOutput } from "./split-stems.worker";
+import { downloadStemModel, stopStemModelDownload } from "./stem-model-download";
 import { setStemProgress } from "./stem-progress";
 
 /** Each stem is a stereo 16-bit file, and has to fit through the import. */
@@ -20,22 +22,40 @@ const MAX_SAMPLES = Math.floor((MAX_IMPORT_FILE_BYTES - 44) / 4);
 
 const STOP_CHECK_MS = 200;
 
-const MODEL_BYTES = STEM_MODEL_FILES.reduce((sum, { bytes }) => sum + bytes, 0);
+/** Rejects as soon as the user stops, even while the work itself says nothing. */
+function untilStopped<Result>(work: Promise<Result>, assertActive: () => void): Promise<Result> {
+  let stopCheck: number | undefined;
+  const stopped = new Promise<never>((_resolve, reject) => {
+    stopCheck = window.setInterval(() => {
+      try {
+        assertActive();
+      } catch (error) {
+        reject(error);
+      }
+    }, STOP_CHECK_MS);
+  });
+  return Promise.race([work, stopped]).finally(() => window.clearInterval(stopCheck));
+}
 
+/** The model's files, downloaded the first time. Stop ends that download too. */
 async function loadModel(requestId: string, assertActive: () => void): Promise<Uint8Array[]> {
+  try {
+    await untilStopped(downloadStemModel(), assertActive);
+  } catch (error) {
+    if (isMusicCancelledError(error)) stopStemModelDownload();
+    throw error;
+  }
   const files: Uint8Array[] = [];
-  let loadedBytes = 0;
-  for (const [index, { bytes }] of STEM_MODEL_FILES.entries()) {
-    setStemProgress({ requestId, step: "model", fraction: loadedBytes / MODEL_BYTES });
+  for (const index of STEM_MODEL_FILES.keys()) {
+    assertActive();
     files.push(
       unwrapMusicIpcResult<Uint8Array>(
-        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- one after the other, so that Stop ends the download
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- one after the other, so that Stop ends the loading
         await window.composer.music.stemModelFile({ requestId, index }),
       ),
     );
-    assertActive();
-    loadedBytes += bytes;
   }
+  assertActive();
   return files;
 }
 
@@ -62,27 +82,17 @@ function runSplit(
   const worker = new Worker(new URL("./split-stems.worker.ts", import.meta.url), {
     type: "module",
   });
-  let stopCheck: number | undefined;
-  return new Promise<Stems>((resolve, reject) => {
+  const split = new Promise<Stems>((resolve, reject) => {
     worker.onmessage = ({ data }: MessageEvent<SplitStemsOutput>) =>
       data.kind === "done" ? resolve(data.stems) : onProgress(data.fraction);
     worker.onerror = (event) => reject(new Error(event.message));
-    // Without a graphics card, the worker can be silent for half a minute.
-    stopCheck = window.setInterval(() => {
-      try {
-        assertActive();
-      } catch (error) {
-        reject(error);
-      }
-    }, STOP_CHECK_MS);
     worker.postMessage(input, [
       ...input.modelFiles.map(({ buffer }) => buffer as ArrayBuffer),
       ...new Set(input.mix.map(({ buffer }) => buffer as ArrayBuffer)),
     ]);
-  }).finally(() => {
-    window.clearInterval(stopCheck);
-    worker.terminate();
   });
+  // Without a graphics card, the worker can be silent for half a minute.
+  return untilStopped(split, assertActive).finally(() => worker.terminate());
 }
 
 /** Gets the model, the first time from the internet, and splits the audio. Shows how far it is. */
@@ -92,8 +102,7 @@ async function splitWithProgress(
   assertActive: () => void,
 ): Promise<Stems> {
   const modelFiles = await loadModel(requestId, assertActive);
-  const showSplit = (fraction: number) => setStemProgress({ requestId, step: "audio", fraction });
-  showSplit(0);
+  const showSplit = (fraction: number) => setStemProgress({ split: { requestId, fraction } });
   const stems = await runSplit({ ...input, modelFiles }, showSplit, assertActive);
   assertActive();
   return stems;
@@ -107,11 +116,11 @@ function trackSplit<Result>(
     if (!isMusicRequestTracked(requestId)) throw new MusicCancelledError();
   };
   return invokeTrackedMusicRequest(requestId, async () => {
-    setStemProgress({ requestId, step: "model", fraction: 0 });
+    setStemProgress({ split: { requestId, fraction: 0 } });
     try {
       return await run(requestId, assertActive);
     } finally {
-      setStemProgress(null);
+      setStemProgress({ split: null });
     }
   });
 }

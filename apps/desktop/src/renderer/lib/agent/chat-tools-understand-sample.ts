@@ -85,6 +85,7 @@ export async function runUnderstandSample(
     ok: true,
     ...describeSample(committed, freshClip, profile),
     ...(heard.problem ? { problem: heard.problem } : {}),
+    ...(heard.needsStemModel ? { needsStemModel: true } : {}),
     ...(outside > 0
       ? {
           notCorrected: `${outside} chords are in bars that this clip does not play.`,

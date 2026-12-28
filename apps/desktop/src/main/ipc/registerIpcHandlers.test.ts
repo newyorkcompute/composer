@@ -24,6 +24,7 @@ const RENDERER_PUSH_CHANNELS = new Set<string>([
   IPC_CHANNELS.creditsChanged,
   IPC_CHANNELS.libraryScanProgress,
   IPC_CHANNELS.musicProgress,
+  IPC_CHANNELS.musicStemModelProgress,
   IPC_CHANNELS.menuCommand,
   IPC_CHANNELS.accountChanged,
   IPC_CHANNELS.nativeEngineStatus,

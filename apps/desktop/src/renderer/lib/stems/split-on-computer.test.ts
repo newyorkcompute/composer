@@ -28,6 +28,8 @@ class StandInWorker {
 
 describe("splitOnComputer", () => {
   const stemModelFile = vi.fn();
+  const downloadStemModel = vi.fn();
+  const cancel = vi.fn(async (_requestId: string) => undefined);
   const importAudioData = vi.fn();
   const deleteStagedAsset = vi.fn(async () => undefined);
 
@@ -44,6 +46,7 @@ describe("splitOnComputer", () => {
     vi.stubGlobal("Worker", StandInWorker);
     decodeChannels.mockResolvedValue([new Float32Array(8)]);
     stemModelFile.mockImplementation(async () => new Uint8Array(1));
+    downloadStemModel.mockResolvedValue(null);
     importAudioData.mockImplementation(async (name: string) => ({
       name,
       assetPath: `assets/${name}`,
@@ -53,7 +56,12 @@ describe("splitOnComputer", () => {
       setInterval,
       clearInterval,
       composer: {
-        music: { stemModelFile, cancel: vi.fn(async () => undefined) },
+        music: {
+          stemModelFile,
+          downloadStemModel,
+          onStemModelProgress: () => () => undefined,
+          cancel,
+        },
         files: { importAudioData, deleteStagedAsset },
       },
     });
@@ -83,6 +91,22 @@ describe("splitOnComputer", () => {
     await expect(splitOnComputer(REQUEST)).rejects.toThrow("cancelled");
     expect(stemModelFile).toHaveBeenCalledOnce();
     expect(sent).toBeUndefined();
+  });
+
+  it("stops the download that it waits for", async () => {
+    let fail: (error: Error) => void = () => undefined;
+    downloadStemModel.mockImplementation(
+      () => new Promise((_resolve, reject) => (fail = reject)),
+    );
+    cancel.mockImplementation(async (requestId) => {
+      if (requestId === downloadStemModel.mock.calls[0]![0]) fail(new Error("Aborted"));
+    });
+    const splitting = splitOnComputer(REQUEST);
+    await vi.waitFor(() => expect(downloadStemModel).toHaveBeenCalledOnce());
+    cancelTrackedMusicRequests();
+    await expect(splitting).rejects.toThrow("cancelled");
+    expect(cancel).toHaveBeenCalledWith(downloadStemModel.mock.calls[0]![0]);
+    expect(stemModelFile).not.toHaveBeenCalled();
   });
 
   it("stops while the model is busy", async () => {

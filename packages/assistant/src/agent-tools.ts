@@ -342,7 +342,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   understandSample: {
     description:
-      "Find out what an audio clip plays, bar by bar: its tempo, key, chords, bass notes and drum pattern. Runs on the user's computer, is free and uploads nothing, so never ask first. The first time it splits the sound into stems, which takes up to a minute, or longer when it still has to download the 126 MB stem model. After that the answer is kept in the project and comes back at once. Bass notes are written NAME@BEAT:BEATS. Drum patterns have one character per sixteenth, x for a hit. When the user says that a chord, the key or the tempo is wrong, pass it in corrections: it is kept, and wins over what Composer hears.",
+      "Find out what an audio clip plays, bar by bar: its tempo, key, chords, bass notes and drum pattern. Runs on the user's computer, is free and uploads nothing, so never ask first. The first time it splits the sound into stems, which takes up to a minute. After that the answer is kept in the project and comes back at once. While the stem model is still downloading, which happens once, it leaves out the bass and drums: carry on with the chords, and call it again later only if you need them. Bass notes are written NAME@BEAT:BEATS. Drum patterns have one character per sixteenth, x for a hit. When the user says that a chord, the key or the tempo is wrong, pass it in corrections: it is kept, and wins over what Composer hears.",
     inputSchema: z.object({
       clipId: z
         .string()

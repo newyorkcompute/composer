@@ -88,6 +88,9 @@ export const IPC_CHANNELS = {
   musicListen: "music:listen",
   musicSeparateStems: "music:separate-stems",
   musicStemModelFile: "music:stem-model-file",
+  musicStemModelSaved: "music:stem-model-saved",
+  musicStemModelDownload: "music:stem-model-download",
+  musicStemModelProgress: "music:stem-model-progress",
   musicPlan: "music:plan",
   musicCancel: "music:cancel",
   musicProgress: "music:progress",
@@ -337,7 +340,13 @@ export interface ComposerDesktopApi {
     separateStems(
       request: MusicStemSeparationRequest,
     ): Promise<MusicStemSeparationSuccess | MusicProviderFailureEnvelope>;
-    /** One file of the model that splits stems on this computer, downloaded the first time. */
+    /** Whether the model that splits stems on this computer is there already. */
+    isStemModelSaved(): Promise<boolean>;
+    /** Downloads what is missing of the model. `cancel` stops it. */
+    downloadStemModel(requestId: string): Promise<null | MusicProviderFailureEnvelope>;
+    /** How much of the model is there, from 0 to 1, while it downloads. */
+    onStemModelProgress(listener: (fraction: number) => void): () => void;
+    /** One file of the model. */
     stemModelFile(
       request: StemModelFileRequest,
     ): Promise<Uint8Array<ArrayBuffer> | MusicProviderFailureEnvelope>;
