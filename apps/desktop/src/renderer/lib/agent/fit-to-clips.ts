@@ -6,7 +6,7 @@ import type { AudioClip, BarRange, Project } from "@composer/song";
 import { barBeats } from "@composer/song/time-signature";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { findAudioClipById } from "@/lib/music/find-audio-clip";
-import { runWhileNotStopped } from "@/lib/music/music-ipc";
+import { MusicCancelledError, runWhileNotStopped } from "@/lib/music/music-ipc";
 import { buildFitBrief, type FitBrief } from "@/lib/sample-profile/fit-brief";
 import { playsOffTempo, runUnderstandSample } from "./chat-tools-understand-sample";
 
@@ -19,11 +19,7 @@ const KEY_NAME_ROOM = 20;
  * Makes sure that Composer knows what the clips play, on this computer. Throws when a clip
  * can't be used or the user stops it, so that nothing is paid for.
  */
-export async function hearClipsToFit(
-  { clipIds }: Fit,
-  deps: ChatToolDeps,
-  understand: typeof runUnderstandSample = runUnderstandSample,
-): Promise<"heard" | "cancelled"> {
+export async function hearClipsToFit({ clipIds }: Fit, deps: ChatToolDeps): Promise<void> {
   const project = deps.getStore().committed;
   for (const clipId of clipIds) {
     const clip = findAudioClipById(project, clipId);
@@ -33,11 +29,11 @@ export async function hearClipsToFit(
     if (isSpliceAsset(clip.assetPath)) throw new MusicGenerationError(SPLICE_AI_REFUSAL);
   }
   for (const clipId of clipIds) {
-    const result = await runWhileNotStopped(() => understand({ clipId }, deps));
-    if (result.status === "cancelled") return "cancelled";
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop -- splitting stems takes the whole computer, so one clip at a time
+    const result = await runWhileNotStopped(() => runUnderstandSample({ clipId }, deps));
+    if (result.status === "cancelled") throw new MusicCancelledError();
     if (result.ok === false) throw new MusicGenerationError(String(result.error));
   }
-  return "heard";
 }
 
 /**

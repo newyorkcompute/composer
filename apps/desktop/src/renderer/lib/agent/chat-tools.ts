@@ -281,8 +281,7 @@ async function runGenerateAudio(
   const generationAtStart = deps.getProjectGeneration();
   if (input.fit) {
     try {
-      const outcome = await hearClipsToFit(input.fit, deps);
-      if (outcome === "cancelled") return MUSIC_CANCELLED_RESULT;
+      await hearClipsToFit(input.fit, deps);
     } catch (error) {
       if (isMusicCancelledError(error)) return MUSIC_CANCELLED_RESULT;
       if (error instanceof MusicGenerationError) return { ok: false, error: error.message };
