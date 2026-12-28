@@ -67,8 +67,9 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
   } = options;
 
   const { store, dispatch, projectGeneration } = useProjectStore();
+  const persistenceKey = `${projectGeneration}:${store.committed.id}`;
   const [prompt, setPrompt] = useState("");
-  const draftPictures = useDraftPictures();
+  const draftPictures = useDraftPictures(persistenceKey);
   const audioReferenceConditioningTargetRef = useRef(
     audioReferenceConditioningTarget,
   );
@@ -126,7 +127,6 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
 
   const showThinking = isBusy && !showsActivity(messages.at(-1));
   const showMusicProgress = messages.some(messageHasActiveMusicTool);
-  const persistenceKey = `${projectGeneration}:${store.committed.id}`;
 
   const planEditor = useChatPanelPlanEditor({
     messages,
