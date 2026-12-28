@@ -179,7 +179,11 @@ function instrumentChange(before: Track, after: Track): string[] {
       ? (track.plugin?.name ?? getInstrument(resolveTrackInstrumentId(track)).label)
       : "",
   );
-  return from === to ? [] : [`${after.name}: instrument ${fromTo(from, to)}`];
+  if (from !== to) return [`${after.name}: instrument ${fromTo(from, to)}`];
+  const [set, reset] = [before, after].map((track) =>
+    track.kind === "midi" ? track.plugin?.state : undefined,
+  );
+  return set === reset ? [] : [`${after.name}: ${to} settings changed`];
 }
 
 const clipsOf = ({ tracks }: Project): Clip[] => tracks.flatMap((track) => [...track.clips]);

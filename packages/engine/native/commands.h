@@ -14,7 +14,7 @@
 namespace composer {
 
 /// What the app needs to know about a plugin: that it could not do something, how late it sounds,
-/// or its new settings.
+/// all that it saves, or an answer about its settings.
 struct PluginReport {
   uint32_t id = 0;
   std::string problem = {};
@@ -22,6 +22,9 @@ struct PluginReport {
   bool isLoaded = true;
   std::optional<double> latencySeconds = {};
   std::vector<char> state = {};
+  std::optional<std::vector<PluginSetting>> settings = {};
+  /// For each setting that was asked about, how it looks at each value.
+  std::optional<std::vector<std::vector<std::string>>> texts = {};
 };
 
 /// Carries out what the app asks for. The messages are written by src/commands.ts.
@@ -46,6 +49,10 @@ class Commands {
     NOTE_ON,
     NOTE_OFF,
     START_OFFLINE,
+    LIST_SETTINGS,
+    READ_SETTINGS,
+    CHANGE_SETTING,
+    SAVE_PLUGIN,
   };
 
   explicit Commands(bool isOffline) : isOffline_(isOffline) {}
@@ -75,9 +82,12 @@ class Commands {
   AudioRef useAudio(uint32_t id);
   void addPlugin(Reader& reader);
   void openPlugin(Reader& reader);
+  void readSettings(Reader& reader);
+  void changeSetting(Reader& reader);
   void addSynth(Reader& reader);
   void addSample(Reader& reader);
   LoadedInstrument& findInstrument(uint32_t id);
+  Plugin& findPlugin(uint32_t id);
   void setScore(Reader& reader);
 
   const bool isOffline_;

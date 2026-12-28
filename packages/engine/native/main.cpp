@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstring>
 #include <exception>
+#include <functional>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -96,15 +97,50 @@ void writeBase64(const std::vector<char>& bytes) {
   }
 }
 
+/// Writes a list, with commas between its items.
+template <typename Item>
+void writeList(const std::vector<Item>& items, const std::function<void(const Item&)>& write) {
+  std::fputs("[", replies);
+  const char* separator = "";
+  for (const auto& item : items) {
+    std::fputs(separator, replies);
+    write(item);
+    separator = ",";
+  }
+  std::fputs("]", replies);
+}
+
+void writeQuoted(const std::string& text) {
+  std::fputs("\"", replies);
+  writeText(text);
+  std::fputs("\"", replies);
+}
+
+void writeSetting(const PluginSetting& setting) {
+  std::fprintf(replies, "{\"id\":%u,\"name\":", setting.id);
+  writeQuoted(setting.name);
+  std::fputs(",\"units\":", replies);
+  writeQuoted(setting.units);
+  std::fprintf(replies, ",\"value\":%.9f,\"text\":", setting.value);
+  writeQuoted(setting.text);
+  std::fputs("}", replies);
+}
+
 void writePluginReport(const PluginReport& report) {
-  const auto& [id, problem, isLoaded, latencySeconds, state] = report;
+  const auto& [id, problem, isLoaded, latencySeconds, state, settings, texts] = report;
   std::fprintf(replies, "{\"id\":%u,", id);
   if (!problem.empty()) {
-    std::fprintf(replies, "\"isLoaded\":%s,\"problem\":\"", isLoaded ? "true" : "false");
-    writeText(problem);
-    std::fputs("\"", replies);
+    std::fprintf(replies, "\"isLoaded\":%s,\"problem\":", isLoaded ? "true" : "false");
+    writeQuoted(problem);
   } else if (latencySeconds) {
     std::fprintf(replies, "\"latencySeconds\":%.9f", *latencySeconds);
+  } else if (settings) {
+    std::fputs("\"settings\":", replies);
+    writeList<PluginSetting>(*settings, writeSetting);
+  } else if (texts) {
+    std::fputs("\"texts\":", replies);
+    writeList<std::vector<std::string>>(
+        *texts, [](const auto& setting) { writeList<std::string>(setting, writeQuoted); });
   } else {
     std::fputs("\"state\":\"", replies);
     writeBase64(state);

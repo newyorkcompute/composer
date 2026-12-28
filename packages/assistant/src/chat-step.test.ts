@@ -112,6 +112,14 @@ describe("MIDI tools", () => {
     expect(await offersMidi([user(text)], [], ["Serum2", "Surge XT", "FM8 (x64)"])).toBe(expected);
   });
 
+  it("come with the ones for a plugin's settings only if there are plugins", async () => {
+    const toolsWith = async (plugins?: string[]) =>
+      (await buildChatStep({ context: { ...SAMPLE_CONTEXT, plugins }, messages: [] }, {})).tools;
+    expect(await toolsWith(["Serum2"])).toHaveProperty("setPluginSettings");
+    expect(await toolsWith()).not.toHaveProperty("getPluginSettings");
+    expect(await toolsWith()).not.toHaveProperty("setPluginSettings");
+  });
+
   it("are held back for a plugin that can't play", async () => {
     expect(await offersMidi([user("Make a bassline with Serum")])).toBe(false);
   });

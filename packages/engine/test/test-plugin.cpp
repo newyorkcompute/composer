@@ -1,11 +1,13 @@
 // A tiny VST3 instrument for the tests. While notes are held it puts out the sum of their
 // velocities, times a level. That is all it saves, unless it is told to put its sound out some
-// frames late, as plugins do that look ahead.
+// frames late, as plugins do that look ahead. It also has a color, which can't be heard.
 //
 // It is its own controller, so both ask it for the same state.
 
 #include <atomic>
+#include <cmath>
 #include <cstring>
+#include <string>
 
 #include "../native/vst3.h"
 
@@ -49,6 +51,7 @@ class TestPlugin final : public Component, public AudioProcessor, public Control
     const Result result = stream->read(&level, sizeof(level), nullptr);
     stream->read(&latency, sizeof(latency), nullptr);
     level_ = level;
+    shownLevel_ = level;
     latency_ = latency % MAX_LATENCY;
     return result;
   }
@@ -67,6 +70,14 @@ class TestPlugin final : public Component, public AudioProcessor, public Control
   Result setProcessing(uint8_t) override { return OK; }
   uint32_t getTailSamples() override { return 0; }
   Result process(ProcessData& data) override {
+    for (int32_t index = 0; index < data.inputChanges->getParameterCount(); index += 1) {
+      auto* queue = data.inputChanges->getParameterData(index);
+      int32_t offset;
+      double value;
+      if (queue->getParameterId() == LEVEL && queue->getPoint(0, offset, value) == OK) {
+        level_ = static_cast<float>(value);
+      }
+    }
     const int32_t count = data.inputEvents->getEventCount();
     int32_t next = 0;
     for (int32_t frame = 0; frame < data.frames; frame += 1) {
@@ -87,14 +98,32 @@ class TestPlugin final : public Component, public AudioProcessor, public Control
   }
 
   Result setComponentState(Stream*) override { return OK; }
-  int32_t getParameterCount() override { return 0; }
-  Result getParameterInfo(int32_t, void*) override { return FALSE_RESULT; }
-  Result getParamStringByValue(uint32_t, double, String128) override { return FALSE_RESULT; }
+  int32_t getParameterCount() override { return 3; }
+  Result getParameterInfo(int32_t index, ParameterInfo& info) override {
+    info = {};
+    info.id = index;
+    info.flags = index == CONTROLLER ? 0 : ParameterInfo::CAN_AUTOMATE;
+    write(info.title, index == LEVEL ? u"Level" : index == COLOR ? u"Color" : u"CC1");
+    write(info.units, index == LEVEL ? u"%" : u"");
+    return OK;
+  }
+  /// A dash and an infinity sign for no level, the way that some plugins get it wrong.
+  Result getParamStringByValue(uint32_t id, double value, String128 text) override {
+    if (id == LEVEL) {
+      const auto number = std::to_string(std::lround(value * 100));
+      write(text, value > 0 ? std::u16string(number.begin(), number.end()) : u"-\uFFE2\uFF88\uFF9E");
+      return OK;
+    }
+    write(text, value < 0.5 ? u"Gr\u00FCn \U0001F33F" : u"\u20AC \"Rot\"");
+    return id == COLOR ? OK : FALSE_RESULT;
+  }
   Result getParamValueByString(uint32_t, char16_t*, double&) override { return FALSE_RESULT; }
   double normalizedParamToPlain(uint32_t, double value) override { return value; }
   double plainParamToNormalized(uint32_t, double value) override { return value; }
-  double getParamNormalized(uint32_t) override { return 0; }
-  Result setParamNormalized(uint32_t, double) override { return OK; }
+  double getParamNormalized(uint32_t id) override { return id == LEVEL ? shownLevel_ : color_; }
+  Result setParamNormalized(uint32_t id, double value) override {
+    return (id == LEVEL ? shownLevel_ : color_) = value, OK;
+  }
   Result setComponentHandler(ComponentHandler* handler) override { return handler_ = handler, OK; }
   /// Stands in for a user who opens the window and turns the level down by half, which also
   /// doubles how late the sound comes.
@@ -112,10 +141,18 @@ class TestPlugin final : public Component, public AudioProcessor, public Control
 
  private:
   static constexpr uint32_t MAX_LATENCY = 4096;
+  /// The color changes nothing in the sound. The last one stands for a MIDI controller.
+  enum Setting : uint32_t { LEVEL, COLOR, CONTROLLER };
+
+  static void write(String128 target, const std::u16string& text) {
+    target[text.copy(target, 127)] = 0;
+  }
 
   std::atomic<uint32_t> references_{1};
   ComponentHandler* handler_ = nullptr;
   std::atomic<float> level_{1};
+  double shownLevel_ = 1;
+  double color_ = 0;
   std::atomic<uint32_t> latency_{0};
   float held_[128] = {};
   float sums_[MAX_LATENCY] = {};

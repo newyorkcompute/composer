@@ -8,4 +8,5 @@ export {
   type EngineStatus,
   type OfflineReply,
   type PluginReport,
+  type PluginSetting,
 } from "./status";

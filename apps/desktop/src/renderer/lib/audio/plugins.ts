@@ -52,6 +52,11 @@ class Plugins {
 
 export const plugins = new Plugins();
 
+/** What the engine takes for the state of a plugin in a song. */
+export function pluginStateBytes(state: string): Uint8Array {
+  return Uint8Array.from(atob(state), (letter) => letter.charCodeAt(0));
+}
+
 /** Says which built-in instruments stand in for the plugins of a song, or null if none do. */
 export function pluginStandIns(project: Project): string | null {
   const standIns = project.tracks.flatMap((track) =>

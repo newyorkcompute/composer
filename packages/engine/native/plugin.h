@@ -9,6 +9,18 @@
 
 namespace composer {
 
+/// One of a plugin's knobs, switches or menus.
+struct PluginSetting {
+  uint32_t id = 0;
+  std::string name;
+  /// What the plugin says its numbers are in, such as "Hz". Not always right.
+  std::string units;
+  /// From 0 to 1.
+  double value = 0;
+  /// How the plugin shows that.
+  std::string text;
+};
+
 /// An instrument made by someone else. What it adds to a `NoteSource` belongs to the main thread.
 class Plugin : public NoteSource {
  public:
@@ -18,6 +30,13 @@ class Plugin : public NoteSource {
   virtual bool takeChange() = 0;
   /// How many seconds its sound comes late, once after it loads or that changes. Often it is zero.
   virtual std::optional<double> takeLatency() = 0;
+
+  /// What someone would set, without what only stands for MIDI controllers.
+  virtual std::vector<PluginSetting> settings() = 0;
+  /// How the plugin would show a setting at a value from 0 to 1. Empty if it doesn't say.
+  virtual std::string settingText(uint32_t id, double value) = 0;
+  /// Is heard from the next block on, and only then part of `state`.
+  virtual void changeSetting(uint32_t id, double value) = 0;
 
   /// Shows its own window, or brings it to the front.
   virtual void openWindow(const std::string& title) = 0;

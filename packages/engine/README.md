@@ -94,6 +94,9 @@ them:
    sampler a recording for one pitch, also while it plays.
 7. `noteOn` and `noteOff` play such an instrument by hand, whether or not the song plays. `stop`
    lets go of the keys too.
+8. `listSettings` has the engine report a plugin's knobs, switches and menus, and `readSettings` how
+   it shows them at other values. `changeSetting` turns one. `savePlugin` reports the state that
+   `addPlugin` takes, with the change in it once the plugin has made some sound.
 
 About 60 times a second the engine writes a line of JSON with the position and the levels, which
 `engineReportSchema` reads, as it does what the engine has to say about plugins. It ends when its input does.

@@ -44,7 +44,7 @@ import {
 } from "./playback-timeline";
 
 /** What the rest of the app has to know about a plugin. How late it sounds stays in here. */
-type PluginNews = Exclude<PluginReport, { latencySeconds: number }>;
+type PluginNews = Extract<PluginReport, { state: string } | { problem: string }>;
 
 type Host = ComposerDesktopApi["nativeEngine"];
 export interface NativeEngineListeners {
@@ -564,7 +564,7 @@ export class NativeEngine {
     if (!user) return;
     // The rest of the song has to wait for it.
     if ("latencySeconds" in report) this.sync();
-    else this.on.onPluginReport(user.trackId, user.name, report);
+    else if ("state" in report || "problem" in report) this.on.onPluginReport(user.trackId, user.name, report);
   }
 
   private handleExit(): void {

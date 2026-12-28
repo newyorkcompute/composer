@@ -62,6 +62,8 @@ const partName = boundedNameSchema.describe(
   "Name of the new track and clip: what plays, in 1 to 3 words and at most 16 characters, for example: Upright bass. Leave out the genre, mood, tempo and key, unless another track already has that name. When it is sung, include the word vocal. For a full song, a short title.",
 );
 
+/** The engine passes on this many at once. */
+const MAX_PLUGIN_CHANGES = 64;
 const PLUGIN_NAME = "Exact name from the plugins in the project snapshot or getProjectOverview.";
 const pluginName = z.string().min(1).max(MAX_AGENT_NAME_LENGTH);
 
@@ -801,6 +803,39 @@ export const AGENT_TOOL_DEFINITIONS = {
       .refine(({ instrument, plugin }) => (instrument === undefined) !== (plugin === undefined), {
         message: "Give instrument or plugin, not both.",
       }),
+  },
+  getPluginSettings: {
+    description:
+      "Read what the plugin on a MIDI track is set to, and what else each setting can be. Call it before setPluginSettings, and again after the user changed the plugin or picked a preset.",
+    inputSchema: z.object({
+      trackId: optionalTrackId.describe("The track the plugin plays. Defaults to the first selected track."),
+      search: z
+        .string()
+        .min(1)
+        .max(MAX_AGENT_NAME_LENGTH)
+        .optional()
+        .describe("Only settings with these words in their name. Leave it out to see them all."),
+    }),
+  },
+  setPluginSettings: {
+    description:
+      "Change the sound of the plugin on a MIDI track by its settings. Composer plays a test note before and after, and returns whether the sound changed, and its loudness and brightness. Applied immediately (undoable).",
+    inputSchema: z.object({
+      trackId: optionalTrackId.describe("The track the plugin plays. Defaults to the first selected track."),
+      changes: z
+        .array(
+          z.object({
+            setting: z.string().min(1).max(MAX_AGENT_NAME_LENGTH).describe("Its exact name from getPluginSettings."),
+            value: z
+              .string()
+              .min(1)
+              .max(MAX_AGENT_NAME_LENGTH)
+              .describe('As getPluginSettings shows it, such as "300 Hz", "1.5 s", "50 %" or one of the choices.'),
+          }),
+        )
+        .min(1)
+        .max(MAX_PLUGIN_CHANGES),
+    }),
   },
   repeatClips: {
     description:

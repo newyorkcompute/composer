@@ -31,6 +31,10 @@ const COMMANDS = [
   "noteOn",
   "noteOff",
   "startOffline",
+  "listSettings",
+  "readSettings",
+  "changeSetting",
+  "savePlugin",
 ] as const;
 
 const HEADER_BYTES = 8;
@@ -121,6 +125,40 @@ export class EngineCommands {
   openPlugin(id: number, title: string): Uint8Array {
     const titleBytes = new TextEncoder().encode(title);
     return message("openPlugin", [u32(id), u32(titleBytes.length)], titleBytes);
+  }
+
+  /** Has the engine report what there is to set in a plugin. */
+  listSettings(id: number): Uint8Array {
+    return message("listSettings", [u32(id)]);
+  }
+
+  /**
+   * Has the engine report how a plugin shows these settings at `steps` + 1 values, evenly spread
+   * between two that go from 0 to 1. Changes nothing.
+   */
+  readSettings(
+    id: number,
+    settingIds: readonly number[],
+    { from = 0, to = 1, steps }: { from?: number; to?: number; steps: number },
+  ): Uint8Array {
+    return message("readSettings", [
+      u32(id),
+      f64(from),
+      f64(to),
+      u32(steps),
+      u32(settingIds.length),
+      ...settingIds.map(u32),
+    ]);
+  }
+
+  /** The value goes from 0 to 1. It is heard from the next sound on. */
+  changeSetting(id: number, settingId: number, value: number): Uint8Array {
+    return message("changeSetting", [u32(id), u32(settingId), f64(value)]);
+  }
+
+  /** Has the engine report the plugin's state now. Changed settings are in it once it made sound. */
+  savePlugin(id: number): Uint8Array {
+    return message("savePlugin", [u32(id)]);
   }
 
   /** Plugins, synths and samplers share their ids. */

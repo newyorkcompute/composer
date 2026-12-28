@@ -17,6 +17,7 @@ import {
 import { buildMidiExcerptResult } from "@/lib/agent/midi-excerpt";
 import { runSetKey } from "@/lib/agent/chat-tools-key";
 import { runSetTrackInstrument, type SetTrackInstrumentInput } from "@/lib/agent/chat-tools-instrument";
+import { runGetPluginSettings, runSetPluginSettings } from "@/lib/agent/chat-tools-plugin-settings";
 import { plugins } from "@/lib/audio/plugins";
 import { runWriteMidi, type WriteMidiInput } from "@/lib/agent/chat-tools-write-midi";
 import { buildProjectOverview } from "@/lib/agent/project-overview";
@@ -1438,6 +1439,18 @@ export async function executeChatTool(
       const change = input as Omit<SetTrackInstrumentInput, "trackId"> & { trackId?: string };
       const trackId = resolveTrackIdOrDefault(deps.getStore().committed, change.trackId);
       return runSetTrackInstrument({ ...change, trackId }, deps);
+    }
+
+    case "getPluginSettings": {
+      const request = input as { trackId?: string; search?: string };
+      const trackId = resolveTrackIdOrDefault(deps.getStore().committed, request.trackId);
+      return runGetPluginSettings({ ...request, trackId }, deps);
+    }
+
+    case "setPluginSettings": {
+      const request = input as AgentToolInput<"setPluginSettings">;
+      const trackId = resolveTrackIdOrDefault(deps.getStore().committed, request.trackId);
+      return runSetPluginSettings({ ...request, trackId }, deps);
     }
 
     case "editSections":

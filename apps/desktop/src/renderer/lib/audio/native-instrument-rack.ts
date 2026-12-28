@@ -4,6 +4,7 @@ import { resolveTrackInstrumentId, type InstrumentId } from "@composer/song/inst
 import type { InstalledPlugin } from "../../../shared/native-engine";
 import { instrumentSamples, isSampled, type SampledNote } from "./instrument-samples";
 import type { NativeRecordings } from "./native-recordings";
+import { pluginStateBytes } from "./plugins";
 import { SYNTH_PATCHES } from "./synth-patches";
 
 interface LoadedPlugin {
@@ -24,10 +25,6 @@ interface LoadedBuiltIn {
   instrumentId: InstrumentId;
   /** The names of the samples it has. */
   samples: Set<string>;
-}
-
-function fromBase64(text: string): Uint8Array {
-  return Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));
 }
 
 /**
@@ -111,7 +108,7 @@ export class NativeInstrumentRack {
     if (known?.kind === "plugin" && known.name === name && this.matches(known, state)) return;
     this.retire(trackId);
     const id = this.nextId++;
-    this.send(this.commands.addPlugin(id, path, state ? fromBase64(state) : undefined));
+    this.send(this.commands.addPlugin(id, path, state ? pluginStateBytes(state) : undefined));
     this.loaded.set(trackId, { kind: "plugin", id, name, state, reported: [], latencySeconds: 0 });
   }
 

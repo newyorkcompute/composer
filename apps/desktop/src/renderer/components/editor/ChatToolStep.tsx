@@ -53,6 +53,8 @@ const TOOL_LABELS: Record<string, string> = {
   addSpliceSound: "Adding a Splice sound",
   createTrack: "Creating track",
   setTrackInstrument: "Changing the instrument",
+  getPluginSettings: "Reading the plugin’s settings",
+  setPluginSettings: "Changing the plugin’s sound",
   repeatClips: "Repeating clips",
   moveClips: "Moving clips",
   deleteClips: "Deleting clips",
