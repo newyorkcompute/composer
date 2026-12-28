@@ -261,17 +261,19 @@ export function ChatPanelComposerForm({
           <DictationBar dictation={dictation}>{stopButton}</DictationBar>
         ) : (
           <div className="editor-composer-bar">
-            {modelPicker}
+            <div className="flex min-w-0 items-end gap-1">
+              <AddPictureButton
+                disabled={agentSendBlocked}
+                onFiles={(files) => void draftPictures.addFiles(files)}
+              />
+              {modelPicker}
+            </div>
             <div className="ms-auto flex shrink-0 items-end gap-1">
               {credits === undefined ? (
                 <SessionCostButton cost={cost} />
               ) : (
                 <CreditsButton credits={credits} />
               )}
-              <AddPictureButton
-                disabled={agentSendBlocked}
-                onFiles={(files) => void draftPictures.addFiles(files)}
-              />
               <DictateButton dictation={dictation} disabled={agentSendBlocked} />
               {stopButton || (
                 <Button
