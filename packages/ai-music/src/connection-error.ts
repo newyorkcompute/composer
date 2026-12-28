@@ -36,15 +36,23 @@ export function connectionProblem(error: unknown): ConnectionProblem | null {
 }
 
 /** A paid music request that got no answer, in words for the user and the chat's model. */
-export function toMusicConnectionError(error: unknown, service: string): MusicGenerationError | null {
+export function toMusicConnectionError(
+  error: unknown,
+  service: string,
+  { failuresAreFree = false } = {},
+): MusicGenerationError | null {
   switch (connectionProblem(error)) {
     case "unreachable":
       return new MusicGenerationError(
-        `${service} can’t be reached, so nothing was made or charged. Check your internet connection.`,
+        `${service} can’t be reached. Check your internet connection.`,
       );
     case "cut-off":
       return new MusicGenerationError(
-        `The connection to ${service} was lost before the music arrived. It may still be billed, so ask before making it again.`,
+        `The connection to ${service} was lost before the music arrived. ${
+          failuresAreFree
+            ? "Your credits are safe. Try again."
+            : "It may still be billed, so ask before making it again."
+        }`,
       );
     case null:
       return null;

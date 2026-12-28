@@ -334,7 +334,7 @@ async function sendLyriaRequest(
     if (timeout.signal.aborted) {
       throw new MusicGenerationError("Lyria request timed out.");
     }
-    throw toMusicConnectionError(error, "Google") ?? error;
+    throw toMusicConnectionError(error, "Google", deps) ?? error;
   } finally {
     timeout.dispose();
   }

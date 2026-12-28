@@ -77,6 +77,21 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     audioReferenceConditioningTargetRef.current = audioReferenceConditioningTarget;
   });
 
+  const contextRefs = useMemo(
+    () =>
+      buildChatContextRefs(store.committed, {
+        audioTarget,
+        audioInpaintTarget,
+        audioReferenceConditioningTarget,
+      }),
+    [
+      audioInpaintTarget,
+      audioReferenceConditioningTarget,
+      audioTarget,
+      store.committed,
+    ],
+  );
+
   const {
     messages,
     error,
@@ -97,24 +112,10 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
   } = useComposerChat({
     getAudioReferenceConditioningTarget: () =>
       audioReferenceConditioningTargetRef.current ?? null,
+    contextRefs,
   });
 
   const controlsDisabled = useComposerBusy();
-
-  const contextRefs = useMemo(
-    () =>
-      buildChatContextRefs(store.committed, {
-        audioTarget,
-        audioInpaintTarget,
-        audioReferenceConditioningTarget,
-      }),
-    [
-      audioInpaintTarget,
-      audioReferenceConditioningTarget,
-      audioTarget,
-      store.committed,
-    ],
-  );
 
   const audioTrack = audioTarget
     ? store.committed.tracks.find((track) => track.id === audioTarget.trackId)
@@ -171,7 +172,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
       : () => retryLastTurn(contextRefs);
 
   const handleResume =
-    isBusy || controlsDisabled || !canResumeReply(messages) ? undefined : resumeReply;
+    isBusy || controlsDisabled || !canResumeReply(messages) ? undefined : () => resumeReply(contextRefs);
 
   const canRestoreSong = !isBusy && !controlsDisabled;
 

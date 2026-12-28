@@ -28,12 +28,11 @@ export function ChatReplyStatus({
   const isReplyWaiting = Boolean(error) && (connection === "waiting" || connection === "retrying");
   const Icon = connection === "retrying" ? LoaderCircle : WifiOff;
   return (
-    <>
+    // Stays on the page, so that screen readers notice what appears in it.
+    <div role="status">
       {error && !isReplyWaiting && (
         <ChatErrorBar message={error.message} onRetry={onRetry} onDismiss={onDismiss} />
       )}
-      {/* Stays on the page, so that screen readers notice what appears in it. */}
-      <div role="status">
         {connection !== "ok" && (
           <div className="flex items-center gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground">
             <Icon
@@ -48,7 +47,6 @@ export function ChatReplyStatus({
             )}
           </div>
         )}
-      </div>
-    </>
+    </div>
   );
 }

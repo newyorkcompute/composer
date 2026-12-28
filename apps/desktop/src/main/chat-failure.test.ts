@@ -35,6 +35,6 @@ describe("describeChatFailure", () => {
       message: "Can't reach it.",
       isConnectionLost: true,
     });
-    expect(describeChatFailure(new CloudError("no_credits", "No credits."), service).isConnectionLost).toBe(false);
+    expect(describeChatFailure(new CloudError("server_error", "It has a problem."), service).isConnectionLost).toBe(false);
   });
 });

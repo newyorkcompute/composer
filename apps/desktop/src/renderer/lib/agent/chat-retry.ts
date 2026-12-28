@@ -32,6 +32,25 @@ const isToolFinished = (part: MessagePart) =>
   "state" in part &&
   (part.state === "output-available" || part.state === "output-error");
 
+/** The input of such a call was cut off, so it never ran. */
+const isHalfCall = (part: MessagePart) => "state" in part && part.state === "input-streaming";
+
+const isToolUnfinished = (part: MessagePart) =>
+  isHalfCall(part) || ("state" in part && part.state === "input-available");
+
+const withoutParts = (messages: readonly UIMessage[], isGone: (part: MessagePart) => boolean) =>
+  messages.map((message) =>
+    message.parts.some(isGone)
+      ? { ...message, parts: message.parts.filter((part) => !isGone(part)) }
+      : message,
+  );
+
+export const withoutHalfCalls = (messages: readonly UIMessage[]) => withoutParts(messages, isHalfCall);
+
+/** For saving. No tool goes on after the song is opened again, so it would look busy forever. */
+export const withoutUnfinishedTools = (messages: readonly UIMessage[]) =>
+  withoutParts(messages, isToolUnfinished);
+
 /**
  * The chat up to the last tool that finished, without what a failed request left after it. Sending
  * this goes on with the reply, so what already changed the song or was paid for isn't repeated.
@@ -40,12 +59,10 @@ export function withoutCutOffStep(messages: readonly UIMessage[]): UIMessage[] {
   const last = messages.at(-1);
   if (last?.role !== "assistant") return [...messages];
   const end = last.parts.findLastIndex(isToolFinished) + 1;
-  const parts = last.parts
-    .slice(0, end)
-    // A call whose input was cut off never ran.
-    .filter((part) => !("state" in part && part.state === "input-streaming"));
   const earlier = messages.slice(0, -1);
-  return end > 0 ? [...earlier, { ...last, parts }] : earlier;
+  return end > 0
+    ? withoutHalfCalls([...earlier, { ...last, parts: last.parts.slice(0, end) }])
+    : earlier;
 }
 
 /** Whether a failed reply can go on. Not while one of its tools still runs. */

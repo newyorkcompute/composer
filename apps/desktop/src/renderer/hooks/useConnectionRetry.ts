@@ -21,6 +21,7 @@ export function useConnectionRetry({
   messages,
   status,
   isBusy,
+  isRequestUnchanged,
   resume,
   tries,
   setTries,
@@ -29,6 +30,8 @@ export function useConnectionRetry({
   messages: readonly UIMessage[];
   status: ChatStatus;
   isBusy: boolean;
+  /** False once going on could mean something else than what the user asked. */
+  isRequestUnchanged: boolean;
   resume: () => void;
 } & RetryCount): ChatConnection {
   const isOnline = useIsOnline();
@@ -36,6 +39,7 @@ export function useConnectionRetry({
     !isBusy &&
     error instanceof ChatConnectionError &&
     tries < RETRY_DELAYS_MS.length &&
+    isRequestUnchanged &&
     canResumeUnasked(messages);
 
   const retry = useEffectEvent(() => {
@@ -49,13 +53,12 @@ export function useConnectionRetry({
   }, [willRetry, isOnline, tries]);
 
   if (!isOnline) return willRetry ? "waiting" : "offline";
-  // An answer sets the count back, so this is a try that has none yet.
   const isTrying = isBusy && status === "submitted" && tries > 0;
   return willRetry || isTrying ? "retrying" : "ok";
 }
 
 interface RetryCount {
-  /** How often the current reply was tried again since its last piece of an answer. */
+  /** How often the current reply was tried again since its last complete step. */
   tries: number;
   setTries: (tries: number) => void;
 }

@@ -33,7 +33,7 @@ export interface CloudClientDeps {
 
 /** Composer's server refused a request, or could not be reached. Its message is for the user. */
 export class CloudError extends Error {
-  /** `reason` is one of the server's reasons, `signed_out` or `unreachable`. */
+  /** `reason` is one of the server's reasons, `signed_out`, `server_error` or `unreachable`. */
   constructor(
     readonly reason: string,
     message: string,
@@ -49,7 +49,7 @@ const refusalSchema = z.object({ reason: z.string(), message: z.string() });
 async function toCloudError(response: Response): Promise<CloudError> {
   const refusal = refusalSchema.safeParse(await response.json().catch(() => null));
   if (refusal.success) return new CloudError(refusal.data.reason, refusal.data.message);
-  return new CloudError("unreachable", "Composer's server has a problem. Try again in a minute.");
+  return new CloudError("server_error", "Composer's server has a problem. Try again in a minute.");
 }
 
 /** Composer's own server, for people who use AI through their Composer account. */
@@ -72,7 +72,7 @@ export class CloudClient {
       body: JSON.stringify(request),
       signal,
     });
-    if (!body) throw new CloudError("unreachable", "Composer's server sent no answer. Try again.");
+    if (!body) throw new CloudError("server_error", "Composer's server sent no answer. Try again.");
     return parseJsonEventStream({ stream: body, schema: uiMessageChunkSchema }).pipeThrough(
       new TransformStream({
         transform(chunk, controller) {

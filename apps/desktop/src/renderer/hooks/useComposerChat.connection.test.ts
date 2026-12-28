@@ -4,7 +4,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { UIMessageChunk } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AgentStreamRequest } from "@composer/assistant/chat-request";
+import type { AgentContextRef, AgentStreamRequest } from "@composer/assistant/chat-request";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { createInitialStore } from "@composer/song/store";
 import type { AgentChunkEnvelope } from "../../shared/agent-chat";
@@ -19,7 +19,7 @@ vi.mock("@/hooks/useProjectStore", () => {
   return { useProjectStore: () => ({ store, dispatch, ...session }) };
 });
 
-import { useComposerChat } from "./useComposerChat";
+import { useComposerChat, type UseComposerChatOptions } from "./useComposerChat";
 import { RETRY_DELAYS_MS } from "./useConnectionRetry";
 
 type Reply = (requestId: string) => AgentChunkEnvelope[];
@@ -64,10 +64,12 @@ describe("useComposerChat without a connection", () => {
       window.dispatchEvent(new Event(isOnline ? "online" : "offline"));
     });
   const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
-  const send = async () => {
-    const hook = renderHook(() => useComposerChat());
+  const send = async (contextRefs?: AgentContextRef[]) => {
+    const hook = renderHook((props: UseComposerChatOptions) => useComposerChat(props), {
+      initialProps: { contextRefs },
+    });
     await wait(0);
-    act(() => hook.result.current.sendChatMessage("Make it faster"));
+    act(() => hook.result.current.sendChatMessage("Make it faster", contextRefs));
     await wait(0);
     return hook;
   };
@@ -178,11 +180,47 @@ describe("useComposerChat without a connection", () => {
     expect(result.current).toMatchObject({ connection: "waiting", isBusy: false });
   });
 
+  it("isn't fooled by words that were already on their way", async () => {
+    replies = [(id) => chunks(id, { type: "start-step" }, ...words("Let me"))];
+    const { result } = await send();
+    await setOnline(false);
+    await wait(5_000);
+    act(() => chunks(requests[0]!.requestId, ...words("late")).forEach(emit));
+    await wait(9_000);
+    expect(result.current.isBusy).toBe(true);
+    await wait(1_000);
+    expect(result.current.connection).toBe("waiting");
+  });
+
+  it("counts a reply that keeps breaking off as failed tries", async () => {
+    replies = Array.from({ length: 9 }, (): Reply => (id) => [
+      ...chunks(id, { type: "start-step" }, ...words("Let me")),
+      lost(id),
+    ]);
+    await send();
+    for (const delay of RETRY_DELAYS_MS) await wait(delay);
+    await wait(10 * 60_000);
+    expect(requests).toHaveLength(1 + RETRY_DELAYS_MS.length);
+  });
+
+  it("asks before going on once the user selected something else", async () => {
+    const track = (trackId: string): AgentContextRef[] => [
+      { kind: "track", trackId, name: trackId, trackKind: "audio" },
+    ];
+    replies = [unreachable];
+    const { result, rerender } = await send(track("a"));
+    expect(result.current.connection).toBe("retrying");
+    rerender({ contextRefs: track("b") });
+    await wait(60_000);
+    expect(requests).toHaveLength(1);
+    expect(result.current).toMatchObject({ connection: "ok", error: { message: LOST } });
+  });
+
   it("doesn't go on in another song, or after the user cancelled", async () => {
     replies = [unreachable, unreachable];
     const { result, rerender } = await send();
     session.projectGeneration = 1;
-    rerender();
+    rerender({ contextRefs: undefined });
     await wait(60_000);
     expect(requests).toHaveLength(1);
 

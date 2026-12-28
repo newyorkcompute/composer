@@ -9,31 +9,31 @@ export class ChatConnectionError extends Error {
   readonly name = "ChatConnectionError";
 }
 
-/** These come before the service has said anything. */
-const OPENING_CHUNKS: ReadonlySet<UIMessageChunk["type"]> = new Set(["start", "start-step"]);
-
 /** After this long offline without a word, a reply won't go on by itself. */
 const OFFLINE_SILENCE_MS = 10_000;
 
 /**
  * A lost network often leaves a connection open but silent, for minutes. Calls `onLost` once a reply
- * stays silent after the computer went offline. Even back online, that connection may be dead.
+ * stays silent after the computer went offline. Only a word heard back online shows that it lives.
  */
 function watchForLostNetwork(onLost: () => void) {
   let timer: number | undefined;
-  const heard = () => {
+  const listen = () => {
     window.clearTimeout(timer);
-    timer = undefined;
+    timer = window.setTimeout(onLost, OFFLINE_SILENCE_MS);
   };
-  const wentOffline = () => {
-    timer ??= window.setTimeout(onLost, OFFLINE_SILENCE_MS);
-  };
-  window.addEventListener("offline", wentOffline);
+  window.addEventListener("offline", listen);
   return {
-    heard,
+    heard: () => {
+      if (timer === undefined) return;
+      // What was already on its way can still arrive while offline.
+      if (!navigator.onLine) return listen();
+      window.clearTimeout(timer);
+      timer = undefined;
+    },
     stop: () => {
-      heard();
-      window.removeEventListener("offline", wentOffline);
+      window.clearTimeout(timer);
+      window.removeEventListener("offline", listen);
     },
   };
 }
@@ -46,8 +46,8 @@ export interface AgentSendBody {
 export interface IpcChatTransportOptions {
   /** Rebuilt each turn so the model always sees fresh project state. */
   getContext(): ComposerProjectContext;
-  /** Called with each piece of an answer. */
-  onAnswer?(): void;
+  /** Called when a step of a reply is complete. */
+  onStepDone?(): void;
 }
 
 /**
@@ -78,7 +78,7 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
     let unsubscribe: (() => void) | null = null;
     let network: ReturnType<typeof watchForLostNetwork> | null = null;
     let settled = false;
-    const { onAnswer } = this.options;
+    const { onStepDone } = this.options;
 
     const finish = () => {
       settled = true;
@@ -98,7 +98,7 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
           if (settled || envelope.requestId !== requestId) return;
           if (envelope.type === "chunk") {
             network?.heard();
-            if (!OPENING_CHUNKS.has(envelope.chunk.type)) onAnswer?.();
+            if (envelope.chunk.type === "finish-step") onStepDone?.();
             controller.enqueue(envelope.chunk);
             return;
           }

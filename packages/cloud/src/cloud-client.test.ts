@@ -126,7 +126,7 @@ describe("CloudClient chat", () => {
     const garbled = await chatClient('data: {"type":"nonsense"}\n\n').client.streamChat(request);
     await expect(garbled.getReader().read()).rejects.toThrow();
     await expect(chatClient(null).client.streamChat(request)).rejects.toMatchObject({
-      reason: "unreachable",
+      reason: "server_error",
     });
   });
 });
