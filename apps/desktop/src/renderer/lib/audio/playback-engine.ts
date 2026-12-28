@@ -97,7 +97,10 @@ import {
   restoreTrackAutomationStaticBase,
   type AppliedAutomationEvent,
 } from "./track-automation-audio";
-import { startPlaybackSource } from "@composer/desktop/shared/audio-clip-playback-timing";
+import {
+  CUT_FADE_SECONDS,
+  startPlaybackSource,
+} from "@composer/desktop/shared/audio-clip-playback-timing";
 import {
   disposeMetronomeClickBus,
   prepareMetronomeClickBus,
@@ -1286,9 +1289,12 @@ class PlaybackEngine implements AudioEngine {
       this.resources.ensureClipWired(clip.id, track.id, channel.insertChain.input);
 
       const eventId = this.scheduleSegmentEvent((t) => {
-        // After the window was busy, the rounds of a short loop it missed all come at once. Tone
-        // would start them at one time, which it refuses, and then nothing after them would play.
-        if (t + durationSeconds <= Tone.immediate()) return;
+        // After the window was busy, the rounds of a short loop it missed all come at once, and
+        // Tone moves their starts to now. It refuses two starts at one time, and then nothing
+        // after them would play. So this one is left out if the next, which can fade in before
+        // this one ends, is due by now too.
+        const nextStart = t + durationSeconds - CUT_FADE_SECONDS;
+        if (nextStart <= Tone.immediate() + 1 / source.context.sampleRate) return;
         const startTime = startPlaybackSource(source, timing, t);
         clipGain.gain.cancelAndHoldAtTime(startTime);
         clipGain.gain.setValueAtTime(

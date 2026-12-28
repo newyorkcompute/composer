@@ -173,6 +173,7 @@ export function useClipDrag({
     ClipId,
     MovePreviewEntry
   > | null>(null);
+  const [draggedClipId, setDraggedClipId] = useState<ClipId | null>(null);
 
   // On another track the clip is a new element, which has to take over the pointer.
   useLayoutEffect(() => {
@@ -250,6 +251,7 @@ export function useClipDrag({
         if (fingerprint === drag.lastPreviewFingerprint) return;
         drag.lastPreviewFingerprint = fingerprint;
         drag.previewByClipId = next;
+        setDraggedClipId(drag.clipId);
 
         if (geometricDragMode) {
           // Keep move / loop / content-end geometry in React so commits cannot
@@ -529,6 +531,7 @@ export function useClipDrag({
       clearActiveClipDragCursor();
       endArrangementPointerDrag();
       clipDragRefTyped.current = null;
+      setDraggedClipId(null);
       setMovePreviewByClipId(null);
     },
     [
@@ -739,6 +742,7 @@ export function useClipDrag({
   }, []);
 
   return {
+    draggedClipId,
     movePreviewByClipId,
     beginClipDrag,
     bindClipElement,
