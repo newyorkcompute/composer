@@ -161,6 +161,10 @@ export function useAudioClipEdits() {
         updateClips(clipId, (clip) => shiftPitch(clip, semitones)),
       [updateClips],
     ),
+    setGain: useCallback(
+      (clipId: ClipId, gain: number) => updateClips(clipId, (clip) => ({ ...clip, gain })),
+      [updateClips],
+    ),
     /** Move hits of a clip's recording, or put every hit back with undefined. */
     setTiming: useCallback(
       (clipId: ClipId, timing: ClipTiming | undefined) =>

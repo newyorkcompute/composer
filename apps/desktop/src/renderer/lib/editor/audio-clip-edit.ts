@@ -259,8 +259,3 @@ export function setAudioClipFadeOut(clip: AudioClip, fadeOutBeats: Beat): AudioC
     fadeOutAnchorBeats: 0,
   };
 }
-
-export function gainToDb(gain: number): number {
-  if (gain <= 0) return Number.NEGATIVE_INFINITY;
-  return 20 * Math.log10(gain);
-}

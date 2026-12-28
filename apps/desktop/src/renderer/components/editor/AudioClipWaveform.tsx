@@ -72,6 +72,8 @@ type AudioClipWaveformProps = {
   durationBeats: number;
   loopLengthBeats?: number;
   tempoBpm: number;
+  /** The clip's volume, which makes the peaks taller or shorter. */
+  gain?: number;
   fadeInBeats?: number;
   fadeOutBeats?: number;
   alignment?: AudioClipAlignment;
@@ -103,6 +105,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
   durationBeats,
   loopLengthBeats,
   tempoBpm,
+  gain = 1,
   fadeInBeats = 0,
   fadeOutBeats = 0,
   alignment,
@@ -299,9 +302,10 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
         drawDurationBeats,
         fullCssWidth,
         intersection.visibleLeft,
-        computePeakNormalization(
-          getPeaksForDisplay(peaks, LOUDNESS_DETAIL, cycleStartSec, cycleSourceEndSec),
-        ),
+        gain *
+          computePeakNormalization(
+            getPeaksForDisplay(peaks, LOUDNESS_DETAIL, cycleStartSec, cycleSourceEndSec),
+          ),
       );
       return;
     }
@@ -349,15 +353,17 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
       visibleSource.audibleWidth,
       fullCssWidth,
       intersection.visibleLeft,
-      computePeakNormalization(
-        getPeaksForDisplay(peaks, LOUDNESS_DETAIL, startSec, sourceEndSec),
-      ),
+      gain *
+        computePeakNormalization(
+          getPeaksForDisplay(peaks, LOUDNESS_DETAIL, startSec, sourceEndSec),
+        ),
     );
   }, [
     durationBeats,
     fadeInBeats,
     fadeOutBeats,
     fit,
+    gain,
     isVisible,
     loopLengthBeats,
     peaks,

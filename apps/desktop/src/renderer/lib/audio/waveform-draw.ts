@@ -112,7 +112,7 @@ function drawWaveformPeaksSegment(
 }
 
 /**
- * Draws the peaks in the context's current fill color. `normalization` comes from the whole
+ * Draws the peaks in the context's current fill color. `peakScale` comes from the whole
  * clip, so its height stays the same while zooming and scrolling.
  */
 export function drawWaveform(
@@ -127,7 +127,7 @@ export function drawWaveform(
   waveformWidth: number,
   clipWidth: number,
   visibleLeft: number,
-  normalization: number,
+  peakScale: number,
 ): void {
   const centerY = height / 2;
   const halfHeight = (height / 2) * PEAK_FILL_RATIO;
@@ -136,7 +136,7 @@ export function drawWaveform(
   ctx.clearRect(0, 0, width, height);
   if (peakCount === 0 || waveformWidth <= 0) return;
 
-  const amplitudeScale = halfHeight * normalization;
+  const amplitudeScale = halfHeight * peakScale;
 
   drawWaveformPeaksSegment(
     ctx,
@@ -171,7 +171,7 @@ export function drawLoopedWaveform(
   durationBeats: number,
   clipWidth: number,
   visibleLeft: number,
-  normalization: number,
+  peakScale: number,
 ): void {
   const centerY = height / 2;
   const halfHeight = (height / 2) * PEAK_FILL_RATIO;
@@ -179,7 +179,7 @@ export function drawLoopedWaveform(
   ctx.clearRect(0, 0, width, height);
   if (segments.length === 0) return;
 
-  const amplitudeScale = halfHeight * normalization;
+  const amplitudeScale = halfHeight * peakScale;
 
   for (const segment of segments) {
     drawWaveformPeaksSegment(
