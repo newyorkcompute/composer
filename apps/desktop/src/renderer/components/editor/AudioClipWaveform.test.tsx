@@ -238,4 +238,16 @@ describe("AudioClipWaveform", () => {
     expect(container.querySelector(".editor-waveform-error")).not.toBeInTheDocument();
     expect(drawWaveform).not.toHaveBeenCalled();
   });
+
+  it("doesn't ask for its file again when another song opens", async () => {
+    stubCanvasContext();
+    mockGetStatus.mockReturnValue(READY_STATUS);
+    render(<AudioClipWaveform assetPath="assets/kick.wav" durationBeats={4} tempoBpm={120} />);
+    await waitFor(() => expect(mockSubscribe).toHaveBeenCalled());
+
+    const onStatus = mockSubscribe.mock.calls[0]![1] as (status: { state: "idle" }) => void;
+    act(() => onStatus({ state: "idle" }));
+
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
 });
