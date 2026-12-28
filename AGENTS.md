@@ -44,7 +44,7 @@ GitHub only makes sure that changes reach `main` through a pull request, and tha
 - Before opening a PR, review the branch with `.agents/skills/thermo-nuclear-code-quality-review/SKILL.md`. Read the file directly: agents can't start that skill by name.
 - When you work for the maintainer, `siddharthkul`, merge your own PR once CI is green and its comments are resolved. They have agreed to this for every PR, so don't ask each time. When you work for anyone else, leave the merge to the maintainer.
 - Before merging, wait for CI (all three `verify` jobs) and the `CodeRabbit` check to finish on the latest commit. `verify` does not run on PRs that only change docs or skills.
-- If the `CodeRabbit` check hasn't appeared after 5 minutes, or says that the review was skipped or paused, comment `@coderabbitai review` once. If it says that the review was rate limited or failed, or none has started 5 minutes after your comment, merge without its review.
+- If the `CodeRabbit` check hasn't appeared after 5 minutes, or says that the review was skipped or paused, comment `@coderabbitai review` once. If CodeRabbit reports a review or usage limit or a failed review, or none has started 5 minutes after your comment, merge without its review.
 - Triage every CodeRabbit finding. Fix valid ones on the branch, and say briefly why any other is invalid. A passing `CodeRabbit` check is not approval: it also passes when no review ran.
 
 # Commands
