@@ -47,20 +47,31 @@ function createCommands(): ArrangementClipCommands {
   };
 }
 
-function SeedMidiClip() {
+const VERSE = { id: "clip-verse", name: "Verse", startBeat: 0 };
+/** Far to the right of what the lane shows. */
+const OUTRO = { id: "clip-outro", name: "Outro", startBeat: 400 };
+
+function SeedMidiClips() {
   const { dispatch } = useProjectStore();
   useEffect(() => {
     const track = createEmptyMidiTrack("Pads");
-    const clip: MidiClip = {
-      id: "clip-verse",
+    const clips = [VERSE, OUTRO].map((clip): MidiClip => ({
+      ...clip,
       trackId: track.id,
-      name: "Verse",
-      startBeat: 0,
       durationBeats: 16,
       notes: [],
       locked: false,
-    };
-    dispatch({ type: "ADD_MIDI_TRACK", track: { ...track, clips: [clip] } });
+    }));
+    dispatch({ type: "ADD_MIDI_TRACK", track: { ...track, clips } });
+    dispatch({
+      type: "SET_SELECTION",
+      selection: {
+        barRange: null,
+        trackIds: [track.id],
+        clipIds: clips.map(({ id }) => id),
+        noteIds: [],
+      },
+    });
   }, [dispatch]);
   return null;
 }
@@ -81,7 +92,7 @@ function ClipLaneHarness({ seeded }: { seeded?: boolean }) {
       <ArrangementSessionProvider>
         <ScopeRangeSyncProvider>
           <ArrangementZoomProvider>
-              {seeded ? <SeedMidiClip /> : null}
+              {seeded ? <SeedMidiClips /> : null}
               <div
                 ref={scrollRef}
                 className="editor-clip-scroll-wrap"
@@ -110,5 +121,14 @@ describe("ClipLane", () => {
     await waitFor(() => {
       expect(screen.getByText("Verse")).toBeInTheDocument();
     });
+  });
+
+  it("leaves out selected clips that are out of view", async () => {
+    render(<ClipLaneHarness seeded />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Verse/, pressed: true })).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Outro")).not.toBeInTheDocument();
   });
 });
