@@ -1,24 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { transportBeatDigits } from "./transport-readout";
+import { transportClock } from "./transport-readout";
 
-const TIME_SIGNATURE = { beatsPerBar: 4, beatUnit: 4 };
-
-describe("transportBeatDigits", () => {
-  it("formats bar and beat at the start of the project", () => {
-    expect(transportBeatDigits(0, TIME_SIGNATURE)).toEqual({ bar: "01", beat: "01" });
+describe("transportClock", () => {
+  it("counts whole seconds from the start of the song", () => {
+    expect([0, 1.99, 2, 119.9].map((beat) => transportClock(beat, 120))).toEqual([
+      "00:00",
+      "00:00",
+      "00:01",
+      "00:59",
+    ]);
   });
 
-  it("formats beat within a bar", () => {
-    expect(transportBeatDigits(2.5, TIME_SIGNATURE)).toEqual({ bar: "01", beat: "03" });
+  it("rolls over into minutes", () => {
+    expect(transportClock(120, 120)).toBe("01:00");
+    expect(transportClock(1500, 120)).toBe("12:30");
   });
 
-  it("formats bar rollover", () => {
-    expect(transportBeatDigits(4, TIME_SIGNATURE)).toEqual({ bar: "02", beat: "01" });
-    expect(transportBeatDigits(7.99, TIME_SIGNATURE)).toEqual({ bar: "02", beat: "04" });
+  it("follows the tempo", () => {
+    expect(transportClock(16, 128)).toBe("00:07");
+    expect(transportClock(16, 60)).toBe("00:16");
   });
 
-  it("counts eighth notes in 6/8 and 7/8", () => {
-    expect(transportBeatDigits(3.5, { beatsPerBar: 6, beatUnit: 8 })).toEqual({ bar: "02", beat: "02" });
-    expect(transportBeatDigits(3.5, { beatsPerBar: 7, beatUnit: 8 })).toEqual({ bar: "02", beat: "01" });
+  it("shows the second that a beat sits on when rounding leaves it just below", () => {
+    expect(transportClock(13.9999999, 120)).toBe("00:07");
+  });
+
+  it("stays at zero before the song starts", () => {
+    expect(transportClock(-4, 120)).toBe("00:00");
   });
 });

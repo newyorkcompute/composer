@@ -172,7 +172,7 @@ export async function withSongSession({ executable, workDir, usesNativeEngine = 
           await page.waitForSelector(find("button", "Unmute track"), { hidden: true });
         },
 
-        /** Plays from the start until both tracks, their group and the shared effect have sounded and the song is in bar 3. */
+        /** Plays from the start until both tracks, their group and the shared effect have sounded and the song, at 100 BPM, is in bar 3. */
         async playToBarThree() {
           await press(page, "button", "Play");
           await page.waitForFunction(
@@ -180,7 +180,7 @@ export async function withSongSession({ executable, workDir, usesNativeEngine = 
               const meters = [...document.querySelectorAll(".editor-track-meter")];
               const position = document.querySelector(".editor-transport-readout-fixed");
               return (
-                position.textContent.startsWith("03") &&
+                position.textContent >= "00:05" &&
                 meters.length === 4 &&
                 meters.every((meter) => Number(meter.style.getPropertyValue("--meter-peak-right")) > 0.1)
               );
@@ -191,13 +191,13 @@ export async function withSongSession({ executable, workDir, usesNativeEngine = 
           await page.waitForSelector(find("button", "Play"));
         },
 
-        /** Records on a track from the start, after a bar to get ready, until the song is in bar 2. */
+        /** Records on a track from the start, after a bar to get ready, until the song, at 120 BPM, is in bar 2. */
         async recordOneBar(track) {
           await pointAt(page, find("group", `${track} track`));
           await press(page, "button", "Record");
           await page.waitForSelector(find("button", "Stop recording"));
           await page.waitForFunction(
-            () => document.querySelector(".editor-transport-readout-fixed").textContent.startsWith("02"),
+            () => document.querySelector(".editor-transport-readout-fixed").textContent >= "00:02",
             { timeout: PLAY_TIMEOUT_MS },
           );
           await press(page, "button", "Stop recording");

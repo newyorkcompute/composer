@@ -22,7 +22,7 @@ import { useTransportShortcuts } from "@/hooks/useTransportShortcuts";
 import { projectWindowTitle } from "@/lib/editor/project-window-title";
 import type { RecordingKind } from "@/lib/editor/record-apply";
 import { cycleFocusRange } from "@/lib/editor/cycle-focus-range";
-import { transportBeatDigits } from "@/lib/editor/transport-readout";
+import { transportClock } from "@/lib/editor/transport-readout";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { compactScaleLabel, scaleLabel } from "@composer/song/scale-labels";
 import { barsToBeats, type TimeSignature } from "@composer/song";
@@ -54,7 +54,7 @@ interface TransportBarProps {
   };
 }
 
-function TransportBeatReadout({
+function TransportReadout({
   tempo,
   projectKey,
   scaleLabelText,
@@ -73,35 +73,27 @@ function TransportBeatReadout({
   onTempoClick: () => void;
   onSettingsOpenChange: (open: boolean) => void;
 }) {
-  const barRef = useRef<HTMLSpanElement>(null);
-  const beatRef = useRef<HTMLSpanElement>(null);
-  const lastDigitsRef = useRef<{ bar: string; beat: string } | null>(null);
+  const clockRef = useRef<HTMLSpanElement>(null);
   const meter = timeSignatureLabel(timeSignature);
-  const initialDigits = transportBeatDigits(audioEngine.getCurrentBeat(), timeSignature);
 
   useLayoutEffect(() => {
-    const paintBeat = (projectBeat: number) => {
-      const digits = transportBeatDigits(projectBeat, timeSignature);
-      const last = lastDigitsRef.current;
-      if (last?.bar === digits.bar && last?.beat === digits.beat) return;
-      lastDigitsRef.current = digits;
-      if (barRef.current) barRef.current.textContent = digits.bar;
-      if (beatRef.current) beatRef.current.textContent = digits.beat;
+    const paintClock = (projectBeat: number) => {
+      const clock = transportClock(projectBeat, tempo);
+      if (clockRef.current && clockRef.current.textContent !== clock) {
+        clockRef.current.textContent = clock;
+      }
     };
 
-    paintBeat(audioEngine.getCurrentBeat());
+    paintClock(audioEngine.getCurrentBeat());
     return audioEngine.subscribe((snapshot) => {
-      paintBeat(snapshot.currentBeat);
+      paintClock(snapshot.currentBeat);
     });
-  }, [timeSignature]);
+  }, [tempo]);
 
   return (
     <div className="editor-transport-readout" aria-live="polite">
       <span className="editor-transport-readout-fixed font-mono text-sm tabular-nums">
-        <span ref={barRef}>{initialDigits.bar}</span>
-        <span className="text-muted-foreground">
-          :<span ref={beatRef}>{initialDigits.beat}</span>
-        </span>
+        <span ref={clockRef}>{transportClock(audioEngine.getCurrentBeat(), tempo)}</span>
         <span className="editor-transport-readout-sep" aria-hidden>
           ·
         </span>
@@ -282,7 +274,7 @@ export function TransportBar({
             keyboardOpen={keyboardOpen}
             onKeyboardToggle={onKeyboardToggle}
           />
-          <TransportBeatReadout
+          <TransportReadout
             tempo={project.tempo}
             projectKey={project.key}
             scaleLabelText={scaleLabel(project.scale)}
