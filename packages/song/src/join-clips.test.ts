@@ -79,6 +79,12 @@ describe("joinMidiClips with too many notes", () => {
     expect(joinMidiClips([looped, next], 100)).toBeNull();
   });
 
+  it("counts the notes outside a clip, which play too", () => {
+    const outside = midiClip({ notes: [note("a", 5), note("b", 6)] });
+    expect(joinMidiClips([outside, next], 2)?.notes).toHaveLength(2);
+    expect(joinMidiClips([outside, next], 1)).toBeNull();
+  });
+
   it("counts the takes that aren't playing", () => {
     const clip = addMidiClipTake(midiClip({ notes: [note("a", 1), note("b", 3)] }), [note("c", 1)]);
     const { left, right } = splitMidiClipAtBeat(clip, 2)!;

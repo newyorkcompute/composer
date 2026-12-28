@@ -1,6 +1,10 @@
 import { splitAudioClipAtBeat } from "./clip-edit";
 import { trackCrossfades } from "./clip-crossfades";
-import { expandedMidiClipNotes, materializeOverlappingMidiClipsNotes } from "./clip-loop";
+import {
+  expandedMidiClipNotes,
+  expandedMidiClipNotesOverlappingRange,
+  isMidiClipLooping,
+} from "./clip-loop";
 import { activeMidiTakeNumber, midiClipTakes, selectMidiClipTake } from "./midi-clip-takes";
 import { isSameData } from "./same-data";
 import type { AudioClip, Beat, MidiClip } from "./types";
@@ -31,6 +35,14 @@ function sharedTakeNumbers([first, ...rest]: readonly MidiClip[]): number[] {
   );
 }
 
+/** How many notes `expandedMidiClipNotes` gives. A short loop in a long clip can stand for millions. */
+function noteCount(clip: MidiClip): number {
+  // Without a loop, notes outside the clip play too.
+  if (!isMidiClipLooping(clip)) return clip.notes.length;
+  const { startBeat, endBeat } = clipSpan([clip]);
+  return expandedMidiClipNotesOverlappingRange(clip, startBeat, endBeat, 0).totalCount;
+}
+
 /**
  * One clip with the notes of all of them where they were. Loops are written out.
  * Null if a take would get more notes than `maxNotes`.
@@ -42,10 +54,8 @@ export function joinMidiClips(clips: readonly MidiClip[], maxNotes: number): Mid
     number,
     clips: ordered.map((clip) => selectMidiClipTake(clip, number)),
   }));
-  // Counted first, because a short loop in a long clip can stand for millions of notes.
   const isTooFull = [ordered, ...takes.map((take) => take.clips)].some(
-    (pieces) =>
-      materializeOverlappingMidiClipsNotes(pieces, startBeat, endBeat, 0).totalCount > maxNotes,
+    (pieces) => pieces.reduce((total, clip) => total + noteCount(clip), 0) > maxNotes,
   );
   if (isTooFull) return null;
   const otherTakes = takes.map(({ number, clips: pieces }) => ({
