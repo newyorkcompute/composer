@@ -37,8 +37,11 @@ export type MusicPlanRequest = z.infer<typeof musicPlanRequestSchema>;
 
 export const musicLyricsSchema = z.string().trim().min(1).max(MAX_LYRICS_LENGTH);
 
+/** With what Composer adds to the user's own words. */
+export const MAX_MUSIC_PROMPT_LENGTH = 2_000;
+
 const promptBasedMusicGenerationRequestSchema = z.object({
-  prompt: z.string().trim().min(1).max(2000),
+  prompt: z.string().trim().min(1).max(MAX_MUSIC_PROMPT_LENGTH),
   musicLengthMs: z.number().int().min(3000).max(MAX_PROMPT_MUSIC_LENGTH_MS),
   forceInstrumental: z.boolean().optional(),
   /** Words to sing. */
