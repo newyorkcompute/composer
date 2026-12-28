@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   clampTrackVolumeDb,
+  faderDb,
   formatTrackVolumeDb,
   linearTrackVolumeToDb,
   TRACK_VOLUME_MAX_DB,
   TRACK_VOLUME_MAX_LINEAR,
   TRACK_VOLUME_MIN_DB,
   trackVolumeDbToLinear,
+  volumeFromFader,
 } from "./track-volume";
 
 describe("track volume conversion", () => {
@@ -53,6 +55,14 @@ describe("track volume conversion", () => {
 });
 
 describe("formatTrackVolumeDb", () => {
+  it("keeps the exact volume when a fader is let go where it started", () => {
+    expect(faderDb(0.85)).toBe(-1.4);
+    expect(volumeFromFader(-1.4, 0.85)).toBe(0.85);
+    expect(volumeFromFader(TRACK_VOLUME_MIN_DB, 0)).toBe(0);
+    expect(volumeFromFader(-1.3, 0.85)).toBeCloseTo(trackVolumeDbToLinear(-1.3), 12);
+    expect(volumeFromFader(-1.5, 0.85)).toBeCloseTo(trackVolumeDbToLinear(-1.5), 12);
+  });
+
   it("formats zero, boost, and attenuation consistently", () => {
     expect(formatTrackVolumeDb(0)).toBe("0.0 dB");
     expect(formatTrackVolumeDb(6)).toBe("+6.0 dB");

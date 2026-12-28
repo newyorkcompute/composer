@@ -20,6 +20,17 @@ export function linearTrackVolumeToDb(linearGain: number): number {
   return clampTrackVolumeDb(20 * Math.log10(linearGain));
 }
 
+/** Where a fader stands. It moves in steps, and a volume such as the default 0.85 lies between two. */
+export function faderDb(volume: number): number {
+  return Number(linearTrackVolumeToDb(volume).toFixed(1));
+}
+
+/** The volume after a fader is let go. Where it started, it keeps the exact volume. */
+export function volumeFromFader(decibels: number, current: number): number {
+  const isUnmoved = Math.abs(decibels - faderDb(current)) < TRACK_VOLUME_DB_STEP / 2;
+  return isUnmoved ? current : trackVolumeDbToLinear(decibels);
+}
+
 /** The level without its unit, for narrow readouts. */
 export function formatTrackVolumeValue(decibels: number): string {
   const clamped = clampTrackVolumeDb(decibels);

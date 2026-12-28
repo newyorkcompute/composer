@@ -294,6 +294,22 @@ describe("projectReducer", () => {
     expect(state.committed.tracks[0].volume).toBe(0.25);
   });
 
+  it("adds no undo step, and keeps redo, when an edit changes nothing", () => {
+    const { id: trackId, volume } = DEMO_PROJECT.tracks[0]!;
+    const quieter = { type: "SET_TRACK_VOLUME", trackId, volume: 0.25 } as const;
+    const state = projectReducer(projectReducer(createInitialStore(), quieter), { type: "UNDO" });
+    expect(state.past).toHaveLength(0);
+    expect(state.future).toHaveLength(1);
+
+    expect(projectReducer(state, { ...quieter, volume })).toBe(state);
+    expect(
+      projectReducer(state, {
+        type: "COMMIT_PATCHES",
+        patches: [{ type: "setTrackMute", trackId, mute: DEMO_PROJECT.tracks[0]!.mute }],
+      }),
+    ).toBe(state);
+  });
+
   it("keeps playback content load key stable for live mix and audibility changes", () => {
     let state = createInitialStore();
     const before = projectPlaybackContentLoadKey(state);

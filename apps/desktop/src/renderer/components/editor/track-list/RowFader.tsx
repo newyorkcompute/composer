@@ -6,13 +6,13 @@ import { EditorSlider, TrackVolumeControl } from "@/components/ui/editor-chrome"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@composer/ui/components/tooltip";
 import { useDraftValue } from "@/hooks/useDraftValue";
 import {
+  faderDb,
   formatTrackVolumeDb,
   formatTrackVolumeValue,
-  linearTrackVolumeToDb,
   TRACK_VOLUME_DB_STEP,
   TRACK_VOLUME_MAX_DB,
   TRACK_VOLUME_MIN_DB,
-  trackVolumeDbToLinear,
+  volumeFromFader,
 } from "@composer/song/track-volume";
 import { TrackLevelMeter } from "../TrackLevelMeter";
 
@@ -27,9 +27,7 @@ export function RowFader({
   hint?: string;
   onCommit: (volume: number) => void;
 }) {
-  const { value: shownDb, setDraft, clearDraft } = useDraftValue(
-    linearTrackVolumeToDb(channel.volume),
-  );
+  const { value: shownDb, setDraft, clearDraft } = useDraftValue(faderDb(channel.volume));
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -66,7 +64,7 @@ export function RowFader({
             onValueChange={([volumeDb]) => setDraft(volumeDb)}
             onValueCommit={([volumeDb]) => {
               cancelDrag();
-              onCommit(trackVolumeDbToLinear(volumeDb));
+              onCommit(volumeFromFader(volumeDb, channel.volume));
             }}
             onPointerDown={(event) => {
               stopRowOverlay(event);
