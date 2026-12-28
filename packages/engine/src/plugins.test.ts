@@ -307,7 +307,7 @@ describe("plugins", () => {
           id: PLUGIN_ID,
           settings: [
             { id: LEVEL, name: "Level", units: "%", value: 1, text: "100" },
-            { id: COLOR, name: "Color", units: "", value: 0, text: "Grün 🌿 ﾀ" },
+            { id: COLOR, name: "Color", units: "ﾀ", value: 0, text: "Grün 🌿" },
           ],
         },
       ]);
@@ -320,7 +320,7 @@ describe("plugins", () => {
           commands.readSettings(PLUGIN_ID, [LEVEL], { from: 0.2, to: 0.3, steps: 1 }),
         ),
       ).toEqual([
-        { id: PLUGIN_ID, texts: [["-∞", "50", "100"], ["Grün 🌿 ﾀ", '€ "Rot"', '€ "Rot"']] },
+        { id: PLUGIN_ID, texts: [["-∞", "50", "100"], ["Grün 🌿", '€ "Rot"', '€ "Rot"']] },
         { id: PLUGIN_ID, texts: [["20", "30"]] },
       ]);
     });
