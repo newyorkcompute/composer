@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { ImagePlus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 
 import type { ChatPicture } from "@composer/assistant/chat-pictures";
 import { Button } from "@composer/ui/components/button";
@@ -96,7 +96,7 @@ export function AddPictureButton({
             />
           }
         >
-          <ImagePlus />
+          <Plus />
         </TooltipTrigger>
         <TooltipContent>Add a picture</TooltipContent>
       </Tooltip>
