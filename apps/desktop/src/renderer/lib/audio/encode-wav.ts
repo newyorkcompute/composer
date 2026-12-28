@@ -1,8 +1,12 @@
+/** 16-bit files cut off what is louder than full scale. Float files are twice as large, and don't. */
+export type WavSampleFormat = "int16" | "float32";
+
 export type EncodeWavInput = {
   sampleRate: number;
   numberOfChannels: number;
   /** Per-channel PCM float samples in [-1, 1] */
   channelData: Float32Array[];
+  sampleFormat?: WavSampleFormat;
 };
 
 function clampSample(sample: number): number {
@@ -15,14 +19,16 @@ function writeString(view: DataView, offset: number, value: string): void {
   }
 }
 
-/** A silent 16-bit WAV file of a known length, to fill in one stretch at a time. */
+/** A silent WAV file of a known length, to fill in one stretch at a time. */
 export function startWav(input: {
   sampleRate: number;
   numberOfChannels: number;
   sampleCount: number;
+  sampleFormat?: WavSampleFormat;
 }) {
-  const { sampleRate, numberOfChannels, sampleCount } = input;
-  const bytesPerSample = 2;
+  const { sampleRate, numberOfChannels, sampleCount, sampleFormat = "int16" } = input;
+  const isFloat = sampleFormat === "float32";
+  const bytesPerSample = isFloat ? 4 : 2;
   const dataSize = sampleCount * numberOfChannels * bytesPerSample;
   const buffer = new ArrayBuffer(44 + dataSize);
   const view = new DataView(buffer);
@@ -33,12 +39,12 @@ export function startWav(input: {
 
   writeString(view, 12, "fmt ");
   view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
+  view.setUint16(20, isFloat ? 3 : 1, true);
   view.setUint16(22, numberOfChannels, true);
   view.setUint32(24, sampleRate, true);
   view.setUint32(28, sampleRate * numberOfChannels * bytesPerSample, true);
   view.setUint16(32, numberOfChannels * bytesPerSample, true);
-  view.setUint16(34, 16, true);
+  view.setUint16(34, bytesPerSample * 8, true);
 
   writeString(view, 36, "data");
   view.setUint32(40, dataSize, true);
@@ -50,9 +56,14 @@ export function startWav(input: {
       const samples = channelData[0]?.length ?? 0;
       for (let sampleIndex = 0; sampleIndex < samples; sampleIndex++) {
         for (let channelIndex = 0; channelIndex < numberOfChannels; channelIndex++) {
-          const clamped = clampSample(channelData[channelIndex]?.[sampleIndex] ?? 0);
-          const int16 = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
-          view.setInt16(offset, Math.round(int16), true);
+          const sample = channelData[channelIndex]?.[sampleIndex] ?? 0;
+          if (isFloat) {
+            view.setFloat32(offset, sample, true);
+          } else {
+            const clamped = clampSample(sample);
+            const int16 = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
+            view.setInt16(offset, Math.round(int16), true);
+          }
           offset += bytesPerSample;
         }
       }
@@ -61,17 +72,21 @@ export function startWav(input: {
 }
 
 export function encodeWavFromChannels(input: EncodeWavInput): Uint8Array {
-  const { sampleRate, numberOfChannels, channelData } = input;
+  const { sampleRate, numberOfChannels, channelData, sampleFormat } = input;
   const wav = startWav({
     sampleRate,
     numberOfChannels,
     sampleCount: channelData[0]?.length ?? 0,
+    sampleFormat,
   });
   wav.write(0, channelData);
   return wav.bytes;
 }
 
-export function encodeAudioBufferToWav(buffer: AudioBuffer): Uint8Array {
+export function encodeAudioBufferToWav(
+  buffer: AudioBuffer,
+  sampleFormat?: WavSampleFormat,
+): Uint8Array {
   const channelData: Float32Array[] = [];
   for (let channelIndex = 0; channelIndex < buffer.numberOfChannels; channelIndex++) {
     channelData.push(buffer.getChannelData(channelIndex));
@@ -80,5 +95,6 @@ export function encodeAudioBufferToWav(buffer: AudioBuffer): Uint8Array {
     sampleRate: buffer.sampleRate,
     numberOfChannels: buffer.numberOfChannels,
     channelData,
+    sampleFormat,
   });
 }

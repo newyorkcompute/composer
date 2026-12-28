@@ -58,6 +58,15 @@ export function ClipContextMenuEditGroup({
           Split at playhead
         </MenuItem>
         <MenuItem
+          value="join"
+          shortcut="mod+j"
+          compact
+          disabled={!commands.canJoin}
+          onSelect={commands.join}
+        >
+          Join clips
+        </MenuItem>
+        <MenuItem
           value="delete"
           shortcut="backspace"
           compact

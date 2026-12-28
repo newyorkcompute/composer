@@ -32,6 +32,7 @@ export function ArrangementGrid({
   onOpenTrack,
   onOpenDevices,
   onOpenChannel,
+  onBounceTrack,
   trackHeaderWidth,
   trackHeaderSizeBounds,
   onTrackHeaderWidthPreview,
@@ -59,6 +60,7 @@ export function ArrangementGrid({
   onOpenDevices: () => void;
   /** For a group or a shared effect. */
   onOpenChannel: (channelId: string) => void;
+  onBounceTrack: (trackId: string) => void | Promise<void>;
   trackHeaderWidth: number;
   trackHeaderSizeBounds: { min: number; max: number; default: number };
   onTrackHeaderWidthPreview: (width: number) => void;
@@ -93,6 +95,7 @@ export function ArrangementGrid({
               onOpenTrack={onOpenTrack}
               onOpenDevices={onOpenDevices}
               onOpenChannel={onOpenChannel}
+              onBounceTrack={onBounceTrack}
             />
           </div>
         </div>

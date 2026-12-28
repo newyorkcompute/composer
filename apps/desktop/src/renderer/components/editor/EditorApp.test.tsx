@@ -141,11 +141,13 @@ vi.mock("@/hooks/useArrangementClipCommands", () => ({
     duplicate: vi.fn(),
     deleteClips: vi.fn(),
     split: vi.fn(),
+    join: vi.fn(),
     canCopy: true,
     canPaste: true,
     canDuplicate: true,
     canDelete: true,
     canSplit: true,
+    canJoin: true,
   }),
 }));
 

@@ -62,6 +62,7 @@ import { useDetailPanel } from "@/hooks/useDetailPanel";
 import { useTrackGroupDialog } from "@/hooks/useTrackGroupDialog";
 import { useEditorFileImport } from "@/hooks/useEditorFileImport";
 import { useEditorShell } from "@/hooks/useEditorShell";
+import { useJoinAndBounce } from "@/hooks/useJoinAndBounce";
 
 function EditorAppInner() {
   const { project, dispatch } = useProjectStore();
@@ -84,7 +85,8 @@ function EditorAppInner() {
   useCommitStagedEdits();
   useClearTrackSelectionOnOutsideClick();
   const { snapMode } = useArrangementSession();
-  const clipCommands = useArrangementClipCommands();
+  const { joinClips, bounceTrack, status: joinAndBounceStatus } = useJoinAndBounce();
+  const clipCommands = useArrangementClipCommands(joinClips);
   const audioClipEdits = useAudioClipEdits();
   const [composerOpen, setComposerOpen] = useState(COMPOSER_PANEL_DEFAULT_OPEN);
   const [settings, setSettings] = useState<{ open: boolean; page: SettingsPageId }>({
@@ -410,10 +412,13 @@ function EditorAppInner() {
                         onOpenDevices={() => detail.openChannelDevices(MASTER_CHANNEL_ID)}
                         onFadeOut={fitSong}
                       />
-                      {audioClipEdits.status && (
-                        <span className="editor-arrangement-problem" role="status">
-                          {audioClipEdits.status}
-                        </span>
+                      {[joinAndBounceStatus, audioClipEdits.status].map(
+                        (status) =>
+                          status && (
+                            <span key={status} className="editor-arrangement-problem" role="status">
+                              {status}
+                            </span>
+                          ),
                       )}
                       <StemProgressStatus />
                       <ZoomControls onFitSong={fitSong} />
@@ -434,6 +439,7 @@ function EditorAppInner() {
                   onOpenTrack={detail.openClipEditor}
                   onOpenDevices={detail.openDevices}
                   onOpenChannel={detail.openChannelDevices}
+                  onBounceTrack={bounceTrack}
                   trackHeaderWidth={trackHeaderWidth}
                   trackHeaderSizeBounds={trackHeaderSizeBounds}
                   onTrackHeaderWidthPreview={previewTrackHeaderWidth}

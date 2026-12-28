@@ -8,6 +8,7 @@ export * from "./clip-reverse";
 export * from "./clip-takes";
 export * from "./midi-clip-takes";
 export * from "./demo";
+export * from "./join-clips";
 export * from "./device-channel";
 export * from "./empty";
 export * from "./fade-out";

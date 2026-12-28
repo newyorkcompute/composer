@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
+import { mockArrangementClipCommands } from "../../../test/arrangement-clip-commands";
 import { mockAudioClipEdits } from "../../../test/audio-clip-edits";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ArrangementSessionProvider,
   ScopeRangeSyncProvider,
 } from "@/hooks/useArrangementSession";
-import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import { ArrangementZoomProvider } from "@/hooks/useArrangementZoom";
-import { ProjectStoreProvider, useProjectStore } from "@/hooks/useProjectStore";
+import { ProjectStoreProvider, useProjectStoreWithSelection } from "@/hooks/useProjectStore";
 import { createEmptyMidiTrack, type MidiClip } from "@composer/song";
 import { ClipLane } from "./ClipLane";
 import { mockComposerApi } from "../../../test/composer-api";
@@ -28,31 +28,12 @@ vi.mock("@/lib/audio/audio-engine", async (importOriginal) => {
   };
 });
 
-function createCommands(): ArrangementClipCommands {
-  return {
-    cut: vi.fn(),
-    copy: vi.fn(),
-    paste: vi.fn(() => true),
-    pasteAt: vi.fn(() => true),
-    canPasteAt: vi.fn(() => true),
-    createEmptyMidiRegion: vi.fn(() => true),
-    duplicate: vi.fn(),
-    deleteClips: vi.fn(),
-    split: vi.fn(),
-    canCopy: true,
-    canPaste: true,
-    canDuplicate: true,
-    canDelete: true,
-    canSplit: true,
-  };
-}
-
 const VERSE = { id: "clip-verse", name: "Verse", startBeat: 0 };
 /** Far to the right of what the lane shows. */
 const OUTRO = { id: "clip-outro", name: "Outro", startBeat: 400 };
 
 function SeedMidiClips() {
-  const { dispatch } = useProjectStore();
+  const { project, dispatch } = useProjectStoreWithSelection();
   useEffect(() => {
     const track = createEmptyMidiTrack("Pads");
     const clips = [VERSE, OUTRO].map((clip): MidiClip => ({
@@ -73,7 +54,7 @@ function SeedMidiClips() {
       },
     });
   }, [dispatch]);
-  return null;
+  return <output>{project.selection.clipIds.join(" ")}</output>;
 }
 
 function ClipLaneHarness({ seeded }: { seeded?: boolean }) {
@@ -98,7 +79,7 @@ function ClipLaneHarness({ seeded }: { seeded?: boolean }) {
                 className="editor-clip-scroll-wrap"
               >
                 <ClipLane
-                  commands={createCommands()}
+                  commands={mockArrangementClipCommands()}
                   audioClipEdits={mockAudioClipEdits()}
                   onChatRequest={vi.fn()}
                 />
@@ -130,5 +111,16 @@ describe("ClipLane", () => {
       expect(screen.getByRole("button", { name: /Verse/, pressed: true })).toBeInTheDocument();
     });
     expect(screen.queryByText("Outro")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a right-click", (clip: HTMLElement) => fireEvent.contextMenu(clip)],
+    ["the keyboard", (clip: HTMLElement) => fireEvent.keyDown(clip, { key: "F10", shiftKey: true })],
+  ])("keeps the other selected clips when %s opens the menu on one", async (_, openMenu) => {
+    render(<ClipLaneHarness seeded />);
+
+    openMenu(await screen.findByRole("button", { name: /Verse/, pressed: true }));
+    expect(await screen.findByRole("menuitem", { name: /Join clips/ })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("clip-verse clip-outro");
   });
 });

@@ -19,6 +19,18 @@ describe("encodeWavFromChannels", () => {
     expect(readAscii(wav, 36, 4)).toBe("data");
   });
 
+  it("keeps what is louder than full scale in a float file", () => {
+    const wav = encodeWavFromChannels({
+      sampleRate: 44_100,
+      numberOfChannels: 1,
+      channelData: [new Float32Array([1.5, -1.75])],
+      sampleFormat: "float32",
+    });
+    const view = new DataView(wav.buffer);
+    expect([view.getUint16(20, true), view.getUint16(34, true)]).toEqual([3, 32]);
+    expect([view.getFloat32(44, true), view.getFloat32(48, true)]).toEqual([1.5, -1.75]);
+  });
+
   it("produces the expected byte length for known sample counts", () => {
     const mono = encodeWavFromChannels({
       sampleRate: 48_000,

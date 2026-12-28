@@ -125,6 +125,7 @@ export type TrackRowContextMenuProps = {
   onRename: () => void;
   onCreateTrack?: (kind: "midi" | "audio") => void;
   onDuplicateTrack?: (includeContent: boolean) => void;
+  onBounceTrack?: () => void;
   onDeleteUnusedTracks?: () => void;
   unusedTrackCount?: number;
   finalFocus?: ComponentProps<typeof TrackMenuContent>["finalFocus"];
@@ -136,6 +137,7 @@ export function TrackRowContextMenu({
   onRename,
   onCreateTrack,
   onDuplicateTrack,
+  onBounceTrack,
   onDeleteUnusedTracks,
   unusedTrackCount = 0,
   finalFocus,
@@ -184,6 +186,14 @@ export function TrackRowContextMenu({
         New Track with Duplicate Settings and Content
       </MenuItem>
       <MenuSeparator />
+      <MenuItem
+        value="bounce"
+        compact
+        disabled={track.clips.length === 0}
+        onSelect={onBounceTrack}
+      >
+        Bounce in Place
+      </MenuItem>
       <MenuItem value="rename" compact onSelect={onRename}>
         Rename Track
       </MenuItem>

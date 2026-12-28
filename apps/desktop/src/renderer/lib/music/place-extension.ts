@@ -16,6 +16,7 @@ import {
   type Project,
   type ProjectPatch,
 } from "@composer/song";
+import { MAX_CLIP_GAIN } from "@composer/song/clip-envelope";
 import { barBeats } from "@composer/song/time-signature";
 import {
   assembleClipGenerationMetadata,
@@ -25,7 +26,6 @@ import {
 import type { JoinedExtension } from "./join-extension";
 
 const EPSILON = 1e-6;
-const MAX_CLIP_GAIN = 2;
 
 export type ExtensionPlace = "start" | "middle" | "end";
 

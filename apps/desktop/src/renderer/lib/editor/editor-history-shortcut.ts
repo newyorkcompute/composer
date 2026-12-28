@@ -72,6 +72,7 @@ export type ArrangementClipAction =
   | "duplicate"
   | "delete"
   | "split"
+  | "join"
   | "nudge-earlier"
   | "nudge-later"
   | "nudge-bar-earlier"
@@ -94,6 +95,7 @@ export function resolveArrangementClipAction(input: {
     if (key === "v") return "paste";
     if (key === "d") return "duplicate";
     if (key === "e") return "split";
+    if (key === "j") return "join";
     return null;
   }
 
@@ -126,6 +128,7 @@ export function shouldHandleArrangementClipKey(input: {
   canDuplicate: boolean;
   hasEditableSelection: boolean;
   canSplit: boolean;
+  canJoin: boolean;
 }): ArrangementClipAction | null {
   if (input.activeEditingSurface !== "arrangement") return null;
   if (isEditorTextEntryTarget(input.target)) return null;
@@ -141,6 +144,7 @@ export function shouldHandleArrangementClipKey(input: {
     duplicate: input.canDuplicate,
     delete: input.hasEditableSelection,
     split: input.canSplit,
+    join: input.canJoin,
     "nudge-earlier": input.hasEditableSelection,
     "nudge-later": input.hasEditableSelection,
     "nudge-bar-earlier": input.hasEditableSelection,

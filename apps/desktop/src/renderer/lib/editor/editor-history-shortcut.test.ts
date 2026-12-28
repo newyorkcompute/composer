@@ -171,6 +171,7 @@ describe("shouldHandleArrangementClipKey", () => {
         canDuplicate: true,
         hasEditableSelection: true,
         canSplit: true,
+        canJoin: true,
       }),
     ).toBe("copy");
     expect(
@@ -189,6 +190,7 @@ describe("shouldHandleArrangementClipKey", () => {
         canDuplicate: false,
         hasEditableSelection: false,
         canSplit: false,
+        canJoin: false,
       }),
     ).toBe("paste");
   });
@@ -210,6 +212,7 @@ describe("shouldHandleArrangementClipKey", () => {
         canDuplicate: true,
         hasEditableSelection: true,
         canSplit: true,
+        canJoin: true,
       }),
     ).toBeNull();
     expect(
@@ -228,6 +231,7 @@ describe("shouldHandleArrangementClipKey", () => {
         canDuplicate: true,
         hasEditableSelection: true,
         canSplit: true,
+        canJoin: true,
       }),
     ).toBeNull();
     expect(
@@ -246,6 +250,7 @@ describe("shouldHandleArrangementClipKey", () => {
         canDuplicate: true,
         hasEditableSelection: true,
         canSplit: true,
+        canJoin: true,
       }),
     ).toBeNull();
     expect(
@@ -264,6 +269,7 @@ describe("shouldHandleArrangementClipKey", () => {
         canDuplicate: true,
         hasEditableSelection: false,
         canSplit: true,
+        canJoin: true,
       }),
     ).toBeNull();
   });
@@ -284,8 +290,14 @@ describe("shouldHandleArrangementClipKey", () => {
       canDuplicate: true,
       hasEditableSelection: true,
       canSplit: true,
+      canJoin: true,
       ...changes,
     });
+
+  it("joins clips when a track has several selected", () => {
+    expect(press("j", { metaKey: true })).toBe("join");
+    expect(press("j", { metaKey: true, canJoin: false })).toBeNull();
+  });
 
   it("nudges by the grid or by a bar, also while the key is held", () => {
     expect(press("ArrowLeft")).toBe("nudge-earlier");

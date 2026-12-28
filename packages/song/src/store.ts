@@ -29,6 +29,7 @@ import {
   withoutStagedMute,
   withStagedTracks,
 } from "./preview-transaction";
+import { withBouncedTrack } from "./bounced-track";
 import { withNewTrackColor, withSavedTrackColors } from "./track-colors";
 import {
   addSectionToProject,
@@ -340,6 +341,11 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
           action.afterTrackId,
         ),
       }));
+
+    case "ADD_BOUNCED_TRACK":
+      return withCommitted(state, (project) =>
+        withBouncedTrack(project, action.sourceTrackId, action.clip),
+      );
 
     case "RENAME_TRACK": {
       const normalized = normalizeTrackName(action.name);

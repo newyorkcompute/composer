@@ -641,3 +641,42 @@ test("a song survives import, edit, play, save, reopen and export", async () => 
     assert.ok(difference < INAUDIBLE, `Channel ${index} changed by ${difference} after reopening`);
   });
 });
+
+for (const usesNativeEngine of [false, true]) {
+  const engine = usesNativeEngine ? "native engine" : "browser";
+  test(`joining clips and bouncing a track keep the song's sound in the ${engine}`, async () => {
+    const saved = path.join(workDir, `Joined ${engine}.composer-project`);
+    const { before, joined, bounced, project } = await openSession(
+      async (session) => {
+        assert.equal(await session.usesNativeEngine(), usesNativeEngine);
+        await session.importSong();
+        await session.addLouderLoop();
+        await session.addDevice("Keys", "Distortion");
+        await session.panHardRight("Keys");
+        const before = await session.exportSong(`before ${engine}.wav`);
+        await session.joinLoops();
+        const joined = await session.exportSong(`joined ${engine}.wav`);
+        await session.bounce("Keys");
+        const bounced = await session.exportSong(`bounced ${engine}.wav`);
+        return { before, joined, bounced, project: await session.saveAs(saved) };
+      },
+      { usesNativeEngine },
+    );
+
+    const [loop, keys, audio] = project.tracks;
+    assert.equal(loop.clips.length, 1);
+    assert.equal(loop.clips[0].durationBeats, 16);
+    assert.deepEqual([keys.mute, audio.mute, audio.kind, audio.pan], [true, false, "audio", 1]);
+    assert.ok(audio.inserts.length === 0 && keys.inserts.length === 1);
+
+    for (const [what, song] of Object.entries({ joined, bounced })) {
+      const lengths = ({ channels }) => channels.map(({ length }) => length);
+      assert.deepEqual(lengths(song), lengths(before), `The length changed once ${what}`);
+      before.channels.forEach((channel, side) => {
+        assert.ok(peak(channel) > 0.1, `Channel ${side} is silent`);
+        const difference = largestDifference(channel, song.channels[side]);
+        assert.ok(difference < INAUDIBLE, `Side ${side} is off by ${difference} once ${what}`);
+      });
+    }
+  });
+}

@@ -1,5 +1,8 @@
 import type { CrossfadeRamp } from "./clip-crossfades";
 
+/** What a clip's own volume goes up to, which is 6 dB. */
+export const MAX_CLIP_GAIN = 2;
+
 export type ClipEnvelopeParams = {
   durationBeats: number;
   gain?: number;
