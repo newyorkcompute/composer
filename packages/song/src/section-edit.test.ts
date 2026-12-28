@@ -6,6 +6,7 @@ import {
   barFromBeat,
   barRangesEqual,
   clampSectionBounds,
+  defaultSectionInsertionName,
   moveSectionBounds,
   planSectionInsertion,
   resizeSectionBounds,
@@ -25,6 +26,31 @@ describe("section-edit helpers", () => {
   it("finds only splittable bars inside a section", () => {
     expect(sectionAtBar(DEMO_PROJECT.sections, 12)?.id).toBe("sec-drop1");
     expect(sectionAtBar(DEMO_PROJECT.sections, 8)).toBeUndefined();
+  });
+
+  it("numbers new sections upward and never repeats a name", () => {
+    const named = (...names: string[]): Section[] =>
+      names.map((name, index) => ({
+        id: name,
+        name,
+        startBar: index * 8,
+        endBar: (index + 1) * 8,
+        color: PALETTE.amber,
+      }));
+    const split = (sectionId: string, ...names: string[]) =>
+      defaultSectionInsertionName(named(...names), { kind: "split", sectionId, bar: 4 });
+    const add = (...names: string[]) =>
+      defaultSectionInsertionName(named(...names), { kind: "add", startBar: 40, endBar: 48 });
+
+    expect(split("Chorus", "Chorus")).toBe("Chorus 2");
+    expect(split("Chorus 2", "Chorus", "Chorus 2")).toBe("Chorus 3");
+    expect(split("Chorus", "Chorus", "chorus 2")).toBe("Chorus 3");
+    expect(split("Section 1", "Section 1")).toBe("Section 2");
+    expect(split("Section 1", "Section 1", "Section 2")).toBe("Section 3");
+    expect(split("Summer 1999", "Summer 1999")).toBe("Summer 1999 2");
+    expect(add()).toBe("Section 1");
+    expect(add("Intro")).toBe("Section 2");
+    expect(add("Intro", "Section 3")).toBe("Section 4");
   });
 
   it("matches sections by exact bar range", () => {
