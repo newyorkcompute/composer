@@ -5,8 +5,8 @@
  *
  * <song> is where to save it, without an extension. ACE Music picks FLAC or, if that fails, MP3.
  */
-import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { constants, existsSync } from "node:fs";
+import { access, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,7 +19,8 @@ if (!song || !style || !lyricsFile || !(Number(seconds) > 0)) {
 }
 if (!apiKey) throw new Error("Add ACE_MUSIC_API_KEY=<your key> to .env first.");
 // A song that can't be saved is still paid for, so find that out first.
-if (!existsSync(dirname(song))) throw new Error(`There is no folder ${dirname(song)}.`);
+// The slash makes this fail for a file too.
+await access(`${dirname(song)}/`, constants.W_OK);
 for (const file of [`${song}.flac`, `${song}.mp3`]) {
   if (existsSync(file)) throw new Error(`${file} already exists. Pick another name.`);
 }
