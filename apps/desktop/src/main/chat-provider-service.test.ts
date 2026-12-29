@@ -27,6 +27,8 @@ interface Setup {
   openAiModel?: string;
   openAiBaseURL?: string;
   credits?: boolean;
+  /** The models of the ChatGPT plan someone signed in with. */
+  plan?: string[];
 }
 
 function createService({
@@ -37,6 +39,7 @@ function createService({
   openAiModel = DEFAULT_OPENAI_MODEL,
   openAiBaseURL = DEFAULT_OPENAI_BASE_URL,
   credits = false,
+  plan,
 }: Setup) {
   const status = (key: Key) => ({
     configured: key === true,
@@ -66,15 +69,61 @@ function createService({
     },
     gemini: keyService(gemini, GEMINI_KEY),
     anthropic: keyService(claude, CLAUDE_KEY),
+    chatGpt: {
+      apiUrl: DEFAULT_OPENAI_BASE_URL,
+      getModels: async () => plan?.map((id) => ({ id, name: id })) ?? null,
+      getAccountTag: async () => "ana",
+      fetch: async () => new Response(),
+    },
     credits: { activeClient: async () => (credits ? ({} as never) : null) },
     selection: {
       get: async () => chosen,
       set: async (next) => {
         chosen = next;
       },
+      clear: async () => {
+        chosen = undefined;
+      },
     },
   });
 }
+
+describe("a ChatGPT plan", () => {
+  const plan = ["gpt-6.2-sol", "gpt-6-luna"];
+
+  it("answers chat after signing in, also when another model was picked before", async () => {
+    const service = createService({
+      openAi: true,
+      plan,
+      chosen: { providerId: "openai", modelId: "gpt-6.3-astra" },
+    });
+    await service.startUsingPlan();
+    expect(await service.getStatus()).toMatchObject({
+      providerId: "chatgpt",
+      modelId: "gpt-6.2-sol",
+      configured: true,
+    });
+    expect(await service.resolveModel()).toMatchObject({
+      providerName: "ChatGPT",
+      planNotes: "chatgpt-ana",
+      providerOptions: { openai: { store: false } },
+    });
+  });
+
+  it("goes back to an API key after signing out", async () => {
+    const service = createService({ openAi: true, chosen: { providerId: "chatgpt" } });
+    await service.stopUsingPlan();
+    expect(await service.getStatus()).toMatchObject({ providerId: "openai", configured: true });
+  });
+
+  it("does not let a key or credits pay when the sign-in ended by itself", async () => {
+    for (const other of [{ openAi: true }, { credits: true }]) {
+      const service = createService({ ...other, chosen: { providerId: "chatgpt" } });
+      expect(await service.getStatus()).toMatchObject({ providerId: "chatgpt", configured: false });
+      expect(await service.resolveModel()).toBeNull();
+    }
+  });
+});
 
 async function modelIds(setup: Setup, id: ChatProviderId) {
   const { providers } = await createService(setup).getStatus();
@@ -502,7 +551,7 @@ describe("paying with Composer credits", () => {
       effort: "low",
     });
     // Dictation still goes by the keys.
-    expect(status.providers.map(({ configured }) => configured)).toEqual([true, false, false]);
+    expect(status.providers.map(({ configured }) => configured)).toEqual([false, true, false, false]);
   });
 
   it("has a default model for someone who never picked one", async () => {

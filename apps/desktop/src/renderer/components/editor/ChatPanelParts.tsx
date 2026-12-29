@@ -30,6 +30,7 @@ import { DictateButton, DictationBar } from "./ChatDictation";
 import type { Dictation } from "@/hooks/useDictation";
 import type { DraftPictures } from "@/hooks/useDraftPictures";
 import { CreditsButton } from "./CreditsButton";
+import { PlanUsageButton } from "./PlanUsageButton";
 import { SessionCostButton } from "./SessionCostButton";
 
 export function AssistantMessageParts({
@@ -158,6 +159,8 @@ interface ChatPanelComposerFormProps {
   onAudioInpaintTargetClear: () => void;
   onAudioReferenceConditioningTargetClear: () => void;
   modelPicker?: ReactNode;
+  /** The user's ChatGPT plan pays for chat. */
+  usesPlan: boolean;
   cost: SessionCost;
   /** What is left, or undefined when the user's own keys pay. */
   credits?: number | null;
@@ -187,6 +190,7 @@ export function ChatPanelComposerForm({
   onAudioInpaintTargetClear,
   onAudioReferenceConditioningTargetClear,
   modelPicker,
+  usesPlan,
   cost,
   credits,
 }: ChatPanelComposerFormProps) {
@@ -277,6 +281,7 @@ export function ChatPanelComposerForm({
               {modelPicker}
             </div>
             <div className="ms-auto flex shrink-0 items-end gap-1">
+              {usesPlan && <PlanUsageButton />}
               {credits === undefined ? (
                 <SessionCostButton cost={cost} />
               ) : (

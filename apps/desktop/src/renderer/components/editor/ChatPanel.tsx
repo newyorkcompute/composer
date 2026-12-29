@@ -23,6 +23,7 @@ import type { ChatRequest } from "@/lib/agent/chat-request";
 import { messageText } from "@/lib/agent/chat-retry";
 import { hasOnlyPictures } from "@/lib/agent/read-picture";
 import { getCredits, subscribeCredits } from "@/hooks/credits";
+import { CHATGPT_PLAN } from "@composer/assistant/chat-models";
 import { useAgentAvailability } from "@/hooks/useAgentAvailability";
 import type { QueuedMessage } from "@/hooks/useMessageQueue";
 import { useDictation } from "@/hooks/useDictation";
@@ -334,6 +335,7 @@ export const ChatPanel = memo(function ChatPanel({
         onAudioReferenceConditioningTargetClear={
           onAudioReferenceConditioningTargetClear
         }
+        usesPlan={agentStatus?.providerId === CHATGPT_PLAN && agentStatus.configured}
         cost={viewModel.cost}
         credits={payment === "credits" ? credits?.credits : undefined}
         modelPicker={

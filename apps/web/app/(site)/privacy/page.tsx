@@ -72,6 +72,11 @@ export default function PrivacyPage() {
             If you use your own keys in the app instead, your requests go straight to those
             companies and not through us.
           </p>
+          <p>
+            If you sign in with ChatGPT in the app, your chats go straight to OpenAI in the same
+            way. The app keeps your ChatGPT email address and the sign-in on your computer, and we
+            get neither.
+          </p>
         </Topic>
 
         <Topic title="How long we keep it">

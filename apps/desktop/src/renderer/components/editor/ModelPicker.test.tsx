@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,7 +10,7 @@ import {
   CHAT_MODELS,
   CHAT_PROVIDER_IDS,
   type ChatModelChoice,
-  type ChatProviderId,
+  type ChatSourceId,
 } from "@composer/assistant/chat-models";
 import type { AiPayment } from "../../../shared/credits";
 import type { ComposerDesktopApi } from "../../../shared/ipc";
@@ -18,7 +18,7 @@ import type { MusicProviderId } from "@composer/ai-music/music-provider";
 import { ModelPicker } from "./ModelPicker";
 
 interface Setup {
-  keys: (ChatProviderId | "elevenlabs" | "acemusic")[];
+  keys: (ChatSourceId | "elevenlabs" | "acemusic")[];
   chat?: ChatModelChoice;
   music?: MusicProviderId;
   chatDisabled?: boolean;
@@ -59,11 +59,18 @@ async function openPicker({
     effort,
     configured: payment === "credits" || keys.includes(chat.providerId),
     paysWithCredits: payment === "credits",
-    providers: CHAT_PROVIDER_IDS.map((id) => ({
-      id,
-      configured: keys.includes(id),
-      models: CHAT_MODELS[id],
-    })),
+    providers: [
+      {
+        id: "chatgpt",
+        configured: keys.includes("chatgpt"),
+        models: [{ id: "gpt-6.2-sol", name: "GPT-6.2 Sol" }],
+      },
+      ...CHAT_PROVIDER_IDS.map((id) => ({
+        id,
+        configured: keys.includes(id),
+        models: CHAT_MODELS[id],
+      })),
+    ],
   };
   const onChatSelect = vi.fn();
   const onOpenSettings = vi.fn();
@@ -87,6 +94,13 @@ const options = () => screen.queryAllByRole("menuitemradio").map((item) => item.
 
 describe("ModelPicker", () => {
   beforeEach(resetMusicProviderSelectionForTest);
+
+  it("keeps the models of a ChatGPT plan apart from those that a key pays for", async () => {
+    const { onChatSelect } = await openPicker({ keys: ["openai", "chatgpt"] });
+    const plan = within(screen.getByRole("group", { name: "Chat with your ChatGPT plan" }));
+    await userEvent.click(plan.getByRole("menuitemradio", { name: "GPT-6.2 Sol" }));
+    expect(onChatSelect).toHaveBeenCalledWith({ providerId: "chatgpt", modelId: "gpt-6.2-sol" });
+  });
 
   it("names both models, and offers every one that has a key", async () => {
     const { button, onChatSelect, setMusicProvider } = await openPicker({

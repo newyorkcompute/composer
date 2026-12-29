@@ -15,6 +15,7 @@ import { AccountSettingsSection } from "./AccountSettingsSection";
 import { AceMusicSettingsSection } from "./AceMusicSettingsSection";
 import { AnthropicSettingsSection } from "./AnthropicSettingsSection";
 import { AppearanceSettingsSection } from "./AppearanceSettingsSection";
+import { ChatGptSettingsSection } from "./ChatGptSettingsSection";
 import { ElevenLabsSettingsSection } from "./ElevenLabsSettingsSection";
 import { GeminiSettingsSection } from "./GeminiSettingsSection";
 import { InterfaceSizeSettingsSection } from "./InterfaceSizeSettingsSection";
@@ -114,6 +115,7 @@ function SettingsPages({ initialPage, onChatSettingsChange }: SettingsPagesProps
           description="Keys are encrypted by the operating system and never saved in a project."
         >
           <SettingsGroup>
+            <ChatGptSettingsSection />
             <OpenAiSettingsSection onKeyChange={onChatSettingsChange} />
             <AnthropicSettingsSection onKeyChange={onChatSettingsChange} />
             <GeminiSettingsSection onKeyChange={onChatSettingsChange} />

@@ -1,6 +1,7 @@
 import { createTrustedWindow } from "./trusted-window";
 import { registerAccountIpcHandlers } from "./registerAccountIpcHandlers";
 import { registerAgentIpcHandlers } from "./registerAgentIpcHandlers";
+import { registerChatGptIpcHandlers } from "./registerChatGptIpcHandlers";
 import { registerChatIpcHandlers } from "./registerChatIpcHandlers";
 import { registerCloseIpcHandlers } from "./registerCloseIpcHandlers";
 import { registerCreditsIpcHandlers } from "./registerCreditsIpcHandlers";
@@ -20,6 +21,12 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
   const trustedWindow = createTrustedWindow(deps.getMainWindow);
 
   registerAccountIpcHandlers(trustedWindow, deps.getMainWindow, deps.account);
+  registerChatGptIpcHandlers(
+    trustedWindow,
+    deps.getMainWindow,
+    deps.chatGpt,
+    deps.chatProvider,
+  );
   registerAgentIpcHandlers(trustedWindow, deps.agentService);
   registerDictationIpcHandlers(trustedWindow, deps.dictation);
   registerMusicIpcHandlers(

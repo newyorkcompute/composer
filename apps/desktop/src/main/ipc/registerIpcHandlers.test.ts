@@ -27,6 +27,7 @@ const RENDERER_PUSH_CHANNELS = new Set<string>([
   IPC_CHANNELS.musicStemModelProgress,
   IPC_CHANNELS.menuCommand,
   IPC_CHANNELS.accountChanged,
+  IPC_CHANNELS.chatGptChanged,
   IPC_CHANNELS.nativeEngineStatus,
   IPC_CHANNELS.nativeEngineExit,
   IPC_CHANNELS.nativeEnginePlugin,
@@ -60,6 +61,7 @@ describe("registerIpcHandlers", () => {
     registerIpcHandlers({
       getMainWindow: () => null,
       appState,
+      chatGpt: { onChange: () => undefined } as never,
       account: { onChange: () => () => undefined } as never,
       projectService: {} as never,
       pendingChanges: {} as never,

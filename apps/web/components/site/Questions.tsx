@@ -12,7 +12,7 @@ const QUESTIONS = [
   {
     question: "Can I use my own API keys?",
     answer:
-      "Yes, in the free app. You then pay Google, OpenAI, Anthropic or ElevenLabs directly.",
+      "Yes, in the free app. You then pay Google, OpenAI, Anthropic or ElevenLabs directly. With ChatGPT Plus or Pro, you can also sign in and chat on that plan.",
   },
   {
     question: "What if I cancel?",

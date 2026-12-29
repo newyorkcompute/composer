@@ -73,10 +73,11 @@ npm install
 npm run dev
 ```
 
-The editor works without any keys. To use AI, open **Settings → API keys** (`Cmd/Ctrl+,`) and add at least one:
+The editor works without any keys. To use AI, open **Settings → API keys** (`Cmd/Ctrl+,`) and sign in with ChatGPT or add at least one key:
 
 | Service | Used for |
 | --- | --- |
+| ChatGPT Plus or Pro | GPT in chat, with the plan you already pay for and no key |
 | Google Gemini | Gemini in chat, listening to your audio, and music from Lyria. One paid key covers all three |
 | OpenAI | GPT in chat |
 | Anthropic | Claude in chat |

@@ -6,6 +6,7 @@ import type { AnthropicSettingsService } from "../anthropic-settings-service";
 import type { AppearanceSetting } from "../appearance-setting";
 import type { ChatProviderService } from "../chat-provider-service";
 import type { AudioListeningService } from "../audio-listening-service";
+import type { ChatGptPlan } from "../chatgpt-plan";
 import type { ChatStore } from "../chat-store";
 import type { ComposerAccount } from "../composer-account";
 import type { DictationService } from "../dictation-service";
@@ -45,6 +46,7 @@ export interface RegisterIpcHandlersDeps {
   getMainWindow: () => BrowserWindow | null;
   appState: MainAppState;
   account: ComposerAccount;
+  chatGpt: ChatGptPlan;
   projectService: ProjectService;
   pendingChanges: PendingChanges;
   projectsFolder: ProjectsFolder;

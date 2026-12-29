@@ -25,6 +25,7 @@ import {
   CHAT_EFFORT_NAMES,
   CHAT_EFFORTS,
   CHAT_PROVIDER_NAMES,
+  CHATGPT_PLAN,
   type ChatEffort,
   type ChatModelChoice,
 } from "@composer/assistant/chat-models";
@@ -168,7 +169,7 @@ const nameOf = (options: ModelOption[], value: string) =>
 
 function chatChoices({ providers, paysWithCredits }: AgentStatus) {
   return providers
-    .filter((provider) => provider.configured || paysWithCredits)
+    .filter(({ id, configured }) => configured || (paysWithCredits && id !== CHATGPT_PLAN))
     .flatMap(({ id, models }) =>
       models.map(({ id: modelId, name }) => {
         const choice = { providerId: id, modelId };
@@ -191,6 +192,10 @@ export function ModelPicker({
 
   const chatOptions = chatChoices(chat);
   const chatValue = `${chat.providerId}/${chat.modelId}`;
+  const isPlanOption = ({ choice }: (typeof chatOptions)[number]) =>
+    choice.providerId === CHATGPT_PLAN;
+  const planOptions = chatOptions.filter(isPlanOption);
+  const keyOptions = chatOptions.filter((option) => !isPlanOption(option));
   const chatChoice = chatOptions.find(({ value }) => value === chatValue)?.choice;
   const musicWithKey = new Set(music.configuredProviderIds);
   const musicOptions = MUSIC_PROVIDER_IDS.filter((id) => musicWithKey.has(id)).map((id) => ({
@@ -199,9 +204,9 @@ export function ModelPicker({
   }));
 
   // Lyria uses the Gemini key, which chat already lists.
-  const missingKeys = chat.providers
-    .filter((provider) => !provider.configured && !chat.paysWithCredits)
-    .map(({ id }) => CHAT_PROVIDER_NAMES[id]);
+  const missingKeys = chat.providers.flatMap(({ id, configured }) =>
+    id === CHATGPT_PLAN || configured || chat.paysWithCredits ? [] : [CHAT_PROVIDER_NAMES[id]],
+  );
   for (const id of ["elevenlabs", "acemusic"] as const) {
     if (!musicWithKey.has(id)) missingKeys.push(MUSIC_PROVIDER_NAMES[id]);
   }
@@ -211,6 +216,18 @@ export function ModelPicker({
     musicOptions.find(({ value }) => value === music.activeProviderId)?.shortName ?? "No music";
   const label = `${chatName} · ${musicName}`;
   const error = chatError ?? music.error;
+
+  const selectChat = (next: string) => {
+    const option = chatOptions.find(({ value }) => value === next);
+    if (option) onChatSelect(option.choice);
+  };
+  const effortMenu = chatChoice && chat.effort && (
+    <EffortMenu
+      value={chat.effort}
+      disabled={chatDisabled}
+      onSelect={(effort) => onChatSelect({ ...chatChoice, effort })}
+    />
+  );
 
   return (
     <div className="editor-model-picker">
@@ -240,22 +257,22 @@ export function ModelPicker({
             />
           )}
           <ModelSection
-            title="Chat"
-            options={chatOptions}
+            title="Chat with your ChatGPT plan"
+            options={planOptions}
             value={chatValue}
             disabled={chatDisabled}
-            onSelect={(next) => {
-              const option = chatOptions.find(({ value }) => value === next);
-              if (option) onChatSelect(option.choice);
-            }}
+            onSelect={selectChat}
           >
-            {chatChoice && chat.effort && (
-              <EffortMenu
-                value={chat.effort}
-                disabled={chatDisabled}
-                onSelect={(effort) => onChatSelect({ ...chatChoice, effort })}
-              />
-            )}
+            {chat.providerId === CHATGPT_PLAN && effortMenu}
+          </ModelSection>
+          <ModelSection
+            title="Chat"
+            options={keyOptions}
+            value={chatValue}
+            disabled={chatDisabled}
+            onSelect={selectChat}
+          >
+            {chat.providerId !== CHATGPT_PLAN && effortMenu}
           </ModelSection>
           <ModelSection
             title="Music"

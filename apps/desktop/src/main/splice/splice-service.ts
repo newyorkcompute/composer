@@ -11,10 +11,11 @@ import {
   type SpliceSoundRef,
   type SpliceStatus,
 } from "../../shared/splice";
+import { listenForSignIn } from "../sign-in-listener";
 import { parseSpliceDownloadUrl, parseSpliceSearch } from "./parse-splice-results";
 import {
+  CALLBACK_PATH,
   createSpliceAuthProvider,
-  listenForSignIn,
   type SpliceCredentialStore,
   SpliceSignInRequiredError,
 } from "./splice-oauth";
@@ -48,7 +49,11 @@ export class SpliceService {
     this.signIn?.abort();
     const signIn = new AbortController();
     this.signIn = signIn;
-    const listener = await listenForSignIn(signIn.signal);
+    const listener = await listenForSignIn({
+      service: "Splice",
+      path: CALLBACK_PATH,
+      signal: signIn.signal,
+    });
     try {
       const provider = createSpliceAuthProvider(
         {},
@@ -61,12 +66,12 @@ export class SpliceService {
         },
       );
       await auth(provider, { serverUrl: this.serverUrl });
-      const { code, state, issuer } = await listener.callback;
+      const answer = await listener.callback;
       await auth(provider, {
         serverUrl: this.serverUrl,
-        authorizationCode: code,
-        callbackState: state,
-        callbackIssuer: issuer,
+        authorizationCode: answer.get("code") ?? undefined,
+        callbackState: answer.get("state") ?? undefined,
+        callbackIssuer: answer.get("iss") ?? undefined,
       });
     } finally {
       listener.close();

@@ -1,15 +1,15 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
 import {
   chatEffortSchema,
-  chatProviderIdSchema,
+  chatSourceIdSchema,
   type ChatModelChoice,
 } from "@composer/assistant/chat-models";
 
 const storedChoiceSchema = z.object({
-  activeProviderId: chatProviderIdSchema,
+  activeProviderId: chatSourceIdSchema,
   // Missing from files saved when only the provider could be picked.
   modelId: z.string().optional(),
   // One it does not know is dropped, so the model is still remembered.
@@ -33,6 +33,10 @@ export class ChatModelSelectionStore {
     } catch {
       return undefined;
     }
+  }
+
+  async clear(): Promise<void> {
+    await rm(this.filePath, { force: true });
   }
 
   async set({ providerId, modelId, effort }: ChatModelChoice): Promise<void> {

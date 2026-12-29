@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { AgentStatus } from "../../shared/agent-chat";
-import type { ChatModelChoice, ChatProviderId } from "@composer/assistant/chat-models";
+import type { ChatModelChoice, ChatSourceId } from "@composer/assistant/chat-models";
 
 export type AgentAvailabilityState =
   | { status: "loading" }
   | { status: "configured" }
-  | { status: "unconfigured"; providerId: ChatProviderId | null }
+  | { status: "unconfigured"; providerId: ChatSourceId | null }
   | { status: "error"; message: string };
 
 function toAvailability(status: AgentStatus): AgentAvailabilityState {
@@ -71,6 +71,8 @@ export function useAgentAvailability(refreshToken: string | number = 0) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- asks the main process, and shows that it is loading
     void refresh();
   }, [refresh, refreshToken]);
+
+  useEffect(() => window.composer.chatGpt.onChange(() => void refresh()), [refresh]);
 
   return { availability, agentStatus, selectError, refresh, selectModel };
 }

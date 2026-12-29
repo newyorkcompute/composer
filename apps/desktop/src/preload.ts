@@ -129,6 +129,14 @@ const api: ComposerDesktopApi = {
     resetProjectsFolder: () =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsResetProjectsFolder),
   },
+  chatGpt: {
+    getStatus: () => ipcRenderer.invoke(IPC_CHANNELS.chatGptGetStatus),
+    signIn: (options) => ipcRenderer.invoke(IPC_CHANNELS.chatGptSignIn, options),
+    cancelSignIn: () => ipcRenderer.invoke(IPC_CHANNELS.chatGptCancelSignIn),
+    signOut: () => ipcRenderer.invoke(IPC_CHANNELS.chatGptSignOut),
+    openUsage: () => ipcRenderer.invoke(IPC_CHANNELS.chatGptOpenUsage),
+    onChange: subscribe(IPC_CHANNELS.chatGptChanged),
+  },
   account: {
     getStatus: () => ipcRenderer.invoke(IPC_CHANNELS.accountGetStatus),
     signIn: () => ipcRenderer.invoke(IPC_CHANNELS.accountSignIn),
