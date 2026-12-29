@@ -344,7 +344,7 @@ describe("NativeEngine", () => {
     it("remembers how long it rings on, for exports", async () => {
       await start(pump());
       reportPlugin({ id: last("addPlugin")!.id as number, tailSeconds: 2 });
-      expect(plugins.tailOf("pump")).toBe(2);
+      expect(plugins.tailOf(place)).toBe(2);
     });
 
     it("leaves out one that isn't there", async () => {

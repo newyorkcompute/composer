@@ -30,6 +30,10 @@ it("finds the instruments and effects, also in a maker's folder, and leaves out 
       { classId: "c", name: "Shell Delay", kind: "effect" },
       { classId: "d", name: "Shell Comp", kind: "effect" },
     ],
+    "Bundle.vst3": [
+      { classId: "f", name: "Bundle Synth", kind: "instrument" },
+      { classId: "g", name: "Bundle FX", kind: "effect" },
+    ],
     "MIDI tool.vst3": [],
     "Broken.vst3": null,
     "Synth notes": [{ classId: "e", name: "Not a plugin", kind: "effect" }],
@@ -40,6 +44,8 @@ it("finds the instruments and effects, also in a maker's folder, and leaves out 
   }
   const at = (name: string) => path.join(folder, name);
   expect(await findPlugins(enginePath, [folder, path.join(directory, "missing")])).toEqual([
+    { name: "Bundle", path: at("Bundle.vst3"), classId: "f", kind: "instrument" },
+    { name: "Bundle FX", path: at("Bundle.vst3"), classId: "g", kind: "effect" },
     { name: "Shell Comp", path: at("Shell.vst3"), classId: "d", kind: "effect" },
     { name: "Shell Delay", path: at("Shell.vst3"), classId: "c", kind: "effect" },
     { name: "Synth A", path: at("Maker/Synth A.vst3"), classId: "a", kind: "instrument" },

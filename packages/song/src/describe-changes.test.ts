@@ -46,6 +46,9 @@ describe("describeProjectChanges", () => {
     expect(describeProjectChanges(withInserts([plugin]), withInserts([changed]))).toEqual([
       expect.stringMatching(/Kickstart settings changed$/),
     ]);
+    expect(describeProjectChanges(withInserts([changed]), withInserts([plugin]))).toEqual([
+      expect.stringMatching(/Kickstart settings changed$/),
+    ]);
   });
 
   it("names what plays a MIDI track", () => {

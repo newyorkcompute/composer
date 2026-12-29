@@ -104,7 +104,7 @@ function insertChanges(before: TrackInsert, after: TrackInsert): string[] {
     ...insertParamValues(after).flatMap(({ label, value }, index) =>
       value === old[index].value ? [] : [`${label} ${fromTo(old[index].value, value)}`],
     ),
-    ...("state" in after && !("state" in before && before.state === after.state)
+    ...(after.type === "plugin" && before.type === "plugin" && before.state !== after.state
       ? [`${insertLabel(after)} settings changed`]
       : []),
   ];

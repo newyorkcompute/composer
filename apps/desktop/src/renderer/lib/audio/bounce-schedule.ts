@@ -25,6 +25,7 @@ import {
 } from "@composer/song/clip-envelope";
 import { withCrossfades, type CrossfadedAudioClip } from "@composer/song/clip-crossfades";
 import { resolveClipAudioRender, type ClipAudioRender } from "./clip-audio-render";
+import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { trackSampleAssetPaths } from "@composer/song/track-samples";
 import { isTrackAudible } from "./track-audible";
 import { insertsAtTheirPeak } from "./insert-automation";
@@ -234,14 +235,14 @@ export function buildBounceSchedule(
   const groupTails = new Map(
     groups.map(({ id, inserts, automation }) => [
       id,
-      insertTailSeconds(insertsAtTheirPeak(inserts, automation), secondsPerBeat),
+      insertTailSeconds(id, insertsAtTheirPeak(inserts, automation), secondsPerBeat),
     ]),
   );
   const trackTailSeconds = Math.max(
     0,
     ...channels.map(
-      ({ inserts, automation, groupId = "" }) =>
-        insertTailSeconds(insertsAtTheirPeak(inserts, automation), secondsPerBeat) +
+      ({ trackId, inserts, automation, groupId = "" }) =>
+        insertTailSeconds(trackId, insertsAtTheirPeak(inserts, automation), secondsPerBeat) +
         (groupTails.get(groupId) ?? 0),
     ),
   );
@@ -250,12 +251,16 @@ export function buildBounceSchedule(
   );
   const sharedTailSeconds = Math.max(
     0,
-    ...sharedEffects.map(({ inserts }) => insertTailSeconds(inserts, secondsPerBeat)),
+    ...sharedEffects.map(({ id, inserts }) => insertTailSeconds(id, inserts, secondsPerBeat)),
   );
   const effectTailSeconds =
     trackTailSeconds +
     sharedTailSeconds +
-    insertTailSeconds(insertsAtTheirPeak(masterInserts, project.masterAutomation), secondsPerBeat);
+    insertTailSeconds(
+      MASTER_CHANNEL_ID,
+      insertsAtTheirPeak(masterInserts, project.masterAutomation),
+      secondsPerBeat,
+    );
 
   return {
     durationSeconds: projectDurationSeconds + effectTailSeconds,

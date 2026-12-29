@@ -116,7 +116,7 @@ export function DeviceCard({
         </p>
       ) : null}
       {insert.type === "plugin" ? (
-        <PluginControls channelId={channelId} insert={insert} />
+        <PluginControls channelId={channelId} insert={insert} disabled={disabled} />
       ) : (
         <DeviceControls
           channelId={channelId}

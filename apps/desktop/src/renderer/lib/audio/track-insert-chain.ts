@@ -45,8 +45,8 @@ const repeatsOf = (feedback: number) =>
   feedback > 0 ? Math.ceil(Math.log(DELAY_TAIL_GAIN) / Math.log(feedback)) : 0;
 
 /** Seconds a device keeps sounding after its input stops. */
-function tailSeconds(insert: TrackInsert, secondsPerBeat: number): number {
-  if (insert.type === "plugin") return plugins.tailOf(insert.id);
+function tailSeconds(channelId: string, insert: TrackInsert, secondsPerBeat: number): number {
+  if (insert.type === "plugin") return plugins.tailOf({ channelId, insertId: insert.id });
   if (insert.type === "reverb" && insert.wet > 0) {
     return insert.preDelaySeconds + insert.decaySeconds;
   }
@@ -64,9 +64,13 @@ function tailSeconds(insert: TrackInsert, secondsPerBeat: number): number {
 }
 
 /** In a row, the tails of the devices that are on add up. */
-export function insertTailSeconds(inserts: TrackInserts, secondsPerBeat: number): number {
+export function insertTailSeconds(
+  channelId: string,
+  inserts: TrackInserts,
+  secondsPerBeat: number,
+): number {
   return activeInserts(inserts).reduce(
-    (total, insert) => total + tailSeconds(insert, secondsPerBeat),
+    (total, insert) => total + tailSeconds(channelId, insert, secondsPerBeat),
     0,
   );
 }

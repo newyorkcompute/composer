@@ -9,6 +9,7 @@ import {
   region,
   renderOffline,
   renderSong,
+  reportsOf,
   SAMPLE_RATE,
   score,
   setUp,
@@ -92,6 +93,23 @@ describe("effect plugins", () => {
     expect(right[end]).toBeCloseTo(0, 5);
   });
 
+  it("hear the end of a pass before they go back with the cycle, when the sound is late", () => {
+    const cycle = { startSeconds: 0, endSeconds: 0.51 };
+    const tracks = [track({ devices: [effect({ lateSeconds: 0.1 })] })];
+    const [, right] = renderSong(effectSong({ cycle, tracks }), { audio });
+    const end = frames(cycle.endSeconds);
+    const lateEnd = end + frames(0.1);
+    expect(right[end]).toBeCloseTo(beatAt(end - frames(0.1)) / 100, 5);
+    expect(right[lateEnd - 1]).toBeCloseTo(beatAt(end - 1) / 100, 5);
+    expect(right[lateEnd]).toBeCloseTo(0, 5);
+  });
+
+  it("can come after a whole row of others that are late", () => {
+    const devices = [effect({ lateSeconds: 15 })];
+    const [left] = renderSong(effectSong({ tracks: [track({ devices })] }), { audio });
+    expect(left[frames(0.5)]).toBeCloseTo(LOUDNESS / 2, 4);
+  });
+
   it("play on through an edit elsewhere as if nothing had happened", () => {
     const [left, right] = renderEdit(effectSong(), effectSong({ revision: 2 }));
     const steady = left.subarray(START_FRAMES + frames(0.01));
@@ -120,6 +138,22 @@ describe("effect plugins", () => {
     expect(levels!.peaks[0]![0]).toBeCloseTo(LOUDNESS, 3);
     await engine.close();
   });
+});
+
+it("an effect plugin reports a new tail once a changed setting has reached its sound", () => {
+  const LEVEL = 0;
+  const reports = reportsOf([
+    ...audio,
+    commands.setScore(effectSong()),
+    play(),
+    commands.render(0.1),
+    commands.changeSetting(PLUGIN_ID, LEVEL, 1),
+    commands.render(0.1),
+  ]);
+  expect(reports.filter((report) => "tailSeconds" in report)).toEqual([
+    { id: PLUGIN_ID, tailSeconds: 0.05 },
+    { id: PLUGIN_ID, tailSeconds: 0.1 },
+  ]);
 });
 
 describe("a running effect plugin", () => {

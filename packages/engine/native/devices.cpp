@@ -62,7 +62,7 @@ void DeviceRack::continueFrom(const DeviceRack& other) {
   }
 }
 
-void DeviceRack::process(size_t row, float* left, float* right, const Parts& parts) {
+void DeviceRack::process(size_t row, float* left, float* right, const Parts& parts, const Timeline& timeline) {
   for (const auto& running : rows_[row]) {
     if (running->sound) {
       for (const auto& [offset, frames, place, movesTo] : parts) {
@@ -70,7 +70,8 @@ void DeviceRack::process(size_t row, float* left, float* right, const Parts& par
         running->process(left + offset, right + offset, frames, place);
       }
     } else if (const auto& [id, type, settings, plugin, lateFrames] = running->device; plugin) {
-      plugin->process(version_, left, right, parts, {framesPerBeat_, sampleRate_, lateFrames});
+      const auto heard = timeline.partsAt(parts.clock - lateFrames, parts.frames());
+      plugin->process(version_, parts.clock, left, right, heard, {framesPerBeat_, sampleRate_});
     }
   }
 }

@@ -7,7 +7,15 @@ import { openPlugin } from "@/lib/audio/audio-engine";
 import type { PluginInsert } from "@composer/song/track-inserts";
 
 /** A plugin has its settings in a window of its own. */
-export function PluginControls({ channelId, insert }: { channelId: string; insert: PluginInsert }) {
+export function PluginControls({
+  channelId,
+  insert,
+  disabled,
+}: {
+  channelId: string;
+  insert: PluginInsert;
+  disabled: boolean;
+}) {
   const isAvailable = useEffectPlugins().includes(insert.name);
   return (
     <div className="editor-device-body">
@@ -17,6 +25,7 @@ export function PluginControls({ channelId, insert }: { channelId: string; inser
           variant="secondary"
           size="sm"
           className="m-auto"
+          disabled={disabled}
           onClick={() => openPlugin({ channelId, insertId: insert.id })}
           aria-label={`Open ${insert.name}`}
         >

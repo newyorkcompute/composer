@@ -37,7 +37,8 @@ export function useInsertEditing(
     dispatch({ type: "SET_CHANNEL_INSERTS", channelId: channel.id, inserts: next });
   };
 
-  // Closing the panel or picking another channel mid-drag keeps the change.
+  // Closing the panel or picking another channel mid-drag keeps the change. A drag also ends with
+  // the devices as they are by then, since a plugin's window can change one meanwhile.
   const commitRef = useRef(commit);
   useEffect(() => {
     commitRef.current = commit;
@@ -55,7 +56,7 @@ export function useInsertEditing(
       setCurrentDraft(next);
       audioEngine.previewInserts(channel.id, next);
     },
-    commit,
+    commit: (next) => commitRef.current(next),
     cancel() {
       if (!draftRef.current) return;
       isCancelledRef.current = true;

@@ -16,8 +16,9 @@ namespace {
 constexpr uint32_t MAX_SIDES = 2;
 /// An hour at 192 kHz.
 constexpr uint32_t MAX_AUDIO_FRAMES = 192000u * 3600u;
-/// Far more than the devices of a song add up to.
-constexpr double MAX_WAIT_FRAMES = 192000;
+/// A plugin sounds at most a second late. This is for a song at 192 kHz with every place for one
+/// taken: an instrument, then 16 devices each on its track, a group, a shared effect and the mix.
+constexpr double MAX_WAIT_FRAMES = 192000 * 65.;
 constexpr uint32_t MAX_SETTING_STEPS = 1000;
 
 void require(bool isTrue, const char* problem) {
@@ -386,7 +387,7 @@ Devices Commands::readDevices(Reader& reader) {
     require(device.type >= 0 && device.type < DEVICE_TYPE_COUNT, "unknown device");
     if (device.type == PLUGIN) {
       device.plugin = findInstrument(reader.next<uint32_t>()).effect;
-      device.lateFrames = static_cast<double>(reader.wait());
+      device.lateFrames = static_cast<long long>(reader.wait());
       continue;
     }
     const auto settings = reader.count(8);

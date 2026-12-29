@@ -46,8 +46,10 @@ const reverb = createTrackInsert("reverb", "reverb");
 
 function show(inserts: TrackInserts, overrides: { id?: string; locked?: boolean } = {}) {
   const commits: TrackInserts[] = [];
+  let replaceInserts: (next: TrackInserts) => void;
   function Harness() {
     const [track, setTrack] = useState<Track>(createMidiTrackFixture({ inserts, ...overrides }));
+    replaceInserts = (next) => setTrack((current) => ({ ...current, inserts: next }));
     const dispatch = (action: StoreAction) => {
       if (action.type !== "SET_CHANNEL_INSERTS") return;
       commits.push(action.inserts);
@@ -68,7 +70,7 @@ function show(inserts: TrackInserts, overrides: { id?: string; locked?: boolean 
       />
     );
   }
-  return { commits, ...render(<Harness />) };
+  return { commits, setInserts: (next: TrackInserts) => act(() => replaceInserts(next)), ...render(<Harness />) };
 }
 
 /** A track called Keys and a shared reverb, with the panel open on one of them. */
@@ -183,6 +185,21 @@ describe("DevicesPanel", () => {
       expect(screen.queryByRole("button", { name: "Reset Kickstart" })).not.toBeInTheDocument();
       await user.click(button("Remove Kickstart"));
       expect(commits.at(-1)).toEqual([]);
+    });
+
+    it("keeps what is set in its window while a device is dragged", () => {
+      const pump = createPluginInsert("Kickstart", "pump");
+      const { commits, setInserts } = show([eq, pump]);
+      fireEvent.pointerDown(button("Move EQ"), { button: 0, pointerId: 1, clientX: 5 });
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 160 });
+      setInserts([eq, { ...pump, state: "bmV3" }]);
+      fireEvent.pointerUp(window, { pointerId: 1 });
+      expect(commits).toEqual([[{ ...pump, state: "bmV3" }, eq]]);
+    });
+
+    it("can't be opened on a locked track", () => {
+      show([createPluginInsert("Kickstart")], { locked: true });
+      expect(button("Open Kickstart")).toBeDisabled();
     });
 
     it("says when one isn't installed, and offers none when there are none", async () => {

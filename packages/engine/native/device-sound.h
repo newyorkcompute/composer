@@ -21,7 +21,7 @@ struct Device {
   /// Only for the type PLUGIN, which has no settings here. Null if it could not be loaded.
   std::shared_ptr<PluginEffect> plugin = nullptr;
   /// How many frames late the sound reaches a plugin, which has to know where in the song it is.
-  double lateFrames = 0;
+  long long lateFrames = 0;
 };
 
 /// The devices that are only in this engine come after the effects of the effects package.

@@ -14,7 +14,7 @@ export interface PluginPlace {
 
 /** Tells the plugins of a song apart. */
 export const pluginKey = ({ channelId, insertId }: PluginPlace): string =>
-  insertId === undefined ? channelId : `${channelId}/${insertId}`;
+  JSON.stringify([channelId, insertId]);
 
 interface PluginsSnapshot {
   /** The instruments and effects that a song can use now. None while the native engine is off. */
@@ -58,12 +58,12 @@ class Plugins {
   }
 
   /** How many seconds an effect rings on, as far as it has said, for exports to wait for. */
-  tailOf(insertId: string): number {
-    return this.tails.get(insertId) ?? 0;
+  tailOf(place: PluginPlace): number {
+    return this.tails.get(pluginKey(place)) ?? 0;
   }
 
-  setTail(insertId: string, seconds: number): void {
-    this.tails.set(insertId, seconds);
+  setTail(place: PluginPlace, seconds: number): void {
+    this.tails.set(pluginKey(place), seconds);
   }
 
   setAvailable(available: readonly InstalledPlugin[]): void {

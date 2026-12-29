@@ -37,7 +37,7 @@ void raise(std::atomic<float>& peak, float level) {
 }  // namespace
 
 /// A score being played from somewhere. The audio thread owns it once it is taken on.
-struct Engine::Plan {
+struct Engine::Plan final : Timeline {
   enum class Action { CONTINUE, PLAY, STOP };
 
   Action action;
@@ -141,6 +141,7 @@ struct Engine::Plan {
     if (std::fabs(startFrame - frame) > 0.5) startTime += lead;
   }
 
+  Parts partsAt(long long clock, int frames) const override;
   void render(long long clock, int frames, double sampleRate);
   /// Let the instruments that `playNotes` of a newer version has not reached end their notes.
   void endNotes(long long clock, int frames, double sampleRate);
@@ -166,13 +167,12 @@ struct Engine::Plan {
 
   /// The ones that play in this block, or up to `margin` frames before or after it.
   Passes passesAt(long long clock, int frames, long long margin) const;
-  Parts partsAt(long long clock, int frames) const;
   /// End the notes this version doesn't hold at `clock`. After an edit, a stop or a jump, nothing
   /// else would.
   void endOldNotes(const Track& track, long long clock) const;
 
   void runDevices(size_t row, Sound& sound, const Parts& parts) {
-    devices.process(row, sound.sides[0].data(), sound.sides[1].data(), parts);
+    devices.process(row, sound.sides[0].data(), sound.sides[1].data(), parts, *this);
   }
   void addRegion(const Region& region, const Pass& pass, long long clock, int frames, long long cutFade);
   void addClick(const Click& click, double time, long long clock, int frames);

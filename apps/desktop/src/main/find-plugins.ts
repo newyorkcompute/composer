@@ -32,13 +32,13 @@ async function pluginsIn(enginePath: string, pluginPath: string): Promise<Instal
       timeout: MAX_WAIT_MS,
     });
     const found = pluginListSchema.parse(JSON.parse(stdout));
-    // People know a plugin by its file, but some makers put all of theirs in one.
+    // People know a plugin by its file, but some makers put all of theirs in one. An instrument
+    // that comes first there still goes by its file, since songs from before know it that way.
     const fileName = path.basename(pluginPath, EXTENSION);
-    return found.map(({ name, ...plugin }) => ({
-      ...plugin,
-      name: found.length === 1 ? fileName : name,
-      path: pluginPath,
-    }));
+    return found.map(({ name, ...plugin }, index) => {
+      const isMain = index === 0 && (found.length === 1 || plugin.kind === "instrument");
+      return { ...plugin, name: isMain ? fileName : name, path: pluginPath };
+    });
   } catch (error) {
     console.warn(`${pluginPath} can’t be used as a plugin.`, error);
     return [];

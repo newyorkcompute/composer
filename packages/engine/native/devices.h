@@ -32,6 +32,16 @@ struct Parts {
   int frames() const { return count == 0 ? 0 : items[count - 1].offset + items[count - 1].frames; }
 };
 
+/// Knows where in the song playback is.
+class Timeline {
+ public:
+  /// The places in a block that starts at `clock`.
+  virtual Parts partsAt(long long clock, int frames) const = 0;
+
+ protected:
+  ~Timeline() = default;
+};
+
 /// The devices of one version of the song at work. Each has memory, such as an echo that is still
 /// to come. The next version starts with a copy of it, so that both can play while one fades into
 /// the other. A plugin can't be copied, so both versions share it.
@@ -48,7 +58,8 @@ class DeviceRack {
   /// Sound the way `other` does now.
   void continueFrom(const DeviceRack& other);
   /// Runs the sound of a block through a row.
-  void process(size_t row, float* left, float* right, const Parts& parts);
+  /// `parts` are the places in it, which `timeline` also has for sound that gets there late.
+  void process(size_t row, float* left, float* right, const Parts& parts, const Timeline& timeline);
 
  private:
   struct Running {

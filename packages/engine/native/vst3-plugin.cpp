@@ -440,6 +440,7 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
                      inputs_,  outputs_,      &changes_,    &outputChanges_,
                      &notes_,  &outputNotes_, &context};
     const bool isDone = processor_->process(data) == OK;
+    if (changes_.getParameterCount() > 0) mayHaveNewTail_ = true;
     if (outputChannels_ == 1) std::copy_n(left, block.frames, right);
     // A plugin's broken sample would silence the whole mix for good.
     for (float* side : main) {

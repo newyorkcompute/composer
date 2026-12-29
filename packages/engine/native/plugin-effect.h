@@ -19,13 +19,13 @@ class PluginEffect {
   struct Timing {
     double framesPerBeat;
     double sampleRate;
-    /// How late the sound gets here.
-    double lateFrames;
   };
 
-  /// Audio thread. `version` tells which version of the song asks.
+  /// Audio thread. `version` tells which version of the song asks, and `clock` which block it is.
+  /// `parts` are the places in the song that the sound is from.
   void process(
-      unsigned long long version, float* left, float* right, const Parts& parts, const Timing& timing);
+      unsigned long long version, long long clock, float* left, float* right, const Parts& parts,
+      const Timing& timing);
 
  private:
   std::unique_ptr<Plugin> plugin_;

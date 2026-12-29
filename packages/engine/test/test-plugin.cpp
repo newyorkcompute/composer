@@ -73,14 +73,7 @@ class TestPlugin : public Component, public AudioProcessor, public Controller {
   Result setProcessing(uint8_t) override { return OK; }
   uint32_t getTailSamples() override { return 0; }
   Result process(ProcessData& data) override {
-    for (int32_t index = 0; index < data.inputChanges->getParameterCount(); index += 1) {
-      auto* queue = data.inputChanges->getParameterData(index);
-      int32_t offset;
-      double value;
-      if (queue->getParameterId() == LEVEL && queue->getPoint(0, offset, value) == OK) {
-        level_ = static_cast<float>(value);
-      }
-    }
+    applyChanges(data);
     const int32_t count = data.inputEvents->getEventCount();
     int32_t next = 0;
     for (int32_t frame = 0; frame < data.frames; frame += 1) {
@@ -149,6 +142,17 @@ class TestPlugin : public Component, public AudioProcessor, public Controller {
   /// The color changes nothing in the sound. The last one stands for a MIDI controller.
   enum Setting : uint32_t { LEVEL, COLOR, CONTROLLER };
 
+  void applyChanges(ProcessData& data) {
+    for (int32_t index = 0; index < data.inputChanges->getParameterCount(); index += 1) {
+      auto* queue = data.inputChanges->getParameterData(index);
+      int32_t offset;
+      double value;
+      if (queue->getParameterId() == LEVEL && queue->getPoint(0, offset, value) == OK) {
+        level_ = static_cast<float>(value);
+      }
+    }
+  }
+
   static void write(String128 target, const std::u16string& text) {
     target[text.copy(target, 127)] = 0;
   }
@@ -169,8 +173,10 @@ class TestPlugin : public Component, public AudioProcessor, public Controller {
 class TestEffect final : public TestPlugin {
  public:
   int32_t getBusCount(int32_t type, int32_t) override { return type == AUDIO; }
-  uint32_t getTailSamples() override { return 4800; }
+  /// The louder, the longer.
+  uint32_t getTailSamples() override { return static_cast<uint32_t>(4800 * level_); }
   Result process(ProcessData& data) override {
+    applyChanges(data);
     for (int32_t frame = 0; frame < data.frames; frame += 1) {
       sums_[now_ % MAX_LATENCY] = data.inputs[0].buffers[0][frame];
       const float late = sums_[(now_ + MAX_LATENCY - latency_) % MAX_LATENCY];

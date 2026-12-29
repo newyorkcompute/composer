@@ -43,7 +43,7 @@ const isSynth = (
  */
 export class NativeInstrumentRack {
   private nextId = 1;
-  /** By `pluginKey`, which is the id of the track for an instrument. */
+  /** By `pluginKey`. */
   private loaded = new Map<string, LoadedPlugin | LoadedBuiltIn>();
   /** No longer used, but the engine's score may still be. */
   private retired: number[] = [];
@@ -58,7 +58,7 @@ export class NativeInstrumentRack {
 
   /** The engine's name for the instrument of a track. */
   idOf(trackId: string): number | undefined {
-    return this.loaded.get(trackId)?.id;
+    return this.loaded.get(pluginKey({ channelId: trackId }))?.id;
   }
 
   /** A plugin that is loaded, and how many seconds late it sounds. */
@@ -76,7 +76,8 @@ export class NativeInstrumentRack {
         return installed ? [{ place: { channelId, insertId: insert.id }, installed, insert }] : [];
       }),
     );
-    const used = new Set([...tracks.map(({ id }) => id), ...effects.map(({ place }) => pluginKey(place))]);
+    const places = [...tracks.map(({ id }) => ({ channelId: id })), ...effects.map(({ place }) => place)];
+    const used = new Set(places.map(pluginKey));
     for (const key of this.loaded.keys()) {
       if (!used.has(key)) this.retire(key);
     }
@@ -94,7 +95,7 @@ export class NativeInstrumentRack {
    * can't be read isn't worth waiting for.
    */
   canPlay(trackId: string, note: SampledNote): boolean {
-    const instrument = this.loaded.get(trackId);
+    const instrument = this.loaded.get(pluginKey({ channelId: trackId }));
     if (!instrument) return false;
     if (instrument.kind === "plugin") return true;
     this.loadSamples(instrument, [note]);
@@ -111,7 +112,7 @@ export class NativeInstrumentRack {
       if (plugin.id !== report.id || plugin.kind !== "plugin") continue;
       const { place, name } = plugin;
       if ("isChanging" in report) plugins.setChanging(place, true);
-      if ("tailSeconds" in report && place.insertId) plugins.setTail(place.insertId, report.tailSeconds);
+      if ("tailSeconds" in report) plugins.setTail(place, report.tailSeconds);
       if ("state" in report) {
         plugins.setChanging(place, false);
         plugin.reported.push(report.state);
@@ -134,12 +135,13 @@ export class NativeInstrumentRack {
 
   private loadBuiltIn(track: MidiTrack): void {
     const instrument = trackInstrument(track);
-    let known = this.loaded.get(track.id);
+    const key = pluginKey({ channelId: track.id });
+    let known = this.loaded.get(key);
     if (
       known?.kind !== "built-in" ||
       trackInstrumentKey(known.instrument) !== trackInstrumentKey(instrument)
     ) {
-      this.retire(track.id);
+      this.retire(key);
       const id = this.nextId++;
       this.send(
         isSynth(instrument)
@@ -147,7 +149,7 @@ export class NativeInstrumentRack {
           : this.commands.addSampler(id),
       );
       known = { kind: "built-in", id, instrument, samples: new Set() };
-      this.loaded.set(track.id, known);
+      this.loaded.set(key, known);
     }
     this.loadSamples(
       known,

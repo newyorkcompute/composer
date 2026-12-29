@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { plugins } from "./plugins";
 import {
+  createPluginInsert,
   createTrackInsert,
   type TrackInsertOf,
   type TrackInserts,
@@ -493,20 +495,28 @@ describe("effects from the effects package", () => {
 });
 
 describe("insertTailSeconds", () => {
+  it("waits as long as a plugin has said it rings on, on its own track", () => {
+    const plugin = createPluginInsert("Reverb", "plugin");
+    plugins.setTail({ channelId: "track", insertId: "plugin" }, 10);
+    // A duplicated track keeps the ids of its devices.
+    plugins.setTail({ channelId: "copy", insertId: "plugin" }, 1);
+    expect(insertTailSeconds("track", [plugin], BEAT)).toBe(10);
+  });
+
   it("adds up the reverbs that are heard", () => {
     const long = { ...reverb, preDelaySeconds: 0.02, decaySeconds: 1.5 };
-    expect(insertTailSeconds([eq, long], BEAT)).toBeCloseTo(1.52);
-    expect(insertTailSeconds([long, { ...long, id: "b" }], BEAT)).toBeCloseTo(3.04);
-    expect(insertTailSeconds([{ ...long, wet: 0 }, { ...long, id: "b", bypass: true }], BEAT)).toBe(0);
+    expect(insertTailSeconds("track", [eq, long], BEAT)).toBeCloseTo(1.52);
+    expect(insertTailSeconds("track", [long, { ...long, id: "b" }], BEAT)).toBeCloseTo(3.04);
+    expect(insertTailSeconds("track", [{ ...long, wet: 0 }, { ...long, id: "b", bypass: true }], BEAT)).toBe(0);
   });
 
   it("waits for a delay's echoes to fade", () => {
-    expect(insertTailSeconds([{ ...delay, timeBeats: 1, feedback: 0 }], BEAT)).toBe(0.5);
+    expect(insertTailSeconds("track", [{ ...delay, timeBeats: 1, feedback: 0 }], BEAT)).toBe(0.5);
     // 0.5 to the tenth is the first echo below a thousandth.
-    expect(insertTailSeconds([{ ...delay, timeBeats: 1, feedback: 0.5 }], BEAT)).toBe(5.5);
-    expect(insertTailSeconds([{ ...delay, wet: 0 }], BEAT)).toBe(0);
+    expect(insertTailSeconds("track", [{ ...delay, timeBeats: 1, feedback: 0.5 }], BEAT)).toBe(5.5);
+    expect(insertTailSeconds("track", [{ ...delay, wet: 0 }], BEAT)).toBe(0);
     const flanger = createTrackInsert("flanger");
-    expect(insertTailSeconds([{ ...flanger, feedback: 0 }], BEAT)).toBe(0.0075);
-    expect(insertTailSeconds([{ ...flanger, feedback: 0.9 }], BEAT)).toBeCloseTo(0.5025);
+    expect(insertTailSeconds("track", [{ ...flanger, feedback: 0 }], BEAT)).toBe(0.0075);
+    expect(insertTailSeconds("track", [{ ...flanger, feedback: 0.9 }], BEAT)).toBeCloseTo(0.5025);
   });
 });
