@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import type { ChordEdit, MidiClip, MidiNote } from "@composer/song";
+import type { ChordEdit, MidiClip, MidiNote, ProjectStore } from "@composer/song";
 import { MAX_NOTES_PER_CLIP } from "@composer/song/project-file";
 import { useArrangementSession, type ChordEdits } from "@/hooks/useArrangementSession";
 import { editSelectedChords, isNoOpNoteEdit } from "@/lib/editor/piano-roll-note-edit";
@@ -18,11 +18,13 @@ export type ChordTools = {
 
 /** Arpeggiate and Strum in the piano roll. Trying several settings is one undo step. */
 export function useChordTools({
+  store,
   selectedClip,
   selectedClipNoteIds,
   commitClipNotes,
   selectNotes,
 }: {
+  store: Pick<ProjectStore, "contentRevision" | "past">;
   selectedClip: MidiClip | null;
   selectedClipNoteIds: readonly string[];
   commitClipNotes: (notes: readonly MidiNote[], options: { joinsLastEdit: boolean }) => void;
@@ -34,7 +36,8 @@ export function useChordTools({
     type: ChordEdit["type"];
     before: ClipSelection;
     after: ClipSelection;
-    joinsLastEdit: boolean;
+    /** The version of the song that undoing it goes back to. Null when it has no undo step yet. */
+    undoesTo: number | null;
   } | null>(null);
 
   /** The last edit, unless the notes or the selection changed since. */
@@ -49,7 +52,6 @@ export function useChordTools({
   };
 
   const adjust = (edit: ChordEdit) => {
-    setChordEdits({ ...chordEdits, [edit.type]: edit });
     if (!selectedClip) return;
     const last = lastEditOf(edit.type, selectedClip);
     const before = last?.before ?? {
@@ -58,25 +60,28 @@ export function useChordTools({
     };
     const after = editSelectedChords(before.notes, before.selectedIds, edit);
     if (after.notes.length > MAX_NOTES_PER_CLIP) return;
-    const joinsLastEdit = last?.joinsLastEdit ?? false;
+    setChordEdits({ ...chordEdits, [edit.type]: edit });
+
+    // Another edit may have come in between, such as one from the chat.
+    const joinsLastEdit =
+      last !== null &&
+      last.undoesTo !== null &&
+      last.undoesTo === store.past.at(-1)?.contentRevision;
+    let undoesTo = joinsLastEdit ? last.undoesTo : null;
     const isChanged = !isNoOpNoteEdit(selectedClip.notes, after.notes);
     if (isChanged) {
       commitClipNotes(after.notes, { joinsLastEdit });
       selectNotes(after.selectedIds);
+      undoesTo ??= store.contentRevision;
     }
-    lastRef.current = {
-      type: edit.type,
-      before,
-      after,
-      joinsLastEdit: joinsLastEdit || isChanged,
-    };
+    lastRef.current = { type: edit.type, before, after, undoesTo };
   };
 
   const start = (type: ChordEdit["type"]) => {
     const last = selectedClip && lastEditOf(type, selectedClip);
     if (last) {
-      // Reopened to change the settings. Other edits may have come in between.
-      last.joinsLastEdit = false;
+      // Reopened to change the settings, which is a step of its own.
+      last.undoesTo = null;
     } else {
       adjust(chordEdits[type]);
     }

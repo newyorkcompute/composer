@@ -442,7 +442,7 @@ export function buildEditNotesResult(input: {
   if (nextNotes.length > MAX_NOTES_PER_CLIP) {
     return {
       ok: false,
-      error: `That makes ${nextNotes.length} notes, and a clip can hold ${MAX_NOTES_PER_CLIP}. Use a slower speed or fewer bars.`,
+      error: `That makes more than ${MAX_NOTES_PER_CLIP} notes, which is all a clip can hold. Use a slower speed or fewer bars.`,
     };
   }
 

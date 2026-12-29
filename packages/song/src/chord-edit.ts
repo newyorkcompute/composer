@@ -1,4 +1,5 @@
 import { createNoteId } from "./helpers";
+import { MAX_NOTES_PER_CLIP, MIN_NOTE_BEATS } from "./project-file";
 import type { Beat, MidiNote } from "./types";
 
 export const ARPEGGIO_DIRECTIONS = ["up", "down", "upDown", "random"] as const;
@@ -42,13 +43,19 @@ export type Strum = {
 export type ChordEdit = Arpeggio | Strum;
 
 const MAX_STRUM_GAP_BEATS = 0.1;
-/** Notes this close to the one before still belong to its chord. The widest strum has to. */
+/**
+ * Notes this close to the one before still belong to its chord. The widest strum has to. Chords
+ * played by hand end that unevenly too, so an arpeggio adds no note for a remainder that short.
+ */
 const MAX_CHORD_GAP_BEATS = MAX_STRUM_GAP_BEATS + 1e-6;
 /** A strummed note keeps at least this much of its length. */
 const MIN_STRUMMED_SHARE = 0.5;
 const MAX_PITCH = 127;
 
-/** Applies the edit to all of these notes. They play as before where they form no chord. */
+/**
+ * Applies the edit to all of these notes. An arpeggio that no clip can hold ends right after
+ * `MAX_NOTES_PER_CLIP` notes, so check the count.
+ */
 export function editChords(notes: readonly MidiNote[], edit: ChordEdit): MidiNote[] {
   return edit.type === "strum" ? strum(notes, edit) : arpeggiate(notes, edit);
 }
@@ -77,16 +84,18 @@ function strum(notes: readonly MidiNote[], { direction, amount }: Strum): MidiNo
     const [{ startBeat }] = chord;
     const upwards = chord.toSorted((a, b) => a.pitch - b.pitch);
     const inOrder = direction === "up" ? upwards : upwards.toReversed();
-    inOrder.forEach((note, index) => {
+    // One gap for all, or a short note would play before its turn.
+    const gap = inOrder.reduce((widest, note, index) => {
       const length = endOf(note) - startBeat;
-      const delay = Math.min(
-        index * amount * MAX_STRUM_GAP_BEATS,
-        length * (1 - MIN_STRUMMED_SHARE),
-      );
+      const room = length - Math.max(length * MIN_STRUMMED_SHARE, MIN_NOTE_BEATS);
+      return index === 0 ? widest : Math.min(widest, Math.max(0, room) / index);
+    }, amount * MAX_STRUM_GAP_BEATS);
+    inOrder.forEach((note, index) => {
+      const start = startBeat + index * gap;
       strummed.set(note.id, {
         ...note,
-        startBeat: startBeat + delay,
-        durationBeats: length - delay,
+        startBeat: start,
+        durationBeats: Math.max(MIN_NOTE_BEATS, endOf(note) - start),
       });
     });
   }
@@ -114,7 +123,7 @@ function arpeggiate(
     held = [...held.filter(isSounding(startBeat)), ...chord];
 
     let order: MidiNote[] = [];
-    for (let step = 0; ; step += 1) {
+    for (let step = 0; arpeggio.length <= MAX_NOTES_PER_CLIP; step += 1) {
       const beat = startBeat + step * stepBeats;
       if (nextStart - beat <= MAX_CHORD_GAP_BEATS) break;
       const sounding = step === 0 ? held : held.filter(isSounding(beat));
@@ -131,7 +140,7 @@ function arpeggiate(
         pitch,
         velocity,
         startBeat: beat,
-        durationBeats: Math.min(stepBeats, lastBeat - beat),
+        durationBeats: Math.max(MIN_NOTE_BEATS, Math.min(stepBeats, lastBeat - beat)),
       });
     }
   });

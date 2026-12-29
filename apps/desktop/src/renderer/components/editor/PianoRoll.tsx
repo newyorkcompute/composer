@@ -169,6 +169,7 @@ export function PianoRoll({
   });
 
   const chordTools = useChordTools({
+    store,
     selectedClip,
     selectedClipNoteIds,
     commitClipNotes,

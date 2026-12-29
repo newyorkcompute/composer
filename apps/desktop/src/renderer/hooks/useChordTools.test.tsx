@@ -53,6 +53,7 @@ function useTools() {
   const track = committed.tracks.find(({ id }) => id === clip.trackId)!;
   const selectedClip = track.clips[0] as MidiClip;
   const tools = useChordTools({
+    store,
     selectedClip,
     selectedClipNoteIds: committed.selection.noteIds,
     commitClipNotes: (notes, { joinsLastEdit }) =>
@@ -102,6 +103,43 @@ it("changes the settings later as a step of its own", () => {
   act(() => get().adjust({ ...get().edits.arpeggiate, direction: "down" }));
   expect(pitches()).toEqual([67, 64, 60]);
   expect(undoSteps()).toBe(2);
+});
+
+it("leaves an edit made in between with an undo step of its own", () => {
+  const { get, pitches, undoSteps } = render();
+  act(() => get().start("arpeggiate"));
+  act(() =>
+    get().dispatch({ type: "COMMIT_PATCHES", patches: [{ type: "extendProject", lengthBars: 99 }] }),
+  );
+  act(() => get().adjust({ ...get().edits.arpeggiate, direction: "down" }));
+  act(() => get().adjust({ ...get().edits.arpeggiate, speed: "1/16" }));
+  expect(pitches()).toEqual([67, 64, 60, 67, 64, 60]);
+  expect(undoSteps()).toBe(3);
+
+  act(() => get().dispatch({ type: "UNDO" }));
+  expect(get().store.committed.lengthBars).toBe(99);
+  expect(pitches()).toEqual([60, 64, 67]);
+});
+
+it("keeps the settings of the notes when others would make too many", () => {
+  const { get } = render();
+  act(() =>
+    get().dispatch({
+      type: "COMMIT_PATCHES",
+      patches: [
+        {
+          type: "setMidiClipNotes",
+          trackId: clip.trackId,
+          clipId: clip.id,
+          notes: clip.notes.map((note) => ({ ...note, durationBeats: 1_600 })),
+        },
+      ],
+    }),
+  );
+  act(() => get().start("arpeggiate"));
+  act(() => get().adjust({ ...get().edits.arpeggiate, speed: "1/32" }));
+  expect(get().selectedClip.notes).toHaveLength(3_200);
+  expect(get().edits.arpeggiate.speed).toBe("1/8");
 });
 
 it("edits the notes as they are now once they changed", () => {

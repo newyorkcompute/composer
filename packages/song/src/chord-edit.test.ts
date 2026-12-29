@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { editChords, type Arpeggio, type Strum } from "./chord-edit";
+import { MAX_NOTES_PER_CLIP, MIN_NOTE_BEATS } from "./project-file";
 import type { MidiNote } from "./types";
 
 const note = (pitch: number, startBeat: number, durationBeats: number, velocity = 90): MidiNote => ({
@@ -67,6 +68,16 @@ describe("arpeggiate", () => {
     expect(result.map(({ durationBeats }) => durationBeats)).toEqual([0.5, 0.25, 0.5]);
   });
 
+  it("adds no blip where a chord was held slightly too long", () => {
+    expect(arpeggiate(chord(C, 0, 0.55))).toHaveLength(1);
+  });
+
+  it("stops once there are more notes than a clip can hold", () => {
+    expect(arpeggiate(chord(C, 0, 1_000_000), { speed: "1/32" })).toHaveLength(
+      MAX_NOTES_PER_CLIP + 1,
+    );
+  });
+
   it("fits triplets into the beat", () => {
     const result = arpeggiate([...chord(C, 0, 1), ...chord(C, 1, 1)], { speed: "1/8T" });
     expect(pitches(result)).toEqual([...C, ...C]);
@@ -97,6 +108,21 @@ describe("strum", () => {
     const back = strum(strum(original), { amount: 0 });
     expect(starts(back)).toEqual([1, 1, 1]);
     for (const { durationBeats } of back) expect(durationBeats).toBeCloseTo(2);
+  });
+
+  it("keeps the order and the chord together when one note is short", () => {
+    const uneven = [note(60, 0, 4), note(64, 0, 4), note(68, 0, 0.02)];
+    const result = strum(uneven);
+    expect(starts(result)).toEqual([0, 0.005, 0.01]);
+    expect(starts(strum(strum([note(60, 0, 4), note(64, 0, 0.02), note(68, 0, 4)]), { amount: 0 })))
+      .toEqual([0, 0, 0]);
+  });
+
+  it("never makes a note too short to save", () => {
+    const shortest = [60, 64].map((pitch) => note(pitch, 4, MIN_NOTE_BEATS));
+    for (const { durationBeats } of [...strum(shortest), ...arpeggiate(shortest)]) {
+      expect(durationBeats).toBeGreaterThanOrEqual(MIN_NOTE_BEATS);
+    }
   });
 
   it("leaves a melody alone and at least half of a short note", () => {
