@@ -254,7 +254,7 @@ export function useComposerChat(
       setTurnContextRefs(contextRefs);
       setTurnPending(true);
       forgetUndone();
-      const body = contextRefs?.length ? { contextRefs } : {};
+      const body = contextRefs ? { contextRefs } : {};
       void start({ body }).finally(() => setTurnPending(false));
     },
     [forgetUndone],

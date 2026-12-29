@@ -372,7 +372,9 @@ export const SCENES = [
     open: async (page) => {
       await press(page, "button", "Send message");
       const prompt = await page.waitForSelector(find("textbox", "Composer prompt"));
-      await prompt.type("Then add a bassline");
+      await prompt.focus();
+      // All at once, because the request fails soon without a real key.
+      await page.keyboard.sendCharacter("Then add a bassline");
       await press(page, "button", "Send after this reply");
       await press(page, "button", "Stop generation");
     },

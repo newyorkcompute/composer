@@ -173,6 +173,29 @@ describe("messages written while the chat is busy", () => {
     ]);
   });
 
+  it("is about the whole song when nothing was selected, whatever is selected later", async () => {
+    const select = (trackIds: string[]) => {
+      const selection = { ...DEMO_PROJECT.selection, barRange: null, clipIds: [], trackIds };
+      song.store = createInitialStore({ ...DEMO_PROJECT, selection });
+    };
+    select([]);
+    await update({});
+    await write("Quieter");
+    select([DEMO_PROJECT.tracks[0].id]);
+    await answer();
+    expect(chat.sendChatMessage.mock.lastCall?.[1]).toEqual([]);
+  });
+
+  it("lets nothing overtake them in the moment before the next one goes out", async () => {
+    await write("Add drums");
+    chat.isBusy = false;
+    rerender(panel());
+    await write("Louder");
+    await update({});
+    await answer();
+    expect(sent()).toEqual(["Add drums", "Louder"]);
+  });
+
   it("drops them when another song opens", async () => {
     await write("Add drums");
     song.projectGeneration = 1;

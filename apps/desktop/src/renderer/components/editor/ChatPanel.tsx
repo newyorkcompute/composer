@@ -18,7 +18,7 @@ import { useChatPanelViewModel } from "@/hooks/useChatPanelViewModel";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
-import { messagePictures, type ChatPicture } from "@composer/assistant/chat-pictures";
+import { messagePictures } from "@composer/assistant/chat-pictures";
 import type { ChatRequest } from "@/lib/agent/chat-request";
 import { messageText } from "@/lib/agent/chat-retry";
 import { hasOnlyPictures } from "@/lib/agent/read-picture";
@@ -148,8 +148,7 @@ export const ChatPanel = memo(function ChatPanel({
     // Never lose what the user was typing.
     viewModel.setPrompt(typed);
   };
-  const putBackInBox = (text: string, pictures: readonly ChatPicture[]) => {
-    draftPictures.restore(pictures);
+  const putTextBack = (text: string) => {
     // Never lose what the user was typing.
     const typed = viewModel.prompt.trim();
     if (!typed.includes(text)) {
@@ -157,11 +156,14 @@ export const ChatPanel = memo(function ChatPanel({
     }
     promptRef.current?.focus();
   };
-  const handleEdit = (message: UIMessage) =>
-    putBackInBox(messageText(message), messagePictures(message));
+  const handleEdit = (message: UIMessage) => {
+    draftPictures.restore(messagePictures(message));
+    putTextBack(messageText(message));
+  };
   const handleEditQueued = ({ id, text, pictures }: QueuedMessage) => {
+    if (!draftPictures.restoreAll(pictures)) return;
     viewModel.queue.remove(id);
-    putBackInBox(text, pictures);
+    putTextBack(text);
   };
   const dictation = useDictation({
     isAvailable: agentStatus != null && dictationProvider(agentStatus) !== null,

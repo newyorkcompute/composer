@@ -57,6 +57,9 @@ export interface UseChatPanelViewModelOptions {
   onPlanOpenRequestHandled?: () => void;
 }
 
+/** Without `contextRefs`, a message is about what is selected as it is sent. */
+type NewMessage = Omit<QueuedMessage, "id" | "contextRefs"> & Partial<Pick<QueuedMessage, "contextRefs">>;
+
 export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
   const {
     isSendBlocked,
@@ -153,9 +156,9 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     send: (message) => sendNow({ ...message, contextRefs: contextRefsInSong(message.contextRefs, store.committed) }),
   });
 
-  const sendNow = ({ text, contextRefs, pictures }: Omit<QueuedMessage, "id">) => {
+  const sendNow = ({ text, contextRefs, pictures }: NewMessage) => {
     queue.release();
-    sendChatMessage(text, contextRefs.length > 0 ? contextRefs : undefined, pictures);
+    sendChatMessage(text, contextRefs, pictures);
   };
 
   const { remove: removeDraftPictures } = draftPictures;
@@ -163,8 +166,10 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
   const handleSend = (text: string, pictures: readonly ChatPicture[] = []) => {
     const message = { text: text.trim(), pictures, contextRefs };
     if (!message.text && pictures.length === 0) return;
-    if (isWorking) queue.add(message);
-    else sendNow(message);
+    // Also in the moment before the next one goes out, or this one would overtake it.
+    const isBehindOthers = queue.messages.length > 0 && !queue.isPaused;
+    if (isWorking || isBehindOthers) queue.add(message);
+    else sendNow({ ...message, contextRefs: contextRefs.length > 0 ? contextRefs : undefined });
     setPrompt("");
     removeDraftPictures(pictures);
   };

@@ -7,6 +7,7 @@ import { DEMO_PROJECT } from "@composer/song/demo";
 import { DEFAULT_AUDIO_CLIP_FIELDS, type Project } from "@composer/song/types";
 import {
   buildChatContextRefs,
+  contextRefsInSong,
   formatContextRefLabel,
 } from "@/lib/agent/chat-context-refs";
 import { buildCompactProjectContext } from "@/lib/agent/context";
@@ -348,5 +349,13 @@ describe("buildChatContextRefs", () => {
     });
     expect(refs.some((ref) => ref.kind === "track" && ref.trackId === "trk-99")).toBe(true);
     expect(refs.some((ref) => ref.kind === "barRange" && ref.startBar === 20)).toBe(true);
+  });
+});
+
+describe("contextRefsInSong", () => {
+  it("shortens bars that end after the song, and drops those that start there", () => {
+    const bars = (startBar: number, endBar: number) => ({ kind: "barRange" as const, startBar, endBar });
+    const song = { ...DEMO_PROJECT, lengthBars: 8 };
+    expect(contextRefsInSong([bars(4, 12), bars(8, 12)], song)).toEqual([bars(4, 8)]);
   });
 });
