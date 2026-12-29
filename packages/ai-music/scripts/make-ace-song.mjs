@@ -7,16 +7,19 @@
  */
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { runnerImport } from "vite";
 
 const [song, style, lyricsFile, seconds = "60"] = process.argv.slice(2);
-const apiKey = process.env.ACE_MUSIC_API_KEY || process.env.ACE_API_KEY;
+const apiKey = process.env.ACE_MUSIC_API_KEY;
 if (!song || !style || !lyricsFile || !(Number(seconds) > 0)) {
   throw new Error("Usage: make-ace-song.mjs <song> <style> <lyrics.txt> [seconds]");
 }
 if (!apiKey) throw new Error("Add ACE_MUSIC_API_KEY=<your key> to .env first.");
+// A song that can't be saved is still paid for, so find that out first.
+if (!existsSync(dirname(song))) throw new Error(`There is no folder ${dirname(song)}.`);
 for (const file of [`${song}.flac`, `${song}.mp3`]) {
   if (existsSync(file)) throw new Error(`${file} already exists. Pick another name.`);
 }
