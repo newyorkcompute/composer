@@ -1,9 +1,24 @@
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
-import { resolveProject } from "@composer/song";
+import { resolveProject, type AudioClip, type MidiClip, type Project } from "@composer/song";
+import { isSameData } from "@composer/song/same-data";
 import { describeProjectChanges } from "@composer/song/describe-changes";
 
 /** One request can touch hundreds of clips, and the model reads this too. */
 const MAX_CHANGES = 12;
+const MAX_WRITTEN_CLIPS = 32;
+
+const clipSounds = ({ tracks }: Project): Map<string, unknown> => {
+  const clips = tracks.flatMap((track): readonly (MidiClip | AudioClip)[] => track.clips);
+  return new Map(clips.map((clip) => [clip.id, "notes" in clip ? clip.notes : clip.assetPath]));
+};
+
+/** The clips that are new or have other notes or audio, so that the user can listen to them. */
+function findWrittenClips(before: Project, after: Project): string[] {
+  const old = clipSounds(before);
+  return [...clipSounds(after)]
+    .filter(([id, sound]) => !old.has(id) || !isSameData(old.get(id), sound))
+    .map(([id]) => id);
+}
 
 /**
  * Runs a tool and adds to its result what it changed in the song. Looks only at the
@@ -14,12 +29,15 @@ export async function recordToolChanges(
   runTool: (deps: ChatToolDeps) => Promise<Record<string, unknown>>,
 ): Promise<Record<string, unknown>> {
   const changes: string[] = [];
+  const writtenClipIds = new Set<string>();
   const output = await runTool({
     ...deps,
     dispatch: (action) => {
       const before = resolveProject(deps.getStore());
       deps.dispatch(action);
-      changes.push(...describeProjectChanges(before, resolveProject(deps.getStore())));
+      const after = resolveProject(deps.getStore());
+      changes.push(...describeProjectChanges(before, after));
+      for (const id of findWrittenClips(before, after)) writtenClipIds.add(id);
     },
   });
   if (changes.length === 0) return output;
@@ -28,5 +46,8 @@ export async function recordToolChanges(
     ...output,
     changes:
       hidden > 0 ? [...changes.slice(0, MAX_CHANGES), `and ${hidden} more`] : changes,
+    ...(writtenClipIds.size > 0 && {
+      writtenClipIds: [...writtenClipIds].slice(-MAX_WRITTEN_CLIPS),
+    }),
   };
 }

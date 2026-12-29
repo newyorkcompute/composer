@@ -16,7 +16,9 @@ import {
 } from "@/lib/editor/cycle-range-edit";
 import { barRangesEqual } from "@composer/song/section-edit";
 import { resolveSnapMode } from "@composer/song/snap-grid";
+import type { HeardPart } from "@/lib/audio/heard-project";
 import { useCycleWithSong } from "./useCycleWithSong";
+import { useHeardPart } from "./useHeardPart";
 import { useProjectContent, useProjectStore } from "./useProjectStore";
 
 export type { SnapMode } from "@composer/song/clip-edit";
@@ -51,6 +53,11 @@ type ArrangementSessionContextValue = {
   /** The clip that plays with its recorded timing for now, to compare. Never saved. */
   clipHeardAsRecorded: ClipId | null;
   setClipHeardAsRecorded: (clipId: ClipId | null) => void;
+  /** The bars that play once for now, to listen to them. Never saved. */
+  heardPart: HeardPart | null;
+  hearPart: (part: HeardPart) => Promise<void>;
+  /** Call it when something else starts to play. */
+  forgetHeardPart: () => void;
 };
 
 const DEFAULT_SNAP_MODE: SnapMode = "1/16";
@@ -83,6 +90,7 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
     setCycleRangeState,
   );
   const [clipHeardAsRecorded, setClipHeardAsRecorded] = useState<ClipId | null>(null);
+  const { heardPart, hearPart, forgetHeardPart } = useHeardPart(project, clipHeardAsRecorded);
 
   const setSnapMode = useCallback((mode: SnapMode) => {
     setSnapModeState(mode);
@@ -147,6 +155,9 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
       wasMovedWithSong,
       clipHeardAsRecorded,
       setClipHeardAsRecorded,
+      heardPart,
+      hearPart,
+      forgetHeardPart,
     }),
     [
       snapMode,
@@ -160,6 +171,9 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
       moveCycleWithSong,
       wasMovedWithSong,
       clipHeardAsRecorded,
+      heardPart,
+      hearPart,
+      forgetHeardPart,
     ],
   );
 

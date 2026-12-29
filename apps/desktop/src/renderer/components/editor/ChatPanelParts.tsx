@@ -17,10 +17,12 @@ import type { SessionCost } from "../../../shared/session-cost";
 import { messageText } from "@/lib/agent/chat-retry";
 import { pastedPictures } from "@/lib/agent/read-picture";
 import { needsApproval, readToolStep } from "@/lib/agent/tool-parts";
+import { writtenClipIds } from "@/lib/agent/written-part";
 import type { Track } from "@composer/song";
 import { AGENT_AVAILABILITY_MESSAGE_ID } from "./AgentAvailabilityBanner";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatMessageActions } from "./ChatMessageActions";
+import { ChatReplyPlayer } from "./ChatReplyPlayer";
 import { ChatToolStep } from "./ChatToolStep";
 import { ChatContextChips } from "./ChatContextChips";
 import { AddPictureButton, DraftPictureList, SentPictures } from "./ChatPictures";
@@ -44,6 +46,7 @@ export function AssistantMessageParts({
   /** Says yes to what the message asks before it uses a Splice credit. */
   onApprove?: () => void;
 }) {
+  const clipIds = writtenClipIds(message);
   return (
     <MessageGroup spacing="tight" className="group/message">
       {message.parts.map((part, index) => {
@@ -70,6 +73,7 @@ export function AssistantMessageParts({
           Yes, go ahead
         </Button>
       )}
+      {!isStreaming && clipIds.length > 0 && <ChatReplyPlayer clipIds={clipIds} />}
       {!isStreaming && (
         <ChatMessageActions
           text={messageText(message)}
