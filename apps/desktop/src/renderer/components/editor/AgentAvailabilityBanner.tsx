@@ -11,7 +11,7 @@ function missingMessage(providerId: ChatSourceId | null): string {
     return "Sign in with ChatGPT or add an OpenAI, Claude or Gemini API key in Settings to use Composer chat.";
   }
   if (providerId === CHATGPT_PLAN) {
-    return "ChatGPT signed you out. Sign in again in Settings, or pick another model.";
+    return "You are signed out of ChatGPT. Sign in again in Settings, or pick another model.";
   }
   return `Add your ${CHAT_PROVIDER_NAMES[providerId]} API key in Settings to use Composer chat.`;
 }

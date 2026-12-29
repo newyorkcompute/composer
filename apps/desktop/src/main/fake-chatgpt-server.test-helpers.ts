@@ -10,6 +10,7 @@ export async function startFakeChatGpt() {
     /** What the sign-in page lets Composer do. */
     scope: "openid email offline_access resource.invoke chatgpt.tokens.use.direct",
     declines: false,
+    subject: "user-1",
     audience: null as string | null,
     /** Answers a chat request with this instead of a reply. */
     chatError: null as { status: number; code: string } | null,
@@ -33,7 +34,7 @@ export async function startFakeChatGpt() {
     const signed = `${encode({ alg: "RS256", kid: "key" })}.${encode({
       iss: origin(),
       aud: state.audience ?? "oaiapp_1",
-      sub: "user-1",
+      sub: state.subject,
       email: "ana@example.com",
       nonce,
       exp: Date.now() / 1000 + 3600,

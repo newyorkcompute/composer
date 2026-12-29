@@ -102,6 +102,26 @@ describe("useAgentAvailability", () => {
     expect(seen).not.toContain("loading");
   });
 
+  it("shows the model that was picked, also when a ChatGPT plan changed while it was being saved", async () => {
+    const { agent, chatGpt, settings } = window.composer;
+    vi.mocked(agent.status).mockResolvedValue(agentStatus("chatgpt", true));
+    const { result } = renderHook(() => useAgentAvailability());
+    await waitFor(() => expect(result.current.agentStatus?.providerId).toBe("chatgpt"));
+
+    const saved = Promise.withResolvers<AgentStatus>();
+    vi.mocked(settings.setChatModel).mockReturnValue(saved.promise);
+    const planChanged = vi.mocked(chatGpt.onChange).mock.calls[0]![0];
+    await act(async () => {
+      const picked = result.current.selectModel({ providerId: "openai", modelId: "gpt-6-luna" });
+      planChanged({ email: "ana@example.com", previousEmail: null });
+      await vi.mocked(agent.status).mock.results.at(-1)!.value;
+      vi.mocked(agent.status).mockResolvedValue(agentStatus("openai", true));
+      saved.resolve(agentStatus("openai", true));
+      await picked;
+    });
+    await waitFor(() => expect(result.current.agentStatus?.providerId).toBe("openai"));
+  });
+
   it("ignores stale status responses when a newer request finishes first", async () => {
     let resolveFirst: ((value: AgentStatus) => void) | undefined;
     const first = new Promise<AgentStatus>((resolve) => {

@@ -16,6 +16,7 @@ it("signs in, and then leads to what the plan has left", async () => {
   const signIn = vi.fn().mockResolvedValue(SIGNED_IN);
   window.composer = mockComposerApi({ chatGpt: { signIn } });
   render(<ChatGptSettingsSection />);
+  await button("Continue with ChatGPT");
   expect(screen.queryByRole("button", { name: "Use another account" })).toBeNull();
   await userEvent.click(await button("Continue with ChatGPT"));
   expect(signIn).toHaveBeenCalledWith({ asSomeoneElse: false });

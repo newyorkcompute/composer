@@ -58,6 +58,22 @@ describe("AgentService", () => {
     vi.restoreAllMocks();
   });
 
+  it("asks no model when it is stopped while still finding out which one answers", async () => {
+    const found = Promise.withResolvers<typeof chatModel>();
+    const streamText = vi.fn();
+    const service = new AgentService({
+      chatProvider: { ...chatProvider, resolveModel: () => found.promise },
+      streamText,
+    });
+    const send = vi.fn();
+    const answered = service.stream(baseRequest, { send });
+    service.abort(baseRequest.requestId);
+    found.resolve(chatModel);
+    await answered;
+    expect(streamText).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledExactlyOnceWith({ requestId: "req-1", type: "done" });
+  });
+
   it("tells the model about the project and the active music provider", async () => {
     const streamText = vi.fn().mockReturnValue(streamResult([textDelta]));
     const service = new AgentService({

@@ -94,11 +94,16 @@ export class AgentService {
     request: AgentStreamRequest,
     sender: AgentChunkSender,
   ): Promise<void> {
-    const answerer = await this.findAnswerer();
+    // Before anything is awaited, so that a stop always finds it.
     const controller = new AbortController();
     this.activeRequests.set(request.requestId, controller);
+    const answerer = await this.findAnswerer().catch((error: unknown) => {
+      this.activeRequests.delete(request.requestId);
+      throw error;
+    });
 
     try {
+      controller.signal.throwIfAborted();
       for await (const chunk of await answerer.answer(request, controller.signal)) {
         if (controller.signal.aborted) break;
         sender.send({ requestId: request.requestId, type: "chunk", chunk });

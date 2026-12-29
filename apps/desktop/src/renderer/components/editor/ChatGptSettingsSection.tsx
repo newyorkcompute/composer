@@ -10,7 +10,7 @@ import { SettingsError, SettingsRow } from "./SettingsParts";
 function describe({ email, previousEmail }: ChatGptStatus, isWaiting: boolean): string {
   if (isWaiting) return "Finish signing in with your browser, then come back here.";
   if (email) {
-    return `Signed in as ${email}. GPT in chat uses your ChatGPT plan. Dictation still needs an API key.`;
+    return `Signed in as ${email}. Models under “Chat with your ChatGPT plan” use it. Dictation still needs an API key.`;
   }
   const offer = "Use GPT in chat with your ChatGPT Plus or Pro plan, without an API key.";
   return previousEmail ? `${offer} You last signed in as ${previousEmail}.` : offer;

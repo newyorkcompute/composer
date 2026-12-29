@@ -39,10 +39,9 @@ export function registerChatGptIpcHandlers(
     trustedWindow(event);
     chatGpt.cancelSignIn();
   });
-  ipcMain.handle(IPC_CHANNELS.chatGptSignOut, async (event) => {
+  ipcMain.handle(IPC_CHANNELS.chatGptSignOut, (event) => {
     trustedWindow(event);
-    await chatProvider.stopUsingPlan();
-    await chatGpt.signOut();
+    return chatGpt.signOut();
   });
   ipcMain.handle(IPC_CHANNELS.chatGptOpenUsage, (event) => {
     trustedWindow(event);

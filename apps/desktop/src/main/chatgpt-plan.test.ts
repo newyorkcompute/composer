@@ -13,17 +13,25 @@ import { startFakeChatGpt } from "./fake-chatgpt-server.test-helpers";
 
 let fake: Awaited<ReturnType<typeof startFakeChatGpt>>;
 let file: string | null;
+let canSave: boolean;
 let plan: ChatGptPlan;
 
 const open = (openInBrowser = async (url: string) => void (await fetch(url))) =>
   new ChatGptPlan({
-    store: { get: async () => file, set: async (text) => void (file = text) },
+    store: {
+      get: async () => file,
+      set: async (text) => {
+        if (!canSave) throw new Error("The disk is full.");
+        file = text;
+      },
+    },
     openInBrowser,
     serverUrl: fake.url,
   });
 
 beforeEach(async () => {
   file = null;
+  canSave = true;
   fake = await startFakeChatGpt();
   plan = open();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -95,7 +103,24 @@ describe("signing in", () => {
 });
 
 describe("staying signed in", () => {
-  const listModels = () => plan.fetch(`${plan.apiUrl}/models`);
+  const listModels = async () => (await plan.openSession())!.fetch(`${plan.apiUrl}/models`);
+
+  it("does not send a request of one account with the sign-in of another", async () => {
+    await plan.signIn();
+    const session = (await plan.openSession())!;
+    await plan.signOut();
+    fake.state.subject = "user-2";
+    await plan.signIn({ asSomeoneElse: true });
+    await expect(session.fetch(`${plan.apiUrl}/models`)).rejects.toThrow("Sign in again");
+    expect((await plan.openSession())!.accountTag).not.toBe(session.accountTag);
+  });
+
+  it("ends the sign-in at ChatGPT even if the file can't be changed", async () => {
+    await plan.signIn();
+    canSave = false;
+    await expect(plan.signOut()).rejects.toThrow("disk is full");
+    expect(fake.state.revoked).toEqual(["refresh-1"]);
+  });
 
   it("renews once for requests that come together", async () => {
     await plan.signIn();
@@ -150,7 +175,6 @@ describe("chat on a plan", () => {
       selection: {
         get: async () => chosen,
         set: async (next) => void (chosen = next),
-        clear: async () => void (chosen = undefined),
       },
     });
     const sent: AgentChunkEnvelope[] = [];

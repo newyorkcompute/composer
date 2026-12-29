@@ -58,14 +58,15 @@ export function useAgentAvailability(refreshToken: string | number = 0) {
     setSelectError(null);
     try {
       const status = await window.composer.settings.setChatModel(choice);
-      if (requestId !== requestIdRef.current) return;
+      // What was asked meanwhile may have been answered before this was saved.
+      if (requestId !== requestIdRef.current) return void refresh();
       setAgentStatus(status);
       setAvailability(toAvailability(status));
     } catch {
       if (requestId !== requestIdRef.current) return;
       setSelectError("Could not change the chat model.");
     }
-  }, []);
+  }, [refresh]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- asks the main process, and shows that it is loading

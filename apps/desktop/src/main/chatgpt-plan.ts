@@ -68,6 +68,13 @@ function toChatModels(models: Saved["models"]): readonly ChatModelOption[] {
   return [...usual, ...options.filter((option) => !usual.includes(option))];
 }
 
+export interface PlanSession {
+  /** A short name for the account that is safe to save with a song. */
+  accountTag: string;
+  /** For requests to `apiUrl`. Throws a `ChatGptSignedOutError` once this account is signed out. */
+  fetch: typeof fetch;
+}
+
 export interface ChatGptPlanOptions {
   store: Pick<ApiKeyCredentialStore, "get" | "set">;
   openInBrowser: (url: string) => Promise<void>;
@@ -113,10 +120,14 @@ export class ChatGptPlan {
     return toChatModels(models);
   }
 
-  /** A short name for the account that is safe to save with a song. */
-  async getAccountTag(): Promise<string> {
-    const { account } = await this.load();
-    return createHash("sha256").update(account?.subject ?? "").digest("hex").slice(0, 12);
+  /** For requests of the account that is signed in now. Null when signed out. */
+  async openSession(): Promise<PlanSession | null> {
+    const { account, refreshToken } = await this.load();
+    if (!account || !refreshToken) return null;
+    return {
+      accountTag: createHash("sha256").update(account.subject).digest("hex").slice(0, 12),
+      fetch: (input, init) => this.request(account.subject, input, init),
+    };
   }
 
   /** Calls back after someone signs in or out, or their models change. */
@@ -198,43 +209,58 @@ export class ChatGptPlan {
     this.attempt?.abort();
   }
 
-  /** Always signs out here. Throws if ChatGPT could not be told, because the app then stays connected there. */
+  /** Tries to sign out both here and at ChatGPT, whichever fails. Throws if ChatGPT could not be told, because the app then stays connected there. */
   async signOut(): Promise<void> {
     this.cancelSignIn();
     // It swaps the refresh token for a new one, which is the one to end.
     await this.renewal?.catch(() => null);
     const { refreshToken, ...saved } = await this.load();
     this.access = null;
-    await this.save({ ...saved, models: [] });
+    const [forgotten, revoked] = await Promise.allSettled([
+      this.save({ ...saved, models: [] }),
+      refreshToken && saved.account && this.revoke(saved.account.clientId, refreshToken),
+    ]);
     this.notify();
-    if (!refreshToken || !saved.account) return;
-    try {
-      await this.revoke(saved.account.clientId, refreshToken);
-    } catch (error) {
+    if (revoked.status === "rejected") {
       throw new Error(
         "You are signed out here, but ChatGPT could not be told. To disconnect Composer there too, open Security and login in ChatGPT’s settings.",
-        { cause: error },
+        { cause: revoked.reason },
       );
     }
+    if (forgotten.status === "rejected") throw forgotten.reason;
   }
 
-  /** For requests to `apiUrl`. Throws a `ChatGptSignedOutError` once the sign-in has ended. */
-  readonly fetch: typeof fetch = async (input, init) => {
+  private async request(
+    subject: string,
+    input: Parameters<typeof fetch>[0],
+    init?: RequestInit,
+  ): Promise<Response> {
     const token = await this.getAccessToken();
-    const response = await this.send(token, input, init);
+    const response = await this.send(subject, token, input, init);
     if (response.status !== 401) return response;
     // Either the token ended early, or the whole sign-in did. Only renewing it tells.
     const renewed = await this.getAccessToken(token);
     await response.body?.cancel();
-    return this.send(renewed, input, init);
-  };
+    return this.send(subject, renewed, input, init);
+  }
 
-  private send(token: string | null, input: Parameters<typeof fetch>[0], init?: RequestInit) {
-    if (!token) throw new ChatGptSignedOutError();
+  private async send(
+    subject: string,
+    token: string | null,
+    input: Parameters<typeof fetch>[0],
+    init?: RequestInit,
+  ): Promise<Response> {
+    // Someone else can have signed in meanwhile, and this request is not theirs.
+    if (!token || !(await this.isSignedIn(subject))) throw new ChatGptSignedOutError();
     const headers = new Headers(init?.headers);
     headers.set("authorization", `Bearer ${token}`);
     // A redirect could take the token somewhere else.
     return fetch(input, { ...init, headers, redirect: "error" });
+  }
+
+  private async isSignedIn(subject: string): Promise<boolean> {
+    const { account, refreshToken } = await this.load();
+    return refreshToken !== undefined && account?.subject === subject;
   }
 
   /** Null when signed out. `refused` is a token that OpenAI no longer takes. */
@@ -281,7 +307,9 @@ export class ChatGptPlan {
   private async refreshModels(): Promise<void> {
     this.hasAskedForModels = true;
     try {
-      const response = await this.fetch(`${this.apiUrl}/models`, {
+      const { account } = await this.load();
+      if (!account) return;
+      const response = await this.request(account.subject, `${this.apiUrl}/models`, {
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (!response.ok) throw new Error(`OpenAI answered ${response.status}.`);
@@ -290,7 +318,7 @@ export class ChatGptPlan {
         .filter(({ visibility }) => visibility === "list")
         .map(({ slug, display_name: name }) => ({ slug, name }));
       const saved = await this.load();
-      if (!saved.refreshToken || JSON.stringify(models) === JSON.stringify(saved.models)) return;
+      if (!(await this.isSignedIn(account.subject)) || JSON.stringify(models) === JSON.stringify(saved.models)) return;
       await this.save({ ...saved, models });
       this.notify();
     } catch (error) {

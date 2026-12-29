@@ -50,8 +50,8 @@ export interface ChatProviderServiceDeps {
   openAi: Pick<OpenAiSettingsService, "getStatus" | "resolveConfig">;
   gemini: Pick<GeminiSettingsService, "getStatus" | "resolveApiKey">;
   anthropic: Pick<AnthropicSettingsService, "getStatus" | "resolveApiKey">;
-  chatGpt?: Pick<ChatGptPlan, "getModels" | "getAccountTag" | "fetch" | "apiUrl">;
-  selection: Pick<ChatModelSelectionStore, "get" | "set" | "clear">;
+  chatGpt?: Pick<ChatGptPlan, "getModels" | "openSession" | "apiUrl">;
+  selection: Pick<ChatModelSelectionStore, "get" | "set">;
   credits?: Pick<ComposerCredits, "activeClient">;
 }
 
@@ -88,7 +88,7 @@ export class ChatProviderService {
     const model = active?.models.find(({ id }) => id === chosen?.modelId) ?? active?.models[0];
     if (!active || !model) {
       return {
-        // Kept for a ChatGPT plan whose sign-in ended, so that nothing else pays instead.
+        // Kept for a ChatGPT plan that is signed out, so that nothing else pays instead.
         providerId: active?.id ?? null,
         modelId: null,
         effort: null,
@@ -117,12 +117,6 @@ export class ChatProviderService {
   async startUsingPlan(): Promise<void> {
     const { models } = await this.getPlanStatus();
     if (models[0]) await this.select({ providerId: CHATGPT_PLAN, modelId: models[0].id });
-  }
-
-  /** After signing out, chat goes back to whatever else can answer. */
-  async stopUsingPlan(): Promise<void> {
-    const chosen = await this.deps.selection.get();
-    if (chosen?.providerId === CHATGPT_PLAN) await this.deps.selection.clear();
   }
 
   /** Null when the active provider has no usable key. */
@@ -164,19 +158,20 @@ export class ChatProviderService {
 
   private async planModel(modelId: string, effort: ChatEffort | null): Promise<ChatModel | null> {
     const { chatGpt } = this.deps;
-    if (!chatGpt) return null;
+    const session = await chatGpt?.openSession();
+    if (!chatGpt || !session) return null;
     const { providerOptions, ...options } = chatModelOptions("openai", effort);
     return {
       providerName: "ChatGPT",
       // `fetch` adds the real token.
-      model: createOpenAI({ apiKey: "chatgpt-plan", baseURL: chatGpt.apiUrl, fetch: chatGpt.fetch })(
+      model: createOpenAI({ apiKey: "chatgpt-plan", baseURL: chatGpt.apiUrl, fetch: session.fetch })(
         modelId,
       ),
       ...options,
       // A plan only takes requests that OpenAI doesn't store.
       providerOptions: { openai: { ...providerOptions?.openai, store: false } },
       redact: (text) => redactSensitiveText(text, ""),
-      planNotes: `chatgpt-${await chatGpt.getAccountTag()}`,
+      planNotes: `chatgpt-${session.accountTag}`,
     };
   }
 

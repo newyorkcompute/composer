@@ -72,17 +72,13 @@ function createService({
     chatGpt: {
       apiUrl: DEFAULT_OPENAI_BASE_URL,
       getModels: async () => plan?.map((id) => ({ id, name: id })) ?? null,
-      getAccountTag: async () => "ana",
-      fetch: async () => new Response(),
+      openSession: async () => (plan ? { accountTag: "ana", fetch } : null),
     },
     credits: { activeClient: async () => (credits ? ({} as never) : null) },
     selection: {
       get: async () => chosen,
       set: async (next) => {
         chosen = next;
-      },
-      clear: async () => {
-        chosen = undefined;
       },
     },
   });
@@ -110,13 +106,7 @@ describe("a ChatGPT plan", () => {
     });
   });
 
-  it("goes back to an API key after signing out", async () => {
-    const service = createService({ openAi: true, chosen: { providerId: "chatgpt" } });
-    await service.stopUsingPlan();
-    expect(await service.getStatus()).toMatchObject({ providerId: "openai", configured: true });
-  });
-
-  it("does not let a key or credits pay when the sign-in ended by itself", async () => {
+  it("does not let a key or credits pay once signed out", async () => {
     for (const other of [{ openAi: true }, { credits: true }]) {
       const service = createService({ ...other, chosen: { providerId: "chatgpt" } });
       expect(await service.getStatus()).toMatchObject({ providerId: "chatgpt", configured: false });
