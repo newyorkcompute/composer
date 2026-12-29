@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildClipGroupItems } from "@/lib/editor/clip-lane-selection";
 import { NOTE_DRAG_THRESHOLD_PX } from "@/lib/editor/piano-roll-note-edit";
 import type { MidiClip, Project } from "@composer/song";
@@ -97,22 +97,6 @@ function rowPointerDownEvent(
 }
 
 describe("useClipMarqueeSelection", () => {
-  beforeEach(() => {
-    vi.stubGlobal(
-      "setTimeout",
-      (handler: TimerHandler) => {
-        if (typeof handler === "function") {
-          handler();
-        }
-        return 0;
-      },
-    );
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it("updates marquee preview while dragging and commits clip selection on pointer up", async () => {
     const project = marqueeProject();
     const store = createInitialStore(project);

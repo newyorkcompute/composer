@@ -37,12 +37,12 @@ describe("track-reorder-overlay", () => {
     expect(overlay.style.left).toBe("12px");
     expect(overlay.style.width).toBe("240px");
     expect(overlay.style.height).toBe("48px");
-    expect(overlay.style.transform).toBe("translate3d(0, 100px, 0) scale(1.02)");
+    expect(overlay.style.transform).toBe("translate3d(0px, 100px, 0px) scale(1.02)");
     expect(label.textContent).toBe("Drums");
     expect(accent.style.getPropertyValue("--track-accent")).toBe("var(--track-0)");
 
     paintTrackReorderOverlay(160, 20);
-    expect(overlay.style.transform).toBe("translate3d(0, 140px, 0) scale(1.02)");
+    expect(overlay.style.transform).toBe("translate3d(0px, 140px, 0px) scale(1.02)");
 
     hideTrackReorderOverlay();
     expect(overlay.hidden).toBe(true);

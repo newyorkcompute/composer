@@ -95,7 +95,10 @@ describe("usePianoRollScrollZoom", () => {
     expect(refs.gridContentRef.current.style.transform).toContain("scaleX");
     const scale = refs.gridContentRef.current.style.transform.match(/scaleX\((.+)\)/)?.[1];
     for (const follower of [refs.rulerRef.current, refs.velocityLaneRef.current]) {
-      expect(follower.style.getPropertyValue(HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR)).toBe(scale);
+      // jsdom rounds the number in a transform, but not in a custom property.
+      expect(
+        Number(follower.style.getPropertyValue(HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR)),
+      ).toBeCloseTo(Number(scale), 5);
       expect(follower.style.getPropertyValue("--time-scroll-x")).toBe(
         `${-gridScroll.scrollLeft}px`,
       );
