@@ -20,7 +20,7 @@ if (!song || !style || !lyricsFile || !(Number(seconds) > 0)) {
 if (!apiKey) throw new Error("Add ACE_MUSIC_API_KEY=<your key> to .env first.");
 // A song that can't be saved is still paid for, so find that out first.
 // The slash makes this fail for a file too.
-await access(`${dirname(song)}/`, constants.W_OK);
+await access(`${dirname(song)}/`, constants.W_OK | constants.X_OK);
 for (const file of [`${song}.flac`, `${song}.mp3`]) {
   if (existsSync(file)) throw new Error(`${file} already exists. Pick another name.`);
 }
