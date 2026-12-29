@@ -178,6 +178,45 @@ function chatChoices({ providers, paysWithCredits }: AgentStatus) {
     );
 }
 
+/** The chat models, with those that a ChatGPT plan pays for apart from the rest. */
+function ChatSections({
+  chat,
+  options,
+  value,
+  disabled,
+  onSelect,
+}: {
+  chat: AgentStatus;
+  options: ReturnType<typeof chatChoices>;
+  value: string;
+  disabled: boolean;
+  onSelect: (choice: ChatModelChoice) => void;
+}) {
+  const active = options.find((option) => option.value === value)?.choice;
+  const { effort } = chat;
+  return [true, false].map((isPlan) => (
+    <ModelSection
+      key={String(isPlan)}
+      title={isPlan ? "Chat with your ChatGPT plan" : "Chat"}
+      options={options.filter(({ choice }) => (choice.providerId === CHATGPT_PLAN) === isPlan)}
+      value={value}
+      disabled={disabled}
+      onSelect={(next) => {
+        const option = options.find((candidate) => candidate.value === next);
+        if (option) onSelect(option.choice);
+      }}
+    >
+      {active && effort && (active.providerId === CHATGPT_PLAN) === isPlan && (
+        <EffortMenu
+          value={effort}
+          disabled={disabled}
+          onSelect={(next) => onSelect({ ...active, effort: next })}
+        />
+      )}
+    </ModelSection>
+  ));
+}
+
 /** One menu for the models that chat and make music. It offers those with a key, and the way to add the others. */
 export function ModelPicker({
   chat,
@@ -192,11 +231,6 @@ export function ModelPicker({
 
   const chatOptions = chatChoices(chat);
   const chatValue = `${chat.providerId}/${chat.modelId}`;
-  const isPlanOption = ({ choice }: (typeof chatOptions)[number]) =>
-    choice.providerId === CHATGPT_PLAN;
-  const planOptions = chatOptions.filter(isPlanOption);
-  const keyOptions = chatOptions.filter((option) => !isPlanOption(option));
-  const chatChoice = chatOptions.find(({ value }) => value === chatValue)?.choice;
   const musicWithKey = new Set(music.configuredProviderIds);
   const musicOptions = MUSIC_PROVIDER_IDS.filter((id) => musicWithKey.has(id)).map((id) => ({
     value: id,
@@ -216,18 +250,6 @@ export function ModelPicker({
     musicOptions.find(({ value }) => value === music.activeProviderId)?.shortName ?? "No music";
   const label = `${chatName} · ${musicName}`;
   const error = chatError ?? music.error;
-
-  const selectChat = (next: string) => {
-    const option = chatOptions.find(({ value }) => value === next);
-    if (option) onChatSelect(option.choice);
-  };
-  const effortMenu = chatChoice && chat.effort && (
-    <EffortMenu
-      value={chat.effort}
-      disabled={chatDisabled}
-      onSelect={(effort) => onChatSelect({ ...chatChoice, effort })}
-    />
-  );
 
   return (
     <div className="editor-model-picker">
@@ -256,24 +278,13 @@ export function ModelPicker({
               onSelect={(next) => void setAiPayment(aiPaymentSchema.parse(next))}
             />
           )}
-          <ModelSection
-            title="Chat with your ChatGPT plan"
-            options={planOptions}
+          <ChatSections
+            chat={chat}
+            options={chatOptions}
             value={chatValue}
             disabled={chatDisabled}
-            onSelect={selectChat}
-          >
-            {chat.providerId === CHATGPT_PLAN && effortMenu}
-          </ModelSection>
-          <ModelSection
-            title="Chat"
-            options={keyOptions}
-            value={chatValue}
-            disabled={chatDisabled}
-            onSelect={selectChat}
-          >
-            {chat.providerId !== CHATGPT_PLAN && effortMenu}
-          </ModelSection>
+            onSelect={onChatSelect}
+          />
           <ModelSection
             title="Music"
             options={musicOptions}
