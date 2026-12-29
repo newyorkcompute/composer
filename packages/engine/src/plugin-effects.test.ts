@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { EngineCommands } from "./commands";
 import type { EnginePluginDevice, EngineScore } from "./score";
 import {
   bus,
+  CLICK_ID,
   commands,
   play,
   PLUGIN_ID,
@@ -108,6 +110,20 @@ describe("effect plugins", () => {
     const devices = [effect({ lateSeconds: 15 })];
     const [left] = renderSong(effectSong({ tracks: [track({ devices })] }), { audio });
     expect(left[frames(0.5)]).toBeCloseTo(LOUDNESS / 2, 4);
+  });
+
+  it("can come after every other place is taken by late ones, at the highest sample rate", () => {
+    const fast = new EngineCommands(384_000);
+    const devices = [effect({ lateSeconds: 64 })];
+    const song = effectSong({ tracks: [track({ devices })], regions: [] });
+    const reports = reportsOf([
+      fast.configure(),
+      ...fast.addAudio(CLICK_ID, { sides: [new Float32Array(1)] }),
+      fast.addPlugin(PLUGIN_ID, TEST_EFFECT, testPluginState(0.5)),
+      fast.setScore(song),
+      fast.render(0.01),
+    ]);
+    expect(reports).not.toContainEqual(expect.objectContaining({ problem: expect.anything() }));
   });
 
   it("play on through an edit elsewhere as if nothing had happened", () => {

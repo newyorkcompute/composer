@@ -16,9 +16,10 @@ namespace {
 constexpr uint32_t MAX_SIDES = 2;
 /// An hour at 192 kHz.
 constexpr uint32_t MAX_AUDIO_FRAMES = 192000u * 3600u;
-/// A plugin sounds at most a second late. This is for a song at 192 kHz with every place for one
-/// taken: an instrument, then 16 devices each on its track, a group, a shared effect and the mix.
-constexpr double MAX_WAIT_FRAMES = 192000 * 65.;
+constexpr double MAX_SAMPLE_RATE = 384000;
+/// A plugin sounds at most a second late. This is for the highest sample rate with every place for
+/// one taken: an instrument, then 16 devices each on its track, a group, a shared effect and the mix.
+constexpr double MAX_WAIT_FRAMES = MAX_SAMPLE_RATE * 65.;
 constexpr uint32_t MAX_SETTING_STEPS = 1000;
 
 void require(bool isTrue, const char* problem) {
@@ -171,7 +172,7 @@ void Commands::run(Type type, const std::vector<char>& payload) {
     case Type::CONFIGURE: {
       const auto sampleRate = reader.next<double>();
       require(!engine_, "already configured");
-      require(sampleRate >= 8000 && sampleRate <= 384000, "unsupported sample rate");
+      require(sampleRate >= 8000 && sampleRate <= MAX_SAMPLE_RATE, "unsupported sample rate");
       engine_ = std::make_unique<Engine>(sampleRate);
       return;
     }
