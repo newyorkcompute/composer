@@ -104,6 +104,7 @@ const OUTCOMES: Record<
   failed: { icon: <X />, status: <TraceStatus tone="destructive">Didn’t work</TraceStatus> },
   stopped: { icon: <Square />, status: <TraceStatus>Stopped</TraceStatus> },
   "needs-ok": { icon: <CircleHelp />, status: <TraceStatus>Needs your OK</TraceStatus> },
+  "needs-splice": { icon: <CircleHelp />, status: <TraceStatus>Not connected</TraceStatus> },
 };
 
 /** One thing the assistant did. Opens to show what changed, or why nothing did. */

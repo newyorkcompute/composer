@@ -448,8 +448,8 @@ export const SCENES = [
   },
   {
     id: "ai-cost",
-    // The audit pays for nothing, so the cost comes from a saved chat. Last, because
-    // reloading drops the song.
+    // The audit pays for nothing, so the cost comes from a saved chat. This and what follows
+    // come last, because reloading drops the song.
     open: async (page) => {
       await page.evaluate(async () => {
         await window.composer.chat.save({
@@ -465,5 +465,36 @@ export const SCENES = [
       await press(page, "button", "AI cost: $0.42+");
     },
     shows: "::-p-text(Music models)",
+  },
+  {
+    id: "chat-connect-splice",
+    open: async (page) => {
+      await page.evaluate(async () => {
+        await window.composer.chat.save({
+          version: 1,
+          chatId: "proj-new",
+          updatedAt: new Date().toISOString(),
+          messages: [
+            { id: "ask", role: "user", parts: [{ type: "text", text: "Find a dusty drum loop" }] },
+            {
+              id: "reply",
+              role: "assistant",
+              parts: [
+                {
+                  type: "tool-searchSplice",
+                  toolCallId: "search",
+                  state: "output-available",
+                  input: { query: "dusty drum loop" },
+                  output: { status: "splice-not-connected", message: "Splice is not connected." },
+                },
+              ],
+            },
+          ],
+        });
+        window.location.reload();
+      });
+      await press(page, "button", "Ask Composer");
+    },
+    shows: "::-p-text(Connect your Splice account)",
   },
 ];

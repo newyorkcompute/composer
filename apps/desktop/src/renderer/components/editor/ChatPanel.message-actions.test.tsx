@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { UIMessage } from "ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -166,6 +166,63 @@ describe("chat message actions", () => {
     await user.click(button("Yes, go ahead")!);
     expect(chat.sendChatMessage.mock.lastCall?.[0]).toBe("Yes, go ahead");
     expect(box).toHaveValue("Then drums");
+  });
+
+  describe("when Splice is not connected", () => {
+    const searchStep = {
+      ...mixStep,
+      type: "tool-searchSplice",
+      output: { status: "splice-not-connected", message: "Splice is not connected." },
+    };
+    const splice = () => vi.mocked(window.composer.splice);
+    beforeEach(() => {
+      chat.sendChatMessage.mockReset();
+      chat.messages = [chat.messages[0], { id: "2", role: "assistant", parts: [searchStep, mixStep] }];
+    });
+
+    it("connects from the chat, then goes on, and keeps what is typed meanwhile", async () => {
+      const signIn = Promise.withResolvers<{ connected: boolean }>();
+      splice().connect.mockReturnValue(signIn.promise);
+      const user = renderPanel();
+      await user.click(await screen.findByRole("button", { name: "Connect Splice" }));
+      expect(screen.getByText(/Finish signing in to Splice in your browser/)).toBeVisible();
+      const box = screen.getByLabelText("Composer prompt");
+      await user.type(box, "Then bass");
+      expect(chat.sendChatMessage).not.toHaveBeenCalled();
+      signIn.resolve({ connected: true });
+      await waitFor(() => expect(chat.sendChatMessage).toHaveBeenCalledOnce());
+      expect(chat.sendChatMessage.mock.lastCall?.[0]).toBe("Splice is connected, go on");
+      expect(box).toHaveValue("Then bass");
+    });
+
+    it("says why it could not connect, and lets the user try again", async () => {
+      splice().connect.mockRejectedValue(new Error("Splice did not sign you in."));
+      const user = renderPanel();
+      await user.click(await screen.findByRole("button", { name: "Connect Splice" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Splice did not sign you in.");
+      expect(button("Connect Splice")).toBeEnabled();
+      expect(chat.sendChatMessage).not.toHaveBeenCalled();
+    });
+
+    it("shows no error after the user cancels", async () => {
+      const signIn = Promise.withResolvers<{ connected: boolean }>();
+      splice().connect.mockReturnValue(signIn.promise);
+      splice().cancelConnect.mockImplementation(async () => signIn.reject(new Error("Cancelled")));
+      const user = renderPanel();
+      await user.click(await screen.findByRole("button", { name: "Connect Splice" }));
+      await user.click(button("Cancel")!);
+      expect(await screen.findByRole("button", { name: "Connect Splice" })).toBeVisible();
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("waits for a click when Splice was connected somewhere else", async () => {
+      splice().status.mockResolvedValue({ connected: true });
+      const user = renderPanel();
+      const goOn = await screen.findByRole("button", { name: "Continue" });
+      expect(chat.sendChatMessage).not.toHaveBeenCalled();
+      await user.click(goOn);
+      expect(chat.sendChatMessage).toHaveBeenCalledOnce();
+    });
   });
 
   it("has nothing to approve after a step that worked", () => {

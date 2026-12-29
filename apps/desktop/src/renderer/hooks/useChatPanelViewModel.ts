@@ -13,7 +13,7 @@ import { useMessageQueue, type QueuedMessage } from "@/hooks/useMessageQueue";
 import { useComposerBusy } from "@/hooks/useComposerBusy";
 import { useChatPanelPlanEditor } from "@/hooks/useChatPanelPlanEditor";
 import { useStableChatToolDeps } from "@/hooks/useStableChatToolDeps";
-import { isToolRunning, needsApproval, toolNameOfPart } from "@/lib/agent/tool-parts";
+import { isToolRunning, needsApproval, needsSplice, toolNameOfPart } from "@/lib/agent/tool-parts";
 import { canResumeReply, canRetryLastTurn } from "@/lib/agent/chat-retry";
 import { buildChatContextRefs, contextRefsInSong } from "@/lib/agent/chat-context-refs";
 import { dismissChatContextRef } from "@/lib/agent/chat-context-dismiss";
@@ -152,7 +152,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
   const queue = useMessageQueue({
     songKey: persistenceKey,
     isBusy: isWorking || connection !== "ok",
-    canContinue: !error && !isSendBlocked && !(lastMessage && needsApproval(lastMessage)),
+    canContinue: !error && !isSendBlocked && !(lastMessage && (needsApproval(lastMessage) || needsSplice(lastMessage))),
     send: (message) => sendNow({ ...message, contextRefs: contextRefsInSong(message.contextRefs, store.committed) }),
   });
 

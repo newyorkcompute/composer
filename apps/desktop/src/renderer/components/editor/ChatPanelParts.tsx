@@ -16,10 +16,11 @@ import type { AgentContextRef } from "@composer/assistant/chat-request";
 import type { SessionCost } from "../../../shared/session-cost";
 import { messageText } from "@/lib/agent/chat-retry";
 import { pastedPictures } from "@/lib/agent/read-picture";
-import { needsApproval, readToolStep } from "@/lib/agent/tool-parts";
+import { needsApproval, needsSplice, readToolStep } from "@/lib/agent/tool-parts";
 import { writtenClipIds } from "@/lib/agent/written-part";
 import type { Track } from "@composer/song";
 import { AGENT_AVAILABILITY_MESSAGE_ID } from "./AgentAvailabilityBanner";
+import { ChatConnectSplice } from "./ChatConnectSplice";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatMessageActions } from "./ChatMessageActions";
 import { ChatReplyPlayer } from "./ChatReplyPlayer";
@@ -38,6 +39,7 @@ export function AssistantMessageParts({
   isStreaming = false,
   onRetry,
   onApprove,
+  onSpliceConnected,
 }: {
   message: UIMessage;
   isLast?: boolean;
@@ -45,6 +47,8 @@ export function AssistantMessageParts({
   onRetry?: () => void;
   /** Says yes to what the message asks before it uses a Splice credit. */
   onApprove?: () => void;
+  /** Goes on with what needed Splice. */
+  onSpliceConnected?: () => void;
 }) {
   const clipIds = writtenClipIds(message);
   return (
@@ -72,6 +76,9 @@ export function AssistantMessageParts({
         <Button type="button" size="sm" className="self-start" onClick={onApprove}>
           Yes, go ahead
         </Button>
+      )}
+      {onSpliceConnected && !isStreaming && needsSplice(message) && (
+        <ChatConnectSplice onContinue={onSpliceConnected} />
       )}
       {!isStreaming && clipIds.length > 0 && <ChatReplyPlayer clipIds={clipIds} />}
       {!isStreaming && (

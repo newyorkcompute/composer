@@ -67,6 +67,9 @@ export class SpliceService {
         authorizationCode: code,
         callbackState: state,
         callbackIssuer: issuer,
+      }).catch((cause: unknown) => {
+        // The library's own message is only the name of its error.
+        throw new Error("Splice did not sign you in. Try connecting again.", { cause });
       });
     } finally {
       listener.close();
