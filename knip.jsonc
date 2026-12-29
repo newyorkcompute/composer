@@ -37,6 +37,10 @@
       // layout.tsx gives next/font the path of its font file, which Knip doesn't read.
       "ignoreDependencies": ["@fontsource-variable/geist"]
     },
+    "packages/ai-music": {
+      // Run by hand, as its README says.
+      "entry": ["scripts/make-ace-song.mjs"]
+    },
     "packages/effects": {
       // Nx targets run these.
       "entry": ["scripts/{build-wasm,compare-native}.mjs"]
