@@ -367,6 +367,19 @@ export const SCENES = [
     shows: find("button", "Bring it all back"),
   },
   {
+    id: "chat-queue",
+    // A stopped reply leaves the next message waiting for the user.
+    open: async (page) => {
+      await press(page, "button", "Send message");
+      const prompt = await page.waitForSelector(find("textbox", "Composer prompt"));
+      await prompt.type("Then add a bassline");
+      await press(page, "button", "Send after this reply");
+      await press(page, "button", "Stop generation");
+    },
+    shows: find("button", "Send now"),
+    close: (page) => press(page, "button", "Remove message"),
+  },
+  {
     id: "model-menu",
     open: (page) => press(page, "button", "Models: Gemini 4 Neon · Lyria 4"),
     shows: find("menuitemradio", "Gemini Helium"),

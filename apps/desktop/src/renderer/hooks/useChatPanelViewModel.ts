@@ -9,12 +9,13 @@ import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-referen
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useComposerChat } from "@/hooks/useComposerChat";
 import { useDraftPictures } from "@/hooks/useDraftPictures";
+import { useMessageQueue, type QueuedMessage } from "@/hooks/useMessageQueue";
 import { useComposerBusy } from "@/hooks/useComposerBusy";
 import { useChatPanelPlanEditor } from "@/hooks/useChatPanelPlanEditor";
 import { useStableChatToolDeps } from "@/hooks/useStableChatToolDeps";
-import { isToolRunning, toolNameOfPart } from "@/lib/agent/tool-parts";
+import { isToolRunning, needsApproval, toolNameOfPart } from "@/lib/agent/tool-parts";
 import { canResumeReply, canRetryLastTurn } from "@/lib/agent/chat-retry";
-import { buildChatContextRefs } from "@/lib/agent/chat-context-refs";
+import { buildChatContextRefs, contextRefsInSong } from "@/lib/agent/chat-context-refs";
 import { dismissChatContextRef } from "@/lib/agent/chat-context-dismiss";
 import type { ChatPicture } from "@composer/assistant/chat-pictures";
 import type { AgentContextRef } from "@composer/assistant/chat-request";
@@ -44,6 +45,8 @@ function showsActivity(message: UIMessage | undefined): boolean {
 }
 
 export interface UseChatPanelViewModelOptions {
+  /** Whether no chat model can answer now. */
+  isSendBlocked: boolean;
   audioTarget: AudioGenerationTarget | null;
   audioInpaintTarget?: AudioInpaintTarget | null;
   audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
@@ -56,6 +59,7 @@ export interface UseChatPanelViewModelOptions {
 
 export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
   const {
+    isSendBlocked,
     audioTarget,
     audioInpaintTarget,
     audioReferenceConditioningTarget,
@@ -140,41 +144,48 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
 
   const planToolDeps = useStableChatToolDeps(store, dispatch, projectGeneration);
 
-  const { remove: removeDraftPictures } = draftPictures;
-  const handleSend = useCallback(
-    (text: string, pictures: readonly ChatPicture[] = []) => {
-      const trimmed = text.trim();
-      if ((!trimmed && pictures.length === 0) || controlsDisabled) return;
+  const lastMessage = messages.at(-1);
+  const isWorking = isBusy || controlsDisabled;
+  const queue = useMessageQueue({
+    songKey: persistenceKey,
+    isBusy: isWorking || connection !== "ok",
+    canContinue: !error && !isSendBlocked && !(lastMessage && needsApproval(lastMessage)),
+    send: (message) => sendNow({ ...message, contextRefs: contextRefsInSong(message.contextRefs, store.committed) }),
+  });
 
-      const refs = buildChatContextRefs(store.committed, {
-        audioTarget,
-        audioInpaintTarget,
-        audioReferenceConditioningTarget,
-      });
-      sendChatMessage(trimmed, refs.length > 0 ? refs : undefined, pictures);
-      setPrompt("");
-      removeDraftPictures(pictures);
-    },
-    [
-      audioInpaintTarget,
-      audioReferenceConditioningTarget,
-      audioTarget,
-      controlsDisabled,
-      removeDraftPictures,
-      sendChatMessage,
-      store.committed,
-    ],
-  );
+  const sendNow = ({ text, contextRefs, pictures }: Omit<QueuedMessage, "id">) => {
+    queue.release();
+    sendChatMessage(text, contextRefs.length > 0 ? contextRefs : undefined, pictures);
+  };
+
+  const { remove: removeDraftPictures } = draftPictures;
+  /** Sends a message, or lines it up while something still works on the song. */
+  const handleSend = (text: string, pictures: readonly ChatPicture[] = []) => {
+    const message = { text: text.trim(), pictures, contextRefs };
+    if (!message.text && pictures.length === 0) return;
+    if (isWorking) queue.add(message);
+    else sendNow(message);
+    setPrompt("");
+    removeDraftPictures(pictures);
+  };
 
   const handleRetry =
-    isBusy || controlsDisabled || !canRetryLastTurn(messages)
+    isWorking || !canRetryLastTurn(messages)
       ? undefined
-      : () => retryLastTurn(contextRefs);
+      : () => {
+          queue.release();
+          retryLastTurn(contextRefs);
+        };
 
   const handleResume =
-    isBusy || controlsDisabled || !canResumeReply(messages) ? undefined : () => resumeReply(contextRefs);
+    isWorking || !canResumeReply(messages)
+      ? undefined
+      : () => {
+          queue.release();
+          resumeReply(contextRefs);
+        };
 
-  const canRestoreSong = !isBusy && !controlsDisabled;
+  const canRestoreSong = !isWorking;
 
   const dismissContextRef = useCallback(
     (ref: AgentContextRef) => {
@@ -212,9 +223,16 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     messages,
     error,
     isBusy,
-    stop,
-    clearError,
+    stop: () => {
+      queue.hold();
+      stop();
+    },
+    clearError: () => {
+      queue.hold();
+      clearError();
+    },
     controlsDisabled,
+    queue,
     contextRefs,
     audioTrack,
     referenceConditioningClip,
@@ -228,7 +246,10 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     connection,
     canRestoreSong,
     canGoBackTo,
-    goBackTo,
+    goBackTo: (messageId: string) => {
+      queue.hold();
+      return goBackTo(messageId);
+    },
     undone,
     cost,
     bringBackUndone,

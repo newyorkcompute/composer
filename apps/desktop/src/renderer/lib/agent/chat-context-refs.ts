@@ -123,6 +123,26 @@ export function chatContextRefKey(ref: AgentContextRef): string {
   }
 }
 
+/** Leaves out what was deleted since the refs were made. */
+export function contextRefsInSong(
+  refs: readonly AgentContextRef[],
+  project: Project,
+): AgentContextRef[] {
+  return refs.filter((ref) => {
+    switch (ref.kind) {
+      case "barRange":
+        return ref.startBar < project.lengthBars;
+      case "track":
+        return project.tracks.some(({ id }) => id === ref.trackId);
+      case "section":
+        return project.sections.some(({ id }) => id === ref.sectionId);
+      case "audioClip":
+      case "midiClip":
+        return findClipOnProject(project, ref.clipId) !== null;
+    }
+  });
+}
+
 interface ScoredRef {
   ref: AgentContextRef;
   priority: number;
