@@ -105,20 +105,28 @@ it("changes the settings later as a step of its own", () => {
   expect(undoSteps()).toBe(2);
 });
 
-it("leaves an edit made in between with an undo step of its own", () => {
+it.each([
+  { edit: "with an undo step of its own", joinsLastEdit: false, steps: 3 },
+  { edit: "that joined the last undo step", joinsLastEdit: true, steps: 2 },
+])("undoes no edit made in between $edit", ({ joinsLastEdit, steps }) => {
   const { get, pitches, undoSteps } = render();
   act(() => get().start("arpeggiate"));
   act(() =>
-    get().dispatch({ type: "COMMIT_PATCHES", patches: [{ type: "extendProject", lengthBars: 99 }] }),
+    get().dispatch({
+      type: "COMMIT_PATCHES",
+      joinsLastEdit,
+      patches: [{ type: "extendProject", lengthBars: 99 }],
+    }),
   );
   act(() => get().adjust({ ...get().edits.arpeggiate, direction: "down" }));
   act(() => get().adjust({ ...get().edits.arpeggiate, speed: "1/16" }));
   expect(pitches()).toEqual([67, 64, 60, 67, 64, 60]);
-  expect(undoSteps()).toBe(3);
+  expect(undoSteps()).toBe(steps);
 
   act(() => get().dispatch({ type: "UNDO" }));
   expect(get().store.committed.lengthBars).toBe(99);
   expect(pitches()).toEqual([60, 64, 67]);
+  expect(get().selectedClip.notes.map(({ startBeat }) => startBeat)).toEqual([0, 0.5, 1]);
 });
 
 it("keeps the settings of the notes when others would make too many", () => {

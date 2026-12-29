@@ -1,3 +1,4 @@
+import { MAX_NOTES_PER_CLIP } from "@composer/song/project-file";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -643,6 +644,17 @@ describe("chords", () => {
       [67, 96.5, 50],
       [60, 96.75, 50],
     ]);
+  });
+
+  it("stops at an arpeggio with too many notes, so that it is turned down", () => {
+    const long = chord.map((note) => ({ ...note, durationBeats: 1_600 }));
+    const next = applyEditNotesOps(
+      long,
+      ids,
+      [{ type: "arpeggiate", direction: "up", speed: "1/32", octaves: 1 }, { type: "delete" }],
+      clipBoundsFromClip({ startBeat: 96, durationBeats: 1_600 }),
+    );
+    expect(next.length).toBeGreaterThan(MAX_NOTES_PER_CLIP);
   });
 
   it("strums the target notes and leaves the others in place", () => {

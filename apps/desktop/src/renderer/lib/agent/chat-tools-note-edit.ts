@@ -338,6 +338,8 @@ export function applyEditNotesOps(
       case "arpeggiate":
       case "strum":
         ({ notes: next, selectedIds: targetIds } = editSelectedChords(next, targetIds, op));
+        // It is cut off there, which a later op that removes notes would hide.
+        if (next.length > MAX_NOTES_PER_CLIP) return next;
         break;
       case "shorten": {
         const targets = new Set(targetIds);
