@@ -11,6 +11,7 @@ import { useProjectStoreWithSelection } from "@/hooks/useProjectStore";
 import { usePianoRollZoom } from "@/hooks/usePianoRollZoom";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { usePianoRollClipContext } from "@/hooks/usePianoRollClipContext";
+import { useChordTools } from "@/hooks/useChordTools";
 import { usePianoRollMarquee } from "@/hooks/usePianoRollMarquee";
 import { usePianoRollNoteCommands } from "@/hooks/usePianoRollNoteCommands";
 import { usePianoRollNoteDrag } from "@/hooks/usePianoRollNoteDrag";
@@ -136,6 +137,7 @@ export function PianoRoll({
 
   const {
     addNotes,
+    selectNotes,
     commitClipNotes,
     commitVelocityDelta,
     handleQuantizeSelectedNotes,
@@ -164,6 +166,13 @@ export function PianoRoll({
     suppressGridClickRef,
     quantizeFeel,
     setVelocityDelta,
+  });
+
+  const chordTools = useChordTools({
+    selectedClip,
+    selectedClipNoteIds,
+    commitClipNotes,
+    selectNotes,
   });
 
   const {
@@ -303,6 +312,7 @@ export function PianoRoll({
         quantizeFeel={quantizeFeel}
         onQuantizeFeelChange={setQuantizeFeel}
         onQuantizeSelectedNotes={handleQuantizeSelectedNotes}
+        chordTools={chordTools}
         onDeleteSelectedNotes={handleDeleteSelectedNotes}
         horizontalZoomPercent={horizontalZoomPercent}
         verticalZoomPercent={verticalZoomPercent}

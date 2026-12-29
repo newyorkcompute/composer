@@ -49,6 +49,14 @@ function renderHeader(
     quantizeFeel: { strength: 1, swing: 0 },
     onQuantizeFeelChange: vi.fn(),
     onQuantizeSelectedNotes: vi.fn(),
+    chordTools: {
+      edits: {
+        arpeggiate: { type: "arpeggiate", direction: "up", speed: "1/16", octaves: 1 },
+        strum: { type: "strum", direction: "up", amount: 0.3 },
+      } as const,
+      start: vi.fn(),
+      adjust: vi.fn(),
+    },
     onDeleteSelectedNotes: vi.fn(),
     horizontalZoomPercent: 100,
     verticalZoomPercent: 125,
@@ -169,5 +177,34 @@ describe("PianoRollHeader", () => {
     await user.click(screen.getByRole("button", { name: "Quantize strength and swing" }));
     expect(screen.getByRole("slider", { name: "Quantize swing" })).toBeDisabled();
     expect(screen.getByRole("slider", { name: "Quantize strength" })).toBeEnabled();
+  });
+
+  it("edits chords when Arpeggiate opens, and again with each setting", async () => {
+    const user = userEvent.setup();
+    const { chordTools } = renderHeader({ selectedClip, editableSelectedCount: 2 });
+
+    await user.click(screen.getByRole("button", { name: "Arpeggiate 2 selected notes" }));
+    expect(chordTools.start).toHaveBeenCalledExactlyOnceWith("arpeggiate");
+
+    await user.click(screen.getByRole("combobox", { name: "Arpeggio octaves" }));
+    await user.click(await screen.findByRole("option", { name: "2" }));
+    expect(chordTools.adjust).toHaveBeenCalledExactlyOnceWith({
+      type: "arpeggiate",
+      direction: "up",
+      speed: "1/16",
+      octaves: 2,
+    });
+  });
+
+  it("changes how far a strum spreads the notes", async () => {
+    const user = userEvent.setup();
+    const { chordTools } = renderHeader({ selectedClip, editableSelectedCount: 2 });
+
+    await user.click(screen.getByRole("button", { name: "Strum 2 selected notes" }));
+    expect(chordTools.start).toHaveBeenCalledExactlyOnceWith("strum");
+    fireEvent.change(screen.getByRole("slider", { name: "Strum amount" }), {
+      target: { value: "60" },
+    });
+    expect(chordTools.adjust).toHaveBeenCalledWith({ type: "strum", direction: "up", amount: 0.6 });
   });
 });

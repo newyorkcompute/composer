@@ -8,7 +8,6 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@composer/ui/components/popover";
-import { Slider } from "@composer/ui/components/slider";
 import {
   Tooltip,
   TooltipContent,
@@ -16,6 +15,7 @@ import {
 } from "@composer/ui/components/tooltip";
 import type { QuantizeFeel } from "@/lib/editor/piano-roll-note-edit";
 import { SNAP_GRIDS, type SnapMode } from "@composer/song/snap-grid";
+import { PercentSlider } from "./PercentSlider";
 
 export type QuantizeControlsProps = {
   noteLabel: string;
@@ -24,37 +24,6 @@ export type QuantizeControlsProps = {
   onFeelChange: (feel: QuantizeFeel) => void;
   onQuantize: () => void;
 };
-
-function PercentSlider({
-  label,
-  value,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  disabled?: boolean;
-  onChange: (value: number) => void;
-}) {
-  const percent = Math.round(value * 100);
-  return (
-    <div className="flex items-center gap-2 text-xs">
-      <span className="w-14 shrink-0 text-muted-foreground">{label}</span>
-      <Slider
-        className="flex-1"
-        min={0}
-        max={100}
-        step={1}
-        value={percent}
-        disabled={disabled}
-        onValueChange={(next) => onChange(next / 100)}
-        aria-label={`Quantize ${label.toLowerCase()}`}
-        aria-valuetext={`${percent}%`}
-      />
-      <span className="w-9 shrink-0 text-right font-mono tabular-nums">{percent}%</span>
-    </div>
-  );
-}
 
 export function QuantizeControls({
   noteLabel,
@@ -110,11 +79,13 @@ export function QuantizeControls({
             <PopoverTitle>Quantize feel</PopoverTitle>
             <PercentSlider
               label="Strength"
+              name="Quantize strength"
               value={feel.strength}
               onChange={(strength) => onFeelChange({ ...feel, strength })}
             />
             <PercentSlider
               label="Swing"
+              name="Quantize swing"
               value={feel.swing}
               disabled={!canSwing}
               onChange={(swing) => onFeelChange({ ...feel, swing })}

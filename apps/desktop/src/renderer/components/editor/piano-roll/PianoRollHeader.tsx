@@ -10,10 +10,13 @@ import {
   TooltipTrigger,
 } from "@composer/ui/components/tooltip";
 import { pitchRangeLabel } from "@/lib/editor/piano-roll";
+import type { ChordTools } from "@/hooks/useChordTools";
 import type { QuantizeFeel } from "@/lib/editor/piano-roll-note-edit";
 import { SNAP_GRIDS, type SnapMode } from "@composer/song/snap-grid";
 import type { MidiClip } from "@composer/song";
+import { cn } from "@composer/ui/lib/utils";
 import { ZoomGroup } from "../ZoomGroup";
+import { ArpeggiateControl, StrumControl } from "./ChordControls";
 import { PIANO_GESTURE_HELP } from "./piano-roll-ui";
 import { QuantizeControls } from "./QuantizeControls";
 
@@ -32,6 +35,7 @@ export type PianoRollHeaderProps = {
   quantizeFeel: QuantizeFeel;
   onQuantizeFeelChange: (feel: QuantizeFeel) => void;
   onQuantizeSelectedNotes: () => void;
+  chordTools: ChordTools;
   onDeleteSelectedNotes: () => void;
   horizontalZoomPercent: number;
   verticalZoomPercent: number;
@@ -60,6 +64,7 @@ function SelectedNoteControls({
   quantizeFeel,
   onQuantizeFeelChange,
   onQuantizeSelectedNotes,
+  chordTools,
   onDeleteSelectedNotes,
 }: Pick<
   PianoRollHeaderProps,
@@ -72,6 +77,7 @@ function SelectedNoteControls({
   | "quantizeFeel"
   | "onQuantizeFeelChange"
   | "onQuantizeSelectedNotes"
+  | "chordTools"
   | "onDeleteSelectedNotes"
 >) {
   const noteLabel = `${editableSelectedCount} selected note${editableSelectedCount === 1 ? "" : "s"}`;
@@ -100,6 +106,8 @@ function SelectedNoteControls({
         onFeelChange={onQuantizeFeelChange}
         onQuantize={onQuantizeSelectedNotes}
       />
+      <ArpeggiateControl noteLabel={noteLabel} tools={chordTools} />
+      <StrumControl noteLabel={noteLabel} tools={chordTools} />
       <Tooltip>
         <TooltipTrigger
           render={
@@ -135,6 +143,7 @@ export function PianoRollHeader({
   quantizeFeel,
   onQuantizeFeelChange,
   onQuantizeSelectedNotes,
+  chordTools,
   onDeleteSelectedNotes,
   horizontalZoomPercent,
   verticalZoomPercent,
@@ -189,28 +198,37 @@ export function PianoRollHeader({
             quantizeFeel={quantizeFeel}
             onQuantizeFeelChange={onQuantizeFeelChange}
             onQuantizeSelectedNotes={onQuantizeSelectedNotes}
+            chordTools={chordTools}
             onDeleteSelectedNotes={onDeleteSelectedNotes}
           />
         )}
-        <ZoomGroup
-          label="Time"
-          icon={<ArrowLeftRight size={12} />}
-          percent={horizontalZoomPercent}
-          onZoomIn={() => onZoomHorizontal("in")}
-          onZoomOut={() => onZoomHorizontal("out")}
-          onReset={onResetTimeZoom}
-          tooltip={`Time zoom · ${PIANO_GESTURE_HELP}`}
-        />
-        <ZoomGroup
-          label="Pitch height"
-          icon={<ArrowDownUp size={12} />}
-          percent={verticalZoomPercent}
-          onZoomIn={() => onZoomVertical("in")}
-          onZoomOut={() => onZoomVertical("out")}
-          onReset={onResetVerticalZoom}
-          tooltip={`Pitch height zoom · ${PIANO_GESTURE_HELP}`}
-        />
-        <span className="editor-detail-meta font-mono tabular-nums">
+        {/* A narrow panel keeps its room for what the selected notes need. */}
+        <div
+          className={cn(
+            "flex items-center gap-2",
+            editableSelectedCount > 0 && "@max-[52rem]/piano-roll:hidden",
+          )}
+        >
+          <ZoomGroup
+            label="Time"
+            icon={<ArrowLeftRight size={12} />}
+            percent={horizontalZoomPercent}
+            onZoomIn={() => onZoomHorizontal("in")}
+            onZoomOut={() => onZoomHorizontal("out")}
+            onReset={onResetTimeZoom}
+            tooltip={`Time zoom · ${PIANO_GESTURE_HELP}`}
+          />
+          <ZoomGroup
+            label="Pitch height"
+            icon={<ArrowDownUp size={12} />}
+            percent={verticalZoomPercent}
+            onZoomIn={() => onZoomVertical("in")}
+            onZoomOut={() => onZoomVertical("out")}
+            onReset={onResetVerticalZoom}
+            tooltip={`Pitch height zoom · ${PIANO_GESTURE_HELP}`}
+          />
+        </div>
+        <span className="editor-detail-meta font-mono tabular-nums @max-[64rem]/piano-roll:hidden">
           {pitchRangeLabel()} · Snap {SNAP_GRIDS[snapMode].label}
         </span>
       </div>

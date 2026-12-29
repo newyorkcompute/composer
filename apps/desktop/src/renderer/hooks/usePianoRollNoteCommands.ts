@@ -450,6 +450,7 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
 
   return {
     addNotes,
+    selectNotes,
     commitClipNotes,
     commitVelocityDelta,
     handleQuantizeSelectedNotes,

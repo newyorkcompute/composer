@@ -46,6 +46,7 @@ Most AI music tools make one clip, and then you're stuck with it. Composer is a 
 - **Record:** the microphone or MIDI, after a one-bar count-in. With the cycle on, each pass becomes a take.
 - **Hum a part:** right-click a recorded melody and choose **Turn into notes**. This happens on your computer and uploads nothing.
 - **Write MIDI:** in the piano roll, on a MIDI keyboard, with your computer's keys, or by asking the chat.
+- **Arpeggiate and strum:** select chords in the piano roll, click **Arpeggiate** or **Strum**, and change the settings while the song plays. The chat can do it too.
 
 ### Mix
 
