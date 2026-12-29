@@ -22,7 +22,7 @@ import {
   removeTakesFromProject,
   selectTakeInProject,
 } from "./clip-takes";
-import { derivePostApplyMidiSelection } from "./apply-midi-selection";
+import { selectionAfterReplacingClips } from "./apply-midi-selection";
 import {
   isStagedTrack,
   mergePreviewTransaction,
@@ -282,8 +282,8 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       if (!take) return state;
       const appliedPatches = patchesForPreviewApply(take);
       const nextProject = applyPatches(state.committed, appliedPatches);
-      const selection = derivePostApplyMidiSelection(
-        take.selection ?? state.committed.selection,
+      const selection = selectionAfterReplacingClips(
+        state.committed.selection,
         take.patches,
         nextProject,
       );

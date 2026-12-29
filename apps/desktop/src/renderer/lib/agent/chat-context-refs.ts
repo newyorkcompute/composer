@@ -414,6 +414,28 @@ export function buildChatContextRefs(
   return finalizeContextRefs(scored);
 }
 
+/**
+ * One tag for each thing. Selecting a clip also selects its track, and selecting a section also
+ * selects its bars, whose tag names the section.
+ */
+export function chatContextTags(refs: readonly AgentContextRef[]): AgentContextRef[] {
+  const tracksOfClips = new Set(
+    refs.flatMap((ref) =>
+      ref.kind === "audioClip" || ref.kind === "midiClip" ? [ref.trackId] : [],
+    ),
+  );
+  const hasBars = refs.some(({ kind }) => kind === "barRange");
+  return refs.filter(
+    (ref) =>
+      !(ref.kind === "track" && tracksOfClips.has(ref.trackId)) &&
+      !(ref.kind === "section" && hasBars),
+  );
+}
+
+/** Most parts are one clip with the name of its track. */
+const clipLabel = ({ trackName, name }: { trackName: string; name: string }) =>
+  trackName === name ? name : `${trackName} · ${name}`;
+
 function formatScopeRangeLabel(
   scopeBarRange: { startBar: number; endBar: number } | undefined,
   scopeHasOverlap: boolean | undefined,
@@ -447,8 +469,8 @@ export function formatContextRefLabel(ref: AgentContextRef): string {
     case "section":
       return `${ref.name} · ${formatBarsLabel(ref)}`;
     case "audioClip":
-      return `${ref.trackName} · ${ref.name}${formatScopeRangeLabel(ref.scopeBarRange, ref.scopeHasOverlap)}`;
+      return `${clipLabel(ref)}${formatScopeRangeLabel(ref.scopeBarRange, ref.scopeHasOverlap)}`;
     case "midiClip":
-      return `${ref.trackName} · ${ref.name}${formatScopeRangeLabel(ref.scopeBarRange, ref.scopeHasOverlap)}`;
+      return `${clipLabel(ref)}${formatScopeRangeLabel(ref.scopeBarRange, ref.scopeHasOverlap)}`;
   }
 }

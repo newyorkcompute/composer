@@ -148,7 +148,7 @@ export async function runExtendAudioClip(
       ...(joined.replacedBars > 0 && { replacedEndingBars: joined.replacedBars }),
       restOfSongMovedLater: placed.movedLater,
       joinConfirmed: joined.joinConfirmed,
-      note: "The new part is its own clip beside the existing audio, and is selected. One Undo takes everything back. To carry on after a new ending, call this again with the new clip.",
+      note: "The new part is its own clip beside the existing audio. One Undo takes everything back. To carry on after a new ending, call this again with the new clip.",
     };
   } catch (error) {
     await cleanupStagedAsset(file.assetPath, projectGeneration);
@@ -239,8 +239,8 @@ function placeInSong(
   deps.dispatch({ type: "COMMIT_PATCHES", patches: placed.patches });
   const { selection } = deps.getStore().committed;
   const [selectedId, ...others] = selection.clipIds;
-  // Unless the user has moved on to something else meanwhile.
-  if (others.length === 0 && (selectedId === undefined || selectedId === clip.id)) {
+  // So that "write more" goes on from the new end of the song.
+  if (others.length === 0 && selectedId === clip.id) {
     deps.dispatch({
       type: "SET_SELECTION",
       selection: {
@@ -248,7 +248,7 @@ function placeInSong(
         trackIds: [clip.trackId],
         clipIds: [placed.clip.id],
         noteIds: [],
-        barRange: placed.barRange,
+        barRange: selection.barRange && placed.barRange,
       },
     });
   }

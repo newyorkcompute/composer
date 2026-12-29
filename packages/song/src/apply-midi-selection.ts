@@ -53,22 +53,6 @@ export function unionBarRanges(ranges: readonly BarRange[]): BarRange | null {
   };
 }
 
-export function barRangeContains(outer: BarRange, inner: BarRange): boolean {
-  return outer.startBar <= inner.startBar && outer.endBar >= inner.endBar;
-}
-
-/** Keeps a wider pre-Apply bar range when it fully contains the generated MIDI union. */
-export function resolvePostApplyBarRange(
-  existingBarRange: BarRange | null,
-  generatedUnion: BarRange | null,
-): BarRange | null {
-  if (!generatedUnion) return existingBarRange;
-  if (existingBarRange && barRangeContains(existingBarRange, generatedUnion)) {
-    return existingBarRange;
-  }
-  return generatedUnion;
-}
-
 export function midiClipOverlapsBarRange(
   clip: MidiClip,
   barRange: BarRange,
@@ -91,46 +75,27 @@ export type AffectedMidiClip = {
 export const MAX_AFFECTED_MIDI_CLIPS = 3;
 
 /**
- * Derives post-Apply selection from the active take's applied MIDI patches.
- * Intentionally focuses generated MIDI clips/tracks (not audio layers from the
- * same preview). Preserves a wider pre-Apply bar range when it fully contains
- * the generated MIDI union.
+ * What stays selected after the chat's patches. Only a selected clip that they replace makes a
+ * difference: the clip in its place is selected instead. New parts are never selected, because the
+ * next message would then be only about them.
  */
-export function derivePostApplyMidiSelection(
-  existingSelection: Selection,
+export function selectionAfterReplacingClips(
+  selection: Selection,
   patches: readonly ProjectPatch[],
   project: Project,
 ): Selection {
-  const midiPatches = collectEffectiveMidiClipPatches(patches);
-  if (midiPatches.length === 0) {
-    return existingSelection;
+  let { clipIds } = selection;
+  for (const patch of patches) {
+    if (patch.type !== "replaceMidiClip") continue;
+    clipIds = clipIds.map((id) => (id === patch.clipId ? patch.clip.id : id));
   }
-
-  const clipIds: ClipId[] = [];
-  const trackIds = new Set<TrackId>();
-  const barRanges: BarRange[] = [];
-
-  for (const patch of midiPatches) {
-    const clip = findMidiClip(project, patch.trackId, patch.clip.id);
-    if (!clip) continue;
-
-    clipIds.push(clip.id);
-    trackIds.add(patch.trackId);
-    barRanges.push(midiClipBarRange(clip, project.timeSignature));
-  }
-
-  if (clipIds.length === 0) {
-    return existingSelection;
-  }
-
-  const generatedUnion = unionBarRanges(barRanges);
-
-  return {
-    trackIds: [...trackIds],
-    clipIds,
-    noteIds: [],
-    barRange: resolvePostApplyBarRange(existingSelection.barRange, generatedUnion),
-  };
+  if (clipIds.every((id, index) => id === selection.clipIds[index])) return selection;
+  const noteIds = new Set(
+    project.tracks.flatMap((track) =>
+      track.kind === "midi" ? track.clips.flatMap(({ notes }) => notes.map(({ id }) => id)) : [],
+    ),
+  );
+  return { ...selection, clipIds, noteIds: selection.noteIds.filter((id) => noteIds.has(id)) };
 }
 
 export function buildAffectedMidiClips(

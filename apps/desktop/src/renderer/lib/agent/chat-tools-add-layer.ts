@@ -40,6 +40,7 @@ import { registerPendingPreviewAsset } from "@/lib/music/pending-preview-assets"
 import { shortName } from "@/lib/music/short-name";
 import { runWorker } from "@/lib/music/run-worker";
 import {
+  clipLyrics,
   createClipId,
   createEmptyAudioTrack,
   DEFAULT_AUDIO_CLIP_FIELDS,
@@ -268,15 +269,6 @@ async function placeLayer({
           clip: { ...clip, ...fitted },
         },
       ],
-      // Unless the user has moved on to something else meanwhile.
-      ...(sameItems(current.selection.clipIds, project.selection.clipIds) && {
-        selection: {
-          ...current.selection,
-          trackIds: [track.id],
-          clipIds: [clip.id],
-          noteIds: [],
-        },
-      }),
     };
     const transaction = mergeIntoPreview(store, {
       takes: [take],
@@ -290,6 +282,9 @@ async function placeLayer({
       madeWith: madeWith("lyria", LAYER_JOB),
       barRange,
       targetTrack: track.name,
+      // The user may ask for changes without selecting it.
+      clipId: clip.id,
+      lyrics: clipLyrics(clip),
       timingConfirmed,
       note: [
         "The layer is on its own new track, with Undo.",
@@ -306,10 +301,6 @@ async function placeLayer({
 /** Saved with the clip. Includes the lyrics, so that a later take can sing them again. */
 function clipPrompt({ prompt, lyrics }: AddLayerInput): string {
   return lyrics ? `${prompt}\n\nLyrics:\n${lyrics}` : prompt;
-}
-
-function sameItems(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((item, index) => item === b[index]);
 }
 
 function layerNotes(timingConfirmed: boolean, missingSeconds: number): string[] {
