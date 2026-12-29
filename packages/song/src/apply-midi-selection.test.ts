@@ -6,9 +6,8 @@ import {
   buildAffectedMidiClips,
   buildFollowUpScope,
   collectEffectiveMidiClipPatches,
-  derivePostApplyMidiSelection,
   midiClipBarRange,
-  resolvePostApplyBarRange,
+  selectionAfterReplacingClips,
 } from "./apply-midi-selection";
 import { applyPatches } from "./helpers";
 import { createInitialStore, projectReducer } from "./store";
@@ -58,100 +57,42 @@ describe("collectEffectiveMidiClipPatches", () => {
   });
 });
 
-describe("derivePostApplyMidiSelection", () => {
-  const existingSelection = DEMO_PROJECT.selection;
-
-  it("selects added clip ids and clears noteIds", () => {
-    const clip = midiClip("clip-new", "trk-drums", 32, 32);
-    const project = applyPatches(DEMO_PROJECT, [addPatch(clip)]);
-    const selection = derivePostApplyMidiSelection(
-      { ...existingSelection, noteIds: ["n-old"] },
-      [addPatch(clip)],
-      project,
-    );
-    expect(selection.clipIds).toEqual(["clip-new"]);
-    expect(selection.trackIds).toEqual(["trk-drums"]);
-    expect(selection.noteIds).toEqual([]);
-  });
-
-  it("uses replaced clip id when replacement changes id", () => {
-    const oldClip = midiClip("clip-old", "trk-drums", 32, 32);
-    const newClip = midiClip("clip-new", "trk-drums", 32, 32);
-    const project = applyPatches(DEMO_PROJECT, [
-      addPatch(oldClip),
-      replacePatch("trk-drums", "clip-old", newClip),
-    ]);
-    const selection = derivePostApplyMidiSelection(
-      existingSelection,
-      [replacePatch("trk-drums", "clip-old", newClip)],
-      project,
-    );
-    expect(selection.clipIds).toEqual(["clip-new"]);
-  });
-
-  it("unions bar ranges rounded outward to project bars", () => {
-    const clipA = midiClip("clip-a", "trk-drums", 33, 30);
-    const clipB = midiClip("clip-b", "trk-bass", 64, 30);
-    const project = applyPatches(DEMO_PROJECT, [addPatch(clipA), addPatch(clipB)]);
-    const selection = derivePostApplyMidiSelection(
-      existingSelection,
-      [addPatch(clipA), addPatch(clipB)],
-      project,
-    );
-    expect(selection.barRange).toEqual({ startBar: 8, endBar: 24 });
-    expect(midiClipBarRange(clipA, timeSignature)).toEqual({ startBar: 8, endBar: 16 });
-  });
-
-  it("preserves a wider pre-Apply bar range when it contains the generated union", () => {
-    const clip = midiClip("clip-new", "trk-drums", 32, 32);
-    const project = applyPatches(DEMO_PROJECT, [addPatch(clip)]);
-    const selection = derivePostApplyMidiSelection(
-      {
-        ...existingSelection,
-        barRange: { startBar: 8, endBar: 24 },
-      },
-      [addPatch(clip)],
-      project,
-    );
-    expect(selection.barRange).toEqual({ startBar: 8, endBar: 24 });
-  });
-
-  it("uses generated union when it extends beyond the pre-Apply bar range", () => {
-    const clip = midiClip("clip-new", "trk-drums", 32, 64);
-    const project = applyPatches(DEMO_PROJECT, [addPatch(clip)]);
-    const selection = derivePostApplyMidiSelection(
-      {
-        ...existingSelection,
-        barRange: { startBar: 8, endBar: 16 },
-      },
-      [addPatch(clip)],
-      project,
-    );
-    expect(selection.barRange).toEqual({ startBar: 8, endBar: 24 });
-  });
-
-  it("only includes ids that exist in the committed project", () => {
-    const clip = midiClip("clip-missing", "trk-drums", 32, 32);
-    const selection = derivePostApplyMidiSelection(
-      existingSelection,
-      [addPatch(clip)],
-      DEMO_PROJECT,
-    );
-    expect(selection).toEqual(existingSelection);
+describe("midiClipBarRange", () => {
+  it("rounds outward to whole bars", () => {
+    const clip = midiClip("clip-a", "trk-drums", 33, 30);
+    expect(midiClipBarRange(clip, timeSignature)).toEqual({ startBar: 8, endBar: 16 });
   });
 });
 
-describe("resolvePostApplyBarRange", () => {
-  it("returns generated union when existing range is null", () => {
-    expect(resolvePostApplyBarRange(null, { startBar: 8, endBar: 16 })).toEqual({
-      startBar: 8,
-      endBar: 16,
-    });
+describe("selectionAfterReplacingClips", () => {
+  const old = midiClip("clip-old", "trk-drums", 32, 32);
+  const project = applyPatches(DEMO_PROJECT, [addPatch(old)]);
+  const selection = { ...DEMO_PROJECT.selection, clipIds: ["clip-old"], noteIds: ["n-clip-old"] };
+  const after = (selected: typeof selection, patches: ProjectPatch[]) =>
+    selectionAfterReplacingClips(selected, patches, applyPatches(project, patches));
+
+  it("does not select a new part", () => {
+    const patches = [addPatch(midiClip("clip-new", "trk-bass", 32, 32))];
+    expect(after(selection, patches)).toBe(selection);
+  });
+
+  it("moves on to the clip that replaced a selected one, without the notes that are gone", () => {
+    const patches = [
+      replacePatch("trk-drums", "clip-old", midiClip("clip-b", "trk-drums", 32, 32)),
+      replacePatch("trk-drums", "clip-b", midiClip("clip-c", "trk-drums", 32, 32)),
+    ];
+    expect(after(selection, patches)).toEqual({ ...selection, clipIds: ["clip-c"], noteIds: [] });
+  });
+
+  it("leaves a replaced clip alone that was not selected", () => {
+    const nothing = { ...selection, clipIds: [], noteIds: [] };
+    const patches = [replacePatch("trk-drums", "clip-old", midiClip("clip-b", "trk-drums", 32, 32))];
+    expect(after(nothing, patches)).toBe(nothing);
   });
 });
 
 describe("APPLY_PREVIEW selection continuity", () => {
-  it("restores prior project and selection on undo", () => {
+  it("keeps the selection, also on undo", () => {
     const clip = midiClip("clip-generated", "trk-drums", 32, 32);
     let state = createInitialStore({
       ...DEMO_PROJECT,
@@ -173,9 +114,7 @@ describe("APPLY_PREVIEW selection continuity", () => {
     });
     state = projectReducer(state, { type: "APPLY_PREVIEW" });
 
-    expect(state.committed.selection.clipIds).toEqual(["clip-generated"]);
-    expect(state.committed.selection.noteIds).toEqual([]);
-    expect(state.committed.selection.barRange).toEqual({ startBar: 8, endBar: 16 });
+    expect(state.committed.selection).toEqual(before);
 
     state = projectReducer(state, { type: "UNDO" });
     expect(state.committed.selection).toEqual(before);
@@ -199,33 +138,6 @@ describe("APPLY_PREVIEW selection continuity", () => {
     });
     state = projectReducer(state, { type: "REJECT_PREVIEW" });
     expect(state.committed.selection).toEqual(selection);
-  });
-
-  it("uses only the active take patches for drop pack selection", () => {
-    const drums = midiClip("clip-drums", "trk-drums", 32, 32);
-    const bass = midiClip("clip-bass", "trk-bass", 32, 32);
-    const chords = midiClip("clip-chords", "trk-chords", 32, 32);
-    let state = createInitialStore(DEMO_PROJECT);
-    state = projectReducer(state, {
-      type: "START_PREVIEW",
-      transaction: {
-        takes: [
-          {
-            id: "take-a",
-            name: "Full",
-            patches: [addPatch(drums), addPatch(bass), addPatch(chords)],
-          },
-          {
-            id: "take-b",
-            name: "Minimal",
-            patches: [addPatch(drums), addPatch(bass)],
-          },
-        ],
-        activeTakeId: "take-b",
-      },
-    });
-    state = projectReducer(state, { type: "APPLY_PREVIEW" });
-    expect([...state.committed.selection.clipIds].sort()).toEqual(["clip-bass", "clip-drums"]);
   });
 
   it("preserves selection for audio-only preview apply", () => {
@@ -278,7 +190,7 @@ describe("APPLY_PREVIEW selection continuity", () => {
     expect(state.committed.selection).toEqual(selection);
   });
 
-  it("commits mixed MIDI and audio layers but selects generated MIDI only", () => {
+  it("commits mixed MIDI and audio layers without selecting them", () => {
     const midiClipPatch = midiClip("clip-generated", "trk-drums", 32, 32);
     const selection = {
       trackIds: ["trk-drums"],
@@ -330,9 +242,7 @@ describe("APPLY_PREVIEW selection continuity", () => {
 
     const audioTrack = state.committed.tracks.find((track) => track.id === "trk-vox");
     expect(audioTrack?.kind === "audio" ? audioTrack.clips : []).toHaveLength(1);
-    expect(state.committed.selection.clipIds).toEqual(["clip-generated"]);
-    expect(state.committed.selection.trackIds).toEqual(["trk-drums"]);
-    expect(state.committed.selection.barRange).toEqual({ startBar: 8, endBar: 24 });
+    expect(state.committed.selection).toEqual(selection);
   });
 });
 

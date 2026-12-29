@@ -9,7 +9,7 @@ import type { AgentContextRef } from "@composer/assistant/chat-request";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
-import { chatContextRefKey, formatContextRefLabel } from "@/lib/agent/chat-context-refs";
+import { chatContextRefKey, chatContextTags, formatContextRefLabel } from "@/lib/agent/chat-context-refs";
 import { findTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
 import type { Track } from "@composer/song";
 
@@ -95,7 +95,7 @@ export function ChatContextChips({
           Full project
         </ContextChip>
       )}
-      {contextRefs.map((ref) => {
+      {chatContextTags(contextRefs).map((ref) => {
         const label = formatContextRefLabel(ref);
         return (
           <RemovableChip

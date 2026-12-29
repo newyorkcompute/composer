@@ -201,30 +201,10 @@ describe("addLayer chat tool", () => {
     expect(clip.generationMetadata).not.toHaveProperty("providerSongId");
   });
 
-  it("selects the new layer, and Undo selects what was selected before", async () => {
+  it("leaves the selection to the user", async () => {
     const editor = setup();
     await editor.run();
-    const { selection, tracks } = editor.applyPreview();
-    expect(selection).toEqual({
-      ...project.selection,
-      trackIds: [tracks[2]!.id],
-      clipIds: [tracks[2]!.clips[0]!.id],
-      noteIds: [],
-    });
-    editor.undo();
-    expect(editor.current().selection).toEqual(project.selection);
-  });
-
-  it("leaves the selection alone when the user moved on meanwhile", async () => {
-    const editor = setup();
-    const selection = { ...project.selection, clipIds: ["clip-Lead Vocal"] };
-    const respond = addLayer.getMockImplementation()!;
-    addLayer.mockImplementation(async (request) => {
-      editor.edit({ selection });
-      return respond(request);
-    });
-    await editor.run();
-    expect(editor.applyPreview().selection).toEqual(selection);
+    expect(editor.applyPreview().selection).toEqual(project.selection);
   });
 
   it("uploads the selected bars without vocals, repeated to 15 seconds", async () => {
@@ -322,11 +302,14 @@ describe("addLayer chat tool", () => {
         return { ...result, generationSuccess: { ...result.generationSuccess, lyrics } };
       });
       const editor = setup();
-      await editor.run(sung);
+      const output = await editor.run(sung);
+      expect(output).toMatchObject({ clipId: expect.any(String), lyrics });
 
       const saved = projectSchema.parse(JSON.parse(JSON.stringify(editor.applyPreview())));
       expect(saved.tracks[2]!.clips[0]).toMatchObject({ generationMetadata: { lyrics } });
-      const refs = agentContextRefsSchema.parse(buildChatContextRefs(editor.current()));
+      const song = editor.current();
+      const selection = { ...song.selection, clipIds: [saved.tracks[2]!.clips[0]!.id] };
+      const refs = agentContextRefsSchema.parse(buildChatContextRefs({ ...song, selection }));
       expect(refs.map(formatContextRef).join("\n")).toContain(
         'sung lyrics: "[Verse]\\nFalling slow"',
       );

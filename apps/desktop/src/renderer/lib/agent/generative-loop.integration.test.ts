@@ -121,7 +121,7 @@ function scaledHatMap(source: Map<string, number>, factor: number): Map<string, 
 }
 
 describe("generative refinement loop", () => {
-  it("generate → apply → editNotes (selection only) → apply with scope fingerprint and undo", async () => {
+  it("leaves the selection alone, edits the new part by its id, and undoes both", async () => {
     const harness = createToolHarness(generativeLoopProject());
     const scopeBeforeGenerate = scopeFingerprint(harness.getStore().committed);
 
@@ -137,19 +137,9 @@ describe("generative refinement loop", () => {
 
     harness.dispatch({ type: "APPLY_PREVIEW" });
     let store = harness.getStore();
-    const scopeAfterGenerateApply = scopeFingerprint(store.committed);
-    expect(scopeAfterGenerateApply).not.toBe(scopeBeforeGenerate);
-
     expect(store.preview).toBeNull();
-    expect(store.committed.selection.clipIds).toEqual([generatedClipId]);
-    expect(store.committed.selection.barRange).toEqual({ startBar: 8, endBar: 16 });
-
-    const midiRef = buildChatContextRefs(store.committed).find((ref) => ref.kind === "midiClip");
-    expect(midiRef).toMatchObject({
-      kind: "midiClip",
-      clipId: generatedClipId,
-      trackId: "trk-drums",
-    });
+    expect(scopeFingerprint(store.committed)).toBe(scopeBeforeGenerate);
+    expect(buildChatContextRefs(store.committed).map(({ kind }) => kind)).not.toContain("midiClip");
 
     const kicksBefore = kickVelocityMap(store.committed, generatedClipId);
     const hatsBefore = hatVelocityMap(store.committed, generatedClipId);
@@ -157,6 +147,7 @@ describe("generative refinement loop", () => {
     expect(hatsBefore.size).toBeGreaterThan(0);
 
     const editResult = await harness.runTool("editNotes", {
+      clipId: generatedClipId,
       pitchMin: 42,
       pitchMax: 46,
       ops: [{ type: "scaleVelocity", factor: 0.5 }],
@@ -167,8 +158,7 @@ describe("generative refinement loop", () => {
 
     harness.dispatch({ type: "APPLY_PREVIEW" });
     store = harness.getStore();
-    const scopeAfterEditApply = scopeFingerprint(store.committed);
-    expect(scopeAfterEditApply).toBe(scopeAfterGenerateApply);
+    expect(scopeFingerprint(store.committed)).toBe(scopeBeforeGenerate);
 
     expect(kickVelocityMap(store.committed, generatedClipId)).toEqual(kicksBefore);
     expect(hatVelocityMap(store.committed, generatedClipId)).toEqual(
@@ -246,35 +236,5 @@ describe("generative refinement loop", () => {
     expect(
       harness.getStore().committed.tracks.find(({ id }) => id === trackId),
     ).toMatchObject({ name: "Lead", pan: -0.5, clips: [{ name: "Lead" }] });
-  });
-
-  it("selects both MIDI layers after a single apply of merged drums+bass preview", async () => {
-    const harness = createToolHarness(generativeLoopProject());
-
-    await writeDrums(harness);
-    await writeBass(harness);
-
-    harness.dispatch({ type: "APPLY_PREVIEW" });
-    const store = harness.getStore();
-
-    const drumsTrack = store.committed.tracks.find(
-      (track) => track.id === "trk-drums" && track.kind === "midi",
-    );
-    const bassTrack = store.committed.tracks.find(
-      (track) => track.id === "trk-bass" && track.kind === "midi",
-    );
-    const drumClipId =
-      drumsTrack?.kind === "midi" ? drumsTrack.clips[0]?.id : undefined;
-    const bassClipId = bassTrack?.kind === "midi" ? bassTrack.clips[0]?.id : undefined;
-
-    expect(drumClipId).toBeDefined();
-    expect(bassClipId).toBeDefined();
-    expect([...store.committed.selection.clipIds].sort()).toEqual(
-      [drumClipId, bassClipId].sort(),
-    );
-    expect([...store.committed.selection.trackIds].sort()).toEqual(
-      ["trk-bass", "trk-drums"].sort(),
-    );
-    expect(store.committed.selection.barRange).toEqual({ startBar: 8, endBar: 16 });
   });
 });

@@ -385,8 +385,6 @@ export interface PreviewTake {
   patches: readonly ProjectPatch[];
   /** Applied on preview commit but omitted from {@link resolveProject}. */
   commitOnlyPatches?: readonly ProjectPatch[];
-  /** What to select once the preview is applied. */
-  selection?: Selection;
 }
 
 /** What a chat turn has added so far. It is committed as one undo step when the turn ends. */

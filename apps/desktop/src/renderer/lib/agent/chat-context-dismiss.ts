@@ -5,6 +5,21 @@ import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-referen
 import { barRangesEqual } from "@composer/song/section-edit";
 import type { Project, StoreAction } from "@composer/song";
 
+/** The track was selected along with its clip, so it goes once none of its clips are left. */
+function withoutClip(
+  { selection, tracks }: Project,
+  { clipId, trackId }: { clipId: string; trackId: string },
+) {
+  const clipIds = selection.clipIds.filter((id) => id !== clipId);
+  const track = tracks.find(({ id }) => id === trackId);
+  const stillSelected = new Set(clipIds);
+  const keepsTrack = track?.clips.some(({ id }) => stillSelected.has(id));
+  return {
+    clipIds,
+    trackIds: keepsTrack ? selection.trackIds : selection.trackIds.filter((id) => id !== trackId),
+  };
+}
+
 export function dismissChatContextRef(input: {
   ref: AgentContextRef;
   project: Project;
@@ -93,7 +108,7 @@ export function dismissChatContextRef(input: {
         type: "SET_SELECTION",
         selection: {
           ...selection,
-          clipIds: selection.clipIds.filter((id) => id !== clipRef.clipId),
+          ...withoutClip(input.project, clipRef),
           barRange: clearsBarRange ? null : selection.barRange,
         },
       });
@@ -112,7 +127,7 @@ export function dismissChatContextRef(input: {
         type: "SET_SELECTION",
         selection: {
           ...selection,
-          clipIds: selection.clipIds.filter((id) => id !== clipRef.clipId),
+          ...withoutClip(input.project, clipRef),
         },
       });
       break;

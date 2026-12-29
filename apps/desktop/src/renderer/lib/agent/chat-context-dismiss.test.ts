@@ -122,3 +122,36 @@ describe("dismissChatContextRef inpaint attachment", () => {
     });
   });
 });
+
+describe("dismissChatContextRef for a clip", () => {
+  const drums = DEMO_PROJECT.tracks.find((track) => track.kind === "midi")!;
+  const [first] = drums.clips;
+  const second = { ...first, id: "clip-second" };
+  const tracks = [{ ...drums, clips: [first, second] }];
+  const dismissFirst = (clipIds: string[]) => {
+    const dispatch = vi.fn();
+    dismissChatContextRef({
+      ref: { ...audioClipRef(first.id, drums.id, first.name), kind: "midiClip" } as AgentContextRef,
+      project: {
+        ...DEMO_PROJECT,
+        tracks,
+        selection: { ...DEMO_PROJECT.selection, trackIds: [drums.id], clipIds },
+      },
+      audioTarget: null,
+      dispatch,
+      onAudioTargetClear: vi.fn(),
+    });
+    return dispatch.mock.lastCall![0].selection;
+  };
+
+  it("lets go of the track that was selected with it", () => {
+    expect(dismissFirst([first.id])).toMatchObject({ clipIds: [], trackIds: [] });
+  });
+
+  it("keeps the track while another of its clips is selected", () => {
+    expect(dismissFirst([first.id, second.id])).toMatchObject({
+      clipIds: [second.id],
+      trackIds: [drums.id],
+    });
+  });
+});

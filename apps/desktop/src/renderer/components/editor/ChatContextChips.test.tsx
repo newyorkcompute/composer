@@ -81,4 +81,32 @@ describe("ChatContextChips", () => {
     await user.click(dismiss);
     expect(onDismiss).toHaveBeenCalledOnce();
   });
+
+  it("shows one tag for a clip and its track, and one for a section and its bars", () => {
+    const bars = { startBar: 0, endBar: 8 };
+    renderChips([
+      { kind: "barRange", ...bars, sectionNames: ["Verse"] },
+      {
+        kind: "midiClip",
+        clipId: "clip-bass",
+        trackId: "trk-bass",
+        trackName: "Bass",
+        name: "Bass",
+        clipStartBeat: 0,
+        clipEndBeat: 32,
+        scopeStartBeat: 0,
+        scopeEndBeat: 32,
+        scopeBarRange: bars,
+      },
+      { kind: "section", sectionId: "verse", name: "Verse", ...bars },
+      { kind: "track", trackId: "trk-bass", name: "Bass", trackKind: "midi", scopeBarRange: bars },
+      { kind: "track", trackId: "trk-pad", name: "Pad", trackKind: "midi", scopeBarRange: bars },
+    ]);
+    const tags = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+    expect(tags).toEqual([
+      "Remove Bars 1–8 · Verse from context",
+      "Remove Bass · Bars 1–8 from context",
+      "Remove Pad · MIDI · Bars 1–8 from context",
+    ]);
+  });
 });
