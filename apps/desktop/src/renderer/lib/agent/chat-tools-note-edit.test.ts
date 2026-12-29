@@ -1,4 +1,3 @@
-import { MAX_NOTES_PER_CLIP } from "@composer/song/project-file";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -646,17 +645,6 @@ describe("chords", () => {
     ]);
   });
 
-  it("stops at an arpeggio with too many notes, so that it is turned down", () => {
-    const long = chord.map((note) => ({ ...note, durationBeats: 1_600 }));
-    const next = applyEditNotesOps(
-      long,
-      ids,
-      [{ type: "arpeggiate", direction: "up", speed: "1/32", octaves: 1 }, { type: "delete" }],
-      clipBoundsFromClip({ startBeat: 96, durationBeats: 1_600 }),
-    );
-    expect(next.length).toBeGreaterThan(MAX_NOTES_PER_CLIP);
-  });
-
   it("strums the target notes and leaves the others in place", () => {
     const next = applyEditNotesOps(
       chord,
@@ -722,6 +710,36 @@ describe("buildEditNotesResult", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toMatch(/would not change/);
+  });
+
+  it("rejects an arpeggio with too many notes, even when a later op removes them", () => {
+    const chord = [60, 64, 67].map((pitch) => ({
+      id: `n-${pitch}`,
+      pitch,
+      startBeat: drumsClip().startBeat,
+      durationBeats: 1_600,
+      velocity: 80,
+    }));
+    const project = projectWithClipSelected(drumsClipId);
+    const store = createInitialStore({
+      ...project,
+      tracks: project.tracks.map((track) =>
+        track.kind === "midi" && track.id === "trk-drums"
+          ? {
+              ...track,
+              clips: track.clips.map((clip) =>
+                clip.id === drumsClipId ? { ...clip, durationBeats: 1_600, notes: chord } : clip,
+              ),
+            }
+          : track,
+      ),
+    });
+    const result = buildEditNotesResult({
+      store,
+      noteIds: chord.map(({ id }) => id),
+      ops: [{ type: "arpeggiate", direction: "up", speed: "1/32", octaves: 1 }, { type: "delete" }],
+    });
+    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/more than \d+ notes/) });
   });
 });
 
