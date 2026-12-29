@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SiteHeader } from "@/components/site/SiteHeader";
+import { REPOSITORY_URL } from "@/lib/repository";
 
 export default function SiteLayout({ children }: LayoutProps<"/">) {
   return (
@@ -10,7 +11,7 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
         <p className="me-auto py-3">© 2026 New York Compute</p>
         <div className="flex gap-x-5">
           <a
-            href="https://github.com/newyorkcompute/composer"
+            href={REPOSITORY_URL}
             className="py-3 underline underline-offset-4 hover:text-foreground"
           >
             Source on GitHub
