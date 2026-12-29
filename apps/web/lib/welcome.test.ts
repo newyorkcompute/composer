@@ -7,6 +7,7 @@ const { callDatabase, update } = vi.hoisted(() => ({
   update: vi.fn<(row: object) => void>(),
 }));
 
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }) }));
 vi.mock("./supabase/clients", () => ({
   callDatabase,
   serverClient: () => ({
@@ -19,12 +20,21 @@ vi.mock("./supabase/clients", () => ({
   }),
 }));
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubEnv("SUPABASE_URL", "https://project.supabase.test");
+  vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "publishable");
+  vi.stubEnv("SUPABASE_SECRET_KEY", "secret");
+});
 
-it("notes the age and gives the free credits", async () => {
+it("notes the age and gives the free credits, with a hash of where they signed in", async () => {
   await welcome({ id: "ana", email: "ana@example.com" });
   expect(update).toHaveBeenCalledWith({ adult_confirmed_at: expect.any(String) });
-  expect(callDatabase).toHaveBeenCalledWith("claim_trial_credits", { p_account: "ana", p_credits: 50 });
+  expect(callDatabase).toHaveBeenCalledWith("claim_trial_credits", {
+    p_account: "ana",
+    p_credits: 50,
+    p_network: expect.stringMatching(/^[0-9a-f]{64}$/),
+  });
 });
 
 it("lets a throwaway address in without free credits", async () => {

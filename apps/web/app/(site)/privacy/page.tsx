@@ -82,7 +82,8 @@ export default function PrivacyPage() {
           </p>
           <p>
             Free credits are for one time only. To tell that you had yours, we keep a scrambled code
-            made from your email address, also after your account is deleted.
+            made from your email address, also after your account is deleted. If you got the larger
+            welcome credits, we also keep a scrambled form of the IP address you signed up from.
           </p>
         </Topic>
 

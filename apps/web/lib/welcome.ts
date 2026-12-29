@@ -1,7 +1,9 @@
 import "server-only";
 import { isDisposableEmail } from "disposable-email-domains-js";
+import { headers } from "next/headers";
 
 import type { Account } from "./account";
+import { networkOf } from "./network";
 import { TRIAL_CREDITS } from "./stripe/catalog";
 import { callDatabase, serverClient } from "./supabase/clients";
 
@@ -20,6 +22,10 @@ export async function welcome({ id, email }: Account) {
 
   // Anyone can make throwaway addresses without end. They can sign in and pay, but get nothing free.
   if (!isDisposableEmail(email)) {
-    await callDatabase("claim_trial_credits", { p_account: id, p_credits: TRIAL_CREDITS });
+    await callDatabase("claim_trial_credits", {
+      p_account: id,
+      p_credits: TRIAL_CREDITS,
+      p_network: networkOf(await headers()),
+    });
   }
 }

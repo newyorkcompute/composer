@@ -1,12 +1,11 @@
 import "server-only";
-import { createHmac } from "node:crypto";
 
 import { creditBalanceSchema, type CreditBalance } from "@composer/cloud/credits";
 import { z } from "zod";
 
 import { accountOfRequest } from "../account";
+import { networkOf } from "../network";
 import { callDatabase } from "../supabase/clients";
-import { requireSupabaseSettings } from "../supabase/settings";
 import { ledgerReasonSchema, Refusal } from "./refusal";
 import { sendSpendingAlerts, spendingAlertSchema } from "./spending-alerts";
 
@@ -26,13 +25,6 @@ const reservationSchema = z.discriminatedUnion("allowed", [
 ]);
 
 const settlementSchema = z.object({ alerts: alertsSchema });
-
-/** Tells apart where requests come from, without keeping the address itself. */
-function networkOf(request: Request): string {
-  return createHmac("sha256", requireSupabaseSettings().SUPABASE_SECRET_KEY)
-    .update(request.headers.get("x-real-ip") ?? "unknown")
-    .digest("hex");
-}
 
 export async function requireAccountId(request: Request): Promise<string> {
   const account = await accountOfRequest(request);
@@ -65,7 +57,7 @@ export async function meter(
   const reservation = reservationSchema.parse(
     await callDatabase("reserve_ai_request", {
       p_account: accountId,
-      p_network: networkOf(request),
+      p_network: networkOf(request.headers),
       p_kind: kind,
       p_provider: provider,
       p_model: model,
