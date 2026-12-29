@@ -175,7 +175,7 @@ vi.mock("@/hooks/usePlayback", () => ({
 }));
 
 vi.mock("@/lib/audio/audio-engine", () => ({
-  onTrackPluginChange: () => () => undefined,
+  onPluginChange: () => () => undefined,
   audioEngine: {
     getCurrentBeat: () => 0,
     subscribe: () => () => undefined,

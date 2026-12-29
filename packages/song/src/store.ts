@@ -61,7 +61,7 @@ import {
   withTidyGroups,
 } from "./track-groups";
 import { removeSharedEffect, updateSharedEffect, withSend } from "./shared-effects";
-import { trackInsertsSignature } from "./track-inserts";
+import { trackInsertsSignature, withPluginState } from "./track-inserts";
 import {
   clearAutomationLane,
   deleteAutomationPoints,
@@ -510,10 +510,15 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       return withCommitted(state, (project) => ({ ...project, lengthBars }));
     }
 
-    case "SET_CHANNEL_INSERTS": {
-      const { channelId, inserts } = action;
+    case "SET_CHANNEL_INSERTS":
+    case "SET_INSERT_PLUGIN_STATE": {
+      const { channelId } = action;
       const channel = findDeviceChannel(resolveProject(state), channelId);
       if (!channel || channel.locked) return state;
+      const inserts =
+        action.type === "SET_CHANNEL_INSERTS"
+          ? action.inserts
+          : withPluginState(channel.inserts, action.insertId, action.state);
       if (trackInsertsSignature(inserts) === trackInsertsSignature(channel.inserts)) return state;
       return withChannel(state, channelId, (project) =>
         withChannelMix(project, channelId, { inserts }),

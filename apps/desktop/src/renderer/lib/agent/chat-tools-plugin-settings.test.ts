@@ -8,7 +8,7 @@ vi.mock("@composer/engine", () => ({
   EngineCommands: class {
     configure = () => ({ type: "configure" });
     addAudio = () => [];
-    addPlugin = (_: number, path: string, state?: Uint8Array) => ({ type: "addPlugin", path, state });
+    addPlugin = (_: number, { path }: { path: string }, state?: Uint8Array) => ({ type: "addPlugin", path, state });
     listSettings = () => ({ type: "listSettings" });
     readSettings = (_: number, ids: number[], range: object) => ({ type: "readSettings", ids, from: 0, to: 1, ...range });
     changeSetting = (_: number, settingId: number, value: number) => ({ type: "changeSetting", settingId, value });
@@ -103,7 +103,7 @@ describe("a plugin's settings in the chat", () => {
     projectGeneration = 0;
     store = createInitialStore(pluginSong({ name: "Serum", state: btoa("saved") }));
     stopOffline.mockClear();
-    plugins.setAvailable([{ name: "Serum", path: "/Serum.vst3" }]);
+    plugins.setAvailable([{ name: "Serum", path: "/Serum.vst3", kind: "instrument" }]);
     const nativeEngine = {
       startOffline: async () => 7,
       sendOffline: async (_: number, message: unknown) =>
@@ -186,7 +186,7 @@ describe("a plugin's settings in the chat", () => {
   });
 
   it.each<[string, () => void]>([
-    ["the user is turning a knob", () => plugins.setChanging("lead", true)],
+    ["the user is turning a knob", () => plugins.setChanging({ channelId: "lead" }, true)],
     ["another song is open", () => void (projectGeneration += 1)],
     ["the plugins were turned off", () => plugins.setAvailable([])],
   ])("aren't changed in the song when %s by then", async (_, happen) => {

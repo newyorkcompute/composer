@@ -1,5 +1,5 @@
 import * as Tone from "tone";
-import { createTrackInsert, type TrackInsert } from "@composer/song/track-inserts";
+import { createTrackInsert, type StockInsert } from "@composer/song/track-inserts";
 import { createInsertNode } from "@/lib/audio/insert-nodes";
 import { insertAutomationTarget, type TrackAutomationTarget } from "@composer/song/automation-targets";
 import type { TrackAutomation } from "@composer/song/track-automation";
@@ -47,7 +47,7 @@ const lane = (target: TrackAutomationTarget, points: Points) => ({
 });
 
 /** Devices whose knobs move while the sound plays, some with a jump at the first point. */
-const MOVING: [insert: TrackInsert, curves: Record<string, Points>][] = [
+const MOVING: [insert: StockInsert, curves: Record<string, Points>][] = [
   [
     { ...createTrackInsert("eq"), lowMidDb: 9, highDb: -6 },
     { lowMidHz: [[0, 200], [0.5, 2000]], highDb: [[0.25, 12], [0.4, 0]], highMidQ: [[0, 0.5], [0.6, 6]] },
@@ -64,7 +64,7 @@ const MOVING: [insert: TrackInsert, curves: Record<string, Points>][] = [
   ],
 ];
 
-const curvesOf = (insert: TrackInsert, curves: Record<string, Points>): TrackAutomation =>
+const curvesOf = (insert: StockInsert, curves: Record<string, Points>): TrackAutomation =>
   Object.entries(curves).map(([name, points]) => lane(insertAutomationTarget(insert, name)!, points));
 
 const MIX = {
@@ -127,7 +127,7 @@ async function play(
   return [0, 1].map((side) => buffer.getChannelData(side).slice(LEAD_FRAMES));
 }
 
-const createDevice = (insert: TrackInsert, automation: TrackAutomation) => (startTime: number) => {
+const createDevice = (insert: StockInsert, automation: TrackAutomation) => (startTime: number) => {
   const node = createInsertNode(insert, SECONDS_PER_BEAT);
   for (const control of node.controls) {
     const schedule = buildControlSchedule(control, insert, automation, WINDOW);
@@ -163,7 +163,7 @@ async function recordReverb() {
 
 async function recordDevices() {
   const input = createInput();
-  const record = async (insert: TrackInsert, automation: TrackAutomation) => {
+  const record = async (insert: StockInsert, automation: TrackAutomation) => {
     const output = await play(createDevice(insert, automation), input);
     const settings = nativeSettings(insert, automation, SONG);
     return { type: insert.type, settings, output: output.map(toBase64) };

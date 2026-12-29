@@ -1165,7 +1165,7 @@ async function runGenerateAudioFromPlan(
 }
 
 function projectOverview(deps: ChatToolDeps): ToolResult {
-  const names = plugins.names();
+  const names = plugins.instrumentNames();
   return {
     ...buildProjectOverview(resolveProject(deps.getStore())),
     ...(names.length > 0 && { plugins: names }),

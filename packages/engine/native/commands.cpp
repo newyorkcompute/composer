@@ -123,19 +123,6 @@ class Commands::Reader {
     return patch;
   }
 
-  Devices devices() {
-    Devices devices(count(12));
-    for (auto& device : devices) {
-      device.id = next<uint32_t>();
-      device.type = next<int32_t>();
-      require(device.type >= 0 && device.type < DEVICE_TYPE_COUNT, "unknown device");
-      const auto settings = count(8);
-      require(settings <= MAX_DEVICE_SETTINGS, "too many settings");
-      for (uint32_t index = 0; index < settings; index += 1) device.settings[index] = setting();
-    }
-    return devices;
-  }
-
   std::vector<Send> sends(size_t effectCount) {
     std::vector<Send> sends(count(16));
     for (auto& send : sends) {
@@ -145,17 +132,6 @@ class Commands::Reader {
       send.holdBack = wait();
     }
     return sends;
-  }
-
-  std::vector<Bus> buses(size_t effectCount) {
-    std::vector<Bus> buses(count(24));
-    for (auto& bus : buses) {
-      bus.gain = setting();
-      bus.devices = devices();
-      bus.holdBack = wait();
-      bus.sends = sends(effectCount);
-    }
-    return buses;
   }
 
   std::vector<char> rest() {
@@ -303,12 +279,16 @@ void Commands::run(Type type, const std::vector<char>& payload) {
 void Commands::addPlugin(Reader& reader) {
   const double sampleRate = ready().sampleRate();
   const auto id = reader.next<uint32_t>();
+  const bool isEffect = reader.next<uint32_t>() != 0;
   const auto path = reader.text();
+  const auto classId = reader.text();
   auto& loaded = instruments_[id] = {};
   try {
-    auto plugin = loadPlugin(path, sampleRate, isOffline_, reader.rest());
+    const PluginChoice choice{path, classId, isEffect ? PluginKind::EFFECT : PluginKind::INSTRUMENT};
+    auto plugin = loadPlugin(choice, sampleRate, isOffline_, reader.rest());
     loaded.plugin = plugin.get();
-    loaded.instrument = std::make_shared<Instrument>(std::move(plugin));
+    if (isEffect) loaded.effect = std::make_shared<PluginEffect>(std::move(plugin));
+    else loaded.instrument = std::make_shared<Instrument>(std::move(plugin));
   } catch (const std::exception& error) {
     reports_.push_back({.id = id, .problem = error.what(), .isLoaded = false});
   }
@@ -393,8 +373,38 @@ std::vector<PluginReport> Commands::takePluginReports() {
     if (const auto latency = loaded.plugin->takeLatency()) {
       reports_.push_back({.id = id, .latencySeconds = latency});
     }
+    if (const auto tail = loaded.plugin->takeTail()) reports_.push_back({.id = id, .tailSeconds = tail});
   }
   return std::exchange(reports_, {});
+}
+
+Devices Commands::readDevices(Reader& reader) {
+  Devices devices(reader.count(12));
+  for (auto& device : devices) {
+    device.id = reader.next<uint32_t>();
+    device.type = reader.next<int32_t>();
+    require(device.type >= 0 && device.type < DEVICE_TYPE_COUNT, "unknown device");
+    if (device.type == PLUGIN) {
+      device.plugin = findInstrument(reader.next<uint32_t>()).effect;
+      device.lateFrames = static_cast<double>(reader.wait());
+      continue;
+    }
+    const auto settings = reader.count(8);
+    require(settings <= MAX_DEVICE_SETTINGS, "too many settings");
+    for (uint32_t index = 0; index < settings; index += 1) device.settings[index] = reader.setting();
+  }
+  return devices;
+}
+
+std::vector<Bus> Commands::readBuses(Reader& reader, size_t effectCount) {
+  std::vector<Bus> buses(reader.count(24));
+  for (auto& bus : buses) {
+    bus.gain = reader.setting();
+    bus.devices = readDevices(reader);
+    bus.holdBack = reader.wait();
+    bus.sends = reader.sends(effectCount);
+  }
+  return buses;
 }
 
 void Commands::setScore(Reader& reader) {
@@ -416,10 +426,10 @@ void Commands::setScore(Reader& reader) {
   score->pulseSound = useAudio(reader.next<uint32_t>());
   score->accentSound = useAudio(reader.next<uint32_t>());
 
-  score->masterDevices = reader.devices();
+  score->masterDevices = readDevices(reader);
   score->latency = reader.wait();
-  score->effects = reader.buses(0);
-  score->groups = reader.buses(score->effects.size());
+  score->effects = readBuses(reader, 0);
+  score->groups = readBuses(reader, score->effects.size());
   const auto groupCount = static_cast<int>(score->groups.size());
 
   score->tracks.resize(reader.count(40));
@@ -430,7 +440,7 @@ void Commands::setScore(Reader& reader) {
     require(track.group >= -1 && track.group < groupCount, "no such group");
     // Zero for none.
     if (const auto id = reader.next<uint32_t>()) track.instrument = findInstrument(id).instrument;
-    track.devices = reader.devices();
+    track.devices = readDevices(reader);
     track.holdBack = reader.wait();
     track.sends = reader.sends(score->effects.size());
   }

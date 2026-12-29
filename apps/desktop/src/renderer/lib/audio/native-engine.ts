@@ -4,7 +4,8 @@ import {
   type EngineStatus,
   type PluginReport,
 } from "@composer/engine";
-import { barsToBeats, type Project } from "@composer/song";
+import { barsToBeats, findDeviceChannel, type Project } from "@composer/song";
+import { insertLabel } from "@composer/song/track-inserts";
 import { trackSampleAssetPaths } from "@composer/song/track-samples";
 import * as Tone from "tone";
 import { clampBeat } from "@/lib/editor/zoom";
@@ -35,7 +36,7 @@ import {
   type NativeContext,
 } from "./native-score";
 import type { CycleBeatRange } from "./playback-cycle";
-import { plugins } from "./plugins";
+import { plugins, type PluginPlace } from "./plugins";
 import { keepSampleSounds } from "./sample-sounds";
 import { clipResource, type ClipAudioFields } from "./playback-resources";
 import { normalizeActiveCycleRange, resolveActivePlaybackStartBeat } from "./playback-schedule";
@@ -52,7 +53,7 @@ type Host = ComposerDesktopApi["nativeEngine"];
 export interface NativeEngineListeners {
   /** The engine ended. If it was playing, this gets the beat to carry on from in another one. */
   onFailure: (beat: number | null) => void;
-  onPluginReport: (trackId: string, pluginName: string, report: PluginNews) => void;
+  onPluginReport: (place: PluginPlace, pluginName: string, report: PluginNews) => void;
 }
 
 /** A key that someone presses, or lets go of if there is no velocity. */
@@ -116,8 +117,8 @@ export class NativeEngine {
   /** The song ended by itself, and the engine's volumes and knobs are still where its curves ended. */
   private isAtEnd = false;
   private isSyncQueued = false;
-  /** Its plugin's window opens as soon as the plugin is there. */
-  private trackToOpen: string | null = null;
+  /** Its window opens as soon as it is there. */
+  private pluginToOpen: PluginPlace | null = null;
   /** Waits, in order, for the instrument that is to play it. */
   private keyEvents: KeyEvent[] = [];
   private timeline: PlaybackTimeline | null = null;
@@ -186,10 +187,10 @@ export class NativeEngine {
     this.loadProject(project);
   }
 
-  /** Show the window of the plugin that the track uses, now or in the next version of the song. */
-  openPlugin(project: Project, trackId: string): void {
+  /** Show the window of the plugin that the song has there, now or in its next version. */
+  openPlugin(project: Project, place: PluginPlace): void {
     this.session ??= this.startSession();
-    this.trackToOpen = trackId;
+    this.pluginToOpen = place;
     this.loadProject(project);
   }
 
@@ -366,7 +367,7 @@ export class NativeEngine {
       rack: new NativeInstrumentRack(
         commands,
         send,
-        (name) => plugins.find(name),
+        (name, kind) => plugins.find(name, kind),
         recordings,
         sampleRate,
       ),
@@ -441,11 +442,14 @@ export class NativeEngine {
   }
 
   private openWantedPlugin({ commands, rack }: Session): void {
-    const track = this.project?.tracks.find(({ id }) => id === this.trackToOpen);
-    const pluginId = track && rack.pluginIdOf(track.id);
-    if (pluginId === undefined) return;
-    this.trackToOpen = null;
-    this.send(commands.openPlugin(pluginId, track!.name));
+    const place = this.pluginToOpen;
+    const plugin = place && rack.pluginAt(place);
+    const channel = place && this.project && findDeviceChannel(this.project, place.channelId);
+    if (!plugin || !channel) return;
+    this.pluginToOpen = null;
+    const insert = channel.inserts.find(({ id }) => id === place.insertId);
+    const title = insert ? `${insertLabel(insert)} on ${channel.name}` : channel.name;
+    this.send(commands.openPlugin(plugin.id, title));
   }
 
   /** The clips from the playhead on come first, then the ones before it, then other takes. */
@@ -485,7 +489,7 @@ export class NativeEngine {
     const settings = nativeSongSettings(project, this.endBeat, cycleRange, {
       sampleRate: session.sampleRate,
       instrumentIdOf: (trackId) => session.rack.idOf(trackId),
-      instrumentLatencyOf: (channelId) => session.rack.latencyOf(channelId),
+      pluginAt: (place) => session.rack.pluginAt(place),
       deviceIdOf: session.deviceIdOf,
     });
     const { secondsPerBeat } = settings;
@@ -576,7 +580,7 @@ export class NativeEngine {
     if (!user) return;
     // The rest of the song has to wait for it.
     if ("latencySeconds" in report) this.sync();
-    else if ("state" in report || "problem" in report) this.on.onPluginReport(user.trackId, user.name, report);
+    else if ("state" in report || "problem" in report) this.on.onPluginReport(user.place, user.name, report);
   }
 
   private handleExit(): void {

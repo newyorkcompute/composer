@@ -50,9 +50,13 @@ export function findAutomationChannel(
 }
 
 export function findDeviceChannel(project: Project, channelId: string): DeviceChannel | null {
-  const effect = project.sharedEffects.find(({ id }) => id === channelId);
-  if (effect) return { ...effect, locked: false };
-  return findAutomationChannel(project, channelId) ?? null;
+  return deviceChannels(project).find(({ id }) => id === channelId) ?? null;
+}
+
+/** Every channel that can hold devices. */
+export function deviceChannels(project: Project): DeviceChannel[] {
+  const shared = project.sharedEffects.map((effect) => ({ ...effect, locked: false }));
+  return [...automationChannels(project), ...shared];
 }
 
 /** What the devices of a channel work on, or where its sound goes next. */

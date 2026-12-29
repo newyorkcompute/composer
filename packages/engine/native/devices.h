@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -11,9 +12,29 @@ namespace composer {
 /// The sound goes through them in this order.
 using Devices = std::vector<Device>;
 
+/// Part of a block that plays one stretch of the song.
+struct Part {
+  int offset, frames;
+  Place place;
+  /// Set where devices pick up their place in the song: as soon as playback is asked for, in
+  /// time to get there by the first beat, and wherever a pass begins.
+  std::optional<double> movesTo;
+};
+
+/// A block, split where passes begin. None begin so close together that there are more.
+struct Parts {
+  /// Of the block, in frames since the engine started.
+  long long clock = 0;
+  Part items[5];
+  int count = 0;
+  const Part* begin() const { return items; }
+  const Part* end() const { return items + count; }
+  int frames() const { return count == 0 ? 0 : items[count - 1].offset + items[count - 1].frames; }
+};
+
 /// The devices of one version of the song at work. Each has memory, such as an echo that is still
 /// to come. The next version starts with a copy of it, so that both can play while one fades into
-/// the other.
+/// the other. A plugin can't be copied, so both versions share it.
 class DeviceRack {
  public:
   DeviceRack(double sampleRate, double framesPerBeat)
@@ -26,13 +47,13 @@ class DeviceRack {
 
   /// Sound the way `other` does now.
   void continueFrom(const DeviceRack& other);
-  /// Puts the devices of a row that move by themselves where they are at this frame of the song.
-  void moveTo(size_t row, double frame);
-  void process(size_t row, float* left, float* right, int frames, const Place& place);
+  /// Runs the sound of a block through a row.
+  void process(size_t row, float* left, float* right, const Parts& parts);
 
  private:
   struct Running {
     Device device;
+    /// Null for a plugin.
     std::unique_ptr<DeviceSound> sound;
     /// The knobs may not be where they were last set.
     bool hasMoved = true;
@@ -41,6 +62,9 @@ class DeviceRack {
     void process(float* left, float* right, int frames, const Place& place);
   };
 
+  /// Tells one version of the song from the next.
+  const unsigned long long version_ = ++versions_;
+  static inline unsigned long long versions_ = 0;
   double sampleRate_;
   double framesPerBeat_;
   std::vector<std::vector<std::unique_ptr<Running>>> rows_;

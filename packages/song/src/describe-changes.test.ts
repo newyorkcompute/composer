@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { DEMO_PROJECT } from "./demo";
 import { describeProjectChanges } from "./describe-changes";
+import { createPluginInsert } from "./track-inserts";
 import type { AudioClip, Project } from "./types";
 
 const track = { ...DEMO_PROJECT.tracks[0]!, kind: "audio" };
@@ -32,6 +33,18 @@ describe("describeProjectChanges", () => {
       "“Loop”: pitch 0 st → +2 st",
       "“Loop”: reversed",
       "“Loop”: fades changed",
+    ]);
+  });
+
+  it("names plugins among the effects, and that one was changed in its window", () => {
+    const withInserts = (masterInserts: Project["masterInserts"]) => ({ ...song({}), masterInserts });
+    const plugin = createPluginInsert("Kickstart", "pump");
+    expect(describeProjectChanges(withInserts([]), withInserts([plugin]))).toEqual([
+      expect.stringMatching(/added Kickstart$/),
+    ]);
+    const changed = { ...plugin, state: "bmV3" };
+    expect(describeProjectChanges(withInserts([plugin]), withInserts([changed]))).toEqual([
+      expect.stringMatching(/Kickstart settings changed$/),
     ]);
   });
 

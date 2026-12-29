@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -27,8 +28,10 @@ constexpr int32_t FLOAT_SAMPLES = 0;
 constexpr int MAX_BUSES = 32;
 constexpr int MAX_EVENTS = 1024;
 constexpr size_t TEXT_UNITS = 128;
-/// More than any instrument needs. Everything else in the song has to wait this long.
+/// More than any plugin needs. Everything else in the song has to wait this long.
 constexpr double MAX_LATENCY_SECONDS = 1;
+/// Some plugins say that they never fall silent.
+constexpr double MAX_TAIL_SECONDS = 10;
 constexpr auto REST_AFTER_CHANGE = std::chrono::milliseconds(500);
 
 void check(Result result, const char* step) {
@@ -351,11 +354,27 @@ class KnobChanges : public Hosted<ParameterChanges> {
   int32_t count_ = 0;
 };
 
-/// The index of the class that makes the sound. The others are controls.
-int32_t findSoundClass(Factory& factory, ClassInfo& info) {
+/// The classes that make sound, with their indexes. The others are controls.
+std::vector<std::pair<int32_t, ClassInfo>> soundClasses(Factory& factory) {
+  std::vector<std::pair<int32_t, ClassInfo>> classes;
   for (int32_t index = 0; index < factory.countClasses(); index += 1) {
+    ClassInfo info{};
     if (factory.getClassInfo(index, &info) != OK) continue;
-    if (std::strcmp(info.category, "Audio Module Class") == 0) return index;
+    if (std::strcmp(info.category, "Audio Module Class") == 0) classes.emplace_back(index, info);
+  }
+  return classes;
+}
+
+std::string toHex(const Id& id) {
+  constexpr char DIGITS[] = "0123456789abcdef";
+  std::string text;
+  for (const uint8_t byte : id) text += {DIGITS[byte >> 4], DIGITS[byte & 15]};
+  return text;
+}
+
+ClassInfo findSoundClass(Factory& factory, const std::string& classId) {
+  for (const auto& [_, info] : soundClasses(factory)) {
+    if (classId.empty() || toHex(info.id) == classId) return info;
   }
   throw std::runtime_error("the plugin makes no sound");
 }
@@ -363,9 +382,11 @@ int32_t findSoundClass(Factory& factory, ClassInfo& info) {
 class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
  public:
   Vst3Plugin(
-      const std::string& path, double sampleRate, bool isOffline, const std::vector<char>& state)
-      : sampleRate_(sampleRate), mode_(isOffline ? OFFLINE : REALTIME) {
-    create(*openPluginModule(path));
+      const PluginChoice& choice, double sampleRate, bool isOffline, const std::vector<char>& state)
+      : isEffect_(choice.kind == PluginKind::EFFECT),
+        sampleRate_(sampleRate),
+        mode_(isOffline ? OFFLINE : REALTIME) {
+    create(*openPluginModule(choice.path), choice.classId);
     if (!state.empty()) restore(state);
     else copyStateToController();
     start();
@@ -389,8 +410,20 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     float* main[2] = {left, right};
     float* spare[2] = {spare_[0].data(), spare_[1].data()};
     float* silent[2] = {silence_.data(), silence_.data()};
+    float* source[2] = {source_[0].data(), source_[1].data()};
     for (int bus = 0; bus < inputCount_; bus += 1) inputs_[bus] = {2, 3, silent};
     for (int bus = 0; bus < outputCount_; bus += 1) outputs_[bus] = {2, 0, bus == 0 ? main : spare};
+    outputs_[0].channels = outputChannels_;
+    if (isEffect_) {
+      // Its first input is what it works on. The others would be for a side chain.
+      inputs_[0] = {inputChannels_, 0, source};
+      for (int side = 0; side < 2; side += 1) std::copy_n(main[side], block.frames, source[side]);
+      if (inputChannels_ == 1) {
+        for (int frame = 0; frame < block.frames; frame += 1) {
+          source[0][frame] = (left[frame] + right[frame]) / 2;
+        }
+      }
+    }
 
     Context context{};
     context.state = Context::HAS_BEAT | Context::HAS_TEMPO | (block.isPlaying ? Context::PLAYING : 0u);
@@ -407,6 +440,7 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
                      inputs_,  outputs_,      &changes_,    &outputChanges_,
                      &notes_,  &outputNotes_, &context};
     const bool isDone = processor_->process(data) == OK;
+    if (outputChannels_ == 1) std::copy_n(left, block.frames, right);
     // A plugin's broken sample would silence the whole mix for good.
     for (float* side : main) {
       std::replace_if(side, side + block.frames, [=](float x) { return !isDone || !std::isfinite(x); }, 0.f);
@@ -445,6 +479,14 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     return latency;
   }
 
+  std::optional<double> takeTail() override {
+    if (!mayHaveNewTail_.exchange(false)) return std::nullopt;
+    const double tail = std::min(processor_->getTailSamples() / sampleRate_, MAX_TAIL_SECONDS);
+    if (tail == tail_) return std::nullopt;
+    tail_ = tail;
+    return tail;
+  }
+
   std::vector<PluginSetting> settings() override {
     constexpr int32_t NOT_A_KNOB =
         ParameterInfo::IS_HIDDEN | ParameterInfo::IS_PROGRAM_CHANGE | ParameterInfo::IS_BYPASS;
@@ -477,9 +519,8 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   }
 
  private:
-  void create(Factory& factory) {
-    ClassInfo info{};
-    findSoundClass(factory, info);
+  void create(Factory& factory, const std::string& classId) {
+    const ClassInfo info = findSoundClass(factory, classId);
     const auto make = [&factory](const Id& classId, const Uid& interfaceId, void** object) {
       return factory.createInstance(
           reinterpret_cast<const char*>(classId), reinterpret_cast<const char*>(interfaceId.bytes), object);
@@ -502,25 +543,35 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     }
     controller_->setComponentHandler(this);
 
-    if (component_->getBusCount(EVENTS, INPUT) == 0) throw std::runtime_error("not an instrument");
+    if (!isEffect_ && component_->getBusCount(EVENTS, INPUT) == 0) throw std::runtime_error("not an instrument");
     inputCount_ = std::min(component_->getBusCount(AUDIO, INPUT), MAX_BUSES);
     outputCount_ = std::min(component_->getBusCount(AUDIO, OUTPUT), MAX_BUSES);
     if (outputCount_ == 0) throw std::runtime_error("the plugin makes no sound");
+    if (isEffect_ && inputCount_ == 0) throw std::runtime_error("not an effect");
+  }
+
+  /// How many channels the first bus has, once the plugin has settled on that.
+  int32_t channelsOf(int32_t direction) {
+    constexpr uint64_t STEREO = 3;
+    uint64_t speakers = STEREO;
+    if (processor_->getBusArrangement(direction, 0, speakers) != OK || speakers == STEREO) return 2;
+    // Mono effects work on both sides together.
+    if (isEffect_ && std::popcount(speakers) == 1) return 1;
+    throw std::runtime_error("the plugin is not in stereo");
   }
 
   void start() {
     constexpr uint64_t STEREO = 3;
     std::vector<uint64_t> ins(inputCount_, STEREO), outs(outputCount_, STEREO);
-    // A plugin may turn this down and keep its own. All that matters is that the first is stereo.
+    // A plugin may turn this down and keep its own. All that matters is the first of each.
     processor_->setBusArrangements(ins.data(), inputCount_, outs.data(), outputCount_);
-    uint64_t first = 0;
-    if (processor_->getBusArrangement(OUTPUT, 0, first) == OK && first != STEREO) {
-      throw std::runtime_error("the plugin has no stereo output");
-    }
+    outputChannels_ = channelsOf(OUTPUT);
+    if (isEffect_) inputChannels_ = channelsOf(INPUT);
     Setup setup{mode_, FLOAT_SAMPLES, MAX_BLOCK_FRAMES, sampleRate_};
     check(processor_->setupProcessing(setup), "setting up its sound");
     component_->activateBus(AUDIO, OUTPUT, 0, 1);
-    component_->activateBus(EVENTS, INPUT, 0, 1);
+    if (isEffect_) component_->activateBus(AUDIO, INPUT, 0, 1);
+    if (component_->getBusCount(EVENTS, INPUT) > 0) component_->activateBus(EVENTS, INPUT, 0, 1);
     check(component_->setActive(1), "turning it on");
     // Many plugins answer that they don't care.
     processor_->setProcessing(1);
@@ -550,7 +601,7 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   }
 
   void noteChange() {
-    hasChanged_ = true;
+    hasChanged_ = mayHaveNewTail_ = true;
     changedAt_ = SteadyClock::now();
   }
 
@@ -573,6 +624,7 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     return OK;
   }
 
+  const bool isEffect_;
   const double sampleRate_;
   const int32_t mode_;
   Ref<Component> component_;
@@ -583,6 +635,8 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   bool isOneObject_ = false;
   int32_t inputCount_ = 0;
   int32_t outputCount_ = 0;
+  int32_t inputChannels_ = 2;
+  int32_t outputChannels_ = 2;
   std::unique_ptr<PluginWindow> window_;
 
   bool hasChanged_ = false;
@@ -591,6 +645,8 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   SteadyClock::time_point changedAt_;
   double latency_ = 0;
   std::atomic<bool> mayHaveNewLatency_{true};
+  double tail_ = 0;
+  std::atomic<bool> mayHaveNewTail_{true};
   KnobMoves moves_;
 
   // Audio thread.
@@ -600,23 +656,29 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   AudioBus outputs_[MAX_BUSES]{};
   std::array<float, MAX_BLOCK_FRAMES> silence_{};
   std::array<float, MAX_BLOCK_FRAMES> spare_[2];
+  /// What an effect works on.
+  std::array<float, MAX_BLOCK_FRAMES> source_[2];
 };
 
 }  // namespace
 
 std::unique_ptr<Plugin> loadPlugin(
-    const std::string& path, double sampleRate, bool isOffline, const std::vector<char>& state) {
-  return std::make_unique<Vst3Plugin>(path, sampleRate, isOffline, state);
+    const PluginChoice& choice, double sampleRate, bool isOffline, const std::vector<char>& state) {
+  return std::make_unique<Vst3Plugin>(choice, sampleRate, isOffline, state);
 }
 
-bool isInstrumentPlugin(const std::string& path) {
+std::vector<PluginClass> listPluginClasses(const std::string& path) {
   Factory& factory = *openPluginModule(path);
   Ref<Factory2> described;
-  if (factory.queryInterface(Factory2::ID.bytes, described.out()) != OK) return false;
-  ClassInfo info{};
-  ClassInfo2 details{};
-  return described->getClassInfo2(findSoundClass(factory, info), &details) == OK &&
-         std::strstr(details.subCategories, "Instrument") != nullptr;
+  const bool isDescribed = factory.queryInterface(Factory2::ID.bytes, described.out()) == OK && described;
+  std::vector<PluginClass> classes;
+  for (const auto& [index, info] : soundClasses(factory)) {
+    ClassInfo2 details{};
+    const bool isInstrument = isDescribed && described->getClassInfo2(index, &details) == OK &&
+                              std::strstr(details.subCategories, "Instrument") != nullptr;
+    classes.push_back({toHex(info.id), info.name, isInstrument ? PluginKind::INSTRUMENT : PluginKind::EFFECT});
+  }
+  return classes;
 }
 
 }  // namespace composer

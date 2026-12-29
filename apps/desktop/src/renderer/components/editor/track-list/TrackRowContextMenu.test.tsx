@@ -11,10 +11,10 @@ import { createMidiTrackFixture } from "./track-insert-test-fixtures";
 
 const agent = createAgent();
 
-const openTrackPlugin = vi.hoisted(() => vi.fn());
+const openPlugin = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/audio/audio-engine", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  openTrackPlugin,
+  openPlugin,
 }));
 
 vi.mock("@/hooks/useArrangementSession", () => ({
@@ -226,7 +226,7 @@ describe("TrackRowContextMenu", () => {
   });
 
   it("offers installed plugins, opens the chosen one, and shows one that is missing", async () => {
-    plugins.setAvailable([{ name: "Serum", path: "/Serum.vst3" }]);
+    plugins.setAvailable([{ name: "Serum", path: "/Serum.vst3", kind: "instrument" }]);
     const user = userEvent.setup();
     const { dispatch, track, rerenderWith } = renderTrackRow({ trackRowHeight: 80 });
     await user.click(screen.getByRole("combobox", { name: `${track.name} instrument` }));
@@ -236,16 +236,16 @@ describe("TrackRowContextMenu", () => {
       trackId: track.id,
       plugin: { name: "Serum" },
     });
-    expect(openTrackPlugin).toHaveBeenCalledExactlyOnceWith(track.id);
+    expect(openPlugin).toHaveBeenCalledExactlyOnceWith({ channelId: track.id });
 
     rerenderWith({ track: { ...track, plugin: { name: "Serum" } } as MidiTrack });
     await user.click(screen.getByRole("button", { name: `Open Serum for ${track.name}` }));
-    expect(openTrackPlugin).toHaveBeenCalledTimes(2);
+    expect(openPlugin).toHaveBeenCalledTimes(2);
 
     const trackRow = screen.getByRole("group", { name: `${track.name} track` });
     await user.pointer({ target: trackRow, keys: "[MouseRight]" });
     await user.click(await screen.findByRole("menuitem", { name: "Open Serum" }));
-    expect(openTrackPlugin).toHaveBeenCalledTimes(3);
+    expect(openPlugin).toHaveBeenCalledTimes(3);
 
     act(() => plugins.setAvailable([]));
     expect(screen.queryByRole("button", { name: /^Open Serum/ })).toBeNull();

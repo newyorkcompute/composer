@@ -23,7 +23,8 @@ import {
 } from "@/lib/editor/automation-lane-ui-store";
 import { linearTrackVolumeToDb } from "@composer/song/track-volume";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
-import { createTrackInsert, type TrackInserts } from "@composer/song/track-inserts";
+import { plugins } from "@/lib/audio/plugins";
+import { createPluginInsert, createTrackInsert, type TrackInserts } from "@composer/song/track-inserts";
 import { createMidiTrackFixture } from "../track-list/track-insert-test-fixtures";
 import { DevicesPanel } from "./DevicesPanel";
 
@@ -35,7 +36,8 @@ const engine = vi.hoisted(() => ({
   isPlaying: vi.fn(() => false),
 }));
 const meters = vi.hoisted(() => ({ register: vi.fn(), unregister: vi.fn() }));
-vi.mock("@/lib/audio/audio-engine", () => ({ audioEngine: engine }));
+const openPlugin = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/audio/audio-engine", () => ({ audioEngine: engine, openPlugin, onPluginChange: vi.fn() }));
 vi.mock("@composer/ui/meter-animation-runner", () => ({ meterAnimationRunner: meters }));
 
 const eq = createTrackInsert("eq", "eq");
@@ -145,6 +147,53 @@ describe("DevicesPanel", () => {
     await user.click(button("Remove Compressor"));
     expect(commits.at(-1)).toMatchObject([{ type: "reverb" }]);
     expect(commits).toHaveLength(4);
+  });
+
+  describe("with plugins", () => {
+    beforeEach(() => {
+      openPlugin.mockClear();
+      plugins.setAvailable([
+        { name: "Kickstart", path: "/Kickstart.vst3", kind: "effect" },
+        { name: "Serum", path: "/Serum.vst3", kind: "instrument" },
+      ]);
+    });
+    afterEach(() => plugins.setAvailable([]));
+
+    it("adds an installed effect, and opens its window", async () => {
+      const user = userEvent.setup();
+      const { commits } = show([eq]);
+      await user.click(button("Add device"));
+      await user.click(screen.getByRole("menuitem", { name: "Plugins" }));
+      const added = await screen.findByRole("menuitem", { name: "Kickstart" });
+      expect(screen.queryByRole("menuitem", { name: "Serum" })).not.toBeInTheDocument();
+      await user.click(added);
+      expect(commits).toMatchObject([[eq, { type: "plugin", name: "Kickstart", bypass: false }]]);
+      const place = { channelId: "trk-test", insertId: commits[0]![1]!.id };
+      expect(openPlugin).toHaveBeenCalledExactlyOnceWith(place);
+      await user.click(button("Open Kickstart"));
+      expect(openPlugin).toHaveBeenLastCalledWith(place);
+    });
+
+    it("turns off and removes one, with its settings kept", async () => {
+      const user = userEvent.setup();
+      const pump = { ...createPluginInsert("Kickstart", "pump"), state: "c3RhdGU=" };
+      const { commits } = show([pump]);
+      await user.click(button("Kickstart on"));
+      expect(commits.at(-1)).toEqual([{ ...pump, bypass: true }]);
+      expect(screen.queryByRole("button", { name: "Reset Kickstart" })).not.toBeInTheDocument();
+      await user.click(button("Remove Kickstart"));
+      expect(commits.at(-1)).toEqual([]);
+    });
+
+    it("says when one isn't installed, and offers none when there are none", async () => {
+      plugins.setAvailable([]);
+      const user = userEvent.setup();
+      show([createPluginInsert("Kickstart")]);
+      expect(screen.getByRole("region", { name: "Kickstart" })).toHaveTextContent("Not available");
+      expect(screen.queryByRole("button", { name: "Open Kickstart" })).not.toBeInTheDocument();
+      await user.click(button("Add device"));
+      expect(screen.queryByRole("menuitem", { name: "Plugins" })).not.toBeInTheDocument();
+    });
   });
 
   it("moves a device when it is dragged past its neighbours, and commits once", () => {

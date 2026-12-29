@@ -1,7 +1,7 @@
 import type { TrackAutomationTarget } from "@composer/song/automation-targets";
 import { DEMO_PROJECT } from "@composer/song";
 import { createSharedEffect } from "@composer/song/shared-effects";
-import { createTrackInsert } from "@composer/song/track-inserts";
+import { createPluginInsert, createTrackInsert } from "@composer/song/track-inserts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -22,7 +22,7 @@ const lane = (target: TrackAutomationTarget, ...points: [beat: number, value: nu
 const context: NativeContext = {
   sampleRate: 48_000,
   instrumentIdOf: (trackId) => (trackId === "lead" ? 7 : undefined),
-  instrumentLatencyOf: () => 0,
+  pluginAt: () => null,
   deviceIdOf: (channelId) => (channelId === "track" ? 1 : 2),
 };
 
@@ -48,7 +48,7 @@ describe("the score", () => {
   it("gives each cut of a filter its own resonance, and none to one that is open", () => {
     const filter = { ...createTrackInsert("filter"), highCutHz: 1000, resonanceDb: 9 };
     const { tracks } = nativeSongSettings(audioSong({ inserts: [filter] }), 16, null, context);
-    expect(tracks[0]!.devices[0]!.settings).toEqual([20, -3, 1000, 6]);
+    expect(tracks[0]!.devices).toMatchObject([{ settings: [20, -3, 1000, 6] }]);
   });
 
   it("moves the volume, the pan and the knobs of a track along its curves", () => {
@@ -71,7 +71,9 @@ describe("the score", () => {
       ],
     });
     expect(track!.pan).toBe(-0.25);
-    const [lowCut, , highCut] = track!.devices[0]!.settings;
+    const [filterDevice] = track!.devices;
+    if (filterDevice?.type === "plugin") throw new Error("not a filter");
+    const [lowCut, , highCut] = filterDevice!.settings;
     expect(lowCut).toMatchObject({
       base: 20,
       points: [{ value: 100 }, { atSeconds: 2, value: 400, shape: "exponential" }, { value: 400 }],
@@ -139,10 +141,33 @@ describe("the score", () => {
   });
 
   it("lets the rest of the song wait for an instrument that sounds late", () => {
-    const late = { ...context, instrumentLatencyOf: (id: string) => (id === "lead" ? 0.02 : 0) };
+    const late: NativeContext = {
+      ...context,
+      pluginAt: ({ channelId }) => (channelId === "lead" ? { id: 7, latencySeconds: 0.02 } : null),
+    };
     const settings = nativeSongSettings(pluginSong(), 16, null, late);
     expect(settings.latencySeconds).toBe(0.02);
     expect(settings.tracks.map((track) => track.holdBackSeconds)).toEqual([0.02, 0]);
+  });
+
+  it("has the effect plugins that are loaded, and lets the rest of the song wait for them", () => {
+    const inserts = ["first", "second", "missing"].map((name) => createPluginInsert(name, name));
+    const loaded: NativeContext = {
+      ...context,
+      pluginAt: ({ channelId, insertId }) => {
+        if (channelId !== "lead") return null;
+        if (insertId === undefined) return { id: 7, latencySeconds: 0.02 };
+        return insertId === "missing" ? null : { id: insertId === "first" ? 8 : 9, latencySeconds: 0.01 };
+      },
+    };
+    const settings = nativeSongSettings(pluginSong(undefined, { inserts }), 16, null, loaded);
+    // What plays along with the song has to know how late the sound is by then.
+    expect(settings.tracks[1]!.devices).toEqual([
+      { id: 2, type: "plugin", pluginId: 8, lateSeconds: 0.02 },
+      { id: 2, type: "plugin", pluginId: 9, lateSeconds: 0.03 },
+    ]);
+    expect(settings.latencySeconds).toBeCloseTo(0.04);
+    expect(settings.tracks[0]!.holdBackSeconds).toBeCloseTo(0.04);
   });
 
   it("keeps muted tracks, silent, so that they can be unmuted at once", () => {

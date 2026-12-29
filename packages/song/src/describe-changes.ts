@@ -7,9 +7,9 @@ import { formatBars } from "./format-bars";
 import { masterChannel } from "./device-channel";
 import { formatTrackInsertParamValue } from "./track-insert-format";
 import {
-  TRACK_INSERT_LABELS,
   TRACK_INSERT_PARAM_SPECS,
   createTrackInsert,
+  insertLabel,
   type TrackInsert,
   type TrackInsertParamSpec,
   type TrackInserts,
@@ -75,19 +75,20 @@ function compareById<T extends { id: string }>(
 }
 
 const insertParamValues = (insert: TrackInsert) => {
+  if (insert.type === "plugin") return [];
   const specs: readonly TrackInsertParamSpec[] = TRACK_INSERT_PARAM_SPECS[insert.type];
   const values = insert as unknown as Record<string, number>;
   return specs.map((spec) => ({
-    label: `${TRACK_INSERT_LABELS[insert.type]} ${spec.label.toLowerCase()}`,
+    label: `${insertLabel(insert)} ${spec.label.toLowerCase()}`,
     value: formatTrackInsertParamValue(spec, values[spec.name]),
   }));
 };
 
 /** The settings that were moved away from where a new device starts. */
 function addedInsertLines(insert: TrackInsert): string[] {
-  const defaults = insertParamValues(createTrackInsert(insert.type));
+  const defaults = insert.type === "plugin" ? [] : insertParamValues(createTrackInsert(insert.type));
   return [
-    `added ${TRACK_INSERT_LABELS[insert.type]}`,
+    `added ${insertLabel(insert)}`,
     ...insertParamValues(insert).flatMap(({ label, value }, index) =>
       value === defaults[index].value ? [] : [`${label} ${value}`],
     ),
@@ -99,10 +100,13 @@ function insertChanges(before: TrackInsert, after: TrackInsert): string[] {
   return [
     ...(before.bypass === after.bypass
       ? []
-      : [`${TRACK_INSERT_LABELS[after.type]} ${after.bypass ? "off" : "on"}`]),
+      : [`${insertLabel(after)} ${after.bypass ? "off" : "on"}`]),
     ...insertParamValues(after).flatMap(({ label, value }, index) =>
       value === old[index].value ? [] : [`${label} ${fromTo(old[index].value, value)}`],
     ),
+    ...("state" in after && !("state" in before && before.state === after.state)
+      ? [`${insertLabel(after)} settings changed`]
+      : []),
   ];
 }
 
@@ -115,7 +119,7 @@ function insertOrderChange(before: TrackInserts, after: TrackInserts): string[] 
   ];
   return after.every(({ id }, index) => id === expected[index].id)
     ? []
-    : [`effects now run ${after.map(({ type }) => TRACK_INSERT_LABELS[type]).join(" → ")}`];
+    : [`effects now run ${after.map(insertLabel).join(" → ")}`];
 }
 
 function automationChanges(before: TrackAutomation = [], after: TrackAutomation = []): string[] {
@@ -142,7 +146,7 @@ function channelChanges(before: Channel, after: Channel, effectNames: Map<string
     ...(before.solo === after.solo ? [] : [after.solo ? "soloed" : "solo off"]),
     ...compareById(before.inserts, after.inserts, {
       added: addedInsertLines,
-      removed: ({ type }) => [`removed ${TRACK_INSERT_LABELS[type]}`],
+      removed: (insert) => [`removed ${insertLabel(insert)}`],
       changed: insertChanges,
     }),
     ...insertOrderChange(before.inserts, after.inserts),

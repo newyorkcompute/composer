@@ -7,15 +7,15 @@ import { cn } from "@composer/ui/lib/utils";
 import type { TrackAutomation } from "@composer/song/track-automation";
 import {
   defaultInsertParams,
-  TRACK_INSERT_LABELS,
+  insertLabel,
+  setInsertBypass,
   updateTrackInsert,
   type TrackInsert,
 } from "@composer/song/track-inserts";
 import { AutomateButton } from "./AutomateButton";
 import { DeviceControls } from "./DeviceControls";
+import { PluginControls } from "./PluginControls";
 import type { InsertEditing } from "./useInsertEditing";
-
-type DeviceChange = Parameters<typeof updateTrackInsert>[2];
 
 export function DeviceCard({
   channelId,
@@ -42,14 +42,8 @@ export function DeviceCard({
   onGripPointerDown: (event: PointerEvent<HTMLElement>) => void;
   onMoveBy: (offset: 1 | -1) => void;
 }) {
-  const label = TRACK_INSERT_LABELS[insert.type];
+  const label = insertLabel(insert);
   const isOn = !insert.bypass;
-  const change = (next: DeviceChange) => updateTrackInsert(editing.inserts, insert, next);
-
-  const automateButton = (param: string) =>
-    automation && (
-      <AutomateButton channelId={channelId} automation={automation} insert={insert} param={param} />
-    );
 
   const handleGripKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
@@ -84,22 +78,28 @@ export function DeviceCard({
         <EditorButton
           editor="device-power"
           disabled={disabled}
-          onClick={() => editing.commit(change({ bypass: isOn }))}
+          onClick={() => editing.commit(setInsertBypass(editing.inserts, insert.id, isOn))}
           aria-pressed={isOn}
           aria-label={`${label} on`}
           title={isOn ? "Turn off" : "Turn on"}
         >
           <Power size={11} strokeWidth={2.5} />
         </EditorButton>
-        <h2>{label}</h2>
-        <EditorButton
-          editor="device-reset"
-          disabled={disabled}
-          onClick={() => editing.commit(change(defaultInsertParams(insert.type)))}
-          aria-label={`Reset ${label}`}
-        >
-          Reset
-        </EditorButton>
+        <h2 className="truncate" title={label}>
+          {label}
+        </h2>
+        {insert.type === "plugin" ? null : (
+          <EditorButton
+            editor="device-reset"
+            disabled={disabled}
+            onClick={() =>
+              editing.commit(updateTrackInsert(editing.inserts, insert, defaultInsertParams(insert.type)))
+            }
+            aria-label={`Reset ${label}`}
+          >
+            Reset
+          </EditorButton>
+        )}
         <EditorButton
           editor="device"
           disabled={disabled}
@@ -115,14 +115,22 @@ export function DeviceCard({
           {warning}
         </p>
       ) : null}
-      <DeviceControls
-        channelId={channelId}
-        insert={insert}
-        editing={editing}
-        isShared={isShared}
-        disabled={disabled}
-        automateButton={automateButton}
-      />
+      {insert.type === "plugin" ? (
+        <PluginControls channelId={channelId} insert={insert} />
+      ) : (
+        <DeviceControls
+          channelId={channelId}
+          insert={insert}
+          editing={editing}
+          isShared={isShared}
+          disabled={disabled}
+          automateButton={(param) =>
+            automation && (
+              <AutomateButton channelId={channelId} automation={automation} insert={insert} param={param} />
+            )
+          }
+        />
+      )}
     </section>
   );
 }

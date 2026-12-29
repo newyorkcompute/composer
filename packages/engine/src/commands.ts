@@ -1,4 +1,4 @@
-import { ENGINE_DEVICE_TYPES } from "./device-types";
+import { ENGINE_DEVICE_TYPES, ENGINE_PLUGIN_TYPE } from "./device-types";
 import type {
   EngineAudio,
   EngineBus,
@@ -36,6 +36,14 @@ const COMMANDS = [
   "changeSetting",
   "savePlugin",
 ] as const;
+
+/** A plugin on this computer. */
+export interface EnginePlugin {
+  path: string;
+  /** Which one in that file, as `composer-engine --list-plugins` says. Default: the first. */
+  classId?: string;
+  kind: "instrument" | "effect";
+}
 
 const HEADER_BYTES = 8;
 /** Keeps each message small enough to pass between processes without holding up the window. */
@@ -79,10 +87,21 @@ function message(
   return bytes;
 }
 
-function concat(first: Uint8Array, second: Uint8Array): Uint8Array {
-  const joined = new Uint8Array(first.length + second.length);
-  joined.set(first);
-  joined.set(second, first.length);
+/** Its length in bytes, then the text. */
+function textBytes(text: string): Uint8Array {
+  const bytes = new TextEncoder().encode(text);
+  const length = new Uint8Array(4);
+  new DataView(length.buffer).setUint32(0, bytes.length, true);
+  return concat(length, bytes);
+}
+
+function concat(...parts: readonly Uint8Array[]): Uint8Array {
+  const joined = new Uint8Array(parts.reduce((sum, { length }) => sum + length, 0));
+  let at = 0;
+  for (const part of parts) {
+    joined.set(part, at);
+    at += part.length;
+  }
   return joined;
 }
 
@@ -113,18 +132,22 @@ export class EngineCommands {
   }
 
   /**
-   * Loads a VST3 instrument, for tracks that name it. `state` is what the engine last reported for
-   * it. If it can't be loaded, the engine says so, and those tracks stay silent.
+   * Loads a VST3 plugin: an instrument for tracks, or an effect for devices that name it. `state` is
+   * what the engine last reported for it. If it can't be loaded, the engine says so. Those tracks
+   * stay silent, and the sound goes past those devices.
    */
-  addPlugin(id: number, path: string, state: Uint8Array = new Uint8Array(0)): Uint8Array {
-    const pathBytes = new TextEncoder().encode(path);
-    return message("addPlugin", [u32(id), u32(pathBytes.length)], concat(pathBytes, state));
+  addPlugin(
+    id: number,
+    { path, classId = "", kind }: EnginePlugin,
+    state: Uint8Array = new Uint8Array(0),
+  ): Uint8Array {
+    const rest = concat(textBytes(path), textBytes(classId), state);
+    return message("addPlugin", [u32(id), flag(kind === "effect")], rest);
   }
 
   /** Shows the plugin's own window. */
   openPlugin(id: number, title: string): Uint8Array {
-    const titleBytes = new TextEncoder().encode(title);
-    return message("openPlugin", [u32(id), u32(titleBytes.length)], titleBytes);
+    return message("openPlugin", [u32(id)], textBytes(title));
   }
 
   /** Has the engine report what there is to set in a plugin. */
@@ -322,12 +345,21 @@ export class EngineCommands {
   private devices(devices: readonly EngineDevice[]): Field[] {
     return [
       u32(devices.length),
-      ...devices.flatMap(({ id, type, settings }) => [
-        u32(id),
-        i32(ENGINE_DEVICE_TYPES.indexOf(type)),
-        u32(settings.length),
-        ...settings.flatMap((setting) => this.setting(setting)),
-      ]),
+      ...devices.flatMap((device) =>
+        device.type === "plugin"
+          ? [
+              u32(device.id),
+              i32(ENGINE_PLUGIN_TYPE),
+              u32(device.pluginId),
+              this.frames(device.lateSeconds),
+            ]
+          : [
+              u32(device.id),
+              i32(ENGINE_DEVICE_TYPES.indexOf(device.type)),
+              u32(device.settings.length),
+              ...device.settings.flatMap((setting) => this.setting(setting)),
+            ],
+      ),
     ];
   }
 

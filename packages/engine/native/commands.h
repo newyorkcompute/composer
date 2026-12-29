@@ -9,18 +9,20 @@
 
 #include "engine.h"
 #include "plugin.h"
+#include "plugin-effect.h"
 #include "sampler.h"
 
 namespace composer {
 
-/// What the app needs to know about a plugin: that it could not do something, how late it sounds,
-/// all that it saves, or an answer about its settings.
+/// What the app needs to know about a plugin: that it could not do something, how late it sounds
+/// and how long it rings on, all that it saves, or an answer about its settings.
 struct PluginReport {
   uint32_t id = 0;
   std::string problem = {};
   /// Whether it can play in spite of its problem.
   bool isLoaded = true;
   std::optional<double> latencySeconds = {};
+  std::optional<double> tailSeconds = {};
   /// The user has begun to change it.
   bool isChanging = false;
   std::vector<char> state = {};
@@ -71,12 +73,14 @@ class Commands {
  private:
   class Reader;
 
-  /// What plays the notes of a track, and what it is, if that matters.
+  /// What plays the notes of a track, or an effect, and what it is, if that matters.
   struct LoadedInstrument {
-    /// Null for a plugin that could not be loaded, whose tracks stay silent.
+    /// Null for an effect, and for a plugin that could not be loaded, whose tracks stay silent.
     std::shared_ptr<Instrument> instrument;
     Plugin* plugin = nullptr;
     Sampler* sampler = nullptr;
+    /// Only for a plugin that is an effect.
+    std::shared_ptr<PluginEffect> effect = nullptr;
   };
 
   Engine& ready();
@@ -90,6 +94,8 @@ class Commands {
   void addSample(Reader& reader);
   LoadedInstrument& findInstrument(uint32_t id);
   Plugin& findPlugin(uint32_t id);
+  Devices readDevices(Reader& reader);
+  std::vector<Bus> readBuses(Reader& reader, size_t effectCount);
   void setScore(Reader& reader);
 
   const bool isOffline_;

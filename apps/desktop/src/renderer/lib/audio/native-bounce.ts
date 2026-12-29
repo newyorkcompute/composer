@@ -54,7 +54,7 @@ class NativeBounce {
         // If this fails, the engine has ended, so whatever is awaited next fails too.
         this.send(message).catch(() => {});
       },
-      (name) => plugins.find(name),
+      (name, kind) => plugins.find(name, kind),
       this.recordings,
       sampleRate,
     );
@@ -71,7 +71,7 @@ class NativeBounce {
         ...nativeSongSettings(heard, schedule.projectEndBeat, null, {
           sampleRate,
           instrumentIdOf: (trackId) => this.rack.idOf(trackId),
-          instrumentLatencyOf: (channelId) => this.rack.latencyOf(channelId),
+          pluginAt: (place) => this.rack.pluginAt(place),
           deviceIdOf: this.deviceIdOf,
         }),
         revision: this.revision,
@@ -167,7 +167,7 @@ class NativeBounce {
     const user = this.rack.handleReport(report);
     if (!user || !("problem" in report)) return;
     console.error(`${user.name} couldn’t be loaded for an export: ${report.problem}`);
-    plugins.drop(user.name);
+    plugins.drop(user.name, user.place);
   }
 }
 

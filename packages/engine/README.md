@@ -8,7 +8,8 @@ It plays audio clips with their cuts, fades and gain, track and group volume, pa
 effects, the cycle, the metronome with a count-in, and the limiter at the end. It plays notes
 through VST3 instruments, a synth, and a sampler. The app hands over the synth's patches and the
 sampler's recordings, which make up Composer's own instruments and play the user's own samples. It
-runs Composer's own devices, and lets the other channels wait for the ones that look ahead. Volume,
+runs Composer's own devices and VST3 effects, and lets the other channels wait for the ones that
+sound late. Volume,
 pan and knobs can move along curves. It uses no libraries, only the computer's own audio output. So
 far that is macOS.
 Elsewhere it runs without sound, which is enough for the tests.
@@ -87,10 +88,11 @@ them:
 3. `setScore` sends the whole song: what plays when, and the mix. Send it again after each change,
    also while it plays. The engine crossfades to the new version on the same beat.
 4. `play` and `stop`.
-5. `addPlugin` loads a VST3 instrument, for tracks to name in the score, and `openPlugin` shows its
-   window. When someone changes its sound, the engine reports the plugin's settings. Hand them to
+5. `addPlugin` loads a VST3 instrument, for tracks to name in the score, or an effect, for the
+   score to name among the devices of any channel. `openPlugin` shows its window. When someone changes its sound, the engine reports the plugin's settings. Hand them to
    `addPlugin` the next time, and it sounds the same. It also reports how late the plugin sounds, if
-   it does. Let the other tracks wait that long in the next score, with `holdBackSeconds`.
+   it does. Let the other tracks wait that long in the next score, with `holdBackSeconds`. An effect also reports how
+   long it rings on.
 6. `addSynth` and `addSampler` make instruments that tracks can name too. `addSample` gives a
    sampler a recording for one pitch, also while it plays.
 7. `noteOn` and `noteOff` play such an instrument by hand, whether or not the song plays. `stop`
@@ -110,8 +112,9 @@ line of JSON, and then with the samples if the message was `render`. `OfflineRep
 that. `startOffline` starts the song so that the next `render` begins with its first beat, and
 leaves out the limiter.
 
-`composer-engine --is-instrument PLUGIN` only says, with exit code 0, whether it can play notes
-through that VST3 plugin.
+`composer-engine --list-plugins FILE` prints which instruments and effects are in a VST3 file, as
+JSON that `pluginListSchema` reads. Some files hold several, which `addPlugin` tells apart by their
+`classId`.
 
 ## Credits
 

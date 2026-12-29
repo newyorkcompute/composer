@@ -13,6 +13,8 @@ export interface MixPaths {
 export interface MixTiming {
   /** How long to hold back what one channel plays into another, so that it is in time there. */
   waitBetween(fromId: string, toId: string): number;
+  /** How late sound gets to a channel. */
+  arrivalAt(channelId: string): number;
   /** How late the whole mix comes out. */
   latency: number;
 }
@@ -50,6 +52,7 @@ export function lineUpMix(
   for (const { id, inserts } of sharedEffects) pass(id, inserts, [MASTER_CHANNEL_ID]);
 
   return {
+    arrivalAt,
     waitBetween: (fromId, toId) => Math.max(0, arrivalAt(toId) - (departures.get(fromId) ?? 0)),
     latency: pass(MASTER_CHANNEL_ID, masterInserts, []),
   };

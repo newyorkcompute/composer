@@ -10,7 +10,7 @@ vi.mock("@composer/engine", () => ({
     constructor(private readonly sampleRate: number) {}
     configure = () => ({ type: "configure", sampleRate: this.sampleRate });
     addAudio = (id: number, { sides }: { sides: Float32Array[] }) => [{ type: "addAudio", id, sides }];
-    addPlugin = (id: number, path: string) => ({ type: "addPlugin", id, path });
+    addPlugin = (id: number, { path }: { path: string }) => ({ type: "addPlugin", id, path });
     addSynth = (id: number) => ({ type: "addSynth", id });
     removeInstrument = (id: number) => ({ type: "removeInstrument", id });
     setScore = (score: unknown) => ({ type: "setScore", score });
@@ -50,7 +50,7 @@ describe("nativeExports", () => {
     beforeReply = () => {};
     isStopped = false;
     vi.clearAllMocks();
-    plugins.setAvailable([{ name: "Serum", path: "/Serum.vst3" }]);
+    plugins.setAvailable([{ name: "Serum", path: "/Serum.vst3", kind: "instrument" }]);
     host.startOffline.mockResolvedValue(3);
     host.stopOffline.mockImplementation(async () => void (isStopped = true));
     host.sendOffline.mockImplementation(async (id: number, message: Sent): Promise<OfflineReply> => {
@@ -100,7 +100,7 @@ describe("nativeExports", () => {
     expect(all("addSynth")).toHaveLength(1);
     expect(scores()[0]!.tracks[1]!.instrumentId).toBe(all("addSynth")[0]!.id);
     // This is how the message after an export knows.
-    expect(plugins.find("Serum")).toBeUndefined();
+    expect(plugins.find("Serum", "instrument")).toBeUndefined();
   });
 
   it("renders each stem on its own, without the whole mix, in one engine", async () => {
