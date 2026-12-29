@@ -684,8 +684,15 @@ function withCommitted(
   };
 }
 
-/** Unused so far, also by undone edits, so a saved revision never means two things. */
-function nextRevision({ contentRevision, past, future }: ProjectStore): number {
+/**
+ * The revision that the next edit makes. Unused so far, also by undone edits, so a saved revision
+ * never means two things.
+ */
+export function nextRevision({
+  contentRevision,
+  past,
+  future,
+}: Pick<ProjectStore, "contentRevision" | "past" | "future">): number {
   return (
     Math.max(
       contentRevision,

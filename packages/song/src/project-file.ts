@@ -51,6 +51,7 @@ const LEGACY_PROJECT_FILE_FORMAT_VERSION_V1 = 1 as const;
 export const MAX_PITCH_SEMITONES = 24;
 export const MAX_CLIPS_PER_TRACK = 1024;
 export const MAX_NOTES_PER_CLIP = 10_000;
+export const MIN_NOTE_BEATS = 0.001;
 export const MAX_PROJECT_TRACKS = 256;
 /** Some plugins keep their samples in there. */
 const MAX_PLUGIN_STATE_LENGTH = 1 << 26;
@@ -122,7 +123,7 @@ export const midiNoteSchema = z.object({
   id: idSchema,
   pitch: z.number().int().min(0).max(127),
   startBeat: beatSchema,
-  durationBeats: beatSchema.min(0.001),
+  durationBeats: beatSchema.min(MIN_NOTE_BEATS),
   velocity: z.number().int().min(1).max(127),
 });
 

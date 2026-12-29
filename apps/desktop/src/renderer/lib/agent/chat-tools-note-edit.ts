@@ -5,6 +5,7 @@ import {
   clampMoveDelta,
   clipBoundsFromClip,
   deleteSelectedNotes,
+  editSelectedChords,
   isNoOpNoteEdit,
   quantizeSelectedNotes,
   scaleSelectedNotesVelocity,
@@ -29,6 +30,7 @@ import {
   type ProjectStore,
   type TrackId,
 } from "@composer/song";
+import { MAX_NOTES_PER_CLIP } from "@composer/song/project-file";
 
 const MAX_CLIP_CANDIDATES = 3;
 
@@ -292,12 +294,12 @@ export function resolveEditNoteTargets(
 
 export function applyEditNotesOps(
   notes: readonly MidiNote[],
-  targetIds: readonly string[],
+  noteIds: readonly string[],
   ops: readonly EditNotesOp[],
   bounds: ClipBounds,
 ): MidiNote[] {
   let next = [...notes];
-  const selected = new Set(targetIds);
+  let targetIds = noteIds;
 
   for (const op of ops) {
     switch (op.type) {
@@ -333,13 +335,21 @@ export function applyEditNotesOps(
           bounds,
         );
         break;
-      case "shorten":
+      case "arpeggiate":
+      case "strum":
+        ({ notes: next, selectedIds: targetIds } = editSelectedChords(next, targetIds, op));
+        // It is cut off there, which a later op that removes notes would hide.
+        if (next.length > MAX_NOTES_PER_CLIP) return next;
+        break;
+      case "shorten": {
+        const targets = new Set(targetIds);
         next = next.map((note) =>
-          selected.has(note.id) && note.startBeat + note.durationBeats > op.endBeat
+          targets.has(note.id) && note.startBeat + note.durationBeats > op.endBeat
             ? applyResizeEndEdit(note, op.endBeat, bounds, null)
             : note,
         );
         break;
+      }
     }
   }
 
@@ -364,6 +374,10 @@ function summarizeOps(
         return `quantize${op.snapBeats != null ? ` (${op.snapBeats} beats)` : ""}`;
       case "shorten":
         return `shorten to beat ${op.endBeat}`;
+      case "arpeggiate":
+        return `arpeggiate ${op.direction} at ${op.speed} over ${op.octaves} octave${op.octaves === 1 ? "" : "s"}`;
+      case "strum":
+        return `strum ${op.direction} ×${op.amount}`;
     }
   });
   return `${parts.join(", ")} on ${editedNoteCount} note${editedNoteCount === 1 ? "" : "s"}`;
@@ -426,6 +440,13 @@ export function buildEditNotesResult(input: {
     input.ops,
     clipBoundsFromClip(clip),
   );
+
+  if (nextNotes.length > MAX_NOTES_PER_CLIP) {
+    return {
+      ok: false,
+      error: `That makes more than ${MAX_NOTES_PER_CLIP} notes, which is all a clip can hold. Use a slower speed or fewer bars.`,
+    };
+  }
 
   if (isNoOpNoteEdit(clip.notes, nextNotes)) {
     return {

@@ -1,4 +1,4 @@
-import type { MidiNote } from "@composer/song";
+import { editChords, type ChordEdit, type MidiNote } from "@composer/song";
 import {
   clampVelocity,
   MIDI_VELOCITY_MAX,
@@ -335,6 +335,24 @@ export function deleteSelectedNotes(
   if (selectedIds.length === 0) return [...notes];
   const remove = new Set(selectedIds);
   return notes.filter((note) => !remove.has(note.id));
+}
+
+/** Strummed notes stay the same notes. An arpeggio has new ones instead of those selected. */
+export function editSelectedChords(
+  notes: readonly MidiNote[],
+  selectedIds: readonly string[],
+  edit: ChordEdit,
+): { notes: MidiNote[]; selectedIds: string[] } {
+  const selected = new Set(selectedIds);
+  const edited = new Map(
+    editChords(getSelectedNotes(notes, selectedIds), edit).map((note) => [note.id, note]),
+  );
+  const kept = notes.flatMap((note) => (selected.has(note.id) ? (edited.get(note.id) ?? []) : note));
+  const keptIds = new Set(kept.map(({ id }) => id));
+  return {
+    notes: [...kept, ...[...edited.values()].filter(({ id }) => !keptIds.has(id))],
+    selectedIds: [...edited.keys()],
+  };
 }
 
 export function setSelectedNotesVelocity(

@@ -4,6 +4,7 @@ import { barBeats } from "@composer/song/time-signature";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, useLayoutEffect } from "react";
 import type { BarRange, Beat, ClipId, Selection } from "@composer/song";
 import type { SnapMode } from "@composer/song/clip-edit";
+import type { Arpeggio, Strum } from "@composer/song/chord-edit";
 import type { QuantizeFeel } from "@/lib/editor/piano-roll-note-edit";
 import {
   barRangeToCycleRange,
@@ -41,6 +42,8 @@ type ArrangementSessionContextValue = {
   setSnapMode: (mode: SnapMode) => void;
   quantizeFeel: QuantizeFeel;
   setQuantizeFeel: (feel: QuantizeFeel) => void;
+  chordEdits: ChordEdits;
+  setChordEdits: (edits: ChordEdits) => void;
   cycleEnabled: boolean;
   cycleRange: CycleBeatRange | null;
   setCycleEnabled: (enabled: boolean, context?: CycleEnableContext) => void;
@@ -64,6 +67,14 @@ type ArrangementSessionContextValue = {
 const DEFAULT_SNAP_MODE: SnapMode = "1/16";
 const DEFAULT_QUANTIZE_FEEL: QuantizeFeel = { strength: 1, swing: 0 };
 
+/** The settings that Arpeggiate and Strum start with. */
+export type ChordEdits = { arpeggiate: Arpeggio; strum: Strum };
+
+const DEFAULT_CHORD_EDITS: ChordEdits = {
+  arpeggiate: { type: "arpeggiate", direction: "up", speed: "1/16", octaves: 1 },
+  strum: { type: "strum", direction: "up", amount: 0.3 },
+};
+
 const ArrangementSessionContext = createContext<ArrangementSessionContextValue | null>(
   null,
 );
@@ -84,6 +95,7 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
   const [chosenSnapMode, setSnapModeState] = useState<SnapMode>(DEFAULT_SNAP_MODE);
   const snapMode = resolveSnapMode(chosenSnapMode, project.timeSignature);
   const [quantizeFeel, setQuantizeFeel] = useState(DEFAULT_QUANTIZE_FEEL);
+  const [chordEdits, setChordEdits] = useState(DEFAULT_CHORD_EDITS);
   const [cycleEnabled, setCycleEnabledState] = useState(false);
   const [cycleRange, setCycleRangeState] = useState<CycleBeatRange | null>(null);
   const { moveCycleWithSong, wasMovedWithSong } = useCycleWithSong(
@@ -147,6 +159,8 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
       setSnapMode,
       quantizeFeel,
       setQuantizeFeel,
+      chordEdits,
+      setChordEdits,
       cycleEnabled,
       cycleRange,
       setCycleEnabled,
@@ -165,6 +179,7 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
       snapMode,
       setSnapMode,
       quantizeFeel,
+      chordEdits,
       cycleEnabled,
       cycleRange,
       setCycleEnabled,

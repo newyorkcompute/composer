@@ -16,6 +16,12 @@ import { NOTE_NAMES, SCALE_NAMES } from "@composer/song/music-theory";
 import { PALETTE } from "@composer/song/palette";
 import type { SectionColor } from "@composer/song/section-edits";
 import { MAX_TRACK_NAME_LENGTH } from "@composer/song/helpers";
+import {
+  ARPEGGIO_DIRECTIONS,
+  ARPEGGIO_SPEEDS,
+  MAX_ARPEGGIO_OCTAVES,
+  STRUM_DIRECTIONS,
+} from "@composer/song/chord-edit";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { AUTOMATABLE_INSERT_SETTINGS } from "@composer/song/automation-targets";
 import {
@@ -96,6 +102,32 @@ export const editNotesOpSchema = z.discriminatedUnion("type", [
       .number()
       .describe("Absolute timeline beat to trim note ends to."),
   }),
+  z
+    .object({
+      type: z.literal("arpeggiate"),
+      direction: z.enum(ARPEGGIO_DIRECTIONS),
+      speed: z.enum(ARPEGGIO_SPEEDS).describe("1/16 suits most songs. T is a triplet."),
+      octaves: z
+        .number()
+        .int()
+        .min(1)
+        .max(MAX_ARPEGGIO_OCTAVES)
+        .describe("1 stays within the chord, more repeats it higher up."),
+    })
+    .describe(
+      "Plays the notes of each chord one after another for as long as the chord lasts. Replaces the notes, so their ids change.",
+    ),
+  z
+    .object({
+      type: z.literal("strum"),
+      direction: z.enum(STRUM_DIRECTIONS).describe("up plays the lowest note first."),
+      amount: z
+        .number()
+        .min(0)
+        .max(1)
+        .describe("0.3 is a natural strum, 1 is slow, 0 plays the notes together again."),
+    })
+    .describe("Starts the notes of each chord slightly one after another, like on a guitar."),
 ]);
 
 export type EditNotesOp = z.infer<typeof editNotesOpSchema>;
@@ -421,7 +453,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   editNotes: {
     description:
-      "Edit MIDI notes in a clip (velocity, transpose, quantize, delete, shorten). The change applies immediately, with Undo. Defaults to the selected MIDI clip, timeline bar range, and selected notes when present. Pass trackId to disambiguate when multiple clips overlap the bar range. When a midiClip context ref or scopeBarRange is attached, treat them as authoritative: pass explicit clipId and barRange to editNotes (they override piano-roll selection).",
+      "Edit MIDI notes in a clip (velocity, transpose, quantize, delete, shorten, or arpeggiate and strum its chords). The change applies immediately, with Undo. Defaults to the selected MIDI clip, timeline bar range, and selected notes when present. Pass trackId to disambiguate when multiple clips overlap the bar range. When a midiClip context ref or scopeBarRange is attached, treat them as authoritative: pass explicit clipId and barRange to editNotes (they override piano-roll selection).",
     inputSchema: z.object({
       clipId: z
         .string()

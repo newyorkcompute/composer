@@ -2,6 +2,7 @@ export * from "./types";
 export * from "./helpers";
 export * from "./change-key";
 export * from "./change-tempo";
+export * from "./chord-edit";
 export * from "./clip-loop";
 export * from "./clip-recorded-timing";
 export * from "./clip-reverse";

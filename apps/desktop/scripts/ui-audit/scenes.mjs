@@ -156,6 +156,23 @@ export const SCENES = [
     close: escape,
   },
   {
+    id: "strum",
+    open: (page) => press(page, "button", "Strum 1 selected note"),
+    shows: find("slider", "Strum amount"),
+    close: escape,
+  },
+  {
+    id: "arpeggiate",
+    open: async (page) => {
+      await press(page, "button", "Arpeggiate 1 selected note");
+      // The window is zoomed out so far that shorter notes are too small to click.
+      await press(page, "combobox", "Arpeggio speed");
+      await press(page, "option", "1/8");
+    },
+    shows: find("combobox", "Arpeggio direction"),
+    close: escape,
+  },
+  {
     id: "add-device-menu",
     open: async (page) => {
       await press(page, "button", "Keys FX 0 on");
