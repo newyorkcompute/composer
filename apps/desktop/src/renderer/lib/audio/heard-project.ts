@@ -1,4 +1,4 @@
-import { withRecordedTiming, type Beat, type ClipId, type Project, type TrackId } from "@composer/song";
+import { beatsToBars, withRecordedTiming, type Beat, type ClipId, type Project, type TrackId } from "@composer/song";
 
 /** Some bars that play once, to listen to them. */
 export interface HeardPart {
@@ -17,6 +17,12 @@ function withTracksAlone(project: Project, trackIds: readonly TrackId[]): Projec
   };
 }
 
+/** Ends the song where the part ends, so that an engine lets nothing after it through. */
+function endingAt(project: Project, endBeat: Beat): Project {
+  const lengthBars = Math.min(project.lengthBars, beatsToBars(endBeat, project.timeSignature));
+  return { ...project, lengthBars };
+}
+
 /** The song as it plays while the user compares or listens to a part. Never saved. */
 export function heardProject(
   project: Project,
@@ -27,5 +33,7 @@ export function heardProject(
 ): Project {
   const timed =
     clipHeardAsRecorded === null ? project : withRecordedTiming(project, clipHeardAsRecorded);
-  return heardPart?.aloneTrackIds ? withTracksAlone(timed, heardPart.aloneTrackIds) : timed;
+  if (!heardPart) return timed;
+  const { aloneTrackIds, endBeat } = heardPart;
+  return endingAt(aloneTrackIds ? withTracksAlone(timed, aloneTrackIds) : timed, endBeat);
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { ClipId, Project } from "@composer/song";
+import type { Beat, ClipId, Project } from "@composer/song";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { heardProject, type HeardPart } from "@/lib/audio/heard-project";
 import { isRecordActive } from "@/lib/audio/record-lock";
@@ -27,19 +27,26 @@ export function useHeardPart(project: Project, clipHeardAsRecorded: ClipId | nul
 
   const forgetHeardPart = useCallback(() => setHeardPart(null), []);
 
+  /** Moves the playhead. From a part that plays, the whole song plays on from there. */
+  const seek = useCallback(
+    (beat: Beat) => {
+      if (heardPart) {
+        setHeardPart(null);
+        audioEngine.loadProject(heardProject(project, { clipHeardAsRecorded, heardPart: null }));
+      }
+      audioEngine.seek(beat);
+    },
+    [clipHeardAsRecorded, heardPart, project],
+  );
+
   useEffect(() => {
     if (!heardPart) return;
     let hasStarted = false;
-    return audioEngine.subscribe(({ state, currentBeat }) => {
-      if (state === "playing") {
-        hasStarted = true;
-        if (currentBeat >= heardPart.endBeat) audioEngine.stop();
-      } else if (hasStarted) {
-        // Also after a jump to another place, from where the whole song plays on.
-        setHeardPart(null);
-      }
+    return audioEngine.subscribe(({ state }) => {
+      if (state === "playing") hasStarted = true;
+      else if (hasStarted) setHeardPart(null);
     });
   }, [heardPart]);
 
-  return { heardPart, hearPart, forgetHeardPart };
+  return { heardPart, hearPart, forgetHeardPart, seek };
 }
