@@ -104,6 +104,40 @@ function ConnectSplice({
   );
 }
 
+function SpliceResults({
+  found: { sounds, hasMore },
+  searching,
+  onListen,
+  onMore,
+}: {
+  found: SpliceSearchResult;
+  searching: boolean;
+  onListen: (page: string) => void;
+  onMore: () => void;
+}) {
+  return (
+    <>
+      <ul className="editor-browser-rows" aria-label="Splice sounds">
+        {sounds.map((sound) => (
+          <SpliceSoundRow key={sound.id} sound={sound} onListen={onListen} />
+        ))}
+      </ul>
+      {sounds.length === 0 && (
+        <p className="px-4 py-10 text-center text-sm text-muted-foreground">
+          Splice found nothing for this.
+        </p>
+      )}
+      {hasMore && (
+        <div className="flex justify-center p-2">
+          <Button type="button" variant="ghost" size="sm" disabled={searching} onClick={onMore}>
+            {searching ? "Loading…" : "Show more"}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function SpliceBrowserPanel({ active }: { active: boolean }) {
   const { connected, connecting, error: connectionError } = useSpliceConnection();
   const [query, setQuery] = useState("");
@@ -239,31 +273,12 @@ export function SpliceBrowserPanel({ active }: { active: boolean }) {
           </p>
         )}
         {connected && found && (
-          <>
-            <ul className="editor-browser-rows" aria-label="Splice sounds">
-              {found.sounds.map((sound) => (
-                <SpliceSoundRow key={sound.id} sound={sound} onListen={listen} />
-              ))}
-            </ul>
-            {found.sounds.length === 0 && (
-              <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-                Splice found nothing for this.
-              </p>
-            )}
-            {found.hasMore && asked && (
-              <div className="flex justify-center p-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={searching}
-                  onClick={() => void search({ ...asked, page: asked.page + 1 })}
-                >
-                  {searching ? "Loading…" : "Show more"}
-                </Button>
-              </div>
-            )}
-          </>
+          <SpliceResults
+            found={found}
+            searching={searching}
+            onListen={listen}
+            onMore={() => asked && void search({ ...asked, page: asked.page + 1 })}
+          />
         )}
       </LoopList>
 
