@@ -59,6 +59,7 @@ const mockSession = {
   clipHeardAsRecorded: null as string | null,
   heardPart: null as HeardPart | null,
   forgetHeardPart: vi.fn(),
+  seek,
 };
 let mockStore = createInitialStore(DEMO_PROJECT);
 const mockProject = DEMO_PROJECT;

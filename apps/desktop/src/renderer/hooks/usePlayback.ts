@@ -19,7 +19,7 @@ import { useProjectContent } from "./useProjectStore";
 
 export function usePlayback() {
   const { project: savedProject, store } = useProjectContent();
-  const { cycleEnabled, cycleRange, clipHeardAsRecorded, heardPart, forgetHeardPart } =
+  const { cycleEnabled, cycleRange, clipHeardAsRecorded, heardPart, forgetHeardPart, seek } =
     useArrangementSession();
   const project = useMemo(
     () => heardProject(savedProject, { clipHeardAsRecorded, heardPart: null }),
@@ -57,11 +57,11 @@ export function usePlayback() {
 
   useEffect(() => {
     void audioEngine.loadProject(heardRef.current);
-  }, [clipHeardAsRecorded, contentLoadKey]);
+  }, [clipHeardAsRecorded, contentLoadKey, heardPart]);
 
   useEffect(() => {
     audioEngine.applyMix(heardRef.current);
-  }, [heardPart, mixLoadKey]);
+  }, [mixLoadKey]);
 
   useEffect(() => {
     if (heardPart) audioEngine.setCycleConfig(false, null);
@@ -91,27 +91,20 @@ export function usePlayback() {
       audioEngine.stop();
       const songEnd = songEndBeat(project);
       if (startedFromRef.current < songEnd && audioEngine.getCurrentBeat() >= songEnd) {
-        audioEngine.seek(startedFromRef.current);
+        seek(startedFromRef.current);
       }
       return;
     }
     // Playback ends by itself at the end of the project, with nothing left to play.
     const projectEnd = barsToBeats(project.lengthBars, project.timeSignature);
-    if (audioEngine.getCurrentBeat() >= projectEnd) audioEngine.seek(0);
+    if (audioEngine.getCurrentBeat() >= projectEnd) seek(0);
     startedFromRef.current = resolveTransportPlayStartBeat(
       audioEngine.getCurrentBeat(),
       cycleEnabled,
       cycleRange,
     );
     void play();
-  }, [project, cycleEnabled, cycleRange, play]);
-
-  const seek = useCallback(
-    (beat: number) => {
-      audioEngine.seek(beat);
-    },
-    [],
-  );
+  }, [project, cycleEnabled, cycleRange, play, seek]);
 
   return {
     state,

@@ -9,7 +9,8 @@ type Listener = (snapshot: { state: "stopped" | "playing"; currentBeat: number }
 const engine = vi.hoisted(() => ({
   listener: null as unknown,
   play: vi.fn(),
-  stop: vi.fn(),
+  seek: vi.fn(),
+  loadProject: vi.fn(),
   setCycleConfig: vi.fn(),
   isPlaying: vi.fn(),
 }));
@@ -51,20 +52,28 @@ describe("useHeardPart", () => {
   it("plays with the song as it is", async () => {
     const result = setup();
     await act(() => result.current.hearPart({ ...PART, aloneTrackIds: null }));
-    expect(engine.play).toHaveBeenCalledWith(DEMO_PROJECT, 8);
+    expect(engine.play).toHaveBeenCalledWith({ ...DEMO_PROJECT, lengthBars: 4 }, 8);
   });
 
-  it("stops where the part ends, and then forgets it", async () => {
+  it("forgets the part once it has ended", async () => {
     const result = setup();
     await act(() => result.current.hearPart(PART));
     emit("stopped", 8);
     emit("playing", 15.9);
-    expect(engine.stop).not.toHaveBeenCalled();
     expect(result.current.heardPart).toBe(PART);
-    emit("playing", 16);
-    expect(engine.stop).toHaveBeenCalledOnce();
     emit("stopped", 16);
     expect(result.current.heardPart).toBeNull();
+  });
+
+  it("plays the whole song on from where the user jumps to", async () => {
+    const result = setup();
+    await act(() => result.current.hearPart(PART));
+    act(() => result.current.seek(40));
+    expect(engine.loadProject).toHaveBeenCalledWith(DEMO_PROJECT);
+    expect(engine.seek).toHaveBeenCalledWith(40);
+    expect(result.current.heardPart).toBeNull();
+    act(() => result.current.seek(0));
+    expect(engine.loadProject).toHaveBeenCalledOnce();
   });
 
   it("forgets a part that could not start", async () => {

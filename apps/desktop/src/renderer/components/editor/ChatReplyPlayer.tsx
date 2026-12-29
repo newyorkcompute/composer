@@ -15,7 +15,7 @@ import { isRecordActive } from "@/lib/audio/record-lock";
 /** Plays what a reply wrote, with the song or alone, and jumps to its bars. */
 export function ChatReplyPlayer({ clipIds }: { clipIds: readonly string[] }) {
   const { project } = useProjectContent();
-  const { heardPart, hearPart } = useArrangementSession();
+  const { heardPart, hearPart, seek } = useArrangementSession();
   const [ownPart, setOwnPart] = useState<HeardPart | null>(null);
   const written = findWrittenPart(project, clipIds);
   if (!written) return null;
@@ -51,7 +51,7 @@ export function ChatReplyPlayer({ clipIds }: { clipIds: readonly string[] }) {
         variant="quiet"
         size="xs"
         onClick={() => {
-          if (!isRecordActive()) audioEngine.seek(startBeat);
+          if (!isRecordActive()) seek(startBeat);
         }}
       >
         Go to {formatBars(bars)}

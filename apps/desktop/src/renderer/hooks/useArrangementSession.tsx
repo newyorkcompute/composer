@@ -58,6 +58,7 @@ type ArrangementSessionContextValue = {
   hearPart: (part: HeardPart) => Promise<void>;
   /** Call it when something else starts to play. */
   forgetHeardPart: () => void;
+  seek: (beat: Beat) => void;
 };
 
 const DEFAULT_SNAP_MODE: SnapMode = "1/16";
@@ -90,7 +91,7 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
     setCycleRangeState,
   );
   const [clipHeardAsRecorded, setClipHeardAsRecorded] = useState<ClipId | null>(null);
-  const { heardPart, hearPart, forgetHeardPart } = useHeardPart(project, clipHeardAsRecorded);
+  const { heardPart, hearPart, forgetHeardPart, seek } = useHeardPart(project, clipHeardAsRecorded);
 
   const setSnapMode = useCallback((mode: SnapMode) => {
     setSnapModeState(mode);
@@ -158,6 +159,7 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
       heardPart,
       hearPart,
       forgetHeardPart,
+      seek,
     }),
     [
       snapMode,
@@ -174,6 +176,7 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
       heardPart,
       hearPart,
       forgetHeardPart,
+      seek,
     ],
   );
 
