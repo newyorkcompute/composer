@@ -63,12 +63,11 @@ describe("Splice chat tools", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("says how to connect Splice when it is not connected", async () => {
+  it("asks to connect Splice when it is not connected", async () => {
     splice.status.mockResolvedValue({ connected: false });
     for (const tool of ["searchSplice", "addSpliceSound"]) {
-      expect(await run(tool, { query: "drums", soundId: loop.id })).toEqual({
-        ok: false,
-        error: expect.stringContaining("Connect Splice"),
+      expect(await run(tool, { query: "drums", soundId: loop.id })).toMatchObject({
+        status: "splice-not-connected",
       });
     }
     expect(splice.search).not.toHaveBeenCalled();
@@ -87,6 +86,14 @@ describe("Splice chat tools", () => {
     expect(await run("searchSplice", { query: "drums" })).toEqual({
       ok: false,
       error: "Splice signed you out.",
+    });
+  });
+
+  it("asks to connect again when Splice ends the sign-in during a search", async () => {
+    splice.status.mockResolvedValueOnce({ connected: true }).mockResolvedValue({ connected: false });
+    splice.search.mockRejectedValueOnce(new Error("Splice signed you out."));
+    expect(await run("searchSplice", { query: "drums" })).toMatchObject({
+      status: "splice-not-connected",
     });
   });
 

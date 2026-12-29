@@ -6,6 +6,14 @@ import { AudioWaveform, ExternalLink, Repeat, Search } from "lucide-react";
 import { Button } from "@composer/ui/components/button";
 import { EditorButton, LoopList } from "@/components/ui/editor-chrome";
 import { Input } from "@composer/ui/components/input";
+import {
+  cancelSpliceConnect,
+  clearSpliceError,
+  connectSplice,
+  disconnectSplice,
+  refreshSpliceConnection,
+  useSpliceConnection,
+} from "@/hooks/splice-connection";
 import { errorMessage } from "@/lib/ipc-error-message";
 import {
   SPLICE_SOUND_MIME,
@@ -96,50 +104,62 @@ function ConnectSplice({
   );
 }
 
+function SpliceResults({
+  found: { sounds, hasMore },
+  searching,
+  onListen,
+  onMore,
+}: {
+  found: SpliceSearchResult;
+  searching: boolean;
+  onListen: (page: string) => void;
+  onMore: () => void;
+}) {
+  return (
+    <>
+      <ul className="editor-browser-rows" aria-label="Splice sounds">
+        {sounds.map((sound) => (
+          <SpliceSoundRow key={sound.id} sound={sound} onListen={onListen} />
+        ))}
+      </ul>
+      {sounds.length === 0 && (
+        <p className="px-4 py-10 text-center text-sm text-muted-foreground">
+          Splice found nothing for this.
+        </p>
+      )}
+      {hasMore && (
+        <div className="flex justify-center p-2">
+          <Button type="button" variant="ghost" size="sm" disabled={searching} onClick={onMore}>
+            {searching ? "Loading…" : "Show more"}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function SpliceBrowserPanel({ active }: { active: boolean }) {
-  /** Null until Composer has looked. */
-  const [connected, setConnected] = useState<boolean | null>(null);
-  const [connecting, setConnecting] = useState(false);
+  const { connected, connecting, error: connectionError } = useSpliceConnection();
   const [query, setQuery] = useState("");
   const [asked, setAsked] = useState<SpliceSearchRequest | null>(null);
   const [found, setFound] = useState<SpliceSearchResult | null>(null);
   const [searching, setSearching] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const latestSearch = useRef(0);
+  const error = searchError ?? connectionError;
+  const dismissError = () => {
+    setSearchError(null);
+    clearSpliceError();
+  };
 
   useEffect(() => {
-    if (!active) return;
-    let cancelled = false;
-    window.composer.splice.status().then(
-      (status) => {
-        if (!cancelled) setConnected(status.connected);
-      },
-      (cause: unknown) => {
-        if (cancelled) return;
-        setConnected(false);
-        setError(errorMessage(cause, "Could not read the Splice sign-in."));
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
+    // A failure is shown from the connection's own error.
+    if (active) refreshSpliceConnection().catch(() => undefined);
   }, [active]);
-
-  const connect = async () => {
-    setConnecting(true);
-    setError(null);
-    try {
-      setConnected((await window.composer.splice.connect()).connected);
-    } catch (cause) {
-      setError(errorMessage(cause, "Could not connect to Splice."));
-    } finally {
-      setConnecting(false);
-    }
-  };
 
   const disconnect = async () => {
     latestSearch.current += 1;
-    setConnected((await window.composer.splice.disconnect()).connected);
+    await disconnectSplice();
     setFound(null);
     setAsked(null);
     setSearching(false);
@@ -150,7 +170,7 @@ export function SpliceBrowserPanel({ active }: { active: boolean }) {
     const more = request.page > 1;
     setAsked(request);
     setSearching(true);
-    setError(null);
+    dismissError();
     if (!more) setFound(null);
     try {
       const result = await window.composer.splice.search(request);
@@ -163,12 +183,11 @@ export function SpliceBrowserPanel({ active }: { active: boolean }) {
       });
     } catch (cause) {
       if (latestSearch.current !== id) return;
-      setError(errorMessage(cause, "Splice could not be searched."));
+      setSearchError(errorMessage(cause, "Splice could not be searched."));
       // So that "Show more" asks for the same page again.
       if (more) setAsked({ ...request, page: request.page - 1 });
       // Splice may have ended the sign-in.
-      const status = await window.composer.splice.status().catch(() => null);
-      if (status) setConnected(status.connected);
+      await refreshSpliceConnection().catch(() => undefined);
     } finally {
       if (latestSearch.current === id) setSearching(false);
     }
@@ -177,7 +196,7 @@ export function SpliceBrowserPanel({ active }: { active: boolean }) {
   const listen = (page: string) => {
     window.composer.splice
       .openPage(page)
-      .catch((cause: unknown) => setError(errorMessage(cause, "Could not open Splice.")));
+      .catch((cause: unknown) => setSearchError(errorMessage(cause, "Could not open Splice.")));
   };
 
   const kind = asked?.kind;
@@ -228,7 +247,7 @@ export function SpliceBrowserPanel({ active }: { active: boolean }) {
       {error && (
         <div className="editor-browser-error" role="alert">
           <span className="min-w-0 flex-1">{error}</span>
-          <Button type="button" variant="ghost" size="xs" onClick={() => setError(null)}>
+          <Button type="button" variant="ghost" size="xs" onClick={dismissError}>
             Dismiss
           </Button>
         </div>
@@ -238,8 +257,11 @@ export function SpliceBrowserPanel({ active }: { active: boolean }) {
         {connected === false && (
           <ConnectSplice
             connecting={connecting}
-            onConnect={() => void connect()}
-            onCancel={() => void window.composer.splice.cancelConnect()}
+            onConnect={() => {
+              setSearchError(null);
+              void connectSplice();
+            }}
+            onCancel={cancelSpliceConnect}
           />
         )}
         {connected && !found && (
@@ -251,31 +273,12 @@ export function SpliceBrowserPanel({ active }: { active: boolean }) {
           </p>
         )}
         {connected && found && (
-          <>
-            <ul className="editor-browser-rows" aria-label="Splice sounds">
-              {found.sounds.map((sound) => (
-                <SpliceSoundRow key={sound.id} sound={sound} onListen={listen} />
-              ))}
-            </ul>
-            {found.sounds.length === 0 && (
-              <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-                Splice found nothing for this.
-              </p>
-            )}
-            {found.hasMore && asked && (
-              <div className="flex justify-center p-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={searching}
-                  onClick={() => void search({ ...asked, page: asked.page + 1 })}
-                >
-                  {searching ? "Loading…" : "Show more"}
-                </Button>
-              </div>
-            )}
-          </>
+          <SpliceResults
+            found={found}
+            searching={searching}
+            onListen={listen}
+            onMore={() => asked && void search({ ...asked, page: asked.page + 1 })}
+          />
         )}
       </LoopList>
 

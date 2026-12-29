@@ -142,9 +142,9 @@ export const ChatPanel = memo(function ChatPanel({
   });
   const lastMessage = viewModel.messages.at(-1);
   const handleRetry = agentSendBlocked ? undefined : viewModel.handleRetry;
-  const handleApprove = () => {
+  const answer = (text: string) => {
     const typed = viewModel.prompt;
-    viewModel.handleSend("Yes, go ahead");
+    viewModel.handleSend(text);
     // Never lose what the user was typing.
     viewModel.setPrompt(typed);
   };
@@ -240,7 +240,15 @@ export const ChatPanel = memo(function ChatPanel({
                   message === lastMessage && !viewModel.error ? handleRetry : undefined
                 }
                 onApprove={
-                  message === lastMessage && !inputDisabled ? handleApprove : undefined
+                  message === lastMessage && !inputDisabled
+                    ? () => answer("Yes, go ahead")
+                    : undefined
+                }
+                isSongBusy={viewModel.controlsDisabled}
+                onSpliceConnected={
+                  message === lastMessage && !agentSendBlocked
+                    ? () => answer("Splice is connected, go on")
+                    : undefined
                 }
               />
             )}

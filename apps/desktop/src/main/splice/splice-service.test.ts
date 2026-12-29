@@ -85,6 +85,17 @@ describe("SpliceService", () => {
     expect(await service.connect()).toEqual({ connected: true });
   });
 
+  it("says so in plain words when Splice refuses the sign-in", async () => {
+    openInBrowser.mockImplementationOnce(async (url) => {
+      await fetch(url);
+      // Splice then no longer accepts this sign-in's proof.
+      const other = new URL(url);
+      other.searchParams.set("code_challenge", "other");
+      await fetch(other, { redirect: "manual" });
+    });
+    await expect(createService().connect()).rejects.toThrow("Splice did not sign you in.");
+  });
+
   it("stops waiting for the browser when the person cancels", async () => {
     const service = createService();
     openInBrowser.mockImplementationOnce(async () => service.cancelConnect());
