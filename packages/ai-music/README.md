@@ -126,6 +126,12 @@ const { audio, metadata } = await generateAceMusic(
 - Most accounts make one song at a time. Another request waits for its turn, for 15 minutes at most.
 - ACE Music can't cancel a song. After `signal` stops one, it is still charged, and `onCharge` is still called.
 
+To make one song from the command line, put `ACE_MUSIC_API_KEY` in the `.env` file at the root of the repo, write the lyrics in a text file and run this from the root. It is a paid request.
+
+```sh
+node --env-file=.env packages/ai-music/scripts/make-ace-song.mjs my-song "90s R&B, a smooth female lead" lyrics.txt 60
+```
+
 ## Tests
 
 Tests pass their own `fetch`, so they never reach a paid service.
