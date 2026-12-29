@@ -4,6 +4,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { barsToBeats, createInitialStore, DEMO_PROJECT } from "@composer/song";
 import { songEndBeat } from "@composer/song/song-end";
+import type { HeardPart } from "@/lib/audio/heard-project";
 import { usePlayback } from "./usePlayback";
 
 const {
@@ -56,6 +57,8 @@ const mockSession = {
   cycleEnabled: false,
   cycleRange: null,
   clipHeardAsRecorded: null as string | null,
+  heardPart: null as HeardPart | null,
+  forgetHeardPart: vi.fn(),
 };
 let mockStore = createInitialStore(DEMO_PROJECT);
 const mockProject = DEMO_PROJECT;

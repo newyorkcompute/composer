@@ -10,21 +10,19 @@ import {
   barsToBeats,
   projectPlaybackContentLoadKey,
   projectPlaybackMixLoadKey,
-  withRecordedTiming,
   type ProjectStore,
 } from "@composer/song";
 import { songEndBeat } from "@composer/song/song-end";
+import { heardProject } from "@/lib/audio/heard-project";
 import { useArrangementSession } from "./useArrangementSession";
 import { useProjectContent } from "./useProjectStore";
 
 export function usePlayback() {
   const { project: savedProject, store } = useProjectContent();
-  const { cycleEnabled, cycleRange, clipHeardAsRecorded } = useArrangementSession();
+  const { cycleEnabled, cycleRange, clipHeardAsRecorded, heardPart, forgetHeardPart } =
+    useArrangementSession();
   const project = useMemo(
-    () =>
-      clipHeardAsRecorded === null
-        ? savedProject
-        : withRecordedTiming(savedProject, clipHeardAsRecorded),
+    () => heardProject(savedProject, { clipHeardAsRecorded, heardPart: null }),
     [clipHeardAsRecorded, savedProject],
   );
   const [state, setState] = useState<PlaybackState>("stopped");
@@ -42,9 +40,13 @@ export function usePlayback() {
     () => projectPlaybackMixLoadKey({ committed, preview } as ProjectStore),
     [committed, preview],
   );
-  const projectRef = useRef(project);
+  const heard = useMemo(
+    () => heardProject(savedProject, { clipHeardAsRecorded, heardPart }),
+    [clipHeardAsRecorded, heardPart, savedProject],
+  );
+  const heardRef = useRef(heard);
   useLayoutEffect(() => {
-    projectRef.current = project;
+    heardRef.current = heard;
   });
 
   useEffect(() => {
@@ -54,25 +56,27 @@ export function usePlayback() {
   }, []);
 
   useEffect(() => {
-    void audioEngine.loadProject(projectRef.current);
+    void audioEngine.loadProject(heardRef.current);
   }, [clipHeardAsRecorded, contentLoadKey]);
 
   useEffect(() => {
-    audioEngine.applyMix(projectRef.current);
-  }, [mixLoadKey]);
+    audioEngine.applyMix(heardRef.current);
+  }, [heardPart, mixLoadKey]);
 
   useEffect(() => {
-    audioEngine.setCycleConfig(cycleEnabled, cycleRange);
-  }, [cycleEnabled, cycleRange]);
+    if (heardPart) audioEngine.setCycleConfig(false, null);
+    else audioEngine.setCycleConfig(cycleEnabled, cycleRange);
+  }, [cycleEnabled, cycleRange, heardPart]);
 
   const play = useCallback((countInBeats = 0) => {
+    forgetHeardPart();
     const fromBeat = resolveTransportPlayStartBeat(
       audioEngine.getCurrentBeat(),
       cycleEnabled,
       cycleRange,
     );
     return audioEngine.play(project, fromBeat, countInBeats);
-  }, [project, cycleEnabled, cycleRange]);
+  }, [project, cycleEnabled, cycleRange, forgetHeardPart]);
 
   const stop = useCallback(() => {
     audioEngine.stop();

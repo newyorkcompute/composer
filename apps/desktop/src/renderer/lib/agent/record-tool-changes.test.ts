@@ -130,4 +130,20 @@ describe("recordToolChanges", () => {
     expect(changes).toHaveLength(13);
     expect(changes).toContain("and 8 more");
   });
+
+  it("lists the clips with new notes, and not the ones that only moved", async () => {
+    const { deps } = setup();
+    const run = async (tool: string, input: unknown) =>
+      (await recordToolChanges(deps, (recording) => executeChatTool(tool, input, recording)))
+        .writtenClipIds;
+    expect(
+      await run("writeMidi", {
+        part: "Bass",
+        instrument: "sub-bass",
+        barRange: { startBar: 0, endBar: 1 },
+        notes: "A1@0:1",
+      }),
+    ).toHaveLength(1);
+    expect(await run("renameClip", { clipId: DRUMS.clips[0].id, name: "Beat" })).toBeUndefined();
+  });
 });
