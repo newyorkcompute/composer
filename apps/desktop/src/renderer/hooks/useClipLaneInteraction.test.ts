@@ -166,15 +166,6 @@ describe("useClipLaneInteraction", () => {
     setSelectionBarRange = vi.fn();
     project = laneProject();
     setActiveEditingSurface("arrangement");
-    vi.stubGlobal(
-      "setTimeout",
-      (handler: TimerHandler) => {
-        if (typeof handler === "function") {
-          handler();
-        }
-        return 0;
-      },
-    );
   });
 
   it("commits a clip move started from handleClipPointerDown", async () => {

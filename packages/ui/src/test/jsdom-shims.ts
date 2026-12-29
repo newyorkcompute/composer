@@ -7,25 +7,17 @@ globalThis.__UI_SDK_STRICT__ = true;
 const pointerCapture = new WeakMap<Element, number>();
 
 if (typeof Element !== "undefined") {
-  if (!Element.prototype.hasPointerCapture) {
-    Element.prototype.hasPointerCapture = function hasPointerCapture(pointerId) {
-      return pointerCapture.get(this) === pointerId;
-    };
-  }
-  if (!Element.prototype.setPointerCapture) {
-    Element.prototype.setPointerCapture = function setPointerCapture(pointerId) {
-      pointerCapture.set(this, pointerId);
-    };
-  }
-  if (!Element.prototype.releasePointerCapture) {
-    Element.prototype.releasePointerCapture = function releasePointerCapture(
-      pointerId,
-    ) {
-      if (pointerCapture.get(this) === pointerId) {
-        pointerCapture.delete(this);
-      }
-    };
-  }
+  // jsdom's own versions throw for the pointers of made-up events, because it
+  // knows only the pointers it has seen go down.
+  Element.prototype.hasPointerCapture = function hasPointerCapture(pointerId) {
+    return pointerCapture.get(this) === pointerId;
+  };
+  Element.prototype.setPointerCapture = function setPointerCapture(pointerId) {
+    pointerCapture.set(this, pointerId);
+  };
+  Element.prototype.releasePointerCapture = function releasePointerCapture(pointerId) {
+    if (pointerCapture.get(this) === pointerId) pointerCapture.delete(this);
+  };
 
   Element.prototype.getAnimations = () => [];
   Element.prototype.scrollIntoView = function scrollIntoView() {};

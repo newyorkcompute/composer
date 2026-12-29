@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildClipGroupItems } from "@/lib/editor/clip-lane-selection";
 import { NOTE_DRAG_THRESHOLD_PX } from "@/lib/editor/piano-roll-note-edit";
 import type { SnapMode } from "@composer/song/clip-edit";
@@ -158,18 +158,6 @@ function createHookOptions(
 }
 
 describe("useClipDrag", () => {
-  beforeEach(() => {
-    vi.stubGlobal(
-      "setTimeout",
-      (handler: TimerHandler) => {
-        if (typeof handler === "function") {
-          handler();
-        }
-        return 0;
-      },
-    );
-  });
-
   it("commits move patches after pointer up once the drag threshold is exceeded", async () => {
     const dispatch = vi.fn<(action: StoreAction) => void>();
     const project = arrangementProject(MOVE_CLIP);
