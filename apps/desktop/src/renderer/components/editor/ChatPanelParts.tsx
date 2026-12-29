@@ -40,6 +40,7 @@ export function AssistantMessageParts({
   onRetry,
   onApprove,
   onSpliceConnected,
+  isSongBusy = false,
 }: {
   message: UIMessage;
   isLast?: boolean;
@@ -49,6 +50,8 @@ export function AssistantMessageParts({
   onApprove?: () => void;
   /** Goes on with what needed Splice. */
   onSpliceConnected?: () => void;
+  /** Whether something other than the chat changes the song. */
+  isSongBusy?: boolean;
 }) {
   const clipIds = writtenClipIds(message);
   return (
@@ -78,7 +81,7 @@ export function AssistantMessageParts({
         </Button>
       )}
       {onSpliceConnected && !isStreaming && needsSplice(message) && (
-        <ChatConnectSplice onContinue={onSpliceConnected} />
+        <ChatConnectSplice canContinue={!isSongBusy} onContinue={onSpliceConnected} />
       )}
       {!isStreaming && clipIds.length > 0 && <ChatReplyPlayer clipIds={clipIds} />}
       {!isStreaming && (

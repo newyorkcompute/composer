@@ -244,6 +244,7 @@ export const ChatPanel = memo(function ChatPanel({
                     ? () => answer("Yes, go ahead")
                     : undefined
                 }
+                isSongBusy={viewModel.controlsDisabled}
                 onSpliceConnected={
                   message === lastMessage && !agentSendBlocked
                     ? () => answer("Splice is connected, go on")

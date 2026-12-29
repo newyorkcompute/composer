@@ -11,7 +11,14 @@ import {
 } from "@/hooks/splice-connection";
 
 /** Signs in to Splice without leaving the chat, then goes on with what the user asked for. */
-export function ChatConnectSplice({ onContinue }: { onContinue: () => void }) {
+export function ChatConnectSplice({
+  canContinue,
+  onContinue,
+}: {
+  /** False while something else changes the song. */
+  canContinue: boolean;
+  onContinue: () => void;
+}) {
   const { connected, connecting, error } = useSpliceConnection();
   /** Only a sign-in that started here goes on by itself. */
   const [startedHere, setStartedHere] = useState(false);
@@ -23,15 +30,16 @@ export function ChatConnectSplice({ onContinue }: { onContinue: () => void }) {
 
   const goOn = useEffectEvent(onContinue);
   const isDone = startedHere && connected === true && !connecting;
+  const shouldGoOn = isDone && canContinue;
   useEffect(() => {
-    if (isDone) goOn();
-  }, [isDone]);
+    if (shouldGoOn) goOn();
+  }, [shouldGoOn]);
 
   if (connected === null || isDone) return null;
 
-  const start = () => {
+  const start = async () => {
     setStartedHere(true);
-    void connectSplice();
+    if (!(await connectSplice())) setStartedHere(false);
   };
   return (
     <section
@@ -55,7 +63,7 @@ export function ChatConnectSplice({ onContinue }: { onContinue: () => void }) {
       )}
       <div>
         {connected ? (
-          <Button type="button" size="sm" onClick={onContinue}>
+          <Button type="button" size="sm" disabled={!canContinue} onClick={onContinue}>
             Continue
           </Button>
         ) : connecting ? (
@@ -63,7 +71,7 @@ export function ChatConnectSplice({ onContinue }: { onContinue: () => void }) {
             Cancel
           </Button>
         ) : (
-          <Button type="button" size="sm" onClick={start}>
+          <Button type="button" size="sm" onClick={() => void start()}>
             Connect Splice
           </Button>
         )}

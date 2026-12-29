@@ -16,6 +16,8 @@ const UNKNOWN: SpliceConnection = { connected: null, connecting: false, error: n
 /** Shared, because the person can connect in the chat and in the Splice tab. */
 let connection = UNKNOWN;
 let wasCancelled = false;
+/** Goes up whenever the person connects or disconnects. */
+let changes = 0;
 const listeners = new Set<() => void>();
 
 function publish(change: Partial<SpliceConnection>): void {
@@ -35,28 +37,36 @@ export const useSpliceConnection = (): SpliceConnection =>
   useSyncExternalStore(subscribe, () => connection);
 
 export async function refreshSpliceConnection(): Promise<SpliceStatus> {
+  const readAt = changes;
   try {
     const status = await window.composer.splice.status();
-    publish({ connected: status.connected });
+    // Connecting or disconnecting in the meantime made this answer an old one.
+    if (readAt !== changes) return refreshSpliceConnection();
+    publish({ connected: status.connected, error: null });
     return status;
   } catch (cause) {
-    publish({ connected: false, error: errorMessage(cause, "Could not read the Splice sign-in.") });
+    if (readAt === changes) {
+      publish({ connected: false, error: errorMessage(cause, "Could not read the Splice sign-in.") });
+    }
     throw cause;
   }
 }
 
-/** Opens the browser, and ends once the person signed in or gave up. */
-export async function connectSplice(): Promise<void> {
+/** Opens the browser, and ends once the person signed in or gave up. Says whether they did. */
+export async function connectSplice(): Promise<boolean> {
   wasCancelled = false;
   publish({ connecting: true, error: null });
   try {
     const { connected } = await window.composer.splice.connect();
+    changes += 1;
     publish({ connected, connecting: false });
+    return connected;
   } catch (cause) {
     publish({
       connecting: false,
       error: wasCancelled ? null : errorMessage(cause, "Could not connect to Splice."),
     });
+    return false;
   }
 }
 
@@ -67,6 +77,7 @@ export function cancelSpliceConnect(): void {
 
 export async function disconnectSplice(): Promise<void> {
   const { connected } = await window.composer.splice.disconnect();
+  changes += 1;
   publish({ connected });
 }
 

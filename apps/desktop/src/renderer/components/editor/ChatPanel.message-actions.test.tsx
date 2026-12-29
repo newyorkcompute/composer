@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { UIMessage } from "ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockComposerApi } from "../../../test/composer-api";
 import { DEMO_PROJECT } from "@composer/song/demo";
+import { connectSplice } from "@/hooks/splice-connection";
 import type { ChatConnection } from "@/hooks/useConnectionRetry";
 import { createInitialStore } from "@composer/song/store";
 
@@ -14,6 +15,7 @@ const chat = vi.hoisted(() => ({
   messages: [] as unknown[],
   error: undefined as Error | undefined,
   isBusy: false,
+  isSongBusy: false,
   cost: { chatUsd: 0, musicUsd: 0, hasUnpriced: false },
   sendChatMessage: vi.fn(),
   retryLastTurn: vi.fn(),
@@ -38,7 +40,7 @@ vi.mock("@/hooks/useProjectStore", () => ({
 vi.mock("@/hooks/useAgentAvailability", () => ({
   useAgentAvailability: () => ({ availability: { status: "configured" }, refresh: vi.fn() }),
 }));
-vi.mock("@/hooks/useComposerBusy", () => ({ useComposerBusy: () => false }));
+vi.mock("@/hooks/useComposerBusy", () => ({ useComposerBusy: () => chat.isSongBusy }));
 
 import { ChatPanel } from "./ChatPanel";
 
@@ -54,16 +56,20 @@ const mixStep = {
 };
 
 function renderPanel() {
+  render(panel());
+  return userEvent.setup();
+}
+
+function panel() {
   const noop = vi.fn();
-  render(
+  return (
     <ChatPanel
       audioTarget={null}
       onAudioTargetClear={noop}
       onAudioInpaintTargetClear={noop}
       onAudioReferenceConditioningTargetClear={noop}
-    />,
+    />
   );
-  return userEvent.setup();
 }
 
 const button = (name: string) => screen.queryByRole("button", { name });
@@ -74,6 +80,7 @@ describe("chat message actions", () => {
     chat.messages = [words("1", "user", "Add drums"), words("2", "assistant", "Which **kind**?")];
     chat.error = undefined;
     chat.isBusy = false;
+    chat.isSongBusy = false;
     chat.undone = null;
     chat.retryLastTurn.mockReset();
     chat.resumeReply.mockReset();
@@ -213,6 +220,33 @@ describe("chat message actions", () => {
       await user.click(button("Cancel")!);
       expect(await screen.findByRole("button", { name: "Connect Splice" })).toBeVisible();
       expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("waits for a click when the sign-in failed here and then worked in the Splice tab", async () => {
+      splice().connect.mockRejectedValueOnce(new Error("Splice did not sign you in."));
+      const user = renderPanel();
+      await user.click(await screen.findByRole("button", { name: "Connect Splice" }));
+      await screen.findByRole("alert");
+      splice().connect.mockResolvedValueOnce({ connected: true });
+      await act(async () => void (await connectSplice()));
+      expect(button("Continue")).toBeVisible();
+      expect(chat.sendChatMessage).not.toHaveBeenCalled();
+    });
+
+    it("goes on only once nothing else changes the song", async () => {
+      const signIn = Promise.withResolvers<{ connected: boolean }>();
+      splice().connect.mockReturnValue(signIn.promise);
+      const user = userEvent.setup();
+      const { rerender } = render(panel());
+      await user.click(await screen.findByRole("button", { name: "Connect Splice" }));
+      chat.isSongBusy = true;
+      rerender(panel());
+      signIn.resolve({ connected: true });
+      await waitFor(() => expect(screen.queryByRole("region", { name: "Connect Splice" })).toBeNull());
+      expect(chat.sendChatMessage).not.toHaveBeenCalled();
+      chat.isSongBusy = false;
+      rerender(panel());
+      expect(chat.sendChatMessage).toHaveBeenCalledOnce();
     });
 
     it("waits for a click when Splice was connected somewhere else", async () => {
