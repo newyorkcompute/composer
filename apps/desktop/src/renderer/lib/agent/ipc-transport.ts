@@ -40,6 +40,7 @@ function watchForLostNetwork(onLost: () => void) {
 
 /** Per-send options passed through `sendMessage(..., { body })`. */
 export interface AgentSendBody {
+  /** Empty when the message was written with nothing selected, whatever is selected now. */
   contextRefs?: AgentContextRef[];
 }
 
@@ -70,9 +71,7 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
       chatId,
       messages: withNewestPictures(newestAgentMessages(messages)),
       context: this.options.getContext(),
-      ...(sendBody.contextRefs && sendBody.contextRefs.length > 0
-        ? { contextRefs: sendBody.contextRefs }
-        : {}),
+      ...(sendBody.contextRefs && { contextRefs: sendBody.contextRefs }),
     };
 
     let unsubscribe: (() => void) | null = null;

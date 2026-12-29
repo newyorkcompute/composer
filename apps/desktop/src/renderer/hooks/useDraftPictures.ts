@@ -62,6 +62,12 @@ export function useDraftPictures() {
     /** Puts back those of an earlier message, before any that are in the box. */
     restore: (earlier: readonly ChatPicture[]) =>
       setDraft((now) => draftOf([...earlier, ...now.pictures])),
+    /** Like `restore`, but only if they all fit. Returns whether they did. */
+    restoreAll: (earlier: readonly ChatPicture[]) => {
+      const next = draftOf([...earlier, ...draft.pictures]);
+      setDraft(next.error ? { ...draft, error: next.error } : next);
+      return next.error === null;
+    },
     remove,
   };
 }

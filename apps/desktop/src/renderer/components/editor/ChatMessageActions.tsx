@@ -1,47 +1,14 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Check, Copy, Pencil, RotateCcw } from "lucide-react";
 
-import { Button } from "@composer/ui/components/button";
 import { MessageActions } from "@/components/ui/message";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@composer/ui/components/tooltip";
+import { ChatActionButton } from "./ChatActionButton";
 
 const COPY_RESULT_MS = 2000;
 
 const COPY_LABELS = { idle: "Copy", copied: "Copied", failed: "Couldn’t copy" };
-
-function ActionButton({
-  label,
-  onClick,
-  disabled,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            variant="quiet"
-            size="icon-xs"
-            aria-label={label}
-            disabled={disabled}
-            onClick={onClick}
-          />
-        }
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  );
-}
 
 function CopyButton({ text }: { text: string }) {
   const [result, setResult] = useState<keyof typeof COPY_LABELS>("idle");
@@ -55,9 +22,9 @@ function CopyButton({ text }: { text: string }) {
     setTimeout(() => setResult("idle"), COPY_RESULT_MS);
   };
   return (
-    <ActionButton label={COPY_LABELS[result]} onClick={() => void copy()}>
+    <ChatActionButton label={COPY_LABELS[result]} onClick={() => void copy()}>
       {result === "copied" ? <Check /> : <Copy />}
-    </ActionButton>
+    </ChatActionButton>
   );
 }
 
@@ -81,14 +48,14 @@ export function ChatMessageActions({
     <MessageActions alwaysVisible={alwaysVisible}>
       {text && <CopyButton text={text} />}
       {onEdit && (
-        <ActionButton label="Edit" disabled={disabled} onClick={onEdit}>
+        <ChatActionButton label="Edit" disabled={disabled} onClick={onEdit}>
           <Pencil />
-        </ActionButton>
+        </ChatActionButton>
       )}
       {onRetry && (
-        <ActionButton label="Retry" disabled={disabled} onClick={onRetry}>
+        <ChatActionButton label="Retry" disabled={disabled} onClick={onRetry}>
           <RotateCcw />
-        </ActionButton>
+        </ChatActionButton>
       )}
     </MessageActions>
   );

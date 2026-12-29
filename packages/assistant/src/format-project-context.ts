@@ -120,6 +120,12 @@ export function formatProjectContext(
     }),
   ];
 
+  if (contextRefs?.length === 0) {
+    lines.push(
+      "",
+      "The user wrote this message with nothing selected. What is selected above came later, so don't limit the request to it.",
+    );
+  }
   if (contextRefs && contextRefs.length > 0) {
     lines.push("", "The user attached this context to their message:");
     lines.push(...contextRefs.map(formatContextRef));

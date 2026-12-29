@@ -62,7 +62,7 @@ describe("ChatPanel send guard", () => {
     mockUseComposerBusy.mockReturnValue(true);
   });
 
-  it("blocks sending, but not writing, while another tool call works on the song", () => {
+  it("lines up a message while another tool call works on the song", () => {
     render(
       <ChatPanel
         audioTarget={null}
@@ -75,8 +75,9 @@ describe("ChatPanel send guard", () => {
     const box = screen.getByRole("textbox", { name: "Composer prompt" });
     fireEvent.change(box, { target: { value: "Add drums" } });
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(box).toHaveValue("Add drums");
-    expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
+    expect(box).toHaveValue("");
+    expect(screen.getByRole("region", { name: "Up next" })).toHaveTextContent("Add drums");
+    expect(mockUseComposerChat().sendChatMessage).not.toHaveBeenCalled();
   });
 
   it("keeps a half-typed message when Try again is clicked", async () => {

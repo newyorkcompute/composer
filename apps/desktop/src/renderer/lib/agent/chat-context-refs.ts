@@ -123,6 +123,30 @@ export function chatContextRefKey(ref: AgentContextRef): string {
   }
 }
 
+/** Leaves out what was deleted since the refs were made, also bars past the end of the song. */
+export function contextRefsInSong(
+  refs: readonly AgentContextRef[],
+  project: Project,
+): AgentContextRef[] {
+  const { lengthBars } = project;
+  const shortened = refs.map((ref) =>
+    ref.kind === "barRange" ? { ...ref, endBar: Math.min(ref.endBar, lengthBars) } : ref,
+  );
+  return shortened.filter((ref) => {
+    switch (ref.kind) {
+      case "barRange":
+        return ref.startBar < lengthBars;
+      case "track":
+        return project.tracks.some(({ id }) => id === ref.trackId);
+      case "section":
+        return project.sections.some(({ id }) => id === ref.sectionId);
+      case "audioClip":
+      case "midiClip":
+        return findClipOnProject(project, ref.clipId) !== null;
+    }
+  });
+}
+
 interface ScoredRef {
   ref: AgentContextRef;
   priority: number;

@@ -135,7 +135,8 @@ interface ChatPanelComposerFormProps {
   draftPictures: DraftPictures;
   /** Whether pictures are being dragged over the chat. */
   isPictureDrag: boolean;
-  inputDisabled: boolean;
+  /** The messages that wait for the reply being written. */
+  queue: ReactNode;
   agentSendBlocked: boolean;
   isBusy: boolean;
   contextRefs: readonly AgentContextRef[];
@@ -164,7 +165,7 @@ export function ChatPanelComposerForm({
   prompt,
   draftPictures,
   isPictureDrag,
-  inputDisabled,
+  queue,
   agentSendBlocked,
   isBusy,
   contextRefs,
@@ -201,6 +202,8 @@ export function ChatPanelComposerForm({
     </Button>
   );
 
+  const hasDraft = prompt.trim() !== "" || draftPictures.pictures.length > 0;
+
   return (
     <form
       className="editor-composer-form"
@@ -209,6 +212,7 @@ export function ChatPanelComposerForm({
         submit();
       }}
     >
+      {queue}
       <ChatContextChips
         contextRefs={contextRefs}
         audioTarget={audioTarget}
@@ -275,16 +279,13 @@ export function ChatPanelComposerForm({
                 <CreditsButton credits={credits} />
               )}
               <DictateButton dictation={dictation} disabled={agentSendBlocked} />
-              {stopButton || (
+              {stopButton}
+              {(!isBusy || hasDraft) && (
                 <Button
                   type="submit"
                   size="icon-sm"
-                  disabled={
-                    (!prompt.trim() && draftPictures.pictures.length === 0) ||
-                    draftPictures.isReading ||
-                    inputDisabled
-                  }
-                  aria-label="Send message"
+                  disabled={!hasDraft || draftPictures.isReading || agentSendBlocked}
+                  aria-label={isBusy ? "Send after this reply" : "Send message"}
                 >
                   <ArrowUp size={14} />
                 </Button>

@@ -78,6 +78,7 @@ const lastSent = () => chat.sendChatMessage.mock.lastCall;
 
 beforeEach(() => {
   window.composer = mockComposerApi();
+  chat.isBusy = false;
   chat.messages = [];
   chat.undone = null;
   chat.sendChatMessage.mockReset();
@@ -204,4 +205,18 @@ it("keeps the whole message when its pictures changed before a request is brough
   await user.click(screen.getByRole("button", { name: "Bring it all back" }));
   expect(box).toHaveValue("Play this");
   expect(drafts()).toHaveLength(1);
+});
+
+it("keeps a waiting message in line when its picture doesn't fit in the box", async () => {
+  chat.isBusy = true;
+  const { user, box } = renderPanel();
+  fireEvent.paste(box, { clipboardData: transfer([file("e")]) });
+  await screen.findByRole("button", { name: /^Remove picture/ });
+  await user.type(box, "Like this{Enter}");
+  fireEvent.paste(box, { clipboardData: transfer(["a", "b", "c", "d"].map((name) => file(name))) });
+  await screen.findByRole("button", { name: "Remove picture 4" });
+  await user.click(screen.getByRole("button", { name: "Edit message" }));
+  expect(screen.getByText("You can send 4 pictures with a message.")).toBeVisible();
+  expect(drafts()).toHaveLength(4);
+  expect(screen.getByRole("region", { name: "Up next" })).toHaveTextContent("Like this");
 });

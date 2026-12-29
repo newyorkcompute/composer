@@ -24,11 +24,13 @@ import { messageText } from "@/lib/agent/chat-retry";
 import { hasOnlyPictures } from "@/lib/agent/read-picture";
 import { getCredits, subscribeCredits } from "@/hooks/credits";
 import { useAgentAvailability } from "@/hooks/useAgentAvailability";
+import type { QueuedMessage } from "@/hooks/useMessageQueue";
 import { useDictation } from "@/hooks/useDictation";
 import { dictationProvider } from "../../../shared/dictation";
 import { AgentAvailabilityBanner } from "./AgentAvailabilityBanner";
 import { ChatErrorBar } from "./ChatErrorBar";
 import { ChatMessageLog } from "./ChatMessageLog";
+import { ChatQueue } from "./ChatQueue";
 import { ChatReplyStatus } from "./ChatReplyStatus";
 import { ChatUndoneCard } from "./ChatUndoneCard";
 import { ModelPicker } from "./ModelPicker";
@@ -85,6 +87,7 @@ export const ChatPanel = memo(function ChatPanel({
     availability.status === "unconfigured" ||
     availability.status === "error";
   const viewModel = useChatPanelViewModel({
+    isSendBlocked: agentSendBlocked,
     audioTarget,
     audioInpaintTarget,
     audioReferenceConditioningTarget,
@@ -130,7 +133,7 @@ export const ChatPanel = memo(function ChatPanel({
 
   const handleChatRequest = useEffectEvent(({ text, isDraft }: ChatRequest) => {
     const typed = viewModel.prompt;
-    const canSend = !inputDisabled && !isDraft;
+    const canSend = !agentSendBlocked && !isDraft;
     if (canSend) viewModel.handleSend(text);
     // Never lose what the user was typing.
     if (!canSend || typed) viewModel.setPrompt(typed || text);
@@ -145,15 +148,22 @@ export const ChatPanel = memo(function ChatPanel({
     // Never lose what the user was typing.
     viewModel.setPrompt(typed);
   };
-  const handleEdit = (message: UIMessage) => {
-    const text = messageText(message);
-    draftPictures.restore(messagePictures(message));
+  const putTextBack = (text: string) => {
     // Never lose what the user was typing.
     const typed = viewModel.prompt.trim();
     if (!typed.includes(text)) {
       viewModel.setPrompt(typed ? `${typed}\n${text}` : text);
     }
     promptRef.current?.focus();
+  };
+  const handleEdit = (message: UIMessage) => {
+    draftPictures.restore(messagePictures(message));
+    putTextBack(messageText(message));
+  };
+  const handleEditQueued = ({ id, text, pictures }: QueuedMessage) => {
+    if (!draftPictures.restoreAll(pictures)) return;
+    viewModel.queue.remove(id);
+    putTextBack(text);
   };
   const dictation = useDictation({
     isAvailable: agentStatus != null && dictationProvider(agentStatus) !== null,
@@ -299,9 +309,15 @@ export const ChatPanel = memo(function ChatPanel({
         prompt={viewModel.prompt}
         draftPictures={draftPictures}
         isPictureDrag={isPictureDrag}
-        inputDisabled={inputDisabled}
         agentSendBlocked={agentSendBlocked}
         isBusy={viewModel.isBusy}
+        queue={
+          <ChatQueue
+            queue={viewModel.queue}
+            canSend={!inputDisabled}
+            onEdit={handleEditQueued}
+          />
+        }
         contextRefs={viewModel.contextRefs}
         audioTarget={audioTarget}
         audioInpaintTarget={audioInpaintTarget}
