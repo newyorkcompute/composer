@@ -12,6 +12,7 @@ import {
   type LoadedSong,
   type RenderSong,
 } from "./bounce-engine";
+import { buildBounceSchedule } from "./bounce-schedule";
 import { NativeInstrumentRack } from "./native-instrument-rack";
 import { NativeRecordings } from "./native-recordings";
 import { deviceNumbers, nativeRegion, nativeSongSettings } from "./native-score";
@@ -85,7 +86,9 @@ class NativeBounce {
     this.rack.prune();
     await this.send(this.commands.startOffline());
 
-    const length = Math.floor(schedule.durationSeconds * sampleRate);
+    // The effects have only just said how long they ring on.
+    const { durationSeconds } = buildBounceSchedule(project);
+    const length = Math.floor(durationSeconds * sampleRate);
     const audioBuffer = createEmptyOfflineBuffer(length, 2, sampleRate);
     const sides = [audioBuffer.getChannelData(0), audioBuffer.getChannelData(1)];
     const partFrames = PART_SECONDS * sampleRate;

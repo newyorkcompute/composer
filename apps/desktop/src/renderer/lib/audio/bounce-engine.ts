@@ -565,7 +565,7 @@ export async function bounceProjectToWav(
 
   return {
     wav,
-    durationSeconds: schedule.durationSeconds,
+    durationSeconds: audioBuffer.duration,
     missingAssets,
     sampleRate: audioBuffer.sampleRate,
     effectWarnings,
@@ -741,7 +741,7 @@ async function renderStemToWav({
     trackId: track.id,
     fileName,
     wav,
-    durationSeconds: schedule.durationSeconds,
+    durationSeconds: audioBuffer.duration,
     missingAssets: stemMissingAssets,
     effectWarnings,
   };

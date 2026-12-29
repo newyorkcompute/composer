@@ -20,6 +20,7 @@ vi.mock("@composer/engine", () => ({
 }));
 
 import { nativeExports } from "./native-bounce";
+import { createPluginInsert } from "@composer/song/track-inserts";
 import { audioSong, pluginSong } from "./native-test-song";
 import { plugins } from "./plugins";
 import { BounceCancelledError } from "./song-export";
@@ -90,6 +91,16 @@ describe("nativeExports", () => {
     expect(score!.latencySeconds).toBeCloseTo(0.05);
     expect(score!.tracks[0]!.holdBackSeconds).toBeCloseTo(0.05);
     expect(score!.notes).toHaveLength(1);
+  });
+
+  it("waits for an effect plugin to ring out, though it only says how long once it is loaded", async () => {
+    plugins.setAvailable([{ name: "Echo", path: "/Echo.vst3", kind: "effect" }]);
+    report = ({ type, id }) => (type === "addPlugin" ? [{ id: id as number, tailSeconds: 3 }] : []);
+    const song = audioSong({ inserts: [createPluginInsert("Echo", "echo")] });
+    const { wav, durationSeconds } = await exportSong(song, options);
+    // Eight seconds of song.
+    expect(durationSeconds).toBeCloseTo(11);
+    expect(new Int16Array(wav.slice(44).buffer)).toHaveLength(2 * 11 * SAMPLE_RATE);
   });
 
   it("plays the built-in instrument when a plugin can't be loaded", async () => {
