@@ -2,7 +2,7 @@ import { findMixChannel } from "@/lib/agent/mix-channel";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { LIMITER_CEILING } from "@/lib/audio/lookahead-limiter";
 import { measureMomentsInWorker } from "@/lib/audio/measure-moments";
-import { hasMixChanged, MIX_SAMPLE_RATE, type MixLevels, type MixSound, type Sides } from "@/lib/audio/mix-sound";
+import { hasMixChanged, isBuried, MIX_SAMPLE_RATE, type MixLevels, type MixSound, type Sides } from "@/lib/audio/mix-sound";
 import { isTrackAudible } from "@/lib/audio/track-audible";
 import { errorMessage } from "@/lib/ipc-error-message";
 import type { Bar, BarRange, Project, Track } from "@composer/song";
@@ -154,9 +154,6 @@ function compare(before: MixSound, again: MixSound, after: MixSound): Comparison
 const CEILING_DB = 20 * Math.log10(LIMITER_CEILING);
 const isOver = (levels: Comparison["after"]) => levels !== "silent" && levels.peakDb > CEILING_DB;
 
-/** So little treble that nobody notices when it is turned up or down. */
-const isDull = ({ bassDb, midsDb, trebleDb }: MixLevels) => trebleDb < Math.max(bassDb, midsDb) - 30;
-
 interface HeardMoment {
   bars: Moment;
   channels: ({ id: string; name: string } & Comparison)[];
@@ -175,7 +172,7 @@ function notesOn(moments: readonly HeardMoment[]): string[] {
   const same = channels.filter(
     ({ heard }) => !heard.every(isSilent) && heard.every(({ hasChanged }) => !hasChanged),
   );
-  const dull = same.filter(({ heard }) => heard.every(({ after }) => after !== "silent" && isDull(after)));
+  const dull = same.filter(({ heard }) => heard.every(({ after }) => after !== "silent" && isBuried(after, "trebleDb")));
   return [
     ...(silent.length > 0 ? [`Silent in these bars, so nothing is known about it: ${namesOf(silent)}.`] : []),
     ...(same.length > 0

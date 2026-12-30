@@ -61,6 +61,17 @@ describe("hasMixChanged", () => {
     expect(hasMixChanged(left!, left!, left!)).toBe(false);
   });
 
+  it("notices one range that is turned down, but not one that is buried", () => {
+    const mix = (bass: number, treble: number) => {
+      const side = tone(80, bass).map((sample, at) => sample + high[at]! * treble + mids[at]!);
+      return measureMix([side, side]);
+    };
+    const [mids, high] = [tone(1000, 0.2), tone(8000, 1)];
+    const before = mix(0.3, 0.0001);
+    expect(hasMixChanged(before, before, mix(0.26, 0.0001))).toBe(true);
+    expect(hasMixChanged(before, before, mix(0.3, 0.0002))).toBe(false);
+  });
+
   it("doesn't count what moves by itself", () => {
     expect(hasMixChanged(left!, right!, left!)).toBe(false);
   });

@@ -5,8 +5,9 @@ import { BAND_COUNT, bandFrom, hasChanged, hearSound, type HeardSound } from "./
 /** What loudness is measured at. */
 export const MIX_SAMPLE_RATE = 48_000;
 
-/** A smaller shift to one side is hard to hear. */
+/** A smaller change of a level is hard to hear. */
 const LEAST_SHIFT_DB = 1;
+const BURIED_DB = 30;
 
 const BASS_BELOW_HZ = 250;
 const TREBLE_FROM_HZ = 4000;
@@ -87,15 +88,27 @@ export function measureMix(sides: Sides): MixSound {
   };
 }
 
+const RANGES = ["bassDb", "midsDb", "trebleDb"] as const;
+
+/** Whether a range is so quiet next to the others that nobody notices when it is turned up or down. */
+export const isBuried = (levels: MixLevels, range: (typeof RANGES)[number]) =>
+  levels[range] < Math.max(...RANGES.map((other) => levels[other])) - BURIED_DB;
+
 /**
- * Whether someone could hear a change of the mix. What is only moved to the other side has the same
- * middle and sides as before, so the balance counts too. For `again`, see {@link hasChanged}.
+ * Whether someone could hear a change of the mix. A shift of one range is easily lost among all the
+ * bands, and what only moves to the other side has the same middle and sides as before, so the
+ * levels count too. For `again`, see {@link hasChanged}.
  */
 export function hasMixChanged(before: MixSound, again: MixSound, after: MixSound): boolean {
   if (hasChanged(before.heard, again.heard, after.heard)) return true;
-  const shift = (first: MixSound, second: MixSound) =>
-    first.levels && second.levels ? Math.abs(first.levels.balanceDb - second.levels.balanceDb) : 0;
-  return shift(again, after) > Math.max(LEAST_SHIFT_DB, 1.5 * shift(before, again));
+  const [old, repeated, now] = [before.levels, again.levels, after.levels];
+  if (!old || !repeated || !now) return false;
+  const ranges = RANGES.filter((range) => !isBuried(repeated, range) || !isBuried(now, range));
+  return (["loudnessDb", "balanceDb", ...ranges] as const).some(
+    (level) =>
+      Math.abs(now[level] - repeated[level]) >=
+      Math.max(LEAST_SHIFT_DB, 1.5 * Math.abs(repeated[level] - old[level])),
+  );
 }
 
 /** Where a part of a render starts and ends, in frames. */
