@@ -15,9 +15,9 @@ const PRESET_FOLDERS = ["/", os.homedir()].map((root) =>
 
 /** A header that all VST2 presets have. What follows is what Serum's VST3 takes for its state. */
 const HEADER = { bytes: 60, kindAt: 8, kind: "FPCh", pluginAt: 16, plugin: "XfsX", sizeAt: 56 };
-/** Of a number. The last one of the state says how long its first packed part is. */
+/** Of a number. The state is two packed parts, and then how long the first one is. */
 const NUMBER_BYTES = 4;
-/** Where that part, once unpacked, has the texts that people wrote. Each ends in a zero. */
+/** Where the first part, once unpacked, has the texts that people wrote. Each ends in a zero. */
 const TEXTS = {
   author: [18_848, 18_896],
   description: [18_896, 19_032],
@@ -64,11 +64,13 @@ export async function readSerumPreset(
 
 async function toPreset(sound: Buffer): Promise<PluginPreset> {
   const settingsSize = sound.readUInt32LE(sound.length - NUMBER_BYTES);
-  const settings = await promisify(inflate)(sound.subarray(0, settingsSize)).catch((cause: unknown) => {
+  const parts = [sound.subarray(0, settingsSize), sound.subarray(settingsSize, -NUMBER_BYTES)];
+  // Serum doesn't say when something is wrong, and would play its own first sound or a garbled one.
+  const [settings] = await Promise.all(parts.map((part) => promisify(inflate)(part))).catch((cause: unknown) => {
     throw new Error(DAMAGED, { cause });
   });
   const textAt = ([start, end]: readonly [number, number]) =>
-    settings.toString("latin1", start, end).split("\0", 1)[0]!.trim();
+    settings!.toString("latin1", start, end).split("\0", 1)[0]!.trim();
   // The engine takes the size of the sound's part first, and Serum has no other part.
   const size = Buffer.alloc(NUMBER_BYTES);
   size.writeUInt32LE(sound.length);
@@ -76,6 +78,6 @@ async function toPreset(sound: Buffer): Promise<PluginPreset> {
     state: Buffer.concat([size, sound]).toString("base64"),
     author: textAt(TEXTS.author),
     description: textAt(TEXTS.description),
-    macros: TEXTS.macros.map(textAt).map((name) => (UNNAMED_MACRO.test(name) ? "" : name)),
+    macros: TEXTS.macros.map(textAt).filter((name) => name !== "" && !UNNAMED_MACRO.test(name)),
   };
 }

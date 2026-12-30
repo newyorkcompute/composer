@@ -19,6 +19,6 @@ export interface PluginPreset {
   author: string;
   /** What its author says about it, such as what the modulation wheel does. */
   description: string;
-  /** What its author made each macro knob do, in order. Empty where they didn't say. */
+  /** Its macro knobs, by what their author made them do. Serum gives its settings the same names. */
   macros: string[];
 }

@@ -303,7 +303,7 @@ describe("a plugin's settings in the chat", () => {
     const load = (trackId?: string) => run("loadSerumPreset", { preset }, trackId);
 
     beforeEach(() => {
-      const macros = ["Cutoff", "", "", "Size"];
+      const macros = ["Cutoff", "Size"];
       const state = btoa("0.000,0.500,0.000");
       readSerumPreset.mockResolvedValue({ state, author: "", description: "MW -> cutoff", macros });
     });
@@ -327,7 +327,7 @@ describe("a plugin's settings in the chat", () => {
         preset,
         author: undefined,
         description: "MW -> cutoff",
-        macros: ["Cutoff", "", "", "Size"],
+        macros: ["Cutoff", "Size"],
         sound: { loudness: { before: "-3.0 dB", after: "-23.0 dB" }, brightness: { after: "100 Hz" } },
       });
       expect(readSerumPreset).toHaveBeenLastCalledWith(preset);

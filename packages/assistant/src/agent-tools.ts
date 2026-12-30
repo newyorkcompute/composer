@@ -1002,7 +1002,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   loadSerumPreset: {
     description:
-      "Give a MIDI track that Serum plays the sound of one of the user's presets, in place of the sound it has. Returns what its author wrote about it, what its four macro knobs do, and its loudness and brightness. Applied immediately (undoable).",
+      "Give a MIDI track that Serum plays the sound of one of the user's presets, in place of the sound it has. Returns what its author wrote about it, its macro knobs by what they do, which are also their names in setPluginSettings, and its loudness and brightness. Applied immediately (undoable).",
     inputSchema: z.object({
       trackId: optionalTrackId.describe("MIDI track that Serum plays. Defaults to the first selected track."),
       preset: z.string().min(1).max(MAX_PRESET_NAME_LENGTH).describe("Exact name from searchSerumPresets, with its folder."),

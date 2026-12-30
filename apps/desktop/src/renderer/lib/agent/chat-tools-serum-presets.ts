@@ -68,7 +68,7 @@ export async function runLoadSerumPreset(
       preset,
       author: author || undefined,
       description: description || undefined,
-      macros: macros.some(Boolean) ? macros : undefined,
+      macros: macros.length > 0 ? macros : undefined,
       sound: describeSound(before, after),
     };
   });

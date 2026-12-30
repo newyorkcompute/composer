@@ -46,7 +46,7 @@ it("reads a preset as the engine takes it, with what its author wrote", async ()
   });
   await write("Pads/PD Cloud.fxp", file);
   const { state, ...texts } = await readSerumPreset("Pads/PD Cloud", folders);
-  expect(texts).toEqual({ author: "Ann Example", description: "MW -> cutoff", macros: ["Cutoff", "", "", "Size"] });
+  expect(texts).toEqual({ author: "Ann Example", description: "MW -> cutoff", macros: ["Cutoff", "Size"] });
   const bytes = Buffer.from(state, "base64");
   expect(bytes.readUInt32LE(0)).toBe(bytes.length - 4);
   expect(bytes.subarray(4).equals(file.subarray(60))).toBe(true);
@@ -57,12 +57,14 @@ it("refuses files that are damaged, missing or not presets of Serum", async () =
   const otherPlugin = Buffer.from(file);
   otherPlugin.write("Othr", 16);
   const garbled = Buffer.from(file).fill(7, 60, 80);
+  const garbledEnd = Buffer.from(file).fill(7, file.length - 8, file.length - 4);
   await write("Cut.fxp", file.subarray(0, -10));
   await write("Empty.fxp", Buffer.alloc(0));
   await write("Other.fxp", otherPlugin);
   await write("Garbled.fxp", garbled);
+  await write("Garbled end.fxp", garbledEnd);
   await writeFile(path.join(folder, "Secret.fxp"), file);
-  for (const name of ["Cut", "Empty", "Other", "Garbled"]) {
+  for (const name of ["Cut", "Empty", "Other", "Garbled", "Garbled end"]) {
     await expect(readSerumPreset(name, folders)).rejects.toThrow(/damaged/);
   }
   for (const name of ["Gone", "../Secret"]) await expect(readSerumPreset(name, folders)).rejects.toThrow(/no such/);
