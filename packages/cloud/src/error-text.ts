@@ -1,7 +1,8 @@
-/** The stack starts with the message, which can have lines that look like places in code. */
+/** In Chrome and Node the stack starts with the message, which can have lines that look like places in code. */
 function withoutMessage(stack: string, message: string): string {
   const at = message ? stack.indexOf(message) : -1;
-  return at < 0 ? stack : stack.slice(at + message.length);
+  const isAtStart = at >= 0 && /^(?:[^\n]*: )?$/.test(stack.slice(0, at));
+  return isAtStart ? stack.slice(at + message.length) : stack;
 }
 
 /** An error as text, so that a page can hand it to the process that reports it. */

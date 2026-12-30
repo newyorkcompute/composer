@@ -58,6 +58,11 @@ describe("what an error report says", () => {
     expect(text).not.toMatch(/Ana|Our Song/);
   });
 
+  it("keeps a place in code that has the message in its address", () => {
+    const stack = "saveSong@https://example.test/_next/static/page.js:12:34";
+    expect(isOurError(describeError(errorText({ name: "Error", message: "_next", stack }), "browser"))).toBe(true);
+  });
+
   it("includes the causes, cleaned in the same way", () => {
     const cause = new Error("open '/Users/ana/Our Song'");
     const reported = describeError(new Error("Could not save", { cause }), "node");

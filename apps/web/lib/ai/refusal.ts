@@ -50,7 +50,12 @@ export class Refusal extends Error {
  */
 export async function logAiFailure(what: string, error: unknown): Promise<void> {
   const { name, message } = error instanceof Error ? error : new Error("Unknown error");
-  const quotesContent = TypeValidationError.isInstance(error) || JSONParseError.isInstance(error) || isMusicGenerationError(error);
+  // A parser's message quotes what it could not read.
+  const quotesContent =
+    error instanceof SyntaxError ||
+    TypeValidationError.isInstance(error) ||
+    JSONParseError.isInstance(error) ||
+    isMusicGenerationError(error);
   console.error(`${what}: ${name}${quotesContent ? "" : `: ${message}`}`);
   if (error instanceof Error) await reportAiFailure(what, error);
 }
