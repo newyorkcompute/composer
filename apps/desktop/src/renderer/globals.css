@@ -5218,6 +5218,10 @@ body {
   animation: editor-welcome-rise 300ms var(--ease-out);
 }
 
+.editor-welcome-film.is-paused * {
+  animation-play-state: paused;
+}
+
 @keyframes editor-welcome-lay {
   from {
     clip-path: inset(0 100% 0 0);

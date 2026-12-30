@@ -25,7 +25,10 @@ export function WelcomeFilm() {
       <div
         role="img"
         aria-label={DESCRIPTION}
-        className="relative h-[352px] overflow-hidden bg-(--color-bg-lane) perspective-[1400px]"
+        className={cn(
+          "editor-welcome-film relative h-[352px] overflow-hidden bg-(--color-bg-lane) perspective-[1400px]",
+          !isPlaying && "is-paused",
+        )}
       >
         <div
           ref={parts.world}
