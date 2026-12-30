@@ -24,8 +24,14 @@ const PROVIDER = "openai";
 const MODEL_ID = DICTATION_MODELS[PROVIDER].id;
 const gatewayModel = () => createGateway().transcriptionModel(`${PROVIDER}/${MODEL_ID}`);
 
-/** The app gives up after three minutes, and the upload is part of those. */
-const TIMEOUT_MS = 120_000;
+/**
+ * Counts from the start of the upload, as the app does. The app gives up after 180 seconds, and
+ * nobody should pay for text that it no longer waits for.
+ */
+const TIMEOUT_MS = 160_000;
+
+/** The names come on top of the recording. */
+const MAX_BODY_BYTES = DICTATION_MAX_WAV_BYTES + 500_000;
 
 const WAV_HEADER_BYTES = 44;
 
@@ -49,10 +55,26 @@ function isSpeechWav(wav: Buffer): boolean {
   );
 }
 
-async function readDictationRequest(request: Request) {
-  const form = await request.formData().catch(() => {
-    throw new Refusal("invalid");
+/** Stops reading at the most that the app sends, because parsing a form holds all of it in memory. */
+async function readForm({ body, headers }: Request): Promise<FormData> {
+  let bytes = 0;
+  const limited = body?.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        bytes += chunk.byteLength;
+        if (bytes > MAX_BODY_BYTES) throw new Refusal("too_large");
+        controller.enqueue(chunk);
+      },
+    }),
+  );
+  const form = new Response(limited, { headers: { "content-type": headers.get("content-type") ?? "" } });
+  return form.formData().catch(() => {
+    throw new Refusal(bytes > MAX_BODY_BYTES ? "too_large" : "invalid");
   });
+}
+
+async function readDictationRequest(request: Request) {
+  const form = await readForm(request);
   const file = form.get(DICTATION_AUDIO_FIELD);
   if (!(file instanceof File)) throw new Refusal("invalid");
   if (file.size > DICTATION_MAX_WAV_BYTES) throw new Refusal("too_large");
@@ -77,6 +99,7 @@ export async function transcribeSpeech(
   request: Request,
   model: () => TranscriptionModel = gatewayModel,
 ): Promise<Response> {
+  const outOfTime = AbortSignal.timeout(TIMEOUT_MS);
   const accountId = await requireAccountId(request);
   const { wav, names } = await readDictationRequest(request);
   const usd = dictationUsd(PROVIDER, wav.length);
@@ -90,7 +113,6 @@ export async function transcribeSpeech(
   });
 
   const run = async (): Promise<DictationReply> => {
-    const outOfTime = AbortSignal.timeout(TIMEOUT_MS);
     try {
       const text = await transcribe({
         model: model(),

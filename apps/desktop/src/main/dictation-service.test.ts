@@ -12,18 +12,21 @@ function setup(
   {
     active = "openai",
     keys = ["openai"],
-    server = null,
+    onServer,
   }: {
     active?: ChatProviderId;
     keys?: ChatProviderId[];
-    server?: Pick<CloudClient, "transcribe"> | null;
+    onServer?: CloudClient["transcribe"];
   } = {},
 ) {
   const fetchImpl = vi.fn(async (_url: unknown, _init?: RequestInit) => respond());
   const onSpend = vi.fn();
   const service = new DictationService({
     onSpend,
-    credits: { activeClient: async () => server as CloudClient | null },
+    credits: {
+      activeClient: async () =>
+        onServer ? { transcribe: onServer, streamChat: vi.fn(), lyria: vi.fn() } : null,
+    },
     chatProvider: {
       getStatus: async () => ({
         providerId: active,
@@ -102,7 +105,7 @@ describe("DictationService", () => {
 
   it("asks our server while credits pay, also with a key of one's own", async () => {
     const transcribe = vi.fn<CloudClient["transcribe"]>().mockResolvedValue("Add drums");
-    const { service, fetchImpl, onSpend } = setup(() => openAiAnswer(""), { server: { transcribe } });
+    const { service, fetchImpl, onSpend } = setup(() => openAiAnswer(""), { onServer: transcribe });
     await expect(service.transcribe({ wav, names: ["Lead"] })).resolves.toBe("Add drums");
     expect(transcribe).toHaveBeenCalledWith({ wav, names: ["Lead"] }, expect.any(AbortSignal));
     expect(fetchImpl).not.toHaveBeenCalled();

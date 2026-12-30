@@ -507,6 +507,7 @@ describe("dictation", () => {
     ["another kind of file", () => Buffer.from("ID3 a song in a small file that lasts an hour, or so it says"), "invalid"],
     ["one without sound", () => wav(0), "invalid"],
     ["one that is too long", () => wav(5 * 60 + 11), "too_large"],
+    ["one far larger than the app sends", () => wav(10 * 60), "too_large"],
   ])("refuses %s", async (_what, speech, reason) => {
     await expect(dictate(speech())).rejects.toMatchObject({ reason });
     expect(hear).not.toHaveBeenCalled();
