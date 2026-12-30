@@ -20,9 +20,12 @@ vi.mock("@composer/engine", () => ({
 }));
 
 import { executeChatTool } from "@/lib/agent/chat-tools";
+import { kickstartTrigger } from "@/lib/audio/kickstart-trigger";
+import { kickstartState } from "@/lib/audio/kickstart-trigger.test-helpers";
 import { pluginSong } from "@/lib/audio/native-test-song";
 import { plugins } from "@/lib/audio/plugins";
 import type { MidiTrack, ProjectStore } from "@composer/song";
+import { createPluginInsert, withSidechain } from "@composer/song/track-inserts";
 import { createInitialStore, projectReducer } from "@composer/song/store";
 
 const PITCH = 0;
@@ -34,6 +37,8 @@ class FakeSynth {
   values = [0.5, 1, 0];
   problem: string | null = null;
   isStuck = false;
+  /** If it keeps something that isn't among its settings. */
+  ownState: string | null = null;
   /** Of its sound, once its color is blue. */
   blueLatencySeconds = 0;
   onRender = () => {};
@@ -51,6 +56,7 @@ class FakeSynth {
     switch (message.type) {
       case "addPlugin":
         if (this.problem) return reply({ problem: this.problem, isLoaded: false });
+        if (this.ownState && message.state) this.ownState = btoa(String.fromCharCode(...(message.state as Uint8Array)));
         break;
       case "listSettings":
         return reply({
@@ -68,7 +74,7 @@ class FakeSynth {
         if (this.values[2]! >= 0.5) return reply({ latencySeconds: this.blueLatencySeconds });
         break;
       case "savePlugin":
-        return reply({ state: btoa(this.values.map((value) => value.toFixed(3)).join()) });
+        return reply({ state: this.ownState ?? btoa(this.values.map((value) => value.toFixed(3)).join()) });
       case "render": {
         this.onRender();
         const hz = 100 + 1900 * this.values[PITCH]!;
@@ -206,6 +212,79 @@ describe("a plugin's settings in the chat", () => {
     expect(await result).toMatchObject({ ok: false, error: expect.stringMatching(/stopped answering/) });
     expect(stopOffline).toHaveBeenCalledOnce();
     vi.useRealTimers();
+  });
+
+  describe("of an effect", () => {
+    const inserts = [createPluginInsert("Kickstart", "duck"), createPluginInsert("Echo", "echo")];
+    const duckOf = () => store.committed.masterInserts[0];
+    const testSong = () => synth.sent.findLast(({ type }) => type === "setScore")!.score;
+    beforeEach(() => {
+      plugins.setAvailable([{ name: "Kickstart", path: "/Kickstart.vst3", kind: "effect" }]);
+      store = createInitialStore({
+        ...pluginSong(undefined, { inserts: [inserts[0]!] }),
+        masterInserts: withSidechain(inserts, "duck", "track"),
+      });
+    });
+
+    it("change where it is, with one undo, and a test that it can duck to", async () => {
+      const before = duckOf();
+      const changes = [{ setting: "Level", value: "-20 dB" }];
+      expect(await run("setPluginSettings", { effectId: "duck", changes }, "master")).toMatchObject({
+        ok: true,
+        track: { id: "master" },
+        plugin: "Kickstart",
+        effectId: "duck",
+        sidechainTrackId: "track",
+        sound: { hasChanged: true },
+      });
+      expect(duckOf()).toEqual({ ...before, state: btoa("0.500,0.500,0.000") });
+      expect(testSong()).toMatchObject({
+        tracks: [{ devices: [{ type: "plugin", sidechain: { track: 1 } }] }, { gain: 0 }],
+        notes: [],
+      });
+      store = projectReducer(store, { type: "UNDO" });
+      expect(duckOf()).toEqual(before);
+    });
+
+    it("are found by its track alone, unless there are several or something else plays it", async () => {
+      expect(await run("getPluginSettings", {}, "master")).toMatchObject({
+        ok: false,
+        error: expect.stringMatching(/duck \(Kickstart\), echo \(Echo\)/),
+      });
+      store = createInitialStore(pluginSong({ name: "Serum" }, { inserts: [inserts[0]!] }));
+      expect(await run("getPluginSettings", {})).toMatchObject({ error: expect.stringMatching(/Serum/) });
+      expect(await run("getPluginSettings", { effectId: "duck" })).toMatchObject({ plugin: "Kickstart" });
+      const [audio, lead] = store.committed.tracks;
+      store = createInitialStore({ ...store.committed, tracks: [{ ...audio!, inserts: [inserts[0]!] }, lead!] });
+      expect(await run("getPluginSettings", {}, "track")).toMatchObject({ plugin: "Kickstart" });
+    });
+
+    it("have the trigger of Kickstart too, which is only in what it saves", async () => {
+      synth.ownState = kickstartState(0);
+      const settings = await run("getPluginSettings", { effectId: "duck", search: "trigger" }, "master");
+      expect(settings).toMatchObject({ settings: expect.stringMatching(/^Trigger \| Sync to the tempo \| /) });
+      const changes = [{ setting: "Trigger", value: "Sidechain audio only" }];
+      expect(await run("setPluginSettings", { effectId: "duck", changes }, "master")).toMatchObject({
+        ok: true,
+        changed: [{ setting: "Trigger", was: "Sync to the tempo", now: "Sidechain audio only" }],
+      });
+      const [duck] = store.committed.masterInserts;
+      expect(await kickstartTrigger((duck as { state: string }).state)).toBe(4);
+    });
+
+    it("stay as they are on a locked track, or when it was taken away by then", async () => {
+      const changes = [{ setting: "Level", value: "-20 dB" }];
+      store = createInitialStore(pluginSong(undefined, { inserts: [inserts[0]!], locked: true }));
+      const before = store;
+      const set = () => run("setPluginSettings", { effectId: "duck", changes });
+      expect(await set()).toMatchObject({ ok: false, error: expect.stringMatching(/locked/) });
+      expect(store).toBe(before);
+      store = createInitialStore(pluginSong(undefined, { inserts: [inserts[0]!] }));
+      synth.onRender = () => {
+        store = projectReducer(store, { type: "SET_CHANNEL_INSERTS", channelId: "lead", inserts: [] });
+      };
+      expect(await set()).toMatchObject({ ok: false, error: expect.stringMatching(/took the plugin away/) });
+    });
   });
 
   it("are out of reach without a plugin, or when it fails", async () => {

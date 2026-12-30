@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeControls, findControl, findText, SETTING_STEPS, toControls } from "./plugin-values";
+import { describeControls, findControl, findText, SETTING_STEPS, toControls, valueShownAsIs } from "./plugin-values";
 
 const steps = (text: (value: number) => string) =>
   Array.from({ length: SETTING_STEPS + 1 }, (_, step) => text(step / SETTING_STEPS));
@@ -94,6 +94,28 @@ describe("finding a value", () => {
     expect(Number.parseInt(near("1 kHz")!)).toBeLessThan(1040);
     expect(near("90 kHz")).toMatch(/range/);
     expect(near("2 s")).toMatch(/time/);
+  });
+
+  it("goes all the way for the lowest and the highest number", () => {
+    const mix = steps((value) => `${Math.round(value * 50)} %`);
+    expect(findText("0.0 %", mix)).toMatchObject({ step: 0 });
+    expect(findText("50.0 %", mix)).toMatchObject({ step: SETTING_STEPS });
+  });
+
+  it("takes what is closest up close, where the plugin rounds it", () => {
+    const rounded = Array.from({ length: SETTING_STEPS + 1 }, () => "31 %");
+    expect(findText("31.25 %", rounded, 0.3, 0.32)).toMatchObject({ step: SETTING_STEPS / 2 });
+    expect(findText("31.25 %", rounded)).toHaveProperty("problem");
+  });
+
+  it("is what was asked for where the plugin shows a value as it is, but rounded", () => {
+    const mix = steps((value) => value.toFixed(2));
+    expect(valueShownAsIs("0.3125", mix)).toBe(0.3125);
+    expect(valueShownAsIs("50%", mix)).toBe(0.5);
+    expect(valueShownAsIs("1", mix)).toBe(1);
+    expect(valueShownAsIs("2", mix)).toBeNull();
+    expect(valueShownAsIs("3 dB", mix)).toBeNull();
+    expect(valueShownAsIs("0.5", steps((value) => `${value * 2}`))).toBeNull();
   });
 
   it("doesn't mix up seconds and milliseconds", () => {

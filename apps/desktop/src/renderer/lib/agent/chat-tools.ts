@@ -1166,10 +1166,12 @@ async function runGenerateAudioFromPlan(
 }
 
 function projectOverview(deps: ChatToolDeps): ToolResult {
-  const names = plugins.instrumentNames();
+  const names = plugins.names("instrument");
+  const effectNames = plugins.names("effect");
   return {
     ...buildProjectOverview(resolveProject(deps.getStore())),
     ...(names.length > 0 && { plugins: names }),
+    ...(effectNames.length > 0 && { effectPlugins: effectNames }),
   };
 }
 
@@ -1456,14 +1458,14 @@ export async function executeChatTool(
     }
 
     case "getPluginSettings": {
-      const request = input as { trackId?: string; search?: string };
-      const trackId = resolveTrackIdOrDefault(deps.getStore().committed, request.trackId);
+      const request = input as AgentToolInput<"getPluginSettings">;
+      const trackId = request.trackId ?? resolveTrackIdOrDefault(deps.getStore().committed);
       return runGetPluginSettings({ ...request, trackId }, deps);
     }
 
     case "setPluginSettings": {
       const request = input as AgentToolInput<"setPluginSettings">;
-      const trackId = resolveTrackIdOrDefault(deps.getStore().committed, request.trackId);
+      const trackId = request.trackId ?? resolveTrackIdOrDefault(deps.getStore().committed);
       return runSetPluginSettings({ ...request, trackId }, deps);
     }
 

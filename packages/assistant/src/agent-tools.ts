@@ -78,6 +78,17 @@ const optionalTrackId = z
   .optional()
   .describe("Target track id from the project overview. Omit to auto-pick.");
 
+const pluginTrackId = optionalTrackId.describe(
+  `The track, group or shared effect with the plugin, or "${MASTER_CHANNEL_ID}" for the whole mix. Defaults to the first selected track.`,
+);
+const pluginEffectId = z
+  .string()
+  .min(1)
+  .optional()
+  .describe(
+    "Id of an effect plugin from getProjectOverview. Without it, this is the plugin that plays the track, or else its only effect plugin.",
+  );
+
 export const editNotesOpSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("delete") }),
   z.object({
@@ -267,6 +278,23 @@ const trackMixChangeSchema = z
       .describe(
         "Turns the volume down and up. spread 1 moves the sound from side to side instead (auto-pan). For a pulse in time, set rateHz to tempo / 60 times the pulses in a beat.",
       ),
+    plugin: z
+      .object({
+        name: pluginName.describe("Exact name from the effect plugins in the project snapshot or getProjectOverview."),
+        ...effectSwitch,
+        sidechainTrackId: z
+          .string()
+          .min(1)
+          .nullable()
+          .optional()
+          .describe(
+            "A track for it to listen to besides, such as the kick drum that makes it duck, also while that is muted. Null for none. getPluginSettings says whether it can.",
+          ),
+      })
+      .optional()
+      .describe(
+        "One of the user's own effect plugins. A new one starts as its maker set it. Its knobs are changed with setPluginSettings and the id in the result.",
+      ),
     removeEffects: z
       .array(z.string().min(1))
       .min(1)
@@ -288,7 +316,9 @@ const trackMixChangeSchema = z
   )
   .refine(
     (change) =>
-      TRACK_INSERT_TYPES.every((type) => !(change[type]?.addAnother && change[type].id !== undefined)),
+      [...TRACK_INSERT_TYPES, "plugin" as const].every(
+        (type) => !(change[type]?.addAnother && change[type].id !== undefined),
+      ),
     { message: "Set id or addAnother, not both." },
   )
   .refine(({ trackId: _trackId, ...changes }) => Object.keys(changes).length > 0, {
@@ -919,9 +949,10 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   getPluginSettings: {
     description:
-      "Read what the plugin on a MIDI track is set to, and what else each setting can be. Call it before setPluginSettings, and again after the user changed the plugin or picked a preset.",
+      "Read what a plugin is set to, and what else each setting can be. It either plays a MIDI track or is among the effects of any channel. Call it before setPluginSettings, and again after the user changed the plugin or picked a preset.",
     inputSchema: z.object({
-      trackId: optionalTrackId.describe("The track the plugin plays. Defaults to the first selected track."),
+      trackId: pluginTrackId,
+      effectId: pluginEffectId,
       search: z
         .string()
         .min(1)
@@ -932,9 +963,10 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   setPluginSettings: {
     description:
-      "Change the sound of the plugin on a MIDI track by its settings. Composer plays a test note before and after, and returns whether the sound changed, and its loudness and brightness. Applied immediately (undoable).",
+      "Change the sound of a plugin by its settings, whether it plays a MIDI track or is among the effects of a channel. Composer plays a short test through it before and after, and returns whether the sound changed, and its loudness and brightness. Applied immediately (undoable).",
     inputSchema: z.object({
-      trackId: optionalTrackId.describe("The track the plugin plays. Defaults to the first selected track."),
+      trackId: pluginTrackId,
+      effectId: pluginEffectId,
       changes: z
         .array(
           z.object({
@@ -1088,7 +1120,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   mixTracks: {
     description:
-      "Change the volume, pan and effects (EQ, compressor, limiter, gate, reverb, delay, filter, distortion, saturator, bitcrusher, chorus, flanger, phaser, tremolo) of whole tracks, groups, shared effects or the whole mix, and how much of a track goes into shared effects. Also adds, removes and reorders effects. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track.",
+      "Change the volume, pan and effects (EQ, compressor, limiter, gate, reverb, delay, filter, distortion, saturator, bitcrusher, chorus, flanger, phaser, tremolo, and the user's own effect plugins) of whole tracks, groups, shared effects or the whole mix, and how much of a track goes into shared effects. Also adds, removes and reorders effects. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track.",
     inputSchema: z.object({
       tracks: z.array(trackMixChangeSchema).min(1).max(64),
     }),
