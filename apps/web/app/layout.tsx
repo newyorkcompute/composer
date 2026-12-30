@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import localFont from "next/font/local";
+import { CountVisits } from "@/components/CountVisits";
 import "./globals.css";
 
 /** Next.js preloads it, and gives the font shown until then the same width, so no text jumps. */
@@ -19,7 +20,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // Takes the place of the font name in theme.css.
     <html lang="en" style={{ "--font-family-sans": geist.style.fontFamily } as CSSProperties}>
-      <body>{children}</body>
+      <body>
+        {children}
+        {process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && <CountVisits />}
+      </body>
     </html>
   );
 }

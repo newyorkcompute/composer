@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { count } from "@/lib/analytics";
 import { safeNextPath } from "@/lib/next-path";
 import { signInAuth } from "@/lib/supabase/clients";
 import { welcome } from "@/lib/welcome";
@@ -11,7 +12,8 @@ export async function GET(request: Request) {
   if (code) {
     const { data, error } = await (await signInAuth()).exchangeCodeForSession(code);
     if (!error) {
-      await welcome({ id: data.user.id, email: data.user.email ?? "" });
+      const isNew = await welcome({ id: data.user.id, email: data.user.email ?? "" });
+      await count("signed in", { method: "google", first_time: isNew });
       return NextResponse.redirect(new URL(safeNextPath(url.searchParams.get("next")), url));
     }
     console.error("Google sign-in failed", error.code, error.message);

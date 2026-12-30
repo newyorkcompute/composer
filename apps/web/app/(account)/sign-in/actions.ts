@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { count } from "@/lib/analytics";
 import { isBot } from "@/lib/bot-check";
 import { safeNextPath } from "@/lib/next-path";
 import { signInAuth } from "@/lib/supabase/clients";
@@ -90,6 +91,9 @@ export async function finishSignIn(state: SignInState, form: FormData): Promise<
   }
   const { data, error } = await (await signInAuth()).verifyOtp({ email, token, type: "email" });
   if (error) return { ...state, problem: { field: "code", message: describe(error) } };
-  if (data.user) await welcome({ id: data.user.id, email });
+  if (data.user) {
+    const isNew = await welcome({ id: data.user.id, email });
+    await count("signed in", { method: "email", first_time: isNew });
+  }
   redirect((await nextPath(form)) as Route);
 }

@@ -11,7 +11,8 @@ The site runs on [Vercel](https://vercel.com). Do these in order, so that nothin
 3. **Add the database** from the project's Storage tab, and connect it to Production only. It sets the names below.
 4. **Run the migrations** in `packages/database/supabase/migrations`, in order, then deploy again.
 5. **Add the domain.** It stays private too.
-6. **Open it to everyone:** merge a change that fills in the date on the privacy page, wait until it is deployed, then turn Deployment Protection off. Vercel's free plan is only for non-commercial use.
+6. **Count visits**, if you want to, as [below](#count-visits).
+7. **Open it to everyone:** merge a change that fills in the date on the privacy page, wait until it is deployed, then turn Deployment Protection off. Vercel's free plan is only for non-commercial use.
 
 From then on, every merge to `main` goes live. When a pull request has a new migration, run it before you merge, because the new code expects it. `vercel.json` turns off deployments for other branches, which would use up the daily limit.
 
@@ -96,6 +97,33 @@ People with a Composer account can use AI without a key of their own, and pay wi
 Every request sets credits aside first and is charged its real cost afterwards. The database decides whether it may run, and [its README](../../packages/database/README.md#credits-and-spending) says how to change the caps, stop all AI or block an account. As a second safety net, also set a budget at the AI Gateway and at Google. The Gateway's lets the request that crosses it finish.
 
 Music and long answers take minutes, so both routes run for up to 800 seconds. Vercel allows that from its Pro plan on.
+
+## Count visits
+
+[PostHog](https://posthog.com) shows how many people visit, where they come from and where they stop. Without its settings, the site counts nothing.
+
+1. In PostHog, under Settings > Project > Web analytics, turn on **cookieless tracking**. Without it, PostHog accepts every event and then drops it.
+2. Set these, for Production only, and deploy again. Vercel's PostHog integration uses the same names.
+
+| Name | What it is |
+| --- | --- |
+| `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` | The project token, which starts with `phc_`. It can only add events, and is not a secret |
+| `NEXT_PUBLIC_POSTHOG_HOST` | `https://eu.i.posthog.com` for a project in the EU. Without it, `https://us.i.posthog.com` |
+
+| Event | When |
+| --- | --- |
+| `$pageview` | A page opens |
+| `waitlist joined` | Someone sends the waitlist form, also if they were on it already |
+| `signed in` | With `method`, and `first_time` for a new account |
+| `checkout started` | Someone goes to Stripe to pay, with the `product` |
+| `checkout finished` | They come back after paying. Someone who closes the page first is missing, and so are renewals. Stripe has the full list |
+
+- Events go through our server, in `lib/analytics.ts`, and not from the browser to PostHog. So all of one person's events come from the same address, which is how PostHog knows that they belong together.
+- PostHog's own script would load over 100 KB on each page. Ours is a few lines.
+- PostHog recognizes a visitor for one day, so totals of visitors for a week or a month are too high, and someone who joins the waitlist today and signs in next week counts as two people.
+- Search engines, and people whose browser asks not to be tracked, are not counted.
+- The privacy page says that the counts are kept for about two years at most. That is the longest on PostHog's free and pay-as-you-go plans, so don't raise it on a larger one.
+- Never send an account, an email address or a full web address. The privacy page promises that, so change it together with what you count.
 
 ## Who is signed in
 

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { count } from "@/lib/analytics";
 import { fulfilCheckout } from "@/lib/stripe/fulfil";
 
 /**
@@ -9,7 +10,7 @@ import { fulfilCheckout } from "@/lib/stripe/fulfil";
 export async function GET(request: Request) {
   const checkout = new URL(request.url).searchParams.get("checkout");
   try {
-    if (checkout) await fulfilCheckout(checkout);
+    if (checkout && (await fulfilCheckout(checkout))) await count("checkout finished");
   } catch (error) {
     console.error("Left this checkout to the webhook", checkout, error);
   }
