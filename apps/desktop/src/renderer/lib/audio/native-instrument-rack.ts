@@ -128,6 +128,8 @@ export class NativeInstrumentRack {
     const known = this.loaded.get(key);
     if (known?.kind === "plugin" && known.name === name && this.matches(known, state)) return;
     this.retire(key);
+    // One that doesn't ring on says nothing about it.
+    plugins.setTail(place, 0);
     const id = this.nextId++;
     this.send(this.commands.addPlugin(id, installed, state ? pluginStateBytes(state) : undefined));
     this.loaded.set(key, { kind: "plugin", place, id, name, state, reported: [], latencySeconds: 0 });

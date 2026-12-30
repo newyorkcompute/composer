@@ -101,6 +101,9 @@ describe("nativeExports", () => {
     // Eight seconds of song.
     expect(durationSeconds).toBeCloseTo(11);
     expect(new Int16Array(wav.slice(44).buffer)).toHaveLength(2 * 11 * SAMPLE_RATE);
+
+    report = () => [];
+    expect((await exportSong(song, options)).durationSeconds).toBeCloseTo(8);
   });
 
   it("plays the built-in instrument when a plugin can't be loaded", async () => {
