@@ -167,8 +167,6 @@ export function PianoRollHeader({
                 className="h-6 w-6 shrink-0"
                 onClick={() => onCollapsedChange(true)}
                 aria-label="Collapse piano roll"
-                aria-expanded
-                aria-pressed
               />
             }
           >

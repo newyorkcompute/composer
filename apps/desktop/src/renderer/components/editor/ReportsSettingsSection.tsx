@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { Checkbox } from "@composer/ui/components/checkbox";
+import { Switch } from "@composer/ui/components/switch";
 import { SettingsError, SettingsRow } from "./SettingsParts";
 
 export function ReportsSettingsSection() {
@@ -29,7 +29,7 @@ export function ReportsSettingsSection() {
       title="Share crash reports and usage counts"
       description="Tells us what breaks and which features get used. Never includes your songs, chats, file names or who you are."
       control={
-        <Checkbox checked={isEnabled} aria-labelledby="reports-settings-title" onCheckedChange={change} />
+        <Switch checked={isEnabled} aria-labelledby="reports-settings-title" onCheckedChange={change} />
       }
     >
       {!isSaved && (

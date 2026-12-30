@@ -5,7 +5,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
-import { colorTokens, rawColor, unusedVars } from "../../eslint.shared.mjs";
+import { colorTokens, interfaceMistakes, rawColor, unusedVars } from "../../eslint.shared.mjs";
 
 export default defineConfig([
   globalIgnores(["**/.next/**", "**/coverage/**", "**/next-env.d.ts"]),
@@ -27,7 +27,11 @@ export default defineConfig([
     rules: {
       "no-undef": "off",
       "@typescript-eslint/no-unused-vars": unusedVars,
-      "no-restricted-syntax": ["error", rawColor("Use a color token from theme.css instead.")],
+      "no-restricted-syntax": [
+        "error",
+        rawColor("Use a color token from theme.css instead."),
+        ...interfaceMistakes,
+      ],
       "react-hooks/set-state-in-effect": "error",
       "shadcn/no-raw-colors": "error",
     },

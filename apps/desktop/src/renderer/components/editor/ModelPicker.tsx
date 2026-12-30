@@ -272,7 +272,7 @@ export function ModelPicker({
         </MenuContent>
       </Menu>
       {error && (
-        <p className="text-caption text-destructive" role="alert">
+        <p className="text-caption text-danger" role="alert">
           {error}
         </p>
       )}

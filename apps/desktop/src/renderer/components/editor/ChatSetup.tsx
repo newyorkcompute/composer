@@ -101,7 +101,7 @@ export function ChatSetup({
       </div>
       <div className="flex flex-col items-center gap-2">{actions}</div>
       {error && (
-        <p className="max-w-72 text-xs text-pretty text-destructive" role="alert">
+        <p className="max-w-72 text-xs text-pretty text-danger" role="alert">
           {error}
         </p>
       )}

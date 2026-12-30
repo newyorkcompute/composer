@@ -10,7 +10,6 @@ import {
   MenuGroupLabel,
   MenuItem,
   MenuItemIcon,
-  MenuItemIndicator,
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
@@ -46,7 +45,7 @@ function showMenu() {
         <MenuRadioGroup tight defaultValue="bar" onValueChange={onSnapChange}>
           <MenuRadioItem compact value="bar">
             Bar
-            <MenuItemIndicator />
+
           </MenuRadioItem>
           <MenuRadioItem value="beat">Beat</MenuRadioItem>
         </MenuRadioGroup>

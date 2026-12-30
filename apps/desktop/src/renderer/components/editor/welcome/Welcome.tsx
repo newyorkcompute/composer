@@ -83,7 +83,7 @@ export function Welcome({
                 {isWaiting ? FINISH_SIGN_IN : "Make songs with AI. Edit every part."}
               </DialogDescription>
               {error && (
-                <p className="text-sm text-(--color-text-danger)" role="alert">
+                <p className="text-sm text-danger" role="alert">
                   {error}
                 </p>
               )}

@@ -70,7 +70,7 @@ function MarkerContent({
       className={cn(
         "min-w-0 wrap-break-word group-data-[variant=separator]/marker:flex-none group-data-[variant=separator]/marker:text-center *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
         shimmer && "shimmer",
-        tone === "destructive" && "text-destructive",
+        tone === "destructive" && "text-danger",
         className
       )}
       {...props}

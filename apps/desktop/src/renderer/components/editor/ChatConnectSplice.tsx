@@ -57,7 +57,7 @@ export function ChatConnectSplice({
             : "Your browser opens so you can sign in. Searching is free. Downloads need a paid Splice plan."}
       </p>
       {error && !connected && (
-        <p className="leading-5 text-pretty text-destructive" role="alert">
+        <p className="leading-5 text-pretty text-danger" role="alert">
           {error}
         </p>
       )}

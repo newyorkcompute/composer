@@ -115,7 +115,7 @@ describe("ClipLaneContextMenu", () => {
     await user.pointer({ target: midiLane, keys: "[MouseRight]" });
 
     const createItem = await screen.findByRole("menuitem", {
-      name: "Create MIDI Region",
+      name: "Create MIDI region",
     });
     await waitFor(() => {
       expect(createItem).toHaveFocus();
@@ -135,7 +135,7 @@ describe("ClipLaneContextMenu", () => {
     await user.pointer({ target: midiLane, keys: "[MouseRight]" });
     await screen.findByRole("menu", { name: "Lane actions" });
     await user.click(
-      screen.getByRole("menuitem", { name: "Create MIDI Region" }),
+      screen.getByRole("menuitem", { name: "Create MIDI region" }),
     );
     expect(onCreateEmptyMidiRegion).toHaveBeenCalledWith(midiTrack.id, 4);
   });

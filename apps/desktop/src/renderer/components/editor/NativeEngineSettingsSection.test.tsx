@@ -21,7 +21,7 @@ function renderSection(isAvailable: boolean) {
 
 it("turns the engine off, now and for the next start", async () => {
   const { setEnabled } = renderSection(true);
-  const checkbox = await screen.findByRole("checkbox", { name: "New audio engine" });
+  const checkbox = await screen.findByRole("switch", { name: "New audio engine" });
   expect(checkbox).toBeChecked();
 
   await userEvent.setup().click(checkbox);
@@ -33,5 +33,5 @@ it("turns the engine off, now and for the next start", async () => {
 it("is hidden on a computer without the engine", async () => {
   const { getSetting } = renderSection(false);
   await waitFor(() => expect(getSetting).toHaveBeenCalled());
-  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.queryByRole("switch")).toBeNull();
 });

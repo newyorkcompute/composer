@@ -326,7 +326,7 @@ body {
 .editor-transport-disc-record button[aria-pressed="true"] {
   border-color: color-mix(in oklab, var(--destructive) 70%, transparent);
   background: color-mix(in oklab, var(--destructive) 28%, var(--surface-control));
-  color: var(--destructive);
+  color: var(--color-text-danger);
 }
 
 .editor-transport-center {
@@ -347,7 +347,7 @@ body {
 }
 
 .editor-transport-status-error {
-  color: var(--destructive);
+  color: var(--color-text-danger);
 }
 
 .editor-transport-end {
@@ -398,6 +398,8 @@ body {
 }
 
 .editor-project-settings-popover {
+  /* It opens inside the readout, whose numbers are monospace. */
+  font-family: var(--font-family-sans);
   width: min(32rem, calc(100vw - 2rem));
   max-height: min(36rem, calc(100vh - 2rem));
   overflow: auto;
@@ -1432,7 +1434,7 @@ body {
 .editor-track-automation-popover {
   display: flex;
   width: min(16.5rem, calc(100vw - 1rem));
-  max-height: min(28rem, calc(100vh - 2rem));
+  max-height: min(28rem, var(--available-height));
   flex-direction: column;
   gap: 0;
   padding: 0.25rem;
@@ -3744,7 +3746,7 @@ body {
 }
 
 .editor-audio-editor-analysis-error {
-  color: var(--destructive);
+  color: var(--color-text-danger);
 }
 
 .editor-sample-profile {
@@ -4465,7 +4467,7 @@ body {
   border-bottom: 1px solid var(--border);
   padding: 0.375rem 0.75rem;
   font-size: var(--type-label-size);
-  color: var(--destructive);
+  color: var(--color-text-danger);
 }
 
 .editor-browser-body {
@@ -5089,7 +5091,7 @@ body {
 
 .editor-plan-field-error {
   font-size: var(--type-label-size);
-  color: var(--destructive);
+  color: var(--color-text-danger);
 }
 
 .editor-plan-provider-failure {

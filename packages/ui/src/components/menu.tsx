@@ -22,13 +22,14 @@ import {
   type MenuController,
 } from "@ui-sdk/react/menu";
 
+import { Check } from "lucide-react";
+
 import type {} from "../css-custom-properties";
 import { buttonVariants, type ButtonSize, type ButtonVariant } from "@composer/ui/components/button";
 import { cn, mergePartClassName } from "@composer/ui/lib/utils";
 
 const Menu = UiMenu;
 const MenuContextTrigger = UiMenuContextTrigger;
-const MenuItemIndicator = UiMenuItemIndicator;
 
 function MenuTrigger({
   className,
@@ -135,7 +136,7 @@ function MenuItem({
     <UiMenuItem
       className={mergePartClassName(
         cn(
-          "flex w-full cursor-default items-center gap-2 rounded-md px-2.5 py-2 text-left text-[0.8125rem] font-medium outline-none select-none data-highlighted:text-foreground data-destructive:text-destructive data-destructive:data-highlighted:text-destructive data-disabled:opacity-50 [&_[data-slot=menu-shortcut]]:ml-auto [&_[data-slot=menu-shortcut]]:pl-6 [&_[data-slot=menu-shortcut]]:font-mono [&_[data-slot=menu-shortcut]]:text-[0.6875rem] [&_[data-slot=menu-shortcut]]:font-normal [&_[data-slot=menu-shortcut]]:text-muted-foreground",
+          "flex w-full cursor-default items-center gap-2 rounded-md px-2.5 py-2 text-left text-[0.8125rem] font-medium outline-none select-none data-highlighted:text-foreground data-destructive:text-danger data-destructive:data-highlighted:text-danger data-disabled:opacity-50 [&_[data-slot=menu-shortcut]]:ml-auto [&_[data-slot=menu-shortcut]]:pl-6 [&_[data-slot=menu-shortcut]]:font-mono [&_[data-slot=menu-shortcut]]:text-[0.6875rem] [&_[data-slot=menu-shortcut]]:font-normal [&_[data-slot=menu-shortcut]]:text-muted-foreground",
           compact && "py-1.5",
           stack && "flex-col items-start gap-0.5",
           // Swatches keep their hue while highlighted. The shared muted
@@ -155,19 +156,28 @@ function MenuItem({
 function MenuRadioItem({
   className,
   compact = false,
+  children,
   ...props
-}: React.ComponentProps<typeof UiMenuRadioItem> & { compact?: boolean }) {
+}: Omit<React.ComponentProps<typeof UiMenuRadioItem>, "children"> & {
+  children?: React.ReactNode;
+  compact?: boolean;
+}) {
   return (
     <UiMenuRadioItem
       className={mergePartClassName(
         cn(
-          "flex w-full cursor-default items-center gap-2 rounded-md px-2.5 py-2 text-left text-[0.8125rem] font-medium outline-none select-none data-checked:bg-secondary data-checked:text-secondary-foreground data-highlighted:bg-muted data-highlighted:text-foreground data-disabled:opacity-50",
+          "flex w-full cursor-default items-center gap-2 rounded-md px-2.5 py-2 text-left text-[0.8125rem] font-medium outline-none select-none data-highlighted:bg-muted data-highlighted:text-foreground data-disabled:opacity-50",
           compact && "py-1.5",
         ),
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+      <UiMenuItemIndicator className="ml-auto inline-flex shrink-0 items-center">
+        <Check size={12} aria-hidden />
+      </UiMenuItemIndicator>
+    </UiMenuRadioItem>
   );
 }
 
@@ -256,7 +266,6 @@ export {
   MenuGroupLabel,
   MenuItem,
   MenuItemIcon,
-  MenuItemIndicator,
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,

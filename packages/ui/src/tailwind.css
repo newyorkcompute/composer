@@ -37,7 +37,7 @@
   --color-overlay: var(--color-scrim);
   --text-caption: var(--type-caption-size);
   --color-warning: var(--color-warning-solid);
-  --color-danger: var(--color-danger-solid);
+  --color-danger: var(--color-text-danger);
   --color-accent-solid: var(--color-accent-solid);
   --color-bg-page: var(--color-bg-page);
   --color-bg-surface: var(--color-bg-surface);

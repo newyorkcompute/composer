@@ -29,7 +29,7 @@ export function InsertBarsMenu({ atBar }: { atBar: Bar }) {
   return (
     <MenuSub>
       <MenuSubTrigger>
-        <span>Insert Empty Bars at Bar {atBar + 1}</span>
+        <span>Insert empty bars at bar {atBar + 1}</span>
         <ChevronRight className="ml-auto size-3" aria-hidden />
       </MenuSubTrigger>
       <MenuSubContent className="min-w-28" aria-label="How many bars to insert">
@@ -40,7 +40,7 @@ export function InsertBarsMenu({ atBar }: { atBar: Bar }) {
             compact
             onSelect={() => arrangeBars(insertBarsPieces(project, { atBar, bars }))}
           >
-            {bars === 1 ? "1 Bar" : `${bars} Bars`}
+            {bars === 1 ? "1 bar" : `${bars} bars`}
           </MenuItem>
         ))}
       </MenuSubContent>
@@ -60,7 +60,7 @@ export function DeleteBarsItem({ bar }: { bar: Bar }) {
       compact
       onSelect={() => arrangeBars(deleteBarsPieces(project, range))}
     >
-      Delete {formatBarsLabel(range)} on All Tracks
+      Delete {formatBarsLabel(range)} on all tracks
     </MenuItem>
   );
 }

@@ -81,7 +81,7 @@ export async function withSongSession({ executable, workDir, usesNativeEngine },
         async addSection(bar) {
           const { x, y } = await pointOfBar(page, bar);
           await page.mouse.click(x, y, { button: "right" });
-          await pointAt(page, find("menuitem", "Add Section Here"));
+          await pointAt(page, find("menuitem", "Add section here"));
           const name = await page.waitForSelector(find("textbox", "Section name"));
           await name.press("Enter");
         },
@@ -108,7 +108,7 @@ export async function withSongSession({ executable, workDir, usesNativeEngine },
           await pointAt(page, find("menuitem", "Play on drum pads"));
           await page.waitForSelector(find("group", "Loop pads track"));
           await pointAt(page, find("group", "Loop track"), { button: "right" });
-          await pointAt(page, find("menuitem", "Delete Track"));
+          await pointAt(page, find("menuitem", "Delete track"));
           await page.waitForSelector(find("group", "Loop track"), { hidden: true });
         },
 
@@ -162,7 +162,7 @@ export async function withSongSession({ executable, workDir, usesNativeEngine },
 
         async bounce(track) {
           await pointAt(page, find("group", `${track} track`), { button: "right" });
-          await pointAt(page, find("menuitem", "Bounce in Place"));
+          await pointAt(page, find("menuitem", "Bounce in place"));
           await page.waitForSelector(find("group", `${track} audio track`), {
             timeout: EXPORT_TIMEOUT_MS,
           });
@@ -230,9 +230,9 @@ export async function withSongSession({ executable, workDir, usesNativeEngine },
         /** Mutes the first track by mistake and takes it back. */
         async muteAndUndo() {
           await press(page, "button", "Mute track");
-          await page.waitForSelector(find("button", "Unmute track"));
+          await page.waitForSelector('[aria-label="Mute track"][aria-pressed="true"]');
           await press(page, "button", "Undo");
-          await page.waitForSelector(find("button", "Unmute track"), { hidden: true });
+          await page.waitForSelector('[aria-label="Mute track"][aria-pressed="true"]', { hidden: true });
         },
 
         /** Plays from the start until both tracks, their group and the shared effect have sounded and the song, at 100 BPM, is in bar 3. */
@@ -258,12 +258,12 @@ export async function withSongSession({ executable, workDir, usesNativeEngine },
         async recordOneBar(track) {
           await pointAt(page, find("group", `${track} track`));
           await press(page, "button", "Record");
-          await page.waitForSelector(find("button", "Stop recording"));
+          await page.waitForSelector('[aria-label="Record"][aria-pressed="true"]');
           await page.waitForFunction(
             () => document.querySelector(".editor-transport-readout-fixed").textContent >= "00:02",
             { timeout: PLAY_TIMEOUT_MS },
           );
-          await press(page, "button", "Stop recording");
+          await press(page, "button", "Record");
           await page.waitForSelector('[aria-label^="recording-"]');
         },
 

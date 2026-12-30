@@ -98,7 +98,7 @@ describe("ChatPanel agent availability", () => {
 
     expect(promptBox()).toBeDisabled();
     expect(screen.getByText(/Add your Gemini API key in Settings/)).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Open Settings" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open settings" }));
     expect(onOpenSettings).toHaveBeenCalledOnce();
   });
 

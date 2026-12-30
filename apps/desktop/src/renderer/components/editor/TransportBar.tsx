@@ -323,7 +323,7 @@ export function TransportBar({
                 {transportNotice.kind === "success" ? (
                   <CheckCircle2 size={16} className="shrink-0 text-success" />
                 ) : (
-                  <CircleAlert size={16} className="shrink-0 text-destructive" />
+                  <CircleAlert size={16} className="shrink-0 text-danger" />
                 )}
                 <span>{transportNotice.message}</span>
               </div>,
