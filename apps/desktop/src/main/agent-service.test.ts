@@ -77,6 +77,99 @@ describe("AgentService", () => {
     expect(tools.generateAudio).toBeDefined();
   });
 
+  describe("counting answers", () => {
+    const toolCall = { type: "tool-call", toolCallId: "t1", toolName: "readProject", input: {} } as const;
+
+    function countingService(options: Partial<ConstructorParameters<typeof AgentService>[0]>) {
+      const count = vi.fn();
+      return { count, service: new AgentService({ chatProvider, count, ...options }) };
+    }
+
+    it("counts a message once, at the end of the steps that follow its tools", async () => {
+      const streamText = vi
+        .fn()
+        .mockReturnValueOnce(streamResult([toolCall as never]))
+        .mockReturnValueOnce(streamResult([textDelta]));
+      const { count, service } = countingService({ streamText });
+
+      await service.stream(baseRequest, { send: vi.fn() });
+      await service.stream(baseRequest, { send: vi.fn() });
+
+      await vi.waitFor(() =>
+        expect(count.mock.calls).toEqual([
+          ["chat answered", { provider: "openai", model: "gpt-6.2-sol", worked: true }],
+        ]),
+      );
+    });
+
+    it("counts one failure when the step after a tool fails", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const streamText = vi
+        .fn()
+        .mockReturnValueOnce(streamResult([toolCall as never]))
+        .mockReturnValueOnce(streamResult([{ type: "error", error: new Error("down") }]));
+      const { count, service } = countingService({ streamText });
+
+      await service.stream(baseRequest, { send: vi.fn() });
+      await service.stream(baseRequest, { send: vi.fn() });
+
+      await vi.waitFor(() =>
+        expect(count.mock.calls).toEqual([["chat answered", expect.objectContaining({ worked: false })]]),
+      );
+    });
+
+    it("counts a failure that Composer's server sends inside the answer", async () => {
+      const failing = simulateReadableStream({ chunks: [{ type: "error" as const, errorText: "Cut off" }] });
+      const { count, service } = countingService({
+        credits: { activeClient: async () => ({ streamChat: async () => failing }) as unknown as CloudClient },
+      });
+
+      await service.stream(baseRequest, { send: vi.fn() });
+
+      await vi.waitFor(() =>
+        expect(count.mock.calls).toEqual([["chat answered", expect.objectContaining({ worked: false })]]),
+      );
+    });
+
+    it("never names a model that someone typed in, even when it is offered", async () => {
+      const own = { id: "my-private-model", name: "my-private-model" };
+      const { count, service } = countingService({
+        chatProvider: {
+          ...chatProvider,
+          getStatus: async () => ({
+            ...(await chatProvider.getStatus()),
+            modelId: own.id,
+            providers: [{ id: "openai" as const, configured: true, models: [own] }],
+          }),
+        },
+        streamText: vi.fn().mockReturnValue(streamResult([textDelta])),
+      });
+
+      await service.stream(baseRequest, { send: vi.fn() });
+
+      await vi.waitFor(() =>
+        expect(count).toHaveBeenCalledWith("chat answered", { provider: "openai", model: "other", worked: true }),
+      );
+    });
+
+    it("names the model that answered, not one picked meanwhile", async () => {
+      let modelId = "gpt-6.2-sol";
+      const { count, service } = countingService({
+        chatProvider: {
+          ...chatProvider,
+          getStatus: async () => ({ ...(await chatProvider.getStatus()), modelId }),
+        },
+        streamText: vi.fn().mockReturnValue(streamResult([textDelta])),
+      });
+
+      await service.stream(baseRequest, { send: () => (modelId = "gpt-6.3-astra") });
+
+      await vi.waitFor(() =>
+        expect(count).toHaveBeenCalledWith("chat answered", expect.objectContaining({ model: "gpt-6.2-sol" })),
+      );
+    });
+  });
+
   it("uses resolved config per stream without restart", async () => {
     let configured = false;
     const streamText = vi.fn().mockReturnValue(streamResult([textDelta]));

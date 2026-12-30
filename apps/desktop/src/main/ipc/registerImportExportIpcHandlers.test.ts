@@ -17,6 +17,8 @@ const exportMidi = vi.fn();
 const exportSong = vi.fn();
 const exportWavStems = vi.fn();
 
+const count = vi.fn();
+
 const CONTEXT = { projectGeneration: 4 };
 const AUDIO = new Uint8Array([1, 2, 3, 4]);
 
@@ -37,7 +39,7 @@ describe("registerImportExportIpcHandlers", () => {
       exportMidi,
       exportSong,
       exportWavStems,
-    } as never);
+    } as never, count);
   });
 
   it("imports MIDI and audio through the trusted window", async () => {
@@ -55,6 +57,14 @@ describe("registerImportExportIpcHandlers", () => {
 
     expect(importMidi).toHaveBeenCalledWith(mainWindow);
     expect(importAudio).toHaveBeenCalledWith(mainWindow);
+  });
+
+  it("counts an export only once a file was written", async () => {
+    exportSong.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await invoke(IPC_CHANNELS.exportSong, "Dear Ana", "mp3", AUDIO);
+    expect(count).not.toHaveBeenCalled();
+    await invoke(IPC_CHANNELS.exportSong, "Dear Ana", "mp3", AUDIO);
+    expect(count).toHaveBeenCalledExactlyOnceWith("song exported", { format: "mp3" });
   });
 
   it("imports audio bytes from a Uint8Array or ArrayBuffer", async () => {

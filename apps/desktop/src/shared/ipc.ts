@@ -38,6 +38,7 @@ import type { SyncPreviewManifestInput } from "./preview-manifest";
 import type { EngineStatus, OfflineReply, PluginReport } from "@composer/engine";
 import type { Appearance } from "./appearance";
 import type { AppUpdateStatus } from "./app-update";
+import type { ErrorText } from "@composer/cloud/error-text";
 import type { ComposerAccountStatus } from "./composer-account";
 import type { InstalledPlugin, NativeEngineSetting, PluginPreset } from "./native-engine";
 import type { InterfaceSize } from "./interface-size";
@@ -140,6 +141,9 @@ export const IPC_CHANNELS = {
   accountSignIn: "account:sign-in",
   accountSignOut: "account:sign-out",
   accountChanged: "account:changed",
+  reportsIsEnabled: "reports:is-enabled",
+  reportsSetEnabled: "reports:set-enabled",
+  reportsError: "reports:error",
   nativeEngineGetSetting: "native-engine:get-setting",
   nativeEngineSetEnabled: "native-engine:set-enabled",
   nativeEngineStart: "native-engine:start",
@@ -462,6 +466,12 @@ export interface ComposerDesktopApi {
     /** Restarts into an update that is ready, or opens the page to download it from. */
     install(): Promise<void>;
     onChange(listener: (status: AppUpdateStatus) => void): () => void;
+  };
+  /** What Composer tells us about errors and use. */
+  reports: {
+    isEnabled(): Promise<boolean>;
+    setEnabled(enabled: boolean): Promise<void>;
+    error(error: ErrorText): Promise<void>;
   };
   nativeEngine: {
     getSetting(): Promise<NativeEngineSetting>;

@@ -23,6 +23,7 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "electron-forge make",
+        "env": { "COMPOSER_RELEASE": "1" },
         "cwd": "apps/desktop"
       }
     },

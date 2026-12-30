@@ -1,4 +1,5 @@
 import type { Project } from "@composer/song";
+import type { InstalledPlugin } from "../../../shared/native-engine";
 import type { PluginSound } from "@composer/song/track-inserts";
 import { withChannelMix } from "@composer/song/device-channel";
 import { withSend } from "@composer/song/shared-effects";
@@ -23,10 +24,14 @@ type BrowserEngine = AudioEngine & {
 };
 type PluginChangeListener = (place: PluginPlace, plugin: Required<PluginSound>) => void;
 
+/** A native engine that fails again this soon would only go on failing. */
+const RETRY_AFTER_MS = 60_000;
+
 /**
  * Plays songs through the native engine if that is on, and through the browser's engine otherwise.
  * The browser's engine always follows the song, because it takes over when the native one fails.
  * It loads the song's audio only then, so that the audio isn't in memory twice.
+ * The native one starts afresh meanwhile, and plays from the next time playback starts.
  */
 export class SwitchingEngine implements AudioEngine {
   private isEnabled = false;
@@ -37,19 +42,32 @@ export class SwitchingEngine implements AudioEngine {
   private project: Project | null = null;
   /** Settles once the browser's engine plays on for a native one that failed. */
   private handover: Promise<void> | null = null;
+  private failedAtMs = -Infinity;
   private pluginListeners = new Set<PluginChangeListener>();
 
   constructor(
     private readonly browser: BrowserEngine,
     createNative: (on: NativeEngineListeners) => NativeEngine,
     private readonly nativeExports: Exports,
+    private readonly listPlugins: () => Promise<readonly InstalledPlugin[]>,
   ) {
     this.active = browser;
     this.native = createNative({
       onFailure: (beat) => {
         console.error("The native audio engine ended, so the browser's engine takes over.");
+        const wasEnabled = this.isEnabled;
+        const canRetry = wasEnabled && performance.now() - this.failedAtMs > RETRY_AFTER_MS;
+        this.failedAtMs = performance.now();
         this.turnNativeOff();
         if (beat !== null) this.continueInBrowser(beat);
+        if (wasEnabled && !canRetry) {
+          this.explainStandIns("The audio engine keeps failing. Until you restart Composer:");
+        } else if (beat !== null) {
+          this.explainStandIns(
+            canRetry ? "The audio engine stopped working. Until you press Play again:" : undefined,
+          );
+        }
+        if (canRetry) this.turnNativeOn();
       },
       onPluginReport: (place, name, report) => {
         if ("state" in report) {
@@ -74,13 +92,21 @@ export class SwitchingEngine implements AudioEngine {
   }
 
   setNativeEnabled(enabled: boolean): void {
-    if (enabled) {
-      this.isEnabled = true;
-      this.browser.setStandby(true);
-    } else {
-      this.turnNativeOff();
-    }
+    this.failedAtMs = -Infinity;
+    if (enabled) this.turnNativeOn();
+    else this.turnNativeOff();
+  }
+
+  private turnNativeOn(): void {
+    this.isEnabled = true;
+    this.browser.setStandby(true);
     this.prepareNative();
+    void this.listPlugins().then((found) => {
+      // It may have been turned off, or have failed, while they were looked for.
+      if (!this.isEnabled) return;
+      plugins.setAvailable(found);
+      this.prepareNative();
+    });
   }
 
   private turnNativeOff(): void {
@@ -90,7 +116,7 @@ export class SwitchingEngine implements AudioEngine {
   }
 
   /** Get the native engine ready for the song, with the plugins there are. */
-  prepareNative(): void {
+  private prepareNative(): void {
     if (this.project && this.isNativeEnabled && !this.native.isActive()) {
       this.native.prepare(this.project);
     }
@@ -132,16 +158,14 @@ export class SwitchingEngine implements AudioEngine {
   private continueInBrowser(beat: number): void {
     this.active = this.browser;
     this.native.stop();
-    this.explainStandIns();
     this.handover = this.project && this.browser.play(this.project, beat);
   }
 
-  private explainStandIns(): void {
+  private explainStandIns(
+    reason = this.isNativeEnabled ? "Some plugins aren’t available." : "The new audio engine is off.",
+  ): void {
     const standIns = this.project && pluginStandIns(this.project);
     if (!standIns) return;
-    const reason = this.isNativeEnabled
-      ? "Some plugins aren’t available."
-      : "The new audio engine is off.";
     plugins.setNotice(`${reason} ${standIns}`);
   }
 

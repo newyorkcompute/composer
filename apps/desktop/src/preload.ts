@@ -142,6 +142,11 @@ const api: ComposerDesktopApi = {
     install: () => ipcRenderer.invoke(IPC_CHANNELS.updatesInstall),
     onChange: subscribe(IPC_CHANNELS.updatesChanged),
   },
+  reports: {
+    isEnabled: () => ipcRenderer.invoke(IPC_CHANNELS.reportsIsEnabled),
+    setEnabled: (enabled) => ipcRenderer.invoke(IPC_CHANNELS.reportsSetEnabled, enabled),
+    error: (error) => ipcRenderer.invoke(IPC_CHANNELS.reportsError, error),
+  },
   nativeEngine: {
     getSetting: () => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineGetSetting),
     setEnabled: (enabled) =>

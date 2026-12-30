@@ -10,6 +10,13 @@ The window is in `src/renderer`, Electron's main process in `src/main`, and what
 - **Paying with credits:** [`packages/cloud`](../../packages/cloud/AGENTS.md)
 - **Controls, colors, `ui-sdk` or shadcn:** [`packages/ui`](../../packages/ui/AGENTS.md)
 
+# Crash reports and usage counts
+
+`src/main/reports.ts` sends both to PostHog, unless the person turned them off in Settings. Only builds from `npm run package:mac` report, so that tests and development don't count.
+
+- Never send a name, a path, or anything that someone wrote. The website's privacy page lists all that the app counts, so change both together.
+- To see what is sent, start the development app with `COMPOSER_POSTHOG_URL` set to a server of your own.
+
 # Random test
 
 Every night `npm run test:random` uses the packaged app at random for four minutes with [Bombadil](https://github.com/antithesishq/bombadil), and checks what must always hold, such as that Undo and Redo bring back the same song, that playback moves on, and that the copy for after a crash is the song. The rules and actions are in `apps/desktop/scripts/random-test/composer.spec.ts`.

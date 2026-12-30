@@ -10,13 +10,25 @@ import { isSongFormat } from "../../shared/song-formats";
 import { isSpliceAsset, SPLICE_ASSET_DIRECTORY } from "../../shared/splice";
 import { withReadableFileErrors } from "../file-error-message";
 import type { ProjectService } from "../project-service";
+import type { CountUsage, UsageCounts } from "../reports";
 import { parseImportContext, toUint8Array } from "./ipc-utils";
 import type { TrustedWindow } from "./trusted-window";
 
 export function registerImportExportIpcHandlers(
   trustedWindow: TrustedWindow,
   service: ProjectService,
+  count: CountUsage,
 ): void {
+  /** Counts only what was written, not a dialog that was closed. */
+  const exportFile = async (
+    format: UsageCounts["song exported"]["format"],
+    write: () => Promise<boolean>,
+  ) => {
+    const isWritten = await withReadableFileErrors("export", write);
+    if (isWritten) count("song exported", { format });
+    return isWritten;
+  };
+
   ipcMain.handle(IPC_CHANNELS.importMidi, (event) => {
     const window = trustedWindow(event);
     return withReadableFileErrors("import", () => service.importMidi(window));
@@ -69,7 +81,7 @@ export function registerImportExportIpcHandlers(
       ) {
         throw new Error("Invalid MIDI export request.");
       }
-      return withReadableFileErrors("export", () =>
+      return exportFile("midi", () =>
         service.exportMidi(window, suggestedName, data),
       );
     },
@@ -88,7 +100,7 @@ export function registerImportExportIpcHandlers(
         throw new Error("Invalid song export request.");
       }
       assertExportSongSize(data.byteLength);
-      return withReadableFileErrors("export", () =>
+      return exportFile(format, () =>
         service.exportSong(window, suggestedName, format, data),
       );
     },
@@ -113,7 +125,7 @@ export function registerImportExportIpcHandlers(
     assertExportStemBatch(
       stems as { fileName: string; data: Uint8Array }[],
     );
-    return withReadableFileErrors("export", () =>
+    return exportFile("stems", () =>
       service.exportWavStems(
         window,
         stems as { fileName: string; data: Uint8Array }[],

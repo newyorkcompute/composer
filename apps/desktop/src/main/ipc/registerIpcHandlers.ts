@@ -12,6 +12,7 @@ import { registerMcpIpcHandlers } from "./registerMcpIpcHandlers";
 import { registerMusicIpcHandlers } from "./registerMusicIpcHandlers";
 import { registerNativeEngineIpcHandlers } from "./registerNativeEngineIpcHandlers";
 import { registerProjectIpcHandlers } from "./registerProjectIpcHandlers";
+import { registerReportsIpcHandlers } from "./registerReportsIpcHandlers";
 import { registerSampleLibraryIpcHandlers } from "./registerSampleLibraryIpcHandlers";
 import { registerSettingsIpcHandlers } from "./registerSettingsIpcHandlers";
 import { registerSpliceIpcHandlers } from "./registerSpliceIpcHandlers";
@@ -51,7 +52,8 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.appearance,
   );
   registerCreditsIpcHandlers(trustedWindow, deps.credits);
-  registerNativeEngineIpcHandlers(trustedWindow, deps.nativeEngine);
+  registerNativeEngineIpcHandlers(trustedWindow, deps.nativeEngine, deps.reports);
+  registerReportsIpcHandlers(trustedWindow, deps.reports);
   registerProjectIpcHandlers(
     trustedWindow,
     deps.projectService,
@@ -60,7 +62,7 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.dialogError,
     deps.syncEditHistoryMenuState,
   );
-  registerImportExportIpcHandlers(trustedWindow, deps.projectService);
+  registerImportExportIpcHandlers(trustedWindow, deps.projectService, deps.reports.count);
   registerSampleLibraryIpcHandlers(
     trustedWindow,
     deps.sampleLibrary,

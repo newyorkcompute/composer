@@ -5,10 +5,12 @@ import { createRoot } from "react-dom/client";
 
 import { EditorApp } from "@/components/editor/EditorApp";
 import { ProjectStoreProvider } from "@/hooks/useProjectStore";
+import { reportErrors } from "@/lib/report-errors";
 import "@fontsource-variable/geist/index.css";
 import "@fontsource-variable/geist-mono/index.css";
 import "./globals.css";
 
+reportErrors();
 document.documentElement.classList.add("h-full", "antialiased");
 document.body.classList.add("h-full", "overflow-hidden");
 
