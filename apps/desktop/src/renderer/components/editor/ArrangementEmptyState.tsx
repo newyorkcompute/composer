@@ -33,12 +33,12 @@ export function ArrangementEmptyState({
 
 /** Composer starts with an empty song, so this is the way back to the one before. */
 function OpenLastSong() {
-  const { openLastProject } = useProjectStoreMeta();
+  const { openLastProject, projectGeneration } = useProjectStoreMeta();
   const [name, setName] = useState<string | null>(null);
 
   useEffect(() => {
     void window.composer.projects.getLastName().then(setName);
-  }, []);
+  }, [projectGeneration]);
 
   if (name === null) return null;
   return (
