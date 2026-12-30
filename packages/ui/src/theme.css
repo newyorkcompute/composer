@@ -97,6 +97,8 @@
   --color-border-subtle: oklch(0.229 0.01 286);
   --color-border: oklch(0.271 0.011 286);
   --color-border-strong: oklch(0.336 0.014 286);
+  /* The edge of a text field or select. 3:1 on every panel and dialog. */
+  --color-border-field: oklch(0.57 0.016 286);
   --color-border-focus: var(--neutral-100);
   --color-separator: var(--color-border-subtle);
 
@@ -273,6 +275,7 @@
     --color-border-subtle: oklch(0.895 0.005 286);
     --color-border: oklch(0.865 0.006 286);
     --color-border-strong: oklch(0.815 0.008 286);
+    --color-border-field: oklch(0.6 0.012 286);
     --color-border-focus: oklch(0.32 0.011 286);
 
     --color-accent-solid: oklch(0.21 0.008 286);

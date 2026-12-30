@@ -16,6 +16,7 @@ import { runDrawnContrast } from "./contrast.mjs";
 import { LOOP_FILE } from "./fixtures.mjs";
 import { SCENES } from "./scenes.mjs";
 import { startSilentProxy } from "./silent-proxy.mjs";
+import { runVisibleControls } from "./visible-controls.mjs";
 
 const MIN_PERFORMANCE = 90;
 /** Long enough for the slowest entrance animation, so contrast is read at rest. */
@@ -57,13 +58,14 @@ function seedProfile(userDataDir) {
 /** The entries of ACCEPTED that covered a finding, as indexes that fit in a message. */
 const indexesOf = (accepted) => [...accepted].map((entry) => ACCEPTED.indexOf(entry));
 
-async function auditScene(page, scene) {
+async function auditScene(page, scene, seenLooks) {
   const name = `${scene.id}-${appearance}`;
   await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
   await page.screenshot({ path: path.join(outputDir, `${name}.png`) });
   const contrast = await runDrawnContrast(page);
   const axe = await runAxe(page);
   const lighthouse = await runLighthouseSnapshot(page);
+  const visibleControls = await runVisibleControls(page, seenLooks);
   // Lighthouse must have scored the surface, not the window after it closed.
   if (!(await page.$(scene.shows))) throw new Error("The surface closed during the audit.");
   fs.writeFileSync(path.join(outputDir, `${name}.html`), lighthouse.report);
@@ -71,7 +73,7 @@ async function auditScene(page, scene) {
     name,
     scores: lighthouse.scores,
     needsReview: axe.needsReview,
-    problems: [...contrast.problems, ...axe.problems, ...lighthouse.problems],
+    problems: [...contrast.problems, ...axe.problems, ...lighthouse.problems, ...visibleControls],
     accepted: indexesOf(contrast.accepted.union(axe.accepted).union(lighthouse.accepted)),
   };
 }
@@ -85,12 +87,13 @@ function scenesToOpen() {
 
 async function auditScenes(page) {
   const audited = [];
+  const seenLooks = new Set();
   for (const scene of scenesToOpen()) {
     try {
       // Later scenes build on this one, so it opens even when it isn't audited.
       await scene.open(page);
       await page.waitForSelector(scene.shows, { visible: true });
-      if (sceneIds.includes(scene.id)) audited.push(await auditScene(page, scene));
+      if (sceneIds.includes(scene.id)) audited.push(await auditScene(page, scene, seenLooks));
       await scene.close?.(page);
     } catch (error) {
       throw new Error(`Scene ${scene.id} could not be audited in ${appearance}.`, { cause: error });
