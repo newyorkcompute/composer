@@ -210,6 +210,34 @@ describe("TrackAutomationPopover", () => {
       expect(getAutomationLaneUiSnapshot()).toEqual({ visible: false });
     });
 
+    it.each<[string, () => Promise<void>, (track: Track) => Track]>([
+      ["someone goes back", () => userEvent.click(screen.getByRole("button", { name: "Back" })), (track) => track],
+      [
+        "another plugin takes its place",
+        async () => {},
+        (track) => ({ ...track, inserts: [createPluginInsert("Other", "echo")] }),
+      ],
+    ])("adds no knob when %s while it is read again", async (_, act, change) => {
+      const user = userEvent.setup();
+      const dispatch = vi.fn();
+      const track = createMidiTrackFixture({ inserts: [echo] });
+      const changed = { ...track, inserts: [{ ...echo, state: "changed" }] };
+      listPluginKnobs.mockResolvedValue([time]);
+      const { rerender } = render(<TrackPopover track={track} dispatch={dispatch} />);
+      await openPicker(user);
+      await screen.findByRole("button", { name: "Time" });
+      const reading = Promise.withResolvers<PluginKnob[]>();
+      listPluginKnobs.mockReturnValue(reading.promise);
+      rerender(<TrackPopover track={changed} dispatch={dispatch} />);
+      await user.click(screen.getByRole("button", { name: "Time" }));
+      await act();
+      rerender(<TrackPopover track={change(changed)} dispatch={dispatch} />);
+      reading.resolve([time]);
+      await screen.findByRole("button", { name: "Volume" });
+      expect(dispatch).not.toHaveBeenCalled();
+      expect(getAutomationLaneUiSnapshot()).toEqual({ visible: false });
+    });
+
     it("says why its knobs can't be read, and goes back", async () => {
       const user = userEvent.setup();
       listPluginKnobs.mockRejectedValue(new Error("no licence"));
