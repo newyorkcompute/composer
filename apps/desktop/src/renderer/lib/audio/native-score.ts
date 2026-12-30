@@ -7,7 +7,7 @@ import type {
   EngineSend,
   EngineSetting,
 } from "@composer/engine";
-import { masterChannel, type AutomationChannel, type Project, type Sends } from "@composer/song";
+import { lineUpSidechains, masterChannel, type AutomationChannel, type Project, type Sends } from "@composer/song";
 import { automationBaseValue, type TrackAutomationTarget } from "@composer/song/automation-targets";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { lineUpMix, type MixTiming } from "@composer/song/mix-timing";
@@ -17,13 +17,14 @@ import {
   type TrackAutomation,
   type TrackAutomationSchedule,
 } from "@composer/song/track-automation";
-import { activeInserts, type TrackInsert, type TrackInserts } from "@composer/song/track-inserts";
+import { activeInserts, type StockInsert, type TrackInsert, type TrackInserts } from "@composer/song/track-inserts";
 import { buildBounceSchedule, type BounceAudioEvent, type BounceSchedule } from "./bounce-schedule";
 import { sendGain } from "./channel-sends";
 import { nativeControlRules } from "./device-controls";
 import { buildControlSchedule } from "./insert-automation";
 import { metronomeClicksInWindow } from "./metronome-schedule";
 import type { CycleBeatRange } from "./playback-cycle";
+import type { PluginPlace } from "./plugins";
 import { sharedEffectSound } from "./mix-bus";
 import { isTrackAudible } from "./track-audible";
 import { insertLatencyFrames } from "./track-insert-chain";
@@ -98,8 +99,8 @@ export function nativeClicks(
 export interface NativeContext {
   sampleRate: number;
   instrumentIdOf: (trackId: string) => number | undefined;
-  /** How many seconds late the instrument of a track sounds. Zero for any other channel. */
-  instrumentLatencyOf: (channelId: string) => number;
+  /** A plugin of the song and how many seconds late it sounds, or null if that isn't loaded. */
+  pluginAt: (place: PluginPlace) => { id: number; latencySeconds: number } | null;
   /** Every device needs one, and keeps it, so that its sound carries over from edit to edit. */
   deviceIdOf: (channelId: string, insertId: string) => number;
 }
@@ -140,7 +141,7 @@ function nativeSetting(base: number, schedule: TrackAutomationSchedule | null): 
 
 /** In the order in which the engine reads them. */
 export function nativeSettings(
-  insert: TrackInsert,
+  insert: StockInsert,
   automation: TrackAutomation,
   song: SongLength,
 ): EngineSetting[] {
@@ -183,19 +184,49 @@ export function nativeSongSettings(
   context: NativeContext,
 ): Omit<EngineScore, "revision" | "regions" | "isMetronomeOn" | "pulseAudioId" | "accentAudioId"> {
   const secondsPerBeat = 60 / project.tempo;
-  const { sampleRate, deviceIdOf } = context;
+  const { sampleRate, deviceIdOf, pluginAt } = context;
   const song = { endBeat, secondsPerBeat };
-  const devicesOf = (channelId: string, inserts: TrackInserts, automation: TrackAutomation) =>
-    activeInserts(inserts).map((insert): EngineDevice => ({
-      id: deviceIdOf(channelId, insert.id),
-      type: insert.type,
-      settings: nativeSettings(insert, automation, song),
-    }));
+  const insertLatency = (channelId: string, insert: TrackInsert) =>
+    insert.type === "plugin"
+      ? (pluginAt({ channelId, insertId: insert.id })?.latencySeconds ?? 0)
+      : insertLatencyFrames([insert], sampleRate) / sampleRate;
+  const { sourceOf } = lineUpSidechains(project.tracks);
+  const instrumentLatency = (channelId: string) => pluginAt({ channelId })?.latencySeconds ?? 0;
+  /** When sound reaches each device of a channel, and when it has passed them all. */
+  const passDevices = (
+    inserts: TrackInserts,
+    channelId: string,
+    { arrivalAt, departureFrom }: Pick<MixTiming, "arrivalAt" | "departureFrom">,
+  ) => {
+    let lateSeconds = arrivalAt(channelId) + instrumentLatency(channelId);
+    const stops = activeInserts(inserts).map((insert) => {
+      const source = pluginAt({ channelId, insertId: insert.id }) && sourceOf(insert);
+      const aheadSeconds = source ? lateSeconds - departureFrom(source.id) : 0;
+      lateSeconds += Math.max(0, -aheadSeconds);
+      const stop = {
+        insert,
+        lateSeconds,
+        sidechain: source ? { track: project.tracks.indexOf(source), aheadSeconds } : undefined,
+      };
+      lateSeconds += insertLatency(channelId, insert);
+      return stop;
+    });
+    return { stops, departsAt: lateSeconds };
+  };
   const timing = lineUpMix(
     project,
-    (inserts, channelId) =>
-      context.instrumentLatencyOf(channelId) + insertLatencyFrames(inserts, sampleRate) / sampleRate,
+    (inserts, channelId, soFar) =>
+      passDevices(inserts, channelId, soFar).departsAt - soFar.arrivalAt(channelId),
   );
+  const devicesOf = (channelId: string, inserts: TrackInserts, automation: TrackAutomation) =>
+    passDevices(inserts, channelId, timing).stops.flatMap(({ insert, ...arrival }): EngineDevice[] => {
+      const id = deviceIdOf(channelId, insert.id);
+      if (insert.type !== "plugin") {
+        return [{ id, type: insert.type, settings: nativeSettings(insert, automation, song) }];
+      }
+      const plugin = pluginAt({ channelId, insertId: insert.id });
+      return plugin ? [{ id, type: "plugin", pluginId: plugin.id, ...arrival }] : [];
+    });
   return {
     secondsPerBeat,
     endSeconds: endBeat * secondsPerBeat,

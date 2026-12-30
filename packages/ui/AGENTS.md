@@ -39,6 +39,8 @@ The `emil-design-eng` skill decides what moves and how. In this repo:
 
 Before using `ui-sdk`, follow the `ui-sdk` skill and read `node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `core.md` in that folder by heading, and read `rendering.md`.
 
+Before you write a control, or a `role` other than `group`, `status`, `alert` or `region`, look for it in `src/components` and then in the skill's table. Controls made by hand here looked right but missed arrow keys, focus or a name. The exceptions are parts drawn or dragged on the timeline.
+
 # shadcn
 
 The `shadcn` skill covers adding, updating and composing the components in `packages/ui/src/components`. Where it disagrees with this file, the `ui-sdk` skill or lint, those win. In this repo:

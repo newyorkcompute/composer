@@ -1,41 +1,40 @@
 import Link from "next/link";
 import { Button } from "@composer/ui/components/button";
-import { ComposerLogo } from "@composer/ui/composer-logo";
+import { AccountLink } from "@/components/site/AccountLink";
+import { HomeLink } from "@/components/site/HomeLink";
+import { downloadForNewUsers } from "@/lib/mac-download";
 import { REPOSITORY_URL } from "@/lib/repository";
 
-export function SiteHeader() {
+export async function SiteHeader() {
+  const isOpen = (await downloadForNewUsers()) !== null;
   return (
-    <header className="site-width flex min-h-18 items-center justify-between gap-3">
-      <Link
-        href="/"
-        className="flex min-h-11 items-center gap-2.5 text-lg font-semibold tracking-tight"
-      >
-        <ComposerLogo className="size-8" />
-        Composer
-      </Link>
+    <header className="site-width sticky top-0 z-10 flex h-(--header-height) items-center justify-between gap-3 bg-background">
+      <HomeLink />
       <nav aria-label="Main" className="flex items-center gap-1 max-sm:-me-2 max-sm:gap-0">
-        <Button variant="ghost" size="xl" className="max-sm:px-2" render={<Link href="/#pricing" />}>
+        <Button variant="ghost" size="xl" className="h-11 px-4 max-sm:px-2" render={<Link href="/pricing" />}>
           Pricing
         </Button>
-        {/* A plain link: GitHub's own star button would load its scripts and tell it about every visit. */}
+        {/* A plain link: GitHub's own star button would load its scripts and tell it about every visit.
+            The narrowest phones have no room for it, and the footer links to GitHub too. */}
         <Button
           variant="ghost"
           size="xl"
-          className="max-sm:px-2"
+          className="h-11 px-4 max-sm:px-2 max-[379px]:hidden"
           render={<a href={REPOSITORY_URL} aria-label="Star Composer on GitHub" />}
         >
           <GitHubMark />
           Star
         </Button>
-        {/* On a phone there is no room for it, and the form is right below. */}
+        {/* On a phone there is no room for it, and the home page starts with the same thing. */}
         <Button
           variant="outline"
           size="xl"
-          className="max-sm:hidden"
-          render={<Link href="/#waitlist" />}
+          className="h-11 px-4 max-sm:hidden"
+          render={<Link href={isOpen ? "/#download" : "/#waitlist"} />}
         >
-          Join the waitlist
+          {isOpen ? "Download" : "Join the waitlist"}
         </Button>
+        <AccountLink />
       </nav>
     </header>
   );

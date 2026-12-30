@@ -27,6 +27,7 @@ export function ChatActionButton({
             size="icon-xs"
             aria-label={label}
             disabled={disabled}
+            focusableWhenDisabled
             onClick={onClick}
           />
         }

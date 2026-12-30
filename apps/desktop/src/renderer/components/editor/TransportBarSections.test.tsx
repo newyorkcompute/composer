@@ -30,6 +30,7 @@ function Harness({
       onExportSong={onExportSong}
       onExportMidi={onExportMidi}
       onExportStems={onExportStems}
+      onSendFeedback={vi.fn()}
       composerOpen
       onComposerToggle={vi.fn()}
     />

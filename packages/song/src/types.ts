@@ -5,9 +5,7 @@ import type { ClipTiming } from "./clip-timing-schema";
 import type { SampleProfile } from "./sample-profile";
 import type { InstrumentId } from "./instrument-ids";
 import type { AudioClipAlignment } from "./audio-clip-alignment";
-import type {
-  TrackInserts,
-} from "./track-inserts";
+import type { PluginSound, TrackInserts } from "./track-inserts";
 import type {
   TrackAutomation,
   TrackAutomationTarget,
@@ -202,11 +200,7 @@ export type ChannelMix = Partial<
 >;
 
 /** An instrument from outside Composer, such as a VST3 plugin. */
-export interface TrackPlugin {
-  name: string;
-  /** All its settings, as base64 that only the plugin understands. Without it, it sounds as it comes. */
-  state?: string;
-}
+export type TrackPlugin = PluginSound;
 
 /** A recording of the user's own that a track plays its notes with. */
 export interface TrackSample {
@@ -281,7 +275,10 @@ export interface BarRange {
 
 /** Bars of a song, or new empty ones, listed in the order that they should play. */
 export type SongPiece =
-  | BarRange
+  | (BarRange & {
+      /** What is in it gets new ids, and the bars it repeats keep theirs. */
+      isCopy?: boolean;
+    })
   | {
       emptyBars: number;
       /** Cut the section around the new bars in two, to make room for a new one. */
@@ -411,9 +408,9 @@ export type StoreAction =
   | { type: "LOAD_PROJECT"; project: Project }
   | { type: "RENAME_PROJECT"; name: string }
   | { type: "SET_SELECTION"; selection: Selection }
-  | { type: "SET_TRACK_MUTE"; trackId: TrackId; mute: boolean }
-  /** The channel is a track or a group. */
-  | { type: "SET_CHANNEL_SOLO"; channelId: string; solo: boolean }
+  | { type: "SET_TRACK_MUTE"; trackIds: readonly TrackId[]; mute: boolean }
+  /** The channels are tracks or groups. Others that are soloed stay so. */
+  | { type: "SET_CHANNEL_SOLO"; channelIds: readonly string[]; solo: boolean }
   /** Creates the group, or renames it and changes which tracks it has. */
   | {
       type: "SAVE_TRACK_GROUP";
@@ -501,6 +498,8 @@ export type StoreAction =
   | { type: "SET_LENGTH_BARS"; lengthBars: Bar }
   /** The channel is a track, a group, or the whole mix. */
   | { type: "SET_CHANNEL_INSERTS"; channelId: string; inserts: TrackInserts }
+  /** Someone has set an effect plugin in its own window. */
+  | { type: "SET_INSERT_PLUGIN_STATE"; channelId: string; insertId: string; state: string }
   /** From here on, the channel is a track, a group, or the whole mix. */
   | {
       type: "UPSERT_TRACK_AUTOMATION_POINT";

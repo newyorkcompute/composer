@@ -1,6 +1,6 @@
 # Website
 
-`apps/web` is a Next.js app: the public site, and later accounts, billing and the AI service. `npm run dev:web` starts it, and `npx nx run web:build` builds it.
+`apps/web` is a Next.js app: the public site, accounts, billing and the AI service. `npm run dev:web` starts it, and `npx nx run web:build` builds it.
 
 - This version of Next.js is newer than what most models know. Search `node_modules/next/dist/docs/llms.txt` for the topic and read that page before writing code.
 - Cache Components are on. Read cookies, headers and the database inside `<Suspense>`, or the build fails.
@@ -8,6 +8,7 @@
 - The page has to work without API keys or a database, so that anyone can run and build it.
 - Settings can be missing during a build. Before code that checks one to decide what a page shows, `await connection()`, or the build keeps the answer for everyone.
 - After changing a page, run `npm run audit:web`, and add new public pages to `apps/web/scripts/audit.mjs`. Aim for 100 in every Lighthouse score. The check allows 95 for performance, because that depends on the computer.
+- Blog posts are Markdown files in `posts`, whose README says how to write one. The repository is public, so get the maintainer's OK on a post before you push it to any branch.
 - Keep public pages static. Read the address with `useSearchParams` in a small `<Suspense>`, as the sign-in form does, and not with `searchParams` in the page.
 - Load fonts with `next/font`, which keeps text from moving when the font arrives.
 - `apps/web/README.md` says how accounts are set up, and how to know who is signed in.

@@ -1,3 +1,5 @@
+/* global clearTimeout, console, process, setTimeout */
+
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -8,27 +10,17 @@ const desktopRoot = path.resolve(
   "..",
 );
 const outDirectory = path.join(desktopRoot, "out");
-const applicationDirectory = fs
-  .readdirSync(outDirectory, { withFileTypes: true })
-  .find(
-    (entry) =>
-      entry.isDirectory() &&
-      entry.name.startsWith("Composer-") &&
-      entry.name.includes("-darwin-"),
-  );
+// "Composer" for a release and "Composer Dev" for any other build. The newest one is the one to test.
+const [application] = fs
+  .globSync("Composer*-darwin-*/Composer*.app", { cwd: outDirectory })
+  .map((name) => path.join(outDirectory, name))
+  .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
 
-if (!applicationDirectory) {
+if (!application) {
   throw new Error("Packaged Composer application was not found.");
 }
 
-const executable = path.join(
-  outDirectory,
-  applicationDirectory.name,
-  "Composer.app",
-  "Contents",
-  "MacOS",
-  "Composer",
-);
+const executable = path.join(application, "Contents", "MacOS", path.basename(application, ".app"));
 
 const child = spawn(executable, [], {
   env: { ...process.env, COMPOSER_DESKTOP_SMOKE: "1" },

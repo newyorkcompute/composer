@@ -8,13 +8,18 @@ import type { ChatModelChoice, ChatSourceId } from "@composer/assistant/chat-mod
 export type AgentAvailabilityState =
   | { status: "loading" }
   | { status: "configured" }
-  | { status: "unconfigured"; providerId: ChatSourceId | null }
+  /** The chosen model can't answer, but another one can. */
+  | { status: "unconfigured"; providerId: ChatSourceId }
+  /** Nothing can answer until the user signs in or adds a key. */
+  | { status: "not-set-up" }
   | { status: "error"; message: string };
 
 function toAvailability(status: AgentStatus): AgentAvailabilityState {
-  return status.configured
-    ? { status: "configured" }
-    : { status: "unconfigured", providerId: status.providerId };
+  if (status.configured) return { status: "configured" };
+  const canAnother = status.paysWithCredits || status.providers.some(({ configured }) => configured);
+  return status.providerId && canAnother
+    ? { status: "unconfigured", providerId: status.providerId }
+    : { status: "not-set-up" };
 }
 
 export function useAgentAvailability(refreshToken: string | number = 0) {
@@ -28,10 +33,8 @@ export function useAgentAvailability(refreshToken: string | number = 0) {
 
   const refresh = useCallback(async () => {
     const requestId = ++requestIdRef.current;
-    // Chat that works stays usable while it is checked again.
-    setAvailability((current) =>
-      current.status === "configured" ? current : { status: "loading" },
-    );
+    // What is known stays while it is checked again, so working chat stays usable.
+    setAvailability((current) => (current.status === "error" ? { status: "loading" } : current));
     try {
       const status = await window.composer.agent.status();
       if (requestId !== requestIdRef.current) {

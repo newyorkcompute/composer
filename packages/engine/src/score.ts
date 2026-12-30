@@ -36,8 +36,32 @@ export interface EngineCurve {
 
 export type EngineSetting = number | EngineCurve;
 
+/** An effect of someone else's. */
+export interface EnginePluginDevice {
+  id: number;
+  type: "plugin";
+  /** As in `addPlugin`. If it could not be loaded, the sound goes past it. */
+  pluginId: number;
+  /** How late the sound reaches it, so that it knows which beat it hears. */
+  lateSeconds: number;
+  /**
+   * A track that it listens to besides, such as a kick drum that makes it duck. It hears that track
+   * after its devices but before its volume, so also while it is muted. Tracks can't listen to each
+   * other in a circle.
+   */
+  sidechain?: {
+    /** Index into the score's tracks. */
+    track: number;
+    /**
+     * How much earlier that track comes out of its devices than the sound reaches the plugin. Below
+     * zero the sound waits for it. `lateSeconds` has that wait in it.
+     */
+    aheadSeconds: number;
+  };
+}
+
 /** One of Composer's own devices. */
-export interface EngineDevice {
+export interface EngineOwnDevice {
   /** Stays the same from one score to the next, so that its sound carries over. */
   id: number;
   type: EngineDeviceType;
@@ -48,6 +72,8 @@ export interface EngineDevice {
    */
   settings: readonly EngineSetting[];
 }
+
+export type EngineDevice = EngineOwnDevice | EnginePluginDevice;
 
 /** What a track or a group plays into a shared effect, on top of its own sound. */
 export interface EngineSend {

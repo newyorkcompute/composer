@@ -6,6 +6,7 @@ import {
   Download,
   KeyboardMusic,
   LoaderCircle,
+  Megaphone,
   MessageSquare,
   Metronome,
   PanelLeft,
@@ -89,11 +90,10 @@ export function TransportBrowserToggle({
   browserOpen: boolean;
   onBrowserToggle: () => void;
 }) {
-  const label = browserOpen ? "Hide Browser" : "Show Browser";
   return (
     <TransportButton
-      label={label}
-      tooltip={label}
+      label="Show browser"
+      tooltip={browserOpen ? "Hide browser" : "Show browser"}
       icon={browserOpen ? <PanelLeftClose size={16} /> : <PanelLeft size={16} />}
       className="shrink-0"
       aria-pressed={browserOpen}
@@ -139,12 +139,12 @@ export function TransportPlaybackCluster({
       {showsInputLevel && <InputLevelMeter className="editor-transport-input-level" />}
       <TransportButton
         discClassName="editor-transport-disc editor-transport-disc-record"
-        label={isRecording ? "Stop recording" : "Record"}
+        label="Record"
         tooltip={isRecording ? "Stop recording (R)" : "Record (R)"}
         icon={
           <Circle
             size={16}
-            className="text-destructive"
+            className="text-(--color-danger-solid)"
             fill={isRecording ? "currentColor" : "none"}
           />
         }
@@ -167,7 +167,7 @@ export function TransportPlaybackCluster({
       />
       <TransportButton
         discClassName={TOGGLE_DISC}
-        label={cycleEnabled ? "Disable cycle" : "Enable cycle"}
+        label="Cycle"
         tooltip={cycleEnabled ? "Disable cycle playback (C)" : "Enable cycle playback (C)"}
         icon={<Repeat size={16} />}
         aria-pressed={cycleEnabled}
@@ -264,6 +264,7 @@ interface TransportEndControlsProps {
   onExportSong: (format: SongFormat) => void;
   onExportMidi: () => void;
   onExportStems: () => void;
+  onSendFeedback: () => void;
   composerOpen: boolean;
   onComposerToggle: () => void;
 }
@@ -273,11 +274,19 @@ export function TransportEndControls({
   onExportSong,
   onExportMidi,
   onExportStems,
+  onSendFeedback,
   composerOpen,
   onComposerToggle,
 }: TransportEndControlsProps) {
   return (
     <>
+      <TransportButton
+        label="Send feedback"
+        tooltip="Send feedback"
+        icon={<Megaphone size={16} />}
+        className="shrink-0"
+        onClick={onSendFeedback}
+      />
       <Menu
         onAction={(value) => {
           switch (value) {

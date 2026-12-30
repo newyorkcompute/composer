@@ -7,6 +7,7 @@ import { NativeEngineService } from "./native-engine-service";
 
 const STATUS = {
   position: { play: 1, revision: 1, isPlaying: true, startFrame: 0, startsAtMs: 5 },
+  isResting: false,
 };
 
 /** Stands in for the engine: answers any message with a status, and "crash" with an exit. */
@@ -38,18 +39,17 @@ describe("NativeEngineService", () => {
     await rm(directory, { recursive: true, force: true });
   });
 
-  it("is off until it is turned on, and stays on after a restart", async () => {
-    expect(await service.getSetting()).toEqual({ isAvailable: true, isEnabled: false });
-    await service.setEnabled(true);
+  it("is on until it is turned off, and stays off after a restart", async () => {
+    expect(await service.getSetting()).toEqual({ isAvailable: true, isEnabled: true });
+    await service.setEnabled(false);
     const restarted = new NativeEngineService({
       userDataDirectory: directory,
       enginePath: path.join(directory, "engine"),
     });
-    expect(await restarted.getSetting()).toEqual({ isAvailable: true, isEnabled: true });
+    expect(await restarted.getSetting()).toEqual({ isAvailable: true, isEnabled: false });
   });
 
   it("stays off on a computer without the engine", async () => {
-    await service.setEnabled(true);
     const without = new NativeEngineService({
       userDataDirectory: directory,
       enginePath: path.join(directory, "missing"),
@@ -75,6 +75,24 @@ describe("NativeEngineService", () => {
     service.stop();
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(onExit).toHaveBeenCalledOnce();
+  });
+
+  it("ends an engine that stops answering", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      service.start({ onStatus, onPlugin, onExit });
+      vi.advanceTimersByTime(15_000);
+      send("hello");
+      await vi.waitUntil(() => onStatus.mock.calls.length > 0, 5000);
+      vi.advanceTimersByTime(15_000);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(onExit).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(5000);
+    } finally {
+      vi.useRealTimers();
+    }
+    await vi.waitFor(() => expect(onExit).toHaveBeenCalledOnce(), 5000);
   });
 
   it("ends an engine whose reports make no sense", async () => {

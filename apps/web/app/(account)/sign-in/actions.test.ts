@@ -2,13 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { finishSignIn, startSignIn } from "./actions";
 
-const { auth, isBot, welcome } = vi.hoisted(() => ({
+const { auth, count, isBot, welcome } = vi.hoisted(() => ({
   auth: { signInWithOtp: vi.fn(), signInWithOAuth: vi.fn(), verifyOtp: vi.fn() },
+  count: vi.fn(),
   isBot: vi.fn(),
   welcome: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/clients", () => ({ signInAuth: async () => auth }));
+vi.mock("@/lib/analytics", () => ({ count }));
 vi.mock("@/lib/bot-check", () => ({ isBot }));
 vi.mock("@/lib/welcome", () => ({ welcome }));
 vi.mock("next/headers", () => ({
@@ -59,6 +61,20 @@ describe("starting to sign in", () => {
     });
   });
 
+  it("points to Google while Supabase can't email this address", async () => {
+    auth.signInWithOtp.mockResolvedValue({ error: { code: "email_address_not_authorized" } });
+    expect(await startSignIn({}, form({ adult: "on", email: "ana@example.com" }))).toMatchObject({
+      problem: { field: "email", message: expect.stringContaining("Google") },
+    });
+  });
+
+  it.each(["signup_disabled", "otp_disabled"])("says that new people can't join after %s", async (code) => {
+    auth.signInWithOtp.mockResolvedValue({ error: { code } });
+    expect(await startSignIn({}, form({ adult: "on", email: "ana@example.com" }))).toMatchObject({
+      problem: { field: "email", message: expect.stringContaining("no account") },
+    });
+  });
+
   it("comes back from Google to this site", async () => {
     const fields = { adult: "on", method: "google", next: "//evil.example" };
     await expect(startSignIn({}, form(fields))).rejects.toThrow("redirect https://accounts.google.test/");
@@ -95,6 +111,7 @@ describe("starting to sign in", () => {
 
 describe("finishing with a code", () => {
   it("accepts a code pasted with spaces, notes the age and goes on", async () => {
+    welcome.mockResolvedValue(true);
     const fields = { email: "ana@example.com", code: "1234 5678", next: "/oauth/consent?authorization_id=1" };
     await expect(finishSignIn({}, form(fields))).rejects.toThrow(
       "redirect /oauth/consent?authorization_id=1",
@@ -105,6 +122,8 @@ describe("finishing with a code", () => {
       type: "email",
     });
     expect(welcome).toHaveBeenCalledWith({ id: "ana", email: "ana@example.com" });
+    // Never who it was.
+    expect(count.mock.calls).toEqual([["signed in", { method: "email", first_time: true }]]);
   });
 
   it("stays on the page when the code is wrong", async () => {
@@ -112,5 +131,6 @@ describe("finishing with a code", () => {
     const state = await finishSignIn({}, form({ email: "ana@example.com", code: "12345678" }));
     expect(state.problem?.field).toBe("code");
     expect(welcome).not.toHaveBeenCalled();
+    expect(count).not.toHaveBeenCalled();
   });
 });

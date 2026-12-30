@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { currentAccount } from "@/lib/account";
+import { count } from "@/lib/analytics";
 import { signInPath } from "@/lib/next-path";
 import { isPaidPlan } from "@/lib/stripe/catalog";
 import { creditsCheckout, planCheckout, portal } from "@/lib/stripe/checkout";
@@ -29,12 +30,16 @@ export async function choosePlan(form: FormData) {
   const { account, site } = await signedIn();
   const plan = form.get("plan");
   if (!isPaidPlan(plan)) redirect("/account/plan");
-  redirect(((await planCheckout(account, plan, site)) ?? "/account") as Route);
+  const checkout = await planCheckout(account, plan, site);
+  if (checkout) await count("checkout started", { product: plan });
+  redirect((checkout ?? "/account") as Route);
 }
 
 export async function buyCredits() {
   const { account, site } = await signedIn();
-  redirect(((await creditsCheckout(account, site)) ?? "/account/plan") as Route);
+  const checkout = await creditsCheckout(account, site);
+  if (checkout) await count("checkout started", { product: "credits" });
+  redirect((checkout ?? "/account/plan") as Route);
 }
 
 export async function openPortal(form: FormData) {

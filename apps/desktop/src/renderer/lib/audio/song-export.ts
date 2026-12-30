@@ -53,6 +53,8 @@ export type SongExportOptions = {
   sampleRate?: number;
   /** Only stems can be float, because the song is limited to what fits in 16 bits. */
   stemFormat?: WavSampleFormat;
+  /** The only track to make a stem of. Its plugins can still listen to the others. */
+  stemTrackId?: string;
 };
 
 export type BounceResult = {
@@ -71,3 +73,8 @@ export type StemBounceResult = {
   missingAssets: readonly string[];
   effectWarnings: readonly BounceEffectWarning[];
 };
+
+export interface RenderedMixes {
+  mixes: readonly AudioBuffer[];
+  missingAssets: readonly string[];
+}

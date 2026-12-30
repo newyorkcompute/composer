@@ -534,6 +534,8 @@ async function commandLaunch(flags) {
   }
   fs.mkdirSync(root, { recursive: true });
   fs.mkdirSync(userDataDir, { recursive: true });
+  // The welcome screen would cover the window. Help > Welcome to Composer still opens it.
+  fs.writeFileSync(path.join(userDataDir, "welcome.json"), "{}");
   fs.mkdirSync(evidenceDir, { recursive: true });
   const logFd = fs.openSync(logPath, "a");
   const env = { ...process.env };

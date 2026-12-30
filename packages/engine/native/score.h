@@ -25,11 +25,12 @@ struct EnvelopePoint {
   /// Frames after the region starts.
   double at;
   float gain;
+
+  bool operator==(const EnvelopePoint&) const = default;
 };
 
 /// A stretch of audio on a track. Times are frames from the start of the song.
 struct Region {
-  int track;
   AudioRef audio;
   double start;
   double length;
@@ -39,6 +40,8 @@ struct Region {
   float initialGain;
   /// Straight lines from `initialGain` at the start through each point.
   std::vector<EnvelopePoint> points;
+
+  bool operator==(const Region&) const = default;
 };
 
 struct Note {
@@ -67,13 +70,17 @@ struct Track {
   /// Plays the notes. Null on a track without any.
   std::shared_ptr<Instrument> instrument;
   std::vector<Note> notes;
+  std::vector<Region> regions;
   /// Before the gain and the pan.
   Devices devices;
   /// Frames to wait after them, for channels whose devices look ahead.
   size_t holdBack;
   std::vector<Send> sends;
+  /// A plugin elsewhere listens to it, also while it is muted.
+  bool isSidechain = false;
 
-  bool canBeHeard() const { return gain.base != 0 || !gain.points.empty(); }
+  /// Whether anything uses what its clips play.
+  bool needsRegions() const { return isSidechain || gain.base != 0 || !gain.points.empty(); }
 };
 
 /// Where several channels come together: a group, or a shared effect.
@@ -117,8 +124,9 @@ struct Score {
   std::vector<Bus> groups;
   std::vector<Bus> effects;
   std::vector<Track> tracks;
+  /// The order to play them in, so that a plugin can listen to a track that comes before its own.
+  std::vector<size_t> trackOrder;
   std::vector<Click> clicks;
-  std::vector<Region> regions;
 };
 
 }  // namespace composer

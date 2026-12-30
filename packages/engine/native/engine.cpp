@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <optional>
 #include <utility>
 
 #include "hold-back.h"
@@ -11,8 +10,6 @@ namespace composer {
 
 namespace {
 
-/// Every change is a crossfade from the old sound to the new, so nothing clicks.
-constexpr double CHANGE_FADE_SECONDS = 0.01;
 /// Short enough to keep an attack sharp, long enough to hide a cut. Same as the app's.
 constexpr double CUT_FADE_SECONDS = 0.003;
 
@@ -37,10 +34,44 @@ void raise(std::atomic<float>& peak, float level) {
   }
 }
 
+/// Room for one block of both sides.
+struct Sound {
+  std::vector<float> sides[2] = {
+      std::vector<float>(MAX_BLOCK_FRAMES),
+      std::vector<float>(MAX_BLOCK_FRAMES),
+  };
+  void clear(int frames) {
+    for (auto& side : sides) std::fill_n(side.begin(), frames, 0.f);
+  }
+};
+
+/// Whether a track sounds the same up to its fader in two versions of a song that agree on time.
+/// Its instrument plays only once for both anyway. Curves may stand still in one of the two, and a
+/// plugin has to know which version it plays for.
+bool soundsTheSame(const Track& one, const Track& other) {
+  const auto canShare = [](const Device& device) {
+    return device.type != PLUGIN && std::all_of(
+        std::begin(device.settings), std::end(device.settings),
+        [](const Setting& setting) { return setting.points.empty(); });
+  };
+  return one.instrument == other.instrument && one.needsRegions() == other.needsRegions() &&
+         one.devices == other.devices && one.regions == other.regions &&
+         std::all_of(one.devices.begin(), one.devices.end(), canShare);
+}
+
 }  // namespace
 
+/// What a track plays, through its devices, before its fader. Two versions of the song share it
+/// where it is the same, so that an edit costs no more than what it changes.
+struct Engine::Source {
+  std::shared_ptr<DeviceRack::Row> devices;
+  Sound sound;
+  /// The block that `sound` holds.
+  long long renderedClock = -1;
+};
+
 /// A score being played from somewhere. The audio thread owns it once it is taken on.
-struct Engine::Plan {
+struct Engine::Plan final : Timeline {
   enum class Action { CONTINUE, PLAY, STOP };
 
   Action action;
@@ -59,17 +90,9 @@ struct Engine::Plan {
   double startFrame = 0;
   double startTime = 0;
 
-  /// Room for one block of both sides.
-  struct Sound {
-    std::vector<float> sides[2] = {
-        std::vector<float>(MAX_BLOCK_FRAMES),
-        std::vector<float>(MAX_BLOCK_FRAMES),
-    };
-    void clear(int frames) {
-      for (auto& side : sides) std::fill_n(side.begin(), frames, 0.f);
-    }
-  };
   Sound track;
+  /// By track.
+  std::vector<std::shared_ptr<Source>> sources;
   std::vector<Sound> groups;
   std::vector<Sound> effects;
   Sound send;
@@ -82,22 +105,39 @@ struct Engine::Plan {
   /// For each send of each channel.
   std::vector<std::vector<HoldBack>> sendHoldBacks;
 
-  Plan(Action action, std::shared_ptr<const Score> song, std::shared_ptr<Meters> levels, double sampleRate)
+  /// `shared` has the sources that the plan before has too, by track, and null for the others.
+  Plan(
+      Action action, std::shared_ptr<const Score> song, std::shared_ptr<Meters> levels, double sampleRate,
+      std::vector<std::shared_ptr<Source>> shared = {})
       : action(action),
         score(std::move(song)),
         meters(std::move(levels)),
+        sources(std::move(shared)),
         groups(score->groups.size()),
         effects(score->effects.size()),
         devices(sampleRate, score->framesPerBeat) {
     const auto addChannel = [this](const auto& channel) {
-      devices.addRow(channel.devices);
       holdBacks.emplace_back(channel.holdBack);
       auto& waits = sendHoldBacks.emplace_back();
       for (const auto& send : channel.sends) waits.emplace_back(send.holdBack);
     };
-    for (const auto& track : score->tracks) addChannel(track);
-    for (const auto& group : score->groups) addChannel(group);
-    for (const auto& effect : score->effects) addChannel(effect);
+    sources.resize(score->tracks.size());
+    for (size_t index = 0; index < sources.size(); index += 1) {
+      auto& source = sources[index];
+      if (source) {
+        devices.addRow(source->devices);
+      } else {
+        devices.addRow(score->tracks[index].devices);
+        source = std::make_shared<Source>(Source{devices.lastRow(), {}});
+      }
+      addChannel(score->tracks[index]);
+    }
+    for (const auto* buses : {&score->groups, &score->effects}) {
+      for (const auto& bus : *buses) {
+        devices.addRow(bus.devices);
+        addChannel(bus);
+      }
+    }
     devices.addRow(score->masterDevices);
   }
 
@@ -144,6 +184,10 @@ struct Engine::Plan {
     if (std::fabs(startFrame - frame) > 0.5) startTime += lead;
   }
 
+  Parts partsAt(long long clock, int frames) const override;
+  const float* soundOf(int track, int side) const override {
+    return sources[static_cast<size_t>(track)]->sound.sides[side].data();
+  }
   void render(long long clock, int frames, double sampleRate);
   /// Let the instruments that `playNotes` of a newer version has not reached end their notes.
   void endNotes(long long clock, int frames, double sampleRate);
@@ -169,29 +213,17 @@ struct Engine::Plan {
 
   /// The ones that play in this block, or up to `margin` frames before or after it.
   Passes passesAt(long long clock, int frames, long long margin) const;
-  /// Part of a block that plays one stretch of the song.
-  struct Part {
-    int offset, frames;
-    Place place;
-    /// Set where devices pick up their place in the song: as soon as playback is asked for, in
-    /// time to get there by the first beat, and wherever a pass begins.
-    std::optional<double> movesTo;
-  };
-  /// The passes that begin in a block split it. None begin so close together that there are more.
-  struct Parts {
-    Part items[5];
-    int count = 0;
-    const Part* begin() const { return items; }
-    const Part* end() const { return items + count; }
-  };
-  Parts partsAt(long long clock, int frames) const;
   /// End the notes this version doesn't hold at `clock`. After an edit, a stop or a jump, nothing
   /// else would.
   void endOldNotes(const Track& track, long long clock) const;
 
-  /// Run a row of devices.
-  void runDevices(size_t row, Sound& sound, const Parts& parts);
-  void addRegion(const Region& region, const Pass& pass, long long clock, int frames, long long cutFade);
+  void runDevices(size_t row, Sound& sound, const Parts& parts) {
+    devices.process(row, sound.sides[0].data(), sound.sides[1].data(), parts, *this);
+  }
+  /// Play a track up to its fader, unless another version of the song just has.
+  void playSource(size_t index, const Parts& parts, const Passes& passes, long long cutFade);
+  static void addRegion(
+      Sound& sound, const Region& region, const Pass& pass, long long clock, int frames, long long cutFade);
   void addClick(const Click& click, double time, long long clock, int frames);
   void panTrack(size_t index, const Parts& parts);
   /// The fader of a group, a shared effect or the whole mix.
@@ -296,6 +328,29 @@ void Engine::Plan::endNotes(long long clock, int frames, double sampleRate) {
   }
 }
 
+void Engine::Plan::playSource(size_t index, const Parts& parts, const Passes& passes, long long cutFade) {
+  auto& source = *sources[index];
+  if (source.renderedClock == parts.clock) return;
+  source.renderedClock = parts.clock;
+  const auto& from = score->tracks[index];
+  const int frames = parts.frames();
+  auto& sound = source.sound;
+  sound.clear(frames);
+  if (from.needsRegions()) {
+    for (const auto& region : from.regions) {
+      for (const auto& pass : passes) addRegion(sound, region, pass, parts.clock, frames, cutFade);
+    }
+  }
+  // Also when stopped, so that the last notes can ring out.
+  if (from.instrument) {
+    for (int side = 0; side < 2; side += 1) {
+      const float* notes = from.instrument->side(side);
+      for (int frame = 0; frame < frames; frame += 1) sound.sides[side][frame] += notes[frame];
+    }
+  }
+  runDevices(index, sound, parts);
+}
+
 void Engine::Plan::render(long long clock, int frames, double sampleRate) {
   mix.clear(frames);
   for (auto& group : groups) group.clear(frames);
@@ -304,20 +359,11 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
   const auto passes = passesAt(clock, frames, cutFade);
   const auto parts = partsAt(clock, frames);
 
-  for (size_t index = 0; index < score->tracks.size(); index += 1) {
-    track.clear(frames);
-    for (const auto& region : score->regions) {
-      if (region.track != static_cast<int>(index) || !score->tracks[index].canBeHeard()) continue;
-      for (const auto& pass : passes) addRegion(region, pass, clock, frames, cutFade);
+  for (const size_t index : score->trackOrder) {
+    playSource(index, parts, passes, cutFade);
+    for (int side = 0; side < 2; side += 1) {
+      std::copy_n(sources[index]->sound.sides[side].begin(), frames, track.sides[side].begin());
     }
-    // Also when stopped, so that the last notes can ring out.
-    if (const auto& instrument = score->tracks[index].instrument) {
-      for (int side = 0; side < 2; side += 1) {
-        const float* sound = instrument->side(side);
-        for (int frame = 0; frame < frames; frame += 1) track.sides[side][frame] += sound[frame];
-      }
-    }
-    runDevices(index, track, parts);
     panTrack(index, parts);
     const int group = score->tracks[index].group;
     Sound& target = group < 0 ? mix : groups[static_cast<size_t>(group)];
@@ -351,8 +397,9 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
   }
 }
 
-Engine::Plan::Parts Engine::Plan::partsAt(long long clock, int frames) const {
+Parts Engine::Plan::partsAt(long long clock, int frames) const {
   Parts parts;
+  parts.clock = clock;
   const auto now = static_cast<double>(clock);
   Part part{0, frames, {hasStarted ? frameAt(now) : 0, isPlaying && now >= startTime, hasStarted}, {}};
   if (isNew && isPlaying && now < startTime) part.movesTo = startFrame + now - startTime;
@@ -368,17 +415,10 @@ Engine::Plan::Parts Engine::Plan::partsAt(long long clock, int frames) const {
   return parts;
 }
 
-void Engine::Plan::runDevices(size_t row, Sound& sound, const Parts& parts) {
-  for (const auto& [offset, count, place, movesTo] : parts) {
-    if (movesTo) devices.moveTo(row, *movesTo);
-    devices.process(row, sound.sides[0].data() + offset, sound.sides[1].data() + offset, count, place);
-  }
-}
-
 /// The same cuts, fades and rounding as startPlaybackSource in the app: slices that touch
 /// crossfade into the uncut audio, and everything lands on whole samples.
 void Engine::Plan::addRegion(
-    const Region& region, const Pass& pass, long long clock, int frames, long long cutFade) {
+    Sound& sound, const Region& region, const Pass& pass, long long clock, int frames, long long cutFade) {
   const double from = std::max(region.start, pass.start);
   const double until = std::min(region.start + region.length, pass.end);
   if (until <= from) return;
@@ -416,8 +456,8 @@ void Engine::Plan::addRegion(
     if (time >= end - fadeOut) gain *= static_cast<double>(end - time) / fadeOut;
 
     const auto source = static_cast<size_t>(clipOffset + time - clipStart);
-    track.sides[0][time - clock] += static_cast<float>(left[source] * gain);
-    track.sides[1][time - clock] += static_cast<float>(right[source] * gain);
+    sound.sides[0][time - clock] += static_cast<float>(left[source] * gain);
+    sound.sides[1][time - clock] += static_cast<float>(right[source] * gain);
   }
 }
 
@@ -509,12 +549,25 @@ Engine::~Engine() {
   for (Plan* plan : {current_, previous_, next_.load(), retired_.load()}) delete plan;
 }
 
+std::shared_ptr<Engine::Source> Engine::findSource(const Score& next, const Track& track) const {
+  const bool agreesOnTime = next.framesPerBeat == score_->framesPerBeat && next.end == score_->end &&
+                            next.cycle == score_->cycle;
+  if (!agreesOnTime) return nullptr;
+  // Tracks may have come, gone or moved.
+  const auto& known = score_->tracks;
+  const auto found = std::find_if(
+      known.begin(), known.end(), [&](const Track& other) { return soundsTheSame(track, other); });
+  return found == known.end() ? nullptr : sources_[static_cast<size_t>(found - known.begin())];
+}
+
 void Engine::setScore(std::shared_ptr<const Score> score) {
+  std::vector<std::shared_ptr<Source>> shared;
+  for (const auto& track : score->tracks) shared.push_back(findSource(*score, track));
   score_ = std::move(score);
   meters_ = std::make_shared<Meters>(Meters{
       score_->revision,
       std::vector<Peaks>(score_->tracks.size() + score_->groups.size() + score_->effects.size())});
-  submit(std::make_unique<Plan>(Plan::Action::CONTINUE, score_, meters_, sampleRate_));
+  submit(std::make_unique<Plan>(Plan::Action::CONTINUE, score_, meters_, sampleRate_, std::move(shared)));
 }
 
 void Engine::play(Play play) {
@@ -531,6 +584,7 @@ void Engine::stop() {
 
 void Engine::submit(std::unique_ptr<Plan> plan) {
   collect();
+  sources_ = plan->sources;
   // Replaces a plan that the audio thread has not taken on, but not what it was asked to do.
   const std::unique_ptr<Plan> waiting(next_.exchange(nullptr, std::memory_order_acq_rel));
   if (waiting && plan->action == Plan::Action::CONTINUE) {
@@ -572,13 +626,17 @@ void Engine::renderBlock(float* left, float* right, int frames) {
   current_->playNotes(clock_, frames, sampleRate_);
   // What only the old version uses fades out with it.
   if (previous_) previous_->endNotes(clock_, frames, sampleRate_);
+  // The first to render a block is the one that plugins listen to. That stays the old version for
+  // one block more, so that a plugin can tell how the sound it gets from the new one differs.
+  const bool isOldFirst = previous_ && current_->isNew;
+  if (isOldFirst) previous_->render(clock_, frames, sampleRate_);
   current_->render(clock_, frames, sampleRate_);
+  if (previous_ && !isOldFirst) previous_->render(clock_, frames, sampleRate_);
   std::copy_n(current_->mix.sides[0].begin(), frames, left);
   std::copy_n(current_->mix.sides[1].begin(), frames, right);
 
   if (previous_) {
     const int fadeFrames = static_cast<int>(CHANGE_FADE_SECONDS * sampleRate_);
-    previous_->render(clock_, frames, sampleRate_);
     for (int frame = 0; frame < frames; frame += 1) {
       const float share = std::clamp(static_cast<float>(fadedFrames_ + frame) / fadeFrames, 0.f, 1.f);
       left[frame] = left[frame] * share + previous_->mix.sides[0][frame] * (1 - share);

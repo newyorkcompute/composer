@@ -1,7 +1,7 @@
 import path from "node:path";
 import { defineConfig } from "vite";
 
-import { reactPlugins } from "./vite.react";
+import { reactPlugins } from "./vite.react.ts";
 
 const desktopRoot = import.meta.dirname;
 
@@ -21,6 +21,8 @@ export default defineConfig((env) => {
     },
     root: path.join(desktopRoot, "src/renderer"),
     build: {
+      // Error reports then name the function that failed. Our code is public anyway.
+      rolldownOptions: { output: { minify: { mangle: false, compress: true, codegen: true } } },
       outDir: path.join(desktopRoot, ".vite/renderer", name),
       emptyOutDir: true,
     },

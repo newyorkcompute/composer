@@ -1,6 +1,20 @@
 # Composer's website
 
-A Next.js app with the public site and accounts. `npm run dev:web` starts it. Without any settings, everything works but signing in, paying and joining the waitlist.
+A Next.js app with the public site and accounts. `npm run dev:web` starts it. Without any settings, everything works but signing in, paying and joining an email list.
+
+## Put it online
+
+The site runs on [Vercel](https://vercel.com). Do these in order, so that nothing is public before you want it to be:
+
+1. **Keep it private:** in the team's settings, set the default Deployment Protection for new projects to "All Deployments", with Vercel Authentication. Otherwise the first deployment is public.
+2. **Import the repository**, with `apps/web` as the root directory. Vercel finds the rest by itself.
+3. **Add the database** from the project's Storage tab, and connect it to Production only. It sets the names below.
+4. **Run the migrations** in `packages/database/supabase/migrations`, in order, then deploy again.
+5. **Add the domain.** It stays private too.
+6. **Count visits**, if you want to, as [below](#count-visits).
+7. **Open it to everyone:** if the privacy page changed, merge its new date and wait until it is deployed. Then turn Deployment Protection off. Vercel's free plan is only for non-commercial use.
+
+From then on, every merge to `main` goes live. When a pull request has a new migration, run it before you merge, because the new code expects it. `vercel.json` turns off deployments for other branches, which would use up the daily limit.
 
 ## Set up accounts
 
@@ -19,7 +33,7 @@ To run Supabase on your own computer, use `npx supabase start` in `packages/data
 A hosted project needs these, in its dashboard:
 
 1. **URL configuration:** the site's address, and `<address>/auth/callback` as a redirect URL. Add `?next=*` to it as a second one.
-2. **Email:** your own SMTP server, because Supabase's only writes to its own team. Then use [`code.html`](../../packages/database/supabase/templates/code.html) for both "Confirm sign up" and "Magic link", so people get a code and not a link. Set the code to 8 digits and 600 seconds. Supabase only limits wrong codes per network address, so someone with many addresses could guess a shorter one.
+2. **Email:** your own SMTP server, because Supabase's only writes to its own team. Then use [`code.html`](../../packages/database/supabase/templates/code.html) for both "Confirm sign up" and "Magic link", so people get a code and not a link. The sign-in page offers codes once `EMAIL_SIGN_IN` is `on` during the build. Until then it only has Google. Set the code to 8 digits and 600 seconds. Supabase only limits wrong codes per network address, so someone with many addresses could guess a shorter one.
 3. **Google:** a client id and secret from Google Cloud.
 4. **IP address forwarding:** on. Without it, the limit on sign-ins counts all visitors together, since they all come from our server.
 5. **OAuth server:** on, with `/oauth/consent` as its path and dynamic registration off. Register one public client named Composer, with `composer://auth/callback` as its redirect address. The desktop app signs in with it. Put its client id in `COMPOSER_OAUTH_CLIENT_ID`.
@@ -32,12 +46,14 @@ On a Mac, only a packaged app can receive the `composer://` link that ends a sig
 
 ## Free credits
 
-Everyone gets 50 credits once, when they first sign in.
+Everyone gets free credits once, when they first sign in: 2,000 for the first 100 accounts, which is $20 of what the AI companies charge, and 50 for everyone after them.
 
+- The first two numbers are `welcome_credits` and `welcome_accounts` in the `ai_limits` table. Set `welcome_accounts` to 0 to end the offer.
+- Only one account per network address gets the 2,000, so that one person with many mailboxes can't take them all. A second person on the same Wi-Fi gets 50. To give them more, use `add_credits`.
 - `packages/database` remembers a fingerprint of their mailbox, also after they delete the account. Other ways to write the same address, such as `ana+1@`, count as the same person.
 - Throwaway addresses can sign in and pay, but get nothing free. The list comes from `disposable-email-domains-js`, so update that package now and then.
-- On Vercel, BotID checks each start of a sign-in, and each entry on the waitlist. It needs no setup. A page that calls `isBot()` has to be listed in `instrumentation-client.ts`, or everyone there counts as a bot.
-- What gets past all this is limited by the smaller spending cap for free credits.
+- On Vercel, BotID checks each start of a sign-in, and each entry on an email list. It needs no setup. A page that calls `isBot()` has to be listed in `instrumentation-client.ts`, or everyone there counts as a bot.
+- What gets past all this is limited by the smaller spending cap for free credits, `trial_daily_usd` and `trial_monthly_usd`. It covers the welcome credits too, so raise it, and the cap for everyone, before you invite many people.
 
 ## Set up payments
 
@@ -67,20 +83,72 @@ People with a Composer account can use AI without a key of their own, and pay wi
 | Route | What it does |
 | --- | --- |
 | `POST /api/ai/chat` | One step of a chat, through [Vercel's AI Gateway](https://vercel.com/docs/ai-gateway) |
+| `POST /api/ai/dictation` | Speech into text for the chat box, through the AI Gateway |
 | `POST /api/ai/music` | A song, an edit or a new part from Google's Lyria |
 | `GET /api/ai/credits` | What is left to spend |
 
 | Name | What it is |
 | --- | --- |
-| `AI_GATEWAY_API_KEY` | Pays for chat. A site on Vercel doesn't need it |
+| `AI_GATEWAY_API_KEY` | Pays for chat and dictation. A site on Vercel doesn't need it |
 | `GEMINI_API_KEY` | Pays for Lyria, which the Gateway doesn't have |
 | `RESEND_API_KEY`, `SPENDING_ALERTS_TO` | Email you at 50%, 80% and 100% of a spending cap, through [Resend](https://resend.com). Without them, alerts are only in the logs |
 | `SPENDING_ALERTS_FROM` | The sender of those emails. Without it, Resend only writes to the owner of the Resend account |
-| `VERCEL_SUPPORT_LARGE_REQUEST_BODY` | Set it to `1`, so that people can send Lyria more than 4.5 MB of audio. It is in beta and needs a function with 4 GB of memory |
+| `VERCEL_SUPPORT_LARGE_REQUEST_BODY` | Set it to `1`, so that people can send more than 4.5 MB of audio: a longer song for Lyria, or a dictation of over two minutes. It is in beta and needs a function with 4 GB of memory |
 
 Every request sets credits aside first and is charged its real cost afterwards. The database decides whether it may run, and [its README](../../packages/database/README.md#credits-and-spending) says how to change the caps, stop all AI or block an account. As a second safety net, also set a budget at the AI Gateway and at Google. The Gateway's lets the request that crosses it finish.
 
-Music and long answers take minutes, so both routes run for up to 800 seconds. Vercel allows that from its Pro plan on.
+Music and long answers take minutes, so those routes run for up to 800 seconds. Vercel allows that from its Pro plan on.
+
+## Count visits
+
+[PostHog](https://posthog.com) shows how many people visit, where they come from and where they stop. Without its settings, the site counts nothing.
+
+1. In PostHog, under Settings > Project > Web analytics, turn on **cookieless tracking**. Without it, PostHog accepts every event and then drops it.
+2. Set these, for Production only, and deploy again. Vercel's PostHog integration uses the same names.
+
+| Name | What it is |
+| --- | --- |
+| `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` | The project token, which starts with `phc_`. It can only add events, and is not a secret |
+| `NEXT_PUBLIC_POSTHOG_HOST` | `https://eu.i.posthog.com` for a project in the EU. Without it, `https://us.i.posthog.com` |
+
+| Event | When |
+| --- | --- |
+| `$pageview` | A page opens |
+| `waitlist joined` | Someone sends the waitlist form, also if they were on it already. Stops while the site offers the download |
+| `updates joined` | The same for the "Get updates" form, which takes its place |
+| `signed in` | With `method`, and `first_time` for a new account |
+| `checkout started` | Someone goes to Stripe to pay, with the `product` |
+| `checkout finished` | They come back after paying. Someone who closes the page first is missing, and so are renewals. Stripe has the full list |
+| `$exception` | Something broke on the site or in the app. PostHog shows these under Error tracking |
+
+The desktop app sends counts of its own, listed in `apps/desktop/src/main/reports.ts`.
+
+- **Errors:** `instrumentation-client.ts` hears of those in the browser and `instrumentation.ts` of those on the server. `packages/cloud/src/error-report.ts` cuts private text out of both, and out of the app's. Code that catches an error itself has to report it too, as `lib/ai/refusal.ts` does.
+- Events go through our server, in `lib/analytics.ts`, and not from the browser to PostHog. So all of one person's events come from the same address, which is how PostHog knows that they belong together.
+- PostHog's own script would load over 100 KB on each page. Ours is a few lines.
+- PostHog recognizes a visitor for one day, so totals of visitors for a week or a month are too high, and someone who joins the waitlist today and signs in next week counts as two people.
+- Search engines, headless browsers that say so, and people whose browser asks not to be tracked, are not counted. Errors on the server are reported for everyone, but say nothing about who was visiting.
+- The privacy page says that the counts are kept for about two years at most. That is the longest on PostHog's free and pay-as-you-go plans, so don't raise it on a larger one.
+- Never send an account, an email address or a full web address. The privacy page promises that, so change it together with what you count.
+
+### Vercel's own counts
+
+[Vercel Web Analytics](https://vercel.com/docs/analytics) counts page views too, and knows the city. It is turned on in the Vercel project, under Analytics, and runs only on the production site.
+
+- `lib/vercel-visit.ts` keeps the promises of the privacy page: it cuts everything after the path from the address, and leaves out people whose browser asks not to be tracked.
+- Page views cost $0.03 per 1,000 on Vercel's Pro plan. Don't add custom events, which cost the same: PostHog has those.
+- Its numbers differ from PostHog's. Go by PostHog for the email lists, sign-ins and payments.
+
+## Download or waitlist
+
+New people see either the download, with a small "Get updates" form, or the waitlist. They see the download once both of these are true. The pages follow within a few minutes, without a deployment:
+
+- **A version of the app is published.** `lib/mac-download.ts` asks GitHub.
+- **Supabase lets new people in.** `lib/new-users.ts` asks it.
+
+To stop taking new people, turn off **Allow new users to sign up** in Supabase, under Authentication > Sign In / Providers. Supabase then refuses new accounts, on the site and from the app, and the sign-in page points to the waitlist. People who have an account keep signing in and still find the download on their account page. Turn it on again to open up. Anyone can still get the app from GitHub and use it with their own API keys.
+
+The two lists are separate tables, `waitlist` and `updates_list`. People on the waitlist asked to hear when they can try Composer, and nothing else. The privacy page says so, and says when we delete the waitlist: check that before you bring it back.
 
 ## Who is signed in
 

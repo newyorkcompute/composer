@@ -1,9 +1,8 @@
 import type { AudioEngine } from "./audio-engine-types";
-import type { TrackPlugin } from "@composer/song";
 import { nativeExports } from "./native-bounce";
 import { NativeEngine } from "./native-engine";
 import { playbackEngine } from "./playback-engine";
-import { plugins } from "./plugins";
+import type { PluginPlace } from "./plugins";
 import { SwitchingEngine } from "./switching-engine";
 
 export type * from "./audio-engine-types";
@@ -17,6 +16,7 @@ const switching =
     playbackEngine,
     (listeners) => new NativeEngine(nativeHost, listeners),
     nativeExports(nativeHost),
+    () => nativeHost.listPlugins(),
   );
 void nativeHost?.getSetting().then(({ isEnabled }) => setNativeEngineEnabled(isEnabled));
 
@@ -26,23 +26,16 @@ export const audioEngine: AudioEngine = switching ?? playbackEngine;
 /** Applies to notes played by hand, and from the next time playback starts. */
 export function setNativeEngineEnabled(enabled: boolean): void {
   switching?.setNativeEnabled(enabled);
-  if (!enabled) return;
-  void nativeHost?.listPlugins().then((found) => {
-    // It may have been turned off, or have failed, while they were looked for.
-    if (!switching?.isNativeEnabled) return;
-    plugins.setAvailable(found);
-    switching.prepareNative();
-  });
 }
 
-/** Show the window of the plugin on a track, or do so as soon as the track has one. */
-export function openTrackPlugin(trackId: string): void {
-  switching?.openPlugin(trackId);
+/** Show the window of a plugin, or do so as soon as the song has it there. */
+export function openPlugin(place: PluginPlace): void {
+  switching?.openPlugin(place);
 }
 
 /** Called when someone has changed a plugin's settings in its window. */
-export function onTrackPluginChange(
-  listener: (trackId: string, plugin: TrackPlugin) => void,
+export function onPluginChange(
+  listener: Parameters<SwitchingEngine["onPluginChange"]>[0],
 ): () => void {
   return switching?.onPluginChange(listener) ?? (() => {});
 }

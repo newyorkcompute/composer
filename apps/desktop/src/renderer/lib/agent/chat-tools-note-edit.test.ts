@@ -616,6 +616,47 @@ describe("applyEditNotesOps", () => {
   });
 });
 
+describe("chords", () => {
+  const chord = [60, 64, 67].map((pitch) => ({
+    id: `n-${pitch}`,
+    pitch,
+    startBeat: 96,
+    durationBeats: 1,
+    velocity: 80,
+  }));
+  const ids = chord.map(({ id }) => id);
+  const bounds = clipBoundsFromClip({ startBeat: 96, durationBeats: 32 });
+
+  it("arpeggiates a chord and edits the new notes with the next op", () => {
+    const next = applyEditNotesOps(
+      chord,
+      ids,
+      [
+        { type: "arpeggiate", direction: "up", speed: "1/16", octaves: 1 },
+        { type: "setVelocity", velocity: 50 },
+      ],
+      bounds,
+    );
+    expect(next.map(({ pitch, startBeat, velocity }) => [pitch, startBeat, velocity])).toEqual([
+      [60, 96, 50],
+      [64, 96.25, 50],
+      [67, 96.5, 50],
+      [60, 96.75, 50],
+    ]);
+  });
+
+  it("strums the target notes and leaves the others in place", () => {
+    const next = applyEditNotesOps(
+      chord,
+      ids.slice(0, 2),
+      [{ type: "strum", direction: "down", amount: 1 }],
+      bounds,
+    );
+    expect(next.map(({ id }) => id)).toEqual(ids);
+    expect(next.map(({ startBeat }) => startBeat)).toEqual([96.1, 96, 96]);
+  });
+});
+
 describe("buildEditNotesResult", () => {
   it("builds a setMidiClipNotes preview patch for bar-scoped velocity scale", () => {
     const store = createInitialStore(projectWithClipSelected(drumsClipId));
@@ -669,6 +710,36 @@ describe("buildEditNotesResult", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toMatch(/would not change/);
+  });
+
+  it("rejects an arpeggio with too many notes, even when a later op removes them", () => {
+    const chord = [60, 64, 67].map((pitch) => ({
+      id: `n-${pitch}`,
+      pitch,
+      startBeat: drumsClip().startBeat,
+      durationBeats: 1_600,
+      velocity: 80,
+    }));
+    const project = projectWithClipSelected(drumsClipId);
+    const store = createInitialStore({
+      ...project,
+      tracks: project.tracks.map((track) =>
+        track.kind === "midi" && track.id === "trk-drums"
+          ? {
+              ...track,
+              clips: track.clips.map((clip) =>
+                clip.id === drumsClipId ? { ...clip, durationBeats: 1_600, notes: chord } : clip,
+              ),
+            }
+          : track,
+      ),
+    });
+    const result = buildEditNotesResult({
+      store,
+      noteIds: chord.map(({ id }) => id),
+      ops: [{ type: "arpeggiate", direction: "up", speed: "1/32", octaves: 1 }, { type: "delete" }],
+    });
+    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/more than \d+ notes/) });
   });
 });
 

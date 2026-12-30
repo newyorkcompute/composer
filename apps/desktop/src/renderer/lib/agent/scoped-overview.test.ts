@@ -6,6 +6,8 @@ import { DEMO_PROJECT, type MidiClip, type MidiTrack, type Project } from "@comp
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
 import {
   buildScopedOverview,
+  findClipOnProject,
+  findClipsOnProject,
   MAX_CLIP_SUMMARIES,
   MAX_MIDI_STATS_NOTES,
   MAX_SECTION_SUMMARIES,
@@ -306,5 +308,20 @@ describe("buildScopedOverview", () => {
     expect(stats?.noteCountInScope).toBe(MAX_MIDI_STATS_NOTES + 2);
     expect(stats?.selectedNoteCount).toBe(1);
     expect(stats?.truncated).toBe(true);
+  });
+});
+
+describe("findClipsOnProject", () => {
+  it("finds clips in the order asked for, and the same one as findClipOnProject", () => {
+    const [first, second] = DEMO_PROJECT.tracks;
+    const project = projectWithSelection({}, [
+      first!,
+      { ...second!, clips: [{ ...first!.clips[0]!, startBeat: 64 }, ...second!.clips] } as typeof first,
+    ]);
+    const ids = [second!.clips[0]!.id, "gone", first!.clips[0]!.id];
+
+    expect(findClipsOnProject(project, ids)).toEqual(
+      ids.flatMap((id) => findClipOnProject(project, id) ?? []),
+    );
   });
 });

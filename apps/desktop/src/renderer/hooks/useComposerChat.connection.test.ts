@@ -19,6 +19,7 @@ vi.mock("@/hooks/useProjectStore", () => {
   return { useProjectStore: () => ({ store, dispatch, ...session }) };
 });
 
+import { audioEngine } from "@/lib/audio/audio-engine";
 import { useComposerChat, type UseComposerChatOptions } from "./useComposerChat";
 import { RETRY_DELAYS_MS } from "./useConnectionRetry";
 
@@ -110,6 +111,18 @@ describe("useComposerChat without a connection", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it("keeps to where the playhead was when the user wrote, while the song plays on", async () => {
+    const playhead = vi.spyOn(audioEngine, "getCurrentBeat").mockReturnValue(18);
+    replies = [cutOffAfterTool("setTempo"), answered, answered];
+    const { result } = await send();
+    playhead.mockReturnValue(40);
+    await failNow();
+    await wait(RETRY_DELAYS_MS[0]!);
+    act(() => result.current.sendChatMessage("And here"));
+    await wait(0);
+    expect(requests.map(({ context }) => context.playheadBeat)).toEqual([18, 18, 40]);
   });
 
   it("goes on after the tools that ran, without running them again", async () => {

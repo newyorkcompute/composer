@@ -29,8 +29,10 @@ vst3::Factory* openPluginModule(const std::string& path) {
   if (!bundle) throw std::runtime_error("no plugin there");
   CFErrorRef error = nullptr;
   if (!CFBundleLoadExecutableAndReturnError(bundle, &error)) {
-    NSString* reason = [(__bridge_transfer NSError*)error localizedDescription];
-    throw std::runtime_error(reason ? reason.UTF8String : "the plugin can't be loaded");
+    NSError* problem = (__bridge_transfer NSError*)error;
+    NSString* reason = problem.localizedDescription ?: @"the plugin can't be loaded";
+    if (problem.code == NSExecutableArchitectureMismatchError) throw WrongProcessor(reason.UTF8String);
+    throw std::runtime_error(reason.UTF8String);
   }
   using Entry = bool (*)(CFBundleRef);
   using GetFactory = vst3::Factory* (*)();
@@ -153,6 +155,12 @@ void endMainLoop() {
                                          data1:0
                                          data2:0]
            atStart:YES];
+}
+
+void letPluginsCatchUp() {
+  @autoreleasepool {
+    CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.1, false);
+  }
 }
 
 void runOnMain(const std::function<void()>& work) {

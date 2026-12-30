@@ -1,12 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { executeChatTool } from "@/lib/agent/chat-tools";
+import { plugins } from "@/lib/audio/plugins";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { trackVolumeDbToLinear } from "@composer/song/track-volume";
 import { DEMO_PROJECT, type Track, type TrackAutomationLane } from "@composer/song";
 import { createInitialStore, projectReducer } from "@composer/song/store";
 import { AGENT_TOOL_DEFINITIONS } from "@composer/assistant/agent-tools";
-import { createTrackInsert } from "@composer/song/track-inserts";
+import { createPluginInsert, createTrackInsert } from "@composer/song/track-inserts";
 
 const DRUMS = "trk-drums";
 const CHORDS = "trk-chords";
@@ -41,6 +42,58 @@ function curve(target: TrackAutomationLane["target"], ...values: number[]): Trac
     points: values.map((value, index) => ({ id: `ap-${index}`, beat: index * 4, value })),
   };
 }
+
+describe("mixTracks with the user's own effects", () => {
+  const duck = createPluginInsert("Kickstart", "duck");
+  beforeEach(() =>
+    plugins.setAvailable([
+      { name: "Kickstart", path: "/Kickstart.vst3", kind: "effect" },
+      { name: "Serum", path: "/Serum.vst3", kind: "instrument" },
+    ]),
+  );
+  afterEach(() => plugins.setAvailable([]));
+
+  it("adds one that listens to another track, on a track or the whole mix", async () => {
+    const { mix, track, store } = setup();
+    const before = store().committed;
+    const plugin = { name: "Kickstart", sidechainTrackId: DRUMS };
+    const result = await mix(
+      { trackId: CHORDS, plugin: { ...plugin, position: 1 } },
+      { trackId: "master", plugin },
+    );
+    const [first] = track(CHORDS).inserts;
+    expect(first).toMatchObject({ type: "plugin", bypass: false, ...plugin });
+    expect(store().committed.masterInserts.at(-1)).toMatchObject(plugin);
+    // The id is for setPluginSettings.
+    expect(result).toMatchObject({ ok: true, tracks: [{ effects: [{ id: first!.id, enabled: true, ...plugin }] }, {}] });
+    expect(projectReducer(store(), { type: "UNDO" }).committed.tracks).toEqual(before.tracks);
+  });
+
+  it("changes the one that is there, with its settings kept", async () => {
+    const { mix, track } = setup({ inserts: [{ ...duck, state: "c3RhdGU=", sidechainTrackId: CHORDS }] });
+    await mix({ trackId: DRUMS, plugin: { name: "Kickstart", enabled: false } });
+    expect(track().inserts).toEqual([{ ...duck, state: "c3RhdGU=", sidechainTrackId: CHORDS, bypass: true }]);
+    await mix({ trackId: DRUMS, plugin: { name: "Kickstart", sidechainTrackId: null } });
+    expect(track().inserts).toEqual([{ ...duck, state: "c3RhdGU=" }]);
+    await mix({ trackId: DRUMS, plugin: { name: "Kickstart", addAnother: true } });
+    expect(track().inserts).toHaveLength(2);
+    await mix({ trackId: DRUMS, removeEffects: ["duck"] });
+    expect(track().inserts).toHaveLength(1);
+  });
+
+  it.each([
+    ["isn't installed", { name: "Kickstat" }, /Available: Kickstart\./],
+    ["is an instrument", { name: "Serum" }, /no effect plugin called "Serum"/],
+    ["would hear itself", { name: "Kickstart", sidechainTrackId: DRUMS }, /can't listen/],
+    ["would listen to nothing", { name: "Kickstart", sidechainTrackId: "gone" }, /can't listen/],
+    ["isn't there", { name: "Kickstart", id: "gone" }, /no Kickstart with id gone/],
+  ])("changes nothing for a plugin that %s", async (_, plugin, error) => {
+    const { mix, store } = setup();
+    const before = store();
+    expect(await mix({ trackId: DRUMS, plugin })).toMatchObject({ ok: false, error: expect.stringMatching(error) });
+    expect(store()).toBe(before);
+  });
+});
 
 describe("mixTracks", () => {
   it("turns a track down and leaves the rest of its mix alone", async () => {

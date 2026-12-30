@@ -266,7 +266,7 @@ export function ModelPicker({
         <MenuContent
           side="top"
           align="start"
-          className="max-h-(--available-height) w-60 overflow-y-auto overscroll-contain"
+          className="w-60"
           aria-label="Models"
         >
           {payment && (
@@ -300,7 +300,7 @@ export function ModelPicker({
         </MenuContent>
       </Menu>
       {error && (
-        <p className="text-caption text-destructive" role="alert">
+        <p className="text-caption text-danger" role="alert">
           {error}
         </p>
       )}

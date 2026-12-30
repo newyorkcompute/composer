@@ -16,9 +16,12 @@ using namespace vst3;
 namespace {
 
 constexpr Uid CLASS_ID{0x436F6D70, 0x6F736572, 0x54657374, 0x506C7567};
+constexpr Uid EFFECT_ID{0x436F6D70, 0x6F736572, 0x54657374, 0x45666665};
 
-class TestPlugin final : public Component, public AudioProcessor, public Controller {
+class TestPlugin : public Component, public AudioProcessor, public Controller {
  public:
+  virtual ~TestPlugin() = default;
+
   Result queryInterface(const Id id, void** object) override {
     if (AudioProcessor::ID.is(id)) *object = static_cast<AudioProcessor*>(this);
     else if (Controller::ID.is(id)) *object = static_cast<Controller*>(this);
@@ -70,14 +73,7 @@ class TestPlugin final : public Component, public AudioProcessor, public Control
   Result setProcessing(uint8_t) override { return OK; }
   uint32_t getTailSamples() override { return 0; }
   Result process(ProcessData& data) override {
-    for (int32_t index = 0; index < data.inputChanges->getParameterCount(); index += 1) {
-      auto* queue = data.inputChanges->getParameterData(index);
-      int32_t offset;
-      double value;
-      if (queue->getParameterId() == LEVEL && queue->getPoint(0, offset, value) == OK) {
-        level_ = static_cast<float>(value);
-      }
-    }
+    applyChanges(data);
     const int32_t count = data.inputEvents->getEventCount();
     int32_t next = 0;
     for (int32_t frame = 0; frame < data.frames; frame += 1) {
@@ -126,7 +122,11 @@ class TestPlugin final : public Component, public AudioProcessor, public Control
   Result setParamNormalized(uint32_t id, double value) override {
     return (id == LEVEL ? shownLevel_ : color_) = value, OK;
   }
-  Result setComponentHandler(ComponentHandler* handler) override { return handler_ = handler, OK; }
+  /// Says that it has changed right away, as some plugins do.
+  Result setComponentHandler(ComponentHandler* handler) override {
+    handler_ = handler;
+    return handler ? handler->restartComponent(0) : OK;
+  }
   /// Stands in for a user who opens the window and turns the level down by half, which also
   /// doubles how late the sound comes.
   View* createView(const char*) override {
@@ -141,10 +141,21 @@ class TestPlugin final : public Component, public AudioProcessor, public Control
     return nullptr;
   }
 
- private:
+ protected:
   static constexpr uint32_t MAX_LATENCY = 4096;
   /// The color changes nothing in the sound. The last one stands for a MIDI controller.
   enum Setting : uint32_t { LEVEL, COLOR, CONTROLLER };
+
+  void applyChanges(ProcessData& data) {
+    for (int32_t index = 0; index < data.inputChanges->getParameterCount(); index += 1) {
+      auto* queue = data.inputChanges->getParameterData(index);
+      int32_t offset;
+      double value;
+      if (queue->getParameterId() == LEVEL && queue->getPoint(0, offset, value) == OK) {
+        level_ = static_cast<float>(value);
+      }
+    }
+  }
 
   static void write(String128 target, const std::u16string& text) {
     target[text.copy(target, 127)] = 0;
@@ -161,6 +172,44 @@ class TestPlugin final : public Component, public AudioProcessor, public Control
   uint32_t now_ = 0;
 };
 
+/// An effect beside it, with the same settings. The left side comes out at its level, and late. On
+/// the right it says which beat it is, in hundredths, while the song plays. If it has a side chain,
+/// it takes the left side of that away from its input.
+class TestEffect final : public TestPlugin {
+ public:
+  int32_t getBusCount(int32_t type, int32_t direction) override {
+    return type != AUDIO ? 0 : direction == INPUT ? 2 : 1;
+  }
+  /// Real plugins don't allow this while they are on either.
+  Result activateBus(int32_t, int32_t direction, int32_t index, uint8_t isActive) override {
+    if (isOn_) return FALSE_RESULT;
+    if (direction == INPUT && index == 1) hasSidechain_ = isActive;
+    return OK;
+  }
+  Result setActive(uint8_t isOn) override { return isOn_ = isOn, OK; }
+  /// The louder, the longer.
+  uint32_t getTailSamples() override { return static_cast<uint32_t>(4800 * level_); }
+  Result process(ProcessData& data) override {
+    applyChanges(data);
+    for (int32_t frame = 0; frame < data.frames; frame += 1) {
+      const float taken = hasSidechain_ ? data.inputs[1].buffers[0][frame] : 0;
+      sums_[now_ % MAX_LATENCY] = data.inputs[0].buffers[0][frame] - taken;
+      const float late = sums_[(now_ + MAX_LATENCY - latency_) % MAX_LATENCY];
+      now_ += 1;
+      const auto& context = *data.context;
+      const double beat = context.beat + frame / context.sampleRate * context.tempo / 60;
+      data.outputs[0].buffers[0][frame] = late * level_;
+      data.outputs[0].buffers[1][frame] =
+          context.state & Context::PLAYING ? static_cast<float>(beat / 100) : 0;
+    }
+    return OK;
+  }
+
+ private:
+  bool isOn_ = false;
+  bool hasSidechain_ = false;
+};
+
 class TestFactory : public Factory2 {
  public:
   Result queryInterface(const Id id, void** object) override {
@@ -171,21 +220,22 @@ class TestFactory : public Factory2 {
   uint32_t addRef() override { return 1; }
   uint32_t release() override { return 1; }
   Result getFactoryInfo(FactoryInfo*) override { return FALSE_RESULT; }
-  int32_t countClasses() override { return 1; }
-  Result getClassInfo(int32_t, ClassInfo* info) override {
+  int32_t countClasses() override { return 2; }
+  Result getClassInfo(int32_t index, ClassInfo* info) override {
     *info = {};
-    std::memcpy(info->id, CLASS_ID.bytes, sizeof(info->id));
+    std::memcpy(info->id, (index == 0 ? CLASS_ID : EFFECT_ID).bytes, sizeof(info->id));
     std::strcpy(info->category, "Audio Module Class");
-    std::strcpy(info->name, "Composer test");
+    std::strcpy(info->name, index == 0 ? "Composer test" : "Composer test effect");
     return OK;
   }
   Result getClassInfo2(int32_t index, ClassInfo2* info) override {
     *info = {};
-    std::strcpy(info->subCategories, "Instrument|Synth");
+    std::strcpy(info->subCategories, index == 0 ? "Instrument|Synth" : "Fx|Dynamics");
     return getClassInfo(index, info);
   }
-  Result createInstance(const char*, const char*, void** object) override {
-    *object = static_cast<Component*>(new TestPlugin);
+  Result createInstance(const char* classId, const char*, void** object) override {
+    const bool isEffect = std::memcmp(classId, EFFECT_ID.bytes, sizeof(Id)) == 0;
+    *object = static_cast<Component*>(isEffect ? new TestEffect : new TestPlugin);
     return OK;
   }
 };

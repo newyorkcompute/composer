@@ -26,7 +26,7 @@ import { selectionAfterReplacingClips } from "./apply-midi-selection";
 import {
   isStagedTrack,
   mergePreviewTransaction,
-  withoutStagedMute,
+  withoutStagedMutes,
   withStagedTracks,
 } from "./preview-transaction";
 import { withBouncedTrack } from "./bounced-track";
@@ -61,7 +61,7 @@ import {
   withTidyGroups,
 } from "./track-groups";
 import { removeSharedEffect, updateSharedEffect, withSend } from "./shared-effects";
-import { trackInsertsSignature } from "./track-inserts";
+import { trackInsertsSignature, withPluginState } from "./track-inserts";
 import {
   clearAutomationLane,
   deleteAutomationPoints,
@@ -152,20 +152,22 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         },
       };
 
-    case "SET_TRACK_MUTE":
-      return withTrack(withoutStagedMute(state, action.trackId), action.trackId, {
-        mute: action.mute,
+    // The tracks to mute or solo can be staged, committed or some of each. Each edit skips those it
+    // doesn't have.
+    case "SET_TRACK_MUTE": {
+      const { trackIds, mute } = action;
+      const edit = (project: Project): Project => ({
+        ...project,
+        tracks: project.tracks.map((track) =>
+          trackIds.includes(track.id) ? { ...track, mute } : track,
+        ),
       });
+      return withCommitted(withStagedTracks(withoutStagedMutes(state, trackIds), edit), edit);
+    }
 
-    // Only one channel is soloed at a time, so this can change staged and committed ones together.
     case "SET_CHANNEL_SOLO": {
-      const { channelId, solo } = action;
-      const edit = (project: Project) => withSolo(project, channelId, solo);
-      const next = withStagedTracks(state, edit);
-      const { tracks, groups } = state.committed;
-      const changesCommitted =
-        !isStagedTrack(state, channelId) || [...tracks, ...groups].some((channel) => channel.solo);
-      return changesCommitted ? withCommitted(next, edit) : next;
+      const edit = (project: Project) => withSolo(project, action.channelIds, action.solo);
+      return withCommitted(withStagedTracks(state, edit), edit);
     }
 
     case "SAVE_TRACK_GROUP": {
@@ -510,10 +512,15 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       return withCommitted(state, (project) => ({ ...project, lengthBars }));
     }
 
-    case "SET_CHANNEL_INSERTS": {
-      const { channelId, inserts } = action;
+    case "SET_CHANNEL_INSERTS":
+    case "SET_INSERT_PLUGIN_STATE": {
+      const { channelId } = action;
       const channel = findDeviceChannel(resolveProject(state), channelId);
       if (!channel || channel.locked) return state;
+      const inserts =
+        action.type === "SET_CHANNEL_INSERTS"
+          ? action.inserts
+          : withPluginState(channel.inserts, action.insertId, action.state);
       if (trackInsertsSignature(inserts) === trackInsertsSignature(channel.inserts)) return state;
       return withChannel(state, channelId, (project) =>
         withChannelMix(project, channelId, { inserts }),
@@ -597,7 +604,7 @@ export function patchesForPreviewApply(take: PreviewTake): readonly ProjectPatch
 function withTrack(
   state: ProjectStore,
   trackId: TrackId,
-  changes: Partial<Pick<Track, "mute" | "volume" | "pan" | "name">>,
+  changes: Partial<Pick<Track, "volume" | "pan" | "name">>,
 ): ProjectStore {
   return withChannel(state, trackId, (project) => ({
     ...project,
@@ -684,8 +691,15 @@ function withCommitted(
   };
 }
 
-/** Unused so far, also by undone edits, so a saved revision never means two things. */
-function nextRevision({ contentRevision, past, future }: ProjectStore): number {
+/**
+ * The revision that the next edit makes. Unused so far, also by undone edits, so a saved revision
+ * never means two things.
+ */
+export function nextRevision({
+  contentRevision,
+  past,
+  future,
+}: Pick<ProjectStore, "contentRevision" | "past" | "future">): number {
   return (
     Math.max(
       contentRevision,
@@ -699,7 +713,7 @@ function pushHistory(
   project: Project,
   contentRevision: number,
 ): HistoryEntry[] {
-  const next = [...past, { project: cloneProject(project), contentRevision }];
+  const next = [...past, { project, contentRevision }];
   return next.length > MAX_HISTORY ? next.slice(next.length - MAX_HISTORY) : next;
 }
 

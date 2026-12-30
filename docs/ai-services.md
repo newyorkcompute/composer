@@ -1,6 +1,6 @@
 # AI services
 
-Add keys under **Settings → API keys**. They are encrypted with your operating system's storage, and saved keys are never sent back to the editor window. In development, you can copy `.env.example` to `.env` instead.
+Add keys under **Settings → API keys**. They are encrypted with a key that your operating system keeps, and saved keys are never sent back to the editor window. In development, you can copy `.env.example` to `.env` instead.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/api-keys-light.png" />
@@ -11,11 +11,12 @@ Add keys under **Settings → API keys**. They are encrypted with your operating
 
 ### Your ChatGPT plan
 
-With ChatGPT Plus or Pro you can use GPT in chat without an API key. Press **Continue with ChatGPT** under **Settings → API keys** and allow Composer to use your plan. This is [OpenAI's own sign-in](https://developers.openai.com/siwc/token-sharing-open-source) for open-source apps: Composer never sees your password or your ChatGPT conversations.
+With ChatGPT Plus or Pro you can use GPT in chat without an API key. Press **Continue with ChatGPT** in the chat or under **Settings → API keys** and allow Composer to use your plan. This is [OpenAI's own sign-in](https://developers.openai.com/siwc/token-sharing-open-source) for open-source apps: Composer never sees your password or your ChatGPT conversations.
 
 - Chat then counts toward your plan's Work and Codex usage. **Manage usage** opens ChatGPT's settings, where you can give Composer a weekly limit.
 - The model menu lists the plan's models apart from those that a key or Composer credits pay for. The one you pick decides who pays, and that never changes by itself, not even when you sign out. If OpenAI takes away a model you picked, chat uses another one on the same plan.
 - The plan covers chat only. Dictation, listening and music still need a key or credits.
+- It is separate from your Composer account, which holds your credits. You can be signed in to both, for example to chat on the plan and make music with credits.
 - Your messages, pictures and a description of the song go straight to OpenAI. Composer keeps your email address and the sign-in on your computer, encrypted, and signing out ends it at OpenAI too.
 
 ### Models
@@ -26,9 +27,9 @@ Listening to your audio always uses Gemini, whichever chat model you pick, and i
 
 ### Dictation
 
-The microphone in the message box turns up to five minutes of speech into text, for you to check before you send it. OpenAI (`gpt-transcribe`) or Gemini (`gemini-transcribe-1`) does this, whichever answers the chat. Claude can't, so with a Claude model Composer uses one of those two if it has a key.
+The microphone in the message box turns up to five minutes of speech into text, for you to check before you send it. OpenAI (`gpt-transcribe`) or Gemini (`gemini-transcribe-1`) does this, whichever answers the chat. Claude can't, so with a Claude model Composer uses one of those two if it has a key. With Composer credits, OpenAI always does it, and you need no key.
 
-The recording is uploaded when you press the check mark, along with the names of your tracks so that they are spelled right. Cancel uploads nothing, and neither does a recording without sound. Both services charge less than one cent a minute.
+The recording is uploaded when you press the check mark, along with the names of your tracks so that they are spelled right. Cancel uploads nothing, and neither does a recording without sound. Both services charge less than one cent a minute. With credits, the recording goes through Composer's server, which doesn't keep it, and two minutes take about one credit.
 
 ## Music
 

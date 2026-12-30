@@ -799,7 +799,7 @@ describe("placeGeneratedAudioPreview", () => {
           setStore(
             projectReducer(getStore(), {
               type: "SET_TRACK_MUTE",
-              trackId: track.id,
+              trackIds: [track.id],
               mute: true,
             }),
           );

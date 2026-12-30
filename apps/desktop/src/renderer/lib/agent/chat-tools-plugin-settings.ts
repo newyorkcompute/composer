@@ -1,11 +1,14 @@
-import type { MidiTrack } from "@composer/song";
+import type { Track } from "@composer/song";
+import type { PluginInsert } from "@composer/song/track-inserts";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { missingPlugin } from "@/lib/agent/chat-tools-instrument";
+import { findMixChannel, type MixChannel } from "@/lib/agent/mix-channel";
 import { hasChanged, type HeardSound } from "@/lib/audio/plugin-sound";
 import { describeControls, findControl, type PluginControl } from "@/lib/audio/plugin-values";
 import { withPluginWorkbench, type PluginWorkbench } from "@/lib/audio/plugin-workbench";
 import { plugins } from "@/lib/audio/plugins";
 import { errorMessage } from "@/lib/ipc-error-message";
+import type { InstalledPlugin } from "../../../shared/native-engine";
 
 type ToolResult = Record<string, unknown>;
 
@@ -16,44 +19,81 @@ const LOW_C = 48;
 
 const SAME_SETTINGS = "Nothing is different, because the settings were like that already.";
 const SAME_SOUND =
-  "The settings changed, but a test note sounds the same as before, or nearly. Don't say that the sound changed. Something else in the plugin may control it, or the part they belong to is off. Try other settings, or tell the user.";
+  "The settings changed, but the test sounds the same as before, or nearly. Don't say that the sound changed. Something else in the plugin may control it, or the part they belong to is off. Try other settings, or tell the user.";
 
-function findPluginTrack(trackId: string | null | undefined, deps: ChatToolDeps) {
-  const track = deps.getStore().committed.tracks.find(({ id }) => id === trackId);
-  return track?.kind === "midi" && track.plugin ? { ...track, plugin: track.plugin } : null;
+interface PluginRequest {
+  /** Of any channel. */
+  trackId: string | null | undefined;
+  effectId?: string;
 }
 
-type PluginTrack = NonNullable<ReturnType<typeof findPluginTrack>>;
+/** A plugin of the song: it plays a track, or is among the effects of a channel. */
+interface UsedPlugin extends Pick<PluginInsert, "name" | "state" | "sidechainTrackId"> {
+  channel: MixChannel;
+  kind: InstalledPlugin["kind"];
+  /** Only for an effect. */
+  insertId?: string;
+}
 
-/** Opens a copy of the plugin that plays the track. */
-async function withTrackPlugin(
-  trackId: string | null | undefined,
-  deps: ChatToolDeps,
-  use: (workbench: PluginWorkbench, track: PluginTrack) => Promise<ToolResult>,
-): Promise<ToolResult> {
-  const track = findPluginTrack(trackId, deps);
-  if (!track) {
-    return { ok: false, error: "No plugin plays that track. setTrackInstrument can put one on a MIDI track." };
+function findPlugin({ trackId, effectId }: PluginRequest, deps: ChatToolDeps): UsedPlugin | string {
+  const project = deps.getStore().committed;
+  const channel = findMixChannel(project, trackId ?? "");
+  if (!channel) return `Track not found: ${trackId}.`;
+  const track = project.tracks.find(({ id }) => id === channel.id);
+  if (effectId === undefined && track?.kind === "midi" && track.plugin) {
+    return { ...track.plugin, channel, kind: "instrument" };
   }
-  const { name, state } = track.plugin;
-  const installed = plugins.find(name);
-  if (!installed) return { ok: false, error: missingPlugin(name) };
-  const { tempo } = deps.getStore().committed;
+  const effects = channel.inserts.filter(
+    (insert) => insert.type === "plugin" && (effectId === undefined || insert.id === effectId),
+  ) as PluginInsert[];
+  if (effects.length > 1) {
+    return `"${channel.name}" has several. Give one of these as effectId: ${effects.map(({ id, name }) => `${id} (${name})`).join(", ")}.`;
+  }
+  const [effect] = effects;
+  if (!effect) {
+    return `There is no such plugin on "${channel.name}". setTrackInstrument can have one play a MIDI track, and mixTracks can add one as an effect.`;
+  }
+  const { id: insertId, name, state, sidechainTrackId } = effect;
+  return { name, state, sidechainTrackId, channel, kind: "effect", insertId };
+}
+
+/** Opens a copy of a plugin of the song. */
+export async function withPlugin(
+  request: PluginRequest,
+  deps: ChatToolDeps,
+  use: (workbench: PluginWorkbench, plugin: UsedPlugin) => Promise<ToolResult>,
+): Promise<ToolResult> {
+  const found = findPlugin(request, deps);
+  if (typeof found === "string") return { ok: false, error: found };
+  const { name, kind, state, channel, sidechainTrackId } = found;
+  const installed = plugins.find(name, kind);
+  if (!installed) return { ok: false, error: missingPlugin(name, kind) };
+  const { tempo, tracks } = deps.getStore().committed;
+  const pitch = typicalPitch(tracks.find(({ id }) => id === channel.id));
+  const isListening = tracks.some(({ id }) => id === sidechainTrackId);
   try {
-    return await withPluginWorkbench({ path: installed.path, state, tempo }, (workbench) =>
-      use(workbench, track),
+    return await withPluginWorkbench({ plugin: installed, state, tempo, pitch, isListening }, (workbench) =>
+      use(workbench, found),
     );
   } catch (error) {
     return { ok: false, error: `${name} couldn't be reached: ${errorMessage(error, "it gave no reason")}` };
   }
 }
 
-/** Reads what the plugin on a track is set to, and what else it could be. */
+/** Where the plugin is, in the words of the other tools. */
+export const describePlace = ({ channel, name, insertId, sidechainTrackId }: UsedPlugin) => ({
+  track: { id: channel.id, name: channel.name },
+  plugin: name,
+  effectId: insertId,
+  sidechainTrackId,
+});
+
+/** Reads what a plugin is set to, and what else it could be. */
 export function runGetPluginSettings(
-  { trackId, search }: { trackId: string | null | undefined; search?: string },
+  { search, ...request }: PluginRequest & { search?: string },
   deps: ChatToolDeps,
 ): Promise<ToolResult> {
-  return withTrackPlugin(trackId, deps, async (workbench, track) => {
+  return withPlugin(request, deps, async (workbench, plugin) => {
     const words = search?.toLowerCase().split(/\s+/) ?? [];
     const found = (await workbench.controls()).filter(({ name }) =>
       words.every((word) => name.toLowerCase().includes(word)),
@@ -61,8 +101,8 @@ export function runGetPluginSettings(
     const hidden = found.length - MAX_LISTED;
     return {
       ok: true,
-      track: { id: track.id, name: track.name },
-      plugin: track.plugin.name,
+      ...describePlace(plugin),
+      canListenToTrack: workbench.hasSidechain || undefined,
       format: "name | now | what it can be",
       settings: describeControls(found.slice(0, MAX_LISTED)),
       note: hidden > 0 ? `${hidden} more are left out. Find them with search.` : undefined,
@@ -108,64 +148,84 @@ function explain(failed: readonly FailedChange[], controls: readonly PluginContr
 }
 
 /** Why the song can't take the change, which was made in a copy of the plugin. */
-function lateProblem(track: PluginTrack, projectGeneration: number, deps: ChatToolDeps): string | null {
+function lateProblem(plugin: UsedPlugin, projectGeneration: number, deps: ChatToolDeps): string | null {
+  const { name, kind, state, channel, insertId } = plugin;
   if (deps.getProjectGeneration() !== projectGeneration) return "another song was opened meanwhile";
-  if (!plugins.find(track.plugin.name)) return "the plugin can't play any more";
-  const current = findPluginTrack(track.id, deps)?.plugin;
-  const isSame = current?.name === track.plugin.name && current.state === track.plugin.state;
-  if (isSame && !plugins.isChanging(track.id)) return null;
+  if (!plugins.find(name, kind)) return "the plugin can't play any more";
+  const current = findPlugin({ trackId: channel.id, effectId: insertId }, deps);
+  if (typeof current === "string" || current.kind !== kind) return "the user took the plugin away meanwhile";
+  if (insertId !== undefined && current.channel.locked) return `"${channel.name}" is locked`;
+  const isSame = current.name === name && current.state === state;
+  if (isSame && !plugins.isChanging({ channelId: channel.id, insertId })) return null;
   return "the user changed the plugin meanwhile. Read its settings again";
+}
+
+/** Puts the state of the copy into the song. Returns why not if it can't. */
+export function keepState(
+  plugin: UsedPlugin,
+  state: string,
+  projectGeneration: number,
+  deps: ChatToolDeps,
+): string | null {
+  const problem = lateProblem(plugin, projectGeneration, deps);
+  if (problem) return problem;
+  const { name, insertId, channel } = plugin;
+  deps.dispatch(
+    insertId === undefined
+      ? { type: "SET_TRACK_PLUGIN", trackId: channel.id, plugin: { name, state } }
+      : { type: "SET_INSERT_PLUGIN_STATE", channelId: channel.id, insertId, state },
+  );
+  return null;
 }
 
 const inDb = ({ loudnessDb }: HeardSound) => (loudnessDb === null ? "silent" : `${loudnessDb.toFixed(1)} dB`);
 const inHz = ({ brightnessHz }: HeardSound) => (brightnessHz === null ? "silent" : `${Math.round(brightnessHz)} Hz`);
 
+export const describeSound = (before: HeardSound, after: HeardSound) => ({
+  loudness: { before: inDb(before), after: inDb(after) },
+  brightness: { before: inHz(before), after: inHz(after) },
+});
+
 /** A pitch in the middle of what the track plays. */
-function typicalPitch({ clips }: MidiTrack): number {
-  const pitches = clips.flatMap(({ notes }) => notes.map(({ pitch }) => pitch)).sort((a, b) => a - b);
+function typicalPitch(track: Track | undefined): number {
+  if (track?.kind !== "midi") return LOW_C;
+  const pitches = track.clips.flatMap(({ notes }) => notes.map(({ pitch }) => pitch)).sort((a, b) => a - b);
   return pitches[Math.floor(pitches.length / 2)] ?? LOW_C;
 }
 
 /** Turns the plugin's knobs, and says whether that can be heard. */
 export function runSetPluginSettings(
-  { trackId, changes }: { trackId: string | null | undefined; changes: SettingChange[] },
+  { changes, ...request }: PluginRequest & { changes: SettingChange[] },
   deps: ChatToolDeps,
 ): Promise<ToolResult> {
   const projectGeneration = deps.getProjectGeneration();
-  return withTrackPlugin(trackId, deps, async (workbench, track) => {
-    const pitch = typicalPitch(track);
+  return withPlugin(request, deps, async (workbench, plugin) => {
     const controls = await workbench.controls();
     // Right after it loads, a plugin can sound different.
-    await workbench.hear(pitch);
-    const before = await workbench.hear(pitch);
+    await workbench.hear();
+    const before = await workbench.hear();
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- one plugin plays them in turn
-    const again = await workbench.hear(pitch);
+    const again = await workbench.hear();
     const { changed, failed } = await changeAll(workbench, controls, changes);
     if (changed.length === 0) return { ok: false, error: "Nothing was changed.", failed: explain(failed, controls) };
-    const after = await workbench.hear(pitch);
+    const after = await workbench.hear();
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- the plugin answers in turn
     const controlsAfter = await workbench.controls();
     const now = new Map(controlsAfter.map((control) => [control.id, control.now]));
     const isSame = changed.every((control) => control.now === now.get(control.id));
     const state = await workbench.save();
 
-    const problem = lateProblem(track, projectGeneration, deps);
+    const problem = keepState(plugin, state, projectGeneration, deps);
     if (problem) return { ok: false, error: `Nothing was changed, because ${problem}.` };
-    deps.dispatch({
-      type: "SET_TRACK_PLUGIN",
-      trackId: track.id,
-      plugin: { name: track.plugin.name, state },
-    });
     const isHeard = hasChanged(before, again, after);
     return {
       ok: true,
-      track: { id: track.id, name: track.name },
+      ...describePlace(plugin),
       changed: changed.map(({ id, name, now: was }) => ({ setting: name, was, now: now.get(id) })),
       failed: failed.length > 0 ? explain(failed, controlsAfter) : undefined,
       sound: {
         hasChanged: isHeard,
-        loudness: { before: inDb(before), after: inDb(after) },
-        brightness: { before: inHz(before), after: inHz(after) },
+        ...describeSound(before, after),
       },
       note: isHeard ? undefined : isSame ? SAME_SETTINGS : SAME_SOUND,
     };

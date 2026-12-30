@@ -11,8 +11,8 @@ export function ChatQueue({
 }: {
   queue: MessageQueue;
   canSend: boolean;
-  /** Puts a message back in the box. */
-  onEdit: (message: QueuedMessage) => void;
+  /** Puts a message back in the box. Missing while there is no box. */
+  onEdit?: (message: QueuedMessage) => void;
 }) {
   if (messages.length === 0) return null;
   return (
@@ -32,9 +32,11 @@ export function ChatQueue({
                 <ArrowUp />
               </ChatActionButton>
             )}
-            <ChatActionButton label="Edit message" onClick={() => onEdit(message)}>
-              <Pencil />
-            </ChatActionButton>
+            {onEdit && (
+              <ChatActionButton label="Edit message" onClick={() => onEdit(message)}>
+                <Pencil />
+              </ChatActionButton>
+            )}
             <ChatActionButton label="Remove message" onClick={() => remove(message.id)}>
               <X />
             </ChatActionButton>

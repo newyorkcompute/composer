@@ -15,12 +15,15 @@ import { runAxe, runLighthouseLoad, runLighthouseSnapshot } from "./checks.mjs";
 import { runDrawnContrast } from "./contrast.mjs";
 import { LOOP_FILE } from "./fixtures.mjs";
 import { SCENES } from "./scenes.mjs";
+import { startSilentProxy } from "./silent-proxy.mjs";
+import { runVisibleControls } from "./visible-controls.mjs";
 
 const MIN_PERFORMANCE = 90;
 /** Long enough for the slowest entrance animation, so contrast is read at rest. */
 const SETTLE_MS = 400;
 
 const { appearance, sceneIds, outputDir } = JSON.parse(process.argv[2]);
+const ownScene = SCENES.find(({ id, ownAppEnv }) => ownAppEnv && sceneIds?.includes(id));
 
 /** A sample folder on the profile, so the browser has rows to audit. */
 function seedSampleLibrary(userDataDir) {
@@ -55,13 +58,14 @@ function seedProfile(userDataDir) {
 /** The entries of ACCEPTED that covered a finding, as indexes that fit in a message. */
 const indexesOf = (accepted) => [...accepted].map((entry) => ACCEPTED.indexOf(entry));
 
-async function auditScene(page, scene) {
+async function auditScene(page, scene, seenLooks) {
   const name = `${scene.id}-${appearance}`;
   await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
   await page.screenshot({ path: path.join(outputDir, `${name}.png`) });
   const contrast = await runDrawnContrast(page);
   const axe = await runAxe(page);
   const lighthouse = await runLighthouseSnapshot(page);
+  const visibleControls = await runVisibleControls(page, seenLooks);
   // Lighthouse must have scored the surface, not the window after it closed.
   if (!(await page.$(scene.shows))) throw new Error("The surface closed during the audit.");
   fs.writeFileSync(path.join(outputDir, `${name}.html`), lighthouse.report);
@@ -69,20 +73,27 @@ async function auditScene(page, scene) {
     name,
     scores: lighthouse.scores,
     needsReview: axe.needsReview,
-    problems: [...contrast.problems, ...axe.problems, ...lighthouse.problems],
+    problems: [...contrast.problems, ...axe.problems, ...lighthouse.problems, ...visibleControls],
     accepted: indexesOf(contrast.accepted.union(axe.accepted).union(lighthouse.accepted)),
   };
 }
 
+/** What an app opens to get to its scenes. Later scenes build on earlier ones. */
+function scenesToOpen() {
+  if (ownScene) return [ownScene];
+  const shared = SCENES.filter(({ ownAppEnv }) => !ownAppEnv);
+  return shared.slice(0, shared.findLastIndex(({ id }) => sceneIds.includes(id)) + 1);
+}
+
 async function auditScenes(page) {
-  const last = SCENES.findLastIndex(({ id }) => sceneIds.includes(id));
   const audited = [];
-  for (const scene of SCENES.slice(0, last + 1)) {
+  const seenLooks = new Set();
+  for (const scene of scenesToOpen()) {
     try {
       // Later scenes build on this one, so it opens even when it isn't audited.
       await scene.open(page);
       await page.waitForSelector(scene.shows, { visible: true });
-      if (sceneIds.includes(scene.id)) audited.push(await auditScene(page, scene));
+      if (sceneIds.includes(scene.id)) audited.push(await auditScene(page, scene, seenLooks));
       await scene.close?.(page);
     } catch (error) {
       throw new Error(`Scene ${scene.id} could not be audited in ${appearance}.`, { cause: error });
@@ -103,8 +114,10 @@ async function auditLoad(page) {
 process.send(
   await withComposer(sceneIds ? auditScenes : auditLoad, {
     seedProfile,
+    isFirstLaunch: ownScene?.isFirstLaunch,
     // A microphone that beeps, for dictation.
     extraArgs: ["--use-fake-device-for-media-stream"],
+    extraEnv: { ...(await startSilentProxy()), ...ownScene?.ownAppEnv },
   }),
 );
 process.disconnect();

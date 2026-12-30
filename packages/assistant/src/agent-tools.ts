@@ -16,6 +16,12 @@ import { NOTE_NAMES, SCALE_NAMES } from "@composer/song/music-theory";
 import { PALETTE } from "@composer/song/palette";
 import type { SectionColor } from "@composer/song/section-edits";
 import { MAX_TRACK_NAME_LENGTH } from "@composer/song/helpers";
+import {
+  ARPEGGIO_DIRECTIONS,
+  ARPEGGIO_SPEEDS,
+  MAX_ARPEGGIO_OCTAVES,
+  STRUM_DIRECTIONS,
+} from "@composer/song/chord-edit";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { AUTOMATABLE_INSERT_SETTINGS } from "@composer/song/automation-targets";
 import {
@@ -62,15 +68,30 @@ const partName = boundedNameSchema.describe(
   "Name of the new track and clip: what plays, in 1 to 3 words and at most 16 characters, for example: Upright bass. Leave out the genre, mood, tempo and key, unless another track already has that name. When it is sung, include the word vocal. For a full song, a short title.",
 );
 
+/** With its folders. The longest path that macOS has. */
+const MAX_PRESET_NAME_LENGTH = 1024;
 /** The engine passes on this many at once. */
 const MAX_PLUGIN_CHANGES = 64;
 const PLUGIN_NAME = "Exact name from the plugins in the project snapshot or getProjectOverview.";
+/** The only one whose presets Composer can load. Other plugins keep theirs in other ways. */
+export const PLUGIN_WITH_PRESETS = "Serum";
 const pluginName = z.string().min(1).max(MAX_AGENT_NAME_LENGTH);
 
 const optionalTrackId = z
   .string()
   .optional()
   .describe("Target track id from the project overview. Omit to auto-pick.");
+
+const pluginTrackId = optionalTrackId.describe(
+  `The track, group or shared effect with the plugin, or "${MASTER_CHANNEL_ID}" for the whole mix. Defaults to the first selected track.`,
+);
+const pluginEffectId = z
+  .string()
+  .min(1)
+  .optional()
+  .describe(
+    "Id of an effect plugin from getProjectOverview. Without it, this is the plugin that plays the track, or else its only effect plugin.",
+  );
 
 export const editNotesOpSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("delete") }),
@@ -96,6 +117,32 @@ export const editNotesOpSchema = z.discriminatedUnion("type", [
       .number()
       .describe("Absolute timeline beat to trim note ends to."),
   }),
+  z
+    .object({
+      type: z.literal("arpeggiate"),
+      direction: z.enum(ARPEGGIO_DIRECTIONS),
+      speed: z.enum(ARPEGGIO_SPEEDS).describe("1/16 suits most songs. T is a triplet."),
+      octaves: z
+        .number()
+        .int()
+        .min(1)
+        .max(MAX_ARPEGGIO_OCTAVES)
+        .describe("1 stays within the chord, more repeats it higher up."),
+    })
+    .describe(
+      "Plays the notes of each chord one after another for as long as the chord lasts. Replaces the notes, so their ids change.",
+    ),
+  z
+    .object({
+      type: z.literal("strum"),
+      direction: z.enum(STRUM_DIRECTIONS).describe("up plays the lowest note first."),
+      amount: z
+        .number()
+        .min(0)
+        .max(1)
+        .describe("0.3 is a natural strum, 1 is slow, 0 plays the notes together again."),
+    })
+    .describe("Starts the notes of each chord slightly one after another, like on a guitar."),
 ]);
 
 export type EditNotesOp = z.infer<typeof editNotesOpSchema>;
@@ -235,6 +282,23 @@ const trackMixChangeSchema = z
       .describe(
         "Turns the volume down and up. spread 1 moves the sound from side to side instead (auto-pan). For a pulse in time, set rateHz to tempo / 60 times the pulses in a beat.",
       ),
+    plugin: z
+      .object({
+        name: pluginName.describe("Exact name from the effect plugins in the project snapshot or getProjectOverview."),
+        ...effectSwitch,
+        sidechainTrackId: z
+          .string()
+          .min(1)
+          .nullable()
+          .optional()
+          .describe(
+            "A track for it to listen to besides, such as the kick drum that makes it duck, also while that is muted. Null for none. getPluginSettings says whether it can.",
+          ),
+      })
+      .optional()
+      .describe(
+        "One of the user's own effect plugins. A new one starts as its maker set it. Its knobs are changed with setPluginSettings and the id in the result.",
+      ),
     removeEffects: z
       .array(z.string().min(1))
       .min(1)
@@ -256,7 +320,9 @@ const trackMixChangeSchema = z
   )
   .refine(
     (change) =>
-      TRACK_INSERT_TYPES.every((type) => !(change[type]?.addAnother && change[type].id !== undefined)),
+      [...TRACK_INSERT_TYPES, "plugin" as const].every(
+        (type) => !(change[type]?.addAnother && change[type].id !== undefined),
+      ),
     { message: "Set id or addAnother, not both." },
   )
   .refine(({ trackId: _trackId, ...changes }) => Object.keys(changes).length > 0, {
@@ -301,6 +367,67 @@ const sectionEndBar = z
   .int()
   .min(1)
   .describe("Exclusive: bars 1 to 8 in the UI are startBar 0 and endBar 8.");
+const arrangeTarget = {
+  sectionId: z.string().min(1).optional().describe("A whole section. Use it instead of startBar and endBar."),
+  startBar: sectionStartBar.optional(),
+  endBar: sectionEndBar.optional(),
+};
+const barLine = z.number().int().min(0);
+
+// Each type is the verb of the tool's description: Gemini called "insertEmptyBars" "insert", every
+// time, although the schema named it.
+const songArrangementSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("repeat"),
+    ...arrangeTarget,
+    copies: z.number().int().min(1).max(32).describe("How many copies to add. 1 makes it play twice."),
+    toBar: barLine
+      .optional()
+      .describe("0-based bar line where the copies go. Leave out to put them right after the original."),
+  }),
+  z.object({
+    type: z.literal("move"),
+    ...arrangeTarget,
+    toBar: barLine.describe("0-based bar line where it goes, counted before it is taken out of its old place."),
+  }),
+  z.object({ type: z.literal("delete"), ...arrangeTarget }),
+  z.object({
+    type: z.literal("insert"),
+    atBar: barLine.describe("0-based. What starts here moves later."),
+    bars: z.number().int().min(1).max(256),
+  }),
+]);
+
+const clipLevelsSchema = z
+  .object({
+    clipId: z.string().min(1).describe("Audio clip id."),
+    changeVolumeDb: z.number().min(-60).max(60).optional().describe("Louder or quieter by this many dB."),
+    volumeDb: z
+      .number()
+      .min(-100)
+      .max(6)
+      .optional()
+      .describe("Exact level instead of a change. 0 plays the audio as it is, and 6 is the loudest."),
+    fadeInBars: z
+      .number()
+      .min(0)
+      .optional()
+      .describe("Length of the fade from silence at the clip's start. 0.25 is one beat in 4/4. 0 takes the fade away."),
+    fadeOutBars: z
+      .number()
+      .min(0)
+      .optional()
+      .describe("Length of the fade to silence at the clip's end. 0 takes the fade away."),
+  })
+  .refine(({ volumeDb, changeVolumeDb }) => volumeDb === undefined || changeVolumeDb === undefined, {
+    message: "Set volumeDb or changeVolumeDb, not both.",
+  })
+  .refine(({ clipId: _clipId, ...levels }) => Object.keys(levels).length > 0, {
+    message: "Give at least one thing to change on the clip.",
+  });
+
+export type ClipLevelsChange = z.infer<typeof clipLevelsSchema>;
+
 const sectionColor = z.enum(Object.keys(PALETTE) as [SectionColor, ...SectionColor[]]);
 
 export const AGENT_TOOL_DEFINITIONS = {
@@ -421,7 +548,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   editNotes: {
     description:
-      "Edit MIDI notes in a clip (velocity, transpose, quantize, delete, shorten). The change applies immediately, with Undo. Defaults to the selected MIDI clip, timeline bar range, and selected notes when present. Pass trackId to disambiguate when multiple clips overlap the bar range. When a midiClip context ref or scopeBarRange is attached, treat them as authoritative: pass explicit clipId and barRange to editNotes (they override piano-roll selection).",
+      "Edit MIDI notes in a clip (velocity, transpose, quantize, delete, shorten, or arpeggiate and strum its chords). The change applies immediately, with Undo. Defaults to the selected MIDI clip, timeline bar range, and selected notes when present. Pass trackId to disambiguate when multiple clips overlap the bar range. When a midiClip context ref or scopeBarRange is attached, treat them as authoritative: pass explicit clipId and barRange to editNotes (they override piano-roll selection).",
     inputSchema: z.object({
       clipId: z
         .string()
@@ -826,9 +953,10 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   getPluginSettings: {
     description:
-      "Read what the plugin on a MIDI track is set to, and what else each setting can be. Call it before setPluginSettings, and again after the user changed the plugin or picked a preset.",
+      "Read what a plugin is set to, and what else each setting can be. It either plays a MIDI track or is among the effects of any channel. Call it before setPluginSettings, and again after the user changed the plugin or picked a preset.",
     inputSchema: z.object({
-      trackId: optionalTrackId.describe("The track the plugin plays. Defaults to the first selected track."),
+      trackId: pluginTrackId,
+      effectId: pluginEffectId,
       search: z
         .string()
         .min(1)
@@ -839,9 +967,10 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   setPluginSettings: {
     description:
-      "Change the sound of the plugin on a MIDI track by its settings. Composer plays a test note before and after, and returns whether the sound changed, and its loudness and brightness. Applied immediately (undoable).",
+      "Change the sound of a plugin by its settings, whether it plays a MIDI track or is among the effects of a channel. Composer plays a short test through it before and after, and returns whether the sound changed, and its loudness and brightness. Applied immediately (undoable).",
     inputSchema: z.object({
-      trackId: optionalTrackId.describe("The track the plugin plays. Defaults to the first selected track."),
+      trackId: pluginTrackId,
+      effectId: pluginEffectId,
       changes: z
         .array(
           z.object({
@@ -855,6 +984,28 @@ export const AGENT_TOOL_DEFINITIONS = {
         )
         .min(1)
         .max(MAX_PLUGIN_CHANGES),
+    }),
+  },
+  searchSerumPresets: {
+    description:
+      "Search the user's Serum presets by name and folder, for a sound to load with loadSerumPreset. Returns names, best matches first, not how they sound.",
+    inputSchema: z.object({
+      search: z
+        .string()
+        .min(1)
+        .max(MAX_AGENT_NAME_LENGTH)
+        .optional()
+        .describe(
+          'Words that may be in a fitting name or folder, and last the kind of sound: pad, bass, lead, pluck, keys, bell, chord, sequence, fx, drum, vocal, wobble, brass, strings or synth. For example "warm soft dream pad". Presets with any of the words are found. Leave it out to list the folders.',
+        ),
+    }),
+  },
+  loadSerumPreset: {
+    description:
+      "Give a MIDI track that Serum plays the sound of one of the user's presets, in place of the sound it has. Returns what its author wrote about it, its macro knobs by what they do, which are also their names in setPluginSettings, and its loudness and brightness. Applied immediately (undoable).",
+    inputSchema: z.object({
+      trackId: optionalTrackId.describe("MIDI track that Serum plays. Defaults to the first selected track."),
+      preset: z.string().min(1).max(MAX_PRESET_NAME_LENGTH).describe("Exact name from searchSerumPresets, with its folder."),
     }),
   },
   repeatClips: {
@@ -959,6 +1110,11 @@ export const AGENT_TOOL_DEFINITIONS = {
         { message: "Give a new start, a new end or a new length for the clip." },
       ),
   },
+  setClipLevels: {
+    description:
+      "Change the volume of single audio clips, and fade them in or out. Put every clip of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. MIDI clips have no volume or fades: use editNotes or automateTracks for those. Applied immediately (undoable). Returns the new levels of each clip.",
+    inputSchema: z.object({ clips: z.array(clipLevelsSchema).min(1).max(64) }),
+  },
   moveClipsToTrack: {
     description:
       "Move clip(s) to another track of the same kind (MIDI→MIDI, audio→audio). Preserves timeline position. Applied immediately (undoable).",
@@ -980,7 +1136,7 @@ export const AGENT_TOOL_DEFINITIONS = {
     }),
   },
   setTrackSolo: {
-    description: "Solo or unsolo a track or a group. Applied immediately (undoable).",
+    description: "Solo or unsolo a track or a group. Every soloed track is heard together, so to hear one alone, unsolo the others first. Applied immediately (undoable).",
     inputSchema: z.object({
       trackId: optionalTrackId.describe(
         "Track id. Defaults to the first selected track.",
@@ -990,14 +1146,14 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   mixTracks: {
     description:
-      "Change the volume, pan and effects (EQ, compressor, limiter, gate, reverb, delay, filter, distortion, saturator, bitcrusher, chorus, flanger, phaser, tremolo) of whole tracks, groups, shared effects or the whole mix, and how much of a track goes into shared effects. Also adds, removes and reorders effects. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track.",
+      "Change the volume, pan and effects (EQ, compressor, limiter, gate, reverb, delay, filter, distortion, saturator, bitcrusher, chorus, flanger, phaser, tremolo, and the user's own effect plugins) of whole tracks, groups, shared effects or the whole mix, and how much of a track goes into shared effects. Also adds, removes and reorders effects. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track, and what the change did to the sound.",
     inputSchema: z.object({
       tracks: z.array(trackMixChangeSchema).min(1).max(64),
     }),
   },
   automateTracks: {
     description:
-      "Change the volume, pan or an effect setting of tracks, groups or the whole mix over time, such as a filter sweep, a fade or a louder chorus. Each curve runs straight from point to point. Before its first point the track uses its own setting, and after its last point it stays there, so add a point to come back. For a jump, put two points 0.01 bar apart. The effect has to be on the track already. Put every curve of one request in one call. Applied immediately (undoable). Returns the new mix of each track.",
+      "Change the volume, pan or an effect setting of tracks, groups or the whole mix over time, such as a filter sweep, a fade or a louder chorus. Each curve runs straight from point to point. Before its first point the track uses its own setting, and after its last point it stays there, so add a point to come back. For a jump, put two points 0.01 bar apart. The effect has to be on the track already. Put every curve of one request in one call. Applied immediately (undoable). Returns the new mix of each track, and what the change did to the sound around the points.",
     inputSchema: z.object({
       curves: z.array(automationCurveSchema).min(1).max(64),
     }),
@@ -1028,7 +1184,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   addSharedEffect: {
     description:
-      "Add one reverb or delay that several tracks or groups share, so they sound like they are in the same space. Applied immediately (undoable). Returns the effect id for mixTracks, which changes its settings.",
+      "Add one reverb or delay that several tracks or groups share, so they sound like they are in the same space. Applied immediately (undoable). Returns the effect id for mixTracks, which changes its settings, and what it did to the sound.",
     inputSchema: z.object({
       type: z.enum(["reverb", "delay"]),
       sends: z
@@ -1042,9 +1198,16 @@ export const AGENT_TOOL_DEFINITIONS = {
       "Ungroup a group, which keeps its tracks, or remove a shared effect. Applied immediately (undoable).",
     inputSchema: z.object({ id: z.string().min(1).describe("Group or shared effect id.") }),
   },
+  arrangeSong: {
+    description:
+      "Change the form of the song: repeat, move or delete a section or any bars with all their music, or insert empty bars. Works on every track at once, cuts clips where needed, and takes automation and section labels along. What comes after moves to make room or close the gap. Put every change of one request in one call, so that one Undo reverts it all. They run in order, and each one counts bars in the song as the ones before it left it, so prefer sectionId. Applied immediately (undoable). Returns every section with its id and new bars.",
+    inputSchema: z.object({
+      changes: z.array(songArrangementSchema).min(1).max(32),
+    }),
+  },
   editSections: {
     description:
-      "Add, change and remove the named sections of the song (Intro, Verse, Drop). Put every change of one request in one call, so that one Undo reverts it all. Only the result has to fit: sections cannot overlap, so to put one inside another, shorten that one in the same call. The song gets longer if a section ends after it. Sections are only labels: clips do not move with them. Applied immediately (undoable). Returns every section with its id.",
+      "Add, change and remove the named sections of the song (Intro, Verse, Drop). Put every change of one request in one call, so that one Undo reverts it all. Only the result has to fit: sections cannot overlap, so to put one inside another, shorten that one in the same call. The song gets longer if a section ends after it. Changes only the labels: to change the music with them, use arrangeSong. Applied immediately (undoable). Returns every section with its id.",
     inputSchema: z
       .object({
         add: z

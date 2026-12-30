@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { count } from "@/lib/analytics";
 import { isBot } from "@/lib/bot-check";
 import { safeNextPath } from "@/lib/next-path";
 import { signInAuth } from "@/lib/supabase/clients";
@@ -29,6 +30,12 @@ function describe(error: AuthError): string {
     case "over_email_send_rate_limit":
     case "over_request_rate_limit":
       return "That was a lot of tries. Wait a minute, then try again.";
+    // Without our own mail server, Supabase only writes to its own team.
+    case "email_address_not_authorized":
+      return "We can't email codes yet. Continue with Google instead.";
+    case "signup_disabled":
+    case "otp_disabled":
+      return "This address has no account, and we aren't taking new ones right now.";
     case "email_address_invalid":
     case "validation_failed":
       return "Check the email address.";
@@ -90,6 +97,9 @@ export async function finishSignIn(state: SignInState, form: FormData): Promise<
   }
   const { data, error } = await (await signInAuth()).verifyOtp({ email, token, type: "email" });
   if (error) return { ...state, problem: { field: "code", message: describe(error) } };
-  if (data.user) await welcome({ id: data.user.id, email });
+  if (data.user) {
+    const isNew = await welcome({ id: data.user.id, email });
+    await count("signed in", { method: "email", first_time: isNew });
+  }
   redirect((await nextPath(form)) as Route);
 }

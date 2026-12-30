@@ -1,4 +1,4 @@
-import { DICTATION_SAMPLE_RATE } from "../../../shared/dictation";
+import { DICTATION_SAMPLE_RATE } from "@composer/assistant/dictation";
 import { decodeMonoBytes } from "./decode-mono";
 import { encodeWavFromChannels } from "./encode-wav";
 import { peakLevel } from "./input-level";

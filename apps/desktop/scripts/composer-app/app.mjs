@@ -2,14 +2,17 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { buildEngine } from "@composer/engine/build";
 import puppeteer from "puppeteer-core";
+
+import { appMetadata } from "../../src/app-metadata.ts";
 
 export const desktopRoot = path.resolve(import.meta.dirname, "../..");
 
 export const packageDirectory = path.join(
   desktopRoot,
   "out",
-  `Composer-${process.platform}-${process.arch}`,
+  `${appMetadata.productName}-${process.platform}-${process.arch}`,
 );
 
 const START_TIMEOUT_MS = 30_000;
@@ -17,7 +20,9 @@ const CONTROL_TIMEOUT_MS = 10_000;
 
 export function packagedExecutable() {
   const relativePath =
-    process.platform === "darwin" ? "Composer.app/Contents/MacOS/Composer" : "Composer";
+    process.platform === "darwin"
+      ? `${appMetadata.productName}.app/Contents/MacOS/${appMetadata.productName}`
+      : appMetadata.productName;
   const executable = path.join(packageDirectory, relativePath);
   if (!fs.existsSync(executable)) {
     throw new Error(`No packaged app at ${executable}. Run "npm run build" first.`);
@@ -25,9 +30,18 @@ export function packagedExecutable() {
   return executable;
 }
 
+/** Only the Mac app comes with the native engine, but it can keep time and export on any system. */
+export function addNativeEngine(executable) {
+  if (process.platform === "darwin") return;
+  const resources = path.join(path.dirname(executable), "resources");
+  fs.copyFileSync(buildEngine(), path.join(resources, "composer-engine"));
+}
+
 /** The placeholder unlocks the chat box. Nothing here sends a request with it. */
-function keylessEnvironment() {
+function testEnvironment() {
   const env = { ...process.env, GEMINI_API_KEY: "placeholder" };
+  // Keeps the native engine from needing a sound card, or making a sound.
+  env.COMPOSER_ENGINE_OUTPUT = "clock";
   delete env.ELEVENLABS_API_KEY;
   delete env.ACE_MUSIC_API_KEY;
   delete env.OPENAI_API_KEY;
@@ -65,12 +79,14 @@ function stop(child) {
 /**
  * Runs `use` with the app's window, on a fresh profile, then stops the app.
  * `seedProfile` can write settings into the profile before the app reads them.
+ * The welcome screen would cover the window, so it only shows with `isFirstLaunch`.
  */
 export async function withComposer(
   use,
-  { executable = packagedExecutable(), extraArgs = [], seedProfile } = {},
+  { executable = packagedExecutable(), extraArgs = [], extraEnv, seedProfile, isFirstLaunch = false } = {},
 ) {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "composer-profile-"));
+  if (!isFirstLaunch) fs.writeFileSync(path.join(userDataDir, "welcome.json"), "{}");
   seedProfile?.(userDataDir);
   const args = [...extraArgs, "--remote-debugging-port=0", `--user-data-dir=${userDataDir}`];
   // Linux CI images block the sandbox helper, and macOS would ask for the keychain.
@@ -79,7 +95,7 @@ export async function withComposer(
   const command = needsDisplay ? "xvfb-run" : executable;
   const child = spawn(command, needsDisplay ? ["-a", executable, ...args] : args, {
     detached: true,
-    env: keylessEnvironment(),
+    env: { ...testEnvironment(), ...extraEnv },
     stdio: "ignore",
   });
   await new Promise((resolve, reject) => {
@@ -100,7 +116,8 @@ export async function withComposer(
     const page = await target.page();
     page.setDefaultTimeout(CONTROL_TIMEOUT_MS);
     // The last part of the window to appear, once the song is loaded.
-    await page.waitForSelector('::-p-aria([name="Arrangement"][role="region"])');
+    // Found by its attribute, because a dialog over it hides its role.
+    await page.waitForSelector('[aria-label="Arrangement"]');
     return await use(page);
   } finally {
     await browser?.disconnect();

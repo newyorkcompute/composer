@@ -14,8 +14,10 @@ import {
   type AgentToolInput,
 } from "@composer/assistant/agent-tools";
 import { buildMidiExcerptResult } from "@/lib/agent/midi-excerpt";
+import { runSetClipLevels } from "@/lib/agent/chat-tools-clip-levels";
 import { runSetKey } from "@/lib/agent/chat-tools-key";
 import { runSetTrackInstrument, type SetTrackInstrumentInput } from "@/lib/agent/chat-tools-instrument";
+import { runLoadSerumPreset, runSearchSerumPresets } from "@/lib/agent/chat-tools-serum-presets";
 import { runGetPluginSettings, runSetPluginSettings } from "@/lib/agent/chat-tools-plugin-settings";
 import { plugins } from "@/lib/audio/plugins";
 import { runWriteMidi, type WriteMidiInput } from "@/lib/agent/chat-tools-write-midi";
@@ -121,13 +123,12 @@ import {
   runRemoveGroupOrEffect,
   runRenameTracks,
 } from "@/lib/agent/chat-tools-mix-routing";
-import { runEditSections } from "@/lib/agent/chat-tools-sections";
+import { runArrangeSong, runEditSections } from "@/lib/agent/chat-tools-sections";
 import { findMixChannel } from "@/lib/agent/mix-channel";
 import { runAnalyzeAudioTool } from "@/lib/agent/chat-tools-analyze-audio";
 import { runUnderstandSample } from "@/lib/agent/chat-tools-understand-sample";
-import { errorMessage } from "@/lib/ipc-error-message";
 import { runListenToAudio } from "@/lib/agent/chat-tools-listen";
-import { runAddSpliceSound, runSearchSplice } from "@/lib/agent/chat-tools-splice";
+import { runAddSpliceSound, runSearchSplice, spliceFailure } from "@/lib/agent/chat-tools-splice";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import {
   registerPendingPreviewAsset,
@@ -600,17 +601,15 @@ async function runInpaintAudioSelection(
       },
       projectGeneration: generationAtStart,
     });
-    if (
-      imported.generationSuccess?.provider === "lyria" &&
-      deps.getProjectGeneration() === generationAtStart
-    ) {
+    const { generationSuccess } = imported;
+    if (generationSuccess && deps.getProjectGeneration() === generationAtStart) {
       imported = await importSplicedInpaint({
         sourceAssetPath: sourceClip.assetPath,
-        edited: {
-          ...imported,
-          generationSuccess: imported.generationSuccess,
-        },
+        edited: { ...imported, generationSuccess },
         replaceRangeMs: mapped.range.replaceRangeMs,
+        // ElevenLabs returns only the part of the file that plays.
+        returnedWindowMs:
+          generationSuccess.provider === "lyria" ? undefined : mapped.range.sourceWindowMs,
         projectGeneration: generationAtStart,
       });
     }
@@ -669,6 +668,7 @@ async function runInpaintAudioSelection(
             userPrompt: input.prompt,
             barRange,
             sourceWindowMs,
+            tempoBpm: project.tempo,
             compositionPlan: submittedPlan,
             sourceProviderSongId,
           }),
@@ -1166,10 +1166,12 @@ async function runGenerateAudioFromPlan(
 }
 
 function projectOverview(deps: ChatToolDeps): ToolResult {
-  const names = plugins.names();
+  const names = plugins.names("instrument");
+  const effectNames = plugins.names("effect");
   return {
     ...buildProjectOverview(resolveProject(deps.getStore())),
     ...(names.length > 0 && { plugins: names }),
+    ...(effectNames.length > 0 && { effectPlugins: effectNames }),
   };
 }
 
@@ -1269,6 +1271,7 @@ const TOOLS_THAT_KEEP_EDITS_STAGED: ReadonlySet<AgentToolCallName> = new Set([
   "generateAudioFromPlan",
   "addLayer",
   "searchSplice",
+  "searchSerumPresets",
 ]);
 
 export async function executeChatTool(
@@ -1418,7 +1421,7 @@ export async function executeChatTool(
           ? await runSearchSplice(input as AgentToolInput<"searchSplice">)
           : await runAddSpliceSound(input as AgentToolInput<"addSpliceSound">, deps);
       } catch (error) {
-        return { ok: false, error: errorMessage(error, "Splice did not answer.") };
+        return await spliceFailure(error);
       }
 
     case "separateAudioStems":
@@ -1456,19 +1459,33 @@ export async function executeChatTool(
     }
 
     case "getPluginSettings": {
-      const request = input as { trackId?: string; search?: string };
-      const trackId = resolveTrackIdOrDefault(deps.getStore().committed, request.trackId);
+      const request = input as AgentToolInput<"getPluginSettings">;
+      const trackId = request.trackId ?? resolveTrackIdOrDefault(deps.getStore().committed);
       return runGetPluginSettings({ ...request, trackId }, deps);
     }
 
     case "setPluginSettings": {
       const request = input as AgentToolInput<"setPluginSettings">;
-      const trackId = resolveTrackIdOrDefault(deps.getStore().committed, request.trackId);
+      const trackId = request.trackId ?? resolveTrackIdOrDefault(deps.getStore().committed);
       return runSetPluginSettings({ ...request, trackId }, deps);
+    }
+
+    case "searchSerumPresets":
+      return runSearchSerumPresets(input as AgentToolInput<"searchSerumPresets">);
+
+    case "loadSerumPreset": {
+      const { trackId, preset } = input as AgentToolInput<"loadSerumPreset">;
+      return runLoadSerumPreset({ trackId: resolveTrackIdOrDefault(deps.getStore().committed, trackId), preset }, deps);
     }
 
     case "editSections":
       return runEditSections(input as Parameters<typeof runEditSections>[0], deps);
+
+    case "arrangeSong":
+      return runArrangeSong(input as AgentToolInput<"arrangeSong">, deps);
+
+    case "setClipLevels":
+      return runSetClipLevels(input as AgentToolInput<"setClipLevels">, deps);
 
     case "setTempo": {
       const { tempo } = input as { tempo: number };
@@ -1738,7 +1755,7 @@ export async function executeChatTool(
       if (!trackId) {
         return { ok: false, error: "No track found (provide trackId or select a track)." };
       }
-      deps.dispatch({ type: "SET_CHANNEL_SOLO", channelId: trackId, solo });
+      deps.dispatch({ type: "SET_CHANNEL_SOLO", channelIds: [trackId], solo });
       return { ok: true, trackId, solo, note: "Updated track solo (undoable)." };
     }
   }

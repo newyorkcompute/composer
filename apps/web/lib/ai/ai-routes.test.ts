@@ -1,7 +1,7 @@
 import { inspect } from "node:util";
 
 import { APICallError, simulateReadableStream, type UIMessage, type UIMessageChunk } from "ai";
-import { MockLanguageModelV4 } from "ai/test";
+import { MockLanguageModelV4, MockTranscriptionModelV4 } from "ai/test";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LyriaUploadNeededError } from "@composer/ai-music/lyria-song";
@@ -11,6 +11,7 @@ import { CloudClient } from "@composer/cloud/cloud-client";
 
 import { GET as getCredits } from "../../app/api/ai/credits/route";
 import { answerChat } from "./chat";
+import { transcribeSpeech } from "./dictation";
 import { makeMusic } from "./music";
 import { answer } from "./refusal";
 import { TestLedger } from "./test-server.test-helpers";
@@ -41,6 +42,8 @@ vi.mock("../supabase/clients", () => ({
 /** Stands in for the AI Gateway. */
 let model: MockLanguageModelV4;
 let askedModels: string[];
+/** Stands in for OpenAI's speech model at the AI Gateway. */
+const hear = vi.fn<MockTranscriptionModelV4["doGenerate"]>();
 /** Stands in for Google. */
 const google = vi.fn<typeof fetch>();
 /** Stands in for Resend. */
@@ -57,6 +60,8 @@ const composer = new CloudClient({
     switch (new URL(request.url).pathname) {
       case "/api/ai/credits":
         return getCredits(request);
+      case "/api/ai/dictation":
+        return answer(() => transcribeSpeech(request, () => new MockTranscriptionModelV4({ doGenerate: hear })));
       case "/api/ai/music":
         return answer(() => makeMusic(request, google));
       default:
@@ -148,6 +153,7 @@ beforeEach(async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   email.mockReset().mockImplementation(async () => Response.json({ id: "email-1" }));
   google.mockReset();
+  hear.mockReset();
   model = replyWith(...text("Done."), finish(10_000, 1_000));
   askedModels = [];
   ana = await ledger.reset({ credits: 100 });
@@ -236,6 +242,44 @@ describe("chat", () => {
     const [request] = await ledger.requests();
     expect(request).toMatchObject({ status: "failed", charged_micros: 0 });
     expect(request.cost_micros).toBeGreaterThan(0);
+  });
+
+  it("charges for a whole answer that the model itself ends as failed", async () => {
+    const failed = { ...finish(10_000, 5_000), finishReason: { unified: "error", raw: undefined } };
+    model = replyWith(...text("A long answer"), failed as ModelStreamPart);
+    const chunks = await read(await chat());
+    expect(chunks).toContainEqual(expect.objectContaining({ delta: "A long answer" }));
+    expect(JSON.stringify(chunks)).not.toContain("free");
+    // 10,000 tokens in at $2 and 5,000 out at $10 a million: $0.07.
+    expect(await credits()).toBe(93);
+
+    // Without a word of an answer, it stays free, and still counts toward the cap.
+    model = replyWith(failed as ModelStreamPart);
+    await read(await chat());
+    expect(await credits()).toBe(93);
+    expect((await ledger.requests()).map(({ cost_micros }) => cost_micros)).toEqual([7 * CREDIT, 7 * CREDIT]);
+  });
+
+  it("counts all that was written of an answer that breaks off", async () => {
+    const costAfter = async (written: string) => {
+      model = replyWith(...text(written), { type: "error", error: new Error("Broke off") });
+      await read(await chat());
+      const { rows } = await ledger.db.query<{ cost_micros: number }>(
+        "select cost_micros from public.ai_requests order by created_at desc limit 1",
+      );
+      return rows[0].cost_micros;
+    };
+    // 10,000 tokens instead of the least of 1,000, at $10 a million.
+    expect((await costAfter("abc".repeat(10_000))) - (await costAfter("Hm"))).toBe(90_000);
+    expect(await credits()).toBe(100);
+  });
+
+  it("counts its time from the start of the upload, and starts nothing once it is up", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+    await expect(chat()).rejects.toMatchObject({ message: expect.stringContaining("too long to send") });
+    timeout.mockRestore();
+    expect(model.doStreamCalls).toHaveLength(0);
+    expect(await ledger.requests()).toEqual([]);
   });
 
   it("charges for an answer that is cut off because it would outlast the route", async () => {
@@ -405,6 +449,145 @@ describe("limits", () => {
   });
 });
 
+describe("dictation", () => {
+  const RATE = 16_000;
+  /** Speech as the app sends it, or with a header that says something else. */
+  function wav(seconds: number, { sampleRate = RATE, channels = 1, byteRate = 0, riffBytes = 0 } = {}) {
+    const samples = seconds * RATE * 2;
+    const file = Buffer.alloc(44 + samples);
+    file.write("RIFF", 0, "latin1");
+    file.writeUInt32LE(riffBytes || 36 + samples, 4);
+    file.write("WAVEfmt ", 8, "latin1");
+    file.writeUInt32LE(16, 16);
+    file.writeUInt16LE(1, 20);
+    file.writeUInt16LE(channels, 22);
+    file.writeUInt32LE(sampleRate, 24);
+    file.writeUInt32LE(byteRate || sampleRate * channels * 2, 28);
+    file.writeUInt16LE(channels * 2, 32);
+    file.writeUInt16LE(16, 34);
+    file.write("data", 36, "latin1");
+    file.writeUInt32LE(samples, 40);
+    return file;
+  }
+  const heard = (text: string) => async () => ({
+    text,
+    segments: [],
+    language: undefined,
+    durationInSeconds: undefined,
+    warnings: [],
+    response: { timestamp: new Date(), modelId: "gpt-transcribe" },
+  });
+  const dictate = (speech = wav(120), names = ["Lead <1>"]) => composer.transcribe({ wav: speech, names });
+  const charged = async () => (await ledger.requests()).map(({ charged_micros }) => charged_micros);
+
+  it("returns the words and charges by the length, with the song's names spelled right", async () => {
+    hear.mockImplementation(heard(" Mute the lead. "));
+    expect(await dictate()).toBe("Mute the lead.");
+    // Two minutes at $0.0045, and a millisecond for the header.
+    const [micros] = await charged();
+    expect(micros).toBeGreaterThanOrEqual(9_000);
+    expect(micros).toBeLessThan(9_002);
+    expect(await ledger.requests()).toMatchObject([{ kind: "chat", model: "gpt-transcribe", status: "done" }]);
+    const [{ providerOptions, mediaType }] = hear.mock.calls[0];
+    expect(mediaType).toBe("audio/wav");
+    expect(providerOptions).toMatchObject({
+      openai: { keywords: expect.arrayContaining(["BPM", "Lead 1"]) },
+      gateway: { only: ["openai"] },
+    });
+  });
+
+  it("takes the longest dictation that the app sends", async () => {
+    hear.mockImplementation(heard("A long story"));
+    expect(await dictate(wav(5 * 60 + 5))).toBe("A long story");
+  });
+
+  it("returns nothing for speech without words, which OpenAI still charges for", async () => {
+    hear.mockImplementation(heard(""));
+    expect(await dictate()).toBe("");
+    expect((await charged())[0]).toBeGreaterThan(0);
+  });
+
+  it("is free when it fails, and tries only once", async () => {
+    hear.mockRejectedValue(new Error("Overloaded, key sk-secret"));
+    const failure = await dictate().catch((error: Error) => error.message);
+    expect(failure).toMatch(/This was free/);
+    expect(failure).not.toContain("sk-secret");
+    expect(hear).toHaveBeenCalledOnce();
+    expect(await credits()).toBe(100);
+    expect(await ledger.requests()).toMatchObject([{ status: "failed", cost_micros: 0 }]);
+  });
+
+  it("counts one that takes too long toward the cap, because OpenAI may bill it", async () => {
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+    hear.mockImplementation(async () => {
+      limit.abort(new DOMException("Too slow", "TimeoutError"));
+      throw limit.signal.reason;
+    });
+    await expect(dictate()).rejects.toThrow(/This was free/);
+    timeout.mockRestore();
+    const [request] = await ledger.requests();
+    expect(request).toMatchObject({ status: "failed", charged_micros: 0 });
+    expect(request.cost_micros).toBeGreaterThan(0);
+  });
+
+  it("costs nothing when the time is up before OpenAI is asked", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+    await expect(dictate()).rejects.toThrow(/This was free/);
+    timeout.mockRestore();
+    expect(hear).not.toHaveBeenCalled();
+    expect(await ledger.requests()).toMatchObject([{ status: "failed", cost_micros: 0, charged_micros: 0 }]);
+  });
+
+  it("stops at the spending cap and without credits", async () => {
+    await ledger.db.exec("update public.ai_limits set daily_usd = 0");
+    await expect(dictate()).rejects.toMatchObject({ reason: "spending_cap" });
+    signedInAs = await ledger.reset({ credits: 0 });
+    await expect(dictate()).rejects.toMatchObject({ reason: "no_credits" });
+    expect(hear).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a slower recording, which lasts longer than its size says", () => wav(10, { sampleRate: 8_000 }), "invalid"],
+    ["one with fewer bytes a second than it has", () => wav(10, { byteRate: 320 }), "invalid"],
+    ["one whose file size is wrong", () => wav(10, { riffBytes: 100 }), "invalid"],
+    ["stereo", () => wav(10, { channels: 2 }), "invalid"],
+    ["another kind of file", () => Buffer.from("ID3 a song in a small file that lasts an hour, or so it says"), "invalid"],
+    ["one without sound", () => wav(0), "invalid"],
+    ["one that is too long", () => wav(5 * 60 + 11), "too_large"],
+    ["one far larger than the app sends", () => wav(10 * 60), "too_large"],
+  ])("refuses %s", async (_what, speech, reason) => {
+    await expect(dictate(speech())).rejects.toMatchObject({ reason });
+    expect(hear).not.toHaveBeenCalled();
+    expect(await ledger.requests()).toEqual([]);
+  });
+
+  it("stops reading an upload that is too large, whatever is in it", async () => {
+    let megabytes = 0;
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        megabytes += 1;
+        if (megabytes > 100) controller.close();
+        else controller.enqueue(new Uint8Array(1_000_000));
+      },
+      cancel,
+    });
+    const init: RequestInit & { duplex: "half" } = {
+      method: "POST",
+      headers: { authorization: `Bearer ${ana}`, "content-type": "multipart/form-data; boundary=x" },
+      body,
+      duplex: "half",
+    };
+    const response = await answer(() =>
+      transcribeSpeech(new Request("https://composer.test/api/ai/dictation", init)),
+    );
+    expect(response.status).toBe(413);
+    expect(cancel).toHaveBeenCalled();
+    expect(megabytes).toBeLessThan(20);
+  });
+});
+
 describe("music", () => {
   const generate = () =>
     composer.lyria().generate({ requestId: REQUEST_ID, prompt: "Warm jazz", musicLengthMs: 60_000 });
@@ -427,6 +610,15 @@ describe("music", () => {
     );
     await expect(generate()).rejects.toThrow(/copyright filter/);
     expect(await credits()).toBe(100);
+    await Promise.all(background);
+    expect(vi.mocked(console.error).mock.calls).toEqual([["A music request failed: MusicGenerationError"]]);
+  });
+
+  it("logs a reply that can't be read without quoting it", async () => {
+    google.mockImplementation(async () => new Response("Dear Ana"));
+    await expect(generate()).rejects.toThrow();
+    await Promise.all(background);
+    expect(vi.mocked(console.error).mock.calls).toEqual([["A music request failed: SyntaxError"]]);
   });
 
   it("uploads a song only once Google has lost its own version", async () => {
@@ -515,6 +707,19 @@ describe("music", () => {
     ]);
   });
 
+  it("doesn't count a request that the time ran out for before it was sent", async () => {
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+    google.mockImplementationOnce(async () => {
+      limit.abort(new DOMException("Too slow", "TimeoutError"));
+      return song("mix and bass");
+    });
+    await expect(addPart()).rejects.toThrow(/nothing was added/);
+    timeout.mockRestore();
+    expect(google).toHaveBeenCalledOnce();
+    expect(await ledger.requests()).toMatchObject([{ status: "failed", cost_micros: 10 * CREDIT }]);
+  });
+
   it("sends nothing more to Google after a cancel, and charges what it had accepted", async () => {
     const cancel = new AbortController();
     google.mockImplementation(async () => {
@@ -546,7 +751,16 @@ describe("music", () => {
     );
     await Promise.all(background.map((work) => work.catch(() => undefined)));
     expect(google).toHaveBeenCalledOnce();
+    expect(console.error).not.toHaveBeenCalled();
     expect(await credits()).toBe(90);
+  });
+
+  it("counts its time from the start of the upload, and starts nothing once it is up", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+    await expect(generate()).rejects.toThrow(/too long to send/);
+    timeout.mockRestore();
+    expect(google).not.toHaveBeenCalled();
+    expect(await ledger.requests()).toEqual([]);
   });
 
   it("refuses a job without the audio it needs", async () => {

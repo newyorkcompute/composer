@@ -9,9 +9,9 @@ description: "Score Composer's accessibility, best practices and load speed with
 npm run audit:ui
 ```
 
-This packages the app, opens it on an empty profile, and walks it through the scenes in `apps/desktop/scripts/ui-audit/scenes.mjs`. It goes through them in dark and in light mode, split between one app per processor core, which takes a bit over a minute on four cores. CI runs it nightly. On Linux without a display it starts `xvfb-run` itself. It sends no paid requests.
+This packages the app, opens it on an empty profile, and walks it through the scenes in `apps/desktop/scripts/ui-audit/scenes.mjs`. It goes through them in dark and in light mode, split between one app per processor core, which takes a bit over a minute on four cores. CI runs it nightly. On Linux without a display it starts `xvfb-run` itself. It sends no paid requests: the app’s own requests reach a stand-in that never answers, so a chat reply stays open until a scene stops it.
 
-Each scene gets a contrast check of its text as drawn, every axe rule and a Lighthouse snapshot of the window as it stands, so an open menu counts. The last row, `app-load`, times a real load in the app's own window. Reports and a screenshot per scene land in `apps/desktop/ui-audit-report`.
+Each scene gets a contrast check of its text as drawn, a check of what else has to be visible (below), every axe rule and a Lighthouse snapshot of the window as it stands, so an open menu counts. The last row, `app-load`, times a real load in the app's own window. Reports and a screenshot per scene land in `apps/desktop/ui-audit-report`.
 
 While you work on one surface, check only that. It takes seconds:
 
@@ -41,6 +41,12 @@ SEO and agentic browsing are not scored. They ask for search metadata and `llms.
 
 - `color-contrast` findings that say "drawn text" come from `contrast.mjs`, which reads the text and what is behind it from screenshots. It covers what axe leaves undecided: names on clips and notes, piano keys, and anything dimmed. Text in a disabled control is exempt.
 
+`visible-controls.mjs` covers what axe and Lighthouse don't look at:
+
+- `popup-in-window`: a menu, popover or dialog goes past the edge of the window. The shared `MenuContent` and `PopoverContent` limit their height to `--available-height`, so use those.
+- `field-edge`: a text field or select blends into what is around it. Use `--color-border-field`, which `Input`, `Textarea` and `SelectField` have.
+- `focus-visible`: a control looks the same with keyboard focus. The usual cause is a rule of ours that sets `box-shadow` or `outline`, which is also how the ring is drawn, or a selected state that looks like the ring. Each kind of control is tried once per run, in the first scene that shows it.
+
 ## Fixing a finding
 
 1. Open `<scene>.html` in the report folder. It names the element and links to the rule.
@@ -55,6 +61,7 @@ Add one when you add a panel, menu or dialog. Give it an `open` step, a `shows` 
 
 ## Not covered
 
-- Contrast of shapes without text: waveforms, meters, slider tracks, grid lines and focus rings.
+- Contrast of shapes without text: waveforms, meters, slider tracks, grid lines, and how strong a focus ring is.
 - Chat replies, generation progress and the composition plan editor, because they need a paid request.
-- Tab order, focus rings and what a screen reader says. Check those by hand with `better-accessibility`.
+- Tab order, where focus goes after an action, and what a screen reader says. Check those by hand with `better-accessibility`.
+- The window at 150% interface size or at its smallest. Look at both when you change a panel's layout.

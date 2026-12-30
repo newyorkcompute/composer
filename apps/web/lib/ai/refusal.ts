@@ -1,11 +1,16 @@
 import "server-only";
 import { z } from "zod";
-import { JSONParseError, TypeValidationError } from "ai";
+import { APICallError, JSONParseError, TypeValidationError } from "ai";
 
-/** Why an AI request was turned away before it cost anything. Composer shows the message as it is. */
+import { isMusicGenerationError } from "@composer/ai-music/errors";
+import { describeError } from "@composer/cloud/error-report";
+import { sendToPostHog } from "@/lib/posthog";
+
+/** Why an AI request was turned away, at no cost to the account. Composer shows the message as it is. */
 const REFUSALS = {
   invalid: [400, "This version of Composer sent something our server doesn't understand. Update Composer and try again."],
   too_large: [413, "This is too much for one request. Use a shorter part, or start a new chat."],
+  too_slow: [408, "This took too long to send. Check your connection and try again."],
   signed_out: [401, "Sign in to Composer again to use your credits."],
   no_credits: [402, "You don't have enough credits for this. Add credits or change your plan on your account page."],
   payment_failed: [402, "Your last payment didn't go through. Update your card on your account page to keep using AI."],
@@ -13,6 +18,7 @@ const REFUSALS = {
   too_fast: [429, "That's a lot of requests in a short time. Wait a minute and try again."],
   too_many_at_once: [429, "Your other AI requests are still running. Try again when one of them has finished."],
   too_many_failures: [429, "Too many of your AI requests didn't finish today. Your credits are safe. Try again tomorrow."],
+  dictation_failed: [502, "Your speech could not be turned into text. This was free. Try again."],
   ai_paused: [503, "AI is paused for everyone right now. Your credits are safe, and editing still works."],
   spending_cap: [503, "AI is paused for everyone right now. Your credits are safe, and editing still works."],
   trial_cap: [503, "Free credits are paused for everyone right now. Yours are safe. Try again later, or choose a plan to go on now."],
@@ -41,13 +47,30 @@ export class Refusal extends Error {
 }
 
 /**
- * Logs what went wrong with an AI request. The whole error can hold the chat it was about, which
+ * Logs and reports what went wrong with an AI request. The whole error can hold the chat it was about, which
  * the privacy page says we don't keep.
  */
-export function logAiFailure(what: string, error: unknown): void {
+export async function logAiFailure(what: string, error: unknown): Promise<void> {
   const { name, message } = error instanceof Error ? error : new Error("Unknown error");
-  const quotesContent = TypeValidationError.isInstance(error) || JSONParseError.isInstance(error);
+  // A parser's message quotes what it could not read.
+  const quotesContent =
+    error instanceof SyntaxError ||
+    TypeValidationError.isInstance(error) ||
+    JSONParseError.isInstance(error) ||
+    isMusicGenerationError(error);
   console.error(`${what}: ${name}${quotesContent ? "" : `: ${message}`}`);
+  if (error instanceof Error) await reportAiFailure(what, error);
+}
+
+/** The message is left out, because an AI company's can repeat the chat. */
+async function reportAiFailure(what: string, error: Error): Promise<void> {
+  const { $exception_list, ...report } = describeError(error, "node", true);
+  await sendToPostHog("$exception", crypto.randomUUID(), {
+    ...report,
+    $exception_list: $exception_list.map((exception) => ({ ...exception, value: what })),
+    part: "website server",
+    ...(APICallError.isInstance(error) && { status: error.statusCode }),
+  });
 }
 
 /** Answers an API request, with a refusal or an unexpected error in the form that Composer reads. */
@@ -59,7 +82,7 @@ export async function answer(work: () => Promise<Response>): Promise<Response> {
       const { reason, message } = error;
       return Response.json({ reason, message }, { status: REFUSALS[reason][0] });
     }
-    logAiFailure("An AI request failed", error);
+    await logAiFailure("An AI request failed", error);
     return Response.json(
       { reason: "error", message: "Composer's server has a problem. Your credits are safe. Try again in a minute." },
       { status: 500 },

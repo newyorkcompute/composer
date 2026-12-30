@@ -47,8 +47,13 @@ interface RenderRequest {
 /** The track's own sound from beat 0, before its fader, pan and their automation. Goes above full scale. */
 async function renderTrack(project: Project, track: Track): Promise<Float32Array[]> {
   const [stem] = await audioEngine.exportStems(
-    { ...project, tracks: [{ ...withoutMixAutomation(track), ...UNPANNED }] },
-    { sampleRate: RENDER_SAMPLE_RATE, stemFormat: "float32" },
+    {
+      ...project,
+      tracks: project.tracks.map((other) =>
+        other.id === track.id ? { ...withoutMixAutomation(track), ...UNPANNED } : other,
+      ),
+    },
+    { sampleRate: RENDER_SAMPLE_RATE, stemFormat: "float32", stemTrackId: track.id },
   );
   if (!stem) throw new RenderToClipError("There is nothing to hear in it");
   if (stem.missingAssets.length > 0) {
@@ -153,9 +158,9 @@ export async function renderBouncedClip(
 ): Promise<RenderedClip> {
   const { startBeat, endBeat } = clipSpan(track.clips);
   const secondsPerBar = (barBeats(project.timeSignature) * 60) / project.tempo;
-  const song = endAtLastClip({ ...project, tracks: [track] });
+  const { lengthBars } = endAtLastClip({ ...project, tracks: [track] });
   const channels = await renderTrack(
-    { ...song, lengthBars: song.lengthBars + Math.ceil(RELEASE_SECONDS / secondsPerBar) },
+    { ...project, lengthBars: lengthBars + Math.ceil(RELEASE_SECONDS / secondsPerBar) },
     track,
   );
   const startFrame = framesAt(startBeat, project);

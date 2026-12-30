@@ -102,6 +102,7 @@ export function insertAutomationTarget(
   { id, type }: Pick<TrackInsert, "id" | "type">,
   paramName: string,
 ): InsertAutomationTarget | null {
+  if (type === "plugin") return null;
   const isAutomatable = automatableParams(type).some(({ name }) => name === paramName);
   return isAutomatable ? `insert:${type}:${paramName}:${id}` : null;
 }
@@ -181,7 +182,10 @@ function kindOf({ id, pan }: Omit<TargetChannel, "inserts">): string {
   return pan === undefined ? "Group" : "Track";
 }
 
-/** Everything a curve can move on a channel, its devices in the order the sound meets them. */
+/**
+ * Everything a curve can move on a channel, its devices in the order the sound meets them. A plugin
+ * has nothing that Composer can move.
+ */
 export function listAutomationTargets(channel: TargetChannel): AutomationTargetGroup[] {
   const { inserts } = channel;
   return [
@@ -190,7 +194,8 @@ export function listAutomationTargets(channel: TargetChannel): AutomationTargetG
       label: kindOf(channel),
       targets: mixTargetsOf(channel).map((target) => ({ target, label: MIX_SPECS[target].label })),
     },
-    ...inserts.map((insert, index) => {
+    ...inserts.flatMap((insert, index) => {
+      if (insert.type === "plugin") return [];
       const sameBefore = inserts.slice(0, index).filter(({ type }) => type === insert.type).length;
       const label = TRACK_INSERT_LABELS[insert.type];
       return {
@@ -224,7 +229,7 @@ export function automationBaseValue(
   if (isMixTarget(target)) return channel.volume;
   const parsed = parseInsertTarget(target);
   const insert = channel.inserts.find(({ id }) => id === parsed?.insertId);
-  const values: Partial<Record<string, unknown>> = insert ?? {};
+  const values: Partial<Record<string, unknown>> = { ...insert };
   return clampAutomationTargetValue(target, Number(values[parsed?.param.name ?? ""]));
 }
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { AccountHeading } from "@/components/AccountPage";
 import { FormButton } from "@/components/form-controls";
 import { currentAccount } from "@/lib/account";
 import { signInPath } from "@/lib/next-path";
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: "Choose a plan" };
 export default function PlanPage({ searchParams }: PageProps<"/account/plan">) {
   return (
     <>
-      <h1 className="text-3xl font-semibold tracking-tight">Choose a plan</h1>
+      <AccountHeading title="Choose a plan" />
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
         <PlanForm searchParams={searchParams} />
       </Suspense>

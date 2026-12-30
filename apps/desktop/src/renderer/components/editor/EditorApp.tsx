@@ -7,6 +7,9 @@ import { DetailPanel } from "./DetailPanel";
 import { RightRail } from "./RightRail";
 import { BrowserPanel } from "./BrowserPanel";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
+import { Toaster } from "@composer/ui/components/toast";
+import { FeedbackDialog } from "./FeedbackDialog";
+import { Welcome } from "./welcome/Welcome";
 import { AppSettingsDialog, type SettingsPageId } from "./AppSettingsDialog";
 import { ImportNotice } from "./ImportNotice";
 import { AddTrackMenu } from "./AddTrackMenu";
@@ -84,7 +87,7 @@ function EditorAppInner() {
   useArrangementSessionProjectSync();
   useCommitStagedEdits();
   useClearTrackSelectionOnOutsideClick();
-  const { snapMode } = useArrangementSession();
+  const { snapMode, moveCycleWithBars } = useArrangementSession();
   const { joinClips, bounceTrack, status: joinAndBounceStatus } = useJoinAndBounce();
   const clipCommands = useArrangementClipCommands(joinClips);
   const audioClipEdits = useAudioClipEdits();
@@ -93,6 +96,7 @@ function EditorAppInner() {
     open: false,
     page: "general",
   });
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [agentAvailabilityRefreshToken, setAgentAvailabilityRefreshToken] =
     useState(0);
   const [audioGenerationTarget, setAudioGenerationTarget] =
@@ -109,6 +113,7 @@ function EditorAppInner() {
   } = useClipTarget(reconcileAudioReferenceConditioningTarget);
   useEditorMcpBridge({
     audioReferenceConditioningTarget,
+    moveCycleWithBars,
   });
   const softwareKeyboard = useSoftwareKeyboard();
   const recording = useRecording({ prefersMidi: softwareKeyboard.open });
@@ -120,6 +125,14 @@ function EditorAppInner() {
     useState<ExternalPlanOpenRequest | null>(null);
   const openKeySettings = useCallback(() => {
     setSettings({ open: true, page: "keys" });
+  }, []);
+
+  const openAccountSettings = useCallback(() => {
+    setSettings({ open: true, page: "general" });
+  }, []);
+
+  const openFeedback = useCallback(() => {
+    setFeedbackOpen(true);
   }, []);
 
   const clearAudioGenerationTarget = useCallback(() => {
@@ -147,6 +160,7 @@ function EditorAppInner() {
       window.composer.app.onMenuCommand((command) => {
         if (command === "settings") setSettings({ open: true, page: "general" });
         if (command === "shortcuts") setSettings({ open: true, page: "shortcuts" });
+        if (command === "feedback") setFeedbackOpen(true);
       }),
     [],
   );
@@ -355,6 +369,8 @@ function EditorAppInner() {
         recording={recording}
         keyboardOpen={softwareKeyboard.open}
         onKeyboardToggle={softwareKeyboard.toggle}
+        onSendFeedback={openFeedback}
+        onOpenAccount={openAccountSettings}
       />
       <TrackSampleLoaderContext value={handleLoadTrackSample}>
         <main
@@ -498,6 +514,7 @@ function EditorAppInner() {
           onChatRequestHandled={handleChatRequestHandled}
           planOpenRequest={planOpenRequest}
           onPlanOpenRequestHandled={handlePlanOpenRequestHandled}
+          moveCycleWithBars={moveCycleWithBars}
           desktopWidth={composerWidth}
           onDesktopWidthPreview={previewComposerPanelWidth}
           onDesktopWidthChange={setComposerPanelWidth}
@@ -517,6 +534,11 @@ function EditorAppInner() {
         onOpenChange={(open) => setSettings((current) => ({ ...current, open }))}
         onChatSettingsChange={handleChatSettingsChange}
       />
+      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
+      {projectSessionReady && (
+        <Welcome isSongEmpty={project.tracks.length === 0} onFirstClose={openComposer} />
+      )}
+      <Toaster />
     </div>
   );
 }

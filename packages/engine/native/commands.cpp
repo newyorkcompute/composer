@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 
+#include "platform.h"
 #include "synth.h"
 
 namespace composer {
@@ -16,12 +17,33 @@ namespace {
 constexpr uint32_t MAX_SIDES = 2;
 /// An hour at 192 kHz.
 constexpr uint32_t MAX_AUDIO_FRAMES = 192000u * 3600u;
-/// Far more than the devices of a song add up to.
-constexpr double MAX_WAIT_FRAMES = 192000;
+constexpr double MAX_SAMPLE_RATE = 384000;
+/// A plugin sounds at most a second late. This is for the highest sample rate with every place for
+/// one taken: an instrument, then 16 devices each on its track, a group, a shared effect and the mix.
+constexpr double MAX_WAIT_FRAMES = MAX_SAMPLE_RATE * 65.;
 constexpr uint32_t MAX_SETTING_STEPS = 1000;
 
 void require(bool isTrue, const char* problem) {
   if (!isTrue) throw std::runtime_error(problem);
+}
+
+/// Puts the tracks that plugins listen to before the ones with the plugins.
+std::vector<size_t> orderTracks(const std::vector<Track>& tracks) {
+  enum class State { WAITING, STARTED, DONE };
+  std::vector<State> states(tracks.size(), State::WAITING);
+  std::vector<size_t> order;
+  const auto add = [&](const auto& self, size_t index) -> void {
+    if (states[index] == State::DONE) return;
+    require(states[index] != State::STARTED, "tracks listen to each other in a circle");
+    states[index] = State::STARTED;
+    for (const auto& device : tracks[index].devices) {
+      if (device.sidechain >= 0) self(self, static_cast<size_t>(device.sidechain));
+    }
+    states[index] = State::DONE;
+    order.push_back(index);
+  };
+  for (size_t index = 0; index < tracks.size(); index += 1) add(add, index);
+  return order;
 }
 }  // namespace
 
@@ -123,19 +145,6 @@ class Commands::Reader {
     return patch;
   }
 
-  Devices devices() {
-    Devices devices(count(12));
-    for (auto& device : devices) {
-      device.id = next<uint32_t>();
-      device.type = next<int32_t>();
-      require(device.type >= 0 && device.type < DEVICE_TYPE_COUNT, "unknown device");
-      const auto settings = count(8);
-      require(settings <= MAX_DEVICE_SETTINGS, "too many settings");
-      for (uint32_t index = 0; index < settings; index += 1) device.settings[index] = setting();
-    }
-    return devices;
-  }
-
   std::vector<Send> sends(size_t effectCount) {
     std::vector<Send> sends(count(16));
     for (auto& send : sends) {
@@ -145,17 +154,6 @@ class Commands::Reader {
       send.holdBack = wait();
     }
     return sends;
-  }
-
-  std::vector<Bus> buses(size_t effectCount) {
-    std::vector<Bus> buses(count(24));
-    for (auto& bus : buses) {
-      bus.gain = setting();
-      bus.devices = devices();
-      bus.holdBack = wait();
-      bus.sends = sends(effectCount);
-    }
-    return buses;
   }
 
   std::vector<char> rest() {
@@ -194,7 +192,7 @@ void Commands::run(Type type, const std::vector<char>& payload) {
     case Type::CONFIGURE: {
       const auto sampleRate = reader.next<double>();
       require(!engine_, "already configured");
-      require(sampleRate >= 8000 && sampleRate <= 384000, "unsupported sample rate");
+      require(sampleRate >= 8000 && sampleRate <= MAX_SAMPLE_RATE, "unsupported sample rate");
       engine_ = std::make_unique<Engine>(sampleRate);
       return;
     }
@@ -288,8 +286,12 @@ void Commands::run(Type type, const std::vector<char>& payload) {
     case Type::CHANGE_SETTING:
       changeSetting(reader);
       return;
+    case Type::READ_SPECTRUM:
+      wantedSpectra_.insert(reader.next<uint32_t>());
+      return;
     case Type::SAVE_PLUGIN: {
       const auto id = reader.next<uint32_t>();
+      if (isOffline_) letPluginsCatchUp();
       reports_.push_back({.id = id, .state = findPlugin(id).state()});
       return;
     }
@@ -303,12 +305,17 @@ void Commands::run(Type type, const std::vector<char>& payload) {
 void Commands::addPlugin(Reader& reader) {
   const double sampleRate = ready().sampleRate();
   const auto id = reader.next<uint32_t>();
+  const bool isEffect = reader.next<uint32_t>() != 0;
   const auto path = reader.text();
+  const auto classId = reader.text();
   auto& loaded = instruments_[id] = {};
   try {
-    auto plugin = loadPlugin(path, sampleRate, isOffline_, reader.rest());
+    const PluginChoice choice{path, classId, isEffect ? PluginKind::EFFECT : PluginKind::INSTRUMENT};
+    auto plugin = loadPlugin(choice, sampleRate, isOffline_, reader.rest());
     loaded.plugin = plugin.get();
-    loaded.instrument = std::make_shared<Instrument>(std::move(plugin));
+    if (isEffect) loaded.effect = std::make_shared<PluginEffect>(std::move(plugin));
+    else loaded.instrument = std::make_shared<Instrument>(std::move(plugin));
+    if (loaded.plugin->hasSidechain()) reports_.push_back({.id = id, .hasSidechain = true});
   } catch (const std::exception& error) {
     reports_.push_back({.id = id, .problem = error.what(), .isLoaded = false});
   }
@@ -393,8 +400,63 @@ std::vector<PluginReport> Commands::takePluginReports() {
     if (const auto latency = loaded.plugin->takeLatency()) {
       reports_.push_back({.id = id, .latencySeconds = latency});
     }
+    if (const auto tail = loaded.plugin->takeTail()) reports_.push_back({.id = id, .tailSeconds = tail});
   }
   return std::exchange(reports_, {});
+}
+
+bool Commands::hasPluginWindow() const {
+  return std::any_of(instruments_.begin(), instruments_.end(), [](const auto& entry) {
+    return entry.second.plugin && entry.second.plugin->hasWindow();
+  });
+}
+
+std::vector<SpectrumReport> Commands::takeSpectra() {
+  std::vector<SpectrumReport> reports;
+  for (const auto id : std::exchange(wantedSpectra_, {})) {
+    const auto spectrum = spectra_[id].lock();
+    reports.push_back({id, spectrum ? spectrum->read() : std::vector<char>()});
+  }
+  return reports;
+}
+
+Devices Commands::readDevices(Reader& reader) {
+  Devices devices(reader.count(12));
+  for (auto& device : devices) {
+    device.id = reader.next<uint32_t>();
+    device.type = reader.next<int32_t>();
+    require(device.type >= 0 && device.type < DEVICE_TYPE_COUNT, "unknown device");
+    if (device.type == PLUGIN) {
+      const auto& loaded = findInstrument(reader.next<uint32_t>());
+      device.plugin = loaded.effect;
+      device.lateFrames = static_cast<long long>(reader.wait());
+      device.sidechain = reader.next<int32_t>();
+      const auto ahead = reader.next<double>();
+      require(std::fabs(ahead) <= MAX_WAIT_FRAMES, "bad wait");
+      device.sidechainAhead = std::llround(ahead);
+      if (device.plugin && device.sidechain >= 0) loaded.plugin->startSidechain();
+      continue;
+    }
+    const auto settings = reader.count(8);
+    require(settings <= MAX_DEVICE_SETTINGS, "too many settings");
+    for (uint32_t index = 0; index < settings; index += 1) device.settings[index] = reader.setting();
+    if (device.type != EQ) continue;
+    auto& known = spectra_[device.id];
+    device.spectrum = known.lock();
+    if (!device.spectrum) known = device.spectrum = std::make_shared<Spectrum>();
+  }
+  return devices;
+}
+
+std::vector<Bus> Commands::readBuses(Reader& reader, size_t effectCount) {
+  std::vector<Bus> buses(reader.count(24));
+  for (auto& bus : buses) {
+    bus.gain = reader.setting();
+    bus.devices = readDevices(reader);
+    bus.holdBack = reader.wait();
+    bus.sends = reader.sends(effectCount);
+  }
+  return buses;
 }
 
 void Commands::setScore(Reader& reader) {
@@ -416,10 +478,10 @@ void Commands::setScore(Reader& reader) {
   score->pulseSound = useAudio(reader.next<uint32_t>());
   score->accentSound = useAudio(reader.next<uint32_t>());
 
-  score->masterDevices = reader.devices();
+  score->masterDevices = readDevices(reader);
   score->latency = reader.wait();
-  score->effects = reader.buses(0);
-  score->groups = reader.buses(score->effects.size());
+  score->effects = readBuses(reader, 0);
+  score->groups = readBuses(reader, score->effects.size());
   const auto groupCount = static_cast<int>(score->groups.size());
 
   score->tracks.resize(reader.count(40));
@@ -430,10 +492,23 @@ void Commands::setScore(Reader& reader) {
     require(track.group >= -1 && track.group < groupCount, "no such group");
     // Zero for none.
     if (const auto id = reader.next<uint32_t>()) track.instrument = findInstrument(id).instrument;
-    track.devices = reader.devices();
+    track.devices = readDevices(reader);
     track.holdBack = reader.wait();
     track.sends = reader.sends(score->effects.size());
   }
+
+  const auto markSidechains = [&](const Devices& devices) {
+    for (const auto& device : devices) {
+      if (device.sidechain < 0) continue;
+      require(device.sidechain < static_cast<int>(score->tracks.size()), "no such track");
+      score->tracks[static_cast<size_t>(device.sidechain)].isSidechain = true;
+    }
+  };
+  markSidechains(score->masterDevices);
+  for (const auto& bus : score->effects) markSidechains(bus.devices);
+  for (const auto& bus : score->groups) markSidechains(bus.devices);
+  for (const auto& track : score->tracks) markSidechains(track.devices);
+  score->trackOrder = orderTracks(score->tracks);
 
   score->clicks.resize(reader.count(12));
   for (auto& click : score->clicks) {
@@ -441,10 +516,10 @@ void Commands::setScore(Reader& reader) {
     click.isAccent = reader.next<uint32_t>() != 0;
   }
 
-  score->regions.resize(reader.count(44));
-  for (auto& region : score->regions) {
-    region.track = reader.next<int32_t>();
-    require(region.track >= 0 && region.track < static_cast<int>(score->tracks.size()), "no such track");
+  for (size_t left = reader.count(44); left > 0; left -= 1) {
+    const auto track = reader.next<int32_t>();
+    require(track >= 0 && track < static_cast<int>(score->tracks.size()), "no such track");
+    auto& region = score->tracks[static_cast<size_t>(track)].regions.emplace_back();
     region.audio = useAudio(reader.next<uint32_t>());
     region.start = reader.next<double>();
     region.length = reader.next<double>();

@@ -10,7 +10,6 @@ import { useProjectContent } from "@/hooks/useProjectStore";
 import { findWrittenPart } from "@/lib/agent/written-part";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import type { HeardPart } from "@/lib/audio/heard-project";
-import { isRecordActive } from "@/lib/audio/record-lock";
 
 /** Plays what a reply wrote, with the song or alone, and jumps to its bars. */
 export function ChatReplyPlayer({ clipIds }: { clipIds: readonly string[] }) {
@@ -50,9 +49,7 @@ export function ChatReplyPlayer({ clipIds }: { clipIds: readonly string[] }) {
         type="button"
         variant="quiet"
         size="xs"
-        onClick={() => {
-          if (!isRecordActive()) seek(startBeat);
-        }}
+        onClick={() => seek(startBeat)}
       >
         Go to {formatBars(bars)}
       </Button>

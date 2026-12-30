@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MASTER_CHANNEL_ID } from "./mix-channels";
 import { lineUpMix, type MixPaths } from "./mix-timing";
-import { createTrackInsert } from "./track-inserts";
+import { createPluginInsert, createTrackInsert, withSidechain } from "./track-inserts";
 
 const late = [createTrackInsert("compressor")];
 const latencyOf: Parameters<typeof lineUpMix>[1] = (inserts) => inserts.length * 5;
@@ -55,6 +55,19 @@ describe("lineUpMix", () => {
     expect(timing.waitBetween("group", MASTER_CHANNEL_ID)).toBe(5);
     expect(timing.waitBetween("alone", MASTER_CHANNEL_ID)).toBe(15);
     expect(timing.latency).toBe(15);
+  });
+
+  it("knows how late a track is before the ones that listen to it", () => {
+    const listening = withSidechain([createPluginInsert("Kickstart", "duck")], "duck", "kick");
+    const asked: number[] = [];
+    lineUpMix(
+      { ...empty, tracks: [{ id: "bass", inserts: listening }, { id: "kick", inserts: late }] },
+      (inserts, channelId, { departureFrom }) => {
+        if (channelId === "bass") asked.push(departureFrom("kick"));
+        return latencyOf(inserts, channelId, { arrivalAt: () => 0, departureFrom });
+      },
+    );
+    expect(asked).toEqual([5]);
   });
 
   it("plays a track whose group is gone into the whole mix", () => {

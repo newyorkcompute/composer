@@ -27,14 +27,24 @@ export async function processFramesWithYield(
   }
 }
 
+/** By length. Every caller uses the same few. */
+const hannWindows = new Map<number, Float64Array>();
+
+function hannWindow(length: number): Float64Array {
+  const known = hannWindows.get(length);
+  if (known) return known;
+  const denom = Math.max(1, length - 1);
+  const weights = Float64Array.from(
+    { length },
+    (_, i) => 0.5 * (1 - Math.cos((2 * Math.PI * i) / denom)),
+  );
+  hannWindows.set(length, weights);
+  return weights;
+}
+
 function applyHannWindow(frame: Float32Array): Float32Array {
-  const windowed = new Float32Array(frame.length);
-  const denom = Math.max(1, frame.length - 1);
-  for (let i = 0; i < frame.length; i += 1) {
-    const w = 0.5 * (1 - Math.cos((2 * Math.PI * i) / denom));
-    windowed[i] = (frame[i] ?? 0) * w;
-  }
-  return windowed;
+  const weights = hannWindow(frame.length);
+  return frame.map((sample, i) => sample * weights[i]!);
 }
 
 function nextPowerOfTwo(value: number): number {

@@ -22,7 +22,25 @@ export const TONE_ID = 2;
 export const PLUGIN_ID = 1;
 export const testPluginPath = path.join(path.dirname(enginePath), "test-plugin.vst3");
 
+export const TEST_INSTRUMENT = { path: testPluginPath, kind: "instrument" } as const;
+export const TEST_EFFECT = {
+  path: testPluginPath,
+  classId: "436f6d706f7365725465737445666665",
+  kind: "effect",
+} as const;
+
 export const commands = new EngineCommands(SAMPLE_RATE);
+
+/** The test plugin's settings: its level, and how many frames late it sounds if that isn't zero. */
+export function testPluginState(value: number, latencyFrames = 0): Uint8Array {
+  const own = Buffer.alloc(latencyFrames > 0 ? 8 : 4);
+  own.writeFloatLE(value);
+  if (latencyFrames > 0) own.writeUInt32LE(latencyFrames, 4);
+  const length = Buffer.alloc(4);
+  length.writeUInt32LE(own.length);
+  // How long the sound's part is, that part, then the controls' part, which is the same here.
+  return Buffer.concat([length, own, own]);
+}
 
 /** Each sample has its own value, so a sample in the output shows where it came from. */
 export function countingAudio(frames = SAMPLE_RATE): Float32Array {
@@ -128,8 +146,8 @@ export function renderSong(
 }
 
 /** An engine that runs in real time without a device. */
-export function startLiveEngine() {
-  const child = spawn(enginePath, ["--output=clock"], { stdio: ["pipe", "pipe", "pipe"] });
+export function startLiveEngine({ restAfterSeconds = 30 } = {}) {
+  const child = spawn(enginePath, ["--output=clock", `--rest-after=${restAfterSeconds}`], { stdio: ["pipe", "pipe", "pipe"] });
   const exitCode = new Promise<number | null>((resolve) => child.once("exit", resolve));
   const plugins: PluginReport[] = [];
   const listeners = new Set<(status: EngineStatus) => void>();

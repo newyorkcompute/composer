@@ -11,7 +11,7 @@ vi.mock("@composer/engine", () => ({
     configure = () => ({ type: "configure" });
     addAudio = (id: number) => [{ type: "addAudio", id }];
     removeAudio = (id: number) => ({ type: "removeAudio", id });
-    addPlugin = (id: number, path: string, state?: Uint8Array) => ({
+    addPlugin = (id: number, { path }: { path: string }, state?: Uint8Array) => ({
       type: "addPlugin",
       id,
       path,
@@ -23,6 +23,7 @@ vi.mock("@composer/engine", () => ({
     removeInstrument = (id: number) => ({ type: "removeInstrument", id });
     noteOn = (id: number, pitch: number, velocity: number) => ({ type: "noteOn", id, pitch, velocity });
     noteOff = (id: number, pitch: number) => ({ type: "noteOff", id, pitch });
+    readSpectrum = (deviceId: number) => ({ type: "readSpectrum", deviceId });
     openPlugin = (id: number, title: string) => ({ type: "openPlugin", id, title });
     setScore = (score: unknown) => ({ type: "setScore", score });
     play = (play: object) => ({ type: "play", ...play });
@@ -46,9 +47,13 @@ vi.mock("./piano-samples", async (importOriginal) => ({
 import { NativeEngine } from "./native-engine";
 import type { MidiClip } from "@composer/song";
 import type { InstrumentId } from "@composer/song/instruments";
-import { createTrackInsert } from "@composer/song/track-inserts";
+import { createSharedEffect } from "@composer/song/shared-effects";
+import { createPluginInsert, createTrackInsert } from "@composer/song/track-inserts";
 import { audioClip, audioSong, pluginSong } from "./native-test-song";
 import { plugins } from "./plugins";
+
+const SERUM = { name: "Serum", path: "/Serum.vst3", kind: "instrument" } as const;
+const KICKSTART = { name: "Kickstart", path: "/Kickstart.vst3", kind: "effect" } as const;
 import { SYNTH_PATCHES } from "./synth-patches";
 
 const audio = { numberOfChannels: 1, getChannelData: () => new Float32Array(1) };
@@ -70,7 +75,7 @@ describe("NativeEngine", () => {
     vi.stubGlobal("cancelAnimationFrame", vi.fn());
     loadClipAudio.mockResolvedValue(audio);
     sent = [];
-    plugins.setAvailable([{ name: "Serum", path: "/Serum.vst3" }]);
+    plugins.setAvailable([SERUM, KICKSTART]);
     engine = new NativeEngine(
       {
         getSetting: vi.fn(),
@@ -82,6 +87,8 @@ describe("NativeEngine", () => {
           return () => {};
         },
         listPlugins: vi.fn(),
+        listSerumPresets: vi.fn(),
+        readSerumPreset: vi.fn(),
         startOffline: vi.fn(),
         sendOffline: vi.fn(),
         stopOffline: vi.fn(),
@@ -110,6 +117,7 @@ describe("NativeEngine", () => {
         startsAtMs: Date.now() - 500,
         ...changes,
       },
+      isResting: false,
       levels: peaks && { revision, peaks },
     });
   }
@@ -121,6 +129,29 @@ describe("NativeEngine", () => {
     status();
     await started;
   }
+
+  it("asks for the spectrum of an EQ while it plays, and knows the newest", async () => {
+    const eq = createTrackInsert("eq");
+    const song = audioSong();
+    const tracks = song.tracks.map((track) => ({ ...track, inserts: [eq] }));
+    const spectrum = () => engine.getInsertSpectrum(tracks[0]!.id, eq.id);
+    expect(spectrum()).toBeNull();
+    await start({ ...song, tracks });
+
+    expect(spectrum()).toBeNull();
+    const deviceId = lastScore().tracks[0]!.devices[0]!.id;
+    expect(last("readSpectrum")).toMatchObject({ deviceId });
+    const answer = (levels: string) =>
+      report({ position: { play: 0, revision: 0, isPlaying: false, startFrame: 0, startsAtMs: 0 }, isResting: false, spectra: [{ deviceId, levels }] });
+    answer(btoa("\x00\x15"));
+    expect(spectrum()).toEqual({ db: Float32Array.of(-0, -10.5), sampleRate: 48_000 });
+    answer("");
+    expect(spectrum()).toBeNull();
+
+    answer(btoa("\x15"));
+    engine.stop();
+    expect(spectrum()).toBeNull();
+  });
 
   it("sends the audio, the song and the start, then follows the engine's position", async () => {
     await start(audioSong(), 2, 4);
@@ -290,6 +321,67 @@ describe("NativeEngine", () => {
     expect(new Set([...tracks[0]!.devices, ...masterDevices].map((device) => device.id)).size).toBe(3);
   });
 
+  describe("with an effect plugin", () => {
+    const place = { channelId: "track", insertId: "pump" };
+    const pump = (state?: string) =>
+      audioSong({ inserts: [{ ...createPluginInsert("Kickstart", "pump"), state: state && btoa(state) }] });
+    const added = () => sent.filter(({ type }) => type === "addPlugin").length;
+
+    it("loads it on tracks, shared effects and the mix, each with its own settings", async () => {
+      const shared = { ...createSharedEffect("reverb", []), id: "shared" };
+      const song = {
+        ...pump("track"),
+        masterInserts: [{ ...createPluginInsert("Kickstart", "pump"), state: btoa("mix") }],
+        sharedEffects: [{ ...shared, inserts: [createPluginInsert("Kickstart", "pump")] }],
+      };
+      await start(song);
+      expect(added()).toBe(3);
+      const { tracks, masterDevices } = lastScore();
+      const stateOf = (devices: readonly EngineDevice[]) =>
+        sent.find(({ type, id }) => type === "addPlugin" && devices.some((d) => d.type === "plugin" && d.pluginId === id));
+      expect(stateOf(tracks[0]!.devices)).toMatchObject({ path: "/Kickstart.vst3", state: "track" });
+      expect(stateOf(masterDevices)).toMatchObject({ state: "mix" });
+    });
+
+    it("keeps its window's changes, reloads it after an undo, and removes it with the device", async () => {
+      await start(pump("a"));
+      const { id } = last("addPlugin")!;
+      reportPlugin({ id: id as number, state: btoa("b") });
+      expect(onPluginReport).toHaveBeenCalledWith(place, "Kickstart", { id, state: btoa("b") });
+      engine.loadProject(pump("b"));
+      await Promise.resolve();
+      expect(added()).toBe(1);
+      engine.loadProject(pump("a"));
+      await Promise.resolve();
+      expect(last("addPlugin")).toMatchObject({ state: "a" });
+      expect(last("removeInstrument")).toMatchObject({ id });
+      engine.loadProject(audioSong());
+      await Promise.resolve();
+      expect(last("removeInstrument")).toMatchObject({ id: last("addPlugin")!.id });
+    });
+
+    it("opens its window, named after it and its track, once the song has it", async () => {
+      engine.openPlugin(audioSong(), place);
+      engine.prepare(pump());
+      await vi.waitFor(() =>
+        expect(last("openPlugin")).toMatchObject({ id: last("addPlugin")!.id, title: "Kickstart on Track" }),
+      );
+    });
+
+    it("remembers how long it rings on, for exports", async () => {
+      await start(pump());
+      reportPlugin({ id: last("addPlugin")!.id as number, tailSeconds: 2 });
+      expect(plugins.tailOf(place)).toBe(2);
+    });
+
+    it("leaves out one that isn't there", async () => {
+      plugins.setAvailable([]);
+      await start(pump());
+      expect(last("addPlugin")).toBeUndefined();
+      expect(lastScore().tracks[0]!.devices).toEqual([]);
+    });
+  });
+
   describe("with a plugin", () => {
     const withState = (state?: string) => pluginSong({ name: "Serum", state: state && btoa(state) });
     const pluginMessages = () =>
@@ -319,7 +411,7 @@ describe("NativeEngine", () => {
       await start(withState("a"));
       reportPlugin({ id: 1, state: btoa("b") });
       reportPlugin({ id: 1, state: btoa("c") });
-      expect(onPluginReport).toHaveBeenCalledWith("lead", "Serum", { id: 1, state: btoa("b") });
+      expect(onPluginReport).toHaveBeenCalledWith({ channelId: "lead" }, "Serum", { id: 1, state: btoa("b") });
       for (const state of ["b", "c"]) {
         engine.loadProject(withState(state));
         await Promise.resolve();
@@ -335,14 +427,14 @@ describe("NativeEngine", () => {
     it("knows that the user is changing it until the song does too, or it is gone", async () => {
       await start(withState("a"));
       reportPlugin({ id: 1, isChanging: true });
-      expect(plugins.isChanging("lead")).toBe(true);
+      expect(plugins.isChanging({ channelId: "lead" })).toBe(true);
       reportPlugin({ id: 1, state: btoa("b") });
-      expect(plugins.isChanging("lead")).toBe(false);
+      expect(plugins.isChanging({ channelId: "lead" })).toBe(false);
 
       reportPlugin({ id: 1, isChanging: true });
       engine.loadProject(withState("other"));
       await Promise.resolve();
-      expect(plugins.isChanging("lead")).toBe(false);
+      expect(plugins.isChanging({ channelId: "lead" })).toBe(false);
     });
 
     it("removes it with its track", async () => {
@@ -353,7 +445,7 @@ describe("NativeEngine", () => {
     });
 
     it("opens its window without playing, also for a track that gets it a moment later", async () => {
-      engine.openPlugin(pluginSong(undefined, { plugin: undefined }), "lead");
+      engine.openPlugin(pluginSong(undefined, { plugin: undefined }), { channelId: "lead" });
       await vi.waitFor(() => expect(last("addAudio")).toBeDefined());
       expect(last("openPlugin")).toBeUndefined();
       engine.prepare(withState());

@@ -10,6 +10,8 @@
 namespace composer {
 
 constexpr int MAX_BLOCK_FRAMES = 512;
+/// Every change is a crossfade from the old sound to the new, so nothing clicks.
+constexpr double CHANGE_FADE_SECONDS = 0.01;
 
 /// What the audio thread is to do when it takes on a new score.
 struct Play {
@@ -74,8 +76,11 @@ class Engine {
 
  private:
   struct Plan;
+  struct Source;
 
   void submit(std::unique_ptr<Plan> plan);
+  /// The newest plan's source for a track of the next score, or null if none sounds the same.
+  std::shared_ptr<Source> findSource(const Score& next, const Track& track) const;
   void takeNextPlan();
   void renderBlock(float* left, float* right, int frames);
   void publish(double heardAtMs);
@@ -91,6 +96,8 @@ class Engine {
   // Control thread.
   std::shared_ptr<const Score> score_;
   std::shared_ptr<Meters> meters_;
+  /// What the tracks of the newest plan play, for the next one to share.
+  std::vector<std::shared_ptr<Source>> sources_;
 
   // Handed from the control thread to the audio thread, and back to be freed.
   std::atomic<Plan*> next_{nullptr};

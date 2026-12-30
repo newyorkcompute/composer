@@ -9,8 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 
-import { buildEngine } from "@composer/engine/build";
-
+import { addNativeEngine } from "../composer-app/app.mjs";
 import { copyInspectableApp } from "../composer-app/main-process.mjs";
 import { withSongSession } from "./session.mjs";
 import { HIT_LEVEL, LEFT_HITS, NOTES, RIGHT_HITS, SONG_SECONDS, TONE_FILE } from "./song.mjs";
@@ -38,11 +37,7 @@ let workDir;
 
 before(async () => {
   app = await copyInspectableApp();
-  // Only the Mac app comes with the native engine, but it can export on any system.
-  if (process.platform !== "darwin") {
-    const resources = path.join(path.dirname(app.executable), "resources");
-    fs.copyFileSync(buildEngine(), path.join(resources, "composer-engine"));
-  }
+  addNativeEngine(app.executable);
   workDir = fs.mkdtempSync(path.join(os.tmpdir(), "composer-songs-"));
 });
 
@@ -51,6 +46,7 @@ after(() => {
   if (workDir) fs.rmSync(workDir, { recursive: true, force: true });
 });
 
+/** Songs play and export with the native engine, unless `usesNativeEngine` is false. */
 const openSession = (use, options) =>
   withSongSession({ executable: app.executable, workDir, ...options }, use);
 
@@ -333,22 +329,22 @@ test("tracks stay in time when devices hold some of them back", async () => {
 
 test("the native engine exports the same song", async () => {
   const saved = path.join(workDir, "Engines.composer-project");
-  const browser = await openSession(async (session) => {
-    await session.importSong();
-    await session.panHardRight("Keys");
-    await session.groupAllTracks();
-    await session.addSharedDelay("Group 1");
-    await session.saveAs(saved);
-    return session.exportSong("browser.wav");
-  });
-  const native = await openSession(
+  const browser = await openSession(
     async (session) => {
-      assert.ok(await session.usesNativeEngine(), "The native engine is off");
-      await session.open(saved);
-      return session.exportSong("native.wav");
+      await session.importSong();
+      await session.panHardRight("Keys");
+      await session.groupAllTracks();
+      await session.addSharedDelay("Group 1");
+      await session.saveAs(saved);
+      return session.exportSong("browser.wav");
     },
-    { usesNativeEngine: true },
+    { usesNativeEngine: false },
   );
+  const native = await openSession(async (session) => {
+    assert.ok(await session.usesNativeEngine(), "The native engine is off");
+    await session.open(saved);
+    return session.exportSong("native.wav");
+  });
 
   assert.equal(native.seconds, browser.seconds);
   native.channels.forEach((channel, index) => {
@@ -360,21 +356,21 @@ test("the native engine exports the same song", async () => {
 
 test("a clip's volume changes that clip alone, the same in both engines", async () => {
   const saved = path.join(workDir, "Clip volume.composer-project");
-  const { plain, browser, project } = await openSession(async (session) => {
-    await session.importSong();
-    const plain = await session.exportSong("clip-as-imported.wav");
-    await session.turnUpLoopClip();
-    const project = await session.saveAs(saved);
-    return { plain, project, browser: await session.exportSong("clip-turned-up.wav") };
-  });
-  const native = await openSession(
+  const { plain, browser, project } = await openSession(
     async (session) => {
-      assert.ok(await session.usesNativeEngine(), "The native engine is off");
-      await session.open(saved);
-      return session.exportSong("clip-turned-up-native.wav");
+      await session.importSong();
+      const plain = await session.exportSong("clip-as-imported.wav");
+      await session.turnUpLoopClip();
+      const project = await session.saveAs(saved);
+      return { plain, project, browser: await session.exportSong("clip-turned-up.wav") };
     },
-    { usesNativeEngine: true },
+    { usesNativeEngine: false },
   );
+  const native = await openSession(async (session) => {
+    assert.ok(await session.usesNativeEngine(), "The native engine is off");
+    await session.open(saved);
+    return session.exportSong("clip-turned-up-native.wav");
+  });
 
   assertLevel(project.tracks[0].clips[0].gain, 10 ** (6 / 20), "The saved clip");
   browser.channels.forEach((channel, index) => {
@@ -438,22 +434,22 @@ test("a group gets quieter and the whole song fades out, the same in both engine
 
 test("the user's own sounds play from drum pads and keys, the same in both engines", async () => {
   const saved = path.join(workDir, "Samples.composer-project");
-  const { plain, browser, project } = await openSession(async (session) => {
-    await session.importSong();
-    const plain = await session.exportSong("before-samples.wav");
-    await session.moveLoopToPads();
-    await session.loadSample("Keys", TONE_FILE);
-    const project = await session.saveAs(saved);
-    return { plain, project, browser: await session.exportSong("samples.wav") };
-  });
-  const native = await openSession(
+  const { plain, browser, project } = await openSession(
     async (session) => {
-      assert.ok(await session.usesNativeEngine(), "The native engine is off");
-      await session.open(saved);
-      return session.exportSong("samples-native.wav");
+      await session.importSong();
+      const plain = await session.exportSong("before-samples.wav");
+      await session.moveLoopToPads();
+      await session.loadSample("Keys", TONE_FILE);
+      const project = await session.saveAs(saved);
+      return { plain, project, browser: await session.exportSong("samples.wav") };
     },
-    { usesNativeEngine: true },
+    { usesNativeEngine: false },
   );
+  const native = await openSession(async (session) => {
+    assert.ok(await session.usesNativeEngine(), "The native engine is off");
+    await session.open(saved);
+    return session.exportSong("samples-native.wav");
+  });
 
   const samples = project.tracks.map((track) => track.samples.map(({ pitch }) => pitch));
   assert.deepEqual(samples, [[36, 37, 38, 39, 40, 41, 42, 43], [60]]);

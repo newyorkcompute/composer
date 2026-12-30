@@ -71,26 +71,27 @@ async function addPlanCredits(invoiceId: string) {
   });
 }
 
-/** Hands over what a finished checkout paid for. */
-export async function fulfilCheckout(sessionId: string) {
+/** Hands over what a finished checkout paid for. Returns whether it was paid. */
+export async function fulfilCheckout(sessionId: string): Promise<boolean> {
   const session = await requireStripe().stripe.checkout.sessions.retrieve(sessionId);
-  if (session.status !== "complete" || session.payment_status === "unpaid") return;
+  if (session.status !== "complete" || session.payment_status === "unpaid") return false;
 
   if (session.mode === "subscription") {
     const subscription = idOf(session.subscription);
     const invoice = idOf(session.invoice);
     if (subscription) await saveSubscription(subscription);
     if (invoice) await addPlanCredits(invoice);
-    return;
+    return true;
   }
   const account = await accountOfCustomer(session.customer);
-  if (session.mode !== "payment" || !account) return;
+  if (session.mode !== "payment" || !account) return false;
   await callDatabase("add_credits", {
     p_account: account,
     p_source: "top_up",
     p_credits: TOP_UP.credits,
     p_reference: session.id,
   });
+  return true;
 }
 
 /** Takes back the share of the credits that the returned money had paid for. */

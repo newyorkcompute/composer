@@ -6,12 +6,18 @@ import { cache } from "react";
 import { personClient } from "./supabase/clients";
 import { requireSupabaseSettings, supabaseSettings } from "./supabase/settings";
 
-export type Account = { id: string; email: string };
+export type Account = { id: string; email: string; /** From Google. */ picture?: string };
 
-type Claims = { sub: string; email?: string };
+type Claims = { sub: string; email?: string; user_metadata?: { avatar_url?: unknown } };
+
+/** People can change what is in `user_metadata`, so only an address at Google counts. */
+function pictureIn({ user_metadata }: Claims): string | undefined {
+  const url = user_metadata?.avatar_url;
+  return typeof url === "string" && url.startsWith("https://lh3.googleusercontent.com/") ? url : undefined;
+}
 
 const toAccount = (claims: Claims | undefined): Account | null =>
-  claims?.email ? { id: claims.sub, email: claims.email } : null;
+  claims?.email ? { id: claims.sub, email: claims.email, picture: pictureIn(claims) } : null;
 
 /** Who is signed in on the website, or null. For pages and server actions. */
 export const currentAccount = cache(async (): Promise<Account | null> => {

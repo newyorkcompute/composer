@@ -14,7 +14,6 @@ const subscribe =
   };
 
 const api: ComposerDesktopApi = {
-  version: "0.1.0",
   agent: {
     stream: (request) => ipcRenderer.invoke(IPC_CHANNELS.agentStream, request),
     abort: (requestId) =>
@@ -30,6 +29,9 @@ const api: ComposerDesktopApi = {
   dictation: {
     transcribe: (request) =>
       ipcRenderer.invoke(IPC_CHANNELS.dictationTranscribe, request),
+  },
+  feedback: {
+    send: (feedback) => ipcRenderer.invoke(IPC_CHANNELS.feedbackSend, feedback),
   },
   music: {
     generate: (request) =>
@@ -118,6 +120,8 @@ const api: ComposerDesktopApi = {
     getAppearance: () => ipcRenderer.invoke(IPC_CHANNELS.settingsGetAppearance),
     setAppearance: (appearance) =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsSetAppearance, appearance),
+    isWelcomeDue: () => ipcRenderer.invoke(IPC_CHANNELS.settingsIsWelcomeDue),
+    finishWelcome: () => ipcRenderer.invoke(IPC_CHANNELS.settingsFinishWelcome),
     getInterfaceSize: () =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsGetInterfaceSize),
     setInterfaceSize: (size) =>
@@ -139,9 +143,20 @@ const api: ComposerDesktopApi = {
   },
   account: {
     getStatus: () => ipcRenderer.invoke(IPC_CHANNELS.accountGetStatus),
+    getPicture: () => ipcRenderer.invoke(IPC_CHANNELS.accountGetPicture),
     signIn: () => ipcRenderer.invoke(IPC_CHANNELS.accountSignIn),
     signOut: () => ipcRenderer.invoke(IPC_CHANNELS.accountSignOut),
     onChange: subscribe(IPC_CHANNELS.accountChanged),
+  },
+  updates: {
+    getStatus: () => ipcRenderer.invoke(IPC_CHANNELS.updatesGetStatus),
+    install: () => ipcRenderer.invoke(IPC_CHANNELS.updatesInstall),
+    onChange: subscribe(IPC_CHANNELS.updatesChanged),
+  },
+  reports: {
+    isEnabled: () => ipcRenderer.invoke(IPC_CHANNELS.reportsIsEnabled),
+    setEnabled: (enabled) => ipcRenderer.invoke(IPC_CHANNELS.reportsSetEnabled, enabled),
+    error: (error) => ipcRenderer.invoke(IPC_CHANNELS.reportsError, error),
   },
   nativeEngine: {
     getSetting: () => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineGetSetting),
@@ -152,6 +167,8 @@ const api: ComposerDesktopApi = {
     onStatus: subscribe(IPC_CHANNELS.nativeEngineStatus),
     onPlugin: subscribe(IPC_CHANNELS.nativeEnginePlugin),
     listPlugins: () => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineListPlugins),
+    listSerumPresets: () => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineListSerumPresets),
+    readSerumPreset: (preset) => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineReadSerumPreset, preset),
     startOffline: () => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineStartOffline),
     sendOffline: (id, message) =>
       ipcRenderer.invoke(IPC_CHANNELS.nativeEngineSendOffline, id, message),

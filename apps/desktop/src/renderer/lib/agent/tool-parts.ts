@@ -14,7 +14,7 @@ export function isToolRunning(part: MessagePart): boolean {
   return part.state === "input-streaming" || part.state === "input-available";
 }
 
-export type ToolOutcome = "running" | "done" | "failed" | "stopped" | "needs-ok";
+export type ToolOutcome = "running" | "done" | "failed" | "stopped" | "needs-ok" | "needs-splice";
 
 export interface ToolStep {
   toolName: string;
@@ -29,6 +29,7 @@ const OUTCOME_BY_STATUS: Record<string, ToolOutcome> = {
   cancelled: "stopped",
   "confirmation-required": "needs-ok",
   "music-provider-error": "failed",
+  "splice-not-connected": "needs-splice",
 };
 
 /** A tool that turns a request down still returns normally, and says so in its result. */
@@ -58,8 +59,18 @@ export function readToolStep(part: MessagePart): ToolStep | null {
   }
 }
 
+const toolSteps = ({ parts }: UIMessage): ToolStep[] =>
+  parts.map(readToolStep).filter((step) => step !== null);
+
 /** Whether the last thing the assistant tried is waiting for a yes. */
-export function needsApproval({ parts }: UIMessage): boolean {
-  const steps = parts.map(readToolStep).filter((step) => step !== null);
-  return steps.at(-1)?.outcome === "needs-ok";
+export function needsApproval(message: UIMessage): boolean {
+  return toolSteps(message).at(-1)?.outcome === "needs-ok";
+}
+
+const SPLICE_TOOLS = new Set(["searchSplice", "addSpliceSound"]);
+
+/** Whether the assistant still can't reach Splice, also if it did something else since. */
+export function needsSplice(message: UIMessage): boolean {
+  const last = toolSteps(message).findLast(({ toolName }) => SPLICE_TOOLS.has(toolName));
+  return last?.outcome === "needs-splice";
 }

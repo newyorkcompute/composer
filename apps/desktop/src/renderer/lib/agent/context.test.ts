@@ -13,8 +13,31 @@ describe("buildCompactProjectContext", () => {
   });
 
   it("lists the plugins that can play, and doesn't mention them otherwise", () => {
-    const context = buildCompactProjectContext(EMPTY_PROJECT, ["Serum2", "x".repeat(500)]);
+    const context = buildCompactProjectContext(EMPTY_PROJECT, {
+      instruments: ["Serum2", "x".repeat(500)],
+      effects: ["Kickstart 2"],
+    });
     expect(formatProjectContext(context, undefined)).toContain('MIDI tracks: ["Serum2"]');
-    expect(buildCompactProjectContext(EMPTY_PROJECT, [])).not.toHaveProperty("plugins");
+    expect(formatProjectContext(context, undefined)).toContain('mixTracks can add: ["Kickstart 2"]');
+    const without = buildCompactProjectContext(EMPTY_PROJECT, { instruments: [], effects: [] });
+    expect(without).not.toHaveProperty("plugins");
+    expect(without).not.toHaveProperty("effectPlugins");
+  });
+
+  it("says where the playhead is, in bars as the user sees them and as the tools take them", () => {
+    const at = (playheadBeat: number, beatsPerBar = 4, beatUnit = 4) =>
+      formatProjectContext(
+        buildCompactProjectContext(
+          { ...EMPTY_PROJECT, timeSignature: { beatsPerBar, beatUnit } },
+          { playheadBeat },
+        ),
+        undefined,
+      ).match(/^Playhead: .*$/m)?.[0];
+    expect(at(18)).toBe(
+      "Playhead: in bar 5 as the user sees it, 2 beats after it starts (timeline beat 18, 0-based bar 4.5)",
+    );
+    expect(at(15.99999)).toContain("in bar 5 as the user sees it, 0 beats");
+    expect(at(4, 6, 8)).toContain("in bar 2 as the user sees it, 1 beats");
+    expect(formatProjectContext(buildCompactProjectContext(EMPTY_PROJECT), undefined)).not.toContain("Playhead");
   });
 });

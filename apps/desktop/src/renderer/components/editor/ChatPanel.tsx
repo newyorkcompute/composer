@@ -5,15 +5,14 @@ import {
   useEffect,
   useEffectEvent,
   useRef,
-  useState,
   useSyncExternalStore,
-  type DragEvent,
 } from "react";
 import type { UIMessage } from "ai";
 import {
   MessageScroller,
   MessageScrollerProvider,
 } from "@/components/ui/message-scroller";
+import type { MoveCycleWithBars } from "@/hooks/useCycleWithSong";
 import { useChatPanelViewModel } from "@/hooks/useChatPanelViewModel";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
@@ -21,18 +20,19 @@ import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-referen
 import { messagePictures } from "@composer/assistant/chat-pictures";
 import type { ChatRequest } from "@/lib/agent/chat-request";
 import { messageText } from "@/lib/agent/chat-retry";
-import { hasOnlyPictures } from "@/lib/agent/read-picture";
 import { getCredits, subscribeCredits } from "@/hooks/credits";
 import { CHATGPT_PLAN } from "@composer/assistant/chat-models";
 import { useAgentAvailability } from "@/hooks/useAgentAvailability";
 import type { QueuedMessage } from "@/hooks/useMessageQueue";
 import { useDictation } from "@/hooks/useDictation";
-import { dictationProvider } from "../../../shared/dictation";
+import { usePictureDrop } from "@/hooks/usePictureDrop";
+import { canDictate } from "../../../shared/dictation";
 import { AgentAvailabilityBanner } from "./AgentAvailabilityBanner";
 import { ChatErrorBar } from "./ChatErrorBar";
 import { ChatMessageLog } from "./ChatMessageLog";
 import { ChatQueue } from "./ChatQueue";
 import { ChatReplyStatus } from "./ChatReplyStatus";
+import { ChatSetup } from "./ChatSetup";
 import { ChatUndoneCard } from "./ChatUndoneCard";
 import { ModelPicker } from "./ModelPicker";
 import { MusicGenerationProgressMarker } from "./MusicGenerationProgress";
@@ -59,6 +59,7 @@ export interface ChatPanelProps {
   onChatRequestHandled?: () => void;
   planOpenRequest?: import("@/hooks/useCompositionPlanEditorState").ExternalPlanOpenRequest | null;
   onPlanOpenRequestHandled?: () => void;
+  moveCycleWithBars?: MoveCycleWithBars;
   onOpenSettings?: () => void;
   agentAvailabilityRefreshToken?: number;
 }
@@ -76,6 +77,7 @@ export const ChatPanel = memo(function ChatPanel({
   onChatRequestHandled,
   planOpenRequest,
   onPlanOpenRequestHandled,
+  moveCycleWithBars,
   onOpenSettings,
   agentAvailabilityRefreshToken = 0,
 }: ChatPanelProps) {
@@ -83,10 +85,7 @@ export const ChatPanel = memo(function ChatPanel({
   const payment = credits?.payment;
   const { availability, agentStatus, selectError, refresh, selectModel } =
     useAgentAvailability(`${agentAvailabilityRefreshToken} ${payment}`);
-  const agentSendBlocked =
-    availability.status === "loading" ||
-    availability.status === "unconfigured" ||
-    availability.status === "error";
+  const agentSendBlocked = availability.status !== "configured";
   const viewModel = useChatPanelViewModel({
     isSendBlocked: agentSendBlocked,
     audioTarget,
@@ -97,8 +96,11 @@ export const ChatPanel = memo(function ChatPanel({
     onAudioReferenceConditioningTargetClear,
     planOpenRequest,
     onPlanOpenRequestHandled,
+    moveCycleWithBars,
   });
 
+  // A reply that is still being written keeps its Stop button.
+  const needsSetup = availability.status === "not-set-up" && !viewModel.isBusy;
   const inputDisabled = viewModel.controlsDisabled || agentSendBlocked;
 
   const guardedHandleSend = (text: string) => {
@@ -113,24 +115,10 @@ export const ChatPanel = memo(function ChatPanel({
     viewModel.handleSend(viewModel.prompt, draftPictures.pictures);
   };
 
-  const [isPictureDrag, setIsPictureDrag] = useState(false);
-  // Claimed with `preventDefault`, so that the editor doesn't import them into the song.
-  const handleDrag = (event: DragEvent) => {
-    if (!hasOnlyPictures(event.dataTransfer)) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "copy";
-    setIsPictureDrag(true);
-  };
-  const handleDragLeave = (event: DragEvent) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsPictureDrag(false);
-  };
-  const handleDrop = (event: DragEvent) => {
-    setIsPictureDrag(false);
-    if (!hasOnlyPictures(event.dataTransfer)) return;
-    event.preventDefault();
-    void draftPictures.addFiles([...event.dataTransfer.files]);
+  const { isPictureDrag, dropHandlers } = usePictureDrop((files) => {
+    void draftPictures.addFiles(files);
     promptRef.current?.focus();
-  };
+  });
 
   const handleChatRequest = useEffectEvent(({ text, isDraft }: ChatRequest) => {
     const typed = viewModel.prompt;
@@ -143,9 +131,9 @@ export const ChatPanel = memo(function ChatPanel({
   });
   const lastMessage = viewModel.messages.at(-1);
   const handleRetry = agentSendBlocked ? undefined : viewModel.handleRetry;
-  const handleApprove = () => {
+  const answer = (text: string) => {
     const typed = viewModel.prompt;
-    viewModel.handleSend("Yes, go ahead");
+    viewModel.handleSend(text);
     // Never lose what the user was typing.
     viewModel.setPrompt(typed);
   };
@@ -167,8 +155,8 @@ export const ChatPanel = memo(function ChatPanel({
     putTextBack(text);
   };
   const dictation = useDictation({
-    isAvailable: agentStatus != null && dictationProvider(agentStatus) !== null,
-    isChatOpen: isOpen,
+    isAvailable: agentStatus != null && canDictate(agentStatus),
+    isBoxShown: isOpen && !needsSetup,
     names: viewModel.store.committed.tracks.map(({ name }) => name),
     onText: (text) => {
       viewModel.setPrompt((typed) => (typed.trim() ? `${typed.trimEnd()} ${text}` : text));
@@ -189,6 +177,7 @@ export const ChatPanel = memo(function ChatPanel({
     viewModel.setPrompt("");
     draftPictures.remove(pictures);
   };
+  const hasLog = viewModel.messages.length > 0 || Boolean(undone);
   const isAgentLoading = availability.status === "loading";
   useEffect(() => {
     if (chatRequest && !isAgentLoading) handleChatRequest(chatRequest);
@@ -198,61 +187,69 @@ export const ChatPanel = memo(function ChatPanel({
     <div
       className="editor-chat-panel"
       aria-label="Composer assistant"
-      onDragEnter={handleDrag}
-      onDragOver={handleDrag}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
+      {...(needsSetup ? undefined : dropHandlers)}
     >
-      <MessageScrollerProvider autoScroll>
-        <MessageScroller composer>
-          <ChatMessageLog
-            messages={viewModel.messages}
-            isBusy={viewModel.isBusy}
-            showThinking={viewModel.showThinking}
-            onSuggestionSelect={guardedHandleSend}
-            footer={
-              undone && (
-                <ChatUndoneCard
-                  undone={undone}
-                  disabled={!viewModel.canRestoreSong}
-                  onBringBack={(request) => void handleBringBack(request)}
+      {(hasLog || !needsSetup) && (
+        <MessageScrollerProvider autoScroll>
+          <MessageScroller composer>
+            <ChatMessageLog
+              messages={viewModel.messages}
+              isBusy={viewModel.isBusy}
+              showThinking={viewModel.showThinking}
+              onSuggestionSelect={guardedHandleSend}
+              footer={
+                undone && (
+                  <ChatUndoneCard
+                    undone={undone}
+                    disabled={!viewModel.canRestoreSong}
+                    onBringBack={(request) => void handleBringBack(request)}
+                  />
+                )
+              }
+              renderUserMessage={(message) => (
+                <UserMessageBubble
+                  message={message}
+                  disabled={inputDisabled}
+                  // There is no message box to edit it in.
+                  onEdit={needsSetup ? undefined : () => handleEdit(message)}
+                  goBackDisabled={!viewModel.canRestoreSong}
+                  onGoBack={
+                    viewModel.canGoBackTo(message.id)
+                      ? () => void handleGoBack(message)
+                      : undefined
+                  }
                 />
-              )
-            }
-            renderUserMessage={(message) => (
-              <UserMessageBubble
-                message={message}
-                disabled={inputDisabled}
-                onEdit={() => handleEdit(message)}
-                goBackDisabled={!viewModel.canRestoreSong}
-                onGoBack={
-                  viewModel.canGoBackTo(message.id)
-                    ? () => void handleGoBack(message)
-                    : undefined
-                }
-              />
-            )}
-            renderAssistantMessage={(message) => (
-              <AssistantMessageParts
-                message={message}
-                isLast={message === lastMessage}
-                isStreaming={viewModel.isBusy && message === lastMessage}
-                onRetry={
-                  message === lastMessage && !viewModel.error ? handleRetry : undefined
-                }
-                onApprove={
-                  message === lastMessage && !inputDisabled ? handleApprove : undefined
-                }
-              />
-            )}
-          />
-          {viewModel.showMusicProgress ? (
-            <div className="px-4 pb-2">
-              <MusicGenerationProgressMarker />
-            </div>
-          ) : null}
-        </MessageScroller>
-      </MessageScrollerProvider>
+              )}
+              renderAssistantMessage={(message) => (
+                <AssistantMessageParts
+                  message={message}
+                  isLast={message === lastMessage}
+                  isStreaming={viewModel.isBusy && message === lastMessage}
+                  onRetry={
+                    message === lastMessage && !viewModel.error ? handleRetry : undefined
+                  }
+                  onApprove={
+                    message === lastMessage && !inputDisabled
+                      ? () => answer("Yes, go ahead")
+                      : undefined
+                  }
+                  isSongBusy={viewModel.controlsDisabled}
+                  onSpliceConnected={
+                    message === lastMessage && !agentSendBlocked
+                      ? () => answer("Splice is connected, go on")
+                      : undefined
+                  }
+                />
+              )}
+            />
+            {viewModel.showMusicProgress ? (
+              <div className="px-4 pb-2">
+                <MusicGenerationProgressMarker />
+              </div>
+            ) : null}
+          </MessageScroller>
+        </MessageScrollerProvider>
+      )}
 
       <ChatReplyStatus
         connection={viewModel.connection}
@@ -260,24 +257,13 @@ export const ChatPanel = memo(function ChatPanel({
         onRetry={agentSendBlocked ? undefined : viewModel.handleResume}
         onDismiss={viewModel.clearError}
       />
-      {viewModel.restoreError && (
-        <ChatErrorBar
-          message={viewModel.restoreError}
-          onDismiss={viewModel.clearRestoreError}
-        />
-      )}
-
-      {dictation.error && (
-        <ChatErrorBar
-          message={dictation.error}
-          onRetry={dictation.retry}
-          onDismiss={dictation.clearError}
-        />
-      )}
-
-      {draftPictures.error && (
-        <ChatErrorBar message={draftPictures.error} onDismiss={draftPictures.clearError} />
-      )}
+      <ChatErrorBar message={viewModel.restoreError} onDismiss={viewModel.clearRestoreError} />
+      <ChatErrorBar
+        message={dictation.error}
+        onRetry={dictation.retry}
+        onDismiss={dictation.clearError}
+      />
+      <ChatErrorBar message={draftPictures.error} onDismiss={draftPictures.clearError} />
 
       <ChatPanelPlanSections
         canOpenAvailableChatDraft={viewModel.canOpenAvailableChatDraft}
@@ -304,52 +290,60 @@ export const ChatPanel = memo(function ChatPanel({
         onOpenSettings={onOpenSettings}
       />
 
-      <ChatPanelComposerForm
-        promptRef={promptRef}
-        dictation={dictation}
-        prompt={viewModel.prompt}
-        draftPictures={draftPictures}
-        isPictureDrag={isPictureDrag}
-        agentSendBlocked={agentSendBlocked}
-        isBusy={viewModel.isBusy}
-        queue={
-          <ChatQueue
-            queue={viewModel.queue}
-            canSend={!inputDisabled}
-            onEdit={handleEditQueued}
-          />
-        }
-        contextRefs={viewModel.contextRefs}
-        audioTarget={audioTarget}
-        audioInpaintTarget={audioInpaintTarget}
-        audioReferenceConditioningTarget={audioReferenceConditioningTarget}
-        audioTrack={viewModel.audioTrack}
-        tracks={viewModel.store.committed.tracks}
-        referenceConditioningClipName={viewModel.referenceConditioningClip?.name}
-        onPromptChange={viewModel.setPrompt}
-        onSend={handleSubmit}
-        onStop={viewModel.stop}
-        onDismissContextRef={viewModel.dismissContextRef}
-        onAudioTargetClear={onAudioTargetClear}
-        onAudioInpaintTargetClear={onAudioInpaintTargetClear}
-        onAudioReferenceConditioningTargetClear={
-          onAudioReferenceConditioningTargetClear
-        }
-        usesPlan={agentStatus?.providerId === CHATGPT_PLAN && agentStatus.configured}
-        cost={viewModel.cost}
-        credits={payment === "credits" ? credits?.credits : undefined}
-        modelPicker={
-          <ModelPicker
-            chat={agentStatus}
-            // Every step of a turn asks for the model again.
-            chatDisabled={viewModel.isBusy}
-            chatError={selectError}
-            payment={payment}
-            onChatSelect={(choice) => void selectModel(choice)}
-            onOpenSettings={onOpenSettings}
-          />
-        }
-      />
+      {needsSetup ? (
+        <ChatSetup
+          isBelowLog={hasLog}
+          queue={<ChatQueue queue={viewModel.queue} canSend={false} />}
+          onAddKey={onOpenSettings}
+        />
+      ) : (
+        <ChatPanelComposerForm
+          promptRef={promptRef}
+          dictation={dictation}
+          prompt={viewModel.prompt}
+          draftPictures={draftPictures}
+          isPictureDrag={isPictureDrag}
+          agentSendBlocked={agentSendBlocked}
+          isBusy={viewModel.isBusy}
+          queue={
+            <ChatQueue
+              queue={viewModel.queue}
+              canSend={!inputDisabled}
+              onEdit={handleEditQueued}
+            />
+          }
+          contextRefs={viewModel.contextRefs}
+          audioTarget={audioTarget}
+          audioInpaintTarget={audioInpaintTarget}
+          audioReferenceConditioningTarget={audioReferenceConditioningTarget}
+          audioTrack={viewModel.audioTrack}
+          tracks={viewModel.store.committed.tracks}
+          referenceConditioningClipName={viewModel.referenceConditioningClip?.name}
+          onPromptChange={viewModel.setPrompt}
+          onSend={handleSubmit}
+          onStop={viewModel.stop}
+          onDismissContextRef={viewModel.dismissContextRef}
+          onAudioTargetClear={onAudioTargetClear}
+          onAudioInpaintTargetClear={onAudioInpaintTargetClear}
+          onAudioReferenceConditioningTargetClear={
+            onAudioReferenceConditioningTargetClear
+          }
+          usesPlan={agentStatus?.providerId === CHATGPT_PLAN && agentStatus.configured}
+          cost={viewModel.cost}
+          credits={payment === "credits" ? credits?.credits : undefined}
+          modelPicker={
+            <ModelPicker
+              chat={agentStatus}
+              // Every step of a turn asks for the model again.
+              chatDisabled={viewModel.isBusy}
+              chatError={selectError}
+              payment={payment}
+              onChatSelect={(choice) => void selectModel(choice)}
+              onOpenSettings={onOpenSettings}
+            />
+          }
+        />
+      )}
     </div>
   );
 });

@@ -109,6 +109,7 @@ describe("LoopBrowserPanel", () => {
   );
 
   beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
     listRoots.mockResolvedValue([]);
     listEntries.mockResolvedValue({
       entries: [],
@@ -283,6 +284,42 @@ describe("LoopBrowserPanel", () => {
     expect(screen.getByRole("textbox", { name: "Search samples" })).toHaveValue("");
   });
 
+  it("shows the player once a sample is previewed, without covering its row", async () => {
+    const user = userEvent.setup();
+    let playerWasThere = false;
+    const scrollIntoView = vi.fn(function (this: Element) {
+      playerWasThere = screen.queryByRole("group", { name: "Sample preview" }) !== null;
+    });
+    Element.prototype.scrollIntoView = scrollIntoView;
+    listRoots.mockResolvedValue([{ path: "/samples/kits", name: "kits" }]);
+    listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
+    render(<LoopBrowserPanel active />);
+    await openFolder("Drums");
+    expect(screen.queryByRole("group", { name: "Sample preview" })).not.toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: "Preview volume" })).toBeInTheDocument();
+
+    const row = screen.getByRole("button", { name: "Kick 01" });
+    await user.click(row);
+    expect(scrollIntoView.mock.contexts).toEqual([row]);
+    expect(playerWasThere).toBe(true);
+  });
+
+  it("doesn't play a sample that a search hid while it was loading", async () => {
+    const user = userEvent.setup();
+    const file = Promise.withResolvers<{ name: string; data: Uint8Array }>();
+    readFile.mockReturnValue(file.promise);
+    previewMock.play.mockClear();
+    listRoots.mockResolvedValue([{ path: "/samples/kits", name: "kits" }]);
+    listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
+    render(<LoopBrowserPanel active />);
+    await openFolder("Drums");
+    await user.click(screen.getByRole("button", { name: "Kick 01" }));
+    await user.type(screen.getByRole("textbox", { name: "Search samples" }), "bass");
+
+    await act(async () => file.resolve({ name: "Kick 01.wav", data: new Uint8Array([1]) }));
+    expect(previewMock.play).not.toHaveBeenCalled();
+  });
+
   it("stops the preview when a search hides its sample", async () => {
     const user = userEvent.setup();
     listRoots.mockResolvedValue([{ path: "/samples/kits", name: "kits" }]);
@@ -293,9 +330,14 @@ describe("LoopBrowserPanel", () => {
     await waitFor(() => expect(previewMock.play).toHaveBeenCalled());
     previewMock.stop.mockClear();
 
-    await user.type(screen.getByRole("textbox", { name: "Search samples" }), "bass");
+    const search = screen.getByRole("textbox", { name: "Search samples" });
+    await user.type(search, "bass");
     expect(previewMock.stop).toHaveBeenCalled();
-    expect(screen.getByText("Select a sample to preview")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Sample preview" })).not.toBeInTheDocument();
+
+    await user.clear(search);
+    expect(await screen.findByRole("button", { name: "Kick 01" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Sample preview" })).not.toBeInTheDocument();
   });
 
   it("previews a sample and drags its library id", async () => {
@@ -354,9 +396,6 @@ describe("LoopBrowserPanel", () => {
     };
 
     render(<LoopBrowserPanel active />);
-    expect(screen.getByText("Select a sample to preview")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Play preview" })).toBeDisabled();
-
     await openFolder("Drums");
     await user.click(screen.getByRole("button", { name: "Kick 01" }));
 

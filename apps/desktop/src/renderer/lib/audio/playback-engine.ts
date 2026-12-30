@@ -6,7 +6,7 @@ import type {
   PlaybackState,
   SongPosition,
 } from "./audio-engine-types";
-import { bounceProjectStemsToWav, bounceProjectToWav } from "./bounce-engine";
+import { bounceProjectStemsToWav, bounceProjectToWav, renderMixes } from "./bounce-engine";
 import {
   automationChannels,
   barsToBeats,
@@ -176,6 +176,7 @@ const RESTART_LOAD_WAIT_MS = 150;
 class PlaybackEngine implements AudioEngine {
   readonly exportSong = bounceProjectToWav;
   readonly exportStems = bounceProjectStemsToWav;
+  readonly renderMixes = renderMixes;
   private listeners = new Set<Listener>();
   private state: PlaybackState = "stopped";
   private rafId: number | null = null;
@@ -1466,11 +1467,19 @@ class PlaybackEngine implements AudioEngine {
     ) {
       return;
     }
+    if (this.stopsWithNothingLeft()) return;
 
     this.schedulePlaybackSegment(this.project);
 
     Tone.getTransport().start();
     this.emit();
+  }
+
+  /** From the project's end on, no end would be scheduled, and playback would never stop. */
+  private stopsWithNothingLeft(): boolean {
+    if (this.startBeat < this.endBeat) return false;
+    this.stopAtEnd();
+    return true;
   }
 
   private rescheduleFromCurrentBeat(): void {
@@ -1521,14 +1530,11 @@ class PlaybackEngine implements AudioEngine {
       0,
     );
     if (!this.playRequests.isCurrent(playGeneration)) return;
-    if (this.startBeat > this.endBeat) {
-      // The project was shortened past the playhead while loading.
-      this.stopAtEnd();
-      return;
-    }
 
     // The cycle may have changed while loading.
     this.startBeat = this.resolvePlaybackStart(this.startBeat);
+    if (this.stopsWithNothingLeft()) return;
+
     this.schedulePlaybackSegment(this.project ?? project, countInBeats);
 
     this.state = "playing";

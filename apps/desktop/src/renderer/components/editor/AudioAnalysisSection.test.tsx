@@ -62,20 +62,25 @@ describe("AudioAnalysisSection", () => {
     expect(screen.getByText(/run analysis/i)).toBeInTheDocument();
   });
 
-  it("shows validation errors from createAudioAnalysisRequestKey", () => {
+  it.each([
+    ["inside the clip", { startBar: 1, endBar: 2 }, { startBar: 1, endBar: 2 }],
+    ["partly outside it", { startBar: 0, endBar: 2 }, null],
+    ["after it", { startBar: 8, endBar: 9 }, null],
+  ])("analyzes bars selected %s, or else the whole clip", async (_, barRange, analyzed) => {
     render(
       <AudioAnalysisSection
         clip={{ ...clip, startBeat: 4, durationBeats: 8 }}
         tempoBpm={120}
         beatsPerBar={4}
-        barRange={{ startBar: 0, endBar: 2 }}
+        barRange={barRange}
         namespace="test-ns"
       />,
     );
-    expect(
-      screen.getByText(/selected bar range must lie fully inside one audio clip/i),
-    ).toBeInTheDocument();
-    expect(mocks.mockRequest).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /analyze audio/i }));
+    expect(mocks.mockRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ timeline: expect.objectContaining({ barRange: analyzed }) }),
+    );
   });
 
   it("calls cache.retry on Retry after error", async () => {

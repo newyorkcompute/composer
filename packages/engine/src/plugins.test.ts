@@ -1,8 +1,12 @@
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { enginePath } from "../scripts/build.mjs";
 import type { EngineNote, EngineScore } from "./score";
+import { pluginListSchema, WRONG_PROCESSOR_EXIT_CODE } from "./status";
 import {
   commands,
   play,
@@ -16,7 +20,10 @@ import {
   setUp,
   START_FRAMES,
   startLiveEngine,
+  TEST_EFFECT,
+  TEST_INSTRUMENT,
   testPluginPath,
+  testPluginState as level,
   track,
 } from "./test-engine";
 
@@ -37,18 +44,7 @@ function notesSong(notes: EngineNote[], changes: Partial<EngineScore> = {}): Eng
   });
 }
 
-/** The test plugin's settings: its level, and how many frames late it sounds if that isn't zero. */
-function level(value: number, latencyFrames = 0): Uint8Array {
-  const own = Buffer.alloc(latencyFrames > 0 ? 8 : 4);
-  own.writeFloatLE(value);
-  if (latencyFrames > 0) own.writeUInt32LE(latencyFrames, 4);
-  const length = Buffer.alloc(4);
-  length.writeUInt32LE(own.length);
-  // How long the sound's part is, that part, then the controls' part, which is the same here.
-  return Buffer.concat([length, own, own]);
-}
-
-const audio = [...setUp(), commands.addPlugin(PLUGIN_ID, testPluginPath)];
+const audio = [...setUp(), commands.addPlugin(PLUGIN_ID, TEST_INSTRUMENT)];
 
 /** Where the sound changes, in frames, and to what. */
 function steps(samples: Float32Array): [frame: number, value: number][] {
@@ -244,7 +240,7 @@ describe("plugins", () => {
   afterEach(() => engine?.close());
 
   it("start with their saved sound", () => {
-    const saved = [...setUp(), commands.addPlugin(PLUGIN_ID, testPluginPath, level(0.5))];
+    const saved = [...setUp(), commands.addPlugin(PLUGIN_ID, TEST_INSTRUMENT, level(0.5))];
     const [left] = renderSong(notesSong([note()]), { audio: saved });
     expect(steps(left)[0]).toEqual([frames(0.25), 0.25]);
   });
@@ -262,10 +258,22 @@ describe("plugins", () => {
     ]);
   });
 
+  it("don't count as changed by what they do while they load", async () => {
+    engine = startLiveEngine();
+    const { plugins } = engine;
+    engine.send(...audio, commands.listSettings(PLUGIN_ID));
+    // It answers once the plugin has loaded.
+    const answer = expect.objectContaining({ settings: expect.any(Array) });
+    await vi.waitFor(() => expect(plugins).toContainEqual(answer), 5000);
+    // Longer than a change has to rest before it is reported.
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    expect(plugins).toEqual([answer]);
+  });
+
   it("report how late they sound, at the start and when it changes", async () => {
     engine = startLiveEngine();
     const { plugins } = engine;
-    engine.send(...setUp(), commands.addPlugin(PLUGIN_ID, testPluginPath, level(1, 480)));
+    engine.send(...setUp(), commands.addPlugin(PLUGIN_ID, TEST_INSTRUMENT, level(1, 480)));
     await vi.waitFor(() => expect(plugins).toEqual([{ id: PLUGIN_ID, latencySeconds: 0.01 }]), 5000);
     // It then doubles.
     engine.send(commands.openPlugin(PLUGIN_ID, "Test"));
@@ -286,7 +294,7 @@ describe("plugins", () => {
       {
         audio: [
           ...setUp(new Float32Array(SAMPLE_RATE / 4).fill(0.25)),
-          commands.addPlugin(PLUGIN_ID, testPluginPath, level(1, 480)),
+          commands.addPlugin(PLUGIN_ID, TEST_INSTRUMENT, level(1, 480)),
         ],
       },
     );
@@ -335,17 +343,36 @@ describe("plugins", () => {
     });
   });
 
-  it("say whether they play notes", () => {
-    const ask = (path: string) => spawnSync(enginePath, ["--is-instrument", path]).status;
-    expect(ask(testPluginPath)).toBe(0);
-    expect(ask("/no/such/plugin.vst3")).toBe(1);
+  it("can be listed, however many share a file", () => {
+    const ask = (path: string) => spawnSync(enginePath, ["--list-plugins", path]);
+    expect(pluginListSchema.parse(JSON.parse(ask(testPluginPath).stdout.toString()))).toEqual([
+      { classId: expect.any(String), name: "Composer test", kind: "instrument" },
+      { classId: TEST_EFFECT.classId, name: "Composer test effect", kind: "effect" },
+    ]);
+    expect(ask("/no/such/plugin.vst3").status).toBe(1);
+  });
+
+  it.runIf(process.platform === "darwin")("say when they are made for another processor", () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "composer-other-processor-"));
+    try {
+      const plugin = path.join(folder, "other.vst3");
+      fs.cpSync(testPluginPath, plugin, { recursive: true });
+      const program = path.join(plugin, "Contents/MacOS/test-plugin");
+      const code = fs.readFileSync(program);
+      // The kind of processor comes second in the file. This one is PowerPC, which no Mac runs now.
+      code.writeUInt32LE(18, 4);
+      fs.writeFileSync(program, code);
+      expect(spawnSync(enginePath, ["--list-plugins", plugin]).status).toBe(WRONG_PROCESSOR_EXIT_CODE);
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it("leave the rest of the song playing when they can't be loaded", async () => {
     engine = startLiveEngine();
     engine.send(
       ...setUp(new Float32Array(SAMPLE_RATE).fill(0.5)),
-      commands.addPlugin(PLUGIN_ID, "/no/such \"plugin\".vst3"),
+      commands.addPlugin(PLUGIN_ID, { path: "/no/such \"plugin\".vst3", kind: "instrument" }),
       commands.setScore({ ...notesSong([note()]), regions: score().regions }),
       play(),
     );

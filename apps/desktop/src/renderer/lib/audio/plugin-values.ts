@@ -148,8 +148,23 @@ function middle(first: number, count: number, matches: (step: number) => boolean
   return Math.floor((first + last) / 2);
 }
 
-/** Which of the texts is what someone asks for, or the closest if that is a number. */
-export function findText(wanted: string, texts: readonly string[]): Found {
+/**
+ * What to set a control to if it simply shows its value, from 0 to 1. The plugin may round that,
+ * so its texts can't tell values apart that are close. Null if it shows something else.
+ */
+export function valueShownAsIs(wanted: string, texts: readonly string[]): number | null {
+  const isAsIs = texts.every((text, step) => text !== "" && Math.abs(Number(text) - step / SETTING_STEPS) < 0.006);
+  const [goal] = quantities(wanted);
+  if (!isAsIs || !goal || !["", "%"].includes(goal.unit)) return null;
+  const value = goal.unit === "%" ? goal.amount / 100 : goal.amount;
+  return value >= 0 && value <= 1 ? value : null;
+}
+
+/**
+ * Which of the texts is what someone asks for, or the closest if that is a number. `from` and `to`
+ * say which part of the setting they are from.
+ */
+export function findText(wanted: string, texts: readonly string[], from = 0, to = 1): Found {
   const isWanted = (step: number) => plain(texts[step]!) === plain(wanted);
   const exact = texts.findIndex((_, step) => isWanted(step));
   if (exact !== -1) return { step: middle(exact, texts.length, isWanted), isExact: true };
@@ -174,12 +189,17 @@ export function findText(wanted: string, texts: readonly string[]): Found {
   }
   const [least, most] = [Math.min(...known), Math.max(...known)];
   const margin = (most - least) / SETTING_STEPS;
-  if (goal.amount < least - margin || goal.amount > most + margin) {
+  // Closer up, all may be rounded to one number that isn't quite the one that was asked for.
+  const isWhole = from === 0 && to === 1;
+  if (isWhole && (goal.amount < least - margin || goal.amount > most + margin)) {
     return { problem: "that is out of its range" };
   }
   const distance = (step: number) => Math.abs((amounts[step] ?? Infinity) - goal.amount);
   const closest = Math.min(...amounts.map((_, step) => distance(step)));
   const isClosest = (step: number) => distance(step) === closest;
   const first = amounts.findIndex((_, step) => isClosest(step));
+  // The lowest and the highest number are all the way at the end.
+  if (from === 0 && isClosest(0) && !isClosest(texts.length - 1)) return { step: 0, isExact: false };
+  if (to === 1 && isClosest(texts.length - 1)) return { step: texts.length - 1, isExact: false };
   return { step: middle(first, texts.length, isClosest), isExact: false };
 }

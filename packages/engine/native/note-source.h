@@ -21,6 +21,8 @@ struct NoteBlock {
   /// Where the song is, for sounds that follow it.
   double beat;
   double tempo;
+  /// Both sides of another track, for an effect that listens to it. Null for none.
+  const float* sidechain[2] = {nullptr, nullptr};
 };
 
 /// Turns notes into sound. These run on the audio thread.

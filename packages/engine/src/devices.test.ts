@@ -8,7 +8,7 @@ import {
 } from "@composer/effects/effect-voices";
 import { describe, expect, it } from "vitest";
 
-import type { EngineCurve, EngineDevice, EngineScore, EngineSetting, EngineTrack } from "./score";
+import type { EngineCurve, EngineOwnDevice, EngineScore, EngineSetting, EngineTrack } from "./score";
 import {
   bus,
   commands,
@@ -38,14 +38,14 @@ const SETTINGS: Record<EffectType, readonly number[]> = {
   gate: [-10, 0.05, -20],
 };
 
-const device = (type: EffectType, settings = SETTINGS[type], id = 1): EngineDevice => ({
+const device = (type: EffectType, settings = SETTINGS[type], id = 1): EngineOwnDevice => ({
   id,
   type,
   settings,
 });
 
 /** A song of one track with devices on it. */
-const withDevices = (...devices: EngineDevice[]) =>
+const withDevices = (...devices: EngineOwnDevice[]) =>
   score({ tracks: [track({ devices })] });
 
 const wave = Float32Array.from({ length: 2 * SAMPLE_RATE }, (_, index) => 0.4 * Math.sin(index / 30));
@@ -250,6 +250,37 @@ it("carries a device's sound over an edit and a stop", () => {
   expect(loudest(render(commands.stop()).subarray(afterStop, afterStop + 100))).toBeGreaterThan(0.01);
 });
 
+it("leaves the other tracks as they were when tracks are muted, removed and brought back", () => {
+  const kept = track({
+    gain: 0.5,
+    devices: [device("flanger", [0.05, 0.5, 0.9, 0.5], 1), device("saturator", SETTINGS.saturator, 2)],
+  });
+  const other = track({ gain: 0.5, devices: [device("chorus", SETTINGS.chorus, 3)] });
+  const clip = (index: number) => region({ track: index, durationSeconds: 2 });
+  const alone = score({ tracks: [kept], regions: [clip(0)] });
+  const both = score({ tracks: [other, kept], regions: [clip(0), clip(1)] });
+  const muted = score({ tracks: [{ ...other, gain: 0 }, kept], regions: [clip(0), clip(1)] });
+  const render = (...songs: EngineScore[][]) =>
+    renderOffline([
+      ...audio,
+      commands.setScore(songs[0]![0]!),
+      play(),
+      commands.render(0.3),
+      ...songs
+        .slice(1)
+        .flatMap((edits) => [...edits.map((edit) => commands.setScore(edit)), commands.render(0.2)]),
+    ])[0];
+
+  // Several edits can arrive between two blocks, and only the last of them is heard.
+  const edited = render([both], [muted], [both, alone], [both], [both, muted, both, alone]);
+  const untouched = render([alone], [alone], [alone], [alone], [alone]);
+  for (const from of [0.35, 0.55, 0.95]) {
+    const part = [from * SAMPLE_RATE, (from + 0.1) * SAMPLE_RATE] as const;
+    expect(loudest(untouched.subarray(...part))).toBeGreaterThan(0.05);
+    expect(largestDifference(edited.subarray(...part), untouched.subarray(...part))).toBeLessThan(1e-5);
+  }
+});
+
 it("puts a moving device at its place in the song each time a cycle starts over", () => {
   const cycle = { startSeconds: 0.5, endSeconds: 0.8 };
   // Turns 0.3 times in one pass, so without this every pass would sound different.
@@ -265,7 +296,7 @@ it("puts a moving device at its place in the song each time a cycle starts over"
   expect(Math.abs(left[0.95 * pass]! - left[0.5 * pass]!)).toBeGreaterThan(0.01);
 });
 
-type RecordedDevice = Omit<EngineDevice, "id"> & { output: string[] };
+type RecordedDevice = Omit<EngineOwnDevice, "id"> & { output: string[] };
 
 /** What `record-devices` in the app recorded from the browser's engine. */
 interface Recording {
@@ -279,7 +310,7 @@ interface Recording {
   /** The volume and the pan of a track, which move too. */
   mix: Pick<EngineTrack, "gain" | "pan"> & { output: string[] };
   /** Its tail is random noise, so this is only how loud it is over time, after a click. */
-  reverb: { settings: EngineDevice["settings"]; levelFrames: number; levels: number[] };
+  reverb: { settings: EngineOwnDevice["settings"]; levelFrames: number; levels: number[] };
 }
 
 const recording: Recording = JSON.parse(
@@ -326,9 +357,51 @@ describe("next to a recording of the browser's engine", () => {
   });
 });
 
+describe("the spectrum of an EQ", () => {
+  it("shows how loud each frequency is that leaves it, until the song has no such EQ", async () => {
+    const HZ = 3000;
+    const tone = Float32Array.from({ length: 2 * SAMPLE_RATE }, (_, index) =>
+      0.5 * Math.sin((2 * Math.PI * HZ * index) / SAMPLE_RATE),
+    );
+    // 6 dB down everywhere near the tone.
+    const eq = { id: 5, type: "eq", settings: [100, 0, 3000, -6, 0.5, 8000, 0, 0.5, 15_000, 0] } as const;
+    const song = score({
+      tracks: [track({ devices: [eq] })],
+      regions: [region({ durationSeconds: 2 })],
+      endSeconds: 2,
+    });
+    const engine = startLiveEngine();
+    const levels = async () => {
+      engine.send(commands.readSpectrum(5));
+      const { spectra } = await engine.status((status) => status.spectra !== undefined);
+      expect(spectra).toHaveLength(1);
+      return Array.from(Buffer.from(spectra![0]!.levels, "base64"), (half) => half / -2);
+    };
+    try {
+      engine.send(...setUp(tone), commands.setScore(song), play());
+      await engine.status(({ levels }) => (levels?.peaks[0]?.[0] ?? 0) > 0.2);
+      let db: number[] = [];
+      // It settles over several looks.
+      for (let look = 0; look < 40; look += 1) db = await levels();
+
+      expect(db).toHaveLength(4096);
+      const loudest = db.indexOf(Math.max(...db));
+      expect(loudest).toBe((HZ / (SAMPLE_RATE / 2)) * db.length);
+      // A quarter after the EQ. A tone shows at half its level, times the 0.42 of the window.
+      expect(db[loudest]).toBeCloseTo(20 * Math.log10((0.25 / 2) * 0.42), 0);
+      expect(db[2 * loudest]).toBeLessThan(-90);
+
+      engine.send(commands.stop(), commands.setScore(withDevices()));
+      await expect.poll(levels).toEqual([]);
+    } finally {
+      await engine.close();
+    }
+  });
+});
+
 describe("the reverb", () => {
   const { settings, levelFrames, levels } = recording.reverb;
-  const reverb = (changes: Partial<EngineDevice> = {}) =>
+  const reverb = (changes: Partial<EngineOwnDevice> = {}) =>
     withDevices({ id: 1, type: "reverb", settings, ...changes });
   const level = (samples: Float32Array) =>
     Math.sqrt(samples.reduce((sum, sample) => sum + sample ** 2, 0) / samples.length);

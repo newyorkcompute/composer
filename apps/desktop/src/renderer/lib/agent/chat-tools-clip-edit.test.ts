@@ -235,7 +235,7 @@ describe("executeChatTool clip edits", () => {
     expect(result.ok).toBe(true);
     expect(dispatch).toHaveBeenCalledWith({
       type: "SET_TRACK_MUTE",
-      trackId: "trk-chords",
+      trackIds: ["trk-chords"],
       mute: true,
     });
   });

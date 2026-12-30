@@ -25,6 +25,7 @@ import { NativeEngineSettingsSection } from "./NativeEngineSettingsSection";
 import { OpenAiSettingsSection } from "./OpenAiSettingsSection";
 import { ProjectsFolderSettingsSection } from "./ProjectsFolderSettingsSection";
 import { RecordingSettingsSection } from "./RecordingSettingsSection";
+import { ReportsSettingsSection } from "./ReportsSettingsSection";
 import { SettingsGroup } from "./SettingsParts";
 import { ShortcutsSettingsSection } from "./ShortcutsSettingsSection";
 import { SoundProfilesSection } from "./SoundProfilesSection";
@@ -105,6 +106,7 @@ function SettingsPages({ initialPage, onChatSettingsChange }: SettingsPagesProps
             <InterfaceSizeSettingsSection />
             <ProjectsFolderSettingsSection />
             <NativeEngineSettingsSection />
+            <ReportsSettingsSection />
           </SettingsGroup>
         </SettingsPage>
         <SettingsPage id="shortcuts">

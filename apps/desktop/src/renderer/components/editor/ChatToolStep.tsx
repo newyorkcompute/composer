@@ -55,12 +55,15 @@ const TOOL_LABELS: Record<string, string> = {
   setTrackInstrument: "Changing the instrument",
   getPluginSettings: "Reading the plugin’s settings",
   setPluginSettings: "Changing the plugin’s sound",
+  searchSerumPresets: "Looking through Serum’s presets",
+  loadSerumPreset: "Loading a Serum preset",
   repeatClips: "Repeating clips",
   moveClips: "Moving clips",
   deleteClips: "Deleting clips",
   renameClip: "Renaming clip",
   splitClips: "Splitting clips",
   trimClip: "Trimming clip",
+  setClipLevels: "Setting clip volume and fades",
   moveClipsToTrack: "Moving clips to track",
   setTrackMute: "Updating track mute",
   setTrackSolo: "Updating track solo",
@@ -70,6 +73,7 @@ const TOOL_LABELS: Record<string, string> = {
   groupTracks: "Grouping tracks",
   addSharedEffect: "Adding a shared effect",
   removeGroupOrEffect: "Adjusting the mix",
+  arrangeSong: "Arranging the song",
   editSections: "Editing sections",
   setTempo: "Setting tempo",
   setTimeSignature: "Setting time signature",
@@ -104,6 +108,7 @@ const OUTCOMES: Record<
   failed: { icon: <X />, status: <TraceStatus tone="destructive">Didn’t work</TraceStatus> },
   stopped: { icon: <Square />, status: <TraceStatus>Stopped</TraceStatus> },
   "needs-ok": { icon: <CircleHelp />, status: <TraceStatus>Needs your OK</TraceStatus> },
+  "needs-splice": { icon: <CircleHelp />, status: <TraceStatus>Not connected</TraceStatus> },
 };
 
 /** One thing the assistant did. Opens to show what changed, or why nothing did. */

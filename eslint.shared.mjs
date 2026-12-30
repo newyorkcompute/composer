@@ -8,6 +8,24 @@ export const barLengthFromField = [
   "VariableDeclarator[init.property.name=timeSignature] > ObjectPattern > Property[key.name=beatsPerBar]",
 ].map((selector) => ({ selector, message: "Use barBeats(timeSignature) for the length of a bar." }));
 
+/** Mistakes in JSX that look fine on screen, or only in one of the two color modes. */
+export const interfaceMistakes = [
+  {
+    selector:
+      "JSXOpeningElement:has(JSXAttribute[name.name='aria-pressed']):has(JSXAttribute[name.name=/^(aria-label|label)$/] ConditionalExpression)",
+    message:
+      "A screen reader would say \"Unmute, pressed\". Keep one name, and let aria-pressed say whether it is on.",
+  },
+  {
+    selector: "JSXOpeningElement:has(JSXAttribute[name.name='aria-pressed']):has(JSXAttribute[name.name='aria-expanded'])",
+    message: "Use aria-expanded for something that opens, or aria-pressed for something that is on. Not both.",
+  },
+  {
+    selector: ":matches(Literal[value=/\\btext-destructive\\b/], TemplateElement[value.raw=/\\btext-destructive\\b/])",
+    message: "Use text-danger. The solid red is too dark for small text on a dialog.",
+  },
+];
+
 /** For code that can't use CSS, where a color written out would miss light mode. */
 export function rawColor(message) {
   return {

@@ -15,6 +15,7 @@ import { getInterfaceSize, setInterfaceSize } from "../interface-size";
 import type { MusicProviderRegistry } from "../music-providers";
 import type { OpenAiSettingsService } from "../openai-settings-service";
 import type { ProjectsFolder } from "../projects-folder";
+import type { Welcome } from "../welcome";
 import type { TrustedWindow } from "./trusted-window";
 
 export function registerSettingsIpcHandlers(
@@ -28,6 +29,7 @@ export function registerSettingsIpcHandlers(
   chatProvider: ChatProviderService,
   projectsFolder: ProjectsFolder,
   appearance: AppearanceSetting,
+  welcome: Welcome,
 ): void {
   ipcMain.handle(IPC_CHANNELS.settingsGetElevenLabs, (event) => {
     trustedWindow(event);
@@ -144,6 +146,15 @@ export function registerSettingsIpcHandlers(
   ipcMain.handle(IPC_CHANNELS.settingsSetAppearance, (event, choice: unknown) => {
     trustedWindow(event);
     return appearance.set(appearanceSchema.parse(choice));
+  });
+
+  ipcMain.handle(IPC_CHANNELS.settingsIsWelcomeDue, (event) => {
+    trustedWindow(event);
+    return welcome.isDue();
+  });
+  ipcMain.handle(IPC_CHANNELS.settingsFinishWelcome, (event) => {
+    trustedWindow(event);
+    return welcome.finish();
   });
 
   ipcMain.handle(IPC_CHANNELS.settingsGetInterfaceSize, (event) =>

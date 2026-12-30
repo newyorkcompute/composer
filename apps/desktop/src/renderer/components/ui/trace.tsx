@@ -52,7 +52,7 @@ function TraceStatus({
   return (
     <span
       data-slot="trace-status"
-      className={cn("shrink-0", tone === "destructive" && "text-destructive", className)}
+      className={cn("shrink-0", tone === "destructive" && "text-danger", className)}
       {...props}
     />
   );

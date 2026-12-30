@@ -7,9 +7,9 @@ import { formatBars } from "./format-bars";
 import { masterChannel } from "./device-channel";
 import { formatTrackInsertParamValue } from "./track-insert-format";
 import {
-  TRACK_INSERT_LABELS,
   TRACK_INSERT_PARAM_SPECS,
   createTrackInsert,
+  insertLabel,
   type TrackInsert,
   type TrackInsertParamSpec,
   type TrackInserts,
@@ -75,23 +75,34 @@ function compareById<T extends { id: string }>(
 }
 
 const insertParamValues = (insert: TrackInsert) => {
+  if (insert.type === "plugin") return [];
   const specs: readonly TrackInsertParamSpec[] = TRACK_INSERT_PARAM_SPECS[insert.type];
   const values = insert as unknown as Record<string, number>;
   return specs.map((spec) => ({
-    label: `${TRACK_INSERT_LABELS[insert.type]} ${spec.label.toLowerCase()}`,
+    label: `${insertLabel(insert)} ${spec.label.toLowerCase()}`,
     value: formatTrackInsertParamValue(spec, values[spec.name]),
   }));
 };
 
 /** The settings that were moved away from where a new device starts. */
 function addedInsertLines(insert: TrackInsert): string[] {
-  const defaults = insertParamValues(createTrackInsert(insert.type));
+  const defaults = insert.type === "plugin" ? [] : insertParamValues(createTrackInsert(insert.type));
   return [
-    `added ${TRACK_INSERT_LABELS[insert.type]}`,
+    `added ${insertLabel(insert)}`,
     ...insertParamValues(insert).flatMap(({ label, value }, index) =>
       value === defaults[index].value ? [] : [`${label} ${value}`],
     ),
   ];
+}
+
+function sidechainChange(before: TrackInsert, after: TrackInsert, trackNames: Map<string, string>): string[] {
+  const [from, toId] = [before, after].map((insert) => {
+    const id = (insert.type === "plugin" && insert.sidechainTrackId) || "";
+    return trackNames.has(id) ? id : "";
+  });
+  if (from === toId) return [];
+  const to = trackNames.get(toId!);
+  return [`${insertLabel(after)} ${to ? `now listens to ${to}` : "no longer listens to another track"}`];
 }
 
 function insertChanges(before: TrackInsert, after: TrackInsert): string[] {
@@ -99,10 +110,13 @@ function insertChanges(before: TrackInsert, after: TrackInsert): string[] {
   return [
     ...(before.bypass === after.bypass
       ? []
-      : [`${TRACK_INSERT_LABELS[after.type]} ${after.bypass ? "off" : "on"}`]),
+      : [`${insertLabel(after)} ${after.bypass ? "off" : "on"}`]),
     ...insertParamValues(after).flatMap(({ label, value }, index) =>
       value === old[index].value ? [] : [`${label} ${fromTo(old[index].value, value)}`],
     ),
+    ...(after.type === "plugin" && before.type === "plugin" && before.state !== after.state
+      ? [`${insertLabel(after)} settings changed`]
+      : []),
   ];
 }
 
@@ -115,7 +129,7 @@ function insertOrderChange(before: TrackInserts, after: TrackInserts): string[] 
   ];
   return after.every(({ id }, index) => id === expected[index].id)
     ? []
-    : [`effects now run ${after.map(({ type }) => TRACK_INSERT_LABELS[type]).join(" → ")}`];
+    : [`effects now run ${after.map(insertLabel).join(" → ")}`];
 }
 
 function automationChanges(before: TrackAutomation = [], after: TrackAutomation = []): string[] {
@@ -128,7 +142,12 @@ function automationChanges(before: TrackAutomation = [], after: TrackAutomation 
   });
 }
 
-function channelChanges(before: Channel, after: Channel, effectNames: Map<string, string>) {
+function channelChanges(
+  before: Channel,
+  after: Channel,
+  effectNames: Map<string, string>,
+  trackNames: Map<string, string>,
+) {
   const volumes = [before, after].map(({ volume }) =>
     formatTrackVolumeDb(linearTrackVolumeToDb(volume)),
   );
@@ -142,8 +161,8 @@ function channelChanges(before: Channel, after: Channel, effectNames: Map<string
     ...(before.solo === after.solo ? [] : [after.solo ? "soloed" : "solo off"]),
     ...compareById(before.inserts, after.inserts, {
       added: addedInsertLines,
-      removed: ({ type }) => [`removed ${TRACK_INSERT_LABELS[type]}`],
-      changed: insertChanges,
+      removed: (insert) => [`removed ${insertLabel(insert)}`],
+      changed: (from, to) => [...insertChanges(from, to), ...sidechainChange(from, to, trackNames)],
     }),
     ...insertOrderChange(before.inserts, after.inserts),
     ...sendIds.flatMap((id) => {
@@ -205,14 +224,18 @@ function soundChanges(before: Clip, after: Clip): string[] {
     ({ pitchSemitones = 0 }) => `${pitchSemitones > 0 ? "+" : ""}${pitchSemitones} st`,
   );
   const isReversed = after.reversedFromBeats !== undefined;
-  const fades = [before, after].map(({ fadeInBeats, fadeOutBeats }) => [fadeInBeats, fadeOutBeats]);
+  const fades = (["fadeInBeats", "fadeOutBeats"] as const).map((fade) =>
+    [before, after].map((clip) => String(Number((clip[fade] ?? 0).toFixed(2)))),
+  );
   return [
     ...(volumes[0] === volumes[1] ? [] : [`volume ${fromTo(volumes[0], volumes[1])}`]),
     ...(pitches[0] === pitches[1] ? [] : [`pitch ${fromTo(pitches[0], pitches[1])}`]),
     ...((before.reversedFromBeats !== undefined) === isReversed
       ? []
       : [isReversed ? "reversed" : "no longer reversed"]),
-    ...(isSame(fades[0], fades[1]) ? [] : ["fades changed"]),
+    ...fades.flatMap(([from, to], index) =>
+      from === to ? [] : [`${index === 0 ? "fade-in" : "fade-out"} ${fromTo(from, to)} beats`],
+    ),
     ...(isSame(before.sampleProfile, after.sampleProfile) ? [] : ["sample details updated"]),
   ];
 }
@@ -266,9 +289,15 @@ export function describeProjectChanges(before: Project, after: Project): string[
   const effectNames = namesById(after.sharedEffects);
   const groupNames = namesById(after.groups);
   const trackNames = namesById(after.tracks);
-  const compareChannels = (from: Channel, to: Channel) => channelChanges(from, to, effectNames);
+  const compareChannels = (from: Channel, to: Channel) =>
+    channelChanges(from, to, effectNames, trackNames);
   return [
     ...songChanges(before, after),
+    ...compareById(before.sections, after.sections, {
+      added: (section) => [`Added section ${quote(section.name)}, ${formatBars(section)}`],
+      removed: ({ name }) => [`Removed section ${quote(name)}`],
+      changed: sectionChanges,
+    }),
     ...compareById(before.groups, after.groups, {
       added: ({ name }) => [`New group ${quote(name)}`],
       removed: ({ name }) => [`Removed group ${quote(name)}`],
@@ -295,11 +324,6 @@ export function describeProjectChanges(before: Project, after: Project): string[
       ],
       removed: ({ name }) => [`Removed ${quote(name)}`],
       changed: (from, to) => clipChanges(from, to, before, after),
-    }),
-    ...compareById(before.sections, after.sections, {
-      added: (section) => [`Added section ${quote(section.name)}, ${formatBars(section)}`],
-      removed: ({ name }) => [`Removed section ${quote(name)}`],
-      changed: sectionChanges,
     }),
   ];
 }

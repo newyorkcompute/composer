@@ -6,9 +6,9 @@ import {
   type UIMessageChunk,
 } from "ai";
 
+import { CHAT_MODELS, CHATGPT_PLAN } from "@composer/assistant/chat-models";
 import type { AgentStreamRequest } from "@composer/assistant/chat-request";
 import { chatUsd } from "@composer/assistant/chat-prices";
-import { CHATGPT_PLAN } from "@composer/assistant/chat-models";
 import { buildChatStep } from "@composer/assistant/chat-step";
 import type { MusicProviderStatus } from "@composer/ai-music/music-provider";
 import type { CloudClient } from "@composer/cloud/cloud-client";
@@ -19,6 +19,7 @@ import { describeChatFailure, type ChatFailure, type ChatService } from "./chat-
 import type { ChatModel, ChatProviderService } from "./chat-provider-service";
 import { keepNotesAs, returnNotesFrom } from "./chatgpt-notes";
 import type { ComposerCredits } from "./composer-credits";
+import type { CountUsage } from "./reports";
 
 export type StreamTextFn = typeof streamText;
 
@@ -27,6 +28,7 @@ export interface AgentServiceDeps {
   credits?: Pick<ComposerCredits, "activeClient">;
   getMusicProviders?: () => Promise<MusicProviderStatus>;
   onSpend?: ReportSpend;
+  count?: CountUsage;
   streamText?: StreamTextFn;
 }
 
@@ -64,12 +66,20 @@ function throwingErrors() {
   });
 }
 
+/** People can type in the name of a model of their own, which is not ours to send. */
+function countableModel({ providerId, modelId }: AgentStatus) {
+  if (!providerId) return null;
+  const known = CHAT_MODELS[providerId === CHATGPT_PLAN ? "openai" : providerId].find(({ id }) => id === modelId);
+  return { provider: providerId, model: known?.id ?? "other" };
+}
+
 export class AgentService {
   private readonly activeRequests = new Map<string, AbortController>();
   private readonly chatProvider: AgentServiceDeps["chatProvider"];
   private readonly credits: AgentServiceDeps["credits"];
   private readonly getMusicProviders: AgentServiceDeps["getMusicProviders"];
   private readonly onSpend: AgentServiceDeps["onSpend"];
+  private readonly count: AgentServiceDeps["count"];
   private readonly runStreamText: StreamTextFn;
 
   constructor(deps: AgentServiceDeps) {
@@ -77,6 +87,7 @@ export class AgentService {
     this.credits = deps.credits;
     this.getMusicProviders = deps.getMusicProviders;
     this.onSpend = deps.onSpend;
+    this.count = deps.count;
     this.runStreamText = deps.streamText ?? streamText;
   }
 
@@ -101,23 +112,46 @@ export class AgentService {
       this.activeRequests.delete(request.requestId);
       throw error;
     });
+    const countAnswer = this.answerCounter();
 
+    let worked = true;
+    let usedTool = false;
     try {
       controller.signal.throwIfAborted();
       for await (const chunk of await answerer.answer(request, controller.signal)) {
         if (controller.signal.aborted) break;
+        // Composer's server sends a failure as a part of the answer.
+        if (chunk.type === "error") worked = false;
+        if (chunk.type === "tool-input-available" || chunk.type === "tool-input-error") usedTool = true;
         sender.send({ requestId: request.requestId, type: "chunk", chunk });
       }
       sender.send({ requestId: request.requestId, type: "done" });
+      // After a tool the chat goes back to the model, and only the end of that counts.
+      if (!controller.signal.aborted && !(worked && usedTool)) countAnswer?.(worked);
     } catch (error) {
       if (controller.signal.aborted) {
         sender.send({ requestId: request.requestId, type: "done" });
         return;
       }
       sender.send({ requestId: request.requestId, type: "error", ...reportFailure(error, answerer) });
+      countAnswer?.(false);
     } finally {
       this.activeRequests.delete(request.requestId);
     }
+  }
+
+  /** Remembers the model that answers, since another can be picked meanwhile. */
+  private answerCounter(): ((worked: boolean) => void) | undefined {
+    const { count } = this;
+    if (!count) return undefined;
+    const model = this.chatProvider.getStatus().then(countableModel);
+    // Handled below, but an answer can take longer than this takes to fail.
+    model.catch(() => undefined);
+    return (worked) => {
+      model
+        .then((counted) => counted && count("chat answered", { ...counted, worked }))
+        .catch((error: unknown) => console.error("An answer could not be counted:", error));
+    };
   }
 
   private async findAnswerer(): Promise<Answerer> {

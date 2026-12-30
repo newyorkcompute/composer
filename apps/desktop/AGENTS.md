@@ -10,9 +10,20 @@ The window is in `src/renderer`, Electron's main process in `src/main`, and what
 - **Paying with credits:** [`packages/cloud`](../../packages/cloud/AGENTS.md)
 - **Controls, colors, `ui-sdk` or shadcn:** [`packages/ui`](../../packages/ui/AGENTS.md)
 
+# Composer and Composer Dev
+
+`npm run dev` and `npm run build` make Composer Dev, with an amber icon. Only `npm run package:mac` makes the real Composer. Each has its own settings and API keys, but both save songs in `Music/Composer` unless someone picks another folder. `src/app-metadata.ts` sets the names. Never change the real one's, because its settings and keys are stored under it.
+
+# Crash reports and usage counts
+
+`src/main/reports.ts` sends both to PostHog, unless the person turned them off in Settings. Only builds from `npm run package:mac` report, so that tests and development don't count.
+
+- Never send a name, a path, or anything that someone wrote. The website's privacy page lists all that the app counts, so change both together.
+- To see what is sent, start the development app with `COMPOSER_POSTHOG_URL` set to a server of your own.
+
 # Random test
 
-Every night `npm run test:random` uses the packaged app at random for four minutes with [Bombadil](https://github.com/antithesishq/bombadil), and checks what must always hold, such as that Undo and Redo bring back the same song. The rules and actions are in `apps/desktop/scripts/random-test/composer.spec.ts`.
+Every night `npm run test:random` uses the packaged app at random for four minutes with [Bombadil](https://github.com/antithesishq/bombadil), and checks what must always hold, such as that Undo and Redo bring back the same song, that playback moves on, and that the copy for after a crash is the song. The rules and actions are in `apps/desktop/scripts/random-test/composer.spec.ts`.
 
 - When it fails, download the `random-test-report` artifact and run `npm run build && node apps/desktop/scripts/random-test/run.mjs <path to a .trace file>` to repeat that run. Repeating works best on the same kind of computer, and can still go another way.
 - Find out whether the app or the rule is wrong. Don't remove a rule or an action to make it pass.

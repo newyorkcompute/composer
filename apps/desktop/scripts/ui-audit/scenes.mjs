@@ -13,6 +13,8 @@ const escape = (page) => page.keyboard.press("Escape");
  * What the audit looks at, in order. Each scene builds on the one before it.
  * `open` brings the surface up, `shows` must be on screen for the scene to count,
  * and `close` puts the window back when the surface would cover the next scene.
+ * A scene with `ownAppEnv` has an app to itself, started with those environment variables.
+ * With `isFirstLaunch` too, that app starts with the welcome screen.
  */
 export const SCENES = [
   {
@@ -44,6 +46,11 @@ export const SCENES = [
     shows: "::-p-text(Kick Loop)",
   },
   {
+    id: "sample-preview",
+    open: (page) => page.click("::-p-text(Kick Loop)"),
+    shows: find("slider", "Preview position"),
+  },
+  {
     id: "add-track-menu",
     open: (page) => press(page, "button", "Add track or import"),
     shows: find("menuitem", "New MIDI track"),
@@ -71,6 +78,17 @@ export const SCENES = [
     close: escape,
   },
   {
+    id: "feedback",
+    open: async (page) => {
+      await press(page, "button", "Send feedback");
+      await page.waitForSelector(find("dialog", "Send feedback"));
+      await press(page, "radio", "An idea");
+      await press(page, "button", "Send");
+    },
+    shows: "::-p-text(Write your feedback first.)",
+    close: escape,
+  },
+  {
     id: "snap-menu",
     open: (page) => press(page, "button", "Snap 1/16"),
     shows: "::-p-text(Snap to bar lines)",
@@ -84,19 +102,19 @@ export const SCENES = [
       await page.keyboard.press("Enter");
       await pointAt(page, find("button", "SECTION 1"), { button: "right" });
     },
-    shows: find("menuitem", "Delete with Music"),
+    shows: find("menuitem", "Delete with music"),
     close: escape,
   },
   {
     id: "bar-menu",
     open: (page) => pointAt(page, ".editor-ruler", { button: "right", offset: { x: 250, y: 40 } }),
-    shows: "::-p-text(Insert Empty Bars at Bar)",
+    shows: "::-p-text(Insert empty bars at bar)",
     close: escape,
   },
   {
     id: "track-menu",
     open: (page) => pointAt(page, find("button", "Select Keys"), { button: "right" }),
-    shows: find("menuitem", "Rename Track"),
+    shows: find("menuitem", "Rename track"),
     close: escape,
   },
   {
@@ -153,6 +171,23 @@ export const SCENES = [
       await press(page, "button", "Quantize strength and swing");
     },
     shows: "::-p-text(Quantize feel)",
+    close: escape,
+  },
+  {
+    id: "strum",
+    open: (page) => press(page, "button", "Strum 1 selected note"),
+    shows: find("slider", "Strum amount"),
+    close: escape,
+  },
+  {
+    id: "arpeggiate",
+    open: async (page) => {
+      await press(page, "button", "Arpeggiate 1 selected note");
+      // The window is zoomed out so far that shorter notes are too small to click.
+      await press(page, "combobox", "Arpeggio speed");
+      await press(page, "option", "1/8");
+    },
+    shows: find("combobox", "Arpeggio direction"),
     close: escape,
   },
   {
@@ -357,7 +392,7 @@ export const SCENES = [
   },
   {
     id: "chat-went-back",
-    // The audit's key is not real, so the request is stopped instead of answered.
+    // The audit's requests are never answered, so this one is stopped.
     open: async (page) => {
       await press(page, "button", "Send message");
       await press(page, "button", "Stop generation");
@@ -372,9 +407,7 @@ export const SCENES = [
     open: async (page) => {
       await press(page, "button", "Send message");
       const prompt = await page.waitForSelector(find("textbox", "Composer prompt"));
-      await prompt.focus();
-      // All at once, because the request fails soon without a real key.
-      await page.keyboard.sendCharacter("Then add a bassline");
+      await prompt.type("Then add a bassline");
       await press(page, "button", "Send after this reply");
       await press(page, "button", "Stop generation");
     },
@@ -448,8 +481,8 @@ export const SCENES = [
   },
   {
     id: "ai-cost",
-    // The audit pays for nothing, so the cost comes from a saved chat. Last, because
-    // reloading drops the song.
+    // The audit pays for nothing, so the cost comes from a saved chat. This and what follows
+    // come last, because reloading drops the song.
     open: async (page) => {
       await page.evaluate(async () => {
         await window.composer.chat.save({
@@ -465,5 +498,52 @@ export const SCENES = [
       await press(page, "button", "AI cost: $0.42+");
     },
     shows: "::-p-text(Music models)",
+  },
+  {
+    id: "chat-connect-splice",
+    open: async (page) => {
+      await page.evaluate(async () => {
+        await window.composer.chat.save({
+          version: 1,
+          chatId: "proj-new",
+          updatedAt: new Date().toISOString(),
+          messages: [
+            { id: "ask", role: "user", parts: [{ type: "text", text: "Find a dusty drum loop" }] },
+            {
+              id: "reply",
+              role: "assistant",
+              parts: [
+                {
+                  type: "tool-searchSplice",
+                  toolCallId: "search",
+                  state: "output-available",
+                  input: { query: "dusty drum loop" },
+                  output: { status: "splice-not-connected", message: "Splice is not connected." },
+                },
+              ],
+            },
+          ],
+        });
+        window.location.reload();
+      });
+      await press(page, "button", "Ask Composer");
+    },
+    shows: "::-p-text(Connect your Splice account)",
+  },
+  {
+    id: "chat-sign-in",
+    // Without a key and signed out. Nothing asks this server for anything.
+    ownAppEnv: { GEMINI_API_KEY: "", COMPOSER_SERVER_URL: "http://127.0.0.1:1" },
+    open: (page) => press(page, "button", "Ask Composer"),
+    shows: find("button", "Continue with Google"),
+  },
+  {
+    id: "welcome",
+    // Signed out, on the first launch. Still, so that the text is read at rest.
+    ownAppEnv: { GEMINI_API_KEY: "", COMPOSER_SERVER_URL: "http://127.0.0.1:1" },
+    isFirstLaunch: true,
+    open: (page) =>
+      page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]),
+    shows: find("button", "Look around first"),
   },
 ];

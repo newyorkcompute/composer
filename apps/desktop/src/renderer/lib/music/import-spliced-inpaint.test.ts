@@ -10,6 +10,10 @@ vi.mock("@/lib/audio/asset-byte-cache", () => ({
 }));
 
 const SAMPLE_RATE = 48_000;
+/** Stands for the bytes of the source file. */
+const SOURCE_VALUE = 0.25;
+/** What the source file sounds like, if not the same value all through. */
+const decoded: { source?: Float32Array } = {};
 const generationSuccess = {
   clientRequestId: "00000000-0000-4000-8000-000000000001",
   generationMode: "inpaint" as const,
@@ -34,7 +38,8 @@ const deleteStagedAsset = vi.fn();
 
 describe("importSplicedInpaint", () => {
   beforeEach(() => {
-    fetchBytes.mockResolvedValue(Float32Array.of(0.25).buffer);
+    decoded.source = undefined;
+    fetchBytes.mockResolvedValue(Float32Array.of(SOURCE_VALUE).buffer);
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(Float32Array.of(0.5).buffer)),
@@ -53,9 +58,10 @@ describe("importSplicedInpaint", () => {
       "OfflineAudioContext",
       class {
         async decodeAudioData(bytes: ArrayBuffer) {
-          const samples = new Float32Array(5 * SAMPLE_RATE).fill(
-            new Float32Array(bytes)[0]!,
-          );
+          const [value] = new Float32Array(bytes);
+          const samples =
+            (value === SOURCE_VALUE && decoded.source) ||
+            new Float32Array(5 * SAMPLE_RATE).fill(value!);
           return { numberOfChannels: 1, getChannelData: () => samples };
         }
       },
@@ -88,6 +94,30 @@ describe("importSplicedInpaint", () => {
       "assets/lyria-inpaint-1.mp3",
       { projectGeneration: 3 },
     );
+  });
+
+  it("puts new bars into just the part of the source that came back", async () => {
+    const source = Float32Array.from({ length: 5 * SAMPLE_RATE }, (_, index) => index / 1e6);
+    decoded.source = source;
+
+    await importSplicedInpaint({
+      ...input,
+      returnedWindowMs: { startMs: 500, endMs: 4_500 },
+      replaceRangeMs: { startMs: 1_000, endMs: 4_000 },
+    });
+
+    const wav: Uint8Array = importAudioData.mock.calls[0]![1];
+    const samples = new Int16Array(wav.slice(44).buffer);
+    const original = (index: number) => source[index + 0.5 * SAMPLE_RATE]! * 32_767;
+    // One more millisecond than the window.
+    expect(samples).toHaveLength(4 * SAMPLE_RATE + SAMPLE_RATE / 1000);
+    const isOriginal = (index: number) => Math.abs(samples[index]! - original(index)) <= 1;
+    expect(isOriginal(0)).toBe(true);
+    expect(isOriginal(0.48 * SAMPLE_RATE)).toBe(true);
+    expect(samples[0.5 * SAMPLE_RATE]).toBeCloseTo(0.5 * 32_767, -1);
+    expect(samples[3.4 * SAMPLE_RATE]).toBeCloseTo(0.5 * 32_767, -1);
+    expect(isOriginal(3.5 * SAMPLE_RATE)).toBe(true);
+    expect(isOriginal(samples.length - 1)).toBe(true);
   });
 
   it("reports a failed splice and still discards the full-track version", async () => {

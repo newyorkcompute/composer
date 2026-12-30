@@ -4,7 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
-import { barLengthFromField, colorTokens, rawColor, unusedVars } from "../../eslint.shared.mjs";
+import { barLengthFromField, colorTokens, interfaceMistakes, rawColor, unusedVars } from "../../eslint.shared.mjs";
 
 const importsMain = {
   regex: "^((\\.\\./)+|@composer/desktop/)main(/|$)",
@@ -137,6 +137,7 @@ export default defineConfig([
             "JSXOpeningElement[name.name=/^(button|input|select|textarea)$/]",
           message: "Use a component from @composer/ui/components instead.",
         },
+        ...interfaceMistakes,
         ...barLengthFromField,
       ],
     },

@@ -34,6 +34,8 @@ import {
   TransportPlaybackCluster,
   TransportProjectStatus,
 } from "./TransportBarSections";
+import { AccountButton } from "./AccountButton";
+import { UpdateButton } from "./UpdateButton";
 import { ComposerLogo } from "@composer/ui/composer-logo";
 
 
@@ -44,6 +46,8 @@ interface TransportBarProps {
   onBrowserToggle: () => void;
   keyboardOpen: boolean;
   onKeyboardToggle: () => void;
+  onSendFeedback: () => void;
+  onOpenAccount: () => void;
   recording: {
     isRecording: boolean;
     recordingKind: RecordingKind | null;
@@ -145,6 +149,8 @@ export function TransportBar({
   recording,
   keyboardOpen,
   onKeyboardToggle,
+  onSendFeedback,
+  onOpenAccount,
 }: TransportBarProps) {
   const { project, dispatch, canUndo, canRedo } = useProjectContent();
   const { needsSaving, autosaveError } = useProjectStoreMeta();
@@ -210,7 +216,7 @@ export function TransportBar({
   };
   useTransportShortcuts({
     "toggle-playback": handleTransportToggle,
-    "go-to-start": unlessRecording(() => seek(0)),
+    "go-to-start": () => seek(0),
     record: handleRecordToggle,
     "toggle-cycle": unlessRecording(handleCycleToggle),
     "cycle-selection": unlessRecording(cycleSelection),
@@ -287,6 +293,7 @@ export function TransportBar({
         </div>
 
         <div className="editor-transport-end">
+          <UpdateButton />
           {isBouncing ? (
             <TransportBounceProgress
               bounceProgressText={bounceProgressText}
@@ -298,14 +305,17 @@ export function TransportBar({
               onExportSong={(format) => void exportSong(format)}
               onExportMidi={() => void exportMidi()}
               onExportStems={() => void exportStems()}
+              onSendFeedback={onSendFeedback}
               composerOpen={composerOpen}
               onComposerToggle={onComposerToggle}
             />
           )}
+          <AccountButton onOpenAccount={onOpenAccount} />
         </div>
         {transportNotice
           ? createPortal(
               <div
+                data-testid="transport-notice"
                 className="fixed right-4 bottom-4 z-50 flex max-w-sm items-center gap-2 rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md"
                 role={transportNotice.kind === "error" ? "alert" : "status"}
                 aria-live={transportNotice.kind === "error" ? "assertive" : "polite"}
@@ -313,7 +323,7 @@ export function TransportBar({
                 {transportNotice.kind === "success" ? (
                   <CheckCircle2 size={16} className="shrink-0 text-success" />
                 ) : (
-                  <CircleAlert size={16} className="shrink-0 text-destructive" />
+                  <CircleAlert size={16} className="shrink-0 text-danger" />
                 )}
                 <span>{transportNotice.message}</span>
               </div>,

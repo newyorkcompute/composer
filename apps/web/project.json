@@ -29,7 +29,11 @@
       "cache": true,
       "inputs": [
         "default",
-        "^production"
+        "^production",
+        { "env": "NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN" },
+        { "env": "NEXT_PUBLIC_POSTHOG_HOST" },
+        { "env": "EMAIL_SIGN_IN" },
+        { "env": "VERCEL_ENV" }
       ],
       "outputs": [
         "{projectRoot}/.next",

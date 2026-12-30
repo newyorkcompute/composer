@@ -13,7 +13,6 @@ import lighthouse, { desktopConfig } from "lighthouse";
 import { computeMedianRun } from "lighthouse/core/lib/median-run.js";
 import puppeteer from "puppeteer-core";
 
-const PAGES = ["/", "/privacy", "/sign-in"];
 /** Each device in one of the two appearances, so that the contrast of both is checked. */
 const DEVICES = [
   { name: "phone", appearance: "dark", config: undefined },
@@ -25,6 +24,14 @@ const LOWEST = { performance: 95 };
 const RUNS = 3;
 
 const webRoot = path.join(import.meta.dirname, "..");
+
+/** The blog has no page before its first post. All posts look alike, so one is enough. */
+const [post] = fs
+  .readdirSync(path.join(webRoot, "posts"))
+  .filter((name) => name.endsWith(".md") && name !== "README.md");
+const BLOG_PAGES = post ? ["/blog", `/blog/${path.parse(post).name}`] : [];
+const PAGES = ["/", "/pricing", "/privacy", "/sign-in", ...BLOG_PAGES];
+
 const outputDir = path.join(webRoot, "lighthouse-report");
 const port = 3210;
 const site = `http://localhost:${port}`;

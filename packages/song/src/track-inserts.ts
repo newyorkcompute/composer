@@ -158,10 +158,37 @@ type InsertByType = {
 
 export type TrackInsertOf<T extends TrackInsertType> = InsertByType[T];
 
-export type TrackInsert = TrackInsertOf<TrackInsertType>;
+/** One of Composer's own devices. */
+export type StockInsert = TrackInsertOf<TrackInsertType>;
+
+/** An effect from outside Composer, such as a VST3 plugin. Its settings are in its own window. */
+export interface PluginInsert extends PluginSound {
+  id: string;
+  type: "plugin";
+  bypass: boolean;
+  /** A track that it listens to besides, such as a kick drum that makes it duck. */
+  sidechainTrackId?: string;
+}
+
+export type TrackInsert = StockInsert | PluginInsert;
 
 /** A track's devices, in the order the sound runs through them. */
 export type TrackInserts = readonly TrackInsert[];
+
+/** A plugin, and how it is set. */
+export interface PluginSound {
+  name: string;
+  /** All its settings, as base64 that only the plugin understands. Without it, it sounds as it comes. */
+  state?: string;
+}
+
+/** Some plugins keep their samples in there. */
+const MAX_PLUGIN_STATE_LENGTH = 1 << 26;
+
+export const pluginSoundSchema = z.object({
+  name: z.string().trim().min(1).max(512),
+  state: z.base64().max(MAX_PLUGIN_STATE_LENGTH).optional(),
+});
 
 export const MAX_TRACK_INSERTS = 16;
 
@@ -176,12 +203,10 @@ export function insertParamsSchema<T extends TrackInsertType>(type: T) {
   return z.object(shape).strict();
 }
 
+const insertBaseShape = { id: z.string().trim().min(1).max(128), bypass: z.boolean() };
+
 function insertSchema<T extends TrackInsertType>(type: T) {
-  return insertParamsSchema(type).extend({
-    id: z.string().trim().min(1).max(128),
-    type: z.literal(type),
-    bypass: z.boolean(),
-  });
+  return insertParamsSchema(type).extend({ ...insertBaseShape, type: z.literal(type) });
 }
 
 export const trackInsertsSchema = z
@@ -201,6 +226,13 @@ export const trackInsertsSchema = z
       insertSchema("flanger"),
       insertSchema("phaser"),
       insertSchema("tremolo"),
+      pluginSoundSchema
+        .extend({
+          ...insertBaseShape,
+          type: z.literal("plugin"),
+          sidechainTrackId: z.string().trim().min(1).max(128).optional(),
+        })
+        .strict(),
     ]),
   )
   .max(MAX_TRACK_INSERTS)
@@ -214,10 +246,20 @@ export function defaultInsertParams<T extends TrackInsertType>(type: T): TrackIn
   ) as TrackInsertParams<T>;
 }
 
+const newInsertId = () => `insert-${crypto.randomUUID()}`;
+
+/** What people call a device. */
+export const insertLabel = (insert: TrackInsert): string =>
+  insert.type === "plugin" ? insert.name : TRACK_INSERT_LABELS[insert.type];
+
+export function createPluginInsert(name: string, id: string = newInsertId()): PluginInsert {
+  return { id, type: "plugin", bypass: false, name };
+}
+
 /** A new device, on and at its default settings. */
 export function createTrackInsert<T extends TrackInsertType>(
   type: T,
-  id: string = `insert-${crypto.randomUUID()}`,
+  id: string = newInsertId(),
 ): TrackInsertOf<T> {
   const insert = { id, type, bypass: false, ...defaultInsertParams(type) };
   return insert as TrackInsertOf<T>;
@@ -250,6 +292,46 @@ export function updateTrackInsert<T extends TrackInsertType>(
   }
   return inserts.map((candidate) =>
     candidate.id === insert.id ? (next as TrackInsert) : candidate,
+  );
+}
+
+export function setInsertBypass(
+  inserts: TrackInserts,
+  insertId: string,
+  bypass: boolean,
+): TrackInserts {
+  return inserts.map((insert) => (insert.id === insertId ? { ...insert, bypass } : insert));
+}
+
+/** Have a plugin listen to another track, or to none. */
+export function withSidechain(
+  inserts: TrackInserts,
+  insertId: string,
+  sidechainTrackId: string | undefined,
+): TrackInserts {
+  return inserts.map((insert) =>
+    insert.id === insertId && insert.type === "plugin" ? { ...insert, sidechainTrackId } : insert,
+  );
+}
+
+/** Keep what a plugin says about its settings. */
+export function withPluginState(
+  inserts: TrackInserts,
+  insertId: string,
+  state: string | undefined,
+): TrackInserts {
+  return inserts.map((insert) =>
+    insert.id === insertId && insert.type === "plugin" && insert.state !== state
+      ? { ...insert, state }
+      : insert,
+  );
+}
+
+/** For a change that began before the plugins in `current` were last set in their windows. */
+export function withPluginStatesOf(inserts: TrackInserts, current: TrackInserts): TrackInserts {
+  return current.reduce(
+    (next, insert) => (insert.type === "plugin" ? withPluginState(next, insert.id, insert.state) : next),
+    inserts,
   );
 }
 

@@ -85,7 +85,7 @@ export function SectionContextMenu({
                     compact
                     onSelect={() => onDuplicate(section)}
                   >
-                    Duplicate with Music
+                    Duplicate with music
                   </MenuItem>
                   <MenuGroup>
                     <MenuGroupLabel variant="caption">
@@ -118,7 +118,7 @@ export function SectionContextMenu({
                 compact
                 onSelect={() => onAddSectionHere(payload.clickedBar)}
               >
-                Add Section Here
+                Add section here
               </MenuItem>
               <InsertBarsMenu atBar={payload.clickedBar} />
               <MenuSeparator />
@@ -130,7 +130,7 @@ export function SectionContextMenu({
                     compact
                     onSelect={() => onDeleteLabel(section.id)}
                   >
-                    Delete Label
+                    Delete label
                   </MenuItem>
                   <MenuItem
                     value="delete-with-music"
@@ -138,7 +138,7 @@ export function SectionContextMenu({
                     compact
                     onSelect={() => onDeleteWithMusic(section)}
                   >
-                    Delete with Music
+                    Delete with music
                   </MenuItem>
                 </>
               ) : (

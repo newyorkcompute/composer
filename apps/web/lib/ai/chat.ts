@@ -4,6 +4,7 @@ import {
   createUIMessageStreamResponse,
   streamText,
   toUIMessageStream,
+  type FinishReason,
   type LanguageModel,
   type UIMessageChunk,
 } from "ai";
@@ -34,9 +35,14 @@ const gatewayModelId = (providerId: ChatProviderId, modelId: string) =>
 const gatewayModel = (id: string): LanguageModel => createGateway()(id);
 
 const MAX_BODY_BYTES = 4_000_000;
-/** Ends an answer before Vercel would, which stops the route at its `maxDuration` and leaves it unpaid. */
+/**
+ * Ends an answer before Vercel would, which stops the route at its `maxDuration` and leaves it unpaid.
+ * Counts from the start of the upload, as Vercel does.
+ */
 const ANSWER_TIMEOUT_MS = 760_000;
 const LEAST_ANSWER_TOKENS = 1_000;
+/** For an answer that breaks off, whose tokens nobody counted. Ordinary text has about four. */
+const CHARS_PER_TOKEN = 3;
 /** Thinking counts as part of the answer. */
 const MOST_ANSWER_TOKENS: Record<ChatEffort, number> = {
   low: 16_000,
@@ -81,6 +87,7 @@ export async function answerChat(
   request: Request,
   modelFor: (gatewayId: string) => LanguageModel = gatewayModel,
 ): Promise<Response> {
+  const outOfTime = AbortSignal.timeout(ANSWER_TIMEOUT_MS);
   const accountId = await requireAccountId(request);
   const { step, model, musicProviders } = await readChatRequest(request);
   const { providerId, modelId, effort } = model;
@@ -90,6 +97,7 @@ export async function answerChat(
   });
 
   const inputTokens = await mostInputTokens(chatStep);
+  if (outOfTime.aborted) throw new Refusal("too_slow");
   const costOf = (answerTokens: number) => highestUsd(modelId, inputTokens, answerTokens);
   const metered = await meter(request, accountId, {
     kind: "chat",
@@ -100,8 +108,8 @@ export async function answerChat(
   });
 
   const usdPerAnswerToken = (costOf(LEAST_ANSWER_TOKENS) - costOf(0)) / LEAST_ANSWER_TOKENS;
-  const outOfTime = AbortSignal.timeout(ANSWER_TIMEOUT_MS);
-  let started = false;
+  let answerChars = 0;
+  let brokeOff = false;
   // Not stopped when the person leaves or presses Stop: only a finished answer says what it cost.
   const result = streamText({
     ...chatStep,
@@ -116,20 +124,29 @@ export async function answerChat(
     abortSignal: outOfTime,
     maxOutputTokens: Math.floor((metered.heldUsd - costOf(0)) / usdPerAnswerToken),
     onChunk: ({ chunk }) => {
-      if (chunk.type.endsWith("-delta")) started = true;
+      if ("text" in chunk) answerChars += chunk.text.length;
+      else if ("delta" in chunk) answerChars += chunk.delta.length;
     },
-    onError: ({ error }) => logAiFailure(`Chat with ${modelId} failed`, error),
+    onError: ({ error }) => {
+      brokeOff = true;
+      return logAiFailure(`Chat with ${modelId} failed`, error);
+    },
   });
-  const settled = settleChat(metered, modelId, result, () =>
-    // Nobody says what an answer cost that we cut off. After this long, it was about all that was held.
-    outOfTime.aborted
-      ? { succeeded: started, usd: metered.heldUsd }
-      : { succeeded: false, usd: started ? costOf(LEAST_ANSWER_TOKENS) : 0 },
-  );
+  const settled = settleChat(metered, modelId, result, {
+    // A model can also end its own answer as failed after writing all of it, which the app then shows.
+    isFree: (finishReason) => finishReason === "error" && (brokeOff || answerChars === 0),
+    unfinished: () => {
+      // Nobody says what an answer cost that we cut off. After this long, it was about all that was held.
+      if (outOfTime.aborted) return { succeeded: answerChars > 0, usd: metered.heldUsd };
+      if (answerChars === 0) return { succeeded: false, usd: 0 };
+      const answerTokens = Math.max(LEAST_ANSWER_TOKENS, answerChars / CHARS_PER_TOKEN);
+      return { succeeded: false, usd: Math.min(costOf(answerTokens), metered.heldUsd) };
+    },
+  });
   after(() => settled);
 
   const failure = () =>
-    outOfTime.aborted && started
+    outOfTime.aborted && answerChars > 0
       ? "The answer took too long, so it was cut off. It still used credits. Ask for less at once, or pick another model."
       : "The model could not answer. This request was free. Try again, or pick another model.";
   return createUIMessageStreamResponse({
@@ -153,16 +170,22 @@ async function settleChat(
   metered: MeteredRequest,
   modelId: string,
   result: Pick<ReturnType<typeof streamText>, "consumeStream" | "usage" | "finishReason">,
-  unfinished: () => { succeeded: boolean; usd: number },
+  {
+    isFree,
+    unfinished,
+  }: {
+    isFree: (finishReason: FinishReason) => boolean;
+    unfinished: () => { succeeded: boolean; usd: number };
+  },
 ) {
   try {
     await result.consumeStream();
     const [usage, finishReason] = await Promise.all([result.usage, result.finishReason]);
     const usd = chatUsd(modelId, usage);
-    if (usd !== null && finishReason !== "error") {
+    if (usd !== null) {
       const { inputTokens, outputTokens, inputTokenDetails } = usage;
       return await metered.settle({
-        succeeded: true,
+        succeeded: !isFree(finishReason),
         usd,
         usage: {
           inputTokens,

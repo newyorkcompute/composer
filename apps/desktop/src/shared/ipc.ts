@@ -27,6 +27,7 @@ import type { AiSpend } from "./session-cost";
 import type { LoadedChat, StoredChat } from "./chat-file";
 import type { DictationRequest } from "./dictation";
 import type { AiPayment, CreditsStatus } from "./credits";
+import type { Feedback } from "./feedback";
 import type {
   McpServerStatus,
   McpToolCallRequest,
@@ -37,8 +38,10 @@ import type { SyncPreviewManifestInput } from "./preview-manifest";
 import type { EngineStatus, OfflineReply, PluginReport } from "@composer/engine";
 import type { Appearance } from "./appearance";
 import type { ChatGptStatus } from "./chatgpt";
+import type { AppUpdateStatus } from "./app-update";
+import type { ErrorText } from "@composer/cloud/error-text";
 import type { ComposerAccountStatus } from "./composer-account";
-import type { InstalledPlugin, NativeEngineSetting } from "./native-engine";
+import type { InstalledPlugin, NativeEngineSetting, PluginPreset } from "./native-engine";
 import type { InterfaceSize } from "./interface-size";
 import type { ProjectsFolderStatus } from "./projects-folder";
 import type { ProjectViewState } from "./project-view-state";
@@ -81,6 +84,7 @@ import type {
 export const IPC_CHANNELS = {
   ...AGENT_IPC_CHANNELS,
   dictationTranscribe: "dictation:transcribe",
+  feedbackSend: "feedback:send",
   musicGenerate: "music:generate",
   musicInpaint: "music:inpaint",
   musicExtend: "music:extend",
@@ -129,6 +133,8 @@ export const IPC_CHANNELS = {
   settingsTestOpenAi: "settings:openai:test",
   settingsGetAppearance: "settings:appearance:get",
   settingsSetAppearance: "settings:appearance:set",
+  settingsIsWelcomeDue: "settings:welcome:is-due",
+  settingsFinishWelcome: "settings:welcome:finish",
   settingsGetInterfaceSize: "settings:interface-size:get",
   settingsSetInterfaceSize: "settings:interface-size:set",
   settingsGetProjectsFolder: "settings:projects-folder:get",
@@ -141,9 +147,13 @@ export const IPC_CHANNELS = {
   chatGptOpenUsage: "chatgpt:open-usage",
   chatGptChanged: "chatgpt:changed",
   accountGetStatus: "account:get-status",
+  accountGetPicture: "account:get-picture",
   accountSignIn: "account:sign-in",
   accountSignOut: "account:sign-out",
   accountChanged: "account:changed",
+  reportsIsEnabled: "reports:is-enabled",
+  reportsSetEnabled: "reports:set-enabled",
+  reportsError: "reports:error",
   nativeEngineGetSetting: "native-engine:get-setting",
   nativeEngineSetEnabled: "native-engine:set-enabled",
   nativeEngineStart: "native-engine:start",
@@ -152,6 +162,8 @@ export const IPC_CHANNELS = {
   nativeEngineExit: "native-engine:exit",
   nativeEnginePlugin: "native-engine:plugin",
   nativeEngineListPlugins: "native-engine:list-plugins",
+  nativeEngineListSerumPresets: "native-engine:list-serum-presets",
+  nativeEngineReadSerumPreset: "native-engine:read-serum-preset",
   nativeEngineStartOffline: "native-engine:start-offline",
   nativeEngineSendOffline: "native-engine:send-offline",
   nativeEngineStopOffline: "native-engine:stop-offline",
@@ -208,6 +220,9 @@ export const IPC_CHANNELS = {
   creditsGet: "credits:get",
   creditsSetPayment: "credits:set-payment",
   creditsChanged: "credits:changed",
+  updatesGetStatus: "updates:get-status",
+  updatesInstall: "updates:install",
+  updatesChanged: "updates:changed",
   mcpGetStatus: "mcp:get-status",
   mcpSetReady: "mcp:set-ready",
   mcpToolCall: "mcp:tool-call",
@@ -221,6 +236,8 @@ export type MenuCommand =
   | "saveAs"
   | "settings"
   | "shortcuts"
+  | "welcome"
+  | "feedback"
   | "undo"
   | "redo";
 
@@ -309,7 +326,6 @@ export interface StemWavExport {
 }
 
 export interface ComposerDesktopApi {
-  version: string;
   agent: {
     /** Starts streaming one agent turn; resolves when the stream ends. */
     stream(request: AgentStreamRequest): Promise<void>;
@@ -326,6 +342,10 @@ export interface ComposerDesktopApi {
   dictation: {
     /** Uploads speech and returns its words, or an empty text if there were none. */
     transcribe(request: DictationRequest): Promise<string>;
+  };
+  feedback: {
+    /** Rejects if it could not be sent. */
+    send(feedback: Feedback): Promise<void>;
   };
   music: {
     generate(
@@ -438,6 +458,9 @@ export interface ComposerDesktopApi {
     ): Promise<MusicProviderStatus>;
     getAppearance(): Promise<Appearance>;
     setAppearance(appearance: Appearance): Promise<void>;
+    /** True until the welcome screen was closed once on this computer. */
+    isWelcomeDue(): Promise<boolean>;
+    finishWelcome(): Promise<void>;
     getInterfaceSize(): Promise<InterfaceSize>;
     setInterfaceSize(size: InterfaceSize): Promise<void>;
     getProjectsFolder(): Promise<ProjectsFolderStatus>;
@@ -458,10 +481,24 @@ export interface ComposerDesktopApi {
   };
   account: {
     getStatus(): Promise<ComposerAccountStatus>;
+    /** A data: address, or null for someone without a picture. */
+    getPicture(): Promise<string | null>;
     /** Opens the browser. `onChange` tells when they are signed in. */
     signIn(): Promise<void>;
     signOut(): Promise<void>;
     onChange(listener: (status: ComposerAccountStatus) => void): () => void;
+  };
+  updates: {
+    getStatus(): Promise<AppUpdateStatus>;
+    /** Restarts into an update that is ready, or opens the page to download it from. */
+    install(): Promise<void>;
+    onChange(listener: (status: AppUpdateStatus) => void): () => void;
+  };
+  /** What Composer tells us about errors and use. */
+  reports: {
+    isEnabled(): Promise<boolean>;
+    setEnabled(enabled: boolean): Promise<void>;
+    error(error: ErrorText): Promise<void>;
   };
   nativeEngine: {
     getSetting(): Promise<NativeEngineSetting>;
@@ -474,6 +511,10 @@ export interface ComposerDesktopApi {
     /** Something happened to a plugin that `EngineCommands` added. */
     onPlugin(listener: (report: PluginReport) => void): () => void;
     listPlugins(): Promise<InstalledPlugin[]>;
+    /** What `readSerumPreset` takes: each preset of Serum on this computer, as "folder/name". */
+    listSerumPresets(): Promise<string[]>;
+    /** One of those. Fails if it is gone or damaged. */
+    readSerumPreset(preset: string): Promise<PluginPreset>;
     /** The engine crashed or could not start. */
     onExit(listener: () => void): () => void;
     /** Starts another engine, without a device, and returns what to call it. Stop it when done. */

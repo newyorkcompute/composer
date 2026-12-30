@@ -18,6 +18,8 @@ const positionSchema = z.object({
 /** What the engine reports about 60 times a second, as one line of JSON. */
 export const engineStatusSchema = z.object({
   position: positionSchema,
+  /** Whether it has let go of the output device after a long silence. The next message wakes it. */
+  isResting: z.boolean(),
   levels: z
     .object({
       /** Of the newest score, which may not be heard yet. */
@@ -25,6 +27,19 @@ export const engineStatusSchema = z.object({
       /** The loudest sample, left and right, since the last report: tracks first, then groups. */
       peaks: z.array(z.tuple([z.number(), z.number()])),
     })
+    .optional(),
+  /** What `readSpectrum` asked for. */
+  spectra: z
+    .array(
+      z.object({
+        deviceId: z.number(),
+        /**
+         * For each frequency from 0 Hz to half the sample rate, a byte with the half decibels below
+         * full, as base64. Empty if the song doesn't have that EQ.
+         */
+        levels: z.string(),
+      }),
+    )
     .optional(),
 });
 
@@ -52,6 +67,10 @@ const pluginReportSchema = z.union([
   z.object({ id: z.number(), state: z.string() }),
   /** How late its sound comes, once that isn't zero, and whenever it changes. */
   z.object({ id: z.number(), latencySeconds: z.number().nonnegative() }),
+  /** How long it sounds on once its input has ended, once that isn't zero, and whenever it changes. */
+  z.object({ id: z.number(), tailSeconds: z.number().nonnegative() }),
+  /** An effect that can listen to another track besides the sound it works on. Said once it has loaded. */
+  z.object({ id: z.number(), hasSidechain: z.literal(true) }),
   /** What `listSettings` asked for. */
   z.object({ id: z.number(), settings: z.array(pluginSettingSchema) }),
   /** What `readSettings` asked for: for each setting, its text at each value. */
@@ -61,6 +80,14 @@ const pluginReportSchema = z.union([
 ]);
 
 export type PluginReport = z.infer<typeof pluginReportSchema>;
+
+/** What `composer-engine --list-plugins` says about a file. */
+export const pluginListSchema = z.array(
+  z.object({ classId: z.string(), name: z.string(), kind: z.enum(["instrument", "effect"]) }),
+);
+
+/** How `composer-engine --list-plugins` ends when the plugin isn't made for this kind of processor. */
+export const WRONG_PROCESSOR_EXIT_CODE = 3;
 
 /** Any line the engine writes while it runs live. */
 export const engineReportSchema = z.union([

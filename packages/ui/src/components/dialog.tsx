@@ -67,13 +67,19 @@ function DialogContent({
   );
 }
 
+type DialogTextSize = "default" | "lg";
+
 function DialogTitle({
   className,
+  size = "default",
   ...props
-}: React.ComponentProps<typeof UiDialogTitle>) {
+}: React.ComponentProps<typeof UiDialogTitle> & { size?: DialogTextSize }) {
   return (
     <UiDialogTitle
-      className={mergePartClassName("text-sm font-semibold", className)}
+      className={mergePartClassName(
+        size === "lg" ? "text-2xl leading-tight font-semibold tracking-tight" : "text-sm font-semibold",
+        className,
+      )}
       {...props}
     />
   );
@@ -81,11 +87,15 @@ function DialogTitle({
 
 function DialogDescription({
   className,
+  size = "default",
   ...props
-}: React.ComponentProps<typeof UiDialogDescription>) {
+}: React.ComponentProps<typeof UiDialogDescription> & { size?: DialogTextSize }) {
   return (
     <UiDialogDescription
-      className={mergePartClassName("mt-0.5 text-xs text-muted-foreground", className)}
+      className={mergePartClassName(
+        size === "lg" ? "mt-0.5 text-sm text-muted-foreground" : "mt-0.5 text-xs text-muted-foreground",
+        className,
+      )}
       {...props}
     />
   );

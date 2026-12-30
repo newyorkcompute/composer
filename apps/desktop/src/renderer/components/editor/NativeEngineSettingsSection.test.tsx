@@ -11,7 +11,7 @@ import { NativeEngineSettingsSection } from "./NativeEngineSettingsSection";
 
 function renderSection(isAvailable: boolean) {
   const nativeEngine = {
-    getSetting: vi.fn().mockResolvedValue({ isAvailable, isEnabled: false }),
+    getSetting: vi.fn().mockResolvedValue({ isAvailable, isEnabled: true }),
     setEnabled: vi.fn(),
   };
   window.composer = { nativeEngine } as never;
@@ -19,19 +19,19 @@ function renderSection(isAvailable: boolean) {
   return nativeEngine;
 }
 
-it("turns the engine on, now and for the next start", async () => {
+it("turns the engine off, now and for the next start", async () => {
   const { setEnabled } = renderSection(true);
-  const checkbox = await screen.findByRole("checkbox", { name: "New audio engine (early test)" });
-  expect(checkbox).not.toBeChecked();
+  const checkbox = await screen.findByRole("switch", { name: "New audio engine" });
+  expect(checkbox).toBeChecked();
 
   await userEvent.setup().click(checkbox);
-  expect(checkbox).toBeChecked();
-  expect(setEnabled).toHaveBeenCalledExactlyOnceWith(true);
-  expect(setNativeEngineEnabled).toHaveBeenCalledExactlyOnceWith(true);
+  expect(checkbox).not.toBeChecked();
+  expect(setEnabled).toHaveBeenCalledExactlyOnceWith(false);
+  expect(setNativeEngineEnabled).toHaveBeenCalledExactlyOnceWith(false);
 });
 
 it("is hidden on a computer without the engine", async () => {
   const { getSetting } = renderSection(false);
   await waitFor(() => expect(getSetting).toHaveBeenCalled());
-  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.queryByRole("switch")).toBeNull();
 });

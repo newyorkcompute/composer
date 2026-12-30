@@ -175,7 +175,7 @@ vi.mock("@/hooks/usePlayback", () => ({
 }));
 
 vi.mock("@/lib/audio/audio-engine", () => ({
-  onTrackPluginChange: () => () => undefined,
+  onPluginChange: () => () => undefined,
   audioEngine: {
     getCurrentBeat: () => 0,
     subscribe: () => () => undefined,
@@ -211,7 +211,7 @@ describe("EditorApp", () => {
     expect(await screen.findByText("Arrangement grid")).toBeInTheDocument();
     expect(sidebar).toHaveAttribute("data-state", "closed");
 
-    await userEvent.setup().click(screen.getByRole("button", { name: "Show Browser" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Show browser" }));
     expect(sidebar).toHaveAttribute("data-state", "open");
   });
 

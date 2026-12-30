@@ -1,4 +1,4 @@
-import { Button, buttonVariants } from "@composer/ui/components/button";
+import { Button } from "@composer/ui/components/button";
 import { Input } from "@composer/ui/components/input";
 import { cn } from "@composer/ui/lib/utils";
 import Link, { type LinkProps } from "next/link";
@@ -23,7 +23,7 @@ export function FormButton({
 }
 
 export function PrimaryLink<Path extends string>(props: LinkProps<Path>) {
-  return <Link className={buttonVariants({ size: "xl" })} {...props} />;
+  return <Button size="xl" render={<Link {...props} />} />;
 }
 
 export function TextField({
@@ -51,7 +51,7 @@ export function TextField({
 
 export function Problem({ id, children }: { id: string; children?: ReactNode }) {
   return children ? (
-    <p id={id} role="alert" className="text-sm text-destructive">
+    <p id={id} role="alert" className="text-sm text-danger">
       {children}
     </p>
   ) : null;

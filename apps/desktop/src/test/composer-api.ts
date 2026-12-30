@@ -22,7 +22,6 @@ type Overrides = {
 /** A fake of everything the preload script puts on `window.composer`. */
 export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
   const api: ComposerDesktopApi = {
-    version: "test",
     agent: {
       stream: vi.fn(),
       abort: vi.fn(),
@@ -35,6 +34,7 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       onChange: vi.fn(() => () => undefined),
     },
     dictation: { transcribe: vi.fn() },
+    feedback: { send: vi.fn() },
     music: {
       generate: vi.fn(),
       inpaint: vi.fn(),
@@ -65,6 +65,8 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
     settings: {
       getAppearance: vi.fn().mockResolvedValue("dark"),
       setAppearance: vi.fn(),
+      isWelcomeDue: vi.fn().mockResolvedValue(false),
+      finishWelcome: vi.fn().mockResolvedValue(undefined),
       getInterfaceSize: vi.fn().mockResolvedValue(100),
       setInterfaceSize: vi.fn(),
       getProjectsFolder: vi.fn().mockResolvedValue({ path: "/Music/Composer", isDefault: true }),
@@ -112,10 +114,21 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       openUsage: vi.fn(),
       onChange: vi.fn(() => () => undefined),
     },
+    reports: {
+      isEnabled: vi.fn().mockResolvedValue(true),
+      setEnabled: vi.fn(),
+      error: vi.fn().mockResolvedValue(undefined),
+    },
     account: {
       getStatus: vi.fn().mockResolvedValue({ isAvailable: false, email: null }),
+      getPicture: vi.fn().mockResolvedValue(null),
       signIn: vi.fn(),
       signOut: vi.fn(),
+      onChange: vi.fn(() => () => undefined),
+    },
+    updates: {
+      getStatus: vi.fn().mockResolvedValue({ kind: "none" }),
+      install: vi.fn(),
       onChange: vi.fn(() => () => undefined),
     },
     nativeEngine: {
@@ -126,6 +139,8 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       onStatus: vi.fn(() => () => undefined),
       onPlugin: vi.fn(),
       listPlugins: vi.fn(async () => []),
+      listSerumPresets: vi.fn(async () => []),
+      readSerumPreset: vi.fn(),
       startOffline: vi.fn(),
       sendOffline: vi.fn(),
       stopOffline: vi.fn(),

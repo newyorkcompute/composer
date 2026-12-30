@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { executeChatTool } from "@/lib/agent/chat-tools";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
+import { createPluginInsert } from "@composer/song/track-inserts";
 import { trackVolumeDbToLinear } from "@composer/song/track-volume";
 import { createInitialStore, DEMO_PROJECT, projectReducer } from "@composer/song";
 import type { AgentToolCallName } from "@composer/assistant/agent-tools";
@@ -22,6 +23,7 @@ function setup() {
     executeChatTool(name, input, deps) as Promise<Record<string, unknown>>;
   return {
     call,
+    dispatch: deps.dispatch,
     project: () => store.committed,
     undo: () => deps.dispatch({ type: "UNDO" }),
     async group() {
@@ -136,6 +138,15 @@ it("shows groups, shared effects and the whole mix in the overview", async () =>
   expect(overview.tracks).toEqual(
     expect.arrayContaining([expect.objectContaining({ id: DRUMS, groupId })]),
   );
+});
+
+it("shows plugins among the effects, without the settings that only they understand", async () => {
+  const { call, dispatch } = setup();
+  const plugin = { ...createPluginInsert("Kickstart", "pump"), state: "c3RhdGU=" };
+  dispatch({ type: "SET_CHANNEL_INSERTS", channelId: "master", inserts: [plugin] });
+  expect(await call("getProjectOverview", {})).toHaveProperty("master.effects", [
+    { id: "pump", type: "plugin", name: "Kickstart", enabled: true },
+  ]);
 });
 
 it.each<[string, AgentToolCallName, unknown]>([

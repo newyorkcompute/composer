@@ -45,6 +45,7 @@ describe("buildInpaintTake", () => {
       userPrompt: "Warmer tone",
       barRange: { startBar: 2, endBar: 4 },
       sourceWindowMs: { startMs: 2_000, endMs: 10_000 },
+      tempoBpm: 120,
       compositionPlan: plan,
       sourceProviderSongId: "stored-song",
     });
@@ -61,5 +62,33 @@ describe("buildInpaintTake", () => {
       sourceProviderSongId: "stored-song",
       submittedCompositionPlan: plan,
     });
+  });
+
+  it("keeps the clip in time when it starts between two milliseconds", () => {
+    const result = buildInpaintTake({
+      sourceClip: clip,
+      imported: {
+        name: "inpaint.wav",
+        assetPath: "assets/inpaint.wav",
+        url: "composer-asset://assets/inpaint.wav",
+        generationSuccess: {
+          clientRequestId: REQUEST_ID,
+          generationMode: "inpaint",
+          submittedCompositionPlan: createGenerationCompositionPlan([
+            { text: "[Edit]", durationMs: 4000, positiveStyles: [], negativeStyles: [] },
+          ]),
+          providerSongId: "new-song",
+        },
+      },
+      userPrompt: "Warmer tone",
+      barRange: { startBar: 2, endBar: 4 },
+      // Four beats at 90 BPM are 2666.67 ms.
+      sourceWindowMs: { startMs: 2_666, endMs: 13_333 },
+      tempoBpm: 90,
+      sourceProviderSongId: "stored-song",
+    });
+
+    const startMs = result.sourceOffsetBeats * (60_000 / 90);
+    expect(startMs).toBeCloseTo(2 / 3, 6);
   });
 });

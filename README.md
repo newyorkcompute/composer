@@ -15,7 +15,7 @@
 Most AI music tools make one clip, and then you're stuck with it. Composer is a desktop DAW you can stay in: bring your own audio, ask for a part that fits, change a few bars, and keep going.
 
 > [!NOTE]
-> Composer is in early development and made for macOS. There is no download yet, so you build it yourself, as [Quick start](#quick-start) shows. It also runs on Linux. Windows is untested.
+> Composer is in early development and made for macOS. Get the Mac app from [heycomposer.com](https://heycomposer.com) once it is out, or build it yourself, as [Quick start](#quick-start) shows. It also runs on Linux. Windows is untested.
 
 ## What you can do
 
@@ -33,6 +33,7 @@ Most AI music tools make one clip, and then you're stuck with it. Composer is a 
 - **Ask what it hears:** Gemini listens to the bars you select and tells you the chords, or what is missing.
 - **Understand a sample:** Composer works out its tempo, key, chords, bass notes and drum pattern on your computer, for free. Correct what is wrong, and the chat writes parts that fit.
 - **Say it instead:** press the microphone in the chat box, speak, and your words appear there to check and send. Needs an OpenAI or Gemini key.
+- **Arrange by asking:** "repeat the chorus", "cut the bridge" or "add 4 empty bars here" moves the music of every track.
 - **Show it a picture:** paste, drop or pick sheet music, a chord chart, a plugin's settings or a cover, and say what to do with it.
 - **Go back:** return the song to how it was before any of your last 50 chat requests.
 
@@ -46,6 +47,7 @@ Most AI music tools make one clip, and then you're stuck with it. Composer is a 
 - **Record:** the microphone or MIDI, after a one-bar count-in. With the cycle on, each pass becomes a take.
 - **Hum a part:** right-click a recorded melody and choose **Turn into notes**. This happens on your computer and uploads nothing.
 - **Write MIDI:** in the piano roll, on a MIDI keyboard, with your computer's keys, or by asking the chat.
+- **Arpeggiate and strum:** select chords in the piano roll, click **Arpeggiate** or **Strum**, and change the settings while the song plays. The chat can do it too.
 
 ### Mix
 
@@ -57,10 +59,10 @@ Most AI music tools make one clip, and then you're stuck with it. Composer is a 
 - **Effects:** EQ, compressor, limiter, gate, reverb, delay, filter, distortion, saturator, bitcrusher, chorus, flanger, phaser and tremolo, on tracks, groups or the whole mix.
 - **Groups and shared effects:** put the drums under one fader, or several tracks in the same reverb.
 - **Automation:** draw changes to a track's volume, pan and most effect settings.
-- **Mix by asking:** the chat can set levels, effects, groups and shared effects, and draw automation such as a filter sweep. You can undo each step.
+- **Mix by asking:** the chat can set levels, clip fades, effects, groups and shared effects, and draw automation such as a filter sweep. You can undo each step.
 - **Export:** the song as WAV, MP3, M4A or FLAC, its stems as WAV, and MIDI.
 
-The keyboard shortcuts are listed in the app, under **Help → Keyboard Shortcuts** (`Cmd/Ctrl+/`).
+The keyboard shortcuts are listed in the app, under **Help → Keyboard Shortcuts** (`Cmd/Ctrl+/`). To tell us about a problem or an idea, use **Help → Send Feedback…** or the megaphone at the top right.
 
 ## Quick start
 
@@ -102,7 +104,7 @@ Composer saves your changes into the project as you work, so you don't have to s
 
 ## Development
 
-The app lives in `apps/desktop`, the song format and editing rules in `packages/song`, and the code that finds tempo, key, chords and notes in audio in `packages/listen`. The code that calls Lyria, ElevenLabs and ACE Music is in `packages/ai-music`. The knobs, faders, buttons, menus, dialogs and colors are in `packages/ui`, and the sound of the effects is in `packages/effects`. A native audio engine, off by default, is in `packages/engine`. Composer's website is in `apps/web`. The packages are meant to be used in other music apps too, but are not on npm yet. [Start here](packages/README.md) to pick one.
+The app lives in `apps/desktop`, the song format and editing rules in `packages/song`, and the code that finds tempo, key, chords and notes in audio in `packages/listen`. The code that calls Lyria, ElevenLabs and ACE Music is in `packages/ai-music`. The knobs, faders, buttons, menus, dialogs and colors are in `packages/ui`, and the sound of the effects is in `packages/effects`. The native audio engine, which the Mac app uses, is in `packages/engine`. Composer's website is in `apps/web`. The packages are meant to be used in other music apps too, but are not on npm yet. [Start here](packages/README.md) to pick one.
 
 ```bash
 npm test
@@ -113,9 +115,11 @@ npm run knip            # unused files, dependencies and exports
 npm run doctor:changed  # React Doctor, new issues only
 npm run test:songs      # makes, exports and reopens songs in the real app
 npm run audit:ui        # accessibility and Lighthouse scores for each screen
-npm run build           # unsigned local .app
-npm run package:mac     # unsigned DMG and ZIP
+npm run build           # unsigned local Composer Dev.app
+npm run package:mac     # unsigned DMG and ZIP. docs/releasing.md explains real releases
 ```
+
+The app that `npm run dev` or `npm run build` makes has an amber icon and is called Composer Dev. The one from `npm run package:mac` is the black Composer that people download. Each has its own settings, API keys and copies for after a crash, and both save songs in `Music/Composer`.
 
 The [release checklist](docs/release-checklist.md) lists what to check by hand. [`AGENTS.md`](AGENTS.md) has the rules for AI coding agents, and each app and package adds its own.
 

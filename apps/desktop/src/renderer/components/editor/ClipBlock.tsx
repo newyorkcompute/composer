@@ -81,7 +81,7 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
     <div
       ref={onClipElement}
       role={accessibility.role}
-      tabIndex={accessibility.tabIndex}
+      tabIndex={0}
       className={`editor-clip ${props.isSelected ? "is-selected" : ""} ${isDragging ? "is-dragging" : ""} ${isPreview ? "is-preview" : ""}`}
       data-clip-id={clip.id}
       data-track-id={trackId}

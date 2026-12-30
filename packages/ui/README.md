@@ -95,8 +95,8 @@ Every position is in percent of the graph, from its top left, so turning them in
 
 These are [shadcn/ui](https://ui.shadcn.com) controls in Composer's look:
 
-- **Form fields:** `button`, `input`, `textarea`, `checkbox`, `select-field` and `slider`
-- **Things that open:** `menu`, `popover`, `tooltip`, `dialog` and `alert-dialog`, which has a ready `ConfirmAlertDialog`
+- **Form fields:** `button`, `input`, `textarea`, `checkbox`, `radio-chips`, `select-field` and `slider`
+- **Things that open:** `menu`, `popover`, `tooltip`, `dialog`, `toast` and `alert-dialog`, which has a ready `ConfirmAlertDialog`
 - **Layout:** `tabs`, `scroll-area`, `separator` and `badge`
 
 They need Tailwind 4. One import in your CSS brings Tailwind, the colors and the classes they use:

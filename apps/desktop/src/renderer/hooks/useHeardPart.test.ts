@@ -89,5 +89,7 @@ describe("useHeardPart", () => {
     await act(() => result.current.hearPart(PART));
     expect(engine.play).not.toHaveBeenCalled();
     expect(result.current.heardPart).toBeNull();
+    act(() => result.current.seek(4));
+    expect(engine.seek).not.toHaveBeenCalled();
   });
 });

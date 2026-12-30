@@ -212,5 +212,13 @@ describe("usePlayback", () => {
       act(() => result.current.toggle());
       expect(seek).toHaveBeenCalledWith(0);
     });
+
+    it("returns to the start when it started over from the end", () => {
+      seek.mockImplementation((beat: number) => getCurrentBeat.mockReturnValue(beat));
+      playThenStop(barsToBeats(DEMO_PROJECT.lengthBars, DEMO_PROJECT.timeSignature), songEnd);
+      expect(seek).toHaveBeenCalledTimes(2);
+      expect(seek).toHaveBeenLastCalledWith(0);
+      seek.mockReset();
+    });
   });
 });

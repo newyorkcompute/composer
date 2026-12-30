@@ -1,31 +1,37 @@
-import type { Project, TrackPlugin } from "@composer/song";
+import type { Project } from "@composer/song";
+import type { InstalledPlugin } from "../../../shared/native-engine";
+import type { PluginSound } from "@composer/song/track-inserts";
 import { withChannelMix } from "@composer/song/device-channel";
 import { withSend } from "@composer/song/shared-effects";
 import type { TrackInserts } from "@composer/song/track-inserts";
 import type {
   AudioEngine,
+  Exports,
   PlaybackSnapshot,
   SongPosition,
 } from "./audio-engine-types";
 import type { MeterWaveformValue, TrackMeterDisplay } from "@composer/ui/meter-levels";
 import type { NativeEngine, NativeEngineListeners } from "./native-engine";
 import type { CycleBeatRange } from "./playback-cycle";
-import { plugins, pluginStandIns } from "./plugins";
+import { plugins, pluginStandIns, type PluginPlace } from "./plugins";
 import type { ClipAudioFields } from "./playback-resources";
 import type { SongExportOptions } from "./song-export";
 import type { Spectrum } from "./spectrum-path";
 
-type Exports = Pick<AudioEngine, "exportSong" | "exportStems">;
 type BrowserEngine = AudioEngine & {
   /** While on standby, it follows the song but holds none of its audio. */
   setStandby: (isStandby: boolean) => void;
 };
-type PluginChangeListener = (trackId: string, plugin: TrackPlugin) => void;
+type PluginChangeListener = (place: PluginPlace, plugin: Required<PluginSound>) => void;
+
+/** A native engine that fails again this soon would only go on failing. */
+const RETRY_AFTER_MS = 60_000;
 
 /**
  * Plays songs through the native engine if that is on, and through the browser's engine otherwise.
  * The browser's engine always follows the song, because it takes over when the native one fails.
  * It loads the song's audio only then, so that the audio isn't in memory twice.
+ * The native one starts afresh meanwhile, and plays from the next time playback starts.
  */
 export class SwitchingEngine implements AudioEngine {
   private isEnabled = false;
@@ -36,23 +42,36 @@ export class SwitchingEngine implements AudioEngine {
   private project: Project | null = null;
   /** Settles once the browser's engine plays on for a native one that failed. */
   private handover: Promise<void> | null = null;
+  private failedAtMs = -Infinity;
   private pluginListeners = new Set<PluginChangeListener>();
 
   constructor(
     private readonly browser: BrowserEngine,
     createNative: (on: NativeEngineListeners) => NativeEngine,
     private readonly nativeExports: Exports,
+    private readonly listPlugins: () => Promise<readonly InstalledPlugin[]>,
   ) {
     this.active = browser;
     this.native = createNative({
       onFailure: (beat) => {
         console.error("The native audio engine ended, so the browser's engine takes over.");
+        const wasEnabled = this.isEnabled;
+        const canRetry = wasEnabled && performance.now() - this.failedAtMs > RETRY_AFTER_MS;
+        this.failedAtMs = performance.now();
         this.turnNativeOff();
         if (beat !== null) this.continueInBrowser(beat);
+        if (wasEnabled && !canRetry) {
+          this.explainStandIns("The audio engine keeps failing. Until you restart Composer:");
+        } else if (beat !== null) {
+          this.explainStandIns(
+            canRetry ? "The audio engine stopped working. Until you press Play again:" : undefined,
+          );
+        }
+        if (canRetry) this.turnNativeOn();
       },
-      onPluginReport: (trackId, name, report) => {
+      onPluginReport: (place, name, report) => {
         if ("state" in report) {
-          for (const listener of this.pluginListeners) listener(trackId, { name, state: report.state });
+          for (const listener of this.pluginListeners) listener(place, { name, state: report.state });
           return;
         }
         plugins.setNotice(
@@ -61,7 +80,7 @@ export class SwitchingEngine implements AudioEngine {
             : `${name} couldn’t be loaded: ${report.problem}.`,
         );
         if (report.isLoaded) return;
-        plugins.drop(name);
+        plugins.drop(name, place);
         if (this.project) this.follow(this.project, () => {});
       },
     });
@@ -73,13 +92,21 @@ export class SwitchingEngine implements AudioEngine {
   }
 
   setNativeEnabled(enabled: boolean): void {
-    if (enabled) {
-      this.isEnabled = true;
-      this.browser.setStandby(true);
-    } else {
-      this.turnNativeOff();
-    }
+    this.failedAtMs = -Infinity;
+    if (enabled) this.turnNativeOn();
+    else this.turnNativeOff();
+  }
+
+  private turnNativeOn(): void {
+    this.isEnabled = true;
+    this.browser.setStandby(true);
     this.prepareNative();
+    void this.listPlugins().then((found) => {
+      // It may have been turned off, or have failed, while they were looked for.
+      if (!this.isEnabled) return;
+      plugins.setAvailable(found);
+      this.prepareNative();
+    });
   }
 
   private turnNativeOff(): void {
@@ -89,7 +116,7 @@ export class SwitchingEngine implements AudioEngine {
   }
 
   /** Get the native engine ready for the song, with the plugins there are. */
-  prepareNative(): void {
+  private prepareNative(): void {
     if (this.project && this.isNativeEnabled && !this.native.isActive()) {
       this.native.prepare(this.project);
     }
@@ -97,9 +124,9 @@ export class SwitchingEngine implements AudioEngine {
 
   // Plugins
 
-  /** Show the plugin's own window, or do so as soon as the song has it on this track. */
-  openPlugin(trackId: string): void {
-    if (this.project) this.native.openPlugin(this.project, trackId);
+  /** Show the plugin's own window, or do so as soon as the song has it there. */
+  openPlugin(place: PluginPlace): void {
+    if (this.project) this.native.openPlugin(this.project, place);
   }
 
   /** Called when someone has changed a plugin's settings in its window. */
@@ -131,16 +158,14 @@ export class SwitchingEngine implements AudioEngine {
   private continueInBrowser(beat: number): void {
     this.active = this.browser;
     this.native.stop();
-    this.explainStandIns();
     this.handover = this.project && this.browser.play(this.project, beat);
   }
 
-  private explainStandIns(): void {
+  private explainStandIns(
+    reason = this.isNativeEnabled ? "Some plugins aren’t available." : "The new audio engine is off.",
+  ): void {
     const standIns = this.project && pluginStandIns(this.project);
     if (!standIns) return;
-    const reason = this.isNativeEnabled
-      ? "Some plugins aren’t available."
-      : "The new audio engine is off.";
     plugins.setNotice(`${reason} ${standIns}`);
   }
 
@@ -265,7 +290,7 @@ export class SwitchingEngine implements AudioEngine {
   }
 
   getInsertSpectrum(channelId: string, insertId: string): Spectrum | null {
-    return this.browser.getInsertSpectrum(channelId, insertId);
+    return this.active.getInsertSpectrum(channelId, insertId);
   }
 
   // Export
@@ -276,6 +301,10 @@ export class SwitchingEngine implements AudioEngine {
 
   exportStems(project: Project, options?: SongExportOptions) {
     return this.exporter().exportStems(project, options);
+  }
+
+  renderMixes(versions: readonly Project[], options?: SongExportOptions) {
+    return this.exporter().renderMixes(versions, options);
   }
 
   private exporter(): Exports {

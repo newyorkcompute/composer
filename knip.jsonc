@@ -20,11 +20,13 @@
       // The shadcn components are a kit: parts the app doesn't use yet are fine.
       // Knip doesn't read index.html, so it can't find globals.css on its own.
       // run.mjs starts audit-scenes.mjs as a process. record.mjs is run by hand, and builds page.ts.
+      // So is the update test, which copies stand-in-main.cjs into its app.
       "entry": [
         "src/renderer/components/ui/*.tsx",
         "src/renderer/globals.css",
         "scripts/ui-audit/audit-scenes.mjs",
-        "scripts/record-devices/{record.mjs,page.ts}"
+        "scripts/record-devices/{record.mjs,page.ts}",
+        "scripts/update-test/{run.mjs,stand-in-main.cjs}"
       ],
       // Vite's root is src/renderer, so PostCSS reads its config from there.
       "postcss": { "config": ["src/renderer/postcss.config.mjs"] },
@@ -36,6 +38,10 @@
       "entry": ["scripts/set-up-stripe.ts"],
       // layout.tsx gives next/font the path of its font file, which Knip doesn't read.
       "ignoreDependencies": ["@fontsource-variable/geist"]
+    },
+    "packages/ai-music": {
+      // Run by hand, as its README says.
+      "entry": ["scripts/make-ace-song.mjs"]
     },
     "packages/effects": {
       // Nx targets run these.

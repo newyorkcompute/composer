@@ -238,6 +238,25 @@ jobs:
             fi
           fi
 
+  # The engine's code for macOS is not compiled anywhere else.
+  test-engine-macos:
+    needs: nightly-gate
+    if: >-
+      !cancelled() && (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'schedule' && needs.nightly-gate.outputs.should_run == 'true'))
+    runs-on: macos-latest
+    timeout-minutes: 10
+    env:
+      NX_NO_CLOUD: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx nx run engine:test
+
   package-macos:
     # Run macOS packaging on v* tags, manual dispatch, and guarded nightly schedule.
     # Non-tag runs package + smoke-test Composer.app only (skipping discarded .dmg/.zip makers).
@@ -258,8 +277,30 @@ jobs:
           cache: npm
       - uses: ./.github/actions/cache-electron
       - run: npm ci
+      - name: Check that the tag is the app's version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: test "v$(node -p "require('./apps/desktop/package.json').version")" = "${GITHUB_REF_NAME}"
+      # Without this signature the copies people have would refuse the update. See docs/releasing.md.
+      - name: Load the certificate that signs updates
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          CERTIFICATE: ${{ secrets.COMPOSER_UPDATE_CERTIFICATE }}
+          PASSWORD: ${{ secrets.COMPOSER_UPDATE_CERTIFICATE_PASSWORD }}
+        run: |
+          umask 077
+          keychain="${RUNNER_TEMP}/updates.keychain-db"
+          printf '%s' "${CERTIFICATE:?Add this secret first. See docs/releasing.md}" | base64 --decode > "${RUNNER_TEMP}/certificate.p12"
+          printf '%s' "${PASSWORD:?Add this secret first. See docs/releasing.md}" > "${RUNNER_TEMP}/password.txt"
+          identity="$(apps/desktop/scripts/import-update-certificate.sh "${RUNNER_TEMP}/certificate.p12" "${RUNNER_TEMP}/password.txt" "${keychain}")"
+          rm "${RUNNER_TEMP}/certificate.p12" "${RUNNER_TEMP}/password.txt"
+          # Before macOS 27, codesign only finds the certificate in a keychain on this list.
+          security list-keychains -d user -s "${keychain}" "${HOME}/Library/Keychains/login.keychain-db"
+          echo "COMPOSER_SIGNING_IDENTITY=${identity}" >> "${GITHUB_ENV}"
+          echo "COMPOSER_SIGNING_KEYCHAIN=${keychain}" >> "${GITHUB_ENV}"
       - name: Build macOS distributables
         if: startsWith(github.ref, 'refs/tags/v') || inputs.make_distributables == true
+        env:
+          COMPOSER_SERVER_URL: https://heycomposer.com
         run: npm run package:mac
       - name: Package macOS app for smoke test
         if: ${{ !(startsWith(github.ref, 'refs/tags/v') || inputs.make_distributables == true) }}
@@ -268,6 +309,26 @@ jobs:
       - if: startsWith(github.ref, 'refs/tags/v') || inputs.make_distributables == true
         uses: actions/upload-artifact@v7
         with:
-          name: composer-macos-unsigned
+          name: composer-macos
           path: apps/desktop/out/make/**
           retention-days: 7
+
+  # A draft, which only collaborators see. Publishing it is what updates everyone's copy.
+  draft-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package-macos
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: composer-macos
+          path: downloads
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find downloads -type f -print0 | xargs -0 gh release create "${GITHUB_REF_NAME}" \
+            --draft --verify-tag --title "Composer ${GITHUB_REF_NAME#v}" --notes-file docs/release-notes.md

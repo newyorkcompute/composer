@@ -68,15 +68,17 @@ export function usePlayback() {
     else audioEngine.setCycleConfig(cycleEnabled, cycleRange);
   }, [cycleEnabled, cycleRange, heardPart]);
 
+  const findStart = useCallback(() => {
+    // Playback ends by itself at the end of the project, with nothing left to play or record over.
+    const projectEnd = barsToBeats(project.lengthBars, project.timeSignature);
+    if (audioEngine.getCurrentBeat() >= projectEnd) seek(0);
+    return resolveTransportPlayStartBeat(audioEngine.getCurrentBeat(), cycleEnabled, cycleRange);
+  }, [project, cycleEnabled, cycleRange, seek]);
+
   const play = useCallback((countInBeats = 0) => {
     forgetHeardPart();
-    const fromBeat = resolveTransportPlayStartBeat(
-      audioEngine.getCurrentBeat(),
-      cycleEnabled,
-      cycleRange,
-    );
-    return audioEngine.play(project, fromBeat, countInBeats);
-  }, [project, cycleEnabled, cycleRange, forgetHeardPart]);
+    return audioEngine.play(project, findStart(), countInBeats);
+  }, [project, findStart, forgetHeardPart]);
 
   const stop = useCallback(() => {
     audioEngine.stop();
@@ -95,16 +97,9 @@ export function usePlayback() {
       }
       return;
     }
-    // Playback ends by itself at the end of the project, with nothing left to play.
-    const projectEnd = barsToBeats(project.lengthBars, project.timeSignature);
-    if (audioEngine.getCurrentBeat() >= projectEnd) seek(0);
-    startedFromRef.current = resolveTransportPlayStartBeat(
-      audioEngine.getCurrentBeat(),
-      cycleEnabled,
-      cycleRange,
-    );
+    startedFromRef.current = findStart();
     void play();
-  }, [project, cycleEnabled, cycleRange, play, seek]);
+  }, [project, findStart, play, seek]);
 
   return {
     state,

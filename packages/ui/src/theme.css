@@ -70,6 +70,11 @@
   --logo-11: oklch(0.794 0.162 67.9);
   --logo-12: oklch(0.859 0.166 88);
 
+  /* Google's own colors for its sign-in button: developers.google.com/identity/branding-guidelines */
+  --color-google-fill: oklch(0.187 0.002 286);
+  --color-google-edge: oklch(0.654 0.005 157);
+  --color-google-text: oklch(0.916 0 0);
+
   --color-bg-page: var(--neutral-900);
   --color-bg-lane: oklch(0.165 0.006 286);
   --color-bg-surface: var(--neutral-800);
@@ -92,6 +97,8 @@
   --color-border-subtle: oklch(0.229 0.01 286);
   --color-border: oklch(0.271 0.011 286);
   --color-border-strong: oklch(0.336 0.014 286);
+  /* The edge of a text field or select. 3:1 on every panel and dialog. */
+  --color-border-field: oklch(0.57 0.016 286);
   --color-border-focus: var(--neutral-100);
   --color-separator: var(--color-border-subtle);
 
@@ -105,6 +112,8 @@
   --color-warning-shade: var(--yellow-800);
 
   --color-danger-solid: var(--red-500);
+  /* Small text on a dialog, where the solid red is too dark to read. */
+  --color-text-danger: var(--red-400);
 
   --color-selection: var(--neutral-100);
   --color-clip-dimmed-base: var(--neutral-700);
@@ -141,6 +150,8 @@
   --color-clip-audio: var(--track-4);
   --color-generating: var(--pink-500);
   --color-waveform-rest: rgb(255 255 255 / 32%);
+  /* On the page itself, the part of a song that is still to come. */
+  --color-waveform-ahead: oklch(0.52 0.015 286);
   /* For a track or section without a color of its own. */
   --color-uncolored: var(--neutral-400);
   --color-uncolored-muted: var(--neutral-500);
@@ -240,6 +251,10 @@
     --logo-11: oklch(0.7 0.15 68.3);
     --logo-12: oklch(0.7 0.142 88.1);
 
+    --color-google-fill: oklch(1 0 0);
+    --color-google-edge: oklch(0.566 0.005 157);
+    --color-google-text: oklch(0.239 0 0);
+
     --color-bg-page: oklch(0.915 0.004 286);
     --color-bg-lane: oklch(0.96 0.003 286);
     --color-bg-surface: oklch(0.985 0.002 286);
@@ -260,6 +275,7 @@
     --color-border-subtle: oklch(0.895 0.005 286);
     --color-border: oklch(0.865 0.006 286);
     --color-border-strong: oklch(0.815 0.008 286);
+    --color-border-field: oklch(0.6 0.012 286);
     --color-border-focus: oklch(0.32 0.011 286);
 
     --color-accent-solid: oklch(0.21 0.008 286);
@@ -269,6 +285,7 @@
     --color-warning-text: var(--amber-700);
     --color-warning-shade: var(--amber-600);
     --color-danger-solid: var(--red-700);
+    --color-text-danger: var(--red-700);
 
     --color-selection: oklch(0.32 0.011 286);
     --color-clip-dimmed-base: oklch(0.93 0.004 286);
@@ -277,6 +294,7 @@
     --color-ruler-mark: oklch(0.48 0.013 286);
     --color-generating: var(--pink-700);
     --color-waveform-rest: rgb(0 0 0 / 32%);
+    --color-waveform-ahead: oklch(0.58 0.012 286);
     --track-ink-max-lightness: 0.48;
     --track-line-max-lightness: 0.58;
     --inaudible-opacity: 0.92;

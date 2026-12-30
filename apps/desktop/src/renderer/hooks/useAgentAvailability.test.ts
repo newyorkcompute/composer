@@ -35,8 +35,17 @@ describe("useAgentAvailability", () => {
     });
   });
 
-  it("resolves unconfigured status on mount", async () => {
-    vi.mocked(window.composer.agent.status).mockResolvedValue(agentStatus("gemini", false));
+  it("tells a chosen model without a key from having no key at all", async () => {
+    vi.mocked(window.composer.agent.status).mockResolvedValueOnce(agentStatus("gemini", false));
+    const { result: withoutKeys } = renderHook(() => useAgentAvailability());
+    await waitFor(() => {
+      expect(withoutKeys.current.availability).toEqual({ status: "not-set-up" });
+    });
+
+    vi.mocked(window.composer.agent.status).mockResolvedValue({
+      ...agentStatus("gemini", false),
+      providers: [{ id: "openai", configured: true, models: [] }],
+    });
 
     const { result } = renderHook(() => useAgentAvailability());
 
@@ -46,6 +55,18 @@ describe("useAgentAvailability", () => {
         providerId: "gemini",
       });
     });
+  });
+
+  it("lets someone with credits pick another model after signing out of ChatGPT", async () => {
+    vi.mocked(window.composer.agent.status).mockResolvedValue({
+      ...agentStatus("chatgpt", false),
+      paysWithCredits: true,
+      providers: [{ id: "openai", configured: false, models: [] }],
+    });
+    const { result } = renderHook(() => useAgentAvailability());
+    await waitFor(() =>
+      expect(result.current.availability).toEqual({ status: "unconfigured", providerId: "chatgpt" }),
+    );
   });
 
   it("surfaces safe errors from status checks", async () => {
@@ -98,7 +119,7 @@ describe("useAgentAvailability", () => {
     seen.length = 0;
     vi.mocked(window.composer.agent.status).mockResolvedValueOnce(agentStatus("openai", false));
     rerender({ refreshToken: 1 });
-    await waitFor(() => expect(result.current.availability.status).toBe("unconfigured"));
+    await waitFor(() => expect(result.current.availability.status).toBe("not-set-up"));
     expect(seen).not.toContain("loading");
   });
 

@@ -1,9 +1,11 @@
+import { downloadForNewUsers } from "@/lib/mac-download";
+
+const WHILE_CLOSED = {
+  question: "When can I use it?",
+  answer: "Soon. Join the waitlist and we’ll email you when you can try it.",
+};
+
 const QUESTIONS = [
-  {
-    question: "When can I use it?",
-    answer:
-      "We’ll invite people from the waitlist in small groups first, then open it to everyone.",
-  },
   {
     question: "What happens when I run out of credits?",
     answer:
@@ -12,7 +14,7 @@ const QUESTIONS = [
   {
     question: "Can I use my own API keys?",
     answer:
-      "Yes, in the free app. You then pay Google, OpenAI, Anthropic or ElevenLabs directly. With ChatGPT Plus or Pro, you can also sign in and chat on that plan.",
+      "Yes, in the free app. You then pay Google, OpenAI, Anthropic or ElevenLabs directly.",
   },
   {
     question: "What if I cancel?",
@@ -21,16 +23,17 @@ const QUESTIONS = [
   },
   {
     question: "Does it run on Windows?",
-    answer: "Not yet. Composer is a Mac app for now.",
+    answer: "Not yet. Composer needs a Mac with an Apple chip, M1 or later.",
   },
 ];
 
-export function Questions() {
+export async function Questions() {
+  const questions = (await downloadForNewUsers()) ? QUESTIONS : [WHILE_CLOSED, ...QUESTIONS];
   return (
     <div>
-      {QUESTIONS.map(({ question, answer }) => (
+      {questions.map(({ question, answer }) => (
         <details key={question} className="group border-b border-(--color-border) motion-safe:details-content:-translate-y-1 details-content:opacity-0 details-content:transition-[opacity,translate] details-content:duration-200 open:details-content:translate-y-0 open:details-content:opacity-100">
-          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 text-[1.0625rem] font-medium [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-14 cursor-pointer py-3 list-none items-center justify-between gap-4 text-[1.0625rem] font-medium transition-colors hover:text-muted-foreground [&::-webkit-details-marker]:hidden">
             {question}
             <svg
               aria-hidden

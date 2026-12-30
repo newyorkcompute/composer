@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  createPluginInsert,
   createTrackInsert,
   MAX_TRACK_INSERTS,
   moveTrackInsert,
   trackInsertsSchema,
   updateTrackInsert,
+  withPluginStatesOf,
 } from "./track-inserts";
 
 const eq = createTrackInsert("eq", "a");
@@ -18,6 +20,12 @@ describe("trackInsertsSchema", () => {
   it("accepts devices in any order, also two of a kind", () => {
     expect(accepts([])).toBe(true);
     expect(accepts([reverb, eq, { ...eq, id: "d" }])).toBe(true);
+  });
+
+  it("accepts plugins, with their settings or without", () => {
+    const plugin = createPluginInsert("Kickstart");
+    expect(accepts([eq, plugin, { ...plugin, id: "other", state: "c3RhdGU=" }])).toBe(true);
+    expect(accepts([{ ...plugin, sidechainTrackId: "kick" }])).toBe(true);
   });
 
   it.each([
@@ -40,6 +48,17 @@ describe("updateTrackInsert", () => {
     expect(updateTrackInsert(inserts, eq, { lowDb: 99, highDb: Number.NaN, bypass: true })).toEqual(
       [{ ...eq, lowDb: 12, bypass: true }, compressor, reverb],
     );
+  });
+});
+
+describe("withPluginStatesOf", () => {
+  it("keeps what plugins were set to while something else about the devices changed", () => {
+    const plugin = createPluginInsert("Kickstart", "pump");
+    const current = [eq, { ...plugin, state: "bmV3" }];
+    expect(withPluginStatesOf([{ ...plugin, state: "b2xk" }, reverb], current)).toEqual([
+      { ...plugin, state: "bmV3" },
+      reverb,
+    ]);
   });
 });
 

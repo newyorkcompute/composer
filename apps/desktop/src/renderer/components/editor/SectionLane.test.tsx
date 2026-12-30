@@ -92,13 +92,13 @@ describe("SectionLane context menu", () => {
       keys: "[MouseRight]",
     });
     await screen.findByRole("menu", { name: "Section actions" });
-    await user.click(screen.getByRole("menuitem", { name: "Delete Label" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete label" }));
     await waitFor(() => {
       expect(screen.queryByRole("button", { name: "Intro" })).not.toBeInTheDocument();
     });
   });
 
-  it("supports Shift+F10, arrow navigation, Escape focus return, and Add Section Here", async () => {
+  it("supports Shift+F10, arrow navigation, Escape focus return, and Add section here", async () => {
     const user = userEvent.setup();
     renderSectionLane();
 
@@ -113,7 +113,7 @@ describe("SectionLane context menu", () => {
 
     await user.keyboard("{End}");
     expect(
-      screen.getByRole("menuitem", { name: "Delete with Music" }),
+      screen.getByRole("menuitem", { name: "Delete with music" }),
     ).toHaveFocus();
 
     await user.keyboard("{Escape}");
@@ -124,13 +124,13 @@ describe("SectionLane context menu", () => {
 
     await user.pointer({ target: introChip, keys: "[MouseRight]" });
     await screen.findByRole("menu", { name: "Section actions" });
-    await user.click(screen.getByRole("menuitem", { name: "Delete Label" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete label" }));
 
     const lane = screen.getByLabelText("Song sections");
     await user.pointer({ target: lane, keys: "[MouseRight]" });
     await screen.findByRole("menu", { name: "Section actions" });
     expect(screen.queryByRole("menuitem", { name: "Rename" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("menuitem", { name: "Add Section Here" }));
+    await user.click(screen.getByRole("menuitem", { name: "Add section here" }));
 
     const renameInput = await screen.findByRole("textbox", {
       name: "Section name",
@@ -149,14 +149,14 @@ describe("SectionLane context menu", () => {
     const introChip = screen.getByRole("button", { name: "Intro" });
     const start = bars()[0]!;
     await user.pointer({ target: introChip, keys: "[MouseRight]" });
-    await user.click(await screen.findByRole("menuitem", { name: /^Duplicate with Music/ }));
+    await user.click(await screen.findByRole("menuitem", { name: /^Duplicate with music/ }));
 
     await waitFor(() => expect(bars()).toEqual([start, start * 5]));
     const copy = screen.getAllByRole("button", { name: "Intro" })[1]!;
     expect(copy).toHaveAttribute("aria-pressed", "true");
 
     await user.pointer({ target: copy, keys: "[MouseRight]" });
-    await user.click(await screen.findByRole("menuitem", { name: "Delete with Music" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete with music" }));
     await waitFor(() => expect(bars()).toEqual([start]));
   });
 });

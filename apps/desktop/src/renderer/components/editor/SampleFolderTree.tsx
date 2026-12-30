@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import {
   AudioWaveform,
   ChevronRight,
@@ -41,6 +42,11 @@ function SampleFileRow({
   const selected = entry.id === selectedId;
   const kind = inferSampleKind(entry.relativePath);
   const Icon = entry.generated ? Sparkles : kind === "loop" ? Repeat : AudioWaveform;
+  const preview = (row: HTMLElement) => {
+    // The first preview puts the player below the list, over the lowest rows.
+    flushSync(() => onPreview(entry));
+    row.scrollIntoView({ block: "nearest" });
+  };
   return (
     <li>
       {/* eslint-disable-next-line no-restricted-syntax -- dragged onto the timeline */}
@@ -49,7 +55,7 @@ function SampleFileRow({
         className={cn("editor-browser-row", selected && "is-selected")}
         draggable
         onDragStart={(event) => onDragStart(event, entry)}
-        onClick={() => onPreview(entry)}
+        onClick={(event) => preview(event.currentTarget)}
         aria-pressed={selected}
         title={`${entry.name}\n${entry.relativePath}\nClick to preview. Drag onto the grid.`}
       >
