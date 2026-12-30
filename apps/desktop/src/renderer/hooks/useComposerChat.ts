@@ -110,7 +110,8 @@ export function useComposerChat(
         onStepDone: resetTries,
         getContext: () =>
           buildCompactProjectContext(resolveProject(storeRef.current), {
-            plugins: plugins.instrumentNames(),
+            instruments: plugins.names("instrument"),
+            effects: plugins.names("effect"),
             playheadBeat: (playheadBeatRef.current ??= audioEngine.getCurrentBeat()),
           }),
       }),

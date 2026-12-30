@@ -36,15 +36,15 @@ export interface MixChannel {
 }
 
 /** An effect's settings, and whether it is on, in the words mixTracks uses. */
-type EffectSummary = (Omit<StockInsert, "bypass"> | Pick<PluginInsert, "id" | "type" | "name">) & {
+type EffectSummary = (Omit<StockInsert, "bypass"> | Pick<PluginInsert, "id" | "type" | "name" | "sidechainTrackId">) & {
   enabled: boolean;
 };
 
 /** The state of a plugin is long, and only the plugin understands it. */
 function summarizeEffect(insert: TrackInsert): EffectSummary {
   if (insert.type === "plugin") {
-    const { id, type, name, bypass } = insert;
-    return { id, type, name, enabled: !bypass };
+    const { id, type, name, bypass, sidechainTrackId } = insert;
+    return { id, type, name, enabled: !bypass, ...(sidechainTrackId && { sidechainTrackId }) };
   }
   const { bypass, ...effect } = insert;
   return { ...effect, enabled: !bypass };

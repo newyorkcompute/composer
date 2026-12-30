@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   barsToBeats,
   createEmptyAudioTrack,
+  DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
   type AudioClip,
   type Project,
@@ -45,15 +46,16 @@ function play(project: Project, sampleRate: number) {
 }
 
 function audioTrack(name: string, startBar: number, bars: number): Track {
-  const clip = {
+  const clip: AudioClip = {
+    ...DEFAULT_AUDIO_CLIP_FIELDS,
     id: `clip-${name}`,
+    trackId: name,
     name,
     assetPath: `assets/${name}.wav`,
     startBeat: startBar * 4,
     durationBeats: bars * 4,
-    sourceOffsetBeats: 0,
-    gain: 1,
-  } as AudioClip;
+    locked: false,
+  };
   return { ...createEmptyAudioTrack(name), id: name, volume: 1, clips: [clip] };
 }
 

@@ -73,7 +73,7 @@ function changeMix(project: Project, track: MixChannel, change: TrackMixChange):
   if (pan !== undefined && isAutomated(track, "track.pan")) {
     return automationError(track, "track.pan");
   }
-  const effects = changeEffects(track, change);
+  const effects = changeEffects(project, track, change);
   if (!effects.ok) return effects;
   const { volume, automation } = scaleVolume(track, changeVolumeDb ?? 0);
   return {

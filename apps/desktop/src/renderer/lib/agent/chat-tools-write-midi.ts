@@ -133,7 +133,7 @@ function resolveTarget(
   lengthBeats: number,
 ): Target | { error: string } {
   if (!trackId) {
-    if (plugin && !plugins.find(plugin, "instrument")) return { error: missingPlugin(plugin) };
+    if (plugin && !plugins.find(plugin, "instrument")) return { error: missingPlugin(plugin, "instrument") };
     return {
       track: {
         ...createEmptyMidiTrack(part),

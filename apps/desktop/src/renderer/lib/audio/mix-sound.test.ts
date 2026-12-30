@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hasMixChanged, MIX_SAMPLE_RATE, measureMix, measureMoments, type Sides } from "./mix-sound";
+import { hasChanged } from "./plugin-sound";
 
 function tone(hz: number, level: number, seconds = 1): Float32Array {
   return Float32Array.from(
@@ -25,6 +26,12 @@ describe("measureMix", () => {
     const [low, high] = [220, 3500].map((hz) => levelsOf([tone(hz, 0.5), tone(hz, 0.5)]));
     expect(low!.bassDb).toBeGreaterThan(low!.midsDb + 6);
     expect(high!.midsDb).toBeGreaterThan(high!.trebleDb + 6);
+  });
+
+  it("counts sub-bass as bass, but not what is too low to hear", () => {
+    const [tooLow, sub, bass] = [5, 30, 80].map((hz) => levelsOf([tone(hz, 0.5), tone(hz, 0.5)]).bassDb);
+    expect(Math.abs(sub! - bass!)).toBeLessThan(1.5);
+    expect(tooLow!).toBeLessThan(bass! - 15);
   });
 
   it("goes down by as much as the sound does", () => {
@@ -70,6 +77,17 @@ describe("hasMixChanged", () => {
     const before = mix(0.3, 0.0001);
     expect(hasMixChanged(before, before, mix(0.26, 0.0001))).toBe(true);
     expect(hasMixChanged(before, before, mix(0.3, 0.0002))).toBe(false);
+  });
+
+  it("compares sounds of which one ends a sample earlier", () => {
+    // Just over the edge of what is measured at once.
+    const side = (hz: number, length: number) => tone(hz, 0.3).subarray(0, length);
+    const [longer, other] = [side(1000, 5 * 4096 + 1), side(2000, 5 * 4096)];
+    const [before, after] = [measureMix([longer, longer]), measureMix([other, other])];
+    expect(hasChanged(before.heard, before.heard, after.heard)).toBe(true);
+    expect(hasChanged(after.heard, after.heard, before.heard)).toBe(true);
+    const same = side(1000, 5 * 4096);
+    expect(hasMixChanged(before, before, measureMix([same, same]))).toBe(false);
   });
 
   it("doesn't count what moves by itself", () => {

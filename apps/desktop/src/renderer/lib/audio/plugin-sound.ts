@@ -1,6 +1,8 @@
 import { computeMagnitudeSpectrum } from "@composer/listen/audio-spectrum";
 
 const FRAME = 4096;
+/** Sub-bass from here up to the lowest band counts as part of it. */
+const LOWEST_AUDIBLE_HZ = 20;
 const LOWEST_HZ = 40;
 const BANDS_PER_OCTAVE = 3;
 export const BAND_COUNT = 27;
@@ -21,7 +23,7 @@ export interface HeardSound {
 }
 
 const bandsUpTo = (hz: number) => BANDS_PER_OCTAVE * Math.log2(hz / LOWEST_HZ);
-/** Which band a frequency is in. Too low or too high for all of them is possible. */
+/** Which band a frequency is in. Too low (negative) or too high for all of them is possible. */
 const bandAt = (hz: number) => Math.floor(bandsUpTo(hz));
 /** The band that starts closest to a frequency. */
 export const bandFrom = (hz: number) => Math.round(bandsUpTo(hz));
@@ -53,8 +55,8 @@ export function hearSound(
         const power = (magnitude / (FRAME / 4)) ** 2;
         total += power;
         weighted += power * hz * hz;
-        const band = bandAt(hz);
-        if (band >= 0 && band < BAND_COUNT) powers[band]! += power;
+        const band = Math.max(0, bandAt(hz));
+        if (hz >= LOWEST_AUDIBLE_HZ && band < BAND_COUNT) powers[band]! += power;
       });
       bands.set(Array.from(powers, toDb), (2 * frame + side) * BAND_COUNT);
     }
@@ -68,14 +70,14 @@ export function hearSound(
   };
 }
 
-/** How much two sounds of the same length differ, on average, in dB. */
+/** How much two sounds differ, on average, in dB. Where one is a little longer, its end doesn't count. */
 function distance(first: HeardSound, second: HeardSound): number {
   let loudest = SILENCE_DB;
   for (const { bands } of [first, second]) for (const band of bands) loudest = Math.max(loudest, band);
   const floor = Math.max(loudest - DEPTH_DB, SILENCE_DB);
   let sum = 0;
   let count = 0;
-  first.bands.forEach((band, index) => {
+  first.bands.subarray(0, second.bands.length).forEach((band, index) => {
     const other = second.bands[index]!;
     if (band <= floor && other <= floor) return;
     sum += Math.abs(Math.max(band, floor) - Math.max(other, floor));

@@ -45,8 +45,8 @@ class Plugins {
     return this.snapshot.available.find((plugin) => plugin.name === name && plugin.kind === kind);
   }
 
-  instrumentNames(): string[] {
-    return this.snapshot.available.filter(({ kind }) => kind === "instrument").map(({ name }) => name);
+  names(kind: PluginKind): string[] {
+    return this.snapshot.available.filter((plugin) => plugin.kind === kind).map(({ name }) => name);
   }
 
   /** Whether the user is changing a plugin in a way that the song doesn't know yet. */
