@@ -1,6 +1,6 @@
 import { MAX_LYRICS_LENGTH } from "@composer/song/music-generation-provenance";
 
-import { MAX_TIMED_SECTIONS, type TimedSection } from "./result";
+import { timedSectionsSchema, type TimedSection } from "./result";
 
 /** What Lyria writes for a section whose words an edit left alone. */
 const UNCHANGED = "<unchanged_lyrics>";
@@ -62,7 +62,7 @@ const toMs = (minutes: string, seconds: string) =>
  */
 export function parseLyriaSections(text: string): TimedSection[] | undefined {
   const sections: TimedSection[] = [];
-  for (const [, heading = ""] of text.matchAll(/^##[ \t]+(.+)$/gm)) {
+  for (const [, heading = ""] of text.matchAll(/^##[ \t]+(.*)$/gm)) {
     const name = heading.replace(TIMES, " ").trim();
     const times = SECTION_TIMES.exec(heading);
     if (!name || !times) return undefined;
@@ -73,5 +73,5 @@ export function parseLyriaSections(text: string): TimedSection[] | undefined {
     if (endMs !== undefined && endMs <= startMs) return undefined;
     sections.push({ name, startMs, ...(endMs !== undefined && { endMs }) });
   }
-  return sections.length > 0 && sections.length <= MAX_TIMED_SECTIONS ? sections : undefined;
+  return timedSectionsSchema.safeParse(sections).data;
 }

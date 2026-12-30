@@ -6,7 +6,7 @@ import {
   MusicGenerationError,
 } from "@composer/ai-music/errors";
 import { LyriaUploadNeededError } from "@composer/ai-music/lyria-song";
-import { MAX_TIMED_SECTIONS, timedSectionSchema, type TimedSection } from "@composer/ai-music/result";
+import { timedSectionsSchema, type TimedSection } from "@composer/ai-music/result";
 import { musicGenerationSuccessMetadataSchema } from "@composer/song/music-generation-provenance";
 
 /**
@@ -20,7 +20,7 @@ const headSchema = z.discriminatedUnion("outcome", [
     metadata: musicGenerationSuccessMetadataSchema,
     // Beside the metadata, because older apps refuse metadata with a field they don't know.
     // The music is paid for, so sections that can't be read are left out.
-    sections: z.array(timedSectionSchema).max(MAX_TIMED_SECTIONS).optional().catch(undefined),
+    sections: timedSectionsSchema.optional().catch(undefined),
     audioBytes: z.array(z.number().int().positive()).min(1),
   }),
   z.object({ outcome: z.literal("failed"), message: z.string() }),

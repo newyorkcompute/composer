@@ -139,6 +139,8 @@ describe("parseLyriaSections", () => {
     ["one section has none", "## Verse [0:00-0:10]\n\n## Chorus\n\n## Outro [0:20]"],
     ["the sections are out of order", "## Verse [0:20]\n\n## Chorus [0:10]"],
     ["a section ends before it starts", "## Verse [0:20-0:10]"],
+    ["a heading is empty", "## Verse [0:00]\n## \nWords\n## Outro [0:20]"],
+    ["a time is past the longest song", "## Verse [0:00-10:01]\n\n## Outro [0:20]"],
     ["there are no headings", "# Untitled\n> bpm: 110"],
   ])("gives none when %s", (_name, text) => {
     expect(parseLyriaSections(text)).toBeUndefined();

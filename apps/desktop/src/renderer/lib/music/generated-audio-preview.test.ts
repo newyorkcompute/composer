@@ -144,6 +144,16 @@ describe("placeGeneratedAudioPreview", () => {
     expect(getStore().committed.lengthBars).toBe(8);
   });
 
+  it("adds no sections over those of a longer song from the same chat turn", async () => {
+    const { deps, getStore } = depsWithMutableStore({ ...DEMO_PROJECT, sections: [], lengthBars: 8 });
+    const imported = { ...generationImported(), songSections: [{ name: "Verse", startMs: 0 }] };
+    vi.mocked(loadAudioDurationBeats).mockResolvedValueOnce(96).mockResolvedValueOnce(64);
+    await place({ imported, fullSong: true }, deps);
+    expect((await place({ imported, fullSong: true }, deps)).sectionsAdded).toEqual([]);
+    deps.dispatch({ type: "APPLY_PREVIEW" });
+    expect(getStore().committed.sections).toMatchObject([{ startBar: 0, endBar: 24 }]);
+  });
+
   it("adds no sections for a part that was cut to its bars", async () => {
     vi.mocked(loadAudioDurationBeats).mockResolvedValue(16);
     const { deps } = depsFor({ ...DEMO_PROJECT, sections: [] });

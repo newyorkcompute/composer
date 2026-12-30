@@ -40,6 +40,14 @@ function projectWithPendingSectionPatches(
   return applyPatches(project, sectionPatches);
 }
 
+/** The song as long as it will be once new audio is placed, after what the chat has already staged. */
+function projectExtendedTo(store: ProjectStore, endBar: Bar): Project {
+  return applyPatches(store.committed, [
+    ...(getActiveTake(store)?.patches.filter((patch) => patch.type === "extendProject") ?? []),
+    { type: "extendProject", lengthBars: endBar },
+  ]);
+}
+
 interface SectionSpan {
   name: string;
   startBar: Bar;
@@ -121,7 +129,7 @@ export function buildTimedSectionPatches(
     // Less than half a bar, or after the end of the audio.
     .filter((span) => span.endBar > span.startBar);
   return buildSectionPatches(
-    applyPatches(store.committed, [{ type: "extendProject", lengthBars: endBar }]),
+    projectExtendedTo(store, endBar),
     spans,
     getActiveTake(store)?.commitOnlyPatches ?? [],
   );
@@ -139,15 +147,11 @@ export function buildPlanSectionPatchesFromStore(
   if (syncSections === false) {
     return { patches: [], accepted: [], skipped: [] };
   }
-  const activeTake = getActiveTake(store);
   return buildPlanSectionPatches(
-    applyPatches(store.committed, [
-      ...(activeTake?.patches.filter((patch) => patch.type === "extendProject") ?? []),
-      { type: "extendProject", lengthBars: endBar },
-    ]),
+    projectExtendedTo(store, endBar),
     chunks,
     startBar,
     msPerBar,
-    activeTake?.commitOnlyPatches ?? [],
+    getActiveTake(store)?.commitOnlyPatches ?? [],
   );
 }
