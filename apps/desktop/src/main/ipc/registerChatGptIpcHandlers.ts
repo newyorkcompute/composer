@@ -30,9 +30,11 @@ export function registerChatGptIpcHandlers(
     const status = await chatGpt.signIn(signInOptionsSchema.parse(options));
     await chatProvider.startUsingPlan();
     await announce();
-    // They are still looking at the browser.
-    window.show();
-    app.focus({ steal: true });
+    // They are still looking at the browser, and may have closed Composer's window meanwhile.
+    if (!window.isDestroyed()) {
+      window.show();
+      app.focus({ steal: true });
+    }
     return status;
   });
   ipcMain.handle(IPC_CHANNELS.chatGptCancelSignIn, (event) => {
