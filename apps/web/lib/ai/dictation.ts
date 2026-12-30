@@ -49,6 +49,9 @@ function isSpeechWav(wav: Buffer): boolean {
     wav.readUInt16LE(20) === 1 &&
     wav.readUInt16LE(22) === 1 &&
     wav.readUInt32LE(24) === DICTATION_SAMPLE_RATE &&
+    // Bytes for each second and each sample, which a service could also tell the length by.
+    wav.readUInt32LE(28) === DICTATION_SAMPLE_RATE * 2 &&
+    wav.readUInt16LE(32) === 2 &&
     wav.readUInt16LE(34) === 16 &&
     wav.toString("latin1", 36, 40) === "data" &&
     wav.readUInt32LE(40) === wav.length - WAV_HEADER_BYTES
