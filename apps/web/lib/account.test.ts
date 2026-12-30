@@ -43,7 +43,7 @@ describe("accountOfRequest", () => {
     [7, undefined],
   ])("takes a picture only from Google: %s", async (avatar_url, picture) => {
     const account = await ask(`Bearer ${token(60, { user_metadata: { avatar_url } })}`);
-    expect(account?.picture).toBe(picture);
+    expect(account).toEqual({ id: "ana", email: "ana@example.com", picture });
   });
 
   it("turns away a token that Supabase doesn't know", async () => {

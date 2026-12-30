@@ -16,6 +16,7 @@ function Avatar({
 }) {
   const [brokenPicture, setBrokenPicture] = React.useState<string>()
   const hasPicture = Boolean(picture) && picture !== brokenPicture
+  const markBroken = () => setBrokenPicture(picture ?? undefined)
   return (
     <span
       data-slot="avatar"
@@ -36,7 +37,11 @@ function Avatar({
           referrerPolicy="no-referrer"
           draggable={false}
           className="size-full object-cover"
-          onError={() => setBrokenPicture(picture ?? undefined)}
+          onError={markBroken}
+          // On a page from the server, it can fail before React listens for errors.
+          ref={(image) => {
+            if (image?.complete && image.naturalWidth === 0) markBroken()
+          }}
         />
       ) : (
         [...name][0]

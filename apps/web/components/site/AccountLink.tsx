@@ -9,9 +9,10 @@ import { Button } from "@composer/ui/components/button";
 
 import type { AccountAnswer } from "@/app/api/account/route";
 
-/** Supabase's session cookie, which can come in numbered parts. Most visitors have none, so we don't ask. */
-const hasSessionCookie = () => /(?:^|; )sb-[^=;]+-auth-token(?:\.\d+)?=/.test(document.cookie);
-const neverChanges = () => () => {};
+/** Supabase's session cookie, or its first part if it is long. Most visitors have none, so we don't ask. */
+const sessionCookie = () => /(?:^|; )(sb-[^=;]+-auth-token(?:\.\d+)?=[^;]*)/.exec(document.cookie)?.[1] ?? null;
+/** Nothing tells us about a new cookie, but React reads it again each time the header comes back into view. */
+const subscribe = () => () => {};
 
 /** Undefined if the server can't say. The plain icon then stays, and still opens the account. */
 async function loadAccount(): Promise<AccountAnswer | undefined> {
@@ -21,8 +22,9 @@ async function loadAccount(): Promise<AccountAnswer | undefined> {
 
 /** "Sign in", or the picture of whoever is signed in, which opens their account. */
 export function AccountLink() {
-  const mayBeSignedIn = useSyncExternalStore(neverChanges, hasSessionCookie, () => false);
-  return mayBeSignedIn ? <LoadedAccountLink /> : <SignInLink />;
+  const session = useSyncExternalStore(subscribe, sessionCookie, () => null);
+  // Next.js keeps the header while people sign in or out on another page, so a new session asks again.
+  return session ? <LoadedAccountLink key={session} /> : <SignInLink />;
 }
 
 function LoadedAccountLink() {
