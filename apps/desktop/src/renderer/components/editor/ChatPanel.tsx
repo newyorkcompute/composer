@@ -129,6 +129,7 @@ export const ChatPanel = memo(function ChatPanel({
     if (canSend) viewModel.handleSend(text, [], clipId);
     // Never lose what the user was typing.
     if (!canSend || typed) viewModel.setPrompt(typed || text);
+    if (!canSend && !typed) viewModel.setDraftClipId(clipId);
     if (isDraft) promptRef.current?.focus();
     onChatRequestHandled?.();
   });

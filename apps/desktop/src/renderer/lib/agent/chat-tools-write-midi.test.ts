@@ -118,11 +118,14 @@ describe("writeMidi", () => {
     const [first] = midiTracks(app.committed())[0].clips;
     const again = await app.write({ notes: "E3@0:4", trackId: track.id, part: "Other name" });
     expect(again).toMatchObject({ status: "midi-added", takeNumber: 2 });
+    // Written again in the same turn, it replaces the one that nobody heard.
+    const fixed = await app.write({ notes: "F3@0:4", trackId: track.id });
+    expect(fixed).toMatchObject({ status: "midi-added", takeNumber: 2 });
     app.apply();
 
     const [second] = midiTracks(app.committed())[0].clips;
     expect(second).toMatchObject({ id: first.id, name: first.name, take: { number: 2 } });
-    expect(midiClipTakes(second).map(({ notes }) => notes.map(({ pitch }) => pitch))).toEqual([[48], [52]]);
+    expect(midiClipTakes(second).map(({ notes }) => notes.map(({ pitch }) => pitch))).toEqual([[48], [53]]);
     expect(await app.run("switchTake", { clipId: first.id, takeNumber: 1 })).toMatchObject({ ok: true });
     expect(midiTracks(app.committed())[0].clips[0].notes[0].pitch).toBe(48);
   });

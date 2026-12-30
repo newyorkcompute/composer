@@ -6,6 +6,7 @@ import type { UIMessage } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEMO_PROJECT } from "@composer/song/demo";
+import type { ProjectStore } from "@composer/song";
 import { createInitialStore } from "@composer/song/store";
 import { mockComposerApi } from "../../../test/composer-api";
 
@@ -161,6 +162,28 @@ describe("messages written while the chat is busy", () => {
     await write("Add drums");
     expect(chat.sendChatMessage.mock.lastCall?.[4]).toBeUndefined();
   });
+
+  it.each(["its chip is removed", "another song opens"])(
+    "is about what is selected again once %s",
+    async (change) => {
+      const clipId = DEMO_PROJECT.tracks.find(({ clips }) => clips.length > 0)!.clips[0]!.id;
+      const { store } = song as { store: ProjectStore };
+      song.store = {
+        ...store,
+        committed: { ...store.committed, selection: { ...store.committed.selection, trackIds: [], clipIds: [], barRange: null } },
+      };
+      rerender(panel({ text: "Try another", clipId, isDraft: true }));
+      expect(box()).toHaveValue("Try another");
+      const chip = screen.getByRole("button", { name: /from context$/ });
+      if (change === "another song opens") song.projectGeneration = 1;
+      else await user.click(chip);
+      await answer();
+      expect(chip).not.toBeInTheDocument();
+      await user.type(box(), "{Enter}");
+      expect(chat.sendChatMessage.mock.lastCall?.[1]).toBeUndefined();
+      expect(chat.sendChatMessage.mock.lastCall?.[4]).toBeUndefined();
+    },
+  );
 
   it("waits for the user after Stop", async () => {
     await write("Add drums");

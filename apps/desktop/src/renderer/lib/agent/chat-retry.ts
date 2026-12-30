@@ -1,4 +1,5 @@
 import type { UIMessage } from "ai";
+import { z } from "zod";
 
 import { readToolStep, toolNameOfPart } from "@/lib/agent/tool-parts";
 
@@ -88,12 +89,11 @@ export function canResumeUnasked(messages: readonly UIMessage[]): boolean {
 }
 
 /** The one clip that a request is about, whatever is selected. Saved with its message. */
-export interface RequestMetadata {
-  clipId?: string;
-}
+const requestMetadataSchema = z.object({ clipId: z.string().optional() });
+export type RequestMetadata = z.infer<typeof requestMetadataSchema>;
 
 export const requestClipId = (message: UIMessage | undefined): string | undefined =>
-  (message?.metadata as RequestMetadata | undefined)?.clipId;
+  requestMetadataSchema.safeParse(message?.metadata).data?.clipId;
 
 export function messageText({ parts }: UIMessage): string {
   return parts

@@ -28,6 +28,7 @@ import { buildChatContextRefs, clipContextRefs, contextRefsInSong } from "@/lib/
 import { dismissChatContextRef } from "@/lib/agent/chat-context-dismiss";
 import type { ChatPicture } from "@composer/assistant/chat-pictures";
 import type { AgentContextRef } from "@composer/assistant/chat-request";
+import type { Project } from "@composer/song";
 import type { ExternalPlanOpenRequest } from "@/hooks/useCompositionPlanEditorState";
 
 const MUSIC_TOOL_NAMES = new Set([
@@ -70,6 +71,10 @@ export interface UseChatPanelViewModelOptions {
 /** Without `contextRefs`, a message is about what is selected as it is sent. */
 type NewMessage = Omit<QueuedMessage, "id" | "contextRefs"> & Partial<Pick<QueuedMessage, "contextRefs">>;
 
+/** A message is about its own clip if it has one, or else about what is selected. */
+const refsAbout = (project: Project, clipId: string | undefined, selected: AgentContextRef[]) =>
+  clipId ? clipContextRefs(project, clipId) : selected;
+
 export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
   const {
     isSendBlocked,
@@ -85,7 +90,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
   } = options;
 
   const { store, dispatch, projectGeneration } = useProjectStore();
-  const { prompt, setPrompt, draftClipId, setDraftClipId } = useDraftPrompt();
+  const { prompt, setPrompt, draftClipId, setDraftClipId } = useDraftPrompt(projectGeneration);
   const draftPictures = useDraftPictures();
   const audioReferenceConditioningTargetRef = useRef(
     audioReferenceConditioningTarget,
@@ -95,7 +100,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     audioReferenceConditioningTargetRef.current = audioReferenceConditioningTarget;
   });
 
-  const contextRefs = useMemo(
+  const selectedRefs = useMemo(
     () =>
       buildChatContextRefs(store.committed, {
         audioTarget,
@@ -131,7 +136,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     getAudioReferenceConditioningTarget: () =>
       audioReferenceConditioningTargetRef.current ?? null,
     moveCycleWithBars,
-    contextRefs,
+    contextRefs: selectedRefs,
   });
 
   const controlsDisabled = useComposerBusy();
@@ -179,7 +184,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
    * selected, or about one clip.
    */
   const handleSend = (text: string, pictures: readonly ChatPicture[] = [], clipId?: string) => {
-    const refs = clipId ? clipContextRefs(store.committed, clipId) : contextRefs;
+    const refs = refsAbout(store.committed, clipId, selectedRefs);
     const message = {
       text: text.trim(),
       pictures,
@@ -263,7 +268,8 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     },
     controlsDisabled,
     queue,
-    contextRefs,
+    /** What the message in the box is about. */
+    contextRefs: refsAbout(store.committed, draftClipId, selectedRefs),
     audioTrack,
     referenceConditioningClip,
     showThinking,
@@ -285,7 +291,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     bringBackUndone,
     restoreError,
     clearRestoreError,
-    dismissContextRef,
+    dismissContextRef: draftClipId ? () => setDraftClipId(undefined) : dismissContextRef,
     ...planEditor,
   };
 }

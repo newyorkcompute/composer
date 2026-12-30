@@ -16,6 +16,7 @@ import {
   createEmptyMidiTrack,
   createNoteId,
   findMidiClipById,
+  removeMidiClipTakes,
   resolveProject,
   takeChoice,
   writeOutMidiClipLoop,
@@ -93,8 +94,8 @@ export function runWriteMidi(
     startBeat: note.startBeat + startBeat,
   }));
   // A part from earlier in this turn was never heard, so it is not worth keeping.
-  const retaken =
-    replaces && findMidiClipById(store.committed, replaces.id) ? replaces : undefined;
+  const heard = replaces && findMidiClipById(store.committed, replaces.id)?.clip;
+  const retaken = heard && withoutNewerTakes(replaces, heard);
   if (retaken && takeChoice(retaken).numbers.length >= MAX_CLIP_TAKES) {
     return { ok: false, error: `That clip already has ${MAX_CLIP_TAKES} takes. Ask the user to remove some first.` };
   }
@@ -147,6 +148,12 @@ export function runWriteMidi(
     ...(retaken && { takeNumber: clip.take?.number }),
     note: retaken ? `${MIDI_NOTE} ${KEPT_TAKE_NOTE}` : MIDI_NOTE,
   };
+}
+
+function withoutNewerTakes(clip: MidiClip, heard: MidiClip): MidiClip {
+  const newest = Math.max(...takeChoice(heard).numbers);
+  const newer = takeChoice(clip).numbers.filter((number) => number > newest);
+  return newer.length > 0 ? removeMidiClipTakes(clip, newer) : clip;
 }
 
 type Target = { track: MidiTrack; isNew: boolean; replaces?: MidiClip };
