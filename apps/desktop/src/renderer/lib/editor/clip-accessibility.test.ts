@@ -14,13 +14,12 @@ describe("clipAccessibilitySemantics", () => {
   it("uses button semantics for keyboard-selectable clips", () => {
     expect(clipAccessibilitySemantics(baseOptions)).toEqual({
       role: "button",
-      tabIndex: 0,
       ariaPressed: false,
       ariaLabel: "Verse on Vocals, not selected",
     });
   });
 
-  it("uses a non-focusable group when sliders are nested", () => {
+  it("uses a group when sliders are nested", () => {
     expect(
       clipAccessibilitySemantics({
         ...baseOptions,
@@ -29,7 +28,6 @@ describe("clipAccessibilitySemantics", () => {
       }),
     ).toEqual({
       role: "group",
-      tabIndex: undefined,
       ariaPressed: undefined,
       ariaLabel: "Verse on Vocals, selected",
     });

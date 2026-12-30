@@ -192,6 +192,7 @@ body {
   overflow: hidden;
   border-radius: var(--radius-panel);
   background: var(--surface-chrome);
+  container: browser / size;
 }
 
 /* The timeline takes the space at once, and the panel slides away on top of it. */
@@ -508,6 +509,10 @@ body {
     inset 0 1px rgb(255 255 255 / 18%);
 }
 
+.editor-zoom-slider [data-slot="slider-thumb"]:has(:focus-visible) {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+
 /* Timeline */
 .editor-timeline-header {
   --editor-cycle-lane-height: 24px;
@@ -707,8 +712,13 @@ body {
   display: none;
 }
 
+/* Stays at the left edge of what is on screen while a long section scrolls past. */
 .editor-section-label {
+  position: sticky;
+  left: 0.75rem;
   display: block;
+  width: fit-content;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1566,6 +1576,11 @@ body {
   background: color-mix(in oklab, var(--accent-selection) 22%, transparent);
 }
 
+.editor-track-automation-row:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
 .editor-track-automation-row:disabled {
   cursor: default;
   opacity: 0.45;
@@ -1922,6 +1937,13 @@ body {
   border-radius: 2px;
   background: var(--foreground);
   box-shadow: 0 0 0 2px var(--surface-1);
+}
+
+:is(.editor-clip-volume-slider, .editor-master-volume-slider, .editor-track-volume-slider)
+  [data-slot="slider-thumb"]:has(:focus-visible) {
+  box-shadow:
+    0 0 0 2px var(--surface-1),
+    0 0 0 4px var(--ring);
 }
 
 .editor-track-rename-input {
@@ -2582,6 +2604,13 @@ body {
 .editor-clip-edge-handle:focus-visible,
 .editor-clip:focus-visible {
   outline-offset: -2px;
+}
+
+/* A selected clip has an outline already, so focus adds a second one inside it. */
+.editor-clip.is-selected:focus-visible {
+  box-shadow:
+    inset 0 0 0 3px var(--color-bg-page),
+    inset 0 0 0 5px var(--foreground);
 }
 
 .editor-clip-trim-handle.trim-start {
@@ -3528,6 +3557,7 @@ body {
 
 .editor-clip-timing-hits:focus-visible .editor-hit-marker[aria-selected="true"]::before {
   outline-color: var(--ring);
+  box-shadow: 0 0 0 7px color-mix(in oklab, var(--ring) 50%, transparent);
 }
 
 .editor-hit-marker::after {
@@ -4450,7 +4480,6 @@ body {
   flex-direction: column;
   flex-shrink: 0;
   gap: 0.5rem;
-  max-height: 50%;
   padding: 0 0.5rem 0.5rem;
 }
 
@@ -4764,6 +4793,33 @@ body {
   margin-top: 0.25rem;
 }
 
+/* A small window or a large interface size: leave room for the samples. */
+@container browser (height < 24rem) {
+  .editor-browser-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .editor-browser-chip {
+    flex-shrink: 0;
+  }
+
+  .editor-browser-preview {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+    padding-block: 0.25rem;
+  }
+
+  .editor-browser-preview-track {
+    grid-column: auto;
+    margin-top: 0;
+  }
+
+  .editor-browser-preview > .editor-browser-preview-meta {
+    display: none;
+  }
+}
+
 .editor-browser-preview-wave {
   position: absolute;
   inset: 0;
@@ -5058,7 +5114,7 @@ body {
 
 /* The message, with the model picker and the send button under it. */
 .editor-composer-box {
-  border: 1px solid var(--input);
+  border: 1px solid var(--color-border-field);
   border-radius: var(--radius-lg);
   background: color-mix(in oklab, var(--input) 30%, transparent);
   transition: border-color var(--motion-fast) var(--ease-out);

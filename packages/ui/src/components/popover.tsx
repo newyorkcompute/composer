@@ -58,7 +58,7 @@ function PopoverContent({
       sideOffset={sideOffset}
       className={mergePartClassName(
         cn(
-          "z-50 m-0 w-72 origin-(--transform-origin) rounded-lg border border-border bg-popover text-popover-foreground shadow-(--shadow-floating) outline-none transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-100",
+          "z-50 m-0 max-h-(--available-height) w-72 overflow-y-auto overscroll-contain [scrollbar-width:thin] origin-(--transform-origin) rounded-lg border border-border bg-popover text-popover-foreground shadow-(--shadow-floating) outline-none transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-100",
           padding === "sm" ? "p-2" : "p-3",
         ),
         className,

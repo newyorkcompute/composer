@@ -1,6 +1,5 @@
 export type ClipAccessibilitySemantics = {
   role: "button" | "group";
-  tabIndex: 0 | undefined;
   ariaPressed: boolean | undefined;
   ariaLabel: string;
 };
@@ -29,7 +28,6 @@ export function clipAccessibilitySemantics(options: {
 
   return {
     role: hasNestedControls ? "group" : "button",
-    tabIndex: hasNestedControls ? undefined : 0,
     ariaPressed: hasNestedControls ? undefined : selected,
     ariaLabel: `${clipName} on ${trackName}, ${state}${readOnlyState}`,
   };

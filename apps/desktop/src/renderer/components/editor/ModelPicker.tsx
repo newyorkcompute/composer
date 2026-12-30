@@ -227,7 +227,7 @@ export function ModelPicker({
         <MenuContent
           side="top"
           align="start"
-          className="max-h-(--available-height) w-60 overflow-y-auto overscroll-contain"
+          className="w-60"
           aria-label="Models"
         >
           {payment && (
