@@ -340,6 +340,8 @@ const arrangeTarget = {
 };
 const barLine = z.number().int().min(0);
 
+// Each type is the verb of the tool's description: Gemini called "insertEmptyBars" "insert", every
+// time, although the schema named it.
 const songArrangementSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("repeat"),
@@ -356,7 +358,7 @@ const songArrangementSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("delete"), ...arrangeTarget }),
   z.object({
-    type: z.literal("insertEmptyBars"),
+    type: z.literal("insert"),
     atBar: barLine.describe("0-based. What starts here moves later."),
     bars: z.number().int().min(1).max(256),
   }),

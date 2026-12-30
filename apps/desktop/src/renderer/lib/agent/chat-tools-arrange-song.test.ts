@@ -92,7 +92,7 @@ it("makes several changes in order, in one undo step", async () => {
   await arrange(
     { type: "delete", startBar: 0, endBar: 2 },
     { type: "move", sectionId: "outro", toBar: 0 },
-    { type: "insertEmptyBars", atBar: 2, bars: 1 },
+    { type: "insert", atBar: 2, bars: 1 },
   );
   expect(labels(project())).toEqual(["Outro 0-2", "Verse 3-5", "Chorus 5-7"]);
   expect(music(project())[1]).toBe("Outro@0 Verse@3 Chorus@5");
@@ -111,7 +111,7 @@ it.each([
   [{ type: "delete", startBar: 4, endBar: 9 }, "The song has only 8 bars."],
   [{ type: "delete", startBar: 4, endBar: 4 }, "endBar has to be after startBar."],
   [{ type: "move", sectionId: "chorus", toBar: 6 }, "Those bars are already there."],
-  [{ type: "insertEmptyBars", atBar: 9, bars: 1 }, "Bar 10 is past the end of the song, which has 8 bars."],
+  [{ type: "insert", atBar: 9, bars: 1 }, "Bar 10 is past the end of the song, which has 8 bars."],
 ])("changes nothing when one of the changes can't be made: %o", async (change, problem) => {
   const { arrange, project, moveCycleWithBars } = setup();
   const before = project();
@@ -132,5 +132,5 @@ it("names what is locked instead of moving it", async () => {
   });
   expect(project()).toBe(before);
   // Nothing that is locked comes after the end of the song.
-  expect(await arrange({ type: "insertEmptyBars", atBar: 8, bars: 4 })).toMatchObject({ ok: true });
+  expect(await arrange({ type: "insert", atBar: 8, bars: 4 })).toMatchObject({ ok: true });
 });

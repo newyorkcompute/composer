@@ -19,7 +19,7 @@ export type SongArrangement =
   | (BarsTarget & { type: "repeat"; copies: number; toBar?: Bar })
   | (BarsTarget & { type: "move"; toBar: Bar })
   | (BarsTarget & { type: "delete" })
-  | { type: "insertEmptyBars"; atBar: Bar; bars: number };
+  | { type: "insert"; atBar: Bar; bars: number };
 
 type ArrangeBarsPatch = Extract<ProjectPatch, { type: "arrangeBars" }>;
 
@@ -55,11 +55,11 @@ function piecesFor(
   song: Project,
   change: SongArrangement,
 ): { pieces: SongPiece[] } | { error: string } {
-  const line = change.type === "insertEmptyBars" ? change.atBar : "toBar" in change ? change.toBar : undefined;
+  const line = change.type === "insert" ? change.atBar : "toBar" in change ? change.toBar : undefined;
   if (line !== undefined && line > song.lengthBars) {
     return { error: `Bar ${line + 1} is past the end of the song, which has ${song.lengthBars} bars.` };
   }
-  if (change.type === "insertEmptyBars") return { pieces: insertBarsPieces(song, change) };
+  if (change.type === "insert") return { pieces: insertBarsPieces(song, change) };
 
   const target = targetBars(song, change);
   if ("error" in target) return target;
