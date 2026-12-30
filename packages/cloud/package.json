@@ -12,6 +12,7 @@
     "@composer/ai-music": "0.1.0",
     "@composer/assistant": "0.1.0",
     "@composer/song": "0.1.0",
+    "@posthog/core": "^1.74.9",
     "ai": "^7.1.21",
     "zod": "^4.6.7"
   }

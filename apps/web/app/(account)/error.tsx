@@ -1,8 +1,12 @@
 "use client";
 
+import { useEffect } from "react";
+
 import { FormButton } from "@/components/form-controls";
 
-export default function AccountError({ reset }: { error: Error; reset: () => void }) {
+export default function AccountError({ error, reset }: { error: Error; reset: () => void }) {
+  // This page catches the error, so instrumentation-client.ts would not hear of it.
+  useEffect(() => reportError(error), [error]);
   return (
     <>
       <h1 className="text-3xl font-semibold tracking-tight">That didn&apos;t work</h1>
