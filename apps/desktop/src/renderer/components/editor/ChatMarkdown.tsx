@@ -26,6 +26,17 @@ const ALLOWED_ELEMENTS = [
  */
 const UNFINISHED_TABLE_START = /(?<!^\|.*\n)^\|.*(?:\n[|:\- ]*)?(?![^])/m;
 
+/**
+ * Shows bold text as bold before its closing ** arrives. Otherwise the marks show up, and
+ * the words fade in a second time once they turn bold.
+ */
+function closeBold(text: string): string {
+  const lastBlock = text.slice(text.lastIndexOf("\n\n") + 1).replace(/`[^`]*`?/g, "");
+  if (lastBlock.split("**").length % 2 === 1) return text;
+  const written = text.replace(/[*\s]+$/, "");
+  return text.trimEnd().endsWith("**") ? written : `${written}**`;
+}
+
 const heading: Components["h1"] = ({ children }) => (
   <p className="font-medium">{children}</p>
 );
@@ -116,7 +127,7 @@ export function ChatMarkdown({
         unwrapDisallowed
         components={COMPONENTS}
       >
-        {isStreaming ? children.replace(UNFINISHED_TABLE_START, "") : children}
+        {isStreaming ? closeBold(children.replace(UNFINISHED_TABLE_START, "")) : children}
       </Markdown>
     </div>
   );

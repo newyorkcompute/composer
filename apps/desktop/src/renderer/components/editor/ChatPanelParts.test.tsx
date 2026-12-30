@@ -104,6 +104,15 @@ describe("AssistantMessageParts", () => {
     expect(container.querySelector(".editor-composed-sound")).toBeNull();
   });
 
+  it("shows the new part, not the rest of the clip that it was put into", () => {
+    const clips = [{ id: "rest", assetPath: "old.wav" }, { id: "new", assetPath: "new.wav" }];
+    const track = { id: "pads", name: "Warm pads", kind: "audio", colorSlot: 1, clips };
+    song.project = { ...DEMO_PROJECT, tracks: [track] } as unknown as Project;
+    renderParts(finishedTool({ clipId: "new", writtenClipIds: ["rest", "new"] }, "extendAudioClip"));
+    expect(screen.getByTestId("clip-waveform")).toHaveTextContent("new.wav");
+    song.project = DEMO_PROJECT;
+  });
+
   it("names Google Lyria while it writes a layer, whichever music model is picked", () => {
     renderParts(runningTool("addLayer"));
     expect(screen.getByText("Google Lyria")).toBeVisible();

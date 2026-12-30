@@ -63,8 +63,23 @@ it("keeps the words that are already there while more of a reply arrives", () =>
   const before = words();
   expect(before.map((word) => word.textContent)).toEqual(["A", "warm", "ba"]);
   rerender(<ChatMarkdown isStreaming>{"A **warm** bass with `C2` notes"}</ChatMarkdown>);
-  expect(words().slice(0, 3)).toEqual(before);
+  before.forEach((word, index) => expect(words()[index]).toBe(word));
   expect(words().map((word) => word.textContent)).toEqual(["A", "warm", "bass", "with", "notes"]);
   rerender(<ChatMarkdown>{"A **warm** bass with `C2` notes"}</ChatMarkdown>);
   expect(words()).toHaveLength(0);
+});
+
+it("shows bold words as bold from their first letter, and keeps them when the bold ends", () => {
+  const reply = "A **warm pad** and `2**3` with **bass**.\n\n- **Drums**: soft";
+  const { container, rerender } = render(<ChatMarkdown isStreaming>{""}</ChatMarkdown>);
+  const word = (text: string) =>
+    [...container.querySelectorAll(".editor-chat-appear")].find(({ textContent }) => textContent === text);
+  let warm: Element | undefined;
+  for (let end = 1; end <= reply.length; end += 1) {
+    rerender(<ChatMarkdown isStreaming>{reply.slice(0, end)}</ChatMarkdown>);
+    expect(container.textContent?.replace(/`?2\*{0,2}3?/, ""), reply.slice(0, end)).not.toContain("**");
+    warm ??= word("warm");
+    if (warm) expect(word("warm")).toBe(warm);
+  }
+  expect(warm?.closest("strong")).not.toBeNull();
 });

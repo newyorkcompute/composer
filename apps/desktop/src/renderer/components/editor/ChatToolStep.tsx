@@ -56,12 +56,16 @@ export function ChatToolStep({ step }: { step: ToolStep }) {
     <>
       {isRunning ? <RunningLine step={step} /> : <FinishedLine step={step} outcome={outcome} />}
       {COMPOSING_TOOLS.has(toolName) && (isRunning || outcome === "done") && (
-        <ComposedSound isComposing={isRunning} clipIds={step.writtenClipIds} />
+        <ComposedSound isComposing={isRunning} clipIds={composedClipIds(step)} />
       )}
       {isRunning && STEM_TOOLS.has(toolName) && <StemSplitLabel />}
     </>
   );
 }
+
+/** A new part inside a clip also writes the rest of that clip again, as a clip of its own. */
+const composedClipIds = ({ toolName, clipId, writtenClipIds }: ToolStep) =>
+  toolName === "extendAudioClip" && clipId ? [clipId] : writtenClipIds;
 
 const serviceOf = ({ toolName, madeWith }: ToolStep) => madeWith ?? FIXED_SERVICES[toolName];
 

@@ -5222,6 +5222,13 @@ body {
     animation: editor-busy 900ms ease-in-out infinite alternate !important;
   }
 
+  /* These only fade, which is fine without motion. */
+  .editor-chat-thinking,
+  .editor-chat-appear,
+  .editor-composed-sound .editor-waveform:not(.is-loading) {
+    animation-duration: var(--motion-slow) !important;
+  }
+
   .editor-section-chip,
   .editor-clip,
   .editor-resize-handle::after,
