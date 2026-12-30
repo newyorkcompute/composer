@@ -59,6 +59,27 @@ function textWithoutChatGpt({ isAvailable, email }: ComposerAccountStatus): Setu
   };
 }
 
+function setupText(
+  account: ComposerAccountStatus,
+  isWaitingForGoogle: boolean,
+  isWaitingForChatGpt: boolean,
+  offersChatGpt: boolean,
+): SetupText {
+  if (isWaitingForChatGpt) return { title: "Sign in with ChatGPT", description: FINISH_SIGN_IN };
+  const text = offersChatGpt ? textWithChatGpt(account) : textWithoutChatGpt(account);
+  return isWaitingForGoogle ? { ...text, description: FINISH_SIGN_IN } : text;
+}
+
+function ChatError({ children }: { children: string | null }) {
+  return (
+    children && (
+      <p className="max-w-72 text-xs text-pretty text-danger" role="alert">
+        {children}
+      </p>
+    )
+  );
+}
+
 function GoogleSignIn({ isWaiting, onSignIn }: { isWaiting: boolean; onSignIn: () => void }) {
   return isWaiting ? (
     <Button type="button" variant="outline" onClick={onSignIn}>
@@ -97,9 +118,7 @@ export function ChatSetup({
   };
 
   const offersChatGpt = chatGpt.status.isAvailable;
-  const text = offersChatGpt ? textWithChatGpt(status) : textWithoutChatGpt(status);
-  const title = chatGpt.isWaiting ? "Sign in with ChatGPT" : text.title;
-  const description = isWaiting || chatGpt.isWaiting ? FINISH_SIGN_IN : text.description;
+  const { title, description } = setupText(status, isWaiting, chatGpt.isWaiting, offersChatGpt);
   const error = signInError ?? creditsError ?? chatGpt.error;
 
   const composerButton = status.email ? (
@@ -146,11 +165,7 @@ export function ChatSetup({
         </p>
       </div>
       <div className="flex flex-col items-center gap-2">{actions}</div>
-      {error && (
-        <p className="max-w-72 text-xs text-pretty text-danger" role="alert">
-          {error}
-        </p>
-      )}
+      <ChatError>{error}</ChatError>
     </section>
   );
 }
