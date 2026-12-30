@@ -541,6 +541,8 @@ export const SCENES = [
       await pointAt(page, find("button", "Select Keys"), { button: "right" });
       await press(page, "menuitem", "Reassign track");
       await press(page, "menuitem", PLUGIN_NAME);
+      // The test plugin has no window. The audit would go to this notice, which closes the list.
+      await press(page, "button", "Close notification");
       await press(page, "button", "Keys automation");
       await press(page, "button", "Choose a knob…");
     },
