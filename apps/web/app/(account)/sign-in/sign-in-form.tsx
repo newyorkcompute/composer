@@ -1,6 +1,5 @@
 "use client";
 
-import { Checkbox } from "@composer/ui/components/checkbox";
 import { GoogleButton } from "@composer/ui/components/google-button";
 import googleLogo from "@composer/ui/google-logo.svg";
 import { Mail } from "lucide-react";
@@ -100,12 +99,14 @@ function SignInSteps({
         <NextField />
         <div className="flex flex-col items-center gap-1 text-center">
           <label className="flex min-h-11 items-center gap-3">
-            <Checkbox
+            {/* eslint-disable-next-line no-restricted-syntax -- a checkbox works before the page's code loads */}
+            <input
+              type="checkbox"
               name="adult"
               defaultChecked={start.typed?.adult}
               aria-invalid={problemWith("adult") ? true : undefined}
               aria-describedby={problemWith("adult") ? "adult-problem" : undefined}
-              className="size-5 rounded-md"
+              className="size-5 accent-primary"
             />
             I&apos;m 18 or older
           </label>

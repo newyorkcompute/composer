@@ -30,7 +30,15 @@ const [post] = fs
   .readdirSync(path.join(webRoot, "posts"))
   .filter((name) => name.endsWith(".md") && name !== "README.md");
 const BLOG_PAGES = post ? ["/blog", `/blog/${path.parse(post).name}`] : [];
-const PAGES = ["/", "/pricing", "/privacy", "/sign-in", ...BLOG_PAGES];
+/** Answers with the "Page not found" page. */
+const MISSING_PAGE = "/no-such-page";
+const PAGES = ["/", "/pricing", "/privacy", "/sign-in", ...BLOG_PAGES, MISSING_PAGE];
+
+/** Checks that a missing page fails by being missing: its status, and staying out of search. */
+const MISSING_PAGE_FLAGS = {
+  ignoreStatusCode: true,
+  skipAudits: ["http-status-code", "is-crawlable", "errors-in-console"],
+};
 
 const outputDir = path.join(webRoot, "lighthouse-report");
 const port = 3210;
@@ -57,11 +65,12 @@ async function warmUp(browser) {
 }
 
 async function audit(browser, pagePath, { name, appearance, config }) {
+  const flags = { output: "html", ...(pagePath === MISSING_PAGE && MISSING_PAGE_FLAGS) };
   const runs = [];
   while (runs.length < RUNS) {
     const page = await browser.newPage();
     await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: appearance }]);
-    const run = await lighthouse(site + pagePath, { output: "html" }, config, page);
+    const run = await lighthouse(site + pagePath, flags, config, page);
     await page.close();
     if (run.lhr.runtimeError) throw new Error(`Lighthouse: ${run.lhr.runtimeError.message}`);
     runs.push(run);
