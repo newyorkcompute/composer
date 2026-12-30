@@ -343,17 +343,16 @@ function BrowserPreview({
   entry,
   onPlay,
 }: {
-  entry: SampleLibraryEntry | null;
+  entry: SampleLibraryEntry;
   onPlay: (entry: SampleLibraryEntry) => void;
 }) {
   const [preview, setPreview] = useState(samplePreviewPlayer.snapshot);
   const [loaded, setLoaded] = useState<{ entryId: string; peaks: Float32Array } | null>(
     null,
   );
-  const peaks = loaded && loaded.entryId === entry?.id ? loaded.peaks : null;
+  const peaks = loaded && loaded.entryId === entry.id ? loaded.peaks : null;
   useEffect(() => samplePreviewPlayer.subscribe(setPreview), []);
   useEffect(() => {
-    if (!entry) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -369,19 +368,16 @@ function BrowserPreview({
     };
   }, [entry]);
 
-  const active = entry !== null && preview.entryId === entry.id;
+  const active = preview.entryId === entry.id;
   const duration = active ? preview.duration : 0;
   const currentTime = active ? Math.min(preview.currentTime, duration || preview.currentTime) : 0;
   const playing = active && preview.playing;
   const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
-  const details =
-    entry &&
-    (entry.generated
-      ? describeGeneratedSample(entry.generated)
-      : describeSamplePreview(entry.relativePath, duration > 0 ? duration : null));
+  const details = entry.generated
+    ? describeGeneratedSample(entry.generated)
+    : describeSamplePreview(entry.relativePath, duration > 0 ? duration : null);
 
   const toggle = () => {
-    if (!entry) return;
     const snap = samplePreviewPlayer.snapshot;
     if (snap.entryId === entry.id && snap.playing) {
       samplePreviewPlayer.pause();
@@ -403,26 +399,19 @@ function BrowserPreview({
           size="icon-sm"
           aria-label={playing ? "Pause preview" : "Play preview"}
           aria-pressed={playing}
-          disabled={!entry}
           onClick={toggle}
         >
           {playing ? <Pause size={14} /> : <Play size={14} />}
         </Button>
       </span>
       <div className="editor-browser-preview-title">
-        {entry ? (
-          <>
-            <p className="editor-browser-preview-name" title={entry.name}>
-              {entry.name}
-            </p>
-            <p className="editor-browser-preview-meta">{sampleFolderName(entry)}</p>
-          </>
-        ) : (
-          <p className="editor-browser-preview-meta">Select a sample to preview</p>
-        )}
+        <p className="editor-browser-preview-name" title={entry.name}>
+          {entry.name}
+        </p>
+        <p className="editor-browser-preview-meta">{sampleFolderName(entry)}</p>
       </div>
       <div className="editor-browser-preview-track">
-        {entry ? <SamplePreviewWaveform peaks={peaks} progress={progress} /> : null}
+        <SamplePreviewWaveform peaks={peaks} progress={progress} />
         {/* eslint-disable-next-line no-restricted-syntax -- invisible over the drawn waveform */}
         <input
           className="editor-browser-preview-position"
@@ -431,7 +420,7 @@ function BrowserPreview({
           max={duration > 0 ? duration : 1}
           step={0.01}
           value={duration > 0 ? Math.min(currentTime, duration) : 0}
-          disabled={!entry || duration <= 0}
+          disabled={duration <= 0}
           aria-label="Preview position"
           aria-valuetext={
             duration > 0
@@ -516,9 +505,14 @@ function useSamplePreview(
     () => listed.find((entry) => entry.id === selectedId) ?? null,
     [listed, selectedId],
   );
+  // Forgotten once it isn't listed, so the player doesn't come back on its own.
+  if (selectedId !== null && !selectedEntry) setSelectedId(null);
   const hasSelectedEntry = selectedEntry !== null;
   useEffect(() => {
-    if (!hasSelectedEntry) samplePreviewPlayer.stop();
+    if (hasSelectedEntry) return;
+    // Also one that is still loading: without the player, nothing could stop it.
+    previewRequestRef.current += 1;
+    samplePreviewPlayer.stop();
   }, [hasSelectedEntry]);
 
   const handlePreview = useCallback(async (entry: SampleLibraryEntry) => {
@@ -677,10 +671,12 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
         </LoopList>
       </div>
 
-      <BrowserPreview
-        entry={selectedEntry}
-        onPlay={(entry) => void handlePreview(entry)}
-      />
+      {selectedEntry && (
+        <BrowserPreview
+          entry={selectedEntry}
+          onPlay={(entry) => void handlePreview(entry)}
+        />
+      )}
 
       <BrowserFooter
         count={`${shown.filtered.length.toLocaleString()}${truncated && !generatedOnly ? "+" : ""}`}

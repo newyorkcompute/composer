@@ -46,6 +46,11 @@ export const SCENES = [
     shows: "::-p-text(Kick Loop)",
   },
   {
+    id: "sample-preview",
+    open: (page) => page.click("::-p-text(Kick Loop)"),
+    shows: find("slider", "Preview position"),
+  },
+  {
     id: "add-track-menu",
     open: (page) => press(page, "button", "Add track or import"),
     shows: find("menuitem", "New MIDI track"),
