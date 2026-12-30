@@ -117,10 +117,9 @@ function clipPriorityForOverview(
   clipDurationBeats: number,
   project: Project,
   scopedBarRange: BarRange | null,
+  selectedClipIds: ReadonlySet<string>,
+  selectedTrackIds: ReadonlySet<string>,
 ): number {
-  const selectedClipIds = new Set(project.selection.clipIds);
-  const selectedTrackIds = new Set(project.selection.trackIds);
-
   if (selectedClipIds.has(clipId)) return 0;
   if (selectedTrackIds.has(trackId)) {
     if (
@@ -145,11 +144,11 @@ function trackPriorityTuple(
   project: Project,
   scopedBarRange: BarRange | null,
   index: number,
+  selectedClipIds: ReadonlySet<string>,
 ): [number, number, number] {
   const selectedIndex = project.selection.trackIds.indexOf(track.id);
   if (selectedIndex >= 0) return [0, selectedIndex, index];
 
-  const selectedClipIds = new Set(project.selection.clipIds);
   if (track.clips.some((clip) => selectedClipIds.has(clip.id))) {
     return [1, 0, index];
   }
@@ -204,7 +203,7 @@ export function buildProjectOverview(project: Project): ProjectOverviewResult {
   const rankedTracks = project.tracks
     .map((track, index) => ({
       track,
-      priority: trackPriorityTuple(track, project, scopedBarRange, index),
+      priority: trackPriorityTuple(track, project, scopedBarRange, index, selectedClipIds),
     }))
     .sort(
       (a, b) =>
@@ -224,6 +223,8 @@ export function buildProjectOverview(project: Project): ProjectOverviewResult {
           clip.durationBeats,
           project,
           scopedBarRange,
+          selectedClipIds,
+          selectedTrackIds,
         ),
       }))
       .sort(

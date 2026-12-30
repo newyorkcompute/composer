@@ -7,6 +7,7 @@ import { withTimeSignature } from "./change-time-signature";
 import { arrangeBars } from "./arrange-bars";
 import { withNewTrackColor } from "./track-colors";
 import { withNewTakeNoteIds } from "./midi-clip-takes";
+import { rememberByObject } from "./remember-by-object";
 import type {
   AudioClip,
   AudioTrack,
@@ -118,11 +119,7 @@ export function applyPatches(
   project: Project,
   patches: readonly ProjectPatch[],
 ): Project {
-  let next = cloneProject(project);
-  for (const patch of patches) {
-    next = applyPatch(next, patch);
-  }
-  return next;
+  return patches.reduce(applyPatch, project);
 }
 
 /** The song with what the chat has staged so far. */
@@ -557,27 +554,29 @@ export function isPreviewOnlyClip(
   });
 }
 
+const clipContentKey = rememberByObject((clip: Track["clips"][number]) => JSON.stringify(clip));
+
+const trackContentKey = rememberByObject(
+  ({
+    volume: _volume,
+    pan: _pan,
+    mute: _mute,
+    solo: _solo,
+    inserts: _inserts,
+    automation: _automation,
+    clips,
+    ...track
+  }: Track) => [JSON.stringify(track), ...clips.map(clipContentKey)].join("\n"),
+);
+
 /** Stable key for full playback reload; bumps on content/tempo/preview, not mix or selection. */
 export function projectPlaybackContentLoadKey(store: ProjectStore): string {
-  const project = resolveProject(store);
-  return JSON.stringify({
-    id: project.id,
-    tempo: project.tempo,
-    lengthBars: project.lengthBars,
-    timeSignature: project.timeSignature,
-    tracks: project.tracks.map(
-      ({
-        volume: _volume,
-        pan: _pan,
-        mute: _mute,
-        solo: _solo,
-        inserts: _inserts,
-        automation: _automation,
-        ...track
-      }) => track,
-    ),
-    activeTakeId: store.preview?.activeTakeId,
-  });
+  const { id, tempo, lengthBars, timeSignature, tracks } = resolveProject(store);
+  const activeTakeId = store.preview?.activeTakeId;
+  return [
+    JSON.stringify({ id, tempo, lengthBars, timeSignature, activeTakeId }),
+    ...tracks.map(trackContentKey),
+  ].join("\n");
 }
 
 /** Stable key for automation schedule updates; bumps on lane/point edits, not tempo. */

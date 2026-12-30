@@ -711,7 +711,7 @@ function pushHistory(
   project: Project,
   contentRevision: number,
 ): HistoryEntry[] {
-  const next = [...past, { project: cloneProject(project), contentRevision }];
+  const next = [...past, { project, contentRevision }];
   return next.length > MAX_HISTORY ? next.slice(next.length - MAX_HISTORY) : next;
 }
 

@@ -17,6 +17,7 @@ import {
   beatRangeToBarRange,
   buildScopedOverview,
   findClipOnProject,
+  findClipsOnProject,
   resolveEffectiveScope,
 } from "@/lib/agent/scoped-overview";
 
@@ -227,10 +228,7 @@ export function buildChatContextRefs(
     }, 10);
   }
 
-  for (const clipId of project.selection.clipIds) {
-    const located = findClipOnProject(project, clipId);
-    if (!located) continue;
-    const { track, clip } = located;
+  for (const { track, clip } of findClipsOnProject(project, project.selection.clipIds)) {
     const clipScope = effectiveClipScope(project, clip, scope);
     const clipEnd = clip.startBeat + clip.durationBeats;
     if (track.kind === "audio") {
