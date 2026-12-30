@@ -18,8 +18,8 @@ export default function PrivacyPage() {
             Privacy
           </h1>
           <p className="text-muted-foreground">
-            This page covers Composer’s website, its waitlist, Composer accounts and the AI you
-            use with your credits. Last changed on{" "}
+            This page covers Composer’s website, its waitlist, Composer accounts, the AI you use
+            with your credits, and what the app tells us. Last changed on{" "}
             <ToFillIn>date of publishing</ToFillIn>.
           </p>
         </div>
@@ -55,6 +55,18 @@ export default function PrivacyPage() {
             the waitlist, signs in, or starts or finishes a payment. These counts don’t say who you
             are. Nothing for them is saved in your browser, and we can’t recognize you the next day.
           </p>
+          <p>
+            When something breaks on this site or in the app, we get a report: the kind of error, where
+            in our code it happened, the version, and the kind of browser or system. We cut the error’s
+            message off where it could name a file, an address or something you wrote.
+          </p>
+          <p>
+            The app also counts a few things: that it was opened, at most once a day; answers in the
+            chat and which AI model gave them; music made with AI, which service made it and what kind of
+            job it was; and exports and their format. With each goes whether it worked and whether it was
+            your first. Reports and counts from the app never include your songs, lyrics, chats, file
+            names or account. They carry a random number that changes each time you open the app.
+          </p>
         </Topic>
 
         <Topic title="Who else handles it">
@@ -64,7 +76,11 @@ export default function PrivacyPage() {
             browser. When you sign in, it also checks that you are a person and not a program.
           </p>
           <p>
-            PostHog keeps the counts of how this site is used, on our behalf. To tell visitors apart
+            PostHog keeps the counts and error reports from this site and the app, on our behalf. We tell
+            it not to keep your IP address with those from the app.
+          </p>
+          <p>
+            For the counts of how this site is used, PostHog needs a little more. To tell visitors apart
             within a day, it turns your IP address and browser details into a scrambled code, and then
             deletes your IP address. The next day you get a new code.
           </p>
@@ -96,13 +112,17 @@ export default function PrivacyPage() {
             made from your email address, also after your account is deleted. If you got the larger
             welcome credits, we also keep a scrambled form of the IP address you signed up from.
           </p>
-          <p>We keep the counts of how this site is used for about two years at most.</p>
+          <p>We keep counts and error reports for about two years at most.</p>
         </Topic>
 
         <Topic title="Your choices">
           <p>
             If you don’t want to be counted, turn on Global Privacy Control or “Do Not Track” in your
-            browser or a browser extension. We then leave your visits out.
+            browser or a browser extension. We then leave your visits and your browser’s errors out.
+          </p>
+          <p>
+            In the app, turn off “Share crash reports and usage counts” in Settings, under General. It
+            then sends neither.
           </p>
           <p>
             Write to{" "}

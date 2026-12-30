@@ -1,6 +1,9 @@
 import "server-only";
 import { z } from "zod";
-import { JSONParseError, TypeValidationError } from "ai";
+import { APICallError, JSONParseError, TypeValidationError } from "ai";
+
+import { describeError } from "@composer/cloud/error-report";
+import { sendToPostHog } from "@/lib/posthog";
 
 /** Why an AI request was turned away before it cost anything. Composer shows the message as it is. */
 const REFUSALS = {
@@ -41,13 +44,25 @@ export class Refusal extends Error {
 }
 
 /**
- * Logs what went wrong with an AI request. The whole error can hold the chat it was about, which
+ * Logs and reports what went wrong with an AI request. The whole error can hold the chat it was about, which
  * the privacy page says we don't keep.
  */
-export function logAiFailure(what: string, error: unknown): void {
+export async function logAiFailure(what: string, error: unknown): Promise<void> {
   const { name, message } = error instanceof Error ? error : new Error("Unknown error");
   const quotesContent = TypeValidationError.isInstance(error) || JSONParseError.isInstance(error);
   console.error(`${what}: ${name}${quotesContent ? "" : `: ${message}`}`);
+  if (error instanceof Error) await reportAiFailure(what, error);
+}
+
+/** The message is left out, because an AI company's can repeat the chat. */
+async function reportAiFailure(what: string, error: Error): Promise<void> {
+  const { $exception_list, ...report } = describeError(error, "node", true);
+  await sendToPostHog("$exception", crypto.randomUUID(), {
+    ...report,
+    $exception_list: $exception_list.map((exception) => ({ ...exception, value: what })),
+    part: "website server",
+    ...(APICallError.isInstance(error) && { status: error.statusCode }),
+  });
 }
 
 /** Answers an API request, with a refusal or an unexpected error in the form that Composer reads. */
@@ -59,7 +74,7 @@ export async function answer(work: () => Promise<Response>): Promise<Response> {
       const { reason, message } = error;
       return Response.json({ reason, message }, { status: REFUSALS[reason][0] });
     }
-    logAiFailure("An AI request failed", error);
+    await logAiFailure("An AI request failed", error);
     return Response.json(
       { reason: "error", message: "Composer's server has a problem. Your credits are safe. Try again in a minute." },
       { status: 500 },

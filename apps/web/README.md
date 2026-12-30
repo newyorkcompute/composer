@@ -118,10 +118,13 @@ Music and long answers take minutes, so both routes run for up to 800 seconds. V
 | `checkout started` | Someone goes to Stripe to pay, with the `product` |
 | `checkout finished` | They come back after paying. Someone who closes the page first is missing, and so are renewals. Stripe has the full list |
 
+| `$exception` | Something broke on the site or in the app. PostHog shows these under Error tracking |
+
+- **Errors:** `instrumentation-client.ts` hears of those in the browser and `instrumentation.ts` of those on the server. `packages/cloud/src/error-report.ts` cuts private text out of both, and out of the app's. Code that catches an error itself has to report it too, as `lib/ai/refusal.ts` does.
 - Events go through our server, in `lib/analytics.ts`, and not from the browser to PostHog. So all of one person's events come from the same address, which is how PostHog knows that they belong together.
 - PostHog's own script would load over 100 KB on each page. Ours is a few lines.
 - PostHog recognizes a visitor for one day, so totals of visitors for a week or a month are too high, and someone who joins the waitlist today and signs in next week counts as two people.
-- Search engines, headless browsers that say so, and people whose browser asks not to be tracked, are not counted.
+- Search engines, headless browsers that say so, and people whose browser asks not to be tracked, are not counted. Errors on the server are reported for everyone, but say nothing about who was visiting.
 - The privacy page says that the counts are kept for about two years at most. That is the longest on PostHog's free and pay-as-you-go plans, so don't raise it on a larger one.
 - Never send an account, an email address or a full web address. The privacy page promises that, so change it together with what you count.
 
