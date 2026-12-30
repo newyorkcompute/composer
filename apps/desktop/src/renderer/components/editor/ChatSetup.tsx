@@ -4,7 +4,6 @@ import { useState, type ReactNode } from "react";
 
 import { Button } from "@composer/ui/components/button";
 import { GoogleButton } from "@composer/ui/components/google-button";
-import { ComposerLogo } from "@composer/ui/composer-logo";
 import googleLogo from "@composer/ui/google-logo.svg";
 import { cn } from "@composer/ui/lib/utils";
 import { setAiPayment } from "@/hooks/credits";
@@ -65,10 +64,10 @@ export function ChatSetup({
       </>
     );
   } else {
-    title = "Sign in to use AI";
+    title = "Sign in to use AI for free";
     description = isWaiting
       ? FINISH_SIGN_IN
-      : "Ask for parts, sounds and changes to your song. You can edit without an account.";
+      : "You get free credits to ask for parts, sounds and changes. You can edit without an account.";
     actions = (
       <>
         {isWaiting ? (
@@ -92,7 +91,6 @@ export function ChatSetup({
       )}
     >
       <div className="w-full text-start empty:hidden">{queue}</div>
-      {!isBelowLog && <ComposerLogo className="size-10 shrink-0" />}
       <div className="grid max-w-72 gap-1">
         <h3 className="text-sm font-medium">{title}</h3>
         <p className="text-sm text-pretty text-muted-foreground" role="status">
