@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AudioWaveform, ExternalLink, Repeat, Search } from "lucide-react";
 
 import { Button } from "@composer/ui/components/button";
-import { EditorButton, LoopList } from "@/components/ui/editor-chrome";
+import { EditorChoices, LoopList } from "@/components/ui/editor-chrome";
 import { Input } from "@composer/ui/components/input";
 import {
   cancelSpliceConnect,
@@ -24,9 +24,9 @@ import {
 } from "../../../shared/splice";
 
 const KINDS = [
-  { kind: undefined, label: "All" },
-  { kind: "loop", label: "Loops" },
-  { kind: "one-shot", label: "One-Shots" },
+  { value: "all", label: "All" },
+  { value: "loop", label: "Loops" },
+  { value: "one-shot", label: "One-shots" },
 ] as const;
 
 function describeSound({ bpm, key, durationSeconds, pack }: SpliceSound): string {
@@ -226,19 +226,15 @@ export function SpliceBrowserPanel({ active }: { active: boolean }) {
           </form>
           {asked && (
             <div className="editor-browser-nav">
-              <div className="editor-browser-chips">
-                {KINDS.map((option) => (
-                  <EditorButton
-                    key={option.label}
-                    editor="browser-chip"
-                    active={kind === option.kind}
-                    aria-pressed={kind === option.kind}
-                    onClick={() => void search({ ...asked, kind: option.kind, page: 1 })}
-                  >
-                    {option.label}
-                  </EditorButton>
-                ))}
-              </div>
+              <EditorChoices
+                editor="browser-chip"
+                label="Show"
+                choices={KINDS}
+                value={kind ?? "all"}
+                onValueChange={(next) =>
+                  void search({ ...asked, kind: next === "all" ? undefined : next, page: 1 })
+                }
+              />
             </div>
           )}
         </>

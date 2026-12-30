@@ -159,6 +159,7 @@ export function ClipTimingView({
         <div
           ref={listRef}
           className="editor-clip-timing-hits"
+          // eslint-disable-next-line no-restricted-syntax -- hits drawn over the waveform
           role="listbox"
           aria-label="Hits"
           aria-orientation="vertical"

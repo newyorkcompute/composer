@@ -3,6 +3,7 @@
 import { beatsToDurationSeconds } from "@composer/song/audio-clip-alignment";
 import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useNoticeToast, type Notice } from "@/hooks/useNoticeToast";
 import { AudioRecorder } from "@/lib/audio/audio-recorder";
 import {
   AudioRecorderDeviceMissingError,
@@ -48,11 +49,6 @@ import { midiKeyboards, MidiKeyboardMissingError } from "@/lib/midi/midi-keyboar
 import { usePlayback } from "./usePlayback";
 import { useProjectStore } from "./useProjectStore";
 
-export type RecordingNotice = {
-  kind: "error" | "success";
-  message: string;
-};
-
 const LAST_MOMENT_MS = 500;
 
 /**
@@ -70,7 +66,7 @@ function afterPlaybackStops(callback: () => void): () => void {
   };
 }
 
-const MICROPHONE_LOST_NOTICE: RecordingNotice = {
+const MICROPHONE_LOST_NOTICE: Notice = {
   kind: "error",
   message: "The microphone was disconnected, so recording stopped.",
 };
@@ -110,7 +106,7 @@ function takeToPlay(passes: readonly RecordingPass[]): number {
   return lastWhole >= 0 ? lastWhole : passes.length - 1;
 }
 
-function takesNotice(count: number): RecordingNotice | null {
+function takesNotice(count: number): Notice | null {
   if (count < 2) return null;
   return {
     kind: "success",
@@ -125,7 +121,6 @@ export function useRecording({ prefersMidi = false } = {}): {
   recordingKind: RecordingKind | null;
   toggleRecording: () => Promise<void>;
   stopRecordingIfActive: () => Promise<boolean>;
-  recordingNotice: RecordingNotice | null;
   canRecord: boolean;
 } {
   const { project, store, dispatch, projectGeneration, isPreviewActive } =
@@ -133,9 +128,8 @@ export function useRecording({ prefersMidi = false } = {}): {
   const { play, stop: stopPlayback } = usePlayback();
   const [recordingKind, setRecordingKind] = useState<RecordingKind | null>(null);
   const isRecording = recordingKind !== null;
-  const [recordingNotice, setRecordingNotice] = useState<RecordingNotice | null>(
-    null,
-  );
+  const [recordingNotice, setRecordingNotice] = useState<Notice | null>(null);
+  useNoticeToast("recording", recordingNotice, setRecordingNotice);
 
   const importGuardRef = useRef<ReturnType<typeof createImportGuard> | null>(null);
   const getImportGuard = useCallback(() => {
@@ -170,12 +164,6 @@ export function useRecording({ prefersMidi = false } = {}): {
       importGuardRef.current = bumpProjectGeneration(guard, projectGeneration);
     }
   }, [getImportGuard, projectGeneration]);
-
-  useEffect(() => {
-    if (!recordingNotice) return;
-    const timeout = window.setTimeout(() => setRecordingNotice(null), 5000);
-    return () => window.clearTimeout(timeout);
-  }, [recordingNotice]);
 
   const finishRecording = useCallback(async () => {
     if (stopInFlightRef.current || !recordingActiveRef.current) return;
@@ -458,7 +446,6 @@ export function useRecording({ prefersMidi = false } = {}): {
     recordingKind,
     toggleRecording,
     stopRecordingIfActive,
-    recordingNotice,
     canRecord: !isBounceActive() && !isPreviewActive && !isRecording,
   };
 }

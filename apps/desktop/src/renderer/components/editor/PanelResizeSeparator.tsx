@@ -120,6 +120,7 @@ export function PanelResizeSeparator({
 
   return (
     <div
+      // eslint-disable-next-line no-restricted-syntax -- dragged between two panels, with its own keys
       role="separator"
       aria-orientation={orientation}
       aria-valuenow={Math.round(displayValue)}

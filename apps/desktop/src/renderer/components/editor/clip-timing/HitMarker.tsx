@@ -59,6 +59,7 @@ export function HitMarker({
   return (
     <div
       id={id}
+      // eslint-disable-next-line no-restricted-syntax -- a hit drawn over the waveform
       role="option"
       aria-selected={isSelected}
       aria-label={`Hit at ${place.position}, ${place.timing}`}

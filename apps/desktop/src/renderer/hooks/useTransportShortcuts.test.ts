@@ -94,6 +94,21 @@ describe("useTransportShortcuts", () => {
     expect(goToStart).toHaveBeenCalledTimes(1);
   });
 
+  it("plays the song with Space from a sample, but leaves Return to play the sample", () => {
+    const sample = add('<div role="treeitem" tabindex="0">Kick</div>', "div");
+    pressSpace(sample);
+    expect(toggle).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(sample, { key: "Enter" });
+    expect(goToStart).not.toHaveBeenCalled();
+  });
+
+  it("plays with Space after a click on a choice, instead of picking it again", () => {
+    const choice = add('<span role="radio" tabindex="0">Loops</span>', "span");
+    fireEvent.pointerDown(choice);
+    pressSpace(choice);
+    expect(toggle).toHaveBeenCalledTimes(1);
+  });
+
   it("takes letters from a focused button, but not from text or the on-screen keyboard", () => {
     fireEvent.keyDown(add("<button>Play</button>", "button"), { key: "c" });
     expect(toggleCycle).toHaveBeenCalledTimes(1);

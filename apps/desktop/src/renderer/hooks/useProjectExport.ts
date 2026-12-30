@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   createConfirm,
   type ConfirmAlertDialogPayload,
 } from "@composer/ui/components/alert-dialog";
+import { useNoticeToast, type Notice } from "@/hooks/useNoticeToast";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { pluginStandIns } from "@/lib/audio/plugins";
 import {
@@ -21,11 +22,6 @@ import { assertExportSongSize, assertExportStemBatch } from "../../shared/import
 import { SONG_FORMATS, type SongFormat } from "../../shared/song-formats";
 import { usePlayback } from "./usePlayback";
 import { useProjectContent } from "./useProjectStore";
-
-export type ExportNotice = {
-  kind: "success" | "error";
-  message: string;
-};
 
 function bounceProgressLabel(progress: BounceProgress): string {
   const percent = Math.round(progress.progress * 100);
@@ -52,7 +48,7 @@ function suggestedExportStem(name: string): string {
 }
 
 /** Saving fails with advice from the main process. A failed render has none to give. */
-function exportFailedNotice(what: string, error: unknown): ExportNotice {
+function exportFailedNotice(what: string, error: unknown): Notice {
   const advice = ipcErrorMessage(error) ?? "Try again. If it keeps failing, restart Composer.";
   return { kind: "error", message: `${what} ${advice}` };
 }
@@ -67,7 +63,6 @@ export function useProjectExport(): {
   exportMidi: () => Promise<void>;
   bounceProgress: BounceProgress | null;
   cancelBounce: () => void;
-  exportNotice: ExportNotice | null;
   isBouncing: boolean;
   canExportMidi: boolean;
   bounceProgressText: string;
@@ -78,7 +73,8 @@ export function useProjectExport(): {
   const { store } = useProjectContent();
   const { isPlaying, stop } = usePlayback();
   const [bounceProgress, setBounceProgress] = useState<BounceProgress | null>(null);
-  const [exportNotice, setExportNotice] = useState<ExportNotice | null>(null);
+  const [exportNotice, setExportNotice] = useState<Notice | null>(null);
+  useNoticeToast("export", exportNotice, setExportNotice);
   const [confirmExport] = useState(() =>
     createConfirm<ConfirmAlertDialogPayload>(),
   );
@@ -86,13 +82,6 @@ export function useProjectExport(): {
   const isBouncing = bounceProgress !== null;
   const canExportMidi = projectHasExportableMidi(store.committed);
   const bounceProgressText = bounceProgress ? bounceProgressLabel(bounceProgress) : "";
-
-  useEffect(() => {
-    if (!exportNotice) return;
-    const visibleMs = exportNotice.kind === "error" ? 12_000 : 5000;
-    const timeout = window.setTimeout(() => setExportNotice(null), visibleMs);
-    return () => window.clearTimeout(timeout);
-  }, [exportNotice]);
 
   const exportMidi = async () => {
     if (!canExportMidi) return;
@@ -268,7 +257,6 @@ export function useProjectExport(): {
     exportMidi,
     bounceProgress,
     cancelBounce,
-    exportNotice,
     isBouncing,
     canExportMidi,
     bounceProgressText,

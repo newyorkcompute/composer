@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState, type DragEvent, type RefObject } from "react";
+import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/react/tree";
 import { flushSync } from "react-dom";
 import {
   AudioWaveform,
   ChevronRight,
-  Folder,
+  Folder as FolderClosed,
   FolderOpen,
   Repeat,
   Sparkles,
   X,
 } from "lucide-react";
 
-import { EditorButton } from "@/components/ui/editor-chrome";
 import { Button } from "@composer/ui/components/button";
-import { cn } from "@composer/ui/lib/utils";
 import {
   describeGeneratedSample,
   inferSampleKind,
@@ -29,34 +28,25 @@ export interface SampleTreeRoot {
 
 export interface SampleRowActions {
   selectedId: string | null;
-  onDragStart: (event: DragEvent<HTMLButtonElement>, entry: SampleLibraryEntry) => void;
+  onDragStart: (event: DragEvent<HTMLElement>, entry: SampleLibraryEntry) => void;
   onPreview: (entry: SampleLibraryEntry) => void;
 }
 
-function SampleFileRow({
+/** Kept apart from the paths that name the folders. */
+const sampleValue = (id: string) => `sample:${id}`;
+
+function SampleItem({
   entry,
-  selectedId,
   onDragStart,
-  onPreview,
-}: SampleRowActions & { entry: SampleLibraryEntry }) {
-  const selected = entry.id === selectedId;
+}: Pick<SampleRowActions, "onDragStart"> & { entry: SampleLibraryEntry }) {
   const kind = inferSampleKind(entry.relativePath);
   const Icon = entry.generated ? Sparkles : kind === "loop" ? Repeat : AudioWaveform;
-  const preview = (row: HTMLElement) => {
-    // The first preview puts the player below the list, over the lowest rows.
-    flushSync(() => onPreview(entry));
-    row.scrollIntoView({ block: "nearest" });
-  };
   return (
-    <li>
-      {/* eslint-disable-next-line no-restricted-syntax -- dragged onto the timeline */}
-      <button
-        type="button"
-        className={cn("editor-browser-row", selected && "is-selected")}
+    <TreeItem value={sampleValue(entry.id)} label={entry.name}>
+      <TreeItemLabel
+        className="editor-browser-row"
         draggable
         onDragStart={(event) => onDragStart(event, entry)}
-        onClick={(event) => preview(event.currentTarget)}
-        aria-pressed={selected}
         title={`${entry.name}\n${entry.relativePath}\nClick to preview. Drag onto the grid.`}
       >
         <Icon size={14} className="editor-browser-file-icon" aria-hidden />
@@ -68,22 +58,47 @@ function SampleFileRow({
             </span>
           )}
         </span>
-      </button>
-    </li>
+      </TreeItemLabel>
+    </TreeItem>
   );
+}
+
+/** Plays the sample a person chose. Folders open by themselves. */
+function previewChosen(
+  entries: Iterable<SampleLibraryEntry>,
+  onPreview: SampleRowActions["onPreview"],
+  tree: HTMLElement | null,
+  value: string,
+) {
+  for (const entry of entries) {
+    if (sampleValue(entry.id) !== value) continue;
+    // The first preview puts the player below the list, over the lowest rows.
+    flushSync(() => onPreview(entry));
+    tree?.querySelector("[data-slot=tree-label][data-selected]")?.scrollIntoView({ block: "nearest" });
+    return;
+  }
 }
 
 /** Samples in a plain list, without their folders. */
 export function SampleRows({
   entries,
-  ...actions
+  selectedId,
+  onDragStart,
+  onPreview,
 }: SampleRowActions & { entries: readonly SampleLibraryEntry[] }) {
+  const treeRef = useRef<HTMLDivElement>(null);
   return (
-    <ul className="editor-browser-rows" aria-label="Samples">
+    <Tree
+      ref={treeRef}
+      className="editor-browser-rows"
+      aria-label="Samples"
+      value={selectedId === null ? null : sampleValue(selectedId)}
+      onAction={(value) => previewChosen(entries, onPreview, treeRef.current, value)}
+    >
       {entries.map((entry) => (
-        <SampleFileRow key={entry.id} entry={entry} {...actions} />
+        <SampleItem key={entry.id} entry={entry} onDragStart={onDragStart} />
       ))}
-    </ul>
+    </Tree>
   );
 }
 
@@ -107,42 +122,62 @@ export function useFolderDisclosure(filterKey: string): FolderDisclosure {
   };
 }
 
-function FolderBranch({
-  folderKey,
-  name,
-  title,
-  contents,
-  isRoot = false,
-  disclosure,
-  actions,
-  onRemove,
-}: {
-  folderKey: string;
+interface Folder {
+  key: string;
   name: string;
-  title: string;
   contents: SampleFolderContents;
-  isRoot?: boolean;
-  disclosure: FolderDisclosure;
-  actions: SampleRowActions;
+}
+
+function foldersInside({ key, contents }: Folder): Folder[] {
+  return contents.folders.map((folder) => ({
+    key: `${key}/${folder.name}`,
+    name: folder.name,
+    contents: folder,
+  }));
+}
+
+function openFolderKeys(folders: Folder[], disclosure: FolderDisclosure, isRoot = true): string[] {
+  return folders.flatMap((folder) =>
+    disclosure.isOpen(folder.key, isRoot)
+      ? [folder.key, ...openFolderKeys(foldersInside(folder), disclosure, false)]
+      : [],
+  );
+}
+
+function* samplesInside({ folders, files }: SampleFolderContents): Generator<SampleLibraryEntry> {
+  yield* files;
+  for (const folder of folders) yield* samplesInside(folder);
+}
+
+function FolderItem({
+  folder,
+  title,
+  onDragStart,
+  onRemove,
+}: Pick<SampleRowActions, "onDragStart"> & {
+  folder: Folder;
+  title: string;
   onRemove?: () => void;
 }) {
-  const open = disclosure.isOpen(folderKey, isRoot);
-  const FolderIcon = open ? FolderOpen : Folder;
+  const { key, name, contents } = folder;
   const empty = contents.folders.length === 0 && contents.files.length === 0;
   return (
-    <li data-folder={folderKey}>
+    <TreeItem value={key} label={name} data-folder={key}>
       <div className="editor-browser-location">
-        <EditorButton
-          editor="browser-folder"
-          aria-expanded={open}
-          aria-label={`${name} folder`}
-          title={title}
-          onClick={() => disclosure.setOpen(folderKey, !open)}
-        >
-          <ChevronRight size={12} className={cn(open && "is-open")} aria-hidden />
-          <FolderIcon size={14} aria-hidden />
-          <span>{name}</span>
-        </EditorButton>
+        <TreeItemLabel className="editor-browser-location-select" title={title}>
+          {({ expanded }) => {
+            const FolderIcon = expanded ? FolderOpen : FolderClosed;
+            return (
+              <>
+                <TreeItemIndicator className="editor-browser-location-arrow">
+                  <ChevronRight size={12} aria-hidden />
+                </TreeItemIndicator>
+                <FolderIcon size={14} aria-hidden />
+                <span>{name}</span>
+              </>
+            );
+          }}
+        </TreeItemLabel>
         {onRemove && (
           <span className="editor-browser-location-remove">
             <Button
@@ -157,28 +192,16 @@ function FolderBranch({
           </span>
         )}
       </div>
-      {open && (
-        <ul className="editor-browser-folder-tree" aria-label={`Inside ${name}`}>
-          {contents.folders.map((folder) => (
-            <FolderBranch
-              key={folder.name}
-              folderKey={`${folderKey}/${folder.name}`}
-              name={folder.name}
-              title={folder.name}
-              contents={folder}
-              disclosure={disclosure}
-              actions={actions}
-            />
-          ))}
-          {contents.files.map((entry) => (
-            <SampleFileRow key={entry.id} entry={entry} {...actions} />
-          ))}
-          {empty && (
-            <li className="editor-browser-folder-empty">No samples in this folder yet.</li>
-          )}
-        </ul>
-      )}
-    </li>
+      <TreeGroup className="editor-browser-folder-tree">
+        {foldersInside(folder).map((inner) => (
+          <FolderItem key={inner.key} folder={inner} title={inner.name} onDragStart={onDragStart} />
+        ))}
+        {contents.files.map((entry) => (
+          <SampleItem key={entry.id} entry={entry} onDragStart={onDragStart} />
+        ))}
+        {empty && <div className="editor-browser-folder-empty">No samples in this folder yet.</div>}
+      </TreeGroup>
+    </TreeItem>
   );
 }
 
@@ -188,7 +211,9 @@ export function SampleFolderTree({
   disclosure,
   revealRootRef,
   onRemoveRoot,
-  ...actions
+  selectedId,
+  onDragStart,
+  onPreview,
 }: SampleRowActions & {
   roots: readonly SampleTreeRoot[];
   disclosure: FolderDisclosure;
@@ -196,12 +221,14 @@ export function SampleFolderTree({
   revealRootRef: RefObject<string | null>;
   onRemoveRoot: (rootPath: string) => void;
 }) {
-  const listRef = useRef<HTMLUListElement>(null);
+  const treeRef = useRef<HTMLDivElement>(null);
+  const folders = roots.map(({ path, name, contents }) => ({ key: path, name, contents }));
+  const expanded = openFolderKeys(folders, disclosure);
 
   useEffect(() => {
     const path = revealRootRef.current;
     if (path === null) return;
-    const row = [...(listRef.current?.children ?? [])].find(
+    const row = [...(treeRef.current?.children ?? [])].find(
       (child) => child instanceof HTMLElement && child.dataset.folder === path,
     );
     if (!row) return;
@@ -210,20 +237,39 @@ export function SampleFolderTree({
   }, [revealRootRef, roots]);
 
   return (
-    <ul ref={listRef} className="editor-browser-locations" aria-label="Sample folders">
-      {roots.map((root) => (
-        <FolderBranch
-          key={root.path}
-          folderKey={root.path}
-          name={root.name}
-          title={root.removable ? root.path : root.name}
-          contents={root.contents}
-          isRoot
-          disclosure={disclosure}
-          actions={actions}
-          onRemove={root.removable ? () => onRemoveRoot(root.path) : undefined}
-        />
-      ))}
-    </ul>
+    <Tree
+      ref={treeRef}
+      className="editor-browser-locations"
+      aria-label="Sample folders"
+      value={selectedId === null ? null : sampleValue(selectedId)}
+      expanded={expanded}
+      onExpandedChange={(next) => {
+        const open = new Set(next);
+        for (const key of open.symmetricDifference(new Set(expanded))) {
+          disclosure.setOpen(key, open.has(key));
+        }
+      }}
+      onAction={(value) =>
+        previewChosen(
+          roots.flatMap(({ contents }) => [...samplesInside(contents)]),
+          onPreview,
+          treeRef.current,
+          value,
+        )
+      }
+    >
+      {folders.map((folder, index) => {
+        const { removable, path } = roots[index]!;
+        return (
+          <FolderItem
+            key={folder.key}
+            folder={folder}
+            title={removable ? path : folder.name}
+            onDragStart={onDragStart}
+            onRemove={removable ? () => onRemoveRoot(path) : undefined}
+          />
+        );
+      })}
+    </Tree>
   );
 }

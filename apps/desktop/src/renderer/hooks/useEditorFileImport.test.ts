@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createInitialStore } from "@composer/song";
 import { LIBRARY_SAMPLE_MIME } from "../../shared/sample-library";
 import { SPLICE_SOUND_MIME } from "../../shared/splice";
+import { useNoticeToast } from "@/hooks/useNoticeToast";
 import { useEditorFileImport } from "./useEditorFileImport";
 
 const dispatch = vi.fn();
@@ -74,6 +75,10 @@ function createDragEvent(
     preventDefault: vi.fn(),
   } as unknown as React.DragEvent<HTMLDivElement>;
 }
+
+vi.mock("@/hooks/useNoticeToast", () => ({ useNoticeToast: vi.fn() }));
+const shownNotice = () => vi.mocked(useNoticeToast).mock.lastCall?.[1] ?? null;
+const closeNotice = () => vi.mocked(useNoticeToast).mock.lastCall?.[2](null);
 
 describe("useEditorFileImport", () => {
   beforeEach(() => {
@@ -173,7 +178,7 @@ describe("useEditorFileImport", () => {
         }),
       );
     });
-    expect(result.current.importNotice).toMatchObject({ kind: "error", offersSplicePlans: true });
+    expect(shownNotice()).toMatchObject({ kind: "error", action: { label: "See plans" } });
     expect(applyImportedAudio).not.toHaveBeenCalled();
   });
 
@@ -227,10 +232,10 @@ describe("useEditorFileImport", () => {
     await act(async () => {
       await result.current.handleMidiImport();
     });
-    expect(result.current.importNotice).toEqual({ kind: "info", message: "No tempo changes." });
+    expect(shownNotice()).toMatchObject({ kind: "info", message: "No tempo changes." });
 
-    act(() => result.current.dismissImportReport());
-    expect(result.current.importNotice).toBeNull();
+    act(() => closeNotice());
+    expect(shownNotice()).toBeNull();
   });
 
   it("shows why a chosen file was refused, until dismissed", async () => {
@@ -242,10 +247,10 @@ describe("useEditorFileImport", () => {
     const { result } = renderHook(() => useEditorFileImport(hookParams));
 
     await act(() => result.current.handleAudioImport());
-    expect(result.current.importNotice).toEqual({ kind: "error", message: "Too big." });
+    expect(shownNotice()).toMatchObject({ kind: "error", message: "Too big." });
 
-    act(() => result.current.dismissImportReport());
-    expect(result.current.importNotice).toBeNull();
+    act(() => closeNotice());
+    expect(shownNotice()).toBeNull();
   });
 
   it("shows progress until a chosen file is on the timeline", async () => {
@@ -258,7 +263,7 @@ describe("useEditorFileImport", () => {
     await act(async () => {
       importing = result.current.handleAudioImport();
     });
-    expect(result.current.importNotice).toEqual({
+    expect(shownNotice()).toMatchObject({
       kind: "progress",
       message: "Importing song.wav…",
     });
@@ -267,7 +272,7 @@ describe("useEditorFileImport", () => {
       finish();
       await importing;
     });
-    expect(result.current.importNotice).toBeNull();
+    expect(shownNotice()).toBeNull();
   });
 
   it("skips MIDI apply when the user cancels the file picker", async () => {
