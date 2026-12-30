@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import type { UIMessage } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,13 +13,13 @@ const message = (id: string, role: "user" | "assistant"): UIMessage => ({
   parts: [{ type: "text", text: id }],
 });
 
-const log = (messages: UIMessage[], isSongEmpty = false) => (
+const log = (messages: UIMessage[], { isSongEmpty = false, isBusy = false } = {}) => (
   <MessageScrollerProvider autoScroll>
     <MessageScroller>
       <ChatMessageLog
         isSongEmpty={isSongEmpty}
         messages={messages}
-        isBusy={false}
+        isBusy={isBusy}
         showThinking={false}
         onSuggestionSelect={vi.fn()}
         renderUserMessage={({ id }) => id}
@@ -31,7 +31,7 @@ const log = (messages: UIMessage[], isSongEmpty = false) => (
 
 describe("ChatMessageLog without messages", () => {
   it("suggests a first song until there is something to select", () => {
-    const { rerender } = render(log([], true));
+    const { rerender } = render(log([], { isSongEmpty: true }));
     expect(screen.getByText(/^Describe a song/)).toBeTruthy();
     rerender(log([]));
     expect(screen.getByText(/^Select bars/)).toBeTruthy();
@@ -52,23 +52,35 @@ describe("ChatMessageLog scrolling", () => {
     Reflect.deleteProperty(Element.prototype, "scrollTo");
   });
 
-  it("jumps to a message the user sends after scrolling up, but not to a reply", () => {
-    const first = [message("1", "user"), message("2", "assistant")];
-    const { rerender } = render(log(first));
-    const viewport = screen.getByRole("region", { name: "Messages" });
-    const scrollUp = () => {
-      fireEvent.wheel(viewport, { deltaY: -500 });
-      viewport.scrollTop = 300;
-      fireEvent.scroll(viewport);
-    };
+  const anchored = () =>
+    [...document.querySelectorAll('[data-scroll-anchor="true"]')].map((row) => row.textContent);
 
-    scrollUp();
-    const sent = [...first, message("3", "user")];
-    rerender(log(sent));
-    expect(viewport.scrollTop).toBe(800);
-
-    scrollUp();
+  it("puts a message at the top when the user sends it, and keeps it there", () => {
+    const saved = [message("1", "user"), message("2", "assistant")];
+    const { rerender } = render(log(saved));
+    const sent = [...saved, message("3", "user")];
+    rerender(log(sent, { isBusy: true }));
+    expect(anchored()).toEqual(["3"]);
     rerender(log([...sent, message("4", "assistant")]));
-    expect(viewport.scrollTop).toBe(300);
+    expect(anchored()).toEqual(["3"]);
+  });
+
+  it("does not take a chat that is loaded or brought back for a message just sent", () => {
+    const saved = [message("1", "user")];
+    const { rerender } = render(log([]));
+    rerender(log(saved));
+    expect(anchored()).toEqual([]);
+    rerender(log([...saved, message("2", "assistant"), message("3", "user")]));
+    expect(anchored()).toEqual([]);
+  });
+
+  it("goes to the end after going back to an earlier request", () => {
+    const earlier = [message("1", "user"), message("2", "assistant")];
+    const { rerender } = render(log([...earlier, message("3", "user")]));
+    const viewport = screen.getByRole("region", { name: "Messages" });
+    viewport.scrollTop = 300;
+    rerender(log(earlier));
+    expect(anchored()).toEqual([]);
+    expect(viewport.scrollTop).toBe(800);
   });
 });

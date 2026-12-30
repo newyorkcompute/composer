@@ -25,6 +25,7 @@ import { useAgentAvailability } from "@/hooks/useAgentAvailability";
 import type { QueuedMessage } from "@/hooks/useMessageQueue";
 import { useDictation } from "@/hooks/useDictation";
 import { usePictureDrop } from "@/hooks/usePictureDrop";
+import { measureTypedText, type TypedText } from "@/lib/ui/send-motion";
 import { canDictate } from "../../../shared/dictation";
 import { AgentAvailabilityBanner } from "./AgentAvailabilityBanner";
 import { ChatErrorBar } from "./ChatErrorBar";
@@ -108,9 +109,11 @@ export const ChatPanel = memo(function ChatPanel({
   };
 
   const promptRef = useRef<HTMLTextAreaElement>(null);
+  const typedTextRef = useRef<TypedText | null>(null);
   const { draftPictures } = viewModel;
   const handleSubmit = () => {
     if (agentSendBlocked || draftPictures.isReading) return;
+    typedTextRef.current = measureTypedText(promptRef.current);
     viewModel.handleSend(viewModel.prompt, draftPictures.pictures);
   };
 
@@ -189,13 +192,14 @@ export const ChatPanel = memo(function ChatPanel({
       {...(needsSetup ? undefined : dropHandlers)}
     >
       {(hasLog || !needsSetup) && (
-        <MessageScrollerProvider autoScroll>
+        <MessageScrollerProvider autoScroll scrollPreviousItemPeek={0}>
           <MessageScroller composer>
             <ChatMessageLog
               messages={viewModel.messages}
               isSongEmpty={viewModel.store.committed.tracks.length === 0}
               isBusy={viewModel.isBusy}
               showThinking={viewModel.showThinking}
+              typedText={typedTextRef}
               onSuggestionSelect={guardedHandleSend}
               footer={
                 undone && (
