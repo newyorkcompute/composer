@@ -49,7 +49,7 @@ GitHub lets you merge without a review, with failing checks or with open comment
 
 Run tasks from the repo root with `npm run <task>`: `dev`, `dev:web`, `test`, `typecheck`, `lint`, `knip`, `doctor:changed`. To run one unit test file, go to its app or package first, then `npx vitest run <file>`. From the root it can't find the imports.
 
-Hooks run lint on commit, and `typecheck`, `knip`, `doctor:changed` and `test:changed` on push. Pull requests repeat those and add all unit tests and the song tests. Coverage, `audit:ui`, `audit:web`, `test:random` and the engine's tests on macOS run only at night on `main`, so run the ones your change can affect yourself.
+Hooks run lint on commit, and `typecheck`, `knip`, `doctor:changed` and `test:changed` on push. Pull requests repeat those and add all unit tests and the song tests. Coverage, `audit:ui`, `audit:web`, `test:random` and the engine's tests on macOS run only at night on `main`, so run the ones your change can affect yourself. A failed night opens an issue called “The nightly check failed”, which closes by itself after a good one.
 
 Before deleting something that `knip` calls unused, check that nothing loads it by name. If something does, add it to `knip.jsonc`.
 
