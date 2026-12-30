@@ -1,18 +1,12 @@
 import Link from "next/link";
 import { Button } from "@composer/ui/components/button";
-import { ComposerLogo } from "@composer/ui/composer-logo";
+import { HomeLink } from "@/components/site/HomeLink";
 import { REPOSITORY_URL } from "@/lib/repository";
 
 export function SiteHeader() {
   return (
     <header className="site-width sticky top-0 z-10 flex h-(--header-height) items-center justify-between gap-3 bg-background">
-      <Link
-        href="/"
-        className="flex min-h-11 items-center gap-2.5 text-lg font-semibold tracking-tight transition-[scale] duration-150 active:scale-[0.96]"
-      >
-        <ComposerLogo className="size-7" />
-        Composer
-      </Link>
+      <HomeLink />
       <nav aria-label="Main" className="flex items-center gap-1 max-sm:-me-2 max-sm:gap-0">
         <Button variant="ghost" size="xl" className="h-11 px-4 max-sm:px-2" render={<Link href="/pricing" />}>
           Pricing

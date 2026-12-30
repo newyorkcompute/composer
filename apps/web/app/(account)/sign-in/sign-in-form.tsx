@@ -1,19 +1,41 @@
 "use client";
 
+import { Button } from "@composer/ui/components/button";
+import { Mail } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useActionState, useState } from "react";
+import { Suspense, useActionState, useState, type ReactNode } from "react";
 
 import { FormButton, Problem, TextField } from "@/components/form-controls";
 
 import { finishSignIn, startSignIn, type SignInState } from "./actions";
+import googleLogo from "./google.svg";
 
-function SignInHeader() {
+function StepHeader({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <header className="flex flex-col gap-2">
-      <h1 className="text-3xl font-semibold tracking-tight">Sign in to Composer</h1>
-      <p className="text-muted-foreground">New here? This makes your account too.</p>
+    <header className="flex flex-col gap-3 text-center">
+      <h1 className="text-3xl font-medium tracking-tight text-balance sm:text-4xl">{title}</h1>
+      <p className="text-balance break-words text-muted-foreground">{children}</p>
     </header>
+  );
+}
+
+/** Its colors, logo and words follow Google's rules for this button. */
+function GoogleButton({ disabled }: { disabled: boolean }) {
+  return (
+    <Button
+      type="submit"
+      name="method"
+      value="google"
+      disabled={disabled}
+      variant="ghost"
+      size="xl"
+      className="gap-2.5 border-(--color-google-edge) bg-(--color-google-fill) text-(--color-google-text) hover:bg-[color-mix(in_oklab,var(--color-google-fill),var(--color-google-text)_8%)] hover:text-(--color-google-text) dark:hover:bg-[color-mix(in_oklab,var(--color-google-fill),var(--color-google-text)_8%)]"
+    >
+      <Image src={googleLogo} alt="" unoptimized loading="eager" className="size-5" />
+      Continue with Google
+    </Button>
   );
 }
 
@@ -66,12 +88,12 @@ function SignInSteps({
 
   return (
     <>
-      <SignInHeader />
+      <StepHeader title="Sign in to Composer">New here? This makes your account too.</StepHeader>
       <form action={startAction} className="flex flex-col gap-5" noValidate>
         {/* Pressing Return uses a form's first button, and that shouldn't be Google. */}
         <button type="submit" name="method" value="email" hidden />
         <NextField />
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col items-center gap-1 text-center">
           <label className="flex min-h-11 items-center gap-3">
             <input
               type="checkbox"
@@ -85,10 +107,10 @@ function SignInSteps({
           </label>
           <Problem id="adult-problem">{problemWith("adult")}</Problem>
         </div>
-        <FormButton primary name="method" value="google" disabled={starting}>
-          Continue with Google
-        </FormButton>
-        <p className="text-center text-sm text-muted-foreground">or</p>
+        <GoogleButton disabled={starting} />
+        <p className="flex items-center gap-4 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+          or
+        </p>
         <TextField
           id="email"
           name="email"
@@ -100,6 +122,7 @@ function SignInSteps({
           problem={problemWith("email")}
         />
         <FormButton name="method" value="email" disabled={starting}>
+          <Mail aria-hidden className="size-5" />
           Email me a code
         </FormButton>
         <Problem id="form-problem">{problemWith("form")}</Problem>
@@ -109,7 +132,7 @@ function SignInSteps({
           </Suspense>
         ) : null}
       </form>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-center text-sm text-muted-foreground">
         What we store about you is in{" "}
         <Link href="/privacy" className="underline underline-offset-4">
           Privacy
@@ -130,10 +153,9 @@ function CodeStep({
   const [state, action, checking] = useActionState<SignInState, FormData>(finishSignIn, {});
   return (
     <>
-      <header className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Check your email</h1>
-        <p className="text-muted-foreground">We sent a code to {email}. It works for ten minutes.</p>
-      </header>
+      <StepHeader title="Check your email">
+        We sent a code to {email}. It works for ten minutes.
+      </StepHeader>
       <form action={action} className="flex flex-col gap-4" noValidate>
         <NextField />
         <input type="hidden" name="email" value={email} />
