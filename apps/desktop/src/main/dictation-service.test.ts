@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { CHAT_MODELS, type ChatProviderId } from "@composer/assistant/chat-models";
+import type { CloudClient } from "@composer/cloud/cloud-client";
 import { DictationService } from "./dictation-service";
 
 const KEY = "secret-key";
@@ -8,12 +9,24 @@ const wav = new Uint8Array([1, 2, 3]);
 
 function setup(
   respond: () => Response,
-  { active = "openai", keys = ["openai"] }: { active?: ChatProviderId; keys?: ChatProviderId[] } = {},
+  {
+    active = "openai",
+    keys = ["openai"],
+    onServer,
+  }: {
+    active?: ChatProviderId;
+    keys?: ChatProviderId[];
+    onServer?: CloudClient["transcribe"];
+  } = {},
 ) {
   const fetchImpl = vi.fn(async (_url: unknown, _init?: RequestInit) => respond());
   const onSpend = vi.fn();
   const service = new DictationService({
     onSpend,
+    credits: {
+      activeClient: async () =>
+        onServer ? { transcribe: onServer, streamChat: vi.fn(), lyria: vi.fn() } : null,
+    },
     chatProvider: {
       getStatus: async () => ({
         providerId: active,
@@ -88,6 +101,19 @@ describe("DictationService", () => {
     });
     await expect(service.transcribe({ wav, names: [] })).rejects.toThrow(/OpenAI or Gemini key/);
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("asks our server while credits pay, also with a key of one's own", async () => {
+    const transcribe = vi.fn<CloudClient["transcribe"]>().mockResolvedValue("Add drums");
+    const { service, fetchImpl, onSpend } = setup(() => openAiAnswer(""), { onServer: transcribe });
+    await expect(service.transcribe({ wav, names: ["Lead"] })).resolves.toBe("Add drums");
+    expect(transcribe).toHaveBeenCalledWith({ wav, names: ["Lead"] }, expect.any(AbortSignal));
+    expect(fetchImpl).not.toHaveBeenCalled();
+    // Credits have a balance of their own.
+    expect(onSpend).not.toHaveBeenCalled();
+
+    transcribe.mockRejectedValue(new Error("You don't have enough credits for this."));
+    await expect(service.transcribe({ wav, names: [] })).rejects.toThrow(/^You don't have enough/);
   });
 
   it("returns no text when no words were heard", async () => {

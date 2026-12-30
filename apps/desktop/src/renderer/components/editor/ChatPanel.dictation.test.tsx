@@ -10,7 +10,7 @@ import { endDictation } from "@/lib/audio/dictation-lock";
 import { setRecordActive } from "@/lib/audio/record-lock";
 import type { AgentStatus } from "../../../shared/agent-chat";
 import { CHAT_MODELS, type ChatProviderId } from "@composer/assistant/chat-models";
-import { DICTATION_MAX_SECONDS } from "../../../shared/dictation";
+import { DICTATION_MAX_SECONDS } from "@composer/assistant/dictation";
 import { mockComposerApi } from "../../../test/composer-api";
 
 const recorder = vi.hoisted(() => ({
@@ -139,6 +139,19 @@ describe("dictating a chat message", () => {
     await user.click(button("Cancel dictation"));
     await act(async () => answer("too late"));
     expect(box()).toHaveValue("");
+  });
+
+  it("works with credits, without a key", async () => {
+    transcribe.mockResolvedValue("Add drums");
+    const onCredits = status("anthropic");
+    const { user } = await openChat({
+      ...onCredits,
+      paysWithCredits: true,
+      providers: onCredits.providers.map((provider) => ({ ...provider, configured: false })),
+    });
+    await user.click(button("Dictate"));
+    await user.click(button("Finish dictation"));
+    await waitFor(() => expect(box()).toHaveValue("Add drums"));
   });
 
   it("finishes the dictation on Enter, and sends nothing until the words are in", async () => {
