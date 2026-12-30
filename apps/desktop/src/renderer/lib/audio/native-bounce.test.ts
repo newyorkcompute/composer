@@ -101,8 +101,12 @@ describe("nativeExports", () => {
     // Eight seconds of song.
     expect(durationSeconds).toBeCloseTo(11);
     expect(new Int16Array(wav.slice(44).buffer)).toHaveLength(2 * 11 * SAMPLE_RATE);
+  });
 
-    report = () => [];
+  it("doesn't wait for a plugin that was there before", async () => {
+    plugins.setAvailable([{ name: "Echo", path: "/Echo.vst3", kind: "effect" }]);
+    const song = audioSong({ inserts: [createPluginInsert("Echo", "echo")] });
+    plugins.setTail({ channelId: song.tracks[0]!.id, insertId: "echo" }, 3);
     expect((await exportSong(song, options)).durationSeconds).toBeCloseTo(8);
   });
 
