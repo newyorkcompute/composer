@@ -17,6 +17,12 @@ import type { InstalledPlugin, NativeEngineSetting } from "../shared/native-engi
 import { findPlugins } from "./find-plugins";
 import { OfflineEngine } from "./offline-engine";
 
+/**
+ * The engine reports about 60 times a second. A plugin that takes long to load holds the reports up
+ * while the song plays on, so a shorter silence is no reason to end it.
+ */
+const MAX_SILENT_SECONDS = 20;
+
 const storedSettingSchema = z.object({ enabled: z.boolean() });
 
 /** Where macOS keeps VST3 plugins, for everyone and for this user. */
@@ -35,7 +41,7 @@ interface NativeEngineServiceOptions {
 interface EngineListeners {
   onStatus: (status: EngineStatus) => void;
   onPlugin: (report: PluginReport) => void;
-  /** It has crashed, or could not start. */
+  /** It has crashed or hung, or could not start. */
   onExit: () => void;
 }
 
@@ -117,7 +123,16 @@ export class NativeEngineService {
   start({ onStatus, onPlugin, onExit }: EngineListeners): void {
     this.stopLive();
     const child = spawn(this.enginePath, [`--output=${this.output}`], { stdio: "pipe" });
+    let silentSeconds = 0;
+    // Counts ticks rather than the time, which goes on while the computer sleeps.
+    const watch = setInterval(() => {
+      silentSeconds += 1;
+      if (silentSeconds < MAX_SILENT_SECONDS) return;
+      console.error("The audio engine stopped answering.");
+      child.kill("SIGKILL");
+    }, 1000);
     createInterface(child.stdout).on("line", (line) => {
+      silentSeconds = 0;
       if (this.child !== child) return;
       try {
         const report = engineReportSchema.parse(JSON.parse(line));
@@ -130,6 +145,7 @@ export class NativeEngineService {
     });
     child.stderr.on("data", (text: Buffer) => console.error(text.toString().trimEnd()));
     const handleEnd = () => {
+      clearInterval(watch);
       if (this.child !== child) return;
       this.child = null;
       onExit();
