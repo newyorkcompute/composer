@@ -97,6 +97,16 @@ describe("inpaintMusic", () => {
     await expect(edit(120_000)).rejects.toThrow("Audio upload is unavailable");
   });
 
+  it("refuses to change a clip that is too long to save before uploading anything", async () => {
+    const edit = (endMs: number) =>
+      inpaintMusic(
+        { ...INPAINT_REQUEST, sourceWindowMs: { startMs: 0, endMs } },
+        inpaintDeps(),
+      );
+    await expect(edit(360_000)).rejects.toThrow(/up to 344 seconds long/);
+    await expect(edit(344_000)).rejects.toThrow("Audio upload is unavailable");
+  });
+
   it("refuses to extend a clip past what can be saved before uploading anything", async () => {
     const extend = (endMs: number) =>
       extendMusic(

@@ -126,6 +126,12 @@ async function resolveSourceSongId(
   return songId;
 }
 
+/**
+ * The longest clip that can be changed, or made longer. The result is saved as 16-bit
+ * stereo WAV at 48 kHz, with room for a service that returns a little more than asked.
+ */
+const MAX_RESULT_MS = Math.floor(MAX_IMPORT_FILE_BYTES / (48 * 4)) - 5_000;
+
 export async function inpaintMusic(
   request: MusicInpaintRequest,
   deps: MusicInpaintDeps = {},
@@ -135,6 +141,12 @@ export async function inpaintMusic(
   if (endMs - startMs > MAX_GENERATION_CHUNK_MS) {
     throw new MusicGenerationError(
       `ElevenLabs can change up to ${MAX_GENERATION_CHUNK_MS / 1000} seconds at a time, and this is ${Math.ceil((endMs - startMs) / 1000)} seconds. Nothing was sent. Choose fewer bars, or make a new take of the whole clip.`,
+    );
+  }
+  const clipMs = parsed.sourceWindowMs.endMs - parsed.sourceWindowMs.startMs;
+  if (clipMs > MAX_RESULT_MS) {
+    throw new MusicGenerationError(
+      `The clip can be up to ${Math.floor(MAX_RESULT_MS / 1000)} seconds long, and this one is ${Math.ceil(clipMs / 1000)} seconds. Nothing was sent. Split the clip near the bars to change, then change the shorter piece.`,
     );
   }
   const songId = await resolveSourceSongId(parsed, deps);
@@ -150,20 +162,14 @@ export async function inpaintMusic(
   );
 }
 
-/**
- * The longest clip that can be made longer. The result is saved as 16-bit stereo
- * WAV at 48 kHz, with room for a service that returns a little more than asked.
- */
-const MAX_EXTENDED_MS = Math.floor(MAX_IMPORT_FILE_BYTES / (48 * 4)) - 5_000;
-
 export async function extendMusic(
   request: MusicExtendRequest,
   deps: MusicInpaintDeps = {},
 ): Promise<MusicGenerationResult> {
   const { startMs, endMs } = request.sourceWindowMs;
-  if (endMs - startMs + request.addedMs > MAX_EXTENDED_MS) {
+  if (endMs - startMs + request.addedMs > MAX_RESULT_MS) {
     throw new MusicGenerationError(
-      `The clip and its new part can be up to ${Math.floor(MAX_EXTENDED_MS / 1000)} seconds together, and this would be ${Math.ceil((endMs - startMs + request.addedMs) / 1000)} seconds. Nothing was sent. Split the clip near the new part, then make the shorter piece longer.`,
+      `The clip and its new part can be up to ${Math.floor(MAX_RESULT_MS / 1000)} seconds together, and this would be ${Math.ceil((endMs - startMs + request.addedMs) / 1000)} seconds. Nothing was sent. Split the clip near the new part, then make the shorter piece longer.`,
     );
   }
   const songId = await resolveSourceSongId(request, deps);
