@@ -14,20 +14,10 @@ import {
 } from "@/components/ui/trace";
 import { MUSIC_PROVIDER_NAMES } from "@composer/ai-music/music-provider";
 import { toolLabel } from "@/lib/agent/tool-labels";
-import type { ToolOutcome, ToolStep } from "@/lib/agent/tool-parts";
+import { COMPOSING_TOOLS, type ToolOutcome, type ToolStep } from "@/lib/agent/tool-parts";
 import { ComposedSound } from "./ComposedSound";
 import { StemSplitLabel } from "./StemProgressStatus";
 import { ToolElapsedTime } from "./ToolElapsedTime";
-
-/** The tools that wait for a music service to make new sound. */
-const COMPOSING_TOOLS = new Set([
-  "generateAudio",
-  "generateAudioFromPlan",
-  "generateAudioWithReference",
-  "inpaintAudioSelection",
-  "extendAudioClip",
-  "addLayer",
-]);
 
 /** Tools that use the same service whichever music model is picked, so the step always names it. */
 const FIXED_SERVICES: Record<string, string> = {

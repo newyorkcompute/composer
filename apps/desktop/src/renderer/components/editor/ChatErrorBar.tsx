@@ -7,6 +7,7 @@ export function ChatErrorBar({
   message,
   action,
   onRetry,
+  retryLabel = "Retry",
   onDismiss,
 }: {
   /** Without one, nothing shows. */
@@ -14,6 +15,7 @@ export function ChatErrorBar({
   /** A button for what solves it. */
   action?: ReactNode;
   onRetry?: () => void;
+  retryLabel?: string;
   onDismiss: () => void;
 }) {
   if (!message) return null;
@@ -28,7 +30,7 @@ export function ChatErrorBar({
       {action}
       {onRetry && (
         <Button type="button" variant="outline" size="xs" onClick={onRetry}>
-          Retry
+          {retryLabel}
         </Button>
       )}
       <Button type="button" variant="ghost" size="xs" onClick={onDismiss}>

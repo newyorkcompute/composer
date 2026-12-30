@@ -1035,6 +1035,8 @@ describe("registerMusicIpcHandlers generate with reference", () => {
       /project changed/i,
     );
     expect(generateMusicWithReference).toHaveBeenCalledOnce();
+    // Paid for, so it stays in the library.
+    await vi.waitFor(() => expect(keep).toHaveBeenCalledOnce());
   });
 
   it("names the saved file after the audio it contains", async () => {

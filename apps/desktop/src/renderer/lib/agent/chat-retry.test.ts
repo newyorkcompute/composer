@@ -1,7 +1,7 @@
 import type { UIMessage } from "ai";
 import { describe, expect, it } from "vitest";
 
-import { canResumeReply, canResumeUnasked, canRetryLastTurn, messageText, withoutCutOffStep, withoutUnfinishedTools } from "./chat-retry";
+import { canResumeReply, canResumeUnasked, canRetryLastTurn, messageText, withoutCutOffStep, withoutLostTools } from "./chat-retry";
 
 const user = { id: "u", role: "user", parts: [{ type: "text", text: "Hi" }] } as UIMessage;
 
@@ -76,12 +76,30 @@ describe("going on with a reply that was cut off", () => {
     expect(canResumeReply([])).toBe(false);
   });
 
-  it("saves no tool that would look busy forever", () => {
-    const running = { ...tool("addLayer", undefined), state: "input-available" };
-    const words = { type: "text", text: "Now I" };
-    expect(withoutUnfinishedTools(reply(step, tempo, running, words, halfCall))).toEqual(
-      reply(step, tempo, words),
+  it("saves no reasoning for a call that it leaves out", () => {
+    const thought = { type: "reasoning", text: "Hm" };
+    const lost = tool("writeMidi", { ok: true });
+    const [, saved] = withoutLostTools(
+      reply(step, thought, tempo, lost, step, thought, lost),
+      (id) => id === "setTempo",
     );
+    expect(saved!.parts).toEqual([step, thought, tempo, step]);
+  });
+
+  it("saves only what is in the song, and that music may have been paid for", () => {
+    const running = { ...tool("addLayer", undefined), state: "input-available" };
+    const staged = tool("generateAudio", { ok: true });
+    const words = { type: "text", text: "Now I" };
+    const chat = reply(step, tempo, tool("mixTracks", { ok: true }), staged, running, words, halfCall);
+    const [, saved] = withoutLostTools(chat, (id) => id === "setTempo");
+    const failed = { state: "output-error", errorText: expect.stringContaining("Ask the user before") };
+    expect(saved!.parts).toEqual([
+      step,
+      tempo,
+      { type: "tool-generateAudio", toolCallId: "generateAudio", input: {}, ...failed },
+      { type: "tool-addLayer", toolCallId: "addLayer", input: {}, ...failed },
+      words,
+    ]);
   });
 
   it("asks first only if the latest step has a failed tool", () => {

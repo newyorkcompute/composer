@@ -24,7 +24,7 @@ vi.mock("@/hooks/useProjectStore", () => {
 
 import { clipContextRefs } from "@/lib/agent/chat-context-refs";
 import { audioEngine } from "@/lib/audio/audio-engine";
-import { useComposerChat, type UseComposerChatOptions } from "./useComposerChat";
+import { MAX_REPLY_STEPS, useComposerChat, type UseComposerChatOptions } from "./useComposerChat";
 import { RETRY_DELAYS_MS } from "./useConnectionRetry";
 
 type Reply = (requestId: string) => AgentChunkEnvelope[];
@@ -284,5 +284,28 @@ describe("useComposerChat without a connection", () => {
     expect(requests).toHaveLength(1);
     expect(result.current.error).toBeUndefined();
     expect(result.current.messages.map(({ role }) => role)).toEqual(["user", "assistant"]);
+  });
+
+  it("pauses a reply that never ends, and goes on for as long again when asked", async () => {
+    let calls = 0;
+    replies = Array.from({ length: MAX_REPLY_STEPS * 3 }, (): Reply => (id) => [
+      ...chunks(
+        id,
+        { type: "start-step" },
+        { type: "tool-input-available", toolCallId: `call-${(calls += 1)}`, toolName: "setTempo", input: {} },
+        { type: "finish-step" },
+      ),
+      { requestId: id, type: "done" },
+    ]);
+    const { result } = await send();
+    await wait(60_000);
+    expect(requests).toHaveLength(MAX_REPLY_STEPS);
+    expect(result.current).toMatchObject({ isBusy: false, error: { name: "ChatStepLimitError" } });
+
+    act(() => result.current.resumeReply());
+    await wait(60_000);
+    expect(requests).toHaveLength(MAX_REPLY_STEPS * 2);
+    expect(executeChatTool).toHaveBeenCalledTimes(MAX_REPLY_STEPS * 2);
+    expect(result.current.messages).toHaveLength(2);
   });
 });

@@ -4,7 +4,7 @@ import type { UIMessage } from "ai";
 import type { StoredChat } from "../../shared/chat-file";
 import { hasCost, type SessionCost } from "../../shared/session-cost";
 import type { UndoneRequests } from "@/hooks/useSongCheckpoints";
-import { withoutUnfinishedTools } from "@/lib/agent/chat-retry";
+import { finishedToolCalls, withoutLostTools } from "@/lib/agent/chat-retry";
 import { setChatSave } from "@/lib/agent/chat-save";
 
 export const CHAT_AUTOSAVE_WAIT_MS = 1000;
@@ -22,13 +22,16 @@ const toStoredChat = ({ chatId, messages, undone, cost, isReplyUnfinished }: Cha
   version: 1,
   chatId,
   updatedAt: new Date().toISOString(),
-  messages: withoutUnfinishedTools(messages) as StoredChat["messages"],
+  messages: messages as StoredChat["messages"],
   ...(undone && { undone: undone as StoredChat["undone"] }),
   ...(hasCost(cost) && { cost }),
   ...(isReplyUnfinished && { isReplyUnfinished }),
 });
 
-type StoredMessages = Pick<ChatToSave, "messages" | "undone">;
+type StoredMessages = Pick<ChatToSave, "messages" | "undone"> & {
+  /** The tool calls whose results the song on disk has. */
+  calls: ReadonlySet<string>;
+};
 
 /** Adds the requests that the user sent since, but not what was made for them. */
 function withNewRequests({ messages: stored, undone }: StoredMessages, messages: UIMessage[]): UIMessage[] {
@@ -36,10 +39,11 @@ function withNewRequests({ messages: stored, undone }: StoredMessages, messages:
   return [...stored, ...messages.filter(({ id, role }) => role === "user" && !storedIds.has(id))];
 }
 
-/** Whether the saved chat lacks some of the latest reply, which a restart then cuts off. */
-function isReplyHeldBack({ messages: stored, undone }: StoredMessages, messages: UIMessage[]): boolean {
+/** Whether the saved chat lacks some of what the latest reply made, which a restart then cuts off. */
+function isReplyHeldBack({ calls, undone }: StoredMessages, messages: UIMessage[]): boolean {
   const latest = messages.at(-1);
-  return latest?.role === "assistant" && !stored.includes(latest) && !undone?.messages.some(({ id }) => id === latest.id);
+  if (latest?.role !== "assistant" || undone?.messages.some(({ id }) => id === latest.id)) return false;
+  return [...finishedToolCalls([latest])].some((id) => !calls.has(id));
 }
 
 /**
@@ -60,7 +64,7 @@ export function useChatAutosave({
   songKey: string;
   /**
    * Whether the song on disk has all that the chat made. A restart loses the rest, so the saved
-   * chat must not say that it is there.
+   * chat leaves it out.
    */
   isSongStored: boolean;
 }): void {
@@ -81,12 +85,23 @@ export function useChatAutosave({
   const readChat = useCallback((isStored: boolean): ChatToSave | null => {
     const latest = latestRef.current;
     if (!latest) return null;
-    if (isStored || !storedRef.current) storedRef.current = latest;
+    if (isStored || !storedRef.current) {
+      storedRef.current = { ...latest, calls: finishedToolCalls(latest.messages) };
+    }
     const stored = storedRef.current;
+    const ids = new Set(latest.messages.map(({ id }) => id));
+    // The song on disk is still the one from before going back, or from before bringing that back,
+    // so its chat stays with it.
+    const isOtherSong =
+      stored.messages.some(({ id }) => !ids.has(id)) ||
+      (stored.undone?.messages.some(({ id }) => ids.has(id)) ?? false);
     return {
       ...latest,
-      messages: withNewRequests(stored, latest.messages),
-      undone: stored.undone,
+      messages: withoutLostTools(
+        isOtherSong ? withNewRequests(stored, latest.messages) : latest.messages,
+        (id) => stored.calls.has(id),
+      ),
+      undone: isOtherSong ? stored.undone : latest.undone,
       isReplyUnfinished: latest.isReplyUnfinished || isReplyHeldBack(stored, latest.messages),
     };
   }, []);

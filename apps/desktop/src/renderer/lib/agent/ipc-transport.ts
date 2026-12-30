@@ -15,6 +15,11 @@ export class ChatPaymentError extends Error {
   readonly name = "ChatPaymentError";
 }
 
+/** A reply took so many steps that someone should say whether it goes on. */
+export class ChatStepLimitError extends Error {
+  readonly name = "ChatStepLimitError";
+}
+
 function toChatError({ message, isConnectionLost, needsAccountPage }: Extract<AgentChunkEnvelope, { type: "error" }>): Error {
   if (isConnectionLost) return new ChatConnectionError(message);
   return needsAccountPage ? new ChatPaymentError(message) : new Error(message);

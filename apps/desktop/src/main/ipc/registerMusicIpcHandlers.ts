@@ -50,7 +50,7 @@ import type { MusicGenerationResult, TimedSection } from "@composer/ai-music/res
 import type { MusicStemSeparationResult } from "../music-service";
 import type { GeneratedAudio, GeneratedLibrary } from "../generated-library";
 import type { AudioListeningService } from "../audio-listening-service";
-import type { ProjectService } from "../project-service";
+import { StaleImportError, type ProjectService } from "../project-service";
 import type { StemModelStore } from "../stem-model-store";
 import type { TrustedWindow } from "./trusted-window";
 
@@ -213,11 +213,13 @@ export function registerMusicIpcHandlers(
     projectGeneration: number;
     signal: AbortSignal;
   }): Promise<ImportedAudioFile> => {
-    const imported = await service.importAudioFromBytes(
-      assetBasename(provider.id, kind, audio),
-      audio,
-      projectGeneration,
-    );
+    const imported = await service
+      .importAudioFromBytes(assetBasename(provider.id, kind, audio), audio, projectGeneration)
+      .catch((error: unknown) => {
+        // The song was opened again meanwhile, as after a restart of the window. This is paid for.
+        if (error instanceof StaleImportError) keepForAllProjects({ audio, prompt, providerId: provider.id });
+        throw error;
+      });
     const result = await discardImportedAudioIfCancelled(
       service,
       signal,

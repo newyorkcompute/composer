@@ -20,9 +20,10 @@ import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { executeChatTool } from "@/lib/agent/chat-tools";
 import { recordToolChanges } from "@/lib/agent/record-tool-changes";
 import { withEditorToolLock } from "@/lib/agent/editor-tool-lock";
-import { IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
+import { ChatStepLimitError, IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
 import { clipContextRefs } from "@/lib/agent/chat-context-refs";
 import {
+  countSteps,
   requestClipId,
   withoutCutOffStep,
   withoutHalfCalls,
@@ -72,7 +73,14 @@ export interface ComposerChatHelpers {
   clearError(): void;
 }
 
-const CUT_OFF_ERROR = new Error("This reply was cut off before it was finished.");
+/** Far more than a whole song with many layers takes. It stops a model that goes in circles. */
+export const MAX_REPLY_STEPS = 50;
+
+/** Why a reply waits for the user to go on with it. */
+const PAUSES = {
+  "cut-off": new Error("This reply was cut off before it was finished."),
+  "step-limit": new ChatStepLimitError(`Composer paused after ${MAX_REPLY_STEPS} steps, so that it doesn’t use more than you want.`),
+};
 
 export interface UseComposerChatOptions {
   getAudioReferenceConditioningTarget?: () => AudioReferenceConditioningTarget | null;
@@ -128,6 +136,9 @@ export function useComposerChat(
   // The song that the current turn belongs to. After a switch, the turn may not touch the new one.
   const turnGenerationRef = useRef(projectGeneration);
   const userTurnRef = useRef(0);
+  /** The steps that the reply already had when the user last let it go on. */
+  const stepsBeforeTurnRef = useRef(0);
+  const [pause, setPause] = useState<keyof typeof PAUSES | null>(null);
   const isTurnStale = () => turnGenerationRef.current !== generationRef.current;
 
   const addToolResultRef = useRef<
@@ -136,8 +147,12 @@ export function useComposerChat(
 
   const chat = useChat({
     transport,
-    sendAutomaticallyWhen: (options) =>
-      !isTurnStale() && lastAssistantMessageIsCompleteWithToolCalls(options),
+    sendAutomaticallyWhen: (options) => {
+      if (isTurnStale() || !lastAssistantMessageIsCompleteWithToolCalls(options)) return false;
+      const isAtLimit = countSteps(options.messages) - stepsBeforeTurnRef.current >= MAX_REPLY_STEPS;
+      if (isAtLimit) setPause("step-limit");
+      return !isAtLimit;
+    },
     onToolCall: async ({ toolCall }) => {
       const turnGeneration = turnGenerationRef.current;
       const isStale = () => turnGeneration !== generationRef.current;
@@ -214,8 +229,6 @@ export function useComposerChat(
   const { reset: resetCheckpoints, save: saveCheckpoint, forgetUndone, undone } = checkpoints;
 
   const [cost, setCost] = useSessionCost();
-  /** Whether the last reply was still coming in when the song was last open. */
-  const [isCutOff, setIsCutOff] = useState(false);
 
   // The chat is in chat.json, in the project directory.
   // Reload whenever the project session changes (open/new project).
@@ -230,7 +243,7 @@ export function useComposerChat(
     setMessages([]);
     resetCheckpoints(null);
     setCost(NO_COST);
-    setIsCutOff(false);
+    setPause(null);
     let cancelled = false;
     void window.composer.chat
       .load()
@@ -240,7 +253,7 @@ export function useComposerChat(
         setMessages((loaded?.messages ?? []) as UIMessage[]);
         resetCheckpoints(loaded);
         setCost(loaded?.cost ?? NO_COST);
-        setIsCutOff(loaded?.isReplyUnfinished ?? false);
+        setPause(loaded?.isReplyUnfinished ? "cut-off" : null);
       })
       .catch(() => {
         if (cancelled) return;
@@ -266,17 +279,19 @@ export function useComposerChat(
     messages,
     undone,
     cost,
-    isReplyUnfinished: isBusy || isCutOff,
+    isReplyUnfinished: isBusy || pause !== null,
   });
   const runTurn = useCallback(
     (
       start: (options: { body: AgentSendBody }) => Promise<void>,
       contextRefs?: AgentContextRef[],
+      stepsBefore = 0,
     ) => {
+      stepsBeforeTurnRef.current = stepsBefore;
       turnGenerationRef.current = generationRef.current;
       setTurnContextRefs(contextRefs);
       setTurnPending(true);
-      setIsCutOff(false);
+      setPause(null);
       forgetUndone();
       const body = contextRefs ? { contextRefs } : {};
       void start({ body }).finally(() => setTurnPending(false));
@@ -307,11 +322,17 @@ export function useComposerChat(
     },
     [resetTries, runTurn, saveCheckpoint, sendMessage],
   );
-  const resume = (contextRefs?: AgentContextRef[]) =>
-    runTurn((options) => {
-      setMessages(withoutCutOffStep(messages));
-      return sendMessage(undefined, options);
-    }, contextRefs);
+  const resume = (contextRefs?: AgentContextRef[]) => {
+    const kept = withoutCutOffStep(messages);
+    runTurn(
+      (options) => {
+        setMessages(kept);
+        return sendMessage(undefined, options);
+      },
+      contextRefs,
+      countSteps(kept),
+    );
+  };
 
   const connection = useConnectionRetry({
     error,
@@ -335,7 +356,7 @@ export function useComposerChat(
   return {
     messages,
     status,
-    error: error ?? (isCutOff && !isBusy ? CUT_OFF_ERROR : undefined),
+    error: error ?? (pause && !isBusy ? PAUSES[pause] : undefined),
     isBusy,
     sendChatMessage,
     retryLastTurn: () => runTurn(regenerate, requestRefs),
@@ -349,7 +370,7 @@ export function useComposerChat(
       const isBack = await checkpoints.goBack(messageId);
       if (isBack) {
         clearError();
-        setIsCutOff(false);
+        setPause(null);
       }
       return isBack;
     },
@@ -365,7 +386,7 @@ export function useComposerChat(
     clearError: () => {
       setMessages(withoutHalfCalls(messages));
       clearError();
-      setIsCutOff(false);
+      setPause(null);
     },
   };
 }

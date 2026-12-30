@@ -13,7 +13,7 @@ import { CHAT_AUTOSAVE_WAIT_MS, useChatAutosave } from "./useChatAutosave";
 const save = vi.fn<(chat: StoredChat, projectGeneration: number) => Promise<void>>(async () => undefined);
 const message = (id: string, ...parts: unknown[]) =>
   ({ id, role: id.startsWith("user") ? "user" : "assistant", parts }) as UIMessage;
-const tool = (toolCallId: string, state: string) => ({ type: "tool-addLayer", toolCallId, state });
+const tool = (toolCallId: string, state: string) => ({ type: "tool-writeMidi", toolCallId, state });
 const request = message("user-1", { type: "text", text: "New drums" });
 
 function open(first: Partial<Parameters<typeof useChatAutosave>[0]> = {}) {
@@ -64,7 +64,7 @@ it("doesn't say that something was made until the song on disk has it", async ()
   const made = message("reply", tool("a", "output-available"), tool("b", "input-available"));
   update({ messages: [request, made], isSongStored: false });
   await wait(CHAT_AUTOSAVE_WAIT_MS * 5);
-  expect(saved()?.messages).toHaveLength(1);
+  expect(saved()?.messages[1]?.parts).toEqual([]);
 
   // The song is saved, and the next part is made before the chat was saved.
   update({ isSongStored: true });
@@ -85,7 +85,7 @@ it("saves a request at once, also while the song has changes that aren't on disk
   update({ messages: [...earlier, request, made], isSongStored: false });
   await wait(CHAT_AUTOSAVE_WAIT_MS);
   expect(saved()).toMatchObject({ isReplyUnfinished: true });
-  expect(saved()?.messages.map(({ id }) => id)).toEqual(["user-0", "reply-0", "user-1"]);
+  expect(saved()?.messages).toEqual([...earlier, request, message("reply")]);
 });
 
 it("offers to go on with a reply that finished before the song with it was on disk", async () => {
@@ -93,11 +93,11 @@ it("offers to go on with a reply that finished before the song with it was on di
   const messages = [request, message("reply", tool("a", "output-available"))];
   update({ messages, isSongStored: false, isReplyUnfinished: false });
   await wait(CHAT_AUTOSAVE_WAIT_MS);
-  expect(saved()).toMatchObject({ isReplyUnfinished: true, messages: [{ id: "user-1" }] });
+  expect(saved()).toMatchObject({ isReplyUnfinished: true, messages: [{ id: "user-1" }, { parts: [] }] });
 
   update({ isSongStored: true });
   await wait(CHAT_AUTOSAVE_WAIT_MS);
-  expect(saved()?.messages).toHaveLength(2);
+  expect(saved()?.messages).toEqual(messages);
   expect(saved()).not.toHaveProperty("isReplyUnfinished");
 
   // The user's own edits change the song too, but the reply is on disk.
@@ -111,7 +111,8 @@ it("keeps every request sent while the song has changes that aren't on disk", as
   const more = [request, message("reply", tool("a", "output-available")), message("user-2"), message("reply-2"), message("user-3")];
   update({ messages: more, isSongStored: false });
   await wait(CHAT_AUTOSAVE_WAIT_MS);
-  expect(saved()?.messages.map(({ id }) => id)).toEqual(["user-1", "user-2", "user-3"]);
+  expect(saved()?.messages.map(({ id }) => id)).toEqual(["user-1", "reply", "user-2", "reply-2", "user-3"]);
+  expect(saved()?.messages[1]?.parts).toEqual([]);
 });
 
 it("saves going back only together with the song from then", async () => {
@@ -139,7 +140,7 @@ it("saves the whole reply right after the song, before the window closes", async
   const messages = [request, message("reply", tool("a", "output-available"))];
   update({ messages, isSongStored: false, isReplyUnfinished: false });
   await saveChatNow(false);
-  expect(saved()?.messages).toHaveLength(1);
+  expect(saved()).toMatchObject({ isReplyUnfinished: true, messages: [{ id: "user-1" }, { parts: [] }] });
   await saveChatNow(true);
   expect(saved()?.messages).toEqual(messages);
   expect(saved()).not.toHaveProperty("isReplyUnfinished");
