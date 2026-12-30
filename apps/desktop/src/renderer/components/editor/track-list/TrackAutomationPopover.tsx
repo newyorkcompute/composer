@@ -124,6 +124,79 @@ function TargetRows({
   );
 }
 
+/** What can be done with the curve that is shown. */
+function LaneActions({
+  channel,
+  target,
+  project,
+  dispatch,
+}: Pick<TrackAutomationPopoverProps, "channel" | "project" | "dispatch"> & { target: TrackAutomationTarget }) {
+  const { snapMode } = useArrangementSession();
+  const readOnly = channel.locked;
+  const lane = getAutomationLane(channel.automation, target);
+  const count = lane?.points.length ?? 0;
+  const atCap = count >= MAX_AUTOMATION_POINTS_PER_LANE;
+
+  const addAtPlayhead = () => {
+    const bar = barBeats(project.timeSignature);
+    const endBeat = projectEndBeat(project.lengthBars, bar);
+    const beat = snapBeatForMode(Math.min(endBeat, Math.max(0, audioEngine.getCurrentBeat())), snapMode, bar);
+    const value = evaluateAutomationAtBeat({ lane, baseValue: automationBaseValue(channel, target), beat });
+    const id = findAutomationPointAtBeat(lane, beat)?.id ?? createAutomationPointId();
+    dispatch({ type: "UPSERT_TRACK_AUTOMATION_POINT", channelId: channel.id, target, point: { id, beat, value } });
+    showAutomationLane(channel.id, target, [id]);
+  };
+
+  return (
+    <div className="editor-track-automation-actions">
+      <label
+        className="editor-track-automation-row"
+        title="When off, the setting stays where it is. The points are kept."
+      >
+        <Checkbox
+          plain
+          checked={lane?.enabled ?? true}
+          disabled={readOnly || count === 0}
+          onCheckedChange={(checked) => {
+            dispatch({
+              type: "SET_TRACK_AUTOMATION_ENABLED",
+              channelId: channel.id,
+              target,
+              enabled: checked,
+            });
+          }}
+        />
+        Lane enabled
+      </label>
+      <EditorButton
+        editor="automation-row"
+        disabled={readOnly || atCap}
+        title={atCap ? "Point cap reached (512)" : undefined}
+        onClick={addAtPlayhead}
+      >
+        Add point at playhead
+      </EditorButton>
+      <EditorButton
+        editor="automation-row"
+        disabled={readOnly || count === 0}
+        onClick={() => {
+          dispatch({
+            type: "CLEAR_TRACK_AUTOMATION_LANE",
+            channelId: channel.id,
+            target,
+          });
+          setAutomationPointSelection([]);
+        }}
+      >
+        Clear lane
+      </EditorButton>
+      <EditorButton editor="automation-row" onClick={() => hideAutomationLane()}>
+        Hide lane
+      </EditorButton>
+    </div>
+  );
+}
+
 export function TrackAutomationPopover({
   channel,
   project,
@@ -136,8 +209,6 @@ export function TrackAutomationPopover({
   const { choice } = knobChoice;
   const firstTargetRef = useRef<HTMLButtonElement>(null);
   const lockedNoteRef = useRef<HTMLParagraphElement>(null);
-  const { snapMode } = useArrangementSession();
-  const endBeat = projectEndBeat(project.lengthBars, barBeats(project.timeSignature));
   const readOnly = channel.locked;
 
   const getInitialFocus = useCallback(
@@ -145,43 +216,11 @@ export function TrackAutomationPopover({
     [readOnly],
   );
 
-  const addAtPlayhead = useCallback(
-    (target: TrackAutomationTarget) => {
-      if (readOnly) return;
-      const lane = getAutomationLane(channel.automation, target);
-      if (lane && lane.points.length >= MAX_AUTOMATION_POINTS_PER_LANE) return;
-      const beat = snapBeatForMode(
-        Math.min(endBeat, Math.max(0, audioEngine.getCurrentBeat())),
-        snapMode,
-        barBeats(project.timeSignature),
-      );
-      const baseValue = automationBaseValue(channel, target);
-      const value = evaluateAutomationAtBeat({
-        lane,
-        baseValue,
-        beat,
-      });
-      const existing = findAutomationPointAtBeat(lane, beat);
-      const pointId = existing?.id ?? createAutomationPointId();
-      dispatch({
-        type: "UPSERT_TRACK_AUTOMATION_POINT",
-        channelId: channel.id,
-        target,
-        point: { id: pointId, beat, value },
-      });
-      showAutomationLane(channel.id, target, [pointId]);
-    },
-    [dispatch, endBeat, project.timeSignature, readOnly, snapMode, channel],
-  );
-
   const shownTarget = isAutomationShown(automationUi, channel.id) ? automationUi.target : null;
   const isLaneVisible = shownTarget !== null;
-  const shownLane = shownTarget ? getAutomationLane(channel.automation, shownTarget) : undefined;
-  const shownCount = shownLane?.points.length ?? 0;
   const activeCount = shownTarget
-    ? shownCount
+    ? (getAutomationLane(channel.automation, shownTarget)?.points.length ?? 0)
     : channel.automation.reduce((sum, { points }) => sum + points.length, 0);
-  const atCap = shownCount >= MAX_AUTOMATION_POINTS_PER_LANE;
   const label = automationButtonLabel(channel, shownTarget, activeCount);
 
   return (
@@ -264,52 +303,7 @@ export function TrackAutomationPopover({
               </div>
             ) : null}
             {shownTarget ? (
-              <div className="editor-track-automation-actions">
-                <label
-                  className="editor-track-automation-row"
-                  title="When off, the setting stays where it is. The points are kept."
-                >
-                  <Checkbox
-                    plain
-                    checked={shownLane?.enabled ?? true}
-                    disabled={readOnly || shownCount === 0}
-                    onCheckedChange={(checked) => {
-                      dispatch({
-                        type: "SET_TRACK_AUTOMATION_ENABLED",
-                        channelId: channel.id,
-                        target: shownTarget,
-                        enabled: checked,
-                      });
-                    }}
-                  />
-                  Lane enabled
-                </label>
-                <EditorButton
-                  editor="automation-row"
-                  disabled={readOnly || atCap}
-                  title={atCap ? "Point cap reached (512)" : undefined}
-                  onClick={() => addAtPlayhead(shownTarget)}
-                >
-                  Add point at playhead
-                </EditorButton>
-                <EditorButton
-                  editor="automation-row"
-                  disabled={readOnly || shownCount === 0}
-                  onClick={() => {
-                    dispatch({
-                      type: "CLEAR_TRACK_AUTOMATION_LANE",
-                      channelId: channel.id,
-                      target: shownTarget,
-                    });
-                    setAutomationPointSelection([]);
-                  }}
-                >
-                  Clear lane
-                </EditorButton>
-                <EditorButton editor="automation-row" onClick={() => hideAutomationLane()}>
-                  Hide lane
-                </EditorButton>
-              </div>
+              <LaneActions channel={channel} target={shownTarget} project={project} dispatch={dispatch} />
             ) : null}
           </>
         )}
