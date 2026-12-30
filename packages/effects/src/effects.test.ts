@@ -465,6 +465,12 @@ describe("deesser", () => {
     expect(left).toEqual(Float32Array.from(heard));
   });
 
+  it("stays calm where its frequency is too high for the sample rate", () => {
+    const voice = new EffectVoices(module).start("deesser", 16_000);
+    const [left] = run(voice, [12_000, -30, 24], sine(900, 0.3));
+    expect(Math.max(...left.map(Math.abs))).toBeLessThan(0.31);
+  });
+
   it("keeps the voice under a loud S", () => {
     const voice = sine(300, 0.3);
     const hiss = sine(9000, 0.3);

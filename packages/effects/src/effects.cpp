@@ -72,9 +72,11 @@ float sineOfTurns(float turns) {
   return x * (1 - square * (0.16666667f - square * (0.0083333333f - square * (0.00019841270f - square * 0.0000027557319f))));
 }
 
-/// Where a filter without a delay in its feedback has to be set for this frequency.
+/// Where a filter without a delay in its feedback has to be set for this frequency. It
+/// would blow up above half the sample rate, which can be low on a headset, so it stops short of that.
 float tangentOf(float hz, float sampleRate) {
-  const float halfTurn = 0.5f * hz / sampleRate;
+  const float turns = hz / sampleRate;
+  const float halfTurn = 0.5f * (turns < 0.45f ? turns : 0.45f);
   return sineOfTurns(halfTurn) / sineOfTurns(halfTurn + 0.25f);
 }
 
