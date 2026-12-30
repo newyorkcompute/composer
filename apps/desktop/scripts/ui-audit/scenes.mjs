@@ -13,6 +13,7 @@ const escape = (page) => page.keyboard.press("Escape");
  * What the audit looks at, in order. Each scene builds on the one before it.
  * `open` brings the surface up, `shows` must be on screen for the scene to count,
  * and `close` puts the window back when the surface would cover the next scene.
+ * A scene with `ownAppEnv` has an app to itself, started with those environment variables.
  */
 export const SCENES = [
   {
@@ -522,5 +523,12 @@ export const SCENES = [
       await press(page, "button", "Ask Composer");
     },
     shows: "::-p-text(Connect your Splice account)",
+  },
+  {
+    id: "chat-sign-in",
+    // Without a key and signed out. Nothing asks this server for anything.
+    ownAppEnv: { GEMINI_API_KEY: "", COMPOSER_SERVER_URL: "http://127.0.0.1:1" },
+    open: (page) => press(page, "button", "Ask Composer"),
+    shows: find("button", "Continue with Google"),
   },
 ];
