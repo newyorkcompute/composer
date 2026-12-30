@@ -132,6 +132,8 @@ export const IPC_CHANNELS = {
   settingsTestOpenAi: "settings:openai:test",
   settingsGetAppearance: "settings:appearance:get",
   settingsSetAppearance: "settings:appearance:set",
+  settingsIsWelcomeDue: "settings:welcome:is-due",
+  settingsFinishWelcome: "settings:welcome:finish",
   settingsGetInterfaceSize: "settings:interface-size:get",
   settingsSetInterfaceSize: "settings:interface-size:set",
   settingsGetProjectsFolder: "settings:projects-folder:get",
@@ -227,6 +229,7 @@ export type MenuCommand =
   | "saveAs"
   | "settings"
   | "shortcuts"
+  | "welcome"
   | "feedback"
   | "undo"
   | "redo";
@@ -448,6 +451,9 @@ export interface ComposerDesktopApi {
     ): Promise<MusicProviderStatus>;
     getAppearance(): Promise<Appearance>;
     setAppearance(appearance: Appearance): Promise<void>;
+    /** True until the welcome screen was closed once on this computer. */
+    isWelcomeDue(): Promise<boolean>;
+    finishWelcome(): Promise<void>;
     getInterfaceSize(): Promise<InterfaceSize>;
     setInterfaceSize(size: InterfaceSize): Promise<void>;
     getProjectsFolder(): Promise<ProjectsFolderStatus>;

@@ -62,6 +62,7 @@ import { watchForCrashes, watchWindow } from "./main/watch-for-crashes";
 import { ProjectService } from "./main/project-service";
 import { configureMediaPermissions } from "./main/media-permission";
 import { openRecentProject } from "./main/open-recent-project";
+import { Welcome } from "./main/welcome";
 import {
   IPC_CHANNELS,
   type MenuCommand,
@@ -365,6 +366,10 @@ async function rebuildApplicationMenu(): Promise<void> {
           label: "Keyboard Shortcuts",
           accelerator: "CmdOrCtrl+/",
           click: () => sendMenuCommand("shortcuts"),
+        },
+        {
+          label: "Welcome to Composer",
+          click: () => sendMenuCommand("welcome"),
         },
         {
           label: "Send Feedback…",
@@ -834,6 +839,7 @@ async function start(): Promise<void> {
     pendingChanges,
     projectsFolder,
     appearance,
+    welcome: new Welcome(app.getPath("userData")),
     reports,
     nativeEngine,
     sampleLibrary,

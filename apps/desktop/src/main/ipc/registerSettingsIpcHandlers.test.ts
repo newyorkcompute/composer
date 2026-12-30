@@ -149,6 +149,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
         reset: resetProjectsFolder,
       } as never,
       { get: getAppearance, set: setAppearance } as never,
+      {} as never,
     );
   });
 

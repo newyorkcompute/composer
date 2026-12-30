@@ -111,6 +111,7 @@ async function auditLoad(page) {
 process.send(
   await withComposer(sceneIds ? auditScenes : auditLoad, {
     seedProfile,
+    isFirstLaunch: ownScene?.isFirstLaunch,
     // A microphone that beeps, for dictation.
     extraArgs: ["--use-fake-device-for-media-stream"],
     extraEnv: { ...(await startSilentProxy()), ...ownScene?.ownAppEnv },

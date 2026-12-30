@@ -120,6 +120,8 @@ const api: ComposerDesktopApi = {
     getAppearance: () => ipcRenderer.invoke(IPC_CHANNELS.settingsGetAppearance),
     setAppearance: (appearance) =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsSetAppearance, appearance),
+    isWelcomeDue: () => ipcRenderer.invoke(IPC_CHANNELS.settingsIsWelcomeDue),
+    finishWelcome: () => ipcRenderer.invoke(IPC_CHANNELS.settingsFinishWelcome),
     getInterfaceSize: () =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsGetInterfaceSize),
     setInterfaceSize: (size) =>

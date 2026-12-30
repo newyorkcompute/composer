@@ -1,0 +1,128 @@
+"use client";
+
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+
+import {
+  cameraAt,
+  dragAt,
+  FILM_SECONDS,
+  FILM_STEPS,
+  pictureAt,
+  pointerAt,
+  rangeAt,
+  STILL,
+} from "./welcome-film";
+
+/** A window that was hidden goes on where it stopped. */
+const LONGEST_FRAME_SECONDS = 0.1;
+/** Pixels a second above which a camera move blurs. */
+const BLUR_SPEED = 900;
+const MAX_BLUR = 2.5;
+
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+
+function subscribeReducedMotion(onChange: () => void) {
+  const query = window.matchMedia(REDUCED_MOTION);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+const prefersReducedMotion = () => Boolean(window.matchMedia(REDUCED_MOTION).matches);
+
+/**
+ * Plays the film. What moves on every frame is written straight to the elements,
+ * and React only draws again when something happened. With reduced motion it is
+ * a still picture until someone presses play.
+ */
+export function useFilm() {
+  const isReduced = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion);
+  /** Null until someone pressed play or pause. */
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const isPlaying = choice ?? !isReduced;
+  const isStill = isReduced && !isPlaying;
+
+  const [stillAt, setStillAt] = useState<number>(STILL);
+
+  const start = isStill ? STILL : 0;
+  const time = useRef(start);
+  const [picture, setPicture] = useState(() => pictureAt(start));
+
+  const world = useRef<HTMLDivElement>(null);
+  const timeline = useRef<HTMLDivElement>(null);
+  const playhead = useRef<HTMLDivElement>(null);
+  const pointer = useRef<SVGSVGElement>(null);
+  const recording = useRef<HTMLDivElement>(null);
+  const range = useRef<HTMLDivElement>(null);
+
+  const draw = useEffectEvent((elapsed: number) => {
+    const now = time.current;
+    const next = pictureAt(now);
+    setPicture((current) =>
+      JSON.stringify(current) === JSON.stringify(next) ? current : next,
+    );
+    if (!world.current || !timeline.current || !playhead.current) return;
+    if (!pointer.current || !recording.current || !range.current) return;
+
+    const size = { width: world.current.offsetWidth, height: world.current.offsetHeight };
+    const centerX = size.width / 2;
+    const centerY = size.height / 2;
+    const camera = isStill ? { x: 0, y: 0, zoom: 1, tilt: 0 } : cameraAt(now, size);
+    world.current.style.transform = [
+      `translate(${centerX}px, ${centerY}px)`,
+      `rotateY(${camera.tilt}deg) rotateX(${Math.abs(camera.tilt) * 0.6}deg)`,
+      `translate(${camera.x - centerX}px, ${camera.y - centerY}px) scale(${camera.zoom})`,
+    ].join(" ");
+    let blur = 0;
+    if (elapsed > 0 && now > elapsed) {
+      const before = cameraAt(now - elapsed, size);
+      const speed = Math.hypot(camera.x - before.x, camera.y - before.y) / elapsed;
+      blur = Math.min(MAX_BLUR, Math.max(0, speed / BLUR_SPEED - 1));
+    }
+    world.current.style.filter = blur > 0 ? `blur(${blur.toFixed(1)}px)` : "";
+
+    const { offsetLeft: left, offsetWidth: width } = timeline.current;
+    const { x, y, opacity } = pointerAt(now);
+    pointer.current.style.transform = `translate(${left + x * width}px, ${y}px)`;
+    pointer.current.style.opacity = String(isStill ? 0 : opacity);
+    const drag = isStill ? null : dragAt(now);
+    recording.current.style.transform = drag
+      ? `translate(${drag.x * width}px, ${drag.y}px) rotate(${drag.tilt}deg)`
+      : "";
+    range.current.style.transform = `scaleX(${rangeAt(now)})`;
+    playhead.current.style.transform = `translateX(${(now / FILM_SECONDS) * 100}%)`;
+  });
+
+  useEffect(() => {
+    if (!isPlaying) {
+      if (isStill) time.current = stillAt;
+      draw(0);
+      return;
+    }
+    let last = performance.now();
+    let frame = requestAnimationFrame(function tick(now) {
+      const elapsed = Math.min(LONGEST_FRAME_SECONDS, Math.max(0, (now - last) / 1000));
+      last = now;
+      time.current = (time.current + elapsed) % FILM_SECONDS;
+      draw(elapsed);
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isPlaying, isStill, stillAt]);
+
+  return {
+    picture,
+    isPlaying,
+    isStill,
+    parts: { world, timeline, playhead, pointer, recording, range },
+    showStep(index: number) {
+      const step = FILM_STEPS[index]!;
+      if (isStill) return setStillAt(step.still);
+      time.current = step.from;
+      setChoice(true);
+    },
+    togglePlaying() {
+      if (isStill) time.current = 0;
+      setChoice(!isPlaying);
+    },
+  };
+}

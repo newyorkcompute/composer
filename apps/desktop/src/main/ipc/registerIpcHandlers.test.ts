@@ -67,6 +67,7 @@ describe("registerIpcHandlers", () => {
       pendingChanges: {} as never,
       projectsFolder: {} as never,
       appearance: {} as never,
+      welcome: {} as never,
       reports: { count: vi.fn() } as never,
     nativeEngine: {} as never,
       credits: {} as never,
