@@ -67,6 +67,10 @@ export class NativeInstrumentRack {
     return plugin?.kind === "plugin" ? plugin : null;
   }
 
+  hasPlugins(): boolean {
+    return [...this.loaded.values()].some(({ kind }) => kind === "plugin");
+  }
+
   /** Load what the song needs. Send a new score afterwards, and then call `prune`. */
   follow(project: Project): void {
     const tracks = project.tracks.filter((track) => track.kind === "midi");

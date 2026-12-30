@@ -45,7 +45,9 @@ describe("nativeExports", () => {
     host as unknown as Parameters<typeof nativeExports>[0],
   );
   const all = (type: string) => sent.filter((message) => message.type === type);
-  const scores = () => all("setScore").map(({ score }) => score as EngineScore);
+  const allScores = () => all("setScore").map(({ score }) => score as EngineScore);
+  /** Without the silent ones that plugins settle on. */
+  const scores = () => allScores().filter(({ regions, notes }) => regions.length + notes.length > 0);
 
   beforeEach(() => {
     sent = [];
@@ -63,7 +65,8 @@ describe("nativeExports", () => {
       beforeReply(message);
       if (isStopped) throw new Error("The audio engine has ended.");
       const frames = (message.frames as number | undefined) ?? 0;
-      const start = all("render").reduce((sum, { frames }) => sum + (frames as number), 0) - frames;
+      const restart = sent.findLastIndex(({ type }) => type === "startOffline");
+      const start = sent.slice(restart + 1).filter(({ type }) => type === "render").reduce((sum, { frames }) => sum + (frames as number), 0) - frames;
       const samples = new Float32Array(2 * frames).map((_, index) => {
         if (start + Math.floor(index / 2) >= soundSeconds * SAMPLE_RATE) return 0;
         return index % 2 ? -0.25 : 0.5;
@@ -99,6 +102,23 @@ describe("nativeExports", () => {
     expect(score!.latencySeconds).toBeCloseTo(0.05);
     expect(score!.tracks[0]!.holdBackSeconds).toBeCloseTo(0.05);
     expect(score!.notes).toHaveLength(1);
+  });
+
+  it("lines the song up with a plugin that only says how late it is once it plays", async () => {
+    plugins.setAvailable([{ name: "Kickstart", path: "/Kickstart.vst3", kind: "effect" }]);
+    let id: number;
+    report = (message) => {
+      if (message.type === "addPlugin") id = message.id as number;
+      return message.type === "render" && message.frames ? [{ id, latencySeconds: 0.016 }] : [];
+    };
+    const song = pluginSong(undefined, { plugin: undefined, inserts: [createPluginInsert("Kickstart", "duck")] });
+    const { durationSeconds } = await exportSong(song, options);
+    expect(durationSeconds).toBeCloseTo(8);
+    const [silent, heard] = allScores();
+    expect(silent).toMatchObject({ regions: [], notes: [], latencySeconds: 0 });
+    expect(heard!.latencySeconds).toBeCloseTo(0.016);
+    expect(heard!.tracks[0]!.holdBackSeconds).toBeCloseTo(0.016);
+    expect(heard!.regions).toHaveLength(1);
   });
 
   it("waits for an effect plugin to ring out, though it only says how long once it is loaded", async () => {
@@ -155,7 +175,7 @@ describe("nativeExports", () => {
       { tracks: 1, regions: 1, notes: 0, masterGain: 1 },
       { tracks: 1, regions: 0, notes: 1, masterGain: 1 },
     ]);
-    expect(scores().map(({ revision }) => revision)).toEqual([1, 2]);
+    expect(allScores().map(({ revision }) => revision)).toEqual(allScores().map((_, index) => index + 1));
   });
 
   it("plays a muted track for the plugin that listens to it, in the song and in stems", async () => {
@@ -193,7 +213,7 @@ describe("nativeExports", () => {
     const song = pluginSong(undefined, { inserts, plugin: undefined });
     const second = { ...song.tracks[1]!, id: "second" } as MidiTrack;
     await exportStems({ ...song, tracks: [...song.tracks, second] }, options);
-    const last = scores().at(-1)!;
+    const last = allScores().at(-1)!;
     expect(last.tracks).toHaveLength(1);
     expect(last.regions).toEqual([]);
   });

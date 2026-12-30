@@ -1,4 +1,4 @@
-import { EngineCommands, type OfflineReply, type PluginReport } from "@composer/engine";
+import { EngineCommands, type EngineScore, type OfflineReply, type PluginReport } from "@composer/engine";
 import type { Project } from "@composer/song";
 import type { TrackInserts } from "@composer/song/track-inserts";
 import type { ComposerDesktopApi } from "../../../shared/ipc";
@@ -24,6 +24,9 @@ type Host = ComposerDesktopApi["nativeEngine"];
 
 /** How much is rendered at a time. A cancelled export stops after at most this much. */
 const PART_SECONDS = 10;
+
+/** Enough for plugins to work on a few blocks. */
+const SETTLE_SECONDS = 0.1;
 
 /** Quieter than the smallest step of a 16-bit file. */
 const SILENCE = 1e-5;
@@ -93,25 +96,35 @@ class NativeBounce {
     const heard = { ...project, tracks: neededTracks(project) };
     await this.loadInstruments(heard);
     const silenceId = await this.addAudio([new Float32Array(1)]);
-    this.revision += 1;
-    await this.send(
-      this.commands.setScore({
-        ...nativeSongSettings(heard, schedule.projectEndBeat, null, {
-          sampleRate,
-          instrumentIdOf: (trackId) => this.rack.idOf(trackId),
-          pluginAt: (place) => this.rack.pluginAt(place),
-          deviceIdOf: this.deviceIdOf,
+    const start = async (sound: Partial<Pick<EngineScore, "regions" | "notes">>) => {
+      this.revision += 1;
+      await this.send(
+        this.commands.setScore({
+          ...nativeSongSettings(heard, schedule.projectEndBeat, null, {
+            sampleRate,
+            instrumentIdOf: (trackId) => this.rack.idOf(trackId),
+            pluginAt: (place) => this.rack.pluginAt(place),
+            deviceIdOf: this.deviceIdOf,
+          }),
+          revision: this.revision,
+          regions: [],
+          isMetronomeOn: false,
+          clicks: [],
+          pulseAudioId: silenceId,
+          accentAudioId: silenceId,
+          ...sound,
         }),
-        revision: this.revision,
-        regions: await this.loadRegions(heard, schedule, sources),
-        isMetronomeOn: false,
-        clicks: [],
-        pulseAudioId: silenceId,
-        accentAudioId: silenceId,
-      }),
-    );
-    this.rack.prune();
-    await this.send(this.commands.startOffline());
+      );
+      this.rack.prune();
+      await this.send(this.commands.startOffline());
+    };
+    const regions = await this.loadRegions(heard, schedule, sources);
+    if (this.rack.hasPlugins()) {
+      // Some only say how late they sound once they have worked on something, if only on silence.
+      await start({ notes: [] });
+      await this.send(this.commands.render(SETTLE_SECONDS));
+    }
+    await start({ regions });
 
     // The effects have only just said how long they ring on.
     const { durationSeconds } = buildBounceSchedule(project);
