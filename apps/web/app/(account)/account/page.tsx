@@ -13,7 +13,7 @@ import { FormButton, PrimaryLink } from "@/components/form-controls";
 import { currentAccount } from "@/lib/account";
 import { creditBalance } from "@/lib/ai/metering";
 import { signInPath } from "@/lib/next-path";
-import { macDownload } from "@/lib/mac-download";
+import { macDownload, type MacDownload } from "@/lib/mac-download";
 import { liveSubscription, planName, type Subscription } from "@/lib/plan";
 import { TOP_UP } from "@/lib/stripe/catalog";
 import { stripeSettings } from "@/lib/stripe/client";
@@ -125,13 +125,18 @@ async function AccountDetails({ searchParams }: Pick<PageProps<"/account">, "sea
 }
 
 /** What to do next: everything else happens in the app. */
-function MacApp({ download }: { download: string | null }) {
-  if (!download) {
+function MacApp({ download }: { download: MacDownload }) {
+  if (download.kind !== "published") {
+    const isUnpublished = download.kind === "unpublished";
     return (
       <section className="flex flex-col gap-1 rounded-xl bg-card p-6">
-        <h2 className="text-lg font-semibold">Composer for Mac is coming soon</h2>
+        <h2 className="text-lg font-semibold">
+          {isUnpublished ? "Composer for Mac is coming soon" : "Get Composer for Mac"}
+        </h2>
         <p className="text-muted-foreground">
-          Your account and credits are ready. You&apos;ll download the app here.
+          {isUnpublished
+            ? "Your account and credits are ready. You'll download the app here."
+            : "We can't load the download right now. Reload this page in a minute."}
         </p>
       </section>
     );
@@ -142,7 +147,7 @@ function MacApp({ download }: { download: string | null }) {
         <h2 className="text-lg font-semibold">Get Composer for Mac</h2>
         <p className="mt-1 text-muted-foreground">For Macs with an Apple chip, M1 or later.</p>
       </div>
-      <a href={download} className={cn(buttonVariants({ size: "xl" }))}>
+      <a href={download.url} className={cn(buttonVariants({ size: "xl" }))}>
         <Download aria-hidden className="size-5" />
         Download for Mac
       </a>

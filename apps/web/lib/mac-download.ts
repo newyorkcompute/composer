@@ -19,14 +19,21 @@ async function publishedVersion(): Promise<string | null> {
   return manifestSchema.parse(await response.json()).currentRelease;
 }
 
-/** The address of the newest Mac app, or null while none is published. */
-export async function macDownload(): Promise<string | null> {
+export type MacDownload =
+  | { kind: "published"; url: string }
+  | { kind: "unpublished" }
+  /** GitHub didn't answer, so nobody knows whether there is one. */
+  | { kind: "unknown" };
+
+export async function macDownload(): Promise<MacDownload> {
   try {
     const version = await publishedVersion();
+    if (!version) return { kind: "unpublished" };
     // Electron Forge names the file. The release workflow builds it on a Mac with an Apple chip.
-    return version && `${REPOSITORY_URL}/releases/download/v${version}/Composer-${version}-arm64.dmg`;
+    const file = `Composer-${version}-arm64.dmg`;
+    return { kind: "published", url: `${REPOSITORY_URL}/releases/download/v${version}/${file}` };
   } catch (error) {
     console.error("Looking for the Mac app failed", error);
-    return null;
+    return { kind: "unknown" };
   }
 }
