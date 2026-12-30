@@ -4,12 +4,12 @@ import { z } from "zod";
 
 import {
   chatEffortSchema,
-  chatProviderIdSchema,
+  chatSourceIdSchema,
   type ChatModelChoice,
 } from "@composer/assistant/chat-models";
 
 const storedChoiceSchema = z.object({
-  activeProviderId: chatProviderIdSchema,
+  activeProviderId: chatSourceIdSchema,
   // Missing from files saved when only the provider could be picked.
   modelId: z.string().optional(),
   // One it does not know is dropped, so the model is still remembered.

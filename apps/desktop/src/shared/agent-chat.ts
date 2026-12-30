@@ -1,4 +1,4 @@
-import type { ChatEffort, ChatModelOption, ChatProviderId } from "@composer/assistant/chat-models";
+import type { ChatEffort, ChatModelOption, ChatSourceId } from "@composer/assistant/chat-models";
 import type { UIMessageChunk } from "ai";
 
 /**
@@ -35,8 +35,8 @@ export type AgentChunkEnvelope =
     };
 
 export interface ChatProviderStatus {
-  id: ChatProviderId;
-  /** Whether it has a key. */
+  id: ChatSourceId;
+  /** Whether it has a key or, for a ChatGPT plan, a sign-in. */
   configured: boolean;
   /** The first is the default. */
   models: readonly ChatModelOption[];
@@ -44,13 +44,13 @@ export interface ChatProviderStatus {
 
 export interface AgentStatus {
   /** Null when the user has picked no model and has no key for one. */
-  providerId: ChatProviderId | null;
+  providerId: ChatSourceId | null;
   modelId: string | null;
   /** Null when the model may not take one. */
   effort: ChatEffort | null;
   /** Whether the active provider can answer. */
   configured: boolean;
-  /** Composer credits pay for chat, so no provider needs a key. */
+  /** Composer credits pay for chat, so no provider needs a key. A ChatGPT plan still pays for itself. */
   paysWithCredits: boolean;
   providers: readonly ChatProviderStatus[];
 }

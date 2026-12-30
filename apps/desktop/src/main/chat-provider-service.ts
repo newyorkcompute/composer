@@ -1,5 +1,6 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogle } from "@ai-sdk/google";
+import { createOpenAI } from "@ai-sdk/openai";
 import type { LanguageModel } from "ai";
 
 import { chatModelOptions, type ChatModelOptions } from "@composer/assistant/chat-model-options";
@@ -12,10 +13,12 @@ import {
   CHAT_MODELS,
   CHAT_PROVIDER_IDS,
   CHAT_PROVIDER_NAMES,
+  CHATGPT_PLAN,
   type ChatEffort,
   type ChatModelChoice,
   type ChatModelOption,
   type ChatProviderId,
+  type ChatSourceId,
 } from "@composer/assistant/chat-models";
 import { DEFAULT_OPENAI_BASE_URL } from "@composer/desktop/shared/openai-settings";
 
@@ -24,6 +27,7 @@ import {
   type AnthropicSettingsService,
 } from "./anthropic-settings-service";
 import type { ChatModelSelectionStore } from "./chat-model-selection-store";
+import type { ChatGptPlan } from "./chatgpt-plan";
 import type { ComposerCredits } from "./composer-credits";
 import type { GeminiSettingsService } from "./gemini-settings-service";
 import {
@@ -38,18 +42,21 @@ export interface ChatModel extends ChatModelOptions {
   model: LanguageModel;
   /** Removes the API key from text that is logged or shown. */
   redact(text: string): string;
+  /** Set when the user's ChatGPT plan pays. It names the account, for `keepNotesAs`. */
+  planNotes?: string;
 }
 
 export interface ChatProviderServiceDeps {
   openAi: Pick<OpenAiSettingsService, "getStatus" | "resolveConfig">;
   gemini: Pick<GeminiSettingsService, "getStatus" | "resolveApiKey">;
   anthropic: Pick<AnthropicSettingsService, "getStatus" | "resolveApiKey">;
+  chatGpt?: Pick<ChatGptPlan, "getModels" | "openSession" | "apiUrl">;
   selection: Pick<ChatModelSelectionStore, "get" | "set">;
   credits?: Pick<ComposerCredits, "activeClient">;
 }
 
-/** Which provider answers until the user picks a model, if several have a key. */
-const DEFAULT_ORDER: readonly ChatProviderId[] = ["openai", "gemini", "anthropic"];
+/** Which one answers until the user picks a model, if several can. */
+const DEFAULT_ORDER: readonly ChatSourceId[] = [CHATGPT_PLAN, "openai", "gemini", "anthropic"];
 
 /** Decides which model answers chat, and builds it. */
 export class ChatProviderService {
@@ -57,26 +64,32 @@ export class ChatProviderService {
 
   /** Uses the model the user picked, or else the default of a provider that has a key. */
   async getStatus(): Promise<AgentStatus> {
-    const [chosen, cloud, ...ownProviders] = await Promise.all([
+    const [chosen, cloud, plan, ...ownProviders] = await Promise.all([
       this.deps.selection.get(),
       this.deps.credits?.activeClient(),
+      this.getPlanStatus(),
       ...CHAT_PROVIDER_IDS.map((id) => this.getProviderStatus(id)),
     ]);
     const paysWithCredits = Boolean(cloud);
-    const providers = paysWithCredits
-      ? ownProviders.map((own) => ({ ...own, models: CHAT_MODELS[own.id] }))
-      : ownProviders;
+    const canAnswer = ({ id, configured }: ChatProviderStatus) =>
+      configured || (paysWithCredits && id !== CHATGPT_PLAN);
+    const providers: ChatProviderStatus[] = [
+      plan,
+      ...ownProviders.map((own) =>
+        paysWithCredits ? { ...own, models: CHAT_MODELS[own.id] } : own,
+      ),
+    ];
     const activeId =
       chosen?.providerId ??
       DEFAULT_ORDER.find((id) =>
-        providers.some(
-          (provider) => provider.id === id && (provider.configured || paysWithCredits),
-        ),
+        providers.some((provider) => provider.id === id && canAnswer(provider)),
       );
     const active = providers.find(({ id }) => id === activeId);
-    if (!active) {
+    const model = active?.models.find(({ id }) => id === chosen?.modelId) ?? active?.models[0];
+    if (!active || !model) {
       return {
-        providerId: null,
+        // Kept for a ChatGPT plan that is signed out, so that nothing else pays instead.
+        providerId: active?.id ?? null,
         modelId: null,
         effort: null,
         configured: false,
@@ -84,13 +97,11 @@ export class ChatProviderService {
         providers,
       };
     }
-    const model =
-      active.models.find(({ id }) => id === chosen?.modelId) ?? active.models[0]!;
     return {
       providerId: active.id,
       modelId: model.id,
       effort: model.defaultEffort ? (chosen?.effort ?? model.defaultEffort) : null,
-      configured: active.configured || paysWithCredits,
+      configured: canAnswer(active),
       paysWithCredits,
       providers,
     };
@@ -102,11 +113,19 @@ export class ChatProviderService {
     return this.getStatus();
   }
 
+  /** People sign in with ChatGPT to use their plan, so that answers until they pick another model. */
+  async startUsingPlan(): Promise<void> {
+    const { models } = await this.getPlanStatus();
+    if (models[0]) await this.select({ providerId: CHATGPT_PLAN, modelId: models[0].id });
+  }
+
   /** Null when the active provider has no usable key. */
   async resolveModel(): Promise<ChatModel | null> {
     const { providerId, modelId, effort, configured } = await this.getStatus();
     if (!configured || !providerId || !modelId) return null;
     switch (providerId) {
+      case CHATGPT_PLAN:
+        return this.planModel(modelId, effort);
       case "openai":
         return this.openAiModel(modelId, effort);
       case "anthropic":
@@ -117,7 +136,9 @@ export class ChatProviderService {
   }
 
   /** A saved key that can't be read counts as none, so it can't block the other providers. */
-  private async getProviderStatus(id: ChatProviderId): Promise<ChatProviderStatus> {
+  private async getProviderStatus(
+    id: ChatProviderId,
+  ): Promise<ChatProviderStatus & { id: ChatProviderId }> {
     try {
       if (id === "openai") {
         const status = await this.deps.openAi.getStatus();
@@ -128,6 +149,30 @@ export class ChatProviderService {
     } catch {
       return { id, configured: false, models: CHAT_MODELS[id] };
     }
+  }
+
+  private async getPlanStatus(): Promise<ChatProviderStatus> {
+    const models = await this.deps.chatGpt?.getModels();
+    return { id: CHATGPT_PLAN, configured: Boolean(models), models: models ?? [] };
+  }
+
+  private async planModel(modelId: string, effort: ChatEffort | null): Promise<ChatModel | null> {
+    const { chatGpt } = this.deps;
+    const session = await chatGpt?.openSession();
+    if (!chatGpt || !session) return null;
+    const { providerOptions, ...options } = chatModelOptions("openai", effort);
+    return {
+      providerName: "ChatGPT",
+      // `fetch` adds the real token.
+      model: createOpenAI({ apiKey: "chatgpt-plan", baseURL: chatGpt.apiUrl, fetch: session.fetch })(
+        modelId,
+      ),
+      ...options,
+      // A plan only takes requests that OpenAI doesn't store.
+      providerOptions: { openai: { ...providerOptions?.openai, store: false } },
+      redact: (text) => redactSensitiveText(text, ""),
+      planNotes: `chatgpt-${session.accountTag}`,
+    };
   }
 
   private async geminiModel(modelId: string, effort: ChatEffort | null): Promise<ChatModel> {

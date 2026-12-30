@@ -126,7 +126,46 @@ describe("ChatPanel agent availability", () => {
     expect(screen.getByRole("button", { name: "Open the browser again" })).toBeVisible();
   });
 
-  it("asks only for a key in a build without a server", async () => {
+  it("signs in with ChatGPT instead, and can be called off", async () => {
+    const waiting = Promise.withResolvers<never>();
+    window.composer = mockComposerApi({
+      account: {
+        getStatus: async () => ({ isAvailable: true, email: null }),
+        signIn: vi.fn().mockRejectedValue(new Error("offline")),
+      },
+      chatGpt: {
+        signIn: () => waiting.promise,
+        cancelSignIn: async () => waiting.reject(new Error("Signing in to ChatGPT was cancelled.")),
+      },
+    });
+    renderPanel({ status: "not-set-up" });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Continue with Google" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("couldn’t reach its server");
+    await user.click(screen.getByRole("button", { name: "Continue with ChatGPT" }));
+    expect(screen.getByText(/Finish signing in with your browser/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Continue with Google" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent("cancelled");
+  });
+
+  it("leaves ChatGPT out of a build that doesn’t offer it", async () => {
+    window.composer = mockComposerApi({
+      account: { getStatus: async () => ({ isAvailable: true, email: null }) },
+      chatGpt: { getStatus: async () => ({ isAvailable: false, email: null, previousEmail: null }) },
+    });
+    renderPanel({ status: "not-set-up" });
+    expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeVisible();
+    expect(document.body).not.toHaveTextContent("ChatGPT");
+  });
+
+  it("says to sign in again after someone signs out of the plan they chose", () => {
+    renderPanel({ status: "unconfigured", providerId: "chatgpt" });
+    expect(screen.getByText(/signed out of ChatGPT/)).toBeVisible();
+  });
+
+  it("doesn’t offer Google in a build without a server", async () => {
     const { onOpenSettings } = renderPanel({ status: "not-set-up" });
     await userEvent.setup().click(await screen.findByRole("button", { name: "Add an API key" }));
     expect(onOpenSettings).toHaveBeenCalledOnce();

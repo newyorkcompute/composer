@@ -2,9 +2,15 @@
 
 import { Button } from "@composer/ui/components/button";
 import type { AgentAvailabilityState } from "@/hooks/useAgentAvailability";
-import { CHAT_PROVIDER_NAMES } from "@composer/assistant/chat-models";
+import { CHAT_PROVIDER_NAMES, CHATGPT_PLAN, type ChatSourceId } from "@composer/assistant/chat-models";
 
 export const AGENT_AVAILABILITY_MESSAGE_ID = "composer-agent-availability-message";
+
+function missingMessage(providerId: ChatSourceId): string {
+  return providerId === CHATGPT_PLAN
+    ? "You’re signed out of ChatGPT. Sign in again in Settings, or pick another model below."
+    : `Add your ${CHAT_PROVIDER_NAMES[providerId]} API key in Settings, or pick another model below.`;
+}
 
 interface AgentAvailabilityBannerProps {
   availability: AgentAvailabilityState;
@@ -37,9 +43,7 @@ export function AgentAvailabilityBanner({
         className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground"
         role="status"
       >
-        <span>
-          {`Add your ${CHAT_PROVIDER_NAMES[availability.providerId]} API key in Settings, or pick another model below.`}
-        </span>
+        <span>{missingMessage(availability.providerId)}</span>
         {onOpenSettings && (
           <Button type="button" size="xs" variant="secondary" onClick={onOpenSettings}>
             Open settings

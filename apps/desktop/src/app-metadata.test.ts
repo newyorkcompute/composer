@@ -22,6 +22,13 @@ describe("app metadata", () => {
     expect(release.appBundleId).toBe(appMetadata.appBundleId);
   });
 
+  it("keeps people's own ChatGPT plans out of releases", async () => {
+    expect(appMetadata.offersChatGptPlan).toBe(true);
+    vi.stubEnv("COMPOSER_RELEASE", "1");
+    vi.resetModules();
+    expect((await import("./app-metadata")).appMetadata.offersChatGptPlan).toBe(false);
+  });
+
   it("keeps the bundle identifier", () => {
     expect(appMetadata.appBundleId).toBe("com.newyorkcompute.composer");
   });

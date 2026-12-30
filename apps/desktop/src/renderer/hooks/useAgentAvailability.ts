@@ -3,20 +3,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { AgentStatus } from "../../shared/agent-chat";
-import type { ChatModelChoice, ChatProviderId } from "@composer/assistant/chat-models";
+import { CHATGPT_PLAN, type ChatModelChoice, type ChatSourceId } from "@composer/assistant/chat-models";
 
 export type AgentAvailabilityState =
   | { status: "loading" }
   | { status: "configured" }
-  /** The chosen model has no key, but another one does. */
-  | { status: "unconfigured"; providerId: ChatProviderId }
+  /** The chosen model can't answer, but another one can. */
+  | { status: "unconfigured"; providerId: ChatSourceId }
   /** Nothing can answer until the user signs in or adds a key. */
   | { status: "not-set-up" }
   | { status: "error"; message: string };
 
 function toAvailability(status: AgentStatus): AgentAvailabilityState {
   if (status.configured) return { status: "configured" };
-  return status.providerId && status.providers.some(({ configured }) => configured)
+  const canAnother = status.paysWithCredits || status.providers.some(({ configured }) => configured);
+  return status.providerId && canAnother
     ? { status: "unconfigured", providerId: status.providerId }
     : { status: "not-set-up" };
 }
@@ -29,6 +30,7 @@ export function useAgentAvailability(refreshToken: string | number = 0) {
   const [agentStatus, setAgentStatus] = useState<AgentStatus | null>(null);
   const [selectError, setSelectError] = useState<string | null>(null);
   const requestIdRef = useRef(0);
+  const selectIdRef = useRef(0);
 
   const refresh = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -57,22 +59,30 @@ export function useAgentAvailability(refreshToken: string | number = 0) {
 
   const selectModel = useCallback(async (choice: ChatModelChoice) => {
     const requestId = ++requestIdRef.current;
+    const selectId = ++selectIdRef.current;
     setSelectError(null);
     try {
       const status = await window.composer.settings.setChatModel(choice);
-      if (requestId !== requestIdRef.current) return;
+      // What was asked meanwhile may have been answered before this was saved.
+      if (requestId !== requestIdRef.current) return void refresh();
       setAgentStatus(status);
       setAvailability(toAvailability(status));
     } catch {
-      if (requestId !== requestIdRef.current) return;
+      // Checking again meanwhile doesn't make this choice work, only another choice replaces it.
+      if (selectId !== selectIdRef.current) return;
       setSelectError("Could not change the chat model.");
+      // This choice may have kept a check from being shown.
+      await refresh();
     }
-  }, []);
+  }, [refresh]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- asks the main process, and shows that it is loading
     void refresh();
   }, [refresh, refreshToken]);
 
-  return { availability, agentStatus, selectError, refresh, selectModel };
+  useEffect(() => window.composer.chatGpt.onChange(() => void refresh()), [refresh]);
+
+  const usesPlan = agentStatus?.providerId === CHATGPT_PLAN && agentStatus.configured;
+  return { availability, agentStatus, usesPlan, selectError, refresh, selectModel };
 }

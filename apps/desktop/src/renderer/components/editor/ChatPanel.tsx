@@ -83,7 +83,7 @@ export const ChatPanel = memo(function ChatPanel({
 }: ChatPanelProps) {
   const credits = useSyncExternalStore(subscribeCredits, getCredits);
   const payment = credits?.payment;
-  const { availability, agentStatus, selectError, refresh, selectModel } =
+  const { availability, agentStatus, usesPlan, selectError, refresh, selectModel } =
     useAgentAvailability(`${agentAvailabilityRefreshToken} ${payment}`);
   const agentSendBlocked = availability.status !== "configured";
   const viewModel = useChatPanelViewModel({
@@ -332,6 +332,7 @@ export const ChatPanel = memo(function ChatPanel({
           onAudioReferenceConditioningTargetClear={
             onAudioReferenceConditioningTargetClear
           }
+          usesPlan={usesPlan}
           cost={viewModel.cost}
           credits={payment === "credits" ? credits?.credits : undefined}
           modelPicker={

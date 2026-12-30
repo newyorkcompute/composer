@@ -12,6 +12,13 @@ export const CHAT_PROVIDER_NAMES: Record<ChatProviderId, string> = {
   gemini: "Gemini",
 };
 
+/** GPT models that someone's own ChatGPT Plus or Pro plan pays for, instead of an API key. */
+export const CHATGPT_PLAN = "chatgpt";
+
+/** Whoever can answer chat in the app. Our server only knows the providers. */
+export const chatSourceIdSchema = z.enum([...CHAT_PROVIDER_IDS, CHATGPT_PLAN]);
+export type ChatSourceId = z.infer<typeof chatSourceIdSchema>;
+
 /** How hard a model thinks before it answers. Every model in CHAT_MODELS takes these four. */
 export const CHAT_EFFORTS = ["low", "medium", "high", "xhigh"] as const;
 export type ChatEffort = (typeof CHAT_EFFORTS)[number];
@@ -52,7 +59,7 @@ export const CHAT_MODELS: Record<ChatProviderId, readonly ChatModelOption[]> = {
 
 export const chatModelChoiceSchema = z
   .object({
-    providerId: chatProviderIdSchema,
+    providerId: chatSourceIdSchema,
     modelId: z.string().trim().min(1).max(128),
     /** Leave it out to keep the one picked before. */
     effort: chatEffortSchema.optional(),

@@ -25,6 +25,7 @@ import {
   CHAT_EFFORT_NAMES,
   CHAT_EFFORTS,
   CHAT_PROVIDER_NAMES,
+  CHATGPT_PLAN,
   type ChatEffort,
   type ChatModelChoice,
 } from "@composer/assistant/chat-models";
@@ -168,13 +169,52 @@ const nameOf = (options: ModelOption[], value: string) =>
 
 function chatChoices({ providers, paysWithCredits }: AgentStatus) {
   return providers
-    .filter((provider) => provider.configured || paysWithCredits)
+    .filter(({ id, configured }) => configured || (paysWithCredits && id !== CHATGPT_PLAN))
     .flatMap(({ id, models }) =>
       models.map(({ id: modelId, name }) => {
         const choice = { providerId: id, modelId };
         return { choice, name, value: optionValue(choice) };
       }),
     );
+}
+
+/** The chat models, with those that a ChatGPT plan pays for apart from the rest. */
+function ChatSections({
+  chat,
+  options,
+  value,
+  disabled,
+  onSelect,
+}: {
+  chat: AgentStatus;
+  options: ReturnType<typeof chatChoices>;
+  value: string;
+  disabled: boolean;
+  onSelect: (choice: ChatModelChoice) => void;
+}) {
+  const active = options.find((option) => option.value === value)?.choice;
+  const { effort } = chat;
+  return [true, false].map((isPlan) => (
+    <ModelSection
+      key={String(isPlan)}
+      title={isPlan ? "Chat with your ChatGPT plan" : "Chat"}
+      options={options.filter(({ choice }) => (choice.providerId === CHATGPT_PLAN) === isPlan)}
+      value={value}
+      disabled={disabled}
+      onSelect={(next) => {
+        const option = options.find((candidate) => candidate.value === next);
+        if (option) onSelect(option.choice);
+      }}
+    >
+      {active && effort && (active.providerId === CHATGPT_PLAN) === isPlan && (
+        <EffortMenu
+          value={effort}
+          disabled={disabled}
+          onSelect={(next) => onSelect({ ...active, effort: next })}
+        />
+      )}
+    </ModelSection>
+  ));
 }
 
 /** One menu for the models that chat and make music. It offers those with a key, and the way to add the others. */
@@ -191,7 +231,6 @@ export function ModelPicker({
 
   const chatOptions = chatChoices(chat);
   const chatValue = `${chat.providerId}/${chat.modelId}`;
-  const chatChoice = chatOptions.find(({ value }) => value === chatValue)?.choice;
   const musicWithKey = new Set(music.configuredProviderIds);
   const musicOptions = MUSIC_PROVIDER_IDS.filter((id) => musicWithKey.has(id)).map((id) => ({
     value: id,
@@ -199,9 +238,9 @@ export function ModelPicker({
   }));
 
   // Lyria uses the Gemini key, which chat already lists.
-  const missingKeys = chat.providers
-    .filter((provider) => !provider.configured && !chat.paysWithCredits)
-    .map(({ id }) => CHAT_PROVIDER_NAMES[id]);
+  const missingKeys = chat.providers.flatMap(({ id, configured }) =>
+    id === CHATGPT_PLAN || configured || chat.paysWithCredits ? [] : [CHAT_PROVIDER_NAMES[id]],
+  );
   for (const id of ["elevenlabs", "acemusic"] as const) {
     if (!musicWithKey.has(id)) missingKeys.push(MUSIC_PROVIDER_NAMES[id]);
   }
@@ -239,24 +278,13 @@ export function ModelPicker({
               onSelect={(next) => void setAiPayment(aiPaymentSchema.parse(next))}
             />
           )}
-          <ModelSection
-            title="Chat"
+          <ChatSections
+            chat={chat}
             options={chatOptions}
             value={chatValue}
             disabled={chatDisabled}
-            onSelect={(next) => {
-              const option = chatOptions.find(({ value }) => value === next);
-              if (option) onChatSelect(option.choice);
-            }}
-          >
-            {chatChoice && chat.effort && (
-              <EffortMenu
-                value={chat.effort}
-                disabled={chatDisabled}
-                onSelect={(effort) => onChatSelect({ ...chatChoice, effort })}
-              />
-            )}
-          </ModelSection>
+            onSelect={onChatSelect}
+          />
           <ModelSection
             title="Music"
             options={musicOptions}

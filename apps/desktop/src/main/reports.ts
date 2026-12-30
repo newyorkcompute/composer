@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
-import type { ChatProviderId } from "@composer/assistant/chat-models";
+import type { ChatSourceId } from "@composer/assistant/chat-models";
 import type { MusicProviderId } from "@composer/ai-music/music-provider";
 import { describeError, errorTextSchema, type ErrorPlace } from "@composer/cloud/error-report";
 import type { ErrorText } from "@composer/cloud/error-text";
@@ -30,7 +30,7 @@ type Stored = z.infer<typeof storedSchema>;
 export interface UsageCounts {
   /** At most once a day, also when Composer stays open for many. */
   "app opened": Record<string, never>;
-  "chat answered": { provider: ChatProviderId; model: string; worked: boolean };
+  "chat answered": { provider: ChatSourceId; model: string; worked: boolean };
   "music made": { provider: MusicProviderId; kind: string; worked: boolean };
   "song exported": { format: SongFormat | "midi" | "stems" };
   "feature used": { feature: Feature };

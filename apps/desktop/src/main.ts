@@ -23,6 +23,7 @@ import { ApiKeyCredentialStore } from "./main/api-key-credential-store";
 import { ChatModelSelectionStore } from "./main/chat-model-selection-store";
 import { ChatProviderService } from "./main/chat-provider-service";
 import { ChatStore } from "./main/chat-store";
+import { ChatGptPlan } from "./main/chatgpt-plan";
 import { ComposerAccount, parseServerUrl } from "./main/composer-account";
 import { ComposerCredits } from "./main/composer-credits";
 import { AceMusicSettingsService } from "./main/ace-music-settings-service";
@@ -749,6 +750,17 @@ async function start(): Promise<void> {
     ),
     openInBrowser,
   });
+  const chatGpt = new ChatGptPlan({
+    isAvailable: appMetadata.offersChatGptPlan,
+    store: new ApiKeyCredentialStore(
+      app.getPath("userData"),
+      keyStorage,
+      "chatgpt-sign-in.json",
+      "ChatGPT",
+    ),
+    openInBrowser,
+    serverUrl: app.isPackaged ? undefined : process.env.COMPOSER_CHATGPT_URL,
+  });
   const openAiCredentialStore = new OpenAiCredentialStore(
     app.getPath("userData"),
     keyStorage,
@@ -795,6 +807,7 @@ async function start(): Promise<void> {
     openAi: openAiSettingsService,
     gemini: geminiSettingsService,
     anthropic: anthropicSettingsService,
+    chatGpt,
     selection: new ChatModelSelectionStore(
       path.join(app.getPath("userData"), "chat-provider-selection.json"),
     ),
@@ -837,6 +850,7 @@ async function start(): Promise<void> {
     getMainWindow: () => mainWindow,
     appState,
     account,
+    chatGpt,
     updates,
     projectService,
     pendingChanges,

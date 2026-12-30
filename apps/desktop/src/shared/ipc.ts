@@ -38,6 +38,7 @@ import type { Project } from "@composer/song";
 import type { SyncPreviewManifestInput } from "./preview-manifest";
 import type { EngineStatus, OfflineReply, PluginReport } from "@composer/engine";
 import type { Appearance } from "./appearance";
+import type { ChatGptStatus } from "./chatgpt";
 import type { AppUpdateStatus } from "./app-update";
 import type { ErrorText } from "@composer/cloud/error-text";
 import type { ComposerAccountStatus } from "./composer-account";
@@ -141,6 +142,12 @@ export const IPC_CHANNELS = {
   settingsGetProjectsFolder: "settings:projects-folder:get",
   settingsChooseProjectsFolder: "settings:projects-folder:choose",
   settingsResetProjectsFolder: "settings:projects-folder:reset",
+  chatGptGetStatus: "chatgpt:get-status",
+  chatGptSignIn: "chatgpt:sign-in",
+  chatGptCancelSignIn: "chatgpt:cancel-sign-in",
+  chatGptSignOut: "chatgpt:sign-out",
+  chatGptOpenUsage: "chatgpt:open-usage",
+  chatGptChanged: "chatgpt:changed",
   accountGetStatus: "account:get-status",
   accountGetPicture: "account:get-picture",
   accountSignIn: "account:sign-in",
@@ -468,6 +475,17 @@ export interface ComposerDesktopApi {
     /** Asks the user for a folder. Null if they cancel. */
     chooseProjectsFolder(): Promise<ProjectsFolderStatus | null>;
     resetProjectsFolder(): Promise<ProjectsFolderStatus>;
+  };
+  chatGpt: {
+    getStatus(): Promise<ChatGptStatus>;
+    /** Opens the browser, and resolves once they are back from it. */
+    signIn(options?: { asSomeoneElse?: boolean }): Promise<ChatGptStatus>;
+    cancelSignIn(): Promise<void>;
+    signOut(): Promise<void>;
+    /** Opens ChatGPT's page about what the plan has left. */
+    openUsage(): Promise<void>;
+    /** Someone signed in or out, or their models changed. */
+    onChange(listener: (status: ChatGptStatus) => void): () => void;
   };
   account: {
     getStatus(): Promise<ComposerAccountStatus>;

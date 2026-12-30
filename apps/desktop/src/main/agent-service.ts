@@ -6,7 +6,7 @@ import {
   type UIMessageChunk,
 } from "ai";
 
-import { CHAT_MODELS } from "@composer/assistant/chat-models";
+import { CHAT_MODELS, CHATGPT_PLAN } from "@composer/assistant/chat-models";
 import type { AgentStreamRequest } from "@composer/assistant/chat-request";
 import { chatUsd } from "@composer/assistant/chat-prices";
 import { buildChatStep } from "@composer/assistant/chat-step";
@@ -17,6 +17,7 @@ import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 
 import { describeChatFailure, type ChatFailure, type ChatService } from "./chat-failure";
 import type { ChatModel, ChatProviderService } from "./chat-provider-service";
+import { keepNotesAs, returnNotesFrom } from "./chatgpt-notes";
 import type { ComposerCredits } from "./composer-credits";
 import type { CountUsage } from "./reports";
 
@@ -34,7 +35,7 @@ export interface AgentServiceDeps {
 export class AgentNotConfiguredError extends Error {
   constructor() {
     super(
-      "No API key is configured for chat. Open Settings (Cmd/Ctrl+,) and add an OpenAI, Claude or Gemini API key to use Composer chat.",
+      "Nothing can answer chat yet. Open Settings (Cmd/Ctrl+,) and sign in with ChatGPT, or add an OpenAI, Claude or Gemini API key.",
     );
     this.name = "AgentNotConfiguredError";
   }
@@ -68,7 +69,7 @@ function throwingErrors() {
 /** People can type in the name of a model of their own, which is not ours to send. */
 function countableModel({ providerId, modelId }: AgentStatus) {
   if (!providerId) return null;
-  const known = CHAT_MODELS[providerId].find(({ id }) => id === modelId);
+  const known = CHAT_MODELS[providerId === CHATGPT_PLAN ? "openai" : providerId].find(({ id }) => id === modelId);
   return { provider: providerId, model: known?.id ?? "other" };
 }
 
@@ -104,14 +105,19 @@ export class AgentService {
     request: AgentStreamRequest,
     sender: AgentChunkSender,
   ): Promise<void> {
-    const answerer = await this.findAnswerer();
-    const countAnswer = this.answerCounter();
+    // Before anything is awaited, so that a stop always finds it.
     const controller = new AbortController();
     this.activeRequests.set(request.requestId, controller);
+    const answerer = await this.findAnswerer().catch((error: unknown) => {
+      this.activeRequests.delete(request.requestId);
+      throw error;
+    });
+    const countAnswer = this.answerCounter();
 
     let worked = true;
     let usedTool = false;
     try {
+      controller.signal.throwIfAborted();
       for await (const chunk of await answerer.answer(request, controller.signal)) {
         if (controller.signal.aborted) break;
         // Composer's server sends a failure as a part of the answer.
@@ -149,7 +155,8 @@ export class AgentService {
   }
 
   private async findAnswerer(): Promise<Answerer> {
-    const server = await this.credits?.activeClient();
+    const { providerId } = await this.chatProvider.getStatus();
+    const server = providerId !== CHATGPT_PLAN && (await this.credits?.activeClient());
     if (server) return this.serverAnswerer(server);
     const chatModel = await this.chatProvider.resolveModel();
     if (chatModel) return this.providerAnswerer(chatModel);
@@ -162,7 +169,7 @@ export class AgentService {
       redact: (text) => text,
       answer: async (step, signal) => {
         const { providerId, modelId, effort } = await this.chatProvider.getStatus();
-        if (!providerId || !modelId) throw new AgentNotConfiguredError();
+        if (!providerId || providerId === CHATGPT_PLAN || !modelId) throw new AgentNotConfiguredError();
         const musicProviders = await this.getMusicProviders?.();
         return server.streamChat(
           { step, model: { providerId, modelId, effort }, musicProviders },
@@ -173,28 +180,40 @@ export class AgentService {
   }
 
   private providerAnswerer(chatModel: ChatModel): Answerer {
-    const { model, providerOptions } = chatModel;
+    const { model, providerOptions, planNotes } = chatModel;
     const service: ChatService = { name: chatModel.providerName, redact: chatModel.redact };
     return {
       ...service,
       answer: async (request, signal) => {
+        const step = planNotes
+          ? { ...request, messages: returnNotesFrom(planNotes, request.messages) }
+          : request;
         const { stream } = this.runStreamText({
           model,
           providerOptions,
-          ...(await buildChatStep(request, chatModel, await this.getMusicProviders?.())),
+          ...(await buildChatStep(step, chatModel, await this.getMusicProviders?.())),
           abortSignal: signal,
+          // OpenAI asks apps not to repeat requests on a plan by themselves.
+          ...(planNotes && { maxRetries: 0 }),
           // The default logs the raw error. `reportFailure` logs it without the key.
           onError: () => undefined,
           onEnd: ({ usage }) => {
+            if (planNotes) return;
             const modelId = typeof model === "string" ? model : model.modelId;
             this.onSpend?.({ kind: "chat", usd: chatUsd(modelId, usage) });
           },
         });
-        return toUIMessageStream({
+        const chunks = toUIMessageStream({
           stream: stream.pipeThrough(throwingErrors()),
           sendReasoning: true,
           onError: (error) => reportFailure(error, service).message,
         });
+        if (!planNotes) return chunks;
+        return chunks.pipeThrough(
+          new TransformStream<UIMessageChunk, UIMessageChunk>({
+            transform: (chunk, controller) => controller.enqueue(keepNotesAs(planNotes, chunk)),
+          }),
+        );
       },
     };
   }
