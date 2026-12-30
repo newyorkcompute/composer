@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_LYRICS_LENGTH } from "@composer/song/music-generation-provenance";
-import { parseLyriaLyrics } from "./lyria-lyrics";
+import { parseLyriaLyrics, parseLyriaSections } from "./lyria-lyrics";
 
 describe("parseLyriaLyrics", () => {
   it("keeps the words under their section names", () => {
@@ -109,5 +109,40 @@ Stay a little longer
   it("cuts lyrics that are too long to save", () => {
     const lyrics = parseLyriaLyrics(`## Verse\n${"la ".repeat(MAX_LYRICS_LENGTH)}`);
     expect(lyrics!.length).toBeLessThanOrEqual(MAX_LYRICS_LENGTH);
+  });
+});
+
+describe("parseLyriaSections", () => {
+  it("reads when each section plays, with or without its end", () => {
+    expect(
+      parseLyriaSections(`# Night Drive
+> bpm: 110
+
+## Intro [0:00.0-0:09.8]
+
+> A pad, from [0:02.0-0:04.0].
+
+## Verse [0:09.8-0:40.9]
+
+[0:09.8] Streetlights hum along the avenue
+
+## Outro [1:02]`),
+    ).toEqual([
+      { name: "Intro", startMs: 0, endMs: 9_800 },
+      { name: "Verse", startMs: 9_800, endMs: 40_900 },
+      { name: "Outro", startMs: 62_000 },
+    ]);
+  });
+
+  it.each([
+    ["no section has a time", "## Verse\n\n[0:09.8] Streetlights\n\n## Chorus\nStay"],
+    ["one section has none", "## Verse [0:00-0:10]\n\n## Chorus\n\n## Outro [0:20]"],
+    ["the sections are out of order", "## Verse [0:20]\n\n## Chorus [0:10]"],
+    ["a section ends before it starts", "## Verse [0:20-0:10]"],
+    ["a heading is empty", "## Verse [0:00]\n## \nWords\n## Outro [0:20]"],
+    ["a time is past the longest song", "## Verse [0:00-10:01]\n\n## Outro [0:20]"],
+    ["there are no headings", "# Untitled\n> bpm: 110"],
+  ])("gives none when %s", (_name, text) => {
+    expect(parseLyriaSections(text)).toBeUndefined();
   });
 });

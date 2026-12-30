@@ -6,6 +6,7 @@ import {
   MusicGenerationError,
 } from "@composer/ai-music/errors";
 import { LyriaUploadNeededError } from "@composer/ai-music/lyria-song";
+import { timedSectionsSchema, type TimedSection } from "@composer/ai-music/result";
 import { musicGenerationSuccessMetadataSchema } from "@composer/song/music-generation-provenance";
 
 /**
@@ -17,6 +18,9 @@ const headSchema = z.discriminatedUnion("outcome", [
   z.object({
     outcome: z.literal("done"),
     metadata: musicGenerationSuccessMetadataSchema,
+    // Beside the metadata, because older apps refuse metadata with a field they don't know.
+    // The music is paid for, so sections that can't be read are left out.
+    sections: timedSectionsSchema.optional().catch(undefined),
     audioBytes: z.array(z.number().int().positive()).min(1),
   }),
   z.object({ outcome: z.literal("failed"), message: z.string() }),
@@ -29,6 +33,8 @@ type Head = z.infer<typeof headSchema>;
 export interface MusicReply {
   metadata: Extract<Head, { outcome: "done" }>["metadata"];
   audio: Uint8Array[];
+  /** When the sections of a song play, if Lyria said so. */
+  sections?: TimedSection[];
 }
 
 const WAITING_MS = 15_000;
@@ -61,7 +67,7 @@ export function encodeMusicReply(running: Promise<MusicReply>): ReadableStream<U
         const reply = await running;
         audio = reply.audio;
         const audioBytes = audio.map(({ byteLength }) => byteLength);
-        head = { outcome: "done", metadata: reply.metadata, audioBytes };
+        head = { outcome: "done", metadata: reply.metadata, sections: reply.sections, audioBytes };
       } catch (error) {
         head = failureHead(error);
       }
@@ -99,7 +105,7 @@ export async function decodeMusicReply(body: ArrayBuffer): Promise<MusicReply> {
       if (offset !== bytes.byteLength) {
         throw new MusicGenerationError("The connection broke before all of the music arrived. Try again.");
       }
-      return { metadata: head.metadata, audio };
+      return { metadata: head.metadata, audio, ...(head.sections && { sections: head.sections }) };
     }
   }
 }

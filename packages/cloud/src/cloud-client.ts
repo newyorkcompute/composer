@@ -119,8 +119,8 @@ export class CloudClient {
   /** Lyria, paid for with credits. */
   lyria(signal?: AbortSignal): LyriaService {
     const make = async (job: MusicJob, audio?: LyriaAudio): Promise<MusicGenerationResult> => {
-      const reply = await this.runMusicJob(job, audio, signal);
-      return { audio: reply.audio[0]!, metadata: reply.metadata };
+      const { audio: files, ...reply } = await this.runMusicJob(job, audio, signal);
+      return { ...reply, audio: files[0]! };
     };
     /** Uploads the song only if Lyria can't continue its own version of it. */
     const edit = async (

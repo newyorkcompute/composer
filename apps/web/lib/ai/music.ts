@@ -56,7 +56,11 @@ async function readMusicRequest(request: Request) {
   throw new Refusal("invalid");
 }
 
-const single = ({ audio, metadata }: MusicGenerationResult): MusicReply => ({ audio: [audio], metadata });
+const single = ({ audio, metadata, sections }: MusicGenerationResult): MusicReply => ({
+  audio: [audio],
+  metadata,
+  sections,
+});
 
 /** An id that Google no longer knows ends in `uploadNeeded`. The app then sends the audio as a new job. */
 const songSource = (

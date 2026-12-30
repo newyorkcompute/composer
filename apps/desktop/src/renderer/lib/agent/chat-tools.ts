@@ -470,6 +470,7 @@ async function runGenerateAudio(
       targetTrack: preview.trackName,
       alignment: preview.alignment,
       takes: preview.takes,
+      ...(preview.sectionsAdded.length > 0 && { sectionsAdded: preview.sectionsAdded }),
       note: AUDIO_NOTE,
     };
   } catch (error) {
