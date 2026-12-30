@@ -466,6 +466,7 @@ async function revealDevRenderer(window: BrowserWindow): Promise<void> {
 /**
  * Twice the distance from the window's top edge to the middle of the renderer's
  * top bar, which puts the macOS window buttons level with the controls in it.
+ * The bar's left padding in globals.css is a share of this height.
  */
 const MAC_WINDOW_CONTROLS_HEIGHT = 42;
 

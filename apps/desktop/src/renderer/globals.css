@@ -256,13 +256,14 @@ body {
   /*
    * The padding below lies over the shell's gap, so both sides get the same space
    * and a click in the gap still belongs to the bar.
-   * Starts 9px after the macOS window buttons, the same gap as between them. The inset
-   * ends 14px after them, at 88px, so 83/88 of it is 5px less. The buttons don't grow with
-   * the interface size, and a share of the inset keeps the gap where 5px would shrink it.
-   * The shell adds 8px. The inset is 0 in full screen and on other systems.
+   * Starts 83px from the window's left edge, 9px after the macOS window buttons, which is
+   * the gap between them. The buttons don't grow with the interface size, and neither does
+   * the title bar's height of 42px, so a share of it stays put. titlebar-area-x would too,
+   * but it is 5px off for a moment at each step of a window resize. The shell adds 8px.
+   * The height is 0 in full screen and on other systems.
    */
   padding: var(--panel-gap) 0 var(--panel-gap)
-    max(0px, env(titlebar-area-x, 0px) * 83 / 88 - 8px);
+    max(0px, env(titlebar-area-height, 0px) * 83 / 42 - 8px);
   margin-bottom: calc(-1 * var(--panel-gap));
   /* On macOS this bar is the title bar, so its empty space moves the window. */
   -webkit-app-region: drag;
