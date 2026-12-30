@@ -129,6 +129,14 @@ The desktop app sends counts of its own, listed in `apps/desktop/src/main/report
 - The privacy page says that the counts are kept for about two years at most. That is the longest on PostHog's free and pay-as-you-go plans, so don't raise it on a larger one.
 - Never send an account, an email address or a full web address. The privacy page promises that, so change it together with what you count.
 
+### Vercel's own counts
+
+[Vercel Web Analytics](https://vercel.com/docs/analytics) counts page views too, and knows the city. It is turned on in the Vercel project, under Analytics, and runs only on the production site.
+
+- `lib/vercel-visit.ts` keeps the promises of the privacy page: it cuts everything after the path from the address, and leaves out people whose browser asks not to be tracked.
+- Page views cost $0.03 per 1,000 on Vercel's Pro plan. Don't add custom events, which cost the same: PostHog has those.
+- Its numbers differ from PostHog's. Go by PostHog for the waitlist, sign-ins and payments.
+
 ## Who is signed in
 
 - Pages and server actions call `currentAccount()` from `lib/account.ts`.

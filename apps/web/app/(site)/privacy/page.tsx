@@ -56,7 +56,7 @@ export default function PrivacyPage() {
           </p>
           <p>
             We count how this site is used: which pages are opened, which site or link people came
-            from, their country, and the kind of browser and device. We also count when someone joins
+            from, their country and city, and the kind of browser and device. We also count when someone joins
             the waitlist, signs in, or starts or finishes a payment. These counts don’t say who you
             are. Nothing for them is saved in your browser, and we can’t recognize you the next day.
           </p>
@@ -79,6 +79,7 @@ export default function PrivacyPage() {
             Supabase keeps the waitlist and accounts, and Vercel runs this site, both on our behalf. Like any web
             host, Vercel also sees technical details of each visit, such as your IP address and
             browser. When you sign in, it also checks that you are a person and not a program.
+            It counts page visits for us as well, with a scrambled code that it drops within a day.
           </p>
           <p>
             PostHog keeps the counts and error reports from this site and the app, and the feedback you
@@ -118,7 +119,8 @@ export default function PrivacyPage() {
             welcome credits, we also keep a scrambled form of the IP address you signed up from.
           </p>
           <p>
-            We keep counts, error reports and the feedback you send for about two years at most.
+            We keep counts, error reports and the feedback you send for about two years at most. Vercel
+            shows us its counts of page visits for one year, and may keep them for longer.
           </p>
         </Topic>
 
