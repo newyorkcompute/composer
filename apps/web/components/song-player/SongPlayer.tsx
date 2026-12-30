@@ -79,6 +79,7 @@ export function SongPlayer() {
       <div className="song-player-wave">
         <div aria-hidden />
         <div aria-hidden style={{ clipPath: `inset(0 ${100 - (seconds / SONG_SECONDS) * 100}% 0 0)` }} />
+        {/* eslint-disable-next-line no-restricted-syntax -- invisible, over the drawn waveform */}
         <input
           type="range"
           aria-label="Position in the song"

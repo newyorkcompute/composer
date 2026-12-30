@@ -92,10 +92,14 @@ function SignInSteps({
       </AccountHeading>
       <form action={startAction} className="flex flex-col gap-5" noValidate>
         {/* Pressing Return uses a form's first button, and that shouldn't be Google. */}
-        {canEmail ? <button type="submit" name="method" value="email" hidden /> : null}
+        {canEmail ? (
+          // eslint-disable-next-line no-restricted-syntax -- nobody sees it
+          <button type="submit" name="method" value="email" hidden />
+        ) : null}
         <NextField />
         <div className="flex flex-col items-center gap-1 text-center">
           <label className="flex min-h-11 items-center gap-3">
+            {/* eslint-disable-next-line no-restricted-syntax -- a checkbox works before the page's code loads */}
             <input
               type="checkbox"
               name="adult"
@@ -122,7 +126,6 @@ function SignInSteps({
               or
             </p>
             <TextField
-              id="email"
               name="email"
               type="email"
               label="Email"
@@ -172,7 +175,6 @@ function CodeStep({
         <NextField />
         <input type="hidden" name="email" value={email} />
         <TextField
-          id="code"
           name="code"
           label="Code"
           inputMode="numeric"

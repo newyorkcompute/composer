@@ -49,6 +49,18 @@ it("goes away with its notice, and can be closed", async () => {
   await waitFor(() => expect(clear).toHaveBeenCalledWith(null));
 });
 
+it("shows a notice once, even when what clears it changes", async () => {
+  const user = userEvent.setup();
+  const clear = vi.fn();
+  const kept: Notice = { kind: "error", message: "No room." };
+  const { rerender } = render(<Harness notice={kept} clear={vi.fn()} />);
+  await screen.findByText("No room.");
+  rerender(<Harness notice={kept} clear={clear} />);
+  await user.click(screen.getByRole("button", { name: "Close notification" }));
+  await waitFor(() => expect(clear).toHaveBeenCalledOnce());
+  await waitFor(() => expect(screen.queryByRole("button")).not.toBeInTheDocument());
+});
+
 it("shows a changed notice in front of another one that stays", async () => {
   const clearPlugins = vi.fn();
   function Both({ plugins, report }: { plugins: Notice; report: Notice | null }) {
