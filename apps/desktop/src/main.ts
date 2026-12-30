@@ -469,6 +469,16 @@ async function revealDevRenderer(window: BrowserWindow): Promise<void> {
  */
 const MAC_WINDOW_CONTROLS_HEIGHT = 42;
 
+/**
+ * Puts the same space left of the macOS window buttons as above and below them.
+ * Setting x turns off Electron's own centering, so y has to center them again.
+ * Their frames are 14 px high since macOS 26 and were 16 px before.
+ */
+function macWindowControlsPosition(): Electron.Point {
+  const buttonHeight = Number.parseInt(process.getSystemVersion(), 10) >= 26 ? 14 : 16;
+  return { x: 14, y: (MAC_WINDOW_CONTROLS_HEIGHT - buttonHeight) / 2 };
+}
+
 async function closeWithChanges(service: ProjectService): Promise<void> {
   if (isClosingWithChanges) return;
   isClosingWithChanges = true;
@@ -504,6 +514,7 @@ const createWindow = () => {
     ...(process.platform === "darwin" && {
       titleBarStyle: "hidden",
       titleBarOverlay: { height: MAC_WINDOW_CONTROLS_HEIGHT },
+      trafficLightPosition: macWindowControlsPosition(),
     }),
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
