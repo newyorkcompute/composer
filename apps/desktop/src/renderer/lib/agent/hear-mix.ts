@@ -154,6 +154,9 @@ function compare(before: MixSound, again: MixSound, after: MixSound): Comparison
 const CEILING_DB = 20 * Math.log10(LIMITER_CEILING);
 const isOver = (levels: Comparison["after"]) => levels !== "silent" && levels.peakDb > CEILING_DB;
 
+/** So little treble that nobody notices when it is turned up or down. */
+const isDull = ({ bassDb, midsDb, trebleDb }: MixLevels) => trebleDb < Math.max(bassDb, midsDb) - 30;
+
 interface HeardMoment {
   bars: Moment;
   channels: ({ id: string; name: string } & Comparison)[];
@@ -172,10 +175,17 @@ function notesOn(moments: readonly HeardMoment[]): string[] {
   const same = channels.filter(
     ({ heard }) => !heard.every(isSilent) && heard.every(({ hasChanged }) => !hasChanged),
   );
+  const dull = same.filter(({ heard }) => heard.every(({ after }) => after !== "silent" && isDull(after)));
   return [
     ...(silent.length > 0 ? [`Silent in these bars, so nothing is known about it: ${namesOf(silent)}.`] : []),
     ...(same.length > 0
-      ? [`Sounds the same as before, or nearly, so don't say that it changed: ${namesOf(same)}.`]
+      ? [
+          `Nobody could hear a difference on its own, let alone in the mix: ${namesOf(same)}. ` +
+            "Find a change that can be heard, or tell the user plainly that it still sounds the same, and why.",
+        ]
+      : []),
+    ...(dull.length > 0
+      ? [`Almost no treble to turn up or down, so what makes it bright or harsh is in its mids: ${namesOf(dull)}.`]
       : []),
     ...(moments.some(({ mix }) => isOver(mix.after) && !isOver(mix.before))
       ? ["The whole mix now peaks too high, so the limiter turns it down at those peaks."]

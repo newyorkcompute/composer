@@ -230,16 +230,16 @@ describe("nativeExports", () => {
 
   it("leaves no echoes of one version in the next", async () => {
     plugins.setAvailable([{ name: "Echo", path: "/Echo.vst3", kind: "effect" }]);
-    report = ({ type, id }) => (type === "addPlugin" ? [{ id: id as number, tailSeconds: 9 }] : []);
+    report = ({ type, id }) => (type === "addPlugin" ? [{ id: id as number, tailSeconds: 20 }] : []);
     soundSeconds = 10;
     const song = audioSong({ inserts: [createPluginInsert("Echo", "echo"), createTrackInsert("delay")] });
     await renderMixes([song, song], options);
     const [first, second] = scores().map(({ tracks }) => tracks[0]!.devices.at(-1)!.id);
     expect(first).not.toBe(second);
-    // Silence to settle, eight seconds of song, two of echoes, and one that is silent. Then the next.
+    // Silence to settle, eight seconds of song, two of echoes, and four of silence. Then the next.
     const nextStart = sent.findLastIndex(({ type }) => type === "setScore");
     const rendered = sent.slice(0, nextStart).filter(({ type, frames }) => type === "render" && frames);
-    expect(rendered.map(({ frames }) => frames)).toEqual([100, 8000, 1000, 1000, 1000, 100]);
+    expect(rendered.map(({ frames }) => frames)).toEqual([100, 8000, ...Array(6).fill(1000), 100]);
   });
 
   it("ends the engine as soon as an export is cancelled", async () => {

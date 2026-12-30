@@ -32,6 +32,9 @@ const SETTLE_SECONDS = 0.1;
 /** Quieter than the smallest step of a 16-bit file. */
 const SILENCE = 1e-5;
 
+/** After this much silence no plugin is waiting to repeat what it heard. A bar at 60 BPM is as long. */
+const LONGEST_ECHO_SECONDS = 4;
+
 function withoutPluginEffects(project: Project): Project {
   const stockOnly = <T extends { inserts: TrackInserts }>(channel: T): T => ({
     ...channel,
@@ -158,10 +161,12 @@ class NativeBounce {
 
   /** Plugins stay loaded from song to song, and so would their echoes. */
   private async ringOut(longestSeconds: number): Promise<void> {
-    for (let second = 0; second < longestSeconds; second += 1) {
+    let silentSeconds = 0;
+    for (let second = 0; second < longestSeconds && silentSeconds < LONGEST_ECHO_SECONDS; second += 1) {
       // react-doctor-disable-next-line react-doctor/async-await-in-loop -- the parts follow each other
       const { samples } = await this.send(this.commands.render(1));
-      if (samples.every((sample) => Math.abs(sample) < SILENCE)) return;
+      const isSilent = samples.every((sample) => Math.abs(sample) < SILENCE);
+      silentSeconds = isSilent ? silentSeconds + 1 : 0;
     }
   }
 

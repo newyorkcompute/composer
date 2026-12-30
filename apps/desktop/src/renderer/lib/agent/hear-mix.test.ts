@@ -121,7 +121,10 @@ describe("what the chat hears of its mix changes", () => {
     const { ok, sound } = await call("mixTracks", { tracks: [{ trackId: "Lead", eq: { highDb: -6 } }] });
     expect(ok).toBe(true);
     expect(sound.heard[0]!.channels[0]!.hasChanged).toBe(false);
-    expect(sound.notes).toEqual([expect.stringMatching(/don't say that it changed: Lead/)]);
+    expect(sound.notes).toEqual([
+      expect.stringMatching(/could hear a difference .*: Lead\. .*tell the user plainly/),
+      expect.stringMatching(/no treble .*: Lead/),
+    ]);
   });
 
   it("follows a curve in the bars around its points", async () => {
