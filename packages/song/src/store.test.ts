@@ -363,6 +363,15 @@ describe("projectReducer", () => {
     expect(state.contentRevision).toBe(0);
   });
 
+  it("keeps everything that an edit does not change, also in the undo step", () => {
+    const before = createInitialStore();
+    const after = projectReducer(before, { type: "SET_TRACK_VOLUME", trackId: "trk-drums", volume: 0.25 });
+
+    expect(after.past.at(-1)!.project).toBe(before.committed);
+    const changed = after.committed.tracks.filter((track, index) => track !== before.committed.tracks[index]);
+    expect(changed.map(({ id }) => id)).toEqual(["trk-drums"]);
+  });
+
   it("splits playback content and mix load keys", () => {
     let state = createInitialStore();
     const initialContentKey = projectPlaybackContentLoadKey(state);

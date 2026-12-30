@@ -23,6 +23,13 @@ class HoldBack {
     }
   }
 
+  /// Take over what still waits in another version of the song, if it waits as long.
+  void continueFrom(const HoldBack& other) {
+    if (waiting_[0].size() != other.waiting_[0].size()) return;
+    for (int side = 0; side < 2; side += 1) waiting_[side] = other.waiting_[side];
+    next_ = other.next_;
+  }
+
  private:
   std::vector<float> waiting_[2];
   size_t next_ = 0;

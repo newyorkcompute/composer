@@ -94,64 +94,25 @@ describe("buildProjectOverview", () => {
     expect(JSON.stringify(overview)).not.toContain("assetPath");
   });
 
-  it("uses scoped section truncation flag when scoped summaries exist", () => {
-    const sections = Array.from({ length: 6 }, (_, index) => ({
-      id: `sec-${index}`,
-      name: `Section ${index}`,
-      startBar: index * 2,
-      endBar: index * 2 + 8,
-      color: "#000",
-    }));
-    const project: Project = {
-      ...DEMO_PROJECT,
-      sections,
-      selection: {
-        ...DEMO_PROJECT.selection,
-        barRange: { startBar: 0, endBar: 16 },
-      },
-    };
-    const overview = buildProjectOverview(project);
-    expect(overview.sections.length).toBeLessThanOrEqual(4);
-    expect(overview.sectionsTruncated).toBe(true);
-  });
-
-  it("uses fallback section truncation against project length", () => {
-    const sections = Array.from({ length: 20 }, (_, index) => ({
+  it("lists the sections of the whole song, whatever is selected", () => {
+    const sections = Array.from({ length: 70 }, (_, index) => ({
       id: `sec-${index}`,
       name: `Section ${index}`,
       startBar: index * 4,
       endBar: index * 4 + 4,
-      color: "#000",
     }));
     const project: Project = {
       ...DEMO_PROJECT,
-      sections,
-      selection: {
-        ...DEMO_PROJECT.selection,
-        barRange: null,
-        clipIds: [],
-        trackIds: [],
-      },
+      sections: sections.slice(0, 20),
+      selection: { ...DEMO_PROJECT.selection, barRange: { startBar: 0, endBar: 4 } },
     };
-    const overview = buildProjectOverview(project);
-    expect(overview.sections.length).toBe(16);
-    expect(overview.sectionsTruncated).toBe(true);
-  });
-
-  it("returns empty sections for scoped selection with zero overlapping sections", () => {
-    const project: Project = {
-      ...DEMO_PROJECT,
-      sections: [{ id: "sec-far", name: "Far", startBar: 32, endBar: 40, color: "#000" }],
-      selection: {
-        ...DEMO_PROJECT.selection,
-        barRange: { startBar: 0, endBar: 4 },
-        clipIds: [],
-        trackIds: [],
-      },
-    };
-    const overview = buildProjectOverview(project);
-    expect(overview.sections).toEqual([]);
-    expect(overview.sectionsTruncated).toBe(false);
+    expect(buildProjectOverview(project)).toMatchObject({
+      sections: sections.slice(0, 20),
+      sectionsTruncated: false,
+    });
+    const long = buildProjectOverview({ ...project, sections });
+    expect(long.sections).toHaveLength(64);
+    expect(long.sectionsTruncated).toBe(true);
   });
 
   it("caps selection arrays and reports truncation flags", () => {

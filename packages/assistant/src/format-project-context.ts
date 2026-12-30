@@ -1,3 +1,4 @@
+import { barBeats, parseTimeSignature } from "@composer/song/time-signature";
 import type { AgentContextRef } from "./chat-request";
 import { formatMidiExcerptForPrompt } from "./composer-midi-excerpt-format";
 import { formatBarRangeUi, formatScopedOverviewForPrompt } from "./format-scoped-overview";
@@ -84,11 +85,21 @@ function formatBeatScope(
   return `${beatPart}${barPart}`;
 }
 
+/** The bar it is in, and the exact place as the tools take it. */
+function formatPlayhead(playheadBeat: number, beatsPerBar: number): string {
+  // Playback stops a hair before or after a bar line.
+  const beat = Number(playheadBeat.toFixed(3));
+  const bar = Math.floor(beat / beatsPerBar);
+  const exact = Number((beat / beatsPerBar).toFixed(4));
+  return `Playhead: in bar ${bar + 1} as the user sees it, ${Number((beat - bar * beatsPerBar).toFixed(3))} beats after it starts (timeline beat ${beat}, 0-based bar ${exact})`;
+}
+
 export function formatProjectContext(
   context: ComposerProjectContext,
   contextRefs: AgentContextRef[] | undefined,
 ): string {
   const scope = formatSelectionScope(context);
+  const timeSignature = parseTimeSignature(context.timeSignature);
   const selectedTracks =
     context.selectedTrackIds.length > 0
       ? context.selectedTrackIds
@@ -107,6 +118,9 @@ export function formatProjectContext(
     `Key/scale: ${context.key} ${context.scale}`,
     `Selection scope: ${scope}`,
     `Selected tracks: ${selectedTracks}${context.selectedTracksTruncated ? " (truncated)" : ""}`,
+    ...(context.playheadBeat === undefined || !timeSignature
+      ? []
+      : [formatPlayhead(context.playheadBeat, barBeats(timeSignature))]),
     ...(context.tracks.length > 0
       ? [`Tracks${context.tracksTruncated ? " (truncated)" : ""}:`, trackLines]
       : ["Tracks: none yet. Tools that add audio create their own track."]),

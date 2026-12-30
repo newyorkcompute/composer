@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "engine.h"
 #include "plugin-effect.h"
 
 namespace composer {
@@ -49,6 +50,14 @@ void DeviceRack::addRow(const Devices& devices) {
   auto& row = rows_.emplace_back();
   for (const auto& device : devices) {
     row.push_back(std::make_unique<Running>(device, createSound(device, sampleRate_, framesPerBeat_)));
+    if (device.plugin && device.sidechain >= 0) {
+      const std::vector<float> silence(MAX_BLOCK_FRAMES);
+      row.back()->sidechain = std::make_unique<Sidechain>(Sidechain{
+          HoldBack(static_cast<size_t>(std::max(0LL, device.sidechainAhead))),
+          HoldBack(static_cast<size_t>(std::max(0LL, -device.sidechainAhead))),
+          {silence, silence},
+      });
+    }
     known_[device.id] = row.back().get();
   }
 }
@@ -57,6 +66,10 @@ void DeviceRack::continueFrom(const DeviceRack& other) {
   for (const auto& [id, running] : known_) {
     const auto found = other.known_.find(id);
     if (found == other.known_.end() || found->second->device.type != running->device.type) continue;
+    if (running->sidechain && found->second->sidechain) {
+      running->sidechain->trackWait.continueFrom(found->second->sidechain->trackWait);
+      running->sidechain->soundWait.continueFrom(found->second->sidechain->soundWait);
+    }
     if (!running->sound) continue;
     running->sound->continueFrom(*found->second->sound);
   }
@@ -69,9 +82,20 @@ void DeviceRack::process(size_t row, float* left, float* right, const Parts& par
         if (movesTo) running->sound->moveTo(*movesTo);
         running->process(left + offset, right + offset, frames, place);
       }
-    } else if (const auto& [id, type, settings, plugin, lateFrames] = running->device; plugin) {
-      const auto heard = timeline.partsAt(parts.clock - lateFrames, parts.frames());
-      plugin->process(version_, parts.clock, left, right, heard, {framesPerBeat_, sampleRate_});
+    } else if (const auto& device = running->device; device.plugin) {
+      const float* sides[2] = {nullptr, nullptr};
+      if (running->sidechain) {
+        auto& [trackWait, soundWait, heard] = *running->sidechain;
+        for (int side = 0; side < 2; side += 1) {
+          std::copy_n(timeline.soundOf(device.sidechain, side), parts.frames(), heard[side].begin());
+          sides[side] = heard[side].data();
+        }
+        trackWait.process(heard[0].data(), heard[1].data(), parts.frames());
+        soundWait.process(left, right, parts.frames());
+      }
+      const auto places = timeline.partsAt(parts.clock - device.lateFrames, parts.frames());
+      device.plugin->process(
+          version_, parts.clock, left, right, sides, places, {framesPerBeat_, sampleRate_});
     }
   }
 }

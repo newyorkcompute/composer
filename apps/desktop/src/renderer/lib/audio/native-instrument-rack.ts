@@ -67,6 +67,10 @@ export class NativeInstrumentRack {
     return plugin?.kind === "plugin" ? plugin : null;
   }
 
+  hasPlugins(): boolean {
+    return [...this.loaded.values()].some(({ kind }) => kind === "plugin");
+  }
+
   /** Load what the song needs. Send a new score afterwards, and then call `prune`. */
   follow(project: Project): void {
     const tracks = project.tracks.filter((track) => track.kind === "midi");
@@ -112,6 +116,7 @@ export class NativeInstrumentRack {
       if (plugin.id !== report.id || plugin.kind !== "plugin") continue;
       const { place, name } = plugin;
       if ("isChanging" in report) plugins.setChanging(place, true);
+      if ("hasSidechain" in report) plugins.noteSidechain(name);
       if ("tailSeconds" in report) plugins.setTail(place, report.tailSeconds);
       if ("state" in report) {
         plugins.setChanging(place, false);

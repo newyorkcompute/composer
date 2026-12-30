@@ -43,6 +43,7 @@ vi.mock("@composer/ui/meter-animation-runner", () => ({ meterAnimationRunner: me
 const eq = createTrackInsert("eq", "eq");
 const compressor = createTrackInsert("compressor", "compressor");
 const reverb = createTrackInsert("reverb", "reverb");
+const kick = { ...createMidiTrackFixture({ inserts: [] }), id: "trk-kick", name: "Kick" };
 
 function show(inserts: TrackInserts, overrides: { id?: string; locked?: boolean } = {}) {
   const commits: TrackInserts[] = [];
@@ -57,7 +58,7 @@ function show(inserts: TrackInserts, overrides: { id?: string; locked?: boolean 
     };
     return (
       <DevicesPanel
-        project={{ ...EMPTY_PROJECT, tracks: track.id === MASTER_CHANNEL_ID ? [] : [track] }}
+        project={{ ...EMPTY_PROJECT, tracks: track.id === MASTER_CHANNEL_ID ? [] : [track, kick] }}
         onEditGroup={vi.fn()}
         channel={track}
         dispatch={dispatch}
@@ -174,6 +175,22 @@ describe("DevicesPanel", () => {
       expect(openPlugin).toHaveBeenCalledExactlyOnceWith(place);
       await user.click(button("Open Kickstart"));
       expect(openPlugin).toHaveBeenLastCalledWith(place);
+    });
+
+    it("lets one listen to another track, once it says that it can", async () => {
+      const user = userEvent.setup();
+      const pump = createPluginInsert("Kickstart", "pump");
+      const { commits } = show([pump]);
+      const label = "Track that Kickstart listens to";
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+      act(() => plugins.noteSidechain("Kickstart"));
+      await user.click(screen.getByLabelText(label));
+      expect(screen.queryByRole("option", { name: "Lead" })).not.toBeInTheDocument();
+      await user.click(await screen.findByRole("option", { name: "Kick" }));
+      expect(commits.at(-1)).toEqual([{ ...pump, sidechainTrackId: "trk-kick" }]);
+      await user.click(screen.getByLabelText(label));
+      await user.click(await screen.findByRole("option", { name: "None" }));
+      expect(commits.at(-1)).toEqual([pump]);
     });
 
     it("turns off and removes one, with its settings kept", async () => {

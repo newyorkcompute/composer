@@ -166,6 +166,8 @@ export interface PluginInsert extends PluginSound {
   id: string;
   type: "plugin";
   bypass: boolean;
+  /** A track that it listens to besides, such as a kick drum that makes it duck. */
+  sidechainTrackId?: string;
 }
 
 export type TrackInsert = StockInsert | PluginInsert;
@@ -224,7 +226,13 @@ export const trackInsertsSchema = z
       insertSchema("flanger"),
       insertSchema("phaser"),
       insertSchema("tremolo"),
-      pluginSoundSchema.extend({ ...insertBaseShape, type: z.literal("plugin") }).strict(),
+      pluginSoundSchema
+        .extend({
+          ...insertBaseShape,
+          type: z.literal("plugin"),
+          sidechainTrackId: z.string().trim().min(1).max(128).optional(),
+        })
+        .strict(),
     ]),
   )
   .max(MAX_TRACK_INSERTS)
@@ -293,6 +301,17 @@ export function setInsertBypass(
   bypass: boolean,
 ): TrackInserts {
   return inserts.map((insert) => (insert.id === insertId ? { ...insert, bypass } : insert));
+}
+
+/** Have a plugin listen to another track, or to none. */
+export function withSidechain(
+  inserts: TrackInserts,
+  insertId: string,
+  sidechainTrackId: string | undefined,
+): TrackInserts {
+  return inserts.map((insert) =>
+    insert.id === insertId && insert.type === "plugin" ? { ...insert, sidechainTrackId } : insert,
+  );
 }
 
 /** Keep what a plugin says about its settings. */

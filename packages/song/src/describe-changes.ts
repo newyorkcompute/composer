@@ -95,6 +95,16 @@ function addedInsertLines(insert: TrackInsert): string[] {
   ];
 }
 
+function sidechainChange(before: TrackInsert, after: TrackInsert, trackNames: Map<string, string>): string[] {
+  const [from, toId] = [before, after].map((insert) => {
+    const id = (insert.type === "plugin" && insert.sidechainTrackId) || "";
+    return trackNames.has(id) ? id : "";
+  });
+  if (from === toId) return [];
+  const to = trackNames.get(toId!);
+  return [`${insertLabel(after)} ${to ? `now listens to ${to}` : "no longer listens to another track"}`];
+}
+
 function insertChanges(before: TrackInsert, after: TrackInsert): string[] {
   const old = insertParamValues(before);
   return [
@@ -132,7 +142,12 @@ function automationChanges(before: TrackAutomation = [], after: TrackAutomation 
   });
 }
 
-function channelChanges(before: Channel, after: Channel, effectNames: Map<string, string>) {
+function channelChanges(
+  before: Channel,
+  after: Channel,
+  effectNames: Map<string, string>,
+  trackNames: Map<string, string>,
+) {
   const volumes = [before, after].map(({ volume }) =>
     formatTrackVolumeDb(linearTrackVolumeToDb(volume)),
   );
@@ -147,7 +162,7 @@ function channelChanges(before: Channel, after: Channel, effectNames: Map<string
     ...compareById(before.inserts, after.inserts, {
       added: addedInsertLines,
       removed: (insert) => [`removed ${insertLabel(insert)}`],
-      changed: insertChanges,
+      changed: (from, to) => [...insertChanges(from, to), ...sidechainChange(from, to, trackNames)],
     }),
     ...insertOrderChange(before.inserts, after.inserts),
     ...sendIds.flatMap((id) => {
@@ -209,14 +224,18 @@ function soundChanges(before: Clip, after: Clip): string[] {
     ({ pitchSemitones = 0 }) => `${pitchSemitones > 0 ? "+" : ""}${pitchSemitones} st`,
   );
   const isReversed = after.reversedFromBeats !== undefined;
-  const fades = [before, after].map(({ fadeInBeats, fadeOutBeats }) => [fadeInBeats, fadeOutBeats]);
+  const fades = (["fadeInBeats", "fadeOutBeats"] as const).map((fade) =>
+    [before, after].map((clip) => String(Number((clip[fade] ?? 0).toFixed(2)))),
+  );
   return [
     ...(volumes[0] === volumes[1] ? [] : [`volume ${fromTo(volumes[0], volumes[1])}`]),
     ...(pitches[0] === pitches[1] ? [] : [`pitch ${fromTo(pitches[0], pitches[1])}`]),
     ...((before.reversedFromBeats !== undefined) === isReversed
       ? []
       : [isReversed ? "reversed" : "no longer reversed"]),
-    ...(isSame(fades[0], fades[1]) ? [] : ["fades changed"]),
+    ...fades.flatMap(([from, to], index) =>
+      from === to ? [] : [`${index === 0 ? "fade-in" : "fade-out"} ${fromTo(from, to)} beats`],
+    ),
     ...(isSame(before.sampleProfile, after.sampleProfile) ? [] : ["sample details updated"]),
   ];
 }
@@ -270,9 +289,15 @@ export function describeProjectChanges(before: Project, after: Project): string[
   const effectNames = namesById(after.sharedEffects);
   const groupNames = namesById(after.groups);
   const trackNames = namesById(after.tracks);
-  const compareChannels = (from: Channel, to: Channel) => channelChanges(from, to, effectNames);
+  const compareChannels = (from: Channel, to: Channel) =>
+    channelChanges(from, to, effectNames, trackNames);
   return [
     ...songChanges(before, after),
+    ...compareById(before.sections, after.sections, {
+      added: (section) => [`Added section ${quote(section.name)}, ${formatBars(section)}`],
+      removed: ({ name }) => [`Removed section ${quote(name)}`],
+      changed: sectionChanges,
+    }),
     ...compareById(before.groups, after.groups, {
       added: ({ name }) => [`New group ${quote(name)}`],
       removed: ({ name }) => [`Removed group ${quote(name)}`],
@@ -299,11 +324,6 @@ export function describeProjectChanges(before: Project, after: Project): string[
       ],
       removed: ({ name }) => [`Removed ${quote(name)}`],
       changed: (from, to) => clipChanges(from, to, before, after),
-    }),
-    ...compareById(before.sections, after.sections, {
-      added: (section) => [`Added section ${quote(section.name)}, ${formatBars(section)}`],
-      removed: ({ name }) => [`Removed section ${quote(name)}`],
-      changed: sectionChanges,
     }),
   ];
 }

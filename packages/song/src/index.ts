@@ -16,6 +16,7 @@ export * from "./fade-out";
 export * from "./track-groups";
 export * from "./track-samples";
 export * from "./shared-effects";
+export * from "./sidechains";
 export * from "./store";
 export * from "./preview-transaction";
 export * from "./apply-midi-selection";

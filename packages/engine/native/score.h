@@ -72,6 +72,8 @@ struct Track {
   /// Frames to wait after them, for channels whose devices look ahead.
   size_t holdBack;
   std::vector<Send> sends;
+  /// A plugin elsewhere listens to it, also while it is muted.
+  bool isSidechain = false;
 
   bool canBeHeard() const { return gain.base != 0 || !gain.points.empty(); }
 };
@@ -117,6 +119,8 @@ struct Score {
   std::vector<Bus> groups;
   std::vector<Bus> effects;
   std::vector<Track> tracks;
+  /// The order to play them in, so that a plugin can listen to a track that comes before its own.
+  std::vector<size_t> trackOrder;
   std::vector<Click> clicks;
   std::vector<Region> regions;
 };

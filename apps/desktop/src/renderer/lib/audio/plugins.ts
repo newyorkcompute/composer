@@ -21,9 +21,11 @@ interface PluginsSnapshot {
   available: readonly InstalledPlugin[];
   /** Why a track doesn't sound as it should, for the user to read. */
   notice: string | null;
+  /** The names of the effects that can listen to another track, as far as they have said. */
+  sidechained: readonly string[];
 }
 
-const NONE: PluginsSnapshot = { available: [], notice: null };
+const NONE: PluginsSnapshot = { available: [], notice: null, sidechained: [] };
 
 /** What the interface and the engines know about plugins. */
 class Plugins {
@@ -64,6 +66,11 @@ class Plugins {
 
   setTail(place: PluginPlace, seconds: number): void {
     this.tails.set(pluginKey(place), seconds);
+  }
+
+  noteSidechain(name: string): void {
+    const { sidechained } = this.snapshot;
+    if (!sidechained.includes(name)) this.update({ sidechained: [...sidechained, name] });
   }
 
   setAvailable(available: readonly InstalledPlugin[]): void {
