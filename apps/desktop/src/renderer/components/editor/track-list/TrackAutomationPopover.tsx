@@ -2,7 +2,7 @@
 
 import { stopRowOverlay } from "./stop-row-overlay";
 import { barBeats } from "@composer/song/time-signature";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type RefObject } from "react";
 import { Checkbox } from "@composer/ui/components/checkbox";
 import { EditorButton } from "@/components/ui/editor-chrome";
 import {
@@ -64,6 +64,66 @@ function automationButtonLabel(
   return count > 0 ? `${channel.name} A ${count}, ${subject}` : `${channel.name} ${subject}`;
 }
 
+/** Everything that a curve can move on the channel. */
+function TargetRows({
+  channel,
+  shownTarget,
+  knobChoice,
+  firstTargetRef,
+}: {
+  channel: AutomationChannel;
+  shownTarget: TrackAutomationTarget | null;
+  knobChoice: ReturnType<typeof useKnobChoice>;
+  firstTargetRef: RefObject<HTMLButtonElement | null>;
+}) {
+  return (
+    <>
+      {listAutomationTargets(channel).map((group, groupIndex) => (
+        <div
+          key={group.id}
+          role="group"
+          className="editor-track-automation-group"
+          aria-label={group.label}
+        >
+          <h3 className="editor-track-automation-group-label">{group.label}</h3>
+          {group.targets.map(({ target, label: targetLabel }, index) => {
+            const isActive = target === shownTarget;
+            const count = getAutomationLane(channel.automation, target)?.points.length ?? 0;
+            return (
+              <EditorButton
+                key={target}
+                ref={groupIndex === 0 && index === 0 ? firstTargetRef : undefined}
+                editor="automation-row"
+                autoFocus={target === knobChoice.returnTo}
+                active={isActive}
+                aria-pressed={isActive}
+                onClick={() => showAutomationLane(channel.id, target)}
+              >
+                <span>{targetLabel}</span>
+                {count > 0 ? (
+                  <span className="editor-track-automation-meta">
+                    {count} point{count === 1 ? "" : "s"}
+                  </span>
+                ) : null}
+              </EditorButton>
+            );
+          })}
+          {group.plugin && knobChoice.canChoose(group.plugin) ? (
+            <EditorButton
+              editor="automation-row"
+              autoFocus={group.id === knobChoice.returnTo}
+              disabled={channel.locked || group.targets.length >= MAX_PLUGIN_KNOBS}
+              onClick={() => knobChoice.start(group.id, group.plugin!)}
+            >
+              Choose a knob…
+            </EditorButton>
+          ) : null}
+        </div>
+      ))}
+    </>
+  );
+}
+
 export function TrackAutomationPopover({
   channel,
   project,
@@ -73,11 +133,10 @@ export function TrackAutomationPopover({
 }: TrackAutomationPopoverProps) {
   const [open, setOpen] = useState(false);
   const knobChoice = useKnobChoice(channel, dispatch);
-  const { choice, returnTo } = knobChoice;
+  const { choice } = knobChoice;
   const firstTargetRef = useRef<HTMLButtonElement>(null);
   const lockedNoteRef = useRef<HTMLParagraphElement>(null);
   const { snapMode } = useArrangementSession();
-  const groups = listAutomationTargets(channel);
   const endBeat = projectEndBeat(project.lengthBars, barBeats(project.timeSignature));
   const readOnly = channel.locked;
 
@@ -183,48 +242,12 @@ export function TrackAutomationPopover({
               ) : null}
             </header>
             <div className="editor-track-automation-body editor-scrollbar">
-              {groups.map((group, groupIndex) => (
-                <div
-                  key={group.id}
-                  role="group"
-                  className="editor-track-automation-group"
-                  aria-label={group.label}
-                >
-                  <h3 className="editor-track-automation-group-label">{group.label}</h3>
-                  {group.targets.map(({ target, label: targetLabel }, index) => {
-                    const isActive = target === shownTarget;
-                    const count = getAutomationLane(channel.automation, target)?.points.length ?? 0;
-                    return (
-                      <EditorButton
-                        key={target}
-                        ref={groupIndex === 0 && index === 0 ? firstTargetRef : undefined}
-                        editor="automation-row"
-                        autoFocus={target === returnTo}
-                        active={isActive}
-                        aria-pressed={isActive}
-                        onClick={() => showAutomationLane(channel.id, target)}
-                      >
-                        <span>{targetLabel}</span>
-                        {count > 0 ? (
-                          <span className="editor-track-automation-meta">
-                            {count} point{count === 1 ? "" : "s"}
-                          </span>
-                        ) : null}
-                      </EditorButton>
-                    );
-                  })}
-                  {group.plugin && knobChoice.canChoose(group.plugin) ? (
-                    <EditorButton
-                      editor="automation-row"
-                      autoFocus={group.id === returnTo}
-                      disabled={readOnly || group.targets.length >= MAX_PLUGIN_KNOBS}
-                      onClick={() => knobChoice.start(group.id, group.plugin!)}
-                    >
-                      Choose a knob…
-                    </EditorButton>
-                  ) : null}
-                </div>
-              ))}
+              <TargetRows
+                channel={channel}
+                shownTarget={shownTarget}
+                knobChoice={knobChoice}
+                firstTargetRef={firstTargetRef}
+              />
             </div>
             {onFadeOut ? (
               <div className="editor-track-automation-actions">

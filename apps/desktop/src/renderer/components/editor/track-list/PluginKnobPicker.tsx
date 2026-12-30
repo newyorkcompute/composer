@@ -30,8 +30,10 @@ function KnobList({ read, turned, search, onChoose }: KnobListProps) {
   }
   const words = search.toLowerCase().split(/\s+/);
   const found = read.knobs.filter(({ name }) => words.every((word) => name.toLowerCase().includes(word)));
-  const latest = turned.flatMap((id) => found.find((knob) => knob.id === id) ?? []);
-  const others = found.filter((knob) => !latest.includes(knob));
+  const byId = new Map(found.map((knob) => [knob.id, knob]));
+  const latest = turned.flatMap((id) => byId.get(id) ?? []);
+  const turnedIds = new Set(turned);
+  const others = found.filter(({ id }) => !turnedIds.has(id));
   const parts = [
     { label: "Turned last", knobs: latest },
     { label: latest.length > 0 ? "Others" : "All", knobs: others.slice(0, MOST_SHOWN) },

@@ -62,6 +62,7 @@ export async function runLoadSerumPreset(
     await workbench.loadPlugin(state);
     await workbench.hear();
     const after = await workbench.hear();
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- it keeps what was loaded above
     const problem = await keepSettings(workbench, plugin, projectGeneration, deps);
     if (problem) return { ok: false, error: `The preset wasn't loaded, because ${problem}.` };
     return {
