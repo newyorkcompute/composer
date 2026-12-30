@@ -51,6 +51,7 @@ class Plugin : public NoteSource {
 
   /// Shows its own window, or brings it to the front.
   virtual void openWindow(const std::string& title) = 0;
+  virtual bool hasWindow() const = 0;
 };
 
 enum class PluginKind { INSTRUMENT, EFFECT };

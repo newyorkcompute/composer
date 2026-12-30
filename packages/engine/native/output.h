@@ -8,10 +8,13 @@ namespace composer {
 /// Fills both sides. `heardAtMs` is when the first frame is heard, in milliseconds since 1970.
 using Render = std::function<void(float* left, float* right, int frames, double heardAtMs)>;
 
-/// Something that keeps asking for sound for as long as it exists.
+/// Something that keeps asking for sound between `start` and `stop`.
 class Output {
  public:
   virtual ~Output() = default;
+  virtual void start() = 0;
+  /// Returns once the last sound has been asked for.
+  virtual void stop() = 0;
   /// Look up what may have changed, such as the delay of newly connected headphones.
   virtual void refresh() {}
 };

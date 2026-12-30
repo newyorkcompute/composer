@@ -7,6 +7,7 @@ import { NativeEngineService } from "./native-engine-service";
 
 const STATUS = {
   position: { play: 1, revision: 1, isPlaying: true, startFrame: 0, startsAtMs: 5 },
+  isResting: false,
 };
 
 /** Stands in for the engine: answers any message with a status, and "crash" with an exit. */

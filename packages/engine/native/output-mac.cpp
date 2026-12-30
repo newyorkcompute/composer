@@ -69,8 +69,6 @@ class Speakers : public Output {
       check(set(kAudioUnitProperty_StreamFormat, format), "setting the format");
       check(set(kAudioUnitProperty_SetRenderCallback, callback), "setting the callback");
       check(AudioUnitInitialize(unit_), "starting the output");
-      refresh();
-      check(AudioOutputUnitStart(unit_), "starting the output");
     } catch (...) {
       AudioComponentInstanceDispose(unit_);
       throw;
@@ -78,10 +76,17 @@ class Speakers : public Output {
   }
 
   ~Speakers() override {
-    AudioOutputUnitStop(unit_);
+    stop();
     AudioUnitUninitialize(unit_);
     AudioComponentInstanceDispose(unit_);
   }
+
+  void start() override {
+    refresh();
+    check(AudioOutputUnitStart(unit_), "starting the output");
+  }
+
+  void stop() override { AudioOutputUnitStop(unit_); }
 
   /// What the device and its stream add after a buffer's own time stamp, which Bluetooth can make
   /// long. The time stamp counts the buffer and the device's safety offset. As in Chromium, so that

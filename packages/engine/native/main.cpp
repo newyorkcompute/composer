@@ -4,12 +4,16 @@
 //   composer-engine --output=speakers   Plays through the current output device.
 //   composer-engine --output=muted      The same, but silent.
 //   composer-engine --output=clock      Runs in real time without a device.
+//     --rest-after=SECONDS             Lets go of the device after this much silence, 30 by default.
 //   composer-engine --offline           Makes sound only when told to render, and writes that to
 //                                       standard output, as 32-bit floats, left and right in turn.
 //   composer-engine --list-plugins FILE   Only says which plugins there are in a VST3 file, as one
 //                                       line of JSON.
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -31,6 +35,9 @@ using namespace composer;
 namespace {
 
 constexpr int STATUSES_PER_REFRESH = 60;
+constexpr double REST_AFTER_SECONDS = 30;
+/// About -80 dB, which nobody hears.
+constexpr float AUDIBLE_LEVEL = 1e-4f;
 /// More than the app ever sends at once.
 constexpr uint32_t MAX_MESSAGE_BYTES = 256u << 20;
 
@@ -52,14 +59,14 @@ bool readMessage(Commands::Type& type, std::vector<char>& payload) {
   return payload.empty() || std::fread(payload.data(), payload.size(), 1, stdin) == 1;
 }
 
-void writeStatus(Engine& engine) {
+void writeStatus(Engine& engine, bool isResting) {
   const auto position = engine.position();
   std::fprintf(
       replies,
       "{\"position\":{\"play\":%u,\"revision\":%u,\"isPlaying\":%s,\"startFrame\":%.3f,"
-      "\"startsAtMs\":%.3f}",
+      "\"startsAtMs\":%.3f},\"isResting\":%s",
       position.play, position.revision, position.isPlaying ? "true" : "false", position.startFrame,
-      position.startsAtMs);
+      position.startsAtMs, isResting ? "true" : "false");
   if (auto* meters = engine.meters()) {
     std::fprintf(replies, ",\"levels\":{\"revision\":%u,\"peaks\":[", meters->revision);
     const char* separator = "";
@@ -213,28 +220,80 @@ int runMessages(
   return exitCode;
 }
 
-int runLive(const std::string& outputName) {
+/// Plays the engine, and stops asking it for sound once nothing has happened for a while. macOS
+/// keeps the computer awake for as long as any program has its output running, even in silence.
+class Player {
+ public:
+  Player(Engine& engine, const std::string& outputName, double restAfterSeconds)
+      : engine_(engine), restAfter_(restAfterSeconds) {
+    const auto render = [this](float* left, float* right, int frames, double heardAtMs) {
+      engine_.render(left, right, frames, heardAtMs);
+      const auto isAudible = [](float sample) { return std::fabs(sample) > AUDIBLE_LEVEL; };
+      if (std::any_of(left, left + frames, isAudible) || std::any_of(right, right + frames, isAudible)) {
+        hasSounded_.store(true, std::memory_order_relaxed);
+      }
+    };
+    output_ = outputName == "clock" ? openClock(engine.sampleRate(), render)
+                                    : openSpeakers(engine.sampleRate(), outputName == "muted", render);
+    output_->start();
+  }
+
+  /// Something may be about to sound.
+  void wake() {
+    usedAt_ = Clock::now();
+    if (!isResting_) return;
+    output_->start();
+    isResting_ = false;
+  }
+
+  void restIfUnused(bool isInUse) {
+    if (isResting_) return;
+    if (hasSounded_.exchange(false, std::memory_order_relaxed) || isInUse || engine_.position().isPlaying) {
+      usedAt_ = Clock::now();
+    }
+    if (Clock::now() - usedAt_ < restAfter_) return;
+    output_->stop();
+    isResting_ = true;
+  }
+
+  void refresh() {
+    if (!isResting_) output_->refresh();
+  }
+
+  bool isResting() const { return isResting_; }
+
+ private:
+  using Clock = std::chrono::steady_clock;
+
+  Engine& engine_;
+  const std::chrono::duration<double> restAfter_;
+  Clock::time_point usedAt_ = Clock::now();
+  bool isResting_ = false;
+  std::atomic<bool> hasSounded_{false};
+  /// Last, so that it stops before the rest goes.
+  std::unique_ptr<Output> output_;
+};
+
+int runLive(const std::string& outputName, double restAfterSeconds) {
   Commands commands(false);
-  std::unique_ptr<Output> output;
+  std::unique_ptr<Player> player;
 
   const auto handle = [&](Commands::Type type, const std::vector<char>& payload) {
     commands.run(type, payload);
-    if (output || !commands.engine()) return;
-    auto& engine = *commands.engine();
-    const auto render = [&engine](float* left, float* right, int frames, double heardAtMs) {
-      engine.render(left, right, frames, heardAtMs);
-    };
-    output = outputName == "clock"
-                 ? openClock(engine.sampleRate(), render)
-                 : openSpeakers(engine.sampleRate(), outputName == "muted", render);
+    if (player) player->wake();
+    else if (auto* engine = commands.engine()) {
+      player = std::make_unique<Player>(*engine, outputName, restAfterSeconds);
+    }
   };
 
   int count = 0;
   const auto tick = [&] {
     auto* engine = commands.engine();
-    if (!engine) return;
+    if (!engine || !player) return;
     engine->collect();
-    if (output && count % STATUSES_PER_REFRESH == 0) output->refresh();
+    // Someone may play a plugin from its own window, which only the plugin knows about.
+    player->restIfUnused(commands.hasPluginWindow());
+    if (count % STATUSES_PER_REFRESH == 0) player->refresh();
     count += 1;
     // First, so that by the time a song is heard, the app knows which of its plugins are missing.
     for (const auto& report : commands.takePluginReports()) {
@@ -242,10 +301,10 @@ int runLive(const std::string& outputName) {
       writePluginReport(report);
       std::fputs("}\n", replies);
     }
-    writeStatus(*engine);
+    writeStatus(*engine, player->isResting());
   };
   const int exitCode = runMessages(handle, tick);
-  output.reset();
+  player.reset();
   return exitCode;
 }
 
@@ -297,9 +356,11 @@ int main(int argc, char** argv) {
   if (option == "--list-plugins" && argc == 3) listPlugins(argv[2]);
   if (option == "--offline") return runOffline();
   if (option == "--output=speakers" || option == "--output=muted" || option == "--output=clock") {
-    return runLive(option.substr(9));
+    const std::string rest = argc > 2 ? argv[2] : "";
+    const bool hasRest = rest.rfind("--rest-after=", 0) == 0;
+    return runLive(option.substr(9), hasRest ? std::atof(rest.c_str() + 13) : REST_AFTER_SECONDS);
   }
-  std::fprintf(stderr, "usage: composer-engine --output=speakers|muted|clock or --offline\n"
+  std::fprintf(stderr, "usage: composer-engine --output=speakers|muted|clock [--rest-after=SECONDS] or --offline\n"
                "       composer-engine --list-plugins FILE\n");
   return 2;
 }

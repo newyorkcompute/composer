@@ -107,7 +107,9 @@ About 60 times a second the engine writes a line of JSON with the position and t
 `engineReportSchema` reads, as it does what the engine has to say about plugins. It ends when its input does.
 
 `composer-engine --output=muted` plays to the output device in silence, `--output=clock` keeps time
-without a device.
+without a device. After 30 seconds without a message, a sound or an open plugin window, the engine
+stops the output until the next message, because a running one keeps the computer awake.
+`--rest-after=SECONDS` changes that time.
 
 `composer-engine --offline` renders as fast as it can, for exports. It answers each message with a
 line of JSON, and then with the samples if the message was `render`. `OfflineReplyReader` reads

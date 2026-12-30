@@ -116,6 +116,7 @@ describe("NativeEngine", () => {
         startsAtMs: Date.now() - 500,
         ...changes,
       },
+      isResting: false,
       levels: peaks && { revision, peaks },
     });
   }
