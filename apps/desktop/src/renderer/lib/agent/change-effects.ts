@@ -14,6 +14,7 @@ import {
   MAX_TRACK_INSERTS,
   moveTrackInsert,
   setInsertBypass,
+  TRACK_INSERT_LABELS,
   TRACK_INSERT_TYPES,
   updateTrackInsert,
   withSidechain,
@@ -32,6 +33,8 @@ type EffectChange<T extends TrackInsertType> = Partial<TrackInsertParams<T>> & {
   id?: string;
   addAnother?: boolean;
   position?: number;
+  /** Null for none. */
+  sidechainTrackId?: string | null;
 };
 
 export function automationError(channel: MixChannel, target: TrackAutomationTarget): Failure {
@@ -48,18 +51,37 @@ export const findEffect = <T extends TrackInsertType>(inserts: TrackInserts, typ
       insert.type === type && (id === undefined || insert.id === id),
   );
 
+/** Whether a device on the channel can listen to that track. */
+function sidechainError(
+  project: Project,
+  channel: MixChannel,
+  name: string,
+  sidechainTrackId: string | null | undefined,
+): Failure | null {
+  if (!sidechainTrackId) return null;
+  if (sidechainChoices(project.tracks, channel.id).some(({ id }) => id === sidechainTrackId)) return null;
+  return {
+    ok: false,
+    error: `${name} on "${channel.name}" can't listen to ${sidechainTrackId}. It has to be another track, and one that doesn't listen to this one.`,
+  };
+}
+
 function changeEffect<T extends TrackInsertType>(
+  project: Project,
   channel: MixChannel,
   inserts: TrackInserts,
   type: T,
   change: EffectChange<T>,
 ): EffectsResult {
-  const { enabled, id, addAnother, position, ...params } = change;
+  const { enabled, id, addAnother, position, sidechainTrackId, ...params } = change;
   const current = addAnother ? undefined : findEffect(inserts, type, id);
   if (id !== undefined && !current) {
     return { ok: false, error: `"${channel.name}" has no ${type} with id ${id}.` };
   }
   if (!current && !addAnother && enabled === false) return { ok: true, inserts };
+
+  const cantListen = sidechainError(project, channel, TRACK_INSERT_LABELS[type], sidechainTrackId);
+  if (cantListen) return cantListen;
 
   // A setting that a curve moves would not be heard.
   const automated =
@@ -70,13 +92,17 @@ function changeEffect<T extends TrackInsertType>(
   if (automated) return automationError(channel, automated);
 
   const target = current ?? createTrackInsert(type);
-  const onlyMoves = position !== undefined && Object.keys(params).length === 0;
+  const onlyMoves =
+    position !== undefined && sidechainTrackId === undefined && Object.keys(params).length === 0;
   const isOn = enabled ?? (onlyMoves ? !target.bypass : true);
-  const changed = updateTrackInsert(
+  let changed = updateTrackInsert(
     current ? inserts : [...inserts, target as TrackInsert],
     target,
     { ...(params as Partial<TrackInsertParams<T>>), bypass: !isOn },
   );
+  if (sidechainTrackId !== undefined) {
+    changed = withSidechain(changed, target.id, sidechainTrackId ?? undefined);
+  }
   return {
     ok: true,
     inserts: position === undefined ? changed : moveTrackInsert(changed, target.id, position - 1),
@@ -101,13 +127,8 @@ function changePlugin(
   }
   if (!current && !addAnother && enabled === false) return { ok: true, inserts };
   if (!current && !plugins.find(name, "effect")) return { ok: false, error: missingPlugin(name, "effect") };
-  const choices = sidechainChoices(project.tracks, channel.id);
-  if (sidechainTrackId && !choices.some((track) => track.id === sidechainTrackId)) {
-    return {
-      ok: false,
-      error: `${name} on "${channel.name}" can't listen to ${sidechainTrackId}. It has to be another track, and one that doesn't listen to this one.`,
-    };
-  }
+  const cantListen = sidechainError(project, channel, name, sidechainTrackId);
+  if (cantListen) return cantListen;
 
   const target = current ?? createPluginInsert(name);
   const onlyMoves = position !== undefined && sidechainTrackId === undefined;
@@ -134,7 +155,7 @@ export function changeEffects(project: Project, channel: MixChannel, change: Tra
 
   let inserts: TrackInserts = channel.inserts.filter(({ id }) => !removed.has(id));
   for (const type of changedTypes) {
-    const result = changeEffect(channel, inserts, type, change[type] ?? {});
+    const result = changeEffect(project, channel, inserts, type, change[type] ?? {});
     if (!result.ok) return result;
     inserts = result.inserts;
   }

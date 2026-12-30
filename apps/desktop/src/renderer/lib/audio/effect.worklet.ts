@@ -66,7 +66,7 @@ registerProcessor(
     }
 
     process(
-      [input]: Float32Array[][],
+      [sound, other]: Float32Array[][],
       [output]: Float32Array[][],
       parameters: Record<string, Float32Array>,
     ): boolean {
@@ -77,7 +77,9 @@ registerProcessor(
         this.voice.moveTo(place % 1);
       }
       const settings = SETTINGS.map((name) => parameters[name]![0]!);
-      this.voice.process(settings, input!, output!);
+      // Either has no sides while nothing plays into it.
+      const sides = [sound?.[0], sound?.[1], other?.[0], other?.[1]];
+      this.voice.process(settings, sides, output!);
       if (currentFrame + BLOCK_FRAMES < this.endFrame) return true;
       this.stop();
       return false;

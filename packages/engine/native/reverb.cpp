@@ -248,7 +248,7 @@ class Reverb : public DeviceSound {
 
   void set(const float* settings) override { mix_ = DryWet(settings[2]); }
 
-  void process(float* left, float* right, int frames) override {
+  void process(float* left, float* right, int frames, const Sidechain&) override {
     int count = 0;
     for (int done = 0; done < frames; done += count) {
       count = std::min({frames - done, small_.framesLeft(), large_.framesLeft()});

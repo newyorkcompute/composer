@@ -366,24 +366,15 @@ export class EngineCommands {
   private devices(devices: readonly EngineDevice[]): Field[] {
     return [
       u32(devices.length),
-      ...devices.flatMap((device) =>
-        device.type === "plugin"
-          ? [
-              u32(device.id),
-              i32(ENGINE_PLUGIN_TYPE),
-              u32(device.pluginId),
-              this.frames(device.lateSeconds),
-              i32(device.sidechain?.track ?? NO_SIDECHAIN),
-              this.frames(device.sidechain?.aheadSeconds ?? 0),
-              ...this.knobs(device.knobs),
-            ]
-          : [
-              u32(device.id),
-              i32(ENGINE_DEVICE_TYPES.indexOf(device.type)),
-              u32(device.settings.length),
-              ...device.settings.flatMap((setting) => this.setting(setting)),
-            ],
-      ),
+      ...devices.flatMap((device) => [
+        u32(device.id),
+        i32(device.type === "plugin" ? ENGINE_PLUGIN_TYPE : ENGINE_DEVICE_TYPES.indexOf(device.type)),
+        i32(device.sidechain?.track ?? NO_SIDECHAIN),
+        this.frames(device.sidechain?.aheadSeconds ?? 0),
+        ...(device.type === "plugin"
+          ? [u32(device.pluginId), this.frames(device.lateSeconds), ...this.knobs(device.knobs)]
+          : [u32(device.settings.length), ...device.settings.flatMap((setting) => this.setting(setting))]),
+      ]),
     ];
   }
 

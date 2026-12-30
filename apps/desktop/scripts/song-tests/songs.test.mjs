@@ -354,6 +354,48 @@ test("the native engine exports the same song", async () => {
   });
 });
 
+test("a compressor ducks a track when a muted one plays, the same in both engines", async () => {
+  const saved = path.join(workDir, "Sidechain.composer-project");
+  const file = path.join(saved, "project.composer");
+  await openSession(async (session) => {
+    await session.importSong();
+    await session.saveAs(saved);
+  });
+  const contents = JSON.parse(fs.readFileSync(file, "utf8"));
+  const [loop, keys] = contents.project.tracks;
+  // Now it has a hit on every note.
+  loop.clips[0].startBeat = 8;
+  loop.mute = true;
+  const exportWith = async (name, usesNativeEngine, sidechainTrackId) => {
+    const compressor = {
+      ...{ id: "duck", type: "compressor", bypass: false, sidechainTrackId },
+      ...{ thresholdDb: -40, ratio: 20, kneeDb: 0, attackSeconds: 0.001, releaseSeconds: 0.05 },
+    };
+    keys.inserts = sidechainTrackId ? [compressor] : [];
+    fs.writeFileSync(file, JSON.stringify(contents));
+    return openSession(
+      async (session) => {
+        assert.equal(await session.usesNativeEngine(), usesNativeEngine);
+        await session.open(saved);
+        return session.exportSong(name);
+      },
+      { usesNativeEngine },
+    );
+  };
+  const plain = await exportWith("not-ducked.wav", true, undefined);
+  const native = await exportWith("ducked-native.wav", true, loop.id);
+  const browser = await exportWith("ducked-browser.wav", false, loop.id);
+
+  assert.ok(peak(plain.channels[0]) > 0.1, "The piano is silent");
+  native.channels.forEach((channel, index) => {
+    const ducked = peak(channel) / peak(plain.channels[index]);
+    assert.ok(ducked < 0.5, `Side ${index} of the piano still has ${ducked} of its level`);
+    assert.ok(peak(channel) > INAUDIBLE, `Side ${index} is silent`);
+    const difference = largestDifference(channel, browser.channels[index]);
+    assert.ok(difference < INAUDIBLE, `The engines differ by ${difference}`);
+  });
+});
+
 test("a clip's volume changes that clip alone, the same in both engines", async () => {
   const saved = path.join(workDir, "Clip volume.composer-project");
   const { plain, browser, project } = await openSession(

@@ -11,14 +11,14 @@ import type {
 import { lineUpSidechains, masterChannel, type AutomationChannel, type Project, type Sends } from "@composer/song";
 import { automationBaseValue, knobAutomationTarget, type TrackAutomationTarget } from "@composer/song/automation-targets";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
-import { lineUpMix, type MixTiming } from "@composer/song/mix-timing";
+import { lineUpMix, passDevices, type MixTiming } from "@composer/song/mix-timing";
 import {
   buildTrackAutomationSchedule,
   getAutomationLane,
   type TrackAutomation,
   type TrackAutomationSchedule,
 } from "@composer/song/track-automation";
-import { activeInserts, type PluginSound, type StockInsert, type TrackInsert, type TrackInserts } from "@composer/song/track-inserts";
+import { sidechainTrackIdOf, type PluginSound, type StockInsert, type TrackInsert, type TrackInserts } from "@composer/song/track-inserts";
 import { buildBounceSchedule, type BounceAudioEvent, type BounceSchedule } from "./bounce-schedule";
 import { sendGain } from "./channel-sends";
 import { nativeControlRules } from "./device-controls";
@@ -211,41 +211,42 @@ export function nativeSongSettings(
       : insertLatencyFrames([insert], sampleRate) / sampleRate;
   const { sourceOf } = lineUpSidechains(project.tracks);
   const instrumentLatency = (channelId: string) => pluginAt({ channelId })?.latencySeconds ?? 0;
-  /** When sound reaches each device of a channel, and when it has passed them all. */
-  const passDevices = (
+  const passChannel = (
     inserts: TrackInserts,
     channelId: string,
     { arrivalAt, departureFrom }: Pick<MixTiming, "arrivalAt" | "departureFrom">,
-  ) => {
-    let lateSeconds = arrivalAt(channelId) + instrumentLatency(channelId);
-    const stops = activeInserts(inserts).map((insert) => {
-      const source = pluginAt({ channelId, insertId: insert.id }) && sourceOf(insert);
-      const aheadSeconds = source ? lateSeconds - departureFrom(source.id) : 0;
-      lateSeconds += Math.max(0, -aheadSeconds);
-      const stop = {
-        insert,
-        lateSeconds,
-        sidechain: source ? { track: project.tracks.indexOf(source), aheadSeconds } : undefined,
-      };
-      lateSeconds += insertLatency(channelId, insert);
-      return stop;
+  ) =>
+    passDevices({
+      inserts,
+      arrivesAt: arrivalAt(channelId) + instrumentLatency(channelId),
+      latencyOf: (insert) => insertLatency(channelId, insert),
+      // A plugin that isn't loaded listens to nothing.
+      sourceOf: (insert) =>
+        insert.type === "plugin" && !pluginAt({ channelId, insertId: insert.id }) ? null : sourceOf(insert),
+      departureFrom,
     });
-    return { stops, departsAt: lateSeconds };
-  };
   const timing = lineUpMix(
     project,
     (inserts, channelId, soFar) =>
-      passDevices(inserts, channelId, soFar).departsAt - soFar.arrivalAt(channelId),
+      passChannel(inserts, channelId, soFar).departsAt - soFar.arrivalAt(channelId),
   );
   const devicesOf = (channelId: string, inserts: TrackInserts, automation: TrackAutomation) =>
-    passDevices(inserts, channelId, timing).stops.flatMap(({ insert, ...arrival }): EngineDevice[] => {
+    passChannel(inserts, channelId, timing).stops.flatMap((stop): EngineDevice[] => {
+      const { insert } = stop;
       const id = deviceIdOf(channelId, insert.id);
+      const sidechain = stop.sidechain && {
+        track: project.tracks.indexOf(stop.sidechain.source),
+        aheadSeconds: stop.sidechain.ahead,
+      };
       if (insert.type !== "plugin") {
-        return [{ id, type: insert.type, settings: nativeSettings(insert, automation, song) }];
+        const type = sidechainTrackIdOf(insert) === undefined ? insert.type : "ducker";
+        return [{ id, type, settings: nativeSettings(insert, automation, song), sidechain }];
       }
       const plugin = pluginAt({ channelId, insertId: insert.id });
       const knobs = nativeKnobs(insert, insert.id, automation, song);
-      return plugin ? [{ id, type: "plugin", pluginId: plugin.id, knobs, ...arrival }] : [];
+      return plugin
+        ? [{ id, type: "plugin", pluginId: plugin.id, knobs, lateSeconds: stop.arrivesAt, sidechain }]
+        : [];
     });
   return {
     secondsPerBeat,

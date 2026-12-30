@@ -42,7 +42,7 @@ class Delay : public DeviceSound {
     mix_ = DryWet(settings[2]);
   }
 
-  void process(float* left, float* right, int frames) override {
+  void process(float* left, float* right, int frames, const Sidechain&) override {
     const size_t size = line_[0].size();
     for (int frame = 0; frame < frames; frame += 1) {
       const size_t later = (next_ + size - wholeFrames_) % size;

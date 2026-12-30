@@ -47,10 +47,10 @@ struct Sound {
 
 /// Whether a track sounds the same up to its fader in two versions of a song that agree on time.
 /// Its instrument plays only once for both anyway. Curves may stand still in one of the two, and a
-/// plugin has to know which version it plays for.
+/// plugin has to know which version it plays for. What a device listens to can differ too.
 bool soundsTheSame(const Track& one, const Track& other) {
   const auto canShare = [](const Device& device) {
-    return device.type != PLUGIN && std::all_of(
+    return device.type != PLUGIN && device.sidechain < 0 && std::all_of(
         std::begin(device.settings), std::end(device.settings),
         [](const Setting& setting) { return setting.points.empty(); });
   };
@@ -628,7 +628,7 @@ void Engine::renderBlock(float* left, float* right, int frames) {
   current_->playNotes(clock_, frames, sampleRate_);
   // What only the old version uses fades out with it.
   if (previous_) previous_->endNotes(clock_, frames, sampleRate_);
-  // The first to render a block is the one that plugins listen to. That stays the old version for
+  // The first to render a block is the one that devices listen to. That stays the old version for
   // one block more, so that a plugin can tell how the sound it gets from the new one differs.
   const bool isOldFirst = previous_ && current_->isNew;
   if (isOldFirst) previous_->render(clock_, frames, sampleRate_);

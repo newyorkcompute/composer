@@ -147,13 +147,17 @@ type ParamName<T extends TrackInsertType> = (typeof TRACK_INSERT_PARAM_SPECS)[T]
 
 export type TrackInsertParams<T extends TrackInsertType> = Record<ParamName<T>, number>;
 
+/** A device that can listen to another track, such as a kick drum that makes it duck. */
+type Listener = { sidechainTrackId?: string };
+
 type InsertByType = {
   [T in TrackInsertType]: {
     /** Unique on its track. */
     id: string;
     type: T;
     bypass: boolean;
-  } & TrackInsertParams<T>;
+  } & TrackInsertParams<T> &
+    (T extends "compressor" ? Listener : unknown);
 };
 
 export type TrackInsertOf<T extends TrackInsertType> = InsertByType[T];
@@ -162,12 +166,10 @@ export type TrackInsertOf<T extends TrackInsertType> = InsertByType[T];
 export type StockInsert = TrackInsertOf<TrackInsertType>;
 
 /** An effect from outside Composer, such as a VST3 plugin. Its settings are in its own window. */
-export interface PluginInsert extends PluginSound {
+export interface PluginInsert extends PluginSound, Listener {
   id: string;
   type: "plugin";
   bypass: boolean;
-  /** A track that it listens to besides, such as a kick drum that makes it duck. */
-  sidechainTrackId?: string;
 }
 
 export type TrackInsert = StockInsert | PluginInsert;
@@ -235,6 +237,8 @@ export function insertParamsSchema<T extends TrackInsertType>(type: T) {
   return z.object(shape).strict();
 }
 
+const listenerShape = { sidechainTrackId: z.string().trim().min(1).max(128).optional() };
+
 const insertBaseShape = { id: z.string().trim().min(1).max(128), bypass: z.boolean() };
 
 function insertSchema<T extends TrackInsertType>(type: T) {
@@ -245,7 +249,7 @@ export const trackInsertsSchema = z
   .array(
     z.discriminatedUnion("type", [
       insertSchema("eq"),
-      insertSchema("compressor"),
+      insertSchema("compressor").extend(listenerShape),
       insertSchema("limiter"),
       insertSchema("gate"),
       insertSchema("reverb"),
@@ -261,8 +265,8 @@ export const trackInsertsSchema = z
       pluginSoundSchema
         .extend({
           ...insertBaseShape,
+          ...listenerShape,
           type: z.literal("plugin"),
-          sidechainTrackId: z.string().trim().min(1).max(128).optional(),
         })
         .strict(),
     ]),
@@ -335,14 +339,20 @@ export function setInsertBypass(
   return inserts.map((insert) => (insert.id === insertId ? { ...insert, bypass } : insert));
 }
 
-/** Have a plugin listen to another track, or to none. */
+/** The track that a device listens to. That track can be gone. */
+export const sidechainTrackIdOf = (insert: TrackInsert): string | undefined =>
+  insert.type === "plugin" || insert.type === "compressor" ? insert.sidechainTrackId : undefined;
+
+/** Have a plugin or a compressor listen to another track, or to none. */
 export function withSidechain(
   inserts: TrackInserts,
   insertId: string,
   sidechainTrackId: string | undefined,
 ): TrackInserts {
   return inserts.map((insert) =>
-    insert.id === insertId && insert.type === "plugin" ? { ...insert, sidechainTrackId } : insert,
+    insert.id === insertId && (insert.type === "plugin" || insert.type === "compressor")
+      ? { ...insert, sidechainTrackId }
+      : insert,
   );
 }
 

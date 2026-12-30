@@ -10,7 +10,7 @@ import {
 import { clipAudioRenderKey, resolveClipAudioRender } from "./clip-audio-render";
 import { rememberByObject } from "@composer/song/remember-by-object";
 import { withCrossfades, type CrossfadedAudioClip } from "@composer/song/clip-crossfades";
-import { isTrackAudible } from "./track-audible";
+import { neededTracks } from "./needed-tracks";
 import { trackInstrument, trackInstrumentKey, type TrackInstrument } from "./track-instrument";
 
 /** One thing a clip plays, in transport time. A cycle schedules it again for each pass. */
@@ -66,11 +66,10 @@ function clipSignature(clip: MidiClip | AudioClip, endBeat: number, instrumentKe
   return `${playedUntilBeat} ${instrumentKey} ${clipSound(clip)}`;
 }
 
-/** Every clip that should be heard, keyed by track and clip. */
+/** Every clip that should be heard, or that a device listens to, keyed by track and clip. */
 export function playbackArrangement(project: Project, endBeat: number): PlaybackArrangement {
   const arrangement: PlaybackArrangement = new Map();
-  for (const track of project.tracks) {
-    if (!isTrackAudible(track, project)) continue;
+  for (const track of neededTracks(project)) {
     if (track.kind === "midi") {
       const instrument = trackInstrument(track);
       const instrumentKey = trackInstrumentKey(instrument);

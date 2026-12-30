@@ -155,6 +155,18 @@ describe("DevicesPanel", () => {
     expect(commits).toHaveLength(4);
   });
 
+  it("lets a compressor listen to another track", async () => {
+    const user = userEvent.setup();
+    const { commits } = show([compressor]);
+    const field = () => screen.getByLabelText("Track that Compressor listens to");
+    await user.click(field());
+    await user.click(await screen.findByRole("option", { name: "Kick" }));
+    expect(commits.at(-1)).toEqual([{ ...compressor, sidechainTrackId: "trk-kick" }]);
+    await user.click(field());
+    await user.click(await screen.findByRole("option", { name: "None" }));
+    expect(commits.at(-1)).toEqual([compressor]);
+  });
+
   describe("with plugins", () => {
     beforeEach(() => {
       openPlugin.mockClear();

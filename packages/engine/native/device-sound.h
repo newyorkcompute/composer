@@ -23,9 +23,9 @@ struct Device {
   std::shared_ptr<PluginEffect> plugin = nullptr;
   /// How many frames late the sound reaches a plugin, which has to know where in the song it is.
   long long lateFrames = 0;
-  /// The track that the plugin listens to besides, or -1.
+  /// The track that a plugin or a ducker listens to besides, or -1.
   int sidechain = -1;
-  /// How many frames that track is ahead of the sound that reaches the plugin. Below zero, it is
+  /// How many frames that track is ahead of the sound that reaches the device. Below zero, it is
   /// behind, and the sound waits for it. `lateFrames` has that wait in it.
   long long sidechainAhead = 0;
   /// The ones of the plugin that the song moves.
@@ -37,13 +37,16 @@ struct Device {
 };
 
 /// The devices that are only in this engine come after the effects of the effects package.
-constexpr int EQ = 9;
-constexpr int FILTER = 10;
-constexpr int DELAY = 11;
-constexpr int COMPRESSOR = 12;
-constexpr int REVERB = 13;
-constexpr int PLUGIN = 14;
-constexpr int DEVICE_TYPE_COUNT = 15;
+constexpr int EQ = 10;
+constexpr int FILTER = 11;
+constexpr int DELAY = 12;
+constexpr int COMPRESSOR = 13;
+constexpr int REVERB = 14;
+constexpr int PLUGIN = 15;
+constexpr int DEVICE_TYPE_COUNT = 16;
+
+/// Both sides of the track that a device listens to, or nulls.
+using Sidechain = const float* const[2];
 
 /// The browser works in blocks of this many frames, and looks at some settings once in each.
 constexpr int BROWSER_BLOCK_FRAMES = 128;
@@ -64,7 +67,7 @@ class DeviceSound {
   /// How many frames go by before `set` is called again, while knobs move. As often as the browser
   /// looks at them.
   virtual int framesPerSet() const { return 1; }
-  virtual void process(float* left, float* right, int frames) = 0;
+  virtual void process(float* left, float* right, int frames, const Sidechain& sidechain) = 0;
 };
 
 // The caller sets their knobs before anything else.

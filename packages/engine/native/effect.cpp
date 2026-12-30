@@ -13,7 +13,7 @@ namespace {
 constexpr std::align_val_t VOICE_ALIGNMENT{16};
 
 static_assert(MAX_SETTINGS <= MAX_DEVICE_SETTINGS);
-static_assert(GATE + 1 == EQ);
+static_assert(DUCKER + 1 == EQ);
 
 struct FreeVoice {
   void operator()(Voice* voice) const { ::operator delete(static_cast<void*>(voice), VOICE_ALIGNMENT); }
@@ -46,12 +46,18 @@ class EffectSound : public DeviceSound {
   /// They glide to their new values over a block, as in the app's audio worklet.
   int framesPerSet() const override { return BROWSER_BLOCK_FRAMES; }
 
-  void process(float* left, float* right, int frames) override {
-    alignas(16) float block[2 * BROWSER_BLOCK_FRAMES];
+  void process(float* left, float* right, int frames, const Sidechain& sidechain) override {
+    // The ducker takes the other track's sides after its own.
+    alignas(16) float block[4 * BROWSER_BLOCK_FRAMES];
     for (int done = 0; done < frames; done += BROWSER_BLOCK_FRAMES) {
       const int count = std::min(BROWSER_BLOCK_FRAMES, frames - done);
       std::copy_n(left + done, count, block);
       std::copy_n(right + done, count, block + count);
+      for (int side = 0; side < 2; side += 1) {
+        float* heard = block + (2 + side) * count;
+        if (sidechain[side]) std::copy_n(sidechain[side] + done, count, heard);
+        else std::fill_n(heard, count, 0.f);
+      }
       composer_process(voice_.get(), settings_, block, block, count);
       std::copy_n(block, count, left + done);
       std::copy_n(block + count, count, right + done);

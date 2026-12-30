@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import type { Track } from "@composer/song";
 import { EQ_BANDS } from "@/lib/audio/eq-bands";
 import {
   TRACK_INSERT_PARAM_SPECS,
   updateTrackInsert,
+  withSidechain,
   type StockInsert,
   type TrackInsertParamSpec,
 } from "@composer/song/track-inserts";
@@ -15,6 +17,7 @@ import { DelayPlot, ReverbPlot } from "./EchoPlots";
 import { EqPlot } from "./EqPlot";
 import { FilterPlot } from "./FilterPlot";
 import { GatePlot, LimiterPlot } from "./LevelPlots";
+import { SidechainField } from "./SidechainField";
 import { ChorusPlot, FlangerPlot, PhaserPlot, TremoloPlot } from "./MovementPlots";
 import type { InsertEditing } from "./useInsertEditing";
 
@@ -42,6 +45,7 @@ export function DeviceControls({
   editing,
   isShared,
   disabled,
+  tracks,
   automateButton,
 }: {
   channelId: string;
@@ -50,6 +54,8 @@ export function DeviceControls({
   /** On a shared effect, which has no dry sound to mix with. */
   isShared: boolean;
   disabled: boolean;
+  /** All tracks of the song, for a compressor to listen to. */
+  tracks: readonly Track[];
   automateButton: (param: string) => ReactNode;
 }) {
   const [bandIndex, setBandIndex] = useState(0);
@@ -77,7 +83,19 @@ export function DeviceControls({
           />
         );
       case "compressor":
-        return <CompressorPlot {...plotProps} insert={insert} />;
+        return (
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <CompressorPlot {...plotProps} insert={insert} />
+            <SidechainField
+              channelId={channelId}
+              insert={insert}
+              tracks={tracks}
+              disabled={disabled}
+              hint="Turns the sound down when another track plays, such as a bass under a kick. That track can be muted"
+              onChange={(trackId) => editing.commit(withSidechain(editing.inserts, insert.id, trackId))}
+            />
+          </div>
+        );
       case "limiter":
         return <LimiterPlot {...plotProps} insert={insert} />;
       case "gate":

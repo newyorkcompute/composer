@@ -172,6 +172,8 @@ const effectSwitch = {
     ),
 };
 
+const sidechainTrackId = z.string().min(1).nullable().optional();
+
 const sendAmount = z.number().min(0).max(1).describe("0 is none, 0.3 is a little, 1 is all.");
 
 const trackMixChangeSchema = z
@@ -209,7 +211,15 @@ const trackMixChangeSchema = z
       .describe(
         "low and high are shelves, lowMid and highMid are bells. A higher Q is narrower.",
       ),
-    compressor: insertParamsSchema("compressor").partial().extend(effectSwitch).optional(),
+    compressor: insertParamsSchema("compressor")
+      .partial()
+      .extend({
+        ...effectSwitch,
+        sidechainTrackId: sidechainTrackId.describe(
+          "Has it listen to that track instead of its own sound, so that this one ducks whenever that plays, also while that is muted. Null to stop. It then adds no loudness. For a clear duck to a kick, use thresholdDb -30, ratio 6, attackSeconds 0.005 and releaseSeconds 0.2: a longer release pumps more.",
+        ),
+      })
+      .optional(),
     limiter: insertParamsSchema("limiter")
       .partial()
       .extend(effectSwitch)
@@ -286,14 +296,9 @@ const trackMixChangeSchema = z
       .object({
         name: pluginName.describe("Exact name from the effect plugins in the project snapshot or getProjectOverview."),
         ...effectSwitch,
-        sidechainTrackId: z
-          .string()
-          .min(1)
-          .nullable()
-          .optional()
-          .describe(
-            "A track for it to listen to besides, such as the kick drum that makes it duck, also while that is muted. Null for none. getPluginSettings says whether it can.",
-          ),
+        sidechainTrackId: sidechainTrackId.describe(
+          "A track for it to listen to besides, such as the kick drum that makes it duck, also while that is muted. Null for none. getPluginSettings says whether it can.",
+        ),
       })
       .optional()
       .describe(

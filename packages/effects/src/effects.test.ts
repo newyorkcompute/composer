@@ -359,6 +359,53 @@ describe("gate", () => {
   });
 });
 
+describe("ducker", () => {
+  const LATE = effectLatencyFrames("ducker", RATE);
+  /** A steady sound at full level, while another one plays. */
+  const duck = (settings: number[], other: Signal, frames = SECOND) => {
+    const voice = new EffectVoices(module).start("ducker", RATE);
+    const steady = new Float32Array(BLOCK_FRAMES).fill(1);
+    const output: Sides = [new Float32Array(frames), new Float32Array(frames)];
+    for (let from = 0; from < frames; from += BLOCK_FRAMES) {
+      const heard = Float32Array.from({ length: BLOCK_FRAMES }, (_, index) => other(from + index));
+      voice.process(settings, [steady, steady, heard, heard], output.map((side) => side.subarray(from, from + BLOCK_FRAMES)));
+    }
+    return output[0];
+  };
+
+  it("leaves the sound as it is while the other one is quiet, only later", () => {
+    const left = duck([-18, 4, 0.01, 0.2, 6], sine(50, 0.1));
+    expect(left).toEqual(left.map((_, index) => Number(index >= LATE)));
+  });
+
+  it("turns the sound down by the ratio, the threshold and the knee", () => {
+    const settled = (settings: number[]) => inDb(duck(settings, () => 0.5).at(-1)!);
+    const level = inDb(0.5);
+    expect(settled([-18, 4, 0.001, 0.2, 0])).toBeCloseTo((-3 / 4) * (level + 18), 2);
+    expect(settled([-18, 4, 0.001, 0.2, 6])).toBeCloseTo((-3 / 4) * (level + 18 - 3), 2);
+    expect(settled([-12, 4, 0.001, 0.2, 12])).toBeCloseTo(((-3 / 4) * (level + 12) ** 2) / 24, 2);
+    expect(settled([-18, 1, 0.001, 0.2, 0])).toBe(0);
+  });
+
+  it("is down by the time a hit is heard, and comes back as fast as its release", () => {
+    const hitAt = SECOND / 4;
+    const hitFrames = 0.05 * RATE;
+    const left = duck([-30, 20, 0.005, 0.2, 0], (index) =>
+      index >= hitAt && index < hitAt + hitFrames ? 1 : 0,
+    );
+    const depth = -0.95 * 30;
+    expect(left[hitAt - 1]).toBe(1);
+    expect(inDb(left[hitAt + LATE]!)).toBeLessThan(0.9 * depth);
+    expect(inDb(left[hitAt + hitFrames - 1]!)).toBeCloseTo(depth, 1);
+    expect(inDb(left[hitAt + hitFrames + 0.2 * RATE]!)).toBeCloseTo(depth * Math.exp(-3), 0);
+  });
+
+  it("does not follow the single waves of a low kick", () => {
+    const left = duck([-18, 4, 0.01, 0.2, 6], sine(50, 0.5)).subarray(SECOND / 2);
+    expect(inDb(Math.max(...left) / Math.min(...left))).toBeLessThan(1.5);
+  });
+});
+
 it("says how late each effect plays", () => {
   const { latencyFrames } = new WebAssembly.Instance(module).exports as unknown as {
     latencyFrames(effect: number, sampleRate: number): number;

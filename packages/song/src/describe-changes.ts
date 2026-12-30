@@ -10,6 +10,7 @@ import {
   TRACK_INSERT_PARAM_SPECS,
   createTrackInsert,
   insertLabel,
+  sidechainTrackIdOf,
   type TrackInsert,
   type TrackInsertParamSpec,
   type TrackInserts,
@@ -95,9 +96,9 @@ function addedInsertLines(insert: TrackInsert): string[] {
   ];
 }
 
-function sidechainChange(before: TrackInsert, after: TrackInsert, trackNames: Map<string, string>): string[] {
+function sidechainChange(before: TrackInsert | null, after: TrackInsert, trackNames: Map<string, string>): string[] {
   const [from, toId] = [before, after].map((insert) => {
-    const id = (insert.type === "plugin" && insert.sidechainTrackId) || "";
+    const id = (insert && sidechainTrackIdOf(insert)) ?? "";
     return trackNames.has(id) ? id : "";
   });
   if (from === toId) return [];
@@ -161,7 +162,7 @@ function channelChanges(
     ...(before.mute === after.mute ? [] : [after.mute ? "muted" : "unmuted"]),
     ...(before.solo === after.solo ? [] : [after.solo ? "soloed" : "solo off"]),
     ...compareById(before.inserts, after.inserts, {
-      added: addedInsertLines,
+      added: (insert) => [...addedInsertLines(insert), ...sidechainChange(null, insert, trackNames)],
       removed: (insert) => [`removed ${insertLabel(insert)}`],
       changed: (from, to) => [...insertChanges(from, to), ...sidechainChange(from, to, trackNames)],
     }),
