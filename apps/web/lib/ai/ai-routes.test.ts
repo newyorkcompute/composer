@@ -244,6 +244,44 @@ describe("chat", () => {
     expect(request.cost_micros).toBeGreaterThan(0);
   });
 
+  it("charges for a whole answer that the model itself ends as failed", async () => {
+    const failed = { ...finish(10_000, 5_000), finishReason: { unified: "error", raw: undefined } };
+    model = replyWith(...text("A long answer"), failed as ModelStreamPart);
+    const chunks = await read(await chat());
+    expect(chunks).toContainEqual(expect.objectContaining({ delta: "A long answer" }));
+    expect(JSON.stringify(chunks)).not.toContain("free");
+    // 10,000 tokens in at $2 and 5,000 out at $10 a million: $0.07.
+    expect(await credits()).toBe(93);
+
+    // Without a word of an answer, it stays free, and still counts toward the cap.
+    model = replyWith(failed as ModelStreamPart);
+    await read(await chat());
+    expect(await credits()).toBe(93);
+    expect((await ledger.requests()).map(({ cost_micros }) => cost_micros)).toEqual([7 * CREDIT, 7 * CREDIT]);
+  });
+
+  it("counts all that was written of an answer that breaks off", async () => {
+    const costAfter = async (written: string) => {
+      model = replyWith(...text(written), { type: "error", error: new Error("Broke off") });
+      await read(await chat());
+      const { rows } = await ledger.db.query<{ cost_micros: number }>(
+        "select cost_micros from public.ai_requests order by created_at desc limit 1",
+      );
+      return rows[0].cost_micros;
+    };
+    // 10,000 tokens instead of the least of 1,000, at $10 a million.
+    expect((await costAfter("abc".repeat(10_000))) - (await costAfter("Hm"))).toBe(90_000);
+    expect(await credits()).toBe(100);
+  });
+
+  it("counts its time from the start of the upload, and starts nothing once it is up", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+    await expect(chat()).rejects.toMatchObject({ message: expect.stringContaining("too long to send") });
+    timeout.mockRestore();
+    expect(model.doStreamCalls).toHaveLength(0);
+    expect(await ledger.requests()).toEqual([]);
+  });
+
   it("charges for an answer that is cut off because it would outlast the route", async () => {
     const limit = new AbortController();
     const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
@@ -414,17 +452,17 @@ describe("limits", () => {
 describe("dictation", () => {
   const RATE = 16_000;
   /** Speech as the app sends it, or with a header that says something else. */
-  function wav(seconds: number, { sampleRate = RATE, channels = 1 } = {}) {
+  function wav(seconds: number, { sampleRate = RATE, channels = 1, byteRate = 0, riffBytes = 0 } = {}) {
     const samples = seconds * RATE * 2;
     const file = Buffer.alloc(44 + samples);
     file.write("RIFF", 0, "latin1");
-    file.writeUInt32LE(36 + samples, 4);
+    file.writeUInt32LE(riffBytes || 36 + samples, 4);
     file.write("WAVEfmt ", 8, "latin1");
     file.writeUInt32LE(16, 16);
     file.writeUInt16LE(1, 20);
     file.writeUInt16LE(channels, 22);
     file.writeUInt32LE(sampleRate, 24);
-    file.writeUInt32LE(sampleRate * channels * 2, 28);
+    file.writeUInt32LE(byteRate || sampleRate * channels * 2, 28);
     file.writeUInt16LE(channels * 2, 32);
     file.writeUInt16LE(16, 34);
     file.write("data", 36, "latin1");
@@ -511,6 +549,8 @@ describe("dictation", () => {
 
   it.each([
     ["a slower recording, which lasts longer than its size says", () => wav(10, { sampleRate: 8_000 }), "invalid"],
+    ["one with fewer bytes a second than it has", () => wav(10, { byteRate: 320 }), "invalid"],
+    ["one whose file size is wrong", () => wav(10, { riffBytes: 100 }), "invalid"],
     ["stereo", () => wav(10, { channels: 2 }), "invalid"],
     ["another kind of file", () => Buffer.from("ID3 a song in a small file that lasts an hour, or so it says"), "invalid"],
     ["one without sound", () => wav(0), "invalid"],
@@ -667,6 +707,19 @@ describe("music", () => {
     ]);
   });
 
+  it("doesn't count a request that the time ran out for before it was sent", async () => {
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+    google.mockImplementationOnce(async () => {
+      limit.abort(new DOMException("Too slow", "TimeoutError"));
+      return song("mix and bass");
+    });
+    await expect(addPart()).rejects.toThrow(/nothing was added/);
+    timeout.mockRestore();
+    expect(google).toHaveBeenCalledOnce();
+    expect(await ledger.requests()).toMatchObject([{ status: "failed", cost_micros: 10 * CREDIT }]);
+  });
+
   it("sends nothing more to Google after a cancel, and charges what it had accepted", async () => {
     const cancel = new AbortController();
     google.mockImplementation(async () => {
@@ -700,6 +753,14 @@ describe("music", () => {
     expect(google).toHaveBeenCalledOnce();
     expect(console.error).not.toHaveBeenCalled();
     expect(await credits()).toBe(90);
+  });
+
+  it("counts its time from the start of the upload, and starts nothing once it is up", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+    await expect(generate()).rejects.toThrow(/too long to send/);
+    timeout.mockRestore();
+    expect(google).not.toHaveBeenCalled();
+    expect(await ledger.requests()).toEqual([]);
   });
 
   it("refuses a job without the audio it needs", async () => {

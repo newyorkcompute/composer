@@ -43,12 +43,16 @@ function isSpeechWav(wav: Buffer): boolean {
   return (
     wav.length > WAV_HEADER_BYTES &&
     wav.toString("latin1", 0, 4) === "RIFF" &&
+    wav.readUInt32LE(4) === wav.length - 8 &&
     wav.toString("latin1", 8, 16) === "WAVEfmt " &&
     wav.readUInt32LE(16) === 16 &&
     // Plain samples, one channel, 16 bits each.
     wav.readUInt16LE(20) === 1 &&
     wav.readUInt16LE(22) === 1 &&
     wav.readUInt32LE(24) === DICTATION_SAMPLE_RATE &&
+    // Bytes for each second and each sample, which a service could also tell the length by.
+    wav.readUInt32LE(28) === DICTATION_SAMPLE_RATE * 2 &&
+    wav.readUInt16LE(32) === 2 &&
     wav.readUInt16LE(34) === 16 &&
     wav.toString("latin1", 36, 40) === "data" &&
     wav.readUInt32LE(40) === wav.length - WAV_HEADER_BYTES

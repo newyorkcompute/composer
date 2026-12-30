@@ -20,7 +20,10 @@ import { encodeMusicReply, type MusicReply } from "@composer/cloud/music-reply";
 import { meter, requireAccountId, type MeteredRequest } from "./metering";
 import { logAiFailure, Refusal } from "./refusal";
 
-/** Ends a job before Vercel would, which stops a route at its `maxDuration` and leaves the job unsettled. */
+/**
+ * Ends a job before Vercel would, which stops a route at its `maxDuration` and leaves the job unsettled.
+ * Counts from the start of the upload, as Vercel does.
+ */
 const JOB_TIMEOUT_MS = 760_000;
 
 const LYRIA_USD = musicUsd("lyria") ?? 0;
@@ -85,14 +88,14 @@ async function runJob(
 /** Runs a job and settles it. Whoever cancels still pays for the requests that Google had accepted. */
 async function runAndSettle(
   metered: MeteredRequest,
-  cancelled: AbortSignal,
+  { cancelled, outOfTime }: { cancelled: AbortSignal; outOfTime: AbortSignal },
   run: (send: typeof fetch) => Promise<MusicReply>,
   send: typeof fetch,
 ): Promise<MusicReply> {
   let accepted = 0;
-  const outOfTime = AbortSignal.timeout(JOB_TIMEOUT_MS);
   const countingSend: typeof fetch = async (url, init) => {
     if (cancelled.aborted) throw new MusicCancelledError();
+    outOfTime.throwIfAborted();
     const signal = init?.signal ? AbortSignal.any([init.signal, outOfTime]) : outOfTime;
     // Google may also bill a request whose answer never came.
     accepted += 1;
@@ -121,11 +124,13 @@ async function reportMusicFailure(error: unknown): Promise<void> {
 
 /** Makes music with Lyria, and charges it to whoever asked. The server keeps none of the audio. */
 export async function makeMusic(request: Request, send: typeof fetch = fetch): Promise<Response> {
+  const outOfTime = AbortSignal.timeout(JOB_TIMEOUT_MS);
   const accountId = await requireAccountId(request);
   const { job, audio } = await readMusicRequest(request);
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("Music needs GEMINI_API_KEY. apps/web/README.md says how to set it up.");
 
+  if (outOfTime.aborted) throw new Refusal("too_slow");
   const { least, most } = requestsOf(job);
   const metered = await meter(request, accountId, {
     kind: "music",
@@ -136,7 +141,7 @@ export async function makeMusic(request: Request, send: typeof fetch = fetch): P
   });
   const running = runAndSettle(
     metered,
-    request.signal,
+    { cancelled: request.signal, outOfTime },
     (countingSend) => runJob(job, audio, directLyria({ apiKey, fetch: countingSend, failuresAreFree: true })),
     send,
   );
