@@ -521,6 +521,31 @@ describe("dictation", () => {
     expect(hear).not.toHaveBeenCalled();
     expect(await ledger.requests()).toEqual([]);
   });
+
+  it("stops reading an upload that is too large, whatever is in it", async () => {
+    let megabytes = 0;
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        megabytes += 1;
+        if (megabytes > 100) controller.close();
+        else controller.enqueue(new Uint8Array(1_000_000));
+      },
+      cancel,
+    });
+    const init: RequestInit & { duplex: "half" } = {
+      method: "POST",
+      headers: { authorization: `Bearer ${ana}`, "content-type": "multipart/form-data; boundary=x" },
+      body,
+      duplex: "half",
+    };
+    const response = await answer(() =>
+      transcribeSpeech(new Request("https://composer.test/api/ai/dictation", init)),
+    );
+    expect(response.status).toBe(413);
+    expect(cancel).toHaveBeenCalled();
+    expect(megabytes).toBeLessThan(20);
+  });
 });
 
 describe("music", () => {
