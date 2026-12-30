@@ -1,8 +1,8 @@
-import { ipcMain } from "electron";
+import { ipcMain, type BrowserWindow } from "electron";
 
 import { projectSchema } from "@composer/song/project-file";
 import { projectViewStateSchema } from "../../shared/project-view-state";
-import { IPC_CHANNELS, type SaveProjectResult } from "../../shared/ipc";
+import { IPC_CHANNELS, type OpenProjectResult, type SaveProjectResult } from "../../shared/ipc";
 import {
   fileErrorMessage,
   projectOpenErrorMessage,
@@ -29,24 +29,41 @@ export function registerProjectIpcHandlers(
   dialogError: (title: string, detail: string) => Promise<void>,
   syncEditHistoryMenuState: () => void,
 ): void {
-  ipcMain.handle(IPC_CHANNELS.projectOpen, async (event) => {
-    try {
-      const result = await service.open(trustedWindow(event));
-      if (result) {
-        appState.projectContentDirty = false;
-        appState.previewActive = false;
-        appState.previewActiveSuppressed = false;
-        appState.dirtyProjectGeneration = result.projectGeneration;
-        await rebuildApplicationMenu();
+  const handleOpen = (
+    channel: string,
+    open: (window: BrowserWindow) => Promise<OpenProjectResult | null>,
+  ) => {
+    ipcMain.handle(channel, async (event) => {
+      try {
+        const result = await open(trustedWindow(event));
+        if (result) {
+          appState.projectContentDirty = false;
+          appState.previewActive = false;
+          appState.previewActiveSuppressed = false;
+          appState.dirtyProjectGeneration = result.projectGeneration;
+          // The project is open by now. If this threw, the window would keep the old song, and
+          // the next save would write it over this project.
+          await rebuildApplicationMenu().catch(console.error);
+        }
+        return result;
+      } catch (error) {
+        await dialogError(
+          "Could not open project",
+          projectOpenErrorMessage(error),
+        );
+        return null;
       }
-      return result;
-    } catch (error) {
-      await dialogError(
-        "Could not open project",
-        projectOpenErrorMessage(error),
-      );
-      return null;
-    }
+    });
+  };
+  handleOpen(IPC_CHANNELS.projectOpen, (window) => service.open(window));
+  handleOpen(IPC_CHANNELS.projectOpenLast, async () => {
+    const last = await service.lastOther();
+    return last ? service.openPath(last.filePath) : null;
+  });
+  ipcMain.handle(IPC_CHANNELS.projectGetLastName, async (event) => {
+    trustedWindow(event);
+    const last = await service.lastOther();
+    return last?.name ?? null;
   });
   const handleSave = (channel: string, save: ProjectService["save"]) => {
     ipcMain.handle(channel, async (event, input: unknown) => {

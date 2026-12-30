@@ -884,6 +884,14 @@ export class ProjectService {
     return projects.filter((_, index) => availability[index]).slice(0, MAX_RECENT_PROJECTS);
   }
 
+  /** The way back from the open song, so never that song itself. */
+  async lastOther(): Promise<RecentProject | null> {
+    const others = (await this.recent()).filter(
+      ({ filePath }) => path.dirname(filePath) !== this.currentProjectDirectory,
+    );
+    return others[0] ?? null;
+  }
+
   /** Includes projects that can't be reached now, such as those on an unplugged drive. */
   private async storedRecent(): Promise<RecentProject[]> {
     try {

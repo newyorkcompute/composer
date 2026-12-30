@@ -165,6 +165,8 @@ export const IPC_CHANNELS = {
   nativeEngineSendOffline: "native-engine:send-offline",
   nativeEngineStopOffline: "native-engine:stop-offline",
   projectOpen: "project:open",
+  projectGetLastName: "project:get-last-name",
+  projectOpenLast: "project:open-last",
   projectSave: "project:save",
   projectSaveAs: "project:save-as",
   projectStartNew: "project:start-new",
@@ -516,6 +518,9 @@ export interface ComposerDesktopApi {
   };
   projects: {
     open(): Promise<OpenProjectResult | null>;
+    /** The name of the song that was open before this one, or null without one. */
+    getLastName(): Promise<string | null>;
+    openLast(): Promise<OpenProjectResult | null>;
     save(project: Project): Promise<SaveProjectResult | null>;
     saveAs(project: Project): Promise<SaveProjectResult | null>;
     startNew(): Promise<ProjectSessionResult>;

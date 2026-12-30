@@ -12,15 +12,29 @@ import {
   useMessageScroller,
 } from "@/components/ui/message-scroller";
 
-const SUGGESTIONS = [
-  "Make a dreamy synth pad",
-  "Add four-on-the-floor drums",
-  "Add a bassline",
-  "Create an Intro and Drop section structure",
-] as const;
+/** Before there is anything to select or to add to. */
+const FIRST_STEPS = {
+  description: "Describe a song or a sound, and Composer makes it.",
+  suggestions: [
+    "Make a chill lo-fi song about rainy nights",
+    "Make a funky drum loop",
+    "Make a dreamy synth pad",
+  ],
+};
+
+const NEXT_STEPS = {
+  description: "Select bars, tracks, or clips, then describe what you want.",
+  suggestions: [
+    "Make a dreamy synth pad",
+    "Add four-on-the-floor drums",
+    "Add a bassline",
+    "Create an Intro and Drop section structure",
+  ],
+};
 
 interface ChatMessageLogProps {
   messages: UIMessage[];
+  isSongEmpty: boolean;
   isBusy: boolean;
   showThinking: boolean;
   /** Shown after the last message. */
@@ -32,6 +46,7 @@ interface ChatMessageLogProps {
 
 export function ChatMessageLog({
   messages,
+  isSongEmpty,
   isBusy,
   showThinking,
   footer,
@@ -40,6 +55,7 @@ export function ChatMessageLog({
   renderAssistantMessage,
 }: ChatMessageLogProps) {
   const { scrollToEnd } = useMessageScroller();
+  const { description, suggestions } = isSongEmpty ? FIRST_STEPS : NEXT_STEPS;
   const lastRequestId = messages.findLast(({ role }) => role === "user")?.id;
   // Scrolling up stops the log from following the reply. A new message starts it again.
   useLayoutEffect(() => {
@@ -59,11 +75,11 @@ export function ChatMessageLog({
               <div className="grid max-w-sm gap-1">
                 <p className="text-sm font-medium">Composer</p>
                 <p className="text-sm text-pretty text-muted-foreground">
-                  Select bars, tracks, or clips, then describe what you want.
+                  {description}
                 </p>
               </div>
               <div className="flex max-w-full flex-wrap justify-center gap-2">
-                {SUGGESTIONS.map((suggestion) => (
+                {suggestions.map((suggestion) => (
                   <Button
                     key={suggestion}
                     type="button"
