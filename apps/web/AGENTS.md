@@ -1,6 +1,6 @@
 # Website
 
-`apps/web` is a Next.js app: the public site, and later accounts, billing and the AI service. `npm run dev:web` starts it, and `npx nx run web:build` builds it.
+`apps/web` is a Next.js app: the public site, accounts, billing and the AI service. `npm run dev:web` starts it, and `npx nx run web:build` builds it.
 
 - This version of Next.js is newer than what most models know. Search `node_modules/next/dist/docs/llms.txt` for the topic and read that page before writing code.
 - Cache Components are on. Read cookies, headers and the database inside `<Suspense>`, or the build fails.

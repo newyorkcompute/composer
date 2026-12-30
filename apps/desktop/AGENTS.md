@@ -10,6 +10,10 @@ The window is in `src/renderer`, Electron's main process in `src/main`, and what
 - **Paying with credits:** [`packages/cloud`](../../packages/cloud/AGENTS.md)
 - **Controls, colors, `ui-sdk` or shadcn:** [`packages/ui`](../../packages/ui/AGENTS.md)
 
+# Composer and Composer Dev
+
+`npm run dev` and `npm run build` make Composer Dev, with an amber icon. Only `npm run package:mac` makes the real Composer. Each has its own settings and API keys, but both save songs in `Music/Composer` unless someone picks another folder. `src/app-metadata.ts` sets the names. Never change the real one's, because its settings and keys are stored under it.
+
 # Crash reports and usage counts
 
 `src/main/reports.ts` sends both to PostHog, unless the person turned them off in Settings. Only builds from `npm run package:mac` report, so that tests and development don't count.
