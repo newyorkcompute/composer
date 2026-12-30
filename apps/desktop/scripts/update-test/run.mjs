@@ -104,10 +104,14 @@ async function runCase({ name, from, to, requirement, updates }) {
   return passed;
 }
 
-const ours = makeIdentity("ours");
-const other = makeIdentity("other");
-// Making a keychain can add it to the ones macOS searches.
-run("security", "list-keychains", "-d", "user", "-s", ...userKeychains);
+let ours, other;
+try {
+  ours = makeIdentity("ours");
+  other = makeIdentity("other");
+} finally {
+  // Making a keychain can add it to the ones macOS searches.
+  run("security", "list-keychains", "-d", "user", "-s", ...userKeychains);
+}
 
 const cases = [
   { name: "same-certificate", from: ours, to: ours, updates: true },

@@ -1,4 +1,4 @@
-import { dialog, type BrowserWindow, type MessageBoxOptions } from "electron";
+import { dialog, type MessageBoxOptions } from "electron";
 
 import { appMetadata } from "../app-metadata";
 import type { AppUpdateStatus } from "../shared/app-update";
@@ -30,18 +30,14 @@ function describe(status: AppUpdateStatus, currentVersion: string): MessageBoxOp
   }
 }
 
-/** What Check for Updates… in the menu does. */
-export async function showUpdateStatus(
-  window: BrowserWindow,
-  updates: AppUpdates,
-  currentVersion: string,
-): Promise<void> {
+/** What Check for Updates… in the menu does. The menu is there without a window too, so this needs none. */
+export async function showUpdateStatus(updates: AppUpdates, currentVersion: string): Promise<void> {
   let status: AppUpdateStatus;
   try {
     status = await updates.check();
   } catch (error) {
     console.error("Checking for updates failed:", error);
-    await dialog.showMessageBox(window, {
+    await dialog.showMessageBox({
       type: "error",
       message: `${NAME} couldn’t check for updates`,
       detail: "Check your connection, then try again.",
@@ -49,6 +45,16 @@ export async function showUpdateStatus(
     return;
   }
   const options = describe(status, currentVersion);
-  const { response } = await dialog.showMessageBox(window, { type: "info", cancelId: 1, ...options });
-  if (options.buttons && response === 0) await updates.install();
+  const { response } = await dialog.showMessageBox({ type: "info", cancelId: 1, ...options });
+  if (!options.buttons || response !== 0) return;
+  try {
+    await updates.install();
+  } catch (error) {
+    console.error("Opening the download page failed:", error);
+    await dialog.showMessageBox({
+      type: "error",
+      message: `${NAME} couldn’t open the download page`,
+      detail: "Open github.com/newyorkcompute/composer/releases in your browser.",
+    });
+  }
 }

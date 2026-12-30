@@ -188,9 +188,7 @@ async function rebuildApplicationMenu(): Promise<void> {
                     {
                       label: "Check for Updates…",
                       click: () => {
-                        if (mainWindow && updates) {
-                          void showUpdateStatus(mainWindow, updates, app.getVersion());
-                        }
+                        if (updates) void showUpdateStatus(updates, app.getVersion());
                       },
                     },
                   ]
@@ -624,12 +622,20 @@ async function finishSignIn(link: string): Promise<void> {
   }
 }
 
-function reopenWindow(): void {
-  if (BrowserWindow.getAllWindows().length > 0) return;
-  void projectService?.startNew().then(() => {
+let isReopening = false;
+
+async function reopenWindow(): Promise<void> {
+  if (!projectService || isReopening || BrowserWindow.getAllWindows().length > 0) return;
+  isReopening = true;
+  try {
+    await projectService.startNew();
     createWindow();
-    return rebuildApplicationMenu();
-  });
+    await rebuildApplicationMenu();
+  } catch (error) {
+    console.error("Composer could not open its window again:", error);
+  } finally {
+    isReopening = false;
+  }
 }
 
 async function start(): Promise<void> {
@@ -854,7 +860,7 @@ async function start(): Promise<void> {
       appState.quitting = "quit";
       autoUpdater.once("error", () => {
         appState.quitting = false;
-        reopenWindow();
+        void reopenWindow();
       });
       autoUpdater.quitAndInstall();
       return;
@@ -865,7 +871,7 @@ async function start(): Promise<void> {
     });
   });
 
-  app.on("activate", reopenWindow);
+  app.on("activate", () => void reopenWindow());
 }
 
 app.on("open-url", (event, link) => {
