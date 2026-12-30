@@ -102,19 +102,19 @@ export const SCENES = [
       await page.keyboard.press("Enter");
       await pointAt(page, find("button", "SECTION 1"), { button: "right" });
     },
-    shows: find("menuitem", "Delete with Music"),
+    shows: find("menuitem", "Delete with music"),
     close: escape,
   },
   {
     id: "bar-menu",
     open: (page) => pointAt(page, ".editor-ruler", { button: "right", offset: { x: 250, y: 40 } }),
-    shows: "::-p-text(Insert Empty Bars at Bar)",
+    shows: "::-p-text(Insert empty bars at bar)",
     close: escape,
   },
   {
     id: "track-menu",
     open: (page) => pointAt(page, find("button", "Select Keys"), { button: "right" }),
-    shows: find("menuitem", "Rename Track"),
+    shows: find("menuitem", "Rename track"),
     close: escape,
   },
   {

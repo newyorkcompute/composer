@@ -10,8 +10,8 @@ Track mix mutes or solos a track from its header. Undo returns the track to the 
 
 ## How to get to it (user POV)
 
-- Add a track, then click M on that track header. The button is named Mute track, then Unmute track.
-- Click S on that header. The button is named Solo track, then Unsolo track.
+- Add a track, then click M on that track header. The button is named Mute track, and it is pressed while the track is muted.
+- Click S on that header. The button is named Solo track, and it is pressed while the track is soloed.
 - Click Undo in the transport after a mute.
 
 ## Driving it with control-composer
@@ -22,10 +22,10 @@ Preconditions:
 - A MIDI track exists. If the track list has no `group "MIDI 1 track"`, follow [Add a track](./add-track.md) for `add-midi` first.
 - Undo is available after that add or after the mute. The transport button is named Undo.
 
-- **Mute.** Click Mute track. Run `node .agents/skills/verify-composer/control-composer.mjs click --role button --name "Mute track"`. `after.pressed` is `true` and the name under the pointer is `Unmute track`.
+- **Mute.** Click Mute track. Run `node .agents/skills/verify-composer/control-composer.mjs click --role button --name "Mute track"`. `after.pressed` is `true`.
 - **Solo.** Click Solo track. Run `node .agents/skills/verify-composer/control-composer.mjs click --role button --name "Solo track"`. `after.pressed` is `true`.
 - **Undo mute.** Click Undo until Mute is released. Run `node .agents/skills/verify-composer/control-composer.mjs click --role button --name "Undo"`. A snapshot shows `button "Mute track"` with `pressed=false` when the mute action was the one undone. If Undo first restores solo, click Undo once more.
-- **Proof.** Capture the header after mute, before undo. Run `node .agents/skills/verify-composer/control-composer.mjs snapshot --path evidence/track-mix/muted.txt` and `node .agents/skills/verify-composer/control-composer.mjs screenshot --path evidence/track-mix/muted.png`. The snapshot shows `Unmute track` pressed.
+- **Proof.** Capture the header after mute, before undo. Run `node .agents/skills/verify-composer/control-composer.mjs snapshot --path evidence/track-mix/muted.txt` and `node .agents/skills/verify-composer/control-composer.mjs screenshot --path evidence/track-mix/muted.png`. The snapshot shows `Mute track` pressed.
 
 ## Gotchas
 

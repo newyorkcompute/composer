@@ -154,7 +154,7 @@ describe("TransportBar", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: "Stop recording" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Record" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );

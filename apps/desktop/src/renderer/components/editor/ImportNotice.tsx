@@ -6,7 +6,7 @@ import type { ImportNoticeState } from "@/hooks/useEditorFileImport";
 const ICONS = {
   progress: { Icon: LoaderCircle, className: "shrink-0 animate-spin" },
   info: { Icon: Info, className: "shrink-0" },
-  error: { Icon: CircleAlert, className: "shrink-0 text-destructive" },
+  error: { Icon: CircleAlert, className: "shrink-0 text-danger" },
 };
 
 /** Import progress and results worth reading, over the bottom of the arrangement. */

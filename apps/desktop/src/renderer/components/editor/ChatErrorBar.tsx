@@ -12,7 +12,7 @@ export function ChatErrorBar({
 }) {
   if (!message) return null;
   return (
-    <div className="flex items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-destructive">
+    <div className="flex items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-danger">
       <span className="min-w-0 flex-1">{message}</span>
       {onRetry && (
         <Button type="button" variant="outline" size="xs" onClick={onRetry}>

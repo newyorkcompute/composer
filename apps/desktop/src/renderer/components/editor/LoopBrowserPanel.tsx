@@ -250,7 +250,7 @@ function AddFolderInvitation({ onAddFolder }: { onAddFolder: () => void }) {
       </p>
       <Button type="button" variant="outline" size="sm" onClick={onAddFolder}>
         <FolderPlus size={14} />
-        Add Sample Folder
+        Add sample folder
       </Button>
     </div>
   );
@@ -322,7 +322,7 @@ function BrowserFooter({
   return (
     <footer className="editor-browser-footer">
       <span className="min-w-0 flex-1 truncate tabular-nums">
-        {scan ? `Indexing: ${indexingCount(scan.progress).label}` : `${count} Items`}
+        {scan ? `Indexing: ${indexingCount(scan.progress).label}` : `${count} ${count === "1" ? "item" : "items"}`}
       </span>
       <Volume2 size={14} className="shrink-0 text-muted-foreground" aria-hidden />
       <div className="editor-browser-volume">
@@ -398,7 +398,6 @@ function BrowserPreview({
           variant="ghost"
           size="icon-sm"
           aria-label={playing ? "Pause preview" : "Play preview"}
-          aria-pressed={playing}
           onClick={toggle}
         >
           {playing ? <Pause size={14} /> : <Play size={14} />}

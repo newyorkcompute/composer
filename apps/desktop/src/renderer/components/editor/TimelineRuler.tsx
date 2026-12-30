@@ -262,11 +262,7 @@ export function TimelineRuler() {
           <button
             type="button"
             className="editor-cycle-body"
-            aria-label={
-              cycleEnabled
-                ? "Disable cycle playback or drag to move range"
-                : "Enable cycle playback or drag to move range"
-            }
+            aria-label="Cycle playback. Drag to move range"
             aria-pressed={cycleEnabled}
             title={`${cycleEnabled ? "Disable" : "Enable"} cycle playback · Drag to move`}
             onPointerDown={(event) => beginCycleDrag(event, "move")}

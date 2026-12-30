@@ -42,7 +42,7 @@ export function AgentAvailabilityBanner({
         </span>
         {onOpenSettings && (
           <Button type="button" size="xs" variant="secondary" onClick={onOpenSettings}>
-            Open Settings
+            Open settings
           </Button>
         )}
       </div>
@@ -53,7 +53,7 @@ export function AgentAvailabilityBanner({
     return (
       <div
         id={AGENT_AVAILABILITY_MESSAGE_ID}
-        className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-destructive"
+        className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-danger"
         role="alert"
       >
         <span>{availability.message}</span>
@@ -63,7 +63,7 @@ export function AgentAvailabilityBanner({
           </Button>
           {onOpenSettings && (
             <Button type="button" size="xs" variant="secondary" onClick={onOpenSettings}>
-              Open Settings
+              Open settings
             </Button>
           )}
         </div>

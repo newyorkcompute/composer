@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { Checkbox } from "@composer/ui/components/checkbox";
+import { Switch } from "@composer/ui/components/switch";
 import { setNativeEngineEnabled } from "@/lib/audio/audio-engine";
 import type { NativeEngineSetting } from "../../../shared/native-engine";
 import { SettingsRow } from "./SettingsParts";
@@ -29,7 +29,7 @@ export function NativeEngineSettingsSection() {
       title="New audio engine"
       description="Plays big songs more smoothly, and lets them use VST3 plugins such as Serum. If songs don’t play right, turn it off and press Play again."
       control={
-        <Checkbox
+        <Switch
           checked={setting.isEnabled}
           aria-labelledby="native-engine-settings-title"
           onCheckedChange={setEnabled}

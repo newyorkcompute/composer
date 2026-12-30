@@ -157,7 +157,7 @@ export function TrackRowContextMenu({
       {track.kind === "midi" ? <OpenPluginItem track={track} dispatch={dispatch} /> : null}
       <MenuSub>
         <MenuSubTrigger disabled={!canReassign}>
-          <span>Reassign Track</span>
+          <span>Reassign track</span>
           <ChevronRight className="editor-track-menu-chevron" aria-hidden />
         </MenuSubTrigger>
         {track.kind === "midi" ? (
@@ -166,24 +166,24 @@ export function TrackRowContextMenu({
       </MenuSub>
       <MenuSeparator />
       <MenuItem value="new-audio" compact onSelect={() => onCreateTrack?.("audio")}>
-        New Audio Track
+        New audio track
       </MenuItem>
       <MenuItem value="new-midi" compact onSelect={() => onCreateTrack?.("midi")}>
-        New MIDI Track
+        New MIDI track
       </MenuItem>
       <MenuItem
         value="duplicate-settings"
         compact
         onSelect={() => onDuplicateTrack?.(false)}
       >
-        New Track with Duplicate Settings
+        New track with the same settings
       </MenuItem>
       <MenuItem
         value="duplicate-content"
         compact
         onSelect={() => onDuplicateTrack?.(true)}
       >
-        New Track with Duplicate Settings and Content
+        New track with the same settings and content
       </MenuItem>
       <MenuSeparator />
       <MenuItem
@@ -192,10 +192,10 @@ export function TrackRowContextMenu({
         disabled={track.clips.length === 0}
         onSelect={onBounceTrack}
       >
-        Bounce in Place
+        Bounce in place
       </MenuItem>
       <MenuItem value="rename" compact onSelect={onRename}>
-        Rename Track
+        Rename track
       </MenuItem>
       <MenuItem
         value="delete"
@@ -205,7 +205,7 @@ export function TrackRowContextMenu({
           dispatch({ type: "REMOVE_TRACKS", trackIds: [track.id] })
         }
       >
-        <span>Delete Track</span>
+        <span>Delete track</span>
         <MenuShortcut>Delete / ⌫</MenuShortcut>
       </MenuItem>
       <MenuItem
@@ -214,7 +214,7 @@ export function TrackRowContextMenu({
         disabled={unusedTrackCount === 0}
         onSelect={() => onDeleteUnusedTracks?.()}
       >
-        Delete unused Tracks
+        Delete unused tracks
       </MenuItem>
       <MenuSeparator />
       <MenuItem

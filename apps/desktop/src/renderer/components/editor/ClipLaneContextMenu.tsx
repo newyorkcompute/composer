@@ -82,7 +82,7 @@ export function ClipLaneContextMenu({
                       onCreateEmptyMidiRegion(menu.trackId, menu.beat)
                     }
                   >
-                    Create MIDI Region
+                    Create MIDI region
                   </MenuItem>
                   <MenuSeparator />
                 </>
@@ -134,7 +134,7 @@ export function ClipLaneContextMenu({
                 compact
                 onSelect={() => onSelectAll(menu.trackId)}
               >
-                Select All on Track
+                Select all on track
               </MenuItem>
             </>
           );

@@ -84,7 +84,7 @@ export function FeedbackDialog({
 
   const problemWith = (field: Problem["field"]) =>
     problem?.field === field ? (
-      <p id={`${formId}-${field}-problem`} role="alert" className="text-xs text-(--color-text-danger)">
+      <p id={`${formId}-${field}-problem`} role="alert" className="text-xs text-danger">
         {problem.text}
       </p>
     ) : null;

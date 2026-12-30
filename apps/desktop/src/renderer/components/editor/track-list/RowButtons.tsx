@@ -6,8 +6,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@composer/ui/components
 import { activeInserts, type TrackInserts } from "@composer/song/track-inserts";
 
 const MIX_BUTTON = {
-  mute: { letter: "M", on: "Unmute", off: "Mute" },
-  solo: { letter: "S", on: "Unsolo", off: "Solo" },
+  mute: { letter: "M", name: "Mute", undo: "Unmute" },
+  solo: { letter: "S", name: "Solo", undo: "Unsolo" },
 } as const;
 
 /** Mute or solo for a row in the track list. */
@@ -22,8 +22,7 @@ export function RowMixButton({
   pressed: boolean;
   onToggle: () => void;
 }) {
-  const { letter, on, off } = MIX_BUTTON[kind];
-  const action = pressed ? on : off;
+  const { letter, name, undo } = MIX_BUTTON[kind];
   return (
     <Tooltip>
       <TooltipTrigger
@@ -36,14 +35,14 @@ export function RowMixButton({
             }}
             onPointerDown={stopRowOverlay}
             onDoubleClick={stopRowOverlay}
-            aria-label={`${action} ${noun}`}
+            aria-label={`${name} ${noun}`}
             aria-pressed={pressed}
           />
         }
       >
         {letter}
       </TooltipTrigger>
-      <TooltipContent>{action}</TooltipContent>
+      <TooltipContent>{pressed ? undo : name}</TooltipContent>
     </Tooltip>
   );
 }

@@ -51,7 +51,7 @@ export function TextField({
 
 export function Problem({ id, children }: { id: string; children?: ReactNode }) {
   return children ? (
-    <p id={id} role="alert" className="text-sm text-destructive">
+    <p id={id} role="alert" className="text-sm text-danger">
       {children}
     </p>
   ) : null;
