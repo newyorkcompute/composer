@@ -70,6 +70,11 @@
   --logo-11: oklch(0.794 0.162 67.9);
   --logo-12: oklch(0.859 0.166 88);
 
+  /* Google's own colors for its sign-in button: developers.google.com/identity/branding-guidelines */
+  --color-google-fill: oklch(0.187 0.002 286);
+  --color-google-edge: oklch(0.654 0.005 157);
+  --color-google-text: oklch(0.916 0 0);
+
   --color-bg-page: var(--neutral-900);
   --color-bg-lane: oklch(0.165 0.006 286);
   --color-bg-surface: var(--neutral-800);
@@ -243,6 +248,10 @@
     --logo-10: oklch(0.7 0.187 44.4);
     --logo-11: oklch(0.7 0.15 68.3);
     --logo-12: oklch(0.7 0.142 88.1);
+
+    --color-google-fill: oklch(1 0 0);
+    --color-google-edge: oklch(0.566 0.005 157);
+    --color-google-text: oklch(0.239 0 0);
 
     --color-bg-page: oklch(0.915 0.004 286);
     --color-bg-lane: oklch(0.96 0.003 286);
