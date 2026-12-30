@@ -5,6 +5,7 @@ import { registerChatIpcHandlers } from "./registerChatIpcHandlers";
 import { registerCloseIpcHandlers } from "./registerCloseIpcHandlers";
 import { registerCreditsIpcHandlers } from "./registerCreditsIpcHandlers";
 import { registerDictationIpcHandlers } from "./registerDictationIpcHandlers";
+import { registerFeedbackIpcHandlers } from "./registerFeedbackIpcHandlers";
 import { registerImportExportIpcHandlers } from "./registerImportExportIpcHandlers";
 import { registerMusicFinetuneIpcHandlers } from "./registerMusicFinetuneIpcHandlers";
 import { registerMcpIpcHandlers } from "./registerMcpIpcHandlers";
@@ -22,6 +23,7 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
   registerAccountIpcHandlers(trustedWindow, deps.getMainWindow, deps.account);
   registerAgentIpcHandlers(trustedWindow, deps.agentService);
   registerDictationIpcHandlers(trustedWindow, deps.dictation);
+  registerFeedbackIpcHandlers(trustedWindow, deps.feedback);
   registerMusicIpcHandlers(
     trustedWindow,
     deps.projectService,

@@ -25,7 +25,9 @@ import { ComposerAccount, parseServerUrl } from "./main/composer-account";
 import { ComposerCredits } from "./main/composer-credits";
 import { AceMusicSettingsService } from "./main/ace-music-settings-service";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
+import { FeedbackService } from "./main/feedback-service";
 import { finishClosing } from "./main/finish-closing";
+import { PostHog } from "./main/posthog";
 import { PendingChanges } from "./main/pending-changes";
 import { restoreVersion } from "./main/restore-version";
 import { GeminiSettingsService } from "./main/gemini-settings-service";
@@ -71,6 +73,13 @@ protocol.registerSchemesAsPrivileged([
     },
   },
 ]);
+
+/** As PostHog names them. */
+const SYSTEM_NAMES: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: "Mac OS X",
+  win32: "Windows",
+  linux: "Linux",
+};
 
 let mainWindow: BrowserWindow | null = null;
 /** Closing twice while changes are saved must not ask twice. */
@@ -332,6 +341,10 @@ async function rebuildApplicationMenu(): Promise<void> {
           label: "Keyboard Shortcuts",
           accelerator: "CmdOrCtrl+/",
           click: () => sendMenuCommand("shortcuts"),
+        },
+        {
+          label: "Send Feedback…",
+          click: () => sendMenuCommand("feedback"),
         },
       ],
     },
@@ -718,6 +731,14 @@ async function start(): Promise<void> {
     onSpend,
     getMusicProviders: () => musicProviders.getStatus(),
   });
+  const postHog = new PostHog({
+    appVersion: app.getVersion(),
+    system: {
+      name: SYSTEM_NAMES[process.platform] ?? process.platform,
+      version: process.getSystemVersion(),
+    },
+    serverUrl: app.isPackaged ? undefined : process.env.COMPOSER_POSTHOG_URL,
+  });
   const chatStore = new ChatStore((task) => projectService!.withProjectFolder(task));
   const toolBridge = new RendererEditorToolBridge({
     getTarget: () => {
@@ -761,6 +782,7 @@ async function start(): Promise<void> {
       gemini: geminiSettingsService,
       onSpend,
     }),
+    feedback: new FeedbackService(postHog),
     openAiSettings: openAiSettingsService,
     finetuneService,
     finetuneSelection: finetuneSelectionService,

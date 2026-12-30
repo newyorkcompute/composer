@@ -71,6 +71,17 @@ export const SCENES = [
     close: escape,
   },
   {
+    id: "feedback",
+    open: async (page) => {
+      await press(page, "button", "Send feedback");
+      await page.waitForSelector(find("dialog", "Send feedback"));
+      await press(page, "radio", "An idea");
+      await press(page, "button", "Send");
+    },
+    shows: "::-p-text(Write your feedback first.)",
+    close: escape,
+  },
+  {
     id: "snap-menu",
     open: (page) => press(page, "button", "Snap 1/16"),
     shows: "::-p-text(Snap to bar lines)",
