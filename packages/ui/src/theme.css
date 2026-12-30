@@ -226,6 +226,8 @@
   --motion-fast: 120ms;
   --motion-ui: 160ms;
   --motion-slow: 220ms;
+  /* For something that crosses a whole panel. */
+  --motion-travel: 360ms;
   --radius-control: 5px;
   --radius-surface: 8px;
   --radius-floating: 10px;

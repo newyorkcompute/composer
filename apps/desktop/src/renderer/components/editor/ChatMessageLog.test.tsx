@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import type { UIMessage } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -42,23 +42,35 @@ describe("ChatMessageLog scrolling", () => {
     Reflect.deleteProperty(Element.prototype, "scrollTo");
   });
 
-  it("jumps to a message the user sends after scrolling up, but not to a reply", () => {
-    const first = [message("1", "user"), message("2", "assistant")];
-    const { rerender } = render(log(first));
-    const viewport = screen.getByRole("region", { name: "Messages" });
-    const scrollUp = () => {
-      fireEvent.wheel(viewport, { deltaY: -500 });
-      viewport.scrollTop = 300;
-      fireEvent.scroll(viewport);
-    };
+  const anchored = () =>
+    [...document.querySelectorAll('[data-scroll-anchor="true"]')].map((row) => row.textContent);
 
-    scrollUp();
-    const sent = [...first, message("3", "user")];
+  it("puts a message at the top only when the user sends it", () => {
+    const saved = [message("1", "user"), message("2", "assistant")];
+    const { rerender } = render(log([]));
+    rerender(log(saved));
+    expect(anchored()).toEqual([]);
+
+    const sent = [...saved, message("3", "user")];
     rerender(log(sent));
-    expect(viewport.scrollTop).toBe(800);
-
-    scrollUp();
+    expect(anchored()).toEqual(["3"]);
     rerender(log([...sent, message("4", "assistant")]));
-    expect(viewport.scrollTop).toBe(300);
+    expect(anchored()).toEqual(["3"]);
+  });
+
+  it("puts the first message of a chat at the top", () => {
+    const { rerender } = render(log([]));
+    rerender(log([message("1", "user")]));
+    expect(anchored()).toEqual(["1"]);
+  });
+
+  it("goes to the end after going back to an earlier request", () => {
+    const earlier = [message("1", "user"), message("2", "assistant")];
+    const { rerender } = render(log([...earlier, message("3", "user")]));
+    const viewport = screen.getByRole("region", { name: "Messages" });
+    viewport.scrollTop = 300;
+    rerender(log(earlier));
+    expect(anchored()).toEqual([]);
+    expect(viewport.scrollTop).toBe(800);
   });
 });

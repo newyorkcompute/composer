@@ -4395,10 +4395,30 @@ body {
 }
 
 .editor-chat-panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
+}
+
+/* Waits until the message above it has arrived. */
+.editor-chat-thinking {
+  animation: editor-chat-appear var(--motion-ui) var(--ease-out) 160ms backwards;
+}
+
+/* A copy of a message on its way from the message box, over the edge of the log. */
+.editor-chat-flight {
+  position: absolute;
+  z-index: 1;
+  max-width: none;
+  pointer-events: none;
+}
+
+@keyframes editor-chat-appear {
+  from {
+    opacity: 0;
+  }
 }
 
 .editor-loop-browser-list {
