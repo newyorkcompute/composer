@@ -8,6 +8,7 @@ import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { ChatRequest } from "@/lib/agent/chat-request";
+import type { MoveCycleWithBars } from "@/hooks/useCycleWithSong";
 import { ChatPanel } from "./ChatPanel";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 
@@ -22,6 +23,7 @@ export interface RightRailProps {
   onChatRequestHandled?: () => void;
   planOpenRequest?: import("@/hooks/useCompositionPlanEditorState").ExternalPlanOpenRequest | null;
   onPlanOpenRequestHandled?: () => void;
+  moveCycleWithBars: MoveCycleWithBars;
   onAudioTargetClear: () => void;
   onAudioInpaintTargetClear: () => void;
   onAudioReferenceConditioningTargetClear: () => void;
@@ -48,6 +50,7 @@ export function RightRail({
   onChatRequestHandled,
   planOpenRequest,
   onPlanOpenRequestHandled,
+  moveCycleWithBars,
   onAudioTargetClear,
   onAudioInpaintTargetClear,
   onAudioReferenceConditioningTargetClear,
@@ -131,6 +134,7 @@ export function RightRail({
           onChatRequestHandled={onChatRequestHandled}
           planOpenRequest={planOpenRequest}
           onPlanOpenRequestHandled={onPlanOpenRequestHandled}
+          moveCycleWithBars={moveCycleWithBars}
           onAudioTargetClear={onAudioTargetClear}
           onAudioInpaintTargetClear={onAudioInpaintTargetClear}
           onAudioReferenceConditioningTargetClear={

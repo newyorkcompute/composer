@@ -43,6 +43,7 @@ it("shows each tool the changes made by the tools before it", async () => {
     () =>
       useEditorMcpBridge({
         audioReferenceConditioningTarget: null,
+        moveCycleWithBars: () => undefined,
       }),
     { wrapper: ProjectStoreProvider },
   );

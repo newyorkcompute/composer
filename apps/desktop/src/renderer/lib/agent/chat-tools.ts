@@ -14,6 +14,7 @@ import {
   type AgentToolInput,
 } from "@composer/assistant/agent-tools";
 import { buildMidiExcerptResult } from "@/lib/agent/midi-excerpt";
+import { runSetClipLevels } from "@/lib/agent/chat-tools-clip-levels";
 import { runSetKey } from "@/lib/agent/chat-tools-key";
 import { runSetTrackInstrument, type SetTrackInstrumentInput } from "@/lib/agent/chat-tools-instrument";
 import { runGetPluginSettings, runSetPluginSettings } from "@/lib/agent/chat-tools-plugin-settings";
@@ -121,7 +122,7 @@ import {
   runRemoveGroupOrEffect,
   runRenameTracks,
 } from "@/lib/agent/chat-tools-mix-routing";
-import { runEditSections } from "@/lib/agent/chat-tools-sections";
+import { runArrangeSong, runEditSections } from "@/lib/agent/chat-tools-sections";
 import { findMixChannel } from "@/lib/agent/mix-channel";
 import { runAnalyzeAudioTool } from "@/lib/agent/chat-tools-analyze-audio";
 import { runUnderstandSample } from "@/lib/agent/chat-tools-understand-sample";
@@ -1468,6 +1469,12 @@ export async function executeChatTool(
 
     case "editSections":
       return runEditSections(input as Parameters<typeof runEditSections>[0], deps);
+
+    case "arrangeSong":
+      return runArrangeSong(input as AgentToolInput<"arrangeSong">, deps);
+
+    case "setClipLevels":
+      return runSetClipLevels(input as AgentToolInput<"setClipLevels">, deps);
 
     case "setTempo": {
       const { tempo } = input as { tempo: number };

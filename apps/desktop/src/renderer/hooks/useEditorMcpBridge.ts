@@ -12,10 +12,13 @@ import {
   beginEditorControlBusy,
   endEditorControlBusy,
 } from "@/lib/preview/composer-chat-activity";
+import type { MoveCycleWithBars } from "@/hooks/useCycleWithSong";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 
 export interface EditorMcpBridgeOptions {
   audioReferenceConditioningTarget: AudioReferenceConditioningTarget | null;
+  /** Always the same function. */
+  moveCycleWithBars: MoveCycleWithBars;
 }
 
 /**
@@ -25,6 +28,7 @@ export interface EditorMcpBridgeOptions {
 export function useEditorMcpBridge(options: EditorMcpBridgeOptions): void {
   const { store, dispatch, projectGeneration } = useProjectStore();
   const { projectSessionReady } = useProjectStoreMeta();
+  const { moveCycleWithBars } = options;
   const storeRef = useRef(store);
   const dispatchRef = useRef(dispatch);
   const generationRef = useRef(projectGeneration);
@@ -51,6 +55,7 @@ export function useEditorMcpBridge(options: EditorMcpBridgeOptions): void {
           getProjectGeneration: () => generationRef.current,
           getAudioReferenceConditioningTarget: () =>
             referenceTargetRef.current,
+          moveCycleWithBars,
         }),
       )
         .finally(() => {
@@ -63,7 +68,7 @@ export function useEditorMcpBridge(options: EditorMcpBridgeOptions): void {
       void window.composer.mcp.setReady(false);
       unsubscribe();
     };
-  }, [projectSessionReady]);
+  }, [moveCycleWithBars, projectSessionReady]);
 }
 
 async function runEditorMcpCall(
