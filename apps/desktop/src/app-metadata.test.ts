@@ -22,8 +22,7 @@ describe("app metadata", () => {
     expect(release.appBundleId).toBe(appMetadata.appBundleId);
   });
 
-  it("defines desktop bundle identifiers", () => {
+  it("keeps the bundle identifier", () => {
     expect(appMetadata.appBundleId).toBe("com.newyorkcompute.composer");
-    expect(appMetadata.executableName).toBe("Composer");
   });
 });

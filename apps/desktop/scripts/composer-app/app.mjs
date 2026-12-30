@@ -21,8 +21,8 @@ const CONTROL_TIMEOUT_MS = 10_000;
 export function packagedExecutable() {
   const relativePath =
     process.platform === "darwin"
-      ? `${appMetadata.productName}.app/Contents/MacOS/${appMetadata.executableName}`
-      : appMetadata.executableName;
+      ? `${appMetadata.productName}.app/Contents/MacOS/${appMetadata.productName}`
+      : appMetadata.productName;
   const executable = path.join(packageDirectory, relativePath);
   if (!fs.existsSync(executable)) {
     throw new Error(`No packaged app at ${executable}. Run "npm run build" first.`);

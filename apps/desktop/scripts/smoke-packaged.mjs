@@ -20,7 +20,7 @@ if (!application) {
   throw new Error("Packaged Composer application was not found.");
 }
 
-const executable = path.join(application, "Contents", "MacOS", "Composer");
+const executable = path.join(application, "Contents", "MacOS", path.basename(application, ".app"));
 
 const child = spawn(executable, [], {
   env: { ...process.env, COMPOSER_DESKTOP_SMOKE: "1" },

@@ -18,7 +18,8 @@ const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
     name: appMetadata.productName,
-    executableName: appMetadata.executableName,
+    // Also the program's file name, which macOS shows as the name of the running app.
+    executableName: appMetadata.productName,
     appBundleId: appMetadata.appBundleId,
     appCategoryType: appMetadata.appCategoryType,
     appCopyright: appMetadata.copyright,
