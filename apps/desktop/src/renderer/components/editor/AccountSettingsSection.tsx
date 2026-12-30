@@ -1,43 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
 import { Button } from "@composer/ui/components/button";
-import type { ComposerAccountStatus } from "../../../shared/composer-account";
+import { FINISH_SIGN_IN, useComposerSignIn } from "@/hooks/useComposerSignIn";
 import { SettingsError, SettingsRow } from "./SettingsParts";
 
 /** Shown only in builds that have a server to sign in to. */
 export function AccountSettingsSection() {
-  const [status, setStatus] = useState<ComposerAccountStatus | null>(null);
-  const [isWaiting, setIsWaiting] = useState(false);
-  const [hasFailed, setHasFailed] = useState(false);
-
-  useEffect(() => {
-    const { account } = window.composer;
-    void account.getStatus().then(setStatus);
-    return account.onChange((next) => {
-      setStatus(next);
-      setIsWaiting(false);
-      setHasFailed(false);
-    });
-  }, []);
+  const { status, isWaiting, error, signIn } = useComposerSignIn();
 
   if (!status?.isAvailable) return null;
-
-  const signIn = async () => {
-    setHasFailed(false);
-    try {
-      await window.composer.account.signIn();
-      setIsWaiting(true);
-    } catch {
-      setHasFailed(true);
-    }
-  };
 
   const description =
     status.email ??
     (isWaiting
-      ? "Finish signing in with your browser, then come back here."
+      ? FINISH_SIGN_IN
       : "Use Composer's AI without your own API keys.");
 
   return (
@@ -57,9 +33,7 @@ export function AccountSettingsSection() {
         )
       }
     >
-      {hasFailed && (
-        <SettingsError>Composer couldn’t reach its server. Check your connection and try again.</SettingsError>
-      )}
+      {error && <SettingsError>{error}</SettingsError>}
     </SettingsRow>
   );
 }

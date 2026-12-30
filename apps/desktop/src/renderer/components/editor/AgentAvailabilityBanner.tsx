@@ -38,9 +38,7 @@ export function AgentAvailabilityBanner({
         role="status"
       >
         <span>
-          {availability.providerId
-            ? `Add your ${CHAT_PROVIDER_NAMES[availability.providerId]} API key in Settings to use Composer chat.`
-            : "Add an OpenAI, Claude or Gemini API key in Settings to use Composer chat."}
+          {`Add your ${CHAT_PROVIDER_NAMES[availability.providerId]} API key in Settings, or pick another model below.`}
         </span>
         {onOpenSettings && (
           <Button type="button" size="xs" variant="secondary" onClick={onOpenSettings}>

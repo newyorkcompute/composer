@@ -22,6 +22,7 @@ const MIN_PERFORMANCE = 90;
 const SETTLE_MS = 400;
 
 const { appearance, sceneIds, outputDir } = JSON.parse(process.argv[2]);
+const ownScene = SCENES.find(({ id, ownAppEnv }) => ownAppEnv && sceneIds?.includes(id));
 
 /** A sample folder on the profile, so the browser has rows to audit. */
 function seedSampleLibrary(userDataDir) {
@@ -75,10 +76,16 @@ async function auditScene(page, scene) {
   };
 }
 
+/** What an app opens to get to its scenes. Later scenes build on earlier ones. */
+function scenesToOpen() {
+  if (ownScene) return [ownScene];
+  const shared = SCENES.filter(({ ownAppEnv }) => !ownAppEnv);
+  return shared.slice(0, shared.findLastIndex(({ id }) => sceneIds.includes(id)) + 1);
+}
+
 async function auditScenes(page) {
-  const last = SCENES.findLastIndex(({ id }) => sceneIds.includes(id));
   const audited = [];
-  for (const scene of SCENES.slice(0, last + 1)) {
+  for (const scene of scenesToOpen()) {
     try {
       // Later scenes build on this one, so it opens even when it isn't audited.
       await scene.open(page);
@@ -106,7 +113,7 @@ process.send(
     seedProfile,
     // A microphone that beeps, for dictation.
     extraArgs: ["--use-fake-device-for-media-stream"],
-    extraEnv: await startSilentProxy(),
+    extraEnv: { ...(await startSilentProxy()), ...ownScene?.ownAppEnv },
   }),
 );
 process.disconnect();

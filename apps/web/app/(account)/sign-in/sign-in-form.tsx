@@ -1,8 +1,8 @@
 "use client";
 
-import { Button } from "@composer/ui/components/button";
+import { GoogleButton } from "@composer/ui/components/google-button";
+import googleLogo from "@composer/ui/google-logo.svg";
 import { Mail } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useActionState, useState } from "react";
@@ -11,25 +11,6 @@ import { AccountHeading } from "@/components/AccountPage";
 import { FormButton, Problem, TextField } from "@/components/form-controls";
 
 import { finishSignIn, startSignIn, type SignInState } from "./actions";
-import googleLogo from "./google.svg";
-
-/** Its colors, logo and words follow Google's rules for this button. */
-function GoogleButton({ disabled }: { disabled: boolean }) {
-  return (
-    <Button
-      type="submit"
-      name="method"
-      value="google"
-      disabled={disabled}
-      variant="ghost"
-      size="xl"
-      className="gap-2.5 border-(--color-google-edge) bg-(--color-google-fill) text-(--color-google-text) hover:bg-[color-mix(in_oklab,var(--color-google-fill),var(--color-google-text)_8%)] hover:text-(--color-google-text) dark:hover:bg-[color-mix(in_oklab,var(--color-google-fill),var(--color-google-text)_8%)]"
-    >
-      <Image src={googleLogo} alt="" unoptimized loading="eager" className="size-5" />
-      Continue with Google
-    </Button>
-  );
-}
 
 /** Where to go afterwards. Only this waits for the address, so the page itself is the same for all. */
 function NextField() {
@@ -103,7 +84,14 @@ function SignInSteps({
           </label>
           <Problem id="adult-problem">{problemWith("adult")}</Problem>
         </div>
-        <GoogleButton disabled={starting} />
+        <GoogleButton
+          type="submit"
+          name="method"
+          value="google"
+          size="xl"
+          logo={googleLogo.src}
+          disabled={starting}
+        />
         {canEmail ? (
           <>
             <p className="flex items-center gap-4 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">

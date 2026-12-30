@@ -5,10 +5,12 @@ export function ChatErrorBar({
   onRetry,
   onDismiss,
 }: {
-  message: string;
+  /** Without one, nothing shows. */
+  message: string | null | undefined;
   onRetry?: () => void;
   onDismiss: () => void;
 }) {
+  if (!message) return null;
   return (
     <div className="flex items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-destructive">
       <span className="min-w-0 flex-1">{message}</span>

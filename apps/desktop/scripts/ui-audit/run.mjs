@@ -48,12 +48,16 @@ async function audit(appearance, sceneIds) {
 /** Splits the scenes between apps, one app per processor core. */
 function auditScenes() {
   const apps = Math.max(1, Math.floor(os.availableParallelism() / appearances.length));
-  const share = Math.ceil(sceneIds.length / apps);
-  const runs = appearances.flatMap((appearance) =>
-    Array.from({ length: Math.ceil(sceneIds.length / share) }, (_, index) =>
-      audit(appearance, sceneIds.slice(index * share, (index + 1) * share)),
-    ),
-  );
+  const needsOwnApp = (id) => SCENES.some((scene) => scene.id === id && scene.ownAppEnv);
+  const sharedIds = sceneIds.filter((id) => !needsOwnApp(id));
+  const share = Math.ceil(sharedIds.length / apps);
+  const groups = [
+    ...Array.from({ length: Math.min(apps, sharedIds.length) }, (_, index) =>
+      sharedIds.slice(index * share, (index + 1) * share),
+    ).filter((ids) => ids.length > 0),
+    ...sceneIds.filter(needsOwnApp).map((id) => [id]),
+  ];
+  const runs = appearances.flatMap((appearance) => groups.map((ids) => audit(appearance, ids)));
   return Promise.all(runs);
 }
 
