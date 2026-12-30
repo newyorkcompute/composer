@@ -71,6 +71,8 @@ export function useAgentAvailability(refreshToken: string | number = 0) {
       // Checking again meanwhile doesn't make this choice work, only another choice replaces it.
       if (selectId !== selectIdRef.current) return;
       setSelectError("Could not change the chat model.");
+      // This choice may have kept a check from being shown.
+      await refresh();
     }
   }, [refresh]);
 
