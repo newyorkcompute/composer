@@ -118,19 +118,15 @@ export function useDictation({ isAvailable, isBoxShown, names, onText }: UseDict
     void transcribe(session, unsentWav);
   };
 
-  const finishNow = useEffectEvent(() => void finish());
+  /** Keeps what was said so far. */
+  const release = useEffectEvent(() => (status === "starting" ? end() : void finish()));
   useEffect(() => {
-    if (status !== "listening") return;
-    if (!isBoxShown) {
-      finishNow();
-      return;
-    }
-    const timer = setTimeout(finishNow, DICTATION_MAX_SECONDS * 1000);
+    if (status !== "starting" && status !== "listening") return;
+    if (status === "starting" && isBoxShown) return;
+    const timer = setTimeout(release, isBoxShown ? DICTATION_MAX_SECONDS * 1000 : 0);
     return () => clearTimeout(timer);
   }, [status, isBoxShown]);
 
-  /** Keeps what was said so far. */
-  const release = useEffectEvent(() => (status === "starting" ? end() : void finish()));
   useEffect(() => {
     if (status !== "starting" && status !== "listening") return;
     setDictationRelease(release);
