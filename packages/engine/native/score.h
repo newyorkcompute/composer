@@ -69,6 +69,8 @@ struct Track {
   int group;
   /// Plays the notes. Null on a track without any.
   std::shared_ptr<Instrument> instrument;
+  /// The ones of the instrument that the song moves, if it is a plugin.
+  Knobs knobs;
   std::vector<Note> notes;
   std::vector<Region> regions;
   /// Before the gain and the pan.

@@ -2,6 +2,8 @@
 
 #include <vector>
 
+#include "parts.h"
+
 namespace composer {
 
 struct NoteEvent {
@@ -23,6 +25,9 @@ struct NoteBlock {
   double tempo;
   /// Both sides of another track, for an effect that listens to it. Null for none.
   const float* sidechain[2] = {nullptr, nullptr};
+  /// The ones of a plugin that the song moves, and where in the song the block is. Null for none.
+  const Knobs* knobs = nullptr;
+  const Parts* parts = nullptr;
 };
 
 /// Turns notes into sound. These run on the audio thread.

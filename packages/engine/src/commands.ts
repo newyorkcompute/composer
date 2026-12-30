@@ -4,6 +4,7 @@ import type {
   EngineBus,
   EngineClick,
   EngineDevice,
+  EngineKnob,
   EnginePatch,
   EnginePlay,
   EngineSample,
@@ -270,11 +271,12 @@ export class EngineCommands {
       ...this.buses(effects),
       ...this.buses(groups),
       u32(tracks.length),
-      ...tracks.flatMap(({ gain, pan, group, instrumentId, devices, holdBackSeconds, sends }) => [
+      ...tracks.flatMap(({ gain, pan, group, instrumentId, instrumentKnobs, devices, holdBackSeconds, sends }) => [
         ...this.setting(gain),
         ...this.setting(pan),
         i32(group ?? NO_GROUP),
         u32(instrumentId ?? NO_INSTRUMENT),
+        ...this.knobs(instrumentKnobs),
         ...this.devices(devices),
         this.frames(holdBackSeconds),
         ...this.sends(sends),
@@ -336,6 +338,18 @@ export class EngineCommands {
     ];
   }
 
+  /** The value of its own goes along in full, since rounding it can choose another item of a menu. */
+  private knobs(knobs: readonly EngineKnob[] = []): Field[] {
+    return [
+      u32(knobs.length),
+      ...knobs.flatMap(({ id, setting }) => [
+        u32(id),
+        f64(typeof setting === "number" ? setting : setting.base),
+        ...this.setting(setting),
+      ]),
+    ];
+  }
+
   private setting(setting: EngineSetting): Field[] {
     const { base, points } = typeof setting === "number" ? { base: setting, points: [] } : setting;
     return [
@@ -361,6 +375,7 @@ export class EngineCommands {
               this.frames(device.lateSeconds),
               i32(device.sidechain?.track ?? NO_SIDECHAIN),
               this.frames(device.sidechain?.aheadSeconds ?? 0),
+              ...this.knobs(device.knobs),
             ]
           : [
               u32(device.id),

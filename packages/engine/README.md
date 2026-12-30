@@ -89,7 +89,7 @@ them:
    also while it plays. The engine crossfades to the new version on the same beat.
 4. `play` and `stop`.
 5. `addPlugin` loads a VST3 instrument, for tracks to name in the score, or an effect, for the
-   score to name among the devices of any channel. `openPlugin` shows its window. When someone changes its sound, the engine reports the plugin's settings. Hand them to
+   score to name among the devices of any channel. `openPlugin` shows its window. When someone changes its sound, the engine reports the plugin's settings, and where the knobs they turned are now. Hand them to
    `addPlugin` the next time, and it sounds the same. It also reports how late the plugin sounds, if
    it does. Let the other tracks wait that long in the next score, with `holdBackSeconds`. An effect also reports how
    long it rings on, and whether it can listen to another track. Name that track as its `sidechain`
@@ -102,6 +102,9 @@ them:
 8. `listSettings` has the engine report a plugin's knobs, switches and menus, and `readSettings` how
    it shows them at other values. `changeSetting` turns one. `savePlugin` reports the state that
    `addPlugin` takes, with the change in it once the plugin has made some sound.
+   The score can also move a plugin's knobs along curves, as `knobs` of an effect or `instrumentKnobs`
+   of a track, by the ids that `listSettings` reports. While a curve moves one, the plugin gets its
+   sound in blocks of at most 128 frames.
 9. `readSpectrum` has the next status tell how loud each frequency is in the sound that leaves an EQ.
 
 About 60 times a second the engine writes a line of JSON with the position and the levels, which

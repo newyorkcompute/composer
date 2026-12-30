@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { enginePath } from "../scripts/build.mjs";
-import type { EngineNote, EngineScore } from "./score";
+import type { EngineNote, EngineScore, EngineSetting } from "./score";
 import { pluginListSchema, WRONG_PROCESSOR_EXIT_CODE } from "./status";
 import {
   commands,
@@ -254,7 +254,11 @@ describe("plugins", () => {
     expect(plugins).toEqual([
       { id: PLUGIN_ID, problem: "the plugin has no window", isLoaded: true },
       { id: PLUGIN_ID, isChanging: true },
-      { id: PLUGIN_ID, state: Buffer.from(level(0.5)).toString("base64") },
+      {
+        id: PLUGIN_ID,
+        state: Buffer.from(level(0.5)).toString("base64"),
+        turned: [{ id: 0, value: 0.5 }],
+      },
     ]);
   });
 
@@ -340,6 +344,95 @@ describe("plugins", () => {
       expect(
         ask(change, commands.setScore(notesSong([])), commands.render(0.1), commands.savePlugin(PLUGIN_ID)),
       ).toEqual([{ id: PLUGIN_ID, state: Buffer.from(level(0.5)).toString("base64") }]);
+    });
+  });
+
+  describe("have knobs that the song moves", () => {
+    const LEVEL = 0;
+    const HELD = note({ startSeconds: 0, durationSeconds: 3, velocity: 1 });
+    const curve = {
+      base: 0.8,
+      points: [
+        { atSeconds: 0.5, value: 0.2, shape: "set" as const },
+        { atSeconds: 1, value: 0.6, shape: "linear" as const },
+      ],
+    };
+    const moving = (setting: EngineSetting, changes: Partial<EngineScore> = {}) =>
+      notesSong([HELD], {
+        tracks: [track({ instrumentId: PLUGIN_ID, instrumentKnobs: [{ id: LEVEL, setting }] })],
+        ...changes,
+      });
+    /** How long a plugin may go without a look at its knobs. */
+    const STEP = 128;
+
+    it("along a curve, in small steps", () => {
+      const [left] = renderSong(moving(curve), { audio });
+      expect(left[frames(0.4)]).toBeCloseTo(0.8, 4);
+      expect(left[frames(0.5) + STEP]).toBeCloseTo(0.2, 2);
+      expect(left[frames(0.75)]).toBeCloseTo(0.4, 2);
+      expect(left[frames(1.2)]).toBeCloseTo(0.6, 4);
+      const ramp = left.subarray(frames(0.6), frames(0.9));
+      const changes = [0, ...steps(ramp).map(([frame]) => frame), ramp.length];
+      const gaps = changes.slice(1).map((frame, index) => frame - changes[index]!);
+      expect(Math.max(...gaps)).toBeLessThanOrEqual(STEP);
+    });
+
+    it("back to their start with the cycle, before its first note", () => {
+      const cycle = { startSeconds: 0, endSeconds: 0.85 };
+      const [left] = renderSong(moving(curve, { cycle }), { audio });
+      expect(left[frames(0.85) - 1]).toBeCloseTo(0.48, 2);
+      expect(left[frames(0.85) + 1]).toBeCloseTo(0.8, 4);
+    });
+
+    it("from the middle of a curve, and back to their own place after a stop", () => {
+      const [left] = renderOffline([
+        ...audio,
+        commands.setScore(moving(curve, { notes: [note({ startSeconds: 0.75, velocity: 1 })] })),
+        play(0.75),
+        commands.render(0.1),
+        commands.stop(),
+        commands.noteOn(PLUGIN_ID, 60, 1),
+        commands.render(0.5),
+      ]);
+      expect(left[START_FRAMES + STEP]).toBeCloseTo(0.4, 2);
+      expect(left.at(-1)).toBeCloseTo(0.8, 4);
+    });
+
+    it("through an edit as if nothing had happened", () => {
+      const song = moving({ base: 0.2, points: [
+        { atSeconds: 0, value: 0.2, shape: "set" },
+        { atSeconds: 2, value: 0.8, shape: "linear" },
+      ] });
+      const [left] = renderOffline([
+        ...audio,
+        commands.setScore(song),
+        play(),
+        commands.render(0.5),
+        commands.setScore({ ...song, revision: 2 }),
+        commands.render(0.5),
+      ]);
+      for (let frame = START_FRAMES + STEP; frame < left.length; frame += 50) {
+        expect(left[frame]).toBeCloseTo(0.2 + ((frame - START_FRAMES) / SAMPLE_RATE) * 0.3, 2);
+      }
+    });
+
+    it("and leave them to the user while a curve stands still", () => {
+      const [left] = renderOffline([
+        ...audio,
+        commands.setScore(moving(0.8)),
+        play(),
+        commands.render(0.5),
+        commands.changeSetting(PLUGIN_ID, LEVEL, 0.3),
+        commands.render(0.5),
+      ]);
+      expect(left[frames(0.4)]).toBeCloseTo(0.8, 4);
+      expect(left.at(-1)).toBeCloseTo(0.3, 4);
+    });
+
+    it("but not more than the engine has room for", () => {
+      const instrumentKnobs = Array.from({ length: 65 }, (_, id) => ({ id, setting: 0 }));
+      const song = notesSong([], { tracks: [track({ instrumentId: PLUGIN_ID, instrumentKnobs })] });
+      expect(() => renderSong(song, { audio })).toThrow("too many knobs");
     });
   });
 

@@ -10,7 +10,8 @@
     "./build": {
       "types": "./scripts/build.d.mts",
       "default": "./scripts/build.mjs"
-    }
+    },
+    "./build-for-tests": "./scripts/build-for-tests.mjs"
   },
   "dependencies": {
     "@composer/effects": "0.1.0",

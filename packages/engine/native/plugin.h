@@ -21,6 +21,18 @@ struct PluginSetting {
   std::string text;
 };
 
+/// Where the user has put knobs, from 0 to 1.
+struct KnobNews {
+  struct Value {
+    uint32_t id;
+    double value;
+  };
+  /// By hand, the latest first.
+  std::vector<Value> turned;
+  /// All that there are, if something else than a hand has moved them, such as a preset.
+  std::vector<Value> all;
+};
+
 /// An instrument or an effect made by someone else. An effect gets no notes, and works on the sound
 /// that is already in both sides. What it adds to a `NoteSource` belongs to the main thread.
 class Plugin : public NoteSource {
@@ -31,6 +43,8 @@ class Plugin : public NoteSource {
   virtual bool takeStart() = 0;
   /// True once after its settings have changed and then come to rest.
   virtual bool takeChange() = 0;
+  /// Which knobs that was about.
+  virtual KnobNews takeKnobs() = 0;
   /// How many seconds its sound comes late, once after it loads or that changes. Often it is zero.
   virtual std::optional<double> takeLatency() = 0;
   /// The same for how many seconds it sounds on once its input has ended.

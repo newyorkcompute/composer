@@ -2,7 +2,7 @@ import { barBeats, timeSignatureLabel } from "./time-signature";
 import { formatPan } from "./format-pan";
 import { formatTrackVolumeDb, linearTrackVolumeToDb } from "./track-volume";
 import { scaleLabel } from "./scale-labels";
-import { getAutomationTargetSpec } from "./automation-targets";
+import { automationLabel, hasAutomationTarget } from "./automation-targets";
 import { formatBars } from "./format-bars";
 import { masterChannel } from "./device-channel";
 import { formatTrackInsertParamValue } from "./track-insert-format";
@@ -132,13 +132,14 @@ function insertOrderChange(before: TrackInserts, after: TrackInserts): string[] 
     : [`effects now run ${after.map(insertLabel).join(" → ")}`];
 }
 
-function automationChanges(before: TrackAutomation = [], after: TrackAutomation = []): string[] {
+function automationChanges(from: Channel, to: Channel): string[] {
+  const [before = [], after = []]: (TrackAutomation | undefined)[] = [from.automation, to.automation];
   const targets = new Set([...before, ...after].map(({ target }) => target));
   return [...targets].flatMap((target) => {
     const isTarget = (lane: TrackAutomation[number]) => lane.target === target;
     return isSame(before.find(isTarget), after.find(isTarget))
       ? []
-      : [`${getAutomationTargetSpec(target).label} automation changed`];
+      : [`${automationLabel(hasAutomationTarget(to, target) ? to : from, target)} automation changed`];
   });
 }
 
@@ -172,7 +173,7 @@ function channelChanges(
       const name = effectNames.get(id);
       return !name || from === to ? [] : [`${name} send ${fromTo(from, to)}`];
     }),
-    ...automationChanges(before.automation, after.automation),
+    ...automationChanges(before, after),
   ];
   return lines.map((line) => `${after.name}: ${line}`);
 }

@@ -13,7 +13,8 @@ PluginEffect::PluginEffect(std::unique_ptr<Plugin> plugin) : plugin_(std::move(p
 
 void PluginEffect::process(
     unsigned long long version, long long clock, float* left, float* right,
-    const float* const (&sidechain)[2], const Parts& parts, const Timing& timing) {
+    const float* const (&sidechain)[2], const Knobs& knobs, const Parts& parts,
+    const Timing& timing) {
   float* const sounds[2] = {left, right};
   const int frames = parts.frames();
   if (frames == 0) return;
@@ -47,6 +48,9 @@ void PluginEffect::process(
   for (const auto& [offset, count, place, movesTo] : parts) {
     const double beat = place.frame / timing.framesPerBeat;
     NoteBlock block{noNotes_, count, place.isMoving, beat, tempo};
+    const Parts part{clock, {{0, count, place, {}}}, 1};
+    block.knobs = &knobs;
+    block.parts = &part;
     if (sidechain[0]) {
       for (int side = 0; side < 2; side += 1) block.sidechain[side] = sidechain[side] + offset;
     }

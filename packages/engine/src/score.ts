@@ -36,6 +36,14 @@ export interface EngineCurve {
 
 export type EngineSetting = number | EngineCurve;
 
+/** A knob of a plugin that the song moves. The others stay as the plugin has them. */
+export interface EngineKnob {
+  /** As in what `listSettings` reports. */
+  id: number;
+  /** From 0 to 1. */
+  setting: EngineSetting;
+}
+
 /** An effect of someone else's. */
 export interface EnginePluginDevice {
   id: number;
@@ -44,6 +52,8 @@ export interface EnginePluginDevice {
   pluginId: number;
   /** How late the sound reaches it, so that it knows which beat it hears. */
   lateSeconds: number;
+  /** At most 64. */
+  knobs?: readonly EngineKnob[];
   /**
    * A track that it listens to besides, such as a kick drum that makes it duck. It hears that track
    * after its devices but before its volume, so also while it is muted. Tracks can't listen to each
@@ -105,6 +115,8 @@ export interface EngineTrack {
   group: number | null;
   /** What plays its notes, if anything: a plugin, a synth or a sampler. */
   instrumentId?: number;
+  /** Of the instrument, if that is a plugin. At most 64. */
+  instrumentKnobs?: readonly EngineKnob[];
   /** The sound goes through them in this order, before the gain and the pan. */
   devices: readonly EngineDevice[];
   /** Some devices look ahead, so they play late. Other channels wait this long to stay in time. */

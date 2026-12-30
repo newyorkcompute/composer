@@ -104,7 +104,7 @@ void DeviceRack::process(size_t row, float* left, float* right, const Parts& par
       }
       const auto places = timeline.partsAt(parts.clock - device.lateFrames, parts.frames());
       device.plugin->process(
-          version_, parts.clock, left, right, sides, places, {framesPerBeat_, sampleRate_});
+          version_, parts.clock, left, right, sides, device.knobs, places, {framesPerBeat_, sampleRate_});
     }
   }
 }

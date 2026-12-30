@@ -55,7 +55,9 @@ void Instrument::endNotesByHand() {
   }
 }
 
-void Instrument::render(long long clock, int frames, bool isPlaying, double beat, double tempo) {
+void Instrument::render(
+    const Parts& parts, const Knobs& knobs, bool isPlaying, double beat, double tempo) {
+  const int frames = parts.frames();
   takeNotesByHand();
   // Ends first, so that a repeated note isn't ended by the one before it.
   std::sort(planned_.begin(), planned_.end(), [](const NoteEvent& a, const NoteEvent& b) {
@@ -65,9 +67,12 @@ void Instrument::render(long long clock, int frames, bool isPlaying, double beat
   planned_.clear();
 
   for (auto& side : sides_) std::fill_n(side.begin(), frames, 0.f);
-  source_->process({events_, frames, isPlaying, beat, tempo}, sides_[0].data(), sides_[1].data());
+  NoteBlock block{events_, frames, isPlaying, beat, tempo};
+  block.knobs = &knobs;
+  block.parts = &parts;
+  source_->process(block, sides_[0].data(), sides_[1].data());
   events_.clear();
-  renderedClock_ = clock;
+  renderedClock_ = parts.clock;
 }
 
 }  // namespace composer

@@ -4,7 +4,7 @@ import { plugins } from "@/lib/audio/plugins";
 import { sidechainChoices, type Project } from "@composer/song";
 import type { TrackMixChange } from "@composer/assistant/agent-tools";
 import {
-  getAutomationTargetSpec,
+  automationLabel,
   insertAutomationTarget,
   type TrackAutomationTarget,
 } from "@composer/song/automation-targets";
@@ -37,7 +37,7 @@ type EffectChange<T extends TrackInsertType> = Partial<TrackInsertParams<T>> & {
 export function automationError(channel: MixChannel, target: TrackAutomationTarget): Failure {
   return {
     ok: false,
-    error: `Automation controls "${getAutomationTargetSpec(target).label}" on "${channel.name}". Change or remove the curve with automateTracks.`,
+    error: `Automation controls "${automationLabel(channel, target)}" on "${channel.name}". Change or remove the curve with automateTracks.`,
   };
 }
 

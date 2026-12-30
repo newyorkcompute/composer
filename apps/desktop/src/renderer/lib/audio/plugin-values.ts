@@ -12,6 +12,8 @@ export interface PluginControl {
   /** Differs from those of the plugin's other controls. */
   name: string;
   now: string;
+  /** The same as the plugin's own number for it, from 0 to 1. */
+  value: number;
   /** How it looks at `SETTING_STEPS` + 1 values from 0 to 1. */
   texts: readonly string[];
   /** All there is to choose, or null for a number with too many values to name. */
@@ -91,6 +93,7 @@ function toControl(setting: PluginSetting, pluginTexts: readonly string[]): Plug
     id: setting.id,
     name: setting.name.trim(),
     now: withUnit(setting.text.trim(), setting.value),
+    value: setting.value,
     texts,
     options: options.length <= FEW || numbers < texts.length / 2 ? options : null,
     withUnit,

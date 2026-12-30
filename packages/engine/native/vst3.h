@@ -196,7 +196,8 @@ struct AudioProcessor : Unknown {
 };
 
 struct ComponentHandler : Unknown {
-  /// Flag of `restartComponent`.
+  /// Flags of `restartComponent`.
+  static constexpr int32_t VALUES_CHANGED = 1 << 2;
   static constexpr int32_t LATENCY_CHANGED = 1 << 3;
   static constexpr Uid ID{0x93A0BEA3, 0x0BD045DB, 0x8E890B0C, 0xC1E46AC6};
   virtual Result beginEdit(uint32_t id) = 0;

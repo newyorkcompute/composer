@@ -4,6 +4,8 @@ import {
   TRACK_INSERT_LABELS,
   TRACK_INSERT_PARAM_SPECS,
   TRACK_INSERT_TYPES,
+  type PluginKnob,
+  type PluginSound,
   type TrackInsert,
   type TrackInserts,
   type TrackInsertParamSpec,
@@ -17,15 +19,17 @@ type MixTarget = (typeof MIX_TARGETS)[number];
 /** The device's type, its setting, then the device's id. */
 export type InsertAutomationTarget = `insert:${TrackInsertType}:${string}:${string}`;
 
+/** The plugin's number for the knob, then the device's id, or nothing for what plays the track's notes. */
+export type KnobAutomationTarget = `knob:${number}:${string}`;
+
 /**
- * What a curve can move: a fader, a pan, or one setting of one device. A group's fader is a
+ * What a curve can move: a fader, a pan, or one setting of one device or plugin. A group's fader is a
  * "track.volume" too. The whole mix has its own, because its fader ends at 0 dB.
  */
-export type TrackAutomationTarget = MixTarget | InsertAutomationTarget;
+export type TrackAutomationTarget = MixTarget | InsertAutomationTarget | KnobAutomationTarget;
 
 export interface AutomationTargetSpec {
   target: TrackAutomationTarget;
-  label: string;
   min: number;
   max: number;
   step: number;
@@ -49,7 +53,6 @@ function formatPan(value: number): string {
 const MIX_SPECS: Record<MixTarget, AutomationTargetSpec> = {
   "track.volume": {
     target: "track.volume",
-    label: "Volume",
     min: 0,
     max: 2,
     step: 0.01,
@@ -59,7 +62,6 @@ const MIX_SPECS: Record<MixTarget, AutomationTargetSpec> = {
   },
   "track.pan": {
     target: "track.pan",
-    label: "Pan",
     min: -1,
     max: 1,
     step: 0.01,
@@ -69,7 +71,6 @@ const MIX_SPECS: Record<MixTarget, AutomationTargetSpec> = {
   },
   "master.volume": {
     target: "master.volume",
-    label: "Volume",
     min: 0,
     max: 1,
     step: 0.01,
@@ -77,6 +78,12 @@ const MIX_SPECS: Record<MixTarget, AutomationTargetSpec> = {
     scale: "linear",
     formatValue: formatLinearGain,
   },
+};
+
+const MIX_LABELS: Record<MixTarget, string> = {
+  "track.volume": "Volume",
+  "track.pan": "Pan",
+  "master.volume": "Volume",
 };
 
 const INSERT_TARGET_PATTERN = /^insert:([a-z]+):([A-Za-z]+):(.+)$/;
@@ -97,6 +104,17 @@ export function parseInsertTarget(
   return param ? { insertId, type: insertType, param } : null;
 }
 
+const KNOB_TARGET_PATTERN = /^knob:(\d{1,10}):(.*)$/;
+
+/** Null when the target isn't a knob of a plugin. Without an `insertId`, the plugin plays the notes. */
+export function parseKnobTarget(target: string): { knobId: number; insertId: string | undefined } | null {
+  const [, knobId, insertId] = KNOB_TARGET_PATTERN.exec(target) ?? [];
+  return knobId === undefined ? null : { knobId: Number(knobId), insertId: insertId || undefined };
+}
+
+export const knobAutomationTarget = (knobId: number, insertId = ""): KnobAutomationTarget =>
+  `knob:${knobId}:${insertId}`;
+
 /** Null for a setting that can't change over time. */
 export function insertAutomationTarget(
   { id, type }: Pick<TrackInsert, "id" | "type">,
@@ -115,21 +133,21 @@ export const AUTOMATABLE_INSERT_SETTINGS = TRACK_INSERT_TYPES.flatMap((type) =>
   automatableParams(type).map(({ name }): InsertSettingName => `${type}.${name}`),
 );
 
-const isMixTarget = (target: string): target is MixTarget =>
+/** Whether it is a volume or a pan, and not part of the sound of a device or an instrument. */
+export const isMixTarget = (target: string): target is MixTarget =>
   (MIX_TARGETS as readonly string[]).includes(target);
 
 export function isAutomationTarget(target: string): target is TrackAutomationTarget {
-  return isMixTarget(target) || parseInsertTarget(target) !== null;
+  return isMixTarget(target) || parseInsertTarget(target) !== null || parseKnobTarget(target) !== null;
 }
 
 function createInsertTargetSpec(target: InsertAutomationTarget): AutomationTargetSpec {
   const parsed = parseInsertTarget(target);
   if (!parsed) throw new Error(`Unknown automation target: ${target}`);
-  const { type, param } = parsed;
+  const { param } = parsed;
   const { min, max, step, default: defaultValue } = param;
   return {
     target,
-    label: `${TRACK_INSERT_LABELS[type]}: ${param.label}`,
     min,
     max,
     step,
@@ -139,15 +157,29 @@ function createInsertTargetSpec(target: InsertAutomationTarget): AutomationTarge
   };
 }
 
+/** The plugin has its own words for its values, which only a running one can tell. */
+const createKnobTargetSpec = (target: KnobAutomationTarget): AutomationTargetSpec => ({
+  target,
+  min: 0,
+  max: 1,
+  step: 0.01,
+  default: 0,
+  scale: "linear",
+  formatValue: (value) => `${Math.round(value * 100)}%`,
+});
+
+const isKnobTarget = (target: TrackAutomationTarget): target is KnobAutomationTarget =>
+  parseKnobTarget(target) !== null;
+
 /** Evaluating a curve asks for these over and over. */
-const insertTargetSpecs = new Map<InsertAutomationTarget, AutomationTargetSpec>();
+const deviceTargetSpecs = new Map<TrackAutomationTarget, AutomationTargetSpec>();
 
 export function getAutomationTargetSpec(target: TrackAutomationTarget): AutomationTargetSpec {
   if (isMixTarget(target)) return MIX_SPECS[target];
-  const known = insertTargetSpecs.get(target);
+  const known = deviceTargetSpecs.get(target);
   if (known) return known;
-  const spec = createInsertTargetSpec(target);
-  insertTargetSpecs.set(target, spec);
+  const spec = isKnobTarget(target) ? createKnobTargetSpec(target) : createInsertTargetSpec(target);
+  deviceTargetSpecs.set(target, spec);
   return spec;
 }
 
@@ -156,6 +188,8 @@ export interface AutomationTargetGroup {
   id: string;
   label: string;
   targets: readonly { target: TrackAutomationTarget; label: string }[];
+  /** Set for a plugin, of which only the knobs that someone has chosen are here. */
+  plugin?: { name: string; insertId: string | undefined };
 }
 
 /** A track, a group or the whole mix. Only tracks have a pan. */
@@ -163,6 +197,32 @@ interface TargetChannel {
   id: string;
   pan?: number;
   inserts: TrackInserts;
+  /** What plays its notes, unless that is one of Composer's own instruments. */
+  plugin?: PluginSound;
+}
+
+type PluginOwner = Pick<TargetChannel, "inserts" | "plugin">;
+
+function findPluginKnob(
+  { inserts, plugin: instrument }: PluginOwner,
+  target: string,
+): { plugin: PluginSound; knob: PluginKnob } | null {
+  const parsed = parseKnobTarget(target);
+  if (!parsed) return null;
+  const { knobId, insertId } = parsed;
+  const insert = inserts.find(({ id }) => id === insertId);
+  const plugin = insertId === undefined ? instrument : insert?.type === "plugin" ? insert : undefined;
+  const knob = plugin?.knobs?.find(({ id }) => id === knobId);
+  return plugin && knob ? { plugin, knob } : null;
+}
+
+/** What a curve moves, such as "Volume" or "Filter: High cut". */
+export function automationLabel(owner: PluginOwner, target: TrackAutomationTarget): string {
+  if (isMixTarget(target)) return MIX_LABELS[target];
+  const own = parseInsertTarget(target);
+  if (own) return `${TRACK_INSERT_LABELS[own.type]}: ${own.param.label}`;
+  const found = findPluginKnob(owner, target);
+  return found ? `${found.plugin.name}: ${found.knob.name}` : "Plugin knob";
 }
 
 export function volumeTargetOf({ id }: Pick<TargetChannel, "id">): MixTarget {
@@ -182,25 +242,31 @@ function kindOf({ id, pan }: Omit<TargetChannel, "inserts">): string {
   return pan === undefined ? "Group" : "Track";
 }
 
-/**
- * Everything a curve can move on a channel, its devices in the order the sound meets them. A plugin
- * has nothing that Composer can move.
- */
+const pluginTargets = ({ name, knobs = [] }: PluginSound, insertId?: string) => ({
+  plugin: { name, insertId },
+  targets: knobs.map((knob) => ({ target: knobAutomationTarget(knob.id, insertId), label: knob.name })),
+});
+
+/** Everything a curve can move on a channel, its devices in the order the sound meets them. */
 export function listAutomationTargets(channel: TargetChannel): AutomationTargetGroup[] {
-  const { inserts } = channel;
+  const { inserts, plugin } = channel;
+  const nameOf = (insert: TrackInsert) =>
+    insert.type === "plugin" ? insert.name : TRACK_INSERT_LABELS[insert.type];
   return [
     {
       id: "mix",
       label: kindOf(channel),
-      targets: mixTargetsOf(channel).map((target) => ({ target, label: MIX_SPECS[target].label })),
+      targets: mixTargetsOf(channel).map((target) => ({ target, label: MIX_LABELS[target] })),
     },
-    ...inserts.flatMap((insert, index) => {
-      if (insert.type === "plugin") return [];
-      const sameBefore = inserts.slice(0, index).filter(({ type }) => type === insert.type).length;
-      const label = TRACK_INSERT_LABELS[insert.type];
+    ...(plugin ? [{ id: "instrument", label: plugin.name, ...pluginTargets(plugin) }] : []),
+    ...inserts.map((insert, index) => {
+      const name = nameOf(insert);
+      const sameBefore = inserts.slice(0, index).filter((other) => nameOf(other) === name).length;
+      const label = sameBefore > 0 ? `${name} ${sameBefore + 1}` : name;
+      if (insert.type === "plugin") return { id: insert.id, label, ...pluginTargets(insert, insert.id) };
       return {
         id: insert.id,
-        label: sameBefore > 0 ? `${label} ${sameBefore + 1}` : label,
+        label,
         targets: automatableParams(insert.type).flatMap((param) => {
           const target = insertAutomationTarget(insert, param.name);
           return target ? [{ target, label: param.label }] : [];
@@ -216,17 +282,19 @@ export function hasAutomationTarget(
   target: TrackAutomationTarget,
 ): boolean {
   if (isMixTarget(target)) return mixTargetsOf(channel).includes(target);
+  if (isKnobTarget(target)) return findPluginKnob(channel, target) !== null;
   const parsed = parseInsertTarget(target);
   return parsed !== null && channel.inserts.some(({ id, type }) => id === parsed.insertId && type === parsed.type);
 }
 
 /** The value a setting has while no curve moves it. */
 export function automationBaseValue(
-  channel: { volume: number; pan?: number; inserts: TrackInserts },
+  channel: PluginOwner & { volume: number; pan?: number },
   target: TrackAutomationTarget,
 ): number {
   if (target === "track.pan") return channel.pan ?? MIX_SPECS[target].default;
   if (isMixTarget(target)) return channel.volume;
+  if (isKnobTarget(target)) return findPluginKnob(channel, target)?.knob.value ?? 0;
   const parsed = parseInsertTarget(target);
   const insert = channel.inserts.find(({ id }) => id === parsed?.insertId);
   const values: Partial<Record<string, unknown>> = { ...insert };

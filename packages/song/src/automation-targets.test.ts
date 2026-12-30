@@ -5,6 +5,7 @@ import {
   automationHeightToValue,
   automationValueToHeight,
   clampAutomationTargetValue,
+  automationLabel,
   getAutomationTargetSpec,
   hasAutomationTarget,
   insertAutomationTarget,
@@ -12,8 +13,9 @@ import {
   listAutomationTargets,
   nudgeAutomationValue,
   parseInsertTarget,
+  parseKnobTarget,
 } from "./automation-targets";
-import { createTrackInsert } from "./track-inserts";
+import { createPluginInsert, createTrackInsert } from "./track-inserts";
 
 const filter = createTrackInsert("filter", "insert-1:a");
 const highCut = insertAutomationTarget(filter, "highCutHz")!;
@@ -33,10 +35,10 @@ describe("automation targets", () => {
       param: { name: "highCutHz" },
     });
     expect(getAutomationTargetSpec(highCut)).toMatchObject({
-      label: "Filter: High cut",
       min: 20,
       max: 20_000,
     });
+    expect(automationLabel({ inserts: [filter] }, highCut)).toBe("Filter: High cut");
   });
 
   it.each([
@@ -75,6 +77,27 @@ describe("automation targets", () => {
     const track = { volume: 0.5, pan: -1, inserts: [{ ...filter, highCutHz: 900 }] };
     expect(automationBaseValue(track, highCut)).toBe(900);
     expect(automationBaseValue(track, "track.volume")).toBe(0.5);
+  });
+
+  it("offers the chosen knobs of plugins, among the effects or playing the notes", () => {
+    const cutoff = { id: 7, name: "Cutoff", value: 0.25 };
+    const effect = { ...createPluginInsert("Kickstart", "k:1"), knobs: [{ id: 4_000_000_000, name: "Mix", value: 1 }] };
+    const track = { id: "trk", volume: 1, pan: 0, inserts: [effect], plugin: { name: "Serum", knobs: [cutoff] } };
+    const [, synth, kick] = listAutomationTargets(track);
+    expect(synth).toMatchObject({ label: "Serum", plugin: { name: "Serum", insertId: undefined } });
+    expect(kick).toMatchObject({ label: "Kickstart", plugin: { name: "Kickstart", insertId: "k:1" } });
+    const [sweep, mix] = [synth!.targets[0]!.target, kick!.targets[0]!.target];
+
+    for (const target of [sweep, mix]) {
+      expect(isAutomationTarget(target)).toBe(true);
+      expect(hasAutomationTarget(track, target)).toBe(true);
+      expect(hasAutomationTarget({ id: "trk", pan: 0, inserts: [] }, target)).toBe(false);
+    }
+    expect(parseKnobTarget(mix)).toEqual({ knobId: 4_000_000_000, insertId: "k:1" });
+    expect(automationLabel(track, sweep)).toBe("Serum: Cutoff");
+    expect(automationBaseValue(track, sweep)).toBe(0.25);
+    expect(automationValueToHeight(sweep, 0.5)).toBe(0.5);
+    expect(getAutomationTargetSpec(sweep).formatValue(0.426)).toBe("43%");
   });
 
   it("gives every octave of a frequency the same height", () => {

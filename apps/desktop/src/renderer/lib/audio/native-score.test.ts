@@ -1,6 +1,7 @@
 import type { TrackAutomationTarget } from "@composer/song/automation-targets";
 import { DEMO_PROJECT } from "@composer/song";
 import { createSharedEffect } from "@composer/song/shared-effects";
+import { drawAutomationPoints } from "@composer/song/track-automation";
 import { createPluginInsert, createTrackInsert, withSidechain } from "@composer/song/track-inserts";
 import { describe, expect, it } from "vitest";
 
@@ -150,6 +151,38 @@ describe("the score", () => {
     expect(settings.tracks.map((track) => track.holdBackSeconds)).toEqual([0.02, 0]);
   });
 
+  it("moves the chosen knobs of plugins, but not of what stands in for one", () => {
+    const knob = { id: 5, name: "Cutoff", value: 0.25 };
+    const effect = { ...createPluginInsert("Echo", "echo"), knobs: [{ ...knob, value: 1 }] };
+    const song = pluginSong(
+      { name: "Serum", knobs: [knob, { ...knob, id: 6 }] },
+      {
+        inserts: [effect],
+        automation: drawAutomationPoints([], "knob:5:", [
+          { beat: 0, value: 0.5 },
+          { beat: 2, value: 1 },
+        ]).automation,
+      },
+    );
+    const loaded: NativeContext = { ...context, pluginAt: () => ({ id: 7, latencySeconds: 0 }) };
+    const [, lead] = nativeSongSettings(song, 16, null, loaded).tracks;
+    expect(lead!.instrumentKnobs).toEqual([
+      {
+        id: 5,
+        setting: {
+          base: 0.25,
+          points: [
+            { atSeconds: 0, value: 0.5, shape: "set" },
+            { atSeconds: 1, value: 1, shape: "linear" },
+          ],
+        },
+      },
+      { id: 6, setting: 0.25 },
+    ]);
+    expect(lead!.devices).toMatchObject([{ type: "plugin", knobs: [{ id: 5, setting: 1 }] }]);
+    expect(nativeSongSettings(song, 16, null, context).tracks[1]!.instrumentKnobs).toBeUndefined();
+  });
+
   it("has the effect plugins that are loaded, and lets the rest of the song wait for them", () => {
     const inserts = ["first", "second", "missing"].map((name) => createPluginInsert(name, name));
     const loaded: NativeContext = {
@@ -163,8 +196,8 @@ describe("the score", () => {
     const settings = nativeSongSettings(pluginSong(undefined, { inserts }), 16, null, loaded);
     // What plays along with the song has to know how late the sound is by then.
     expect(settings.tracks[1]!.devices).toEqual([
-      { id: 2, type: "plugin", pluginId: 8, lateSeconds: 0.02 },
-      { id: 2, type: "plugin", pluginId: 9, lateSeconds: 0.03 },
+      { id: 2, type: "plugin", pluginId: 8, knobs: [], lateSeconds: 0.02 },
+      { id: 2, type: "plugin", pluginId: 9, knobs: [], lateSeconds: 0.03 },
     ]);
     expect(settings.latencySeconds).toBeCloseTo(0.04);
     expect(settings.tracks[0]!.holdBackSeconds).toBeCloseTo(0.04);

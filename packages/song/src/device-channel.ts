@@ -1,6 +1,6 @@
 import { MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME } from "./mix-channels";
 import { withoutOrphanedLanes, type TrackAutomation } from "./track-automation";
-import type { TrackInserts } from "./track-inserts";
+import type { PluginSound, TrackInserts } from "./track-inserts";
 import { withoutDrySound } from "./shared-effects";
 import type { ChannelMix, Project, Selection, TrackGroup } from "./types";
 
@@ -12,6 +12,8 @@ export interface DeviceChannel {
   /** Only tracks have one. */
   pan?: number;
   inserts: TrackInserts;
+  /** What plays the notes of a track, unless that is one of Composer's own instruments. */
+  plugin?: PluginSound;
   /** Shared effects have none. */
   automation?: TrackAutomation;
   locked: boolean;
@@ -74,7 +76,10 @@ export function describeChannel(
     : `Goes into ${MASTER_CHANNEL_NAME}`;
 }
 
-const withoutOrphanedCurves = <T extends Pick<AutomationChannel, "id" | "pan" | "inserts" | "automation">>(
+/** Takes away the curves of what the channel no longer has. */
+export const withoutOrphanedCurves = <
+  T extends Pick<AutomationChannel, "id" | "pan" | "inserts" | "plugin" | "automation">,
+>(
   channel: T,
 ): T => ({ ...channel, automation: withoutOrphanedLanes(channel.automation, channel) });
 
