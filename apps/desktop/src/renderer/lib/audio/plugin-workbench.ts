@@ -102,7 +102,8 @@ export class PluginWorkbench {
     await this.loadPlugin(state);
   }
 
-  private async loadPlugin(state: string | undefined): Promise<void> {
+  /** Has it start again with another state. */
+  async loadPlugin(state: string | undefined): Promise<void> {
     this.pluginId += 1;
     this.latencySeconds = 0;
     const bytes = state === undefined ? undefined : pluginStateBytes(state);

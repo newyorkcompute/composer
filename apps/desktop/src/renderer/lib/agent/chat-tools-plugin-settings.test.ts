@@ -50,12 +50,19 @@ class FakeSynth {
     return value < 0.5 ? "Red" : "Blue";
   }
 
+  /** What it saved itself. Other states leave it as it is. */
+  load(state: Uint8Array | undefined): void {
+    const values = new TextDecoder().decode(state).split(",").map(Number);
+    if (values.length === 3) this.values = values;
+  }
+
   answer(message: Sent): OfflineReply {
     this.sent.push(message);
     const reply = (report: object) => ({ plugins: [{ id: 1, ...report }], samples: new Float32Array() }) as OfflineReply;
     switch (message.type) {
       case "addPlugin":
         if (this.problem) return reply({ problem: this.problem, isLoaded: false });
+        this.load(message.state as Uint8Array | undefined);
         if (this.ownState && message.state) this.ownState = btoa(String.fromCharCode(...(message.state as Uint8Array)));
         break;
       case "listSettings":
@@ -94,6 +101,8 @@ describe("a plugin's settings in the chat", () => {
   let store: ProjectStore;
   let projectGeneration: number;
   const stopOffline = vi.fn();
+  const readSerumPreset = vi.fn();
+  const listSerumPresets = vi.fn(async () => ["Bass/BA Deep", "Pads/PD Warm", "Pads/PD Cold"]);
   const plugin = () => (store.committed.tracks[1] as MidiTrack).plugin;
   const run = (tool: string, input: object, trackId = "lead") =>
     executeChatTool(tool, { trackId, ...input }, {
@@ -115,6 +124,8 @@ describe("a plugin's settings in the chat", () => {
       sendOffline: async (_: number, message: unknown) =>
         synth.isStuck ? new Promise(() => {}) : synth.answer(message as Sent),
       stopOffline,
+      readSerumPreset,
+      listSerumPresets,
     };
     vi.stubGlobal("window", { composer: { nativeEngine }, setTimeout, clearTimeout });
   });
@@ -284,6 +295,61 @@ describe("a plugin's settings in the chat", () => {
         store = projectReducer(store, { type: "SET_CHANNEL_INSERTS", channelId: "lead", inserts: [] });
       };
       expect(await set()).toMatchObject({ ok: false, error: expect.stringMatching(/took the plugin away/) });
+    });
+  });
+
+  describe("from a Serum preset", () => {
+    const preset = "Pads/PD Warm";
+    const load = (trackId?: string) => run("loadSerumPreset", { preset }, trackId);
+
+    beforeEach(() => {
+      const macros = ["Cutoff", "", "", "Size"];
+      const state = btoa("0.000,0.500,0.000");
+      readSerumPreset.mockResolvedValue({ state, author: "", description: "MW -> cutoff", macros });
+    });
+
+    it("are found by name, or by folder", async () => {
+      expect(await run("searchSerumPresets", { search: "warm pad" })).toMatchObject({
+        ok: true, count: 2, presets: "Pads/PD Warm\nPads/PD Cold",
+      });
+      expect(await run("searchSerumPresets", {})).toMatchObject({ count: 3, folders: "Bass | 1\nPads | 2" });
+      expect(await run("searchSerumPresets", { search: "zither" })).toMatchObject({ ok: false });
+      listSerumPresets.mockResolvedValueOnce([]);
+      expect(await run("searchSerumPresets", { search: "pad" })).toMatchObject({
+        ok: false, error: expect.stringMatching(/found no Serum presets/),
+      });
+    });
+
+    it("replace the track's sound, as one step to undo, and say how it compares", async () => {
+      const before = plugin();
+      expect(await load()).toMatchObject({
+        ok: true,
+        preset,
+        author: undefined,
+        description: "MW -> cutoff",
+        macros: ["Cutoff", "", "", "Size"],
+        sound: { loudness: { before: "-3.0 dB", after: "-23.0 dB" }, brightness: { after: "100 Hz" } },
+      });
+      expect(readSerumPreset).toHaveBeenLastCalledWith(preset);
+      expect(plugin()).toEqual({ name: "Serum", state: btoa("0.000,0.500,0.000") });
+      store = projectReducer(store, { type: "UNDO" });
+      expect(plugin()).toEqual(before);
+    });
+
+    it("leave the song as it is when the file, the track or the moment is wrong", async () => {
+      expect(await load("track")).toMatchObject({ ok: false });
+      plugins.setAvailable([{ name: "Other", path: "/Other.vst3", kind: "instrument" }]);
+      store = createInitialStore(pluginSong({ name: "Other" }));
+      let before = store;
+      expect(await load()).toMatchObject({ ok: false, error: expect.stringMatching(/Serum doesn't play/) });
+      expect(store).toBe(before);
+      plugins.setAvailable([{ name: "Serum", path: "/Serum.vst3", kind: "instrument" }]);
+      before = store = createInitialStore(pluginSong({ name: "Serum" }));
+      synth.onRender = () => void (projectGeneration = 1);
+      expect(await load()).toMatchObject({ ok: false, error: expect.stringMatching(/another song/) });
+      readSerumPreset.mockRejectedValue(new Error("There is no such preset."));
+      expect(await load()).toMatchObject({ ok: false, error: expect.stringMatching(/no such preset/) });
+      expect(store).toBe(before);
     });
   });
 

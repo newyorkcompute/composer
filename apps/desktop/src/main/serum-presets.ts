@@ -1,0 +1,81 @@
+import { readdir, readFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+import { inflate } from "node:zlib";
+
+import type { PluginPreset } from "../shared/native-engine";
+
+const DAMAGED = "The preset’s file is damaged.";
+const EXTENSION = /\.fxp$/i;
+/** Where Serum keeps its presets, for everyone and for this user. */
+const PRESET_FOLDERS = ["/", os.homedir()].map((root) =>
+  path.join(root, "Library/Audio/Presets/Xfer Records/Serum Presets/Presets"),
+);
+
+/** A header that all VST2 presets have. What follows is what Serum's VST3 takes for its state. */
+const HEADER = { bytes: 60, kindAt: 8, kind: "FPCh", pluginAt: 16, plugin: "XfsX", sizeAt: 56 };
+/** Of a number. The last one of the state says how long its first packed part is. */
+const NUMBER_BYTES = 4;
+/** Where that part, once unpacked, has the texts that people wrote. Each ends in a zero. */
+const TEXTS = {
+  author: [18_848, 18_896],
+  description: [18_896, 19_032],
+  macros: [[19_040, 19_072], [19_072, 19_104], [19_104, 19_136], [19_136, 19_168]],
+} as const;
+/** What a macro is called until its author names it. */
+const UNNAMED_MACRO = /^macro \d$/i;
+
+/** The files by what the chat calls them: "folder/name". */
+async function presetFiles(folders: readonly string[]): Promise<Map<string, string>> {
+  const files = new Map<string, string>();
+  for (const folder of folders) {
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop -- there are two
+    const entries = await readdir(folder, { recursive: true }).catch(() => []);
+    for (const entry of entries) {
+      if (EXTENSION.test(entry)) files.set(entry.replace(EXTENSION, ""), path.join(folder, entry));
+    }
+  }
+  return files;
+}
+
+export async function listSerumPresets(folders: readonly string[] = PRESET_FOLDERS): Promise<string[]> {
+  const files = await presetFiles(folders);
+  return [...files.keys()].toSorted((a, b) => a.localeCompare(b));
+}
+
+export async function readSerumPreset(
+  preset: string,
+  folders: readonly string[] = PRESET_FOLDERS,
+): Promise<PluginPreset> {
+  // Only what is in the list, so that no other file can be read.
+  const file = (await presetFiles(folders)).get(preset);
+  if (file === undefined) throw new Error("There is no such preset.");
+  const bytes = await readFile(file);
+  const wordAt = (start: number) => bytes.toString("latin1", start, start + NUMBER_BYTES);
+  const isWhole =
+    bytes.length > HEADER.bytes + NUMBER_BYTES &&
+    wordAt(HEADER.kindAt) === HEADER.kind &&
+    wordAt(HEADER.pluginAt) === HEADER.plugin &&
+    bytes.readUInt32BE(HEADER.sizeAt) === bytes.length - HEADER.bytes;
+  if (!isWhole) throw new Error(DAMAGED);
+  return toPreset(bytes.subarray(HEADER.bytes));
+}
+
+async function toPreset(sound: Buffer): Promise<PluginPreset> {
+  const settingsSize = sound.readUInt32LE(sound.length - NUMBER_BYTES);
+  const settings = await promisify(inflate)(sound.subarray(0, settingsSize)).catch((cause: unknown) => {
+    throw new Error(DAMAGED, { cause });
+  });
+  const textAt = ([start, end]: readonly [number, number]) =>
+    settings.toString("latin1", start, end).split("\0", 1)[0]!.trim();
+  // The engine takes the size of the sound's part first, and Serum has no other part.
+  const size = Buffer.alloc(NUMBER_BYTES);
+  size.writeUInt32LE(sound.length);
+  return {
+    state: Buffer.concat([size, sound]).toString("base64"),
+    author: textAt(TEXTS.author),
+    description: textAt(TEXTS.description),
+    macros: TEXTS.macros.map(textAt).map((name) => (UNNAMED_MACRO.test(name) ? "" : name)),
+  };
+}

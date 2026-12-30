@@ -144,6 +144,8 @@ const api: ComposerDesktopApi = {
     onStatus: subscribe(IPC_CHANNELS.nativeEngineStatus),
     onPlugin: subscribe(IPC_CHANNELS.nativeEnginePlugin),
     listPlugins: () => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineListPlugins),
+    listSerumPresets: () => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineListSerumPresets),
+    readSerumPreset: (preset) => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineReadSerumPreset, preset),
     startOffline: () => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineStartOffline),
     sendOffline: (id, message) =>
       ipcRenderer.invoke(IPC_CHANNELS.nativeEngineSendOffline, id, message),

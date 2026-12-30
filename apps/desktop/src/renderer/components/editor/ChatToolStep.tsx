@@ -55,6 +55,8 @@ const TOOL_LABELS: Record<string, string> = {
   setTrackInstrument: "Changing the instrument",
   getPluginSettings: "Reading the plugin’s settings",
   setPluginSettings: "Changing the plugin’s sound",
+  searchSerumPresets: "Looking through Serum’s presets",
+  loadSerumPreset: "Loading a Serum preset",
   repeatClips: "Repeating clips",
   moveClips: "Moving clips",
   deleteClips: "Deleting clips",

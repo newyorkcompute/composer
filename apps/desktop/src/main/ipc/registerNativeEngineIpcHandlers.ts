@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { NativeEngineService } from "../native-engine-service";
+import { listSerumPresets, readSerumPreset } from "../serum-presets";
 import type { TrustedWindow } from "./trusted-window";
 
 const messageSchema = z.instanceof(Uint8Array);
@@ -22,6 +23,14 @@ export function registerNativeEngineIpcHandlers(
   ipcMain.handle(IPC_CHANNELS.nativeEngineListPlugins, (event) => {
     trustedWindow(event);
     return engine.listPlugins();
+  });
+  ipcMain.handle(IPC_CHANNELS.nativeEngineListSerumPresets, (event) => {
+    trustedWindow(event);
+    return listSerumPresets();
+  });
+  ipcMain.handle(IPC_CHANNELS.nativeEngineReadSerumPreset, (event, preset: unknown) => {
+    trustedWindow(event);
+    return readSerumPreset(z.string().parse(preset));
   });
   ipcMain.handle(IPC_CHANNELS.nativeEngineSend, (event, message: unknown) => {
     trustedWindow(event);

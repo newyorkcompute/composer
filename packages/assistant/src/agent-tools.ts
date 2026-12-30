@@ -68,9 +68,13 @@ const partName = boundedNameSchema.describe(
   "Name of the new track and clip: what plays, in 1 to 3 words and at most 16 characters, for example: Upright bass. Leave out the genre, mood, tempo and key, unless another track already has that name. When it is sung, include the word vocal. For a full song, a short title.",
 );
 
+/** With its folders. */
+const MAX_PRESET_NAME_LENGTH = 512;
 /** The engine passes on this many at once. */
 const MAX_PLUGIN_CHANGES = 64;
 const PLUGIN_NAME = "Exact name from the plugins in the project snapshot or getProjectOverview.";
+/** The only one whose presets Composer can load. Other plugins keep theirs in other ways. */
+export const PLUGIN_WITH_PRESETS = "Serum";
 const pluginName = z.string().min(1).max(MAX_AGENT_NAME_LENGTH);
 
 const optionalTrackId = z
@@ -980,6 +984,28 @@ export const AGENT_TOOL_DEFINITIONS = {
         )
         .min(1)
         .max(MAX_PLUGIN_CHANGES),
+    }),
+  },
+  searchSerumPresets: {
+    description:
+      "Search the user's Serum presets by name and folder, for a sound to load with loadSerumPreset. Returns names, best matches first, not how they sound.",
+    inputSchema: z.object({
+      search: z
+        .string()
+        .min(1)
+        .max(MAX_AGENT_NAME_LENGTH)
+        .optional()
+        .describe(
+          'The kind of sound, such as pad, bass, lead, pluck, keys, chord, arp or fx, and words that may be in a fitting name or folder, for example "pad warm soft dream". Presets with any of the words are found. Leave it out to list the folders.',
+        ),
+    }),
+  },
+  loadSerumPreset: {
+    description:
+      "Give a MIDI track that Serum plays the sound of one of the user's presets, in place of the sound it has. Returns what its author wrote about it, what its four macro knobs do, and its loudness and brightness. Applied immediately (undoable).",
+    inputSchema: z.object({
+      trackId: optionalTrackId.describe("MIDI track that Serum plays. Defaults to the first selected track."),
+      preset: z.string().min(1).max(MAX_PRESET_NAME_LENGTH).describe("Exact name from searchSerumPresets, with its folder."),
     }),
   },
   repeatClips: {

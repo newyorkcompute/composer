@@ -86,6 +86,8 @@ describe("NativeEngine", () => {
           return () => {};
         },
         listPlugins: vi.fn(),
+        listSerumPresets: vi.fn(),
+        readSerumPreset: vi.fn(),
         startOffline: vi.fn(),
         sendOffline: vi.fn(),
         stopOffline: vi.fn(),

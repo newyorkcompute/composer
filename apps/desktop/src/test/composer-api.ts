@@ -118,6 +118,8 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       onStatus: vi.fn(() => () => undefined),
       onPlugin: vi.fn(),
       listPlugins: vi.fn(async () => []),
+      listSerumPresets: vi.fn(async () => []),
+      readSerumPreset: vi.fn(),
       startOffline: vi.fn(),
       sendOffline: vi.fn(),
       stopOffline: vi.fn(),
