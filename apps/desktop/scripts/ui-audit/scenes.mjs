@@ -374,7 +374,7 @@ export const SCENES = [
   },
   {
     id: "chat-went-back",
-    // The audit's key is not real, so the request is stopped instead of answered.
+    // The audit's requests are never answered, so this one is stopped.
     open: async (page) => {
       await press(page, "button", "Send message");
       await press(page, "button", "Stop generation");
@@ -389,9 +389,7 @@ export const SCENES = [
     open: async (page) => {
       await press(page, "button", "Send message");
       const prompt = await page.waitForSelector(find("textbox", "Composer prompt"));
-      await prompt.focus();
-      // All at once, because the request fails soon without a real key.
-      await page.keyboard.sendCharacter("Then add a bassline");
+      await prompt.type("Then add a bassline");
       await press(page, "button", "Send after this reply");
       await press(page, "button", "Stop generation");
     },

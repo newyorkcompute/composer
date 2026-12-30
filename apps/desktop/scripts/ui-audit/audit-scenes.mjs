@@ -15,6 +15,7 @@ import { runAxe, runLighthouseLoad, runLighthouseSnapshot } from "./checks.mjs";
 import { runDrawnContrast } from "./contrast.mjs";
 import { LOOP_FILE } from "./fixtures.mjs";
 import { SCENES } from "./scenes.mjs";
+import { startSilentProxy } from "./silent-proxy.mjs";
 
 const MIN_PERFORMANCE = 90;
 /** Long enough for the slowest entrance animation, so contrast is read at rest. */
@@ -105,6 +106,7 @@ process.send(
     seedProfile,
     // A microphone that beeps, for dictation.
     extraArgs: ["--use-fake-device-for-media-stream"],
+    extraEnv: await startSilentProxy(),
   }),
 );
 process.disconnect();
