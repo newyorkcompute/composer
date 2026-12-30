@@ -4,7 +4,8 @@ import {
 } from "@composer/song/section-mutations";
 import { applyPatches, createSectionId } from "@composer/song/helpers";
 import { getActiveTake } from "@composer/song/helpers";
-import type { Bar, Project, ProjectPatch, ProjectStore } from "@composer/song/types";
+import type { TimedSection } from "@composer/ai-music/result";
+import type { Bar, BarRange, Project, ProjectPatch, ProjectStore } from "@composer/song/types";
 
 export interface PlanChunkInput {
   text: string;
@@ -39,6 +40,48 @@ function projectWithPendingSectionPatches(
   return applyPatches(project, sectionPatches);
 }
 
+interface SectionSpan {
+  name: string;
+  startBar: Bar;
+  endBar: Bar;
+}
+
+/** Adds the sections that fit, up to the end of the project. Sections it already has stay. */
+function buildSectionPatches(
+  project: Project,
+  spans: readonly SectionSpan[],
+  pendingCommitOnlyPatches: readonly ProjectPatch[],
+): PlanSectionPatchResult {
+  const patches: ProjectPatch[] = [];
+  const accepted: string[] = [];
+  const skipped: SkippedPlanSection[] = [];
+  let workingProject = projectWithPendingSectionPatches(project, pendingCommitOnlyPatches);
+
+  for (const { name, startBar, endBar } of spans) {
+    if (startBar >= workingProject.lengthBars) {
+      skipped.push({ name, reason: "past-project-end" });
+      continue;
+    }
+    const section = {
+      id: createSectionId("sec"),
+      name,
+      startBar,
+      endBar: Math.min(endBar, workingProject.lengthBars),
+    };
+    const rejection = explainAddSectionRejection(workingProject, section);
+    if (rejection) {
+      skipped.push({ name, reason: rejection });
+      continue;
+    }
+    const patch = { type: "addSection" as const, section };
+    patches.push(patch);
+    accepted.push(name);
+    workingProject = applyPatches(workingProject, [patch]);
+  }
+
+  return { patches, accepted, skipped };
+}
+
 export function buildPlanSectionPatches(
   project: Project,
   chunks: readonly PlanChunkInput[],
@@ -46,52 +89,42 @@ export function buildPlanSectionPatches(
   msPerBar: number,
   pendingCommitOnlyPatches: readonly ProjectPatch[] = [],
 ): PlanSectionPatchResult {
-  const patches: ProjectPatch[] = [];
-  const accepted: string[] = [];
-  const skipped: SkippedPlanSection[] = [];
-  let workingProject = projectWithPendingSectionPatches(
-    project,
-    pendingCommitOnlyPatches,
-  );
   let cursorBar = startBar;
   let elapsedMs = 0;
-
-  for (const [index, chunk] of chunks.entries()) {
-    const name = chunkSectionName(chunk, index);
-    if (cursorBar >= workingProject.lengthBars) {
-      skipped.push({ name, reason: "past-project-end" });
-      continue;
-    }
-
+  const spans = chunks.map((chunk, index) => {
+    const spanStart = cursorBar;
     // Rounding where chunks end, not how long they are, keeps later sections on the music.
     elapsedMs += chunk.durationMs;
-    const chunkEndBar = Math.max(cursorBar + 1, startBar + Math.round(elapsedMs / msPerBar));
-    const endBar = Math.min(chunkEndBar, workingProject.lengthBars);
-    if (endBar <= cursorBar) {
-      skipped.push({ name, reason: "out-of-bounds" });
-      break;
-    }
+    cursorBar = Math.max(spanStart + 1, startBar + Math.round(elapsedMs / msPerBar));
+    return { name: chunkSectionName(chunk, index), startBar: spanStart, endBar: cursorBar };
+  });
+  return buildSectionPatches(project, spans, pendingCommitOnlyPatches);
+}
 
-    const section = {
-      id: createSectionId("sec"),
-      name,
-      startBar: cursorBar,
-      endBar,
-    };
-    const rejection = explainAddSectionRejection(workingProject, section);
-    if (rejection) {
-      skipped.push({ name, reason: rejection });
-    } else {
-      const patch = { type: "addSection" as const, section };
-      patches.push(patch);
-      accepted.push(name);
-      workingProject = applyPatches(workingProject, [patch]);
-    }
-
-    cursorBar = chunkEndBar;
-  }
-
-  return { patches, accepted, skipped };
+/** Sections for the verse, chorus and other sections of a song that starts at a bar. */
+export function buildTimedSectionPatches(
+  store: ProjectStore,
+  sections: readonly TimedSection[],
+  { startBar, endBar, msPerBar }: BarRange & { msPerBar: number },
+): PlanSectionPatchResult {
+  const barAt = (ms: number) => Math.min(endBar, startBar + Math.round(ms / msPerBar));
+  const spans = sections
+    .map(({ name, startMs, endMs }, index) => {
+      const nextStart = sections[index + 1]?.startMs;
+      const nextBar = nextStart === undefined ? endBar : barAt(nextStart);
+      return {
+        name,
+        startBar: barAt(startMs),
+        endBar: endMs === undefined ? nextBar : Math.min(nextBar, barAt(endMs)),
+      };
+    })
+    // Less than half a bar, or after the end of the audio.
+    .filter((span) => span.endBar > span.startBar);
+  return buildSectionPatches(
+    applyPatches(store.committed, [{ type: "extendProject", lengthBars: endBar }]),
+    spans,
+    getActiveTake(store)?.commitOnlyPatches ?? [],
+  );
 }
 
 export function buildPlanSectionPatchesFromStore(

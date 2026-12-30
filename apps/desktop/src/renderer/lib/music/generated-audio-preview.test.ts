@@ -122,6 +122,35 @@ describe("placeGeneratedAudioPreview", () => {
     );
   });
 
+  it("adds a full song's sections, in one step with its audio", async () => {
+    vi.mocked(loadAudioDurationBeats).mockResolvedValue(64);
+    const { deps, getStore } = depsWithMutableStore({ ...DEMO_PROJECT, sections: [], lengthBars: 8 });
+    const songSections = [
+      { name: "Verse", startMs: 0, endMs: msForBeats(32) },
+      { name: "Chorus", startMs: msForBeats(32) },
+    ];
+    const imported = { ...generationImported(), songSections };
+
+    const result = await place({ imported, fullSong: true }, deps);
+    deps.dispatch({ type: "APPLY_PREVIEW" });
+
+    expect(result.sectionsAdded).toEqual(["Verse", "Chorus"]);
+    expect(getStore().committed.sections).toMatchObject([
+      { name: "Verse", startBar: 0, endBar: 8 },
+      { name: "Chorus", startBar: 8, endBar: 16 },
+    ]);
+    deps.dispatch({ type: "UNDO" });
+    expect(getStore().committed.sections).toEqual([]);
+    expect(getStore().committed.lengthBars).toBe(8);
+  });
+
+  it("adds no sections for a part that was cut to its bars", async () => {
+    vi.mocked(loadAudioDurationBeats).mockResolvedValue(16);
+    const { deps } = depsFor({ ...DEMO_PROJECT, sections: [] });
+    const imported = { ...generationImported(), songSections: [{ name: "Verse", startMs: 0 }] };
+    expect((await place({ imported }, deps)).sectionsAdded).toEqual([]);
+  });
+
   it("creates a single keep take for exact duration matches", async () => {
     vi.mocked(loadAudioDurationBeats).mockResolvedValue(16);
     const { deps, dispatch } = depsFor();
