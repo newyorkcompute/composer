@@ -21,15 +21,15 @@ type Session = { recorder: AudioRecorder; startedAtMs: number };
 export interface UseDictationOptions {
   /** Whether credits or a key pay for turning speech into text. */
   isAvailable: boolean;
-  /** The microphone is let go once the chat is hidden. */
-  isChatOpen: boolean;
+  /** The microphone is let go once the message box is hidden. */
+  isBoxShown: boolean;
   /** Names the user may say. */
   names: readonly string[];
   onText: (text: string) => void;
 }
 
 /** Turns speech into text for the chat box. Nothing is sent before the user is done speaking. */
-export function useDictation({ isAvailable, isChatOpen, names, onText }: UseDictationOptions) {
+export function useDictation({ isAvailable, isBoxShown, names, onText }: UseDictationOptions) {
   const [status, setStatus] = useState<DictationStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   /** Speech that could not be sent, so that nobody has to say it again. */
@@ -121,13 +121,13 @@ export function useDictation({ isAvailable, isChatOpen, names, onText }: UseDict
   const finishNow = useEffectEvent(() => void finish());
   useEffect(() => {
     if (status !== "listening") return;
-    if (!isChatOpen) {
+    if (!isBoxShown) {
       finishNow();
       return;
     }
     const timer = setTimeout(finishNow, DICTATION_MAX_SECONDS * 1000);
     return () => clearTimeout(timer);
-  }, [status, isChatOpen]);
+  }, [status, isBoxShown]);
 
   /** Keeps what was said so far. */
   const release = useEffectEvent(() => (status === "starting" ? end() : void finish()));

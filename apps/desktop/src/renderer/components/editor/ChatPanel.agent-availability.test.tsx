@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { UIMessage } from "ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -151,6 +151,11 @@ describe("ChatPanel agent availability", () => {
     renderPanel({ status: "not-set-up" });
     expect(await screen.findByRole("button", { name: "Add an API key" })).toBeVisible();
     expect(screen.getByRole("log")).toHaveTextContent("Add a bassline");
+
+    // Taken, a picture would be in a message box that nobody can see.
+    const picture = new File(["x"], "a.png", { type: "image/png" });
+    const dataTransfer = { files: [picture], items: [{ kind: "file", type: "image/png" }], types: ["Files"], getData: () => "" };
+    expect(fireEvent.drop(screen.getByLabelText("Composer assistant"), { dataTransfer })).toBe(true);
   });
 
   it("keeps the Stop button while a reply is being written", () => {
