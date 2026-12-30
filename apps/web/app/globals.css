@@ -59,14 +59,16 @@
 
   /* The edge keeps a picture from melting into the page. */
   .editor-window,
-  .panel-picture {
+  .panel-picture,
+  .code-picture {
     position: relative;
     overflow: clip;
     border-radius: 12px;
   }
 
   .editor-window::after,
-  .panel-picture::after {
+  .panel-picture::after,
+  .code-picture::after {
     position: absolute;
     inset: 0;
     border: 1px solid var(--color-border);
@@ -127,5 +129,26 @@
     .panel-picture img {
       width: 1700px;
     }
+  }
+
+  .code-picture {
+    display: grid;
+    place-items: center;
+    padding: clamp(24px, 3vw, 40px);
+    background: var(--background);
+  }
+
+  .code-picture pre {
+    font-family: ui-monospace, monospace;
+    font-size: clamp(0.9375rem, 1.5vw, 1.125rem);
+    line-height: 1.5;
+  }
+
+  /* The logo's colors, at a lightness that reads as text. */
+  .code-picture .note {
+    color: light-dark(
+      oklch(from var(--note-color) min(l, 0.45) c h),
+      oklch(from var(--note-color) max(l, 0.7) c h)
+    );
   }
 }
