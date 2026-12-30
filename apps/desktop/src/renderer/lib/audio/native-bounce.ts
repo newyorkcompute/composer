@@ -1,5 +1,6 @@
 import { EngineCommands, type OfflineReply, type PluginReport } from "@composer/engine";
 import type { Project } from "@composer/song";
+import type { TrackInserts } from "@composer/song/track-inserts";
 import type { ComposerDesktopApi } from "../../../shared/ipc";
 import type { AudioEngine } from "./audio-engine-types";
 import {
@@ -24,6 +25,33 @@ type Host = ComposerDesktopApi["nativeEngine"];
 
 /** How much is rendered at a time. A cancelled export stops after at most this much. */
 const PART_SECONDS = 10;
+
+/** Quieter than the smallest step of a 16-bit file. */
+const SILENCE = 1e-5;
+
+function withoutPluginEffects(project: Project): Project {
+  const stockOnly = <T extends { inserts: TrackInserts }>(channel: T): T => ({
+    ...channel,
+    inserts: channel.inserts.filter(({ type }) => type !== "plugin"),
+  });
+  return {
+    ...project,
+    tracks: project.tracks.map(stockOnly),
+    groups: project.groups.map(stockOnly),
+    sharedEffects: project.sharedEffects.map(stockOnly),
+    masterInserts: stockOnly({ inserts: project.masterInserts }).inserts,
+  };
+}
+
+/**
+ * Where the last sound ends, but not before `shortest`. Many plugins say that they ring on for ever,
+ * even those that never do.
+ */
+function soundEnd(sides: readonly [Float32Array, Float32Array], shortest: number): number {
+  let end = sides[0].length;
+  while (end > shortest && sides.every((side) => Math.abs(side[end - 1]!) < SILENCE)) end -= 1;
+  return end;
+}
 
 /** Renders songs through a native engine of its own, one after the other, as fast as it can. */
 class NativeBounce {
@@ -90,18 +118,23 @@ class NativeBounce {
     const { durationSeconds } = buildBounceSchedule(project);
     const length = Math.floor(durationSeconds * sampleRate);
     const audioBuffer = createEmptyOfflineBuffer(length, 2, sampleRate);
-    const sides = [audioBuffer.getChannelData(0), audioBuffer.getChannelData(1)];
+    const sides = [audioBuffer.getChannelData(0), audioBuffer.getChannelData(1)] as const;
     const partFrames = PART_SECONDS * sampleRate;
     for (let start = 0; start < length; start += partFrames) {
       const frames = Math.min(partFrames, length - start);
       // react-doctor-disable-next-line react-doctor/async-await-in-loop -- the parts follow each other
       const { samples } = await this.send(this.commands.render(frames / sampleRate));
       for (let frame = 0; frame < frames; frame += 1) {
-        sides[0]![start + frame] = samples[2 * frame]!;
-        sides[1]![start + frame] = samples[2 * frame + 1]!;
+        sides[0][start + frame] = samples[2 * frame]!;
+        sides[1][start + frame] = samples[2 * frame + 1]!;
       }
     }
-    return { audioBuffer, effectWarnings: [] };
+    const shortest = buildBounceSchedule(withoutPluginEffects(project)).durationSeconds;
+    const end = soundEnd(sides, Math.floor(shortest * sampleRate));
+    if (end === length) return { audioBuffer, effectWarnings: [] };
+    const heardBuffer = createEmptyOfflineBuffer(end, 2, sampleRate);
+    sides.forEach((side, index) => heardBuffer.getChannelData(index).set(side.subarray(0, end)));
+    return { audioBuffer: heardBuffer, effectWarnings: [] };
   };
 
   /**

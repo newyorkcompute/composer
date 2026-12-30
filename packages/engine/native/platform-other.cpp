@@ -59,6 +59,8 @@ void runMainLoop(std::function<void()> tick) {
 /// Called by work on the main thread, which holds the lock.
 void endMainLoop() { hasEnded = true; }
 
+void letPluginsCatchUp() {}
+
 void runOnMain(const std::function<void()>& work) {
   std::unique_lock lock(mutex);
   waiting = &work;

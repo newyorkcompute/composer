@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 
+#include "platform.h"
 #include "synth.h"
 
 namespace composer {
@@ -268,6 +269,7 @@ void Commands::run(Type type, const std::vector<char>& payload) {
       return;
     case Type::SAVE_PLUGIN: {
       const auto id = reader.next<uint32_t>();
+      if (isOffline_) letPluginsCatchUp();
       reports_.push_back({.id = id, .state = findPlugin(id).state()});
       return;
     }

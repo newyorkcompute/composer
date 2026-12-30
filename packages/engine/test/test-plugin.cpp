@@ -122,7 +122,11 @@ class TestPlugin : public Component, public AudioProcessor, public Controller {
   Result setParamNormalized(uint32_t id, double value) override {
     return (id == LEVEL ? shownLevel_ : color_) = value, OK;
   }
-  Result setComponentHandler(ComponentHandler* handler) override { return handler_ = handler, OK; }
+  /// Says that it has changed right away, as some plugins do.
+  Result setComponentHandler(ComponentHandler* handler) override {
+    handler_ = handler;
+    return handler ? handler->restartComponent(0) : OK;
+  }
   /// Stands in for a user who opens the window and turns the level down by half, which also
   /// doubles how late the sound comes.
   View* createView(const char*) override {
