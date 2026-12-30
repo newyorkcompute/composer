@@ -36,8 +36,8 @@ export class PostHog {
           $os: this.system.name,
           $os_version: this.system.version,
           $process_person_profile: false,
-          // Otherwise PostHog adds the address that this came from, and its city.
-          $ip: null,
+          // PostHog adds the address this came from, unless there is one already. Null counts as none.
+          $ip: "0.0.0.0",
           $geoip_disable: true,
         },
       }),

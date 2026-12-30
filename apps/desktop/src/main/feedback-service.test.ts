@@ -49,7 +49,7 @@ describe("FeedbackService", () => {
       $survey_completed: true,
       $app_version: "0.1.0",
       $os: "Mac OS X",
-      $ip: null,
+      $ip: "0.0.0.0",
       $geoip_disable: true,
     });
   });
