@@ -1,0 +1,32 @@
+name: Nightly report
+
+# Says when a nightly run failed, because nobody looks at those by themselves.
+on:
+  workflow_run:
+    workflows: [Desktop]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: write
+  issues: write
+
+jobs:
+  report:
+    # The report that starts a second try also waits for it.
+    if: >-
+      github.event.workflow_run.event == 'schedule' &&
+      (github.event.workflow_run.run_attempt == 1 ||
+      github.event.workflow_run.triggering_actor.login != 'github-actions[bot]')
+    # Not for the whole workflow, or the end of a pull request's run could push out a waiting report.
+    concurrency:
+      group: nightly-report
+    runs-on: ubuntu-latest
+    # Long enough to wait for a second try of the Mac jobs.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: node .github/scripts/report-nightly.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
