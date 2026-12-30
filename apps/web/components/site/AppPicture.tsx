@@ -26,18 +26,22 @@ export function AppPicture({
   const loading = isFirst ? ({ loading: "eager", fetchPriority: "high" } as const) : {};
   const { props } = getImageProps({ src: dark, alt, sizes, ...loading });
   const { props: lightProps } = getImageProps({ src: light, alt, sizes });
-  const phoneSrcSet = (src: StaticImageData) =>
-    getImageProps({ src, alt, sizes: PHONE_SIZES }).props.srcSet;
+  // The size keeps room for it, because a phone's cut has another shape than the whole picture.
+  const phoneSource = (src: StaticImageData) => ({
+    srcSet: getImageProps({ src, alt, sizes: PHONE_SIZES }).props.srcSet,
+    sizes: PHONE_SIZES,
+    width: src.width,
+    height: src.height,
+  });
   return (
     <picture>
       {phone && (
         <>
           <source
             media="(width < 27rem) and (prefers-color-scheme: light)"
-            srcSet={phoneSrcSet(phone.light)}
-            sizes={PHONE_SIZES}
+            {...phoneSource(phone.light)}
           />
-          <source media="(width < 27rem)" srcSet={phoneSrcSet(phone.dark)} sizes={PHONE_SIZES} />
+          <source media="(width < 27rem)" {...phoneSource(phone.dark)} />
         </>
       )}
       <source

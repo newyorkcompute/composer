@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { JoinedToast } from "@/components/site/JoinedToast";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { REPOSITORY_URL } from "@/lib/repository";
 
@@ -24,6 +25,7 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
           </a>
         </div>
       </footer>
+      <JoinedToast />
     </>
   );
 }
