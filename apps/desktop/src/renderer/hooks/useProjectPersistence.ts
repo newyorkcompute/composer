@@ -16,6 +16,7 @@ export const PROJECT_AUTOSAVE_MAX_WAIT_MS = 10_000;
 /** How the last autosave of a song went. */
 interface AutosaveResult {
   projectGeneration: number;
+  revision: number;
   isInProject: boolean;
   error: string | null;
 }
@@ -50,6 +51,8 @@ export interface UseProjectPersistenceResult {
   isDirty: boolean;
   isContentDirty: boolean;
   isPreviewActive: boolean;
+  /** Whether the latest changes are on disk, in the project or in a recovery copy. */
+  isStored: boolean;
   /** Whether the person has to save the song themselves, because it has no project yet. */
   needsSaving: boolean;
   /** Why the latest changes could not be saved into the project, or null if they were. */
@@ -106,7 +109,7 @@ export function useProjectPersistence({
     const generation = generationRef.current;
     const finish = (isInProject: boolean, error: string | null) => {
       if (generation !== generationRef.current) return;
-      setLastAutosave({ projectGeneration: generation, isInProject, error });
+      setLastAutosave({ projectGeneration: generation, revision: contentRevision, isInProject, error });
       if (isInProject) setSavedRevision(contentRevision);
     };
     try {
@@ -200,6 +203,9 @@ export function useProjectPersistence({
     isDirty: dirtySnapshot.isDirty,
     isContentDirty: dirtySnapshot.isContentDirty,
     isPreviewActive: dirtySnapshot.isPreviewActive,
+    isStored:
+      !dirtySnapshot.isContentDirty ||
+      (autosaveOfChanges?.revision === store.contentRevision && autosaveOfChanges.error === null),
     needsSaving: autosaveOfChanges !== null && !autosaveOfChanges.isInProject,
     autosaveError: autosaveOfChanges?.error ?? null,
     savedRevision,

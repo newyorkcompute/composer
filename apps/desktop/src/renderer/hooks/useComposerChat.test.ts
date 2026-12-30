@@ -41,6 +41,7 @@ vi.mock("@/hooks/useProjectStore", () => ({
     dispatch,
     ...session,
   }),
+  useProjectStoreMeta: () => ({ isStored: true }),
 }));
 
 vi.mock("@/lib/agent/chat-tools", () => ({

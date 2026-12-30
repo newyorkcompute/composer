@@ -18,7 +18,7 @@ const request = message("user-1", { type: "text", text: "New drums" });
 function open(first: Partial<Parameters<typeof useChatAutosave>[0]> = {}) {
   const props = {
     songKey: "1:song",
-    isStaged: false,
+    isSongStored: true,
     chatId: "song",
     messages: [] as UIMessage[],
     undone: null,
@@ -56,18 +56,18 @@ it("saves a request and its reply while the reply still comes in", async () => {
   expect(saved()).not.toHaveProperty("isReplyUnfinished");
 });
 
-it("doesn't say that something was made until it is in the song", async () => {
+it("doesn't say that something was made until the song on disk has it", async () => {
   const update = open({ messages: [request] });
   await wait(CHAT_AUTOSAVE_WAIT_MS);
   const made = message("reply", tool("a", "output-available"), tool("b", "input-available"));
-  update({ messages: [request, made], isStaged: true });
+  update({ messages: [request, made], isSongStored: false });
   await wait(CHAT_AUTOSAVE_WAIT_MS * 5);
   expect(saved()?.messages).toHaveLength(1);
 
-  // The song takes it in, and the next part is staged before the chat was saved.
-  update({ isStaged: false });
+  // The song is saved, and the next part is made before the chat was saved.
+  update({ isSongStored: true });
   await wait(CHAT_AUTOSAVE_WAIT_MS / 2);
-  update({ isStaged: true, messages: [request, message("reply", tool("a", "output-available"), tool("b", "output-available"))] });
+  update({ isSongStored: false, messages: [request, message("reply", tool("a", "output-available"), tool("b", "output-available"))] });
   await wait(CHAT_AUTOSAVE_WAIT_MS);
   expect(saved()?.messages[1]?.parts).toEqual([tool("a", "output-available")]);
 });

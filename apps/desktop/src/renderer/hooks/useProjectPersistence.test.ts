@@ -97,13 +97,17 @@ describe("autosave", () => {
     );
 
     await changeTempo(100);
+    expect(result.current.isStored).toBe(false);
     await wait();
 
+    // In a recovery copy.
+    expect(result.current.isStored).toBe(true);
     expect(result.current.needsSaving).toBe(true);
     expect(result.current.isContentDirty).toBe(true);
 
     await act(() => result.current.saveProject());
     await changeTempo(101);
+    expect(result.current.isStored).toBe(false);
     expect(result.current.isContentDirty).toBe(true);
     expect(result.current.needsSaving).toBe(false);
   });
@@ -122,6 +126,7 @@ describe("autosave", () => {
     await changeTempo(100);
     await wait();
     expect(result.current.autosaveError).toBe("The disk is full.");
+    expect(result.current.isStored).toBe(false);
 
     await changeTempo(101);
     await wait();

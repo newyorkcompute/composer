@@ -31,7 +31,7 @@ import {
 import { cancelTrackedMusicRequests } from "@/lib/music/music-request-tracker";
 import { clearPreviewRegistryOnProjectLoad } from "@/lib/preview/preview-actions";
 import { setComposerChatBusy } from "@/lib/preview/composer-chat-activity";
-import { useProjectStore } from "@/hooks/useProjectStore";
+import { useProjectStore, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { resolveProject } from "@composer/song";
 import { useChatAutosave } from "@/hooks/useChatAutosave";
 import { useConnectionRetry, useRetryCount, type ChatConnection } from "@/hooks/useConnectionRetry";
@@ -90,6 +90,7 @@ export function useComposerChat(
   options: UseComposerChatOptions = {},
 ): ComposerChatHelpers {
   const { store, dispatch, projectGeneration } = useProjectStore();
+  const { isStored } = useProjectStoreMeta();
   const getAudioReferenceConditioningTargetRef = useRef(
     options.getAudioReferenceConditioningTarget,
   );
@@ -259,7 +260,7 @@ export function useComposerChat(
   const [turnContextRefs, setTurnContextRefs] = useState<AgentContextRef[] | undefined>();
   useChatAutosave({
     songKey: persistenceKey,
-    isStaged: store.preview !== null,
+    isSongStored: isStored && store.preview === null,
     chatId: projectId,
     messages,
     undone,

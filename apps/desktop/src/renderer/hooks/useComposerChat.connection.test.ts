@@ -16,7 +16,10 @@ vi.mock("@/lib/agent/chat-tools", () => ({ executeChatTool }));
 vi.mock("@/hooks/useProjectStore", () => {
   const store = createInitialStore(DEMO_PROJECT);
   const dispatch = vi.fn();
-  return { useProjectStore: () => ({ store, dispatch, ...session }) };
+  return {
+    useProjectStore: () => ({ store, dispatch, ...session }),
+    useProjectStoreMeta: () => ({ isStored: true }),
+  };
 });
 
 import { clipContextRefs } from "@/lib/agent/chat-context-refs";

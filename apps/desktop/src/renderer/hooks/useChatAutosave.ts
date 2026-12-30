@@ -32,7 +32,7 @@ const toStoredChat = ({ chatId, messages, undone, cost, isReplyUnfinished }: Cha
  */
 export function useChatAutosave({
   songKey,
-  isStaged,
+  isSongStored,
   chatId,
   messages,
   undone,
@@ -42,10 +42,10 @@ export function useChatAutosave({
   /** Changes when another song opens. */
   songKey: string;
   /**
-   * Whether the chat has made something that isn't in the song yet. A restart loses that, so the
-   * saved chat must not say that it is there.
+   * Whether the song on disk has all that the chat made. A restart loses the rest, so the saved
+   * chat must not say that it is there.
    */
-  isStaged: boolean;
+  isSongStored: boolean;
 }): void {
   const waitingRef = useRef<{ chat: ChatToSave; timer: number } | null>(null);
 
@@ -64,7 +64,7 @@ export function useChatAutosave({
       waitingRef.current = null;
       return;
     }
-    if (isStaged) return;
+    if (!isSongStored) return;
     const chat = { chatId, messages, undone, cost, isReplyUnfinished };
     // A reply changes the chat all the time, so a change must not put off the save.
     if (waitingRef.current) {
@@ -77,5 +77,5 @@ export function useChatAutosave({
       void window.composer.chat.save(toStoredChat(latest)).catch(console.error);
     }, CHAT_AUTOSAVE_WAIT_MS);
     waitingRef.current = { chat, timer };
-  }, [chatId, cost, isReplyUnfinished, isStaged, messages, undone]);
+  }, [chatId, cost, isReplyUnfinished, isSongStored, messages, undone]);
 }

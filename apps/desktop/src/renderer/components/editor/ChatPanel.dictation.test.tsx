@@ -38,6 +38,7 @@ vi.mock("@/hooks/useProjectStore", () => ({
     dispatch: vi.fn(),
     projectGeneration: 0,
   }),
+  useProjectStoreMeta: () => ({ isStored: true }),
 }));
 
 import { ChatPanel } from "./ChatPanel";
