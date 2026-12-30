@@ -78,3 +78,20 @@ it("says so when GitHub can't be reached or has no release", async () => {
   await expect(updates.check()).rejects.toThrow("404");
   expect(updates.getStatus()).toEqual({ kind: "none" });
 });
+
+it("shares one look at GitHub between the menu and the timer", async () => {
+  publish("0.10.0");
+  const updates = startUpdates();
+  await Promise.all([updates.check(), updates.check()]);
+  expect(fetchMock).toHaveBeenCalledOnce();
+  expect(updater.checkForUpdates).toHaveBeenCalledOnce();
+});
+
+it("offers the download page when installing fails after the download", async () => {
+  publish("0.10.0");
+  const updates = startUpdates();
+  await updates.check();
+  updater.emit("update-downloaded");
+  updater.emit("error", new Error("The disk is full."));
+  expect(updates.getStatus()).toEqual({ kind: "manual", version: "0.10.0" });
+});

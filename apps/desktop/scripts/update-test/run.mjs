@@ -98,7 +98,7 @@ async function runCase({ name, from, to, requirement, updates }) {
 
   const version = run("plutil", "-extract", "CFBundleShortVersionString", "raw", path.join(installed, "Contents/Info.plist")).trim();
   const relaunched = events().some((line) => line.startsWith("2.0.0 started"));
-  const passed = updates ? version === "2.0.0" && relaunched : version === "1.0.0" && !relaunched && events().some((line) => line.includes("error"));
+  const passed = updates ? version === "2.0.0" && relaunched : version === "1.0.0" && !relaunched && events().some((line) => line.includes("did not pass validation"));
   console.log(`\n${passed ? "PASS" : "FAIL"} ${name}: installed version is now ${version}`);
   for (const line of events()) console.log(`  ${line}`);
   return passed;

@@ -81,6 +81,5 @@ These use paid requests. Run them with your own keys.
 
 - [ ] `npm run package:mac` produces an unsigned local macOS DMG and ZIP.
 - [ ] The installed packaged app launches without a development server.
-- [ ] The version before this one updates itself to it, and keeps its API keys.
 - [ ] Playback and native file dialogs work in the packaged app.
 - [ ] The production Content Security Policy blocks unexpected scripts and connections.

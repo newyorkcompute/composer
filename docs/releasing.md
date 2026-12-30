@@ -9,6 +9,7 @@ Composer looks for a newer version when it starts and every 4 hours. It download
 3. The **Desktop** workflow tests it, builds and signs it, and makes a draft release with [these notes](release-notes.md). Only collaborators see a draft.
 4. Write what is new at the top of the notes. Download the `.dmg` from the draft and go through the [release checklist](release-checklist.md).
 5. Publish it. From then on, every copy of Composer updates to it.
+6. Open the version before it, press **Update**, and check that the new one starts and still has your API keys. A draft can't be tested this way, because Composer only sees published releases.
 
 To take a release back, delete it or mark it as a prerelease. Copies that already have it stay on it, so fix the problem in a higher version.
 

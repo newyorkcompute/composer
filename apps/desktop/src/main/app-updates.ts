@@ -29,6 +29,7 @@ interface AppUpdatesOptions {
 /** Finds newer versions on GitHub and downloads them, so that a restart is all that is left. */
 export class AppUpdates {
   private status: AppUpdateStatus = { kind: "none" };
+  private checking: Promise<AppUpdateStatus> | null = null;
 
   constructor(private readonly options: AppUpdatesOptions) {}
 
@@ -39,10 +40,10 @@ export class AppUpdates {
   start(): void {
     const { updater } = this.options;
     updater.setFeedURL({ url: MANIFEST_URL, serverType: "json" });
-    updater.on("update-downloaded", () => this.finishDownload("ready"));
+    updater.on("update-downloaded", () => this.settle("ready"));
     updater.on("error", (error) => {
       console.error("Composer could not update itself:", error);
-      this.finishDownload("manual");
+      this.settle("manual");
     });
     // The release was taken back between our look at it and the updater's.
     updater.on("update-not-available", () => this.setStatus({ kind: "none" }));
@@ -54,7 +55,14 @@ export class AppUpdates {
   }
 
   /** Resolves once it is known whether there is a newer version, which then downloads. */
-  async check(): Promise<AppUpdateStatus> {
+  check(): Promise<AppUpdateStatus> {
+    this.checking ??= this.lookForNewer().finally(() => {
+      this.checking = null;
+    });
+    return this.checking;
+  }
+
+  private async lookForNewer(): Promise<AppUpdateStatus> {
     if (this.status.kind === "downloading" || this.status.kind === "ready") return this.status;
     const response = await fetch(MANIFEST_URL, { cache: "no-store" });
     if (!response.ok) throw new Error(`GitHub answered ${response.status}.`);
@@ -73,8 +81,9 @@ export class AppUpdates {
     if (this.status.kind === "manual") await this.options.openInBrowser(RELEASES_PAGE);
   }
 
-  private finishDownload(kind: "ready" | "manual"): void {
-    if (this.status.kind === "downloading") this.setStatus({ ...this.status, kind });
+  /** An install can fail after the download was ready, too. */
+  private settle(kind: "ready" | "manual"): void {
+    if (this.status.kind !== "none") this.setStatus({ ...this.status, kind });
   }
 
   private setStatus(status: AppUpdateStatus): void {
