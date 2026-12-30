@@ -3,11 +3,14 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { WRONG_PROCESSOR_EXIT_CODE } from "@composer/engine";
+
 import { findPlugins } from "./find-plugins";
 
 /** Stands in for the engine: each plugin's file says what is in it. */
 const FAKE_ENGINE = `#!${process.execPath}
 if (process.argv[2] !== "--list-plugins") process.exit(1);
+if (process.argv[3].endsWith("Old.vst3")) process.exit(${WRONG_PROCESSOR_EXIT_CODE});
 process.stdout.write(require("node:fs").readFileSync(process.argv[3] + "/list.json"));
 `;
 
@@ -18,7 +21,7 @@ beforeEach(async () => {
 afterEach(() => rm(directory, { recursive: true, force: true }));
 
 it("finds the instruments and effects, also in a maker's folder, and leaves out what fails", async () => {
-  vi.spyOn(console, "warn").mockImplementation(() => {});
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   const enginePath = path.join(directory, "engine");
   await writeFile(enginePath, FAKE_ENGINE);
   await chmod(enginePath, 0o755);
@@ -36,6 +39,7 @@ it("finds the instruments and effects, also in a maker's folder, and leaves out 
     ],
     "MIDI tool.vst3": [],
     "Broken.vst3": null,
+    "Old.vst3": null,
     "Synth notes": [{ classId: "e", name: "Not a plugin", kind: "effect" }],
   };
   for (const [name, list] of Object.entries(files)) {
@@ -51,4 +55,7 @@ it("finds the instruments and effects, also in a maker's folder, and leaves out 
     { name: "Synth A", path: at("Maker/Synth A.vst3"), classId: "a", kind: "instrument" },
     { name: "Synth B", path: at("Synth B.vst3"), classId: "b", kind: "instrument" },
   ]);
+  expect(warn).toHaveBeenCalledTimes(2);
+  expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Skipped Old: it has no .+ version\.$/));
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining("Broken.vst3"), expect.any(Error));
 });

@@ -119,7 +119,8 @@ leaves out the limiter.
 
 `composer-engine --list-plugins FILE` prints which instruments and effects are in a VST3 file, as
 JSON that `pluginListSchema` reads. Some files hold several, which `addPlugin` tells apart by their
-`classId`.
+`classId`. On a Mac it ends with `WRONG_PROCESSOR_EXIT_CODE` if the plugin has no version for the
+Mac's processor.
 
 ## Credits
 

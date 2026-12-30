@@ -1,9 +1,12 @@
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { enginePath } from "../scripts/build.mjs";
 import type { EngineNote, EngineScore } from "./score";
-import { pluginListSchema } from "./status";
+import { pluginListSchema, WRONG_PROCESSOR_EXIT_CODE } from "./status";
 import {
   commands,
   play,
@@ -347,6 +350,22 @@ describe("plugins", () => {
       { classId: TEST_EFFECT.classId, name: "Composer test effect", kind: "effect" },
     ]);
     expect(ask("/no/such/plugin.vst3").status).toBe(1);
+  });
+
+  it.runIf(process.platform === "darwin")("say when they are made for another processor", () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "composer-other-processor-"));
+    try {
+      const plugin = path.join(folder, "other.vst3");
+      fs.cpSync(testPluginPath, plugin, { recursive: true });
+      const program = path.join(plugin, "Contents/MacOS/test-plugin");
+      const code = fs.readFileSync(program);
+      // The kind of processor comes second in the file. This one is PowerPC, which no Mac runs now.
+      code.writeUInt32LE(18, 4);
+      fs.writeFileSync(program, code);
+      expect(spawnSync(enginePath, ["--list-plugins", plugin]).status).toBe(WRONG_PROCESSOR_EXIT_CODE);
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it("leave the rest of the song playing when they can't be loaded", async () => {
