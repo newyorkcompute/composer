@@ -38,8 +38,9 @@ class Plugin : public NoteSource {
 
   /// Whether it can listen to another track besides the sound it works on.
   virtual bool hasSidechain() const = 0;
-  /// Tell it whether it gets one from now on. Some plugins work differently then.
-  virtual void useSidechain(bool isUsed) = 0;
+  /// Tell it that it gets one from now on. Some plugins work differently then. Later it may also
+  /// hear silence there, since a score that is still fading out can need the sound.
+  virtual void startSidechain() = 0;
 
   /// What someone would set, without what only stands for MIDI controllers.
   virtual std::vector<PluginSetting> settings() = 0;

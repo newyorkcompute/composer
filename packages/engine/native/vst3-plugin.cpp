@@ -416,16 +416,21 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
 
   bool hasSidechain() const override { return sidechainChannels_ > 0; }
 
-  void useSidechain(bool isUsed) override {
-    if (!hasSidechain() || isUsed == isSidechainUsed_) return;
+  void startSidechain() override {
+    if (!hasSidechain() || isSidechainUsed_) return;
     // At most as long as it takes to fill one block. The audio thread never waits for this.
     while (isBusy_.exchange(true, std::memory_order_acquire)) std::this_thread::sleep_for(std::chrono::microseconds(100));
     processor_->setProcessing(0);
     component_->setActive(0);
-    component_->activateBus(AUDIO, INPUT, 1, isUsed);
-    component_->setActive(1);
+    isSidechainUsed_ = component_->activateBus(AUDIO, INPUT, 1, 1) == OK && component_->setActive(1) == OK;
+    if (!isSidechainUsed_) {
+      // It plays on without, and isn't asked again.
+      sidechainChannels_ = 0;
+      component_->setActive(0);
+      component_->activateBus(AUDIO, INPUT, 1, 0);
+      component_->setActive(1);
+    }
     processor_->setProcessing(1);
-    isSidechainUsed_ = isUsed;
     isBusy_.store(false, std::memory_order_release);
     mayHaveNewLatency_ = mayHaveNewTail_ = true;
   }
@@ -523,6 +528,7 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
           source[0][frame] = (left[frame] + right[frame]) / 2;
         }
       }
+      if (isSidechainUsed_) inputs_[1].channels = sidechainChannels_;
       if (block.sidechain[0] && isSidechainUsed_) {
         inputs_[1] = {sidechainChannels_, 0, sidechain};
         for (int side = 0; side < 2; side += 1) std::copy_n(block.sidechain[side], block.frames, sidechain[side]);

@@ -416,7 +416,7 @@ Devices Commands::readDevices(Reader& reader) {
       const auto ahead = reader.next<double>();
       require(std::fabs(ahead) <= MAX_WAIT_FRAMES, "bad wait");
       device.sidechainAhead = std::llround(ahead);
-      if (device.plugin) loaded.plugin->useSidechain(device.sidechain >= 0);
+      if (device.plugin && device.sidechain >= 0) loaded.plugin->startSidechain();
       continue;
     }
     const auto settings = reader.count(8);

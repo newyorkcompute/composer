@@ -24,8 +24,10 @@ function SidechainField({
   disabled: boolean;
   onChange: (trackId: string | undefined) => void;
 }) {
-  const choices = sidechainChoices(tracks, channelId);
-  const current = choices.find(({ id }) => id === insert.sidechainTrackId);
+  const possible = sidechainChoices(tracks, channelId);
+  const current = tracks.find(({ id }) => id === insert.sidechainTrackId);
+  // A song that was edited elsewhere can have one that isn't possible, to take away here.
+  const choices = !current || possible.includes(current) ? possible : [...possible, current];
   return (
     <div className="flex items-center gap-2 text-xs">
       <span className="text-muted-foreground">Sidechain</span>

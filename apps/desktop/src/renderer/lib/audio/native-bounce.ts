@@ -170,7 +170,9 @@ class NativeBounce {
     const regions = [];
     for (const event of audioEvents) {
       const buffer = sources.get(eventSourceKey(event));
-      if (!buffer) continue;
+      const track = trackIndexes.get(event.trackId);
+      // The track is gone if only a plugin that has failed since listened to it.
+      if (!buffer || track === undefined) continue;
       let audioId = this.audioIds.get(buffer);
       if (audioId === undefined) {
         const sides = Array.from({ length: Math.min(2, buffer.numberOfChannels) }, (_, side) =>
@@ -180,7 +182,7 @@ class NativeBounce {
         audioId = await this.addAudio(sides);
         this.audioIds.set(buffer, audioId);
       }
-      regions.push({ ...nativeRegion(event, audioId), track: trackIndexes.get(event.trackId)! });
+      regions.push({ ...nativeRegion(event, audioId), track });
     }
     return regions;
   }

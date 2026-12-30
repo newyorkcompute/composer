@@ -184,6 +184,20 @@ describe("nativeExports", () => {
     expect(scores().at(-1)!.tracks).toHaveLength(1);
   });
 
+  it("keeps a track out of the stems that a broken plugin was to listen to", async () => {
+    plugins.setAvailable([{ name: "Kickstart", path: "/Kickstart.vst3", kind: "effect" }]);
+    report = ({ type, id }) =>
+      type === "addPlugin" ? [{ id: id as number, problem: "broken", isLoaded: false }] : [];
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const inserts = withSidechain([createPluginInsert("Kickstart", "duck")], "duck", "track");
+    const song = pluginSong(undefined, { inserts, plugin: undefined });
+    const second = { ...song.tracks[1]!, id: "second" } as MidiTrack;
+    await exportStems({ ...song, tracks: [...song.tracks, second] }, options);
+    const last = scores().at(-1)!;
+    expect(last.tracks).toHaveLength(1);
+    expect(last.regions).toEqual([]);
+  });
+
   it("ends the engine as soon as an export is cancelled", async () => {
     const controller = new AbortController();
     beforeReply = ({ type }) => {

@@ -185,7 +185,7 @@ describe("DevicesPanel", () => {
       expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
       act(() => plugins.noteSidechain("Kickstart"));
       await user.click(screen.getByLabelText(label));
-      expect(screen.queryByRole("option", { name: "Test" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: "Lead" })).not.toBeInTheDocument();
       await user.click(await screen.findByRole("option", { name: "Kick" }));
       expect(commits.at(-1)).toEqual([{ ...pump, sidechainTrackId: "trk-kick" }]);
       await user.click(screen.getByLabelText(label));

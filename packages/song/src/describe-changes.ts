@@ -96,10 +96,12 @@ function addedInsertLines(insert: TrackInsert): string[] {
 }
 
 function sidechainChange(before: TrackInsert, after: TrackInsert, trackNames: Map<string, string>): string[] {
-  const [from, to] = [before, after].map((insert) =>
-    trackNames.get((insert.type === "plugin" && insert.sidechainTrackId) || ""),
-  );
-  if (from === to) return [];
+  const [from, toId] = [before, after].map((insert) => {
+    const id = (insert.type === "plugin" && insert.sidechainTrackId) || "";
+    return trackNames.has(id) ? id : "";
+  });
+  if (from === toId) return [];
+  const to = trackNames.get(toId!);
   return [`${insertLabel(after)} ${to ? `now listens to ${to}` : "no longer listens to another track"}`];
 }
 

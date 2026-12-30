@@ -60,6 +60,13 @@ describe("describeProjectChanges", () => {
     expect(describeProjectChanges(alone, ducked)).toEqual([
       expect.stringMatching(/Kickstart now listens to Kick$/),
     ]);
+    const twin = { ...kick!, id: "twin", name: "Kick" };
+    const [one, other] = [kick!.id, "twin"].map((id) => ({
+      ...ducked,
+      tracks: [...ducked.tracks, twin],
+      masterInserts: withSidechain([plugin], "pump", id),
+    }));
+    expect(describeProjectChanges(one!, other!)).toEqual([expect.stringMatching(/now listens to Kick$/)]);
     expect(describeProjectChanges(ducked, alone)).toEqual([
       expect.stringMatching(/Kickstart no longer listens to another track$/),
     ]);
