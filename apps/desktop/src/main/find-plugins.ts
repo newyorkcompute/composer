@@ -3,7 +3,7 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { pluginListSchema } from "@composer/engine";
+import { pluginListSchema, WRONG_PROCESSOR_EXIT_CODE } from "@composer/engine";
 
 import type { InstalledPlugin } from "../shared/native-engine";
 
@@ -11,6 +11,7 @@ const EXTENSION = ".vst3";
 /** Long enough for macOS to check a plugin that it sees for the first time. */
 const MAX_WAIT_MS = 20_000;
 const MAX_AT_ONCE = 8;
+const PROCESSOR = process.arch === "arm64" ? "Apple silicon" : "Intel";
 
 /** Makers may put their plugins in a folder of their own. */
 async function pluginPaths(folder: string): Promise<string[]> {
@@ -27,20 +28,26 @@ async function pluginPaths(folder: string): Promise<string[]> {
 
 /** What is in a file. It is read in a process of its own, so one that crashes is only left out. */
 async function pluginsIn(enginePath: string, pluginPath: string): Promise<InstalledPlugin[]> {
+  // People know a plugin by its file.
+  const fileName = path.basename(pluginPath, EXTENSION);
   try {
     const { stdout } = await promisify(execFile)(enginePath, ["--list-plugins", pluginPath], {
       timeout: MAX_WAIT_MS,
     });
     const found = pluginListSchema.parse(JSON.parse(stdout));
-    // People know a plugin by its file, but some makers put all of theirs in one. An instrument
-    // that comes first there still goes by its file, since songs from before know it that way.
-    const fileName = path.basename(pluginPath, EXTENSION);
+    // Some makers put all of theirs in one file. An instrument that comes first there still goes by
+    // its file, since songs from before know it that way.
     return found.map(({ name, ...plugin }, index) => {
       const isMain = index === 0 && (found.length === 1 || plugin.kind === "instrument");
       return { ...plugin, name: isMain ? fileName : name, path: pluginPath };
     });
   } catch (error) {
-    console.warn(`${pluginPath} can’t be used as a plugin.`, error);
+    // Common with older plugins, and nothing to look into, unlike any other failure.
+    if (error instanceof Error && "code" in error && error.code === WRONG_PROCESSOR_EXIT_CODE) {
+      console.warn(`Skipped ${fileName}: it has no ${PROCESSOR} version.`);
+    } else {
+      console.warn(`${pluginPath} can’t be used as a plugin.`, error);
+    }
     return [];
   }
 }

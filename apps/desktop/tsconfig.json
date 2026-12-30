@@ -8,6 +8,7 @@
     "types": ["node", "react", "react-dom"],
     "jsx": "react-jsx",
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "paths": {
       "@composer/desktop/*": ["./src/*"],
       "@/*": ["./src/renderer/*"]

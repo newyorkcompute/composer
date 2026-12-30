@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
-import { reactPlugins } from "./vite.react";
+import { reactPlugins } from "./vite.react.ts";
 
 const desktopRoot = path.dirname(fileURLToPath(import.meta.url));
 

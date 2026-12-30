@@ -3,11 +3,17 @@
 
 #include <functional>
 #include <memory>
+#include <stdexcept>
 #include <string>
 
 #include "vst3.h"
 
 namespace composer {
+
+/// The plugin has no version for this computer's kind of processor.
+struct WrongProcessor : std::runtime_error {
+  using std::runtime_error::runtime_error;
+};
 
 /// The factory of the plugin at `path`. Its code stays loaded until the engine ends, because many
 /// plugins can't be unloaded safely.

@@ -1,7 +1,7 @@
 import path from "node:path";
 import { defineConfig } from "vite";
 
-import { reactPlugins } from "./vite.react";
+import { reactPlugins } from "./vite.react.ts";
 
 const desktopRoot = import.meta.dirname;
 
