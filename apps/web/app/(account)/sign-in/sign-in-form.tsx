@@ -26,7 +26,15 @@ function NextFieldFromAddress() {
 }
 
 function GoogleProblem({ canEmail }: { canEmail: boolean }) {
-  if (useSearchParams().get("failed") !== "google") return null;
+  const failed = useSearchParams().get("failed");
+  if (failed === "closed") {
+    return (
+      <Problem id="google-problem">
+        That Google account has no Composer account, and we aren&apos;t taking new ones right now.
+      </Problem>
+    );
+  }
+  if (failed !== "google") return null;
   return (
     <Problem id="google-problem">
       Google didn&apos;t sign you in. Try again{canEmail ? ", or use your email" : ""}.
@@ -35,13 +43,14 @@ function GoogleProblem({ canEmail }: { canEmail: boolean }) {
 }
 
 /** Codes by email need a mail server, so they only show where one is set up. */
-export function SignInForm({ canEmail }: { canEmail: boolean }) {
+export function SignInForm({ canEmail, isOpen }: { canEmail: boolean; isOpen: boolean }) {
   // Asking for a new code starts over, which clears both forms.
   const [attempt, setAttempt] = useState(0);
   return (
     <SignInSteps
       key={attempt}
       canEmail={canEmail}
+      isOpen={isOpen}
       isFirstAttempt={attempt === 0}
       onStartOver={() => setAttempt(attempt + 1)}
     />
@@ -50,10 +59,13 @@ export function SignInForm({ canEmail }: { canEmail: boolean }) {
 
 function SignInSteps({
   canEmail,
+  isOpen,
   isFirstAttempt,
   onStartOver,
 }: {
   canEmail: boolean;
+  /** Whether new people can make an account. */
+  isOpen: boolean;
   isFirstAttempt: boolean;
   onStartOver: () => void;
 }) {
@@ -65,7 +77,19 @@ function SignInSteps({
 
   return (
     <>
-      <AccountHeading title="Sign in to Composer">New here? This makes your account too.</AccountHeading>
+      <AccountHeading title="Sign in to Composer">
+        {isOpen ? (
+          "New here? This makes your account too."
+        ) : (
+          <>
+            New here? We aren&apos;t taking new accounts right now.{" "}
+            <Link href="/#waitlist" className="underline underline-offset-4">
+              Join the waitlist
+            </Link>
+            .
+          </>
+        )}
+      </AccountHeading>
       <form action={startAction} className="flex flex-col gap-5" noValidate>
         {/* Pressing Return uses a form's first button, and that shouldn't be Google. */}
         {canEmail ? <button type="submit" name="method" value="email" hidden /> : null}

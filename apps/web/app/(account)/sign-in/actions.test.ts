@@ -68,6 +68,13 @@ describe("starting to sign in", () => {
     });
   });
 
+  it.each(["signup_disabled", "otp_disabled"])("says that new people can't join after %s", async (code) => {
+    auth.signInWithOtp.mockResolvedValue({ error: { code } });
+    expect(await startSignIn({}, form({ adult: "on", email: "ana@example.com" }))).toMatchObject({
+      problem: { field: "email", message: expect.stringContaining("no account") },
+    });
+  });
+
   it("comes back from Google to this site", async () => {
     const fields = { adult: "on", method: "google", next: "//evil.example" };
     await expect(startSignIn({}, form(fields))).rejects.toThrow("redirect https://accounts.google.test/");

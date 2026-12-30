@@ -18,7 +18,7 @@ export default function PrivacyPage() {
             Privacy
           </h1>
           <p className="text-muted-foreground">
-            This page covers Composer’s website, its waitlist, Composer accounts, the AI you use
+            This page covers Composer’s website, its email lists, Composer accounts, the AI you use
             with your credits, feedback you send from the app, and what the app tells us. Last
             changed on December 30, 2026.
           </p>
@@ -26,8 +26,12 @@ export default function PrivacyPage() {
 
         <Topic title="What we store">
           <p>
-            If you join the waitlist, we store your email address and when you joined. We use them
+            If you are on the waitlist, we store your email address and when you joined. We use them
             only to email you about Composer’s launch and to invite you to try it.
+          </p>
+          <p>
+            If you sign up for updates, we store the same two things on a separate list. We use them
+            only to send you news about Composer.
           </p>
           <p>
             If you make an account, we store your email address, when you signed up and when you
@@ -58,7 +62,7 @@ export default function PrivacyPage() {
           <p>
             We count how this site is used: which pages are opened, which site or link people came
             from, their country and city, and the kind of browser and device. We also count when someone joins
-            the waitlist, signs in, or starts or finishes a payment. These counts don’t say who you
+            the waitlist, signs up for updates, signs in, or starts or finishes a payment. These counts don’t say who you
             are. Nothing for them is saved in your browser, and we can’t recognize you the next day.
           </p>
           <p>
@@ -77,7 +81,7 @@ export default function PrivacyPage() {
 
         <Topic title="Who else handles it">
           <p>
-            Supabase keeps the waitlist and accounts, and Vercel runs this site, both on our behalf. Like any web
+            Supabase keeps the email lists and accounts, and Vercel runs this site, both on our behalf. Like any web
             host, Vercel also sees technical details of each visit, such as your IP address and
             browser. When you sign in, it also checks that you are a person and not a program.
             It counts page visits for us as well, with a scrambled code that it drops within a day.
@@ -112,7 +116,8 @@ export default function PrivacyPage() {
         <Topic title="How long we keep it">
           <p>
             We delete the waitlist 12 months after Composer opens to everyone,
-            or your address sooner if you ask. We keep an account until you ask us to delete it. The records of what AI requests cost
+            or your address sooner if you ask. We keep an address on the updates list until you ask us to
+            take it off. We keep an account until you ask us to delete it. The records of what AI requests cost
             stay after that, without a link to your account.
           </p>
           <p>
@@ -141,7 +146,7 @@ export default function PrivacyPage() {
               {CONTACT_EMAIL}
             </a>{" "}
             to see what we store about you, correct it, have it deleted, close your account or leave
-            the waitlist. Depending on where you live, you may also have the right to complain to
+            an email list. Depending on where you live, you may also have the right to complain to
             your data protection authority.
           </p>
         </Topic>
@@ -149,7 +154,7 @@ export default function PrivacyPage() {
         <Topic title="Who we are">
           <p>
             Composer is made by New York Compute, which is responsible for this data. You can reach us
-            at the email address above. The waitlist and accounts are only for people who are 18 or
+            at the email address above. The email lists and accounts are only for people who are 18 or
             older.
           </p>
         </Topic>

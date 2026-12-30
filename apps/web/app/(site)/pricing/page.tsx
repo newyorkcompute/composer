@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CreditCalculator } from "@/components/site/CreditCalculator";
 import { PlanCards } from "@/components/site/PlanCards";
 import { Questions } from "@/components/site/Questions";
+import { stripeSettings } from "@/lib/stripe/client";
 
 export const metadata: Metadata = {
   title: "Pricing",
@@ -9,6 +10,8 @@ export const metadata: Metadata = {
 };
 
 export default function PricingPage() {
+  // The page is made again after each minute, so a setting that was missing during the build shows up.
+  const canPay = stripeSettings() !== null;
   return (
     <main
       id="content"
@@ -18,11 +21,12 @@ export default function PricingPage() {
         <div className="flex flex-col gap-3">
           <h1 className="page-title">Start free. Add AI when you need it.</h1>
           <p className="max-w-[60ch] text-lg text-pretty text-muted-foreground">
-            Credits pay for music and chat. These are planned prices and may change before launch.
+            Credits pay for music and chat.
+            {canPay ? null : " Plus and Pro aren’t on sale yet, and their prices may change."}
           </p>
         </div>
         <div className="flex flex-col gap-3">
-          <PlanCards />
+          <PlanCards canPay={canPay} />
           <CreditCalculator />
         </div>
       </div>

@@ -2,7 +2,7 @@ import { initBotId } from "botid/client/core";
 
 import { errorText } from "@composer/cloud/error-text";
 
-// Joining the waitlist and starting to sign in are server actions on these pages. lib/bot-check.ts
+// Joining an email list and starting to sign in are server actions on these pages. lib/bot-check.ts
 // checks what this sends along.
 if (process.env.ON_VERCEL) {
   initBotId({

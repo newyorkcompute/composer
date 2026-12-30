@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 
+import { canSignUp } from "@/lib/new-users";
+
 import { SignInForm } from "./sign-in-form";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default function SignInPage() {
-  // Read during the build, because the page is the same for everyone.
-  return <SignInForm canEmail={process.env.EMAIL_SIGN_IN === "on"} />;
+export default async function SignInPage() {
+  // The page is the same for everyone. It is made during the build, and again after each minute.
+  return <SignInForm canEmail={process.env.EMAIL_SIGN_IN === "on"} isOpen={await canSignUp()} />;
 }

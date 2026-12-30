@@ -15,7 +15,7 @@
 Most AI music tools make one clip, and then you're stuck with it. Composer is a desktop DAW you can stay in: bring your own audio, ask for a part that fits, change a few bars, and keep going.
 
 > [!NOTE]
-> Composer is in early development and made for macOS. There is no download yet, so you build it yourself, as [Quick start](#quick-start) shows. It also runs on Linux. Windows is untested.
+> Composer is in early development and made for macOS. Get the Mac app from [heycomposer.com](https://heycomposer.com) once it is out, or build it yourself, as [Quick start](#quick-start) shows. It also runs on Linux. Windows is untested.
 
 ## What you can do
 

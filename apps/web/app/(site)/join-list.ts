@@ -2,14 +2,22 @@
 
 import { count } from "@/lib/analytics";
 import { isBot } from "@/lib/bot-check";
-import { addToWaitlist, parseEmail } from "@/lib/waitlist";
+import { addToList, parseEmail, type EmailList } from "@/lib/email-lists";
 
-type WaitlistState =
+export type JoinState =
   | { status: "idle" }
   | { status: "joined"; email: string }
   | { status: "error"; message: string; email: string };
 
-export async function joinWaitlist(_: WaitlistState, form: FormData): Promise<WaitlistState> {
+export async function joinWaitlist(_: JoinState, form: FormData): Promise<JoinState> {
+  return join("waitlist", form);
+}
+
+export async function joinUpdates(_: JoinState, form: FormData): Promise<JoinState> {
+  return join("updates", form);
+}
+
+async function join(list: EmailList, form: FormData): Promise<JoinState> {
   const typed = String(form.get("email") ?? "");
   // Only a program fills in the hidden field. It gets the same answer as everyone else.
   if (form.get("leave-empty")) return { status: "joined", email: typed };
@@ -30,7 +38,7 @@ export async function joinWaitlist(_: WaitlistState, form: FormData): Promise<Wa
     };
   }
   try {
-    await addToWaitlist(email);
+    await addToList(list, email);
   } catch (error) {
     console.error(error);
     return {
@@ -39,7 +47,7 @@ export async function joinWaitlist(_: WaitlistState, form: FormData): Promise<Wa
       email: typed,
     };
   }
-  await count("waitlist joined");
+  await count(`${list} joined`);
   // The same answer for a new address and a known one, so nobody can check who has signed up.
   return { status: "joined", email };
 }

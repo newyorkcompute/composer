@@ -2,38 +2,38 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import { z } from "zod";
 
+import { canSignUp } from "./new-users";
 import { REPOSITORY_URL } from "./repository";
 
 const manifestSchema = z.object({ currentRelease: z.string().regex(/^\d+\.\d+\.\d+$/) });
 
-/** Kept for a minute, so that a visit doesn't have to wait for GitHub. A failure isn't kept. */
-async function publishedVersion(): Promise<string | null> {
+/**
+ * Where to download the Mac app, or null while no version is published. Pages that use it stay
+ * static: they are made again after a minute, so a release shows up without a deployment.
+ */
+export async function macDownload(): Promise<string | null> {
   "use cache";
   cacheLife("minutes");
-  // The desktop app looks for updates here too. GitHub leaves out drafts and prereleases.
-  const response = await fetch(`${REPOSITORY_URL}/releases/latest/download/RELEASES.json`, {
-    signal: AbortSignal.timeout(3000),
-  });
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
-  return manifestSchema.parse(await response.json()).currentRelease;
-}
-
-export type MacDownload =
-  | { kind: "published"; url: string }
-  | { kind: "unpublished" }
-  /** GitHub didn't answer, so nobody knows whether there is one. */
-  | { kind: "unknown" };
-
-export async function macDownload(): Promise<MacDownload> {
   try {
-    const version = await publishedVersion();
-    if (!version) return { kind: "unpublished" };
+    // The desktop app looks for updates here too. GitHub leaves out drafts and prereleases.
+    const response = await fetch(`${REPOSITORY_URL}/releases/latest/download/RELEASES.json`, {
+      signal: AbortSignal.timeout(3000),
+    });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
+    const { currentRelease } = manifestSchema.parse(await response.json());
     // Electron Forge names the file. The release workflow builds it on a Mac with an Apple chip.
-    const file = `Composer-${version}-arm64.dmg`;
-    return { kind: "published", url: `${REPOSITORY_URL}/releases/download/v${version}/${file}` };
+    const file = `Composer-${currentRelease}-arm64.dmg`;
+    return `${REPOSITORY_URL}/releases/download/v${currentRelease}/${file}`;
   } catch (error) {
     console.error("Looking for the Mac app failed", error);
-    return { kind: "unknown" };
+    // Nobody knows the version now, but this page of GitHub's has the file.
+    return `${REPOSITORY_URL}/releases/latest`;
   }
+}
+
+/** The same for people without an account. Null also while we take no new ones, who get the waitlist. */
+export async function downloadForNewUsers(): Promise<string | null> {
+  const [isOpen, download] = await Promise.all([canSignUp(), macDownload()]);
+  return isOpen ? download : null;
 }

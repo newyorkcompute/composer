@@ -16,15 +16,18 @@ import vocalsDark from "../../../../docs/assets/screenshots/vocals-dark.png";
 import vocalsLight from "../../../../docs/assets/screenshots/vocals-light.png";
 import { AppPicture } from "@/components/site/AppPicture";
 import { CodePicture } from "@/components/site/CodePicture";
+import { DownloadForMac } from "@/components/site/DownloadForMac";
+import { EmailForm } from "@/components/site/EmailForm";
 import { SongPlayer } from "@/components/song-player/SongPlayer";
-import { WaitlistForm } from "@/components/site/WaitlistForm";
+import { downloadForNewUsers } from "@/lib/mac-download";
 import { REPOSITORY_URL } from "@/lib/repository";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const download = await downloadForNewUsers();
   return (
     <main id="content" className="site-width flex flex-col gap-[clamp(80px,10vw,144px)]">
       <div className="flex flex-col gap-[clamp(40px,5vw,72px)] pt-[clamp(40px,6vw,88px)]">
-        <div className="flex flex-col gap-8">
+        <div id="download" className="flex flex-col gap-8">
           <div className="flex flex-col gap-3">
             <h1 className="page-title">
               {/* Each sentence stays whole, so a phone doesn’t split "with AI". */}
@@ -36,7 +39,7 @@ export default function HomePage() {
               yourself.
             </p>
           </div>
-          <WaitlistForm />
+          {download ? <DownloadForMac url={download} /> : <EmailForm list="waitlist" />}
         </div>
         <div className="editor-window">
           <AppPicture
@@ -126,13 +129,25 @@ export default function HomePage() {
         </Feature>
       </div>
 
-      <section
-        id="waitlist"
-        className="flex flex-col items-center gap-8 py-[clamp(24px,4vw,56px)]"
-      >
-        <h2 className="page-title text-center">Get early access.</h2>
-        <WaitlistForm />
-      </section>
+      {download ? (
+        <section className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-2">
+          <div className="flex flex-col gap-1">
+            <h2 className="section-title">Get updates</h2>
+            <p className="max-w-[44ch] text-pretty text-muted-foreground">
+              On Windows or an Intel Mac? We’ll tell you if Composer comes to yours.
+            </p>
+          </div>
+          <EmailForm list="updates" />
+        </section>
+      ) : (
+        <section
+          id="waitlist"
+          className="flex flex-col items-center gap-8 py-[clamp(24px,4vw,56px)]"
+        >
+          <h2 className="page-title text-center">Get early access.</h2>
+          <EmailForm list="waitlist" />
+        </section>
+      )}
     </main>
   );
 }

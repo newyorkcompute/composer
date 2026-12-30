@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { joinWaitlist } from "../app/(site)/join-waitlist";
+import { joinUpdates, joinWaitlist } from "../app/(site)/join-list";
 
 const { isBot } = vi.hoisted(() => ({ isBot: vi.fn(async () => false) }));
 vi.mock("./bot-check", () => ({ isBot }));
 
-function submit(fields: Record<string, string>) {
+function submit(fields: Record<string, string>, join = joinWaitlist) {
   const form = new FormData();
   for (const [name, value] of Object.entries(fields)) form.set(name, value);
-  return joinWaitlist({ status: "idle" }, form);
+  return join({ status: "idle" }, form);
 }
 
 function connectDatabase(respond: () => Response) {
@@ -25,7 +25,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("joinWaitlist", () => {
+describe("joining a list", () => {
   it("saves the address in one spelling, and keeps an earlier sign-up", async () => {
     const fetch = connectDatabase(() => new Response(null, { status: 201 }));
 
@@ -38,6 +38,16 @@ describe("joinWaitlist", () => {
     expect(String(url)).toBe("http://database.test/rest/v1/waitlist?on_conflict=email");
     expect(request?.body).toBe('{"email":"ada@example.com"}');
     expect(new Headers(request?.headers).get("prefer")).toContain("ignore-duplicates");
+  });
+
+  it("keeps people who want updates apart from the waitlist", async () => {
+    const fetch = connectDatabase(() => new Response(null, { status: 201 }));
+
+    expect(await submit({ email: "ada@example.com" }, joinUpdates)).toMatchObject({ status: "joined" });
+
+    expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([
+      "http://database.test/rest/v1/updates_list?on_conflict=email",
+    ]);
   });
 
   it.each(["", "ada", "ada@", "ada@example", `${"a".repeat(250)}@example.com`])(

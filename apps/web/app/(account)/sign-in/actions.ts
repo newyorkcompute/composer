@@ -33,6 +33,9 @@ function describe(error: AuthError): string {
     // Without our own mail server, Supabase only writes to its own team.
     case "email_address_not_authorized":
       return "We can't email codes yet. Continue with Google instead.";
+    case "signup_disabled":
+    case "otp_disabled":
+      return "This address has no account, and we aren't taking new ones right now.";
     case "email_address_invalid":
     case "validation_failed":
       return "Check the email address.";
