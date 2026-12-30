@@ -391,6 +391,7 @@ test("a compressor ducks a track when a muted one plays, the same in both engine
     const ducked = peak(channel) / peak(plain.channels[index]);
     assert.ok(ducked < 0.5, `Side ${index} of the piano still has ${ducked} of its level`);
     assert.ok(peak(channel) > INAUDIBLE, `Side ${index} is silent`);
+    assert.equal(channel.length, browser.channels[index].length);
     const difference = largestDifference(channel, browser.channels[index]);
     assert.ok(difference < INAUDIBLE, `The engines differ by ${difference}`);
   });

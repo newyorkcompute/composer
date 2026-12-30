@@ -26,6 +26,8 @@ const SETTINGS = {
   bitcrusher: [5, 7000, 0.8],
   limiter: [12, -3, 0.1],
   gate: [-2.6, 0.05, -40],
+  utility: [4, 1.6, 0, 1, 0],
+  deesser: [6000, -20, 12],
   ducker: [-12, 4, 0.005, 0.1, 6],
 };
 

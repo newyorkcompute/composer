@@ -8,6 +8,12 @@ describe("formatTrackInsertParamValue", () => {
     expect(formatTrackInsertParamValue(spec, 0.35)).toBe("35%");
   });
 
+  it("says whether a switch is on", () => {
+    const mono = TRACK_INSERT_PARAM_SPECS.utility.find((entry) => entry.name === "mono")!;
+    expect(formatTrackInsertParamValue(mono, 1)).toBe("on");
+    expect(formatTrackInsertParamValue(mono, 0)).toBe("off");
+  });
+
   it("formats ratio as X:1", () => {
     const spec = TRACK_INSERT_PARAM_SPECS.compressor.find((entry) => entry.name === "ratio")!;
     expect(formatTrackInsertParamValue(spec, 3)).toBe("3:1");

@@ -1,8 +1,8 @@
 # @composer/effects
 
 The sound of Composer's own distortion, saturator, bitcrusher, chorus,
-flanger, phaser, tremolo, limiter and gate, and of its compressor while that listens to another
-track, in C++. It is not published yet.
+flanger, phaser, tremolo, limiter, gate, utility and de-esser, and of its
+compressor while that listens to another track, in C++. It is not published yet.
 
 It is written once for two engines. The app runs it as WebAssembly in an audio worklet, through
 `effect-voices.ts`. The native engine compiles `effects.cpp` and uses `effects.h`. Both give the
@@ -61,6 +61,8 @@ In this order. Amounts, depth, feedback, warmth and spread go from 0 to 1, and f
 | `tremolo` | Rate (0.1 to 16 Hz), depth, spread from side to side |
 | `limiter` | Gain (0 to 24 dB), ceiling (-12 to 0 dB), release (0.01 to 1 s) |
 | `gate` | Threshold (-60 to 0 dB), release (0.02 to 1 s), floor (-60 to 0 dB) |
+| `utility` | Gain (-36 to 36 dB), width (0 is mono, 1 leaves it, 2 is twice as wide), then switches of 0 or 1: mono, flip left, flip right |
+| `deesser` | Frequency (2,000 to 12,000 Hz), threshold (-60 to 0 dB), the most it turns down (0 to 24 dB) |
 | `ducker` | Threshold (-60 to 0 dB), ratio (1 to 20), attack (0.001 to 0.1 s), release (0.01 to 1 s), knee (0 to 40 dB) |
 
 These are the ranges of Composer's knobs. `TRACK_INSERT_PARAM_SPECS` in `@composer/song` has them

@@ -306,6 +306,7 @@ const CREATE_NODE: {
   compressor: createCompressor,
   limiter: createEffect,
   gate: createEffect,
+  deesser: createEffect,
   reverb: createReverb,
   delay: createDelay,
   filter: createFilter,
@@ -316,6 +317,7 @@ const CREATE_NODE: {
   flanger: createEffect,
   phaser: createEffect,
   tremolo: createEffect,
+  utility: createEffect,
 };
 
 export function createInsertNode<T extends TrackInsertType>(

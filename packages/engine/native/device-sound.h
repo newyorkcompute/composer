@@ -37,13 +37,13 @@ struct Device {
 };
 
 /// The devices that are only in this engine come after the effects of the effects package.
-constexpr int EQ = 10;
-constexpr int FILTER = 11;
-constexpr int DELAY = 12;
-constexpr int COMPRESSOR = 13;
-constexpr int REVERB = 14;
-constexpr int PLUGIN = 15;
-constexpr int DEVICE_TYPE_COUNT = 16;
+constexpr int EQ = 12;
+constexpr int FILTER = 13;
+constexpr int DELAY = 14;
+constexpr int COMPRESSOR = 15;
+constexpr int REVERB = 16;
+constexpr int PLUGIN = 17;
+constexpr int DEVICE_TYPE_COUNT = 18;
 
 /// Both sides of the track that a device listens to, or nulls.
 using Sidechain = const float* const[2];

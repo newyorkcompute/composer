@@ -40,6 +40,7 @@ const MUSIC_WORDS = [
   "reverb",
   "sidechain",
   "bitcrusher",
+  "de-esser",
   "flanger",
   "phaser",
   "stems",

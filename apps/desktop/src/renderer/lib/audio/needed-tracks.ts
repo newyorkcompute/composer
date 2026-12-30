@@ -10,7 +10,10 @@ export type PlayedProject = Pick<Project, "tracks" | "groups" | "sharedEffects" 
 const canListen = (insert: TrackInsert) =>
   insert.type !== "plugin" || plugins.find(insert.name, "effect") !== undefined;
 
-/** The tracks to play for what is heard: the audible ones, and those that a device listens to. */
+/**
+ * The tracks to play for what is heard: the audible ones, and those that a device listens to. Also
+ * while that device is off, so that it hears them at once when it is turned on as the song plays.
+ */
 export function neededTracks(project: PlayedProject): readonly Track[] {
   const { tracks, groups, sharedEffects, masterInserts } = project;
   const heard = new Set(tracks.filter((track) => isTrackAudible(track, project)));

@@ -167,6 +167,16 @@ describe("DevicesPanel", () => {
     expect(commits.at(-1)).toEqual([compressor]);
   });
 
+  it("says that the track a compressor listens to is gone", async () => {
+    const user = userEvent.setup();
+    const { commits } = show([{ ...compressor, sidechainTrackId: "trk-gone" }]);
+    const field = screen.getByLabelText("Track that Compressor listens to");
+    expect(field).toHaveTextContent("Deleted track");
+    await user.click(field);
+    await user.click(await screen.findByRole("option", { name: "None" }));
+    expect(commits.at(-1)).toEqual([compressor]);
+  });
+
   describe("with plugins", () => {
     beforeEach(() => {
       openPlugin.mockClear();
@@ -531,5 +541,30 @@ describe("automation", () => {
     expect(screen.getAllByRole("button", { name: /^Automate/ })).toHaveLength(1);
     showShared("reverb");
     expect(screen.getAllByRole("button", { name: /^Automate/ })).toHaveLength(1);
+  });
+});
+
+describe("utility", () => {
+  it("shows what is only on or off as switches", async () => {
+    const user = userEvent.setup();
+    const { commits } = show([createTrackInsert("utility", "utility")]);
+    expect(screen.queryByRole("slider", { name: "Mono" })).not.toBeInTheDocument();
+    const mono = screen.getByRole("switch", { name: "Mono" });
+    await user.click(mono);
+    expect(mono).toBeChecked();
+    expect(commits.at(-1)).toMatchObject([{ mono: 1, flipLeft: 0 }]);
+    await user.click(mono);
+    expect(commits.at(-1)).toMatchObject([{ mono: 0 }]);
+  });
+});
+
+describe("de-esser", () => {
+  it("takes away more as its point is dragged down", () => {
+    const { commits } = show([createTrackInsert("deesser", "deesser")]);
+    const point = button(/^De-esser point/);
+    fireEvent.pointerDown(point, { button: 0, pointerId: 1, clientX: 80, clientY: 40 });
+    fireEvent.pointerMove(point, { pointerId: 1, clientX: 80, clientY: 60 });
+    fireEvent.pointerUp(point, { pointerId: 1 });
+    expect(commits).toEqual([[expect.objectContaining({ type: "deesser", frequencyHz: 6000, rangeDb: 15.2 })]]);
   });
 });

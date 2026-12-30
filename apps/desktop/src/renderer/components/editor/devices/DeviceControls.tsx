@@ -11,6 +11,7 @@ import {
   type TrackInsertParamSpec,
 } from "@composer/song/track-inserts";
 import { CompressorPlot } from "./CompressorPlot";
+import { DeesserPlot } from "./DeesserPlot";
 import { DeviceKnob } from "./DeviceKnob";
 import { BitcrusherPlot, DistortionPlot, SaturatorPlot } from "./DrivePlots";
 import { DelayPlot, ReverbPlot } from "./EchoPlots";
@@ -19,6 +20,7 @@ import { FilterPlot } from "./FilterPlot";
 import { GatePlot, LimiterPlot } from "./LevelPlots";
 import { SidechainField } from "./SidechainField";
 import { ChorusPlot, FlangerPlot, PhaserPlot, TremoloPlot } from "./MovementPlots";
+import { UtilitySwitches } from "./UtilitySwitches";
 import type { InsertEditing } from "./useInsertEditing";
 
 type DeviceChange = Parameters<typeof updateTrackInsert>[2];
@@ -35,10 +37,12 @@ function bandKnobs({ hz, db, q }: (typeof EQ_BANDS)[number]): Knob[] {
 
 function deviceKnobs(insert: StockInsert, isShared: boolean): Knob[] {
   const specs: readonly TrackInsertParamSpec[] = TRACK_INSERT_PARAM_SPECS[insert.type];
-  return specs.filter(({ name }) => !(isShared && name === "wet")).map((spec) => ({ spec }));
+  return specs
+    .filter(({ name, unit }) => unit !== "switch" && !(isShared && name === "wet"))
+    .map((spec) => ({ spec }));
 }
 
-/** A device's settings: a picture of what it does, and a knob for each. */
+/** A device's settings: a picture of what it does or its switches, and a knob for each of the others. */
 export function DeviceControls({
   channelId,
   insert,
@@ -100,6 +104,8 @@ export function DeviceControls({
         return <LimiterPlot {...plotProps} insert={insert} />;
       case "gate":
         return <GatePlot {...plotProps} insert={insert} />;
+      case "deesser":
+        return <DeesserPlot {...plotProps} insert={insert} />;
       case "filter":
         return <FilterPlot {...plotProps} insert={insert} />;
       case "delay":
@@ -120,6 +126,8 @@ export function DeviceControls({
         return <PhaserPlot insert={insert} />;
       case "tremolo":
         return <TremoloPlot insert={insert} />;
+      case "utility":
+        return <UtilitySwitches {...plotProps} insert={insert} />;
     }
   };
 

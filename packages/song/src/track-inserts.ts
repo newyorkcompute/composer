@@ -6,6 +6,7 @@ export const TRACK_INSERT_TYPES = [
   "compressor",
   "limiter",
   "gate",
+  "deesser",
   "reverb",
   "delay",
   "filter",
@@ -16,6 +17,7 @@ export const TRACK_INSERT_TYPES = [
   "flanger",
   "phaser",
   "tremolo",
+  "utility",
 ] as const;
 
 export type TrackInsertType = (typeof TRACK_INSERT_TYPES)[number];
@@ -25,6 +27,7 @@ export const TRACK_INSERT_LABELS: Record<TrackInsertType, string> = {
   compressor: "Compressor",
   limiter: "Limiter",
   gate: "Gate",
+  deesser: "De-esser",
   reverb: "Reverb",
   delay: "Delay",
   filter: "Filter",
@@ -35,6 +38,7 @@ export const TRACK_INSERT_LABELS: Record<TrackInsertType, string> = {
   flanger: "Flanger",
   phaser: "Phaser",
   tremolo: "Tremolo",
+  utility: "Utility",
 };
 
 export interface TrackInsertParamSpec {
@@ -44,8 +48,9 @@ export interface TrackInsertParamSpec {
   max: number;
   step: number;
   default: number;
-  unit: "" | "dB" | "Hz" | "s" | ":1" | "%" | "beats";
-  /** Can't change over time, because the device has to stop its sound to change it. */
+  /** A switch is off at 0 and on at 1. */
+  unit: "" | "dB" | "Hz" | "s" | ":1" | "%" | "beats" | "switch";
+  /** Can't change over time: it is a switch, or the device has to stop its sound to change it. */
   isFixed?: boolean;
 }
 
@@ -57,6 +62,9 @@ const bandQ = (label: string) =>
   ({ label, min: 0.3, max: 8, step: 0.1, default: 1, unit: "" }) as const;
 const percent = (label: string, defaultValue: number) =>
   ({ label, min: 0, max: 1, step: 0.01, default: defaultValue, unit: "%" }) as const;
+
+const toggle = (label: string) =>
+  ({ label, min: 0, max: 1, step: 1, default: 0, unit: "switch", isFixed: true }) as const;
 
 /** The effects package reads the settings of its effects in this order. */
 export const TRACK_INSERT_PARAM_SPECS = {
@@ -88,6 +96,11 @@ export const TRACK_INSERT_PARAM_SPECS = {
     { name: "thresholdDb", label: "Threshold", min: -60, max: 0, step: 0.5, default: -36, unit: "dB" },
     { name: "releaseSeconds", label: "Release", min: 0.02, max: 1, step: 0.01, default: 0.15, unit: "s" },
     { name: "floorDb", label: "Floor", min: -60, max: 0, step: 1, default: -60, unit: "dB" },
+  ],
+  deesser: [
+    { name: "frequencyHz", label: "Frequency", min: 2000, max: 12_000, step: 10, default: 6000, unit: "Hz" },
+    { name: "thresholdDb", label: "Threshold", min: -60, max: 0, step: 0.5, default: -30, unit: "dB" },
+    { name: "rangeDb", label: "Range", min: 0, max: 24, step: 0.5, default: 8, unit: "dB" },
   ],
   reverb: [
     { name: "decaySeconds", label: "Decay", min: 0.1, max: 4, step: 0.05, default: 1.2, unit: "s", isFixed: true },
@@ -140,6 +153,13 @@ export const TRACK_INSERT_PARAM_SPECS = {
     { name: "rateHz", label: "Rate", min: 0.1, max: 16, step: 0.05, default: 4, unit: "Hz" },
     { name: "depth", ...percent("Depth", 0.6) },
     { name: "spread", ...percent("Side to side", 0) },
+  ],
+  utility: [
+    { name: "gainDb", label: "Gain", min: -36, max: 36, step: 0.5, default: 0, unit: "dB" },
+    { name: "width", ...percent("Width", 1), max: 2 },
+    { name: "mono", ...toggle("Mono") },
+    { name: "flipLeft", ...toggle("Flip left") },
+    { name: "flipRight", ...toggle("Flip right") },
   ],
 } as const satisfies Record<TrackInsertType, readonly TrackInsertParamSpec[]>;
 
@@ -229,9 +249,9 @@ export const MAX_TRACK_INSERTS = 16;
 /** The settings of one device type, each within its range. */
 export function insertParamsSchema<T extends TrackInsertType>(type: T) {
   const shape = Object.fromEntries(
-    TRACK_INSERT_PARAM_SPECS[type].map(({ name, min, max }) => [
+    TRACK_INSERT_PARAM_SPECS[type].map(({ name, min, max, unit }) => [
       name,
-      z.number().finite().min(min).max(max),
+      (unit === "switch" ? z.number().int() : z.number().finite()).min(min).max(max),
     ]),
   ) as Record<ParamName<T>, z.ZodNumber>;
   return z.object(shape).strict();
@@ -252,6 +272,7 @@ export const trackInsertsSchema = z
       insertSchema("compressor").extend(listenerShape),
       insertSchema("limiter"),
       insertSchema("gate"),
+      insertSchema("deesser"),
       insertSchema("reverb"),
       insertSchema("delay"),
       insertSchema("filter"),
@@ -262,6 +283,7 @@ export const trackInsertsSchema = z
       insertSchema("flanger"),
       insertSchema("phaser"),
       insertSchema("tremolo"),
+      insertSchema("utility"),
       pluginSoundSchema
         .extend({
           ...insertBaseShape,

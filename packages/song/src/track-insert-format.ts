@@ -31,6 +31,8 @@ export function formatTrackInsertParamValue(
       return value < 0.1 ? `${Math.round(value * 1000)} ms` : `${Number(value.toFixed(2))} s`;
     case "beats":
       return NOTE_LENGTHS[value] ?? `${value} beats`;
+    case "switch":
+      return value ? "on" : "off";
     case "":
       return String(Number(value.toFixed(1)));
   }
