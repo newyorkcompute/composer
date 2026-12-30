@@ -95,6 +95,7 @@ async function runAndSettle(
   let accepted = 0;
   const countingSend: typeof fetch = async (url, init) => {
     if (cancelled.aborted) throw new MusicCancelledError();
+    outOfTime.throwIfAborted();
     const signal = init?.signal ? AbortSignal.any([init.signal, outOfTime]) : outOfTime;
     // Google may also bill a request whose answer never came.
     accepted += 1;

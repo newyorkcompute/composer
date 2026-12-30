@@ -43,6 +43,7 @@ function isSpeechWav(wav: Buffer): boolean {
   return (
     wav.length > WAV_HEADER_BYTES &&
     wav.toString("latin1", 0, 4) === "RIFF" &&
+    wav.readUInt32LE(4) === wav.length - 8 &&
     wav.toString("latin1", 8, 16) === "WAVEfmt " &&
     wav.readUInt32LE(16) === 16 &&
     // Plain samples, one channel, 16 bits each.

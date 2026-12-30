@@ -452,11 +452,11 @@ describe("limits", () => {
 describe("dictation", () => {
   const RATE = 16_000;
   /** Speech as the app sends it, or with a header that says something else. */
-  function wav(seconds: number, { sampleRate = RATE, channels = 1, byteRate = 0 } = {}) {
+  function wav(seconds: number, { sampleRate = RATE, channels = 1, byteRate = 0, riffBytes = 0 } = {}) {
     const samples = seconds * RATE * 2;
     const file = Buffer.alloc(44 + samples);
     file.write("RIFF", 0, "latin1");
-    file.writeUInt32LE(36 + samples, 4);
+    file.writeUInt32LE(riffBytes || 36 + samples, 4);
     file.write("WAVEfmt ", 8, "latin1");
     file.writeUInt32LE(16, 16);
     file.writeUInt16LE(1, 20);
@@ -550,6 +550,7 @@ describe("dictation", () => {
   it.each([
     ["a slower recording, which lasts longer than its size says", () => wav(10, { sampleRate: 8_000 }), "invalid"],
     ["one with fewer bytes a second than it has", () => wav(10, { byteRate: 320 }), "invalid"],
+    ["one whose file size is wrong", () => wav(10, { riffBytes: 100 }), "invalid"],
     ["stereo", () => wav(10, { channels: 2 }), "invalid"],
     ["another kind of file", () => Buffer.from("ID3 a song in a small file that lasts an hour, or so it says"), "invalid"],
     ["one without sound", () => wav(0), "invalid"],
@@ -704,6 +705,19 @@ describe("music", () => {
     expect(await ledger.requests()).toMatchObject([
       { status: "failed", cost_micros: 20 * CREDIT, charged_micros: 0 },
     ]);
+  });
+
+  it("doesn't count a request that the time ran out for before it was sent", async () => {
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+    google.mockImplementationOnce(async () => {
+      limit.abort(new DOMException("Too slow", "TimeoutError"));
+      return song("mix and bass");
+    });
+    await expect(addPart()).rejects.toThrow(/nothing was added/);
+    timeout.mockRestore();
+    expect(google).toHaveBeenCalledOnce();
+    expect(await ledger.requests()).toMatchObject([{ status: "failed", cost_micros: 10 * CREDIT }]);
   });
 
   it("sends nothing more to Google after a cancel, and charges what it had accepted", async () => {
