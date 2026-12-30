@@ -57,6 +57,7 @@ export function useChatAutosave({
     [songKey],
   );
 
+  // react-doctor-disable-next-line react-doctor/effect-needs-cleanup -- the effect above stops the timer: here, every word of a reply would put off the save
   useEffect(() => {
     if (messages.length === 0 && !undone && !hasCost(cost)) {
       window.clearTimeout(waitingRef.current?.timer);
