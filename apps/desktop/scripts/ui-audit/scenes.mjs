@@ -483,8 +483,9 @@ export const SCENES = [
   },
   {
     id: "ai-cost",
-    // The audit pays for nothing, so the cost comes from a saved chat. This and what follows
-    // come last, because reloading drops the song.
+    // The audit pays for nothing, so the cost comes from a saved chat. In an app of its own,
+    // because a reload asks to recover an autosaved song, in a dialog that nothing here answers.
+    ownAppEnv: {},
     open: async (page) => {
       await page.evaluate(async () => {
         await window.composer.chat.save({
@@ -503,6 +504,8 @@ export const SCENES = [
   },
   {
     id: "chat-connect-splice",
+    // Reloads too, so it also needs an app without a song.
+    ownAppEnv: {},
     open: async (page) => {
       await page.evaluate(async () => {
         await window.composer.chat.save({

@@ -46,9 +46,13 @@ async function audit(appearance, sceneIds) {
   return results;
 }
 
-/** Splits the scenes between apps, one app per processor core. */
-function auditScenes() {
-  const apps = Math.max(1, Math.floor(os.availableParallelism() / appearances.length));
+/**
+ * Splits the scenes between apps, and runs one app per processor core at a time. All at once,
+ * they would run out of the few ports that Composer tries for its MCP server.
+ */
+async function auditScenes() {
+  const cores = os.availableParallelism();
+  const apps = Math.max(1, Math.floor(cores / appearances.length));
   const needsOwnApp = (id) => SCENES.some((scene) => scene.id === id && scene.ownAppEnv);
   const sharedIds = sceneIds.filter((id) => !needsOwnApp(id));
   const share = Math.ceil(sharedIds.length / apps);
@@ -58,8 +62,16 @@ function auditScenes() {
     ).filter((ids) => ids.length > 0),
     ...sceneIds.filter(needsOwnApp).map((id) => [id]),
   ];
-  const runs = appearances.flatMap((appearance) => groups.map((ids) => audit(appearance, ids)));
-  return Promise.all(runs);
+  // The shared apps have the most scenes, so they start first.
+  const waiting = groups.flatMap((ids) => appearances.map((appearance) => ({ appearance, ids })));
+  const results = [];
+  const auditWaiting = async () => {
+    for (let next = waiting.shift(); next; next = waiting.shift()) {
+      results.push(...(await audit(next.appearance, next.ids)));
+    }
+  };
+  await Promise.all(Array.from({ length: cores }, auditWaiting));
+  return results;
 }
 
 function summarize(results) {
@@ -106,7 +118,7 @@ if (SCENES.some(({ id, needsPlugin }) => needsPlugin && sceneIds.includes(id))) 
   addNativeEngine(packagedExecutable());
 }
 
-const results = (await auditScenes()).flat();
+const results = await auditScenes();
 // Timed on its own, so nothing slows it down. Colors do not affect it, so once is enough.
 if (!isPartial) results.push(...(await audit(appearances[0])));
 
