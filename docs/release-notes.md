@@ -4,7 +4,7 @@
 
 Composer needs a Mac with an Apple chip (M1 or later).
 
-1. Download the file below that ends in **.dmg**.
+1. **[Download Composer for Mac](https://github.com/newyorkcompute/composer/releases/download/vVERSION/Composer-VERSION-arm64.dmg)**, or pick the file below that ends in **.dmg**.
 2. Double-click it to open it. A window with the Composer icon appears.
 3. In that window, drag the **Composer** icon into **Applications**. Don't drag the .dmg file itself.
 

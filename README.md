@@ -7,6 +7,13 @@
   Drag in loops, generate parts that fit, edit any section with AI, and mix it all on one timeline.
 </p>
 
+<p align="center">
+  <strong><a href="https://heycomposer.com">Get Composer for Mac</a></strong>
+  · <a href="#install-on-a-mac">How to install</a>
+  · <a href="https://github.com/newyorkcompute/composer/releases">All versions</a>
+  · <a href="#run-it-from-the-code">Run it from the code</a>
+</p>
+
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/screenshots/editor-light.png" />
   <img src="docs/assets/screenshots/editor-dark.png" alt="A song playing in Composer: samples on the left, vocal, drum, bass and keys tracks on the timeline, and the chat on the right" width="100%" />
@@ -14,8 +21,20 @@
 
 Most AI music tools make one clip, and then you're stuck with it. Composer is a desktop DAW you can stay in: bring your own audio, ask for a part that fits, change a few bars, and keep going.
 
-> [!NOTE]
-> Composer is in early development and made for macOS. Get the Mac app from [heycomposer.com](https://heycomposer.com) once it is out, or build it yourself, as [Quick start](#quick-start) shows. It also runs on Linux. Windows is untested.
+## Install on a Mac
+
+You need a Mac with an Apple chip (M1 or later) and macOS 13 or later.
+
+1. Get the `.dmg` from [heycomposer.com](https://heycomposer.com) or the [latest release](https://github.com/newyorkcompute/composer/releases/latest). If there is no download yet, the first version isn't out: join the waitlist on the website, or [run it from the code](#run-it-from-the-code).
+2. Open the `.dmg`. In the window that appears, drag the Composer icon into **Applications**.
+3. Open Composer from Applications. macOS blocks it the first time, because Apple hasn't checked it. Click **Done**, not **Move to Trash**.
+4. Open **System Settings → Privacy & Security**, scroll down to **Security**, click **Open Anyway** next to the line about Composer, and enter your Mac's password.
+
+You do this once. After that, Composer downloads new versions itself. Click **Update** at the top right to install one.
+
+To use AI, sign in under **Settings → General** and use credits, or add [your own API keys](#use-your-own-api-keys). The editor works without either.
+
+Composer is in early development. It also runs on Linux, but only from the code. Windows is untested.
 
 ## What you can do
 
@@ -58,24 +77,16 @@ Most AI music tools make one clip, and then you're stuck with it. Composer is a 
 
 - **Effects:** EQ, compressor, limiter, gate, reverb, delay, filter, distortion, saturator, bitcrusher, chorus, flanger, phaser and tremolo, on tracks, groups or the whole mix.
 - **Groups and shared effects:** put the drums under one fader, or several tracks in the same reverb.
+- **Your own plugins:** play VST3 instruments such as Serum and use VST3 effects, if they are made for Apple silicon.
 - **Automation:** draw changes to a track's volume, pan and most effect settings.
 - **Mix by asking:** the chat can set levels, clip fades, effects, groups and shared effects, and draw automation such as a filter sweep. You can undo each step.
 - **Export:** the song as WAV, MP3, M4A or FLAC, its stems as WAV, and MIDI.
 
 The keyboard shortcuts are listed in the app, under **Help → Keyboard Shortcuts** (`Cmd/Ctrl+/`). To tell us about a problem or an idea, use **Help → Send Feedback…** or the megaphone at the top right.
 
-## Quick start
+## Use your own API keys
 
-You need Node.js 22.22.1+ and npm 10.9.4 or later, up to 11.x. npm refuses to install with other versions. `nvm use` picks Node 24, which CI uses.
-
-```bash
-git clone https://github.com/newyorkcompute/composer.git
-cd composer
-npm install
-npm run dev
-```
-
-The editor works without any keys. To use AI, open **Settings → API keys** (`Cmd/Ctrl+,`) and add at least one:
+Open **Settings → API keys** (`Cmd/Ctrl+,`) and add at least one:
 
 | Service | Used for |
 | --- | --- |
@@ -103,7 +114,31 @@ Composer saves your changes into the project as you work, so you don't have to s
 
 ## Development
 
-The app lives in `apps/desktop`, the song format and editing rules in `packages/song`, and the code that finds tempo, key, chords and notes in audio in `packages/listen`. The code that calls Lyria, ElevenLabs and ACE Music is in `packages/ai-music`. The knobs, faders, buttons, menus, dialogs and colors are in `packages/ui`, and the sound of the effects is in `packages/effects`. The native audio engine, which the Mac app uses, is in `packages/engine`. Composer's website is in `apps/web`. The packages are meant to be used in other music apps too, but are not on npm yet. [Start here](packages/README.md) to pick one.
+### Run it from the code
+
+You need Node.js 22.22.1+ and npm 10.9.4 or later, up to 11.x. npm refuses to install with other versions. `nvm use` picks Node 24, which CI uses.
+
+```bash
+git clone https://github.com/newyorkcompute/composer.git
+cd composer
+npm install
+npm run dev
+```
+
+### Find your way around
+
+| Folder | What it holds |
+| --- | --- |
+| [`apps/desktop`](apps/desktop) | The app |
+| [`apps/web`](apps/web/README.md) | The website, accounts and the AI service |
+| [`packages/song`](packages/song/README.md) | The song format and its editing rules |
+| [`packages/listen`](packages/listen/README.md) | Finding tempo, key, chords and notes in audio |
+| [`packages/ai-music`](packages/ai-music/README.md) | Requests to Lyria, ElevenLabs and ACE Music |
+| [`packages/ui`](packages/ui/README.md) | Knobs, faders, buttons, menus, dialogs and colors |
+| [`packages/effects`](packages/effects/README.md) | The sound of the effects |
+| [`packages/engine`](packages/engine/README.md) | The native audio engine, which the Mac app uses |
+
+The packages are meant to be used in other music apps too, but are not on npm yet. [Start here](packages/README.md) to pick one.
 
 ```bash
 npm test

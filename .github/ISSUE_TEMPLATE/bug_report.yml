@@ -39,15 +39,16 @@ body:
     attributes:
       label: How do you run Composer?
       options:
+        - The Mac app I downloaded
         - "`npm run dev`"
         - An app I built with `npm run build` or `npm run package:mac`
     validations:
       required: true
   - type: input
-    id: commit
+    id: version
     attributes:
-      label: Composer commit
-      description: What `git rev-parse --short HEAD` prints.
+      label: Composer version
+      description: In the Mac app, choose **Composer → About Composer**. From the code, run `git rev-parse --short HEAD`.
   - type: input
     id: ai
     attributes:
