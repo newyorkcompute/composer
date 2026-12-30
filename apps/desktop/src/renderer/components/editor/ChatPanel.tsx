@@ -98,6 +98,8 @@ export const ChatPanel = memo(function ChatPanel({
     moveCycleWithBars,
   });
 
+  // A reply that is still being written keeps its Stop button.
+  const needsSetup = availability.status === "not-set-up" && !viewModel.isBusy;
   const inputDisabled = viewModel.controlsDisabled || agentSendBlocked;
 
   const guardedHandleSend = (text: string) => {
@@ -153,7 +155,7 @@ export const ChatPanel = memo(function ChatPanel({
   };
   const dictation = useDictation({
     isAvailable: agentStatus != null && canDictate(agentStatus),
-    isChatOpen: isOpen,
+    isBoxShown: isOpen && !needsSetup,
     names: viewModel.store.committed.tracks.map(({ name }) => name),
     onText: (text) => {
       viewModel.setPrompt((typed) => (typed.trim() ? `${typed.trimEnd()} ${text}` : text));
@@ -174,8 +176,6 @@ export const ChatPanel = memo(function ChatPanel({
     viewModel.setPrompt("");
     draftPictures.remove(pictures);
   };
-  // A reply that is still being written keeps its Stop button.
-  const needsSetup = availability.status === "not-set-up" && !viewModel.isBusy;
   const hasLog = viewModel.messages.length > 0 || Boolean(undone);
   const isAgentLoading = availability.status === "loading";
   useEffect(() => {
@@ -186,7 +186,7 @@ export const ChatPanel = memo(function ChatPanel({
     <div
       className="editor-chat-panel"
       aria-label="Composer assistant"
-      {...dropHandlers}
+      {...(needsSetup ? undefined : dropHandlers)}
     >
       {(hasLog || !needsSetup) && (
         <MessageScrollerProvider autoScroll>

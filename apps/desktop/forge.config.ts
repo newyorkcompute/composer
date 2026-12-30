@@ -12,17 +12,18 @@ import { appMetadata } from "./src/app-metadata";
 const hasNativeEngine = process.platform === "darwin";
 
 /** Set only for a release. See docs/releasing.md. */
-const { COMPOSER_SIGNING_IDENTITY, COMPOSER_SIGNING_KEYCHAIN } = process.env;
+const { COMPOSER_SERVER_URL, COMPOSER_SIGNING_IDENTITY, COMPOSER_SIGNING_KEYCHAIN } = process.env;
 
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
     name: appMetadata.productName,
-    executableName: appMetadata.executableName,
+    // Also the program's file name, which macOS shows as the name of the running app.
+    executableName: appMetadata.productName,
     appBundleId: appMetadata.appBundleId,
     appCategoryType: appMetadata.appCategoryType,
     appCopyright: appMetadata.copyright,
-    icon: "assets/Composer.icns",
+    icon: `assets/${appMetadata.iconName}.icns`,
     osxSign: COMPOSER_SIGNING_IDENTITY
       ? {
           identity: COMPOSER_SIGNING_IDENTITY,
@@ -36,7 +37,8 @@ const config: ForgeConfig = {
         }
       : undefined,
     // The website opens these links to finish a sign-in. See src/shared/composer-account.ts.
-    protocols: [{ name: appMetadata.productName, schemes: ["composer"] }],
+    // A build without a server has no sign-in, so it must not take them from the real app.
+    protocols: COMPOSER_SERVER_URL ? [{ name: appMetadata.productName, schemes: ["composer"] }] : [],
     extraResource: [...(hasNativeEngine ? [enginePath] : []), "../../THIRD_PARTY_NOTICES.md"],
     extendInfo: {
       NSAppTransportSecurity: {
@@ -53,7 +55,7 @@ const config: ForgeConfig = {
     },
   },
   makers: [
-    new MakerDMG({ icon: "assets/Composer.icns" }),
+    new MakerDMG({ icon: `assets/${appMetadata.iconName}.icns` }),
     new MakerZIP(
       COMPOSER_SIGNING_IDENTITY
         ? {

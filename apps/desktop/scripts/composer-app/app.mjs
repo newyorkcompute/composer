@@ -5,12 +5,14 @@ import path from "node:path";
 import { buildEngine } from "@composer/engine/build";
 import puppeteer from "puppeteer-core";
 
+import { appMetadata } from "../../src/app-metadata.ts";
+
 export const desktopRoot = path.resolve(import.meta.dirname, "../..");
 
 export const packageDirectory = path.join(
   desktopRoot,
   "out",
-  `Composer-${process.platform}-${process.arch}`,
+  `${appMetadata.productName}-${process.platform}-${process.arch}`,
 );
 
 const START_TIMEOUT_MS = 30_000;
@@ -18,7 +20,9 @@ const CONTROL_TIMEOUT_MS = 10_000;
 
 export function packagedExecutable() {
   const relativePath =
-    process.platform === "darwin" ? "Composer.app/Contents/MacOS/Composer" : "Composer";
+    process.platform === "darwin"
+      ? `${appMetadata.productName}.app/Contents/MacOS/${appMetadata.productName}`
+      : appMetadata.productName;
   const executable = path.join(packageDirectory, relativePath);
   if (!fs.existsSync(executable)) {
     throw new Error(`No packaged app at ${executable}. Run "npm run build" first.`);

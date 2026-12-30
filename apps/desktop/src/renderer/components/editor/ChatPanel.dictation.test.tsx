@@ -57,10 +57,11 @@ function status(...keys: ChatProviderId[]): AgentStatus {
   };
 }
 
-function panel(isOpen: boolean) {
+function panel(isOpen: boolean, agentAvailabilityRefreshToken = 0) {
   return (
     <ChatPanel
       isOpen={isOpen}
+      agentAvailabilityRefreshToken={agentAvailabilityRefreshToken}
       audioTarget={null}
       onAudioTargetClear={noop}
       onAudioInpaintTargetClear={noop}
@@ -80,7 +81,15 @@ async function openChat(agentStatus = status("openai")) {
   });
   const { rerender } = render(panel(true));
   await waitFor(() => expect(button("Dictate")).not.toHaveAttribute("aria-disabled"));
-  return { user: userEvent.setup(), hide: () => rerender(panel(false)) };
+  return {
+    user: userEvent.setup(),
+    hide: () => rerender(panel(false)),
+    loseKeys: () => {
+      const none = { ...status("openai"), configured: false, providers: [] };
+      vi.mocked(window.composer.agent.status).mockResolvedValue(none);
+      rerender(panel(true, 1));
+    },
+  };
 }
 
 const button = (name: string) => screen.getByRole("button", { name });
@@ -103,6 +112,15 @@ describe("dictating a chat message", () => {
     });
     toSpeechWav.mockReset().mockResolvedValue(WAV);
     transcribe.mockReset().mockResolvedValue("make the drums louder");
+  });
+
+  it("lets the microphone go when the message box makes way for signing in", async () => {
+    const { user, loseKeys } = await openChat();
+    await user.click(button("Dictate"));
+    await screen.findByRole("button", { name: "Finish dictation" });
+    loseKeys();
+    await waitFor(() => expect(recorder.stop).toHaveBeenCalledOnce());
+    expect(screen.queryByLabelText("Composer prompt")).toBeNull();
   });
 
   it("adds what was said to what is typed, without sending it", async () => {
