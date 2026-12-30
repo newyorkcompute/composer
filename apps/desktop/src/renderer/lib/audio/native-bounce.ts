@@ -2,13 +2,14 @@ import { EngineCommands, type OfflineReply, type PluginReport } from "@composer/
 import type { Project } from "@composer/song";
 import type { TrackInserts } from "@composer/song/track-inserts";
 import type { ComposerDesktopApi } from "../../../shared/ipc";
-import type { AudioEngine } from "./audio-engine-types";
+import type { Exports } from "./audio-engine-types";
 import {
   bounceProjectStemsToWav,
   bounceProjectToWav,
   createEmptyOfflineBuffer,
   DEFAULT_SAMPLE_RATE,
   eventSourceKey,
+  renderMixes,
   type BounceOptions,
   type LoadedSong,
   type RenderSong,
@@ -90,7 +91,7 @@ class NativeBounce {
     this.send(this.commands.configure()).catch(() => {});
   }
 
-  readonly render: RenderSong = async ({ project, schedule, sources, sampleRate }) => {
+  readonly render: RenderSong = async ({ project, schedule, sources, sampleRate, endsAtLastBar }) => {
     const heard = { ...project, tracks: project.tracks.filter((track) => isTrackAudible(track, project)) };
     await this.loadInstruments(heard);
     const silenceId = await this.addAudio([new Float32Array(1)]);
@@ -115,8 +116,8 @@ class NativeBounce {
     await this.send(this.commands.startOffline());
 
     // The effects have only just said how long they ring on.
-    const { durationSeconds } = buildBounceSchedule(project);
-    const length = Math.floor(durationSeconds * sampleRate);
+    const { durationSeconds, effectTailSeconds } = buildBounceSchedule(project);
+    const length = Math.floor((durationSeconds - (endsAtLastBar ? effectTailSeconds : 0)) * sampleRate);
     const audioBuffer = createEmptyOfflineBuffer(length, 2, sampleRate);
     const sides = [audioBuffer.getChannelData(0), audioBuffer.getChannelData(1)] as const;
     const partFrames = PART_SECONDS * sampleRate;
@@ -129,6 +130,7 @@ class NativeBounce {
         sides[1][start + frame] = samples[2 * frame + 1]!;
       }
     }
+    if (endsAtLastBar) return { audioBuffer, effectWarnings: [] };
     const shortest = buildBounceSchedule(withoutPluginEffects(project)).durationSeconds;
     const end = soundEnd(sides, Math.floor(shortest * sampleRate));
     if (end === length) return { audioBuffer, effectWarnings: [] };
@@ -208,7 +210,7 @@ class NativeBounce {
 }
 
 /** Exports through the native engine, so that songs sound as they do when it plays them. */
-export function nativeExports(host: Host): Pick<AudioEngine, "exportSong" | "exportStems"> {
+export function nativeExports(host: Host): Exports {
   const withEngine = async <Result>(
     options: BounceOptions,
     run: (options: BounceOptions) => Promise<Result>,
@@ -232,5 +234,7 @@ export function nativeExports(host: Host): Pick<AudioEngine, "exportSong" | "exp
       withEngine(options, (native) => bounceProjectToWav(project, native)),
     exportStems: (project, options = {}) =>
       withEngine(options, (native) => bounceProjectStemsToWav(project, native)),
+    renderMixes: (versions, options = {}) =>
+      withEngine(options, (native) => renderMixes(versions, native)),
   };
 }

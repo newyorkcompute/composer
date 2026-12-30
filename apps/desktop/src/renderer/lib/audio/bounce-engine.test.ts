@@ -7,6 +7,7 @@ import {
   buildStemFileNames,
   getStemBounceConcurrency,
   prepareEventSources,
+  renderMixes,
   sanitizeStemFilePart,
   scheduleAudioEvents,
   scheduleMidiEvents,
@@ -371,6 +372,15 @@ describe("master limiter", () => {
 
     const stems = await bounceProjectStemsToWav(shortProject(), options);
     expect(stems.map(({ wav }) => peakOf(wav))).toEqual([0x7fff, 0x7fff]);
+  });
+
+  it("renders each version of a mix that is to be measured", async () => {
+    renderTo(fakeAudioBuffer());
+    const loadAudioBuffer = async () => null;
+    const project = shortProject();
+    const { mixes } = await renderMixes([project, { ...project, masterVolume: 0.5 }], { loadAudioBuffer });
+    expect(mixes).toHaveLength(2);
+    expect(masterGains).toEqual([project.masterVolume, 0.5]);
   });
 });
 
@@ -934,6 +944,9 @@ describe("bounce insert chains", () => {
 
     expect(schedule.effectTailSeconds).toBeCloseTo(1.52, 5);
     expect(renderDuration).toBeCloseTo(schedule.durationSeconds, 5);
+
+    await renderMixes([project], { loadAudioBuffer: async () => null });
+    expect(renderDuration).toBeCloseTo(schedule.durationSeconds - 1.52, 5);
   });
 
   it("applies stem bounce effects while ignoring mute/solo", async () => {

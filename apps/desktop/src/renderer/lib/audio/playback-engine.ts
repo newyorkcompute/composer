@@ -6,7 +6,7 @@ import type {
   PlaybackState,
   SongPosition,
 } from "./audio-engine-types";
-import { bounceProjectStemsToWav, bounceProjectToWav } from "./bounce-engine";
+import { bounceProjectStemsToWav, bounceProjectToWav, renderMixes } from "./bounce-engine";
 import {
   automationChannels,
   barsToBeats,
@@ -176,6 +176,7 @@ const RESTART_LOAD_WAIT_MS = 150;
 class PlaybackEngine implements AudioEngine {
   readonly exportSong = bounceProjectToWav;
   readonly exportStems = bounceProjectStemsToWav;
+  readonly renderMixes = renderMixes;
   private listeners = new Set<Listener>();
   private state: PlaybackState = "stopped";
   private rafId: number | null = null;

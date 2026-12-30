@@ -1,6 +1,8 @@
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
+import { hearMixChange } from "@/lib/agent/hear-mix";
 import { findMixChannel } from "@/lib/agent/mix-channel";
 import {
+  applyPatches,
   createGroupId,
   createSharedEffect,
   findTrack,
@@ -53,11 +55,11 @@ export function runGroupTracks(
   return { ok: true, groupId: id, name, trackIds, note: "Grouped the tracks (undoable)." };
 }
 
-/** Adds a shared reverb or delay and what goes into it, in one undo step. */
-export function runAddSharedEffect(
+/** Adds a shared reverb or delay and what goes into it, in one undo step. Then listens to it. */
+export async function runAddSharedEffect(
   { type, sends }: AgentToolInput<"addSharedEffect">,
   deps: ChatToolDeps,
-): ToolResult {
+): Promise<ToolResult> {
   const project = deps.getStore().committed;
   const effect = createSharedEffect(type, project.sharedEffects);
   const patches: ProjectPatch[] = [{ type: "addSharedEffect", effect }];
@@ -71,7 +73,18 @@ export function runAddSharedEffect(
     });
   }
   deps.dispatch({ type: "COMMIT_PATCHES", patches });
-  return { ok: true, effectId: effect.id, name: effect.name, sends, note: "Added it (undoable)." };
+  return {
+    ok: true,
+    effectId: effect.id,
+    name: effect.name,
+    sends,
+    sound: await hearMixChange(
+      project,
+      applyPatches(project, patches),
+      sends.map(({ channelId }) => channelId),
+    ),
+    note: "Added it (undoable).",
+  };
 }
 
 export function runRemoveGroupOrEffect(

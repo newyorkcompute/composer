@@ -34,6 +34,7 @@ import {
   type BounceEffectWarning,
   type BouncePhase,
   type BounceResult,
+  type RenderedMixes,
   type SongExportOptions,
   type StemBounceResult,
 } from "./song-export";
@@ -69,6 +70,7 @@ export type BounceOptions = SongExportOptions & {
   stemConcurrency?: number;
   /** Turns the loaded song into sound. */
   renderSong?: RenderSong;
+  endsAtLastBar?: boolean;
 };
 
 /** A song with all its audio loaded, stretched, pitched and reversed. */
@@ -80,6 +82,8 @@ export interface LoadedSong {
   sources: ReadonlyMap<string, AudioBuffer>;
   sampleRate: number;
   numberOfChannels: number;
+  /** Stops at the last bar, while effects may still ring on. */
+  endsAtLastBar: boolean;
 }
 
 /** Renders a song from its first beat until its effects have rung out, before the master limiter. */
@@ -387,6 +391,7 @@ async function renderProject(
     sources,
     sampleRate,
     numberOfChannels,
+    endsAtLastBar: options.endsAtLastBar ?? false,
   });
 
   throwIfAborted(options.signal);
@@ -394,7 +399,13 @@ async function renderProject(
   return rendered;
 }
 
-const renderInBrowser: RenderSong = async ({ schedule, sources, sampleRate, numberOfChannels }) => {
+const renderInBrowser: RenderSong = async ({
+  schedule,
+  sources,
+  sampleRate,
+  numberOfChannels,
+  endsAtLastBar,
+}) => {
   const warningCollector = createBounceWarningCollector();
   await loadInstruments(
     new Map(schedule.midiEvents.map((event) => [event.trackId, event])).values(),
@@ -504,7 +515,10 @@ const renderInBrowser: RenderSong = async ({ schedule, sources, sampleRate, numb
 
       return Promise.all(insertChains.map((chain) => chain.ready));
     },
-    leadInSeconds + schedule.durationSeconds + timing.latency / sampleRate,
+    leadInSeconds +
+      schedule.durationSeconds -
+      (endsAtLastBar ? schedule.effectTailSeconds : 0) +
+      timing.latency / sampleRate,
     numberOfChannels,
     sampleRate,
   );
@@ -809,4 +823,34 @@ export async function bounceProjectStemsToWav(
       }),
     options.signal,
   );
+}
+
+/**
+ * Renders several versions of a song from its first bar to its last, to measure how they differ.
+ * Unlike an export, this leaves out the master limiter. Loads shared audio once.
+ */
+export async function renderMixes(
+  versions: readonly Project[],
+  options: BounceOptions = {},
+): Promise<RenderedMixes> {
+  const mixes = versions.map((project) => ({ project, schedule: buildBounceSchedule(project) }));
+  const { buffers, missingAssets } = await loadAssetBuffers(
+    [...new Set(mixes.flatMap(({ schedule }) => schedule.requiredAssetPaths))],
+    options.loadAudioBuffer ?? defaultLoadAudioBuffer,
+    options.sampleRate ?? DEFAULT_SAMPLE_RATE,
+    options.signal,
+    undefined,
+  );
+  const renderOptions: BounceOptions = {
+    ...options,
+    endsAtLastBar: true,
+    renderClip: shareClipRenders(options.renderClip ?? renderClipAudio, options.signal),
+  };
+  const rendered = await mapWithBoundedConcurrency(
+    mixes,
+    getStemBounceConcurrency(options.stemConcurrency),
+    ({ project, schedule }) => renderProject(project, schedule, buffers, renderOptions),
+    options.signal,
+  );
+  return { mixes: rendered.map(({ audioBuffer }) => audioBuffer), missingAssets };
 }

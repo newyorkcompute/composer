@@ -5,6 +5,7 @@ import { withSend } from "@composer/song/shared-effects";
 import type { TrackInserts } from "@composer/song/track-inserts";
 import type {
   AudioEngine,
+  Exports,
   PlaybackSnapshot,
   SongPosition,
 } from "./audio-engine-types";
@@ -16,7 +17,6 @@ import type { ClipAudioFields } from "./playback-resources";
 import type { SongExportOptions } from "./song-export";
 import type { Spectrum } from "./spectrum-path";
 
-type Exports = Pick<AudioEngine, "exportSong" | "exportStems">;
 type BrowserEngine = AudioEngine & {
   /** While on standby, it follows the song but holds none of its audio. */
   setStandby: (isStandby: boolean) => void;
@@ -277,6 +277,10 @@ export class SwitchingEngine implements AudioEngine {
 
   exportStems(project: Project, options?: SongExportOptions) {
     return this.exporter().exportStems(project, options);
+  }
+
+  renderMixes(versions: readonly Project[], options?: SongExportOptions) {
+    return this.exporter().renderMixes(versions, options);
   }
 
   private exporter(): Exports {

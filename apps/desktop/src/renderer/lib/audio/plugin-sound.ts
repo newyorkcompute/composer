@@ -3,7 +3,7 @@ import { computeMagnitudeSpectrum } from "@composer/listen/audio-spectrum";
 const FRAME = 4096;
 const LOWEST_HZ = 40;
 const BANDS_PER_OCTAVE = 3;
-const BANDS = 27;
+export const BAND_COUNT = 27;
 /** What is this much quieter than the loudest part doesn't count. */
 const DEPTH_DB = 60;
 const SILENCE_DB = -100;
@@ -20,37 +20,43 @@ export interface HeardSound {
   bands: Float32Array;
 }
 
+/** Which band a frequency is in. Too low or too high for all of them is possible. */
+export const bandAt = (hz: number) => Math.floor(BANDS_PER_OCTAVE * Math.log2(hz / LOWEST_HZ));
+
 const toDb = (power: number) => 10 * Math.log10(Math.max(power, 1e-20));
 
-/** Takes a sample of the left side, then one of the right, and so on. */
-export function hearSound(samples: Float32Array, sampleRate: number): HeardSound {
-  const frameCount = Math.ceil(samples.length / 2 / FRAME);
-  const bands = new Float32Array(frameCount * 2 * BANDS);
+export function hearSound(
+  [left, right]: readonly [Float32Array, Float32Array],
+  sampleRate: number,
+): HeardSound {
+  const frameCount = Math.ceil(left.length / FRAME);
+  const bands = new Float32Array(frameCount * 2 * BAND_COUNT);
   const hzPerBin = sampleRate / FRAME;
   let total = 0;
   let weighted = 0;
   let energy = 0;
-  for (const sample of samples) energy += sample * sample;
+  for (const side of [left, right]) for (const sample of side) energy += sample * sample;
   for (let frame = 0; frame < frameCount; frame += 1) {
     for (const [side, sign] of [1, -1].entries()) {
-      const mixed = Float32Array.from({ length: FRAME }, (_, index) => {
-        const at = 2 * (frame * FRAME + index);
-        // The last frame can go on past the end.
-        return ((samples[at] ?? 0) + sign * (samples[at + 1] ?? 0)) / 2;
-      });
-      const powers = new Float64Array(BANDS);
+      const start = frame * FRAME;
+      // The last frame can go on past the end.
+      const mixed = new Float32Array(FRAME);
+      for (let at = start; at < Math.min(left.length, start + FRAME); at += 1) {
+        mixed[at - start] = (left[at]! + sign * right[at]!) / 2;
+      }
+      const powers = new Float64Array(BAND_COUNT);
       computeMagnitudeSpectrum(mixed).forEach((magnitude, bin) => {
         const hz = bin * hzPerBin;
         const power = (magnitude / (FRAME / 4)) ** 2;
         total += power;
         weighted += power * hz * hz;
-        const band = Math.floor(BANDS_PER_OCTAVE * Math.log2(hz / LOWEST_HZ));
-        if (band >= 0 && band < BANDS) powers[band]! += power;
+        const band = bandAt(hz);
+        if (band >= 0 && band < BAND_COUNT) powers[band]! += power;
       });
-      bands.set(Array.from(powers, toDb), (2 * frame + side) * BANDS);
+      bands.set(Array.from(powers, toDb), (2 * frame + side) * BAND_COUNT);
     }
   }
-  const loudnessDb = toDb(energy / Math.max(1, samples.length));
+  const loudnessDb = toDb(energy / Math.max(1, 2 * left.length));
   const isSilent = loudnessDb < SILENCE_DB;
   return {
     loudnessDb: isSilent ? null : loudnessDb,

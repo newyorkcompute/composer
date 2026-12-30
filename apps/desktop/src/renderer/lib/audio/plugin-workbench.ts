@@ -119,7 +119,10 @@ export class PluginWorkbench {
     await this.send(this.commands.startOffline());
     const { samples } = await this.send(this.commands.render(seconds));
     // The same stretch of the note each time, even if a change makes the plugin sound later.
-    return hearSound(samples.subarray(2 * Math.round(late * SAMPLE_RATE)), SAMPLE_RATE);
+    const start = 2 * Math.round(late * SAMPLE_RATE);
+    const sideOf = (side: 0 | 1) =>
+      Float32Array.from({ length: (samples.length - start) / 2 }, (_, frame) => samples[start + 2 * frame + side]!);
+    return hearSound([sideOf(0), sideOf(1)], SAMPLE_RATE);
   }
 
   /** The plugin's sound, as songs keep it. Has a change in it only once that was heard. */

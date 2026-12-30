@@ -41,7 +41,7 @@ describe("nativeExports", () => {
   /** When it falls silent. */
   let soundSeconds: number;
   const host = { startOffline: vi.fn(), sendOffline: vi.fn(), stopOffline: vi.fn() };
-  const { exportSong, exportStems } = nativeExports(
+  const { exportSong, exportStems, renderMixes } = nativeExports(
     host as unknown as Parameters<typeof nativeExports>[0],
   );
   const all = (type: string) => sent.filter((message) => message.type === type);
@@ -156,6 +156,16 @@ describe("nativeExports", () => {
       { tracks: 1, regions: 0, notes: 1, masterGain: 1 },
     ]);
     expect(scores().map(({ revision }) => revision)).toEqual([1, 2]);
+  });
+
+  it("renders versions of a song in one engine, and stops each at its last bar", async () => {
+    plugins.setAvailable([{ name: "Echo", path: "/Echo.vst3", kind: "effect" }]);
+    report = ({ type, id }) => (type === "addPlugin" ? [{ id: id as number, tailSeconds: 3 }] : []);
+    const song = audioSong({ inserts: [createPluginInsert("Echo", "echo")] });
+    const { mixes } = await renderMixes([song, { ...song, masterVolume: 0.5 }], options);
+    expect(mixes.map(({ length }) => length)).toEqual([8 * SAMPLE_RATE, 8 * SAMPLE_RATE]);
+    expect(host.startOffline).toHaveBeenCalledOnce();
+    expect(scores().map(({ masterGain }) => masterGain)).toEqual([1, 0.5]);
   });
 
   it("ends the engine as soon as an export is cancelled", async () => {

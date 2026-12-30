@@ -71,3 +71,8 @@ export type StemBounceResult = {
   missingAssets: readonly string[];
   effectWarnings: readonly BounceEffectWarning[];
 };
+
+export interface RenderedMixes {
+  mixes: readonly AudioBuffer[];
+  missingAssets: readonly string[];
+}
