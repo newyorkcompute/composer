@@ -996,7 +996,7 @@ export const AGENT_TOOL_DEFINITIONS = {
         .max(MAX_AGENT_NAME_LENGTH)
         .optional()
         .describe(
-          'The kind of sound, such as pad, bass, lead, pluck, keys, chord, arp or fx, and words that may be in a fitting name or folder, for example "pad warm soft dream". Presets with any of the words are found. Leave it out to list the folders.',
+          'Words that may be in a fitting name or folder, and last the kind of sound: pad, bass, lead, pluck, keys, bell, chord, sequence, fx, drum, vocal, wobble, brass, strings or synth. For example "warm soft dream pad". Presets with any of the words are found. Leave it out to list the folders.',
         ),
     }),
   },

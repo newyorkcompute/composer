@@ -31,9 +31,12 @@ async function presetFiles(folders: readonly string[]): Promise<Map<string, stri
   const files = new Map<string, string>();
   for (const folder of folders) {
     // react-doctor-disable-next-line react-doctor/async-await-in-loop -- there are two
-    const entries = await readdir(folder, { recursive: true }).catch(() => []);
+    const entries = await readdir(folder, { recursive: true, withFileTypes: true }).catch(() => []);
     for (const entry of entries) {
-      if (EXTENSION.test(entry)) files.set(entry.replace(EXTENSION, ""), path.join(folder, entry));
+      // Some folders are called that too.
+      if (!entry.isFile() || !EXTENSION.test(entry.name)) continue;
+      const file = path.join(entry.parentPath, entry.name);
+      files.set(path.relative(folder, file).replace(EXTENSION, ""), file);
     }
   }
   return files;
@@ -69,8 +72,11 @@ async function toPreset(sound: Buffer): Promise<PluginPreset> {
   const [settings] = await Promise.all(parts.map((part) => promisify(inflate)(part))).catch((cause: unknown) => {
     throw new Error(DAMAGED, { cause });
   });
-  const textAt = ([start, end]: readonly [number, number]) =>
-    settings!.toString("latin1", start, end).split("\0", 1)[0]!.trim();
+  const textAt = ([start, end]: readonly [number, number]) => {
+    const text = settings!.toString("latin1", start, end).split("\0", 1)[0]!.trim();
+    // A few files have other bytes there.
+    return /[\p{L}\d]/u.test(text) && !/\p{Cc}/u.test(text) ? text : "";
+  };
   // The engine takes the size of the sound's part first, and Serum has no other part.
   const size = Buffer.alloc(NUMBER_BYTES);
   size.writeUInt32LE(sound.length);

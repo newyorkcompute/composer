@@ -1,73 +1,102 @@
-/**
- * What the makers of presets put in a name to say what kind of sound it is, such as "PD" in
- * "PD Hold This Note". Each line starts with what people ask for.
- */
-const KINDS = [
-  ["pad", "pads", "pd", "atmosphere", "atmo", "at", "ambient", "drone"],
-  ["bass", "basses", "ba", "bs", "bl", "808", "sub", "reese"],
-  ["lead", "leads", "ld"],
-  ["pluck", "plucks", "plucked", "pl"],
-  ["keys", "key", "ky", "piano", "organ", "bell", "bells", "ep"],
-  ["chord", "chords", "ch", "stab", "stabs"],
-  ["synth", "synths", "sy", "syn"],
-  ["arp", "arps", "sequence", "seq", "sq"],
-  ["fx", "sfx", "effect", "effects", "riser", "risers", "impact", "transition", "trans"],
-  ["drum", "drums", "dr", "perc", "percussion", "kick", "snare", "hat", "hh"],
-  ["vocal", "vocals", "vox", "voice", "voices", "vx", "choir"],
-  ["wobble", "wobbles", "wob", "wbl", "growl", "growls"],
-  ["brass", "br", "horn", "horns"],
-  ["strings", "string", "str"],
-] as const;
-const KIND_OF = new Map<string, number>(KINDS.flatMap((words, kind) => words.map((word) => [word, kind] as const)));
+/** A kind of sound that people ask for. */
+interface Kind {
+  /** How makers say only that in a name, often in short, such as "PD" in "PD Hold This Note". */
+  marks: string[];
+  /** Words that say more than the kind, so a preset with the same word fits better. */
+  examples?: string[];
+}
 
-/** The kind counts most, since a warm bass is no answer to "warm pad", but any pad may be one. */
-const POINTS = { kind: 4, name: 2, folder: 1 };
+const KINDS: Kind[] = [
+  { marks: ["pad", "pads", "pd", "at", "atmo", "atmosphere"], examples: ["ambient", "drone"] },
+  { marks: ["bass", "basses", "ba", "bs"], examples: ["808", "sub", "reese"] },
+  { marks: ["lead", "leads", "ld"] },
+  { marks: ["pluck", "plucks", "plucked", "pl", "pk"] },
+  { marks: ["keys", "key", "ky"], examples: ["piano", "organ"] },
+  { marks: ["bell", "bells", "bl"] },
+  { marks: ["chord", "chords", "ch", "chd"], examples: ["stab", "stabs"] },
+  { marks: ["seq", "sq", "sequence"], examples: ["arp", "arps"] },
+  { marks: ["fx", "sfx", "effect", "effects"], examples: ["riser", "risers", "impact", "transition", "trans"] },
+  { marks: ["drum", "drums", "dr", "perc", "percussion", "pr"], examples: ["kick", "snare", "hat"] },
+  { marks: ["vocal", "vocals", "vox", "voice", "voices"], examples: ["choir"] },
+  { marks: ["wobble", "wobbles", "wbl"], examples: ["growl", "growls"] },
+  { marks: ["brass"], examples: ["horn", "horns"] },
+  { marks: ["strings", "string", "str"] },
+];
+/** Said of almost anything, so it only counts where a name has nothing better. */
+const SYNTH: Kind = { marks: ["synth", "synths", "sy", "syn"] };
 
-const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\d]+/gu) ?? [];
-const kindsOf = (words: readonly string[]) =>
-  new Set(words.flatMap((word) => KIND_OF.get(word) ?? []));
+const byWord = (words: (kind: Kind) => string[]) =>
+  new Map([...KINDS, SYNTH].flatMap((kind) => words(kind).map((word) => [word, kind] as const)));
+const MARKED = byWord(({ marks }) => marks);
+const KIND_OF = byWord(({ marks, examples = [] }) => [...marks, ...examples]);
 
-function pointsFor(preset: string, wanted: readonly string[]): number {
-  const nameAt = preset.lastIndexOf("/") + 1;
-  const [folder, name] = [preset.slice(0, nameAt).toLowerCase(), preset.slice(nameAt).toLowerCase()];
-  const named = kindsOf(wordsOf(name));
-  // A folder such as "Future Bass" also has pads, so it only counts where the name says nothing.
-  const kinds = named.size > 0 ? named : kindsOf(wordsOf(folder));
-  let points = 0;
-  for (const word of wanted) {
-    const kind = KIND_OF.get(word);
-    if (kind !== undefined && kinds.has(kind)) points += POINTS.kind;
-    // react-doctor-disable-next-line react-doctor/js-set-map-lookups -- these are texts, not lists
-    if (name.includes(word)) points += POINTS.name;
-    // react-doctor-disable-next-line react-doctor/js-set-map-lookups -- these are texts, not lists
-    else if (folder.includes(word)) points += POINTS.folder;
+const POINTS = { name: 2, folder: 1 };
+/** Shorter words are parts of too many others, as "sub" is of "subtle". */
+const LEAST_PART = 4;
+
+const wordsOf = (text: string) => text.toLowerCase().match(/\p{L}+|\d+/gu) ?? [];
+
+/** Most names start with it. "BA Bass Pad" is a bass. */
+function kindOf(words: readonly string[]): Kind | undefined {
+  const kinds = words.flatMap((word) => KIND_OF.get(word) ?? []);
+  return kinds.find((kind) => kind !== SYNTH) ?? kinds[0];
+}
+
+const hasWord = (words: readonly string[], wanted: string) =>
+  words.some((word) => word === wanted || (wanted.length >= LEAST_PART && word.includes(wanted)));
+
+interface Match {
+  preset: string;
+  points: number;
+}
+
+/** The best ones there is room for. Of equals, some from all over, so that not only the first are ever seen. */
+function takeBest(matches: readonly Match[], room: number): string[] {
+  const taken: string[] = [];
+  const equals = Map.groupBy(matches, ({ points }) => points);
+  for (const [, group] of [...equals].toSorted(([a], [b]) => b - a)) {
+    const count = Math.min(group.length, room - taken.length);
+    for (let index = 0; index < count; index += 1) {
+      taken.push(group[Math.floor((index * group.length) / count)]!.preset);
+    }
   }
-  return points;
+  return taken;
 }
 
-/** As many as there is room for, from all over a list, so that not only its start is ever seen. */
-function spread<Item>(items: readonly Item[], room: number): Item[] {
-  if (items.length <= room) return [...items];
-  return Array.from({ length: room }, (_, index) => items[Math.floor((index * items.length) / room)]!);
-}
-
-/** The presets that fit best, best first, and how many fit at all. */
+/**
+ * The presets that fit a search, best first, and how many fit at all. First come those of the right
+ * kind with other words of the search. The rest of the room is shared by those that only have one
+ * of the two: any pad may be warm, and a "SY Supersaw" can be a lead.
+ */
 export function searchPresets(
   presets: readonly string[],
   search: string,
   most: number,
 ): { found: string[]; count: number } {
-  const wanted = wordsOf(search);
-  const byPoints = new Map<number, string[]>();
+  const searched = wordsOf(search);
+  // "Future bass chords" are chords.
+  const kind = KIND_OF.get(searched.findLast((word) => KIND_OF.has(word)) ?? "");
+  const wanted = searched.filter((word) => !kind || MARKED.get(word) !== kind);
+  const both: Match[] = [];
+  const onlyKind: Match[] = [];
+  const onlyWords: Match[] = [];
   for (const preset of presets) {
-    const points = pointsFor(preset, wanted);
-    if (points === 0) continue;
-    const equals = byPoints.get(points);
-    if (equals) equals.push(preset);
-    else byPoints.set(points, [preset]);
+    const nameAt = preset.lastIndexOf("/") + 1;
+    const folder = wordsOf(preset.slice(0, nameAt));
+    const name = wordsOf(preset.slice(nameAt));
+    const inName = wanted.filter((word) => hasWord(name, word));
+    const inFolder = wanted.filter((word) => hasWord(folder, word));
+    const points = POINTS.name * inName.length + POINTS.folder * inFolder.length;
+    // A folder such as "Future Bass" also has pads, so it only counts where the name says nothing.
+    const isKind = kind !== undefined && (kindOf(name) ?? kindOf(folder)) === kind;
+    if (isKind) (points > 0 ? both : onlyKind).push({ preset, points });
+    // A folder says too little about a sound of another kind.
+    else if (kind ? inName.length > 0 : points > 0) onlyWords.push({ preset, points });
   }
-  const groups = [...byPoints].toSorted(([a], [b]) => b - a).map(([, equals]) => equals);
-  const found: string[] = [];
-  for (const equals of groups) found.push(...spread(equals, most - found.length));
-  return { found, count: groups.flat().length };
+  const found = takeBest(both, most);
+  const room = most - found.length;
+  const forWords = Math.max(Math.floor(room / 2), room - onlyKind.length);
+  const words = takeBest(onlyWords, forWords);
+  found.push(...takeBest(onlyKind, room - words.length), ...words);
+  return { found, count: both.length + onlyKind.length + onlyWords.length };
 }

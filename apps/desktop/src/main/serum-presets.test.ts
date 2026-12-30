@@ -34,15 +34,16 @@ afterEach(() => rm(folder, { recursive: true, force: true }));
 const write = (name: string, bytes: Buffer) => writeFile(path.join(folder, "Presets", name), bytes);
 
 it("lists the presets in all folders by name, without other files", async () => {
-  for (const name of ["Top.fxp", "Pads/PD Cloud v1.5.FXP", "Pads/Soft/PD Air.fxp", "Pads/Info.txt"]) {
+  await mkdir(path.join(folder, "Presets/Pack.FXP"));
+  for (const name of ["Pack.FXP/LD One.fxp", "Top.fxp", "Pads/PD Cloud v1.5.FXP", "Pads/Soft/PD Air.fxp", "Pads/Info.txt"]) {
     await write(name, Buffer.alloc(0));
   }
-  expect(await listSerumPresets(folders)).toEqual(["Pads/PD Cloud v1.5", "Pads/Soft/PD Air", "Top"]);
+  expect(await listSerumPresets(folders)).toEqual(["Pack.FXP/LD One", "Pads/PD Cloud v1.5", "Pads/Soft/PD Air", "Top"]);
 });
 
 it("reads a preset as the engine takes it, with what its author wrote", async () => {
   const file = presetFile({
-    18_848: "Ann Example", 18_896: "MW -> cutoff", 19_040: "Cutoff", 19_072: "MACRO 2", 19_104: " ", 19_136: "Size",
+    18_848: "Ann Example", 18_896: "MW -> cutoff", 19_040: "Cutoff", 19_072: "MACRO 2", 19_104: "\u00a9\u0001", 19_136: "Size",
   });
   await write("Pads/PD Cloud.fxp", file);
   const { state, ...texts } = await readSerumPreset("Pads/PD Cloud", folders);
