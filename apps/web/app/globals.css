@@ -1,4 +1,5 @@
 @import "@composer/ui/tailwind.css";
+@import "../components/song-player/song-player.css";
 
 @layer base {
   /* So that a link to a part of the page doesn't land under the header. */
