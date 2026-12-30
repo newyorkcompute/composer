@@ -154,9 +154,10 @@ function MacApp({ download }: { download: MacDownload }) {
         Download for Mac
       </a>
       <ol className="flex list-decimal flex-col gap-2 ps-5 text-muted-foreground">
-        <li>Open the download and drag Composer into Applications.</li>
+        <li>Open the file you downloaded. A window with the Composer icon appears.</li>
+        <li>In that window, drag the Composer icon into Applications.</li>
         <li>
-          Open Composer. macOS blocks it the first time, so click Done, then{" "}
+          Open Composer from Applications. macOS blocks it the first time, so click Done, then{" "}
           <strong className="font-medium text-foreground">Open Anyway</strong> in System Settings,
           under Privacy &amp; Security.
         </li>
