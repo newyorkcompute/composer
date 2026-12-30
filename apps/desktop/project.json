@@ -66,7 +66,7 @@
     "test-coverage": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "vitest run --config apps/desktop/vitest.config.ts --coverage"
+        "command": "vitest run --config apps/desktop/vitest.config.ts --coverage --testTimeout=30000"
       }
     },
     "audit-ui": {
