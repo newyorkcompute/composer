@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { barBeats } from "@composer/song/time-signature";
 import "../../test/setup-react";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { applyPatches, createEmptyAudioTrack, takeChoice, type Project } from "@composer/song";
@@ -174,10 +174,11 @@ describe("useRecording", () => {
     await act(() => result.current.toggleRecording());
 
     engine.getHeardPosition.mockReturnValue(null);
-    await act(async () => engine.subscribe.mock.lastCall![0]({ state: "stopped" }));
+    act(() => engine.subscribe.mock.lastCall![0]({ state: "stopped" }));
+    expect(AudioRecorder.prototype.stop).not.toHaveBeenCalled();
 
+    await waitFor(() => expect(result.current.isRecording).toBe(false));
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "COMMIT_PATCHES" }));
-    expect(result.current.isRecording).toBe(false);
   });
 
   it("does not record when the microphone is unplugged before recording begins", async () => {

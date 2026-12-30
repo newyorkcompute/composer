@@ -53,6 +53,9 @@ export type RecordingNotice = {
   message: string;
 };
 
+/** Playback stops a little before its last moment is heard. What is recorded beyond it is cut off. */
+const SONG_END_WAIT_MS = 500;
+
 const MICROPHONE_LOST_NOTICE: RecordingNotice = {
   kind: "error",
   message: "The microphone was disconnected, so recording stopped.",
@@ -433,9 +436,16 @@ export function useRecording({ prefersMidi = false } = {}): {
   // Playback also stops by itself, at the end of the song.
   useEffect(() => {
     if (!isRecording) return;
-    return audioEngine.subscribe(({ state }) => {
-      if (state === "stopped") void finishRecording();
+    let timeout: number | undefined;
+    const unsubscribe = audioEngine.subscribe(({ state }) => {
+      if (state === "stopped") {
+        timeout ??= window.setTimeout(() => void finishRecording(), SONG_END_WAIT_MS);
+      }
     });
+    return () => {
+      unsubscribe();
+      window.clearTimeout(timeout);
+    };
   }, [finishRecording, isRecording]);
 
   return {

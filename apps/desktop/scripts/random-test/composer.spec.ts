@@ -76,19 +76,25 @@ const savedAndOpened = extract(({ document, window }) => {
 });
 
 const missingFromSong = extract(({ document }) => {
-  const { tracks, selection } = readContent(document).store.committed;
+  const { store, selection } = readContent(document);
+  const { tracks } = store.committed;
   const clips = tracks.flatMap((track): readonly (AudioClip | MidiClip)[] => track.clips);
   const notes = clips.flatMap((clip) => ("notes" in clip ? clip.notes : []));
   const existing = new Set([...tracks, ...clips, ...notes].map(({ id }): string => id));
   return [...selection.trackIds, ...selection.clipIds, ...selection.noteIds].filter((id) => !existing.has(id));
 });
 
+/** Recording without a keyboard, or stopping while a recording starts. */
+const EXPECTED_ERRORS = /^(No MIDI keyboard found|Playback stopped before recording began)/;
+
 const errorMessages = extract(({ document }) =>
   [
     ...document.querySelectorAll(
-      '.editor-import-notice[role="alert"], .editor-transport-status-error, .editor-browser-error, .editor-device-warning',
+      '.editor-import-notice[role="alert"], [data-testid="transport-notice"][role="alert"], .editor-transport-status-error, .editor-browser-error, .editor-device-warning',
     ),
-  ].map((element) => element.textContent ?? ""),
+  ]
+    .map((element) => element.textContent ?? "")
+    .filter((message) => !EXPECTED_ERRORS.test(message)),
 );
 
 const leftDragging = extract(
@@ -122,10 +128,10 @@ const playingAt = extract(({ document }) =>
     : null,
 );
 
-/** A recording first counts in for a bar, which is slow in a slow song. */
+/** A recording first counts in for a bar, which takes 18 seconds at 20 BPM in 12/8. */
 export const playbackMovesOn = always(() => {
   const before = playingAt.current;
-  return before === null || eventually(() => playingAt.current !== before).within(15, "seconds");
+  return before === null || eventually(() => playingAt.current !== before).within(25, "seconds");
 });
 
 export const windowStaysLight = always(() => elementCount.current <= MAX_ELEMENTS);
