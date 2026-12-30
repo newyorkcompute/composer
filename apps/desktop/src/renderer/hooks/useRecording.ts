@@ -1,6 +1,8 @@
 "use client";
 
 import { beatsToDurationSeconds } from "@composer/song/audio-clip-alignment";
+import { extendProjectPatches, projectEndBeat } from "@composer/song/clip-edit";
+import { applyPatches, type ProjectPatch } from "@composer/song";
 import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNoticeToast, type Notice } from "@/hooks/useNoticeToast";
@@ -99,6 +101,14 @@ function isSameCycle(cycle: CycleBeatRange, other: CycleBeatRange | null): boole
   return cycle.startBeat === other?.startBeat && cycle.endBeat === other.endBeat;
 }
 
+/** Where the last clip that a recording added or replaced ends. */
+function recordedEndBeat(patches: readonly ProjectPatch[]): number {
+  const ends = patches.map((patch) =>
+    "clip" in patch ? patch.clip.startBeat + patch.clip.durationBeats : 0,
+  );
+  return Math.max(0, ...ends);
+}
+
 type FinishedRecording = RecordedTakesApply & { takeCount: number };
 
 /** The take to play first: the last one that was not cut short. */
@@ -140,6 +150,7 @@ export function useRecording({ prefersMidi = false } = {}): {
     return importGuardRef.current;
   }, []);
   const startRef = useRef<SongPosition>({ beat: 0, unwrappedBeat: 0, heardAtMs: 0 });
+  const songEndBeatRef = useRef(0);
   const cycleRef = useRef<CycleBeatRange | null>(null);
   const retakenClipIdRef = useRef<string | null>(null);
   const recordingKindRef = useRef<RecordingKind>("audio");
@@ -178,7 +189,11 @@ export function useRecording({ prefersMidi = false } = {}): {
     const retakenClipId = retakenClipIdRef.current;
     const kind = recordingKindRef.current;
     const token = importTokenRef.current;
-    const { committed } = store;
+    // A new time signature or length can end the song before the take. It keeps the room it had.
+    const committed = applyPatches(
+      store.committed,
+      extendProjectPatches(store.committed, songEndBeatRef.current),
+    );
     const target = {
       committed,
       selection: targetSelectionRef.current,
@@ -302,7 +317,8 @@ export function useRecording({ prefersMidi = false } = {}): {
         return;
       }
       if (!finished) return;
-      dispatch({ type: "COMMIT_PATCHES", patches: finished.patches });
+      const extend = extendProjectPatches(store.committed, recordedEndBeat(finished.patches));
+      dispatch({ type: "COMMIT_PATCHES", patches: [...extend, ...finished.patches] });
       dispatch({ type: "SET_SELECTION", selection: finished.selection });
       countFeature(kind === "audio" ? "audio recording" : "midi recording");
       setRecordingNotice(
@@ -389,6 +405,7 @@ export function useRecording({ prefersMidi = false } = {}): {
         throw new AudioRecorderDeviceMissingError(MICROPHONE_LOST_NOTICE.message);
       }
       startRef.current = start;
+      songEndBeatRef.current = projectEndBeat(project.lengthBars, barBeats(project.timeSignature));
       cycleRef.current = audioEngine.getActiveCycle();
     } catch (error) {
       getAudioRecorder().cancel();

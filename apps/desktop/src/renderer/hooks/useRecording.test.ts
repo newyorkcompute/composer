@@ -4,7 +4,14 @@ import "../../test/setup-react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@composer/song/demo";
-import { applyPatches, createEmptyAudioTrack, takeChoice, type Project } from "@composer/song";
+import {
+  applyPatches,
+  createEmptyAudioTrack,
+  createEmptyMidiTrack,
+  takeChoice,
+  type Project,
+} from "@composer/song";
+import { withTimeSignature } from "@composer/song/change-time-signature";
 import type { MidiKeyEvent } from "@/lib/midi/midi-keyboards";
 import { setDictationRelease } from "@/lib/audio/dictation-lock";
 import { useNoticeToast } from "@/hooks/useNoticeToast";
@@ -360,6 +367,32 @@ describe("useRecording", () => {
         patches: [expect.objectContaining({ type: "addMidiClip", trackId: midiTrack!.id })],
       }),
     );
+  });
+
+  it("keeps a take when a new time signature moves the end of the song before it", async () => {
+    trackIds = [];
+    connectKeyboard.mockResolvedValue(true);
+    committed = { ...DEMO_PROJECT, tracks: [createEmptyMidiTrack("Keys")], sections: [], lengthBars: 4 };
+    engine.getHeardPosition.mockReturnValue({ beat: 14.5, unwrappedBeat: 14.5, heardAtMs: 0 });
+
+    const { result, rerender } = renderHook(() => useRecording({ prefersMidi: true }));
+    await act(() => result.current.toggleRecording());
+    for (const listener of keyListeners) {
+      listener({ type: "down", pitch: 60, velocity: 90, atMs: 0 });
+    }
+    // Four bars of 7/8 end at beat 14.
+    committed = withTimeSignature(committed, { beatsPerBar: 7, beatUnit: 8 });
+    rerender();
+    engine.getHeardPosition.mockReturnValue({ beat: 15.5, unwrappedBeat: 15.5, heardAtMs: 0 });
+    await act(() => result.current.toggleRecording());
+
+    expect(shownNotice()).toBeNull();
+    const [{ patches }] = dispatch.mock.calls.find(([{ type }]) => type === "COMMIT_PATCHES")!;
+    const song = applyPatches(committed, patches);
+    expect(song.tracks[0]!.clips).toEqual([
+      expect.objectContaining({ startBeat: 14.5, durationBeats: 3 }),
+    ]);
+    expect(song.lengthBars).toBe(5);
   });
 
   it("leaves no clip when nothing was played", async () => {
