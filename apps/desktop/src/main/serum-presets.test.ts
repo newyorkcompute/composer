@@ -7,8 +7,8 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { listSerumPresets, readSerumPreset } from "./serum-presets";
 
 /** A made-up preset, laid out the way that Serum saves them. */
-function presetFile(texts: Record<number, string>): Buffer {
-  const settings = Buffer.alloc(20_704);
+function presetFile(texts: Record<number, string>, settingsSize = 20_704): Buffer {
+  const settings = Buffer.alloc(settingsSize);
   for (const [at, text] of Object.entries(texts)) settings.write(`${text}\0`, Number(at), "latin1");
   const packed = deflateSync(settings);
   const packedSize = Buffer.alloc(4);
@@ -63,9 +63,10 @@ it("refuses files that are damaged, missing or not presets of Serum", async () =
   await write("Empty.fxp", Buffer.alloc(0));
   await write("Other.fxp", otherPlugin);
   await write("Garbled.fxp", garbled);
+  await write("Short.fxp", presetFile({}, 100));
   await write("Garbled end.fxp", garbledEnd);
   await writeFile(path.join(folder, "Secret.fxp"), file);
-  for (const name of ["Cut", "Empty", "Other", "Garbled", "Garbled end"]) {
+  for (const name of ["Cut", "Empty", "Other", "Garbled", "Garbled end", "Short"]) {
     await expect(readSerumPreset(name, folders)).rejects.toThrow(/damaged/);
   }
   for (const name of ["Gone", "../Secret"]) await expect(readSerumPreset(name, folders)).rejects.toThrow(/no such/);

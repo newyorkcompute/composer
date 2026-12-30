@@ -68,8 +68,8 @@ const partName = boundedNameSchema.describe(
   "Name of the new track and clip: what plays, in 1 to 3 words and at most 16 characters, for example: Upright bass. Leave out the genre, mood, tempo and key, unless another track already has that name. When it is sung, include the word vocal. For a full song, a short title.",
 );
 
-/** With its folders. */
-const MAX_PRESET_NAME_LENGTH = 512;
+/** With its folders. The longest path that macOS has. */
+const MAX_PRESET_NAME_LENGTH = 1024;
 /** The engine passes on this many at once. */
 const MAX_PLUGIN_CHANGES = 64;
 const PLUGIN_NAME = "Exact name from the plugins in the project snapshot or getProjectOverview.";

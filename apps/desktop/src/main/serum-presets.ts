@@ -2,10 +2,11 @@ import { readdir, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { inflate } from "node:zlib";
+import { inflate, type ZlibOptions } from "node:zlib";
 
 import type { PluginPreset } from "../shared/native-engine";
 
+const unpack = promisify<Buffer, ZlibOptions, Buffer>(inflate);
 const DAMAGED = "The preset’s file is damaged.";
 const EXTENSION = /\.fxp$/i;
 /** Where Serum keeps its presets, for everyone and for this user. */
@@ -23,23 +24,35 @@ const TEXTS = {
   description: [18_896, 19_032],
   macros: [[19_040, 19_072], [19_072, 19_104], [19_104, 19_136], [19_136, 19_168]],
 } as const;
+/** It holds at least that much. */
+const LEAST_SETTINGS_BYTES = 19_168;
+/** Far more than a preset with its own wavetables unpacks to, so that a bad file can't fill the memory. */
+const UNPACKING = { maxOutputLength: 256 * 1024 * 1024 };
 /** What a macro is called until its author names it. */
 const UNNAMED_MACRO = /^macro \d$/i;
 
+/** One that can't be opened doesn't keep the others from being found. */
+async function filesIn(folder: string): Promise<string[]> {
+  const entries = await readdir(folder, { withFileTypes: true }).catch(() => []);
+  const found = await Promise.all(
+    entries.map((entry) => {
+      const entryPath = path.join(folder, entry.name);
+      // Some folders have the ending too.
+      if (entry.isDirectory()) return filesIn(entryPath);
+      return entry.isFile() && EXTENSION.test(entry.name) ? [entryPath] : [];
+    }),
+  );
+  return found.flat();
+}
+
 /** The files by what the chat calls them: "folder/name". */
 async function presetFiles(folders: readonly string[]): Promise<Map<string, string>> {
-  const files = new Map<string, string>();
-  for (const folder of folders) {
-    // react-doctor-disable-next-line react-doctor/async-await-in-loop -- there are two
-    const entries = await readdir(folder, { recursive: true, withFileTypes: true }).catch(() => []);
-    for (const entry of entries) {
-      // Some folders are called that too.
-      if (!entry.isFile() || !EXTENSION.test(entry.name)) continue;
-      const file = path.join(entry.parentPath, entry.name);
-      files.set(path.relative(folder, file).replace(EXTENSION, ""), file);
-    }
-  }
-  return files;
+  const found = await Promise.all(
+    folders.map(async (folder) =>
+      (await filesIn(folder)).map((file) => [path.relative(folder, file).replace(EXTENSION, ""), file] as const),
+    ),
+  );
+  return new Map(found.flat());
 }
 
 export async function listSerumPresets(folders: readonly string[] = PRESET_FOLDERS): Promise<string[]> {
@@ -69,7 +82,7 @@ async function toPreset(sound: Buffer): Promise<PluginPreset> {
   const settingsSize = sound.readUInt32LE(sound.length - NUMBER_BYTES);
   const parts = [sound.subarray(0, settingsSize), sound.subarray(settingsSize, -NUMBER_BYTES)];
   // Serum doesn't say when something is wrong, and would play its own first sound or a garbled one.
-  const [settings] = await Promise.all(parts.map((part) => promisify(inflate)(part))).catch((cause: unknown) => {
+  const [settings] = await Promise.all(parts.map((part) => unpack(part, UNPACKING))).catch((cause: unknown) => {
     throw new Error(DAMAGED, { cause });
   });
   const textAt = ([start, end]: readonly [number, number]) => {
@@ -77,6 +90,7 @@ async function toPreset(sound: Buffer): Promise<PluginPreset> {
     // A few files have other bytes there.
     return /[\p{L}\d]/u.test(text) && !/\p{Cc}/u.test(text) ? text : "";
   };
+  if (settings!.length < LEAST_SETTINGS_BYTES) throw new Error(DAMAGED);
   // The engine takes the size of the sound's part first, and Serum has no other part.
   const size = Buffer.alloc(NUMBER_BYTES);
   size.writeUInt32LE(sound.length);

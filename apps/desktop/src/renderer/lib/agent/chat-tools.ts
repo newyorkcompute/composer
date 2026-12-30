@@ -1272,6 +1272,7 @@ const TOOLS_THAT_KEEP_EDITS_STAGED: ReadonlySet<AgentToolCallName> = new Set([
   "generateAudioFromPlan",
   "addLayer",
   "searchSplice",
+  "searchSerumPresets",
 ]);
 
 export async function executeChatTool(
