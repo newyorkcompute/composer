@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MIX_SAMPLE_RATE, measureMix, measureMoments, type Sides } from "./mix-sound";
+import { hasMixChanged, MIX_SAMPLE_RATE, measureMix, measureMoments, type Sides } from "./mix-sound";
 
 function tone(hz: number, level: number, seconds = 1): Float32Array {
   return Float32Array.from(
@@ -19,6 +19,12 @@ describe("measureMix", () => {
     expect(bass!.bassDb).toBeGreaterThan(Math.max(bass!.midsDb, bass!.trebleDb) + 30);
     expect(mids!.midsDb).toBeGreaterThan(Math.max(mids!.bassDb, mids!.trebleDb) + 30);
     expect(treble!.trebleDb).toBeGreaterThan(Math.max(treble!.bassDb, treble!.midsDb) + 30);
+  });
+
+  it("splits the ranges at 250 and 4000 Hz", () => {
+    const [low, high] = [220, 3500].map((hz) => levelsOf([tone(hz, 0.5), tone(hz, 0.5)]));
+    expect(low!.bassDb).toBeGreaterThan(low!.midsDb + 6);
+    expect(high!.midsDb).toBeGreaterThan(high!.trebleDb + 6);
   });
 
   it("goes down by as much as the sound does", () => {
@@ -43,11 +49,45 @@ describe("measureMix", () => {
   });
 });
 
+describe("hasMixChanged", () => {
+  const silent = new Float32Array(MIX_SAMPLE_RATE);
+  const [left, right] = [
+    measureMix([tone(1000, 0.5), silent]),
+    measureMix([silent, tone(1000, 0.5)]),
+  ];
+
+  it("notices that a sound went to the other side", () => {
+    expect(hasMixChanged(left!, left!, right!)).toBe(true);
+    expect(hasMixChanged(left!, left!, left!)).toBe(false);
+  });
+
+  it("doesn't count what moves by itself", () => {
+    expect(hasMixChanged(left!, right!, left!)).toBe(false);
+  });
+});
+
 describe("measureMoments", () => {
   it("measures the song behind the limiter, but its peaks before", () => {
     const loud = (): Sides => [tone(1000, 2), tone(1000, 2)];
-    const { song, channels } = measureMoments({ song: [loud()], channels: [[loud()]] });
+    const moments = [[{ from: 0, to: MIX_SAMPLE_RATE }]];
+    const { song, channels } = measureMoments({ song: loud(), channels: [loud()], moments });
     expect(song[0]!.levels!.peakDb).toBeCloseTo(6, 1);
     expect(channels[0]![0]!.levels!.loudnessDb - song[0]!.levels!.loudnessDb).toBeGreaterThan(5);
+  });
+
+  it("knows that the limiter is still turned down from just before a moment", () => {
+    const burst = tone(1000, 20, 0.1);
+    const quietAfter = (start: Float32Array): Sides => {
+      const side = new Float32Array(burst.length + MIX_SAMPLE_RATE);
+      side.set(start);
+      side.set(tone(1000, 0.2), burst.length);
+      return [side, side.slice()];
+    };
+    const moments = [[{ from: burst.length, to: burst.length + MIX_SAMPLE_RATE }]];
+    const [after, alone] = [burst, new Float32Array(burst.length)].map(
+      (start) => measureMoments({ song: quietAfter(start), channels: [], moments }).song[0]!.levels!,
+    );
+    expect(after!.loudnessDb).toBeLessThan(alone!.loudnessDb - 0.5);
+    expect(after!.peakDb).toBe(alone!.peakDb);
   });
 });

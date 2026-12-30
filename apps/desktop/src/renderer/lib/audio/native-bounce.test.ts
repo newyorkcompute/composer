@@ -20,7 +20,7 @@ vi.mock("@composer/engine", () => ({
 }));
 
 import { nativeExports } from "./native-bounce";
-import { createPluginInsert } from "@composer/song/track-inserts";
+import { createPluginInsert, createTrackInsert } from "@composer/song/track-inserts";
 import { audioSong, pluginSong } from "./native-test-song";
 import { plugins } from "./plugins";
 import { BounceCancelledError } from "./song-export";
@@ -166,6 +166,20 @@ describe("nativeExports", () => {
     expect(mixes.map(({ length }) => length)).toEqual([8 * SAMPLE_RATE, 8 * SAMPLE_RATE]);
     expect(host.startOffline).toHaveBeenCalledOnce();
     expect(scores().map(({ masterGain }) => masterGain)).toEqual([1, 0.5]);
+  });
+
+  it("leaves no echoes of one version in the next", async () => {
+    plugins.setAvailable([{ name: "Echo", path: "/Echo.vst3", kind: "effect" }]);
+    report = ({ type, id }) => (type === "addPlugin" ? [{ id: id as number, tailSeconds: 9 }] : []);
+    soundSeconds = 10;
+    const song = audioSong({ inserts: [createPluginInsert("Echo", "echo"), createTrackInsert("delay")] });
+    await renderMixes([song, song], options);
+    const [first, second] = scores().map(({ tracks }) => tracks[0]!.devices.at(-1)!.id);
+    expect(first).not.toBe(second);
+    // Eight seconds of song, two of echoes, and one that is silent.
+    const nextStart = sent.findLastIndex(({ type }) => type === "setScore");
+    const rendered = sent.slice(0, nextStart).filter(({ type, frames }) => type === "render" && frames);
+    expect(rendered.map(({ frames }) => frames)).toEqual([8000, 1000, 1000, 1000]);
   });
 
   it("ends the engine as soon as an export is cancelled", async () => {

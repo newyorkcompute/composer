@@ -1,9 +1,12 @@
 import { integratedLoudness, peakLevel } from "@composer/listen/loudness";
 import { limitChannels } from "./lookahead-limiter";
-import { BAND_COUNT, bandAt, hearSound, type HeardSound } from "./plugin-sound";
+import { BAND_COUNT, bandFrom, hasChanged, hearSound, type HeardSound } from "./plugin-sound";
 
 /** What loudness is measured at. */
 export const MIX_SAMPLE_RATE = 48_000;
+
+/** A smaller shift to one side is hard to hear. */
+const LEAST_SHIFT_DB = 1;
 
 const BASS_BELOW_HZ = 250;
 const TREBLE_FROM_HZ = 4000;
@@ -69,8 +72,8 @@ export function measureMix(sides: Sides): MixSound {
   const heard = hearSound(sides, MIX_SAMPLE_RATE);
   const loudness = integratedLoudness(sides);
   if (loudness === null) return { levels: null, heard };
-  const bass = bandAt(BASS_BELOW_HZ);
-  const treble = bandAt(TREBLE_FROM_HZ);
+  const bass = bandFrom(BASS_BELOW_HZ);
+  const treble = bandFrom(TREBLE_FROM_HZ);
   return {
     heard,
     levels: {
@@ -84,24 +87,65 @@ export function measureMix(sides: Sides): MixSound {
   };
 }
 
-/** Some moments of a song, as rendered before the master limiter. */
-export interface RenderedMoments<Moment = Sides> {
-  song: Moment[];
-  /** The same moments of channels on their own. */
-  channels: Moment[][];
+/**
+ * Whether someone could hear a change of the mix. What is only moved to the other side has the same
+ * middle and sides as before, so the balance counts too. For `again`, see {@link hasChanged}.
+ */
+export function hasMixChanged(before: MixSound, again: MixSound, after: MixSound): boolean {
+  if (hasChanged(before.heard, again.heard, after.heard)) return true;
+  const shift = (first: MixSound, second: MixSound) =>
+    first.levels && second.levels ? Math.abs(first.levels.balanceDb - second.levels.balanceDb) : 0;
+  return shift(again, after) > Math.max(LEAST_SHIFT_DB, 1.5 * shift(before, again));
 }
 
-/** The song is measured as the limiter lets it through, but with the peaks that the limiter got. */
-function measureSong(sides: Sides): MixSound {
-  const peakDb = inDb(peakLevel(sides) ** 2);
-  limitChannels(sides, MIX_SAMPLE_RATE);
-  const { levels, heard } = measureMix(sides);
-  return { heard, levels: levels && { ...levels, peakDb } };
+/** Where a part of a render starts and ends, in frames. */
+export interface FrameRange {
+  from: number;
+  to: number;
 }
 
-export function measureMoments({ song, channels }: RenderedMoments): RenderedMoments<MixSound> {
+/** Renders of one length, and the moments to measure in each, which can have several parts. */
+export interface RenderedMix {
+  /** As rendered before the master limiter. */
+  song: Sides;
+  /** Channels on their own. */
+  channels: Sides[];
+  moments: FrameRange[][];
+}
+
+/** One for each moment. */
+export interface MeasuredMix {
+  song: MixSound[];
+  channels: MixSound[][];
+}
+
+function cut([left, right]: Sides, moment: readonly FrameRange[]): Sides {
+  const cutSide = (side: Float32Array) => {
+    const parts = moment.map(({ from, to }) => side.subarray(from, to));
+    const joined = new Float32Array(parts.reduce((sum, { length }) => sum + length, 0));
+    let at = 0;
+    for (const part of parts) {
+      joined.set(part, at);
+      at += part.length;
+    }
+    return joined;
+  };
+  return [cutSide(left), cutSide(right)];
+}
+
+/**
+ * The song is measured as the limiter lets it through, but with the peaks that the limiter got.
+ * Its limiter runs through everything, since it can still be turned down from just before a moment.
+ * Changes `song`.
+ */
+export function measureMoments({ song, channels, moments }: RenderedMix): MeasuredMix {
+  const peaks = moments.map((moment) => inDb(peakLevel(cut(song, moment)) ** 2));
+  limitChannels(song, MIX_SAMPLE_RATE);
   return {
-    song: song.map(measureSong),
-    channels: channels.map((moments) => moments.map(measureMix)),
+    song: moments.map((moment, index) => {
+      const { levels, heard } = measureMix(cut(song, moment));
+      return { heard, levels: levels && { ...levels, peakDb: peaks[index]! } };
+    }),
+    channels: channels.map((sides) => moments.map((moment) => measureMix(cut(sides, moment)))),
   };
 }

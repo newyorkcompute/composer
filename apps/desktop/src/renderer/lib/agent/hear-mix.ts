@@ -2,8 +2,8 @@ import { findMixChannel } from "@/lib/agent/mix-channel";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { LIMITER_CEILING } from "@/lib/audio/lookahead-limiter";
 import { measureMomentsInWorker } from "@/lib/audio/measure-moments";
-import { MIX_SAMPLE_RATE, type MixLevels, type MixSound, type Sides } from "@/lib/audio/mix-sound";
-import { hasChanged } from "@/lib/audio/plugin-sound";
+import { hasMixChanged, MIX_SAMPLE_RATE, type MixLevels, type MixSound, type Sides } from "@/lib/audio/mix-sound";
+import { isTrackAudible } from "@/lib/audio/track-audible";
 import { errorMessage } from "@/lib/ipc-error-message";
 import type { Bar, BarRange, Project, Track } from "@composer/song";
 import { arrangeBars } from "@composer/song/arrange-bars";
@@ -31,7 +31,9 @@ const secondsPerBar = ({ tempo, timeSignature }: Project) => (barBeats(timeSigna
 
 /** The tracks that play through a channel. */
 function tracksThrough(project: Project, channelId: string): Track[] {
-  if (channelId === MASTER_CHANNEL_ID) return project.tracks.filter(({ mute }) => !mute);
+  if (channelId === MASTER_CHANNEL_ID) {
+    return project.tracks.filter((track) => isTrackAudible(track, project));
+  }
   const track = project.tracks.find(({ id }) => id === channelId);
   if (track) return [track];
   const senders = new Set(
@@ -40,7 +42,9 @@ function tracksThrough(project: Project, channelId: string): Track[] {
       .map(({ id }) => id),
   );
   return project.tracks.filter(
-    ({ id, groupId, mute }) => !mute && (senders.has(id) || senders.has(groupId ?? "")),
+    (track) =>
+      (!track.mute || isTrackAudible(track, project)) &&
+      (senders.has(track.id) || senders.has(track.groupId ?? "")),
   );
 }
 
@@ -121,22 +125,6 @@ function medley(moments: readonly Moment[]) {
   };
 }
 
-function cut(sides: Sides, place: Moment, framesPerBar: number): Sides {
-  const cutSide = (side: Float32Array) => {
-    const parts = place.map(({ startBar, endBar }) =>
-      side.subarray(Math.round(startBar * framesPerBar), Math.round(endBar * framesPerBar)),
-    );
-    const joined = new Float32Array(parts.reduce((sum, { length }) => sum + length, 0));
-    let at = 0;
-    for (const part of parts) {
-      joined.set(part, at);
-      at += part.length;
-    }
-    return joined;
-  };
-  return [cutSide(sides[0]), cutSide(sides[1])];
-}
-
 /** The noise in a reverb is new for each render, and nobody knows what a plugin does. */
 function variesByItself({ tracks, groups, sharedEffects, masterInserts }: Project): boolean {
   const chains: TrackInserts[] = [
@@ -157,7 +145,7 @@ interface Comparison {
 
 function compare(before: MixSound, again: MixSound, after: MixSound): Comparison {
   return {
-    hasChanged: hasChanged(before.heard, again.heard, after.heard),
+    hasChanged: hasMixChanged(before, again, after),
     before: before.levels ?? "silent",
     after: after.levels ?? "silent",
   };
@@ -224,11 +212,21 @@ async function hear(
   if (missingAssets.length > 0) throw new Error("some of the song's audio is missing");
 
   const framesPerBar = secondsPerBar(before) * MIX_SAMPLE_RATE;
-  const momentsOf = (mix: AudioBuffer) =>
-    places.map((place) => cut([mix.getChannelData(0), mix.getChannelData(1)], place, framesPerBar));
+  const placesInFrames = places.map((place) =>
+    place.map(({ startBar, endBar }) => ({
+      from: Math.round(startBar * framesPerBar),
+      to: Math.round(endBar * framesPerBar),
+    })),
+  );
+  // Copies, because the worker takes them.
+  const sidesOf = (mix: AudioBuffer): Sides => [mix.getChannelData(0).slice(), mix.getChannelData(1).slice()];
   const measure = (version: number) => {
     const [song, ...alone] = mixes.slice(version * old.length, (version + 1) * old.length);
-    return measureMomentsInWorker({ song: momentsOf(song!), channels: alone.map(momentsOf) });
+    return measureMomentsInWorker({
+      song: sidesOf(song!),
+      channels: alone.map(sidesOf),
+      moments: placesInFrames,
+    });
   };
   const [first, second, again] = await Promise.all([
     measure(0),

@@ -9,6 +9,7 @@ import {
   type Track,
 } from "@composer/song";
 import { createTrackInsert } from "@composer/song/track-inserts";
+import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { createInitialStore, projectReducer } from "@composer/song/store";
 import { evaluateAutomationAtBeat, getAutomationLane } from "@composer/song/track-automation";
 import { executeChatTool } from "@/lib/agent/chat-tools";
@@ -161,6 +162,12 @@ describe("what the chat hears of its mix changes", () => {
     const { call } = open([{ ...audioTrack("Lead", 0, 32), mute: true }, audioTrack("Bass", 0, 32)]);
     const { sound } = await call("mixTracks", { tracks: [{ trackId: "Lead", changeVolumeDb: -6 }] });
     expect(sound.heard[0]).toMatchObject({ channels: [{ hasChanged: true }], mix: { hasChanged: false } });
+  });
+
+  it("listens where the soloed track plays, even if it is muted too", async () => {
+    const solo = { ...audioTrack("Lead", 0, 2), solo: true, mute: true };
+    const { project } = open([solo, audioTrack("Bass", 0, 32)]);
+    expect(spotsToHear(project(), [MASTER_CHANNEL_ID])).toEqual([{ startBar: 0, endBar: 2 }]);
   });
 
   it("warns when the mix now goes past what the limiter lets through", async () => {

@@ -44,6 +44,12 @@ function withoutPluginEffects(project: Project): Project {
   };
 }
 
+const hasPlugins = ({ tracks, groups, sharedEffects, masterInserts }: Project) =>
+  tracks.some((track) => track.kind === "midi" && track.plugin) ||
+  [masterInserts, ...[...tracks, ...groups, ...sharedEffects].map(({ inserts }) => inserts)].some(
+    (inserts) => inserts.some(({ type }) => type === "plugin"),
+  );
+
 /**
  * Where the last sound ends, but not before `shortest`. Many plugins say that they ring on for ever,
  * even those that never do.
@@ -102,7 +108,8 @@ class NativeBounce {
           sampleRate,
           instrumentIdOf: (trackId) => this.rack.idOf(trackId),
           pluginAt: (place) => this.rack.pluginAt(place),
-          deviceIdOf: this.deviceIdOf,
+          // New ones each time, so that no echo of the last song is left in them.
+          deviceIdOf: (channelId, insertId) => this.deviceIdOf(`${this.revision}/${channelId}`, insertId),
         }),
         revision: this.revision,
         regions: await this.loadRegions(heard, schedule, sources),
@@ -130,7 +137,10 @@ class NativeBounce {
         sides[1][start + frame] = samples[2 * frame + 1]!;
       }
     }
-    if (endsAtLastBar) return { audioBuffer, effectWarnings: [] };
+    if (endsAtLastBar) {
+      if (hasPlugins(heard)) await this.ringOut(effectTailSeconds);
+      return { audioBuffer, effectWarnings: [] };
+    }
     const shortest = buildBounceSchedule(withoutPluginEffects(project)).durationSeconds;
     const end = soundEnd(sides, Math.floor(shortest * sampleRate));
     if (end === length) return { audioBuffer, effectWarnings: [] };
@@ -138,6 +148,15 @@ class NativeBounce {
     sides.forEach((side, index) => heardBuffer.getChannelData(index).set(side.subarray(0, end)));
     return { audioBuffer: heardBuffer, effectWarnings: [] };
   };
+
+  /** Plugins stay loaded from song to song, and so would their echoes. */
+  private async ringOut(longestSeconds: number): Promise<void> {
+    for (let second = 0; second < longestSeconds; second += 1) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- the parts follow each other
+      const { samples } = await this.send(this.commands.render(1));
+      if (samples.every((sample) => Math.abs(sample) < SILENCE)) return;
+    }
+  }
 
   /**
    * Each round can call for another one: samples follow their recordings, and a built-in

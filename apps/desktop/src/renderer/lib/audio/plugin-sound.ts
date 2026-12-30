@@ -20,8 +20,11 @@ export interface HeardSound {
   bands: Float32Array;
 }
 
+const bandsUpTo = (hz: number) => BANDS_PER_OCTAVE * Math.log2(hz / LOWEST_HZ);
 /** Which band a frequency is in. Too low or too high for all of them is possible. */
-export const bandAt = (hz: number) => Math.floor(BANDS_PER_OCTAVE * Math.log2(hz / LOWEST_HZ));
+const bandAt = (hz: number) => Math.floor(bandsUpTo(hz));
+/** The band that starts closest to a frequency. */
+export const bandFrom = (hz: number) => Math.round(bandsUpTo(hz));
 
 const toDb = (power: number) => 10 * Math.log10(Math.max(power, 1e-20));
 
