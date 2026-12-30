@@ -515,7 +515,7 @@ export interface ComposerDesktopApi {
   };
   projects: {
     open(): Promise<OpenProjectResult | null>;
-    /** The name of the song that was open last, or null without one. */
+    /** The name of the song that was open before this one, or null without one. */
     getLastName(): Promise<string | null>;
     openLast(): Promise<OpenProjectResult | null>;
     save(project: Project): Promise<SaveProjectResult | null>;

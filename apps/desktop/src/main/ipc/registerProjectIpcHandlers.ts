@@ -41,7 +41,9 @@ export function registerProjectIpcHandlers(
           appState.previewActive = false;
           appState.previewActiveSuppressed = false;
           appState.dirtyProjectGeneration = result.projectGeneration;
-          await rebuildApplicationMenu();
+          // The project is open by now. If this threw, the window would keep the old song, and
+          // the next save would write it over this project.
+          await rebuildApplicationMenu().catch(console.error);
         }
         return result;
       } catch (error) {
@@ -55,12 +57,12 @@ export function registerProjectIpcHandlers(
   };
   handleOpen(IPC_CHANNELS.projectOpen, (window) => service.open(window));
   handleOpen(IPC_CHANNELS.projectOpenLast, async () => {
-    const [last] = await service.recent();
+    const last = await service.lastOther();
     return last ? service.openPath(last.filePath) : null;
   });
   ipcMain.handle(IPC_CHANNELS.projectGetLastName, async (event) => {
     trustedWindow(event);
-    const [last] = await service.recent();
+    const last = await service.lastOther();
     return last?.name ?? null;
   });
   const handleSave = (channel: string, save: ProjectService["save"]) => {

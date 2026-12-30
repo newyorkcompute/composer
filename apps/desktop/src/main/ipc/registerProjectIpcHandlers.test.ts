@@ -102,6 +102,15 @@ describe("registerProjectIpcHandlers", () => {
     );
   });
 
+  it("hands over an opened project even when the menu can't be rebuilt", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    const opened = { project: PROJECT, projectGeneration: 7 };
+    open.mockResolvedValue(opened);
+    rebuildApplicationMenu.mockRejectedValue(new Error("no backups folder"));
+    expect(await invoke(IPC_CHANNELS.projectOpen)).toEqual(opened);
+    expect(dialogError).not.toHaveBeenCalled();
+  });
+
   it("reports an untrusted project open as a dialog error", async () => {
     appState.projectContentDirty = true;
     rejectUntrusted(trustedWindow);

@@ -13,11 +13,11 @@ const message = (id: string, role: "user" | "assistant"): UIMessage => ({
   parts: [{ type: "text", text: id }],
 });
 
-const log = (messages: UIMessage[]) => (
+const log = (messages: UIMessage[], isSongEmpty = false) => (
   <MessageScrollerProvider autoScroll>
     <MessageScroller>
       <ChatMessageLog
-        isSongEmpty={false}
+        isSongEmpty={isSongEmpty}
         messages={messages}
         isBusy={false}
         showThinking={false}
@@ -28,6 +28,15 @@ const log = (messages: UIMessage[]) => (
     </MessageScroller>
   </MessageScrollerProvider>
 );
+
+describe("ChatMessageLog without messages", () => {
+  it("suggests a first song until there is something to select", () => {
+    const { rerender } = render(log([], true));
+    expect(screen.getByText(/^Describe a song/)).toBeTruthy();
+    rerender(log([]));
+    expect(screen.getByText(/^Select bars/)).toBeTruthy();
+  });
+});
 
 describe("ChatMessageLog scrolling", () => {
   // jsdom has no layout, so give the log 1,000 px of messages in a 200 px window.
