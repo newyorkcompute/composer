@@ -9,7 +9,7 @@ describe("app metadata", () => {
   });
 
   it("gives a build that isn't a release its own name and icon", () => {
-    expect(appMetadata.displayName).toBe("Composer Dev");
+    expect(appMetadata.productName).toBe("Composer Dev");
     expect(appMetadata.iconName).toBe("ComposerDev");
   });
 
@@ -17,14 +17,12 @@ describe("app metadata", () => {
     vi.stubEnv("COMPOSER_RELEASE", "1");
     vi.resetModules();
     const { appMetadata: release } = await import("./app-metadata");
-    expect(release.displayName).toBe("Composer");
+    expect(release.productName).toBe("Composer");
     expect(release.iconName).toBe("Composer");
-    expect(release.productName).toBe(appMetadata.productName);
     expect(release.appBundleId).toBe(appMetadata.appBundleId);
   });
 
   it("defines desktop bundle identifiers", () => {
-    expect(appMetadata.productName).toBe("Composer");
     expect(appMetadata.appBundleId).toBe("com.newyorkcompute.composer");
     expect(appMetadata.executableName).toBe("Composer");
   });

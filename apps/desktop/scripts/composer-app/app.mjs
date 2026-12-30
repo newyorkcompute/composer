@@ -12,7 +12,7 @@ export const desktopRoot = path.resolve(import.meta.dirname, "../..");
 export const packageDirectory = path.join(
   desktopRoot,
   "out",
-  `${appMetadata.displayName}-${process.platform}-${process.arch}`,
+  `${appMetadata.productName}-${process.platform}-${process.arch}`,
 );
 
 const START_TIMEOUT_MS = 30_000;
@@ -21,7 +21,7 @@ const CONTROL_TIMEOUT_MS = 10_000;
 export function packagedExecutable() {
   const relativePath =
     process.platform === "darwin"
-      ? `${appMetadata.displayName}.app/Contents/MacOS/${appMetadata.executableName}`
+      ? `${appMetadata.productName}.app/Contents/MacOS/${appMetadata.executableName}`
       : appMetadata.executableName;
   const executable = path.join(packageDirectory, relativePath);
   if (!fs.existsSync(executable)) {

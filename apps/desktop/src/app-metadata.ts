@@ -2,10 +2,11 @@
 const isRelease = process.env.COMPOSER_RELEASE === "1";
 
 export const appMetadata = {
-  /** Also names the folder for settings and the keychain entry, so every build has the same one. */
-  productName: "Composer",
-  /** What people see. A build that isn't a release looks different, so nobody mistakes it for the real app. */
-  displayName: isRelease ? "Composer" : "Composer Dev",
+  /**
+   * Also names the folder for settings and the keychain entry. So a build that isn't a release has
+   * its own, and can't damage those of the real app. Never change a release's name.
+   */
+  productName: isRelease ? "Composer" : "Composer Dev",
   /** The icon's file name in assets, without its ending. */
   iconName: isRelease ? "Composer" : "ComposerDev",
   executableName: "Composer",

@@ -118,7 +118,7 @@ npm run build           # unsigned local Composer Dev.app
 npm run package:mac     # unsigned DMG and ZIP. docs/releasing.md explains real releases
 ```
 
-The app that `npm run dev` or `npm run build` makes has an amber icon and is called Composer Dev. The one from `npm run package:mac` is the black Composer that people download. Both use the same settings, keys and songs.
+The app that `npm run dev` or `npm run build` makes has an amber icon and is called Composer Dev. The one from `npm run package:mac` is the black Composer that people download. Each has its own settings, API keys and copies for after a crash, and both save songs in `Music/Composer`.
 
 The [release checklist](docs/release-checklist.md) lists what to check by hand. [`AGENTS.md`](AGENTS.md) has the rules for AI coding agents, and each app and package adds its own.
 

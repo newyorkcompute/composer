@@ -12,12 +12,12 @@ import { appMetadata } from "./src/app-metadata";
 const hasNativeEngine = process.platform === "darwin";
 
 /** Set only for a release. See docs/releasing.md. */
-const { COMPOSER_SIGNING_IDENTITY, COMPOSER_SIGNING_KEYCHAIN } = process.env;
+const { COMPOSER_SERVER_URL, COMPOSER_SIGNING_IDENTITY, COMPOSER_SIGNING_KEYCHAIN } = process.env;
 
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
-    name: appMetadata.displayName,
+    name: appMetadata.productName,
     executableName: appMetadata.executableName,
     appBundleId: appMetadata.appBundleId,
     appCategoryType: appMetadata.appCategoryType,
@@ -36,7 +36,8 @@ const config: ForgeConfig = {
         }
       : undefined,
     // The website opens these links to finish a sign-in. See src/shared/composer-account.ts.
-    protocols: [{ name: appMetadata.productName, schemes: ["composer"] }],
+    // A build without a server has no sign-in, so it must not take them from the real app.
+    protocols: COMPOSER_SERVER_URL ? [{ name: appMetadata.productName, schemes: ["composer"] }] : [],
     extraResource: [...(hasNativeEngine ? [enginePath] : []), "../../THIRD_PARTY_NOTICES.md"],
     extendInfo: {
       NSAppTransportSecurity: {
