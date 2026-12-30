@@ -31,8 +31,9 @@ vi.mock("@/hooks/useComposerChat", () => ({ useComposerChat: () => ({ ...chat })
 vi.mock("@/hooks/useProjectStore", () => ({
   useProjectStore: () => ({ ...song, dispatch: vi.fn() }),
 }));
+const agent = vi.hoisted(() => ({ availability: { status: "configured" } }));
 vi.mock("@/hooks/useAgentAvailability", () => ({
-  useAgentAvailability: () => ({ availability: { status: "configured" }, refresh: vi.fn() }),
+  useAgentAvailability: () => ({ ...agent, refresh: vi.fn() }),
 }));
 vi.mock("@/hooks/useComposerBusy", () => ({ useComposerBusy: () => false }));
 
@@ -70,6 +71,7 @@ describe("messages written while the chat is busy", () => {
     window.composer = mockComposerApi();
     Object.assign(chat, { messages: [], error: undefined, isBusy: true, connection: "ok" });
     Object.assign(song, { store: createInitialStore(DEMO_PROJECT), projectGeneration: 0 });
+    agent.availability = { status: "configured" };
     for (const mock of [chat.sendChatMessage, chat.stop, chat.clearError]) mock.mockReset();
     chat.sendChatMessage.mockImplementation(() => {
       chat.isBusy = true;
@@ -85,6 +87,20 @@ describe("messages written while the chat is busy", () => {
     await answer();
     expect(chat.sendChatMessage.mock.lastCall?.at(-1)).toBe(18);
     playhead.mockRestore();
+  });
+
+  it("still lists them, to remove one, when the user has to sign in first", async () => {
+    await write("add drums");
+    agent.availability = { status: "not-set-up" };
+    await answer();
+    expect(sent()).toEqual([]);
+    expect(upNext()).toHaveTextContent("add drums");
+    expect(screen.queryByRole("button", { name: "Edit message" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Remove message" }));
+    agent.availability = { status: "configured" };
+    await update({});
+    expect(sent()).toEqual([]);
   });
 
   it("sends them one by one, each after the reply before it", async () => {

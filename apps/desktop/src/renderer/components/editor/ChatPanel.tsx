@@ -290,7 +290,11 @@ export const ChatPanel = memo(function ChatPanel({
       />
 
       {needsSetup ? (
-        <ChatSetup isBelowLog={hasLog} onAddKey={onOpenSettings} />
+        <ChatSetup
+          isBelowLog={hasLog}
+          queue={<ChatQueue queue={viewModel.queue} canSend={false} />}
+          onAddKey={onOpenSettings}
+        />
       ) : (
         <ChatPanelComposerForm
           promptRef={promptRef}

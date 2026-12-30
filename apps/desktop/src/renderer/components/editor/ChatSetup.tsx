@@ -15,10 +15,13 @@ const KEY_KINDS = "OpenAI, Claude or Gemini";
 /** Takes the place of the message box while nothing can answer, and leaves once something can. */
 export function ChatSetup({
   isBelowLog,
+  queue,
   onAddKey,
 }: {
   /** Whether earlier messages are above it. Without any, it fills the chat. */
   isBelowLog: boolean;
+  /** The messages that are sent once something can answer. */
+  queue: ReactNode;
   onAddKey?: () => void;
 }) {
   const { status, isWaiting, error, signIn } = useComposerSignIn();
@@ -77,6 +80,7 @@ export function ChatSetup({
         isBelowLog ? "shrink-0 border-t border-border py-5" : "min-h-0 flex-1 py-8",
       )}
     >
+      <div className="w-full text-start empty:hidden">{queue}</div>
       {!isBelowLog && <ComposerLogo className="size-10 shrink-0" />}
       <div className="grid max-w-72 gap-1">
         <h3 className="text-sm font-medium">{title}</h3>
