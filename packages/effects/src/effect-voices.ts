@@ -9,6 +9,8 @@ export const EFFECT_TYPES = [
   "bitcrusher",
   "limiter",
   "gate",
+  "utility",
+  "deesser",
   "ducker",
 ] as const;
 

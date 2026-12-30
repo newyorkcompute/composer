@@ -3,6 +3,7 @@ import { createTrackInsert } from "@composer/song/track-inserts";
 import {
   compressorOutputDb,
   crushedLevel,
+  deessedDb,
   delayEchoes,
   distortedLevel,
   flangerDelaySeconds,
@@ -112,4 +113,18 @@ it("draws the gate fading to its floor below the threshold", () => {
   expect(fading).toBeLessThan(-50);
   expect(faded).toBeLessThan(fading!);
   expect(gatedDb(gate, Array<number>(20).fill(-40), 0.1).at(-1)).toBeCloseTo(-60, 1);
+});
+
+describe("deessedDb", () => {
+  const deesser = { ...createTrackInsert("deesser"), frequencyHz: 6000, rangeDb: 12 };
+
+  it("takes away the whole range far above its frequency and nothing far below", () => {
+    expect(deessedDb(deesser, 60)).toBeCloseTo(0, 3);
+    expect(deessedDb(deesser, 600_000)).toBeCloseTo(-12, 3);
+    expect(deessedDb(deesser, 6000 * Math.SQRT1_2)).toBeCloseTo(-6, 5);
+  });
+
+  it("is flat with no range", () => {
+    expect(deessedDb({ ...deesser, rangeDb: 0 }, 9000)).toBeCloseTo(0, 10);
+  });
 });

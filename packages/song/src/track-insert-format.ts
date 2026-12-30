@@ -31,6 +31,8 @@ export function formatTrackInsertParamValue(
       return value < 0.1 ? `${Math.round(value * 1000)} ms` : `${Number(value.toFixed(2))} s`;
     case "beats":
       return NOTE_LENGTHS[value] ?? `${value} beats`;
+    case "switch":
+      return value ? "on" : "off";
     case "":
       return String(Number(value.toFixed(1)));
   }
@@ -45,6 +47,7 @@ export function parseTrackInsertParamValue(
   const typed = text.trim().toLowerCase();
   const note = Object.entries(NOTE_LENGTHS).find(([, name]) => name === typed);
   if (unit === "beats" && note) return Number(note[0]);
+  if (unit === "switch" && (typed === "on" || typed === "off")) return typed === "on" ? 1 : 0;
 
   const match = /^([+-]?(?:\d+\.?\d*|\.\d+))\s*(k?hz|k|ms|s|db|%|:1|beats)?$/.exec(
     typed.replace(",", ".").replace("\u2212", "-"),

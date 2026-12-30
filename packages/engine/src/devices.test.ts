@@ -36,6 +36,9 @@ const SETTINGS: Record<EffectType, readonly number[]> = {
   bitcrusher: [6, 8000, 1],
   limiter: [12, -6, 0.2],
   gate: [-10, 0.05, -20],
+  utility: [-3, 1.5, 0, 0, 1],
+  // The test sound is far below what it listens to, so it has to listen closely.
+  deesser: [2000, -60, 24],
   // Nothing plays for it to listen to, so it only comes late.
   ducker: [-30, 4, 0.01, 0.2, 6],
 };

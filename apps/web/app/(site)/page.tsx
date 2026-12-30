@@ -90,7 +90,7 @@ export default async function HomePage() {
         </Feature>
         <Feature
           title="Mix in the same place"
-          text="EQ, compressor, delay, reverb and ten more effects. Turn the knobs yourself or ask the chat."
+          text="EQ, compressor, delay, reverb and twelve more effects. Turn the knobs yourself or ask the chat."
         >
           <PanelPicture
             dark={devicesDark}

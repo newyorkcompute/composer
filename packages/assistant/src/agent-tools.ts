@@ -234,6 +234,13 @@ const trackMixChangeSchema = z
       .describe(
         "Turns down what is quieter than thresholdDb, such as hiss, room sound or drum ringing between hits. floorDb is how far down: -60 is silent. Too high a threshold cuts off soft notes and words.",
       ),
+    deesser: insertParamsSchema("deesser")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe(
+        "Softens sharp S and T sounds in sung or spoken parts, and harsh cymbals. It turns down what is above frequencyHz while that is louder than thresholdDb, by at most rangeDb. Voices hiss between 5000 and 9000. A lower thresholdDb catches more, and a rangeDb above 12 makes people lisp.",
+      ),
     reverb: insertParamsSchema("reverb")
       .partial()
       .extend(effectSwitch)
@@ -291,6 +298,13 @@ const trackMixChangeSchema = z
       .optional()
       .describe(
         "Turns the volume down and up. spread 1 moves the sound from side to side instead (auto-pan). For a pulse in time, set rateHz to tempo / 60 times the pulses in a beat.",
+      ),
+    utility: insertParamsSchema("utility")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe(
+        "Plain gain and stereo. width 1 leaves the sound as it is, 0 is mono and 2 is twice as wide; it can only widen a sound that is already stereo. mono, flipLeft and flipRight are switches: 1 is on, 0 is off. Flip a side when two recordings of one sound get thin together. To make a track louder or quieter, change its volume instead, unless the level has to change before another effect.",
       ),
     plugin: z
       .object({
@@ -1151,7 +1165,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   mixTracks: {
     description:
-      "Change the volume, pan and effects (EQ, compressor, limiter, gate, reverb, delay, filter, distortion, saturator, bitcrusher, chorus, flanger, phaser, tremolo, and the user's own effect plugins) of whole tracks, groups, shared effects or the whole mix, and how much of a track goes into shared effects. Also adds, removes and reorders effects. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track, and what the change did to the sound.",
+      "Change the volume, pan and effects (EQ, compressor, limiter, gate, de-esser, reverb, delay, filter, distortion, saturator, bitcrusher, chorus, flanger, phaser, tremolo, utility, and the user's own effect plugins) of whole tracks, groups, shared effects or the whole mix, and how much of a track goes into shared effects. Also adds, removes and reorders effects. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track, and what the change did to the sound.",
     inputSchema: z.object({
       tracks: z.array(trackMixChangeSchema).min(1).max(64),
     }),

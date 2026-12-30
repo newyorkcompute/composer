@@ -8,6 +8,12 @@ describe("formatTrackInsertParamValue", () => {
     expect(formatTrackInsertParamValue(spec, 0.35)).toBe("35%");
   });
 
+  it("says whether a switch is on", () => {
+    const mono = TRACK_INSERT_PARAM_SPECS.utility.find((entry) => entry.name === "mono")!;
+    expect(formatTrackInsertParamValue(mono, 1)).toBe("on");
+    expect(formatTrackInsertParamValue(mono, 0)).toBe("off");
+  });
+
   it("formats ratio as X:1", () => {
     const spec = TRACK_INSERT_PARAM_SPECS.compressor.find((entry) => entry.name === "ratio")!;
     expect(formatTrackInsertParamValue(spec, 3)).toBe("3:1");
@@ -56,6 +62,7 @@ describe("parseTrackInsertParamValue", () => {
   const share = { unit: "%", min: 0, max: 1 } as const;
   const beats = { unit: "beats", min: 0.25, max: 2 } as const;
   const dB = { unit: "dB", min: -12, max: 12 } as const;
+  const mono = { unit: "switch", min: 0, max: 1 } as const;
 
   it.each([
     [hz, "3.2k", 100, 3200],
@@ -67,6 +74,8 @@ describe("parseTrackInsertParamValue", () => {
     [share, "35%", 0, 0.35],
     [beats, "1/8 dotted", 1, 0.75],
     [dB, "-3.5 dB", 0, -3.5],
+    [mono, "on", 0, 1],
+    [mono, "0", 1, 0],
   ])("reads %o %s", (spec, text, shown, value) => {
     expect(parseTrackInsertParamValue(spec, text, shown)).toBeCloseTo(value);
   });
@@ -80,7 +89,10 @@ describe("parseTrackInsertParamValue", () => {
   it("reads back what the format wrote", () => {
     for (const spec of Object.values(TRACK_INSERT_PARAM_SPECS).flat()) {
       const text = formatTrackInsertParamValue(spec, spec.default);
-      expect(parseTrackInsertParamValue(spec, text, spec.default)).toBeCloseTo(spec.default);
+      const read = parseTrackInsertParamValue(spec, text, spec.default);
+      // `toBeCloseTo` takes null for 0.
+      expect(read).not.toBeNull();
+      expect(read).toBeCloseTo(spec.default);
     }
   });
 });

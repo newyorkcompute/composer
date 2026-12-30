@@ -36,6 +36,15 @@ export function gatedDb(
   });
 }
 
+/** How much the de-esser turns a frequency down at most, in dB. As in effects.cpp. */
+export function deessedDb({ frequencyHz, rangeDb }: TrackInsertOf<"deesser">, hz: number): number {
+  const half = 10 ** (-rangeDb / 40);
+  const place = (hz / (frequencyHz * Math.SQRT1_2)) ** 2;
+  // A shelf: how loud it is far above and far below its middle, where neither side rings.
+  const size = (high: number, low: number) => (low - high * place) ** 2 + 2 * half * place;
+  return 10 * Math.log10((half ** 2 * size(half, 1)) / size(1, half));
+}
+
 /** Both sides of a mix, from 0 to 1. Halfway, each is a little louder than half. */
 export const wetMix = (wet: number) => ({
   dry: Math.cos((wet * Math.PI) / 2),

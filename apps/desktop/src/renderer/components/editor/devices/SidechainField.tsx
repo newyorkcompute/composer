@@ -23,7 +23,8 @@ export function SidechainField({
   onChange: (trackId: string | undefined) => void;
 }) {
   const possible = sidechainChoices(tracks, channelId);
-  const current = tracks.find(({ id }) => id === sidechainTrackIdOf(insert));
+  const currentId = sidechainTrackIdOf(insert);
+  const current = tracks.find(({ id }) => id === currentId);
   // A song that was edited elsewhere can have one that isn't possible, to take away here.
   const choices = !current || possible.includes(current) ? possible : [...possible, current];
   return (
@@ -32,13 +33,14 @@ export function SidechainField({
       <SelectField
         size="sm"
         className="min-w-0 flex-1"
-        value={current?.id ?? NO_TRACK}
+        value={currentId ?? NO_TRACK}
         disabled={disabled}
         onValueChange={(value) => onChange(value === NO_TRACK ? undefined : value)}
         aria-label={`Track that ${insertLabel(insert)} listens to`}
         title={hint}
       >
         <option value={NO_TRACK}>None</option>
+        {currentId !== undefined && !current ? <option value={currentId}>Deleted track</option> : null}
         {choices.map(({ id, name }) => (
           <option key={id} value={id}>
             {name}

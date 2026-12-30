@@ -72,6 +72,14 @@ float sineOfTurns(float turns) {
   return x * (1 - square * (0.16666667f - square * (0.0083333333f - square * (0.00019841270f - square * 0.0000027557319f))));
 }
 
+/// Where a filter without a delay in its feedback has to be set for this frequency. It
+/// would blow up above half the sample rate, which can be low on a headset, so it stops short of that.
+float tangentOf(float hz, float sampleRate) {
+  const float turns = hz / sampleRate;
+  const float halfTurn = 0.5f * (turns < 0.45f ? turns : 0.45f);
+  return sineOfTurns(halfTurn) / sineOfTurns(halfTurn + 0.25f);
+}
+
 /// How far a one-pole filter moves toward its input with every sample.
 float onePoleStep(float hz, float sampleRate) {
   return 1 - powerOfTwo(-TAU * 1.4426950f * hz / sampleRate);
@@ -389,8 +397,7 @@ void phase(Phaser& phaser, Movement& movement, const float* settings, float samp
       const float x = keepSound(input[at]);
       const float sweep = sineOfTurns(turns + SIDE_TURNS * static_cast<float>(side));
       const float hz = PHASER_MIDDLE_HZ * powerOfTwo(octaves * sweep);
-      const float halfTurn = 0.5f * hz / sampleRate;
-      const float tangent = sineOfTurns(halfTurn) / sineOfTurns(halfTurn + 0.25f);
+      const float tangent = tangentOf(hz, sampleRate);
       const float coefficient = (tangent - 1) / (tangent + 1);
       float shifted = x + back * phaser.last[side];
       for (float& stage : phaser.stages[side]) {
@@ -439,6 +446,29 @@ void crush(Bitcrusher& crusher, const float* settings, float sampleRate, const f
       }
       output[at] = dry * x + wet * crusher.held[side];
     }
+  }
+}
+
+// ---- Level and stereo ----
+
+struct Utility {
+  /// How much of its own side, and of the other one, each side gets.
+  Glide own[SIDES], other[SIDES];
+};
+
+/// Sets the level, how far apart the sides are, and which of them are upside down.
+void adjust(Utility& utility, const float* settings, const float* input, float* output, int frames) {
+  const float gain = decibelsToGain(settings[UTILITY_GAIN_DB]);
+  const float width = settings[MONO] > 0.5f ? 0 : settings[WIDTH];
+  const float flips[SIDES] = {settings[FLIP_LEFT] > 0.5f ? -1.f : 1.f, settings[FLIP_RIGHT] > 0.5f ? -1.f : 1.f};
+  for (int side = 0; side < SIDES; side++) {
+    utility.own[side].begin(gain * flips[side] * 0.5f * (1 + width), frames);
+    utility.other[side].begin(gain * flips[1 - side] * 0.5f * (1 - width), frames);
+  }
+  for (int i = 0; i < frames; i++) {
+    const float left = keepSound(input[i]), right = keepSound(input[frames + i]);
+    output[i] = left * utility.own[0].next() + right * utility.other[0].next();
+    output[frames + i] = right * utility.own[1].next() + left * utility.other[1].next();
   }
 }
 
@@ -576,6 +606,67 @@ struct Follower {
   }
 };
 
+/// Splits a sound at one frequency, and can move while it plays. From Andrew Simper, "Solving the
+/// continuous SVF equations using trapezoidal integration and equivalent currents" (2013).
+struct StateFilter {
+  /// Rings at no frequency.
+  static constexpr float DAMPING = 1.4142135f;
+  float first = 0, second = 0;
+  float low = 0, band = 0;
+
+  void next(float x, float tangent) {
+    const float scale = 1 / (1 + tangent * (tangent + DAMPING));
+    const float difference = x - second;
+    band = scale * (first + tangent * difference);
+    low = second + tangent * band;
+    first = keepSound(2 * band - first);
+    second = keepSound(2 * low - second);
+  }
+};
+
+constexpr float DEESSER_ATTACK_SECONDS = 0.001f;
+constexpr float DEESSER_RELEASE_SECONDS = 0.06f;
+/// The shelf is halfway down here, so that it is nearly all the way down at the frequency itself.
+constexpr float SHELF_BELOW = 0.70710678f;
+
+struct Deesser {
+  StateFilter listening[SIDES], shelves[SIDES];
+  Follower follower;
+  Glide listenAt, shelfAt, threshold, range;
+};
+
+/// Turns down only what is above a frequency, and only while that is loud, as in a sharp S.
+void deess(Deesser& deesser, const float* settings, float sampleRate, const float* input, float* output, int frames) {
+  const float attack = onePoleStep(TIMES_FADED / (TAU * DEESSER_ATTACK_SECONDS), sampleRate);
+  const float release = onePoleStep(TIMES_FADED / (TAU * DEESSER_RELEASE_SECONDS), sampleRate);
+  deesser.listenAt.begin(tangentOf(settings[DEESSER_HZ], sampleRate), frames);
+  deesser.shelfAt.begin(tangentOf(settings[DEESSER_HZ] * SHELF_BELOW, sampleRate), frames);
+  deesser.threshold.begin(settings[DEESSER_THRESHOLD_DB], frames);
+  deesser.range.begin(settings[RANGE_DB], frames);
+  for (int i = 0; i < frames; i++) {
+    const float listenAt = deesser.listenAt.next(), shelfAt = deesser.shelfAt.next();
+    float highs[SIDES];
+    for (int side = 0; side < SIDES; side++) {
+      const float x = keepSound(input[side * frames + i]);
+      auto& filter = deesser.listening[side];
+      filter.next(x, listenAt);
+      highs[side] = x - StateFilter::DAMPING * filter.band - filter.low;
+    }
+    const float over = gainToDecibels(louder(highs[0], highs[1])) - deesser.threshold.next();
+    const float cut = deesser.follower.next(clamp(over, 0, deesser.range.next()), attack, release);
+    // Half of the cut in dB. At no cut the shelf leaves every sample as it is.
+    const float half = decibelsToGain(-0.5f * cut);
+    const float tangent = shelfAt * squareRoot(half);
+    for (int side = 0; side < SIDES; side++) {
+      const float x = keepSound(input[side * frames + i]);
+      auto& filter = deesser.shelves[side];
+      filter.next(x, tangent);
+      output[side * frames + i] = half * half * x + StateFilter::DAMPING * (1 - half) * half * filter.band +
+                                  (1 - half * half) * filter.low;
+    }
+  }
+}
+
 /// 6 ms, as long as the compressor of both engines, which it stands in for.
 int duckerFrames(float sampleRate) { return static_cast<int>(sampleRate) * 6 / 1000; }
 
@@ -627,6 +718,8 @@ struct alignas(16) Voice {
   Bitcrusher crusher;
   Limiter limiter;
   Gate gate;
+  Utility utility;
+  Deesser deesser;
   Ducker ducker;
 };
 
@@ -646,7 +739,8 @@ void composer_start(Voice* voice, int effect, float sampleRate) {
 void composer_move_to(Voice* voice, float turns) { voice->movement.moveTo(turns); }
 
 void composer_process(Voice* voice, const float* settings, const float* input, float* output, int frames) {
-  auto& [effect, sampleRate, movement, drive, delay, tremolo, phaser, crusher, limiter, gated, ducker] = *voice;
+  auto& [effect, sampleRate, movement, drive, delay, tremolo, phaser, crusher, limiter, gated, utility, deesser, ducker] =
+      *voice;
   switch (effect) {
     case DISTORTION: return distort(drive, settings, sampleRate, input, output, frames);
     case SATURATOR: return saturate(drive, settings, sampleRate, input, output, frames);
@@ -657,6 +751,8 @@ void composer_process(Voice* voice, const float* settings, const float* input, f
     case BITCRUSHER: return crush(crusher, settings, sampleRate, input, output, frames);
     case LIMITER: return limit(limiter, settings, sampleRate, input, output, frames);
     case GATE: return gate(gated, settings, sampleRate, input, output, frames);
+    case UTILITY: return adjust(utility, settings, input, output, frames);
+    case DEESSER: return deess(deesser, settings, sampleRate, input, output, frames);
     case DUCKER: return duck(ducker, settings, sampleRate, input, output, frames);
   }
 }

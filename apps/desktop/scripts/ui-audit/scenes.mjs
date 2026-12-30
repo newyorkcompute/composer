@@ -243,13 +243,15 @@ export const SCENES = [
         "Flanger",
         "Phaser",
         "Tremolo",
+        "De-esser",
+        "Utility",
       ]) {
         await press(page, "button", "Add device");
         await press(page, "menuitem", device);
         await page.waitForSelector(find("button", `Remove ${device}`));
       }
     },
-    shows: find("button", "Remove Tremolo"),
+    shows: find("button", "Remove Utility"),
   },
   {
     id: "device-automation",

@@ -34,13 +34,21 @@ function noise(): Signal {
   };
 }
 
-function run(voice: EffectVoice, settings: number[], signal: Signal, frames = SECOND): Sides {
+function run(
+  voice: EffectVoice,
+  settings: number[],
+  signal: Signal,
+  frames = SECOND,
+  rightSignal = signal,
+): Sides {
   const output: Sides = [new Float32Array(frames), new Float32Array(frames)];
   for (let from = 0; from < frames; from += BLOCK_FRAMES) {
-    const input = Float32Array.from({ length: BLOCK_FRAMES }, (_, index) => signal(from + index));
+    const block = (side: Signal) =>
+      Float32Array.from({ length: BLOCK_FRAMES }, (_, index) => side(from + index));
+    const left = block(signal);
     voice.process(
       settings,
-      [input, input],
+      [left, rightSignal === signal ? left : block(rightSignal)],
       output.map((side) => side.subarray(from, from + BLOCK_FRAMES)),
     );
   }
@@ -403,6 +411,72 @@ describe("ducker", () => {
   it("does not follow the single waves of a low kick", () => {
     const left = duck([-18, 4, 0.01, 0.2, 6], sine(50, 0.5)).subarray(SECOND / 2);
     expect(inDb(Math.max(...left) / Math.min(...left))).toBeLessThan(1.5);
+  });
+});
+
+describe("utility", () => {
+  /** What it makes of steady levels on the two sides. */
+  const adjusted = (settings: number[], left: number, right: number) =>
+    run(new EffectVoices(module).start("utility", RATE), settings, () => left, BLOCK_FRAMES, () => right).map(
+      (side) => side.at(-1)!,
+    );
+
+  it("leaves the sound exactly as it is with nothing set", () => {
+    expect(adjusted([0, 1, 0, 0, 0], 0.5, -0.25)).toEqual([0.5, -0.25]);
+  });
+
+  it("sets the level", () => {
+    const [left] = adjusted([-6, 1, 0, 0, 0], 0.5, 0.5);
+    expect(inDb(left! / 0.5)).toBeCloseTo(-6, 3);
+  });
+
+  it("goes from mono to twice as wide", () => {
+    expect(adjusted([0, 0, 0, 0, 0], 0.5, 0.25)).toEqual([0.375, 0.375]);
+    expect(adjusted([0, 2, 0, 0, 0], 0.5, 0.25)).toEqual([0.625, 0.125]);
+    expect(adjusted([0, 2, 1, 0, 0], 0.5, 0.25)).toEqual([0.375, 0.375]);
+  });
+
+  it("flips a side before it mixes them", () => {
+    expect(adjusted([0, 1, 0, 1, 0], 0.5, 0.25)).toEqual([-0.5, 0.25]);
+    expect(adjusted([0, 1, 0, 0, 1], 0.5, 0.25)).toEqual([0.5, -0.25]);
+    expect(adjusted([0, 1, 1, 0, 1], 0.5, 0.5)).toEqual([0, 0]);
+  });
+});
+
+describe("deesser", () => {
+  const settings = (thresholdDb = -30, rangeDb = 12) => [6000, thresholdDb, rangeDb];
+  const change = (hz: number, level: number, chosen = settings()) =>
+    inDb(levelAt(render("deesser", chosen, sine(hz, level))[0], hz) / level);
+
+  it("turns down loud highs by at most its range", () => {
+    expect(change(9000, 0.5)).toBeLessThan(-10);
+    expect(change(9000, 0.5)).toBeGreaterThan(-12.1);
+  });
+
+  it("leaves loud lows and quiet highs alone", () => {
+    expect(change(300, 0.5)).toBeCloseTo(0, 1);
+    expect(change(9000, 0.01)).toBeCloseTo(0, 2);
+  });
+
+  it("leaves every sample as it is with no range", () => {
+    const signal = noise();
+    const heard: number[] = [];
+    const [left] = render("deesser", settings(-60, 0), (index) => (heard[index] = 0.5 * signal(index)));
+    expect(left).toEqual(Float32Array.from(heard));
+  });
+
+  it("stays calm where its frequency is too high for the sample rate", () => {
+    const voice = new EffectVoices(module).start("deesser", 16_000);
+    const [left] = run(voice, [12_000, -30, 24], sine(900, 0.3));
+    expect(Math.max(...left.map(Math.abs))).toBeLessThan(0.31);
+  });
+
+  it("keeps the voice under a loud S", () => {
+    const voice = sine(300, 0.3);
+    const hiss = sine(9000, 0.3);
+    const [left] = render("deesser", settings(), (index) => voice(index) + hiss(index));
+    expect(inDb(levelAt(left, 300) / 0.3)).toBeCloseTo(0, 1);
+    expect(inDb(levelAt(left, 9000) / 0.3)).toBeLessThan(-10);
   });
 });
 

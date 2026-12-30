@@ -75,7 +75,7 @@ Composer is in early development. It also runs on Linux, but only from the code.
   <img src="docs/assets/screenshots/devices-dark.png" alt="The effects on a vocal: an EQ with the live sound behind its curve, a compressor and a delay" width="100%" />
 </picture>
 
-- **Effects:** EQ, compressor, limiter, gate, reverb, delay, filter, distortion, saturator, bitcrusher, chorus, flanger, phaser and tremolo, on tracks, groups or the whole mix. A compressor can duck one track under another, such as a bass under the kick.
+- **Effects:** EQ, compressor, limiter, gate, de-esser, reverb, delay, filter, distortion, saturator, bitcrusher, chorus, flanger, phaser, tremolo and a utility for gain and stereo width, on tracks, groups or the whole mix. A compressor can duck one track under another, such as a bass under the kick.
 - **Groups and shared effects:** put the drums under one fader, or several tracks in the same reverb.
 - **Your own plugins:** play VST3 instruments such as Serum and use VST3 effects, if they are made for Apple silicon.
 - **Automation:** draw changes to a track's volume, pan and most effect settings.
