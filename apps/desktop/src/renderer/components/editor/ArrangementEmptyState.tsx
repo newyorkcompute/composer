@@ -1,8 +1,9 @@
 "use client";
 
-import { FileAudio } from "lucide-react";
+import { useEffect, useState } from "react";
+import { FileAudio, FolderOpen } from "lucide-react";
 import { Button } from "@composer/ui/components/button";
-import { useProjectContent } from "@/hooks/useProjectStore";
+import { useProjectContent, useProjectStoreMeta } from "@/hooks/useProjectStore";
 
 /** The first step, centered over the visible part of an empty arrangement. */
 export function ArrangementEmptyState({
@@ -19,10 +20,31 @@ export function ArrangementEmptyState({
         Drag a loop, song or recording here. Your first loop sets the tempo, and later
         loops follow it. You can also ask Composer to make a sound.
       </span>
-      <Button type="button" variant="outline" size="sm" onClick={() => void onImportAudio()}>
-        <FileAudio size={14} aria-hidden />
-        Choose a file…
-      </Button>
+      <div>
+        <Button type="button" variant="outline" size="sm" onClick={() => void onImportAudio()}>
+          <FileAudio size={14} aria-hidden />
+          Choose a file…
+        </Button>
+        <OpenLastSong />
+      </div>
     </div>
+  );
+}
+
+/** Composer starts with an empty song, so this is the way back to the one before. */
+function OpenLastSong() {
+  const { openLastProject } = useProjectStoreMeta();
+  const [name, setName] = useState<string | null>(null);
+
+  useEffect(() => {
+    void window.composer.projects.getLastName().then(setName);
+  }, []);
+
+  if (name === null) return null;
+  return (
+    <Button type="button" variant="outline" size="sm" onClick={() => void openLastProject()}>
+      <FolderOpen size={14} aria-hidden />
+      <span>Open “{name}”</span>
+    </Button>
   );
 }

@@ -17,6 +17,7 @@ const log = (messages: UIMessage[]) => (
   <MessageScrollerProvider autoScroll>
     <MessageScroller>
       <ChatMessageLog
+        isSongEmpty={false}
         messages={messages}
         isBusy={false}
         showThinking={false}

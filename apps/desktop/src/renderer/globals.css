@@ -2032,10 +2032,22 @@ body {
   pointer-events: none;
 }
 
-.editor-arrangement-empty button {
-  justify-self: center;
+.editor-arrangement-empty > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
   margin-top: 0.5rem;
+}
+
+.editor-arrangement-empty button {
+  max-width: 16rem;
   pointer-events: auto;
+}
+
+.editor-arrangement-empty button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .editor-arrangement-empty strong {
@@ -2044,7 +2056,8 @@ body {
   font-weight: 600;
 }
 
-.editor-arrangement-empty span {
+.editor-arrangement-empty > span {
+  justify-self: center;
   max-width: 24rem;
   font-size: var(--type-label-size);
   line-height: 1.45;
