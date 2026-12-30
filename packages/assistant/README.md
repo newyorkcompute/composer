@@ -10,6 +10,7 @@ What Composer's chat tells a model, and what it lets the model do. The desktop a
 | `agent-tools` | The tools. The app runs them, because it holds the song |
 | `project-context-schema`, `format-project-context` | The summary of the project |
 | `chat-models`, `chat-model-options`, `chat-prices` | The models on offer, how each is set up, and what it costs |
+| `dictation` | The models that turn speech into text, what they cost, and the words they should know |
 
 ```ts
 import { chatModelOptions } from "@composer/assistant/chat-model-options";

@@ -20,8 +20,8 @@ export function CreditsButton({ credits }: { credits: number | null }) {
       <PopoverContent side="top" align="end" className="w-60">
         <PopoverTitle>{amount} left</PopoverTitle>
         <PopoverDescription>
-          Chat and Lyria use your Composer credits. A song takes 10, and a chat message usually a
-          few. Requests that fail are free.
+          Chat, dictation and Lyria use your Composer credits. A song takes 10, a chat message
+          usually a few, and two minutes of dictation about 1. Requests that fail are free.
         </PopoverDescription>
       </PopoverContent>
     </Popover>

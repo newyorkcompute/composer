@@ -330,7 +330,7 @@ describe("AgentService", () => {
       const streamText = vi.fn();
       const service = new AgentService({
         chatProvider: { ...chatProvider, resolveModel: async () => null },
-        credits: { activeClient: async () => ({ streamChat, lyria: vi.fn() }) },
+        credits: { activeClient: async () => ({ streamChat, transcribe: vi.fn(), lyria: vi.fn() }) },
         getMusicProviders: async () => ({ activeProviderId: "lyria", configuredProviderIds: ["lyria"] }),
         onSpend,
         streamText,

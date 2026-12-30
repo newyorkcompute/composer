@@ -43,8 +43,8 @@ export default function PrivacyPage() {
           <p>
             If you use AI in the Composer app with your credits, we store a record of each request:
             the time, the AI model, how much it used and what it cost. With it goes a scrambled form
-            of your IP address, which we use to stop abuse. Your chats, songs and audio pass through
-            our server, but we don’t keep them.
+            of your IP address, which we use to stop abuse. Your chats, songs, audio and what you
+            dictate pass through our server, but we don’t keep them.
           </p>
           <p>
             If you send feedback from the Composer app, we store what you write, your email address
@@ -98,7 +98,8 @@ export default function PrivacyPage() {
           <p>
             AI companies answer what you ask for with your credits. Chats, with a description of
             your song, go through Vercel to the company whose model you pick: OpenAI, Anthropic or
-            Google. Requests for music go to Google, with your audio when you ask to change or build
+            Google. When you dictate a message, the recording and the names of your tracks go through
+            Vercel to OpenAI, whichever model you pick. Requests for music go to Google, with your audio when you ask to change or build
             on it. We don’t tell them who you are. They keep what they get for a time that their own
             terms set. Google keeps songs for up to 55 days, so that you can still change them.
           </p>
