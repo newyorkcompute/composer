@@ -210,7 +210,7 @@ export function TransportBar({
   };
   useTransportShortcuts({
     "toggle-playback": handleTransportToggle,
-    "go-to-start": unlessRecording(() => seek(0)),
+    "go-to-start": () => seek(0),
     record: handleRecordToggle,
     "toggle-cycle": unlessRecording(handleCycleToggle),
     "cycle-selection": unlessRecording(cycleSelection),
@@ -306,6 +306,7 @@ export function TransportBar({
         {transportNotice
           ? createPortal(
               <div
+                data-testid="transport-notice"
                 className="fixed right-4 bottom-4 z-50 flex max-w-sm items-center gap-2 rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md"
                 role={transportNotice.kind === "error" ? "alert" : "status"}
                 aria-live={transportNotice.kind === "error" ? "assertive" : "polite"}

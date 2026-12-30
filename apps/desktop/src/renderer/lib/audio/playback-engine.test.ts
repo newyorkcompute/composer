@@ -228,7 +228,12 @@ vi.mock("tone", () => {
 
 import * as Tone from "tone";
 import { createTrackInsert } from "@composer/song/track-inserts";
-import { cloneProject, createEmptyAudioTrack, DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song";
+import {
+  barsToBeats,
+  cloneProject,
+  createEmptyAudioTrack,
+  DEFAULT_AUDIO_CLIP_FIELDS,
+} from "@composer/song";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import {
   getTrackInsertWarnings,
@@ -958,6 +963,17 @@ describe("playbackEngine play control", () => {
     loadSource.mockClear();
     playbackEngine.seek(100);
     expect(loaded()).toEqual(new Set(["clip-at-100"]));
+  });
+
+  it("does not play on past the end when it starts there, as after a seek", async () => {
+    const project = cloneProject(DEMO_PROJECT);
+    const endBeat = barsToBeats(project.lengthBars, project.timeSignature);
+
+    await playbackEngine.play(project, endBeat);
+
+    expect(playbackEngine.isPlaying()).toBe(false);
+    expect(transport.start).not.toHaveBeenCalled();
+    expect(playbackEngine.getCurrentBeat()).toBe(endBeat);
   });
 
   it("updates the playhead without restarting transport when stopped", () => {

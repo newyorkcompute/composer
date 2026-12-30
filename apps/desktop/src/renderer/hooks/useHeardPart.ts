@@ -27,9 +27,13 @@ export function useHeardPart(project: Project, clipHeardAsRecorded: ClipId | nul
 
   const forgetHeardPart = useCallback(() => setHeardPart(null), []);
 
-  /** Moves the playhead. From a part that plays, the whole song plays on from there. */
+  /**
+   * Moves the playhead. From a part that plays, the whole song plays on from there. Not while
+   * recording, or what is recorded would end up away from the music it was played to.
+   */
   const seek = useCallback(
     (beat: Beat) => {
+      if (isRecordActive()) return;
       if (heardPart) {
         setHeardPart(null);
         audioEngine.loadProject(heardProject(project, { clipHeardAsRecorded, heardPart: null }));
