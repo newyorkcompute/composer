@@ -3,12 +3,12 @@ import type { ComposerDesktopApi } from "../../../shared/ipc";
 import type { InstalledPlugin } from "../../../shared/native-engine";
 import { hearSound, type HeardSound } from "./plugin-sound";
 import { pluginStateBytes } from "./plugins";
+import { KICKSTART_TRIGGERS, kickstartTrigger, withKickstartTrigger } from "./kickstart-trigger";
 import { findText, SETTING_STEPS, toControls, type PluginControl } from "./plugin-values";
 
 type Host = ComposerDesktopApi["nativeEngine"];
 
 const SAMPLE_RATE = 48_000;
-const PLUGIN_ID = 1;
 const SILENCE_ID = 1;
 const TONE_ID = 2;
 const HIT_ID = 3;
@@ -18,6 +18,8 @@ const LOOKS = 3;
 /** One note, long enough for most sounds to unfold, and then to fade. */
 const NOTE = { startSeconds: 0.1, durationSeconds: 1.5, velocity: 0.8 };
 const LISTEN_SECONDS = 3;
+/** Not one of the plugin's own settings. */
+const TRIGGER_ID = -1;
 const TONE_SECONDS = 2;
 const HIT_SECONDS = 0.1;
 /** Off the beat at most tempos, to tell what follows them from what follows the tempo. */
@@ -78,6 +80,7 @@ export class PluginWorkbench {
   private readonly commands = new EngineCommands(SAMPLE_RATE);
   private revision = 0;
   private latencySeconds = 0;
+  private pluginId = 0;
   /** Whether it says that it can listen to another track. */
   hasSidechain = false;
 
@@ -96,19 +99,47 @@ export class PluginWorkbench {
       // react-doctor-disable-next-line react-doctor/async-await-in-loop -- in order
       await this.send(message);
     }
+    await this.loadPlugin(state);
+  }
+
+  private async loadPlugin(state: string | undefined): Promise<void> {
+    this.pluginId += 1;
+    this.latencySeconds = 0;
     const bytes = state === undefined ? undefined : pluginStateBytes(state);
-    await this.send(this.commands.addPlugin(PLUGIN_ID, plugin, bytes));
+    await this.send(this.commands.addPlugin(this.pluginId, this.opened.plugin, bytes));
   }
 
   async controls(): Promise<PluginControl[]> {
-    const { plugins } = await this.send(this.commands.listSettings(PLUGIN_ID));
+    const { plugins } = await this.send(this.commands.listSettings(this.pluginId));
     const settings = plugins.flatMap((report) => ("settings" in report ? report.settings : []));
     const ids = settings.map(({ id }) => id);
-    return toControls(settings, await this.read(ids, { steps: SETTING_STEPS }));
+    const controls = toControls(settings, await this.read(ids, { steps: SETTING_STEPS }));
+    const trigger = await this.triggerControl();
+    return trigger ? [trigger, ...controls] : controls;
+  }
+
+  private async triggerControl(): Promise<PluginControl | null> {
+    if (!this.opened.plugin.name.startsWith("Kickstart")) return null;
+    const trigger = await kickstartTrigger(await this.save());
+    if (trigger === null) return null;
+    const texts = KICKSTART_TRIGGERS;
+    return { id: TRIGGER_ID, name: "Trigger", now: texts[trigger]!, texts, options: texts, withUnit: (text) => text };
+  }
+
+  private async changeTrigger(wanted: string): Promise<string | null> {
+    const found = findText(wanted, KICKSTART_TRIGGERS);
+    if ("problem" in found) return found.problem;
+    // What was changed before is only in the state once it was heard.
+    await this.hear();
+    await this.loadPlugin(await withKickstartTrigger(await this.save(), found.step));
+    // It says how late it sounds only after that.
+    await this.hear();
+    return null;
   }
 
   /** Sets a control to what the plugin would show as `wanted`. Returns why not if it can't. */
   async change({ id, withUnit }: PluginControl, wanted: string): Promise<string | null> {
+    if (id === TRIGGER_ID) return this.changeTrigger(wanted);
     let [from, to] = [0, 1];
     for (let look = 1; ; look += 1) {
       const step = (to - from) / SETTING_STEPS;
@@ -120,7 +151,7 @@ export class PluginWorkbench {
       if ("problem" in found) return found.problem;
       const value = valueAt(found.step);
       if (found.isExact || look === LOOKS) {
-        await this.send(this.commands.changeSetting(PLUGIN_ID, id, value));
+        await this.send(this.commands.changeSetting(this.pluginId, id, value));
         return null;
       }
       [from, to] = [Math.max(0, value - step), Math.min(1, value + step)];
@@ -136,7 +167,7 @@ export class PluginWorkbench {
     const device: EngineDevice = {
       id: 1,
       type: "plugin",
-      pluginId: PLUGIN_ID,
+      pluginId: this.pluginId,
       lateSeconds: 0,
       sidechain: isListening ? { track: 1, aheadSeconds: 0 } : undefined,
     };
@@ -156,7 +187,7 @@ export class PluginWorkbench {
         // The second one is only there to be listened to.
         tracks: isEffect
           ? [{ ...track, devices: [device] }, { ...track, gain: 0 }]
-          : [{ ...track, instrumentId: PLUGIN_ID }],
+          : [{ ...track, instrumentId: this.pluginId }],
         regions: isEffect
           ? [region(0, TONE_ID, 0, TONE_SECONDS), ...HITS_AT.map((at) => region(1, HIT_ID, at, HIT_SECONDS))]
           : [],
@@ -175,7 +206,7 @@ export class PluginWorkbench {
 
   /** The plugin's sound, as songs keep it. Has a change in it only once that was heard. */
   async save(): Promise<string> {
-    const { plugins } = await this.send(this.commands.savePlugin(PLUGIN_ID));
+    const { plugins } = await this.send(this.commands.savePlugin(this.pluginId));
     const state = plugins.flatMap((report) => ("state" in report ? [report.state] : [])).at(-1);
     if (!state) throw new Error("it didn't say how it is set");
     return state;
@@ -185,7 +216,7 @@ export class PluginWorkbench {
     ids: readonly number[],
     range: { from?: number; to?: number; steps: number },
   ): Promise<string[][]> {
-    const { plugins } = await this.send(this.commands.readSettings(PLUGIN_ID, ids, range));
+    const { plugins } = await this.send(this.commands.readSettings(this.pluginId, ids, range));
     return plugins.flatMap((report) => ("texts" in report ? report.texts : []));
   }
 

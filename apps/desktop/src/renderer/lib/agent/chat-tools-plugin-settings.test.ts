@@ -20,6 +20,8 @@ vi.mock("@composer/engine", () => ({
 }));
 
 import { executeChatTool } from "@/lib/agent/chat-tools";
+import { kickstartTrigger } from "@/lib/audio/kickstart-trigger";
+import { kickstartState } from "@/lib/audio/kickstart-trigger.test-helpers";
 import { pluginSong } from "@/lib/audio/native-test-song";
 import { plugins } from "@/lib/audio/plugins";
 import type { MidiTrack, ProjectStore } from "@composer/song";
@@ -35,6 +37,8 @@ class FakeSynth {
   values = [0.5, 1, 0];
   problem: string | null = null;
   isStuck = false;
+  /** If it keeps something that isn't among its settings. */
+  ownState: string | null = null;
   /** Of its sound, once its color is blue. */
   blueLatencySeconds = 0;
   onRender = () => {};
@@ -52,6 +56,7 @@ class FakeSynth {
     switch (message.type) {
       case "addPlugin":
         if (this.problem) return reply({ problem: this.problem, isLoaded: false });
+        if (this.ownState && message.state) this.ownState = btoa(String.fromCharCode(...(message.state as Uint8Array)));
         break;
       case "listSettings":
         return reply({
@@ -69,7 +74,7 @@ class FakeSynth {
         if (this.values[2]! >= 0.5) return reply({ latencySeconds: this.blueLatencySeconds });
         break;
       case "savePlugin":
-        return reply({ state: btoa(this.values.map((value) => value.toFixed(3)).join()) });
+        return reply({ state: this.ownState ?? btoa(this.values.map((value) => value.toFixed(3)).join()) });
       case "render": {
         this.onRender();
         const hz = 100 + 1900 * this.values[PITCH]!;
@@ -252,6 +257,19 @@ describe("a plugin's settings in the chat", () => {
       const [audio, lead] = store.committed.tracks;
       store = createInitialStore({ ...store.committed, tracks: [{ ...audio!, inserts: [inserts[0]!] }, lead!] });
       expect(await run("getPluginSettings", {}, "track")).toMatchObject({ plugin: "Kickstart" });
+    });
+
+    it("have the trigger of Kickstart too, which is only in what it saves", async () => {
+      synth.ownState = kickstartState(0);
+      const settings = await run("getPluginSettings", { effectId: "duck", search: "trigger" }, "master");
+      expect(settings).toMatchObject({ settings: expect.stringMatching(/^Trigger \| Sync to the tempo \| /) });
+      const changes = [{ setting: "Trigger", value: "Sidechain audio only" }];
+      expect(await run("setPluginSettings", { effectId: "duck", changes }, "master")).toMatchObject({
+        ok: true,
+        changed: [{ setting: "Trigger", was: "Sync to the tempo", now: "Sidechain audio only" }],
+      });
+      const [duck] = store.committed.masterInserts;
+      expect(await kickstartTrigger((duck as { state: string }).state)).toBe(4);
     });
 
     it("stay as they are on a locked track, or when it was taken away by then", async () => {
