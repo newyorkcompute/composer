@@ -79,7 +79,7 @@ export function usePlayback() {
       cycleRange,
     );
     return audioEngine.play(project, fromBeat, countInBeats);
-  }, [project, cycleEnabled, cycleRange, forgetHeardPart]);
+  }, [project, cycleEnabled, cycleRange, forgetHeardPart, seek]);
 
   const stop = useCallback(() => {
     audioEngine.stop();
