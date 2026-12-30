@@ -2,6 +2,19 @@
 
 A Next.js app with the public site and accounts. `npm run dev:web` starts it. Without any settings, everything works but signing in, paying and joining the waitlist.
 
+## Put it online
+
+The site runs on [Vercel](https://vercel.com). Do these in order, so that nothing is public before you want it to be:
+
+1. **Keep it private:** in the team's settings, set the default Deployment Protection for new projects to "All Deployments", with Vercel Authentication. Otherwise the first deployment is public.
+2. **Import the repository**, with `apps/web` as the root directory. Vercel finds the rest by itself.
+3. **Add the database** from the project's Storage tab, and connect it to Production only. It sets the names below.
+4. **Run the migrations** in `packages/database/supabase/migrations`, in order, then deploy again.
+5. **Add the domain.** It stays private too.
+6. **Open it to everyone:** fill in the date on the privacy page, then turn Deployment Protection off. Vercel's free plan is only for non-commercial use.
+
+From then on, every merge to `main` goes live. When a pull request has a new migration, run it before you merge, because the new code expects it. `vercel.json` turns off deployments for other branches, which would use up the daily limit.
+
 ## Set up accounts
 
 Accounts run on [Supabase](https://supabase.com). The tables are in [`packages/database`](../../packages/database/README.md).
