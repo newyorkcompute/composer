@@ -68,6 +68,21 @@ describe("FeedbackDialog", () => {
     expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
   });
 
+  it("takes no changes while it is sending, so none are lost", async () => {
+    let arrive = () => {};
+    send.mockReturnValue(new Promise<void>((resolve) => (arrive = resolve)));
+    await userEvent.type(await messageField(), "It crashed");
+    await click("Send");
+
+    await userEvent.type(await messageField(), " twice");
+    await userEvent.click(screen.getByRole("radio", { name: "An idea" }));
+    expect((await messageField()).value).toBe("It crashed");
+    expect(screen.getByRole("radio", { name: "An idea" })).not.toBeChecked();
+
+    arrive();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("asks for a message and a whole email address first", async () => {
     await click("Send");
     expect(await problem()).toHaveTextContent("Write your feedback first.");

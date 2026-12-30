@@ -106,6 +106,7 @@ export function FeedbackDialog({
             aria-label="What is it about?"
             value={draft.topic}
             onValueChange={(topic) => change({ topic })}
+            disabled={isSending}
           >
             {FEEDBACK_TOPICS.map((topic) => (
               <RadioChip key={topic} value={topic}>
@@ -121,6 +122,8 @@ export function FeedbackDialog({
               id={`${formId}-message`}
               className="max-h-60 min-h-28 resize-none"
               maxLength={FEEDBACK_MAX_LENGTH}
+              required
+              readOnly={isSending}
               value={draft.message}
               onChange={(event) => change({ message: event.target.value })}
               {...describedBy("message")}
@@ -135,6 +138,7 @@ export function FeedbackDialog({
               id={`${formId}-email`}
               type="email"
               autoComplete="email"
+              readOnly={isSending}
               value={draft.email}
               onChange={(event) => change({ email: event.target.value })}
               {...describedBy("email")}

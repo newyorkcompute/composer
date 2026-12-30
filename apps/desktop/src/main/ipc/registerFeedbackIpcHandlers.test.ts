@@ -32,6 +32,11 @@ describe("registerFeedbackIpcHandlers", () => {
     expect(sendToPostHog).toHaveBeenCalledOnce();
   });
 
+  it("tells the form when sending failed", async () => {
+    sendToPostHog.mockRejectedValue(new Error("PostHog answered 503"));
+    await expect(send(feedback)).rejects.toThrow("503");
+  });
+
   it("sends nothing for another page", async () => {
     rejectUntrusted(trustedWindow);
     await expect(send(feedback)).rejects.toThrow(/untrusted/);
