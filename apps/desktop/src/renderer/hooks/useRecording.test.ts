@@ -395,6 +395,42 @@ describe("useRecording", () => {
     expect(song.lengthBars).toBe(5);
   });
 
+  it("makes room for a take when the time signature changes while it is saved", async () => {
+    const { AudioRecorder } = await import("@/lib/audio/audio-recorder");
+    vi.spyOn(AudioRecorder.prototype, "start").mockResolvedValue(undefined);
+    vi.spyOn(AudioRecorder.prototype, "stop").mockReturnValue(new Uint8Array([0, 1, 2]));
+    trackIds = [];
+    committed = { ...DEMO_PROJECT, tracks: [], sections: [], lengthBars: 4 };
+    engine.getHeardPosition.mockReturnValue({ beat: 14.5, unwrappedBeat: 14.5, heardAtMs: 0 });
+    const saved = await importAudioData();
+    let finishSaving = () => {};
+    importAudioData.mockReturnValue(
+      new Promise((resolve) => {
+        finishSaving = () => resolve(saved);
+      }),
+    );
+
+    const { result, rerender } = renderHook(() => useRecording());
+    await act(() => result.current.toggleRecording());
+    let stopped = Promise.resolve();
+    act(() => {
+      stopped = result.current.toggleRecording();
+    });
+    // Four bars of 2/4 end at beat 8.
+    committed = withTimeSignature(committed, { beatsPerBar: 2, beatUnit: 4 });
+    rerender();
+    await act(async () => {
+      finishSaving();
+      await stopped;
+    });
+
+    const [{ patches }] = dispatch.mock.calls.find(([{ type }]) => type === "COMMIT_PATCHES")!;
+    const song = applyPatches(committed, patches);
+    const [clip] = song.tracks[0]!.clips;
+    expect(clip!.startBeat).toBe(14.5);
+    expect(song.lengthBars * 2).toBeGreaterThanOrEqual(clip!.startBeat + clip!.durationBeats);
+  });
+
   it("leaves no clip when nothing was played", async () => {
     trackIds = [DEMO_PROJECT.tracks.find((track) => track.kind === "midi")!.id];
     connectKeyboard.mockResolvedValue(true);

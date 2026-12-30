@@ -2,7 +2,7 @@
 
 import { beatsToDurationSeconds } from "@composer/song/audio-clip-alignment";
 import { extendProjectPatches, projectEndBeat } from "@composer/song/clip-edit";
-import { applyPatches, MAX_PROJECT_BARS, type ProjectPatch } from "@composer/song";
+import { applyPatches, MAX_PROJECT_BARS, type Project, type ProjectPatch } from "@composer/song";
 import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNoticeToast, type Notice } from "@/hooks/useNoticeToast";
@@ -109,6 +109,12 @@ function recordedEndBeat(patches: readonly ProjectPatch[]): number {
   return Math.max(0, ...ends);
 }
 
+/** Makes the song reach `endBeat`, or as near as the longest song allows. */
+function makeRoomPatches(project: Project, endBeat: number): ProjectPatch[] {
+  const longestSong = projectEndBeat(MAX_PROJECT_BARS, barBeats(project.timeSignature));
+  return extendProjectPatches(project, Math.min(endBeat, longestSong));
+}
+
 type FinishedRecording = RecordedTakesApply & { takeCount: number };
 
 /** The take to play first: the last one that was not cut short. */
@@ -151,6 +157,10 @@ export function useRecording({ prefersMidi = false } = {}): {
   }, []);
   const startRef = useRef<SongPosition>({ beat: 0, unwrappedBeat: 0, heardAtMs: 0 });
   const songEndBeatRef = useRef(0);
+  const committedRef = useRef(store.committed);
+  useLayoutEffect(() => {
+    committedRef.current = store.committed;
+  }, [store.committed]);
   const cycleRef = useRef<CycleBeatRange | null>(null);
   const retakenClipIdRef = useRef<string | null>(null);
   const recordingKindRef = useRef<RecordingKind>("audio");
@@ -190,9 +200,8 @@ export function useRecording({ prefersMidi = false } = {}): {
     const kind = recordingKindRef.current;
     const token = importTokenRef.current;
     // A new time signature or length can end the song before the take. It keeps the room it had.
-    const longestSong = projectEndBeat(MAX_PROJECT_BARS, barBeats(store.committed.timeSignature));
-    const room = Math.min(songEndBeatRef.current, longestSong);
-    const committed = applyPatches(store.committed, extendProjectPatches(store.committed, room));
+    const room = makeRoomPatches(store.committed, songEndBeatRef.current);
+    const committed = applyPatches(store.committed, room);
     const target = {
       committed,
       selection: targetSelectionRef.current,
@@ -316,7 +325,8 @@ export function useRecording({ prefersMidi = false } = {}): {
         return;
       }
       if (!finished) return;
-      const extend = extendProjectPatches(store.committed, recordedEndBeat(finished.patches));
+      // The song can have changed while the take was saved.
+      const extend = makeRoomPatches(committedRef.current, recordedEndBeat(finished.patches));
       dispatch({ type: "COMMIT_PATCHES", patches: [...extend, ...finished.patches] });
       dispatch({ type: "SET_SELECTION", selection: finished.selection });
       countFeature(kind === "audio" ? "audio recording" : "midi recording");
