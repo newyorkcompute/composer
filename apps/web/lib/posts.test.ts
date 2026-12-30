@@ -27,3 +27,7 @@ test.each([
 ])("stops the build when a post %s", (_, file, message) => {
   expect(() => parsePost("hello", file)).toThrow(message);
 });
+
+test("stops the build when a post's name would break its address", () => {
+  expect(() => parsePost("release#1", `---\n${ABOUT}\n---\nText.`)).toThrow("posts/release#1.md can only have");
+});

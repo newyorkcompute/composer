@@ -1,6 +1,6 @@
 # Blog posts
 
-Each file in this folder is a post at `/blog/<name of the file>`. Until there is one, the site has no blog page and no link to it. This repository is public, so a post can be read as soon as it is pushed to any branch.
+Each file in this folder is a post at `/blog/<name of the file>`. The name of the file can only have small letters, numbers and dashes. Until there is a post, the site has no blog page and no link to it. This repository is public, so a post can be read as soon as it is pushed to any branch.
 
 A post starts like this, and the rest is Markdown:
 

@@ -7,16 +7,25 @@ import { PostPicture } from "./PostPicture";
 export const POST_SIZES = "(min-width: 760px) 720px, 100vw";
 
 const COMPONENTS: Components = {
-  h2: ({ children }) => <h2 className="section-title mt-6">{children}</h2>,
+  // The heading above footnotes comes with an id and a class that hides it.
+  h2: ({ id, className = "section-title mt-6", children }) => (
+    <h2 id={id} className={className}>
+      {children}
+    </h2>
+  ),
   h3: ({ children }) => <h3 className="mt-3 text-xl font-medium">{children}</h3>,
-  a: ({ href, children }) => (
-    <a href={href} className="underline underline-offset-4 transition-colors hover:text-muted-foreground">
+  a: ({ node: _node, children, ...props }) => (
+    <a {...props} className="underline underline-offset-4 transition-colors hover:text-muted-foreground">
       {children}
     </a>
   ),
   strong: ({ children }) => <strong className="font-medium">{children}</strong>,
   ul: ({ children }) => <ul className="grid list-disc gap-2 ps-6">{children}</ul>,
-  ol: ({ children }) => <ol className="grid list-decimal gap-2 ps-6">{children}</ol>,
+  ol: ({ start, children }) => (
+    <ol start={start} className="grid list-decimal gap-2 ps-6">
+      {children}
+    </ol>
+  ),
   blockquote: ({ children }) => (
     <blockquote className="grid gap-5 border-s-2 ps-5 text-muted-foreground">{children}</blockquote>
   ),
@@ -33,8 +42,16 @@ const COMPONENTS: Components = {
       <table className="w-full text-start text-base">{children}</table>
     </div>
   ),
-  th: ({ children }) => <th className="border-b py-3 pe-5 text-start font-medium">{children}</th>,
-  td: ({ children }) => <td className="border-b py-3 pe-5 align-top">{children}</td>,
+  th: ({ style, children }) => (
+    <th style={style} className="border-b py-3 pe-5 text-start font-medium">
+      {children}
+    </th>
+  ),
+  td: ({ style, children }) => (
+    <td style={style} className="border-b py-3 pe-5 align-top">
+      {children}
+    </td>
+  ),
   img: ({ src, alt = "" }) => (
     <PostPicture
       name={String(src)}

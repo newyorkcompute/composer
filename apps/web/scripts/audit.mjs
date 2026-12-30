@@ -26,7 +26,9 @@ const RUNS = 3;
 const webRoot = path.join(import.meta.dirname, "..");
 
 /** The blog has no page before its first post. All posts look alike, so one is enough. */
-const [post] = fs.readdirSync(path.join(webRoot, "posts")).filter((name) => name !== "README.md");
+const [post] = fs
+  .readdirSync(path.join(webRoot, "posts"))
+  .filter((name) => name.endsWith(".md") && name !== "README.md");
 const BLOG_PAGES = post ? ["/blog", `/blog/${path.parse(post).name}`] : [];
 const PAGES = ["/", "/pricing", "/privacy", "/sign-in", ...BLOG_PAGES];
 

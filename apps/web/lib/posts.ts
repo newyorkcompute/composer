@@ -23,6 +23,9 @@ export type Post = z.infer<typeof aboutSchema> & {
 };
 
 export function parsePost(slug: string, file: string): Post {
+  if (!/^[a-z0-9-]+$/.test(slug)) {
+    throw new Error(`posts/${slug}.md can only have small letters, numbers and dashes in its name.`);
+  }
   const [, about, text] = /^---\r?\n(.*?)\r?\n---\r?\n(.*)$/s.exec(file) ?? [];
   if (about === undefined || text === undefined) {
     throw new Error(`posts/${slug}.md has to start with its title and date between two lines of "---".`);
