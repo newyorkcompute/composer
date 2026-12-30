@@ -47,7 +47,13 @@ export default function PrivacyPage() {
           </p>
           <p>
             We don’t sell your details or use them for advertising. The only cookies are the ones
-            that sign you in and keep you signed in. This site has no analytics or trackers.
+            that sign you in and keep you signed in.
+          </p>
+          <p>
+            We count how this site is used: which pages are opened, which site or link people came
+            from, their country, and the kind of browser and device. We also count when someone joins
+            the waitlist, signs in, or starts or finishes a payment. These counts don’t say who you
+            are. Nothing for them is saved in your browser, and we can’t recognize you the next day.
           </p>
         </Topic>
 
@@ -56,6 +62,11 @@ export default function PrivacyPage() {
             Supabase keeps the waitlist and accounts, and Vercel runs this site, both on our behalf. Like any web
             host, Vercel also sees technical details of each visit, such as your IP address and
             browser. When you sign in, it also checks that you are a person and not a program.
+          </p>
+          <p>
+            PostHog keeps the counts of how this site is used, on our behalf. To tell visitors apart
+            within a day, it turns your IP address and browser details into a scrambled code, and then
+            deletes your IP address. The next day you get a new code.
           </p>
           <p>
             Stripe handles payments. We give it your email address, and it asks you for your card and
@@ -85,9 +96,14 @@ export default function PrivacyPage() {
             made from your email address, also after your account is deleted. If you got the larger
             welcome credits, we also keep a scrambled form of the IP address you signed up from.
           </p>
+          <p>The counts of how this site is used are deleted after two years at most.</p>
         </Topic>
 
         <Topic title="Your choices">
+          <p>
+            If you don’t want to be counted, turn on Global Privacy Control or “Do Not Track” in your
+            browser or a browser extension. We then leave your visits out.
+          </p>
           <p>
             Write to{" "}
             <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-4">

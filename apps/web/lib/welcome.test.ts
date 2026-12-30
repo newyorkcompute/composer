@@ -4,7 +4,7 @@ import { welcome } from "./welcome";
 
 const { callDatabase, update } = vi.hoisted(() => ({
   callDatabase: vi.fn<(name: string, args: object) => Promise<void>>(),
-  update: vi.fn<(row: object) => void>(),
+  update: vi.fn<(row: object) => { id: string }[]>(() => [{ id: "ana" }]),
 }));
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }) }));
@@ -13,8 +13,8 @@ vi.mock("./supabase/clients", () => ({
   serverClient: () => ({
     from: () => ({
       update: (row: object) => {
-        update(row);
-        return { eq: () => ({ is: async () => ({ error: null }) }) };
+        const data = update(row);
+        return { eq: () => ({ is: () => ({ select: async () => ({ data, error: null }) }) }) };
       },
     }),
   }),
@@ -41,4 +41,11 @@ it("lets a throwaway address in without free credits", async () => {
   await welcome({ id: "bo", email: "bo@mailinator.com" });
   expect(update).toHaveBeenCalledOnce();
   expect(callDatabase).not.toHaveBeenCalled();
+});
+
+it("tells a first sign-in from a later one", async () => {
+  const ana = { id: "ana", email: "ana@example.com" };
+  expect(await welcome(ana)).toBe(true);
+  update.mockReturnValueOnce([]);
+  expect(await welcome(ana)).toBe(false);
 });

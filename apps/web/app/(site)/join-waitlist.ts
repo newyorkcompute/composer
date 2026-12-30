@@ -1,5 +1,6 @@
 "use server";
 
+import { count } from "@/lib/analytics";
 import { isBot } from "@/lib/bot-check";
 import { addToWaitlist, parseEmail } from "@/lib/waitlist";
 
@@ -38,6 +39,7 @@ export async function joinWaitlist(_: WaitlistState, form: FormData): Promise<Wa
       email: typed,
     };
   }
+  await count("waitlist joined");
   // The same answer for a new address and a known one, so nobody can check who has signed up.
   return { status: "joined" };
 }
