@@ -146,4 +146,16 @@ describe("recordToolChanges", () => {
     ).toHaveLength(1);
     expect(await run("renameClip", { clipId: DRUMS.clips[0].id, name: "Beat" })).toBeUndefined();
   });
+
+  it("names the part that was written and its bars", async () => {
+    const { deps } = setup();
+    const { wrote } = await recordToolChanges(deps, (recording) =>
+      executeChatTool(
+        "writeMidi",
+        { part: "Bass", instrument: "sub-bass", barRange: { startBar: 4, endBar: 8 }, notes: "A1@4:1" },
+        recording,
+      ),
+    );
+    expect(wrote).toMatch(/^.*Bass.*, bars 5–8$/);
+  });
 });

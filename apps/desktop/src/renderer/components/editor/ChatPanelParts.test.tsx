@@ -2,7 +2,15 @@
 import "../../../test/setup-react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { UIMessage } from "ai";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEMO_PROJECT, type Project } from "@composer/song";
+
+const song = vi.hoisted(() => ({ project: null as Project | null }));
+vi.mock("@/hooks/useProjectStore", () => ({ useProjectContent: () => song }));
+vi.mock("./AudioClipWaveform", () => ({
+  AudioClipWaveform: ({ assetPath }: { assetPath: string }) => <i data-testid="clip-waveform">{assetPath}</i>,
+}));
+vi.mock("./ChatReplyPlayer", () => ({ ChatReplyPlayer: () => null }));
 
 import { AssistantMessageParts } from "./ChatPanelParts";
 
@@ -20,9 +28,9 @@ const runningTool = (name: string) =>
     input: {},
   }) as UIMessage["parts"][number];
 
-const finishedTool = (output: unknown) =>
+const finishedTool = (output: unknown, name = "mixTracks") =>
   ({
-    type: "tool-mixTracks",
+    type: `tool-${name}`,
     toolCallId: "call",
     state: "output-available",
     input: {},
@@ -30,6 +38,9 @@ const finishedTool = (output: unknown) =>
   }) as UIMessage["parts"][number];
 
 describe("AssistantMessageParts", () => {
+  beforeEach(() => {
+    song.project = DEMO_PROJECT;
+  });
   afterEach(() => vi.useRealTimers());
 
   it("formats Markdown, and keeps links and images as plain text", () => {
@@ -70,7 +81,36 @@ describe("AssistantMessageParts", () => {
     ["createTrack", false],
   ])("shows a waveform while music is being made: %s", (toolName, isShown) => {
     const { container } = renderParts(runningTool(toolName));
-    expect(container.querySelector(".editor-composing-wave") !== null).toBe(isShown);
+    expect(container.querySelector(".editor-composed-sound") !== null).toBe(isShown);
+  });
+
+  it("turns the waveform into the new clip's own, and removes it with the clip", () => {
+    const track = { id: "pads", name: "Warm pads", kind: "audio", colorSlot: 1, clips: [{ id: "clip", assetPath: "pads.wav" }] };
+    const parts = (part: UIMessage["parts"][number]) => (
+      <AssistantMessageParts message={{ id: "m", role: "assistant", parts: [part] }} />
+    );
+    const { container, rerender } = render(parts(runningTool("generateAudio")));
+    const box = container.querySelector(".editor-composed-sound");
+
+    song.project = { ...DEMO_PROJECT, tracks: [track] } as unknown as Project;
+    const finished = finishedTool({ writtenClipIds: ["clip"], wrote: "Warm pads, bars 1–8" }, "generateAudio");
+    rerender(parts(finished));
+    expect(screen.getByText("Made Warm pads, bars 1–8")).toBeVisible();
+    expect(screen.getByTestId("clip-waveform")).toHaveTextContent("pads.wav");
+    expect(container.querySelector(".editor-composed-sound")).toBe(box);
+
+    song.project = DEMO_PROJECT;
+    rerender(parts({ ...finished }));
+    expect(container.querySelector(".editor-composed-sound")).toBeNull();
+  });
+
+  it("shows the new part, not the rest of the clip that it was put into", () => {
+    const clips = [{ id: "rest", assetPath: "old.wav" }, { id: "new", assetPath: "new.wav" }];
+    const track = { id: "pads", name: "Warm pads", kind: "audio", colorSlot: 1, clips };
+    song.project = { ...DEMO_PROJECT, tracks: [track] } as unknown as Project;
+    renderParts(finishedTool({ clipId: "new", writtenClipIds: ["rest", "new"] }, "extendAudioClip"));
+    expect(screen.getByTestId("clip-waveform")).toHaveTextContent("new.wav");
+    song.project = DEMO_PROJECT;
   });
 
   it("names Google Lyria while it writes a layer, whichever music model is picked", () => {
@@ -80,7 +120,7 @@ describe("AssistantMessageParts", () => {
 
   it("opens a step to show what it changed", () => {
     renderParts(finishedTool({ ok: true, changes: ["Bass: volume 0.0 dB → −3.0 dB"] }));
-    const step = screen.getByRole("button", { name: "Adjusting the mix" });
+    const step = screen.getByRole("button", { name: "Adjusted the mix" });
     expect(screen.queryByText(/Bass: volume/)).toBeNull();
     fireEvent.click(step);
     expect(step).toHaveAttribute("aria-expanded", "true");
@@ -100,7 +140,7 @@ describe("AssistantMessageParts", () => {
 
   it("has nothing to open on a step without changes", () => {
     renderParts(finishedTool({ tempo: 120 }));
-    expect(screen.getByText("Adjusting the mix")).toBeVisible();
+    expect(screen.getByText("Adjusted the mix")).toBeVisible();
     expect(screen.queryByRole("button")).toBeNull();
   });
 });

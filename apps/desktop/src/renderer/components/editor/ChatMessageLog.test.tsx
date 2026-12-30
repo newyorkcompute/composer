@@ -65,6 +65,12 @@ describe("ChatMessageLog scrolling", () => {
     expect(anchored()).toEqual(["3"]);
   });
 
+  it("puts the first message of an empty chat at the top", () => {
+    const { rerender } = render(log([]));
+    rerender(log([message("1", "user")], { isBusy: true }));
+    expect(anchored()).toEqual(["1"]);
+  });
+
   it("does not take a chat that is loaded or brought back for a message just sent", () => {
     const saved = [message("1", "user")];
     const { rerender } = render(log([]));
