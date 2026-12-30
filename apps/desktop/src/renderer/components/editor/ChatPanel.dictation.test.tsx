@@ -84,6 +84,7 @@ async function openChat(agentStatus = status("openai")) {
   return {
     user: userEvent.setup(),
     hide: () => rerender(panel(false)),
+    show: () => rerender(panel(true)),
     loseKeys: () => {
       const none = { ...status("openai"), configured: false, providers: [] };
       vi.mocked(window.composer.agent.status).mockResolvedValue(none);
@@ -226,6 +227,20 @@ describe("dictating a chat message", () => {
     hide();
     await waitFor(() => expect(box()).toHaveValue("make the drums louder"));
     expect(recorder.isActive).toBe(false);
+  });
+
+  it("does not start listening if the chat was hidden while permission was asked for", async () => {
+    let allow: () => void = noop;
+    recorder.start.mockReturnValue(new Promise<void>((resolve) => (allow = resolve)));
+    const { user, hide, show } = await openChat();
+    await user.click(button("Dictate"));
+    hide();
+    await waitFor(() => expect(recorder.cancel).toHaveBeenCalled());
+    show();
+    recorder.isActive = true;
+    await act(async () => allow());
+    expect(recorder.isActive).toBe(false);
+    expect(button("Dictate")).toBeVisible();
   });
 
   it("gives the microphone to a recording that starts, and keeps the words", async () => {
