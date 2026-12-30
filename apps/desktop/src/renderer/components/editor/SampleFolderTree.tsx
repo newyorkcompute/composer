@@ -179,7 +179,11 @@ function FolderItem({
           }}
         </TreeItemLabel>
         {onRemove && (
-          <span className="editor-browser-location-remove">
+          // The tree would take Return and Space from the button.
+          <span
+            className="editor-browser-location-remove"
+            onKeyDown={(event) => event.stopPropagation()}
+          >
             <Button
               type="button"
               variant="ghost"

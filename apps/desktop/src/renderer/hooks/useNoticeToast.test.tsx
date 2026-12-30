@@ -24,7 +24,6 @@ it("turns progress, which can't be closed, into an error with a way on", async (
   const failed: Notice = {
     kind: "error",
     message: "No plan.",
-    isKept: true,
     action: { label: "See plans", onAction },
   };
   rerender(<Harness notice={failed} clear={clear} />);
@@ -48,4 +47,24 @@ it("goes away with its notice, and can be closed", async () => {
   clear.mockClear();
   await user.click(screen.getByRole("button", { name: "Close notification" }));
   await waitFor(() => expect(clear).toHaveBeenCalledWith(null));
+});
+
+it("shows a changed notice in front of another one that stays", async () => {
+  const clearPlugins = vi.fn();
+  function Both({ plugins, report }: { plugins: Notice; report: Notice | null }) {
+    useNoticeToast("plugins", plugins, clearPlugins);
+    useNoticeToast("import", report, vi.fn());
+    return <Toaster />;
+  }
+  const report: Notice = { kind: "info", message: "No pedal.", isKept: true };
+  const { rerender } = render(
+    <Both plugins={{ kind: "error", message: "Surge stopped." }} report={null} />,
+  );
+  await screen.findByText("Surge stopped.");
+  rerender(<Both plugins={{ kind: "error", message: "Surge stopped." }} report={report} />);
+  await screen.findByText("No pedal.");
+
+  rerender(<Both plugins={{ kind: "error", message: "Serum stopped." }} report={report} />);
+  expect(await screen.findByText("Serum stopped.")).toBeVisible();
+  expect(clearPlugins).not.toHaveBeenCalled();
 });

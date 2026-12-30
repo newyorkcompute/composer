@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps } from "react";
+import { useRef, type ComponentProps } from "react";
 import type { DetailView } from "@/lib/editor/detail-track";
 import type { DeviceChannel, Project, StoreAction, Track } from "@composer/song";
 import { AudioEditor } from "./AudioEditor";
@@ -35,8 +35,11 @@ export function DetailPanel({
   panelHeightBounds,
   ...audioEditorProps
 }: DetailPanelProps) {
+  const tabsTakeFocusRef = useRef(false);
   const panelProps = {
-    viewTabs: mixChannel ? null : <DetailViewTabs view={view} onViewChange={onViewChange} />,
+    viewTabs: mixChannel ? null : (
+      <DetailViewTabs view={view} onViewChange={onViewChange} takesFocusRef={tabsTakeFocusRef} />
+    ),
     onCollapsedChange,
     panelHeight,
     onPanelHeightPreview,

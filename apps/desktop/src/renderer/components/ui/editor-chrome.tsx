@@ -61,7 +61,9 @@ function EditorChoices<Value extends string>({
   choices,
   value,
   onValueChange,
+  ref,
 }: {
+  ref?: React.Ref<HTMLDivElement>;
   editor: keyof typeof EDITOR_CHOICE_CLASS;
   label: string;
   choices: readonly { value: Value; label: string }[];
@@ -71,6 +73,7 @@ function EditorChoices<Value extends string>({
   const look = EDITOR_CHOICE_CLASS[editor];
   return (
     <RadioGroup
+      ref={ref}
       className={look.group}
       aria-label={label}
       value={value}

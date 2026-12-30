@@ -93,7 +93,8 @@ const generatedBass = {
 
 /** Opens a folder in the tree once it is listed. */
 async function openFolder(name: string) {
-  fireEvent.click(await screen.findByText(name));
+  const folder = await screen.findByRole("treeitem", { name });
+  fireEvent.click(within(folder).getByText(name));
 }
 
 describe("LoopBrowserPanel", () => {
@@ -220,7 +221,18 @@ describe("LoopBrowserPanel", () => {
       expect(listEntries).toHaveBeenCalledWith(true);
     });
 
-    await user.click(screen.getByRole("button", { name: "Remove Kit Folder" }));
+    const remove = screen.getByRole("button", { name: "Remove Kit Folder" });
+    await user.click(remove);
+    expect(removeRoot).toHaveBeenCalledWith("/samples/kits");
+  });
+
+  it.each(["{Enter}", " "])("removes a folder with %j on its button", async (key) => {
+    const user = userEvent.setup();
+    listRoots.mockResolvedValue([{ path: "/samples/kits", name: "Kit Folder" }]);
+    listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
+    render(<LoopBrowserPanel active />);
+    (await screen.findByRole("button", { name: "Remove Kit Folder" })).focus();
+    await user.keyboard(key);
     expect(removeRoot).toHaveBeenCalledWith("/samples/kits");
   });
 
