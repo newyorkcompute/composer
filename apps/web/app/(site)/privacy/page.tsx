@@ -32,7 +32,7 @@ export default function PrivacyPage() {
           <p>
             If you make an account, we store your email address, when you signed up and when you
             told us that you are 18 or older. If you sign in with Google, we also get your name and
-            picture from Google.
+            picture from Google. We show the picture only to you, and your browser loads it from Google.
           </p>
           <p>
             If you buy a plan or credits, Stripe takes your payment and keeps your card details. We

@@ -11,9 +11,9 @@ vi.mock("next/headers", () => ({
 
 const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
-function token(expiresIn: number) {
+function token(expiresIn: number, more = {}) {
   const now = Math.floor(Date.now() / 1000);
-  const body = `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub: "ana", email: "ana@example.com", exp: now + expiresIn })}`;
+  const body = `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub: "ana", email: "ana@example.com", exp: now + expiresIn, ...more })}`;
   return `${body}.${createHmac("sha256", "secret").update(body).digest("base64url")}`;
 }
 
@@ -35,6 +35,15 @@ describe("accountOfRequest", () => {
   it("knows the desktop app by its token, once Supabase confirms it", async () => {
     expect(await ask(`Bearer ${token(60)}`)).toEqual({ id: "ana", email: "ana@example.com" });
     expect(supabase).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["https://lh3.googleusercontent.com/a/ana=s96-c", "https://lh3.googleusercontent.com/a/ana=s96-c"],
+    ["https://elsewhere.test/ana.png", undefined],
+    [7, undefined],
+  ])("takes a picture only from Google: %s", async (avatar_url, picture) => {
+    const account = await ask(`Bearer ${token(60, { user_metadata: { avatar_url } })}`);
+    expect(account?.picture).toBe(picture);
   });
 
   it("turns away a token that Supabase doesn't know", async () => {

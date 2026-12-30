@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { Avatar } from "@composer/ui/components/avatar";
 import { Button, buttonVariants } from "@composer/ui/components/button";
 import { cn } from "@composer/ui/lib/utils";
 import { toCredits } from "@composer/cloud/credits";
@@ -115,6 +116,7 @@ async function AccountDetails({ searchParams }: Pick<PageProps<"/account">, "sea
       </section>
 
       <div className="flex flex-col items-center gap-4 text-center">
+        <Avatar name={account.email} picture={account.picture} className="size-14 text-xl" />
         <p className="max-w-full break-words text-muted-foreground">Signed in as {account.email}</p>
         <form action={signOut}>
           <FormButton>Sign out</FormButton>

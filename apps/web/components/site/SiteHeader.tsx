@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Button } from "@composer/ui/components/button";
+import { AccountLink } from "@/components/site/AccountLink";
 import { HomeLink } from "@/components/site/HomeLink";
 import { REPOSITORY_URL } from "@/lib/repository";
 
@@ -11,11 +12,12 @@ export function SiteHeader() {
         <Button variant="ghost" size="xl" className="h-11 px-4 max-sm:px-2" render={<Link href="/pricing" />}>
           Pricing
         </Button>
-        {/* A plain link: GitHub's own star button would load its scripts and tell it about every visit. */}
+        {/* A plain link: GitHub's own star button would load its scripts and tell it about every visit.
+            The narrowest phones have no room for it, and the footer links to GitHub too. */}
         <Button
           variant="ghost"
           size="xl"
-          className="h-11 px-4 max-sm:px-2"
+          className="h-11 px-4 max-sm:px-2 max-[379px]:hidden"
           render={<a href={REPOSITORY_URL} aria-label="Star Composer on GitHub" />}
         >
           <GitHubMark />
@@ -30,6 +32,7 @@ export function SiteHeader() {
         >
           Join the waitlist
         </Button>
+        <AccountLink />
       </nav>
     </header>
   );
