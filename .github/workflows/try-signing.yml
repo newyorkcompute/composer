@@ -7,22 +7,27 @@ permissions:
 jobs:
   try:
     runs-on: macos-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: ./.github/actions/cache-electron
+      - run: npm ci
       - run: |
-          sw_vers
-          cd "${RUNNER_TEMP}"
-          "${GITHUB_WORKSPACE}/apps/desktop/scripts/make-update-certificate.sh" "${RUNNER_TEMP}/cert"
+          apps/desktop/scripts/make-update-certificate.sh "${RUNNER_TEMP}/cert"
           keychain="${RUNNER_TEMP}/updates.keychain-db"
-          id="$("${GITHUB_WORKSPACE}/apps/desktop/scripts/import-update-certificate.sh" cert/certificate.p12 cert/password.txt "${keychain}")"
-          echo "id ${id}"
-          security list-keychains -d user
-          cp /bin/ls one; cp /bin/ls two
-          echo "== before"
-          codesign --sign "${id}" --force --keychain "${keychain}" --timestamp=none one && echo signed || echo failed
-          echo "== with the keychain in the search list"
-          security list-keychains -d user -s "${keychain}" $(security list-keychains -d user | tr -d '"')
-          security list-keychains -d user
-          codesign --sign "${id}" --force --keychain "${keychain}" --timestamp=none two && echo signed || echo failed
-          codesign --verify --strict two && codesign -dv two
+          identity="$(apps/desktop/scripts/import-update-certificate.sh "${RUNNER_TEMP}/cert/certificate.p12" "${RUNNER_TEMP}/cert/password.txt" "${keychain}")"
+          security list-keychains -d user -s "${keychain}" "${HOME}/Library/Keychains/login.keychain-db"
+          echo "COMPOSER_SIGNING_IDENTITY=${identity}" >> "${GITHUB_ENV}"
+          echo "COMPOSER_SIGNING_KEYCHAIN=${keychain}" >> "${GITHUB_ENV}"
+      - env:
+          COMPOSER_SERVER_URL: https://heycomposer.com
+        run: npm run package:mac
+      - run: node apps/desktop/scripts/smoke-packaged.mjs
+      - run: |
+          find apps/desktop/out/make -type f -exec ls -l {} +
+          app="$(find apps/desktop/out -maxdepth 2 -name 'Composer.app')"
+          codesign --verify --deep --strict "$app" && codesign -dvv "$app" 2>&1 | grep -E "Authority|flags|Identifier"

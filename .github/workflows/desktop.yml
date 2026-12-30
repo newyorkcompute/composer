@@ -293,6 +293,8 @@ jobs:
           printf '%s' "${PASSWORD:?Add this secret first. See docs/releasing.md}" > "${RUNNER_TEMP}/password.txt"
           identity="$(apps/desktop/scripts/import-update-certificate.sh "${RUNNER_TEMP}/certificate.p12" "${RUNNER_TEMP}/password.txt" "${keychain}")"
           rm "${RUNNER_TEMP}/certificate.p12" "${RUNNER_TEMP}/password.txt"
+          # Before macOS 27, codesign only finds the certificate in a keychain on this list.
+          security list-keychains -d user -s "${keychain}" "${HOME}/Library/Keychains/login.keychain-db"
           echo "COMPOSER_SIGNING_IDENTITY=${identity}" >> "${GITHUB_ENV}"
           echo "COMPOSER_SIGNING_KEYCHAIN=${keychain}" >> "${GITHUB_ENV}"
       - name: Build macOS distributables
