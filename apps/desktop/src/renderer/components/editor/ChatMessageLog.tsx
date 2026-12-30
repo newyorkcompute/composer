@@ -63,7 +63,7 @@ export function ChatMessageLog({
   const { description, suggestions } = isSongEmpty ? FIRST_STEPS : NEXT_STEPS;
   const lastRequestIndex = messages.findLastIndex(({ role }) => role === "user");
   const lastRequestId = messages[lastRequestIndex]?.id;
-  const sentRequestId = useSentRequestId(messages);
+  const sentRequestId = useSentRequestId(messages, isBusy);
   const contentRef = useRef<HTMLDivElement>(null);
   // The scroller puts a message that was just sent at the top, so that its reply fills the space
   // below and moves nothing. Any other change of messages, as when another song opens, ends at the end.

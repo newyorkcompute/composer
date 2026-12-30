@@ -13,13 +13,13 @@ const message = (id: string, role: "user" | "assistant"): UIMessage => ({
   parts: [{ type: "text", text: id }],
 });
 
-const log = (messages: UIMessage[], isSongEmpty = false) => (
+const log = (messages: UIMessage[], { isSongEmpty = false, isBusy = false } = {}) => (
   <MessageScrollerProvider autoScroll>
     <MessageScroller>
       <ChatMessageLog
         isSongEmpty={isSongEmpty}
         messages={messages}
-        isBusy={false}
+        isBusy={isBusy}
         showThinking={false}
         onSuggestionSelect={vi.fn()}
         renderUserMessage={({ id }) => id}
@@ -31,7 +31,7 @@ const log = (messages: UIMessage[], isSongEmpty = false) => (
 
 describe("ChatMessageLog without messages", () => {
   it("suggests a first song until there is something to select", () => {
-    const { rerender } = render(log([], true));
+    const { rerender } = render(log([], { isSongEmpty: true }));
     expect(screen.getByText(/^Describe a song/)).toBeTruthy();
     rerender(log([]));
     expect(screen.getByText(/^Select bars/)).toBeTruthy();
@@ -55,23 +55,23 @@ describe("ChatMessageLog scrolling", () => {
   const anchored = () =>
     [...document.querySelectorAll('[data-scroll-anchor="true"]')].map((row) => row.textContent);
 
-  it("puts a message at the top only when the user sends it", () => {
+  it("puts a message at the top when the user sends it, and keeps it there", () => {
     const saved = [message("1", "user"), message("2", "assistant")];
-    const { rerender } = render(log([]));
-    rerender(log(saved));
-    expect(anchored()).toEqual([]);
-
+    const { rerender } = render(log(saved));
     const sent = [...saved, message("3", "user")];
-    rerender(log(sent));
+    rerender(log(sent, { isBusy: true }));
     expect(anchored()).toEqual(["3"]);
     rerender(log([...sent, message("4", "assistant")]));
     expect(anchored()).toEqual(["3"]);
   });
 
-  it("puts the first message of a chat at the top", () => {
+  it("does not take a chat that is loaded or brought back for a message just sent", () => {
+    const saved = [message("1", "user")];
     const { rerender } = render(log([]));
-    rerender(log([message("1", "user")]));
-    expect(anchored()).toEqual(["1"]);
+    rerender(log(saved));
+    expect(anchored()).toEqual([]);
+    rerender(log([...saved, message("2", "assistant"), message("3", "user")]));
+    expect(anchored()).toEqual([]);
   });
 
   it("goes to the end after going back to an earlier request", () => {

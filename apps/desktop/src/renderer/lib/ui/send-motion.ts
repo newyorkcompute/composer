@@ -1,5 +1,6 @@
-/** Where the words in the message box start, and when they were sent. */
+/** The words in the message box, where they start and when they were sent. */
 export interface TypedText {
+  words: string;
   left: number;
   top: number;
   sentAt: number;
@@ -9,8 +10,9 @@ export interface TypedText {
 const MAX_WAIT_MS = 1000;
 
 export function measureTypedText(box: HTMLTextAreaElement | null): TypedText | null {
-  if (!box?.value.trim()) return null;
-  return { ...textStart(box), sentAt: performance.now() };
+  const words = box?.value.trim();
+  if (!box || !words) return null;
+  return { words, ...textStart(box), sentAt: performance.now() };
 }
 
 /**
@@ -45,11 +47,17 @@ function glideRow(row: HTMLElement, distance: number): void {
   content.animate({ translate: [`0 ${distance}px`, "0 0"] }, travel(content)).finished.then(restore, restore);
 }
 
-/** Lifts the words out of the message box and into their bubble. */
+/** Lifts the words out of the message box and into their bubble. With reduced motion, they fade in. */
 export function flyToBubble(item: HTMLElement, from: TypedText | null): void {
+  if (!canMove()) {
+    item.firstElementChild?.animate({ opacity: [0, 1] }, timing(item, "--motion-ui"));
+    return;
+  }
   const bubble = item.querySelector<HTMLElement>('[data-slot="bubble"]');
   const panel = item.closest<HTMLElement>(".editor-chat-panel");
-  if (!bubble || !panel || !from || !canMove()) return;
+  if (!bubble || !panel || !from) return;
+  // The box may hold a newer message by now, which waits in line behind this one.
+  if (from.words !== bubble.textContent.trim()) return;
   if (performance.now() - from.sentAt > MAX_WAIT_MS) return;
 
   const place = bubble.getBoundingClientRect();
@@ -66,15 +74,15 @@ export function flyToBubble(item: HTMLElement, from: TypedText | null): void {
 
   const content = copy.firstElementChild ?? copy;
   const words = textStart(content);
-  const timing = travel(copy);
-  bubble.animate({ opacity: [0, 0] }, timing);
+  const flying = travel(copy);
+  bubble.animate({ opacity: [0, 0] }, flying);
   item
     .querySelector('[data-slot="message-footer"]')
-    ?.animate({ opacity: [0, 0, 1] }, timing);
-  content.animate({ backgroundColor: ["transparent", getComputedStyle(content).backgroundColor] }, timing);
+    ?.animate({ opacity: [0, 0, 1] }, flying);
+  content.animate({ backgroundColor: ["transparent", getComputedStyle(content).backgroundColor] }, flying);
   const flight = copy.animate(
     { translate: [`${from.left - words.left}px ${from.top - words.top}px`, "0 0"] },
-    timing,
+    flying,
   );
   const land = () => copy.remove();
   flight.finished.then(land, land);
@@ -89,12 +97,20 @@ function textStart(element: Element): { left: number; top: number } {
   };
 }
 
-function travel(element: Element): KeyframeAnimationOptions {
+const travel = (element: Element) => timing(element, "--motion-travel");
+
+function timing(element: Element, token: string): KeyframeAnimationOptions {
   const styles = getComputedStyle(element);
   return {
-    duration: parseFloat(styles.getPropertyValue("--motion-travel")),
+    duration: toMilliseconds(styles.getPropertyValue(token)),
     easing: styles.getPropertyValue("--ease-drawer").trim(),
   };
+}
+
+/** A production build writes "360ms" as ".36s". */
+export function toMilliseconds(time: string): number {
+  const value = parseFloat(time);
+  return time.trim().endsWith("ms") ? value : value * 1000;
 }
 
 function canMove(): boolean {

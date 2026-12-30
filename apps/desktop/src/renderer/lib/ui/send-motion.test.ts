@@ -2,7 +2,7 @@
 import "@composer/ui/test/jsdom-shims";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { flyToBubble, measureTypedText } from "./send-motion";
+import { flyToBubble, measureTypedText, toMilliseconds } from "./send-motion";
 
 const copies = () => document.querySelectorAll(".editor-chat-flight").length;
 
@@ -26,10 +26,18 @@ describe("flyToBubble", () => {
     await vi.waitFor(() => expect(copies()).toBe(0));
   });
 
-  it("leaves the message in place with reduced motion", () => {
+  it("only fades the message in with reduced motion", () => {
+    const animate = vi.spyOn(Element.prototype, "animate");
     vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
     const { row, typed } = sendHello();
     flyToBubble(row, typed);
+    expect(copies()).toBe(0);
+    expect(animate.mock.calls.map(([keyframes]) => keyframes)).toEqual([{ opacity: [0, 1] }]);
+  });
+
+  it("leaves a message in place when a newer one was typed since", () => {
+    const { row, typed } = sendHello();
+    flyToBubble(row, typed && { ...typed, words: "And a bassline" });
     expect(copies()).toBe(0);
   });
 
@@ -40,4 +48,9 @@ describe("flyToBubble", () => {
     flyToBubble(row, typed);
     expect(copies()).toBe(0);
   });
+});
+
+it("reads a length of time as it is written in development and in a build", () => {
+  expect(toMilliseconds("360ms")).toBe(360);
+  expect(toMilliseconds(" .36s")).toBe(360);
 });
