@@ -1,5 +1,13 @@
 import { useCallback, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
-import type { CycleBeatRange } from "@/lib/editor/cycle-range-edit";
+import type { SongPiece } from "@composer/song";
+import { arrangedRange } from "@composer/song/arrange-bars";
+import { barRangeToCycleRange, type CycleBeatRange } from "@/lib/editor/cycle-range-edit";
+
+/** Each entry rearranges the song that the one before it leaves. */
+export type MoveCycleWithBars = (
+  arrangements: readonly (readonly SongPiece[])[],
+  barLength: number,
+) => void;
 
 interface CycleMove {
   from: CycleBeatRange;
@@ -14,10 +22,15 @@ interface CycleMove {
  */
 export function useCycleWithSong(
   contentRevision: number,
+  cycleRange: CycleBeatRange | null,
   setCycleRange: Dispatch<SetStateAction<CycleBeatRange | null>>,
 ) {
   const movesRef = useRef<CycleMove[]>([]);
   const revisionRef = useRef(contentRevision);
+  const cycleRangeRef = useRef(cycleRange);
+  useLayoutEffect(() => {
+    cycleRangeRef.current = cycleRange;
+  });
 
   useLayoutEffect(() => {
     const before = revisionRef.current;
@@ -38,9 +51,18 @@ export function useCycleWithSong(
     }
   }, [contentRevision, setCycleRange]);
 
-  /** Call it together with the edit that moves the bars. */
-  const moveCycleWithSong = useCallback(
-    (from: CycleBeatRange, to: CycleBeatRange) => {
+  /** Call it just before the edit that moves the bars. */
+  const moveCycleWithBars = useCallback<MoveCycleWithBars>(
+    (arrangements, barLength) => {
+      const from = cycleRangeRef.current;
+      if (!from) return;
+      const bars = { startBar: from.startBeat / barLength, endBar: from.endBeat / barLength };
+      const moved = arrangements.reduce(
+        (range, pieces) => arrangedRange(range, pieces) ?? range,
+        bars,
+      );
+      if (moved.startBar === bars.startBar && moved.endBar === bars.endBar) return;
+      const to = barRangeToCycleRange(moved, barLength);
       movesRef.current.push({ from, to });
       setCycleRange(to);
     },
@@ -54,5 +76,5 @@ export function useCycleWithSong(
     [],
   );
 
-  return { moveCycleWithSong, wasMovedWithSong };
+  return { moveCycleWithBars, wasMovedWithSong };
 }

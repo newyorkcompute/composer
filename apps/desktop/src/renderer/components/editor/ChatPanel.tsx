@@ -14,6 +14,7 @@ import {
   MessageScroller,
   MessageScrollerProvider,
 } from "@/components/ui/message-scroller";
+import type { MoveCycleWithBars } from "@/hooks/useCycleWithSong";
 import { useChatPanelViewModel } from "@/hooks/useChatPanelViewModel";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
@@ -58,6 +59,7 @@ export interface ChatPanelProps {
   onChatRequestHandled?: () => void;
   planOpenRequest?: import("@/hooks/useCompositionPlanEditorState").ExternalPlanOpenRequest | null;
   onPlanOpenRequestHandled?: () => void;
+  moveCycleWithBars?: MoveCycleWithBars;
   onOpenSettings?: () => void;
   agentAvailabilityRefreshToken?: number;
 }
@@ -75,6 +77,7 @@ export const ChatPanel = memo(function ChatPanel({
   onChatRequestHandled,
   planOpenRequest,
   onPlanOpenRequestHandled,
+  moveCycleWithBars,
   onOpenSettings,
   agentAvailabilityRefreshToken = 0,
 }: ChatPanelProps) {
@@ -96,6 +99,7 @@ export const ChatPanel = memo(function ChatPanel({
     onAudioReferenceConditioningTargetClear,
     planOpenRequest,
     onPlanOpenRequestHandled,
+    moveCycleWithBars,
   });
 
   const inputDisabled = viewModel.controlsDisabled || agentSendBlocked;

@@ -12,6 +12,8 @@ export interface QueuedMessage {
   pictures: readonly ChatPicture[];
   /** What was selected when it was written. The user can select something else before it is sent. */
   contextRefs: AgentContextRef[];
+  /** Where the playhead was then. */
+  playheadBeat: number;
 }
 
 /** Messages written while the chat is busy. Each is sent once the one before it has its answer. */

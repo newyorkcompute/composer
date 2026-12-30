@@ -33,6 +33,7 @@ Most AI music tools make one clip, and then you're stuck with it. Composer is a 
 - **Ask what it hears:** Gemini listens to the bars you select and tells you the chords, or what is missing.
 - **Understand a sample:** Composer works out its tempo, key, chords, bass notes and drum pattern on your computer, for free. Correct what is wrong, and the chat writes parts that fit.
 - **Say it instead:** press the microphone in the chat box, speak, and your words appear there to check and send. Needs an OpenAI or Gemini key.
+- **Arrange by asking:** "repeat the chorus", "cut the bridge" or "add 4 empty bars here" moves the music of every track.
 - **Show it a picture:** paste, drop or pick sheet music, a chord chart, a plugin's settings or a cover, and say what to do with it.
 - **Go back:** return the song to how it was before any of your last 50 chat requests.
 
@@ -58,7 +59,7 @@ Most AI music tools make one clip, and then you're stuck with it. Composer is a 
 - **Effects:** EQ, compressor, limiter, gate, reverb, delay, filter, distortion, saturator, bitcrusher, chorus, flanger, phaser and tremolo, on tracks, groups or the whole mix.
 - **Groups and shared effects:** put the drums under one fader, or several tracks in the same reverb.
 - **Automation:** draw changes to a track's volume, pan and most effect settings.
-- **Mix by asking:** the chat can set levels, effects, groups and shared effects, and draw automation such as a filter sweep. You can undo each step.
+- **Mix by asking:** the chat can set levels, clip fades, effects, groups and shared effects, and draw automation such as a filter sweep. You can undo each step.
 - **Export:** the song as WAV, MP3, M4A or FLAC, its stems as WAV, and MIDI.
 
 The keyboard shortcuts are listed in the app, under **Help → Keyboard Shortcuts** (`Cmd/Ctrl+/`).

@@ -32,7 +32,7 @@ describe("describeProjectChanges", () => {
       "“Loop”: volume 0.0 dB → −6.0 dB",
       "“Loop”: pitch 0 st → +2 st",
       "“Loop”: reversed",
-      "“Loop”: fades changed",
+      "“Loop”: fade-in 0 → 1 beats",
     ]);
   });
 

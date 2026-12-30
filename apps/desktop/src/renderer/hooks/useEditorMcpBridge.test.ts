@@ -58,6 +58,7 @@ describe("useEditorMcpBridge", () => {
     renderHook(() =>
       useEditorMcpBridge({
         audioReferenceConditioningTarget: null,
+        moveCycleWithBars: () => undefined,
       }),
     );
     expect(setReady).toHaveBeenCalledWith(true);
@@ -86,6 +87,7 @@ describe("useEditorMcpBridge", () => {
     const view = renderHook(() =>
       useEditorMcpBridge({
         audioReferenceConditioningTarget: null,
+        moveCycleWithBars: () => undefined,
       }),
     );
     expect(setReady).not.toHaveBeenCalled();

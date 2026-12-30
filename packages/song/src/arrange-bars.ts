@@ -3,6 +3,7 @@ import { MIN_CLIP_DURATION_BEATS, shiftNotes, splitAudioClipAtBeat, splitMidiCli
 import { automationBaseValue } from "./automation-targets";
 import { automationChannels, masterChannel, type AutomationChannel } from "./device-channel";
 import { withNewTakeNoteIds } from "./midi-clip-takes";
+import { MAX_CLIPS_PER_TRACK } from "./project-file";
 import { sortedProjectSections } from "./section-edit";
 import { barBeats } from "./time-signature";
 import { MAX_AUTOMATION_POINTS_PER_LANE } from "./track-automation";
@@ -30,6 +31,7 @@ interface PlacedPiece extends BarRange {
   toBar: Bar;
   /** A section that was cut here stays in two parts. */
   splitsSection: boolean;
+  isCopy: boolean;
 }
 
 /** The same in beats. The last piece has no end, so that nothing past the project is lost. */
@@ -37,6 +39,7 @@ export interface PieceBeats {
   from: Beat;
   to: Beat;
   moveBy: Beat;
+  isCopy: boolean;
 }
 
 export function insertBarsPieces(
@@ -60,15 +63,16 @@ export function deleteBarsPieces(
   ];
 }
 
-/** The copy comes right after the original. */
+/** The copies come right after the original, unless `toBar` names another bar line. */
 export function duplicateBarsPieces(
   { lengthBars }: Pick<Project, "lengthBars">,
   { startBar, endBar }: BarRange,
+  { toBar = endBar, copies = 1 }: { toBar?: Bar; copies?: number } = {},
 ): SongPiece[] {
   return [
-    { startBar: 0, endBar },
-    { startBar, endBar },
-    { startBar: endBar, endBar: lengthBars },
+    { startBar: 0, endBar: toBar },
+    ...Array.from({ length: copies }, () => ({ startBar, endBar, isCopy: true })),
+    { startBar: toBar, endBar: lengthBars },
   ];
 }
 
@@ -121,17 +125,29 @@ export function arrangeBars(project: Project, { pieces, idSeed }: ArrangeBarsPat
   };
 }
 
-/** Whether the result fits in a project file and leaves everything locked as it is. */
+/** Why a song can't become `arranged`: it has to fit in a project file and keep what is locked. */
+export function arrangementProblem(project: Project, arranged: Project): string | null {
+  if (arranged.lengthBars > MAX_PROJECT_BARS) {
+    return `A song can have up to ${MAX_PROJECT_BARS} bars.`;
+  }
+  if (arranged.sections.length > MAX_PROJECT_SECTIONS) {
+    return `A song can have up to ${MAX_PROJECT_SECTIONS} sections.`;
+  }
+  const full = arranged.tracks.find(({ clips }) => clips.length > MAX_CLIPS_PER_TRACK);
+  if (full) return `“${full.name}” would get more than ${MAX_CLIPS_PER_TRACK} clips.`;
+  const crowded = automationChannels(arranged).find(({ automation }) =>
+    automation.some(({ points }) => points.length > MAX_AUTOMATION_POINTS_PER_LANE),
+  );
+  if (crowded) return `The automation of “${crowded.name}” would get too many points.`;
+  const locked = lockedButChanged(project, arranged);
+  return locked.length > 0
+    ? `This would change what is locked: ${locked.map((name) => `“${name}”`).join(", ")}.`
+    : null;
+}
+
 export function canArrangeBars(project: Project, pieces: readonly SongPiece[]): boolean {
   const arranged = arrangeBars(project, { type: "arrangeBars", pieces, idSeed: "check" });
-  return (
-    arranged.lengthBars <= MAX_PROJECT_BARS &&
-    arranged.sections.length <= MAX_PROJECT_SECTIONS &&
-    automationChannels(arranged).every(({ automation }) =>
-      automation.every(({ points }) => points.length <= MAX_AUTOMATION_POINTS_PER_LANE),
-    ) &&
-    lockedButChanged(project, arranged).length === 0
-  );
+  return arrangementProblem(project, arranged) === null;
 }
 
 /** Names of the locked clips and tracks that inserting bars here would move or cut. */
@@ -158,7 +174,7 @@ function lockedButChanged(before: Project, after: Project): string[] {
  * if they are gone.
  */
 export function arrangedRange(range: BarRange, pieces: readonly SongPiece[]): BarRange | null {
-  const { placed } = placePieces(pieces);
+  const placed = placePieces(pieces).placed.filter(({ isCopy }) => !isCopy);
   const whole = placed.find(
     ({ startBar, endBar }) => startBar <= range.startBar && endBar >= range.endBar,
   );
@@ -184,15 +200,17 @@ function placePieces(pieces: readonly SongPiece[]): { placed: PlacedPiece[]; len
       splitsSection = piece.splitsSection ?? false;
       return;
     }
-    const { startBar, endBar } = piece;
+    const { startBar, endBar, isCopy = false } = piece;
     const toBar = lengthBars;
     lengthBars += endBar - startBar;
     const previous = placed.at(-1);
     const carriesOn =
       previous?.endBar === startBar && previous.toBar + startBar - previous.startBar === toBar;
-    if (previous && carriesOn) previous.endBar = endBar;
-    else if (endBar > startBar || index === pieces.length - 1) {
-      placed.push({ startBar, endBar, toBar, splitsSection });
+    if (previous && carriesOn) {
+      previous.endBar = endBar;
+      previous.isCopy &&= isCopy;
+    } else if (endBar > startBar || index === pieces.length - 1) {
+      placed.push({ startBar, endBar, toBar, splitsSection, isCopy });
     }
     splitsSection = false;
   });
@@ -201,13 +219,14 @@ function placePieces(pieces: readonly SongPiece[]): { placed: PlacedPiece[]; len
 
 function piecesInBeats(project: Project, placed: readonly PlacedPiece[]): PieceBeats[] {
   const barLength = barBeats(project.timeSignature);
-  return placed.map(({ startBar, endBar, toBar }, index) => ({
+  return placed.map(({ startBar, endBar, toBar, isCopy }, index) => ({
     from: startBar * barLength,
     to:
       index === placed.length - 1 && endBar >= project.lengthBars
         ? Infinity
         : endBar * barLength,
     moveBy: (toBar - startBar) * barLength,
+    isCopy,
   }));
 }
 
@@ -224,20 +243,29 @@ function withClipsArranged(track: Track, pieces: readonly PieceBeats[], createId
     return {
       ...track,
       clips: track.clips.flatMap((clip) =>
-        pieces
-          .flatMap((piece) => midiInPiece(clip, piece, createId))
-          .map((part, index) => (index === 0 ? withId(part, clip.id) : midiCopy(part, createId))),
+        partsInPieces(pieces, (piece) => midiInPiece(clip, piece, createId)).map(
+          ({ part, keepsId }) => (keepsId ? withId(part, clip.id) : midiCopy(part, createId)),
+        ),
       ),
     };
   }
   return {
     ...track,
     clips: track.clips.flatMap((clip) =>
-      pieces
-        .flatMap((piece) => audioInPiece(clip, piece, createId))
-        .map((part, index) => withId(part, index === 0 ? clip.id : createId("clip"))),
+      partsInPieces(pieces, (piece) => audioInPiece(clip, piece, createId)).map(
+        ({ part, keepsId }) => withId(part, keepsId ? clip.id : createId("clip")),
+      ),
     ),
   };
+}
+
+/** The parts of one clip. The first that is not in a copy stays that clip. */
+function partsInPieces<T>(pieces: readonly PieceBeats[], partsIn: (piece: PieceBeats) => T[]) {
+  const parts = pieces.flatMap((piece) =>
+    partsIn(piece).map((part) => ({ part, isCopy: piece.isCopy })),
+  );
+  const original = parts.findIndex(({ isCopy }) => !isCopy);
+  return parts.map(({ part }, index) => ({ part, keepsId: index === original }));
 }
 
 function audioInPiece(clip: AudioClip, piece: PieceBeats, createId: CreateId): AudioClip[] {
@@ -312,8 +340,9 @@ function arrangeSections(
         arranged[arranged.length - 1] = { ...cut, endBar: part.endBar };
         continue;
       }
-      arranged.push({ ...section, ...part, id: used.has(section.id) ? createId() : section.id });
-      used.add(section.id);
+      const keepsId = !piece.isCopy && !used.has(section.id);
+      arranged.push({ ...section, ...part, id: keepsId ? section.id : createId() });
+      if (keepsId) used.add(section.id);
     }
   });
   return arranged;

@@ -42,6 +42,22 @@ export function findClipOnProject(project: Project, clipId: string): LocatedClip
   return null;
 }
 
+/** The clips with these ids, in the same order. */
+export function findClipsOnProject(
+  project: Project,
+  clipIds: readonly string[],
+): LocatedClip[] {
+  const wanted = new Set(clipIds);
+  const found = new Map<string, LocatedClip>();
+  for (const track of project.tracks) {
+    for (const clip of track.clips) {
+      // Takes the first, as `findClipOnProject` does, should an id be there twice.
+      if (wanted.delete(clip.id)) found.set(clip.id, { track, clip });
+    }
+  }
+  return clipIds.flatMap((clipId) => found.get(clipId) ?? []);
+}
+
 function clipOverlapsBeatRange(
   clip: AudioClip | MidiClip,
   startBeat: Beat,
@@ -93,11 +109,9 @@ function resolveEffectiveScope(project: Project): EffectiveScope {
   if (selectedClipIds.length > 0) {
     let startBeat = Infinity;
     let endBeat = -Infinity;
-    for (const clipId of selectedClipIds) {
-      const located = findClipOnProject(project, clipId);
-      if (!located) continue;
-      const clipEnd = located.clip.startBeat + located.clip.durationBeats;
-      startBeat = Math.min(startBeat, located.clip.startBeat);
+    for (const { clip } of findClipsOnProject(project, selectedClipIds)) {
+      const clipEnd = clip.startBeat + clip.durationBeats;
+      startBeat = Math.min(startBeat, clip.startBeat);
       endBeat = Math.max(endBeat, clipEnd);
     }
     if (Number.isFinite(startBeat) && endBeat > startBeat) {
@@ -121,13 +135,9 @@ function computeScopeHasOverlap(project: Project, scope: EffectiveScope): boolea
   if (project.selection.clipIds.length === 0) {
     return true;
   }
-  for (const clipId of project.selection.clipIds) {
-    const located = findClipOnProject(project, clipId);
-    if (located && clipOverlapsBeatRange(located.clip, startBeat, endBeat)) {
-      return true;
-    }
-  }
-  return false;
+  return findClipsOnProject(project, project.selection.clipIds).some(({ clip }) =>
+    clipOverlapsBeatRange(clip, startBeat, endBeat),
+  );
 }
 
 function computeMidiStats(
@@ -164,14 +174,11 @@ function computeMidiStats(
 }
 
 function clipPriority(
-  located: LocatedClip,
-  project: Project,
+  { clip, track }: LocatedClip,
   scope: EffectiveScope,
+  selectedClipIds: ReadonlySet<string>,
+  selectedTrackIds: ReadonlySet<string>,
 ): number {
-  const { clip, track } = located;
-  const selectedClipIds = new Set(project.selection.clipIds);
-  const selectedTrackIds = new Set(project.selection.trackIds);
-
   if (selectedClipIds.has(clip.id)) {
     return 0;
   }
@@ -310,6 +317,7 @@ export function buildScopedOverview(project: Project): ScopedOverview {
   const scope = resolveEffectiveScope(project);
   const scopeHasOverlap = computeScopeHasOverlap(project, scope);
   const selectedClipIds = new Set(project.selection.clipIds);
+  const selectedTrackIds = new Set(project.selection.trackIds);
   const selectedNoteIds = new Set(project.selection.noteIds);
 
   const allClips: LocatedClip[] = [];
@@ -331,7 +339,7 @@ export function buildScopedOverview(project: Project): ScopedOverview {
   const ranked = allClips
     .map((located) => ({
       located,
-      priority: clipPriority(located, project, scope),
+      priority: clipPriority(located, scope, selectedClipIds, selectedTrackIds),
     }))
     .sort(
       (a, b) =>

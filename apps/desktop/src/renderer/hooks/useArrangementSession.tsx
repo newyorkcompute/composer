@@ -18,7 +18,7 @@ import {
 import { barRangesEqual } from "@composer/song/section-edit";
 import { resolveSnapMode } from "@composer/song/snap-grid";
 import type { HeardPart } from "@/lib/audio/heard-project";
-import { useCycleWithSong } from "./useCycleWithSong";
+import { useCycleWithSong, type MoveCycleWithBars } from "./useCycleWithSong";
 import { useHeardPart } from "./useHeardPart";
 import { useProjectContent, useProjectStore } from "./useProjectStore";
 
@@ -49,8 +49,8 @@ type ArrangementSessionContextValue = {
   setCycleEnabled: (enabled: boolean, context?: CycleEnableContext) => void;
   setCycleRange: (range: CycleRangeUpdater) => void;
   toggleCycle: (context?: CycleEnableContext) => void;
-  /** Call it together with the edit that moves the bars under the cycle. */
-  moveCycleWithSong: (from: CycleBeatRange, to: CycleBeatRange) => void;
+  /** Keeps the cycle over its music. Call it just before the edit that moves the bars. */
+  moveCycleWithBars: MoveCycleWithBars;
   /** Whether the song put the cycle here, and not the user. */
   wasMovedWithSong: (range: CycleBeatRange) => boolean;
   /** The clip that plays with its recorded timing for now, to compare. Never saved. */
@@ -98,8 +98,9 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
   const [chordEdits, setChordEdits] = useState(DEFAULT_CHORD_EDITS);
   const [cycleEnabled, setCycleEnabledState] = useState(false);
   const [cycleRange, setCycleRangeState] = useState<CycleBeatRange | null>(null);
-  const { moveCycleWithSong, wasMovedWithSong } = useCycleWithSong(
+  const { moveCycleWithBars, wasMovedWithSong } = useCycleWithSong(
     store.contentRevision,
+    cycleRange,
     setCycleRangeState,
   );
   const [clipHeardAsRecorded, setClipHeardAsRecorded] = useState<ClipId | null>(null);
@@ -166,7 +167,7 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
       setCycleEnabled,
       setCycleRange,
       toggleCycle,
-      moveCycleWithSong,
+      moveCycleWithBars,
       wasMovedWithSong,
       clipHeardAsRecorded,
       setClipHeardAsRecorded,
@@ -185,7 +186,7 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
       setCycleEnabled,
       setCycleRange,
       toggleCycle,
-      moveCycleWithSong,
+      moveCycleWithBars,
       wasMovedWithSong,
       clipHeardAsRecorded,
       heardPart,

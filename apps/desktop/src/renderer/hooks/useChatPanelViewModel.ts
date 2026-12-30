@@ -6,8 +6,10 @@ import type { UIMessage } from "ai";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
+import { audioEngine } from "@/lib/audio/audio-engine";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useComposerChat } from "@/hooks/useComposerChat";
+import type { MoveCycleWithBars } from "@/hooks/useCycleWithSong";
 import { useDraftPictures } from "@/hooks/useDraftPictures";
 import { useMessageQueue, type QueuedMessage } from "@/hooks/useMessageQueue";
 import { useComposerBusy } from "@/hooks/useComposerBusy";
@@ -55,6 +57,7 @@ export interface UseChatPanelViewModelOptions {
   onAudioReferenceConditioningTargetClear: () => void;
   planOpenRequest?: ExternalPlanOpenRequest | null;
   onPlanOpenRequestHandled?: () => void;
+  moveCycleWithBars?: MoveCycleWithBars;
 }
 
 /** Without `contextRefs`, a message is about what is selected as it is sent. */
@@ -71,6 +74,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     onAudioReferenceConditioningTargetClear,
     planOpenRequest,
     onPlanOpenRequestHandled,
+    moveCycleWithBars,
   } = options;
 
   const { store, dispatch, projectGeneration } = useProjectStore();
@@ -119,6 +123,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
   } = useComposerChat({
     getAudioReferenceConditioningTarget: () =>
       audioReferenceConditioningTargetRef.current ?? null,
+    moveCycleWithBars,
     contextRefs,
   });
 
@@ -156,15 +161,20 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     send: (message) => sendNow({ ...message, contextRefs: contextRefsInSong(message.contextRefs, store.committed) }),
   });
 
-  const sendNow = ({ text, contextRefs, pictures }: NewMessage) => {
+  const sendNow = ({ text, contextRefs, pictures, playheadBeat }: NewMessage) => {
     queue.release();
-    sendChatMessage(text, contextRefs, pictures);
+    sendChatMessage(text, contextRefs, pictures, playheadBeat);
   };
 
   const { remove: removeDraftPictures } = draftPictures;
   /** Sends a message, or lines it up while something still works on the song. */
   const handleSend = (text: string, pictures: readonly ChatPicture[] = []) => {
-    const message = { text: text.trim(), pictures, contextRefs };
+    const message = {
+      text: text.trim(),
+      pictures,
+      contextRefs,
+      playheadBeat: audioEngine.getCurrentBeat(),
+    };
     if (!message.text && pictures.length === 0) return;
     // Also in the moment before the next one goes out, or this one would overtake it.
     const isBehindOthers = queue.messages.length > 0 && !queue.isPaused;
