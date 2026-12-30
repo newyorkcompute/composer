@@ -12,7 +12,7 @@ import {
   automationValueToHeight,
   insertAutomationTarget,
 } from "@composer/song/automation-targets";
-import type { TrackInsert, TrackInserts, TrackInsertType } from "@composer/song/track-inserts";
+import type { StockInsert, TrackInsert, TrackInserts, TrackInsertType } from "@composer/song/track-inserts";
 import type { ControlRule } from "./device-controls";
 
 /** The stretch of the song that a set of curves is scheduled for. */
@@ -62,7 +62,7 @@ function crossings({ lane }: InsertCurve, value: number): number[] {
 /** How one of a device's audio settings moves in the window. Null when no curve moves it. */
 export function buildControlSchedule(
   control: ControlRule<TrackInsertType>,
-  insert: TrackInsert,
+  insert: StockInsert,
   automation: TrackAutomation,
   { windowStartBeat, windowEndBeat, secondsPerBeat }: Omit<AutomationWindow, "audioStartTime">,
 ): TrackAutomationSchedule | null {
@@ -115,7 +115,7 @@ export function buildControlSchedule(
  */
 export function turnsBefore(
   rate: ControlRule<TrackInsertType>,
-  insert: TrackInsert,
+  insert: StockInsert,
   automation: TrackAutomation,
   window: AutomationWindow,
 ): number {

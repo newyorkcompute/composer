@@ -16,7 +16,7 @@ import {
   type TrackAutomation,
   type TrackAutomationLane,
 } from "@composer/song/track-automation";
-import type { TrackInsert, TrackInserts } from "@composer/song/track-inserts";
+import type { PluginInsert, StockInsert, TrackInsert, TrackInserts } from "@composer/song/track-inserts";
 
 /** A track, a group, a shared effect or the whole mix, as the chat agent mixes it. */
 export interface MixChannel {
@@ -36,7 +36,19 @@ export interface MixChannel {
 }
 
 /** An effect's settings, and whether it is on, in the words mixTracks uses. */
-type EffectSummary = Omit<TrackInsert, "bypass"> & { enabled: boolean };
+type EffectSummary = (Omit<StockInsert, "bypass"> | Pick<PluginInsert, "id" | "type" | "name">) & {
+  enabled: boolean;
+};
+
+/** The state of a plugin is long, and only the plugin understands it. */
+function summarizeEffect(insert: TrackInsert): EffectSummary {
+  if (insert.type === "plugin") {
+    const { id, type, name, bypass } = insert;
+    return { id, type, name, enabled: !bypass };
+  }
+  const { bypass, ...effect } = insert;
+  return { ...effect, enabled: !bypass };
+}
 
 interface CurveSummary {
   /** As automateTracks names it, such as "volume" or "filter.highCutHz". */
@@ -131,7 +143,7 @@ export function summarizeMix(channel: MixChannel, timeSignature: TimeSignature):
   return {
     volumeDb: volumeInDb(channel.volume),
     ...(channel.pan !== undefined && { pan: channel.pan }),
-    effects: channel.inserts.map(({ bypass, ...effect }) => ({ ...effect, enabled: !bypass })),
+    effects: channel.inserts.map(summarizeEffect),
     automation: channel.automation
       .filter(({ points }) => points.length > 0)
       .map((lane) => summarizeCurve(lane, timeSignature)),

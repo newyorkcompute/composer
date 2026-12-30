@@ -36,8 +36,18 @@ export interface EngineCurve {
 
 export type EngineSetting = number | EngineCurve;
 
+/** An effect of someone else's. */
+export interface EnginePluginDevice {
+  id: number;
+  type: "plugin";
+  /** As in `addPlugin`. If it could not be loaded, the sound goes past it. */
+  pluginId: number;
+  /** How late the sound reaches it, so that it knows which beat it hears. */
+  lateSeconds: number;
+}
+
 /** One of Composer's own devices. */
-export interface EngineDevice {
+export interface EngineOwnDevice {
   /** Stays the same from one score to the next, so that its sound carries over. */
   id: number;
   type: EngineDeviceType;
@@ -48,6 +58,8 @@ export interface EngineDevice {
    */
   settings: readonly EngineSetting[];
 }
+
+export type EngineDevice = EngineOwnDevice | EnginePluginDevice;
 
 /** What a track or a group plays into a shared effect, on top of its own sound. */
 export interface EngineSend {

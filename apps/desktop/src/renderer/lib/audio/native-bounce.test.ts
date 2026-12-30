@@ -10,7 +10,7 @@ vi.mock("@composer/engine", () => ({
     constructor(private readonly sampleRate: number) {}
     configure = () => ({ type: "configure", sampleRate: this.sampleRate });
     addAudio = (id: number, { sides }: { sides: Float32Array[] }) => [{ type: "addAudio", id, sides }];
-    addPlugin = (id: number, path: string) => ({ type: "addPlugin", id, path });
+    addPlugin = (id: number, { path }: { path: string }) => ({ type: "addPlugin", id, path });
     addSynth = (id: number) => ({ type: "addSynth", id });
     removeInstrument = (id: number) => ({ type: "removeInstrument", id });
     setScore = (score: unknown) => ({ type: "setScore", score });
@@ -20,6 +20,7 @@ vi.mock("@composer/engine", () => ({
 }));
 
 import { nativeExports } from "./native-bounce";
+import { createPluginInsert } from "@composer/song/track-inserts";
 import { audioSong, pluginSong } from "./native-test-song";
 import { plugins } from "./plugins";
 import { BounceCancelledError } from "./song-export";
@@ -50,7 +51,7 @@ describe("nativeExports", () => {
     beforeReply = () => {};
     isStopped = false;
     vi.clearAllMocks();
-    plugins.setAvailable([{ name: "Serum", path: "/Serum.vst3" }]);
+    plugins.setAvailable([{ name: "Serum", path: "/Serum.vst3", kind: "instrument" }]);
     host.startOffline.mockResolvedValue(3);
     host.stopOffline.mockImplementation(async () => void (isStopped = true));
     host.sendOffline.mockImplementation(async (id: number, message: Sent): Promise<OfflineReply> => {
@@ -92,6 +93,23 @@ describe("nativeExports", () => {
     expect(score!.notes).toHaveLength(1);
   });
 
+  it("waits for an effect plugin to ring out, though it only says how long once it is loaded", async () => {
+    plugins.setAvailable([{ name: "Echo", path: "/Echo.vst3", kind: "effect" }]);
+    report = ({ type, id }) => (type === "addPlugin" ? [{ id: id as number, tailSeconds: 3 }] : []);
+    const song = audioSong({ inserts: [createPluginInsert("Echo", "echo")] });
+    const { wav, durationSeconds } = await exportSong(song, options);
+    // Eight seconds of song.
+    expect(durationSeconds).toBeCloseTo(11);
+    expect(new Int16Array(wav.slice(44).buffer)).toHaveLength(2 * 11 * SAMPLE_RATE);
+  });
+
+  it("doesn't wait for a plugin that was there before", async () => {
+    plugins.setAvailable([{ name: "Echo", path: "/Echo.vst3", kind: "effect" }]);
+    const song = audioSong({ inserts: [createPluginInsert("Echo", "echo")] });
+    plugins.setTail({ channelId: song.tracks[0]!.id, insertId: "echo" }, 3);
+    expect((await exportSong(song, options)).durationSeconds).toBeCloseTo(8);
+  });
+
   it("plays the built-in instrument when a plugin can't be loaded", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     report = ({ type, id }) =>
@@ -100,7 +118,7 @@ describe("nativeExports", () => {
     expect(all("addSynth")).toHaveLength(1);
     expect(scores()[0]!.tracks[1]!.instrumentId).toBe(all("addSynth")[0]!.id);
     // This is how the message after an export knows.
-    expect(plugins.find("Serum")).toBeUndefined();
+    expect(plugins.find("Serum", "instrument")).toBeUndefined();
   });
 
   it("renders each stem on its own, without the whole mix, in one engine", async () => {

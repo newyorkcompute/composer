@@ -1,6 +1,6 @@
 import { barBeats } from "./time-signature";
 import { MASTER_CHANNEL_ID } from "./mix-channels";
-import { createTrackInsert } from "./track-inserts";
+import { createPluginInsert, createTrackInsert } from "./track-inserts";
 import { describe, expect, it } from "vitest";
 import { TRACK_VOLUME_MAX_LINEAR } from "./track-volume";
 import { DEMO_PROJECT } from "./demo";
@@ -1381,6 +1381,31 @@ describe("content revision dirty tracking", () => {
     expect(current()).toEqual([]);
     state = projectReducer(state, { type: "REDO" });
     expect(current()).toEqual(inserts);
+  });
+
+  it("keeps what is set in a plugin's window, with undo", () => {
+    const inserts = [createTrackInsert("eq"), createPluginInsert("Kickstart", "pump")];
+    const channelId = MASTER_CHANNEL_ID;
+    const current = () => state.committed.masterInserts;
+    let state = projectReducer(createInitialStore(), { type: "SET_CHANNEL_INSERTS", channelId, inserts });
+    state = projectReducer(state, {
+      type: "SET_INSERT_PLUGIN_STATE",
+      channelId,
+      insertId: "pump",
+      state: "bmV3",
+    });
+    expect(current()).toEqual([inserts[0], { ...inserts[1], state: "bmV3" }]);
+    state = projectReducer(state, { type: "UNDO" });
+    expect(current()).toEqual(inserts);
+    const before = state;
+    // The window can report once more after its device is gone.
+    state = projectReducer(state, {
+      type: "SET_INSERT_PLUGIN_STATE",
+      channelId,
+      insertId: "gone",
+      state: "bmV3",
+    });
+    expect(state).toBe(before);
   });
 
   it("removes a device's curves with it, and brings them back with undo", () => {

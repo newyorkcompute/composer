@@ -6,11 +6,12 @@
 //   composer-engine --output=clock      Runs in real time without a device.
 //   composer-engine --offline           Makes sound only when told to render, and writes that to
 //                                       standard output, as 32-bit floats, left and right in turn.
-//   composer-engine --is-instrument PLUGIN   Only says, with its exit code, whether it can play notes
-//                                       through that VST3 plugin.
+//   composer-engine --list-plugins FILE   Only says which plugins there are in a VST3 file, as one
+//                                       line of JSON.
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <functional>
@@ -127,13 +128,15 @@ void writeSetting(const PluginSetting& setting) {
 }
 
 void writePluginReport(const PluginReport& report) {
-  const auto& [id, problem, isLoaded, latencySeconds, isChanging, state, settings, texts] = report;
+  const auto& [id, problem, isLoaded, latencySeconds, tailSeconds, isChanging, state, settings, texts] = report;
   std::fprintf(replies, "{\"id\":%u,", id);
   if (!problem.empty()) {
     std::fprintf(replies, "\"isLoaded\":%s,\"problem\":", isLoaded ? "true" : "false");
     writeQuoted(problem);
   } else if (latencySeconds) {
     std::fprintf(replies, "\"latencySeconds\":%.9f", *latencySeconds);
+  } else if (tailSeconds) {
+    std::fprintf(replies, "\"tailSeconds\":%.9f", *tailSeconds);
   } else if (isChanging) {
     std::fputs("\"isChanging\":true", replies);
   } else if (settings) {
@@ -266,14 +269,22 @@ int runOffline() {
   return runMessages(handle, [] {});
 }
 
-/// Answers with the exit code, since that is also how a crash shows.
-int isInstrument(const std::string& path) {
+[[noreturn]] void listPlugins(const std::string& path) {
+  int exitCode = 0;
   try {
-    return isInstrumentPlugin(path) ? 0 : 1;
+    writeList<PluginClass>(listPluginClasses(path), [](const PluginClass& found) {
+      std::fprintf(replies, "{\"classId\":\"%s\",\"name\":", found.id.c_str());
+      writeQuoted(found.name);
+      std::fprintf(replies, ",\"kind\":\"%s\"}", found.kind == PluginKind::INSTRUMENT ? "instrument" : "effect");
+    });
+    std::fputs("\n", replies);
+    std::fflush(replies);
   } catch (const std::exception& error) {
     std::fprintf(stderr, "composer-engine: %s\n", error.what());
-    return 1;
+    exitCode = 1;
   }
+  // Without the usual farewell, in which some plugins crash.
+  std::_Exit(exitCode);
 }
 
 }  // namespace
@@ -281,12 +292,12 @@ int isInstrument(const std::string& path) {
 int main(int argc, char** argv) {
   const std::string option = argc > 1 ? argv[1] : "";
   keepRepliesApart();
-  if (option == "--is-instrument" && argc == 3) return isInstrument(argv[2]);
+  if (option == "--list-plugins" && argc == 3) listPlugins(argv[2]);
   if (option == "--offline") return runOffline();
   if (option == "--output=speakers" || option == "--output=muted" || option == "--output=clock") {
     return runLive(option.substr(9));
   }
   std::fprintf(stderr, "usage: composer-engine --output=speakers|muted|clock or --offline\n"
-               "       composer-engine --is-instrument PLUGIN\n");
+               "       composer-engine --list-plugins FILE\n");
   return 2;
 }

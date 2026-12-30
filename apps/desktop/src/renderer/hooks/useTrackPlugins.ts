@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import type { MidiTrack, StoreAction } from "@composer/song";
-import { onTrackPluginChange, openTrackPlugin } from "@/lib/audio/audio-engine";
+import { onPluginChange, openPlugin } from "@/lib/audio/audio-engine";
 import { plugins } from "@/lib/audio/plugins";
 
 function usePlugins() {
@@ -26,31 +26,40 @@ type Dispatch = (action: StoreAction) => void;
 
 /** The plugins to offer for a track, with the one it has even if that can't play now. */
 export function useTrackPlugins(track: MidiTrack, dispatch: Dispatch) {
-  const { available } = usePlugins();
+  const instruments = usePlugins().available.filter(({ kind }) => kind === "instrument");
   const current = track.plugin?.name;
-  const isMissing = current !== undefined && !available.some(({ name }) => name === current);
+  const isMissing = current !== undefined && !instruments.some(({ name }) => name === current);
   return {
     options: [
-      ...available.map(({ name }) => ({ name, label: name })),
+      ...instruments.map(({ name }) => ({ name, label: name })),
       ...(isMissing ? [{ name: current, label: `${current} (not available)` }] : []),
     ],
     choose: (name: string) => {
       if (name !== current) {
         dispatch({ type: "SET_TRACK_PLUGIN", trackId: track.id, plugin: { name } });
       }
-      openTrackPlugin(track.id);
+      openPlugin({ channelId: track.id });
     },
     /** Shows the window of the track's plugin. Null if it has none that can play now. */
-    openCurrent: current === undefined || isMissing ? null : () => openTrackPlugin(track.id),
+    openCurrent: current === undefined || isMissing ? null : () => openPlugin({ channelId: track.id }),
   };
+}
+
+/** The names of the effect plugins that a channel can have now. */
+export function useEffectPlugins(): string[] {
+  return usePlugins().available.filter(({ kind }) => kind === "effect").map(({ name }) => name);
 }
 
 /** Keeps what someone sets in a plugin's window in the song. */
 export function usePluginChanges(dispatch: Dispatch): void {
   useEffect(
     () =>
-      onTrackPluginChange((trackId, plugin) =>
-        dispatch({ type: "SET_TRACK_PLUGIN", trackId, plugin }),
+      onPluginChange(({ channelId, insertId }, plugin) =>
+        dispatch(
+          insertId === undefined
+            ? { type: "SET_TRACK_PLUGIN", trackId: channelId, plugin }
+            : { type: "SET_INSERT_PLUGIN_STATE", channelId, insertId, state: plugin.state },
+        ),
       ),
     [dispatch],
   );

@@ -4,6 +4,7 @@ import {
   activeInserts,
   trackInsertsSignature,
   TRACK_INSERT_LABELS,
+  type StockInsert,
   type TrackInsert,
   type TrackInserts,
   type TrackInsertType,
@@ -15,6 +16,7 @@ import {
   windowFrom,
   type AutomationWindow,
 } from "./insert-automation";
+import { plugins } from "./plugins";
 import { createInsertNode, rampParam, type InsertNode } from "./insert-nodes";
 import { scheduleParam } from "./track-automation-audio";
 
@@ -43,7 +45,8 @@ const repeatsOf = (feedback: number) =>
   feedback > 0 ? Math.ceil(Math.log(DELAY_TAIL_GAIN) / Math.log(feedback)) : 0;
 
 /** Seconds a device keeps sounding after its input stops. */
-function tailSeconds(insert: TrackInsert, secondsPerBeat: number): number {
+function tailSeconds(channelId: string, insert: TrackInsert, secondsPerBeat: number): number {
+  if (insert.type === "plugin") return plugins.tailOf({ channelId, insertId: insert.id });
   if (insert.type === "reverb" && insert.wet > 0) {
     return insert.preDelaySeconds + insert.decaySeconds;
   }
@@ -61,9 +64,13 @@ function tailSeconds(insert: TrackInsert, secondsPerBeat: number): number {
 }
 
 /** In a row, the tails of the devices that are on add up. */
-export function insertTailSeconds(inserts: TrackInserts, secondsPerBeat: number): number {
+export function insertTailSeconds(
+  channelId: string,
+  inserts: TrackInserts,
+  secondsPerBeat: number,
+): number {
   return activeInserts(inserts).reduce(
-    (total, insert) => total + tailSeconds(insert, secondsPerBeat),
+    (total, insert) => total + tailSeconds(channelId, insert, secondsPerBeat),
     0,
   );
 }
@@ -71,8 +78,12 @@ export function insertTailSeconds(inserts: TrackInserts, secondsPerBeat: number)
 /** The browser's compressor looks this far ahead, so its sound comes out later. */
 const COMPRESSOR_LATENCY_SECONDS = 0.006;
 
-/** How long a device holds the sound back, in whole samples, as the devices do. */
+/**
+ * How long a device holds the sound back, in whole samples, as the devices do. Only the native
+ * engine has plugins, and knows how late they are.
+ */
 function latencyFrames({ type }: TrackInsert, sampleRate: number): number {
+  if (type === "plugin") return 0;
   return type === "compressor"
     ? Math.floor(COMPRESSOR_LATENCY_SECONDS * sampleRate)
     : effectLatencyFrames(type, sampleRate);
@@ -86,6 +97,8 @@ export function insertLatencyFrames(inserts: TrackInserts, sampleRate: number): 
   );
 }
 
+const isStock = (insert: TrackInsert): insert is StockInsert => insert.type !== "plugin";
+
 /** Rewiring clicks, so the chain dips to silence for this long on each side of it. */
 const REWIRE_FADE_SECONDS = 0.008;
 /** Room for the audio thread to finish the fade before the wiring changes. */
@@ -95,7 +108,8 @@ const REWIRE_SETTLE_SECONDS = 0.02;
 
 /**
  * Runs a track's sound through its devices, in order. Devices that are off are left
- * out. A device keeps its node while others change, so its tail rings on.
+ * out, and so are plugins, which only the native engine has. A device keeps its node while others
+ * change, so its tail rings on.
  */
 export class TrackInsertChain {
   readonly input = new Tone.Gain(1);
@@ -103,7 +117,7 @@ export class TrackInsertChain {
   /** Settles once every device sounds as set, or has been skipped. */
   ready: Promise<void> = Promise.resolve();
 
-  private inserts: TrackInserts;
+  private inserts: readonly StockInsert[];
   private signature: string;
   private wired: readonly string[] = [];
   private readonly nodes = new Map<string, InsertNode<TrackInsertType>>();
@@ -119,7 +133,7 @@ export class TrackInsertChain {
     private secondsPerBeat: number,
     private readonly options: TrackInsertChainOptions = {},
   ) {
-    this.inserts = inserts;
+    this.inserts = inserts.filter(isStock);
     this.signature = this.signatureOf(inserts, secondsPerBeat);
     this.rewire();
   }
@@ -128,7 +142,7 @@ export class TrackInsertChain {
     const signature = this.signatureOf(inserts, secondsPerBeat);
     if (this.disposed || signature === this.signature) return;
     this.signature = signature;
-    this.inserts = inserts;
+    this.inserts = inserts.filter(isStock);
     this.secondsPerBeat = secondsPerBeat;
     const wanted = this.wantedInserts();
     for (const insert of wanted) {
@@ -195,7 +209,7 @@ export class TrackInsertChain {
     }
   }
 
-  private placeInCycle(insert: TrackInsert): void {
+  private placeInCycle(insert: StockInsert): void {
     const movement = this.nodes.get(insert.id)?.movement;
     if (!movement || !this.curves) return;
     const { automation, window } = this.curves;
@@ -204,7 +218,7 @@ export class TrackInsertChain {
   }
 
   /** A setting that follows a curve picks it up from the current moment. */
-  private syncControls(node: InsertNode<TrackInsertType>, insert: TrackInsert): void {
+  private syncControls(node: InsertNode<TrackInsertType>, insert: StockInsert): void {
     const window = this.curves && windowFrom(this.curves.window, Tone.now());
     for (const control of node.controls) {
       const schedule =
@@ -221,8 +235,8 @@ export class TrackInsertChain {
     return `${secondsPerBeat}:${trackInsertsSignature(inserts)}`;
   }
 
-  private wantedInserts(): TrackInserts {
-    const active = activeInserts(this.inserts);
+  private wantedInserts(): StockInsert[] {
+    const active = this.inserts.filter(({ bypass }) => !bypass);
     for (const id of this.failed.keys()) {
       if (!active.some((insert) => insert.id === id)) this.failed.delete(id);
     }
@@ -255,7 +269,7 @@ export class TrackInsertChain {
   }
 
   private start(
-    insert: TrackInsert,
+    insert: StockInsert,
     starting: Promise<void>[],
   ): InsertNode<TrackInsertType> | null {
     let node: InsertNode<TrackInsertType>;
@@ -287,7 +301,7 @@ export class TrackInsertChain {
     return node;
   }
 
-  private fail(insert: TrackInsert): void {
+  private fail(insert: StockInsert): void {
     this.failed.set(insert.id, trackInsertsSignature([insert]));
     this.options.onInsertWarning?.({
       insertId: insert.id,

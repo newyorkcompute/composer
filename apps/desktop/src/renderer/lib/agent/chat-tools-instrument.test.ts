@@ -36,7 +36,7 @@ function setup(track: MidiTrack = bass) {
 }
 
 const install = (...names: string[]) =>
-  plugins.setAvailable(names.map((name) => ({ name, path: `/${name}.vst3` })));
+  plugins.setAvailable(names.map((name) => ({ name, path: `/${name}.vst3`, kind: "instrument" as const })));
 
 afterEach(() => install());
 

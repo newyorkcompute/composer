@@ -19,6 +19,7 @@ import { MAX_CLIP_TAKES } from "./clip-take-assets";
 import { MAX_TRACK_SAMPLES } from "./track-samples";
 import {
   cloneTrackInserts,
+  pluginSoundSchema,
   trackInsertsSchema,
 } from "./track-inserts";
 import {
@@ -31,7 +32,8 @@ import {
   trackAutomationSchema,
 } from "./track-automation";
 
-export const PROJECT_FILE_FORMAT_VERSION = 16 as const;
+export const PROJECT_FILE_FORMAT_VERSION = 17 as const;
+const LEGACY_PROJECT_FILE_FORMAT_VERSION_V16 = 16 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V15 = 15 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V14 = 14 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V13 = 13 as const;
@@ -53,8 +55,6 @@ export const MAX_CLIPS_PER_TRACK = 1024;
 export const MAX_NOTES_PER_CLIP = 10_000;
 export const MIN_NOTE_BEATS = 0.001;
 export const MAX_PROJECT_TRACKS = 256;
-/** Some plugins keep their samples in there. */
-const MAX_PLUGIN_STATE_LENGTH = 1 << 26;
 
 const idSchema = z.string().trim().min(1).max(128);
 const nameSchema = z.string().trim().min(1).max(200);
@@ -304,11 +304,6 @@ const legacyV10TrackSchema = z.discriminatedUnion("kind", [
   legacyV10AudioTrackSchema,
 ]);
 
-const trackPluginSchema = z.object({
-  name: nameSchema,
-  state: z.base64().max(MAX_PLUGIN_STATE_LENGTH).optional(),
-});
-
 const trackSampleSchema = z.object({
   name: nameSchema,
   assetPath: audioAssetPathSchema,
@@ -329,7 +324,7 @@ export const midiTrackSchema = currentTrackBaseSchema.extend({
   kind: z.literal("midi"),
   clips: z.array(midiClipSchema).max(1024),
   instrumentId: instrumentIdSchema,
-  plugin: trackPluginSchema.optional(),
+  plugin: pluginSoundSchema.optional(),
   samples: z.array(trackSampleSchema).max(MAX_TRACK_SAMPLES).optional(),
 });
 
@@ -618,12 +613,13 @@ export const projectFileDocumentSchema = z.object({
 });
 
 /** The same as now. The version only went up because older apps don't know the newest devices. */
-const legacyV12To15ProjectFileDocumentSchema = projectFileDocumentSchema.extend({
+const legacyV12To16ProjectFileDocumentSchema = projectFileDocumentSchema.extend({
   formatVersion: z.literal([
     LEGACY_PROJECT_FILE_FORMAT_VERSION_V12,
     LEGACY_PROJECT_FILE_FORMAT_VERSION_V13,
     LEGACY_PROJECT_FILE_FORMAT_VERSION_V14,
     LEGACY_PROJECT_FILE_FORMAT_VERSION_V15,
+    LEGACY_PROJECT_FILE_FORMAT_VERSION_V16,
   ]),
 });
 
@@ -860,10 +856,10 @@ export function safeParseProjectFile(body: unknown) {
   const current = projectFileDocumentSchema.safeParse(body);
   if (current.success) return current;
 
-  const legacyV12To15 = legacyV12To15ProjectFileDocumentSchema.safeParse(body);
-  if (legacyV12To15.success) {
+  const legacyV12To16 = legacyV12To16ProjectFileDocumentSchema.safeParse(body);
+  if (legacyV12To16.success) {
     return projectFileDocumentSchema.safeParse({
-      ...legacyV12To15.data,
+      ...legacyV12To16.data,
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
     });
   }

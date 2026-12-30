@@ -1,14 +1,16 @@
 import type { EngineCommands, PluginReport } from "@composer/engine";
-import type { MidiTrack, Project } from "@composer/song";
+import { deviceChannels, type MidiTrack, type Project } from "@composer/song";
+import type { PluginSound } from "@composer/song/track-inserts";
 import type { InstalledPlugin } from "../../../shared/native-engine";
 import { instrumentSamples, type SampledNote } from "./instrument-samples";
 import type { NativeRecordings } from "./native-recordings";
-import { plugins, pluginStateBytes } from "./plugins";
+import { pluginKey, plugins, pluginStateBytes, type PluginPlace } from "./plugins";
 import { SYNTH_PATCHES, type SynthInstrumentId } from "./synth-patches";
 import { trackInstrument, trackInstrumentKey, type TrackInstrument } from "./track-instrument";
 
 interface LoadedPlugin {
   kind: "plugin";
+  place: PluginPlace;
   id: number;
   name: string;
   /** The settings of the song's version that the plugin matches. */
@@ -36,10 +38,12 @@ const isSynth = (
 
 /**
  * Keeps an instrument in the native engine for each track with notes: its plugin, or else the
- * built-in instrument, which also stands in for a plugin that isn't there.
+ * built-in instrument, which also stands in for a plugin that isn't there. It keeps the plugins
+ * among the devices of the song too.
  */
 export class NativeInstrumentRack {
   private nextId = 1;
+  /** By `pluginKey`. */
   private loaded = new Map<string, LoadedPlugin | LoadedBuiltIn>();
   /** No longer used, but the engine's score may still be. */
   private retired: number[] = [];
@@ -47,38 +51,41 @@ export class NativeInstrumentRack {
   constructor(
     private readonly commands: EngineCommands,
     private readonly send: (message: Uint8Array) => void,
-    private readonly findPlugin: (name: string) => InstalledPlugin | undefined,
+    private readonly findPlugin: typeof plugins.find,
     private readonly recordings: NativeRecordings,
     private readonly sampleRate: number,
   ) {}
 
   /** The engine's name for the instrument of a track. */
   idOf(trackId: string): number | undefined {
-    return this.loaded.get(trackId)?.id;
+    return this.loaded.get(pluginKey({ channelId: trackId }))?.id;
   }
 
-  /** How many seconds late the instrument of a track sounds. */
-  latencyOf(trackId: string): number {
-    const instrument = this.loaded.get(trackId);
-    return instrument?.kind === "plugin" ? instrument.latencySeconds : 0;
-  }
-
-  pluginIdOf(trackId: string): number | undefined {
-    const instrument = this.loaded.get(trackId);
-    return instrument?.kind === "plugin" ? instrument.id : undefined;
+  /** A plugin that is loaded, and how many seconds late it sounds. */
+  pluginAt(place: PluginPlace): { id: number; latencySeconds: number } | null {
+    const plugin = this.loaded.get(pluginKey(place));
+    return plugin?.kind === "plugin" ? plugin : null;
   }
 
   /** Load what the song needs. Send a new score afterwards, and then call `prune`. */
   follow(project: Project): void {
     const tracks = project.tracks.filter((track) => track.kind === "midi");
-    const trackIds = new Set(tracks.map(({ id }) => id));
-    for (const trackId of this.loaded.keys()) {
-      if (!trackIds.has(trackId)) this.retire(trackId);
+    const effects = deviceChannels(project).flatMap(({ id: channelId, inserts }) =>
+      inserts.flatMap((insert) => {
+        const installed = insert.type === "plugin" && this.findPlugin(insert.name, "effect");
+        return installed ? [{ place: { channelId, insertId: insert.id }, installed, insert }] : [];
+      }),
+    );
+    const places = [...tracks.map(({ id }) => ({ channelId: id })), ...effects.map(({ place }) => place)];
+    const used = new Set(places.map(pluginKey));
+    for (const key of this.loaded.keys()) {
+      if (!used.has(key)) this.retire(key);
     }
+    for (const { place, installed, insert } of effects) this.loadPlugin(place, installed, insert);
     for (const track of tracks) {
       const { plugin } = track;
-      const installed = plugin && this.findPlugin(plugin.name);
-      if (installed) this.loadPlugin(track.id, installed, plugin.state);
+      const installed = plugin && this.findPlugin(plugin.name, "instrument");
+      if (installed) this.loadPlugin({ channelId: track.id }, installed, plugin);
       else this.loadBuiltIn(track);
     }
   }
@@ -88,7 +95,7 @@ export class NativeInstrumentRack {
    * can't be read isn't worth waiting for.
    */
   canPlay(trackId: string, note: SampledNote): boolean {
-    const instrument = this.loaded.get(trackId);
+    const instrument = this.loaded.get(pluginKey({ channelId: trackId }));
     if (!instrument) return false;
     if (instrument.kind === "plugin") return true;
     this.loadSamples(instrument, [note]);
@@ -99,38 +106,44 @@ export class NativeInstrumentRack {
     for (const id of this.retired.splice(0)) this.send(this.commands.removeInstrument(id));
   }
 
-  /** Takes note of a report, and says which track it is about, if that still uses the plugin. */
-  handleReport(report: PluginReport): { trackId: string; name: string } | null {
-    for (const [trackId, plugin] of this.loaded) {
+  /** Takes note of a report, and says which plugin it is about, if the song still uses that. */
+  handleReport(report: PluginReport): { place: PluginPlace; name: string } | null {
+    for (const plugin of this.loaded.values()) {
       if (plugin.id !== report.id || plugin.kind !== "plugin") continue;
-      if ("isChanging" in report) plugins.setChanging(trackId, true);
+      const { place, name } = plugin;
+      if ("isChanging" in report) plugins.setChanging(place, true);
+      if ("tailSeconds" in report) plugins.setTail(place, report.tailSeconds);
       if ("state" in report) {
-        plugins.setChanging(trackId, false);
+        plugins.setChanging(place, false);
         plugin.reported.push(report.state);
       }
       if ("latencySeconds" in report) plugin.latencySeconds = report.latencySeconds;
-      return { trackId, name: plugin.name };
+      return { place, name };
     }
     return null;
   }
 
-  private loadPlugin(trackId: string, { name, path }: InstalledPlugin, state?: string): void {
-    const known = this.loaded.get(trackId);
+  private loadPlugin(place: PluginPlace, installed: InstalledPlugin, { name, state }: PluginSound): void {
+    const key = pluginKey(place);
+    const known = this.loaded.get(key);
     if (known?.kind === "plugin" && known.name === name && this.matches(known, state)) return;
-    this.retire(trackId);
+    this.retire(key);
+    // One that doesn't ring on says nothing about it.
+    plugins.setTail(place, 0);
     const id = this.nextId++;
-    this.send(this.commands.addPlugin(id, path, state ? pluginStateBytes(state) : undefined));
-    this.loaded.set(trackId, { kind: "plugin", id, name, state, reported: [], latencySeconds: 0 });
+    this.send(this.commands.addPlugin(id, installed, state ? pluginStateBytes(state) : undefined));
+    this.loaded.set(key, { kind: "plugin", place, id, name, state, reported: [], latencySeconds: 0 });
   }
 
   private loadBuiltIn(track: MidiTrack): void {
     const instrument = trackInstrument(track);
-    let known = this.loaded.get(track.id);
+    const key = pluginKey({ channelId: track.id });
+    let known = this.loaded.get(key);
     if (
       known?.kind !== "built-in" ||
       trackInstrumentKey(known.instrument) !== trackInstrumentKey(instrument)
     ) {
-      this.retire(track.id);
+      this.retire(key);
       const id = this.nextId++;
       this.send(
         isSynth(instrument)
@@ -138,7 +151,7 @@ export class NativeInstrumentRack {
           : this.commands.addSampler(id),
       );
       known = { kind: "built-in", id, instrument, samples: new Set() };
-      this.loaded.set(track.id, known);
+      this.loaded.set(key, known);
     }
     this.loadSamples(
       known,
@@ -158,11 +171,11 @@ export class NativeInstrumentRack {
     }
   }
 
-  private retire(trackId: string): void {
-    const known = this.loaded.get(trackId);
+  private retire(key: string): void {
+    const known = this.loaded.get(key);
     if (known) this.retired.push(known.id);
-    this.loaded.delete(trackId);
-    plugins.setChanging(trackId, false);
+    this.loaded.delete(key);
+    if (known?.kind === "plugin") plugins.setChanging(known.place, false);
   }
 
   /** Whether the plugin already sounds like the song says. After an undo it doesn't. */

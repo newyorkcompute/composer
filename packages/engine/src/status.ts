@@ -52,6 +52,8 @@ const pluginReportSchema = z.union([
   z.object({ id: z.number(), state: z.string() }),
   /** How late its sound comes, once that isn't zero, and whenever it changes. */
   z.object({ id: z.number(), latencySeconds: z.number().nonnegative() }),
+  /** How long it sounds on once its input has ended, once that isn't zero, and whenever it changes. */
+  z.object({ id: z.number(), tailSeconds: z.number().nonnegative() }),
   /** What `listSettings` asked for. */
   z.object({ id: z.number(), settings: z.array(pluginSettingSchema) }),
   /** What `readSettings` asked for: for each setting, its text at each value. */
@@ -61,6 +63,11 @@ const pluginReportSchema = z.union([
 ]);
 
 export type PluginReport = z.infer<typeof pluginReportSchema>;
+
+/** What `composer-engine --list-plugins` says about a file. */
+export const pluginListSchema = z.array(
+  z.object({ classId: z.string(), name: z.string(), kind: z.enum(["instrument", "effect"]) }),
+);
 
 /** Any line the engine writes while it runs live. */
 export const engineReportSchema = z.union([

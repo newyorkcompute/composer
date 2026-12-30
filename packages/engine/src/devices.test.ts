@@ -8,7 +8,7 @@ import {
 } from "@composer/effects/effect-voices";
 import { describe, expect, it } from "vitest";
 
-import type { EngineCurve, EngineDevice, EngineScore, EngineSetting, EngineTrack } from "./score";
+import type { EngineCurve, EngineOwnDevice, EngineScore, EngineSetting, EngineTrack } from "./score";
 import {
   bus,
   commands,
@@ -38,14 +38,14 @@ const SETTINGS: Record<EffectType, readonly number[]> = {
   gate: [-10, 0.05, -20],
 };
 
-const device = (type: EffectType, settings = SETTINGS[type], id = 1): EngineDevice => ({
+const device = (type: EffectType, settings = SETTINGS[type], id = 1): EngineOwnDevice => ({
   id,
   type,
   settings,
 });
 
 /** A song of one track with devices on it. */
-const withDevices = (...devices: EngineDevice[]) =>
+const withDevices = (...devices: EngineOwnDevice[]) =>
   score({ tracks: [track({ devices })] });
 
 const wave = Float32Array.from({ length: 2 * SAMPLE_RATE }, (_, index) => 0.4 * Math.sin(index / 30));
@@ -265,7 +265,7 @@ it("puts a moving device at its place in the song each time a cycle starts over"
   expect(Math.abs(left[0.95 * pass]! - left[0.5 * pass]!)).toBeGreaterThan(0.01);
 });
 
-type RecordedDevice = Omit<EngineDevice, "id"> & { output: string[] };
+type RecordedDevice = Omit<EngineOwnDevice, "id"> & { output: string[] };
 
 /** What `record-devices` in the app recorded from the browser's engine. */
 interface Recording {
@@ -279,7 +279,7 @@ interface Recording {
   /** The volume and the pan of a track, which move too. */
   mix: Pick<EngineTrack, "gain" | "pan"> & { output: string[] };
   /** Its tail is random noise, so this is only how loud it is over time, after a click. */
-  reverb: { settings: EngineDevice["settings"]; levelFrames: number; levels: number[] };
+  reverb: { settings: EngineOwnDevice["settings"]; levelFrames: number; levels: number[] };
 }
 
 const recording: Recording = JSON.parse(
@@ -328,7 +328,7 @@ describe("next to a recording of the browser's engine", () => {
 
 describe("the reverb", () => {
   const { settings, levelFrames, levels } = recording.reverb;
-  const reverb = (changes: Partial<EngineDevice> = {}) =>
+  const reverb = (changes: Partial<EngineOwnDevice> = {}) =>
     withDevices({ id: 1, type: "reverb", settings, ...changes });
   const level = (samples: Float32Array) =>
     Math.sqrt(samples.reduce((sum, sample) => sum + sample ** 2, 0) / samples.length);

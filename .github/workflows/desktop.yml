@@ -238,6 +238,25 @@ jobs:
             fi
           fi
 
+  # The engine's code for macOS is not compiled anywhere else.
+  test-engine-macos:
+    needs: nightly-gate
+    if: >-
+      !cancelled() && (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'schedule' && needs.nightly-gate.outputs.should_run == 'true'))
+    runs-on: macos-latest
+    timeout-minutes: 10
+    env:
+      NX_NO_CLOUD: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx nx run engine:test
+
   package-macos:
     # Run macOS packaging on v* tags, manual dispatch, and guarded nightly schedule.
     # Non-tag runs package + smoke-test Composer.app only (skipping discarded .dmg/.zip makers).

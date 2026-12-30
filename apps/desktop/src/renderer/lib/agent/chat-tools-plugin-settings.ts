@@ -36,11 +36,11 @@ async function withTrackPlugin(
     return { ok: false, error: "No plugin plays that track. setTrackInstrument can put one on a MIDI track." };
   }
   const { name, state } = track.plugin;
-  const installed = plugins.find(name);
+  const installed = plugins.find(name, "instrument");
   if (!installed) return { ok: false, error: missingPlugin(name) };
   const { tempo } = deps.getStore().committed;
   try {
-    return await withPluginWorkbench({ path: installed.path, state, tempo }, (workbench) =>
+    return await withPluginWorkbench({ plugin: installed, state, tempo }, (workbench) =>
       use(workbench, track),
     );
   } catch (error) {
@@ -110,10 +110,10 @@ function explain(failed: readonly FailedChange[], controls: readonly PluginContr
 /** Why the song can't take the change, which was made in a copy of the plugin. */
 function lateProblem(track: PluginTrack, projectGeneration: number, deps: ChatToolDeps): string | null {
   if (deps.getProjectGeneration() !== projectGeneration) return "another song was opened meanwhile";
-  if (!plugins.find(track.plugin.name)) return "the plugin can't play any more";
+  if (!plugins.find(track.plugin.name, "instrument")) return "the plugin can't play any more";
   const current = findPluginTrack(track.id, deps)?.plugin;
   const isSame = current?.name === track.plugin.name && current.state === track.plugin.state;
-  if (isSame && !plugins.isChanging(track.id)) return null;
+  if (isSame && !plugins.isChanging({ channelId: track.id })) return null;
   return "the user changed the plugin meanwhile. Read its settings again";
 }
 

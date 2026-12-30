@@ -1,4 +1,4 @@
-import { EngineCommands, type OfflineReply } from "@composer/engine";
+import { EngineCommands, type EnginePlugin, type OfflineReply } from "@composer/engine";
 import type { ComposerDesktopApi } from "../../../shared/ipc";
 import { hearSound, type HeardSound } from "./plugin-sound";
 import { pluginStateBytes } from "./plugins";
@@ -19,7 +19,7 @@ const LISTEN_SECONDS = 3;
 const MOST_WAIT_MS = 60_000;
 
 interface PluginToOpen {
-  path: string;
+  plugin: EnginePlugin;
   /** As songs keep it. Without it, the plugin is as it comes. */
   state: string | undefined;
   /** Of the song, for sounds that follow it. */
@@ -53,14 +53,14 @@ export class PluginWorkbench {
     private readonly tempo: number,
   ) {}
 
-  async load(path: string, state: string | undefined): Promise<void> {
+  async load(plugin: EnginePlugin, state: string | undefined): Promise<void> {
     await this.send(this.commands.configure());
     for (const message of this.commands.addAudio(SILENCE_ID, { sides: [new Float32Array(1)] })) {
       // react-doctor-disable-next-line react-doctor/async-await-in-loop -- in order
       await this.send(message);
     }
     const bytes = state === undefined ? undefined : pluginStateBytes(state);
-    await this.send(this.commands.addPlugin(PLUGIN_ID, path, bytes));
+    await this.send(this.commands.addPlugin(PLUGIN_ID, plugin, bytes));
   }
 
   async controls(): Promise<PluginControl[]> {
@@ -149,14 +149,14 @@ export class PluginWorkbench {
 }
 
 export async function withPluginWorkbench<Result>(
-  { path, state, tempo }: PluginToOpen,
+  { plugin, state, tempo }: PluginToOpen,
   use: (workbench: PluginWorkbench) => Promise<Result>,
 ): Promise<Result> {
   const host = window.composer.nativeEngine;
   const engineId = await host.startOffline();
   try {
     const workbench = new PluginWorkbench(host, engineId, tempo);
-    await workbench.load(path, state);
+    await workbench.load(plugin, state);
     return await use(workbench);
   } finally {
     void host.stopOffline(engineId);

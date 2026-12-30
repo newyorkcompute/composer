@@ -10,7 +10,7 @@ export interface SetTrackInstrumentInput {
 
 /** Why a plugin can't be used, with the ones that can. */
 export function missingPlugin(name: string): string {
-  const names = plugins.names();
+  const names = plugins.instrumentNames();
   return names.length > 0
     ? `There is no plugin called "${name}". Available: ${names.join(", ")}.`
     : `"${name}" can't be used now. Plugins need a Mac and "New audio engine (early test)" turned on in Settings.`;
@@ -26,7 +26,7 @@ export function runSetTrackInstrument(
     return { ok: false, error: "There is no MIDI track there. Only MIDI tracks have an instrument." };
   }
   if (plugin !== undefined) {
-    if (!plugins.find(plugin)) return { ok: false, error: missingPlugin(plugin) };
+    if (!plugins.find(plugin, "instrument")) return { ok: false, error: missingPlugin(plugin) };
     // Setting it again would take away the sound that the user made with it.
     if (track.plugin?.name !== plugin) {
       deps.dispatch({ type: "SET_TRACK_PLUGIN", trackId: track.id, plugin: { name: plugin } });

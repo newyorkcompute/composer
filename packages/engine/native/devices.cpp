@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "plugin-effect.h"
+
 namespace composer {
 
 namespace {
@@ -12,6 +14,7 @@ std::unique_ptr<DeviceSound> createSound(const Device& device, double sampleRate
     case DELAY: return createDelay(device, sampleRate, framesPerBeat);
     case COMPRESSOR: return createCompressor(sampleRate);
     case REVERB: return createReverb(device, sampleRate);
+    case PLUGIN: return nullptr;
     default: return createEffect(device, sampleRate);
   }
 }
@@ -54,16 +57,23 @@ void DeviceRack::continueFrom(const DeviceRack& other) {
   for (const auto& [id, running] : known_) {
     const auto found = other.known_.find(id);
     if (found == other.known_.end() || found->second->device.type != running->device.type) continue;
+    if (!running->sound) continue;
     running->sound->continueFrom(*found->second->sound);
   }
 }
 
-void DeviceRack::moveTo(size_t row, double frame) {
-  for (const auto& running : rows_[row]) running->sound->moveTo(frame);
-}
-
-void DeviceRack::process(size_t row, float* left, float* right, int frames, const Place& place) {
-  for (const auto& running : rows_[row]) running->process(left, right, frames, place);
+void DeviceRack::process(size_t row, float* left, float* right, const Parts& parts, const Timeline& timeline) {
+  for (const auto& running : rows_[row]) {
+    if (running->sound) {
+      for (const auto& [offset, frames, place, movesTo] : parts) {
+        if (movesTo) running->sound->moveTo(*movesTo);
+        running->process(left + offset, right + offset, frames, place);
+      }
+    } else if (const auto& [id, type, settings, plugin, lateFrames] = running->device; plugin) {
+      const auto heard = timeline.partsAt(parts.clock - lateFrames, parts.frames());
+      plugin->process(version_, parts.clock, left, right, heard, {framesPerBeat_, sampleRate_});
+    }
+  }
 }
 
 }  // namespace composer

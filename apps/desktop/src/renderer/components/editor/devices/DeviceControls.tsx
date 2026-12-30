@@ -5,7 +5,7 @@ import { EQ_BANDS } from "@/lib/audio/eq-bands";
 import {
   TRACK_INSERT_PARAM_SPECS,
   updateTrackInsert,
-  type TrackInsert,
+  type StockInsert,
   type TrackInsertParamSpec,
 } from "@composer/song/track-inserts";
 import { CompressorPlot } from "./CompressorPlot";
@@ -30,7 +30,7 @@ function bandKnobs({ hz, db, q }: (typeof EQ_BANDS)[number]): Knob[] {
     .map((spec) => ({ spec, name: names.get(spec.name) }));
 }
 
-function deviceKnobs(insert: TrackInsert, isShared: boolean): Knob[] {
+function deviceKnobs(insert: StockInsert, isShared: boolean): Knob[] {
   const specs: readonly TrackInsertParamSpec[] = TRACK_INSERT_PARAM_SPECS[insert.type];
   return specs.filter(({ name }) => !(isShared && name === "wet")).map((spec) => ({ spec }));
 }
@@ -45,7 +45,7 @@ export function DeviceControls({
   automateButton,
 }: {
   channelId: string;
-  insert: TrackInsert;
+  insert: StockInsert;
   editing: InsertEditing;
   /** On a shared effect, which has no dry sound to mix with. */
   isShared: boolean;

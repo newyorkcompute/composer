@@ -1,4 +1,5 @@
-import type { Project, TrackPlugin } from "@composer/song";
+import type { Project } from "@composer/song";
+import type { PluginSound } from "@composer/song/track-inserts";
 import { withChannelMix } from "@composer/song/device-channel";
 import { withSend } from "@composer/song/shared-effects";
 import type { TrackInserts } from "@composer/song/track-inserts";
@@ -10,7 +11,7 @@ import type {
 import type { MeterWaveformValue, TrackMeterDisplay } from "@composer/ui/meter-levels";
 import type { NativeEngine, NativeEngineListeners } from "./native-engine";
 import type { CycleBeatRange } from "./playback-cycle";
-import { plugins, pluginStandIns } from "./plugins";
+import { plugins, pluginStandIns, type PluginPlace } from "./plugins";
 import type { ClipAudioFields } from "./playback-resources";
 import type { SongExportOptions } from "./song-export";
 import type { Spectrum } from "./spectrum-path";
@@ -20,7 +21,7 @@ type BrowserEngine = AudioEngine & {
   /** While on standby, it follows the song but holds none of its audio. */
   setStandby: (isStandby: boolean) => void;
 };
-type PluginChangeListener = (trackId: string, plugin: TrackPlugin) => void;
+type PluginChangeListener = (place: PluginPlace, plugin: Required<PluginSound>) => void;
 
 /**
  * Plays songs through the native engine if that is on, and through the browser's engine otherwise.
@@ -50,9 +51,9 @@ export class SwitchingEngine implements AudioEngine {
         this.turnNativeOff();
         if (beat !== null) this.continueInBrowser(beat);
       },
-      onPluginReport: (trackId, name, report) => {
+      onPluginReport: (place, name, report) => {
         if ("state" in report) {
-          for (const listener of this.pluginListeners) listener(trackId, { name, state: report.state });
+          for (const listener of this.pluginListeners) listener(place, { name, state: report.state });
           return;
         }
         plugins.setNotice(
@@ -61,7 +62,7 @@ export class SwitchingEngine implements AudioEngine {
             : `${name} couldn’t be loaded: ${report.problem}.`,
         );
         if (report.isLoaded) return;
-        plugins.drop(name);
+        plugins.drop(name, place);
         if (this.project) this.follow(this.project, () => {});
       },
     });
@@ -97,9 +98,9 @@ export class SwitchingEngine implements AudioEngine {
 
   // Plugins
 
-  /** Show the plugin's own window, or do so as soon as the song has it on this track. */
-  openPlugin(trackId: string): void {
-    if (this.project) this.native.openPlugin(this.project, trackId);
+  /** Show the plugin's own window, or do so as soon as the song has it there. */
+  openPlugin(place: PluginPlace): void {
+    if (this.project) this.native.openPlugin(this.project, place);
   }
 
   /** Called when someone has changed a plugin's settings in its window. */

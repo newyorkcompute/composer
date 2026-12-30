@@ -10,6 +10,8 @@
 namespace composer {
 
 constexpr int MAX_BLOCK_FRAMES = 512;
+/// Every change is a crossfade from the old sound to the new, so nothing clicks.
+constexpr double CHANGE_FADE_SECONDS = 0.01;
 
 /// What the audio thread is to do when it takes on a new score.
 struct Play {

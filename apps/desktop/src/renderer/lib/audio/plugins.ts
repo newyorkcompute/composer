@@ -1,9 +1,23 @@
-import type { Project } from "@composer/song";
+import { deviceChannels, type Project } from "@composer/song";
 import { getInstrument, resolveTrackInstrumentId } from "@composer/song/instruments";
+import { activeInserts } from "@composer/song/track-inserts";
 import type { InstalledPlugin } from "../../../shared/native-engine";
 
+type PluginKind = InstalledPlugin["kind"];
+
+/** Where a song has a plugin: it plays the notes of a track, or is one of a channel's devices. */
+export interface PluginPlace {
+  channelId: string;
+  /** Only for a device. */
+  insertId?: string;
+}
+
+/** Tells the plugins of a song apart. */
+export const pluginKey = ({ channelId, insertId }: PluginPlace): string =>
+  JSON.stringify([channelId, insertId]);
+
 interface PluginsSnapshot {
-  /** The instruments that a track can use now. None while the native engine is off. */
+  /** The instruments and effects that a song can use now. None while the native engine is off. */
   available: readonly InstalledPlugin[];
   /** Why a track doesn't sound as it should, for the user to read. */
   notice: string | null;
@@ -16,6 +30,7 @@ class Plugins {
   private snapshot = NONE;
   private listeners = new Set<() => void>();
   private changing = new Set<string>();
+  private tails = new Map<string, number>();
 
   readonly getSnapshot = (): PluginsSnapshot => this.snapshot;
 
@@ -24,22 +39,31 @@ class Plugins {
     return () => this.listeners.delete(listener);
   };
 
-  find(name: string): InstalledPlugin | undefined {
-    return this.snapshot.available.find((plugin) => plugin.name === name);
+  find(name: string, kind: PluginKind): InstalledPlugin | undefined {
+    return this.snapshot.available.find((plugin) => plugin.name === name && plugin.kind === kind);
   }
 
-  names(): string[] {
-    return this.snapshot.available.map(({ name }) => name);
+  instrumentNames(): string[] {
+    return this.snapshot.available.filter(({ kind }) => kind === "instrument").map(({ name }) => name);
   }
 
-  /** Whether the user is changing the plugin of a track, which the song doesn't know yet. */
-  isChanging(trackId: string): boolean {
-    return this.changing.has(trackId);
+  /** Whether the user is changing a plugin in a way that the song doesn't know yet. */
+  isChanging(place: PluginPlace): boolean {
+    return this.changing.has(pluginKey(place));
   }
 
-  setChanging(trackId: string, isChanging: boolean): void {
-    if (isChanging) this.changing.add(trackId);
-    else this.changing.delete(trackId);
+  setChanging(place: PluginPlace, isChanging: boolean): void {
+    if (isChanging) this.changing.add(pluginKey(place));
+    else this.changing.delete(pluginKey(place));
+  }
+
+  /** How many seconds an effect rings on, as far as it has said, for exports to wait for. */
+  tailOf(place: PluginPlace): number {
+    return this.tails.get(pluginKey(place)) ?? 0;
+  }
+
+  setTail(place: PluginPlace, seconds: number): void {
+    this.tails.set(pluginKey(place), seconds);
   }
 
   setAvailable(available: readonly InstalledPlugin[]): void {
@@ -48,8 +72,10 @@ class Plugins {
   }
 
   /** It failed, so nothing should count on it until Composer restarts. */
-  drop(name: string): void {
-    this.setAvailable(this.snapshot.available.filter((plugin) => plugin.name !== name));
+  drop(name: string, { insertId }: PluginPlace): void {
+    const { available } = this.snapshot;
+    const kind = insertId === undefined ? "instrument" : "effect";
+    this.setAvailable(available.filter((plugin) => plugin.name !== name || plugin.kind !== kind));
   }
 
   setNotice(notice: string | null): void {
@@ -69,12 +95,23 @@ export function pluginStateBytes(state: string): Uint8Array {
   return Uint8Array.from(atob(state), (letter) => letter.charCodeAt(0));
 }
 
-/** Says which built-in instruments stand in for the plugins of a song, or null if none do. */
+/**
+ * Says which built-in instruments stand in for the plugins of a song, and which effects it goes
+ * without. Null if it has all it needs.
+ */
 export function pluginStandIns(project: Project): string | null {
   const standIns = project.tracks.flatMap((track) =>
-    track.kind === "midi" && track.plugin && !plugins.find(track.plugin.name) && track.clips.length > 0
+    track.kind === "midi" && track.plugin && !plugins.find(track.plugin.name, "instrument") && track.clips.length > 0
       ? [`${getInstrument(resolveTrackInstrumentId(track)).label} plays “${track.name}” instead of ${track.plugin.name}`]
       : [],
   );
-  return standIns.length > 0 ? `${standIns.join(", and ")}.` : null;
+  const missing = deviceChannels(project).flatMap(({ name: channelName, inserts }) =>
+    activeInserts(inserts).flatMap((insert) =>
+      insert.type === "plugin" && !plugins.find(insert.name, "effect")
+        ? [`“${channelName}” plays without ${insert.name}`]
+        : [],
+    ),
+  );
+  const parts = [...standIns, ...missing];
+  return parts.length > 0 ? `${parts.join(", and ")}.` : null;
 }

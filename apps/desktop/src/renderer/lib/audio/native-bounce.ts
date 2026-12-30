@@ -12,6 +12,7 @@ import {
   type LoadedSong,
   type RenderSong,
 } from "./bounce-engine";
+import { buildBounceSchedule } from "./bounce-schedule";
 import { NativeInstrumentRack } from "./native-instrument-rack";
 import { NativeRecordings } from "./native-recordings";
 import { deviceNumbers, nativeRegion, nativeSongSettings } from "./native-score";
@@ -54,7 +55,7 @@ class NativeBounce {
         // If this fails, the engine has ended, so whatever is awaited next fails too.
         this.send(message).catch(() => {});
       },
-      (name) => plugins.find(name),
+      (name, kind) => plugins.find(name, kind),
       this.recordings,
       sampleRate,
     );
@@ -71,7 +72,7 @@ class NativeBounce {
         ...nativeSongSettings(heard, schedule.projectEndBeat, null, {
           sampleRate,
           instrumentIdOf: (trackId) => this.rack.idOf(trackId),
-          instrumentLatencyOf: (channelId) => this.rack.latencyOf(channelId),
+          pluginAt: (place) => this.rack.pluginAt(place),
           deviceIdOf: this.deviceIdOf,
         }),
         revision: this.revision,
@@ -85,7 +86,9 @@ class NativeBounce {
     this.rack.prune();
     await this.send(this.commands.startOffline());
 
-    const length = Math.floor(schedule.durationSeconds * sampleRate);
+    // The effects have only just said how long they ring on.
+    const { durationSeconds } = buildBounceSchedule(project);
+    const length = Math.floor(durationSeconds * sampleRate);
     const audioBuffer = createEmptyOfflineBuffer(length, 2, sampleRate);
     const sides = [audioBuffer.getChannelData(0), audioBuffer.getChannelData(1)];
     const partFrames = PART_SECONDS * sampleRate;
@@ -167,7 +170,7 @@ class NativeBounce {
     const user = this.rack.handleReport(report);
     if (!user || !("problem" in report)) return;
     console.error(`${user.name} couldn’t be loaded for an export: ${report.problem}`);
-    plugins.drop(user.name);
+    plugins.drop(user.name, user.place);
   }
 }
 

@@ -3,8 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PlaybackSnapshot } from "./audio-engine-types";
 import type { NativeEngine, NativeEngineListeners } from "./native-engine";
+import { createPluginInsert } from "@composer/song/track-inserts";
 import { audioSong, pluginSong } from "./native-test-song";
 import { plugins } from "./plugins";
+
+const SERUM = { name: "Serum", path: "/Serum.vst3", kind: "instrument" } as const;
 import { SwitchingEngine } from "./switching-engine";
 
 function fakeEngine(beat: number) {
@@ -47,7 +50,7 @@ describe("SwitchingEngine", () => {
   const nativeExports = { exportSong: vi.fn(), exportStems: vi.fn() };
 
   beforeEach(() => {
-    plugins.setAvailable([{ name: "Serum", path: "/Serum.vst3" }]);
+    plugins.setAvailable([SERUM]);
     plugins.setNotice(null);
     browser = fakeEngine(1);
     native = fakeEngine(2);
@@ -136,17 +139,33 @@ describe("SwitchingEngine", () => {
     );
   });
 
+  it("says which effects a song goes without, but not the ones that are off", async () => {
+    const song = pluginSong();
+    song.masterInserts = [
+      createPluginInsert("Kickstart"),
+      { ...createPluginInsert("ShaperBox"), bypass: true },
+    ];
+    await engine.play(song);
+    expect(plugins.getSnapshot().notice).toBe(
+      "Some plugins aren’t available. “Master” plays without Kickstart.",
+    );
+    plugins.setAvailable([SERUM, { name: "Kickstart", path: "/Kickstart.vst3", kind: "effect" }]);
+    plugins.setNotice(null);
+    await engine.play({ ...song });
+    expect(plugins.getSnapshot().notice).toBeNull();
+  });
+
   it("passes on what someone sets in a plugin's window", () => {
     const listener = vi.fn();
     engine.onPluginChange(listener);
-    listeners.onPluginReport("lead", "Serum", { id: 1, state: "bmV3" });
-    expect(listener).toHaveBeenCalledExactlyOnceWith("lead", { name: "Serum", state: "bmV3" });
+    listeners.onPluginReport({ channelId: "lead" }, "Serum", { id: 1, state: "bmV3" });
+    expect(listener).toHaveBeenCalledExactlyOnceWith({ channelId: "lead" }, { name: "Serum", state: "bmV3" });
   });
 
   it("plays on without a plugin that can't be loaded, and says why", async () => {
     const withPlugin = pluginSong();
     await engine.play(withPlugin);
-    listeners.onPluginReport("lead", "Serum", { id: 1, problem: "it is broken", isLoaded: false });
+    listeners.onPluginReport({ channelId: "lead" }, "Serum", { id: 1, problem: "it is broken", isLoaded: false });
     expect(native.loadProject).toHaveBeenCalledExactlyOnceWith(withPlugin);
     expect(browser.play).not.toHaveBeenCalled();
     expect(plugins.getSnapshot()).toEqual({
@@ -164,8 +183,8 @@ describe("SwitchingEngine", () => {
     expect(native.prepare).toHaveBeenCalledOnce();
     engine.setNativeEnabled(true);
     expect(native.prepare).toHaveBeenCalledTimes(2);
-    engine.openPlugin("lead");
-    expect(native.openPlugin).toHaveBeenCalledWith(withPlugin, "lead");
+    engine.openPlugin({ channelId: "lead" });
+    expect(native.openPlugin).toHaveBeenCalledWith(withPlugin, { channelId: "lead" });
   });
 
   it("plays notes by hand through the engine that is on, and lets go of them in both", () => {

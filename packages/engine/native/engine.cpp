@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <optional>
 #include <utility>
 
 #include "hold-back.h"
@@ -11,8 +10,6 @@ namespace composer {
 
 namespace {
 
-/// Every change is a crossfade from the old sound to the new, so nothing clicks.
-constexpr double CHANGE_FADE_SECONDS = 0.01;
 /// Short enough to keep an attack sharp, long enough to hide a cut. Same as the app's.
 constexpr double CUT_FADE_SECONDS = 0.003;
 
@@ -40,7 +37,7 @@ void raise(std::atomic<float>& peak, float level) {
 }  // namespace
 
 /// A score being played from somewhere. The audio thread owns it once it is taken on.
-struct Engine::Plan {
+struct Engine::Plan final : Timeline {
   enum class Action { CONTINUE, PLAY, STOP };
 
   Action action;
@@ -144,6 +141,7 @@ struct Engine::Plan {
     if (std::fabs(startFrame - frame) > 0.5) startTime += lead;
   }
 
+  Parts partsAt(long long clock, int frames) const override;
   void render(long long clock, int frames, double sampleRate);
   /// Let the instruments that `playNotes` of a newer version has not reached end their notes.
   void endNotes(long long clock, int frames, double sampleRate);
@@ -169,28 +167,13 @@ struct Engine::Plan {
 
   /// The ones that play in this block, or up to `margin` frames before or after it.
   Passes passesAt(long long clock, int frames, long long margin) const;
-  /// Part of a block that plays one stretch of the song.
-  struct Part {
-    int offset, frames;
-    Place place;
-    /// Set where devices pick up their place in the song: as soon as playback is asked for, in
-    /// time to get there by the first beat, and wherever a pass begins.
-    std::optional<double> movesTo;
-  };
-  /// The passes that begin in a block split it. None begin so close together that there are more.
-  struct Parts {
-    Part items[5];
-    int count = 0;
-    const Part* begin() const { return items; }
-    const Part* end() const { return items + count; }
-  };
-  Parts partsAt(long long clock, int frames) const;
   /// End the notes this version doesn't hold at `clock`. After an edit, a stop or a jump, nothing
   /// else would.
   void endOldNotes(const Track& track, long long clock) const;
 
-  /// Run a row of devices.
-  void runDevices(size_t row, Sound& sound, const Parts& parts);
+  void runDevices(size_t row, Sound& sound, const Parts& parts) {
+    devices.process(row, sound.sides[0].data(), sound.sides[1].data(), parts, *this);
+  }
   void addRegion(const Region& region, const Pass& pass, long long clock, int frames, long long cutFade);
   void addClick(const Click& click, double time, long long clock, int frames);
   void panTrack(size_t index, const Parts& parts);
@@ -351,8 +334,9 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
   }
 }
 
-Engine::Plan::Parts Engine::Plan::partsAt(long long clock, int frames) const {
+Parts Engine::Plan::partsAt(long long clock, int frames) const {
   Parts parts;
+  parts.clock = clock;
   const auto now = static_cast<double>(clock);
   Part part{0, frames, {hasStarted ? frameAt(now) : 0, isPlaying && now >= startTime, hasStarted}, {}};
   if (isNew && isPlaying && now < startTime) part.movesTo = startFrame + now - startTime;
@@ -366,13 +350,6 @@ Engine::Plan::Parts Engine::Plan::partsAt(long long clock, int frames) const {
   }
   parts.items[parts.count++] = part;
   return parts;
-}
-
-void Engine::Plan::runDevices(size_t row, Sound& sound, const Parts& parts) {
-  for (const auto& [offset, count, place, movesTo] : parts) {
-    if (movesTo) devices.moveTo(row, *movesTo);
-    devices.process(row, sound.sides[0].data() + offset, sound.sides[1].data() + offset, count, place);
-  }
 }
 
 /// The same cuts, fades and rounding as startPlaybackSource in the app: slices that touch
@@ -572,13 +549,17 @@ void Engine::renderBlock(float* left, float* right, int frames) {
   current_->playNotes(clock_, frames, sampleRate_);
   // What only the old version uses fades out with it.
   if (previous_) previous_->endNotes(clock_, frames, sampleRate_);
+  // The first to render a block is the one that plugins listen to. That stays the old version for
+  // one block more, so that a plugin can tell how the sound it gets from the new one differs.
+  const bool isOldFirst = previous_ && current_->isNew;
+  if (isOldFirst) previous_->render(clock_, frames, sampleRate_);
   current_->render(clock_, frames, sampleRate_);
+  if (previous_ && !isOldFirst) previous_->render(clock_, frames, sampleRate_);
   std::copy_n(current_->mix.sides[0].begin(), frames, left);
   std::copy_n(current_->mix.sides[1].begin(), frames, right);
 
   if (previous_) {
     const int fadeFrames = static_cast<int>(CHANGE_FADE_SECONDS * sampleRate_);
-    previous_->render(clock_, frames, sampleRate_);
     for (int frame = 0; frame < frames; frame += 1) {
       const float share = std::clamp(static_cast<float>(fadedFrames_ + frame) / fadeFrames, 0.f, 1.f);
       left[frame] = left[frame] * share + previous_->mix.sides[0][frame] * (1 - share);

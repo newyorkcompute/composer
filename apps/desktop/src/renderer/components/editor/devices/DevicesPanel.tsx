@@ -1,9 +1,20 @@
 "use client";
 
 import { useSyncExternalStore, type ReactNode } from "react";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { Button } from "@composer/ui/components/button";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@composer/ui/components/menu";
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuSub,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "@composer/ui/components/menu";
+import { TrackMenuSubContent } from "@/components/ui/editor-overlays";
+import { useEffectPlugins } from "@/hooks/useTrackPlugins";
+import { openPlugin } from "@/lib/audio/audio-engine";
 import {
   getTrackInsertWarnings,
   subscribeTrackInsertWarnings,
@@ -19,6 +30,7 @@ import {
   type StoreAction,
 } from "@composer/song";
 import {
+  createPluginInsert,
   createTrackInsert,
   MAX_TRACK_INSERTS,
   moveTrackInsert,
@@ -82,6 +94,30 @@ function ChannelSends({ project, channelId, dispatch }: SendsProps & { channelId
   );
 }
 
+/** The effects that are installed on this computer. */
+function PluginMenu({ onAdd }: { onAdd: (name: string) => void }) {
+  const names = useEffectPlugins();
+  if (names.length === 0) return null;
+  return (
+    <>
+      <MenuSeparator />
+      <MenuSub>
+        <MenuSubTrigger>
+          <span>Plugins</span>
+          <ChevronRight className="editor-track-menu-chevron" aria-hidden />
+        </MenuSubTrigger>
+        <TrackMenuSubContent aria-label="Plugins">
+          {names.map((name) => (
+            <MenuItem key={name} compact onClick={() => onAdd(name)}>
+              {name}
+            </MenuItem>
+          ))}
+        </TrackMenuSubContent>
+      </MenuSub>
+    </>
+  );
+}
+
 function DeviceRow({
   project,
   channel,
@@ -92,6 +128,11 @@ function DeviceRow({
   dispatch: (action: StoreAction) => void;
 }) {
   const editing = useInsertEditing(channel, dispatch);
+  const addPlugin = (name: string) => {
+    const insert = createPluginInsert(name);
+    editing.commit([...editing.inserts, insert]);
+    openPlugin({ channelId: channel.id, insertId: insert.id });
+  };
   const isShared = project.sharedEffects.some(({ id }) => id === channel.id);
   const track = project.tracks.find(({ id }) => id === channel.id);
   const { rowRef, beginDrag, draggedId, ordered } = useDeviceReorder(
@@ -142,6 +183,7 @@ function DeviceRow({
                 {TRACK_INSERT_LABELS[type]}
               </MenuItem>
             ))}
+            <PluginMenu onAdd={addPlugin} />
           </MenuContent>
         </Menu>
       </div>
