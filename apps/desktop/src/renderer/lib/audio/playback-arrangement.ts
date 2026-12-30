@@ -8,6 +8,7 @@ import {
   type Track,
 } from "@composer/song";
 import { clipAudioRenderKey, resolveClipAudioRender } from "./clip-audio-render";
+import { rememberByObject } from "@composer/song/remember-by-object";
 import { withCrossfades, type CrossfadedAudioClip } from "@composer/song/clip-crossfades";
 import { isTrackAudible } from "./track-audible";
 import { trackInstrument, trackInstrumentKey, type TrackInstrument } from "./track-instrument";
@@ -48,20 +49,21 @@ export type ScheduledClip = ScheduledMidiClip | ScheduledAudioClip;
 
 export type PlaybackArrangement = Map<string, ScheduledClip>;
 
-/** Everything that changes how a clip sounds. Names, colors and locks are left out. */
-function clipSignature(clip: MidiClip | AudioClip, endBeat: number, instrument?: TrackInstrument): string {
+/** Everything in a clip that changes how it sounds. Names, colors and locks are left out. */
+const clipSound = rememberByObject((clip: MidiClip | AudioClip): string => {
   const sound: Record<string, unknown> = { ...clip };
   delete sound.name;
   delete sound.color;
   delete sound.locked;
   delete sound.generationMetadata;
   delete sound.otherTakes;
-  return JSON.stringify({
-    sound,
-    instrument: instrument && trackInstrumentKey(instrument),
-    // A clip hanging over the project end is cut there, so moving the end changes it.
-    playedUntilBeat: Math.min(clip.startBeat + clip.durationBeats, endBeat),
-  });
+  return JSON.stringify(sound);
+});
+
+function clipSignature(clip: MidiClip | AudioClip, endBeat: number, instrumentKey = ""): string {
+  // A clip hanging over the project end is cut there, so moving the end changes it.
+  const playedUntilBeat = Math.min(clip.startBeat + clip.durationBeats, endBeat);
+  return `${playedUntilBeat} ${instrumentKey} ${clipSound(clip)}`;
 }
 
 /** Every clip that should be heard, keyed by track and clip. */
@@ -71,8 +73,9 @@ export function playbackArrangement(project: Project, endBeat: number): Playback
     if (!isTrackAudible(track, project)) continue;
     if (track.kind === "midi") {
       const instrument = trackInstrument(track);
+      const instrumentKey = trackInstrumentKey(instrument);
       for (const clip of track.clips) {
-        const signature = clipSignature(clip, endBeat, instrument);
+        const signature = clipSignature(clip, endBeat, instrumentKey);
         arrangement.set(`${track.id}:${clip.id}`, {
           kind: "midi",
           track,
