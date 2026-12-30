@@ -25,7 +25,7 @@ Most AI music tools make one clip, and then you're stuck with it. Composer is a 
 
 You need a Mac with an Apple chip (M1 or later) and macOS 13 or later.
 
-1. Get the `.dmg` from [heycomposer.com](https://heycomposer.com) or the [latest release](https://github.com/newyorkcompute/composer/releases/latest). If there is no download yet, the first version isn't out: join the waitlist on the website, or [run it from the code](#run-it-from-the-code).
+1. Get the `.dmg` from [heycomposer.com](https://heycomposer.com) or the [latest release](https://github.com/newyorkcompute/composer/releases/latest).
 2. Open the `.dmg`. In the window that appears, drag the Composer icon into **Applications**.
 3. Open Composer from Applications. macOS blocks it the first time, because Apple hasn't checked it. Click **Done**, not **Move to Trash**.
 4. Open **System Settings → Privacy & Security**, scroll down to **Security**, click **Open Anyway** next to the line about Composer, and enter your Mac's password.
