@@ -9,6 +9,7 @@ import type { AudioListeningService } from "../audio-listening-service";
 import type { ChatStore } from "../chat-store";
 import type { ComposerAccount } from "../composer-account";
 import type { DictationService } from "../dictation-service";
+import type { FeedbackService } from "../feedback-service";
 import type { EditorMcpServer } from "../mcp/editor-mcp-server";
 import type { RendererEditorToolBridge } from "../mcp/renderer-tool-bridge";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
@@ -63,6 +64,7 @@ export interface RegisterIpcHandlersDeps {
   credits: ComposerCredits;
   audioListening: AudioListeningService;
   dictation: DictationService;
+  feedback: FeedbackService;
   openAiSettings: OpenAiSettingsService;
   finetuneService: MusicFinetuneService;
   finetuneSelection: MusicFinetuneSelectionService;

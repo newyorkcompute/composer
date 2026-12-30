@@ -105,6 +105,8 @@
   --color-warning-shade: var(--yellow-800);
 
   --color-danger-solid: var(--red-500);
+  /* Small text on a dialog, where the solid red is too dark to read. */
+  --color-text-danger: var(--red-400);
 
   --color-selection: var(--neutral-100);
   --color-clip-dimmed-base: var(--neutral-700);
@@ -271,6 +273,7 @@
     --color-warning-text: var(--amber-700);
     --color-warning-shade: var(--amber-600);
     --color-danger-solid: var(--red-700);
+    --color-text-danger: var(--red-700);
 
     --color-selection: oklch(0.32 0.011 286);
     --color-clip-dimmed-base: oklch(0.93 0.004 286);

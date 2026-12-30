@@ -18,8 +18,8 @@ export default function PrivacyPage() {
             Privacy
           </h1>
           <p className="text-muted-foreground">
-            This page covers Composer’s website, its waitlist, Composer accounts and the AI you
-            use with your credits. Last changed on{" "}
+            This page covers Composer’s website, its waitlist, Composer accounts, the AI you
+            use with your credits and feedback you send from the app. Last changed on{" "}
             <ToFillIn>date of publishing</ToFillIn>.
           </p>
         </div>
@@ -46,6 +46,11 @@ export default function PrivacyPage() {
             our server, but we don’t keep them.
           </p>
           <p>
+            If you send feedback from the Composer app, we store what you write, your email address
+            if you add it, and the versions of Composer and your computer’s system. We use the address
+            only to reply to you.
+          </p>
+          <p>
             We don’t sell your details or use them for advertising. The only cookies are the ones
             that sign you in and keep you signed in.
           </p>
@@ -66,7 +71,8 @@ export default function PrivacyPage() {
           <p>
             PostHog keeps the counts of how this site is used, on our behalf. To tell visitors apart
             within a day, it turns your IP address and browser details into a scrambled code, and then
-            deletes your IP address. The next day you get a new code.
+            deletes your IP address. The next day you get a new code. PostHog also keeps the feedback
+            you send from the app, without your IP address.
           </p>
           <p>
             Stripe handles payments. We give it your email address, and it asks you for your card and
@@ -96,7 +102,10 @@ export default function PrivacyPage() {
             made from your email address, also after your account is deleted. If you got the larger
             welcome credits, we also keep a scrambled form of the IP address you signed up from.
           </p>
-          <p>We keep the counts of how this site is used for about two years at most.</p>
+          <p>
+            We keep the counts of how this site is used, and the feedback you send, for about two years
+            at most.
+          </p>
         </Topic>
 
         <Topic title="Your choices">

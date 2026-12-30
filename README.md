@@ -62,7 +62,7 @@ Most AI music tools make one clip, and then you're stuck with it. Composer is a 
 - **Mix by asking:** the chat can set levels, clip fades, effects, groups and shared effects, and draw automation such as a filter sweep. You can undo each step.
 - **Export:** the song as WAV, MP3, M4A or FLAC, its stems as WAV, and MIDI.
 
-The keyboard shortcuts are listed in the app, under **Help → Keyboard Shortcuts** (`Cmd/Ctrl+/`).
+The keyboard shortcuts are listed in the app, under **Help → Keyboard Shortcuts** (`Cmd/Ctrl+/`). To tell us about a problem or an idea, use **Help → Send Feedback…** or the megaphone at the top right.
 
 ## Quick start
 
