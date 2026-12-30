@@ -19,8 +19,8 @@ import {
   type OpenAiSettingsService,
 } from "./openai-settings-service";
 
-/** Five minutes of speech is about 10 MB, which takes a slow connection a while to send. */
-const TIMEOUT_MS = 180_000;
+/** Five minutes of speech is about 10 MB, which takes a slow connection a while to send. Our server stops after 160 seconds, so its answer comes first. */
+const TIMEOUT_MS = 240_000;
 const MAX_ERROR_MESSAGE_CHARS = 240;
 
 export interface DictationServiceDeps {

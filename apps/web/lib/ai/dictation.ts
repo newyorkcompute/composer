@@ -25,7 +25,7 @@ const MODEL_ID = DICTATION_MODELS[PROVIDER].id;
 const gatewayModel = () => createGateway().transcriptionModel(`${PROVIDER}/${MODEL_ID}`);
 
 /**
- * Counts from the start of the upload, as the app does. The app gives up after 180 seconds, and
+ * Counts from the start of the upload, as the app does. The app gives up after 240 seconds, and
  * nobody should pay for text that it no longer waits for.
  */
 const TIMEOUT_MS = 160_000;
