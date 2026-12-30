@@ -14,13 +14,13 @@ import { FINISH_SIGN_IN, useComposerSignIn } from "@/hooks/useComposerSignIn";
 
 const KEY_KINDS = "OpenAI, Claude or Gemini";
 
-/** What someone is told, by what they can sign in to and whether they are in the browser for it. */
-function setupText(
-  { isAvailable, email }: ComposerAccountStatus,
-  isWaiting: boolean,
-  isWaitingForChatGpt: boolean,
-): { title: string; description: string } {
-  if (isWaitingForChatGpt) return { title: "Sign in with ChatGPT", description: FINISH_SIGN_IN };
+interface SetupText {
+  title: string;
+  description: string;
+}
+
+/** What someone is told while a ChatGPT plan is one of the choices. */
+function textWithChatGpt({ isAvailable, email }: ComposerAccountStatus): SetupText {
   if (!isAvailable) {
     return {
       title: "Choose what answers the chat",
@@ -35,9 +35,27 @@ function setupText(
   }
   return {
     title: "Sign in to use AI",
-    description: isWaiting
-      ? FINISH_SIGN_IN
-      : "Google signs you in to Composer, with credits for chat and music. ChatGPT uses your Plus or Pro plan, for chat only.",
+    description:
+      "Google signs you in to Composer, with credits for chat and music. ChatGPT uses your Plus or Pro plan, for chat only.",
+  };
+}
+
+function textWithoutChatGpt({ isAvailable, email }: ComposerAccountStatus): SetupText {
+  if (!isAvailable) {
+    return {
+      title: "Add an API key to use AI",
+      description: `The chat works with your own ${KEY_KINDS} key.`,
+    };
+  }
+  if (email) {
+    return {
+      title: "Choose what pays for AI",
+      description: `You’re signed in, but Composer is set to use your own keys, and there is no ${KEY_KINDS} key yet.`,
+    };
+  }
+  return {
+    title: "Sign in to use AI",
+    description: "Ask for parts, sounds and changes to your song. You can edit without an account.",
   };
 }
 
@@ -67,7 +85,7 @@ export function ChatSetup({
   const chatGpt = useChatGptSignIn();
   const [creditsError, setCreditsError] = useState<string | null>(null);
 
-  if (!status) return <div className={isBelowLog ? undefined : "flex-1"} />;
+  if (!status || !chatGpt.status) return <div className={isBelowLog ? undefined : "flex-1"} />;
 
   const payWithCredits = async () => {
     setCreditsError(null);
@@ -78,7 +96,10 @@ export function ChatSetup({
     }
   };
 
-  const { title, description } = setupText(status, isWaiting, chatGpt.isWaiting);
+  const offersChatGpt = chatGpt.status.isAvailable;
+  const text = offersChatGpt ? textWithChatGpt(status) : textWithoutChatGpt(status);
+  const title = chatGpt.isWaiting ? "Sign in with ChatGPT" : text.title;
+  const description = isWaiting || chatGpt.isWaiting ? FINISH_SIGN_IN : text.description;
   const error = signInError ?? creditsError ?? chatGpt.error;
 
   const composerButton = status.email ? (
@@ -95,7 +116,7 @@ export function ChatSetup({
   ) : (
     <>
       {status.isAvailable && composerButton}
-      {!isWaiting && (
+      {offersChatGpt && !isWaiting && (
         <Button type="button" variant="outline" size="lg" onClick={() => void chatGpt.signIn()}>
           Continue with ChatGPT
         </Button>

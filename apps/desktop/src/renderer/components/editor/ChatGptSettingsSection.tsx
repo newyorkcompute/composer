@@ -19,7 +19,7 @@ function describe({ email, previousEmail }: ChatGptStatus, isWaiting: boolean): 
 export function ChatGptSettingsSection() {
   const { status, isWaiting, error, signIn, cancel, signOut } = useChatGptSignIn();
 
-  if (!status) return null;
+  if (!status?.isAvailable) return null;
 
   const signedInControls = (
     <>

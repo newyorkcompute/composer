@@ -107,7 +107,7 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       setMusicProvider: vi.fn(),
     },
     chatGpt: {
-      getStatus: vi.fn().mockResolvedValue({ email: null, previousEmail: null }),
+      getStatus: vi.fn().mockResolvedValue({ isAvailable: true, email: null, previousEmail: null }),
       signIn: vi.fn(),
       cancelSignIn: vi.fn(),
       signOut: vi.fn(),

@@ -11,6 +11,8 @@ Add keys under **Settings → API keys**. They are encrypted with a key that you
 
 ### Your ChatGPT plan
 
+For now this is only in Composer Dev, which you get by running Composer from source.
+
 With ChatGPT Plus or Pro you can use GPT in chat without an API key. Press **Continue with ChatGPT** in the chat or under **Settings → API keys** and allow Composer to use your plan. This is [OpenAI's own sign-in](https://developers.openai.com/siwc/token-sharing-open-source) for open-source apps: Composer never sees your password or your ChatGPT conversations.
 
 - Chat then counts toward your plan's Work and Codex usage. **Manage usage** opens ChatGPT's settings, where you can give Composer a weekly limit.

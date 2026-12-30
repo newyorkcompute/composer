@@ -750,6 +750,7 @@ async function start(): Promise<void> {
     openInBrowser,
   });
   const chatGpt = new ChatGptPlan({
+    isAvailable: appMetadata.offersChatGptPlan,
     store: new ApiKeyCredentialStore(
       app.getPath("userData"),
       keyStorage,

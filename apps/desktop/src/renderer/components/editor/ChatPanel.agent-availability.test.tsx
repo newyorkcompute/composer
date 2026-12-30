@@ -145,6 +145,16 @@ describe("ChatPanel agent availability", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("cancelled");
   });
 
+  it("leaves ChatGPT out of a build that doesn’t offer it", async () => {
+    window.composer = mockComposerApi({
+      account: { getStatus: async () => ({ isAvailable: true, email: null }) },
+      chatGpt: { getStatus: async () => ({ isAvailable: false, email: null, previousEmail: null }) },
+    });
+    renderPanel({ status: "not-set-up" });
+    expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeVisible();
+    expect(document.body).not.toHaveTextContent("ChatGPT");
+  });
+
   it("says to sign in again after someone signs out of the plan they chose", () => {
     renderPanel({ status: "unconfigured", providerId: "chatgpt" });
     expect(screen.getByText(/signed out of ChatGPT/)).toBeVisible();

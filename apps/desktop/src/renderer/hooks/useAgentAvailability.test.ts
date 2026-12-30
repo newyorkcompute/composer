@@ -134,7 +134,7 @@ describe("useAgentAvailability", () => {
     const planChanged = vi.mocked(chatGpt.onChange).mock.calls[0]![0];
     await act(async () => {
       const picked = result.current.selectModel({ providerId: "openai", modelId: "gpt-6-luna" });
-      planChanged({ email: "ana@example.com", previousEmail: null });
+      planChanged({ isAvailable: true, email: "ana@example.com", previousEmail: null });
       await vi.mocked(agent.status).mock.results.at(-1)!.value;
       vi.mocked(agent.status).mockResolvedValue(agentStatus("openai", true));
       saved.resolve(agentStatus("openai", true));

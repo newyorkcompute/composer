@@ -16,8 +16,9 @@ let file: string | null;
 let canSave: boolean;
 let plan: ChatGptPlan;
 
-const open = (openInBrowser = async (url: string) => void (await fetch(url))) =>
+const open = (openInBrowser = async (url: string) => void (await fetch(url)), isAvailable = true) =>
   new ChatGptPlan({
+    isAvailable,
     store: {
       get: async () => file,
       set: async (text) => {
@@ -44,7 +45,7 @@ afterEach(async () => {
 
 describe("signing in", () => {
   it("registers this computer, and is still signed in after a restart", async () => {
-    expect(await plan.signIn()).toEqual({ email: "ana@example.com", previousEmail: null });
+    expect(await plan.signIn()).toEqual({ isAvailable: true, email: "ana@example.com", previousEmail: null });
     expect(fake.state.authorizations[0]).toMatchObject({
       client_id: "dynamic_agent_client",
       agent_name_hint: "Composer",
@@ -65,7 +66,7 @@ describe("signing in", () => {
   it("uses the same computer and account the next time, or another account if asked", async () => {
     await plan.signIn();
     await plan.signOut();
-    expect(await plan.getStatus()).toEqual({ email: null, previousEmail: "ana@example.com" });
+    expect(await plan.getStatus()).toEqual({ isAvailable: true, email: null, previousEmail: "ana@example.com" });
     await plan.signIn();
     await plan.signOut();
     await plan.signIn({ asSomeoneElse: true });
@@ -243,5 +244,16 @@ describe("chat on a plan", () => {
       message: expect.stringContaining("has reached its limit"),
     });
     expect(fake.state.chats).toHaveLength(1);
+  });
+
+  it("uses nothing in a build that doesn't offer it, not even a sign-in that was saved", async () => {
+    await plan.signIn();
+    const openInBrowser = vi.fn();
+    const without = open(openInBrowser, false);
+    expect(await without.getStatus()).toEqual({ isAvailable: false, email: null, previousEmail: null });
+    expect(await without.getModels()).toBeNull();
+    expect(await without.openSession()).toBeNull();
+    await expect(without.signIn()).rejects.toThrow("can’t use a ChatGPT plan");
+    expect(openInBrowser).not.toHaveBeenCalled();
   });
 });

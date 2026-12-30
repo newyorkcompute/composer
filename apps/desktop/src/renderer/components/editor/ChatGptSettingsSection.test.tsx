@@ -8,7 +8,7 @@ import { mockComposerApi } from "../../../test/composer-api";
 import type { ChatGptStatus } from "../../../shared/chatgpt";
 import { ChatGptSettingsSection } from "./ChatGptSettingsSection";
 
-const SIGNED_IN: ChatGptStatus = { email: "ana@example.com", previousEmail: null };
+const SIGNED_IN: ChatGptStatus = { isAvailable: true, email: "ana@example.com", previousEmail: null };
 
 const button = (name: string) => screen.findByRole("button", { name });
 
@@ -44,7 +44,7 @@ it("offers another account to someone who signed in before", async () => {
   const signIn = vi.fn().mockResolvedValue(SIGNED_IN);
   window.composer = mockComposerApi({
     chatGpt: {
-      getStatus: async () => ({ email: null, previousEmail: "ana@example.com" }),
+      getStatus: async () => ({ isAvailable: true, email: null, previousEmail: "ana@example.com" }),
       signIn,
     },
   });

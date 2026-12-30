@@ -76,6 +76,8 @@ export interface PlanSession {
 }
 
 export interface ChatGptPlanOptions {
+  /** When false, nobody is signed in or can sign in, whatever is saved. */
+  isAvailable: boolean;
   store: Pick<ApiKeyCredentialStore, "get" | "set">;
   openInBrowser: (url: string) => Promise<void>;
   /** A stand-in for OpenAI, to try this without an account. */
@@ -103,13 +105,18 @@ export class ChatGptPlan {
   }
 
   async getStatus(): Promise<ChatGptStatus> {
+    const { isAvailable } = this.options;
+    if (!isAvailable) return { isAvailable, email: null, previousEmail: null };
     const { account, refreshToken } = await this.load();
     const email = account?.email ?? null;
-    return refreshToken ? { email, previousEmail: null } : { email: null, previousEmail: email };
+    return refreshToken
+      ? { isAvailable, email, previousEmail: null }
+      : { isAvailable, email: null, previousEmail: email };
   }
 
   /** The models of this account, or null when signed out. The first is the default. */
   async getModels(): Promise<readonly ChatModelOption[] | null> {
+    if (!this.options.isAvailable) return null;
     const { refreshToken, models } = await this.load();
     if (!refreshToken) return null;
     if (!this.hasAskedForModels) {
@@ -122,6 +129,7 @@ export class ChatGptPlan {
 
   /** For requests of the account that is signed in now. Null when signed out. */
   async openSession(): Promise<PlanSession | null> {
+    if (!this.options.isAvailable) return null;
     const { account, refreshToken } = await this.load();
     if (!account || !refreshToken) return null;
     return {
@@ -137,6 +145,7 @@ export class ChatGptPlan {
 
   /** Signs in through the browser. A second call replaces the first. */
   async signIn({ asSomeoneElse = false } = {}): Promise<ChatGptStatus> {
+    if (!this.options.isAvailable) throw new Error("This version of Composer can’t use a ChatGPT plan.");
     this.attempt?.abort();
     const attempt = new AbortController();
     this.attempt = attempt;
