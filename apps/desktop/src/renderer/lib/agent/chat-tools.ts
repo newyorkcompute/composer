@@ -601,17 +601,15 @@ async function runInpaintAudioSelection(
       },
       projectGeneration: generationAtStart,
     });
-    if (
-      imported.generationSuccess?.provider === "lyria" &&
-      deps.getProjectGeneration() === generationAtStart
-    ) {
+    const { generationSuccess } = imported;
+    if (generationSuccess && deps.getProjectGeneration() === generationAtStart) {
       imported = await importSplicedInpaint({
         sourceAssetPath: sourceClip.assetPath,
-        edited: {
-          ...imported,
-          generationSuccess: imported.generationSuccess,
-        },
+        edited: { ...imported, generationSuccess },
         replaceRangeMs: mapped.range.replaceRangeMs,
+        // ElevenLabs returns only the part of the file that plays.
+        returnedWindowMs:
+          generationSuccess.provider === "lyria" ? undefined : mapped.range.sourceWindowMs,
         projectGeneration: generationAtStart,
       });
     }
@@ -670,6 +668,7 @@ async function runInpaintAudioSelection(
             userPrompt: input.prompt,
             barRange,
             sourceWindowMs,
+            tempoBpm: project.tempo,
             compositionPlan: submittedPlan,
             sourceProviderSongId,
           }),

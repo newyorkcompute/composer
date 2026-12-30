@@ -14,25 +14,43 @@ type EditedAudioFile = ImportedAudioFile & {
   generationSuccess: MusicGenerationSuccessMetadata;
 };
 
+/** Keeps the last fraction of a millisecond that a clip plays, which a window in whole ones leaves out. */
+const WINDOW_END_PADDING_MS = 1;
+
 /**
  * Stages a copy of the source asset in which only `replaceRangeMs` is edited,
- * and discards the provider's full-track version.
+ * and discards the provider's own version. With `returnedWindowMs`, the copy is only
+ * that part of the source, so that it stays in step with the provider's song.
  */
 export async function importSplicedInpaint(input: {
   sourceAssetPath: string;
   edited: EditedAudioFile;
+  /** In the source asset, like `returnedWindowMs`. */
   replaceRangeMs: InpaintMillisecondRange;
+  /** The part of the source that the provider returned, if not all of it. */
+  returnedWindowMs?: InpaintMillisecondRange;
   projectGeneration: number;
-}): Promise<ImportedAudioFile> {
+}): Promise<EditedAudioFile> {
+  const { replaceRangeMs, returnedWindowMs } = input;
+  const startMs = returnedWindowMs?.startMs ?? 0;
+  const samplesPerMs = LYRIA_SAMPLE_RATE / 1000;
   const { file } = await replaceEditedAudio({
     ...input,
     failure: "The edit could not be placed into the clip, so the clip is unchanged.",
     rework: async (original, edited) => ({
       wav: await spliceEditedRangeToWavInWorker({
-        original,
+        original: returnedWindowMs
+          ? original.map((channel) =>
+              channel.slice(
+                startMs * samplesPerMs,
+                (returnedWindowMs.endMs + WINDOW_END_PADDING_MS) * samplesPerMs,
+              ),
+            )
+          : original,
         edited,
         sampleRate: LYRIA_SAMPLE_RATE,
-        ...input.replaceRangeMs,
+        startMs: replaceRangeMs.startMs - startMs,
+        endMs: replaceRangeMs.endMs - startMs,
       }),
     }),
   });
