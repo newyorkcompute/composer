@@ -30,7 +30,7 @@ export function Questions() {
     <div>
       {QUESTIONS.map(({ question, answer }) => (
         <details key={question} className="group border-b border-(--color-border) motion-safe:details-content:-translate-y-1 details-content:opacity-0 details-content:transition-[opacity,translate] details-content:duration-200 open:details-content:translate-y-0 open:details-content:opacity-100">
-          <summary className="flex min-h-14 cursor-pointer py-3 list-none items-center justify-between gap-4 text-[1.0625rem] font-medium [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-14 cursor-pointer py-3 list-none items-center justify-between gap-4 text-[1.0625rem] font-medium transition-colors hover:text-muted-foreground [&::-webkit-details-marker]:hidden">
             {question}
             <svg
               aria-hidden

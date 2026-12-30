@@ -1,5 +1,8 @@
 import { getImageProps, type StaticImageData } from "next/image";
 
+/** How wide globals.css shows it. */
+const PHONE_SIZES = "390px";
+
 /** A picture of the app that is light or dark like the page around it. Loads only the one it shows. */
 export function AppPicture({
   dark,
@@ -8,6 +11,7 @@ export function AppPicture({
   sizes,
   className,
   isFirst = false,
+  phone,
 }: {
   dark: StaticImageData;
   light: StaticImageData;
@@ -16,12 +20,26 @@ export function AppPicture({
   className?: string;
   /** The large picture people see first, which shouldn’t wait for the ones below. */
   isFirst?: boolean;
+  /** The part that a phone has room for, so it doesn’t download the rest. */
+  phone?: { dark: StaticImageData; light: StaticImageData };
 }) {
   const loading = isFirst ? ({ loading: "eager", fetchPriority: "high" } as const) : {};
   const { props } = getImageProps({ src: dark, alt, sizes, ...loading });
   const { props: lightProps } = getImageProps({ src: light, alt, sizes });
+  const phoneSrcSet = (src: StaticImageData) =>
+    getImageProps({ src, alt, sizes: PHONE_SIZES }).props.srcSet;
   return (
     <picture>
+      {phone && (
+        <>
+          <source
+            media="(width < 27rem) and (prefers-color-scheme: light)"
+            srcSet={phoneSrcSet(phone.light)}
+            sizes={PHONE_SIZES}
+          />
+          <source media="(width < 27rem)" srcSet={phoneSrcSet(phone.dark)} sizes={PHONE_SIZES} />
+        </>
+      )}
       <source
         media="(prefers-color-scheme: light)"
         srcSet={lightProps.srcSet}

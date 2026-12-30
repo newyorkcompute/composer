@@ -1,5 +1,4 @@
 @import "@composer/ui/tailwind.css";
-@import "../components/edit-demo/edit-demo.css";
 
 @layer base {
   /* So that a link to a part of the page doesn't land under the header. */
@@ -75,12 +74,19 @@
     pointer-events: none;
   }
 
-  /* The whole app needs room. A phone gets its tracks at a size that can be read. */
+  /* The whole app needs room. A phone gets its tracks, cut out by AppPicture. */
   .editor-window img {
     width: 900px;
     max-width: none;
     height: auto;
     margin-inline-start: -147px;
+  }
+
+  @media (width < 27rem) {
+    .editor-window img {
+      width: 390px;
+      margin: 0;
+    }
   }
 
   @media (width >= 48rem) {
@@ -94,7 +100,8 @@
     display: flex;
   }
 
-  .panel-picture[data-keeps="end"] {
+  /* "all" fits from a tablet up. A phone gets its end, where the chat is. */
+  .panel-picture:is([data-keeps="end"], [data-keeps="all"]) {
     justify-content: flex-end;
   }
 
@@ -103,6 +110,16 @@
     width: 1300px;
     max-width: none;
     height: auto;
+  }
+
+  .panel-picture[data-keeps="all"] img {
+    width: 680px;
+  }
+
+  @media (width >= 48rem) {
+    .panel-picture[data-keeps="all"] img {
+      width: 100%;
+    }
   }
 
   @media (width >= 64rem) {
