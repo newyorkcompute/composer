@@ -138,6 +138,7 @@ export const IPC_CHANNELS = {
   settingsChooseProjectsFolder: "settings:projects-folder:choose",
   settingsResetProjectsFolder: "settings:projects-folder:reset",
   accountGetStatus: "account:get-status",
+  accountGetPicture: "account:get-picture",
   accountSignIn: "account:sign-in",
   accountSignOut: "account:sign-out",
   accountChanged: "account:changed",
@@ -456,6 +457,8 @@ export interface ComposerDesktopApi {
   };
   account: {
     getStatus(): Promise<ComposerAccountStatus>;
+    /** A data: address, or null for someone without a picture. */
+    getPicture(): Promise<string | null>;
     /** Opens the browser. `onChange` tells when they are signed in. */
     signIn(): Promise<void>;
     signOut(): Promise<void>;

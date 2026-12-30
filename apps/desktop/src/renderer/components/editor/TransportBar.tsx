@@ -34,6 +34,7 @@ import {
   TransportPlaybackCluster,
   TransportProjectStatus,
 } from "./TransportBarSections";
+import { AccountButton } from "./AccountButton";
 import { UpdateButton } from "./UpdateButton";
 import { ComposerLogo } from "@composer/ui/composer-logo";
 
@@ -46,6 +47,7 @@ interface TransportBarProps {
   keyboardOpen: boolean;
   onKeyboardToggle: () => void;
   onSendFeedback: () => void;
+  onOpenAccount: () => void;
   recording: {
     isRecording: boolean;
     recordingKind: RecordingKind | null;
@@ -148,6 +150,7 @@ export function TransportBar({
   keyboardOpen,
   onKeyboardToggle,
   onSendFeedback,
+  onOpenAccount,
 }: TransportBarProps) {
   const { project, dispatch, canUndo, canRedo } = useProjectContent();
   const { needsSaving, autosaveError } = useProjectStoreMeta();
@@ -307,6 +310,7 @@ export function TransportBar({
               onComposerToggle={onComposerToggle}
             />
           )}
+          <AccountButton onOpenAccount={onOpenAccount} />
         </div>
         {transportNotice
           ? createPortal(

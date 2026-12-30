@@ -25,12 +25,22 @@ const tokensSchema = z.object({
 const sessionSchema = z.object({ refreshToken: z.string().min(1), email: z.string().min(1) });
 type Session = z.infer<typeof sessionSchema>;
 
-const claimsSchema = z.object({ email: z.string().min(1) });
+const PICTURE_HOST = "https://lh3.googleusercontent.com/";
+const MAX_PICTURE_BYTES = 1_000_000;
+
+const claimsSchema = z.object({
+  email: z.string().min(1),
+  // People can change this part themselves, so only a picture at Google counts.
+  user_metadata: z
+    .object({ avatar_url: z.string().startsWith(PICTURE_HOST) })
+    .optional()
+    .catch(undefined),
+});
 
 /** Only to show who signed in. Our server checks the token's signature. */
-function emailIn(accessToken: string): string {
+function claimsIn(accessToken: string) {
   const claims = Buffer.from(accessToken.split(".")[1] ?? "", "base64url").toString();
-  return claimsSchema.parse(JSON.parse(claims)).email;
+  return claimsSchema.parse(JSON.parse(claims));
 }
 
 const randomText = () => randomBytes(32).toString("base64url");
@@ -76,6 +86,25 @@ export class ComposerAccount {
   async getStatus(): Promise<ComposerAccountStatus> {
     const session = await this.loadSession();
     return { isAvailable: this.serverUrl !== null, email: session?.email ?? null };
+  }
+
+  /**
+   * The picture from their Google account, or null without one or when offline.
+   * It comes as a data: address, because the window may not load anything from the web.
+   */
+  async getPicture(): Promise<string | null> {
+    try {
+      const token = await this.getAccessToken();
+      const url = token && claimsIn(token).user_metadata?.avatar_url;
+      if (!url) return null;
+      const response = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      const type = response.headers.get("content-type") ?? "";
+      if (!response.ok || !type.startsWith("image/")) return null;
+      const bytes = Buffer.from(await response.arrayBuffer());
+      return bytes.length > MAX_PICTURE_BYTES ? null : `data:${type};base64,${bytes.toString("base64")}`;
+    } catch {
+      return null;
+    }
   }
 
   /** Calls back after someone signs in or out. Returns a function that stops it. */
@@ -125,7 +154,7 @@ export class ComposerAccount {
       code_verifier: started.verifier,
     });
     if (!tokens) throw new Error("Composer's server didn't accept the sign-in. Try again.");
-    await this.saveSession({ refreshToken: tokens.refresh_token, email: emailIn(tokens.access_token) });
+    await this.saveSession({ refreshToken: tokens.refresh_token, email: claimsIn(tokens.access_token).email });
     this.keepAccess(tokens);
     this.notify();
     return true;

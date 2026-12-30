@@ -133,6 +133,7 @@ const api: ComposerDesktopApi = {
   },
   account: {
     getStatus: () => ipcRenderer.invoke(IPC_CHANNELS.accountGetStatus),
+    getPicture: () => ipcRenderer.invoke(IPC_CHANNELS.accountGetPicture),
     signIn: () => ipcRenderer.invoke(IPC_CHANNELS.accountSignIn),
     signOut: () => ipcRenderer.invoke(IPC_CHANNELS.accountSignOut),
     onChange: subscribe(IPC_CHANNELS.accountChanged),

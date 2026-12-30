@@ -257,3 +257,31 @@ it("only takes a server address that keeps tokens private", () => {
   expect(parseServerUrl("http://localhost:3000")).toBe("http://localhost:3000");
   expect(() => parseServerUrl("http://composer.test")).toThrow(/https/);
 });
+
+it.each([
+  ["https://lh3.googleusercontent.com/a/ana=s96-c", "image/png", "data:image/png;base64,YW5h"],
+  ["https://lh3.googleusercontent.com/a/ana=s96-c", "text/html", null],
+  ["https://elsewhere.test/ana.png", "image/png", null],
+  [undefined, "image/png", null],
+])("gets the picture at %s, sent as %s", async (avatar_url, type, picture) => {
+  await signIn(1);
+  const claims = { email: "ana@example.com", user_metadata: { avatar_url } };
+  answers.push(
+    Response.json({
+      access_token: `x.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.x`,
+      refresh_token: "refresh second",
+      expires_in: 3600,
+    }),
+  );
+  const supabase = fetch;
+  vi.stubGlobal("fetch", async (url: string, request?: RequestInit) =>
+    url === avatar_url ? new Response("ana", { headers: { "content-type": type } }) : supabase(url, request),
+  );
+  expect(await account.getPicture()).toBe(picture);
+});
+
+it("has no picture when signed out or offline", async () => {
+  expect(await account.getPicture()).toBeNull();
+  await signIn(1);
+  expect(await account.getPicture()).toBeNull();
+});

@@ -126,6 +126,10 @@ function EditorAppInner() {
     setSettings({ open: true, page: "keys" });
   }, []);
 
+  const openAccountSettings = useCallback(() => {
+    setSettings({ open: true, page: "general" });
+  }, []);
+
   const openFeedback = useCallback(() => {
     setFeedbackOpen(true);
   }, []);
@@ -365,6 +369,7 @@ function EditorAppInner() {
         keyboardOpen={softwareKeyboard.open}
         onKeyboardToggle={softwareKeyboard.toggle}
         onSendFeedback={openFeedback}
+        onOpenAccount={openAccountSettings}
       />
       <TrackSampleLoaderContext value={handleLoadTrackSample}>
         <main
