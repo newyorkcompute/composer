@@ -87,9 +87,8 @@ export function useTrackKeyboardShortcuts(
 
       if (action === "toggle-mute" || action === "toggle-solo") {
         const selectedTrackIdSet = new Set(project.selection.trackIds);
-        const selectedTrack = project.tracks.find((track) =>
-          selectedTrackIdSet.has(track.id),
-        );
+        const selectedTracks = project.tracks.filter((track) => selectedTrackIdSet.has(track.id));
+        const selectedTrack = selectedTracks[0];
         if (!selectedTrack) return;
 
         event.preventDefault();
@@ -102,8 +101,8 @@ export function useTrackKeyboardShortcuts(
         } else {
           dispatch({
             type: "SET_CHANNEL_SOLO",
-            channelId: selectedTrack.id,
-            solo: !selectedTrack.solo,
+            channelIds: selectedTracks.map(({ id }) => id),
+            solo: selectedTracks.some(({ solo }) => !solo),
           });
         }
         return;

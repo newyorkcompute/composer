@@ -74,6 +74,27 @@ describe("useTrackKeyboardShortcuts", () => {
     });
   });
 
+  it("solos every selected track, and unsolos them once all are soloed", () => {
+    const [first, second] = DEMO_PROJECT.tracks;
+    const channelIds = [first!.id, second!.id];
+    const select = (soloed: readonly string[]) => {
+      mockProject = {
+        ...mockProject,
+        tracks: DEMO_PROJECT.tracks.map((track) => ({ ...track, solo: soloed.includes(track.id) })),
+        selection: { ...mockProject.selection, trackIds: channelIds },
+      };
+    };
+    select([first!.id]);
+    const { rerender } = renderHook(() => useTrackKeyboardShortcuts());
+    keyDown("s");
+    expect(dispatch).toHaveBeenLastCalledWith({ type: "SET_CHANNEL_SOLO", channelIds, solo: true });
+
+    select(channelIds);
+    rerender();
+    keyDown("s");
+    expect(dispatch).toHaveBeenLastCalledWith({ type: "SET_CHANNEL_SOLO", channelIds, solo: false });
+  });
+
   it("shows and hides the selected track's automation with A", () => {
     resetAutomationLaneUiStoreForTests();
     renderHook(() => useTrackKeyboardShortcuts());

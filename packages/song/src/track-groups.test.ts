@@ -61,15 +61,19 @@ describe("track groups", () => {
     expect(ungrouped.committed.groups).toEqual([]);
   });
 
-  it("solos one track or group at a time", () => {
-    const { committed } = run(
-      start,
-      makeDrums,
-      { type: "SET_CHANNEL_SOLO", channelId: "bass", solo: true },
-      { type: "SET_CHANNEL_SOLO", channelId: "drums", solo: true },
-    );
-    expect(committed.tracks.some(({ solo }) => solo)).toBe(false);
-    expect(committed.groups[0]!.solo).toBe(true);
+  it("solos several tracks and groups together, and unsolos one of them", () => {
+    const solo = (channelId: string, isOn: boolean): StoreAction => ({
+      type: "SET_CHANNEL_SOLO",
+      channelIds: [channelId],
+      solo: isOn,
+    });
+    const soloed = ({ committed: { tracks, groups } }: ProjectStore) =>
+      [...tracks, ...groups].flatMap((channel) => (channel.solo ? [channel.id] : []));
+
+    const all = run(start, makeDrums, solo("bass", true), solo("kick", true), solo("drums", true));
+    expect(soloed(all)).toEqual(["kick", "bass", "drums"]);
+    expect(soloed(run(all, solo("bass", false)))).toEqual(["kick", "drums"]);
+    expect(soloed(run(all, { type: "UNDO" }))).toEqual(["kick", "bass"]);
   });
 
   it("folds without an undo step, and stays folded when an edit is undone", () => {

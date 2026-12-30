@@ -157,15 +157,10 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         mute: action.mute,
       });
 
-    // Only one channel is soloed at a time, so this can change staged and committed ones together.
+    // The channels can be staged, committed or some of each. Each edit skips those it doesn't have.
     case "SET_CHANNEL_SOLO": {
-      const { channelId, solo } = action;
-      const edit = (project: Project) => withSolo(project, channelId, solo);
-      const next = withStagedTracks(state, edit);
-      const { tracks, groups } = state.committed;
-      const changesCommitted =
-        !isStagedTrack(state, channelId) || [...tracks, ...groups].some((channel) => channel.solo);
-      return changesCommitted ? withCommitted(next, edit) : next;
+      const edit = (project: Project) => withSolo(project, action.channelIds, action.solo);
+      return withCommitted(withStagedTracks(state, edit), edit);
     }
 
     case "SAVE_TRACK_GROUP": {
