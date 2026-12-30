@@ -297,6 +297,8 @@ jobs:
           echo "COMPOSER_SIGNING_KEYCHAIN=${keychain}" >> "${GITHUB_ENV}"
       - name: Build macOS distributables
         if: startsWith(github.ref, 'refs/tags/v') || inputs.make_distributables == true
+        env:
+          COMPOSER_SERVER_URL: https://heycomposer.com
         run: npm run package:mac
       - name: Package macOS app for smoke test
         if: ${{ !(startsWith(github.ref, 'refs/tags/v') || inputs.make_distributables == true) }}
