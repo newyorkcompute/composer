@@ -3,7 +3,7 @@ import type { ComposerDesktopApi } from "../../../shared/ipc";
 import type { InstalledPlugin } from "../../../shared/native-engine";
 import { hearSound, type HeardSound } from "./plugin-sound";
 import { pluginStateBytes } from "./plugins";
-import { KICKSTART_TRIGGERS, kickstartCurve, kickstartTrigger, withKickstartTrigger } from "./kickstart-trigger";
+import { KICKSTART_CHOICES, KICKSTART_TRIGGERS, kickstartTrigger, withKickstartTrigger } from "./kickstart-trigger";
 import { findText, SETTING_STEPS, toControls, valueShownAsIs, type PluginControl } from "./plugin-values";
 
 type Host = ComposerDesktopApi["nativeEngine"];
@@ -116,12 +116,13 @@ export class PluginWorkbench {
     const controls = toControls(settings, await this.read(ids, { steps: SETTING_STEPS }));
     const trigger = await this.triggerControl();
     if (!trigger) return controls;
-    const withCurves = controls.map((control): PluginControl => {
-      if (control.name !== "Used Wave") return control;
-      const texts = control.texts.map(kickstartCurve);
-      return { ...control, now: kickstartCurve(control.now), texts, options: [...new Set(texts)], withUnit: kickstartCurve };
+    const named = controls.map((control): PluginControl => {
+      const toName = KICKSTART_CHOICES.get(control.name);
+      if (!toName) return control;
+      const texts = control.texts.map(toName);
+      return { ...control, now: toName(control.now), texts, options: [...new Set(texts)], withUnit: toName };
     });
-    return [trigger, ...withCurves];
+    return [trigger, ...named];
   }
 
   private async triggerControl(): Promise<PluginControl | null> {

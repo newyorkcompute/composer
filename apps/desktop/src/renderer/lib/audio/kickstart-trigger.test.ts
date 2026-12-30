@@ -1,14 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { kickstartCurve, kickstartTrigger, withKickstartTrigger } from "./kickstart-trigger";
+import { KICKSTART_CHOICES, kickstartTrigger, withKickstartTrigger } from "./kickstart-trigger";
 import { kickstartState as state, TAIL } from "./kickstart-trigger.test-helpers";
 
-describe("the curve of Kickstart", () => {
-  it("is told from the rounded number, both as set and as kept", () => {
-    for (let curve = 0; curve < 16; curve += 1) {
-      const texts = [curve / 16, (curve + 0.5) / 16].map((value) => kickstartCurve(value.toFixed(2)));
-      expect(texts).toEqual([`Curve ${curve + 1}`, `Curve ${curve + 1}`]);
-    }
-    expect(kickstartCurve("1.00")).toBe("Curve 16");
+describe("the choices of Kickstart", () => {
+  it.each([["Used Wave", 16], ["Loop Length", 4]])("of %s are told from the rounded number", (setting, count) => {
+    const toName = KICKSTART_CHOICES.get(setting)!;
+    const names = Array.from({ length: count }, (_, index) => {
+      const [kept, set] = [index / count, (index + 0.5) / count].map((value) => toName(value.toFixed(2)));
+      expect(set).toBe(kept);
+      return kept;
+    });
+    expect(new Set(names).size).toBe(count);
+    expect(toName("1.00")).toBe(names.at(-1));
+  });
+
+  it("are named as its window shows them", () => {
+    expect(KICKSTART_CHOICES.get("Used Wave")!("0.31")).toBe("Bottom row 3");
+    expect(KICKSTART_CHOICES.get("Loop Length")!("0.25")).toBe("1/4");
   });
 });
 

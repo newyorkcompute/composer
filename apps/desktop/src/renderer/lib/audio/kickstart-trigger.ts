@@ -12,14 +12,22 @@ export const KICKSTART_TRIGGERS = [
   "Sidechain audio only",
 ] as const;
 
-const CURVES = 16;
+const LENGTHS = ["1/8", "1/4", "1/2", "1/1"];
+/** In its window they go down each column. */
+const CURVES = Array.from({ length: 16 }, (_, curve) => `${curve % 2 ? "Bottom" : "Top"} row ${Math.floor(curve / 2) + 1}`);
 
 /**
- * How Kickstart shows the curve that it ducks with: it rounds the number to two places, and takes
- * the curve before when it gets that number back.
+ * Names for what Kickstart only shows as a number. It rounds that to two places, and takes the
+ * choice before when it gets the number back.
  */
-export const kickstartCurve = (text: string) =>
-  `Curve ${Math.min(CURVES, Math.floor(Number(text) * CURVES + 0.1) + 1)}`;
+const choice = (choices: readonly string[]) => (text: string) =>
+  choices[Math.min(choices.length - 1, Math.floor(Number(text) * choices.length + 0.1))]!;
+
+/** By the name of the setting. */
+export const KICKSTART_CHOICES = new Map([
+  ["Loop Length", choice(LENGTHS)],
+  ["Used Wave", choice(CURVES)],
+]);
 
 /** Kickstart writes this, then its values, compressed, and then a part of a fixed length. */
 const HEAD = [...new TextEncoder().encode("#zip#"), 0];
