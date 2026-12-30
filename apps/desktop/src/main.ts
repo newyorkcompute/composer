@@ -620,6 +620,7 @@ app.setAboutPanelOptions({
 async function finishSignIn(link: string): Promise<void> {
   try {
     if (!(await account?.finishSignIn(link))) return;
+    reports?.count("app sign-in finished", {});
     mainWindow?.show();
     app.focus({ steal: true });
   } catch (error) {
@@ -775,6 +776,7 @@ async function start(): Promise<void> {
       if (!mainWindow || mainWindow.isDestroyed()) return;
       mainWindow.webContents.send(IPC_CHANNELS.creditsChanged, status);
     },
+    onRanOut: () => count("credits ran out", {}),
   });
   const musicProviders = new MusicProviderRegistry({
     onSpend,
@@ -876,6 +878,8 @@ async function start(): Promise<void> {
   });
   createWindow();
   reports.countOpening();
+  // Composer can stay open for days. Coming back to it counts for the day too.
+  app.on("browser-window-focus", () => reports?.countOpening());
   await rebuildApplicationMenu();
   if (CAN_UPDATE) updates.start();
   app.on("before-quit", () => {

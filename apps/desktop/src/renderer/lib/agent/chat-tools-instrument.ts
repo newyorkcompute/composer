@@ -1,6 +1,7 @@
 import type { InstrumentId } from "@composer/song/instrument-ids";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { plugins } from "@/lib/audio/plugins";
+import { countFeature } from "@/lib/count-feature";
 import type { InstalledPlugin } from "../../../shared/native-engine";
 
 export interface SetTrackInstrumentInput {
@@ -31,6 +32,7 @@ export function runSetTrackInstrument(
     // Setting it again would take away the sound that the user made with it.
     if (track.plugin?.name !== plugin) {
       deps.dispatch({ type: "SET_TRACK_PLUGIN", trackId: track.id, plugin: { name: plugin } });
+      countFeature("instrument plugin");
     }
   } else if (instrument !== undefined) {
     deps.dispatch({ type: "SET_TRACK_INSTRUMENT", trackId: track.id, instrumentId: instrument });

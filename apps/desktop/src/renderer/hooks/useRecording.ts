@@ -46,6 +46,7 @@ import {
 import { resolvePianoRollAuditionTrackId } from "@/lib/editor/piano-roll-audition";
 import { MidiInputRecorder } from "@/lib/midi/midi-input-recorder";
 import { midiKeyboards, MidiKeyboardMissingError } from "@/lib/midi/midi-keyboards";
+import { countFeature } from "@/lib/count-feature";
 import { usePlayback } from "./usePlayback";
 import { useProjectStore } from "./useProjectStore";
 
@@ -303,6 +304,7 @@ export function useRecording({ prefersMidi = false } = {}): {
       if (!finished) return;
       dispatch({ type: "COMMIT_PATCHES", patches: finished.patches });
       dispatch({ type: "SET_SELECTION", selection: finished.selection });
+      countFeature(kind === "audio" ? "audio recording" : "midi recording");
       setRecordingNotice(
         microphoneLostRef.current ? MICROPHONE_LOST_NOTICE : takesNotice(finished.takeCount),
       );

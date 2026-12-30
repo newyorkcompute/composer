@@ -27,7 +27,7 @@ export function ReportsSettingsSection() {
     <SettingsRow
       titleId="reports-settings-title"
       title="Share crash reports and usage counts"
-      description="Tells us what breaks and which features get used. Never includes your songs, chats, file names or who you are."
+      description="Tells us what breaks, which features get used and whether people come back. Never includes your songs, chats, file names or who you are."
       control={
         <Switch checked={isEnabled} aria-labelledby="reports-settings-title" onCheckedChange={change} />
       }

@@ -22,9 +22,9 @@ import type { RegisterIpcHandlersDeps } from "./types";
 export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
   const trustedWindow = createTrustedWindow(deps.getMainWindow);
 
-  registerAccountIpcHandlers(trustedWindow, deps.getMainWindow, deps.account);
+  registerAccountIpcHandlers(trustedWindow, deps.getMainWindow, deps.account, deps.reports.count);
   registerAgentIpcHandlers(trustedWindow, deps.agentService);
-  registerDictationIpcHandlers(trustedWindow, deps.dictation);
+  registerDictationIpcHandlers(trustedWindow, deps.dictation, deps.reports.count);
   registerFeedbackIpcHandlers(trustedWindow, deps.feedback);
   registerMusicIpcHandlers(
     trustedWindow,
@@ -69,8 +69,9 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.sampleLibrary,
     deps.generatedLibrary,
     deps.projectService,
+    deps.reports.count,
   );
-  registerSpliceIpcHandlers(trustedWindow, deps.splice, deps.projectService);
+  registerSpliceIpcHandlers(trustedWindow, deps.splice, deps.projectService, deps.reports.count);
   registerCloseIpcHandlers(
     trustedWindow,
     deps.getMainWindow,

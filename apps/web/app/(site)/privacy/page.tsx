@@ -62,7 +62,7 @@ export default function PrivacyPage() {
           <p>
             We count how this site is used: which pages are opened, which site or link people came
             from, their country and city, and the kind of browser and device. We also count when someone joins
-            the waitlist, signs up for updates, signs in, or starts or finishes a payment. These counts don’t say who you
+            the waitlist, signs up for updates, clicks the download button, signs in, or starts or finishes a payment. These counts don’t say who you
             are. Nothing for them is saved in your browser, and we can’t recognize you the next day.
           </p>
           <p>
@@ -71,11 +71,19 @@ export default function PrivacyPage() {
             message off where it could name a file, an address or something you wrote.
           </p>
           <p>
-            The app also counts a few things: that it was opened, at most once a day; answers in the
+            The app also counts a few things: that you used it, at most once a day; answers in the
             chat and which AI model gave them; music made with AI, which service made it and what kind of
-            job it was; and exports and their format. With each goes whether it worked and whether it was
-            your first. Reports and counts from the app never include your songs, lyrics, chats, file
-            names or account. They carry a random number that changes each time you open the app.
+            job it was; exports and their format; when you add a plugin, a sample from your folders or a
+            Splice sound, dictate a message or make a recording, but not which plugin or sound; when you
+            start and finish signing in; and when your credits don’t cover a request. With each goes
+            whether it worked and whether it was your first. Reports and counts from the app never
+            include your songs, lyrics, chats, file names or account.
+          </p>
+          <p>
+            To see whether people come back, the app saves a random number on your computer and sends it
+            with these counts. It isn’t made from anything about you or your computer, and we don’t
+            connect it to your account or email address. Turning the counts off deletes it from your
+            computer. Error reports carry another random number, which changes each time you open the app.
           </p>
         </Topic>
 

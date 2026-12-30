@@ -23,6 +23,7 @@ const readFile = vi.fn();
 const importAudioFromBytes = vi.fn();
 const listGenerated = vi.fn();
 const readGenerated = vi.fn();
+const count = vi.fn();
 
 const ENTRY_ID = "12345678";
 const CONTEXT = { projectGeneration: 2 };
@@ -49,6 +50,7 @@ describe("registerSampleLibraryIpcHandlers", () => {
       } as never,
       { list: listGenerated, readFile: readGenerated },
       { importAudioFromBytes } as never,
+      count,
     );
   });
 
@@ -165,6 +167,7 @@ describe("registerSampleLibraryIpcHandlers", () => {
 
     expect(readFile).toHaveBeenCalledWith(ENTRY_ID);
     expect(importAudioFromBytes).toHaveBeenCalledWith("kick.wav", data, 2);
+    expect(count).toHaveBeenCalledExactlyOnceWith("feature used", { feature: "sample" });
   });
 
   it("imports generated audio without looking in the sample folders", async () => {
@@ -175,6 +178,7 @@ describe("registerSampleLibraryIpcHandlers", () => {
 
     expect(importAudioFromBytes).toHaveBeenCalledWith("Warm pads.mp3", data, 2);
     expect(readFile).not.toHaveBeenCalled();
+    expect(count).not.toHaveBeenCalled();
   });
 
   it("does not read a library file when the import context is invalid", async () => {

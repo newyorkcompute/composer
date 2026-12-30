@@ -7,6 +7,7 @@ import {
   summarizeMix,
   type MixChannel,
 } from "@/lib/agent/mix-channel";
+import { countFeature } from "@/lib/count-feature";
 import { trackVolumeDbToLinear } from "@composer/song/track-volume";
 import {
   applyPatches,
@@ -108,6 +109,15 @@ export function mixOfChannels(project: Project, changes: readonly { trackId: str
     }));
 }
 
+function hasNewPlugin(before: Project, after: Project, changes: readonly { trackId: string }[]): boolean {
+  const pluginIds = (project: Project) =>
+    changes
+      .flatMap(({ trackId }) => findMixChannel(project, trackId)?.inserts ?? [])
+      .flatMap(({ type, id }) => (type === "plugin" ? [id] : []));
+  const known = new Set(pluginIds(before));
+  return pluginIds(after).some((id) => !known.has(id));
+}
+
 /** All or nothing, and one undo step. Then listens to what it did. */
 export async function runMixTracks(
   { tracks: changes }: { tracks: TrackMixChange[] },
@@ -135,6 +145,7 @@ export async function runMixTracks(
     project = applyPatches(project, [patch]);
   }
   deps.dispatch({ type: "COMMIT_PATCHES", patches });
+  if (hasNewPlugin(before, project, changes)) countFeature("effect plugin");
   return {
     ok: true,
     tracks: mixOfChannels(project, changes),

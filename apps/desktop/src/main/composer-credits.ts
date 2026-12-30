@@ -11,6 +11,8 @@ export interface ComposerCreditsDeps {
   account: Pick<ComposerAccount, "serverUrl" | "getStatus" | "getAccessToken" | "onChange">;
   selection: Pick<ProviderSelectionStore<AiPayment>, "get" | "set">;
   onChange: (status: CreditsStatus) => void;
+  /** A request was refused, because too few credits are left for it. */
+  onRanOut?: () => void;
   fetch?: typeof fetch;
 }
 
@@ -30,6 +32,9 @@ export class ComposerCredits {
             baseUrl: account.serverUrl,
             getAccessToken: () => account.getAccessToken(),
             onPaid: () => void this.refreshBalance(),
+            onRefused: (reason) => {
+              if (reason === "no_credits") deps.onRanOut?.();
+            },
             fetch: deps.fetch,
           });
     account.onChange(() => {

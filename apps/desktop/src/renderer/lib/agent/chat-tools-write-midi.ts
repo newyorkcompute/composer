@@ -3,6 +3,7 @@ import type { InstrumentId } from "@composer/song/instrument-ids";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { missingPlugin } from "@/lib/agent/chat-tools-instrument";
 import { plugins } from "@/lib/audio/plugins";
+import { countFeature } from "@/lib/count-feature";
 import { parseNoteText } from "@/lib/music/note-text";
 import { shortName } from "@/lib/music/short-name";
 import {
@@ -110,6 +111,7 @@ export function runWriteMidi(
     type: "START_PREVIEW",
     transaction: mergeIntoPreview(store, { takes: [take], activeTakeId: take.id }),
   });
+  if (isNew && track.plugin) countFeature("instrument plugin");
 
   const affectedClips = buildAffectedMidiClips(patches, applyPatches(project, patches));
   return {

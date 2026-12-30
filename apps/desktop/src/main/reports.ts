@@ -7,6 +7,7 @@ import type { ChatProviderId } from "@composer/assistant/chat-models";
 import type { MusicProviderId } from "@composer/ai-music/music-provider";
 import { describeError, errorTextSchema, type ErrorPlace } from "@composer/cloud/error-report";
 import type { ErrorText } from "@composer/cloud/error-text";
+import type { Feature } from "../shared/features";
 import type { SongFormat } from "../shared/song-formats";
 
 /** One thing that breaks over and over should not use up everyone's reports. */
@@ -17,6 +18,8 @@ const storedSchema = z.object({
   /** What this person has done at least once. */
   done: z.array(z.string()),
   lastOpened: z.string(),
+  /** Tells us that the same computer came back. Missing until something is counted, and once this is off. */
+  id: z.uuid().optional(),
 });
 type Stored = z.infer<typeof storedSchema>;
 
@@ -25,11 +28,17 @@ type Stored = z.infer<typeof storedSchema>;
  * someone wrote. The website's privacy page lists these, so change them together.
  */
 export interface UsageCounts {
-  /** At most once a day. */
+  /** At most once a day, also when Composer stays open for many. */
   "app opened": Record<string, never>;
   "chat answered": { provider: ChatProviderId; model: string; worked: boolean };
   "music made": { provider: MusicProviderId; kind: string; worked: boolean };
   "song exported": { format: SongFormat | "midi" | "stems" };
+  "feature used": { feature: Feature };
+  /** The browser opened to sign in. */
+  "app sign-in started": Record<string, never>;
+  "app sign-in finished": Record<string, never>;
+  /** Our server refused a request, because too few credits are left for it. */
+  "credits ran out": Record<string, never>;
 }
 
 export type CountUsage = <Name extends keyof UsageCounts>(name: Name, details: UsageCounts[Name]) => void;
@@ -44,7 +53,9 @@ interface ReportsOptions {
 
 /**
  * Tells us what breaks and what gets used, unless the person turned that off. Nothing in it says
- * who they are: the id is new each time Composer opens, and is never saved.
+ * who they are. Counts carry a random id that stays on this computer, to see if people come back.
+ * It must never go with an account, an email address or feedback, or it would say whose it is.
+ * Error reports don't need it, so theirs is new each time Composer opens.
  */
 export class Reports {
   private readonly file: string;
@@ -82,26 +93,26 @@ export class Reports {
 
   async setEnabled(enabled: boolean): Promise<void> {
     this.stored.enabled = enabled;
+    if (!enabled) delete this.stored.id;
     await this.save();
   }
 
   readonly count: CountUsage = (name, details) => {
     if (!this.capture || !this.stored.enabled) return;
-    // Says how many people get this far, without following any of them.
-    const step = "kind" in details ? `${name}: ${details.kind}` : name;
+    const step = stepOf(name, details);
     const isFirst = !("worked" in details && !details.worked) && !this.stored.done.includes(step);
-    if (isFirst) {
-      this.stored.done.push(step);
-      this.save().catch(logFailure);
-    }
-    void this.send(name, { ...details, first_time: isFirst });
+    if (isFirst) this.stored.done.push(step);
+    const isNew = this.stored.id === undefined;
+    const id = (this.stored.id ??= randomUUID());
+    if (isFirst || isNew) this.save().catch(logFailure);
+    void this.send(name, id, { ...details, first_time: isFirst });
   };
 
   countOpening(today = new Date().toISOString().slice(0, 10)): void {
     if (!this.capture || !this.stored.enabled || this.stored.lastOpened === today) return;
     this.stored.lastOpened = today;
-    this.save().catch(logFailure);
     this.count("app opened", {});
+    this.save().catch(logFailure);
   }
 
   /** `part` is where it happened, such as "window". Resolves once it is sent, or could not be. */
@@ -111,12 +122,12 @@ export class Reports {
     const key = JSON.stringify(report);
     if (this.reported.has(key) || this.reported.size >= MOST_ERRORS) return;
     this.reported.add(key);
-    await this.send("$exception", { ...report, part });
+    await this.send("$exception", this.launchId, { ...report, part });
   }
 
-  private async send(event: string, properties: Record<string, unknown>): Promise<void> {
+  private async send(event: string, id: string, properties: Record<string, unknown>): Promise<void> {
     try {
-      await this.capture?.(event, this.launchId, properties);
+      await this.capture?.(event, id, properties);
     } catch {
       // Offline. A count or a report is not worth a retry.
     }
@@ -132,6 +143,13 @@ export class Reports {
       });
     return this.saving;
   }
+}
+
+/** What someone does for the first time only once. */
+function stepOf(name: string, details: UsageCounts[keyof UsageCounts]): string {
+  if ("kind" in details) return `${name}: ${details.kind}`;
+  if ("feature" in details) return `${name}: ${details.feature}`;
+  return name;
 }
 
 function logFailure(error: unknown): void {
