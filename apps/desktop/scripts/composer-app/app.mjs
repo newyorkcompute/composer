@@ -68,7 +68,7 @@ function stop(child) {
  */
 export async function withComposer(
   use,
-  { executable = packagedExecutable(), extraArgs = [], seedProfile } = {},
+  { executable = packagedExecutable(), extraArgs = [], extraEnv, seedProfile } = {},
 ) {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "composer-profile-"));
   seedProfile?.(userDataDir);
@@ -79,7 +79,7 @@ export async function withComposer(
   const command = needsDisplay ? "xvfb-run" : executable;
   const child = spawn(command, needsDisplay ? ["-a", executable, ...args] : args, {
     detached: true,
-    env: keylessEnvironment(),
+    env: { ...keylessEnvironment(), ...extraEnv },
     stdio: "ignore",
   });
   await new Promise((resolve, reject) => {
