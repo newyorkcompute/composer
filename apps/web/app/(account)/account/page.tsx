@@ -10,11 +10,12 @@ import { cn } from "@composer/ui/lib/utils";
 import { toCredits } from "@composer/cloud/credits";
 
 import { AccountHeading } from "@/components/AccountPage";
+import { InstallSteps, MAC_NEEDED } from "@/components/InstallSteps";
 import { FormButton, PrimaryLink } from "@/components/form-controls";
 import { currentAccount } from "@/lib/account";
 import { creditBalance } from "@/lib/ai/metering";
 import { signInPath } from "@/lib/next-path";
-import { macDownload, type MacDownload } from "@/lib/mac-download";
+import { macDownload } from "@/lib/mac-download";
 import { liveSubscription, planName, type Subscription } from "@/lib/plan";
 import { TOP_UP } from "@/lib/stripe/catalog";
 import { stripeSettings } from "@/lib/stripe/client";
@@ -127,18 +128,13 @@ async function AccountDetails({ searchParams }: Pick<PageProps<"/account">, "sea
 }
 
 /** What to do next: everything else happens in the app. */
-function MacApp({ download }: { download: MacDownload }) {
-  if (download.kind !== "published") {
-    const isUnpublished = download.kind === "unpublished";
+function MacApp({ download }: { download: string | null }) {
+  if (!download) {
     return (
       <section className="flex flex-col gap-1 rounded-xl bg-card p-6">
-        <h2 className="text-lg font-semibold">
-          {isUnpublished ? "Composer for Mac is coming soon" : "Get Composer for Mac"}
-        </h2>
+        <h2 className="text-lg font-semibold">Composer for Mac is coming soon</h2>
         <p className="text-muted-foreground">
-          {isUnpublished
-            ? "Your account and credits are ready. You'll download the app here."
-            : "We can't load the download right now. Reload this page in a minute."}
+          Your account and credits are ready. You&apos;ll download the app here.
         </p>
       </section>
     );
@@ -147,22 +143,13 @@ function MacApp({ download }: { download: MacDownload }) {
     <section className="flex flex-col gap-4 rounded-xl bg-card p-6">
       <div>
         <h2 className="text-lg font-semibold">Get Composer for Mac</h2>
-        <p className="mt-1 text-muted-foreground">For Macs with an Apple chip, M1 or later.</p>
+        <p className="mt-1 text-muted-foreground">{MAC_NEEDED}</p>
       </div>
-      <a href={download.url} className={cn(buttonVariants({ size: "xl" }))}>
+      <a href={download} className={cn(buttonVariants({ size: "xl" }))}>
         <Download aria-hidden className="size-5" />
         Download for Mac
       </a>
-      <ol className="flex list-decimal flex-col gap-2 ps-5 text-muted-foreground">
-        <li>Open the file you downloaded. A window with the Composer icon appears.</li>
-        <li>In that window, drag the Composer icon into Applications.</li>
-        <li>
-          Open Composer from Applications. macOS blocks it the first time, so click Done, then{" "}
-          <strong className="font-medium text-foreground">Open Anyway</strong> in System Settings,
-          under Privacy &amp; Security.
-        </li>
-        <li>In Composer, open Settings and sign in to use your credits.</li>
-      </ol>
+      <InstallSteps />
     </section>
   );
 }

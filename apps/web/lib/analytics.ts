@@ -4,7 +4,13 @@ import { after, userAgent } from "next/server";
 
 import { sendToPostHog } from "@/lib/posthog";
 
-type AnalyticsEvent = "$pageview" | "waitlist joined" | "signed in" | "checkout started" | "checkout finished";
+type AnalyticsEvent =
+  | "$pageview"
+  | "waitlist joined"
+  | "updates joined"
+  | "signed in"
+  | "checkout started"
+  | "checkout finished";
 
 /** Who is visiting, or null for a program or someone who asked their browser not to be counted. */
 export async function countableVisitor() {

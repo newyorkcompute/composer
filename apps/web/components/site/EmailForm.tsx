@@ -5,14 +5,33 @@ import Link from "next/link";
 import { useActionState, useEffect, useId, useRef } from "react";
 import { Button } from "@composer/ui/components/button";
 import { Input } from "@composer/ui/components/input";
-import { joinWaitlist } from "@/app/(site)/join-waitlist";
-import { announceWaitlistJoined } from "@/lib/waitlist-joined";
+import { joinUpdates, joinWaitlist } from "@/app/(site)/join-list";
+import type { EmailList } from "@/lib/email-lists";
+import { announceJoined } from "@/lib/list-joined";
 
-export function WaitlistForm() {
-  const [state, action, isPending] = useActionState(joinWaitlist, { status: "idle" });
+const LISTS = {
+  waitlist: {
+    join: joinWaitlist,
+    button: "Join the waitlist",
+    variant: "default",
+    promise: "We’ll only email you about the launch.",
+    joined: (email: string) => `You’re on the waitlist. We’ll email ${email}.`,
+  },
+  updates: {
+    join: joinUpdates,
+    button: "Get updates",
+    variant: "outline",
+    promise: "News about Composer, now and then.",
+    joined: (email: string) => `You’re signed up. We’ll send updates to ${email}.`,
+  },
+} as const;
+
+export function EmailForm({ list }: { list: EmailList }) {
+  const { join, button, variant, promise, joined } = LISTS[list];
+  const [state, action, isPending] = useActionState(join, { status: "idle" });
   const id = useId();
 
-  if (state.status === "joined") return <Joined email={state.email} />;
+  if (state.status === "joined") return <Joined list={list}>{joined(state.email)}</Joined>;
 
   const error = state.status === "error" ? state.message : undefined;
   return (
@@ -36,10 +55,10 @@ export function WaitlistForm() {
           aria-invalid={error !== undefined}
           aria-describedby={`${id}-note`}
         />
-        <Button type="submit" size="xl" disabled={isPending} focusableWhenDisabled>
+        <Button type="submit" variant={variant} size="xl" disabled={isPending} focusableWhenDisabled>
           {/* Both take up room, so the button keeps its width. */}
           <span className="grid *:col-start-1 *:row-start-1 *:transition-opacity *:duration-150">
-            <span className={isPending ? "invisible opacity-0" : undefined}>Join the waitlist</span>
+            <span className={isPending ? "invisible opacity-0" : undefined}>{button}</span>
             <span className={isPending ? undefined : "invisible opacity-0"}>Joining…</span>
           </span>
         </Button>
@@ -57,7 +76,7 @@ export function WaitlistForm() {
       >
         {error ?? (
           <>
-            We’ll only email you about the launch. You must be 18 or older.{" "}
+            {promise} You must be 18 or older.{" "}
             <Link href="/privacy" className="underline underline-offset-4">
               Privacy
             </Link>
@@ -69,14 +88,14 @@ export function WaitlistForm() {
 }
 
 /** Takes the form's place. The toast is what people notice, and this is still there after it. */
-function Joined({ email }: { email: string }) {
+function Joined({ list, children }: { list: EmailList; children: string }) {
   const messageRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     // The button that had the focus is gone.
     messageRef.current?.focus({ preventScroll: true });
-    announceWaitlistJoined();
-  }, []);
+    announceJoined(list);
+  }, [list]);
 
   return (
     <p
@@ -85,9 +104,7 @@ function Joined({ email }: { email: string }) {
       className="flex min-h-12 w-full max-w-lg items-center gap-3 text-lg outline-none transition-[opacity,translate] duration-200 starting:translate-y-1 starting:opacity-0"
     >
       <CircleCheckIcon aria-hidden className="size-6 shrink-0 text-success" />
-      <span className="min-w-0 wrap-break-word">
-        You’re on the waitlist. We’ll email {email}.
-      </span>
+      <span className="min-w-0 wrap-break-word">{children}</span>
     </p>
   );
 }

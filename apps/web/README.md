@@ -1,6 +1,6 @@
 # Composer's website
 
-A Next.js app with the public site and accounts. `npm run dev:web` starts it. Without any settings, everything works but signing in, paying and joining the waitlist.
+A Next.js app with the public site and accounts. `npm run dev:web` starts it. Without any settings, everything works but signing in, paying and joining an email list.
 
 ## Put it online
 
@@ -52,7 +52,7 @@ Everyone gets free credits once, when they first sign in: 2,000 for the first 10
 - Only one account per network address gets the 2,000, so that one person with many mailboxes can't take them all. A second person on the same Wi-Fi gets 50. To give them more, use `add_credits`.
 - `packages/database` remembers a fingerprint of their mailbox, also after they delete the account. Other ways to write the same address, such as `ana+1@`, count as the same person.
 - Throwaway addresses can sign in and pay, but get nothing free. The list comes from `disposable-email-domains-js`, so update that package now and then.
-- On Vercel, BotID checks each start of a sign-in, and each entry on the waitlist. It needs no setup. A page that calls `isBot()` has to be listed in `instrumentation-client.ts`, or everyone there counts as a bot.
+- On Vercel, BotID checks each start of a sign-in, and each entry on an email list. It needs no setup. A page that calls `isBot()` has to be listed in `instrumentation-client.ts`, or everyone there counts as a bot.
 - What gets past all this is limited by the smaller spending cap for free credits, `trial_daily_usd` and `trial_monthly_usd`. It covers the welcome credits too, so raise it, and the cap for everyone, before you invite many people.
 
 ## Set up payments
@@ -114,7 +114,8 @@ Music and long answers take minutes, so those routes run for up to 800 seconds. 
 | Event | When |
 | --- | --- |
 | `$pageview` | A page opens |
-| `waitlist joined` | Someone sends the waitlist form, also if they were on it already |
+| `waitlist joined` | Someone sends the waitlist form, also if they were on it already. Stops while the site offers the download |
+| `updates joined` | The same for the "Get updates" form, which takes its place |
 | `signed in` | With `method`, and `first_time` for a new account |
 | `checkout started` | Someone goes to Stripe to pay, with the `product` |
 | `checkout finished` | They come back after paying. Someone who closes the page first is missing, and so are renewals. Stripe has the full list |
@@ -136,7 +137,18 @@ The desktop app sends counts of its own, listed in `apps/desktop/src/main/report
 
 - `lib/vercel-visit.ts` keeps the promises of the privacy page: it cuts everything after the path from the address, and leaves out people whose browser asks not to be tracked.
 - Page views cost $0.03 per 1,000 on Vercel's Pro plan. Don't add custom events, which cost the same: PostHog has those.
-- Its numbers differ from PostHog's. Go by PostHog for the waitlist, sign-ins and payments.
+- Its numbers differ from PostHog's. Go by PostHog for the email lists, sign-ins and payments.
+
+## Download or waitlist
+
+New people see either the download, with a small "Get updates" form, or the waitlist. They see the download once both of these are true. The pages follow within a few minutes, without a deployment:
+
+- **A version of the app is published.** `lib/mac-download.ts` asks GitHub.
+- **Supabase lets new people in.** `lib/new-users.ts` asks it.
+
+To stop taking new people, turn off **Allow new users to sign up** in Supabase, under Authentication > Sign In / Providers. Supabase then refuses new accounts, on the site and from the app, and the sign-in page points to the waitlist. People who have an account keep signing in and still find the download on their account page. Turn it on again to open up. Anyone can still get the app from GitHub and use it with their own API keys.
+
+The two lists are separate tables, `waitlist` and `updates_list`. People on the waitlist asked to hear when they can try Composer, and nothing else. The privacy page says so, and says when we delete the waitlist: check that before you bring it back.
 
 ## Who is signed in
 

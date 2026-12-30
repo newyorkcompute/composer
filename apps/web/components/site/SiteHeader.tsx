@@ -2,9 +2,11 @@ import Link from "next/link";
 import { Button } from "@composer/ui/components/button";
 import { AccountLink } from "@/components/site/AccountLink";
 import { HomeLink } from "@/components/site/HomeLink";
+import { downloadForNewUsers } from "@/lib/mac-download";
 import { REPOSITORY_URL } from "@/lib/repository";
 
-export function SiteHeader() {
+export async function SiteHeader() {
+  const isOpen = (await downloadForNewUsers()) !== null;
   return (
     <header className="site-width sticky top-0 z-10 flex h-(--header-height) items-center justify-between gap-3 bg-background">
       <HomeLink />
@@ -23,14 +25,14 @@ export function SiteHeader() {
           <GitHubMark />
           Star
         </Button>
-        {/* On a phone there is no room for it, and the form is right below. */}
+        {/* On a phone there is no room for it, and the home page starts with the same thing. */}
         <Button
           variant="outline"
           size="xl"
           className="h-11 px-4 max-sm:hidden"
-          render={<Link href="/#waitlist" />}
+          render={<Link href={isOpen ? "/#download" : "/#waitlist"} />}
         >
-          Join the waitlist
+          {isOpen ? "Download" : "Join the waitlist"}
         </Button>
         <AccountLink />
       </nav>
