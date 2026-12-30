@@ -59,29 +59,6 @@ bool readMessage(Commands::Type& type, std::vector<char>& payload) {
   return payload.empty() || std::fread(payload.data(), payload.size(), 1, stdin) == 1;
 }
 
-void writeStatus(Engine& engine, bool isResting) {
-  const auto position = engine.position();
-  std::fprintf(
-      replies,
-      "{\"position\":{\"play\":%u,\"revision\":%u,\"isPlaying\":%s,\"startFrame\":%.3f,"
-      "\"startsAtMs\":%.3f},\"isResting\":%s",
-      position.play, position.revision, position.isPlaying ? "true" : "false", position.startFrame,
-      position.startsAtMs, isResting ? "true" : "false");
-  if (auto* meters = engine.meters()) {
-    std::fprintf(replies, ",\"levels\":{\"revision\":%u,\"peaks\":[", meters->revision);
-    const char* separator = "";
-    for (auto& channel : meters->channels) {
-      std::fprintf(
-      replies,
-          "%s[%.5f,%.5f]", separator, channel.left.exchange(0), channel.right.exchange(0));
-      separator = ",";
-    }
-    std::fprintf(replies, "]}");
-  }
-  std::fprintf(replies, "}\n");
-  std::fflush(replies);
-}
-
 void writeText(const std::string& text) {
   for (const char letter : text) {
     const auto code = static_cast<unsigned char>(letter);
@@ -116,6 +93,37 @@ void writeList(const std::vector<Item>& items, const std::function<void(const It
     separator = ",";
   }
   std::fputs("]", replies);
+}
+
+void writeStatus(Engine& engine, bool isResting, const std::vector<SpectrumReport>& spectra) {
+  const auto position = engine.position();
+  std::fprintf(
+      replies,
+      "{\"position\":{\"play\":%u,\"revision\":%u,\"isPlaying\":%s,\"startFrame\":%.3f,"
+      "\"startsAtMs\":%.3f},\"isResting\":%s",
+      position.play, position.revision, position.isPlaying ? "true" : "false", position.startFrame,
+      position.startsAtMs, isResting ? "true" : "false");
+  if (auto* meters = engine.meters()) {
+    std::fprintf(replies, ",\"levels\":{\"revision\":%u,\"peaks\":[", meters->revision);
+    const char* separator = "";
+    for (auto& channel : meters->channels) {
+      std::fprintf(
+      replies,
+          "%s[%.5f,%.5f]", separator, channel.left.exchange(0), channel.right.exchange(0));
+      separator = ",";
+    }
+    std::fprintf(replies, "]}");
+  }
+  if (!spectra.empty()) {
+    std::fputs(",\"spectra\":", replies);
+    writeList<SpectrumReport>(spectra, [](const SpectrumReport& report) {
+      std::fprintf(replies, "{\"deviceId\":%u,\"levels\":\"", report.deviceId);
+      writeBase64(report.levels);
+      std::fputs("\"}", replies);
+    });
+  }
+  std::fprintf(replies, "}\n");
+  std::fflush(replies);
 }
 
 void writeQuoted(const std::string& text) {
@@ -301,7 +309,7 @@ int runLive(const std::string& outputName, double restAfterSeconds) {
       writePluginReport(report);
       std::fputs("}\n", replies);
     }
-    writeStatus(*engine, player->isResting());
+    writeStatus(*engine, player->isResting(), commands.takeSpectra());
   };
   const int exitCode = runMessages(handle, tick);
   player.reset();

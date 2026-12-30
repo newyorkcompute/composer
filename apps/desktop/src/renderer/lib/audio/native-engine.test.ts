@@ -23,6 +23,7 @@ vi.mock("@composer/engine", () => ({
     removeInstrument = (id: number) => ({ type: "removeInstrument", id });
     noteOn = (id: number, pitch: number, velocity: number) => ({ type: "noteOn", id, pitch, velocity });
     noteOff = (id: number, pitch: number) => ({ type: "noteOff", id, pitch });
+    readSpectrum = (deviceId: number) => ({ type: "readSpectrum", deviceId });
     openPlugin = (id: number, title: string) => ({ type: "openPlugin", id, title });
     setScore = (score: unknown) => ({ type: "setScore", score });
     play = (play: object) => ({ type: "play", ...play });
@@ -128,6 +129,29 @@ describe("NativeEngine", () => {
     status();
     await started;
   }
+
+  it("asks for the spectrum of an EQ while it plays, and knows the newest", async () => {
+    const eq = createTrackInsert("eq");
+    const song = audioSong();
+    const tracks = song.tracks.map((track) => ({ ...track, inserts: [eq] }));
+    const spectrum = () => engine.getInsertSpectrum(tracks[0]!.id, eq.id);
+    expect(spectrum()).toBeNull();
+    await start({ ...song, tracks });
+
+    expect(spectrum()).toBeNull();
+    const deviceId = lastScore().tracks[0]!.devices[0]!.id;
+    expect(last("readSpectrum")).toMatchObject({ deviceId });
+    const answer = (levels: string) =>
+      report({ position: { play: 0, revision: 0, isPlaying: false, startFrame: 0, startsAtMs: 0 }, isResting: false, spectra: [{ deviceId, levels }] });
+    answer(btoa("\x00\x15"));
+    expect(spectrum()).toEqual({ db: Float32Array.of(-0, -10.5), sampleRate: 48_000 });
+    answer("");
+    expect(spectrum()).toBeNull();
+
+    answer(btoa("\x15"));
+    engine.stop();
+    expect(spectrum()).toBeNull();
+  });
 
   it("sends the audio, the song and the start, then follows the engine's position", async () => {
     await start(audioSong(), 2, 4);

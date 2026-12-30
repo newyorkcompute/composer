@@ -286,6 +286,9 @@ void Commands::run(Type type, const std::vector<char>& payload) {
     case Type::CHANGE_SETTING:
       changeSetting(reader);
       return;
+    case Type::READ_SPECTRUM:
+      wantedSpectra_.insert(reader.next<uint32_t>());
+      return;
     case Type::SAVE_PLUGIN: {
       const auto id = reader.next<uint32_t>();
       if (isOffline_) letPluginsCatchUp();
@@ -408,6 +411,15 @@ bool Commands::hasPluginWindow() const {
   });
 }
 
+std::vector<SpectrumReport> Commands::takeSpectra() {
+  std::vector<SpectrumReport> reports;
+  for (const auto id : std::exchange(wantedSpectra_, {})) {
+    const auto spectrum = spectra_[id].lock();
+    reports.push_back({id, spectrum ? spectrum->read() : std::vector<char>()});
+  }
+  return reports;
+}
+
 Devices Commands::readDevices(Reader& reader) {
   Devices devices(reader.count(12));
   for (auto& device : devices) {
@@ -428,6 +440,10 @@ Devices Commands::readDevices(Reader& reader) {
     const auto settings = reader.count(8);
     require(settings <= MAX_DEVICE_SETTINGS, "too many settings");
     for (uint32_t index = 0; index < settings; index += 1) device.settings[index] = reader.setting();
+    if (device.type != EQ) continue;
+    auto& known = spectra_[device.id];
+    device.spectrum = known.lock();
+    if (!device.spectrum) known = device.spectrum = std::make_shared<Spectrum>();
   }
   return devices;
 }
