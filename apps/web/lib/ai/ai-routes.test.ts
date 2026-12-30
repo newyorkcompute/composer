@@ -493,6 +493,14 @@ describe("dictation", () => {
     expect(request.cost_micros).toBeGreaterThan(0);
   });
 
+  it("costs nothing when the time is up before OpenAI is asked", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+    await expect(dictate()).rejects.toThrow(/This was free/);
+    timeout.mockRestore();
+    expect(hear).not.toHaveBeenCalled();
+    expect(await ledger.requests()).toMatchObject([{ status: "failed", cost_micros: 0, charged_micros: 0 }]);
+  });
+
   it("stops at the spending cap and without credits", async () => {
     await ledger.db.exec("update public.ai_limits set daily_usd = 0");
     await expect(dictate()).rejects.toMatchObject({ reason: "spending_cap" });

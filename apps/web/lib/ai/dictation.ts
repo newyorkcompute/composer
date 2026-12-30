@@ -113,7 +113,10 @@ export async function transcribeSpeech(
   });
 
   const run = async (): Promise<DictationReply> => {
+    let asked = false;
     try {
+      outOfTime.throwIfAborted();
+      asked = true;
       const text = await transcribe({
         model: model(),
         audio: wav,
@@ -129,7 +132,7 @@ export async function transcribeSpeech(
       return { text };
     } catch (error) {
       // OpenAI may bill a request whose answer never came.
-      await metered.settle({ succeeded: false, usd: outOfTime.aborted ? usd : 0 });
+      await metered.settle({ succeeded: false, usd: asked && outOfTime.aborted ? usd : 0 });
       throw error;
     }
   };
