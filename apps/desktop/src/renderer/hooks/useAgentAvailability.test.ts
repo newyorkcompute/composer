@@ -154,10 +154,12 @@ describe("useAgentAvailability", () => {
     const planChanged = vi.mocked(chatGpt.onChange).mock.calls[0]![0];
     await act(async () => {
       const picked = result.current.selectModel({ providerId: "openai", modelId: "gpt-6-luna" });
-      planChanged({ isAvailable: true, email: "ana@example.com", previousEmail: null });
+      planChanged({ isAvailable: true, email: null, previousEmail: "ana@example.com" });
+      vi.mocked(agent.status).mockResolvedValue(agentStatus("chatgpt", false));
       saved.reject(new Error("disk full"));
       await picked;
     });
+    expect(result.current.availability).toEqual({ status: "not-set-up" });
     expect(result.current.selectError).toBe("Could not change the chat model.");
   });
 
@@ -206,6 +208,7 @@ describe("useAgentAvailability", () => {
     expect(result.current.agentStatus?.providerId).toBe("anthropic");
     expect(result.current.availability).toEqual({ status: "configured" });
 
+    vi.mocked(window.composer.agent.status).mockResolvedValue(agentStatus("anthropic", true));
     vi.mocked(window.composer.settings.setChatModel).mockRejectedValueOnce(new Error("disk full"));
     await act(() => result.current.selectModel({ providerId: "gemini", modelId: "gemini-helium" }));
     expect(result.current.agentStatus?.providerId).toBe("anthropic");
