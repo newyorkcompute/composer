@@ -17,12 +17,12 @@ const { COMPOSER_SIGNING_IDENTITY, COMPOSER_SIGNING_KEYCHAIN } = process.env;
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
-    name: appMetadata.productName,
+    name: appMetadata.displayName,
     executableName: appMetadata.executableName,
     appBundleId: appMetadata.appBundleId,
     appCategoryType: appMetadata.appCategoryType,
     appCopyright: appMetadata.copyright,
-    icon: "assets/Composer.icns",
+    icon: `assets/${appMetadata.iconName}.icns`,
     osxSign: COMPOSER_SIGNING_IDENTITY
       ? {
           identity: COMPOSER_SIGNING_IDENTITY,
@@ -53,7 +53,7 @@ const config: ForgeConfig = {
     },
   },
   makers: [
-    new MakerDMG({ icon: "assets/Composer.icns" }),
+    new MakerDMG({ icon: `assets/${appMetadata.iconName}.icns` }),
     new MakerZIP(
       COMPOSER_SIGNING_IDENTITY
         ? {

@@ -135,7 +135,7 @@ function loadDevelopmentEnvironment(): void {
 function setDevelopmentDockIcon(): void {
   if (process.platform !== "darwin" || app.isPackaged) return;
   const icon = nativeImage.createFromPath(
-    path.resolve(app.getAppPath(), "assets/Composer.png"),
+    path.resolve(app.getAppPath(), `assets/${appMetadata.iconName}.png`),
   );
   if (!icon.isEmpty()) {
     app.dock?.setIcon(icon);
@@ -183,9 +183,9 @@ async function rebuildApplicationMenu(): Promise<void> {
     ...(process.platform === "darwin"
       ? [
           {
-            label: app.name,
+            label: appMetadata.displayName,
             submenu: [
-              { role: "about" as const },
+              { role: "about" as const, label: `About ${appMetadata.displayName}` },
               ...(CAN_UPDATE
                 ? [
                     {
@@ -203,11 +203,11 @@ async function rebuildApplicationMenu(): Promise<void> {
                 click: () => sendMenuCommand("settings"),
               },
               { type: "separator" as const },
-              { role: "hide" as const },
+              { role: "hide" as const, label: `Hide ${appMetadata.displayName}` },
               { role: "hideOthers" as const },
               { role: "unhide" as const },
               { type: "separator" as const },
-              { role: "quit" as const },
+              { role: "quit" as const, label: `Quit ${appMetadata.displayName}` },
             ],
           },
         ]
@@ -607,6 +607,7 @@ const createWindow = () => {
 
 app.setName(appMetadata.productName);
 app.setAboutPanelOptions({
+  applicationName: appMetadata.displayName,
   copyright: appMetadata.copyright,
   credits: appMetadata.credits,
 });
