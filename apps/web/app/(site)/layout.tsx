@@ -20,7 +20,6 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
           <Link href="/privacy" className="py-3 hover:text-foreground">
             Privacy
           </Link>
-          {/* A plain link: GitHub's own star button would load its scripts and tell it about every visit. */}
           <a href={REPOSITORY_URL} className="py-3 hover:text-foreground">
             GitHub
           </a>
