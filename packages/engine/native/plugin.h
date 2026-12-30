@@ -36,6 +36,11 @@ class Plugin : public NoteSource {
   /// The same for how many seconds it sounds on once its input has ended.
   virtual std::optional<double> takeTail() = 0;
 
+  /// Whether it can listen to another track besides the sound it works on.
+  virtual bool hasSidechain() const = 0;
+  /// Tell it whether it gets one from now on. Some plugins work differently then.
+  virtual void useSidechain(bool isUsed) = 0;
+
   /// What someone would set, without what only stands for MIDI controllers.
   virtual std::vector<PluginSetting> settings() = 0;
   /// How the plugin would show a setting at a value from 0 to 1. Empty if it doesn't say.

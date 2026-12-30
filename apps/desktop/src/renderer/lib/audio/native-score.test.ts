@@ -1,7 +1,7 @@
 import type { TrackAutomationTarget } from "@composer/song/automation-targets";
 import { DEMO_PROJECT } from "@composer/song";
 import { createSharedEffect } from "@composer/song/shared-effects";
-import { createPluginInsert, createTrackInsert } from "@composer/song/track-inserts";
+import { createPluginInsert, createTrackInsert, withSidechain } from "@composer/song/track-inserts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -168,6 +168,40 @@ describe("the score", () => {
     ]);
     expect(settings.latencySeconds).toBeCloseTo(0.04);
     expect(settings.tracks[0]!.holdBackSeconds).toBeCloseTo(0.04);
+  });
+
+  it("lines a plugin up with the track that it listens to", () => {
+    const duck = withSidechain([createPluginInsert("Kickstart", "duck")], "duck", "track");
+    const song = pluginSong(undefined, { inserts: duck });
+    const loaded = (instrument: number, isThere = true): NativeContext => ({
+      ...context,
+      pluginAt: ({ channelId, insertId }) => {
+        if (channelId !== "lead") return null;
+        if (insertId === undefined) return { id: 7, latencySeconds: instrument };
+        return isThere ? { id: 8, latencySeconds: 0.01 } : null;
+      },
+    });
+    const sidechainOf = (project: typeof song, contextOf = loaded(0.02)) =>
+      nativeSongSettings(project, 16, null, contextOf).tracks[1]!.devices;
+    // The kick waits for the late instrument.
+    expect(sidechainOf(song)).toMatchObject([
+      { lateSeconds: 0.02, sidechain: { track: 0, aheadSeconds: 0.02 } },
+    ]);
+    // A late kick makes the instrument wait, and then the rest of the song.
+    const lateKick = {
+      ...song,
+      tracks: [{ ...song.tracks[0]!, inserts: [createTrackInsert("limiter")] }, song.tracks[1]!],
+    };
+    const settings = nativeSongSettings(lateKick, 16, null, loaded(0));
+    expect(settings.tracks[1]!.devices).toMatchObject([
+      { lateSeconds: 0.005, sidechain: { track: 0, aheadSeconds: -0.005 } },
+    ]);
+    expect(settings.latencySeconds).toBeCloseTo(0.015);
+    expect(settings.tracks[0]!.holdBackSeconds).toBeCloseTo(0.01);
+    // Without the plugin nothing listens, and without the track there is nothing to hear.
+    expect(sidechainOf(song, loaded(0.02, false))).toEqual([]);
+    const gone = pluginSong(undefined, { inserts: withSidechain(duck, "duck", "gone") });
+    expect(sidechainOf(gone)).toMatchObject([{ sidechain: undefined }]);
   });
 
   it("keeps muted tracks, silent, so that they can be unmuted at once", () => {

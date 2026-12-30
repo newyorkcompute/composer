@@ -2,6 +2,7 @@ import {
   barsToBeats,
   expandedAudioClipIterations,
   expandedMidiClipNotes,
+  sidechainTracks,
   type MidiClip,
   type Project,
   type Track,
@@ -29,6 +30,7 @@ import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { trackSampleAssetPaths } from "@composer/song/track-samples";
 import { isTrackAudible } from "./track-audible";
 import { insertsAtTheirPeak } from "./insert-automation";
+import { plugins } from "./plugins";
 import { insertTailSeconds } from "./track-insert-chain";
 import { trackInstrument, type TrackInstrument } from "./track-instrument";
 
@@ -170,12 +172,33 @@ export type BounceScheduleOptions = {
   ignoreMixAudibility?: boolean;
 };
 
-/** A stem leaves out the group, the shared effects and the whole mix, so stems can be balanced later. */
+/**
+ * The tracks to play for what is heard: the audible ones, and those that a plugin listens to. Only
+ * the native engine has plugins, so for the other one these are just the audible ones.
+ */
+export function neededTracks(project: Project): readonly Track[] {
+  const { tracks, groups, sharedEffects, masterInserts } = project;
+  const heard = new Set(tracks.filter((track) => isTrackAudible(track, project)));
+  const channels = [...heard, ...groups, ...sharedEffects, { inserts: masterInserts }].map(({ inserts }) => ({
+    inserts: inserts.filter((insert) => insert.type === "plugin" && plugins.find(insert.name, "effect")),
+  }));
+  const sources = new Set(sidechainTracks(tracks, channels));
+  return tracks.filter((track) => heard.has(track) || sources.has(track));
+}
+
+/**
+ * A stem leaves out the group, the shared effects and the whole mix, so stems can be balanced later.
+ * The tracks that its plugins listen to are still there, muted.
+ */
 export function withOnlyTrack(project: Project, track: Track): Project {
   const alone = { ...track, mute: false, solo: false, groupId: undefined, sends: undefined };
+  const others = sidechainTracks(project.tracks, [track]).filter(({ id }) => id !== track.id);
   return {
     ...project,
-    tracks: [alone],
+    tracks: [
+      alone,
+      ...others.map((other) => ({ ...other, mute: true, solo: false, groupId: undefined, sends: undefined })),
+    ],
     groups: [],
     sharedEffects: [],
     masterInserts: [],
@@ -184,7 +207,7 @@ export function withOnlyTrack(project: Project, track: Track): Project {
   };
 }
 
-/** Build a linear schedule of the audible mix from beat 0 through project end. */
+/** Build a linear schedule of the audible mix, and of what its plugins listen to, from beat 0 through project end. */
 export function buildBounceSchedule(
   project: Project,
   options: BounceScheduleOptions = {},
@@ -200,17 +223,19 @@ export function buildBounceSchedule(
 
   const ignoreMixAudibility = options.ignoreMixAudibility === true;
 
-  for (const track of project.tracks) {
-    if (!ignoreMixAudibility && !isTrackAudible(track, project)) continue;
-    channels.push({
-      trackId: track.id,
-      volume: track.volume,
-      pan: track.pan,
-      inserts: cloneTrackInserts(track.inserts),
-      automation: cloneTrackAutomation(track.automation),
-      groupId: track.groupId,
-      sends: track.sends,
-    });
+  for (const track of ignoreMixAudibility ? project.tracks : neededTracks(project)) {
+    // One that is only listened to makes no sound of its own.
+    if (ignoreMixAudibility || isTrackAudible(track, project)) {
+      channels.push({
+        trackId: track.id,
+        volume: track.volume,
+        pan: track.pan,
+        inserts: cloneTrackInserts(track.inserts),
+        automation: cloneTrackAutomation(track.automation),
+        groupId: track.groupId,
+        sends: track.sends,
+      });
+    }
 
     if (track.kind === "midi") {
       for (const clip of track.clips) {

@@ -4,12 +4,14 @@ import type { KeyboardEvent, PointerEvent } from "react";
 import { GripVertical, Power, X } from "lucide-react";
 import { EditorButton } from "@/components/ui/editor-chrome";
 import { cn } from "@composer/ui/lib/utils";
+import type { Track } from "@composer/song";
 import type { TrackAutomation } from "@composer/song/track-automation";
 import {
   defaultInsertParams,
   insertLabel,
   setInsertBypass,
   updateTrackInsert,
+  withSidechain,
   type TrackInsert,
 } from "@composer/song/track-inserts";
 import { AutomateButton } from "./AutomateButton";
@@ -22,6 +24,7 @@ export function DeviceCard({
   insert,
   editing,
   isShared,
+  tracks,
   automation,
   disabled,
   dragging,
@@ -34,6 +37,8 @@ export function DeviceCard({
   editing: InsertEditing;
   /** On a shared effect, which has no dry sound to mix with. */
   isShared: boolean;
+  /** All tracks of the song. */
+  tracks: readonly Track[];
   /** Null on a shared effect, which has no curves. */
   automation: TrackAutomation | null;
   disabled: boolean;
@@ -116,7 +121,15 @@ export function DeviceCard({
         </p>
       ) : null}
       {insert.type === "plugin" ? (
-        <PluginControls channelId={channelId} insert={insert} disabled={disabled} />
+        <PluginControls
+          channelId={channelId}
+          insert={insert}
+          tracks={tracks}
+          disabled={disabled}
+          onSidechainChange={(trackId) =>
+            editing.commit(withSidechain(editing.inserts, insert.id, trackId))
+          }
+        />
       ) : (
         <DeviceControls
           channelId={channelId}

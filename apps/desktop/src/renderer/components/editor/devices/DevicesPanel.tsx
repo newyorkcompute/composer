@@ -155,6 +155,7 @@ function DeviceRow({
           insert={insert}
           editing={editing}
           isShared={isShared}
+          tracks={project.tracks}
           automation={channel.automation ?? null}
           disabled={channel.locked}
           dragging={insert.id === draggedId}

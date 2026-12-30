@@ -128,7 +128,7 @@ void writeSetting(const PluginSetting& setting) {
 }
 
 void writePluginReport(const PluginReport& report) {
-  const auto& [id, problem, isLoaded, latencySeconds, tailSeconds, isChanging, state, settings, texts] = report;
+  const auto& [id, problem, isLoaded, latencySeconds, tailSeconds, hasSidechain, isChanging, state, settings, texts] = report;
   std::fprintf(replies, "{\"id\":%u,", id);
   if (!problem.empty()) {
     std::fprintf(replies, "\"isLoaded\":%s,\"problem\":", isLoaded ? "true" : "false");
@@ -137,6 +137,8 @@ void writePluginReport(const PluginReport& report) {
     std::fprintf(replies, "\"latencySeconds\":%.9f", *latencySeconds);
   } else if (tailSeconds) {
     std::fprintf(replies, "\"tailSeconds\":%.9f", *tailSeconds);
+  } else if (hasSidechain) {
+    std::fputs("\"hasSidechain\":true", replies);
   } else if (isChanging) {
     std::fputs("\"isChanging\":true", replies);
   } else if (settings) {

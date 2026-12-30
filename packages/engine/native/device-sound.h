@@ -22,6 +22,11 @@ struct Device {
   std::shared_ptr<PluginEffect> plugin = nullptr;
   /// How many frames late the sound reaches a plugin, which has to know where in the song it is.
   long long lateFrames = 0;
+  /// The track that the plugin listens to besides, or -1.
+  int sidechain = -1;
+  /// How many frames that track is ahead of the sound that reaches the plugin. Below zero, it is
+  /// behind, and the sound waits for it. `lateFrames` has that wait in it.
+  long long sidechainAhead = 0;
 };
 
 /// The devices that are only in this engine come after the effects of the effects package.

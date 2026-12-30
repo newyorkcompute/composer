@@ -53,6 +53,7 @@ const SHAPES = ["set", "linear", "exponential"] as const;
 /** The order matches Wave in native/waves.h. */
 const WAVES = ["sine", "square", "sawtooth", "triangle"] as const;
 const NO_GROUP = -1;
+const NO_SIDECHAIN = -1;
 const NO_INSTRUMENT = 0;
 
 type Field = readonly [type: "u32" | "i32" | "f32" | "f64", value: number];
@@ -352,6 +353,8 @@ export class EngineCommands {
               i32(ENGINE_PLUGIN_TYPE),
               u32(device.pluginId),
               this.frames(device.lateSeconds),
+              i32(device.sidechain?.track ?? NO_SIDECHAIN),
+              this.frames(device.sidechain?.aheadSeconds ?? 0),
             ]
           : [
               u32(device.id),

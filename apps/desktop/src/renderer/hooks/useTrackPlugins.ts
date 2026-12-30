@@ -50,6 +50,11 @@ export function useEffectPlugins(): string[] {
   return usePlugins().available.filter(({ kind }) => kind === "effect").map(({ name }) => name);
 }
 
+/** Whether an effect plugin can listen to another track. */
+export function useHasSidechain(name: string): boolean {
+  return usePlugins().sidechained.includes(name);
+}
+
 /** Keeps what someone sets in a plugin's window in the song. */
 export function usePluginChanges(dispatch: Dispatch): void {
   useEffect(

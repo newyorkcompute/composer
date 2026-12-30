@@ -26,6 +26,25 @@ constexpr uint32_t MAX_SETTING_STEPS = 1000;
 void require(bool isTrue, const char* problem) {
   if (!isTrue) throw std::runtime_error(problem);
 }
+
+/// Puts the tracks that plugins listen to before the ones with the plugins.
+std::vector<size_t> orderTracks(const std::vector<Track>& tracks) {
+  enum class State { WAITING, STARTED, DONE };
+  std::vector<State> states(tracks.size(), State::WAITING);
+  std::vector<size_t> order;
+  const auto add = [&](const auto& self, size_t index) -> void {
+    if (states[index] == State::DONE) return;
+    require(states[index] != State::STARTED, "tracks listen to each other in a circle");
+    states[index] = State::STARTED;
+    for (const auto& device : tracks[index].devices) {
+      if (device.sidechain >= 0) self(self, static_cast<size_t>(device.sidechain));
+    }
+    states[index] = State::DONE;
+    order.push_back(index);
+  };
+  for (size_t index = 0; index < tracks.size(); index += 1) add(add, index);
+  return order;
+}
 }  // namespace
 
 /// Reads little-endian values one after the other, as every machine we build for stores them.
@@ -293,6 +312,7 @@ void Commands::addPlugin(Reader& reader) {
     loaded.plugin = plugin.get();
     if (isEffect) loaded.effect = std::make_shared<PluginEffect>(std::move(plugin));
     else loaded.instrument = std::make_shared<Instrument>(std::move(plugin));
+    if (loaded.plugin->hasSidechain()) reports_.push_back({.id = id, .hasSidechain = true});
   } catch (const std::exception& error) {
     reports_.push_back({.id = id, .problem = error.what(), .isLoaded = false});
   }
@@ -389,8 +409,14 @@ Devices Commands::readDevices(Reader& reader) {
     device.type = reader.next<int32_t>();
     require(device.type >= 0 && device.type < DEVICE_TYPE_COUNT, "unknown device");
     if (device.type == PLUGIN) {
-      device.plugin = findInstrument(reader.next<uint32_t>()).effect;
+      const auto& loaded = findInstrument(reader.next<uint32_t>());
+      device.plugin = loaded.effect;
       device.lateFrames = static_cast<long long>(reader.wait());
+      device.sidechain = reader.next<int32_t>();
+      const auto ahead = reader.next<double>();
+      require(std::fabs(ahead) <= MAX_WAIT_FRAMES, "bad wait");
+      device.sidechainAhead = std::llround(ahead);
+      if (device.plugin) loaded.plugin->useSidechain(device.sidechain >= 0);
       continue;
     }
     const auto settings = reader.count(8);
@@ -448,6 +474,19 @@ void Commands::setScore(Reader& reader) {
     track.holdBack = reader.wait();
     track.sends = reader.sends(score->effects.size());
   }
+
+  const auto markSidechains = [&](const Devices& devices) {
+    for (const auto& device : devices) {
+      if (device.sidechain < 0) continue;
+      require(device.sidechain < static_cast<int>(score->tracks.size()), "no such track");
+      score->tracks[static_cast<size_t>(device.sidechain)].isSidechain = true;
+    }
+  };
+  markSidechains(score->masterDevices);
+  for (const auto& bus : score->effects) markSidechains(bus.devices);
+  for (const auto& bus : score->groups) markSidechains(bus.devices);
+  for (const auto& track : score->tracks) markSidechains(track.devices);
+  score->trackOrder = orderTracks(score->tracks);
 
   score->clicks.resize(reader.count(12));
   for (auto& click : score->clicks) {

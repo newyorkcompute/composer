@@ -112,6 +112,7 @@ export class NativeInstrumentRack {
       if (plugin.id !== report.id || plugin.kind !== "plugin") continue;
       const { place, name } = plugin;
       if ("isChanging" in report) plugins.setChanging(place, true);
+      if ("hasSidechain" in report) plugins.noteSidechain(name);
       if ("tailSeconds" in report) plugins.setTail(place, report.tailSeconds);
       if ("state" in report) {
         plugins.setChanging(place, false);

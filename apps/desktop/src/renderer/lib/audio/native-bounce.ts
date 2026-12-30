@@ -13,13 +13,12 @@ import {
   type LoadedSong,
   type RenderSong,
 } from "./bounce-engine";
-import { buildBounceSchedule } from "./bounce-schedule";
+import { buildBounceSchedule, neededTracks } from "./bounce-schedule";
 import { NativeInstrumentRack } from "./native-instrument-rack";
 import { NativeRecordings } from "./native-recordings";
 import { deviceNumbers, nativeRegion, nativeSongSettings } from "./native-score";
 import { plugins } from "./plugins";
 import { BounceCancelledError } from "./song-export";
-import { isTrackAudible } from "./track-audible";
 
 type Host = ComposerDesktopApi["nativeEngine"];
 
@@ -91,7 +90,7 @@ class NativeBounce {
   }
 
   readonly render: RenderSong = async ({ project, schedule, sources, sampleRate }) => {
-    const heard = { ...project, tracks: project.tracks.filter((track) => isTrackAudible(track, project)) };
+    const heard = { ...project, tracks: neededTracks(project) };
     await this.loadInstruments(heard);
     const silenceId = await this.addAudio([new Float32Array(1)]);
     this.revision += 1;

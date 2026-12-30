@@ -20,7 +20,7 @@ vi.mock("@composer/engine", () => ({
 }));
 
 import { nativeExports } from "./native-bounce";
-import { createPluginInsert } from "@composer/song/track-inserts";
+import { createPluginInsert, withSidechain } from "@composer/song/track-inserts";
 import { audioSong, pluginSong } from "./native-test-song";
 import { plugins } from "./plugins";
 import { BounceCancelledError } from "./song-export";
@@ -156,6 +156,32 @@ describe("nativeExports", () => {
       { tracks: 1, regions: 0, notes: 1, masterGain: 1 },
     ]);
     expect(scores().map(({ revision }) => revision)).toEqual([1, 2]);
+  });
+
+  it("plays a muted track for the plugin that listens to it, in the song and in stems", async () => {
+    plugins.setAvailable([{ name: "Kickstart", path: "/Kickstart.vst3", kind: "effect" }]);
+    report = ({ type, id }) => (type === "addPlugin" ? [{ id: id as number, hasSidechain: true }] : []);
+    const inserts = withSidechain([createPluginInsert("Kickstart", "duck")], "duck", "track");
+    const song = pluginSong(undefined, { inserts, plugin: undefined });
+    const muted = { ...song, tracks: [{ ...song.tracks[0]!, mute: true }, song.tracks[1]!] };
+    await exportSong(muted, options);
+    isStopped = false;
+    const stems = await exportStems(muted, { ...options, stemTrackId: "lead" });
+    expect(stems.map(({ trackId }) => trackId)).toEqual(["lead"]);
+    const [whole, stem] = scores();
+    expect(whole!.regions).toHaveLength(1);
+    expect(whole!.tracks.map(({ gain }) => gain)).toEqual([0, 0.5]);
+    expect(whole!.tracks[1]!.devices).toMatchObject([{ sidechain: { track: 0 } }]);
+    expect(stem!.regions).toHaveLength(1);
+    expect(stem!.tracks[0]!.devices).toMatchObject([{ sidechain: { track: 1 } }]);
+    expect(stem!.tracks[1]!.gain).toBe(0);
+    expect(plugins.getSnapshot().sidechained).toEqual(["Kickstart"]);
+
+    // Without the plugin nothing listens to the muted track.
+    plugins.setAvailable([]);
+    isStopped = false;
+    await exportSong(muted, options);
+    expect(scores().at(-1)!.tracks).toHaveLength(1);
   });
 
   it("ends the engine as soon as an export is cancelled", async () => {

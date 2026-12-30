@@ -6,6 +6,7 @@ import {
   bus,
   CLICK_ID,
   commands,
+  countingAudio,
   play,
   PLUGIN_ID,
   region,
@@ -156,6 +157,101 @@ describe("effect plugins", () => {
   });
 });
 
+describe("effect plugins that listen to another track", () => {
+  const OTHER_ID = 3;
+  const counting = countingAudio(2 * SAMPLE_RATE);
+  /** Takes the left side of the other track away from its own, at full level. */
+  const listeningAudio = [
+    ...setUp(new Float32Array(2 * SAMPLE_RATE).fill(LOUDNESS)),
+    ...commands.addAudio(OTHER_ID, { sides: [counting] }),
+    commands.addPlugin(PLUGIN_ID, TEST_EFFECT, testPluginState(1)),
+  ];
+  const listening = (aheadSeconds = 0, changes: Partial<EnginePluginDevice> = {}) =>
+    effect({ sidechain: { track: 1, aheadSeconds }, ...changes });
+  /** The other track is muted, so that only the one with the plugin is heard. */
+  const listeningSong = (changes: Partial<EngineScore> = {}) =>
+    score({
+      tracks: [track({ devices: [listening()] }), track({ gain: 0 })],
+      regions: [region({ durationSeconds: 2 }), region({ track: 1, audioId: OTHER_ID, durationSeconds: 2 })],
+      ...changes,
+    });
+  const heardAt = (left: Float32Array, frame: number) => LOUDNESS - left[frame]!;
+  const FRAMES = [frames(0.3), frames(0.7), frames(1.1)];
+
+  it.each([
+    ["a track that comes later", listeningSong()],
+    ["a group", listeningSong({ tracks: [track({ group: 0 }), track({ gain: 0 })], groups: [bus({ devices: [listening()] })] })],
+    ["the whole mix", listeningSong({ tracks: [track(), track({ gain: 0 })], masterDevices: [listening()] })],
+  ])("hear it while it is muted, on the very sample, from %s", (_, song) => {
+    const [left] = renderSong(song, { audio: listeningAudio });
+    for (const frame of FRAMES) expect(heardAt(left, frame)).toBeCloseTo(counting[frame]!, 5);
+  });
+
+  it("hear it after its devices", () => {
+    const HALF_ID = 4;
+    const audio = [...listeningAudio, commands.addPlugin(HALF_ID, TEST_EFFECT, testPluginState(0.5))];
+    const half = effect({ id: 8, pluginId: HALF_ID });
+    const tracks = [track({ devices: [listening()] }), track({ gain: 0, devices: [half] })];
+    const [left] = renderSong(listeningSong({ tracks }), { audio });
+    for (const frame of FRAMES) expect(heardAt(left, frame)).toBeCloseTo(counting[frame]! / 2, 5);
+  });
+
+  it("wait for it, or let it wait, to be in time", () => {
+    const wait = frames(0.01);
+    const [later] = renderSong(listeningSong({ tracks: [track({ devices: [listening(0.01)] }), track({ gain: 0 })] }), { audio: listeningAudio });
+    const [sooner] = renderSong(
+      listeningSong({
+        tracks: [track({ gain: 0 }), track({ devices: [effect({ sidechain: { track: 0, aheadSeconds: -0.01 } })] })],
+      }),
+      { audio: listeningAudio },
+    );
+    for (const frame of FRAMES) {
+      expect(heardAt(later, frame)).toBeCloseTo(counting[frame - wait]!, 5);
+      expect(sooner[frame]).toBeCloseTo(counting[frame - wait]! - LOUDNESS, 5);
+    }
+  });
+
+  it("work as before without one, and can start and stop to listen while the song plays", () => {
+    const alone = listeningSong({ tracks: [track({ devices: [effect()] }), track({ gain: 0 })] });
+    const samples = renderOffline([
+      ...listeningAudio,
+      commands.setScore(alone),
+      play(),
+      commands.render(0.5),
+      commands.setScore(listeningSong({ revision: 2 })),
+      commands.render(0.5),
+      commands.setScore({ ...alone, revision: 3 }),
+      commands.render(0.5),
+    ])[0];
+    const heard = (seconds: number) => heardAt(samples, frames(seconds));
+    expect(heard(0.4)).toBeCloseTo(0, 5);
+    expect(heard(0.9)).toBeCloseTo(counting[frames(0.9) - START_FRAMES]!, 5);
+    expect(heard(1.4)).toBeCloseTo(0, 5);
+  });
+
+  it("keep hearing it through an edit, also when it has to wait", () => {
+    const song = listeningSong({ tracks: [track({ devices: [listening(0.01)] }), track({ gain: 0 })] });
+    const [left] = renderOffline([
+      ...listeningAudio,
+      commands.setScore(song),
+      play(),
+      commands.render(0.5),
+      commands.setScore({ ...song, revision: 2 }),
+      commands.render(0.5),
+    ]);
+    for (let frame = frames(0.49); frame < frames(0.55); frame += 1) {
+      expect(Math.abs(heardAt(left, frame) - counting[frame - START_FRAMES - frames(0.01)]!)).toBeLessThan(1e-5);
+    }
+  });
+
+  it.each([
+    ["in a circle", [track({ devices: [listening()] }), track({ devices: [effect({ id: 8, sidechain: { track: 0, aheadSeconds: 0 } })] })]],
+    ["to a track that isn't there", [track({ devices: [listening()] })]],
+  ])("can't listen %s", (_, tracks) => {
+    expect(() => renderSong(listeningSong({ tracks, regions: [] }), { audio: listeningAudio })).toThrow();
+  });
+});
+
 it("an effect plugin reports a new tail once a changed setting has reached its sound", () => {
   const LEVEL = 0;
   const reports = reportsOf([
@@ -181,6 +277,7 @@ describe("a running effect plugin", () => {
     const { plugins } = engine;
     engine.send(...setUp(), commands.addPlugin(PLUGIN_ID, TEST_EFFECT, testPluginState(1, 480)));
     const start = [
+      { id: PLUGIN_ID, hasSidechain: true },
       { id: PLUGIN_ID, latencySeconds: 0.01 },
       { id: PLUGIN_ID, tailSeconds: 0.1 },
     ];

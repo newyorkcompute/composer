@@ -7,7 +7,7 @@ import type {
   EngineSend,
   EngineSetting,
 } from "@composer/engine";
-import { masterChannel, type AutomationChannel, type Project, type Sends } from "@composer/song";
+import { lineUpSidechains, masterChannel, type AutomationChannel, type Project, type Sends } from "@composer/song";
 import { automationBaseValue, type TrackAutomationTarget } from "@composer/song/automation-targets";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { lineUpMix, type MixTiming } from "@composer/song/mix-timing";
@@ -190,26 +190,43 @@ export function nativeSongSettings(
     insert.type === "plugin"
       ? (pluginAt({ channelId, insertId: insert.id })?.latencySeconds ?? 0)
       : insertLatencyFrames([insert], sampleRate) / sampleRate;
+  const { sourceOf } = lineUpSidechains(project.tracks);
   const instrumentLatency = (channelId: string) => pluginAt({ channelId })?.latencySeconds ?? 0;
-  const timing = lineUpMix(project, (inserts, channelId) =>
-    activeInserts(inserts).reduce(
-      (total, insert) => total + insertLatency(channelId, insert),
-      instrumentLatency(channelId),
-    ),
-  );
-  const devicesOf = (channelId: string, inserts: TrackInserts, automation: TrackAutomation) => {
-    let lateSeconds = timing.arrivalAt(channelId) + instrumentLatency(channelId);
-    return activeInserts(inserts).flatMap((insert): EngineDevice[] => {
-      const id = deviceIdOf(channelId, insert.id);
-      const arrivesLate = lateSeconds;
+  /** When sound reaches each device of a channel, and when it has passed them all. */
+  const passDevices = (
+    inserts: TrackInserts,
+    channelId: string,
+    { arrivalAt, departureFrom }: Pick<MixTiming, "arrivalAt" | "departureFrom">,
+  ) => {
+    let lateSeconds = arrivalAt(channelId) + instrumentLatency(channelId);
+    const stops = activeInserts(inserts).map((insert) => {
+      const source = pluginAt({ channelId, insertId: insert.id }) && sourceOf(insert);
+      const aheadSeconds = source ? lateSeconds - departureFrom(source.id) : 0;
+      lateSeconds += Math.max(0, -aheadSeconds);
+      const stop = {
+        insert,
+        lateSeconds,
+        sidechain: source ? { track: project.tracks.indexOf(source), aheadSeconds } : undefined,
+      };
       lateSeconds += insertLatency(channelId, insert);
+      return stop;
+    });
+    return { stops, departsAt: lateSeconds };
+  };
+  const timing = lineUpMix(
+    project,
+    (inserts, channelId, soFar) =>
+      passDevices(inserts, channelId, soFar).departsAt - soFar.arrivalAt(channelId),
+  );
+  const devicesOf = (channelId: string, inserts: TrackInserts, automation: TrackAutomation) =>
+    passDevices(inserts, channelId, timing).stops.flatMap(({ insert, ...arrival }): EngineDevice[] => {
+      const id = deviceIdOf(channelId, insert.id);
       if (insert.type !== "plugin") {
         return [{ id, type: insert.type, settings: nativeSettings(insert, automation, song) }];
       }
       const plugin = pluginAt({ channelId, insertId: insert.id });
-      return plugin ? [{ id, type: "plugin", pluginId: plugin.id, lateSeconds: arrivesLate }] : [];
+      return plugin ? [{ id, type: "plugin", pluginId: plugin.id, ...arrival }] : [];
     });
-  };
   return {
     secondsPerBeat,
     endSeconds: endBeat * secondsPerBeat,
