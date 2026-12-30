@@ -11,7 +11,7 @@ import { Welcome } from "./Welcome";
 
 const SIGNED_OUT = { isAvailable: true, email: null };
 
-function setUp({ isDue = true, status = SIGNED_OUT as ComposerAccountStatus, isSongEmpty = true } = {}) {
+function setUp({ isDue = true, status = SIGNED_OUT as ComposerAccountStatus, isSongEmpty = true, offersChatGpt = false } = {}) {
   const accountListeners = new Set<(status: ComposerAccountStatus) => void>();
   const menuListeners = new Set<(command: MenuCommand) => void>();
   const signIn = vi.fn().mockResolvedValue(undefined);
@@ -20,6 +20,7 @@ function setUp({ isDue = true, status = SIGNED_OUT as ComposerAccountStatus, isS
     settings: { isWelcomeDue: async () => isDue, finishWelcome },
     account: {
       getStatus: async () => status,
+      offersChatGpt: async () => offersChatGpt,
       signIn,
       onChange: (listener) => {
         accountListeners.add(listener);
@@ -90,13 +91,21 @@ describe("Welcome", () => {
     expect(onFirstClose).toHaveBeenCalledOnce();
   });
 
+  it("offers ChatGPT too once the website does", async () => {
+    const { signIn } = setUp({ offersChatGpt: true });
+    await userEvent.click(await screen.findByRole("button", { name: "Continue with ChatGPT" }));
+    expect(signIn).toHaveBeenCalledOnce();
+    expect(await screen.findByRole("button", { name: "Open the browser again" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
+  });
+
   it.each([
     ["in a build without a server", { isAvailable: false, email: null }],
     ["to someone who is signed in", { isAvailable: true, email: "ana@example.com" }],
   ])("doesn't ask to sign in %s", async (_, status) => {
     setUp({ status });
     expect(await screen.findByRole("button", { name: "Get started" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Continue with Google" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
   });
 
   it("goes to a step of the film, and pauses", async () => {

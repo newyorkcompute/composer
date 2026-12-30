@@ -12,6 +12,7 @@ const signInSettingsSchema = z.object({
   authorizeUrl: z.url(),
   tokenUrl: z.url(),
   clientId: z.string().min(1),
+  offersChatGpt: z.boolean().optional(),
 });
 type SignInSettings = z.infer<typeof signInSettingsSchema>;
 
@@ -86,6 +87,15 @@ export class ComposerAccount {
   async getStatus(): Promise<ComposerAccountStatus> {
     const session = await this.loadSession();
     return { isAvailable: this.serverUrl !== null, email: session?.email ?? null };
+  }
+
+  /** The website decides it, so that turning it on needs no new version of the app. */
+  async offersChatGpt(): Promise<boolean> {
+    if (!this.serverUrl) return false;
+    return this.loadSignInSettings().then(
+      (settings) => settings.offersChatGpt ?? false,
+      () => false,
+    );
   }
 
   /**

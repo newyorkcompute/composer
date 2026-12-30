@@ -16,6 +16,7 @@ it("tells the app where to sign in, and nothing secret", async () => {
     authorizeUrl: "https://project.supabase.test/auth/v1/oauth/authorize",
     tokenUrl: "https://project.supabase.test/auth/v1/oauth/token",
     clientId: "desktop",
+    offersChatGpt: false,
   });
 });
 

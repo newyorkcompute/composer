@@ -35,8 +35,9 @@ A hosted project needs these, in its dashboard:
 1. **URL configuration:** the site's address, and `<address>/auth/callback` as a redirect URL. Add `?next=*` to it as a second one.
 2. **Email:** your own SMTP server, because Supabase's only writes to its own team. Then use [`code.html`](../../packages/database/supabase/templates/code.html) for both "Confirm sign up" and "Magic link", so people get a code and not a link. The sign-in page offers codes once `EMAIL_SIGN_IN` is `on` during the build. Until then it only has Google. Set the code to 8 digits and 600 seconds. Supabase only limits wrong codes per network address, so someone with many addresses could guess a shorter one.
 3. **Google:** a client id and secret from Google Cloud.
-4. **IP address forwarding:** on. Without it, the limit on sign-ins counts all visitors together, since they all come from our server.
-5. **OAuth server:** on, with `/oauth/consent` as its path and dynamic registration off. Register one public client named Composer, with `composer://auth/callback` as its redirect address. The desktop app signs in with it. Put its client id in `COMPOSER_OAUTH_CLIENT_ID`.
+4. **ChatGPT**, if OpenAI gave you a client ID: under Authentication > Sign In / Providers, add a custom OIDC provider with the identifier `custom:chatgpt`, the issuer `https://auth.openai.com`, the scopes `openid profile email`, and PKCE and the nonce check on. Leave "Allow users without an email" off. Give OpenAI the callback address that Supabase shows. Add `<address>/auth/callback?next=*&with=chatgpt` as a redirect URL. Then set `CHATGPT_SIGN_IN` to `on` and deploy, which also adds it to the privacy page, so change that page's date first. The app asks the site, and needs no new version. Someone whose ChatGPT and Google accounts have the same confirmed address gets one Composer account. An address that OpenAI hasn't confirmed can't sign in.
+5. **IP address forwarding:** on. Without it, the limit on sign-ins counts all visitors together, since they all come from our server.
+6. **OAuth server:** on, with `/oauth/consent` as its path and dynamic registration off. Register one public client named Composer, with `composer://auth/callback` as its redirect address. The desktop app signs in with it. Put its client id in `COMPOSER_OAUTH_CLIENT_ID`.
 
 ## Sign in from the desktop app
 

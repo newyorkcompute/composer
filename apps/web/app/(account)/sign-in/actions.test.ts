@@ -84,6 +84,19 @@ describe("starting to sign in", () => {
     });
   });
 
+  it("goes to ChatGPT only once that is set up", async () => {
+    const fields = { adult: "on", method: "chatgpt", next: "/account/plan" };
+    expect(await startSignIn({}, form(fields))).toMatchObject({ problem: { field: "email" } });
+    expect(auth.signInWithOAuth).not.toHaveBeenCalled();
+
+    vi.stubEnv("CHATGPT_SIGN_IN", "on");
+    await expect(startSignIn({}, form(fields))).rejects.toThrow("redirect https://accounts.google.test/");
+    expect(auth.signInWithOAuth).toHaveBeenCalledWith({
+      provider: "custom:chatgpt",
+      options: { redirectTo: "https://composer.test/auth/callback?next=%2Faccount%2Fplan&with=chatgpt" },
+    });
+  });
+
   it("reads where to go from the address when the form was sent before it had that field", async () => {
     const fields = { adult: "on", method: "google" };
     await expect(startSignIn({}, form(fields))).rejects.toThrow("redirect https://accounts.google.test/");

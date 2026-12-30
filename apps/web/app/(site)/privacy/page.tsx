@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { offersChatGpt } from "@/lib/sign-in-ways";
+
 /** Where people write about their data. */
 const CONTACT_EMAIL = "siddharthkul1995@gmail.com";
 
@@ -38,6 +40,9 @@ export default function PrivacyPage() {
             told us that you are 18 or older. If you sign in with Google, we also get your name and
             picture from Google. We show the picture only to you, on this site
             and in the app, and both load it from Google.
+            {offersChatGpt()
+              ? " If you sign in with ChatGPT, we also get your name and picture from OpenAI. We don't show or use them."
+              : null}
           </p>
           <p>
             If you buy a plan or credits, Stripe takes your payment and keeps your card details. We

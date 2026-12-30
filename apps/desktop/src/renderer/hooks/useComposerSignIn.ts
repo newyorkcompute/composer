@@ -10,12 +10,14 @@ export const FINISH_SIGN_IN = "Finish signing in with your browser, then come ba
 export function useComposerSignIn() {
   /** Null until it has loaded. */
   const [status, setStatus] = useState<ComposerAccountStatus | null>(null);
+  const [offersChatGpt, setOffersChatGpt] = useState(false);
   const [isWaiting, setIsWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const { account } = window.composer;
     void account.getStatus().then(setStatus);
+    void account.offersChatGpt().then(setOffersChatGpt);
     return account.onChange((next) => {
       setStatus(next);
       setIsWaiting(false);
@@ -33,5 +35,5 @@ export function useComposerSignIn() {
     }
   };
 
-  return { status, isWaiting, error, signIn };
+  return { status, offersChatGpt, isWaiting, error, signIn };
 }

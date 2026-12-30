@@ -11,6 +11,7 @@ function renderSection(status: ComposerAccountStatus) {
   let report: (status: ComposerAccountStatus) => void = () => {};
   const account = {
     getStatus: vi.fn().mockResolvedValue(status),
+    offersChatGpt: async () => false,
     signIn: vi.fn().mockResolvedValue(undefined),
     signOut: vi.fn().mockResolvedValue(undefined),
     onChange: (listener: typeof report) => {

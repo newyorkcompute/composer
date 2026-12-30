@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useId, useState } from "react";
 
 import { Button } from "@composer/ui/components/button";
+import { ChatGptButton } from "@composer/ui/components/chatgpt-button";
 import {
   Dialog,
   DialogBackdrop,
@@ -28,7 +29,7 @@ export function Welcome({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isFirst, setIsFirst] = useState(false);
-  const { status, isWaiting, error, signIn } = useComposerSignIn();
+  const { status, offersChatGpt, isWaiting, error, signIn } = useComposerSignIn();
   const actionsId = useId();
 
   const showIfDue = useEffectEvent((isDue: boolean) => {
@@ -97,6 +98,9 @@ export function Welcome({
                 logo={googleLogo}
                 onClick={() => void signIn()}
               />
+            )}
+            {canSignIn && !isWaiting && offersChatGpt && (
+              <ChatGptButton type="button" size="lg" onClick={() => void signIn()} />
             )}
             {canSignIn && isWaiting && (
               <Button type="button" variant="outline" size="lg" onClick={() => void signIn()}>

@@ -19,6 +19,10 @@ export function registerAccountIpcHandlers(
     trustedWindow(event);
     return account.getPicture();
   });
+  ipcMain.handle(IPC_CHANNELS.accountOffersChatGpt, (event) => {
+    trustedWindow(event);
+    return account.offersChatGpt();
+  });
   ipcMain.handle(IPC_CHANNELS.accountSignIn, async (event) => {
     trustedWindow(event);
     await account.signIn();

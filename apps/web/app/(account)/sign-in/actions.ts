@@ -9,6 +9,7 @@ import { z } from "zod";
 import { count } from "@/lib/analytics";
 import { isBot } from "@/lib/bot-check";
 import { safeNextPath } from "@/lib/next-path";
+import { CHATGPT_PROVIDER, offersChatGpt } from "@/lib/sign-in-ways";
 import { signInAuth } from "@/lib/supabase/clients";
 import { supabaseSettings } from "@/lib/supabase/settings";
 import { welcome } from "@/lib/welcome";
@@ -53,7 +54,7 @@ async function nextPath(form: FormData): Promise<string> {
   return safeNextPath(page?.searchParams.get("next"));
 }
 
-/** Sends a code by email, or goes to Google. Both need the age box first. */
+/** Sends a code by email, or goes to Google or ChatGPT. All need the age box first. */
 // Nobody is signed in yet, so there is nobody to check. Supabase limits how often this can be used.
 // react-doctor-disable-next-line react-doctor/server-auth-actions
 export async function startSignIn(_state: SignInState, form: FormData): Promise<SignInState> {
@@ -70,11 +71,13 @@ export async function startSignIn(_state: SignInState, form: FormData): Promise<
   }
 
   const auth = await signInAuth();
-  if (form.get("method") === "google") {
+  const method = form.get("method");
+  if (method === "google" || (method === "chatgpt" && offersChatGpt())) {
     const callback = new URL("/auth/callback", (await headers()).get("origin") ?? undefined);
     callback.searchParams.set("next", await nextPath(form));
+    if (method === "chatgpt") callback.searchParams.set("with", method);
     const { data, error } = await auth.signInWithOAuth({
-      provider: "google",
+      provider: method === "chatgpt" ? CHATGPT_PROVIDER : "google",
       options: { redirectTo: callback.href },
     });
     if (error) return problem("form", describe(error));

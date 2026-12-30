@@ -115,6 +115,7 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
     account: {
       getStatus: vi.fn().mockResolvedValue({ isAvailable: false, email: null }),
       getPicture: vi.fn().mockResolvedValue(null),
+      offersChatGpt: vi.fn().mockResolvedValue(false),
       signIn: vi.fn(),
       signOut: vi.fn(),
       openPage: vi.fn().mockResolvedValue(undefined),

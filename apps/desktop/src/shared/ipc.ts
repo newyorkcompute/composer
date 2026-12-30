@@ -143,6 +143,7 @@ export const IPC_CHANNELS = {
   settingsResetProjectsFolder: "settings:projects-folder:reset",
   accountGetStatus: "account:get-status",
   accountGetPicture: "account:get-picture",
+  accountOffersChatGpt: "account:offers-chatgpt",
   accountSignIn: "account:sign-in",
   accountSignOut: "account:sign-out",
   accountOpenPage: "account:open-page",
@@ -471,6 +472,8 @@ export interface ComposerDesktopApi {
   };
   account: {
     getStatus(): Promise<ComposerAccountStatus>;
+    /** Whether people can sign in to Composer with ChatGPT too. False when offline. */
+    offersChatGpt(): Promise<boolean>;
     /** A data: address, or null for someone without a picture. */
     getPicture(): Promise<string | null>;
     /** Opens the browser. `onChange` tells when they are signed in. */

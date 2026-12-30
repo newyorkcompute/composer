@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@composer/ui/components/button";
+import { ChatGptButton } from "@composer/ui/components/chatgpt-button";
 import { GoogleButton } from "@composer/ui/components/google-button";
 import { ComposerLogo } from "@composer/ui/composer-logo";
 import googleLogo from "@composer/ui/google-logo.svg";
@@ -24,7 +25,7 @@ export function ChatSetup({
   queue: ReactNode;
   onAddKey?: () => void;
 }) {
-  const { status, isWaiting, error: signInError, signIn } = useComposerSignIn();
+  const { status, offersChatGpt, isWaiting, error: signInError, signIn } = useComposerSignIn();
   const [creditsError, setCreditsError] = useState<string | null>(null);
   const error = signInError ?? creditsError;
 
@@ -76,7 +77,10 @@ export function ChatSetup({
             Open the browser again
           </Button>
         ) : (
-          <GoogleButton type="button" size="lg" logo={googleLogo} onClick={() => void signIn()} />
+          <>
+            <GoogleButton type="button" size="lg" logo={googleLogo} onClick={() => void signIn()} />
+            {offersChatGpt && <ChatGptButton type="button" size="lg" onClick={() => void signIn()} />}
+          </>
         )}
         {addKey("Use my own API key", "quiet")}
       </>

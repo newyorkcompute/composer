@@ -136,6 +136,7 @@ const api: ComposerDesktopApi = {
   account: {
     getStatus: () => ipcRenderer.invoke(IPC_CHANNELS.accountGetStatus),
     getPicture: () => ipcRenderer.invoke(IPC_CHANNELS.accountGetPicture),
+    offersChatGpt: () => ipcRenderer.invoke(IPC_CHANNELS.accountOffersChatGpt),
     signIn: () => ipcRenderer.invoke(IPC_CHANNELS.accountSignIn),
     signOut: () => ipcRenderer.invoke(IPC_CHANNELS.accountSignOut),
     openPage: () => ipcRenderer.invoke(IPC_CHANNELS.accountOpenPage),

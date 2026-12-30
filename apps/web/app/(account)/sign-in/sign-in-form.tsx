@@ -1,5 +1,6 @@
 "use client";
 
+import { ChatGptButton } from "@composer/ui/components/chatgpt-button";
 import { GoogleButton } from "@composer/ui/components/google-button";
 import googleLogo from "@composer/ui/google-logo.svg";
 import { Mail } from "lucide-react";
@@ -25,31 +26,50 @@ function NextFieldFromAddress() {
   return <input type="hidden" name="next" value={useSearchParams().get("next") ?? ""} />;
 }
 
-function GoogleProblem({ canEmail }: { canEmail: boolean }) {
-  const failed = useSearchParams().get("failed");
+/** Why Google or ChatGPT sent someone back without signing them in. */
+function ReturnProblem({ canEmail }: { canEmail: boolean }) {
+  const address = useSearchParams();
+  const name = address.get("with") === "chatgpt" ? "ChatGPT" : "Google";
+  const failed = address.get("failed");
+  if (!failed) return null;
   if (failed === "closed") {
     return (
-      <Problem id="google-problem">
-        That Google account has no Composer account, and we aren&apos;t taking new ones right now.
+      <Problem id="return-problem">
+        {`That ${name} account has no Composer account, and we aren't taking new ones right now.`}
       </Problem>
     );
   }
-  if (failed !== "google") return null;
+  if (failed === "unverified") {
+    return (
+      <Problem id="return-problem">
+        {`${name} hasn't confirmed your email address yet. Confirm it there, then try again.`}
+      </Problem>
+    );
+  }
   return (
-    <Problem id="google-problem">
-      Google didn&apos;t sign you in. Try again{canEmail ? ", or use your email" : ""}.
+    <Problem id="return-problem">
+      {`${name} didn't sign you in. Try again${canEmail ? ", or use your email" : ""}.`}
     </Problem>
   );
 }
 
 /** Codes by email need a mail server, so they only show where one is set up. */
-export function SignInForm({ canEmail, isOpen }: { canEmail: boolean; isOpen: boolean }) {
+export function SignInForm({
+  canEmail,
+  canChatGpt,
+  isOpen,
+}: {
+  canEmail: boolean;
+  canChatGpt: boolean;
+  isOpen: boolean;
+}) {
   // Asking for a new code starts over, which clears both forms.
   const [attempt, setAttempt] = useState(0);
   return (
     <SignInSteps
       key={attempt}
       canEmail={canEmail}
+      canChatGpt={canChatGpt}
       isOpen={isOpen}
       isFirstAttempt={attempt === 0}
       onStartOver={() => setAttempt(attempt + 1)}
@@ -59,11 +79,13 @@ export function SignInForm({ canEmail, isOpen }: { canEmail: boolean; isOpen: bo
 
 function SignInSteps({
   canEmail,
+  canChatGpt,
   isOpen,
   isFirstAttempt,
   onStartOver,
 }: {
   canEmail: boolean;
+  canChatGpt: boolean;
   /** Whether new people can make an account. */
   isOpen: boolean;
   isFirstAttempt: boolean;
@@ -120,6 +142,9 @@ function SignInSteps({
           logo={googleLogo.src}
           disabled={starting}
         />
+        {canChatGpt ? (
+          <ChatGptButton type="submit" name="method" value="chatgpt" size="xl" disabled={starting} />
+        ) : null}
         {canEmail ? (
           <>
             <p className="flex items-center gap-4 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
@@ -143,7 +168,7 @@ function SignInSteps({
         <Problem id="form-problem">{problemWith("form")}</Problem>
         {isFirstAttempt && !start.problem ? (
           <Suspense fallback={null}>
-            <GoogleProblem canEmail={canEmail} />
+            <ReturnProblem canEmail={canEmail} />
           </Suspense>
         ) : null}
       </form>

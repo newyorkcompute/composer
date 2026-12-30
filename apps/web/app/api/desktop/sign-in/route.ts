@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 
+import { offersChatGpt } from "@/lib/sign-in-ways";
 import { supabaseSettings } from "@/lib/supabase/settings";
 
 /** Tells the desktop app where to sign in, so a build of it only has to know this site's address. */
@@ -12,5 +13,6 @@ export async function GET() {
     authorizeUrl: `${settings.SUPABASE_URL}/auth/v1/oauth/authorize`,
     tokenUrl: `${settings.SUPABASE_URL}/auth/v1/oauth/token`,
     clientId,
+    offersChatGpt: offersChatGpt(),
   });
 }
