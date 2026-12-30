@@ -66,6 +66,7 @@ async function arrange(page) {
 /** Composer keeps this copy of an unsaved song, to bring it back after a crash. */
 async function checkRecoveryCopy(page, userData) {
   const folder = path.join(userData, "recovery");
+  const file = path.join(folder, "project.composer");
   const readSong = () =>
     page.evaluate(`(({ store }) => ({ song: store.committed, revision: store.contentRevision }))((${readContent})(document))`);
   // Undone back to the start, so there is nothing to bring back.
@@ -74,7 +75,8 @@ async function checkRecoveryCopy(page, userData) {
   // The window saves it a moment after an edit, and never writes what is only shown.
   const changesOf = async () => {
     const { song } = await readSong();
-    const { project } = JSON.parse(fs.readFileSync(path.join(folder, "project.composer"), "utf8"));
+    // Right after a redo from the start, the copy is not there yet.
+    const { project } = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
     const shown = { selection: null, removedTakeAssets: null };
     return { saved: { ...project, ...shown }, song: { ...song, ...shown } };
   };
@@ -87,7 +89,7 @@ async function checkRecoveryCopy(page, userData) {
   assert.deepEqual(copy.saved, copy.song);
 
   const files = JSON.stringify(copy.song).match(/assets\/[^"]+/g) ?? [];
-  const missing = [...new Set(files)].filter((file) => !fs.existsSync(path.join(folder, file)));
+  const missing = [...new Set(files)].filter((asset) => !fs.existsSync(path.join(folder, asset)));
   assert.deepEqual(missing, [], "audio files are gone");
 }
 
