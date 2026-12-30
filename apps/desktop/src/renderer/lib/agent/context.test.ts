@@ -13,8 +13,14 @@ describe("buildCompactProjectContext", () => {
   });
 
   it("lists the plugins that can play, and doesn't mention them otherwise", () => {
-    const context = buildCompactProjectContext(EMPTY_PROJECT, ["Serum2", "x".repeat(500)]);
+    const context = buildCompactProjectContext(EMPTY_PROJECT, {
+      instruments: ["Serum2", "x".repeat(500)],
+      effects: ["Kickstart 2"],
+    });
     expect(formatProjectContext(context, undefined)).toContain('MIDI tracks: ["Serum2"]');
-    expect(buildCompactProjectContext(EMPTY_PROJECT, [])).not.toHaveProperty("plugins");
+    expect(formatProjectContext(context, undefined)).toContain('mixTracks can add: ["Kickstart 2"]');
+    const without = buildCompactProjectContext(EMPTY_PROJECT, { instruments: [], effects: [] });
+    expect(without).not.toHaveProperty("plugins");
+    expect(without).not.toHaveProperty("effectPlugins");
   });
 });

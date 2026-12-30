@@ -111,6 +111,9 @@ export function formatProjectContext(
       ? [`Tracks${context.tracksTruncated ? " (truncated)" : ""}:`, trackLines]
       : ["Tracks: none yet. Tools that add audio create their own track."]),
     ...(context.plugins ? [`Plugins that can play MIDI tracks: ${JSON.stringify(context.plugins)}`] : []),
+    ...(context.effectPlugins
+      ? [`Effect plugins that mixTracks can add: ${JSON.stringify(context.effectPlugins)}`]
+      : []),
     "",
     formatScopedOverviewForPrompt(context.scopedOverview),
     "",

@@ -17,11 +17,12 @@ import { assertSerializedContextWithinBound } from "@composer/assistant/format-p
 
 export function buildCompactProjectContext(
   project: Project,
-  pluginNames: readonly string[] = [],
+  installed: { instruments?: readonly string[]; effects?: readonly string[] } = {},
 ): ComposerProjectContext {
-  const plugins = pluginNames
-    .filter((name) => name.length <= MAX_AGENT_NAME_LENGTH)
-    .slice(0, MAX_CONTEXT_PLUGINS);
+  const listed = (names: readonly string[] = []) =>
+    names.filter((name) => name.length <= MAX_AGENT_NAME_LENGTH).slice(0, MAX_CONTEXT_PLUGINS);
+  const plugins = listed(installed.instruments);
+  const effectPlugins = listed(installed.effects);
   const barRange = project.selection.barRange;
   const scopedOverview = buildScopedOverview(project);
   const scopeFingerprint = buildScopeFingerprint({
@@ -64,6 +65,7 @@ export function buildCompactProjectContext(
     midiExcerptTracksTruncated,
     midiExcerptNotesTruncated,
     ...(plugins.length > 0 && { plugins }),
+    ...(effectPlugins.length > 0 && { effectPlugins }),
   });
 
   assertSerializedContextWithinBound(context);

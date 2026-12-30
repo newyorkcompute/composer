@@ -91,10 +91,11 @@ function isMidiWanted({ messages, context }: ChatStepRequest): boolean {
 
 function buildAgentTools(request: ChatStepRequest): ToolSet {
   const withMidi = isMidiWanted(request);
+  const hasPlugins = request.context.plugins || request.context.effectPlugins;
   const tools: ToolSet = {};
   for (const [name, definition] of Object.entries(AGENT_TOOL_DEFINITIONS)) {
     if (name === "writeMidi" && !withMidi) continue;
-    if (PLUGIN_TOOLS.has(name) && !request.context.plugins) continue;
+    if (PLUGIN_TOOLS.has(name) && !hasPlugins) continue;
     // No `execute`: every tool runs client-side in the renderer.
     tools[name] = tool({
       description: definition.description,

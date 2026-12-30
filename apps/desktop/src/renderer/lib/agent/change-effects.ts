@@ -1,4 +1,7 @@
 import { isAutomated, type MixChannel } from "@/lib/agent/mix-channel";
+import { missingPlugin } from "@/lib/agent/chat-tools-instrument";
+import { plugins } from "@/lib/audio/plugins";
+import { sidechainChoices, type Project } from "@composer/song";
 import type { TrackMixChange } from "@composer/assistant/agent-tools";
 import {
   getAutomationTargetSpec,
@@ -6,11 +9,14 @@ import {
   type TrackAutomationTarget,
 } from "@composer/song/automation-targets";
 import {
+  createPluginInsert,
   createTrackInsert,
   MAX_TRACK_INSERTS,
   moveTrackInsert,
+  setInsertBypass,
   TRACK_INSERT_TYPES,
   updateTrackInsert,
+  withSidechain,
   type TrackInsert,
   type TrackInsertOf,
   type TrackInsertParams,
@@ -77,11 +83,50 @@ function changeEffect<T extends TrackInsertType>(
   };
 }
 
+/** Adds one of the user's own effects, or changes where it is, whether it is on and what it listens to. */
+function changePlugin(
+  project: Project,
+  channel: MixChannel,
+  inserts: TrackInserts,
+  { name, enabled, id, addAnother, position, sidechainTrackId }: NonNullable<TrackMixChange["plugin"]>,
+): EffectsResult {
+  const current = addAnother
+    ? undefined
+    : inserts.find(
+        (insert) =>
+          insert.type === "plugin" && insert.name === name && (id === undefined || insert.id === id),
+      );
+  if (id !== undefined && !current) {
+    return { ok: false, error: `"${channel.name}" has no ${name} with id ${id}.` };
+  }
+  if (!current && !addAnother && enabled === false) return { ok: true, inserts };
+  if (!current && !plugins.find(name, "effect")) return { ok: false, error: missingPlugin(name, "effect") };
+  const choices = sidechainChoices(project.tracks, channel.id);
+  if (sidechainTrackId && !choices.some((track) => track.id === sidechainTrackId)) {
+    return {
+      ok: false,
+      error: `${name} on "${channel.name}" can't listen to ${sidechainTrackId}. It has to be another track, and one that doesn't listen to this one.`,
+    };
+  }
+
+  const target = current ?? createPluginInsert(name);
+  const onlyMoves = position !== undefined && sidechainTrackId === undefined;
+  const isOn = enabled ?? (onlyMoves ? !target.bypass : true);
+  let changed = setInsertBypass(current ? inserts : [...inserts, target], target.id, !isOn);
+  if (sidechainTrackId !== undefined) {
+    changed = withSidechain(changed, target.id, sidechainTrackId ?? undefined);
+  }
+  return {
+    ok: true,
+    inserts: position === undefined ? changed : moveTrackInsert(changed, target.id, position - 1),
+  };
+}
+
 /** Removes effects first, so that one change can swap an effect for another. */
-export function changeEffects(channel: MixChannel, change: TrackMixChange): EffectsResult {
+export function changeEffects(project: Project, channel: MixChannel, change: TrackMixChange): EffectsResult {
   const removed = new Set(change.removeEffects);
   const changedTypes = TRACK_INSERT_TYPES.filter((type) => change[type]);
-  if (channel.locked && (changedTypes.length > 0 || removed.size > 0)) {
+  if (channel.locked && (changedTypes.length > 0 || change.plugin || removed.size > 0)) {
     return { ok: false, error: `"${channel.name}" is locked, so its effects can't change.` };
   }
   const missing = [...removed].find((id) => !channel.inserts.some((insert) => insert.id === id));
@@ -90,6 +135,11 @@ export function changeEffects(channel: MixChannel, change: TrackMixChange): Effe
   let inserts: TrackInserts = channel.inserts.filter(({ id }) => !removed.has(id));
   for (const type of changedTypes) {
     const result = changeEffect(channel, inserts, type, change[type] ?? {});
+    if (!result.ok) return result;
+    inserts = result.inserts;
+  }
+  if (change.plugin) {
+    const result = changePlugin(project, channel, inserts, change.plugin);
     if (!result.ok) return result;
     inserts = result.inserts;
   }

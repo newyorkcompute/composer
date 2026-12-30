@@ -99,7 +99,10 @@ export function useComposerChat(
     () =>
       new IpcChatTransport({
         onStepDone: resetTries,
-        getContext: () => buildCompactProjectContext(resolveProject(storeRef.current), plugins.instrumentNames()),
+        getContext: () => buildCompactProjectContext(resolveProject(storeRef.current), {
+            instruments: plugins.names("instrument"),
+            effects: plugins.names("effect"),
+          }),
       }),
     [resetTries],
   );
