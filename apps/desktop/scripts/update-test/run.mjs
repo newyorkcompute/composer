@@ -1,3 +1,5 @@
+/* global console, process, setTimeout */
+
 // Proves on a Mac that an app signed with our own certificate updates itself, and that it refuses an
 // update signed with another one. It uses a tiny stand-in app, so it never touches an installed Composer.
 //
@@ -26,14 +28,14 @@ const userKeychains = run("security", "list-keychains", "-d", "user").split("\n"
 function makeIdentity(name) {
   const folder = path.join(work, `certificate-${name}`);
   run("bash", path.join(here, "../make-update-certificate.sh"), folder);
-  const password = fs.readFileSync(path.join(folder, "password.txt"), "utf8");
   const keychain = path.join(folder, "signing.keychain-db");
-  run("security", "create-keychain", "-p", password, keychain);
-  run("security", "unlock-keychain", "-p", password, keychain);
-  run("security", "import", path.join(folder, "certificate.p12"), "-k", keychain, "-P", password, "-T", "/usr/bin/codesign");
-  run("security", "set-key-partition-list", "-S", "apple-tool:,apple:", "-s", "-k", password, keychain);
-  const hash = run("security", "find-identity", "-p", "codesigning", keychain).match(/\b[0-9A-F]{40}\b/)?.[0];
-  if (!hash) throw new Error("The certificate is not in its keychain.");
+  const hash = run(
+    "bash",
+    path.join(here, "../import-update-certificate.sh"),
+    path.join(folder, "certificate.p12"),
+    path.join(folder, "password.txt"),
+    keychain,
+  ).trim();
   return { hash, keychain };
 }
 
@@ -80,7 +82,6 @@ async function runCase({ name, from, to, requirement, updates }) {
   const config = {
     name: `Composer Update Test ${name}`,
     log,
-    secret: path.join(folder, "secret.bin"),
     feed: `http://127.0.0.1:${server.address().port}/`,
   };
   const newer = buildApp({ folder: path.join(folder, "new"), id, version: "2.0.0", identity: to, config });
@@ -89,7 +90,7 @@ async function runCase({ name, from, to, requirement, updates }) {
 
   run("open", "-n", installed);
   const deadline = Date.now() + 90_000;
-  const isOver = () => events().some((line) => /^2\.0\.0 (secret|done)|error/.test(line) && !line.includes("secret asked"));
+  const isOver = () => events().some((line) => /^2\.0\.0 started|error/.test(line));
   while (Date.now() < deadline && !isOver()) await sleep(250);
   await sleep(3000);
   server.close();
@@ -100,9 +101,6 @@ async function runCase({ name, from, to, requirement, updates }) {
   const passed = updates ? version === "2.0.0" && relaunched : version === "1.0.0" && !relaunched && events().some((line) => line.includes("error"));
   console.log(`\n${passed ? "PASS" : "FAIL"} ${name}: installed version is now ${version}`);
   for (const line of events()) console.log(`  ${line}`);
-  if (relaunched && !events().some((line) => line.startsWith("2.0.0 secret read"))) {
-    console.log("  NOTE: the updated app could not read its saved key without macOS asking.");
-  }
   return passed;
 }
 

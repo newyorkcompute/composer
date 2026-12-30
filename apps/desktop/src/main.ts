@@ -3,6 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   app,
+  autoUpdater,
   BrowserWindow,
   dialog,
   Menu,
@@ -13,6 +14,7 @@ import {
 
 import { appMetadata } from "./app-metadata";
 import { AppearanceSetting } from "./main/appearance-setting";
+import { AppUpdates } from "./main/app-updates";
 import { AgentService } from "./main/agent-service";
 import { AudioListeningService } from "./main/audio-listening-service";
 import { DictationService } from "./main/dictation-service";
@@ -26,10 +28,12 @@ import { ComposerCredits } from "./main/composer-credits";
 import { AceMusicSettingsService } from "./main/ace-music-settings-service";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
 import { finishClosing } from "./main/finish-closing";
+import { MacKeyStorage } from "./main/mac-key-storage";
 import { PendingChanges } from "./main/pending-changes";
 import { restoreVersion } from "./main/restore-version";
 import { GeminiSettingsService } from "./main/gemini-settings-service";
 import { MusicProviderRegistry } from "./main/music-providers";
+import { showUpdateStatus } from "./main/show-update-status";
 import { openInBrowser } from "./main/open-in-browser";
 import { OpenAiCredentialStore } from "./main/openai-credential-store";
 import { OpenAiSettingsService } from "./main/openai-settings-service";
@@ -72,11 +76,18 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
+/**
+ * Only a Mac download that our certificate signed can update itself. A copy that someone built has
+ * no such signature. vite.main.config.ts fills this in at build time.
+ */
+const CAN_UPDATE = process.platform === "darwin" && process.env.COMPOSER_IS_SIGNED === "true";
+
 let mainWindow: BrowserWindow | null = null;
 /** Closing twice while changes are saved must not ask twice. */
 let isClosingWithChanges = false;
 let projectService: ProjectService | null = null;
 let account: ComposerAccount | null = null;
+let updates: AppUpdates | null = null;
 let nativeEngine: NativeEngineService | null = null;
 let editorToolBridge: RendererEditorToolBridge | null = null;
 
@@ -163,6 +174,18 @@ async function rebuildApplicationMenu(): Promise<void> {
             label: app.name,
             submenu: [
               { role: "about" as const },
+              ...(CAN_UPDATE
+                ? [
+                    {
+                      label: "Check for Updates…",
+                      click: () => {
+                        if (mainWindow && updates) {
+                          void showUpdateStatus(mainWindow, updates, app.getVersion());
+                        }
+                      },
+                    },
+                  ]
+                : []),
               { type: "separator" as const },
               {
                 label: "Settings…",
@@ -606,11 +629,15 @@ async function start(): Promise<void> {
   );
   projectService = new ProjectService(app.getPath("userData"), projectsFolder);
   const sampleLibrary = new SampleLibraryService(app.getPath("userData"));
+  const keyStorage =
+    process.platform === "darwin"
+      ? new MacKeyStorage(appMetadata.productName, safeStorage)
+      : safeStorage;
   const splice = new SpliceService({
     credentials: new SpliceCredentialStore(
       new ApiKeyCredentialStore(
         app.getPath("userData"),
-        safeStorage,
+        keyStorage,
         "splice-credentials.json",
         "Splice",
       ),
@@ -624,7 +651,7 @@ async function start(): Promise<void> {
   });
   const credentialStore = new ApiKeyCredentialStore(
     app.getPath("userData"),
-    safeStorage,
+    keyStorage,
     "elevenlabs-credentials.json",
     "ElevenLabs",
   );
@@ -632,7 +659,7 @@ async function start(): Promise<void> {
   const geminiSettingsService = new GeminiSettingsService(
     new ApiKeyCredentialStore(
       app.getPath("userData"),
-      safeStorage,
+      keyStorage,
       "gemini-credentials.json",
       "Gemini",
     ),
@@ -640,7 +667,7 @@ async function start(): Promise<void> {
   const aceMusicSettingsService = new AceMusicSettingsService(
     new ApiKeyCredentialStore(
       app.getPath("userData"),
-      safeStorage,
+      keyStorage,
       "ace-music-credentials.json",
       "ACE Music",
     ),
@@ -648,7 +675,7 @@ async function start(): Promise<void> {
   const anthropicSettingsService = new AnthropicSettingsService(
     new ApiKeyCredentialStore(
       app.getPath("userData"),
-      safeStorage,
+      keyStorage,
       "anthropic-credentials.json",
       "Claude",
     ),
@@ -657,7 +684,7 @@ async function start(): Promise<void> {
     serverUrl: parseServerUrl(process.env.COMPOSER_SERVER_URL),
     store: new ApiKeyCredentialStore(
       app.getPath("userData"),
-      safeStorage,
+      keyStorage,
       "composer-account.json",
       "Composer",
     ),
@@ -665,7 +692,7 @@ async function start(): Promise<void> {
   });
   const openAiCredentialStore = new OpenAiCredentialStore(
     app.getPath("userData"),
-    safeStorage,
+    keyStorage,
   );
   const openAiSettingsService = new OpenAiSettingsService(openAiCredentialStore);
   const finetuneSelectionStore = new MusicFinetuneSelectionStore(
@@ -734,10 +761,21 @@ async function start(): Promise<void> {
   protocol.handle("composer-asset", (request) =>
     projectService!.getAssetResponse(request.url),
   );
+  updates = new AppUpdates({
+    currentVersion: app.getVersion(),
+    updater: autoUpdater,
+    restart: () => {
+      appState.quitting = "update";
+      app.quit();
+    },
+    openInBrowser,
+    onChange: (status) => mainWindow?.webContents.send(IPC_CHANNELS.updatesChanged, status),
+  });
   registerIpcHandlers({
     getMainWindow: () => mainWindow,
     appState,
     account,
+    updates,
     projectService,
     pendingChanges,
     projectsFolder,
@@ -774,11 +812,19 @@ async function start(): Promise<void> {
   });
   createWindow();
   await rebuildApplicationMenu();
+  if (CAN_UPDATE) updates.start();
   app.on("before-quit", () => {
-    appState.quitting = true;
+    appState.quitting ||= "quit";
   });
   // Not before-quit: the person can still cancel then, and Composer keeps running.
-  app.on("will-quit", () => {
+  app.on("will-quit", (event) => {
+    if (appState.quitting === "update") {
+      // The songs are saved and the windows closed. This quits again, for good.
+      event.preventDefault();
+      appState.quitting = "quit";
+      autoUpdater.quitAndInstall();
+      return;
+    }
     void mcpServer.stop().catch((error: unknown) => {
       const message = error instanceof Error ? error.message : "unknown error";
       console.error(`Composer MCP server failed to stop: ${message}`);

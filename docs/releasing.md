@@ -1,0 +1,33 @@
+# Releasing Composer
+
+Composer looks for a newer version when it starts and every 4 hours. It downloads one in the background, then shows an **Update** button at the top right. **Composer → Check for Updates…** looks right away.
+
+## Make a release
+
+1. Raise `version` in `apps/desktop/package.json` in a pull request, and merge it.
+2. Tag that commit on `main` with the same number and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
+3. The **Desktop** workflow tests it, builds and signs it, and makes a draft release with [these notes](release-notes.md). Only collaborators see a draft.
+4. Write what is new at the top of the notes. Download the `.dmg` from the draft and go through the [release checklist](release-checklist.md).
+5. Publish it. From then on, every copy of Composer updates to it.
+
+To take a release back, delete it or mark it as a prerelease. Copies that already have it stay on it, so fix the problem in a higher version.
+
+## The certificate
+
+macOS only lets an app update itself if both versions have the same signature. Ours comes from a certificate that we made, so it costs nothing, but Apple doesn't know it. That is why people have to allow Composer once in System Settings.
+
+Whoever has the certificate can publish an update that every copy accepts, so it is only in the repository's secrets and in one backup. The maintainer sets it up once, on a Mac with the [GitHub CLI](https://cli.github.com):
+
+```bash
+apps/desktop/scripts/make-update-certificate.sh ~/composer-update-certificate
+base64 -i ~/composer-update-certificate/certificate.p12 | gh secret set COMPOSER_UPDATE_CERTIFICATE
+gh secret set COMPOSER_UPDATE_CERTIFICATE_PASSWORD < ~/composer-update-certificate/password.txt
+```
+
+Then keep both files in a password manager. If they are lost, a new certificate works for new downloads, but everyone who has Composer has to download it again by hand.
+
+`node apps/desktop/scripts/update-test/run.mjs <new folder>` shows on a Mac that updates work, and that one with another signature is refused. It uses a small stand-in app.
+
+## Moving to an Apple certificate
+
+With an Apple Developer account, Composer can be notarized and opens without the detour through System Settings. Copies signed with our own certificate would refuse the first version signed with Apple's, so one more version has to come before it, signed with ours, whose designated requirement names both certificates. The `named-certificate` case of the update test does this. API keys can then move back to Electron's `safeStorage`, as `apps/desktop/src/main/mac-key-storage.ts` explains.

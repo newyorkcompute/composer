@@ -57,7 +57,7 @@ describe("registerCloseIpcHandlers", () => {
   it("quits after a save when quitting closed the window", async () => {
     const close = vi.fn();
     getMainWindow.mockReturnValue({ close });
-    appState.quitting = true;
+    appState.quitting = "quit";
 
     await invoke(true);
 
@@ -67,7 +67,7 @@ describe("registerCloseIpcHandlers", () => {
 
   it("forgets the quit when the save was cancelled", async () => {
     getMainWindow.mockReturnValue({ close: vi.fn() });
-    appState.quitting = true;
+    appState.quitting = "quit";
 
     await invoke(false);
 

@@ -22,7 +22,6 @@ type Overrides = {
 /** A fake of everything the preload script puts on `window.composer`. */
 export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
   const api: ComposerDesktopApi = {
-    version: "test",
     agent: {
       stream: vi.fn(),
       abort: vi.fn(),
@@ -108,6 +107,11 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       getStatus: vi.fn().mockResolvedValue({ isAvailable: false, email: null }),
       signIn: vi.fn(),
       signOut: vi.fn(),
+      onChange: vi.fn(() => () => undefined),
+    },
+    updates: {
+      getStatus: vi.fn().mockResolvedValue({ kind: "none" }),
+      install: vi.fn(),
       onChange: vi.fn(() => () => undefined),
     },
     nativeEngine: {

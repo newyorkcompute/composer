@@ -14,6 +14,7 @@ import { registerProjectIpcHandlers } from "./registerProjectIpcHandlers";
 import { registerSampleLibraryIpcHandlers } from "./registerSampleLibraryIpcHandlers";
 import { registerSettingsIpcHandlers } from "./registerSettingsIpcHandlers";
 import { registerSpliceIpcHandlers } from "./registerSpliceIpcHandlers";
+import { registerUpdateIpcHandlers } from "./registerUpdateIpcHandlers";
 import type { RegisterIpcHandlersDeps } from "./types";
 
 export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
@@ -72,5 +73,6 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.pendingChanges,
   );
   registerChatIpcHandlers(trustedWindow, deps.chatStore);
+  registerUpdateIpcHandlers(trustedWindow, deps.updates);
   registerMcpIpcHandlers(trustedWindow, deps.mcpServer, deps.toolBridge);
 }

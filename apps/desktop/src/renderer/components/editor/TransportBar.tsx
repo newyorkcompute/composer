@@ -34,6 +34,7 @@ import {
   TransportPlaybackCluster,
   TransportProjectStatus,
 } from "./TransportBarSections";
+import { UpdateButton } from "./UpdateButton";
 import { ComposerLogo } from "@composer/ui/composer-logo";
 
 
@@ -287,6 +288,7 @@ export function TransportBar({
         </div>
 
         <div className="editor-transport-end">
+          <UpdateButton />
           {isBouncing ? (
             <TransportBounceProgress
               bounceProgressText={bounceProgressText}
