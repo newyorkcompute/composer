@@ -27,7 +27,7 @@ export function NativeEngineSettingsSection() {
     <SettingsRow
       titleId="native-engine-settings-title"
       title="New audio engine"
-      description="Plays big songs more smoothly, and lets them use VST3 plugins such as Serum. If songs don’t play right, turn it off."
+      description="Plays big songs more smoothly, and lets them use VST3 plugins such as Serum. If songs don’t play right, turn it off and press Play again."
       control={
         <Checkbox
           checked={setting.isEnabled}
