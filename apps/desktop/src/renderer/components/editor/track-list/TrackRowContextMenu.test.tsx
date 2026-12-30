@@ -21,6 +21,9 @@ vi.mock("@/hooks/useArrangementSession", () => ({
   useArrangementSession: () => ({ snapMode: "1/16" as const }),
 }));
 
+const { countFeature } = vi.hoisted(() => ({ countFeature: vi.fn() }));
+vi.mock("@/lib/count-feature", () => ({ countFeature }));
+
 const automationHidden = { visible: false as const };
 const projectFixture = {
   lengthBars: 4,
@@ -246,6 +249,8 @@ describe("TrackRowContextMenu", () => {
     await user.pointer({ target: trackRow, keys: "[MouseRight]" });
     await user.click(await screen.findByRole("menuitem", { name: "Open Serum" }));
     expect(openPlugin).toHaveBeenCalledTimes(3);
+
+    expect(countFeature).toHaveBeenCalledExactlyOnceWith("instrument plugin");
 
     act(() => plugins.setAvailable([]));
     expect(screen.queryByRole("button", { name: /^Open Serum/ })).toBeNull();

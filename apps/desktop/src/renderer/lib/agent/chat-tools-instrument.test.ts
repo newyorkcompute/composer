@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { executeChatTool } from "@/lib/agent/chat-tools";
 import { plugins } from "@/lib/audio/plugins";
@@ -10,6 +10,9 @@ import {
   type ProjectStore,
 } from "@composer/song";
 import { createInitialStore, projectReducer } from "@composer/song/store";
+
+const { countFeature } = vi.hoisted(() => ({ countFeature: vi.fn() }));
+vi.mock("@/lib/count-feature", () => ({ countFeature }));
 
 const bass: MidiTrack = { ...createEmptyMidiTrack("Bass"), instrumentId: "sub-bass" };
 const vocals = createEmptyAudioTrack("Vocals");
@@ -38,13 +41,17 @@ function setup(track: MidiTrack = bass) {
 const install = (...names: string[]) =>
   plugins.setAvailable(names.map((name) => ({ name, path: `/${name}.vst3`, kind: "instrument" as const })));
 
-afterEach(() => install());
+afterEach(() => {
+  install();
+  countFeature.mockReset();
+});
 
 describe("setTrackInstrument", () => {
   it("puts a plugin on a track, and one of our instruments back", async () => {
     install("Serum2");
     const app = setup();
     expect(await app.set({ plugin: "Serum2" })).toMatchObject({ ok: true });
+    expect(countFeature).toHaveBeenCalledExactlyOnceWith("instrument plugin");
     expect(app.tracks()[0]).toMatchObject({ plugin: { name: "Serum2" }, instrumentId: "sub-bass" });
     expect(await app.run("getProjectOverview", {})).toMatchObject({
       plugins: ["Serum2"],
@@ -64,6 +71,7 @@ describe("setTrackInstrument", () => {
     const app = setup({ ...bass, plugin });
     expect(await app.set({ plugin: "Serum2" })).toMatchObject({ ok: true });
     expect(app.tracks()[0]!.plugin).toEqual(plugin);
+    expect(countFeature).not.toHaveBeenCalled();
   });
 
   it("changes nothing for a plugin that isn't there, and says what is", async () => {
@@ -93,6 +101,7 @@ describe("writeMidi with a plugin", () => {
     install("Serum2");
     const app = setup();
     await app.run("writeMidi", { ...part, plugin: "Serum2" });
+    expect(countFeature).toHaveBeenCalledExactlyOnceWith("instrument plugin");
     app.apply();
     expect(app.tracks().find(({ name }) => name === "Lead")).toMatchObject({
       plugin: { name: "Serum2" },

@@ -33,6 +33,8 @@ export interface CloudClientDeps {
   getAccessToken(): Promise<string | null>;
   /** Called when a paid request has ended, because the balance may have changed. */
   onPaid?(): void;
+  /** Called with the server's reason when it turns a request away. */
+  onRefused?(reason: string): void;
   fetch?: typeof fetch;
 }
 
@@ -206,7 +208,11 @@ export class CloudClient {
         { cause: error },
       );
     }
-    if (!response.ok) throw await toCloudError(response);
+    if (!response.ok) {
+      const error = await toCloudError(response);
+      this.deps.onRefused?.(error.reason);
+      throw error;
+    }
     return response;
   }
 }

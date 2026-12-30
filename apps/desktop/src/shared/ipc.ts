@@ -27,6 +27,7 @@ import type { AiSpend } from "./session-cost";
 import type { LoadedChat, StoredChat } from "./chat-file";
 import type { DictationRequest } from "./dictation";
 import type { AiPayment, CreditsStatus } from "./credits";
+import type { Feature } from "./features";
 import type { Feedback } from "./feedback";
 import type {
   McpServerStatus,
@@ -149,6 +150,7 @@ export const IPC_CHANNELS = {
   reportsIsEnabled: "reports:is-enabled",
   reportsSetEnabled: "reports:set-enabled",
   reportsError: "reports:error",
+  reportsCountFeature: "reports:count-feature",
   nativeEngineGetSetting: "native-engine:get-setting",
   nativeEngineSetEnabled: "native-engine:set-enabled",
   nativeEngineStart: "native-engine:start",
@@ -487,6 +489,7 @@ export interface ComposerDesktopApi {
     isEnabled(): Promise<boolean>;
     setEnabled(enabled: boolean): Promise<void>;
     error(error: ErrorText): Promise<void>;
+    countFeature(feature: Feature): Promise<void>;
   };
   nativeEngine: {
     getSetting(): Promise<NativeEngineSetting>;

@@ -8,6 +8,7 @@ let email: string | null;
 let saved: AiPayment | undefined;
 let changeAccount: () => void;
 const onChange = vi.fn();
+const onRanOut = vi.fn();
 const server = vi.fn<typeof fetch>();
 
 const balance = (micros: number) =>
@@ -37,6 +38,7 @@ function createCredits(serverUrl: string | null = "https://composer.test") {
       },
     },
     onChange,
+    onRanOut,
     fetch: server,
   });
 }
@@ -45,6 +47,7 @@ beforeEach(() => {
   email = "ana@example.com";
   saved = undefined;
   onChange.mockReset();
+  onRanOut.mockReset();
   server.mockReset().mockImplementation(async () => balance(7_429_999));
 });
 
@@ -103,6 +106,18 @@ describe("ComposerCredits", () => {
     server.mockRejectedValue(new TypeError("fetch failed"));
     await createCredits().getStatus();
     await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith({ payment: "credits", credits: null }));
+  });
+
+  it("notices when the credits don't cover a request, but not other refusals", async () => {
+    const client = await createCredits().activeClient();
+    const refuse = (reason: string) =>
+      server.mockImplementation(async () => Response.json({ reason, message: "No." }, { status: 402 }));
+    refuse("payment_failed");
+    await expect(client!.streamChat({} as never)).rejects.toThrow("No.");
+    expect(onRanOut).not.toHaveBeenCalled();
+    refuse("no_credits");
+    await expect(client!.streamChat({} as never)).rejects.toThrow("No.");
+    expect(onRanOut).toHaveBeenCalledOnce();
   });
 
   it("tells the window when someone signs in, and when a request was paid", async () => {

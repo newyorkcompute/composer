@@ -5,6 +5,7 @@ import type { MidiTrack, StoreAction } from "@composer/song";
 import { useNoticeToast, type Notice } from "@/hooks/useNoticeToast";
 import { onPluginChange, openPlugin } from "@/lib/audio/audio-engine";
 import { plugins } from "@/lib/audio/plugins";
+import { countFeature } from "@/lib/count-feature";
 
 function usePlugins() {
   return useSyncExternalStore(plugins.subscribe, plugins.getSnapshot);
@@ -37,6 +38,7 @@ export function useTrackPlugins(track: MidiTrack, dispatch: Dispatch) {
     choose: (name: string) => {
       if (name !== current) {
         dispatch({ type: "SET_TRACK_PLUGIN", trackId: track.id, plugin: { name } });
+        countFeature("instrument plugin");
       }
       openPlugin({ channelId: track.id });
     },

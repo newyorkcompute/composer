@@ -4,6 +4,7 @@ import { IPC_CHANNELS } from "../../shared/ipc";
 import { parseSampleLibraryScanProgress } from "../../shared/sample-library";
 import type { GeneratedLibrary } from "../generated-library";
 import type { ProjectService } from "../project-service";
+import type { CountUsage } from "../reports";
 import type { SampleLibraryService } from "../sample-library-service";
 import { parseImportContext } from "./ipc-utils";
 import type { TrustedWindow } from "./trusted-window";
@@ -13,10 +14,8 @@ export function registerSampleLibraryIpcHandlers(
   library: SampleLibraryService,
   generated: Pick<GeneratedLibrary, "list" | "readFile">,
   projectService: ProjectService,
+  count: CountUsage,
 ): void {
-  const readEntry = async (entryId: string) =>
-    (await generated.readFile(entryId)) ?? library.readFile(entryId);
-
   ipcMain.handle(IPC_CHANNELS.libraryListGenerated, (event) => {
     trustedWindow(event);
     return generated.list();
@@ -55,12 +54,12 @@ export function registerSampleLibraryIpcHandlers(
     },
   );
 
-  ipcMain.handle(IPC_CHANNELS.libraryReadFile, (event, entryId: unknown) => {
+  ipcMain.handle(IPC_CHANNELS.libraryReadFile, async (event, entryId: unknown) => {
     trustedWindow(event);
     if (typeof entryId !== "string" || entryId.length < 8) {
       throw new Error("Invalid sample library entry.");
     }
-    return readEntry(entryId);
+    return (await generated.readFile(entryId)) ?? library.readFile(entryId);
   });
 
   ipcMain.handle(
@@ -71,8 +70,12 @@ export function registerSampleLibraryIpcHandlers(
         throw new Error("Invalid sample library entry.");
       }
       const generation = parseImportContext(context);
-      const { name, data } = await readEntry(entryId);
-      return projectService.importAudioFromBytes(name, data, generation);
+      const made = await generated.readFile(entryId);
+      const { name, data } = made ?? (await library.readFile(entryId));
+      const imported = await projectService.importAudioFromBytes(name, data, generation);
+      // Music made with AI is in the same list, and was counted when it was made.
+      if (!made) count("feature used", { feature: "sample" });
+      return imported;
     },
   );
 }
