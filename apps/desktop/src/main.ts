@@ -135,7 +135,7 @@ function loadDevelopmentEnvironment(): void {
 function setDevelopmentDockIcon(): void {
   if (process.platform !== "darwin" || app.isPackaged) return;
   const icon = nativeImage.createFromPath(
-    path.resolve(app.getAppPath(), "assets/Composer.png"),
+    path.resolve(app.getAppPath(), `assets/${appMetadata.iconName}.png`),
   );
   if (!icon.isEmpty()) {
     app.dock?.setIcon(icon);
@@ -677,7 +677,8 @@ async function start(): Promise<void> {
   });
   const projectsFolder = new ProjectsFolder(
     app.getPath("userData"),
-    path.join(app.getPath("music"), appMetadata.productName),
+    // The same for every build: songs are the person's files, not the app's.
+    path.join(app.getPath("music"), "Composer"),
   );
   projectService = new ProjectService(app.getPath("userData"), projectsFolder);
   const sampleLibrary = new SampleLibraryService(app.getPath("userData"));

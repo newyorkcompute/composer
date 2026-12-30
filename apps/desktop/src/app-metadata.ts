@@ -1,6 +1,14 @@
+/** Set by `npm run package:mac`. vite.main.config.ts keeps its value in a packaged app. */
+const isRelease = process.env.COMPOSER_RELEASE === "1";
+
 export const appMetadata = {
-  productName: "Composer",
-  executableName: "Composer",
+  /**
+   * Also names the folder for settings and the keychain entry. So a build that isn't a release has
+   * its own, and can't damage those of the real app. Never change a release's name.
+   */
+  productName: isRelease ? "Composer" : "Composer Dev",
+  /** The icon's file name in assets, without its ending. */
+  iconName: isRelease ? "Composer" : "ComposerDev",
   appBundleId: "com.newyorkcompute.composer",
   appCategoryType: "public.app-category.music",
   copyright: "Copyright © 2026 New York Compute",
