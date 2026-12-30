@@ -128,8 +128,8 @@ export function buildStemFileNames(
   return fileNames;
 }
 
-function scheduleHasRenderableContent(schedule: BounceSchedule): boolean {
-  return schedule.midiEvents.length > 0 || schedule.audioEvents.length > 0;
+function hasContent(id: string, { midiEvents, audioEvents }: BounceSchedule): boolean {
+  return [...midiEvents, ...audioEvents].some(({ trackId }) => trackId === id);
 }
 
 export const DEFAULT_SAMPLE_RATE = 44100;
@@ -771,12 +771,14 @@ export async function bounceProjectStemsToWav(
 ): Promise<StemBounceResult[]> {
   throwIfAborted(options.signal);
 
+  const { stemTrackId } = options;
   const stems = project.tracks
+    .filter(({ id }) => stemTrackId === undefined || id === stemTrackId)
     .map((track) => {
       const alone = withOnlyTrack(project, track);
       return { track, project: alone, schedule: buildBounceSchedule(alone) };
     })
-    .filter(({ schedule }) => scheduleHasRenderableContent(schedule));
+    .filter(({ track, schedule }) => hasContent(track.id, schedule));
   if (stems.length === 0) return [];
 
   const loadAudioBuffer = options.loadAudioBuffer ?? defaultLoadAudioBuffer;

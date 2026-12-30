@@ -44,6 +44,20 @@ export interface EnginePluginDevice {
   pluginId: number;
   /** How late the sound reaches it, so that it knows which beat it hears. */
   lateSeconds: number;
+  /**
+   * A track that it listens to besides, such as a kick drum that makes it duck. It hears that track
+   * after its devices but before its volume, so also while it is muted. Tracks can't listen to each
+   * other in a circle.
+   */
+  sidechain?: {
+    /** Index into the score's tracks. */
+    track: number;
+    /**
+     * How much earlier that track comes out of its devices than the sound reaches the plugin. Below
+     * zero the sound waits for it. `lateSeconds` has that wait in it.
+     */
+    aheadSeconds: number;
+  };
 }
 
 /** One of Composer's own devices. */

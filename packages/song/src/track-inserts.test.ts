@@ -25,6 +25,7 @@ describe("trackInsertsSchema", () => {
   it("accepts plugins, with their settings or without", () => {
     const plugin = createPluginInsert("Kickstart");
     expect(accepts([eq, plugin, { ...plugin, id: "other", state: "c3RhdGU=" }])).toBe(true);
+    expect(accepts([{ ...plugin, sidechainTrackId: "kick" }])).toBe(true);
   });
 
   it.each([

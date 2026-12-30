@@ -67,6 +67,9 @@ struct Engine::Plan final : Timeline {
     }
   };
   Sound track;
+  /// The tracks that plugins listen to, after their own devices but before the fader. By track,
+  /// and null for the others.
+  std::vector<std::unique_ptr<Sound>> sidechains;
   std::vector<Sound> groups;
   std::vector<Sound> effects;
   Sound send;
@@ -92,7 +95,10 @@ struct Engine::Plan final : Timeline {
       auto& waits = sendHoldBacks.emplace_back();
       for (const auto& send : channel.sends) waits.emplace_back(send.holdBack);
     };
-    for (const auto& track : score->tracks) addChannel(track);
+    for (const auto& track : score->tracks) {
+      addChannel(track);
+      sidechains.push_back(track.isSidechain ? std::make_unique<Sound>() : nullptr);
+    }
     for (const auto& group : score->groups) addChannel(group);
     for (const auto& effect : score->effects) addChannel(effect);
     devices.addRow(score->masterDevices);
@@ -142,6 +148,9 @@ struct Engine::Plan final : Timeline {
   }
 
   Parts partsAt(long long clock, int frames) const override;
+  const float* soundOf(int track, int side) const override {
+    return sidechains[static_cast<size_t>(track)]->sides[side].data();
+  }
   void render(long long clock, int frames, double sampleRate);
   /// Let the instruments that `playNotes` of a newer version has not reached end their notes.
   void endNotes(long long clock, int frames, double sampleRate);
@@ -287,10 +296,11 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
   const auto passes = passesAt(clock, frames, cutFade);
   const auto parts = partsAt(clock, frames);
 
-  for (size_t index = 0; index < score->tracks.size(); index += 1) {
+  for (const size_t index : score->trackOrder) {
     track.clear(frames);
+    const bool isNeeded = score->tracks[index].canBeHeard() || score->tracks[index].isSidechain;
     for (const auto& region : score->regions) {
-      if (region.track != static_cast<int>(index) || !score->tracks[index].canBeHeard()) continue;
+      if (region.track != static_cast<int>(index) || !isNeeded) continue;
       for (const auto& pass : passes) addRegion(region, pass, clock, frames, cutFade);
     }
     // Also when stopped, so that the last notes can ring out.
@@ -301,6 +311,11 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
       }
     }
     runDevices(index, track, parts);
+    if (const auto& sidechain = sidechains[index]) {
+      for (int side = 0; side < 2; side += 1) {
+        std::copy_n(track.sides[side].begin(), frames, sidechain->sides[side].begin());
+      }
+    }
     panTrack(index, parts);
     const int group = score->tracks[index].group;
     Sound& target = group < 0 ? mix : groups[static_cast<size_t>(group)];
