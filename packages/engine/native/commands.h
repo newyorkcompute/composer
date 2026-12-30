@@ -72,6 +72,8 @@ class Commands {
   /// What has happened to the plugins since the last call.
   std::vector<PluginReport> takePluginReports();
 
+  bool hasPluginWindow() const;
+
  private:
   class Reader;
 

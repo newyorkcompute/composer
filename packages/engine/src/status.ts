@@ -18,6 +18,8 @@ const positionSchema = z.object({
 /** What the engine reports about 60 times a second, as one line of JSON. */
 export const engineStatusSchema = z.object({
   position: positionSchema,
+  /** Whether it has let go of the output device after a long silence. The next message wakes it. */
+  isResting: z.boolean(),
   levels: z
     .object({
       /** Of the newest score, which may not be heard yet. */

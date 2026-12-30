@@ -16,29 +16,37 @@ namespace {
 
 class Clock : public Output {
  public:
-  Clock(double sampleRate, Render render)
-      : thread_([this, sampleRate, render = std::move(render)] { run(sampleRate, render); }) {}
+  Clock(double sampleRate, Render render) : sampleRate_(sampleRate), render_(std::move(render)) {}
 
-  ~Clock() override {
-    isOpen_ = false;
-    thread_.join();
+  ~Clock() override { stop(); }
+
+  void start() override {
+    isRunning_ = true;
+    thread_ = std::thread([this] { run(); });
+  }
+
+  void stop() override {
+    isRunning_ = false;
+    if (thread_.joinable()) thread_.join();
   }
 
  private:
-  void run(double sampleRate, const Render& render) {
+  void run() {
     constexpr int FRAMES = 512;
     std::vector<float> left(FRAMES), right(FRAMES);
     const auto start = std::chrono::steady_clock::now();
     const double startMs = nowMs();
-    for (long long frame = 0; isOpen_; frame += FRAMES) {
-      const double elapsedMs = frame * 1000 / sampleRate;
+    for (long long frame = 0; isRunning_; frame += FRAMES) {
+      const double elapsedMs = frame * 1000 / sampleRate_;
       std::this_thread::sleep_until(
           start + std::chrono::microseconds(static_cast<long long>(elapsedMs * 1000)));
-      render(left.data(), right.data(), FRAMES, startMs + elapsedMs);
+      render_(left.data(), right.data(), FRAMES, startMs + elapsedMs);
     }
   }
 
-  std::atomic<bool> isOpen_{true};
+  const double sampleRate_;
+  const Render render_;
+  std::atomic<bool> isRunning_{false};
   std::thread thread_;
 };
 

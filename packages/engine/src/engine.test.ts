@@ -244,6 +244,21 @@ describe("running live", () => {
     expect(Date.now() - position.startsAtMs).toBeGreaterThan(350);
   });
 
+  it("lets go of the output after a silence, but not during one in the song, and wakes to play", async () => {
+    engine = startLiveEngine({ restAfterSeconds: 0.2 });
+    const silence = new Float32Array(SAMPLE_RATE);
+    engine.send(...setUp(silence), commands.setScore(score({ endSeconds: 1 })));
+    await engine.status(({ isResting }) => isResting);
+
+    const before = Date.now();
+    engine.send(play());
+    const { position } = await engine.status(({ position }) => position.isPlaying);
+    expect(position.startsAtMs).toBeGreaterThan(before);
+    const ended = await engine.status(({ isResting, position }) => isResting || !position.isPlaying);
+    expect(ended.isResting).toBe(false);
+    await engine.status(({ isResting }) => isResting);
+  });
+
   it("ends with the app", async () => {
     engine = startLiveEngine();
     engine.send(...setUp());

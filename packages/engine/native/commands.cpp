@@ -402,6 +402,12 @@ std::vector<PluginReport> Commands::takePluginReports() {
   return std::exchange(reports_, {});
 }
 
+bool Commands::hasPluginWindow() const {
+  return std::any_of(instruments_.begin(), instruments_.end(), [](const auto& entry) {
+    return entry.second.plugin && entry.second.plugin->hasWindow();
+  });
+}
+
 Devices Commands::readDevices(Reader& reader) {
   Devices devices(reader.count(12));
   for (auto& device : devices) {

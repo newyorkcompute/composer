@@ -146,8 +146,8 @@ export function renderSong(
 }
 
 /** An engine that runs in real time without a device. */
-export function startLiveEngine() {
-  const child = spawn(enginePath, ["--output=clock"], { stdio: ["pipe", "pipe", "pipe"] });
+export function startLiveEngine({ restAfterSeconds = 30 } = {}) {
+  const child = spawn(enginePath, ["--output=clock", `--rest-after=${restAfterSeconds}`], { stdio: ["pipe", "pipe", "pipe"] });
   const exitCode = new Promise<number | null>((resolve) => child.once("exit", resolve));
   const plugins: PluginReport[] = [];
   const listeners = new Set<(status: EngineStatus) => void>();

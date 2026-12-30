@@ -508,6 +508,8 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     window_ = openPluginWindow(view, title, [this] { window_.reset(); });
   }
 
+  bool hasWindow() const override { return window_ != nullptr; }
+
  private:
   void run(const NoteBlock& block, float* left, float* right) {
     // Only the first output is heard. The others need somewhere to go.
