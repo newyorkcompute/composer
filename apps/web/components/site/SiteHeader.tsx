@@ -8,7 +8,7 @@ import { REPOSITORY_URL } from "@/lib/repository";
 export async function SiteHeader() {
   const isOpen = (await downloadForNewUsers()) !== null;
   return (
-    <header className="site-width sticky top-0 z-10 flex h-(--header-height) items-center justify-between gap-3 bg-background">
+    <header className="site-header site-width sticky top-0 z-10 flex h-(--header-height) items-center justify-between gap-3">
       <HomeLink />
       <nav aria-label="Main" className="flex items-center gap-1 max-sm:-me-2 max-sm:gap-0">
         <Button variant="ghost" size="xl" className="h-11 px-4 max-sm:px-2" render={<Link href="/pricing" />}>
