@@ -28,7 +28,7 @@ function Input({
         mono && "font-mono",
         numeric && "tabular-nums",
         textSize === "sm" && "text-xs",
-        size === "xl" && "h-12 px-4 md:text-base",
+        size === "xl" && "h-12 rounded-full px-5 md:text-base",
         inset === "start" && "ps-8 text-sm",
         className
       )}

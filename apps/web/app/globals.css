@@ -2,6 +2,11 @@
 @import "../components/edit-demo/edit-demo.css";
 
 @layer base {
+  /* So that a link to a part of the page doesn't land under the header. */
+  html {
+    scroll-padding-top: calc(var(--header-height) + 16px);
+  }
+
   body {
     background: var(--background);
     color: var(--foreground);
@@ -14,6 +19,7 @@
   :root {
     /* The page is at most 1280px wide. */
     --page-margin: max(20px, calc((100% - 1280px) / 2));
+    --header-height: 64px;
   }
 
   .site-width {
@@ -21,92 +27,87 @@
     padding-inline: var(--page-margin);
   }
 
-  /* Two words of the headline, as a clip on a timeline with a line at every bar. */
-  .headline-clip {
-    display: inline-block;
-    padding: 0.02em 0.16em 0.08em;
-    margin-inline: -0.02em -0.16em;
-    border-radius: 0.14em;
-    background:
-      repeating-linear-gradient(
-        to right,
-        transparent 0 calc(25% - 1px),
-        color-mix(in oklab, var(--color-text-on-bright) 14%, transparent) calc(25% - 1px) 25%
-      ),
-      var(--track-1);
-    color: var(--color-text-on-bright);
+  .page-title {
+    font-size: clamp(1.75rem, 3.6vw, 2.75rem);
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
   }
 
-  /* A light or dark edge, so that a picture doesn't melt into the page. */
-  .app-picture {
-    outline: 1px solid var(--color-border);
-    outline-offset: -1px;
+  .section-title {
+    font-size: clamp(1.375rem, 2.4vw, 1.75rem);
+    font-weight: 500;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
   }
 
-  /* Keeps one end on the page's margin and runs off the other side. */
-  .panel-strip {
-    display: flex;
+  .skip-link {
+    position: fixed;
+    inset-block-start: 8px;
+    inset-inline-start: 8px;
+    z-index: 20;
+    padding: 12px 20px;
+    border-radius: 999px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  .skip-link:not(:focus) {
+    clip-path: inset(50%);
+  }
+
+  /* The edge keeps a picture from melting into the page. */
+  .editor-window,
+  .panel-picture {
+    position: relative;
     overflow: clip;
-    padding-inline-start: var(--page-margin);
-  }
-
-  .panel-strip[data-keeps="end"] {
-    justify-content: flex-end;
-    padding-inline: 0 var(--page-margin);
-  }
-
-  .panel-strip img {
-    flex: none;
-    width: 1150px;
-    max-width: none;
-    height: auto;
     border-radius: 12px;
   }
 
-  /* The whole app needs room. A phone gets its tracks at a size that can be read. */
-  .editor-window {
-    overflow: clip;
+  .editor-window::after,
+  .panel-picture::after {
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--color-border);
+    border-radius: inherit;
+    content: "";
+    pointer-events: none;
   }
 
+  /* The whole app needs room. A phone gets its tracks at a size that can be read. */
   .editor-window img {
     width: 900px;
     max-width: none;
     height: auto;
-    margin-inline-start: -127px;
+    margin-inline-start: -147px;
   }
 
   @media (width >= 48rem) {
-    .editor-window {
-      padding-inline: var(--page-margin);
-    }
-
     .editor-window img {
       width: 100%;
       margin: 0;
-      border-radius: 16px;
     }
   }
 
-  /* Text on the page's margin, and beside it something that runs off the page. */
-  .bleed {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    padding-inline-start: var(--page-margin);
+  .panel-picture {
+    display: flex;
   }
 
-  .bleed > :first-child {
-    margin-inline-end: 20px;
+  .panel-picture[data-keeps="end"] {
+    justify-content: flex-end;
+  }
+
+  .panel-picture img {
+    flex: none;
+    width: 1300px;
+    max-width: none;
+    height: auto;
   }
 
   @media (width >= 64rem) {
-    .bleed {
-      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-      column-gap: 64px;
-    }
-
-    .panel-strip img {
+    .panel-picture img {
       width: 1700px;
-      border-radius: 16px;
     }
   }
 }

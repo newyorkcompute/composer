@@ -11,10 +11,10 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <main className="site-width pt-[clamp(36px,6vw,80px)]">
+    <main id="content" className="site-width pt-[clamp(36px,6vw,80px)]">
       <div className="flex max-w-[65ch] flex-col gap-10">
         <div className="flex flex-col gap-3">
-          <h1 className="text-[clamp(2.25rem,5vw,3.25rem)] leading-tight font-semibold tracking-[-0.035em]">
+          <h1 className="page-title">
             Privacy
           </h1>
           <p className="text-muted-foreground">

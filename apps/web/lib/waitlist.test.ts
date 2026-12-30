@@ -29,7 +29,10 @@ describe("joinWaitlist", () => {
   it("saves the address in one spelling, and keeps an earlier sign-up", async () => {
     const fetch = connectDatabase(() => new Response(null, { status: 201 }));
 
-    expect(await submit({ email: " Ada@Example.COM " })).toEqual({ status: "joined" });
+    expect(await submit({ email: " Ada@Example.COM " })).toEqual({
+      status: "joined",
+      email: "ada@example.com",
+    });
 
     const [url, request] = fetch.mock.calls[0];
     expect(String(url)).toBe("http://database.test/rest/v1/waitlist?on_conflict=email");
@@ -50,7 +53,10 @@ describe("joinWaitlist", () => {
   it("saves nothing when the hidden field is filled in", async () => {
     const fetch = connectDatabase(() => new Response(null, { status: 201 }));
 
-    expect(await submit({ email: "bot@example.com", "leave-empty": "x" })).toEqual({ status: "joined" });
+    expect(await submit({ email: "bot@example.com", "leave-empty": "x" })).toEqual({
+      status: "joined",
+      email: "bot@example.com",
+    });
     expect(fetch).not.toHaveBeenCalled();
   });
 

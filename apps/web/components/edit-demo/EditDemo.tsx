@@ -59,9 +59,6 @@ export function EditDemo() {
           {isPlaying ? "Stop" : "Play"}
         </Button>
         <span className="font-semibold">Porch Song</span>
-        <span className="ms-auto text-sm text-muted-foreground tabular-nums max-sm:hidden">
-          120 BPM · 4/4 · Am
-        </span>
       </div>
 
       <div className="edit-demo-panels">
@@ -130,8 +127,7 @@ export function EditDemo() {
               <p>This is the song as it was recorded. Ask for a change and see which bars move.</p>
             )}
           </div>
-          <div className="flex flex-col gap-2">
-            <h2 className="text-sm text-muted-foreground">Turn changes on and off</h2>
+          <div role="group" aria-label="Turn changes on and off" className="flex flex-wrap gap-2">
             {EDITS.map((edit) => {
               const isOn = edits.includes(edit.id);
               return (
@@ -140,7 +136,7 @@ export function EditDemo() {
                   ref={edit.id === "bass" ? bassToggleRef : undefined}
                   variant={isOn ? "secondary" : "outline"}
                   size="xl"
-                  className="h-auto min-h-11 w-full justify-start px-3.5 py-2 text-left text-[0.9375rem] whitespace-normal"
+                  className="h-auto min-h-11 px-4 py-2 text-left text-[0.9375rem] whitespace-normal"
                   aria-pressed={isOn}
                   onClick={() => toggleEdit(edit.id)}
                 >
