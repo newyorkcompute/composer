@@ -82,6 +82,14 @@ describe("counting a page view", () => {
     });
   });
 
+  it("names an Android app that someone came from", async () => {
+    const { events } = await visit({ ...page, referrer: "android-app://com.example.mail/" });
+    expect(events[0].properties).toMatchObject({
+      $referrer: "android-app://com.example.mail",
+      $referring_domain: "com.example.mail",
+    });
+  });
+
   it.each([
     ["someone who opted out of tracking", { "sec-gpc": "1" }],
     ["someone who asked not to be tracked", { dnt: "1" }],

@@ -96,7 +96,7 @@ export default function PrivacyPage() {
             made from your email address, also after your account is deleted. If you got the larger
             welcome credits, we also keep a scrambled form of the IP address you signed up from.
           </p>
-          <p>The counts of how this site is used are deleted after two years at most.</p>
+          <p>We keep the counts of how this site is used for about two years at most.</p>
         </Topic>
 
         <Topic title="Your choices">

@@ -10,10 +10,7 @@ import { fulfilCheckout } from "@/lib/stripe/fulfil";
 export async function GET(request: Request) {
   const checkout = new URL(request.url).searchParams.get("checkout");
   try {
-    if (checkout) {
-      await fulfilCheckout(checkout);
-      await count("checkout finished");
-    }
+    if (checkout && (await fulfilCheckout(checkout))) await count("checkout finished");
   } catch (error) {
     console.error("Left this checkout to the webhook", checkout, error);
   }

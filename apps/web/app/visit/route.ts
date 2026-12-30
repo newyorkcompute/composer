@@ -27,8 +27,8 @@ export async function POST(request: Request) {
     // The rest of the address can hold sign-in codes and payment numbers.
     $current_url: url.origin + url.pathname,
     $pathname: url.pathname,
-    // PostHog's word for people who typed the address or came from an app.
-    $referrer: from?.origin ?? "$direct",
+    // PostHog's word for when the browser doesn't say. Android apps do, as android-app://<name>.
+    $referrer: from ? `${from.protocol}//${from.host}` : "$direct",
     $referring_domain: from?.host ?? "$direct",
     ...Object.fromEntries(campaign),
   });

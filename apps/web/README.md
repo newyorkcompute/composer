@@ -122,6 +122,7 @@ Music and long answers take minutes, so both routes run for up to 800 seconds. V
 - PostHog's own script would load over 100 KB on each page. Ours is a few lines.
 - PostHog recognizes a visitor for one day, so totals of visitors for a week or a month are too high, and someone who joins the waitlist today and signs in next week counts as two people.
 - Search engines, and people whose browser asks not to be tracked, are not counted.
+- The privacy page says that the counts are kept for about two years at most. That is the longest on PostHog's free and pay-as-you-go plans, so don't raise it on a larger one.
 - Never send an account, an email address or a full web address. The privacy page promises that, so change it together with what you count.
 
 ## Who is signed in
