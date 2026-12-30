@@ -1,0 +1,80 @@
+import { useEffect, useRef } from "react";
+import type { UIMessage } from "ai";
+
+import type { StoredChat } from "../../shared/chat-file";
+import { hasCost, type SessionCost } from "../../shared/session-cost";
+import type { UndoneRequests } from "@/hooks/useSongCheckpoints";
+import { withoutUnfinishedTools } from "@/lib/agent/chat-retry";
+
+export const CHAT_AUTOSAVE_WAIT_MS = 1000;
+
+interface ChatToSave {
+  chatId: string;
+  messages: UIMessage[];
+  undone: UndoneRequests | null;
+  cost: SessionCost;
+  isReplyUnfinished: boolean;
+}
+
+const toStoredChat = ({ chatId, messages, undone, cost, isReplyUnfinished }: ChatToSave): StoredChat => ({
+  version: 1,
+  chatId,
+  updatedAt: new Date().toISOString(),
+  messages: withoutUnfinishedTools(messages) as StoredChat["messages"],
+  ...(undone && { undone: undone as StoredChat["undone"] }),
+  ...(hasCost(cost) && { cost }),
+  ...(isReplyUnfinished && { isReplyUnfinished }),
+});
+
+/**
+ * Saves the chat in the project's folder within a second of a change, also while a reply comes in,
+ * so that a restart doesn't lose it.
+ */
+export function useChatAutosave({
+  songKey,
+  isStaged,
+  chatId,
+  messages,
+  undone,
+  cost,
+  isReplyUnfinished,
+}: ChatToSave & {
+  /** Changes when another song opens. */
+  songKey: string;
+  /**
+   * Whether the chat has made something that isn't in the song yet. A restart loses that, so the
+   * saved chat must not say that it is there.
+   */
+  isStaged: boolean;
+}): void {
+  const waitingRef = useRef<{ chat: ChatToSave; timer: number } | null>(null);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(waitingRef.current?.timer);
+      waitingRef.current = null;
+    },
+    [songKey],
+  );
+
+  useEffect(() => {
+    if (messages.length === 0 && !undone && !hasCost(cost)) {
+      window.clearTimeout(waitingRef.current?.timer);
+      waitingRef.current = null;
+      return;
+    }
+    if (isStaged) return;
+    const chat = { chatId, messages, undone, cost, isReplyUnfinished };
+    // A reply changes the chat all the time, so a change must not put off the save.
+    if (waitingRef.current) {
+      waitingRef.current.chat = chat;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const latest = waitingRef.current?.chat ?? chat;
+      waitingRef.current = null;
+      void window.composer.chat.save(toStoredChat(latest)).catch(console.error);
+    }, CHAT_AUTOSAVE_WAIT_MS);
+    waitingRef.current = { chat, timer };
+  }, [chatId, cost, isReplyUnfinished, isStaged, messages, undone]);
+}
