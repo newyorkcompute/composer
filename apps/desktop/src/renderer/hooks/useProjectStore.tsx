@@ -13,6 +13,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { useNoticeToast, type Notice } from "@/hooks/useNoticeToast";
 import { bootstrapProjectSession } from "@/lib/project/bootstrap-project-session";
 import {
   createInitialStore,
@@ -165,9 +166,8 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     subscriptionsRef.current?.flushNotifications();
   }, [store, canUndo, canRedo]);
 
-  const [stalePreviewNotice, setStalePreviewNotice] = useState<string | null>(
-    null,
-  );
+  const [stalePreviewNotice, setStalePreviewNotice] = useState<Notice | null>(null);
+  useNoticeToast("unfinished-files", stalePreviewNotice, setStalePreviewNotice);
   const [browserOpen, setBrowserOpenState] = useState(
     DEFAULT_PROJECT_VIEW_STATE.browserOpen,
   );
@@ -184,9 +184,10 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       setProjectGeneration(session.projectGeneration);
       setBrowserOpenState(session.viewState.browserOpen);
       if (session.discardedStalePreview) {
-        setStalePreviewNotice(
-          stalePreviewNoticeMessage(session.stalePreviewAssetsRemoved),
-        );
+        setStalePreviewNotice({
+          kind: "info",
+          message: stalePreviewNoticeMessage(session.stalePreviewAssetsRemoved),
+        });
       }
     },
     [],
@@ -388,12 +389,6 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     };
   }, [loadProject, setSavedRevision, startSession]);
 
-  useEffect(() => {
-    if (!stalePreviewNotice) return;
-    const timeout = window.setTimeout(() => setStalePreviewNotice(null), 8000);
-    return () => window.clearTimeout(timeout);
-  }, [stalePreviewNotice]);
-
   const subscriptions = subscriptionsRef.current;
   const runtimeValue = useMemo<ProjectStoreRuntimeContextValue>(
     () => ({
@@ -442,11 +437,6 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   return (
     <ProjectStoreRuntimeContext.Provider value={runtimeValue}>
       <ProjectStoreMetaContext.Provider value={metaValue}>
-        {stalePreviewNotice ? (
-          <div className="editor-stale-preview-notice" role="status" aria-live="polite">
-            {stalePreviewNotice}
-          </div>
-        ) : null}
         {children}
       </ProjectStoreMetaContext.Provider>
     </ProjectStoreRuntimeContext.Provider>

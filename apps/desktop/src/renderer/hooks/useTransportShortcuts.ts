@@ -13,13 +13,13 @@ import { takesLetters } from "@/lib/midi/typing-keys";
 
 const POPUPS = "[role=dialog], [role=alertdialog], [role=menu], [role=listbox]";
 
-/** Return renames a section, also one that was just clicked. */
-const TAKES_RETURN = ".editor-section-chip";
+/** Return renames a section and plays a sample, also one that was just clicked. */
+const TAKES_RETURN = ".editor-section-chip, [role=treeitem]";
 
 /** The button or clip that a click on `target` leaves focused, unless it is in a popup. */
 function clickedControl(target: EventTarget | null): Element | null {
   if (!(target instanceof Element) || target.closest(POPUPS)) return null;
-  return target.closest("button, [data-clip-id]");
+  return target.closest("button, [role=radio], [role=tab], [data-clip-id]");
 }
 
 /**

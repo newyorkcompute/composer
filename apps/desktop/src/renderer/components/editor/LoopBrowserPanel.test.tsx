@@ -93,7 +93,8 @@ const generatedBass = {
 
 /** Opens a folder in the tree once it is listed. */
 async function openFolder(name: string) {
-  fireEvent.click(await screen.findByRole("button", { name: `${name} folder` }));
+  const folder = await screen.findByRole("treeitem", { name });
+  fireEvent.click(within(folder).getByText(name));
 }
 
 describe("LoopBrowserPanel", () => {
@@ -184,29 +185,27 @@ describe("LoopBrowserPanel", () => {
 
     render(<LoopBrowserPanel active />);
 
-    const kickRow = () => screen.queryByRole("button", { name: "Kick 01" });
-    const loopRow = () => screen.queryByRole("button", { name: "Sub Loop" });
+    const kickRow = () => screen.queryByRole("treeitem", { name: "Kick 01" });
+    const loopRow = () => screen.queryByRole("treeitem", { name: "Sub Loop" });
 
     // Each sample is inside its own folder, and only while that folder is open.
-    const drums = await screen.findByRole("button", { name: "Drums folder" });
+    const drums = await screen.findByRole("treeitem", { name: "Drums" });
     expect(kickRow()).not.toBeInTheDocument();
     await user.click(drums);
     expect(
-      within(screen.getByRole("list", { name: "Inside Drums" })).getByRole("button", {
-        name: "Kick 01",
-      }),
+      within(drums).getByRole("treeitem", { name: "Kick 01" }),
     ).toBeInTheDocument();
     expect(loopRow()).not.toBeInTheDocument();
 
     // A filter opens the folders that have a match and leaves out the others.
-    await user.click(screen.getByRole("button", { name: "Loops" }));
+    await user.click(screen.getByRole("radio", { name: "Loops" }));
     expect(loopRow()).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Kit Folder folder" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Bass folder" }));
+    expect(screen.queryByRole("treeitem", { name: "Kit Folder" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("treeitem", { name: "Bass" }));
     expect(loopRow()).not.toBeInTheDocument();
 
     // Without the filter, the folders are as they were.
-    await user.click(screen.getByRole("button", { name: "All" }));
+    await user.click(screen.getByRole("radio", { name: "All" }));
     expect(kickRow()).toBeInTheDocument();
     expect(loopRow()).not.toBeInTheDocument();
     const search = screen.getByRole("textbox", { name: "Search samples" });
@@ -214,7 +213,7 @@ describe("LoopBrowserPanel", () => {
     expect(screen.getByText(/No samples match/)).toBeInTheDocument();
     await user.clear(search);
     expect(kickRow()).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Kit Folder folder" }));
+    await user.click(screen.getByRole("treeitem", { name: "Kit Folder" }));
     expect(kickRow()).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Refresh library" }));
@@ -222,7 +221,18 @@ describe("LoopBrowserPanel", () => {
       expect(listEntries).toHaveBeenCalledWith(true);
     });
 
-    await user.click(screen.getByRole("button", { name: "Remove Kit Folder" }));
+    const remove = screen.getByRole("button", { name: "Remove Kit Folder" });
+    await user.click(remove);
+    expect(removeRoot).toHaveBeenCalledWith("/samples/kits");
+  });
+
+  it.each(["{Enter}", " "])("removes a folder with %j on its button", async (key) => {
+    const user = userEvent.setup();
+    listRoots.mockResolvedValue([{ path: "/samples/kits", name: "Kit Folder" }]);
+    listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
+    render(<LoopBrowserPanel active />);
+    (await screen.findByRole("button", { name: "Remove Kit Folder" })).focus();
+    await user.keyboard(key);
     expect(removeRoot).toHaveBeenCalledWith("/samples/kits");
   });
 
@@ -233,7 +243,7 @@ describe("LoopBrowserPanel", () => {
     render(<LoopBrowserPanel active />);
     await openFolder("Drums");
 
-    await user.click(screen.getByRole("button", { name: "Generated" }));
+    await user.click(screen.getByRole("radio", { name: "Generated" }));
     expect(screen.queryByText("Kick 01")).not.toBeInTheDocument();
     expect(screen.getByText(/kept here/)).toBeInTheDocument();
 
@@ -260,6 +270,24 @@ describe("LoopBrowserPanel", () => {
     expect(screen.getAllByText(/Deep house bass/)).toHaveLength(1);
   });
 
+  it("moves through folders and samples with the arrow keys, and previews with Enter", async () => {
+    const user = userEvent.setup();
+    listRoots.mockResolvedValue([{ path: "/samples/kits", name: "kits" }]);
+    listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
+    render(<LoopBrowserPanel active />);
+    const root = await screen.findByRole("treeitem", { name: "kits" });
+    act(() => root.focus());
+
+    await user.keyboard("{ArrowDown}{ArrowRight}{ArrowRight}");
+    expect(screen.getByRole("treeitem", { name: "Kick 01" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("group", { name: "Sample preview" })).toBeInTheDocument();
+    expect(screen.getByRole("treeitem", { name: "Kick 01" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
   it("shows a folder once it is added", async () => {
     const user = userEvent.setup();
     const scrolledTo: Element[] = [];
@@ -278,9 +306,9 @@ describe("LoopBrowserPanel", () => {
     listEntries.mockResolvedValue({ entries: [kick, subLoop], truncated: false, rootCount: 2 });
     await user.click(screen.getByRole("button", { name: "Add sample folder" }));
 
-    const root = await screen.findByRole("button", { name: "bass folder" });
+    const root = await screen.findByRole("treeitem", { name: "bass" });
     expect(root).toHaveAttribute("aria-expanded", "true");
-    expect(scrolledTo).toEqual([root.closest("li")]);
+    expect(scrolledTo).toEqual([root]);
     expect(screen.getByRole("textbox", { name: "Search samples" })).toHaveValue("");
   });
 
@@ -298,9 +326,9 @@ describe("LoopBrowserPanel", () => {
     expect(screen.queryByRole("group", { name: "Sample preview" })).not.toBeInTheDocument();
     expect(screen.getByRole("slider", { name: "Preview volume" })).toBeInTheDocument();
 
-    const row = screen.getByRole("button", { name: "Kick 01" });
+    const row = screen.getByRole("treeitem", { name: "Kick 01" });
     await user.click(row);
-    expect(scrollIntoView.mock.contexts).toEqual([row]);
+    expect(scrollIntoView.mock.contexts.map((label) => row.contains(label as Node))).toEqual([true]);
     expect(playerWasThere).toBe(true);
   });
 
@@ -313,7 +341,7 @@ describe("LoopBrowserPanel", () => {
     listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
     render(<LoopBrowserPanel active />);
     await openFolder("Drums");
-    await user.click(screen.getByRole("button", { name: "Kick 01" }));
+    await user.click(screen.getByRole("treeitem", { name: "Kick 01" }));
     await user.type(screen.getByRole("textbox", { name: "Search samples" }), "bass");
 
     await act(async () => file.resolve({ name: "Kick 01.wav", data: new Uint8Array([1]) }));
@@ -336,7 +364,7 @@ describe("LoopBrowserPanel", () => {
     expect(screen.queryByRole("group", { name: "Sample preview" })).not.toBeInTheDocument();
 
     await user.clear(search);
-    expect(await screen.findByRole("button", { name: "Kick 01" })).toBeInTheDocument();
+    expect(await screen.findByRole("treeitem", { name: "Kick 01" })).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Sample preview" })).not.toBeInTheDocument();
   });
 
@@ -353,7 +381,7 @@ describe("LoopBrowserPanel", () => {
 
     render(<LoopBrowserPanel active />);
     await openFolder("Drums");
-    const row = screen.getByRole("button", { name: "Kick 01" });
+    const row = screen.getByText("Kick 01");
     expect(screen.queryByTestId("sample-preview-waveform")).not.toBeInTheDocument();
 
     await user.click(row);
@@ -397,7 +425,7 @@ describe("LoopBrowserPanel", () => {
 
     render(<LoopBrowserPanel active />);
     await openFolder("Drums");
-    await user.click(screen.getByRole("button", { name: "Kick 01" }));
+    await user.click(screen.getByRole("treeitem", { name: "Kick 01" }));
 
     const player = within(screen.getByRole("group", { name: "Sample preview" }));
     expect(player.getByText("Kick 01")).toBeInTheDocument();
@@ -460,7 +488,7 @@ describe("LoopBrowserPanel", () => {
     expect(bar).toHaveAttribute("value", "2");
 
     resolveEntries({ entries: [kick], truncated: false, rootCount: 1 });
-    expect(await screen.findByRole("button", { name: "Drums folder" })).toBeInTheDocument();
+    expect(await screen.findByRole("treeitem", { name: "Drums" })).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
 
     emit({ indexed: 1, found: 1, total: 1 });

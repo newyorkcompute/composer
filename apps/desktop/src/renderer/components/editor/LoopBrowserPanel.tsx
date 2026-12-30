@@ -12,7 +12,7 @@ import {
 
 import { errorMessage } from "@/lib/ipc-error-message";
 import { Button } from "@composer/ui/components/button";
-import { EditorButton, LoopList } from "@/components/ui/editor-chrome";
+import { EditorChoices, LoopList } from "@/components/ui/editor-chrome";
 import { Input } from "@composer/ui/components/input";
 import { Slider } from "@composer/ui/components/slider";
 import {
@@ -45,40 +45,33 @@ import {
 } from "./SampleFolderTree";
 import { SamplePreviewWaveform } from "./SamplePreviewWaveform";
 
-type BrowserSelection =
-  | { type: "all" }
-  | { type: "generated" }
-  | { type: "kind"; kind: SampleLibraryKind }
-  | { type: "instrument"; tag: SampleLibraryInstrumentTag };
+/** `all`, `generated`, or a kind or instrument to filter by. */
+type BrowserSelection = "all" | "generated" | SampleLibraryKind | SampleLibraryInstrumentTag;
 
-const ALL_SAMPLES: BrowserSelection = { type: "all" };
 /** Stands in for a path in the tree. Real folders have absolute paths. */
 const GENERATED_ROOT = "generated";
 
-function selectionKey(selection: BrowserSelection): string {
-  switch (selection.type) {
-    case "all":
-    case "generated":
-      return selection.type;
-    case "kind":
-      return `kind:${selection.kind}`;
-    case "instrument":
-      return `instrument:${selection.tag}`;
-  }
-}
+const FILTERS: readonly { value: BrowserSelection; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "generated", label: "Generated" },
+  { value: "loop", label: "Loops" },
+  { value: "one-shot", label: "One-shots" },
+  ...SAMPLE_LIBRARY_INSTRUMENT_TAGS.map((tag) => ({ value: tag, label: tag })),
+];
 
 function filtersFor(selection: BrowserSelection): {
   instrument: SampleLibraryInstrumentTag | "All";
   kind?: SampleLibraryKind;
 } {
-  switch (selection.type) {
+  switch (selection) {
     case "all":
     case "generated":
       return { instrument: "All" };
-    case "kind":
-      return { instrument: "All", kind: selection.kind };
-    case "instrument":
-      return { instrument: selection.tag };
+    case "loop":
+    case "one-shot":
+      return { instrument: "All", kind: selection };
+    default:
+      return { instrument: selection };
   }
 }
 
@@ -87,7 +80,7 @@ function emptySamplesMessage(search: string, selection: BrowserSelection): strin
   if (trimmed) {
     return `No samples match “${trimmed}”.`;
   }
-  if (selection.type === "generated") {
+  if (selection === "generated") {
     return "Audio you generate in any project is kept here, ready for your next song.";
   }
   return "No samples in this category.";
@@ -128,69 +121,6 @@ function sampleTreeRoots(
   return [...added, own].filter(
     ({ removable, contents }) =>
       contents.folders.length > 0 || contents.files.length > 0 || (removable && !filtering),
-  );
-}
-
-function BrowserFilterChip({
-  selected,
-  label,
-  onClick,
-}: {
-  selected: boolean;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <EditorButton
-      editor="browser-chip"
-      active={selected}
-      aria-current={selected ? "true" : undefined}
-      onClick={onClick}
-    >
-      {label}
-    </EditorButton>
-  );
-}
-
-function FilterChips({
-  selection,
-  onSelect,
-}: {
-  selection: BrowserSelection;
-  onSelect: (selection: BrowserSelection) => void;
-}) {
-  const activeKey = selectionKey(selection);
-  return (
-    <div className="editor-browser-chips">
-      <BrowserFilterChip
-        selected={activeKey === "all"}
-        label="All"
-        onClick={() => onSelect(ALL_SAMPLES)}
-      />
-      <BrowserFilterChip
-        selected={activeKey === "generated"}
-        label="Generated"
-        onClick={() => onSelect({ type: "generated" })}
-      />
-      <BrowserFilterChip
-        selected={activeKey === "kind:loop"}
-        label="Loops"
-        onClick={() => onSelect({ type: "kind", kind: "loop" })}
-      />
-      <BrowserFilterChip
-        selected={activeKey === "kind:one-shot"}
-        label="One-Shots"
-        onClick={() => onSelect({ type: "kind", kind: "one-shot" })}
-      />
-      {SAMPLE_LIBRARY_INSTRUMENT_TAGS.map((tag) => (
-        <BrowserFilterChip
-          key={tag}
-          selected={activeKey === `instrument:${tag}`}
-          label={tag}
-          onClick={() => onSelect({ type: "instrument", tag })}
-        />
-      ))}
-    </div>
   );
 }
 
@@ -449,14 +379,14 @@ function useShownSamples({
   generated: SampleLibraryEntry[];
 }) {
   const filterKey =
-    selection.type === "all" && !search.trim()
+    selection === "all" && !search.trim()
       ? ""
-      : `${selectionKey(selection)}:${search.trim()}`;
+      : `${selection}:${search.trim()}`;
   const shown = useMemo(() => {
     const matching = (samples: SampleLibraryEntry[]) =>
       filterSampleLibraryEntries(samples, { ...filtersFor(selection), search });
     // Already newest first.
-    if (selection.type === "generated") {
+    if (selection === "generated") {
       return { filtered: matching(generated), treeRoots: [] };
     }
     const scannedIds = new Set(entries.map(({ id }) => id));
@@ -541,7 +471,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
     setError,
   );
   const [search, setSearch] = useState("");
-  const [selection, setSelection] = useState<BrowserSelection>(ALL_SAMPLES);
+  const [selection, setSelection] = useState<BrowserSelection>("all");
   const addedRootRef = useRef<string | null>(null);
   const shown = useShownSamples({
     selection,
@@ -561,7 +491,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
     try {
       const root = await window.composer.library.addRoot();
       if (!root) return;
-      setSelection(ALL_SAMPLES);
+      setSelection("all");
       setSearch("");
       addedRootRef.current = root.path;
       await refresh(true);
@@ -584,7 +514,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
   );
 
   const handleDragStart = useCallback(
-    (event: React.DragEvent<HTMLButtonElement>, entry: SampleLibraryEntry) => {
+    (event: React.DragEvent<HTMLElement>, entry: SampleLibraryEntry) => {
       event.dataTransfer.setData(LIBRARY_SAMPLE_MIME, entry.id);
       event.dataTransfer.setData("text/plain", entry.name);
       event.dataTransfer.effectAllowed = "copy";
@@ -592,7 +522,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
     [],
   );
 
-  const generatedOnly = selection.type === "generated";
+  const generatedOnly = selection === "generated";
 
   return (
     <div className="editor-browser-panel">
@@ -649,7 +579,13 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
 
       <div className="editor-browser-body">
         <nav className="editor-browser-nav" aria-label="Sample library">
-          <FilterChips selection={selection} onSelect={setSelection} />
+          <EditorChoices
+            editor="browser-chip"
+            label="Show"
+            choices={FILTERS}
+            value={selection}
+            onValueChange={setSelection}
+          />
         </nav>
 
         <LoopList>

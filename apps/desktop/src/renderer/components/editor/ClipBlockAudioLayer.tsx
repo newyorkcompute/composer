@@ -110,6 +110,7 @@ export function ClipBlockAudioLayer({
       {showControls && (
         <>
           <span
+            // eslint-disable-next-line no-restricted-syntax -- dragged on the clip's edge
             role="slider"
             tabIndex={0}
             className="editor-clip-trim-handle trim-start"
@@ -124,6 +125,7 @@ export function ClipBlockAudioLayer({
             aria-valuetext={`${trimStartBounds?.now.toFixed(2)} beats`}
           />
           <span
+            // eslint-disable-next-line no-restricted-syntax -- dragged on the clip's edge
             role="slider"
             tabIndex={0}
             className="editor-clip-fade-handle"
@@ -141,6 +143,7 @@ export function ClipBlockAudioLayer({
             aria-valuetext={`${fadeInBounds.now.toFixed(2)} beats`}
           />
           <span
+            // eslint-disable-next-line no-restricted-syntax -- dragged on the clip's edge
             role="slider"
             tabIndex={0}
             className="editor-clip-fade-handle editor-clip-fade-out"

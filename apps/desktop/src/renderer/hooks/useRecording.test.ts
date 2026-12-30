@@ -7,6 +7,7 @@ import { DEMO_PROJECT } from "@composer/song/demo";
 import { applyPatches, createEmptyAudioTrack, takeChoice, type Project } from "@composer/song";
 import type { MidiKeyEvent } from "@/lib/midi/midi-keyboards";
 import { setDictationRelease } from "@/lib/audio/dictation-lock";
+import { useNoticeToast } from "@/hooks/useNoticeToast";
 import { useRecording } from "./useRecording";
 
 const play = vi.fn().mockResolvedValue(undefined);
@@ -76,6 +77,9 @@ vi.mock("@/lib/midi/midi-keyboards", async (importOriginal) => ({
     },
   },
 }));
+
+vi.mock("@/hooks/useNoticeToast", () => ({ useNoticeToast: vi.fn() }));
+const shownNotice = () => vi.mocked(useNoticeToast).mock.lastCall?.[1] ?? null;
 
 describe("useRecording", () => {
   afterEach(() => {
@@ -163,7 +167,7 @@ describe("useRecording", () => {
 
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "COMMIT_PATCHES" }));
     expect(result.current.isRecording).toBe(false);
-    expect(result.current.recordingNotice?.message).toMatch(/microphone was disconnected/);
+    expect(shownNotice()?.message).toMatch(/microphone was disconnected/);
   });
 
   it("keeps what was recorded when the song reaches its end", async () => {
@@ -191,7 +195,7 @@ describe("useRecording", () => {
     await act(() => result.current.toggleRecording());
 
     expect(result.current.isRecording).toBe(false);
-    expect(result.current.recordingNotice?.message).toMatch(/microphone was disconnected/);
+    expect(shownNotice()?.message).toMatch(/microphone was disconnected/);
   });
 
   it("counts in for a bar, and keeps nothing when stopped before it ends", async () => {
@@ -209,7 +213,7 @@ describe("useRecording", () => {
     expect(cancel).toHaveBeenCalledOnce();
     expect(importAudioData).not.toHaveBeenCalled();
     expect(result.current.isRecording).toBe(false);
-    expect(result.current.recordingNotice).toBeNull();
+    expect(shownNotice()).toBeNull();
   });
 
   it("joins a song already playing where it is heard once the microphone opens", async () => {
@@ -249,7 +253,7 @@ describe("useRecording", () => {
 
     expect(cancel).toHaveBeenCalled();
     expect(result.current.isRecording).toBe(false);
-    expect(result.current.recordingNotice?.kind).toBe("error");
+    expect(shownNotice()?.kind).toBe("error");
   });
 
   it("ignores a second start while device access is in flight", async () => {
@@ -326,7 +330,7 @@ describe("useRecording", () => {
 
     expect(play).not.toHaveBeenCalled();
     expect(result.current.isRecording).toBe(false);
-    expect(result.current.recordingNotice?.message).toBe(
+    expect(shownNotice()?.message).toBe(
       "No MIDI keyboard found. Connect one, or open the on-screen keyboard.",
     );
   });
@@ -405,7 +409,7 @@ describe("useRecording", () => {
 
     it("puts each pass in one clip as a take, and adds to them next time", async () => {
       const { AudioRecorder } = await import("@/lib/audio/audio-recorder");
-      const result = await recordBeats(12.5);
+      await recordBeats(12.5);
       // The half beat before Stop is not worth a take.
       const [stretches] = vi.mocked(AudioRecorder.prototype.stopInStretches).mock.calls[0]!;
       expect(stretches.map(({ startMs }) => Math.round(startMs))).toEqual(
@@ -414,7 +418,7 @@ describe("useRecording", () => {
       const [clip] = clipsOf("voice");
       expect(clip).toMatchObject({ startBeat: 8, durationBeats: 4, assetPath: "assets/3.wav" });
       expect(takeChoice(clip!)).toEqual({ numbers: [1, 2, 3], playing: 3 });
-      expect(result.current.recordingNotice?.message).toContain("3 takes");
+      expect(shownNotice()?.message).toContain("3 takes");
 
       engine.silenceClip.mockClear();
       await recordBeats(4);
@@ -427,10 +431,10 @@ describe("useRecording", () => {
       importAudioData
         .mockResolvedValueOnce({ name: "a.wav", assetPath: "assets/a.wav", url: "" })
         .mockRejectedValueOnce(new Error("disk full"));
-      const result = await recordBeats(8);
+      await recordBeats(8);
       expect(deleteStagedAsset).toHaveBeenCalledWith("assets/a.wav", { projectGeneration: 1 });
       expect(clipsOf("voice")).toHaveLength(0);
-      expect(result.current.recordingNotice?.message).toBe("disk full");
+      expect(shownNotice()?.message).toBe("disk full");
     });
 
     it("keeps the notes of each pass apart", async () => {

@@ -1,32 +1,44 @@
 "use client";
 
-import { EditorButton } from "@/components/ui/editor-chrome";
+import { useEffect, useRef, type RefObject } from "react";
+import { EditorChoices } from "@/components/ui/editor-chrome";
 import type { DetailView } from "@/lib/editor/detail-track";
 
-const VIEWS: readonly { view: DetailView; label: string }[] = [
-  { view: "clip", label: "Clip" },
-  { view: "devices", label: "Devices" },
+const VIEWS: readonly { value: DetailView; label: string }[] = [
+  { value: "clip", label: "Clip" },
+  { value: "devices", label: "Devices" },
 ];
 
 export function DetailViewTabs({
   view,
   onViewChange,
+  takesFocusRef,
 }: {
   view: DetailView;
   onViewChange: (view: DetailView) => void;
+  /** Each view has its own copy of these tabs. Set when the next copy takes over the focus. */
+  takesFocusRef: RefObject<boolean>;
 }) {
+  const groupRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!takesFocusRef.current) return;
+    takesFocusRef.current = false;
+    groupRef.current?.querySelector<HTMLElement>("[aria-checked=true]")?.focus();
+  }, [takesFocusRef]);
+
   return (
-    <div className="editor-detail-tabs" role="group" aria-label="Detail view">
-      {VIEWS.map((option) => (
-        <EditorButton
-          key={option.view}
-          editor="detail-tab"
-          aria-pressed={option.view === view}
-          onClick={() => onViewChange(option.view)}
-        >
-          {option.label}
-        </EditorButton>
-      ))}
-    </div>
+    <EditorChoices
+      ref={groupRef}
+      editor="detail-tab"
+      label="Detail view"
+      choices={VIEWS}
+      value={view}
+      onValueChange={(next) => {
+        // Not after a click, so that Space still plays the song.
+        takesFocusRef.current = groupRef.current?.querySelector(":focus-visible") != null;
+        onViewChange(next);
+      }}
+    />
   );
 }

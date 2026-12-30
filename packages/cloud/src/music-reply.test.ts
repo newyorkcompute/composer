@@ -30,6 +30,22 @@ describe("music reply", () => {
     });
   });
 
+  it("carries when the sections of a song play, outside the metadata that older apps are strict about", async () => {
+    const sections = [{ name: "Verse", startMs: 0, endMs: 9_800 }, { name: "Chorus", startMs: 9_800 }];
+    const audio = [new Uint8Array([1])];
+    const bytes = await bytesOf(Promise.resolve({ metadata, audio, sections }));
+    const head = JSON.parse(new TextDecoder().decode(bytes).trim().split("\n")[0]!);
+    expect(head.metadata).toEqual(metadata);
+    expect(await decodeMusicReply(bytes)).toEqual({ metadata, audio, sections });
+  });
+
+  it("still delivers the music when the sections can't be read", async () => {
+    const audio = [new Uint8Array([1])];
+    const sections = [{ name: "", startMs: -1 }];
+    const reply = await decodeMusicReply(await bytesOf(Promise.resolve({ metadata, audio, sections })));
+    expect(reply).toEqual({ metadata, audio });
+  });
+
   it("keeps sending while the music is being made", async () => {
     vi.useFakeTimers();
     const { promise, resolve } = Promise.withResolvers<MusicReply>();

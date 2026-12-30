@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildPlanSectionPatches,
   buildPlanSectionPatchesFromStore,
+  buildTimedSectionPatches,
 } from "./plan-section-patches";
 import { createInitialStore } from "@composer/song/store";
 import { DEMO_PROJECT } from "@composer/song/demo";
@@ -175,5 +176,57 @@ describe("buildPlanSectionPatches", () => {
     );
     expect(freshResult.accepted).toEqual([]);
     expect(freshResult.skipped).toEqual([{ name: "Intro", reason: "duplicate-start" }]);
+  });
+});
+
+describe("buildTimedSectionPatches", () => {
+  const added = (
+    project: Project,
+    sections: Parameters<typeof buildTimedSectionPatches>[1],
+    startBar = 0,
+    endBar = startBar + 40,
+  ) =>
+    buildTimedSectionPatches(createInitialStore(project), sections, {
+      startBar,
+      endBar,
+      msPerBar: 2_000,
+    }).patches.map((patch) =>
+      patch.type === "addSection"
+        ? [patch.section.name, patch.section.startBar, patch.section.endBar]
+        : patch,
+    );
+  const empty: Project = { ...DEMO_PROJECT, sections: [], lengthBars: 8 };
+
+  it("puts sections on the nearest bars, also past the old end of the song", () => {
+    const sections = [
+      { name: "Intro", startMs: 0, endMs: 9_800 },
+      { name: "Verse", startMs: 9_800, endMs: 40_900 },
+      { name: "Chorus", startMs: 40_900 },
+      { name: "Outro", startMs: 70_300 },
+    ];
+    expect(added(empty, sections, 4)).toEqual([
+      ["Intro", 4, 9],
+      ["Verse", 9, 24],
+      ["Chorus", 24, 39],
+      ["Outro", 39, 44],
+    ]);
+  });
+
+  it("leaves out sections too short for a bar or after the end of the audio", () => {
+    const sections = [
+      { name: "Pickup", startMs: 0, endMs: 700 },
+      { name: "Verse", startMs: 700 },
+      { name: "Outro", startMs: 90_000 },
+    ];
+    expect(added(empty, sections)).toEqual([["Verse", 0, 40]]);
+  });
+
+  it("keeps the sections the song has", () => {
+    const own = { id: "mine", name: "Mine", startBar: 0, endBar: 6 };
+    const sections = [
+      { name: "Verse", startMs: 0 },
+      { name: "Chorus", startMs: 20_000 },
+    ];
+    expect(added({ ...empty, sections: [own] }, sections)).toEqual([["Chorus", 10, 40]]);
   });
 });

@@ -3,9 +3,9 @@ import type { MusicGenerationSuccessMetadata } from "@composer/song/music-genera
 import { toMusicConnectionError } from "./connection-error";
 import { MusicCancelledError, MusicGenerationError, MusicNotConfiguredError } from "./errors";
 import { LYRIA_SONG_MIN_MS, LYRIA_SONG_MODEL_ID } from "./lyria-limits";
-import { parseLyriaLyrics } from "./lyria-lyrics";
+import { parseLyriaLyrics, parseLyriaSections } from "./lyria-lyrics";
 import { LyriaRequestError } from "./lyria-request-error";
-import type { MusicGenerationResult } from "./result";
+import type { MusicGenerationResult, TimedSection } from "./result";
 
 export const LYRIA_INTERACTIONS_URL =
   "https://generativelanguage.googleapis.com/v1beta/interactions";
@@ -145,6 +145,7 @@ export function parseLyriaInteraction(
   audio: Uint8Array;
   mimeType: string;
   lyrics?: string;
+  sections?: TimedSection[];
 } {
   if (!payload || typeof payload !== "object") {
     throw new MusicGenerationError("Lyria returned an empty response.");
@@ -176,14 +177,13 @@ export function parseLyriaInteraction(
     throw new MusicGenerationError("Lyria returned no audio.");
   }
 
+  const text = texts.join("\n") || (response.output_text ?? response.outputText ?? "");
   return {
     interactionId: response.id?.trim() || undefined,
     audio: decodeAudio(audio.data),
     mimeType: audio.mimeType,
-    lyrics: parseLyriaLyrics(
-      texts.join("\n") || (response.output_text ?? response.outputText ?? ""),
-      sourceLyrics,
-    ),
+    lyrics: parseLyriaLyrics(text, sourceLyrics),
+    sections: parseLyriaSections(text),
   };
 }
 
@@ -305,6 +305,7 @@ async function sendLyriaRequest(
     const lyrics = parsed.lyrics ?? input.lyrics;
     return {
       audio: parsed.audio,
+      ...(parsed.sections && { sections: parsed.sections }),
       metadata: {
         clientRequestId: input.requestId,
         generationMode: input.generationMode,

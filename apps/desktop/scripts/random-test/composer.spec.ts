@@ -90,7 +90,7 @@ const EXPECTED_ERRORS = /^(No MIDI keyboard found|Playback stopped before record
 const errorMessages = extract(({ document }) =>
   [
     ...document.querySelectorAll(
-      '.editor-import-notice[role="alert"], [data-testid="transport-notice"][role="alert"], .editor-transport-status-error, .editor-browser-error, .editor-device-warning',
+      '[data-slot="toast"][data-type="error"], .editor-transport-status-error, .editor-browser-error, .editor-device-warning',
     ),
   ]
     .map((element) => element.textContent ?? "")

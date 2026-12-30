@@ -2,6 +2,7 @@
 import "../../../test/setup-react";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Toolbar } from "@ui-sdk/react/toolbar";
 import { expect, it, vi } from "vitest";
 
 import type { AppUpdateStatus } from "../../../shared/app-update";
@@ -20,7 +21,7 @@ it("appears once an update waits for a restart", async () => {
       },
     },
   });
-  render(<UpdateButton />);
+  render(<UpdateButton />, { wrapper: Toolbar });
 
   await act(async () => report({ kind: "downloading", version: "0.2.0" }));
   expect(screen.queryByRole("button")).not.toBeInTheDocument();

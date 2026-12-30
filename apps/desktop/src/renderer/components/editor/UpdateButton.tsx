@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { ToolbarButton } from "@ui-sdk/react/toolbar";
 import { Button } from "@composer/ui/components/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@composer/ui/components/tooltip";
 
@@ -22,11 +23,14 @@ export function UpdateButton() {
     <Tooltip>
       <TooltipTrigger
         render={
-          <Button
-            type="button"
-            size="xs"
-            className="shrink-0"
-            onClick={() => void window.composer.updates.install()}
+          <ToolbarButton
+            render={
+              <Button
+                size="xs"
+                className="shrink-0"
+                onClick={() => void window.composer.updates.install()}
+              />
+            }
           />
         }
       >

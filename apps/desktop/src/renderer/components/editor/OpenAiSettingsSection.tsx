@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 
+import { Field, FieldHint, FieldLabel } from "@composer/ui/components/field";
 import { Input } from "@composer/ui/components/input";
 import { DEFAULT_OPENAI_BASE_URL, type OpenAiSettingsStatus } from "../../../shared/openai-settings";
 import { DEFAULT_OPENAI_MODEL } from "@composer/assistant/chat-models";
@@ -48,12 +49,9 @@ export function OpenAiSettingsSection({ onKeyChange }: OpenAiSettingsSectionProp
       onKeyChange={onKeyChange}
     >
       <div className="mt-4 grid grid-cols-2 gap-4">
-        <div>
-          <label htmlFor="openai-base-url" className="block text-xs font-medium">
-            Base URL (optional)
-          </label>
+        <Field>
+          <FieldLabel>Base URL (optional)</FieldLabel>
           <Input
-            id="openai-base-url"
             value={baseURL}
             onChange={(event) => setBaseURL(event.target.value)}
             placeholder={DEFAULT_OPENAI_BASE_URL}
@@ -61,29 +59,21 @@ export function OpenAiSettingsSection({ onKeyChange }: OpenAiSettingsSectionProp
             spellCheck={false}
             mono
             textSize="sm"
-            className="mt-2"
           />
-        </div>
-        <div>
-          <label htmlFor="openai-model" className="block text-xs font-medium">
-            Model (optional)
-          </label>
+        </Field>
+        <Field>
+          <FieldLabel>Model (optional)</FieldLabel>
           <Input
-            id="openai-model"
             value={model}
             onChange={(event) => setModel(event.target.value)}
             placeholder={DEFAULT_OPENAI_MODEL}
-            aria-describedby="openai-model-hint"
             autoComplete="off"
             spellCheck={false}
             mono
             textSize="sm"
-            className="mt-2"
           />
-          <p id="openai-model-hint" className="mt-2 text-caption text-muted-foreground">
-            Listed first under OpenAI in the chat model picker.
-          </p>
-        </div>
+          <FieldHint>Listed first under OpenAI in the chat model picker.</FieldHint>
+        </Field>
       </div>
     </ApiKeySettingsSection>
   );

@@ -2,6 +2,8 @@
 import "../../../test/setup-react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { Toolbar } from "@ui-sdk/react/toolbar";
 import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -12,6 +14,10 @@ import {
 } from "./TransportBarSections";
 
 const agent = createAgent();
+
+function TransportToolbar({ children }: { children: ReactNode }) {
+  return <Toolbar aria-label="Transport controls">{children}</Toolbar>;
+}
 
 function Harness({
   canExportMidi = true,
@@ -72,7 +78,7 @@ describe("TransportPlaybackCluster metronome", () => {
   it("places the metronome toggle beside cycle and presses it with click and Enter", async () => {
     const user = userEvent.setup();
     const onMetronomeEnabledChange = vi.fn();
-    render(<MetronomeClusterHarness onMetronomeEnabledChange={onMetronomeEnabledChange} />);
+    render(<MetronomeClusterHarness onMetronomeEnabledChange={onMetronomeEnabledChange} />, { wrapper: TransportToolbar });
 
     const cycle = screen.getByRole("button", { name: /cycle/i });
     const metronome = screen.getByRole("button", { name: "Metronome" });
@@ -94,7 +100,7 @@ describe("TransportPlaybackCluster metronome", () => {
 
   it("keeps the metronome focusable but unpressed while bouncing", async () => {
     const user = userEvent.setup();
-    render(<MetronomeClusterHarness bouncing />);
+    render(<MetronomeClusterHarness bouncing />, { wrapper: TransportToolbar });
 
     const metronome = screen.getByRole("button", { name: "Metronome" });
     expect(metronome).toHaveAttribute("aria-disabled", "true");
@@ -106,7 +112,7 @@ describe("TransportPlaybackCluster metronome", () => {
   });
 
   it("exposes the metronome toggle to the UI SDK agent", async () => {
-    render(<MetronomeClusterHarness />);
+    render(<MetronomeClusterHarness />, { wrapper: TransportToolbar });
 
     const components = agent
       .snapshot()
@@ -129,7 +135,9 @@ describe("TransportPlaybackCluster metronome", () => {
 
 describe("TransportProjectStatus", () => {
   it("shows save state without the song name", () => {
-    const { rerender } = render(<TransportProjectStatus needsSaving autosaveError={null} />);
+    const { rerender } = render(<TransportProjectStatus needsSaving autosaveError={null} />, {
+      wrapper: TransportToolbar,
+    });
 
     expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
     expect(screen.queryByRole("heading")).not.toBeInTheDocument();
@@ -154,6 +162,7 @@ describe("TransportEndControls export menu", () => {
         onExportMidi={onExportMidi}
         onExportStems={onExportStems}
       />,
+      { wrapper: TransportToolbar },
     );
 
     const trigger = screen.getByRole("button", { name: "Export" });
@@ -177,7 +186,7 @@ describe("TransportEndControls export menu", () => {
   it("keeps MIDI export discoverable while disabled when there are no MIDI notes", async () => {
     const user = userEvent.setup();
     const onExportMidi = vi.fn();
-    render(<Harness canExportMidi={false} onExportMidi={onExportMidi} />);
+    render(<Harness canExportMidi={false} onExportMidi={onExportMidi} />, { wrapper: TransportToolbar });
 
     const trigger = screen.getByRole("button", { name: "Export" });
     trigger.focus();
@@ -193,7 +202,7 @@ describe("TransportEndControls export menu", () => {
 
   it("exposes Export menu actions to the UI SDK agent", async () => {
     const onExportStems = vi.fn();
-    render(<Harness onExportStems={onExportStems} />);
+    render(<Harness onExportStems={onExportStems} />, { wrapper: TransportToolbar });
 
     const components = agent
       .snapshot()

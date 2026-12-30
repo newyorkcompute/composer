@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
+import { Field, FieldLabel } from "@composer/ui/components/field";
 import { Button } from "@composer/ui/components/button";
 import { Checkbox } from "@composer/ui/components/checkbox";
 import {
@@ -26,7 +27,6 @@ function GroupTracksForm({
   group: TrackGroup | null;
   onSave: (choice: GroupChoice) => void;
 }) {
-  const nameId = useId();
   const [name, setName] = useState(group?.name ?? `Group ${project.groups.length + 1}`);
   const [chosen, setChosen] = useState<ReadonlySet<TrackId>>(
     () => new Set(group ? groupTracks(project, group.id).map(({ id }) => id) : []),
@@ -52,16 +52,10 @@ function GroupTracksForm({
         <DialogTitle>{group ? "Edit group" : "Group tracks"}</DialogTitle>
         <DialogDescription>One fader and one set of effects for all of them.</DialogDescription>
       </div>
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={nameId} className="text-xs font-medium">
-          Name
-        </label>
-        <Input
-          id={nameId}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </div>
+      <Field>
+        <FieldLabel>Name</FieldLabel>
+        <Input value={name} onChange={(event) => setName(event.target.value)} />
+      </Field>
       <fieldset className="editor-group-choices editor-scrollbar">
         <legend className="mb-1.5 text-xs font-medium">Tracks</legend>
         {project.tracks.map((track) => {
