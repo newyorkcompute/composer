@@ -3686,6 +3686,8 @@ body {
 }
 
 .editor-audio-editor-meta {
+  /* Lyrics, prompts and errors are worth copying. */
+  user-select: text;
   flex-shrink: 0;
   width: 200px;
   padding: 0.75rem;
@@ -3755,7 +3757,6 @@ body {
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  user-select: text;
 }
 
 .editor-audio-editor-takes > div {
