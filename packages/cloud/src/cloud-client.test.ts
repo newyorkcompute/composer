@@ -57,6 +57,19 @@ describe("CloudClient", () => {
     expect(failure).toEqual(new MusicGenerationError("Wait until noon."));
   });
 
+  it("sends speech with the names in the song, and says what to do if it is too long", async () => {
+    const { client, send } = clientFor(async () => Response.json({ text: "Mute the lead." }));
+    const speech = { wav: new Uint8Array([1, 2]), names: ["Lead"] };
+    expect(await client.transcribe(speech)).toBe("Mute the lead.");
+    const form = send.mock.calls[0][1]?.body as FormData;
+    expect((form.get("audio") as File).size).toBe(2);
+    expect(form.get("names")).toBe('["Lead"]');
+
+    // Vercel's own answer, which our server never sees.
+    send.mockResolvedValue(new Response("FUNCTION_PAYLOAD_TOO_LARGE", { status: 413 }));
+    await expect(client.transcribe(speech)).rejects.toThrow(/under two minutes/);
+  });
+
   it.each([
     ["is offline", async () => Promise.reject(new TypeError("fetch failed")), /internet connection/],
     ["gets an error page", async () => new Response("<html>", { status: 502 }), /has a problem/],

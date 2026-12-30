@@ -6,7 +6,7 @@ import { isMusicGenerationError } from "@composer/ai-music/errors";
 import { describeError } from "@composer/cloud/error-report";
 import { sendToPostHog } from "@/lib/posthog";
 
-/** Why an AI request was turned away before it cost anything. Composer shows the message as it is. */
+/** Why an AI request was turned away, at no cost to the account. Composer shows the message as it is. */
 const REFUSALS = {
   invalid: [400, "This version of Composer sent something our server doesn't understand. Update Composer and try again."],
   too_large: [413, "This is too much for one request. Use a shorter part, or start a new chat."],
@@ -17,6 +17,7 @@ const REFUSALS = {
   too_fast: [429, "That's a lot of requests in a short time. Wait a minute and try again."],
   too_many_at_once: [429, "Your other AI requests are still running. Try again when one of them has finished."],
   too_many_failures: [429, "Too many of your AI requests didn't finish today. Your credits are safe. Try again tomorrow."],
+  dictation_failed: [502, "Your speech could not be turned into text. This was free. Try again."],
   ai_paused: [503, "AI is paused for everyone right now. Your credits are safe, and editing still works."],
   spending_cap: [503, "AI is paused for everyone right now. Your credits are safe, and editing still works."],
   trial_cap: [503, "Free credits are paused for everyone right now. Yours are safe. Try again later, or choose a plan to go on now."],
