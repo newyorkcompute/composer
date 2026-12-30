@@ -25,7 +25,7 @@ import { REPOSITORY_URL } from "@/lib/repository";
 export default async function HomePage() {
   const download = await downloadForNewUsers();
   return (
-    <main id="content" className="site-width flex flex-col gap-[clamp(80px,10vw,144px)]">
+    <main id="content" className="home-page site-width flex flex-col gap-[clamp(80px,10vw,144px)]">
       <div className="flex flex-col gap-[clamp(40px,5vw,72px)] pt-[clamp(40px,6vw,88px)]">
         <div id="download" className="flex flex-col gap-8">
           <div className="flex flex-col gap-3">

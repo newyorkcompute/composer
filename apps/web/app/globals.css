@@ -1,6 +1,15 @@
 @import "@composer/ui/tailwind.css";
 @import "../components/song-player/song-player.css";
 
+/* The website's own grounds. Everything else looks as it does in the app. */
+:root {
+  --color-bg-page: var(--color-web-page);
+  --color-bg-surface: var(--color-web-card);
+  --color-bg-raised: var(--color-web-raised);
+  --color-bg-sunken: var(--color-web-page);
+  --color-bg-hover: var(--color-web-hover);
+}
+
 @layer base {
   /* So that a link to a part of the page doesn't land under the header. */
   html {
@@ -25,6 +34,59 @@
   .site-width {
     width: 100%;
     padding-inline: var(--page-margin);
+  }
+
+  .site-header {
+    background: var(--background);
+  }
+
+  /*
+   * As on cursor.com, the home page starts black or white, and turns into the page's
+   * color over the last third of the first screen.
+   */
+  body:has(.home-page) {
+    --fade-start: color-mix(in srgb, var(--background) 20%, var(--color-web-top));
+    --fade-end: color-mix(in srgb, var(--background) 80%, var(--color-web-top));
+
+    background: linear-gradient(
+        var(--color-web-top) 70%,
+        var(--fade-start) 79%,
+        var(--fade-end) 91%,
+        var(--background)
+      )
+      top / 100% 100svh no-repeat var(--background);
+  }
+
+  body:has(.home-page) .site-header {
+    background: var(--color-web-top);
+  }
+
+  /* The header takes the color of the part of the page that is under it. */
+  @supports (animation-timeline: scroll()) {
+    body:has(.home-page) .site-header {
+      animation: match-page linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 100svh;
+    }
+  }
+
+  @keyframes match-page {
+    0%,
+    70% {
+      background: var(--color-web-top);
+    }
+
+    79% {
+      background: var(--fade-start);
+    }
+
+    91% {
+      background: var(--fade-end);
+    }
+
+    100% {
+      background: var(--background);
+    }
   }
 
   .page-title {
