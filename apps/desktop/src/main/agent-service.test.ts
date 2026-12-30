@@ -77,6 +77,25 @@ describe("AgentService", () => {
     expect(tools.generateAudio).toBeDefined();
   });
 
+  it("counts a message once, however many tools it uses, and names no custom model", async () => {
+    const count = vi.fn();
+    const streamText = vi.fn(() => streamResult([textDelta]));
+    const service = new AgentService({ chatProvider, streamText: streamText as never, count });
+
+    await service.stream(baseRequest, { send: vi.fn() });
+    const afterTool = { id: "m2", role: "assistant" as const, parts: [] };
+    await service.stream(
+      { ...baseRequest, messages: [...baseRequest.messages, afterTool] },
+      { send: vi.fn() },
+    );
+
+    await vi.waitFor(() =>
+      expect(count.mock.calls).toEqual([
+        ["chat answered", { provider: "openai", model: "other", worked: true }],
+      ]),
+    );
+  });
+
   it("uses resolved config per stream without restart", async () => {
     let configured = false;
     const streamText = vi.fn().mockReturnValue(streamResult([textDelta]));

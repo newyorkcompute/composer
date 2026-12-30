@@ -13,8 +13,10 @@ import type { ComposerCredits } from "../composer-credits";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { GeminiSettingsService } from "../gemini-settings-service";
 import type { MusicFinetuneSelectionService } from "../music-finetune-selection-service";
+import type { CountUsage } from "../reports";
 import type { ProviderSelectionStore } from "../provider-selection-store";
 import { AceMusicProvider } from "./ace-music-provider";
+import { countMusic } from "./count-music";
 import { ElevenLabsMusicProvider } from "./elevenlabs-music-provider";
 import { LyriaMusicProvider } from "./lyria-music-provider";
 import type { MusicAudioProvider } from "./music-audio-provider";
@@ -27,6 +29,7 @@ export type MusicProviderRegistryDeps = {
   selection: Pick<ProviderSelectionStore<MusicProviderId>, "get" | "set">;
   credits?: Pick<ComposerCredits, "activeClient">;
   onSpend?: ReportSpend;
+  count?: CountUsage;
 };
 
 /**
@@ -69,9 +72,8 @@ export class MusicProviderRegistry {
       madeBy && saved.configuredProviderIds.includes(madeBy)
         ? { ...saved, activeProviderId: madeBy }
         : saved;
-    return this.providers[
-      musicProviderFor(status, capability) ?? status.activeProviderId
-    ];
+    const provider = this.providers[musicProviderFor(status, capability) ?? status.activeProviderId];
+    return this.deps.count ? countMusic(provider, this.deps.count) : provider;
   }
 
   async getStatus(): Promise<MusicProviderStatus> {

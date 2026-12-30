@@ -17,6 +17,7 @@ import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 import { describeChatFailure, type ChatFailure, type ChatService } from "./chat-failure";
 import type { ChatModel, ChatProviderService } from "./chat-provider-service";
 import type { ComposerCredits } from "./composer-credits";
+import type { CountUsage } from "./reports";
 
 export type StreamTextFn = typeof streamText;
 
@@ -25,6 +26,7 @@ export interface AgentServiceDeps {
   credits?: Pick<ComposerCredits, "activeClient">;
   getMusicProviders?: () => Promise<MusicProviderStatus>;
   onSpend?: ReportSpend;
+  count?: CountUsage;
   streamText?: StreamTextFn;
 }
 
@@ -68,6 +70,7 @@ export class AgentService {
   private readonly credits: AgentServiceDeps["credits"];
   private readonly getMusicProviders: AgentServiceDeps["getMusicProviders"];
   private readonly onSpend: AgentServiceDeps["onSpend"];
+  private readonly count: AgentServiceDeps["count"];
   private readonly runStreamText: StreamTextFn;
 
   constructor(deps: AgentServiceDeps) {
@@ -75,6 +78,7 @@ export class AgentService {
     this.credits = deps.credits;
     this.getMusicProviders = deps.getMusicProviders;
     this.onSpend = deps.onSpend;
+    this.count = deps.count;
     this.runStreamText = deps.streamText ?? streamText;
   }
 
@@ -102,15 +106,33 @@ export class AgentService {
         sender.send({ requestId: request.requestId, type: "chunk", chunk });
       }
       sender.send({ requestId: request.requestId, type: "done" });
+      if (!controller.signal.aborted) this.countAnswer(request, true);
     } catch (error) {
       if (controller.signal.aborted) {
         sender.send({ requestId: request.requestId, type: "done" });
         return;
       }
       sender.send({ requestId: request.requestId, type: "error", ...reportFailure(error, answerer) });
+      this.countAnswer(request, false);
     } finally {
       this.activeRequests.delete(request.requestId);
     }
+  }
+
+  /** Once for each message, though a chat goes back to the model after every tool it uses. */
+  private countAnswer({ messages }: AgentStreamRequest, worked: boolean): void {
+    if (!this.count || (worked && messages.at(-1)?.role !== "user")) return;
+    this.chatProvider
+      .getStatus()
+      .then((status) => this.countModel(status, worked))
+      .catch((error: unknown) => console.error("An answer could not be counted:", error));
+  }
+
+  private countModel({ providerId, modelId, providers }: AgentStatus, worked: boolean): void {
+    if (!providerId) return;
+    const isOffered = providers.some(({ models }) => models.some(({ id }) => id === modelId));
+    // People can type in the name of a model of their own.
+    this.count?.("chat answered", { provider: providerId, model: isOffered && modelId ? modelId : "other", worked });
   }
 
   private async findAnswerer(): Promise<Answerer> {

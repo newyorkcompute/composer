@@ -138,6 +138,11 @@ const api: ComposerDesktopApi = {
     signOut: () => ipcRenderer.invoke(IPC_CHANNELS.accountSignOut),
     onChange: subscribe(IPC_CHANNELS.accountChanged),
   },
+  reports: {
+    isEnabled: () => ipcRenderer.invoke(IPC_CHANNELS.reportsIsEnabled),
+    setEnabled: (enabled) => ipcRenderer.invoke(IPC_CHANNELS.reportsSetEnabled, enabled),
+    error: (error) => ipcRenderer.invoke(IPC_CHANNELS.reportsError, error),
+  },
   nativeEngine: {
     getSetting: () => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineGetSetting),
     setEnabled: (enabled) =>
