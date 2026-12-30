@@ -86,6 +86,9 @@ export const pluginListSchema = z.array(
   z.object({ classId: z.string(), name: z.string(), kind: z.enum(["instrument", "effect"]) }),
 );
 
+/** How `composer-engine --list-plugins` ends when the plugin isn't made for this kind of processor. */
+export const WRONG_PROCESSOR_EXIT_CODE = 3;
+
 /** Any line the engine writes while it runs live. */
 export const engineReportSchema = z.union([
   engineStatusSchema,

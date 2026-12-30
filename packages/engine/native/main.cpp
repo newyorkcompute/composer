@@ -42,6 +42,9 @@ constexpr float AUDIBLE_LEVEL = 1e-4f;
 /// More than the app ever sends at once.
 constexpr uint32_t MAX_MESSAGE_BYTES = 256u << 20;
 
+/// What `--list-plugins` ends with, as in `WRONG_PROCESSOR_EXIT_CODE` in status.ts.
+constexpr int WRONG_PROCESSOR_EXIT_CODE = 3;
+
 /// The app reads this. Plugins may print to the usual output, which goes to the errors instead.
 std::FILE* replies = nullptr;
 
@@ -362,7 +365,7 @@ std::optional<double> readRestAfter(const std::string& option) {
     std::fflush(replies);
   } catch (const std::exception& error) {
     std::fprintf(stderr, "composer-engine: %s\n", error.what());
-    exitCode = 1;
+    exitCode = dynamic_cast<const WrongProcessor*>(&error) ? WRONG_PROCESSOR_EXIT_CODE : 1;
   }
   // Without the usual farewell, in which some plugins crash.
   std::_Exit(exitCode);

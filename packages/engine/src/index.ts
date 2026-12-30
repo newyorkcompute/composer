@@ -6,6 +6,7 @@ export {
   engineStatusSchema,
   OfflineReplyReader,
   pluginListSchema,
+  WRONG_PROCESSOR_EXIT_CODE,
   type EngineStatus,
   type OfflineReply,
   type PluginReport,
