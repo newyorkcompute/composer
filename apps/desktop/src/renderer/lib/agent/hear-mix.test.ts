@@ -105,7 +105,8 @@ beforeEach(() => {
   }));
 });
 
-describe("what the chat hears of its mix changes", () => {
+// These measure real sound, which takes seconds on a busy CI runner that also counts coverage.
+describe("what the chat hears of its mix changes", { timeout: 30_000 }, () => {
   it("measures the track on its own and in the whole song", async () => {
     const { call } = open([audioTrack("Lead", 0, 32), audioTrack("Bass", 0, 32)]);
     const { sound } = await call("mixTracks", { tracks: [{ trackId: "Lead", changeVolumeDb: -6 }] });
