@@ -9,6 +9,7 @@ type ToolResult = Record<string, unknown>;
 /** Enough to choose from, and to try others later. */
 const MOST_FOUND = 80;
 
+const ORDER = "The right kind of sound with your words, then that kind without them, then other kinds with one of the words in the name.";
 const NO_PRESETS = "Composer found no Serum presets on this computer. The user can pick one in Serum's own window.";
 
 /** How many presets each folder has. */
@@ -33,7 +34,8 @@ export async function runSearchSerumPresets({ search }: { search?: string }): Pr
     ok: true,
     count,
     presets: found.join("\n"),
-    note: count > found.length ? "Best matches first. More words, or other ones, find the rest." : "Best matches first.",
+    order: ORDER,
+    note: count > found.length ? "More are left out. More words, or other ones, find them." : undefined,
   };
 }
 

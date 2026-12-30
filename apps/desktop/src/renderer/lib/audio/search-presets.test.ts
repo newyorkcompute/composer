@@ -33,4 +33,5 @@ it("shares the room between what has only the kind and what has only the words",
     "Leads/LD 0", "Leads/LD 25", "Leads/LD 50", "Leads/LD 75", ...others,
   ]);
   expect(find(others, "supersaw lead", 6)).toEqual(others);
+  expect(find(["Pack/PL Big Bells", "Pack/BL Tin", "Bells/PD Air"], "bell")).toEqual(["Pack/BL Tin", "Pack/PL Big Bells"]);
 });

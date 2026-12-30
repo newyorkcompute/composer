@@ -77,6 +77,7 @@ export function searchPresets(
   // "Future bass chords" are chords.
   const kind = KIND_OF.get(searched.findLast((word) => KIND_OF.has(word)) ?? "");
   const wanted = searched.filter((word) => !kind || MARKED.get(word) !== kind);
+  const spelledOut = kind?.marks.filter((mark) => mark.length >= LEAST_PART) ?? [];
   const both: Match[] = [];
   const onlyKind: Match[] = [];
   const onlyWords: Match[] = [];
@@ -84,14 +85,18 @@ export function searchPresets(
     const nameAt = preset.lastIndexOf("/") + 1;
     const folder = wordsOf(preset.slice(0, nameAt));
     const name = wordsOf(preset.slice(nameAt));
-    const inName = wanted.filter((word) => hasWord(name, word));
-    const inFolder = wanted.filter((word) => hasWord(folder, word));
-    const points = POINTS.name * inName.length + POINTS.folder * inFolder.length;
+    const pointsOf = (word: string) =>
+      hasWord(name, word) ? POINTS.name : hasWord(folder, word) ? POINTS.folder : 0;
+    const points = wanted.reduce((sum, word) => sum + pointsOf(word), 0);
     // A folder such as "Future Bass" also has pads, so it only counts where the name says nothing.
     const isKind = kind !== undefined && (kindOf(name) ?? kindOf(folder)) === kind;
     if (isKind) (points > 0 ? both : onlyKind).push({ preset, points });
-    // A folder says too little about a sound of another kind.
-    else if (kind ? inName.length > 0 : points > 0) onlyWords.push({ preset, points });
+    else if (kind) {
+      // Its folder says too little about a sound of another kind, but "PL Big Bells" may do for a bell.
+      const isSpelledOut = spelledOut.some((mark) => hasWord(name, mark));
+      const inName = wanted.filter((word) => hasWord(name, word)).length + Number(isSpelledOut);
+      if (inName > 0) onlyWords.push({ preset, points: inName });
+    } else if (points > 0) onlyWords.push({ preset, points });
   }
   const found = takeBest(both, most);
   const room = most - found.length;
