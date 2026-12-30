@@ -333,6 +333,65 @@ const sectionEndBar = z
   .int()
   .min(1)
   .describe("Exclusive: bars 1 to 8 in the UI are startBar 0 and endBar 8.");
+const arrangeTarget = {
+  sectionId: z.string().min(1).optional().describe("A whole section. Use it instead of startBar and endBar."),
+  startBar: sectionStartBar.optional(),
+  endBar: sectionEndBar.optional(),
+};
+const barLine = z.number().int().min(0);
+
+const songArrangementSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("repeat"),
+    ...arrangeTarget,
+    copies: z.number().int().min(1).max(32).describe("How many copies to add. 1 makes it play twice."),
+    toBar: barLine
+      .optional()
+      .describe("0-based bar line where the copies go. Leave out to put them right after the original."),
+  }),
+  z.object({
+    type: z.literal("move"),
+    ...arrangeTarget,
+    toBar: barLine.describe("0-based bar line where it goes, counted before it is taken out of its old place."),
+  }),
+  z.object({ type: z.literal("delete"), ...arrangeTarget }),
+  z.object({
+    type: z.literal("insertEmptyBars"),
+    atBar: barLine.describe("0-based. What starts here moves later."),
+    bars: z.number().int().min(1).max(256),
+  }),
+]);
+
+const clipLevelsSchema = z
+  .object({
+    clipId: z.string().min(1).describe("Audio clip id."),
+    changeVolumeDb: z.number().min(-60).max(60).optional().describe("Louder or quieter by this many dB."),
+    volumeDb: z
+      .number()
+      .min(-100)
+      .max(6)
+      .optional()
+      .describe("Exact level instead of a change. 0 plays the audio as it is, and 6 is the loudest."),
+    fadeInBars: z
+      .number()
+      .min(0)
+      .optional()
+      .describe("Length of the fade from silence at the clip's start. 0.25 is one beat in 4/4. 0 takes the fade away."),
+    fadeOutBars: z
+      .number()
+      .min(0)
+      .optional()
+      .describe("Length of the fade to silence at the clip's end. 0 takes the fade away."),
+  })
+  .refine(({ volumeDb, changeVolumeDb }) => volumeDb === undefined || changeVolumeDb === undefined, {
+    message: "Set volumeDb or changeVolumeDb, not both.",
+  })
+  .refine(({ clipId: _clipId, ...levels }) => Object.keys(levels).length > 0, {
+    message: "Give at least one thing to change on the clip.",
+  });
+
+export type ClipLevelsChange = z.infer<typeof clipLevelsSchema>;
+
 const sectionColor = z.enum(Object.keys(PALETTE) as [SectionColor, ...SectionColor[]]);
 
 export const AGENT_TOOL_DEFINITIONS = {
@@ -991,6 +1050,11 @@ export const AGENT_TOOL_DEFINITIONS = {
         { message: "Give a new start, a new end or a new length for the clip." },
       ),
   },
+  setClipLevels: {
+    description:
+      "Change the volume of single audio clips, and fade them in or out. Put every clip of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. MIDI clips have no volume or fades: use editNotes or automateTracks for those. Applied immediately (undoable). Returns the new levels of each clip.",
+    inputSchema: z.object({ clips: z.array(clipLevelsSchema).min(1).max(64) }),
+  },
   moveClipsToTrack: {
     description:
       "Move clip(s) to another track of the same kind (MIDI→MIDI, audio→audio). Preserves timeline position. Applied immediately (undoable).",
@@ -1074,9 +1138,16 @@ export const AGENT_TOOL_DEFINITIONS = {
       "Ungroup a group, which keeps its tracks, or remove a shared effect. Applied immediately (undoable).",
     inputSchema: z.object({ id: z.string().min(1).describe("Group or shared effect id.") }),
   },
+  arrangeSong: {
+    description:
+      "Change the form of the song: repeat, move or delete a section or any bars with all their music, or insert empty bars. Works on every track at once, cuts clips where needed, and takes automation and section labels along. What comes after moves to make room or close the gap. Put every change of one request in one call, so that one Undo reverts it all. They run in order, and each one counts bars in the song as the ones before it left it, so prefer sectionId. Applied immediately (undoable). Returns every section with its id and new bars.",
+    inputSchema: z.object({
+      changes: z.array(songArrangementSchema).min(1).max(32),
+    }),
+  },
   editSections: {
     description:
-      "Add, change and remove the named sections of the song (Intro, Verse, Drop). Put every change of one request in one call, so that one Undo reverts it all. Only the result has to fit: sections cannot overlap, so to put one inside another, shorten that one in the same call. The song gets longer if a section ends after it. Sections are only labels: clips do not move with them. Applied immediately (undoable). Returns every section with its id.",
+      "Add, change and remove the named sections of the song (Intro, Verse, Drop). Put every change of one request in one call, so that one Undo reverts it all. Only the result has to fit: sections cannot overlap, so to put one inside another, shorten that one in the same call. The song gets longer if a section ends after it. Changes only the labels: to change the music with them, use arrangeSong. Applied immediately (undoable). Returns every section with its id.",
     inputSchema: z
       .object({
         add: z

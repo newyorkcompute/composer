@@ -60,15 +60,16 @@ export function deleteBarsPieces(
   ];
 }
 
-/** The copy comes right after the original. */
+/** The copies come right after the original, unless `toBar` names another bar line. */
 export function duplicateBarsPieces(
   { lengthBars }: Pick<Project, "lengthBars">,
   { startBar, endBar }: BarRange,
+  { toBar = endBar, copies = 1 }: { toBar?: Bar; copies?: number } = {},
 ): SongPiece[] {
   return [
-    { startBar: 0, endBar },
-    { startBar, endBar },
-    { startBar: endBar, endBar: lengthBars },
+    { startBar: 0, endBar: toBar },
+    ...Array.from({ length: copies }, () => ({ startBar, endBar })),
+    { startBar: toBar, endBar: lengthBars },
   ];
 }
 
@@ -121,17 +122,27 @@ export function arrangeBars(project: Project, { pieces, idSeed }: ArrangeBarsPat
   };
 }
 
-/** Whether the result fits in a project file and leaves everything locked as it is. */
+/** Why a song can't become `arranged`: it has to fit in a project file and keep what is locked. */
+export function arrangementProblem(project: Project, arranged: Project): string | null {
+  if (arranged.lengthBars > MAX_PROJECT_BARS) {
+    return `A song can have up to ${MAX_PROJECT_BARS} bars.`;
+  }
+  if (arranged.sections.length > MAX_PROJECT_SECTIONS) {
+    return `A song can have up to ${MAX_PROJECT_SECTIONS} sections.`;
+  }
+  const crowded = automationChannels(arranged).find(({ automation }) =>
+    automation.some(({ points }) => points.length > MAX_AUTOMATION_POINTS_PER_LANE),
+  );
+  if (crowded) return `The automation of “${crowded.name}” would get too many points.`;
+  const locked = lockedButChanged(project, arranged);
+  return locked.length > 0
+    ? `This would change what is locked: ${locked.map((name) => `“${name}”`).join(", ")}.`
+    : null;
+}
+
 export function canArrangeBars(project: Project, pieces: readonly SongPiece[]): boolean {
   const arranged = arrangeBars(project, { type: "arrangeBars", pieces, idSeed: "check" });
-  return (
-    arranged.lengthBars <= MAX_PROJECT_BARS &&
-    arranged.sections.length <= MAX_PROJECT_SECTIONS &&
-    automationChannels(arranged).every(({ automation }) =>
-      automation.every(({ points }) => points.length <= MAX_AUTOMATION_POINTS_PER_LANE),
-    ) &&
-    lockedButChanged(project, arranged).length === 0
-  );
+  return arrangementProblem(project, arranged) === null;
 }
 
 /** Names of the locked clips and tracks that inserting bars here would move or cut. */

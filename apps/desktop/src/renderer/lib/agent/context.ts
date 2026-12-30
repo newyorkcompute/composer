@@ -17,7 +17,7 @@ import { assertSerializedContextWithinBound } from "@composer/assistant/format-p
 
 export function buildCompactProjectContext(
   project: Project,
-  pluginNames: readonly string[] = [],
+  { plugins: pluginNames = [], playheadBeat }: { plugins?: readonly string[]; playheadBeat?: number } = {},
 ): ComposerProjectContext {
   const plugins = pluginNames
     .filter((name) => name.length <= MAX_AGENT_NAME_LENGTH)
@@ -63,6 +63,7 @@ export function buildCompactProjectContext(
     midiExcerpt,
     midiExcerptTracksTruncated,
     midiExcerptNotesTruncated,
+    ...(playheadBeat !== undefined && { playheadBeat }),
     ...(plugins.length > 0 && { plugins }),
   });
 

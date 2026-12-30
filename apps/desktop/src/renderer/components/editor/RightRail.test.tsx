@@ -19,6 +19,7 @@ function Harness({ onClose = vi.fn() }: { onClose?: () => void }) {
     onClose,
     audioTarget: null,
     onAudioTargetClear: vi.fn(),
+    moveCycleWithBars: vi.fn(),
     onAudioInpaintTargetClear: vi.fn(),
     onAudioReferenceConditioningTargetClear: vi.fn(),
     desktopWidth: 360,

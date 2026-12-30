@@ -1,6 +1,8 @@
 import { barBeats, timeSignatureLabel } from "@composer/song/time-signature";
-import { sampleOnKeys, samplesOnPads, type BarRange, type MidiTrack, type Project } from "@composer/song";
+import { sampleOnKeys, samplesOnPads, type AudioClip, type BarRange, type MidiClip, type MidiTrack, type Project } from "@composer/song";
+import { sortedProjectSections } from "@composer/song/section-edit";
 import { resolveTrackInstrumentId, type InstrumentId } from "@composer/song/instruments";
+import { clipLevels } from "@/lib/agent/chat-tools-clip-levels";
 import { buildScopedOverview } from "@/lib/agent/scoped-overview";
 import {
   effectChannel,
@@ -23,6 +25,7 @@ import {
 
 export const OVERVIEW_MAX_TRACKS = 64;
 export const OVERVIEW_MAX_CLIPS_PER_TRACK = 16;
+const OVERVIEW_MAX_SECTIONS = 64;
 
 export interface OverviewClipSummary {
   id: string;
@@ -30,6 +33,8 @@ export interface OverviewClipSummary {
   startBeat: number;
   durationBeats: number;
   selected: boolean;
+  /** Only on an audio clip whose volume or fades were changed. */
+  levels?: ReturnType<typeof clipLevels>;
 }
 
 export interface OverviewTrackSummary {
@@ -61,6 +66,15 @@ function sampleNames(track: MidiTrack): Pick<OverviewTrackSummary, "ownSample" |
     ownSample: sampleOnKeys(track)?.name,
     ...(onPads.length > 0 && { ownDrums: onPads.map(({ pitch, name }) => ({ pitch, name })) }),
   };
+}
+
+function changedLevels(
+  clip: AudioClip | MidiClip,
+  timeSignature: Project["timeSignature"],
+): Pick<OverviewClipSummary, "levels"> {
+  if ("notes" in clip) return {};
+  const levels = clipLevels(clip, barBeats(timeSignature));
+  return Object.values(levels).some((level) => level !== 0) ? { levels } : {};
 }
 
 export interface ProjectOverviewResult {
@@ -240,6 +254,7 @@ export function buildProjectOverview(project: Project): ProjectOverviewResult {
       startBeat: clip.startBeat,
       durationBeats: clip.durationBeats,
       selected: selectedClipIds.has(clip.id),
+      ...changedLevels(clip, project.timeSignature),
     }));
 
     return {
@@ -262,23 +277,10 @@ export function buildProjectOverview(project: Project): ProjectOverviewResult {
     };
   });
 
-  const usingScopedSections = scopedOverview.scopeKind !== "fullProject";
-  const sections = usingScopedSections
-    ? scopedOverview.sectionSummaries.map((section) => ({
-        id: section.sectionId,
-        name: section.name,
-        startBar: section.startBar,
-        endBar: section.endBar,
-      }))
-    : project.sections.slice(0, 16).map((section) => ({
-        id: section.id,
-        name: section.name,
-        startBar: section.startBar,
-        endBar: section.endBar,
-      }));
-  const sectionsTruncated = usingScopedSections
-    ? scopedOverview.sectionSummariesTruncated
-    : project.sections.length > 16;
+  // All of them, also when only some are in the selection: "the chorus" can be anywhere.
+  const sections = sortedProjectSections(project.sections)
+    .slice(0, OVERVIEW_MAX_SECTIONS)
+    .map(({ id, name, startBar, endBar }) => ({ id, name, startBar, endBar }));
 
   const cappedTrackIds = capSelectionIds(
     project.selection.trackIds,
@@ -319,7 +321,7 @@ export function buildProjectOverview(project: Project): ProjectOverviewResult {
     })),
     master: summarizeMix(masterChannel(project), project.timeSignature),
     sections,
-    sectionsTruncated,
+    sectionsTruncated: project.sections.length > OVERVIEW_MAX_SECTIONS,
     selection: {
       trackIds: cappedTrackIds.ids,
       clipIds: cappedClipIds.ids,
