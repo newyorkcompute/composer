@@ -146,6 +146,20 @@ describe("ChatPanel agent availability", () => {
     expect(setPayment).toHaveBeenCalledWith("credits");
   });
 
+  it("says so when it can't switch to their credits", async () => {
+    window.composer = mockComposerApi({
+      account: {
+        getStatus: vi.fn().mockResolvedValue({ isAvailable: true, email: "a@example.com" }),
+      },
+      credits: { setPayment: vi.fn().mockRejectedValue(new Error("disk full")) },
+    });
+    renderPanel({ status: "not-set-up" });
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Use Composer credits" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("couldn’t switch to your credits");
+  });
+
   it("keeps earlier messages in view", async () => {
     mockChat([{ id: "ask", role: "user", parts: [{ type: "text", text: "Add a bassline" }] }]);
     renderPanel({ status: "not-set-up" });

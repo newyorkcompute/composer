@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Button } from "@composer/ui/components/button";
 import { GoogleButton } from "@composer/ui/components/google-button";
@@ -24,7 +24,18 @@ export function ChatSetup({
   queue: ReactNode;
   onAddKey?: () => void;
 }) {
-  const { status, isWaiting, error, signIn } = useComposerSignIn();
+  const { status, isWaiting, error: signInError, signIn } = useComposerSignIn();
+  const [creditsError, setCreditsError] = useState<string | null>(null);
+  const error = signInError ?? creditsError;
+
+  const payWithCredits = async () => {
+    setCreditsError(null);
+    try {
+      await setAiPayment("credits");
+    } catch {
+      setCreditsError("Composer couldn’t switch to your credits. Try again.");
+    }
+  };
 
   const addKey = (label: string, variant: "default" | "quiet") =>
     onAddKey && (
@@ -47,7 +58,7 @@ export function ChatSetup({
     description = `You’re signed in, but Composer is set to use your own keys, and there is no ${KEY_KINDS} key yet.`;
     actions = (
       <>
-        <Button type="button" onClick={() => void setAiPayment("credits")}>
+        <Button type="button" onClick={() => void payWithCredits()}>
           Use Composer credits
         </Button>
         {addKey("Add my own API key", "quiet")}
