@@ -87,7 +87,7 @@ export function WelcomeFilm() {
               <span
                 className={cn(
                   "h-0.5 rounded-full transition-colors duration-250",
-                  index === step ? "bg-(--color-text-primary)" : "bg-(--color-border-strong)",
+                  index === step ? "bg-(--color-accent-solid)" : "bg-(--color-border-strong)",
                 )}
               />
               <Button
@@ -228,7 +228,7 @@ function Chat({ chat }: { chat: FilmChat }) {
       <span
         className={cn(
           "ml-auto grid size-[30px] shrink-0 place-items-center rounded-lg text-(--color-text-on-accent) transition-colors",
-          chat.kind === "typing" ? "bg-(--color-text-primary)" : "bg-(--color-text-secondary)",
+          chat.kind === "typing" ? "bg-(--color-accent-solid)" : "bg-(--color-control-fill)",
         )}
       >
         <ArrowUp className="size-4" />
