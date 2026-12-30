@@ -45,8 +45,13 @@ async function tryAgain(night) {
   const deadline = Date.now() + RETRY_LIMIT_MS;
   while (Date.now() < deadline) {
     await setTimeout(POLL_MS);
-    const next = readNight();
-    if (next.run.run_attempt > 1 && next.run.status === "completed") return next;
+    try {
+      const next = readNight();
+      if (next.run.run_attempt > 1 && next.run.status === "completed") return next;
+    } catch (error) {
+      // GitHub didn't answer this once. The jobs still run.
+      console.error(error);
+    }
   }
   return night;
 }
@@ -65,10 +70,15 @@ function describe({ run, failed }) {
   return [`[Run of ${date}](${run.html_url}) on ${run.head_sha}:`, "", ...lines].join("\n");
 }
 
+/** An older night that a person ran again says nothing about a later failure. */
+function isLatest({ run }) {
+  const { workflow_runs: runs } = api(`actions/workflows/${run.workflow_id}/runs?event=schedule&per_page=1`);
+  return runs[0].id === run.id;
+}
+
 function report(night) {
-  const issue = api("issues?state=open&per_page=100").find(
-    ({ title, user }) => title === TITLE && user.login === AUTHOR,
-  );
+  const issues = api(`issues?state=open&creator=${encodeURIComponent(AUTHOR)}&per_page=100`);
+  const issue = issues.find(({ title }) => title === TITLE);
   if (night.failed.length > 0) {
     const text = describe(night);
     if (issue) return api(`issues/${issue.number}/comments`, { method: "POST", body: { body: text } });
@@ -77,7 +87,7 @@ function report(night) {
   }
   // A night without new code checks nothing, so it says nothing about the failure.
   const checked = night.passed.some(({ name }) => name === "verify-all");
-  if (!issue || !checked) return null;
+  if (!issue || !checked || !isLatest(night)) return null;
   api(`issues/${issue.number}/comments`, {
     method: "POST",
     body: { body: `Passed in the [next run](${night.run.html_url}).` },

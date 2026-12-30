@@ -11,9 +11,6 @@ permissions:
   actions: write
   issues: write
 
-concurrency:
-  group: nightly-report
-
 jobs:
   report:
     # The report that starts a second try also waits for it.
@@ -21,6 +18,9 @@ jobs:
       github.event.workflow_run.event == 'schedule' &&
       (github.event.workflow_run.run_attempt == 1 ||
       github.event.workflow_run.triggering_actor.login != 'github-actions[bot]')
+    # Not for the whole workflow, or the end of a pull request's run could push out a waiting report.
+    concurrency:
+      group: nightly-report
     runs-on: ubuntu-latest
     # Long enough to wait for a second try of the Mac jobs.
     timeout-minutes: 60
