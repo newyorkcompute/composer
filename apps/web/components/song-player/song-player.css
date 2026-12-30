@@ -16,7 +16,7 @@
 .song-player-wave > div {
   position: absolute;
   inset: 0;
-  background: var(--color-border-strong);
+  background: var(--color-waveform-ahead);
   mask: url("./long-way-home.svg") center / 100% 100% no-repeat;
 }
 

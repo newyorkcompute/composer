@@ -6,6 +6,18 @@ import { Button } from "@composer/ui/components/button";
 const SONG_URL = new URL("./long-way-home.mp3", import.meta.url).href;
 const SONG_SECONDS = 59;
 
+const LYRICS = [
+  "Streetlights hung on an empty avenue",
+  "Window down and the night is coming through",
+  "Every red light gives me time to think",
+  "City in the mirror, fading into pink",
+  "So take the long way home with me",
+  "Nowhere that we need to be",
+  "Turn it up and let it play",
+  "We’ll be here till the break of day",
+  "Take the long way home",
+];
+
 /** One song made with AI, to hear on request. Its sound loads only after the first press. */
 export function SongPlayer() {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -25,9 +37,14 @@ export function SongPlayer() {
   function togglePlaying() {
     const audio = audioRef.current;
     if (!audio) return;
-    if (isPlaying) audio.pause();
+    if (isPlaying) {
+      audio.pause();
+      return;
+    }
+    // After a failed load, only this makes it ask for the song again.
+    if (audio.error) audio.load();
     // It fails when the song can't load, and the button goes back to Play.
-    else audio.play().catch(() => setIsPlaying(false));
+    audio.play().catch(() => setIsPlaying(false));
   }
 
   function moveTo(position: number) {
@@ -47,9 +64,10 @@ export function SongPlayer() {
         onEnded={() => moveTo(0)}
       />
       <Button size="xl" className="min-w-28 ps-4" onClick={togglePlaying}>
-        <svg aria-hidden viewBox="0 0 16 16" fill="currentColor">
-          <path d={isPlaying ? "M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z" : "M4 2.5v11l9.5-5.5z"} />
-        </svg>
+        <span aria-hidden className="grid">
+          <ButtonIcon path="M4 2.5v11l9.5-5.5z" isShown={!isPlaying} />
+          <ButtonIcon path="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z" isShown={isPlaying} />
+        </span>
         {isPlaying ? "Pause" : "Play"}
       </Button>
       <div>
@@ -73,7 +91,26 @@ export function SongPlayer() {
       <span aria-hidden className="song-player-time">
         {time}
       </span>
+      <details className="col-span-full text-sm text-muted-foreground">
+        <summary className="w-fit cursor-pointer py-3 hover:text-foreground">Lyrics</summary>
+        <p>A slow R&amp;B song, sung by a woman over electric piano, bass and drums.</p>
+        <p className="mt-3 whitespace-pre-line">{LYRICS.join("\n")}</p>
+      </details>
     </section>
+  );
+}
+
+/** Both icons stay in one place, so that they fade into each other. */
+function ButtonIcon({ path, isShown }: { path: string; isShown: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      className="[grid-area:1/1] transition-[opacity,filter,scale] duration-300 ease-[cubic-bezier(0.2,0,0,1)] data-hidden:scale-25 data-hidden:opacity-0 data-hidden:blur-xs motion-reduce:scale-100! motion-reduce:blur-none!"
+      data-hidden={isShown ? undefined : ""}
+    >
+      <path d={path} />
+    </svg>
   );
 }
 
