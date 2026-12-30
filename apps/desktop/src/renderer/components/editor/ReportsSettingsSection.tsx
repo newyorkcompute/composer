@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 
 import { Checkbox } from "@composer/ui/components/checkbox";
-import { SettingsRow } from "./SettingsParts";
+import { SettingsError, SettingsRow } from "./SettingsParts";
 
 export function ReportsSettingsSection() {
   const [isEnabled, setIsEnabled] = useState<boolean | null>(null);
+  const [isSaved, setIsSaved] = useState(true);
 
   useEffect(() => {
     void window.composer.reports.isEnabled().then(setIsEnabled);
@@ -16,7 +17,10 @@ export function ReportsSettingsSection() {
 
   const change = (next: boolean) => {
     setIsEnabled(next);
-    void window.composer.reports.setEnabled(next);
+    window.composer.reports.setEnabled(next).then(
+      () => setIsSaved(true),
+      () => setIsSaved(false),
+    );
   };
 
   return (
@@ -27,6 +31,12 @@ export function ReportsSettingsSection() {
       control={
         <Checkbox checked={isEnabled} aria-labelledby="reports-settings-title" onCheckedChange={change} />
       }
-    />
+    >
+      {!isSaved && (
+        <SettingsError>
+          Could not save this choice, so it lasts only until you close Composer. Change it again to retry.
+        </SettingsError>
+      )}
+    </SettingsRow>
   );
 }
