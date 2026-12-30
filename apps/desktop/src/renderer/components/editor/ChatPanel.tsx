@@ -196,6 +196,7 @@ export const ChatPanel = memo(function ChatPanel({
           <MessageScroller composer>
             <ChatMessageLog
               messages={viewModel.messages}
+              isSongEmpty={viewModel.store.committed.tracks.length === 0}
               isBusy={viewModel.isBusy}
               showThinking={viewModel.showThinking}
               typedText={typedTextRef}

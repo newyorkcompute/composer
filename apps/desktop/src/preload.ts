@@ -171,6 +171,8 @@ const api: ComposerDesktopApi = {
   },
   projects: {
     open: () => ipcRenderer.invoke(IPC_CHANNELS.projectOpen),
+    getLastName: () => ipcRenderer.invoke(IPC_CHANNELS.projectGetLastName),
+    openLast: () => ipcRenderer.invoke(IPC_CHANNELS.projectOpenLast),
     save: (project) => ipcRenderer.invoke(IPC_CHANNELS.projectSave, project),
     saveAs: (project) =>
       ipcRenderer.invoke(IPC_CHANNELS.projectSaveAs, project),

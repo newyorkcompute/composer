@@ -85,6 +85,7 @@ interface ProjectStoreMetaContextValue {
   autosaveError: string | null;
   newProject: () => Promise<void>;
   openProject: () => Promise<void>;
+  openLastProject: () => Promise<void>;
   saveProject: () => Promise<boolean>;
   saveProjectAs: () => Promise<boolean>;
 }
@@ -229,15 +230,17 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     [loadProject, setSavedRevision],
   );
 
-  const openProject = useCallback(async () => {
+  const openWith = useCallback(async (open: () => Promise<OpenProjectResult | null>) => {
     if (!(await confirmReplacement())) return;
     try {
-      const result = await window.composer.projects.open();
+      const result = await open();
       if (result) openLoadedProject(result);
     } catch (error) {
       console.error("Could not open Composer project:", error);
     }
   }, [confirmReplacement, openLoadedProject]);
+  const openProject = useCallback(() => openWith(window.composer.projects.open), [openWith]);
+  const openLastProject = useCallback(() => openWith(window.composer.projects.openLast), [openWith]);
 
   const newProject = useCallback(async () => {
     if (!(await confirmReplacement())) return;
@@ -414,6 +417,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       autosaveError,
       newProject,
       openProject,
+      openLastProject,
       saveProject,
       saveProjectAs,
     }),
@@ -426,6 +430,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       isPreviewActive,
       newProject,
       openProject,
+      openLastProject,
       projectGeneration,
       projectSessionReady,
       saveProject,

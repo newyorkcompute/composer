@@ -142,6 +142,8 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
     },
     projects: {
       open: vi.fn(),
+      getLastName: vi.fn().mockResolvedValue(null),
+      openLast: vi.fn(),
       save: vi.fn(),
       saveAs: vi.fn(),
       startNew: vi.fn(),
