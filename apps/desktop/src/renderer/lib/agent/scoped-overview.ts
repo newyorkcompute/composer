@@ -51,7 +51,8 @@ export function findClipsOnProject(
   const found = new Map<string, LocatedClip>();
   for (const track of project.tracks) {
     for (const clip of track.clips) {
-      if (wanted.has(clip.id)) found.set(clip.id, { track, clip });
+      // Takes the first, as `findClipOnProject` does, should an id be there twice.
+      if (wanted.delete(clip.id)) found.set(clip.id, { track, clip });
     }
   }
   return clipIds.flatMap((clipId) => found.get(clipId) ?? []);
