@@ -9,22 +9,23 @@
    * Semantics name a role and are the only tier rules should reference.
    * Colors are written in OKLCH: lightness, chroma, hue. A ramp holds its hue.
    * Track colors share a lightness band, so dark text reads on every one.
-   * Neutrals carry all of the chrome: near-black panels on a darker ground,
-   * separated by gaps. Bright color is kept for the music, one hue per track.
+   * Neutrals carry all of the chrome, in the warm shades of cursor.com: near-black
+   * panels on a darker ground, separated by gaps. Bright color is kept for the
+   * music, one hue per track.
    * These are the dark values. The light mode block below changes semantics only.
    */
 
-  --neutral-50: oklch(0.944 0.004 286);
-  --neutral-100: oklch(0.902 0.007 286);
-  --neutral-200: oklch(0.857 0.01 286);
-  --neutral-300: oklch(0.788 0.011 286);
-  --neutral-400: oklch(0.715 0.013 286);
-  --neutral-500: oklch(0.485 0.016 286);
-  --neutral-600: oklch(0.292 0.011 286);
-  --neutral-700: oklch(0.233 0.01 286);
-  --neutral-800: oklch(0.188 0.006 286);
-  --neutral-900: oklch(0.146 0.004 286);
-  --neutral-950: oklch(0.123 0.003 286);
+  --neutral-50: oklch(0.943 0.001 92);
+  --neutral-100: oklch(0.902 0.004 92);
+  --neutral-200: oklch(0.857 0.004 92);
+  --neutral-300: oklch(0.788 0.011 92);
+  --neutral-400: oklch(0.715 0.012 92);
+  --neutral-500: oklch(0.485 0.012 92);
+  --neutral-600: oklch(0.3 0.01 92);
+  --neutral-700: oklch(0.26 0.011 91.7);
+  --neutral-800: oklch(0.214 0.012 91.8);
+  --neutral-900: oklch(0.182 0.014 94);
+  --neutral-950: oklch(0.165 0.01 92);
 
   --green-400: oklch(0.722 0.1869 135.5);
   --green-500: oklch(0.743 0.218 135.4);
@@ -38,7 +39,7 @@
   --amber-600: oklch(0.7 0.14 80);
   --amber-700: oklch(0.48 0.098 80);
 
-  --red-400: oklch(0.676 0.194 32);
+  --red-400: oklch(0.705 0.17 32);
   --red-500: oklch(0.652 0.228 32.2);
   --red-700: oklch(0.51 0.19 32.2);
 
@@ -80,23 +81,23 @@
    * home page, #14120b below it and on other pages, and #1b1913 for cards.
    */
   --color-web-top: oklch(0.145 0 0);
-  --color-web-page: oklch(0.182 0.014 94);
-  --color-web-card: oklch(0.214 0.012 91.8);
-  --color-web-raised: oklch(0.26 0.011 91.7);
+  --color-web-page: var(--neutral-900);
+  --color-web-card: var(--neutral-800);
+  --color-web-raised: var(--neutral-700);
   --color-web-hover: oklch(0.28 0.011 91.7);
 
   --color-bg-page: var(--neutral-900);
-  --color-bg-lane: oklch(0.165 0.006 286);
+  --color-bg-lane: oklch(0.198 0.012 92);
   --color-bg-surface: var(--neutral-800);
   --color-bg-raised: var(--neutral-700);
   --color-bg-sunken: var(--neutral-950);
   --color-bg-hover: var(--neutral-600);
-  --color-bg-selected: oklch(0.25 0.009 286);
+  --color-bg-selected: oklch(0.28 0.011 91.7);
   --color-bg-ruler: color-mix(in oklab, var(--color-bg-raised) 88%, black 12%);
   --color-bg-waveform: color-mix(in oklab, var(--color-bg-raised) 80%, black);
   --color-bg-well: rgb(0 0 0 / 15%);
   /* A switch that is off. 3:1 on every panel and dialog. */
-  --color-bg-switch: oklch(0.57 0.016 286);
+  --color-bg-switch: oklch(0.57 0.012 92);
   --color-scrim: rgb(0 0 0 / 65%);
 
   --color-text-primary: var(--neutral-50);
@@ -106,11 +107,11 @@
   /* On track colors, yellow and white keys, which stay bright in both modes. */
   --color-text-on-bright: var(--neutral-900);
 
-  --color-border-subtle: oklch(0.229 0.01 286);
-  --color-border: oklch(0.271 0.011 286);
-  --color-border-strong: oklch(0.336 0.014 286);
+  --color-border-subtle: oklch(0.26 0.009 92);
+  --color-border: oklch(0.3 0.006 92);
+  --color-border-strong: oklch(0.36 0.011 92);
   /* The edge of a text field or select. 3:1 on every panel and dialog. */
-  --color-border-field: oklch(0.57 0.016 286);
+  --color-border-field: oklch(0.57 0.012 92);
   --color-border-focus: var(--neutral-100);
   --color-separator: var(--color-border-subtle);
 
@@ -133,7 +134,7 @@
    * A clip that is muted or not soloed. Gray, because every color is a track that plays.
    * Both dark and light notes and waveforms have to show on it.
    */
-  --color-clip-inaudible: oklch(0.4 0.008 286);
+  --color-clip-inaudible: oklch(0.4 0.008 92);
   /* A pressed M. Solo has the warning yellow. */
   --color-mute-solid: var(--blue-400);
 
@@ -149,12 +150,12 @@
 
   --color-control-fill: color-mix(in oklab, var(--neutral-200) 86%, var(--neutral-300));
   --color-control-thumb: color-mix(in oklab, var(--neutral-200) 72%, var(--neutral-500));
-  --color-knob-cap: oklch(0.3 0.012 286);
-  --color-knob-edge: oklch(0.4 0.015 286);
+  --color-knob-cap: oklch(0.3 0.012 92);
+  --color-knob-edge: oklch(0.4 0.012 92);
   --color-scrollbar: var(--neutral-500);
   --color-scrollbar-hover: var(--neutral-400);
   --color-cycle-off: var(--neutral-500);
-  --color-grid-line: oklch(0.394 0.015 286);
+  --color-grid-line: oklch(0.394 0.012 92);
   --color-ruler-mark: var(--neutral-400);
   --color-lane-volume: var(--track-4);
   --color-lane-pan: var(--track-3);
@@ -163,7 +164,7 @@
   --color-generating: var(--pink-500);
   --color-waveform-rest: rgb(255 255 255 / 32%);
   /* On the page itself, the part of a song that is still to come. */
-  --color-waveform-ahead: oklch(0.52 0.015 286);
+  --color-waveform-ahead: oklch(0.52 0.012 92);
   /* For a track or section without a color of its own. */
   --color-uncolored: var(--neutral-400);
   --color-uncolored-muted: var(--neutral-500);
@@ -253,7 +254,7 @@
   --font-family-mono: "Geist Mono Variable", ui-monospace, monospace;
 }
 
-/* Light mode: white panels on a gray ground, with the same bright clips. */
+/* Light mode: warm white panels on a darker ground, with the same bright clips. */
 @media (prefers-color-scheme: light) {
   :root {
     /* The bright slices would fade on white. */
@@ -276,32 +277,32 @@
     --color-web-raised: oklch(1 0 0);
     --color-web-hover: oklch(0.921 0.007 97.4);
 
-    --color-bg-page: oklch(0.915 0.004 286);
-    --color-bg-lane: oklch(0.96 0.003 286);
-    --color-bg-surface: oklch(0.985 0.002 286);
+    --color-bg-page: oklch(0.921 0.007 97.4);
+    --color-bg-lane: oklch(0.958 0.005 95.1);
+    --color-bg-surface: oklch(0.975 0.004 106.5);
     --color-bg-raised: oklch(1 0 0);
-    --color-bg-sunken: oklch(0.945 0.003 286);
-    --color-bg-hover: oklch(0.905 0.005 286);
-    --color-bg-selected: oklch(0.94 0.006 286);
-    --color-bg-ruler: oklch(0.965 0.003 286);
-    --color-bg-waveform: oklch(0.965 0.003 286);
+    --color-bg-sunken: oklch(0.936 0.006 97);
+    --color-bg-hover: oklch(0.905 0.007 97);
+    --color-bg-selected: oklch(0.936 0.006 97);
+    --color-bg-ruler: oklch(0.958 0.005 95.1);
+    --color-bg-waveform: oklch(0.958 0.005 95.1);
     --color-bg-well: rgb(0 0 0 / 3%);
-    --color-bg-switch: oklch(0.6 0.012 286);
+    --color-bg-switch: oklch(0.6 0.012 92);
     --color-scrim: rgb(0 0 0 / 35%);
 
-    --color-text-primary: oklch(0.21 0.008 286);
-    --color-text-secondary: oklch(0.42 0.012 286);
-    --color-text-disabled: oklch(0.5 0.013 286);
-    --color-text-on-accent: oklch(0.985 0.002 286);
+    --color-text-primary: oklch(0.262 0.012 100);
+    --color-text-secondary: oklch(0.42 0.004 92);
+    --color-text-disabled: oklch(0.5 0.004 92);
+    --color-text-on-accent: oklch(0.985 0.002 92);
 
-    --color-border-subtle: oklch(0.895 0.005 286);
-    --color-border: oklch(0.865 0.006 286);
-    --color-border-strong: oklch(0.815 0.008 286);
-    --color-border-field: oklch(0.6 0.012 286);
-    --color-border-focus: oklch(0.32 0.011 286);
+    --color-border-subtle: oklch(0.895 0.004 92);
+    --color-border: oklch(0.865 0.004 92);
+    --color-border-strong: oklch(0.815 0.004 92);
+    --color-border-field: oklch(0.6 0.012 92);
+    --color-border-focus: oklch(0.32 0.011 92);
 
-    --color-accent-solid: oklch(0.21 0.008 286);
-    --color-accent-solid-hover: oklch(0.34 0.011 286);
+    --color-accent-solid: oklch(0.262 0.012 100);
+    --color-accent-solid-hover: oklch(0.34 0.011 92);
 
     --color-success-solid: var(--green-700);
     --color-warning-text: var(--amber-700);
@@ -309,14 +310,14 @@
     --color-danger-solid: var(--red-700);
     --color-text-danger: var(--red-700);
 
-    --color-selection: oklch(0.32 0.011 286);
-    --color-clip-dimmed-base: oklch(0.93 0.004 286);
-    --color-clip-inaudible: oklch(0.75 0.008 286);
-    --color-grid-line: oklch(0.72 0.012 286);
-    --color-ruler-mark: oklch(0.48 0.013 286);
+    --color-selection: oklch(0.32 0.011 92);
+    --color-clip-dimmed-base: oklch(0.93 0.004 92);
+    --color-clip-inaudible: oklch(0.75 0.008 92);
+    --color-grid-line: oklch(0.72 0.012 92);
+    --color-ruler-mark: oklch(0.48 0.012 92);
     --color-generating: var(--pink-700);
     --color-waveform-rest: rgb(0 0 0 / 32%);
-    --color-waveform-ahead: oklch(0.58 0.012 286);
+    --color-waveform-ahead: oklch(0.58 0.012 92);
     --track-ink-max-lightness: 0.48;
     --track-line-max-lightness: 0.58;
     --inaudible-opacity: 0.92;
@@ -325,17 +326,17 @@
     --surface-canvas: var(--color-bg-lane);
     --surface-floating: var(--color-bg-raised);
 
-    --color-key-white: oklch(0.995 0.001 286);
-    --color-key-white-pressed: oklch(0.86 0.006 286);
-    --color-key-line: oklch(0.76 0.01 286);
+    --color-key-white: oklch(0.995 0.001 92);
+    --color-key-white-pressed: oklch(0.86 0.004 92);
+    --color-key-line: oklch(0.76 0.01 92);
 
-    --color-control-fill: oklch(0.42 0.012 286);
+    --color-control-fill: oklch(0.42 0.012 92);
     --color-control-thumb: oklch(1 0 0);
-    --color-knob-cap: oklch(0.985 0.002 286);
-    --color-knob-edge: oklch(0.74 0.01 286);
-    --color-scrollbar: oklch(0.72 0.012 286);
-    --color-scrollbar-hover: oklch(0.6 0.013 286);
-    --color-cycle-off: oklch(0.72 0.012 286);
+    --color-knob-cap: oklch(0.985 0.002 92);
+    --color-knob-edge: oklch(0.74 0.01 92);
+    --color-scrollbar: oklch(0.72 0.012 92);
+    --color-scrollbar-hover: oklch(0.6 0.012 92);
+    --color-cycle-off: oklch(0.72 0.012 92);
 
     --shadow-floating: 0 14px 34px rgb(0 0 0 / 16%), 0 2px 6px rgb(0 0 0 / 8%);
   }
