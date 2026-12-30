@@ -2,13 +2,14 @@ import { EngineCommands, type EngineScore, type OfflineReply, type PluginReport 
 import type { Project } from "@composer/song";
 import type { TrackInserts } from "@composer/song/track-inserts";
 import type { ComposerDesktopApi } from "../../../shared/ipc";
-import type { AudioEngine } from "./audio-engine-types";
+import type { Exports } from "./audio-engine-types";
 import {
   bounceProjectStemsToWav,
   bounceProjectToWav,
   createEmptyOfflineBuffer,
   DEFAULT_SAMPLE_RATE,
   eventSourceKey,
+  renderMixes,
   type BounceOptions,
   type LoadedSong,
   type RenderSong,
@@ -30,6 +31,9 @@ const SETTLE_SECONDS = 0.1;
 
 /** Quieter than the smallest step of a 16-bit file. */
 const SILENCE = 1e-5;
+
+/** After this much silence no plugin is waiting to repeat what it heard. A bar at 60 BPM is as long. */
+const LONGEST_ECHO_SECONDS = 4;
 
 function withoutPluginEffects(project: Project): Project {
   const stockOnly = <T extends { inserts: TrackInserts }>(channel: T): T => ({
@@ -92,7 +96,7 @@ class NativeBounce {
     this.send(this.commands.configure()).catch(() => {});
   }
 
-  readonly render: RenderSong = async ({ project, schedule, sources, sampleRate }) => {
+  readonly render: RenderSong = async ({ project, schedule, sources, sampleRate, endsAtLastBar }) => {
     const heard = { ...project, tracks: neededTracks(project) };
     await this.loadInstruments(heard);
     const silenceId = await this.addAudio([new Float32Array(1)]);
@@ -104,7 +108,9 @@ class NativeBounce {
             sampleRate,
             instrumentIdOf: (trackId) => this.rack.idOf(trackId),
             pluginAt: (place) => this.rack.pluginAt(place),
-            deviceIdOf: this.deviceIdOf,
+            // New ones each time, so that no echo of the last song is left in them.
+            deviceIdOf: (channelId, insertId) =>
+              this.deviceIdOf(`${this.revision}/${channelId}`, insertId),
           }),
           revision: this.revision,
           regions: [],
@@ -127,8 +133,8 @@ class NativeBounce {
     await start({ regions });
 
     // The effects have only just said how long they ring on.
-    const { durationSeconds } = buildBounceSchedule(project);
-    const length = Math.floor(durationSeconds * sampleRate);
+    const { durationSeconds, effectTailSeconds } = buildBounceSchedule(project);
+    const length = Math.floor((durationSeconds - (endsAtLastBar ? effectTailSeconds : 0)) * sampleRate);
     const audioBuffer = createEmptyOfflineBuffer(length, 2, sampleRate);
     const sides = [audioBuffer.getChannelData(0), audioBuffer.getChannelData(1)] as const;
     const partFrames = PART_SECONDS * sampleRate;
@@ -141,6 +147,10 @@ class NativeBounce {
         sides[1][start + frame] = samples[2 * frame + 1]!;
       }
     }
+    if (endsAtLastBar) {
+      if (this.rack.hasPlugins()) await this.ringOut(effectTailSeconds);
+      return { audioBuffer, effectWarnings: [] };
+    }
     const shortest = buildBounceSchedule(withoutPluginEffects(project)).durationSeconds;
     const end = soundEnd(sides, Math.floor(shortest * sampleRate));
     if (end === length) return { audioBuffer, effectWarnings: [] };
@@ -148,6 +158,17 @@ class NativeBounce {
     sides.forEach((side, index) => heardBuffer.getChannelData(index).set(side.subarray(0, end)));
     return { audioBuffer: heardBuffer, effectWarnings: [] };
   };
+
+  /** Plugins stay loaded from song to song, and so would their echoes. */
+  private async ringOut(longestSeconds: number): Promise<void> {
+    let silentSeconds = 0;
+    for (let second = 0; second < longestSeconds && silentSeconds < LONGEST_ECHO_SECONDS; second += 1) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- the parts follow each other
+      const { samples } = await this.send(this.commands.render(1));
+      const isSilent = samples.every((sample) => Math.abs(sample) < SILENCE);
+      silentSeconds = isSilent ? silentSeconds + 1 : 0;
+    }
+  }
 
   /**
    * Each round can call for another one: samples follow their recordings, and a built-in
@@ -222,7 +243,7 @@ class NativeBounce {
 }
 
 /** Exports through the native engine, so that songs sound as they do when it plays them. */
-export function nativeExports(host: Host): Pick<AudioEngine, "exportSong" | "exportStems"> {
+export function nativeExports(host: Host): Exports {
   const withEngine = async <Result>(
     options: BounceOptions,
     run: (options: BounceOptions) => Promise<Result>,
@@ -246,5 +267,7 @@ export function nativeExports(host: Host): Pick<AudioEngine, "exportSong" | "exp
       withEngine(options, (native) => bounceProjectToWav(project, native)),
     exportStems: (project, options = {}) =>
       withEngine(options, (native) => bounceProjectStemsToWav(project, native)),
+    renderMixes: (versions, options = {}) =>
+      withEngine(options, (native) => renderMixes(versions, native)),
   };
 }

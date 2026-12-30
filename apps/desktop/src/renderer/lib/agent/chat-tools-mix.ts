@@ -1,5 +1,6 @@
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { automationError, changeEffects } from "@/lib/agent/change-effects";
+import { hearMixChange } from "@/lib/agent/hear-mix";
 import {
   findMixChannel,
   isAutomated,
@@ -107,12 +108,13 @@ export function mixOfChannels(project: Project, changes: readonly { trackId: str
     }));
 }
 
-/** All or nothing, and one undo step. */
-export function runMixTracks(
+/** All or nothing, and one undo step. Then listens to what it did. */
+export async function runMixTracks(
   { tracks: changes }: { tracks: TrackMixChange[] },
   deps: ChatToolDeps,
-): Record<string, unknown> {
-  let project = deps.getStore().committed;
+): Promise<Record<string, unknown>> {
+  const before = deps.getStore().committed;
+  let project = before;
   const patches: ProjectPatch[] = [];
   for (const change of changes) {
     const track = findMixChannel(project, change.trackId);
@@ -136,6 +138,7 @@ export function runMixTracks(
   return {
     ok: true,
     tracks: mixOfChannels(project, changes),
+    sound: await hearMixChange(before, project, changes.map(({ trackId }) => trackId)),
     note: "Changed the mix (undoable).",
   };
 }

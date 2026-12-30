@@ -1,7 +1,7 @@
 import type { CycleBeatRange } from "./playback-cycle";
 import type { MeterWaveformValue, TrackMeterDisplay } from "@composer/ui/meter-levels";
 import type { ClipAudioFields } from "./playback-resources";
-import type { BounceResult, SongExportOptions, StemBounceResult } from "./song-export";
+import type { BounceResult, RenderedMixes, SongExportOptions, StemBounceResult } from "./song-export";
 import type { Spectrum } from "./spectrum-path";
 import type { Project } from "@composer/song";
 import type { TrackInserts } from "@composer/song/track-inserts";
@@ -81,4 +81,12 @@ export interface AudioEngine {
   exportSong(project: Project, options?: SongExportOptions): Promise<BounceResult>;
   /** Render each track with sound as its own WAV, without the master's devices. */
   exportStems(project: Project, options?: SongExportOptions): Promise<StemBounceResult[]>;
+  /**
+   * Render versions of a song from the first bar to the last, before the master limiter, to
+   * measure how they differ.
+   */
+  renderMixes(versions: readonly Project[], options?: SongExportOptions): Promise<RenderedMixes>;
 }
+
+/** What an engine renders without playing it. */
+export type Exports = Pick<AudioEngine, "exportSong" | "exportStems" | "renderMixes">;

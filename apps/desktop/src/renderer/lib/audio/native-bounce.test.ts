@@ -20,7 +20,7 @@ vi.mock("@composer/engine", () => ({
 }));
 
 import { nativeExports } from "./native-bounce";
-import { createPluginInsert, withSidechain } from "@composer/song/track-inserts";
+import { createPluginInsert, createTrackInsert, withSidechain } from "@composer/song/track-inserts";
 import { audioSong, pluginSong } from "./native-test-song";
 import { plugins } from "./plugins";
 import { BounceCancelledError } from "./song-export";
@@ -41,7 +41,7 @@ describe("nativeExports", () => {
   /** When it falls silent. */
   let soundSeconds: number;
   const host = { startOffline: vi.fn(), sendOffline: vi.fn(), stopOffline: vi.fn() };
-  const { exportSong, exportStems } = nativeExports(
+  const { exportSong, exportStems, renderMixes } = nativeExports(
     host as unknown as Parameters<typeof nativeExports>[0],
   );
   const all = (type: string) => sent.filter((message) => message.type === type);
@@ -216,6 +216,30 @@ describe("nativeExports", () => {
     const last = allScores().at(-1)!;
     expect(last.tracks).toHaveLength(1);
     expect(last.regions).toEqual([]);
+  });
+
+  it("renders versions of a song in one engine, and stops each at its last bar", async () => {
+    plugins.setAvailable([{ name: "Echo", path: "/Echo.vst3", kind: "effect" }]);
+    report = ({ type, id }) => (type === "addPlugin" ? [{ id: id as number, tailSeconds: 3 }] : []);
+    const song = audioSong({ inserts: [createPluginInsert("Echo", "echo")] });
+    const { mixes } = await renderMixes([song, { ...song, masterVolume: 0.5 }], options);
+    expect(mixes.map(({ length }) => length)).toEqual([8 * SAMPLE_RATE, 8 * SAMPLE_RATE]);
+    expect(host.startOffline).toHaveBeenCalledOnce();
+    expect(scores().map(({ masterGain }) => masterGain)).toEqual([1, 0.5]);
+  });
+
+  it("leaves no echoes of one version in the next", async () => {
+    plugins.setAvailable([{ name: "Echo", path: "/Echo.vst3", kind: "effect" }]);
+    report = ({ type, id }) => (type === "addPlugin" ? [{ id: id as number, tailSeconds: 20 }] : []);
+    soundSeconds = 10;
+    const song = audioSong({ inserts: [createPluginInsert("Echo", "echo"), createTrackInsert("delay")] });
+    await renderMixes([song, song], options);
+    const [first, second] = scores().map(({ tracks }) => tracks[0]!.devices.at(-1)!.id);
+    expect(first).not.toBe(second);
+    // Silence to settle, eight seconds of song, two of echoes, and four of silence. Then the next.
+    const nextStart = sent.findLastIndex(({ type }) => type === "setScore");
+    const rendered = sent.slice(0, nextStart).filter(({ type, frames }) => type === "render" && frames);
+    expect(rendered.map(({ frames }) => frames)).toEqual([100, 8000, ...Array(6).fill(1000), 100]);
   });
 
   it("ends the engine as soon as an export is cancelled", async () => {

@@ -1,9 +1,11 @@
 import { computeMagnitudeSpectrum } from "@composer/listen/audio-spectrum";
 
 const FRAME = 4096;
+/** Sub-bass from here up to the lowest band counts as part of it. */
+const LOWEST_AUDIBLE_HZ = 20;
 const LOWEST_HZ = 40;
 const BANDS_PER_OCTAVE = 3;
-const BANDS = 27;
+export const BAND_COUNT = 27;
 /** What is this much quieter than the loudest part doesn't count. */
 const DEPTH_DB = 60;
 const SILENCE_DB = -100;
@@ -20,37 +22,46 @@ export interface HeardSound {
   bands: Float32Array;
 }
 
+const bandsUpTo = (hz: number) => BANDS_PER_OCTAVE * Math.log2(hz / LOWEST_HZ);
+/** Which band a frequency is in. Too low (negative) or too high for all of them is possible. */
+const bandAt = (hz: number) => Math.floor(bandsUpTo(hz));
+/** The band that starts closest to a frequency. */
+export const bandFrom = (hz: number) => Math.round(bandsUpTo(hz));
+
 const toDb = (power: number) => 10 * Math.log10(Math.max(power, 1e-20));
 
-/** Takes a sample of the left side, then one of the right, and so on. */
-export function hearSound(samples: Float32Array, sampleRate: number): HeardSound {
-  const frameCount = Math.ceil(samples.length / 2 / FRAME);
-  const bands = new Float32Array(frameCount * 2 * BANDS);
+export function hearSound(
+  [left, right]: readonly [Float32Array, Float32Array],
+  sampleRate: number,
+): HeardSound {
+  const frameCount = Math.ceil(left.length / FRAME);
+  const bands = new Float32Array(frameCount * 2 * BAND_COUNT);
   const hzPerBin = sampleRate / FRAME;
   let total = 0;
   let weighted = 0;
   let energy = 0;
-  for (const sample of samples) energy += sample * sample;
+  for (const side of [left, right]) for (const sample of side) energy += sample * sample;
   for (let frame = 0; frame < frameCount; frame += 1) {
     for (const [side, sign] of [1, -1].entries()) {
-      const mixed = Float32Array.from({ length: FRAME }, (_, index) => {
-        const at = 2 * (frame * FRAME + index);
-        // The last frame can go on past the end.
-        return ((samples[at] ?? 0) + sign * (samples[at + 1] ?? 0)) / 2;
-      });
-      const powers = new Float64Array(BANDS);
+      const start = frame * FRAME;
+      // The last frame can go on past the end.
+      const mixed = new Float32Array(FRAME);
+      for (let at = start; at < Math.min(left.length, start + FRAME); at += 1) {
+        mixed[at - start] = (left[at]! + sign * right[at]!) / 2;
+      }
+      const powers = new Float64Array(BAND_COUNT);
       computeMagnitudeSpectrum(mixed).forEach((magnitude, bin) => {
         const hz = bin * hzPerBin;
         const power = (magnitude / (FRAME / 4)) ** 2;
         total += power;
         weighted += power * hz * hz;
-        const band = Math.floor(BANDS_PER_OCTAVE * Math.log2(hz / LOWEST_HZ));
-        if (band >= 0 && band < BANDS) powers[band]! += power;
+        const band = Math.max(0, bandAt(hz));
+        if (hz >= LOWEST_AUDIBLE_HZ && band < BAND_COUNT) powers[band]! += power;
       });
-      bands.set(Array.from(powers, toDb), (2 * frame + side) * BANDS);
+      bands.set(Array.from(powers, toDb), (2 * frame + side) * BAND_COUNT);
     }
   }
-  const loudnessDb = toDb(energy / Math.max(1, samples.length));
+  const loudnessDb = toDb(energy / Math.max(1, 2 * left.length));
   const isSilent = loudnessDb < SILENCE_DB;
   return {
     loudnessDb: isSilent ? null : loudnessDb,
@@ -59,14 +70,14 @@ export function hearSound(samples: Float32Array, sampleRate: number): HeardSound
   };
 }
 
-/** How much two sounds of the same length differ, on average, in dB. */
+/** How much two sounds differ, on average, in dB. Where one is a little longer, its end doesn't count. */
 function distance(first: HeardSound, second: HeardSound): number {
   let loudest = SILENCE_DB;
   for (const { bands } of [first, second]) for (const band of bands) loudest = Math.max(loudest, band);
   const floor = Math.max(loudest - DEPTH_DB, SILENCE_DB);
   let sum = 0;
   let count = 0;
-  first.bands.forEach((band, index) => {
+  first.bands.subarray(0, second.bands.length).forEach((band, index) => {
     const other = second.bands[index]!;
     if (band <= floor && other <= floor) return;
     sum += Math.abs(Math.max(band, floor) - Math.max(other, floor));

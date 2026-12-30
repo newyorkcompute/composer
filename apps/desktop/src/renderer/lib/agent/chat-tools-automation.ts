@@ -1,10 +1,12 @@
 import { findEffect } from "@/lib/agent/change-effects";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
+import { barsAroundPoints, hearMixChange } from "@/lib/agent/hear-mix";
 import { mixOfChannels } from "@/lib/agent/chat-tools-mix";
 import type { AgentToolInput, AutomationCurve } from "@composer/assistant/agent-tools";
 import {
   applyPatches,
   barsToBeats,
+  beatsToBars,
   findAutomationChannel,
   type AutomationChannel,
   type Project,
@@ -95,12 +97,24 @@ function changeAutomation(
     : fail(`A curve can have ${MAX_AUTOMATION_POINTS_PER_LANE} points at most.`);
 }
 
-/** All or nothing, and one undo step. */
-export function runAutomateTracks(
+/** Where the curves bend. For one that is taken away, that is where it did. */
+function bendsOf(project: Project, curves: readonly AutomationCurve[]): number[] {
+  return curves.flatMap((curve) => {
+    if (curve.points) return curve.points.map(({ bar }) => bar);
+    const channel = findAutomationChannel(project, curve.trackId);
+    const target = channel && findTarget(channel, curve);
+    const lane = target?.ok ? getAutomationLane(channel!.automation, target.value) : undefined;
+    return (lane?.points ?? []).map(({ beat }) => beatsToBars(beat, project.timeSignature));
+  });
+}
+
+/** All or nothing, and one undo step. Then listens to what it did. */
+export async function runAutomateTracks(
   { curves }: AgentToolInput<"automateTracks">,
   deps: ChatToolDeps,
-): Record<string, unknown> {
-  let project = deps.getStore().committed;
+): Promise<Record<string, unknown>> {
+  const before = deps.getStore().committed;
+  let project = before;
   const patches: ProjectPatch[] = [];
   for (const curve of curves) {
     const channel = findAutomationChannel(project, curve.trackId);
@@ -120,6 +134,12 @@ export function runAutomateTracks(
   return {
     ok: true,
     tracks: mixOfChannels(project, curves),
+    sound: await hearMixChange(
+      before,
+      project,
+      curves.map(({ trackId }) => trackId),
+      barsAroundPoints(project, bendsOf(before, curves)),
+    ),
     note: "Changed the automation (undoable).",
   };
 }

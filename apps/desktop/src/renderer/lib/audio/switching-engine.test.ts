@@ -30,6 +30,7 @@ function fakeEngine(beat: number) {
     openPlugin: vi.fn(),
     exportSong: vi.fn(),
     exportStems: vi.fn(),
+    renderMixes: vi.fn(),
     isActive: () => isActive,
     getCurrentBeat: () => beat,
     subscribe: (listener: (snapshot: PlaybackSnapshot) => void) => {
@@ -47,7 +48,7 @@ describe("SwitchingEngine", () => {
   let native: ReturnType<typeof fakeEngine>;
   let engine: SwitchingEngine;
   let listeners: NativeEngineListeners;
-  const nativeExports = { exportSong: vi.fn(), exportStems: vi.fn() };
+  const nativeExports = { exportSong: vi.fn(), exportStems: vi.fn(), renderMixes: vi.fn() };
 
   beforeEach(() => {
     plugins.setAvailable([SERUM]);

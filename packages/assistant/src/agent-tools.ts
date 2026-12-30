@@ -1120,14 +1120,14 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   mixTracks: {
     description:
-      "Change the volume, pan and effects (EQ, compressor, limiter, gate, reverb, delay, filter, distortion, saturator, bitcrusher, chorus, flanger, phaser, tremolo, and the user's own effect plugins) of whole tracks, groups, shared effects or the whole mix, and how much of a track goes into shared effects. Also adds, removes and reorders effects. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track.",
+      "Change the volume, pan and effects (EQ, compressor, limiter, gate, reverb, delay, filter, distortion, saturator, bitcrusher, chorus, flanger, phaser, tremolo, and the user's own effect plugins) of whole tracks, groups, shared effects or the whole mix, and how much of a track goes into shared effects. Also adds, removes and reorders effects. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track, and what the change did to the sound.",
     inputSchema: z.object({
       tracks: z.array(trackMixChangeSchema).min(1).max(64),
     }),
   },
   automateTracks: {
     description:
-      "Change the volume, pan or an effect setting of tracks, groups or the whole mix over time, such as a filter sweep, a fade or a louder chorus. Each curve runs straight from point to point. Before its first point the track uses its own setting, and after its last point it stays there, so add a point to come back. For a jump, put two points 0.01 bar apart. The effect has to be on the track already. Put every curve of one request in one call. Applied immediately (undoable). Returns the new mix of each track.",
+      "Change the volume, pan or an effect setting of tracks, groups or the whole mix over time, such as a filter sweep, a fade or a louder chorus. Each curve runs straight from point to point. Before its first point the track uses its own setting, and after its last point it stays there, so add a point to come back. For a jump, put two points 0.01 bar apart. The effect has to be on the track already. Put every curve of one request in one call. Applied immediately (undoable). Returns the new mix of each track, and what the change did to the sound around the points.",
     inputSchema: z.object({
       curves: z.array(automationCurveSchema).min(1).max(64),
     }),
@@ -1158,7 +1158,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   addSharedEffect: {
     description:
-      "Add one reverb or delay that several tracks or groups share, so they sound like they are in the same space. Applied immediately (undoable). Returns the effect id for mixTracks, which changes its settings.",
+      "Add one reverb or delay that several tracks or groups share, so they sound like they are in the same space. Applied immediately (undoable). Returns the effect id for mixTracks, which changes its settings, and what it did to the sound.",
     inputSchema: z.object({
       type: z.enum(["reverb", "delay"]),
       sends: z
