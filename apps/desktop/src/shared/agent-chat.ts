@@ -30,6 +30,8 @@ export type AgentChunkEnvelope =
       message: string;
       /** No answer came, or only part of one, so the same request can work later. */
       isConnectionLost: boolean;
+      /** Only the account page can help, such as when the credits are used up. */
+      needsAccountPage?: boolean;
     };
 
 export interface ChatProviderStatus {

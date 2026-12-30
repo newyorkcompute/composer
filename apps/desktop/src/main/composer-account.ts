@@ -173,6 +173,12 @@ export class ComposerAccount {
     ended.catch((error: unknown) => console.error("The server could not be told about the sign-out:", error));
   }
 
+  /** Opens the page where people see their credits, add more and change their plan. */
+  async openPage(): Promise<void> {
+    if (!this.serverUrl) throw new Error("This build of Composer has no server with accounts.");
+    await this.openInBrowser(`${this.serverUrl}/account`);
+  }
+
   private async forgetSession(): Promise<void> {
     this.started = null;
     this.access = null;

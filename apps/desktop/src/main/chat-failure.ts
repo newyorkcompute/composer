@@ -18,14 +18,23 @@ export interface ChatService {
 export interface ChatFailure {
   message: string;
   isConnectionLost: boolean;
+  /** Only the account page can help, such as when the credits are used up. */
+  needsAccountPage?: boolean;
 }
+
+/** What our server refuses for until someone pays, and says so. */
+const PAYMENT_REASONS: ReadonlySet<string> = new Set(["no_credits", "payment_failed", "trial_cap"]);
 
 /** Why a reply did not come, in words that are safe to show. */
 export function describeChatFailure(error: unknown, { name, redact }: ChatService): ChatFailure {
   const reason = RetryError.isInstance(error) ? error.lastError : error;
   // Our server's own words already say it.
   if (reason instanceof CloudError) {
-    return { message: reason.message, isConnectionLost: reason.reason === "unreachable" };
+    return {
+      message: reason.message,
+      isConnectionLost: reason.reason === "unreachable",
+      ...(PAYMENT_REASONS.has(reason.reason) && { needsAccountPage: true }),
+    };
   }
   switch (connectionProblem(reason)) {
     case "unreachable":

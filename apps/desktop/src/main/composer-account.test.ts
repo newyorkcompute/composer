@@ -240,6 +240,11 @@ it("signs out here even when the server can't be reached", async () => {
   await vi.waitFor(() => expect(logged).toHaveBeenCalledOnce());
 });
 
+it("opens the account page in the browser", async () => {
+  await account.openPage();
+  expect(opened.href).toBe(`${SERVER}/account`);
+});
+
 it("has nobody signed in without a server", async () => {
   saved = JSON.stringify({ refreshToken: "old", email: "ana@example.com" });
   account = new ComposerAccount({
