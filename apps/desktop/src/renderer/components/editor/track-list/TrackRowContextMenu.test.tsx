@@ -77,7 +77,7 @@ describe("TrackRowContextMenu", () => {
     await user.click(screen.getByRole("menuitem", { name: /^Mute/ }));
     expect(dispatch).toHaveBeenCalledWith({
       type: "SET_TRACK_MUTE",
-      trackId: track.id,
+      trackIds: [track.id],
       mute: true,
     });
 
@@ -274,7 +274,7 @@ describe("TrackRowContextMenu", () => {
     expect(result.ok, result.error?.message).toBe(true);
     expect(dispatch).toHaveBeenCalledWith({
       type: "SET_TRACK_MUTE",
-      trackId: track.id,
+      trackIds: [track.id],
       mute: true,
     });
   });

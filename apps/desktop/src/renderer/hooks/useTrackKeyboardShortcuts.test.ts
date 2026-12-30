@@ -69,30 +69,32 @@ describe("useTrackKeyboardShortcuts", () => {
 
     expect(dispatch).toHaveBeenCalledWith({
       type: "SET_TRACK_MUTE",
-      trackId: track.id,
+      trackIds: [track.id],
       mute: !track.mute,
     });
   });
 
-  it("solos every selected track, and unsolos them once all are soloed", () => {
-    const [first, second] = DEMO_PROJECT.tracks;
-    const channelIds = [first!.id, second!.id];
-    const select = (soloed: readonly string[]) => {
+  it.each([
+    { key: "m", setting: "mute", type: "SET_TRACK_MUTE", target: "trackIds" },
+    { key: "s", setting: "solo", type: "SET_CHANNEL_SOLO", target: "channelIds" },
+  ])("sets $setting on every selected track, and clears it once all have it", ({ key, setting, type, target }) => {
+    const ids = DEMO_PROJECT.tracks.slice(0, 2).map(({ id }) => id);
+    const selectWith = (on: readonly string[]) => {
       mockProject = {
         ...mockProject,
-        tracks: DEMO_PROJECT.tracks.map((track) => ({ ...track, solo: soloed.includes(track.id) })),
-        selection: { ...mockProject.selection, trackIds: channelIds },
+        tracks: DEMO_PROJECT.tracks.map((track) => ({ ...track, [setting]: on.includes(track.id) })),
+        selection: { ...mockProject.selection, trackIds: ids },
       };
     };
-    select([first!.id]);
+    selectWith(ids.slice(0, 1));
     const { rerender } = renderHook(() => useTrackKeyboardShortcuts());
-    keyDown("s");
-    expect(dispatch).toHaveBeenLastCalledWith({ type: "SET_CHANNEL_SOLO", channelIds, solo: true });
+    keyDown(key);
+    expect(dispatch).toHaveBeenLastCalledWith({ type, [target]: ids, [setting]: true });
 
-    select(channelIds);
+    selectWith(ids);
     rerender();
-    keyDown("s");
-    expect(dispatch).toHaveBeenLastCalledWith({ type: "SET_CHANNEL_SOLO", channelIds, solo: false });
+    keyDown(key);
+    expect(dispatch).toHaveBeenLastCalledWith({ type, [target]: ids, [setting]: false });
   });
 
   it("shows and hides the selected track's automation with A", () => {

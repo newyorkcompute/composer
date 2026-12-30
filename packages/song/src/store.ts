@@ -26,7 +26,7 @@ import { selectionAfterReplacingClips } from "./apply-midi-selection";
 import {
   isStagedTrack,
   mergePreviewTransaction,
-  withoutStagedMute,
+  withoutStagedMutes,
   withStagedTracks,
 } from "./preview-transaction";
 import { withBouncedTrack } from "./bounced-track";
@@ -152,12 +152,19 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         },
       };
 
-    case "SET_TRACK_MUTE":
-      return withTrack(withoutStagedMute(state, action.trackId), action.trackId, {
-        mute: action.mute,
+    // The tracks to mute or solo can be staged, committed or some of each. Each edit skips those it
+    // doesn't have.
+    case "SET_TRACK_MUTE": {
+      const { trackIds, mute } = action;
+      const edit = (project: Project): Project => ({
+        ...project,
+        tracks: project.tracks.map((track) =>
+          trackIds.includes(track.id) ? { ...track, mute } : track,
+        ),
       });
+      return withCommitted(withStagedTracks(withoutStagedMutes(state, trackIds), edit), edit);
+    }
 
-    // The channels can be staged, committed or some of each. Each edit skips those it doesn't have.
     case "SET_CHANNEL_SOLO": {
       const edit = (project: Project) => withSolo(project, action.channelIds, action.solo);
       return withCommitted(withStagedTracks(state, edit), edit);
@@ -597,7 +604,7 @@ export function patchesForPreviewApply(take: PreviewTake): readonly ProjectPatch
 function withTrack(
   state: ProjectStore,
   trackId: TrackId,
-  changes: Partial<Pick<Track, "mute" | "volume" | "pan" | "name">>,
+  changes: Partial<Pick<Track, "volume" | "pan" | "name">>,
 ): ProjectStore {
   return withChannel(state, trackId, (project) => ({
     ...project,

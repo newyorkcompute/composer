@@ -88,20 +88,20 @@ export function useTrackKeyboardShortcuts(
       if (action === "toggle-mute" || action === "toggle-solo") {
         const selectedTrackIdSet = new Set(project.selection.trackIds);
         const selectedTracks = project.tracks.filter((track) => selectedTrackIdSet.has(track.id));
-        const selectedTrack = selectedTracks[0];
-        if (!selectedTrack) return;
+        if (selectedTracks.length === 0) return;
+        const selectedTrackIds = selectedTracks.map(({ id }) => id);
 
         event.preventDefault();
         if (action === "toggle-mute") {
           dispatch({
             type: "SET_TRACK_MUTE",
-            trackId: selectedTrack.id,
-            mute: !selectedTrack.mute,
+            trackIds: selectedTrackIds,
+            mute: selectedTracks.some(({ mute }) => !mute),
           });
         } else {
           dispatch({
             type: "SET_CHANNEL_SOLO",
-            channelIds: selectedTracks.map(({ id }) => id),
+            channelIds: selectedTrackIds,
             solo: selectedTracks.some(({ solo }) => !solo),
           });
         }

@@ -66,10 +66,13 @@ export function withStagedTracks(
   );
 }
 
-/** Drops a mute that the chat staged for a track, as splitting it into stems does, so it can't undo the user's own. */
-export function withoutStagedMute(store: ProjectStore, trackId: TrackId): ProjectStore {
+/** Drops mutes that the chat staged for tracks, as splitting one into stems does, so they can't undo the user's own. */
+export function withoutStagedMutes(
+  store: ProjectStore,
+  trackIds: readonly TrackId[],
+): ProjectStore {
   return withStagedPatches(store, (patches) =>
-    patches.filter((patch) => patch.type !== "setTrackMute" || patch.trackId !== trackId),
+    patches.filter((patch) => patch.type !== "setTrackMute" || !trackIds.includes(patch.trackId)),
   );
 }
 

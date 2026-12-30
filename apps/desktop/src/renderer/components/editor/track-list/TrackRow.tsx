@@ -156,7 +156,7 @@ export const TrackRow = memo(function TrackRow({
             noun="track"
             pressed={track.mute}
             onToggle={() =>
-              dispatch({ type: "SET_TRACK_MUTE", trackId: track.id, mute: !track.mute })
+              dispatch({ type: "SET_TRACK_MUTE", trackIds: [track.id], mute: !track.mute })
             }
           />
           <RowMixButton
