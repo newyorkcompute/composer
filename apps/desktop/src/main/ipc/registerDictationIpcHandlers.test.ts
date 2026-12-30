@@ -11,19 +11,29 @@ vi.mock("electron", async () => ({
 
 const trustedWindow = vi.fn();
 const transcribe = vi.fn();
+const count = vi.fn();
 const send = async (request: unknown) => invoke(IPC_CHANNELS.dictationTranscribe, request);
 
 describe("registerDictationIpcHandlers", () => {
   beforeEach(() => {
     handlers.clear();
     trustedWindow.mockReset();
+    count.mockReset();
     transcribe.mockReset().mockResolvedValue("Add drums");
-    registerDictationIpcHandlers(trustedWindow, { transcribe } as never);
+    registerDictationIpcHandlers(trustedWindow, { transcribe } as never, count);
   });
 
   it("passes on the longest recording the chat makes", async () => {
     const wav = new Uint8Array(44 + DICTATION_MAX_SECONDS * DICTATION_SAMPLE_RATE * 2);
     await expect(send({ wav, names: ["Keys"] })).resolves.toBe("Add drums");
+  });
+
+  it("counts a dictation, but not one without words", async () => {
+    const request = { wav: new Uint8Array(44), names: [] };
+    await send(request);
+    transcribe.mockResolvedValue("");
+    await send(request);
+    expect(count).toHaveBeenCalledExactlyOnceWith("feature used", { feature: "dictation" });
   });
 
   it("uploads nothing that is too long or from another page", async () => {

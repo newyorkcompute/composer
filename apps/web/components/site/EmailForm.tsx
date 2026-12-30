@@ -30,6 +30,11 @@ export function EmailForm({ list }: { list: EmailList }) {
   const { join, button, variant, promise, joined } = LISTS[list];
   const [state, action, isPending] = useActionState(join, { status: "idle" });
   const id = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (state.status === "error") inputRef.current?.focus();
+  }, [state]);
 
   if (state.status === "joined") return <Joined list={list}>{joined(state.email)}</Joined>;
 
@@ -41,6 +46,7 @@ export function EmailForm({ list }: { list: EmailList }) {
       </label>
       <div className="flex flex-wrap gap-2">
         <Input
+          ref={inputRef}
           id={id}
           name="email"
           type="email"
@@ -67,12 +73,13 @@ export function EmailForm({ list }: { list: EmailList }) {
           "website" would let a browser's autofill put something in. */}
       <div hidden>
         <label htmlFor={`${id}-leave-empty`}>Leave this empty</label>
+        {/* eslint-disable-next-line no-restricted-syntax -- nobody sees it */}
         <input id={`${id}-leave-empty`} name="leave-empty" tabIndex={-1} autoComplete="off" />
       </div>
       <p
         id={`${id}-note`}
         role={error ? "alert" : undefined}
-        className={error ? "text-sm text-(--color-warning-text)" : "text-sm text-muted-foreground"}
+        className={error ? "text-sm text-danger" : "text-sm text-muted-foreground"}
       >
         {error ?? (
           <>

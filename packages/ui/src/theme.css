@@ -85,6 +85,8 @@
   --color-bg-ruler: color-mix(in oklab, var(--color-bg-raised) 88%, black 12%);
   --color-bg-waveform: color-mix(in oklab, var(--color-bg-raised) 80%, black);
   --color-bg-well: rgb(0 0 0 / 15%);
+  /* A switch that is off. 3:1 on every panel and dialog. */
+  --color-bg-switch: oklch(0.57 0.016 286);
   --color-scrim: rgb(0 0 0 / 65%);
 
   --color-text-primary: var(--neutral-50);
@@ -224,6 +226,8 @@
   --motion-fast: 120ms;
   --motion-ui: 160ms;
   --motion-slow: 220ms;
+  /* For something that crosses a whole panel. */
+  --motion-travel: 360ms;
   --radius-control: 5px;
   --radius-surface: 8px;
   --radius-floating: 10px;
@@ -265,6 +269,7 @@
     --color-bg-ruler: oklch(0.965 0.003 286);
     --color-bg-waveform: oklch(0.965 0.003 286);
     --color-bg-well: rgb(0 0 0 / 3%);
+    --color-bg-switch: oklch(0.6 0.012 286);
     --color-scrim: rgb(0 0 0 / 35%);
 
     --color-text-primary: oklch(0.21 0.008 286);

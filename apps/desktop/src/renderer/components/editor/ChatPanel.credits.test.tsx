@@ -8,6 +8,8 @@ import type { CreditsStatus } from "../../../shared/credits";
 import { mockComposerApi } from "../../../test/composer-api";
 import { madeWith } from "@/lib/music/music-prices";
 import { getCredits, setAiPayment, subscribeCredits } from "@/hooks/credits";
+import { ChatPaymentError } from "@/lib/agent/ipc-transport";
+import { ChatReplyStatus } from "./ChatReplyStatus";
 import { CreditsButton } from "./CreditsButton";
 
 describe("credits", () => {
@@ -48,5 +50,19 @@ describe("credits", () => {
     expect(await screen.findByText("1,240 credits left")).toBeVisible();
     rerender(<CreditsButton credits={null} />);
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("opens the account page when a reply needs more credits, and not for other failures", async () => {
+    window.composer = mockComposerApi({});
+    const status = (error: Error) => (
+      <ChatReplyStatus connection="ok" error={error} onRetry={() => {}} onDismiss={() => {}} />
+    );
+    const { rerender } = render(status(new ChatPaymentError("You don't have enough credits for this.")));
+    await userEvent.click(screen.getByRole("button", { name: "Open account page" }));
+    expect(window.composer.account.openPage).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+
+    rerender(status(new Error("The model could not answer.")));
+    expect(screen.queryByRole("button", { name: "Open account page" })).toBeNull();
   });
 });

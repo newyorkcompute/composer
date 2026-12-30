@@ -1,15 +1,14 @@
-import { Download } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { Avatar } from "@composer/ui/components/avatar";
-import { Button, buttonVariants } from "@composer/ui/components/button";
-import { cn } from "@composer/ui/lib/utils";
+import { Button } from "@composer/ui/components/button";
 import { toCredits } from "@composer/cloud/credits";
 
 import { AccountHeading } from "@/components/AccountPage";
+import { DownloadLink } from "@/components/DownloadLink";
 import { InstallSteps, MAC_NEEDED } from "@/components/InstallSteps";
 import { FormButton, PrimaryLink } from "@/components/form-controls";
 import { currentAccount } from "@/lib/account";
@@ -145,10 +144,7 @@ function MacApp({ download }: { download: string | null }) {
         <h2 className="text-lg font-semibold">Get Composer for Mac</h2>
         <p className="mt-1 text-muted-foreground">{MAC_NEEDED}</p>
       </div>
-      <a href={download} className={cn(buttonVariants({ size: "xl" }))}>
-        <Download aria-hidden className="size-5" />
-        Download for Mac
-      </a>
+      <DownloadLink url={download} />
       <InstallSteps />
     </section>
   );

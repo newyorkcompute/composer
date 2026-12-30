@@ -35,10 +35,8 @@ import { usePluginChanges } from "@/hooks/useTrackPlugins";
 import { useRecording } from "@/hooks/useRecording";
 import { useTrackKeyboardShortcuts } from "@/hooks/useTrackKeyboardShortcuts";
 import { detailAccentColor } from "@/lib/editor/track-accent-color";
-import {
-  COMPOSER_LAYOUT_BREAKPOINT,
-  COMPOSER_PANEL_DEFAULT_OPEN,
-} from "@/lib/editor/panel-resize";
+import { rememberChatOpen, wasChatOpen } from "@/lib/editor/chat-open";
+import { COMPOSER_LAYOUT_BREAKPOINT } from "@/lib/editor/panel-resize";
 import {
   createEmptyAudioTrack,
   createEmptyMidiTrack,
@@ -90,7 +88,8 @@ function EditorAppInner() {
   const { joinClips, bounceTrack, status: joinAndBounceStatus } = useJoinAndBounce();
   const clipCommands = useArrangementClipCommands(joinClips);
   const audioClipEdits = useAudioClipEdits();
-  const [composerOpen, setComposerOpen] = useState(COMPOSER_PANEL_DEFAULT_OPEN);
+  const [composerOpen, setComposerOpen] = useState(wasChatOpen);
+  useEffect(() => rememberChatOpen(composerOpen), [composerOpen]);
   const [settings, setSettings] = useState<{ open: boolean; page: SettingsPageId }>({
     open: false,
     page: "general",

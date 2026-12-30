@@ -118,12 +118,14 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       isEnabled: vi.fn().mockResolvedValue(true),
       setEnabled: vi.fn(),
       error: vi.fn().mockResolvedValue(undefined),
+      countFeature: vi.fn().mockResolvedValue(undefined),
     },
     account: {
       getStatus: vi.fn().mockResolvedValue({ isAvailable: false, email: null }),
       getPicture: vi.fn().mockResolvedValue(null),
       signIn: vi.fn(),
       signOut: vi.fn(),
+      openPage: vi.fn().mockResolvedValue(undefined),
       onChange: vi.fn(() => () => undefined),
     },
     updates: {
@@ -148,6 +150,8 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
     },
     projects: {
       open: vi.fn(),
+      getLastName: vi.fn().mockResolvedValue(null),
+      openLast: vi.fn(),
       save: vi.fn(),
       saveAs: vi.fn(),
       startNew: vi.fn(),

@@ -1,9 +1,10 @@
 "use client";
 
-import { useLayoutEffect, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import type { UIMessage } from "ai";
 
 import { Button } from "@composer/ui/components/button";
+import { cn } from "@composer/ui/lib/utils";
 import {
   MessageScrollerButton,
   MessageScrollerContent,
@@ -11,20 +12,38 @@ import {
   MessageScrollerViewport,
   useMessageScroller,
 } from "@/components/ui/message-scroller";
+import { useSentRequestId } from "@/hooks/useSentRequestId";
+import { flyToBubble, glideFrom, type TypedText } from "@/lib/ui/send-motion";
 
-const SUGGESTIONS = [
-  "Make a dreamy synth pad",
-  "Add four-on-the-floor drums",
-  "Add a bassline",
-  "Create an Intro and Drop section structure",
-] as const;
+/** Before there is anything to select or to add to. */
+const FIRST_STEPS = {
+  description: "Describe a song or a sound, and Composer makes it.",
+  suggestions: [
+    "Make a chill lo-fi song about rainy nights",
+    "Make a funky drum loop",
+    "Make a dreamy synth pad",
+  ],
+};
+
+const NEXT_STEPS = {
+  description: "Select bars, tracks, or clips, then describe what you want.",
+  suggestions: [
+    "Make a dreamy synth pad",
+    "Add four-on-the-floor drums",
+    "Add a bassline",
+    "Create an Intro and Drop section structure",
+  ],
+};
 
 interface ChatMessageLogProps {
   messages: UIMessage[];
+  isSongEmpty: boolean;
   isBusy: boolean;
   showThinking: boolean;
   /** Shown after the last message. */
   footer?: ReactNode;
+  /** Where the words of the message being sent were typed. */
+  typedText?: RefObject<TypedText | null>;
   onSuggestionSelect: (suggestion: string) => void;
   renderUserMessage: (message: UIMessage) => ReactNode;
   renderAssistantMessage: (message: UIMessage) => ReactNode;
@@ -32,24 +51,63 @@ interface ChatMessageLogProps {
 
 export function ChatMessageLog({
   messages,
+  isSongEmpty,
   isBusy,
   showThinking,
   footer,
+  typedText,
   onSuggestionSelect,
   renderUserMessage,
   renderAssistantMessage,
 }: ChatMessageLogProps) {
   const { scrollToEnd } = useMessageScroller();
-  const lastRequestId = messages.findLast(({ role }) => role === "user")?.id;
-  // Scrolling up stops the log from following the reply. A new message starts it again.
+  const { description, suggestions } = isSongEmpty ? FIRST_STEPS : NEXT_STEPS;
+  const lastRequestIndex = messages.findLastIndex(({ role }) => role === "user");
+  const lastRequestId = messages[lastRequestIndex]?.id;
+  const sentRequestId = useSentRequestId(messages, isBusy);
+  const contentRef = useRef<HTMLDivElement>(null);
+  // The scroller puts a message that was just sent at the top, so that its reply fills the space
+  // below and moves nothing. Any other change of messages, as when another song opens, ends at the end.
   useLayoutEffect(() => {
-    if (lastRequestId) scrollToEnd();
-  }, [lastRequestId, scrollToEnd]);
+    if (!lastRequestId || lastRequestId !== sentRequestId) {
+      scrollToEnd();
+      return;
+    }
+    const item = contentRef.current?.querySelector<HTMLElement>(
+      `[data-message-id="${CSS.escape(lastRequestId)}"]`,
+    );
+    if (!item) return;
+    const finishGlide = glideFrom(item);
+    // The scroller moves in a microtask that was queued before this one.
+    queueMicrotask(() => {
+      finishGlide();
+      flyToBubble(item, typedText?.current ?? null);
+    });
+  }, [lastRequestId, sentRequestId, scrollToEnd, typedText]);
+
+  /** Below the last message and part of its row, so that only messages are rows of the log. */
+  const ending = (
+    <>
+      {footer}
+      {showThinking && (
+        // As close to a reply as its next line will be. If it took more room, the log would jump back.
+        <p
+          className={cn(
+            "editor-chat-thinking text-xs text-muted-foreground",
+            messages.at(-1)?.role === "assistant" && "-mt-2",
+          )}
+        >
+          <span className="shimmer">Thinking…</span>
+        </p>
+      )}
+    </>
+  );
 
   return (
     <>
       <MessageScrollerViewport>
         <MessageScrollerContent
+          ref={contentRef}
           inset
           role="log"
           aria-live="polite"
@@ -59,11 +117,11 @@ export function ChatMessageLog({
               <div className="grid max-w-sm gap-1">
                 <p className="text-sm font-medium">Composer</p>
                 <p className="text-sm text-pretty text-muted-foreground">
-                  Select bars, tracks, or clips, then describe what you want.
+                  {description}
                 </p>
               </div>
               <div className="flex max-w-full flex-wrap justify-center gap-2">
-                {SUGGESTIONS.map((suggestion) => (
+                {suggestions.map((suggestion) => (
                   <Button
                     key={suggestion}
                     type="button"
@@ -78,33 +136,24 @@ export function ChatMessageLog({
               </div>
             </div>
           ) : (
-            messages.map((message) => {
-              if (message.role === "user") {
-                return (
-                  <MessageScrollerItem key={message.id} messageId={message.id}>
-                    {renderUserMessage(message)}
-                  </MessageScrollerItem>
-                );
-              }
-
-              if (message.role === "assistant") {
-                return (
-                  <MessageScrollerItem key={message.id} messageId={message.id}>
-                    {renderAssistantMessage(message)}
-                  </MessageScrollerItem>
-                );
-              }
-
-              return null;
-            })
-          )}
-
-          {footer && <MessageScrollerItem>{footer}</MessageScrollerItem>}
-
-          {showThinking && (
-            <MessageScrollerItem>
-              <p className="text-xs text-muted-foreground shimmer">Thinking…</p>
-            </MessageScrollerItem>
+            <>
+              {messages.map((message, index) => (
+                <MessageScrollerItem
+                  key={message.id}
+                  messageId={message.id}
+                  scrollAnchor={message.id === sentRequestId}
+                  isDrawn={index >= lastRequestIndex}
+                >
+                  <div className="grid gap-4">
+                    {message.role === "user"
+                      ? renderUserMessage(message)
+                      : renderAssistantMessage(message)}
+                    {index === messages.length - 1 && ending}
+                  </div>
+                </MessageScrollerItem>
+              ))}
+              {messages.length === 0 && <MessageScrollerItem>{ending}</MessageScrollerItem>}
+            </>
           )}
         </MessageScrollerContent>
       </MessageScrollerViewport>

@@ -3,6 +3,8 @@ import { LoaderCircle, WifiOff } from "lucide-react";
 import { Button } from "@composer/ui/components/button";
 import { cn } from "@composer/ui/lib/utils";
 import type { ChatConnection } from "@/hooks/useConnectionRetry";
+import { ChatPaymentError } from "@/lib/agent/ipc-transport";
+import { AccountPageButton } from "./AccountPageButton";
 import { ChatErrorBar } from "./ChatErrorBar";
 
 const NOTES: Record<Exclude<ChatConnection, "ok">, string> = {
@@ -31,7 +33,12 @@ export function ChatReplyStatus({
     // Stays on the page, so that screen readers notice what appears in it.
     <div role="status">
       {error && !isReplyWaiting && (
-        <ChatErrorBar message={error.message} onRetry={onRetry} onDismiss={onDismiss} />
+        <ChatErrorBar
+          message={error.message}
+          action={error instanceof ChatPaymentError && <AccountPageButton size="xs" />}
+          onRetry={onRetry}
+          onDismiss={onDismiss}
+        />
       )}
         {connection !== "ok" && (
           <div className="flex items-center gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground">

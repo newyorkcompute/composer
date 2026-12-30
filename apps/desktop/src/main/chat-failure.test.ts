@@ -37,4 +37,12 @@ describe("describeChatFailure", () => {
     });
     expect(describeChatFailure(new CloudError("server_error", "It has a problem."), service).isConnectionLost).toBe(false);
   });
+
+  it.each(["no_credits", "payment_failed", "trial_cap"])("points to the account page for %s", (reason) => {
+    expect(describeChatFailure(new CloudError(reason, "Pay first."), service)).toEqual({
+      message: "Pay first.",
+      isConnectionLost: false,
+      needsAccountPage: true,
+    });
+  });
 });

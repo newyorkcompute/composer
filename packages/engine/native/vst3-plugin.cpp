@@ -243,11 +243,13 @@ class NoteList : public Hosted<EventList> {
  public:
   NoteList() { events_.reserve(MAX_EVENTS); }
 
-  void fill(const std::vector<NoteEvent>& notes) {
+  /// The ones in the `frames` from `start` on.
+  void fill(const std::vector<NoteEvent>& notes, int start, int frames) {
     events_.clear();
     for (const auto& note : notes) {
+      if (note.offset < start || note.offset >= start + frames) continue;
       Event event{};
-      event.offset = note.offset;
+      event.offset = note.offset - start;
       const auto pitch = static_cast<int16_t>(note.pitch);
       if (note.isOn) {
         event.type = Event::NOTE_ON;
@@ -331,9 +333,15 @@ class KnobChanges : public Hosted<ParameterChanges> {
     count_ = 0;
     KnobMove move;
     while (count_ < static_cast<int32_t>(queues_.size()) && moves.pop(move)) {
-      int32_t index;
-      static_cast<KnobQueue*>(addParameterData(move.id, index))->move = move;
+      add(move);
     }
+  }
+  /// False if there is no room for it.
+  bool add(KnobMove move) {
+    int32_t index;
+    auto* queue = static_cast<KnobQueue*>(addParameterData(move.id, index));
+    if (queue) queue->move = move;
+    return queue != nullptr;
   }
   void clear() { count_ = 0; }
 
@@ -354,6 +362,32 @@ class KnobChanges : public Hosted<ParameterChanges> {
  private:
   std::array<KnobQueue, 128> queues_;
   int32_t count_ = 0;
+};
+
+/// Which values the song last gave to knobs, so that it only moves the ones that have to. In between,
+/// they are the user's to turn.
+class GivenValues {
+ public:
+  bool has(KnobMove move) const {
+    const auto* known = find(move.id);
+    return known && known->value == move.value;
+  }
+  void note(KnobMove move) {
+    if (auto* known = const_cast<KnobMove*>(find(move.id))) *known = move;
+    else moves_[count_++ % moves_.size()] = move;
+  }
+
+ private:
+  const KnobMove* find(uint32_t id) const {
+    const auto* end = moves_.data() + std::min(count_, moves_.size());
+    const auto* found = std::find_if(moves_.data(), end, [id](const KnobMove& move) { return move.id == id; });
+    return found == end ? nullptr : found;
+  }
+
+  /// More than one song has at a time, since knobs can come and go. New ones replace the oldest.
+  std::array<KnobMove, 4 * MAX_KNOBS> moves_;
+  /// Ever noted, also those that were replaced.
+  size_t count_ = 0;
 };
 
 /// The classes that make sound, with their indexes. The others are controls.
@@ -410,7 +444,11 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   void process(const NoteBlock& block, float* left, float* right) override {
     // While it is being switched over, the sound goes past it.
     if (isBusy_.exchange(true, std::memory_order_acquire)) return;
-    run(block, left, right);
+    if (block.knobs && !block.knobs->empty()) {
+      for (const auto& part : *block.parts) runPart(block, part, left, right);
+    } else {
+      run(block, 0, block.frames, left, right);
+    }
     isBusy_.store(false, std::memory_order_release);
   }
 
@@ -459,6 +497,17 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     return true;
   }
 
+  KnobNews takeKnobs() override {
+    KnobNews news;
+    news.turned = std::exchange(turned_, {});
+    std::reverse(news.turned.begin(), news.turned.end());
+    if (!std::exchange(haveAllMoved_, false)) return news;
+    forEachKnob([&](const ParameterInfo& info) {
+      news.all.push_back({info.id, controller_->getParamNormalized(info.id)});
+    });
+    return news;
+  }
+
   std::optional<double> takeLatency() override {
     if (!mayHaveNewLatency_.exchange(false)) return std::nullopt;
     const double latency = std::min(processor_->getLatencySamples() / sampleRate_, MAX_LATENCY_SECONDS);
@@ -476,16 +525,11 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   }
 
   std::vector<PluginSetting> settings() override {
-    constexpr int32_t NOT_A_KNOB =
-        ParameterInfo::IS_HIDDEN | ParameterInfo::IS_PROGRAM_CHANGE | ParameterInfo::IS_BYPASS;
     std::vector<PluginSetting> settings;
-    for (int32_t index = 0; index < controller_->getParameterCount(); index += 1) {
-      ParameterInfo info{};
-      if (controller_->getParameterInfo(index, info) != OK) continue;
-      if (!(info.flags & ParameterInfo::CAN_AUTOMATE) || info.flags & NOT_A_KNOB) continue;
+    forEachKnob([&](const ParameterInfo& info) {
       const double value = controller_->getParamNormalized(info.id);
       settings.push_back({info.id, toText(info.title), toText(info.units), value, settingText(info.id, value)});
-    }
+    });
     return settings;
   }
 
@@ -511,7 +555,44 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   bool hasWindow() const override { return window_ != nullptr; }
 
  private:
-  void run(const NoteBlock& block, float* left, float* right) {
+  template <typename Use>
+  void forEachKnob(Use use) {
+    constexpr int32_t NOT_A_KNOB =
+        ParameterInfo::IS_HIDDEN | ParameterInfo::IS_PROGRAM_CHANGE | ParameterInfo::IS_BYPASS;
+    for (int32_t index = 0; index < controller_->getParameterCount(); index += 1) {
+      ParameterInfo info{};
+      if (controller_->getParameterInfo(index, info) != OK) continue;
+      if (info.flags & ParameterInfo::CAN_AUTOMATE && !(info.flags & NOT_A_KNOB)) use(info);
+    }
+  }
+
+  /// Many plugins only look at their knobs once for each block they get, so while one moves, they
+  /// get shorter ones.
+  void runPart(const NoteBlock& block, const Part& part, float* left, float* right) {
+    for (int done = 0; done < part.frames;) {
+      const int rest = part.frames - done;
+      const auto place = part.place.after(done);
+      const bool moves = std::any_of(block.knobs->begin(), block.knobs->end(), [&](const Knob& knob) {
+        return knob.setting.movesIn(place, rest);
+      });
+      const int frames = moves ? std::min(rest, BROWSER_BLOCK_FRAMES) : rest;
+      run(block, part.offset + done, frames, left, right, &place);
+      done += frames;
+    }
+  }
+
+  void giveKnobs(const Knobs& knobs, const Place& place) {
+    for (const auto& knob : knobs) {
+      const KnobMove move{knob.id, knob.at(place)};
+      if (!given_.has(move) && changes_.add(move)) given_.note(move);
+    }
+  }
+
+  /// Plays `frames` of the block from `start` on. The song's knobs are where they are at `place`.
+  void run(
+      const NoteBlock& block, int start, int frames, float* left, float* right, const Place* place = nullptr) {
+    left += start;
+    right += start;
     // Only the first output is heard. The others need somewhere to go.
     float* main[2] = {left, right};
     float* spare[2] = {spare_[0].data(), spare_[1].data()};
@@ -524,18 +605,18 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     if (isEffect_) {
       // Its first input is what it works on.
       inputs_[0] = {inputChannels_, 0, source};
-      for (int side = 0; side < 2; side += 1) std::copy_n(main[side], block.frames, source[side]);
+      for (int side = 0; side < 2; side += 1) std::copy_n(main[side], frames, source[side]);
       if (inputChannels_ == 1) {
-        for (int frame = 0; frame < block.frames; frame += 1) {
+        for (int frame = 0; frame < frames; frame += 1) {
           source[0][frame] = (left[frame] + right[frame]) / 2;
         }
       }
       if (isSidechainUsed_) inputs_[1].channels = sidechainChannels_;
       if (block.sidechain[0] && isSidechainUsed_) {
         inputs_[1] = {sidechainChannels_, 0, sidechain};
-        for (int side = 0; side < 2; side += 1) std::copy_n(block.sidechain[side], block.frames, sidechain[side]);
+        for (int side = 0; side < 2; side += 1) std::copy_n(block.sidechain[side] + start, frames, sidechain[side]);
         if (sidechainChannels_ == 1) {
-          for (int frame = 0; frame < block.frames; frame += 1) {
+          for (int frame = 0; frame < frames; frame += 1) {
             sidechain[0][frame] = (sidechain[0][frame] + sidechain[1][frame]) / 2;
           }
         }
@@ -545,23 +626,24 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     Context context{};
     context.state = Context::HAS_BEAT | Context::HAS_TEMPO | (block.isPlaying ? Context::PLAYING : 0u);
     context.sampleRate = sampleRate_;
-    context.beat = block.beat;
+    context.beat = block.beat + start * block.tempo / (60 * sampleRate_);
     context.tempo = block.tempo;
-    context.songFrame = std::llround(block.beat * 60 / block.tempo * sampleRate_);
+    context.songFrame = std::llround(context.beat * 60 / block.tempo * sampleRate_);
 
-    notes_.fill(block.events);
+    notes_.fill(block.events, start, frames);
     changes_.take(moves_);
+    if (place) giveKnobs(*block.knobs, *place);
     outputNotes_.clear();
     outputChanges_.clear();
-    ProcessData data{mode_, FLOAT_SAMPLES, block.frames, inputCount_, outputCount_,
+    ProcessData data{mode_, FLOAT_SAMPLES, frames, inputCount_, outputCount_,
                      inputs_,  outputs_,      &changes_,    &outputChanges_,
                      &notes_,  &outputNotes_, &context};
     const bool isDone = processor_->process(data) == OK;
     if (changes_.getParameterCount() > 0) mayHaveNewTail_ = true;
-    if (outputChannels_ == 1) std::copy_n(left, block.frames, right);
+    if (outputChannels_ == 1) std::copy_n(left, frames, right);
     // A plugin's broken sample would silence the whole mix for good.
     for (float* side : main) {
-      std::replace_if(side, side + block.frames, [=](float x) { return !isDone || !std::isfinite(x); }, 0.f);
+      std::replace_if(side, side + frames, [=](float x) { return !isDone || !std::isfinite(x); }, 0.f);
     }
   }
 
@@ -668,6 +750,10 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   Result beginEdit(uint32_t) override { return isHeld_ = hasTouched_ = openedAt_.has_value(), OK; }
   Result performEdit(uint32_t id, double value) override {
     moves_.push({id, value});
+    if (isUsersDoing()) {
+      std::erase_if(turned_, [id](const KnobNews::Value& other) { return other.id == id; });
+      turned_.push_back({id, value});
+    }
     noteChange();
     return OK;
   }
@@ -679,6 +765,7 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   /// Comes when a preset is picked, among others.
   Result restartComponent(int32_t flags) override {
     if (flags & LATENCY_CHANGED) mayHaveNewLatency_ = true;
+    if (flags & VALUES_CHANGED && isUsersDoing()) haveAllMoved_ = true;
     noteChange();
     return OK;
   }
@@ -710,6 +797,9 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   bool hasChanged_ = false;
   bool isHeld_ = false;
   bool isStartTaken_ = false;
+  /// Since the last report, by the user's hand, the latest last. And whether something else has moved them too.
+  std::vector<KnobNews::Value> turned_;
+  bool haveAllMoved_ = false;
   SteadyClock::time_point changedAt_;
   double latency_ = 0;
   std::atomic<bool> mayHaveNewLatency_{true};
@@ -720,6 +810,7 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   // Audio thread.
   NoteList notes_, outputNotes_;
   KnobChanges changes_, outputChanges_;
+  GivenValues given_;
   AudioBus inputs_[MAX_BUSES]{};
   AudioBus outputs_[MAX_BUSES]{};
   std::array<float, MAX_BLOCK_FRAMES> silence_{};

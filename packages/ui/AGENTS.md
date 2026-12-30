@@ -29,7 +29,7 @@ These rules cover the desktop app and the website too.
 The `emil-design-eng` skill decides what moves and how. In this repo:
 
 - Take the curve and length from `--ease-out`, `--ease-drawer` and the `--motion-*` tokens in `theme.css`.
-- Selecting, moving through a list and anything done with a key change at once. People do them hundreds of times a day.
+- Selecting, moving through a list and anything done with a key change at once. People do them hundreds of times a day. Sending a chat message is the one exception.
 - Tailwind's `scale-*`, `translate-*` and `rotate-*` set the CSS properties of those names, so a transition on `transform` alone doesn't animate them. Name them, as in `transition-[scale,opacity]`.
 - Small editor buttons get their press from `.editor-pressable`. `Button` has its own.
 - Something that closes takes less time than it took to open.

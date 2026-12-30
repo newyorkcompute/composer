@@ -88,6 +88,24 @@ describe("effect plugins", () => {
     }
   });
 
+  it("move their knobs in time with the sound, also when it reaches them late", () => {
+    const setting = {
+      base: 1,
+      points: [
+        { atSeconds: 0.2, value: 1, shape: "set" as const },
+        { atSeconds: 0.7, value: 0, shape: "linear" as const },
+      ],
+    };
+    const songWith = (lateSeconds: number) =>
+      effectSong({ tracks: [track({ devices: [effect({ lateSeconds, knobs: [{ id: 0, setting }] })] })] });
+    const [left] = renderSong(songWith(0), { audio });
+    const [late] = renderSong(songWith(0.1), { audio });
+    for (const [seconds, level] of [[0.1, 1], [0.45, 0.5], [0.6, 0.2], [0.9, 0]] as const) {
+      expect(left[frames(seconds)]).toBeCloseTo(LOUDNESS * level, 2);
+      expect(late[frames(seconds + 0.1)]).toBeCloseTo(LOUDNESS * level, 2);
+    }
+  });
+
   it("go back with the cycle on the very sample", () => {
     const cycle = { startSeconds: 0, endSeconds: 0.51 };
     const [, right] = renderSong(effectSong({ cycle }), { audio });
@@ -284,6 +302,6 @@ describe("a running effect plugin", () => {
     await vi.waitFor(() => expect(plugins).toEqual(start), 5000);
     engine.send(commands.openPlugin(PLUGIN_ID, "Test"));
     const state = Buffer.from(testPluginState(0.5, 960)).toString("base64");
-    await vi.waitFor(() => expect(plugins).toContainEqual({ id: PLUGIN_ID, state }), 5000);
+    await vi.waitFor(() => expect(plugins).toContainEqual({ id: PLUGIN_ID, state, turned: [{ id: 0, value: 0.5 }] }), 5000);
   });
 });

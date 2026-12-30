@@ -54,12 +54,57 @@ describe("usage counts", () => {
     expect(events()).toEqual([["app opened", true], ["app opened", false]]);
   });
 
-  it("uses a new id each time Composer opens, and saves none", async () => {
+  it("marks the first use of each feature", async () => {
+    const reports = await open();
+    reports.count("feature used", { feature: "dictation" });
+    reports.count("feature used", { feature: "sample" });
+    reports.count("feature used", { feature: "sample" });
+    expect(events()).toEqual([["feature used", true], ["feature used", true], ["feature used", false]]);
+  });
+});
+
+describe("the id that tells us when someone comes back", () => {
+  it("stays the same after a restart", async () => {
     (await open()).count("song exported", { format: "wav" });
+    const [, id] = capture.mock.calls[0];
+    await vi.waitFor(async () => expect(await stored()).toContain(id));
     (await open()).count("song exported", { format: "wav" });
-    const [first, second] = capture.mock.calls.map(([, id]) => id);
-    expect(first).not.toBe(second);
-    await vi.waitFor(async () => expect(await stored()).not.toMatch(new RegExp(`${first}|${second}`)));
+    expect(capture.mock.calls[1][1]).toBe(id);
+  });
+
+  it("is given to someone who has used Composer before it had one", async () => {
+    await writeFile(
+      path.join(userDataDirectory, "reports.json"),
+      JSON.stringify({ version: 1, enabled: true, done: ["app opened"], lastOpened: "2027-01-01" }),
+    );
+    (await open()).countOpening("2027-01-02");
+    expect(events()).toEqual([["app opened", false]]);
+    await vi.waitFor(async () => expect(await stored()).toContain(capture.mock.calls[0][1]));
+  });
+
+  it("is not on error reports", async () => {
+    const reports = await open();
+    reports.count("song exported", { format: "wav" });
+    await reports.reportError(new Error("Broken"), "window");
+    expect(capture.mock.calls[1][1]).not.toBe(capture.mock.calls[0][1]);
+  });
+
+  it("is deleted by the off switch, and another one follows if it is turned on again", async () => {
+    const reports = await open();
+    reports.count("song exported", { format: "wav" });
+    const [, id] = capture.mock.calls[0];
+    await reports.setEnabled(false);
+    expect(JSON.parse(await stored())).not.toHaveProperty("id");
+    await reports.setEnabled(true);
+    reports.count("song exported", { format: "wav" });
+    expect(capture.mock.calls[1][1]).not.toBe(id);
+  });
+
+  it("is not made in builds that don't report", async () => {
+    const reports = await open({ capture: null });
+    reports.countOpening();
+    await reports.setEnabled(true);
+    expect(JSON.parse(await stored())).not.toHaveProperty("id");
   });
 });
 

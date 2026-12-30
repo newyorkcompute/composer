@@ -1,6 +1,6 @@
 import { PLUGIN_WITH_PRESETS } from "@composer/assistant/agent-tools";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
-import { describePlace, describeSound, keepState, withPlugin } from "@/lib/agent/chat-tools-plugin-settings";
+import { describePlace, describeSound, keepSettings, withPlugin } from "@/lib/agent/chat-tools-plugin-settings";
 import { searchPresets } from "@/lib/audio/search-presets";
 import { errorMessage } from "@/lib/ipc-error-message";
 
@@ -62,7 +62,8 @@ export async function runLoadSerumPreset(
     await workbench.loadPlugin(state);
     await workbench.hear();
     const after = await workbench.hear();
-    const problem = keepState(plugin, await workbench.save(), projectGeneration, deps);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- it keeps what was loaded above
+    const problem = await keepSettings(workbench, plugin, projectGeneration, deps);
     if (problem) return { ok: false, error: `The preset wasn't loaded, because ${problem}.` };
     return {
       ok: true,

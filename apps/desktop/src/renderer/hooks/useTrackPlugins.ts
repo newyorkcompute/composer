@@ -5,6 +5,7 @@ import type { MidiTrack, StoreAction } from "@composer/song";
 import { useNoticeToast, type Notice } from "@/hooks/useNoticeToast";
 import { onPluginChange, openPlugin } from "@/lib/audio/audio-engine";
 import { plugins } from "@/lib/audio/plugins";
+import { countFeature } from "@/lib/count-feature";
 
 function usePlugins() {
   return useSyncExternalStore(plugins.subscribe, plugins.getSnapshot);
@@ -37,6 +38,7 @@ export function useTrackPlugins(track: MidiTrack, dispatch: Dispatch) {
     choose: (name: string) => {
       if (name !== current) {
         dispatch({ type: "SET_TRACK_PLUGIN", trackId: track.id, plugin: { name } });
+        countFeature("instrument plugin");
       }
       openPlugin({ channelId: track.id });
     },
@@ -50,6 +52,11 @@ export function useEffectPlugins(): string[] {
   return usePlugins().available.filter(({ kind }) => kind === "effect").map(({ name }) => name);
 }
 
+/** The ones that this computer has and that can play now. */
+export function useInstalledPlugins() {
+  return usePlugins().available;
+}
+
 /** Whether an effect plugin can listen to another track. */
 export function useHasSidechain(name: string): boolean {
   return usePlugins().sidechained.includes(name);
@@ -59,11 +66,11 @@ export function useHasSidechain(name: string): boolean {
 export function usePluginChanges(dispatch: Dispatch): void {
   useEffect(
     () =>
-      onPluginChange(({ channelId, insertId }, plugin) =>
+      onPluginChange(({ channelId, insertId }, { name, state, values }) =>
         dispatch(
           insertId === undefined
-            ? { type: "SET_TRACK_PLUGIN", trackId: channelId, plugin }
-            : { type: "SET_INSERT_PLUGIN_STATE", channelId, insertId, state: plugin.state },
+            ? { type: "SET_TRACK_PLUGIN", trackId: channelId, plugin: { name, state }, values }
+            : { type: "SET_INSERT_PLUGIN_STATE", channelId, insertId, state, values },
         ),
       ),
     [dispatch],

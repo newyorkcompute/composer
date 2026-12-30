@@ -59,12 +59,21 @@ const pluginSettingSchema = z.object({
 /** One of a plugin's knobs, switches or menus. */
 export type PluginSetting = z.infer<typeof pluginSettingSchema>;
 
+const knobValuesSchema = z.array(z.object({ id: z.number(), value: z.number() }));
+
 /** Something happened to a plugin, or it was asked about. */
 const pluginReportSchema = z.union([
   /** The user has begun to change it. `state` follows once they rest. */
   z.object({ id: z.number(), isChanging: z.literal(true) }),
   /** All its settings, as base64, once they have changed. */
-  z.object({ id: z.number(), state: z.string() }),
+  z.object({
+    id: z.number(),
+    state: z.string(),
+    /** Where the user has turned knobs to, from 0 to 1, the latest first. */
+    turned: knobValuesSchema.optional(),
+    /** Where all knobs are, if something else has moved them, such as a preset. */
+    knobs: knobValuesSchema.optional(),
+  }),
   /** How late its sound comes, once that isn't zero, and whenever it changes. */
   z.object({ id: z.number(), latencySeconds: z.number().nonnegative() }),
   /** How long it sounds on once its input has ended, once that isn't zero, and whenever it changes. */

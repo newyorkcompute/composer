@@ -8,6 +8,7 @@ type AnalyticsEvent =
   | "$pageview"
   | "waitlist joined"
   | "updates joined"
+  | "download clicked"
   | "signed in"
   | "checkout started"
   | "checkout finished";

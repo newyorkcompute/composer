@@ -51,6 +51,7 @@ import {
   findDeviceChannel,
   withChannelMix,
   withoutHiddenChannel,
+  withoutOrphanedCurves,
 } from "./device-channel";
 import { MASTER_CHANNEL_ID } from "./mix-channels";
 import {
@@ -61,7 +62,15 @@ import {
   withTidyGroups,
 } from "./track-groups";
 import { removeSharedEffect, updateSharedEffect, withSend } from "./shared-effects";
-import { trackInsertsSignature, withPluginState } from "./track-inserts";
+import {
+  trackInsertsSignature,
+  withInsertKnob,
+  withKnob,
+  withKnobValues,
+  withoutInsertKnob,
+  withoutKnob,
+  withPluginState,
+} from "./track-inserts";
 import {
   clearAutomationLane,
   deleteAutomationPoints,
@@ -257,8 +266,33 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     case "SET_TRACK_PLUGIN":
       return withMidiTrack(state, action.trackId, ({ samples: _, ...track }) => ({
         ...track,
-        plugin: action.plugin,
+        plugin:
+          track.plugin?.name === action.plugin.name
+            ? withKnobValues({ knobs: track.plugin.knobs, ...action.plugin }, action.values)
+            : action.plugin,
       }));
+
+    case "ADD_PLUGIN_KNOB":
+    case "REMOVE_PLUGIN_KNOB": {
+      const { channelId, insertId } = action;
+      const channel = findAutomationChannel(resolveProject(state), channelId);
+      if (!channel || channel.locked) return state;
+      if (insertId !== undefined) {
+        const inserts =
+          action.type === "ADD_PLUGIN_KNOB"
+            ? withInsertKnob(channel.inserts, insertId, action.knob)
+            : withoutInsertKnob(channel.inserts, insertId, action.knobId);
+        return projectReducer(state, { type: "SET_CHANNEL_INSERTS", channelId, inserts });
+      }
+      return withMidiTrack(state, channelId, (track) => {
+        if (!track.plugin) return null;
+        const plugin =
+          action.type === "ADD_PLUGIN_KNOB"
+            ? withKnob(track.plugin, action.knob)
+            : withoutKnob(track.plugin, action.knobId);
+        return plugin === track.plugin ? null : { ...track, plugin };
+      });
+    }
 
     case "SET_TRACK_SAMPLES":
       return withMidiTrack(state, action.trackId, ({ plugin: _, samples: __, ...track }) => ({
@@ -520,7 +554,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       const inserts =
         action.type === "SET_CHANNEL_INSERTS"
           ? action.inserts
-          : withPluginState(channel.inserts, action.insertId, action.state);
+          : withPluginState(channel.inserts, action.insertId, action.state, action.values);
       if (trackInsertsSignature(inserts) === trackInsertsSignature(channel.inserts)) return state;
       return withChannel(state, channelId, (project) =>
         withChannelMix(project, channelId, { inserts }),
@@ -650,7 +684,7 @@ function withMidiTrack(
   return withChannel(state, trackId, (project) => ({
     ...project,
     tracks: project.tracks.map((other) =>
-      other.id === trackId && other.kind === "midi" ? (change(other) ?? other) : other,
+      other.id === trackId && other.kind === "midi" ? withoutOrphanedCurves(change(other) ?? other) : other,
     ),
   }));
 }

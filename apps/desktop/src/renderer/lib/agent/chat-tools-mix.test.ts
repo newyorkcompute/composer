@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { executeChatTool } from "@/lib/agent/chat-tools";
 import { plugins } from "@/lib/audio/plugins";
@@ -8,6 +8,9 @@ import { DEMO_PROJECT, type Track, type TrackAutomationLane } from "@composer/so
 import { createInitialStore, projectReducer } from "@composer/song/store";
 import { AGENT_TOOL_DEFINITIONS } from "@composer/assistant/agent-tools";
 import { createPluginInsert, createTrackInsert } from "@composer/song/track-inserts";
+
+const { countFeature } = vi.hoisted(() => ({ countFeature: vi.fn() }));
+vi.mock("@/lib/count-feature", () => ({ countFeature }));
 
 const DRUMS = "trk-drums";
 const CHORDS = "trk-chords";
@@ -51,7 +54,10 @@ describe("mixTracks with the user's own effects", () => {
       { name: "Serum", path: "/Serum.vst3", kind: "instrument" },
     ]),
   );
-  afterEach(() => plugins.setAvailable([]));
+  afterEach(() => {
+    plugins.setAvailable([]);
+    countFeature.mockReset();
+  });
 
   it("adds one that listens to another track, on a track or the whole mix", async () => {
     const { mix, track, store } = setup();
@@ -61,6 +67,7 @@ describe("mixTracks with the user's own effects", () => {
       { trackId: CHORDS, plugin: { ...plugin, position: 1 } },
       { trackId: "master", plugin },
     );
+    expect(countFeature).toHaveBeenCalledExactlyOnceWith("effect plugin");
     const [first] = track(CHORDS).inserts;
     expect(first).toMatchObject({ type: "plugin", bypass: false, ...plugin });
     expect(store().committed.masterInserts.at(-1)).toMatchObject(plugin);
@@ -75,7 +82,9 @@ describe("mixTracks with the user's own effects", () => {
     expect(track().inserts).toEqual([{ ...duck, state: "c3RhdGU=", sidechainTrackId: CHORDS, bypass: true }]);
     await mix({ trackId: DRUMS, plugin: { name: "Kickstart", sidechainTrackId: null } });
     expect(track().inserts).toEqual([{ ...duck, state: "c3RhdGU=" }]);
+    expect(countFeature).not.toHaveBeenCalled();
     await mix({ trackId: DRUMS, plugin: { name: "Kickstart", addAnother: true } });
+    expect(countFeature).toHaveBeenCalledOnce();
     expect(track().inserts).toHaveLength(2);
     await mix({ trackId: DRUMS, removeEffects: ["duck"] });
     expect(track().inserts).toHaveLength(1);

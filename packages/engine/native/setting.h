@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <vector>
 
 namespace composer {
@@ -48,5 +49,24 @@ struct Setting {
   size_t nextPoint(double frame) const;
   float valueBefore(size_t next, double frame) const;
 };
+
+/// A knob of a plugin that the song moves, from 0 to 1.
+struct Knob {
+  uint32_t id = 0;
+  /// Where it is without its curve. The setting has that too, but rounded, which can be enough to
+  /// land on another item of a menu.
+  double own = 0;
+  Setting setting;
+
+  double at(const Place& place) const {
+    const float value = setting.at(place);
+    return value == setting.base ? own : value;
+  }
+
+  bool operator==(const Knob&) const = default;
+};
+
+using Knobs = std::vector<Knob>;
+constexpr size_t MAX_KNOBS = 64;
 
 }  // namespace composer

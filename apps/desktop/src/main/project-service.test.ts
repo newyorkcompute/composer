@@ -223,6 +223,20 @@ describe("ProjectService recent", () => {
     expect((await service.recent()).map(({ name }) => name)).toEqual(["Local", "Drive"]);
   });
 
+  it("leads back to the song before the open one, not to the open one", async () => {
+    const service = createTestProjectService(await makeTempDir());
+    await service.initialize();
+    const parent = await makeTempDir();
+    const saveTo = async (directory: string) => {
+      showSaveDialog.mockResolvedValue({ canceled: false, filePath: path.join(parent, directory) });
+      await service.saveAs({} as never, DEMO_PROJECT);
+    };
+    await saveTo("First");
+    expect(await service.lastOther()).toBeNull();
+    await saveTo("Second");
+    expect((await service.lastOther())?.name).toBe("First");
+  });
+
   it("limits results to 10 available projects after filtering", async () => {
     const userData = await makeTempDir();
     const projects = await Promise.all(

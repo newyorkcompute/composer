@@ -27,6 +27,7 @@ import type { AiSpend } from "./session-cost";
 import type { LoadedChat, StoredChat } from "./chat-file";
 import type { DictationRequest } from "./dictation";
 import type { AiPayment, CreditsStatus } from "./credits";
+import type { Feature } from "./features";
 import type { Feedback } from "./feedback";
 import type {
   McpServerStatus,
@@ -151,10 +152,12 @@ export const IPC_CHANNELS = {
   accountGetPicture: "account:get-picture",
   accountSignIn: "account:sign-in",
   accountSignOut: "account:sign-out",
+  accountOpenPage: "account:open-page",
   accountChanged: "account:changed",
   reportsIsEnabled: "reports:is-enabled",
   reportsSetEnabled: "reports:set-enabled",
   reportsError: "reports:error",
+  reportsCountFeature: "reports:count-feature",
   nativeEngineGetSetting: "native-engine:get-setting",
   nativeEngineSetEnabled: "native-engine:set-enabled",
   nativeEngineStart: "native-engine:start",
@@ -169,6 +172,8 @@ export const IPC_CHANNELS = {
   nativeEngineSendOffline: "native-engine:send-offline",
   nativeEngineStopOffline: "native-engine:stop-offline",
   projectOpen: "project:open",
+  projectGetLastName: "project:get-last-name",
+  projectOpenLast: "project:open-last",
   projectSave: "project:save",
   projectSaveAs: "project:save-as",
   projectStartNew: "project:start-new",
@@ -489,6 +494,8 @@ export interface ComposerDesktopApi {
     /** Opens the browser. `onChange` tells when they are signed in. */
     signIn(): Promise<void>;
     signOut(): Promise<void>;
+    /** Opens the page with their credits and plan in the browser. */
+    openPage(): Promise<void>;
     onChange(listener: (status: ComposerAccountStatus) => void): () => void;
   };
   updates: {
@@ -502,6 +509,7 @@ export interface ComposerDesktopApi {
     isEnabled(): Promise<boolean>;
     setEnabled(enabled: boolean): Promise<void>;
     error(error: ErrorText): Promise<void>;
+    countFeature(feature: Feature): Promise<void>;
   };
   nativeEngine: {
     getSetting(): Promise<NativeEngineSetting>;
@@ -528,6 +536,9 @@ export interface ComposerDesktopApi {
   };
   projects: {
     open(): Promise<OpenProjectResult | null>;
+    /** The name of the song that was open before this one, or null without one. */
+    getLastName(): Promise<string | null>;
+    openLast(): Promise<OpenProjectResult | null>;
     save(project: Project): Promise<SaveProjectResult | null>;
     saveAs(project: Project): Promise<SaveProjectResult | null>;
     startNew(): Promise<ProjectSessionResult>;

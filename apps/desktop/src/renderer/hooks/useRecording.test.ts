@@ -22,6 +22,9 @@ function heardAt(unwrappedBeat: number, heardAtMs: number) {
   return { beat, unwrappedBeat, heardAtMs };
 }
 
+const { countFeature } = vi.hoisted(() => ({ countFeature: vi.fn() }));
+vi.mock("@/lib/count-feature", () => ({ countFeature }));
+
 let committed: Project = DEMO_PROJECT;
 let previewActive = false;
 let trackIds = DEMO_PROJECT.selection.trackIds;
@@ -87,6 +90,7 @@ describe("useRecording", () => {
   });
 
   beforeEach(() => {
+    countFeature.mockReset();
     previewActive = false;
     trackIds = DEMO_PROJECT.selection.trackIds;
     play.mockClear();
@@ -168,6 +172,7 @@ describe("useRecording", () => {
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "COMMIT_PATCHES" }));
     expect(result.current.isRecording).toBe(false);
     expect(shownNotice()?.message).toMatch(/microphone was disconnected/);
+    expect(countFeature).toHaveBeenCalledExactlyOnceWith("audio recording");
   });
 
   it("keeps what was recorded when the song reaches its end", async () => {

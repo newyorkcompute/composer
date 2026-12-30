@@ -127,7 +127,6 @@ async function shotsAround(page, control, area) {
 
 /** Controls that look the same with and without keyboard focus. */
 async function findHiddenFocus(page, seenLooks) {
-  const before = await page.evaluateHandle(() => document.activeElement);
   const controls = await page.evaluate(markFocusable, [...seenLooks]);
   const problems = [];
   for (const [index, { look, name }] of controls.entries()) {
@@ -142,22 +141,26 @@ async function findHiddenFocus(page, seenLooks) {
       problems.push(`focus-visible: "${name}" looks the same with keyboard focus (${look.slice(0, 120)})`);
     }
   }
-  await page.evaluate((element) => {
+  await page.evaluate(() => {
     for (const marked of document.querySelectorAll("[data-focus-check]")) delete marked.dataset.focusCheck;
-    element?.focus?.({ preventScroll: true });
-  }, before);
+  });
   return problems;
 }
 
 /** `seenLooks` carries over from scene to scene, so each kind of control is tried once. */
 export async function runVisibleControls(page, seenLooks) {
   const still = await page.addStyleTag({ content: HOLD_STILL });
+  const focused = await page.evaluateHandle(() => document.activeElement);
   try {
     const cutOff = await page.evaluate(findCutOffPopups);
+    // A focused field shows its ring in place of its normal edge.
+    await focused.evaluate((element) => element?.blur?.());
+    await twoFrames(page);
     const screenshot = await page.screenshot({ encoding: "base64" });
     const faint = await page.evaluate(findFaintFields, screenshot, MIN_EDGE_CONTRAST);
     return [...cutOff, ...faint, ...(await findHiddenFocus(page, seenLooks))];
   } finally {
+    await focused.evaluate((element) => element?.focus?.({ preventScroll: true }));
     await still.evaluate((element) => element.remove());
   }
 }

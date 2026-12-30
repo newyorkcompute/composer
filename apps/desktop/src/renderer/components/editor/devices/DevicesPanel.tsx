@@ -15,6 +15,7 @@ import {
 import { TrackMenuSubContent } from "@/components/ui/editor-overlays";
 import { useEffectPlugins } from "@/hooks/useTrackPlugins";
 import { openPlugin } from "@/lib/audio/audio-engine";
+import { countFeature } from "@/lib/count-feature";
 import {
   getTrackInsertWarnings,
   subscribeTrackInsertWarnings,
@@ -131,6 +132,7 @@ function DeviceRow({
   const addPlugin = (name: string) => {
     const insert = createPluginInsert(name);
     editing.commit([...editing.inserts, insert]);
+    countFeature("effect plugin");
     openPlugin({ channelId: channel.id, insertId: insert.id });
   };
   const isShared = project.sharedEffects.some(({ id }) => id === channel.id);

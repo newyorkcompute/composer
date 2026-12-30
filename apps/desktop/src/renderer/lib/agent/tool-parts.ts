@@ -23,6 +23,12 @@ export interface ToolStep {
   details: string[];
   /** The music service that did it, with the price where known. */
   madeWith?: string;
+  /** What it wrote and where, as in "Bass, bars 5–8". Older saved chats lack it. */
+  wrote?: string;
+  /** The clips it wrote. */
+  writtenClipIds: string[];
+  /** The clip that its result is about. */
+  clipId?: string;
 }
 
 const OUTCOME_BY_STATUS: Record<string, ToolOutcome> = {
@@ -32,15 +38,20 @@ const OUTCOME_BY_STATUS: Record<string, ToolOutcome> = {
   "splice-not-connected": "needs-splice",
 };
 
+const isString = (value: unknown): value is string => typeof value === "string";
+
 /** A tool that turns a request down still returns normally, and says so in its result. */
 function readToolResult(result: unknown): Omit<ToolStep, "toolName"> {
-  const { ok, status, error, message, reason, changes, madeWith } = (result ?? {}) as Record<string, unknown>;
+  const { ok, status, error, message, reason, changes, madeWith, wrote, writtenClipIds, clipId } = (result ?? {}) as Record<string, unknown>;
   const outcome = ok === false ? "failed" : (OUTCOME_BY_STATUS[String(status)] ?? "done");
   const details =
     outcome === "done" ? (Array.isArray(changes) ? changes : []) : [error ?? message ?? reason];
   return {
     outcome,
-    details: details.filter((detail): detail is string => typeof detail === "string"),
+    details: details.filter(isString),
+    writtenClipIds: Array.isArray(writtenClipIds) ? writtenClipIds.filter(isString) : [],
+    ...(typeof wrote === "string" && { wrote }),
+    ...(typeof clipId === "string" && { clipId }),
     ...(outcome === "done" && typeof madeWith === "string" && { madeWith }),
   };
 }
@@ -53,13 +64,13 @@ export function readToolStep(part: MessagePart): ToolStep | null {
     case "output-available":
       return { toolName, ...readToolResult(part.output) };
     case "output-error":
-      return { toolName, outcome: "failed", details: [part.errorText] };
+      return { toolName, outcome: "failed", details: [part.errorText], writtenClipIds: [] };
     default:
-      return { toolName, outcome: "running", details: [] };
+      return { toolName, outcome: "running", details: [], writtenClipIds: [] };
   }
 }
 
-const toolSteps = ({ parts }: UIMessage): ToolStep[] =>
+export const toolSteps = ({ parts }: UIMessage): ToolStep[] =>
   parts.map(readToolStep).filter((step) => step !== null);
 
 /** Whether the last thing the assistant tried is waiting for a yes. */

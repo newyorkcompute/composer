@@ -1,4 +1,4 @@
-import { createDefaultTrackAutomation } from "./track-automation";
+import { createDefaultTrackAutomation, drawAutomationPoints } from "./track-automation";
 import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "./demo";
 import type { AudioClip, ElevenLabsAudioGenerationMetadata, Project } from "./types";
@@ -631,6 +631,20 @@ describe("project file document schema", () => {
     });
     const damaged = JSON.parse(saved.replaceAll(state, "not base64!"));
     expect(safeParseProjectFile(damaged).success).toBe(false);
+  });
+
+  it("round-trips the chosen knobs of a plugin with their curves, and refuses one twice", () => {
+    const knob = { id: 4_000_000_000, name: "Cutoff", value: 0.25 };
+    const { automation } = drawAutomationPoints([], `knob:${knob.id}:`, [{ beat: 0, value: 1 }]);
+    const parsed = (knobs: object[]) => {
+      const tracks = DEMO_PROJECT.tracks.map((track) =>
+        track.kind === "midi" ? { ...track, plugin: { name: "Serum", knobs }, automation } : track,
+      ) as Project["tracks"];
+      return { tracks, result: safeParseProjectFile(createProjectFile({ ...DEMO_PROJECT, tracks })) };
+    };
+    const { tracks, result } = parsed([knob]);
+    expect(result).toMatchObject({ success: true, data: { project: { tracks } } });
+    expect(() => parsed([knob, knob])).toThrow(/each knob once/);
   });
 
   it("round-trips devices and their order", () => {

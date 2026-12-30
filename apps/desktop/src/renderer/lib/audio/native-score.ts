@@ -1,6 +1,7 @@
 import type {
   EngineClick,
   EngineDevice,
+  EngineKnob,
   EngineNote,
   EngineRegion,
   EngineScore,
@@ -8,7 +9,7 @@ import type {
   EngineSetting,
 } from "@composer/engine";
 import { lineUpSidechains, masterChannel, type AutomationChannel, type Project, type Sends } from "@composer/song";
-import { automationBaseValue, type TrackAutomationTarget } from "@composer/song/automation-targets";
+import { automationBaseValue, knobAutomationTarget, type TrackAutomationTarget } from "@composer/song/automation-targets";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { lineUpMix, type MixTiming } from "@composer/song/mix-timing";
 import {
@@ -17,7 +18,7 @@ import {
   type TrackAutomation,
   type TrackAutomationSchedule,
 } from "@composer/song/track-automation";
-import { activeInserts, type StockInsert, type TrackInsert, type TrackInserts } from "@composer/song/track-inserts";
+import { activeInserts, type PluginSound, type StockInsert, type TrackInsert, type TrackInserts } from "@composer/song/track-inserts";
 import { buildBounceSchedule, type BounceAudioEvent, type BounceSchedule } from "./bounce-schedule";
 import { sendGain } from "./channel-sends";
 import { nativeControlRules } from "./device-controls";
@@ -155,12 +156,30 @@ export function nativeMixSetting(
   target: TrackAutomationTarget,
   song: SongLength,
 ): EngineSetting {
-  const baseValue = automationBaseValue(channel, target);
-  const lane = getAutomationLane(channel.automation, target);
-  return nativeSetting(
-    baseValue,
-    buildTrackAutomationSchedule({ lane, baseValue, ...windowOf(song) }),
-  );
+  return nativeCurve(channel.automation, target, automationBaseValue(channel, target), song);
+}
+
+function nativeCurve(
+  automation: TrackAutomation,
+  target: TrackAutomationTarget,
+  baseValue: number,
+  song: SongLength,
+): EngineSetting {
+  const lane = getAutomationLane(automation, target);
+  return nativeSetting(baseValue, buildTrackAutomationSchedule({ lane, baseValue, ...windowOf(song) }));
+}
+
+/** The chosen knobs of a plugin, also those without a curve, so that one goes back when its curve is taken away. */
+function nativeKnobs(
+  { knobs = [] }: PluginSound,
+  insertId: string | undefined,
+  automation: TrackAutomation,
+  song: SongLength,
+): EngineKnob[] {
+  return knobs.map(({ id, value }) => ({
+    id,
+    setting: nativeCurve(automation, knobAutomationTarget(id, insertId), value, song),
+  }));
 }
 
 function nativeSends(
@@ -225,7 +244,8 @@ export function nativeSongSettings(
         return [{ id, type: insert.type, settings: nativeSettings(insert, automation, song) }];
       }
       const plugin = pluginAt({ channelId, insertId: insert.id });
-      return plugin ? [{ id, type: "plugin", pluginId: plugin.id, ...arrival }] : [];
+      const knobs = nativeKnobs(insert, insert.id, automation, song);
+      return plugin ? [{ id, type: "plugin", pluginId: plugin.id, knobs, ...arrival }] : [];
     });
   return {
     secondsPerBeat,
@@ -251,11 +271,14 @@ export function nativeSongSettings(
     })),
     tracks: project.tracks.map((track) => {
       const group = project.groups.findIndex(({ id }) => id === track.groupId);
+      // A built-in instrument that stands in for the plugin has other knobs.
+      const plugin = track.kind === "midi" && pluginAt({ channelId: track.id }) ? track.plugin : undefined;
       return {
         gain: isTrackAudible(track, project) ? nativeMixSetting(track, "track.volume", song) : 0,
         pan: nativeMixSetting(track, "track.pan", song),
         group: group === -1 ? null : group,
         instrumentId: context.instrumentIdOf(track.id),
+        instrumentKnobs: plugin && nativeKnobs(plugin, undefined, track.automation, song),
         devices: devicesOf(track.id, track.inserts, track.automation),
         holdBackSeconds: timing.waitBetween(
           track.id,

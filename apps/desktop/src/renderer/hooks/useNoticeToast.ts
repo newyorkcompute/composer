@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { toast } from "@composer/ui/components/toast";
 
 export interface Notice {
@@ -22,6 +22,7 @@ function visibleMs({ kind, isKept, action }: Notice): number {
 export function useNoticeToast(id: string, notice: Notice | null, clear: (none: null) => void) {
   const shown = useRef<{ toastId: string; notice: Notice } | null>(null);
   const count = useRef(0);
+  const clearNotice = useEffectEvent(() => clear(null));
 
   useEffect(() => {
     const before = shown.current;
@@ -46,8 +47,8 @@ export function useNoticeToast(id: string, notice: Notice | null, clear: (none: 
         // The next notice may have taken its place already.
         if (shown.current?.toastId !== toastId) return;
         shown.current = null;
-        clear(null);
+        clearNotice();
       },
     });
-  }, [clear, id, notice]);
+  }, [id, notice]);
 }

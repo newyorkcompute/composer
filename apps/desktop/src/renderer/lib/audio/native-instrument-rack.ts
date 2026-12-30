@@ -120,6 +120,7 @@ export class NativeInstrumentRack {
       if ("tailSeconds" in report) plugins.setTail(place, report.tailSeconds);
       if ("state" in report) {
         plugins.setChanging(place, false);
+        plugins.noteTurned(place, name, (report.turned ?? []).map(({ id }) => id));
         plugin.reported.push(report.state);
       }
       if ("latencySeconds" in report) plugin.latencySeconds = report.latencySeconds;

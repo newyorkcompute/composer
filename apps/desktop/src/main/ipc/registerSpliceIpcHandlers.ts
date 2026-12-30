@@ -8,6 +8,7 @@ import {
   spliceSoundRefSchema,
 } from "../../shared/splice";
 import type { ProjectService } from "../project-service";
+import type { CountUsage } from "../reports";
 import type { SpliceService } from "../splice/splice-service";
 import { parseImportContext } from "./ipc-utils";
 import type { TrustedWindow } from "./trusted-window";
@@ -16,6 +17,7 @@ export function registerSpliceIpcHandlers(
   trustedWindow: TrustedWindow,
   splice: SpliceService,
   projectService: ProjectService,
+  count: CountUsage,
 ): void {
   ipcMain.handle(IPC_CHANNELS.spliceStatus, (event) => {
     trustedWindow(event);
@@ -61,7 +63,9 @@ export function registerSpliceIpcHandlers(
       const file = await splice.download(ref);
       if ("needsPlan" in file) return file;
       const { name, data } = file;
-      return projectService.importAudioFromBytes(name, data, generation, SPLICE_ASSET_DIRECTORY);
+      const imported = await projectService.importAudioFromBytes(name, data, generation, SPLICE_ASSET_DIRECTORY);
+      count("feature used", { feature: "splice" });
+      return imported;
     },
   );
 }

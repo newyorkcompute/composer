@@ -3,6 +3,9 @@ import { getInstrument, resolveTrackInstrumentId } from "@composer/song/instrume
 import { activeInserts } from "@composer/song/track-inserts";
 import type { InstalledPlugin } from "../../../shared/native-engine";
 
+/** How many of the knobs that were turned last are worth offering first. */
+const MOST_TURNED = 5;
+
 type PluginKind = InstalledPlugin["kind"];
 
 /** Where a song has a plugin: it plays the notes of a track, or is one of a channel's devices. */
@@ -33,6 +36,7 @@ class Plugins {
   private listeners = new Set<() => void>();
   private changing = new Set<string>();
   private tails = new Map<string, number>();
+  private turned = new Map<string, readonly number[]>();
 
   readonly getSnapshot = (): PluginsSnapshot => this.snapshot;
 
@@ -66,6 +70,16 @@ class Plugins {
 
   setTail(place: PluginPlace, seconds: number): void {
     this.tails.set(pluginKey(place), seconds);
+  }
+
+  /** The plugin's numbers for the knobs that the user turned last in its window, the latest first. */
+  turnedKnobs(place: PluginPlace, name: string): readonly number[] {
+    return this.turned.get(pluginKey(place) + name) ?? [];
+  }
+
+  noteTurned(place: PluginPlace, name: string, ids: readonly number[]): void {
+    const all = new Set([...ids, ...this.turnedKnobs(place, name)]);
+    this.turned.set(pluginKey(place) + name, [...all].slice(0, MOST_TURNED));
   }
 
   noteSidechain(name: string): void {

@@ -1,15 +1,12 @@
 import type { UIMessage } from "ai";
 import type { AudioClip, BarRange, Beat, MidiClip, Project, TrackId } from "@composer/song";
+import { formatBars } from "@composer/song/format-bars";
 import { barBeats } from "@composer/song/time-signature";
+import { toolSteps } from "@/lib/agent/tool-parts";
 
 /** What the tools of one reply wrote. Some of it may be gone from the song by now. */
-export function writtenClipIds({ parts }: UIMessage): string[] {
-  const ids = parts.flatMap((part) => {
-    if (!("state" in part) || part.state !== "output-available" || !("output" in part)) return [];
-    const { writtenClipIds: written } = (part.output ?? {}) as Record<string, unknown>;
-    return Array.isArray(written) ? written.filter((id) => typeof id === "string") : [];
-  });
-  return [...new Set(ids)];
+export function writtenClipIds(message: UIMessage): string[] {
+  return [...new Set(toolSteps(message).flatMap((step) => step.writtenClipIds))];
 }
 
 export interface WrittenPart {
@@ -41,4 +38,24 @@ export function findWrittenPart(
     startBeat,
     endBeat,
   };
+}
+
+/** The clips' tracks and bars, as in "Bass, bars 5–8", or null when none are left. */
+export function describeWrittenPart(project: Project, clipIds: readonly string[]): string | null {
+  const part = findWrittenPart(project, clipIds);
+  if (!part) return null;
+  const trackIds = new Set(part.trackIds);
+  const names = project.tracks.filter(({ id }) => trackIds.has(id)).map(({ name }) => name);
+  return `${names.length > 2 ? `${names.length} parts` : names.join(" and ")}, ${formatBars(part.bars)}`;
+}
+
+/** The first of the clips that is audio and still in the song. */
+export function findWrittenAudio({ tracks }: Project, clipIds: readonly string[]) {
+  const written = new Set(clipIds);
+  for (const track of tracks) {
+    if (track.kind !== "audio") continue;
+    const clip = track.clips.find(({ id }) => written.has(id));
+    if (clip) return { track, clip };
+  }
+  return null;
 }

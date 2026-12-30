@@ -1,4 +1,5 @@
 import { Button } from "@composer/ui/components/button";
+import { Field, FieldLabel, FieldProblem } from "@composer/ui/components/field";
 import { Input } from "@composer/ui/components/input";
 import { cn } from "@composer/ui/lib/utils";
 import Link, { type LinkProps } from "next/link";
@@ -29,23 +30,14 @@ export function PrimaryLink<Path extends string>(props: LinkProps<Path>) {
 export function TextField({
   label,
   problem,
-  id,
   ...props
-}: Omit<ComponentProps<typeof Input>, "size"> & { label: string; id: string; problem?: string }) {
+}: Omit<ComponentProps<typeof Input>, "size"> & { label: string; problem?: string }) {
   return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="font-medium">
-        {label}
-      </label>
-      <Input
-        id={id}
-        size="xl"
-        aria-invalid={problem ? true : undefined}
-        aria-describedby={problem ? `${id}-problem` : undefined}
-        {...props}
-      />
-      <Problem id={`${id}-problem`}>{problem}</Problem>
-    </div>
+    <Field invalid={problem !== undefined}>
+      <FieldLabel className="text-base">{label}</FieldLabel>
+      <Input size="xl" {...props} />
+      <FieldProblem className="text-sm">{problem}</FieldProblem>
+    </Field>
   );
 }
 

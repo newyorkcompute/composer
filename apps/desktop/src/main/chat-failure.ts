@@ -18,7 +18,12 @@ export interface ChatService {
 export interface ChatFailure {
   message: string;
   isConnectionLost: boolean;
+  /** Only the account page can help, such as when the credits are used up. */
+  needsAccountPage?: boolean;
 }
+
+/** What our server refuses for until someone pays, and says so. */
+const PAYMENT_REASONS: ReadonlySet<string> = new Set(["no_credits", "payment_failed", "trial_cap"]);
 
 /** OpenAI's names for what a ChatGPT plan can't pay for. They come in an answer or in the middle of one. */
 const PLAN_PROBLEMS: Readonly<Record<string, string>> = {
@@ -47,7 +52,11 @@ export function describeChatFailure(error: unknown, { name, redact }: ChatServic
   const reason = RetryError.isInstance(error) ? error.lastError : error;
   // Our server's own words already say it.
   if (reason instanceof CloudError) {
-    return { message: reason.message, isConnectionLost: reason.reason === "unreachable" };
+    return {
+      message: reason.message,
+      isConnectionLost: reason.reason === "unreachable",
+      ...(PAYMENT_REASONS.has(reason.reason) && { needsAccountPage: true }),
+    };
   }
   const problem = planProblem(reason);
   if (problem) return { message: problem, isConnectionLost: false };

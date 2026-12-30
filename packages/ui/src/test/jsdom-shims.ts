@@ -1,4 +1,4 @@
-// What ui-sdk needs from a browser and jsdom lacks. Import it in tests that render controls.
+// What ui-sdk and our own motion need from a browser and jsdom lacks. Import it in tests that render controls.
 declare global {
   var __UI_SDK_STRICT__: boolean | undefined;
 }
@@ -20,6 +20,7 @@ if (typeof Element !== "undefined") {
   };
 
   Element.prototype.getAnimations = () => [];
+  Element.prototype.animate = () => ({ finished: Promise.resolve() }) as unknown as Animation;
   Element.prototype.scrollIntoView = function scrollIntoView() {};
   Element.prototype.checkVisibility = () => true;
   Element.prototype.getClientRects = () => [] as unknown as DOMRectList;

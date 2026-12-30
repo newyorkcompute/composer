@@ -30,6 +30,8 @@ struct PluginReport {
   /// The user has begun to change it.
   bool isChanging = false;
   std::vector<char> state = {};
+  /// Comes with a state that the user has changed.
+  KnobNews knobs = {};
   std::optional<std::vector<PluginSetting>> settings = {};
   /// For each setting that was asked about, how it looks at each value.
   std::optional<std::vector<std::vector<std::string>>> texts = {};

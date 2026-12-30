@@ -40,6 +40,9 @@ const openPlugin = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/audio/audio-engine", () => ({ audioEngine: engine, openPlugin, onPluginChange: vi.fn() }));
 vi.mock("@composer/ui/meter-animation-runner", () => ({ meterAnimationRunner: meters }));
 
+const { countFeature } = vi.hoisted(() => ({ countFeature: vi.fn() }));
+vi.mock("@/lib/count-feature", () => ({ countFeature }));
+
 const eq = createTrackInsert("eq", "eq");
 const compressor = createTrackInsert("compressor", "compressor");
 const reverb = createTrackInsert("reverb", "reverb");
@@ -171,6 +174,7 @@ describe("DevicesPanel", () => {
       expect(screen.queryByRole("menuitem", { name: "Serum" })).not.toBeInTheDocument();
       await user.click(added);
       expect(commits).toMatchObject([[eq, { type: "plugin", name: "Kickstart", bypass: false }]]);
+      expect(countFeature).toHaveBeenCalledExactlyOnceWith("effect plugin");
       const place = { channelId: "trk-test", insertId: commits[0]![1]!.id };
       expect(openPlugin).toHaveBeenCalledExactlyOnceWith(place);
       await user.click(button("Open Kickstart"));

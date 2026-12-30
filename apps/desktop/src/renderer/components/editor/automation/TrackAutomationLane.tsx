@@ -10,6 +10,7 @@ import {
   getAutomationTargetSpec,
   volumeTargetOf,
   type TrackAutomationTarget,
+  automationLabel,
 } from "@composer/song/automation-targets";
 import {
   createAutomationPointId,
@@ -213,7 +214,7 @@ export function TrackAutomationLane({
     setAutomationPointSelection([id]);
   };
 
-  const targetLabel = spec.label;
+  const targetLabel = automationLabel(channel, target);
   const ariaLabel = `${channel.name} ${targetLabel} automation lane`;
 
   return (

@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Button } from "@composer/ui/components/button";
+import { RadioChip, RadioChips } from "@composer/ui/components/radio-chips";
+import { Slider } from "@composer/ui/components/slider";
 import { estimateUse, PLANS, type PlanId } from "@/lib/plans";
 
 const PAID_PLANS = PLANS.filter((plan) => plan.price > 0);
@@ -9,7 +10,7 @@ const PAID_PLANS = PLANS.filter((plan) => plan.price > 0);
 export function CreditCalculator() {
   const [planId, setPlanId] = useState<PlanId>("plus");
   const [musicPercent, setMusicPercent] = useState(50);
-  const sliderId = useId();
+  const labelId = useId();
   const plan = PAID_PLANS.find((candidate) => candidate.id === planId) ?? PAID_PLANS[0];
   const { musicRequests, chatMessages } = estimateUse(plan.credits, musicPercent);
 
@@ -20,37 +21,33 @@ export function CreditCalculator() {
     >
       <div className="flex flex-col gap-3.5">
         <h2 className="text-lg font-semibold">What a month looks like</h2>
-        <div
-          role="group"
+        <RadioChips
           aria-label="Plan"
-          className="flex gap-1 self-start rounded-full bg-(--color-bg-sunken) p-1"
+          className="gap-1 self-start rounded-full bg-(--color-bg-sunken) p-1"
+          value={plan.id}
+          onValueChange={(next) => next && setPlanId(next)}
         >
           {PAID_PLANS.map((option) => (
-            <Button
+            <RadioChip
               key={option.id}
-              variant={option.id === plan.id ? "default" : "ghost"}
-              size="xl"
-              aria-pressed={option.id === plan.id}
-              onClick={() => setPlanId(option.id)}
+              value={option.id}
+              className="h-12 cursor-pointer rounded-full bg-transparent px-6 text-base not-data-checked:text-foreground"
             >
               {option.name}
-            </Button>
+            </RadioChip>
           ))}
-        </div>
+        </RadioChips>
         <div>
-          <label htmlFor={sliderId} className="text-muted-foreground">
+          <p id={labelId} className="text-muted-foreground">
             How you use your credits
-          </label>
-          <input
-            id={sliderId}
-            type="range"
-            min={0}
-            max={100}
+          </p>
+          <Slider
+            size="lg"
+            aria-labelledby={labelId}
             step={5}
             value={musicPercent}
             aria-valuetext={`${musicPercent}% music, ${100 - musicPercent}% chat`}
-            onChange={(event) => setMusicPercent(event.target.valueAsNumber)}
-            className="h-11 w-full accent-primary"
+            onValueChange={(next) => setMusicPercent(next)}
           />
           <div className="flex justify-between text-sm text-muted-foreground">
             <span>All chat</span>

@@ -274,6 +274,7 @@ void Engine::Plan::endOldNotes(const Track& track, long long clock) const {
 void Engine::Plan::playNotes(long long clock, int frames, double sampleRate) {
   // A note that ends with a pass may end on the frame after it.
   const auto passes = passesAt(clock, frames, 2);
+  const auto parts = partsAt(clock, frames);
   const double frame = isPlaying ? frameAt(static_cast<double>(clock)) : startFrame;
   const double beat = frame / score->framesPerBeat;
   const double tempo = 60 * sampleRate / score->framesPerBeat;
@@ -312,11 +313,12 @@ void Engine::Plan::playNotes(long long clock, int frames, double sampleRate) {
         }
       }
     }
-    track.instrument->render(clock, frames, isPlaying, beat, tempo);
+    track.instrument->render(parts, track.knobs, isPlaying, beat, tempo);
   }
 }
 
 void Engine::Plan::endNotes(long long clock, int frames, double sampleRate) {
+  const auto parts = partsAt(clock, frames);
   for (const auto& track : score->tracks) {
     const auto& instrument = track.instrument;
     if (!instrument || instrument->hasRendered(clock)) continue;
@@ -324,7 +326,7 @@ void Engine::Plan::endNotes(long long clock, int frames, double sampleRate) {
       for (int left = instrument->held(pitch); left > 0; left -= 1) instrument->plan({0, false, pitch, 0});
     }
     instrument->endNotesByHand();
-    instrument->render(clock, frames, false, 0, 60 * sampleRate / score->framesPerBeat);
+    instrument->render(parts, {}, false, 0, 60 * sampleRate / score->framesPerBeat);
   }
 }
 

@@ -11,8 +11,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { desktopRoot } from "../composer-app/app.mjs";
+import { addNativeEngine, desktopRoot, packagedExecutable } from "../composer-app/app.mjs";
 import { ACCEPTED } from "./accepted.mjs";
+import { installPlugin } from "./plugin-home.mjs";
 import { SCENES } from "./scenes.mjs";
 
 const ALL_APPEARANCES = ["dark", "light"];
@@ -99,6 +100,11 @@ function listProblems(results) {
 
 fs.rmSync(outputDir, { recursive: true, force: true });
 fs.mkdirSync(outputDir, { recursive: true });
+
+if (SCENES.some(({ id, needsPlugin }) => needsPlugin && sceneIds.includes(id))) {
+  await installPlugin();
+  addNativeEngine(packagedExecutable());
+}
 
 const results = (await auditScenes()).flat();
 // Timed on its own, so nothing slows it down. Colors do not affect it, so once is enough.

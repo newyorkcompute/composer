@@ -27,8 +27,8 @@ class Instrument {
   /// Let go of the keys that are held by hand.
   void endNotesByHand();
   void silence() { source_->silence(); }
-  /// Makes the sound of one block, with what was planned for it.
-  void render(long long clock, int frames, bool isPlaying, double beat, double tempo);
+  /// Makes the sound of one block, with what was planned for it. `knobs` are for a plugin.
+  void render(const Parts& parts, const Knobs& knobs, bool isPlaying, double beat, double tempo);
   /// Whether `side` holds the block at `clock`.
   bool hasRendered(long long clock) const { return renderedClock_ == clock; }
   const float* side(int index) const { return sides_[index].data(); }

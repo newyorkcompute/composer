@@ -44,6 +44,7 @@ async function PlanForm({ searchParams }: Pick<PageProps<"/account/plan">, "sear
             key={id}
             className="flex cursor-pointer items-center gap-4 rounded-xl border border-border bg-card p-5 has-checked:border-primary has-focus-visible:ring-2 has-focus-visible:ring-ring"
           >
+            {/* eslint-disable-next-line no-restricted-syntax -- a radio works before the page's code loads */}
             <input
               type="radio"
               name="plan"

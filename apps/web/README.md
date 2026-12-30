@@ -116,6 +116,7 @@ Music and long answers take minutes, so those routes run for up to 800 seconds. 
 | `$pageview` | A page opens |
 | `waitlist joined` | Someone sends the waitlist form, also if they were on it already. Stops while the site offers the download |
 | `updates joined` | The same for the "Get updates" form, which takes its place |
+| `download clicked` | Someone clicks "Download for Mac" |
 | `signed in` | With `method`, and `first_time` for a new account |
 | `checkout started` | Someone goes to Stripe to pay, with the `product` |
 | `checkout finished` | They come back after paying. Someone who closes the page first is missing, and so are renewals. Stripe has the full list |
