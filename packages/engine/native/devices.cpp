@@ -4,6 +4,7 @@
 
 #include "engine.h"
 #include "plugin-effect.h"
+#include "spectrum.h"
 
 namespace composer {
 
@@ -82,6 +83,8 @@ void DeviceRack::process(size_t row, float* left, float* right, const Parts& par
         if (movesTo) running->sound->moveTo(*movesTo);
         running->process(left + offset, right + offset, frames, place);
       }
+      const auto& spectrum = running->device.spectrum;
+      if (spectrum) spectrum->record(parts.clock, left, right, parts.frames());
     } else if (const auto& device = running->device; device.plugin) {
       const float* sides[2] = {nullptr, nullptr};
       if (running->sidechain) {

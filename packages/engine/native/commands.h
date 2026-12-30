@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -11,6 +12,7 @@
 #include "plugin.h"
 #include "plugin-effect.h"
 #include "sampler.h"
+#include "spectrum.h"
 
 namespace composer {
 
@@ -31,6 +33,12 @@ struct PluginReport {
   std::optional<std::vector<PluginSetting>> settings = {};
   /// For each setting that was asked about, how it looks at each value.
   std::optional<std::vector<std::vector<std::string>>> texts = {};
+};
+
+/// The answer to a question about an EQ's sound. No levels if the song doesn't have that EQ.
+struct SpectrumReport {
+  uint32_t deviceId = 0;
+  std::vector<char> levels = {};
 };
 
 /// Carries out what the app asks for. The messages are written by src/commands.ts.
@@ -59,6 +67,7 @@ class Commands {
     READ_SETTINGS,
     CHANGE_SETTING,
     SAVE_PLUGIN,
+    READ_SPECTRUM,
   };
 
   explicit Commands(bool isOffline) : isOffline_(isOffline) {}
@@ -73,6 +82,9 @@ class Commands {
   std::vector<PluginReport> takePluginReports();
 
   bool hasPluginWindow() const;
+
+  /// What was asked for since the last call.
+  std::vector<SpectrumReport> takeSpectra();
 
  private:
   class Reader;
@@ -107,6 +119,9 @@ class Commands {
   std::unordered_map<uint32_t, std::shared_ptr<Audio>> audio_;
   std::unordered_map<uint32_t, LoadedInstrument> instruments_;
   std::vector<PluginReport> reports_;
+  /// By the id of the EQ. The songs that have it keep it.
+  std::unordered_map<uint32_t, std::weak_ptr<Spectrum>> spectra_;
+  std::set<uint32_t> wantedSpectra_;
 };
 
 }  // namespace composer

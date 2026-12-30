@@ -19,6 +19,7 @@
 #include <cstring>
 #include <exception>
 #include <functional>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -59,29 +60,6 @@ bool readMessage(Commands::Type& type, std::vector<char>& payload) {
   return payload.empty() || std::fread(payload.data(), payload.size(), 1, stdin) == 1;
 }
 
-void writeStatus(Engine& engine, bool isResting) {
-  const auto position = engine.position();
-  std::fprintf(
-      replies,
-      "{\"position\":{\"play\":%u,\"revision\":%u,\"isPlaying\":%s,\"startFrame\":%.3f,"
-      "\"startsAtMs\":%.3f},\"isResting\":%s",
-      position.play, position.revision, position.isPlaying ? "true" : "false", position.startFrame,
-      position.startsAtMs, isResting ? "true" : "false");
-  if (auto* meters = engine.meters()) {
-    std::fprintf(replies, ",\"levels\":{\"revision\":%u,\"peaks\":[", meters->revision);
-    const char* separator = "";
-    for (auto& channel : meters->channels) {
-      std::fprintf(
-      replies,
-          "%s[%.5f,%.5f]", separator, channel.left.exchange(0), channel.right.exchange(0));
-      separator = ",";
-    }
-    std::fprintf(replies, "]}");
-  }
-  std::fprintf(replies, "}\n");
-  std::fflush(replies);
-}
-
 void writeText(const std::string& text) {
   for (const char letter : text) {
     const auto code = static_cast<unsigned char>(letter);
@@ -116,6 +94,37 @@ void writeList(const std::vector<Item>& items, const std::function<void(const It
     separator = ",";
   }
   std::fputs("]", replies);
+}
+
+void writeStatus(Engine& engine, bool isResting, const std::vector<SpectrumReport>& spectra) {
+  const auto position = engine.position();
+  std::fprintf(
+      replies,
+      "{\"position\":{\"play\":%u,\"revision\":%u,\"isPlaying\":%s,\"startFrame\":%.3f,"
+      "\"startsAtMs\":%.3f},\"isResting\":%s",
+      position.play, position.revision, position.isPlaying ? "true" : "false", position.startFrame,
+      position.startsAtMs, isResting ? "true" : "false");
+  if (auto* meters = engine.meters()) {
+    std::fprintf(replies, ",\"levels\":{\"revision\":%u,\"peaks\":[", meters->revision);
+    const char* separator = "";
+    for (auto& channel : meters->channels) {
+      std::fprintf(
+      replies,
+          "%s[%.5f,%.5f]", separator, channel.left.exchange(0), channel.right.exchange(0));
+      separator = ",";
+    }
+    std::fprintf(replies, "]}");
+  }
+  if (!spectra.empty()) {
+    std::fputs(",\"spectra\":", replies);
+    writeList<SpectrumReport>(spectra, [](const SpectrumReport& report) {
+      std::fprintf(replies, "{\"deviceId\":%u,\"levels\":\"", report.deviceId);
+      writeBase64(report.levels);
+      std::fputs("\"}", replies);
+    });
+  }
+  std::fprintf(replies, "}\n");
+  std::fflush(replies);
 }
 
 void writeQuoted(const std::string& text) {
@@ -301,7 +310,7 @@ int runLive(const std::string& outputName, double restAfterSeconds) {
       writePluginReport(report);
       std::fputs("}\n", replies);
     }
-    writeStatus(*engine, player->isResting());
+    writeStatus(*engine, player->isResting(), commands.takeSpectra());
   };
   const int exitCode = runMessages(handle, tick);
   player.reset();
@@ -330,6 +339,17 @@ int runOffline() {
   return runMessages(handle, [] {});
 }
 
+/// Nothing if it isn't a positive number of seconds.
+std::optional<double> readRestAfter(const std::string& option) {
+  const std::string name = "--rest-after=";
+  if (option.rfind(name, 0) != 0) return {};
+  const char* text = option.c_str() + name.size();
+  char* end = nullptr;
+  const double seconds = std::strtod(text, &end);
+  if (end == text || *end != '\0' || !std::isfinite(seconds) || seconds <= 0) return {};
+  return seconds;
+}
+
 [[noreturn]] void listPlugins(const std::string& path) {
   int exitCode = 0;
   try {
@@ -356,9 +376,8 @@ int main(int argc, char** argv) {
   if (option == "--list-plugins" && argc == 3) listPlugins(argv[2]);
   if (option == "--offline") return runOffline();
   if (option == "--output=speakers" || option == "--output=muted" || option == "--output=clock") {
-    const std::string rest = argc > 2 ? argv[2] : "";
-    const bool hasRest = rest.rfind("--rest-after=", 0) == 0;
-    return runLive(option.substr(9), hasRest ? std::atof(rest.c_str() + 13) : REST_AFTER_SECONDS);
+    const auto restAfter = argc > 2 ? readRestAfter(argv[2]) : std::optional(REST_AFTER_SECONDS);
+    if (restAfter) return runLive(option.substr(9), *restAfter);
   }
   std::fprintf(stderr, "usage: composer-engine --output=speakers|muted|clock [--rest-after=SECONDS] or --offline\n"
                "       composer-engine --list-plugins FILE\n");

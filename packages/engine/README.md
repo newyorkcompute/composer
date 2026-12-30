@@ -102,6 +102,7 @@ them:
 8. `listSettings` has the engine report a plugin's knobs, switches and menus, and `readSettings` how
    it shows them at other values. `changeSetting` turns one. `savePlugin` reports the state that
    `addPlugin` takes, with the change in it once the plugin has made some sound.
+9. `readSpectrum` has the next status tell how loud each frequency is in the sound that leaves an EQ.
 
 About 60 times a second the engine writes a line of JSON with the position and the levels, which
 `engineReportSchema` reads, as it does what the engine has to say about plugins. It ends when its input does.

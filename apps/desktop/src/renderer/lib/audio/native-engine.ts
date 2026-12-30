@@ -40,6 +40,7 @@ import { plugins, type PluginPlace } from "./plugins";
 import { keepSampleSounds } from "./sample-sounds";
 import { clipResource, type ClipAudioFields } from "./playback-resources";
 import { normalizeActiveCycleRange, resolveActivePlaybackStartBeat } from "./playback-schedule";
+import type { Spectrum } from "./spectrum-path";
 import {
   timelineBeatAt,
   timelineUnwrappedBeatAt,
@@ -128,6 +129,8 @@ export class NativeEngine {
   private rafId: number | null = null;
   private peaks = new Map<string, readonly [number, number]>();
   private meters = new Map<string, MeterBallisticsState>();
+  /** By the engine's id of the EQ. */
+  private spectra = new Map<number, Float32Array>();
 
   constructor(
     private readonly host: Host,
@@ -306,6 +309,16 @@ export class NativeEngine {
     return peaks ? peaks.map((peak) => Float32Array.of(peak)) : null;
   }
 
+  /** The newest one known. Asks the engine for the next. */
+  getInsertSpectrum(channelId: string, insertId: string): Spectrum | null {
+    const { session } = this;
+    if (!session || this.state !== "playing") return null;
+    const id = session.deviceIdOf(channelId, insertId);
+    this.send(session.commands.readSpectrum(id));
+    const db = this.spectra.get(id);
+    return db?.length ? { db, sampleRate: session.sampleRate } : null;
+  }
+
   private snapshot(): PlaybackSnapshot {
     return {
       state: this.state,
@@ -337,6 +350,7 @@ export class NativeEngine {
     this.state = "stopped";
     this.timeline = null;
     this.peaks.clear();
+    this.spectra.clear();
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
     this.rafId = null;
     meterAnimationRunner.setDelegated(false);
@@ -542,11 +556,15 @@ export class NativeEngine {
     }
   }
 
-  private handleStatus({ position, levels }: EngineStatus): void {
+  private handleStatus({ position, levels, spectra }: EngineStatus): void {
     const { session } = this;
     if (!session || !this.isRequested) return;
     const channelIds = levels && session.scores.get(levels.revision)?.channelIds;
     channelIds?.forEach((id, index) => this.peaks.set(id, levels!.peaks[index]!));
+
+    for (const { deviceId, levels } of spectra ?? []) {
+      this.spectra.set(deviceId, Float32Array.from(atob(levels), (half) => half.charCodeAt(0) / -2));
+    }
 
     if (position.play !== this.playId) return;
     if (!position.isPlaying) {

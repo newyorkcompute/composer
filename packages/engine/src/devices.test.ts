@@ -326,6 +326,48 @@ describe("next to a recording of the browser's engine", () => {
   });
 });
 
+describe("the spectrum of an EQ", () => {
+  it("shows how loud each frequency is that leaves it, until the song has no such EQ", async () => {
+    const HZ = 3000;
+    const tone = Float32Array.from({ length: 2 * SAMPLE_RATE }, (_, index) =>
+      0.5 * Math.sin((2 * Math.PI * HZ * index) / SAMPLE_RATE),
+    );
+    // 6 dB down everywhere near the tone.
+    const eq = { id: 5, type: "eq", settings: [100, 0, 3000, -6, 0.5, 8000, 0, 0.5, 15_000, 0] } as const;
+    const song = score({
+      tracks: [track({ devices: [eq] })],
+      regions: [region({ durationSeconds: 2 })],
+      endSeconds: 2,
+    });
+    const engine = startLiveEngine();
+    const levels = async () => {
+      engine.send(commands.readSpectrum(5));
+      const { spectra } = await engine.status((status) => status.spectra !== undefined);
+      expect(spectra).toHaveLength(1);
+      return Array.from(Buffer.from(spectra![0]!.levels, "base64"), (half) => half / -2);
+    };
+    try {
+      engine.send(...setUp(tone), commands.setScore(song), play());
+      await engine.status(({ levels }) => (levels?.peaks[0]?.[0] ?? 0) > 0.2);
+      let db: number[] = [];
+      // It settles over several looks.
+      for (let look = 0; look < 40; look += 1) db = await levels();
+
+      expect(db).toHaveLength(4096);
+      const loudest = db.indexOf(Math.max(...db));
+      expect(loudest).toBe((HZ / (SAMPLE_RATE / 2)) * db.length);
+      // A quarter after the EQ. A tone shows at half its level, times the 0.42 of the window.
+      expect(db[loudest]).toBeCloseTo(20 * Math.log10((0.25 / 2) * 0.42), 0);
+      expect(db[2 * loudest]).toBeLessThan(-90);
+
+      engine.send(commands.stop(), commands.setScore(withDevices()));
+      await expect.poll(levels).toEqual([]);
+    } finally {
+      await engine.close();
+    }
+  });
+});
+
 describe("the reverb", () => {
   const { settings, levelFrames, levels } = recording.reverb;
   const reverb = (changes: Partial<EngineOwnDevice> = {}) =>

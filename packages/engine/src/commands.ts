@@ -35,6 +35,7 @@ const COMMANDS = [
   "readSettings",
   "changeSetting",
   "savePlugin",
+  "readSpectrum",
 ] as const;
 
 /** A plugin on this computer. */
@@ -183,6 +184,11 @@ export class EngineCommands {
   /** Has the engine report the plugin's state now. Changed settings are in it once it made sound. */
   savePlugin(id: number): Uint8Array {
     return message("savePlugin", [u32(id)]);
+  }
+
+  /** Has the next status tell how loud each frequency is in the sound that leaves an EQ. */
+  readSpectrum(deviceId: number): Uint8Array {
+    return message("readSpectrum", [u32(deviceId)]);
   }
 
   /** Plugins, synths and samplers share their ids. */

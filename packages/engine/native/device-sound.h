@@ -7,6 +7,7 @@
 namespace composer {
 
 class PluginEffect;
+class Spectrum;
 
 constexpr int MAX_DEVICE_SETTINGS = 10;
 
@@ -27,6 +28,8 @@ struct Device {
   /// How many frames that track is ahead of the sound that reaches the plugin. Below zero, it is
   /// behind, and the sound waits for it. `lateFrames` has that wait in it.
   long long sidechainAhead = 0;
+  /// Only for an EQ, whose sound the app draws. The versions of the song share it.
+  std::shared_ptr<Spectrum> spectrum = nullptr;
 };
 
 /// The devices that are only in this engine come after the effects of the effects package.

@@ -290,7 +290,7 @@ export class SwitchingEngine implements AudioEngine {
   }
 
   getInsertSpectrum(channelId: string, insertId: string): Spectrum | null {
-    return this.browser.getInsertSpectrum(channelId, insertId);
+    return this.active.getInsertSpectrum(channelId, insertId);
   }
 
   // Export

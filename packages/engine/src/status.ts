@@ -28,6 +28,19 @@ export const engineStatusSchema = z.object({
       peaks: z.array(z.tuple([z.number(), z.number()])),
     })
     .optional(),
+  /** What `readSpectrum` asked for. */
+  spectra: z
+    .array(
+      z.object({
+        deviceId: z.number(),
+        /**
+         * For each frequency from 0 Hz to half the sample rate, a byte with the half decibels below
+         * full, as base64. Empty if the song doesn't have that EQ.
+         */
+        levels: z.string(),
+      }),
+    )
+    .optional(),
 });
 
 export type EngineStatus = z.infer<typeof engineStatusSchema>;
