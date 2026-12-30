@@ -3,10 +3,21 @@ import type { ChatTransport, UIMessage, UIMessageChunk } from "ai";
 import { withNewestPictures } from "@composer/assistant/chat-pictures";
 import { newestAgentMessages, type AgentContextRef, type AgentStreamRequest } from "@composer/assistant/chat-request";
 import type { ComposerProjectContext } from "@composer/assistant/project-context-schema";
+import type { AgentChunkEnvelope } from "../../../shared/agent-chat";
 
 /** No answer came, or only part of one. The same request can work later. */
 export class ChatConnectionError extends Error {
   readonly name = "ChatConnectionError";
+}
+
+/** Composer's server won't answer until someone changes something on their account page. */
+export class ChatPaymentError extends Error {
+  readonly name = "ChatPaymentError";
+}
+
+function toChatError({ message, isConnectionLost, needsAccountPage }: Extract<AgentChunkEnvelope, { type: "error" }>): Error {
+  if (isConnectionLost) return new ChatConnectionError(message);
+  return needsAccountPage ? new ChatPaymentError(message) : new Error(message);
 }
 
 /** After this long offline without a word, a reply won't go on by itself. */
@@ -107,8 +118,7 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
             return;
           }
           finish();
-          const { message, isConnectionLost } = envelope;
-          controller.error(isConnectionLost ? new ChatConnectionError(message) : new Error(message));
+          controller.error(toChatError(envelope));
         });
 
         window.composer.agent.stream(request).catch((error: unknown) => {

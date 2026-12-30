@@ -25,6 +25,10 @@ export function registerAccountIpcHandlers(
     trustedWindow(event);
     return account.signOut();
   });
+  ipcMain.handle(IPC_CHANNELS.accountOpenPage, (event) => {
+    trustedWindow(event);
+    return account.openPage();
+  });
   account.onChange(() => {
     void account.getStatus().then((status) => {
       getMainWindow()?.webContents.send(IPC_CHANNELS.accountChanged, status);

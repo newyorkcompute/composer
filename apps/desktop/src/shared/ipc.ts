@@ -144,6 +144,7 @@ export const IPC_CHANNELS = {
   accountGetPicture: "account:get-picture",
   accountSignIn: "account:sign-in",
   accountSignOut: "account:sign-out",
+  accountOpenPage: "account:open-page",
   accountChanged: "account:changed",
   reportsIsEnabled: "reports:is-enabled",
   reportsSetEnabled: "reports:set-enabled",
@@ -471,6 +472,8 @@ export interface ComposerDesktopApi {
     /** Opens the browser. `onChange` tells when they are signed in. */
     signIn(): Promise<void>;
     signOut(): Promise<void>;
+    /** Opens the page with their credits and plan in the browser. */
+    openPage(): Promise<void>;
     onChange(listener: (status: ComposerAccountStatus) => void): () => void;
   };
   updates: {

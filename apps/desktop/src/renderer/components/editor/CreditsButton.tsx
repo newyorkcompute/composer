@@ -7,6 +7,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@composer/ui/components/popover";
+import { AccountPageButton } from "./AccountPageButton";
 
 /** What is left to pay for AI with. Hidden while our server can't say. */
 export function CreditsButton({ credits }: { credits: number | null }) {
@@ -23,6 +24,9 @@ export function CreditsButton({ credits }: { credits: number | null }) {
           Chat, dictation and Lyria use your Composer credits. A song takes 10, a chat message
           usually a few, and two minutes of dictation about 1. Requests that fail are free.
         </PopoverDescription>
+        <div className="mt-2">
+          <AccountPageButton size="sm" />
+        </div>
       </PopoverContent>
     </Popover>
   );

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  COMPOSER_PANEL_DEFAULT_OPEN,
   COMPOSER_PANEL_DEFAULT_WIDTH,
   COMPOSER_PANEL_MIN_WIDTH,
   BROWSER_PANEL_DEFAULT_WIDTH,
@@ -146,10 +145,6 @@ describe("pianoRollBounds", () => {
 });
 
 describe("composerPanelDesktopBounds", () => {
-  it("starts with the composer panel closed on fresh launch", () => {
-    expect(COMPOSER_PANEL_DEFAULT_OPEN).toBe(false);
-  });
-
   it("keeps the default width at 360px on wide viewports", () => {
     const bounds = composerPanelDesktopBounds(1400);
     expect(bounds.default).toBe(COMPOSER_PANEL_DEFAULT_WIDTH);

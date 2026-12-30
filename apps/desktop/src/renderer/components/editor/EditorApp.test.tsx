@@ -231,15 +231,19 @@ describe("EditorApp", () => {
     expect(document.title).toBe("Composer");
   });
 
-  it("toggles the Composer panel from the transport bar", async () => {
+  it("toggles the Composer panel from the transport bar, and opens as it was left", async () => {
     const user = userEvent.setup();
-    renderEditorApp();
+    const { unmount } = renderEditorApp();
 
     const askComposer = await screen.findByRole("button", { name: "Ask Composer" });
     expect(screen.getByLabelText("Composer panel")).toHaveAttribute("data-state", "closed");
 
     await user.click(askComposer);
     expect(askComposer).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Composer panel")).toHaveAttribute("data-state", "open");
+
+    unmount();
+    renderEditorApp();
     expect(screen.getByLabelText("Composer panel")).toHaveAttribute("data-state", "open");
   });
 });
