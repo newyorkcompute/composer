@@ -19,7 +19,8 @@ export default function PrivacyPage() {
           </h1>
           <p className="text-muted-foreground">
             This page covers Composer’s website, its waitlist, Composer accounts, the AI you use
-            with your credits, and what the app tells us. Last changed on{" "}
+            with your credits, feedback you send from the app, and what the app tells us. Last
+            changed on{" "}
             <ToFillIn>date of publishing</ToFillIn>.
           </p>
         </div>
@@ -44,6 +45,11 @@ export default function PrivacyPage() {
             the time, the AI model, how much it used and what it cost. With it goes a scrambled form
             of your IP address, which we use to stop abuse. Your chats, songs and audio pass through
             our server, but we don’t keep them.
+          </p>
+          <p>
+            If you send feedback from the Composer app, we store what you write, your email address
+            if you add it, and the versions of Composer and your computer’s system. We use the address
+            only to reply to you.
           </p>
           <p>
             We don’t sell your details or use them for advertising. The only cookies are the ones
@@ -76,8 +82,8 @@ export default function PrivacyPage() {
             browser. When you sign in, it also checks that you are a person and not a program.
           </p>
           <p>
-            PostHog keeps the counts and error reports from this site and the app, on our behalf. We tell
-            it not to keep your IP address with those from the app.
+            PostHog keeps the counts and error reports from this site and the app, and the feedback you
+            send from the app, on our behalf. We tell it not to keep your IP address with anything from the app.
           </p>
           <p>
             For the counts of how this site is used, PostHog needs a little more. To tell visitors apart
@@ -112,7 +118,9 @@ export default function PrivacyPage() {
             made from your email address, also after your account is deleted. If you got the larger
             welcome credits, we also keep a scrambled form of the IP address you signed up from.
           </p>
-          <p>We keep counts and error reports for about two years at most.</p>
+          <p>
+            We keep counts, error reports and the feedback you send for about two years at most.
+          </p>
         </Topic>
 
         <Topic title="Your choices">

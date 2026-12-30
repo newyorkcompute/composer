@@ -7,6 +7,8 @@ import { DetailPanel } from "./DetailPanel";
 import { RightRail } from "./RightRail";
 import { BrowserPanel } from "./BrowserPanel";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
+import { Toaster } from "@composer/ui/components/toast";
+import { FeedbackDialog } from "./FeedbackDialog";
 import { AppSettingsDialog, type SettingsPageId } from "./AppSettingsDialog";
 import { ImportNotice } from "./ImportNotice";
 import { AddTrackMenu } from "./AddTrackMenu";
@@ -93,6 +95,7 @@ function EditorAppInner() {
     open: false,
     page: "general",
   });
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [agentAvailabilityRefreshToken, setAgentAvailabilityRefreshToken] =
     useState(0);
   const [audioGenerationTarget, setAudioGenerationTarget] =
@@ -123,6 +126,10 @@ function EditorAppInner() {
     setSettings({ open: true, page: "keys" });
   }, []);
 
+  const openFeedback = useCallback(() => {
+    setFeedbackOpen(true);
+  }, []);
+
   const clearAudioGenerationTarget = useCallback(() => {
     setAudioGenerationTarget(null);
   }, []);
@@ -148,6 +155,7 @@ function EditorAppInner() {
       window.composer.app.onMenuCommand((command) => {
         if (command === "settings") setSettings({ open: true, page: "general" });
         if (command === "shortcuts") setSettings({ open: true, page: "shortcuts" });
+        if (command === "feedback") setFeedbackOpen(true);
       }),
     [],
   );
@@ -356,6 +364,7 @@ function EditorAppInner() {
         recording={recording}
         keyboardOpen={softwareKeyboard.open}
         onKeyboardToggle={softwareKeyboard.toggle}
+        onSendFeedback={openFeedback}
       />
       <TrackSampleLoaderContext value={handleLoadTrackSample}>
         <main
@@ -519,6 +528,8 @@ function EditorAppInner() {
         onOpenChange={(open) => setSettings((current) => ({ ...current, open }))}
         onChatSettingsChange={handleChatSettingsChange}
       />
+      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
+      <Toaster />
     </div>
   );
 }
