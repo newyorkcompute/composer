@@ -16,7 +16,7 @@ import {
   projectPlaybackMixLoadKey,
   resolveProject,
 } from "./helpers";
-import { DEFAULT_AUDIO_CLIP_FIELDS, type MidiTrack, type ProjectStore } from "./types";
+import { DEFAULT_AUDIO_CLIP_FIELDS, type MidiTrack, type ProjectStore, type StoreAction } from "./types";
 import { createDefaultTrackInserts } from "./track-inserts";
 import { createDefaultTrackAutomation } from "./track-automation";
 
@@ -1415,6 +1415,39 @@ describe("content revision dirty tracking", () => {
       state: "bmV3",
     });
     expect(state).toBe(before);
+  });
+
+  it("moves knobs of plugins with curves, until the plugin is another one", () => {
+    const cutoff = { id: 7, name: "Cutoff", value: 0.25 };
+    const duck = createPluginInsert("Kickstart", "duck");
+    const channelId = "trk-bass";
+    let state = createInitialStore();
+    const dispatch = (action: StoreAction) => void (state = projectReducer(state, action));
+    const bass = () => state.committed.tracks.find(({ id }) => id === channelId) as MidiTrack;
+    const curves = () => bass().automation.map(({ target }) => target);
+    dispatch({ type: "SET_TRACK_PLUGIN", trackId: channelId, plugin: { name: "Serum" } });
+    dispatch({ type: "SET_CHANNEL_INSERTS", channelId, inserts: [duck] });
+    for (const [insertId, target] of [[undefined, "knob:7:"], ["duck", "knob:7:duck"]] as const) {
+      dispatch({ type: "ADD_PLUGIN_KNOB", channelId, insertId, knob: cutoff });
+      dispatch({ type: "UPSERT_TRACK_AUTOMATION_POINT", channelId, target, point: { beat: 0, value: 1 } });
+    }
+    expect(curves()).toEqual(["knob:7:", "knob:7:duck"]);
+    const before = state;
+    dispatch({ type: "ADD_PLUGIN_KNOB", channelId, knob: cutoff });
+    expect(state).toBe(before);
+
+    // What someone turns in the windows is where the knobs are without a curve.
+    const values = [{ id: 7, value: 0.75 }, { id: 8, value: 1 }];
+    dispatch({ type: "SET_TRACK_PLUGIN", trackId: channelId, plugin: { name: "Serum", state: "bmV3" }, values });
+    dispatch({ type: "SET_INSERT_PLUGIN_STATE", channelId, insertId: "duck", state: "bmV3", values });
+    const knobs = [{ ...cutoff, value: 0.75 }];
+    expect(bass().plugin).toEqual({ name: "Serum", state: "bmV3", knobs });
+    expect(bass().inserts).toEqual([{ ...duck, state: "bmV3", knobs }]);
+
+    dispatch({ type: "SET_TRACK_PLUGIN", trackId: channelId, plugin: { name: "Other" } });
+    expect(curves()).toEqual(["knob:7:duck"]);
+    dispatch({ type: "UNDO" });
+    expect(curves()).toEqual(["knob:7:", "knob:7:duck"]);
   });
 
   it("removes a device's curves with it, and brings them back with undo", () => {

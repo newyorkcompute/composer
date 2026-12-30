@@ -1,4 +1,5 @@
-import { EngineCommands, type EngineDevice, type EngineRegion, type OfflineReply } from "@composer/engine";
+import { EngineCommands, type EngineDevice, type EngineRegion, type OfflineReply, type PluginSetting } from "@composer/engine";
+import type { KnobValue, PluginKnob, PluginSound } from "@composer/song/track-inserts";
 import type { ComposerDesktopApi } from "../../../shared/ipc";
 import type { InstalledPlugin } from "../../../shared/native-engine";
 import { hearSound, type HeardSound } from "./plugin-sound";
@@ -27,14 +28,17 @@ const HITS_AT = [0.29, 0.97, 1.53];
 /** Some plugins take long to load, but one that takes longer than this may never answer. */
 const MOST_WAIT_MS = 60_000;
 
+/** As a project file has it. */
+const MAX_KNOB_NAME = 128;
+
 interface PluginToOpen {
   plugin: InstalledPlugin;
+  /** Its settings in the song. Without a state, the plugin is as it comes. */
+  sound: Pick<PluginSound, "state" | "knobs">;
   /** What to play on an instrument. */
   pitch: number;
   /** Whether it listens to another track in the song, which an effect may need to do anything. */
   isListening: boolean;
-  /** As songs keep it. Without it, the plugin is as it comes. */
-  state: string | undefined;
   /** Of the song, for sounds that follow it. */
   tempo: number;
 }
@@ -91,7 +95,7 @@ export class PluginWorkbench {
   ) {}
 
   async load(): Promise<void> {
-    const { plugin, state } = this.opened;
+    const { plugin, sound } = this.opened;
     await this.send(this.commands.configure());
     const audio: [id: number, side: Float32Array][] = [[SILENCE_ID, new Float32Array(1)]];
     if (plugin.kind === "effect") audio.push([TONE_ID, testTone()], [HIT_ID, testHit()]);
@@ -99,7 +103,12 @@ export class PluginWorkbench {
       // react-doctor-disable-next-line react-doctor/async-await-in-loop -- in order
       await this.send(message);
     }
-    await this.loadPlugin(state);
+    await this.loadPlugin(sound.state);
+    // The state can be from the middle of a curve.
+    for (const { id, value } of sound.knobs ?? []) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- in order
+      await this.send(this.commands.changeSetting(this.pluginId, id, value));
+    }
   }
 
   /** Has it start again with another state. */
@@ -110,9 +119,18 @@ export class PluginWorkbench {
     await this.send(this.commands.addPlugin(this.pluginId, this.opened.plugin, bytes));
   }
 
-  async controls(): Promise<PluginControl[]> {
+  private async settings(): Promise<PluginSetting[]> {
     const { plugins } = await this.send(this.commands.listSettings(this.pluginId));
-    const settings = plugins.flatMap((report) => ("settings" in report ? report.settings : []));
+    return plugins.flatMap((report) => ("settings" in report ? report.settings : []));
+  }
+
+  /** Where all its knobs are now. */
+  async knobValues(): Promise<KnobValue[]> {
+    return (await this.settings()).map(({ id, value }) => ({ id, value }));
+  }
+
+  async controls(): Promise<PluginControl[]> {
+    const settings = await this.settings();
     const ids = settings.map(({ id }) => id);
     const controls = toControls(settings, await this.read(ids, { steps: SETTING_STEPS }));
     const trigger = await this.triggerControl();
@@ -131,7 +149,7 @@ export class PluginWorkbench {
     const trigger = await kickstartTrigger(await this.save());
     if (trigger === null) return null;
     const texts = KICKSTART_TRIGGERS;
-    return { id: TRIGGER_ID, name: "Trigger", now: texts[trigger]!, texts, options: texts, withUnit: (text) => text };
+    return { id: TRIGGER_ID, name: "Trigger", now: texts[trigger]!, value: 0, texts, options: texts, withUnit: (text) => text };
   }
 
   private async changeTrigger(wanted: string): Promise<string | null> {
@@ -260,4 +278,13 @@ export async function withPluginWorkbench<Result>(
   } finally {
     void host.stopOffline(engineId);
   }
+}
+
+/** The knobs of a plugin of the song that a curve could move. */
+export async function listPluginKnobs(plugin: InstalledPlugin, sound: PluginSound): Promise<PluginKnob[]> {
+  const unheard = { pitch: 60, isListening: false, tempo: 120 };
+  const controls = await withPluginWorkbench({ plugin, sound, ...unheard }, (workbench) => workbench.controls());
+  return controls
+    .filter(({ id }) => id !== TRIGGER_ID)
+    .map(({ id, name, value }) => ({ id, name: name.slice(0, MAX_KNOB_NAME), value }));
 }

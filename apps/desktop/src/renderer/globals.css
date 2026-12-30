@@ -1508,7 +1508,8 @@ body {
   text-transform: uppercase;
 }
 
-.editor-track-automation-locked {
+.editor-track-automation-locked,
+.editor-track-automation-note {
   margin: 0;
   color: var(--text-muted);
   font-size: var(--type-caption-size);
@@ -1516,6 +1517,25 @@ body {
   letter-spacing: 0;
   line-height: 1.35;
   text-transform: none;
+}
+
+.editor-track-automation-note {
+  padding: 0.375rem 0.625rem;
+}
+
+.editor-track-automation-note:empty {
+  display: none;
+}
+
+.editor-knob-picker-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem;
+}
+
+.editor-knob-picker-search {
+  padding: 0.125rem 0.375rem 0.25rem;
 }
 
 .editor-track-automation-body {

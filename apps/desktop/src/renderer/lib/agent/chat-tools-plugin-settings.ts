@@ -1,8 +1,9 @@
 import type { Track } from "@composer/song";
+import { knobAutomationTarget } from "@composer/song/automation-targets";
 import type { PluginInsert } from "@composer/song/track-inserts";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { missingPlugin } from "@/lib/agent/chat-tools-instrument";
-import { findMixChannel, type MixChannel } from "@/lib/agent/mix-channel";
+import { findMixChannel, isAutomated, type MixChannel } from "@/lib/agent/mix-channel";
 import { hasChanged, type HeardSound } from "@/lib/audio/plugin-sound";
 import { describeControls, findControl, type PluginControl } from "@/lib/audio/plugin-values";
 import { withPluginWorkbench, type PluginWorkbench } from "@/lib/audio/plugin-workbench";
@@ -28,7 +29,7 @@ interface PluginRequest {
 }
 
 /** A plugin of the song: it plays a track, or is among the effects of a channel. */
-interface UsedPlugin extends Pick<PluginInsert, "name" | "state" | "sidechainTrackId"> {
+interface UsedPlugin extends Pick<PluginInsert, "name" | "state" | "knobs" | "sidechainTrackId"> {
   channel: MixChannel;
   kind: InstalledPlugin["kind"];
   /** Only for an effect. */
@@ -53,8 +54,8 @@ function findPlugin({ trackId, effectId }: PluginRequest, deps: ChatToolDeps): U
   if (!effect) {
     return `There is no such plugin on "${channel.name}". setTrackInstrument can have one play a MIDI track, and mixTracks can add one as an effect.`;
   }
-  const { id: insertId, name, state, sidechainTrackId } = effect;
-  return { name, state, sidechainTrackId, channel, kind: "effect", insertId };
+  const { id: insertId, name, state, knobs, sidechainTrackId } = effect;
+  return { name, state, knobs, sidechainTrackId, channel, kind: "effect", insertId };
 }
 
 /** Opens a copy of a plugin of the song. */
@@ -65,14 +66,14 @@ export async function withPlugin(
 ): Promise<ToolResult> {
   const found = findPlugin(request, deps);
   if (typeof found === "string") return { ok: false, error: found };
-  const { name, kind, state, channel, sidechainTrackId } = found;
+  const { name, kind, channel, sidechainTrackId } = found;
   const installed = plugins.find(name, kind);
   if (!installed) return { ok: false, error: missingPlugin(name, kind) };
   const { tempo, tracks } = deps.getStore().committed;
   const pitch = typicalPitch(tracks.find(({ id }) => id === channel.id));
   const isListening = tracks.some(({ id }) => id === sidechainTrackId);
   try {
-    return await withPluginWorkbench({ plugin: installed, state, tempo, pitch, isListening }, (workbench) =>
+    return await withPluginWorkbench({ plugin: installed, sound: found, tempo, pitch, isListening }, (workbench) =>
       use(workbench, found),
     );
   } catch (error) {
@@ -121,18 +122,24 @@ interface FailedChange extends SettingChange {
   id: number | undefined;
 }
 
+const MOVED_BY_CURVE =
+  "a curve in the song moves it. Tell the user, who can change or remove that curve in the timeline";
+
 /** Makes the changes in order, and returns the ones that were not possible. */
 async function changeAll(
   workbench: PluginWorkbench,
+  { channel, insertId }: UsedPlugin,
   controls: readonly PluginControl[],
   changes: readonly SettingChange[],
 ) {
+  const change = (control: PluginControl, value: string) =>
+    isAutomated(channel, knobAutomationTarget(control.id, insertId)) ? MOVED_BY_CURVE : workbench.change(control, value);
   const changed = new Map<number, PluginControl>();
   const failed: FailedChange[] = [];
   for (const { setting, value } of changes) {
     const control = findControl(controls, setting);
     // react-doctor-disable-next-line react-doctor/async-await-in-loop -- one can depend on the last
-    const problem = control ? await workbench.change(control, value) : "there is no such setting";
+    const problem = control ? await change(control, value) : "there is no such setting";
     if (problem !== null) failed.push({ setting, value, problem, id: control?.id });
     else if (control) changed.set(control.id, control);
   }
@@ -160,20 +167,23 @@ function lateProblem(plugin: UsedPlugin, projectGeneration: number, deps: ChatTo
   return "the user changed the plugin meanwhile. Read its settings again";
 }
 
-/** Puts the state of the copy into the song. Returns why not if it can't. */
-export function keepState(
+/** Puts the settings of the copy into the song. Returns why not if it can't. */
+export async function keepSettings(
+  workbench: PluginWorkbench,
   plugin: UsedPlugin,
-  state: string,
   projectGeneration: number,
   deps: ChatToolDeps,
-): string | null {
+): Promise<string | null> {
+  const state = await workbench.save();
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- the plugin answers in turn
+  const values = await workbench.knobValues();
   const problem = lateProblem(plugin, projectGeneration, deps);
   if (problem) return problem;
   const { name, insertId, channel } = plugin;
   deps.dispatch(
     insertId === undefined
-      ? { type: "SET_TRACK_PLUGIN", trackId: channel.id, plugin: { name, state } }
-      : { type: "SET_INSERT_PLUGIN_STATE", channelId: channel.id, insertId, state },
+      ? { type: "SET_TRACK_PLUGIN", trackId: channel.id, plugin: { name, state }, values }
+      : { type: "SET_INSERT_PLUGIN_STATE", channelId: channel.id, insertId, state, values },
   );
   return null;
 }
@@ -206,16 +216,14 @@ export function runSetPluginSettings(
     const before = await workbench.hear();
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- one plugin plays them in turn
     const again = await workbench.hear();
-    const { changed, failed } = await changeAll(workbench, controls, changes);
+    const { changed, failed } = await changeAll(workbench, plugin, controls, changes);
     if (changed.length === 0) return { ok: false, error: "Nothing was changed.", failed: explain(failed, controls) };
     const after = await workbench.hear();
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- the plugin answers in turn
     const controlsAfter = await workbench.controls();
     const now = new Map(controlsAfter.map((control) => [control.id, control.now]));
     const isSame = changed.every((control) => control.now === now.get(control.id));
-    const state = await workbench.save();
-
-    const problem = keepState(plugin, state, projectGeneration, deps);
+    const problem = await keepSettings(workbench, plugin, projectGeneration, deps);
     if (problem) return { ok: false, error: `Nothing was changed, because ${problem}.` };
     const isHeard = hasChanged(before, again, after);
     return {

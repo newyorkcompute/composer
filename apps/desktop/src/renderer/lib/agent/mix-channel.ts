@@ -10,13 +10,13 @@ import {
   type Track,
   type TrackGroup,
 } from "@composer/song";
-import { isVolumeTarget, parseInsertTarget, type TrackAutomationTarget } from "@composer/song/automation-targets";
+import { automationLabel, isMixTarget, isVolumeTarget, parseInsertTarget, parseKnobTarget, type TrackAutomationTarget } from "@composer/song/automation-targets";
 import {
   getAutomationLane,
   type TrackAutomation,
   type TrackAutomationLane,
 } from "@composer/song/track-automation";
-import type { PluginInsert, StockInsert, TrackInsert, TrackInserts } from "@composer/song/track-inserts";
+import type { PluginInsert, PluginSound, StockInsert, TrackInsert, TrackInserts } from "@composer/song/track-inserts";
 
 /** A track, a group, a shared effect or the whole mix, as the chat agent mixes it. */
 export interface MixChannel {
@@ -25,6 +25,8 @@ export interface MixChannel {
   volume: number;
   maxVolume: number;
   inserts: TrackInserts;
+  /** What plays the notes of a track, unless that is one of Composer's own instruments. */
+  plugin?: PluginSound;
   automation: TrackAutomation;
   locked: boolean;
   /** Only tracks have one. */
@@ -51,7 +53,10 @@ function summarizeEffect(insert: TrackInsert): EffectSummary {
 }
 
 interface CurveSummary {
-  /** As automateTracks names it, such as "volume" or "filter.highCutHz". */
+  /**
+   * As automateTracks names it, such as "volume" or "filter.highCutHz". For a knob of a plugin, which
+   * that can't change, the names of both, such as "Serum: Cutoff".
+   */
   setting: string;
   effectId?: string;
   enabled: boolean;
@@ -120,15 +125,22 @@ const roundTo = (value: number, digits: number) => Number(value.toFixed(digits))
 
 const volumeInDb = (volume: number) => roundTo(linearTrackVolumeToDb(volume), 1);
 
+function curveSetting(channel: MixChannel, target: TrackAutomationTarget): Pick<CurveSummary, "setting" | "effectId"> {
+  const insert = parseInsertTarget(target);
+  if (insert) return { setting: `${insert.type}.${insert.param.name}`, effectId: insert.insertId };
+  if (isMixTarget(target)) return { setting: isVolumeTarget(target) ? "volume" : "pan" };
+  const insertId = parseKnobTarget(target)?.insertId;
+  return { setting: automationLabel(channel, target), ...(insertId && { effectId: insertId }) };
+}
+
 function summarizeCurve(
+  channel: MixChannel,
   { target, enabled, points }: TrackAutomationLane,
   timeSignature: TimeSignature,
 ): CurveSummary {
-  const insert = parseInsertTarget(target);
   const isVolume = isVolumeTarget(target);
   return {
-    setting: insert ? `${insert.type}.${insert.param.name}` : isVolume ? "volume" : "pan",
-    ...(insert && { effectId: insert.insertId }),
+    ...curveSetting(channel, target),
     enabled,
     points: points.slice(0, MAX_LISTED_POINTS).map(({ beat, value }) => ({
       bar: roundTo(beatsToBars(beat, timeSignature), 3),
@@ -146,7 +158,7 @@ export function summarizeMix(channel: MixChannel, timeSignature: TimeSignature):
     effects: channel.inserts.map(summarizeEffect),
     automation: channel.automation
       .filter(({ points }) => points.length > 0)
-      .map((lane) => summarizeCurve(lane, timeSignature)),
+      .map((lane) => summarizeCurve(channel, lane, timeSignature)),
     ...(channel.sends && { sends: channel.sends }),
   };
 }

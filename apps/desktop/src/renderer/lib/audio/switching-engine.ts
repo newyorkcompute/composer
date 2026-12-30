@@ -1,6 +1,6 @@
 import type { Project } from "@composer/song";
 import type { InstalledPlugin } from "../../../shared/native-engine";
-import type { PluginSound } from "@composer/song/track-inserts";
+import type { KnobValue } from "@composer/song/track-inserts";
 import { withChannelMix } from "@composer/song/device-channel";
 import { withSend } from "@composer/song/shared-effects";
 import type { TrackInserts } from "@composer/song/track-inserts";
@@ -22,7 +22,15 @@ type BrowserEngine = AudioEngine & {
   /** While on standby, it follows the song but holds none of its audio. */
   setStandby: (isStandby: boolean) => void;
 };
-type PluginChangeListener = (place: PluginPlace, plugin: Required<PluginSound>) => void;
+type PluginChangeListener = (place: PluginPlace, change: PluginChange) => void;
+
+/** What someone has set in a plugin's window. */
+interface PluginChange {
+  name: string;
+  state: string;
+  /** Where the knobs that moved are now, and maybe others too. */
+  values: readonly KnobValue[] | undefined;
+}
 
 /** A native engine that fails again this soon would only go on failing. */
 const RETRY_AFTER_MS = 60_000;
@@ -71,7 +79,8 @@ export class SwitchingEngine implements AudioEngine {
       },
       onPluginReport: (place, name, report) => {
         if ("state" in report) {
-          for (const listener of this.pluginListeners) listener(place, { name, state: report.state });
+          const change = { name, state: report.state, values: report.knobs ?? report.turned };
+          for (const listener of this.pluginListeners) listener(place, change);
           return;
         }
         plugins.setNotice(

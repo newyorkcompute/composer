@@ -35,11 +35,15 @@ import {
 } from "@composer/song/track-automation";
 import {
   automationBaseValue,
-  getAutomationTargetSpec,
+  automationLabel,
   listAutomationTargets,
   type TrackAutomationTarget,
 } from "@composer/song/automation-targets";
+import { MAX_PLUGIN_KNOBS } from "@composer/song/track-inserts";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
+import { useKnobChoice } from "@/hooks/useKnobChoice";
+import { plugins } from "@/lib/audio/plugins";
+import { PluginKnobPicker } from "./PluginKnobPicker";
 
 type TrackAutomationPopoverProps = {
   channel: AutomationChannel;
@@ -56,7 +60,7 @@ function automationButtonLabel(
   target: TrackAutomationTarget | null,
   count: number,
 ): string {
-  const subject = target ? `${getAutomationTargetSpec(target).label} automation` : "automation";
+  const subject = target ? `${automationLabel(channel, target)} automation` : "automation";
   return count > 0 ? `${channel.name} A ${count}, ${subject}` : `${channel.name} ${subject}`;
 }
 
@@ -68,6 +72,8 @@ export function TrackAutomationPopover({
   onFadeOut,
 }: TrackAutomationPopoverProps) {
   const [open, setOpen] = useState(false);
+  const knobChoice = useKnobChoice(channel, dispatch);
+  const { choice, returnTo } = knobChoice;
   const firstTargetRef = useRef<HTMLButtonElement>(null);
   const lockedNoteRef = useRef<HTMLParagraphElement>(null);
   const { snapMode } = useArrangementSession();
@@ -120,7 +126,13 @@ export function TrackAutomationPopover({
   const label = automationButtonLabel(channel, shownTarget, activeCount);
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(isOpen) => {
+        setOpen(isOpen);
+        knobChoice.reset();
+      }}
+    >
       <Tooltip>
         <TooltipTrigger
           render={
@@ -147,114 +159,137 @@ export function TrackAutomationPopover({
         onPointerDown={stopRowOverlay}
         onDoubleClick={stopRowOverlay}
       >
-        <header className="editor-track-automation-heading">
-          <AutomationPopoverTitle>{channel.name}</AutomationPopoverTitle>
-          {readOnly ? (
-            <p
-              ref={lockedNoteRef}
-              className="editor-track-automation-locked"
-              role="note"
-              tabIndex={-1}
-            >
-              Track is locked. Automation is read-only.
-            </p>
-          ) : null}
-        </header>
-        <div className="editor-track-automation-body editor-scrollbar">
-          {groups.map((group, groupIndex) => (
-            <div
-              key={group.id}
-              role="group"
-              className="editor-track-automation-group"
-              aria-label={group.label}
-            >
-              <h3 className="editor-track-automation-group-label">{group.label}</h3>
-              {group.targets.map(({ target, label: targetLabel }, index) => {
-                const isActive = target === shownTarget;
-                const count = getAutomationLane(channel.automation, target)?.points.length ?? 0;
-                return (
-                  <EditorButton
-                    key={target}
-                    ref={groupIndex === 0 && index === 0 ? firstTargetRef : undefined}
-                    editor="automation-row"
-                    active={isActive}
-                    aria-pressed={isActive}
-                    onClick={() => showAutomationLane(channel.id, target)}
-                  >
-                    <span>{targetLabel}</span>
-                    {count > 0 ? (
-                      <span className="editor-track-automation-meta">
-                        {count} point{count === 1 ? "" : "s"}
-                      </span>
-                    ) : null}
-                  </EditorButton>
-                );
-              })}
+        {choice ? (
+          <PluginKnobPicker
+            pluginName={choice.plugin.name}
+            read={choice.read}
+            turned={plugins.turnedKnobs({ channelId: channel.id, insertId: choice.plugin.insertId }, choice.plugin.name)}
+            onBack={knobChoice.back}
+            onChoose={(knob) => knobChoice.choose(choice.plugin, knob)}
+          />
+        ) : (
+          <>
+            <header className="editor-track-automation-heading">
+              <AutomationPopoverTitle>{channel.name}</AutomationPopoverTitle>
+              {readOnly ? (
+                <p
+                  ref={lockedNoteRef}
+                  className="editor-track-automation-locked"
+                  role="note"
+                  tabIndex={-1}
+                >
+                  Track is locked. Automation is read-only.
+                </p>
+              ) : null}
+            </header>
+            <div className="editor-track-automation-body editor-scrollbar">
+              {groups.map((group, groupIndex) => (
+                <div
+                  key={group.id}
+                  role="group"
+                  className="editor-track-automation-group"
+                  aria-label={group.label}
+                >
+                  <h3 className="editor-track-automation-group-label">{group.label}</h3>
+                  {group.targets.map(({ target, label: targetLabel }, index) => {
+                    const isActive = target === shownTarget;
+                    const count = getAutomationLane(channel.automation, target)?.points.length ?? 0;
+                    return (
+                      <EditorButton
+                        key={target}
+                        ref={groupIndex === 0 && index === 0 ? firstTargetRef : undefined}
+                        editor="automation-row"
+                        autoFocus={target === returnTo}
+                        active={isActive}
+                        aria-pressed={isActive}
+                        onClick={() => showAutomationLane(channel.id, target)}
+                      >
+                        <span>{targetLabel}</span>
+                        {count > 0 ? (
+                          <span className="editor-track-automation-meta">
+                            {count} point{count === 1 ? "" : "s"}
+                          </span>
+                        ) : null}
+                      </EditorButton>
+                    );
+                  })}
+                  {group.plugin && knobChoice.canChoose(group.plugin) ? (
+                    <EditorButton
+                      editor="automation-row"
+                      autoFocus={group.id === returnTo}
+                      disabled={readOnly || group.targets.length >= MAX_PLUGIN_KNOBS}
+                      onClick={() => knobChoice.start(group.id, group.plugin!)}
+                    >
+                      Choose a knob…
+                    </EditorButton>
+                  ) : null}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        {onFadeOut ? (
-          <div className="editor-track-automation-actions">
-            <EditorButton
-              editor="automation-row"
-              title="Brings the volume down to silence at the end of the song"
-              onClick={() => {
-                setOpen(false);
-                onFadeOut();
-              }}
-            >
-              Fade out the song
-            </EditorButton>
-          </div>
-        ) : null}
-        {shownTarget ? (
-          <div className="editor-track-automation-actions">
-            <label
-              className="editor-track-automation-row"
-              title="When off, the setting stays where it is. The points are kept."
-            >
-              <Checkbox
-                plain
-                checked={shownLane?.enabled ?? true}
-                disabled={readOnly || shownCount === 0}
-                onCheckedChange={(checked) => {
-                  dispatch({
-                    type: "SET_TRACK_AUTOMATION_ENABLED",
-                    channelId: channel.id,
-                    target: shownTarget,
-                    enabled: checked,
-                  });
-                }}
-              />
-              Lane enabled
-            </label>
-            <EditorButton
-              editor="automation-row"
-              disabled={readOnly || atCap}
-              title={atCap ? "Point cap reached (512)" : undefined}
-              onClick={() => addAtPlayhead(shownTarget)}
-            >
-              Add point at playhead
-            </EditorButton>
-            <EditorButton
-              editor="automation-row"
-              disabled={readOnly || shownCount === 0}
-              onClick={() => {
-                dispatch({
-                  type: "CLEAR_TRACK_AUTOMATION_LANE",
-                  channelId: channel.id,
-                  target: shownTarget,
-                });
-                setAutomationPointSelection([]);
-              }}
-            >
-              Clear lane
-            </EditorButton>
-            <EditorButton editor="automation-row" onClick={() => hideAutomationLane()}>
-              Hide lane
-            </EditorButton>
-          </div>
-        ) : null}
+            {onFadeOut ? (
+              <div className="editor-track-automation-actions">
+                <EditorButton
+                  editor="automation-row"
+                  title="Brings the volume down to silence at the end of the song"
+                  onClick={() => {
+                    setOpen(false);
+                    onFadeOut();
+                  }}
+                >
+                  Fade out the song
+                </EditorButton>
+              </div>
+            ) : null}
+            {shownTarget ? (
+              <div className="editor-track-automation-actions">
+                <label
+                  className="editor-track-automation-row"
+                  title="When off, the setting stays where it is. The points are kept."
+                >
+                  <Checkbox
+                    plain
+                    checked={shownLane?.enabled ?? true}
+                    disabled={readOnly || shownCount === 0}
+                    onCheckedChange={(checked) => {
+                      dispatch({
+                        type: "SET_TRACK_AUTOMATION_ENABLED",
+                        channelId: channel.id,
+                        target: shownTarget,
+                        enabled: checked,
+                      });
+                    }}
+                  />
+                  Lane enabled
+                </label>
+                <EditorButton
+                  editor="automation-row"
+                  disabled={readOnly || atCap}
+                  title={atCap ? "Point cap reached (512)" : undefined}
+                  onClick={() => addAtPlayhead(shownTarget)}
+                >
+                  Add point at playhead
+                </EditorButton>
+                <EditorButton
+                  editor="automation-row"
+                  disabled={readOnly || shownCount === 0}
+                  onClick={() => {
+                    dispatch({
+                      type: "CLEAR_TRACK_AUTOMATION_LANE",
+                      channelId: channel.id,
+                      target: shownTarget,
+                    });
+                    setAutomationPointSelection([]);
+                  }}
+                >
+                  Clear lane
+                </EditorButton>
+                <EditorButton editor="automation-row" onClick={() => hideAutomationLane()}>
+                  Hide lane
+                </EditorButton>
+              </div>
+            ) : null}
+          </>
+        )}
       </AutomationPopoverContent>
     </Popover>
   );

@@ -146,8 +146,16 @@ void writeSetting(const PluginSetting& setting) {
   std::fputs("}", replies);
 }
 
+/// Nothing if there are none.
+void writeKnobs(const char* name, const std::vector<KnobNews::Value>& knobs) {
+  if (knobs.empty()) return;
+  std::fputs(name, replies);
+  writeList<KnobNews::Value>(
+      knobs, [](const auto& knob) { std::fprintf(replies, "{\"id\":%u,\"value\":%.17g}", knob.id, knob.value); });
+}
+
 void writePluginReport(const PluginReport& report) {
-  const auto& [id, problem, isLoaded, latencySeconds, tailSeconds, hasSidechain, isChanging, state, settings, texts] = report;
+  const auto& [id, problem, isLoaded, latencySeconds, tailSeconds, hasSidechain, isChanging, state, knobs, settings, texts] = report;
   std::fprintf(replies, "{\"id\":%u,", id);
   if (!problem.empty()) {
     std::fprintf(replies, "\"isLoaded\":%s,\"problem\":", isLoaded ? "true" : "false");
@@ -171,6 +179,8 @@ void writePluginReport(const PluginReport& report) {
     std::fputs("\"state\":\"", replies);
     writeBase64(state);
     std::fputs("\"", replies);
+    writeKnobs(",\"turned\":", knobs.turned);
+    writeKnobs(",\"knobs\":", knobs.all);
   }
   std::fputs("}", replies);
 }

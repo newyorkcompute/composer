@@ -1,5 +1,6 @@
 import { dropFile, find, pointAt, press } from "../composer-app/controls.mjs";
 import { LOOP_FILE, SONG_FILE } from "./fixtures.mjs";
+import { PLUGIN_HOME, PLUGIN_NAME } from "./plugin-home.mjs";
 
 const TRACK_COLOR_COUNT = 7;
 const TRACK_HEADER = ".editor-track-header[data-track-id]";
@@ -14,6 +15,7 @@ const escape = (page) => page.keyboard.press("Escape");
  * `open` brings the surface up, `shows` must be on screen for the scene to count,
  * and `close` puts the window back when the surface would cover the next scene.
  * A scene with `ownAppEnv` has an app to itself, started with those environment variables.
+ * With `needsPlugin` too, `PLUGIN_HOME` has a plugin that the app can play.
  * With `isFirstLaunch` too, that app starts with the welcome screen.
  */
 export const SCENES = [
@@ -529,6 +531,20 @@ export const SCENES = [
       await press(page, "button", "Ask Composer");
     },
     shows: "::-p-text(Connect your Splice account)",
+  },
+  {
+    id: "plugin-knobs",
+    ownAppEnv: { HOME: PLUGIN_HOME },
+    needsPlugin: true,
+    open: async (page) => {
+      await dropFile(page, SONG_FILE);
+      await pointAt(page, find("button", "Select Keys"), { button: "right" });
+      await press(page, "menuitem", "Reassign track");
+      await press(page, "menuitem", PLUGIN_NAME);
+      await press(page, "button", "Keys automation");
+      await press(page, "button", "Choose a knob…");
+    },
+    shows: find("button", "Color"),
   },
   {
     id: "chat-sign-in",

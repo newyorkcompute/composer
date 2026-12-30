@@ -105,6 +105,20 @@ class Commands::Reader {
     return setting;
   }
 
+  /// The ones of a plugin that the song moves.
+  Knobs knobs() {
+    Knobs knobs(count(20));
+    require(knobs.size() <= MAX_KNOBS, "too many knobs");
+    for (auto& knob : knobs) {
+      knob.id = next<uint32_t>();
+      knob.own = next<double>();
+      require(knob.own >= 0 && knob.own <= 1, "bad value");
+      knob.setting = setting(0, 1);
+      knob.setting.base = static_cast<float>(knob.own);
+    }
+    return knobs;
+  }
+
   int pitch() {
     const auto pitch = next<int32_t>();
     require(pitch >= 0 && pitch < 128, "no such pitch");
@@ -396,7 +410,9 @@ std::vector<PluginReport> Commands::takePluginReports() {
   for (const auto& [id, loaded] : instruments_) {
     if (!loaded.plugin) continue;
     if (loaded.plugin->takeStart()) reports_.push_back({.id = id, .isChanging = true});
-    if (loaded.plugin->takeChange()) reports_.push_back({.id = id, .state = loaded.plugin->state()});
+    if (loaded.plugin->takeChange()) {
+      reports_.push_back({.id = id, .state = loaded.plugin->state(), .knobs = loaded.plugin->takeKnobs()});
+    }
     if (const auto latency = loaded.plugin->takeLatency()) {
       reports_.push_back({.id = id, .latencySeconds = latency});
     }
@@ -434,6 +450,7 @@ Devices Commands::readDevices(Reader& reader) {
       const auto ahead = reader.next<double>();
       require(std::fabs(ahead) <= MAX_WAIT_FRAMES, "bad wait");
       device.sidechainAhead = std::llround(ahead);
+      device.knobs = reader.knobs();
       if (device.plugin && device.sidechain >= 0) loaded.plugin->startSidechain();
       continue;
     }
@@ -484,7 +501,7 @@ void Commands::setScore(Reader& reader) {
   score->groups = readBuses(reader, score->effects.size());
   const auto groupCount = static_cast<int>(score->groups.size());
 
-  score->tracks.resize(reader.count(40));
+  score->tracks.resize(reader.count(44));
   for (auto& track : score->tracks) {
     track.gain = reader.setting();
     track.pan = reader.setting(-1, 1);
@@ -492,6 +509,7 @@ void Commands::setScore(Reader& reader) {
     require(track.group >= -1 && track.group < groupCount, "no such group");
     // Zero for none.
     if (const auto id = reader.next<uint32_t>()) track.instrument = findInstrument(id).instrument;
+    track.knobs = reader.knobs();
     track.devices = readDevices(reader);
     track.holdBack = reader.wait();
     track.sends = reader.sends(score->effects.size());

@@ -1,4 +1,4 @@
-import { parseInsertTarget } from "./automation-targets";
+import { isMixTarget } from "./automation-targets";
 import { extendProjectPatches } from "./clip-edit";
 import {
   applyPatches,
@@ -10,11 +10,11 @@ import {
 } from "./helpers";
 import type { AudioClip, AudioTrack, Project, Track, TrackId } from "./types";
 
-/** The track with only the automation that is part of its sound, which is that of its devices. */
+/** The track with only the automation that is part of its sound, which is that of its devices and its instrument. */
 export function withoutMixAutomation(track: Track): Track {
   return {
     ...track,
-    automation: track.automation.filter(({ target }) => parseInsertTarget(target)),
+    automation: track.automation.filter(({ target }) => !isMixTarget(target)),
   };
 }
 
@@ -28,7 +28,7 @@ function createBouncedTrack(source: Track, clip: Omit<AudioClip, "trackId">): Au
     pan,
     sends,
     inserts: [],
-    automation: automation.filter(({ target }) => !parseInsertTarget(target)),
+    automation: automation.filter(({ target }) => isMixTarget(target)),
     solo: source.solo,
     colorSlot: source.colorSlot,
     clips: [{ ...clip, trackId: track.id }],

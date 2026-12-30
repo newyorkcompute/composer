@@ -5,7 +5,7 @@ import type { ClipTiming } from "./clip-timing-schema";
 import type { SampleProfile } from "./sample-profile";
 import type { InstrumentId } from "./instrument-ids";
 import type { AudioClipAlignment } from "./audio-clip-alignment";
-import type { PluginSound, TrackInserts } from "./track-inserts";
+import type { KnobValue, PluginKnob, PluginSound, TrackInserts } from "./track-inserts";
 import type {
   TrackAutomation,
   TrackAutomationTarget,
@@ -437,7 +437,8 @@ export type StoreAction =
   | { type: "SET_MASTER_VOLUME"; volume: number }
   /** Takes the place of the track's plugin and samples, if any. */
   | { type: "SET_TRACK_INSTRUMENT"; trackId: TrackId; instrumentId: InstrumentId }
-  | { type: "SET_TRACK_PLUGIN"; trackId: TrackId; plugin: TrackPlugin }
+  /** The plugin it has keeps its curves. `values` say where its knobs are now. */
+  | { type: "SET_TRACK_PLUGIN"; trackId: TrackId; plugin: TrackPlugin; values?: readonly KnobValue[] }
   /** All the samples of the track. They take the place of its plugin, if any. */
   | {
       type: "SET_TRACK_SAMPLES";
@@ -499,7 +500,9 @@ export type StoreAction =
   /** The channel is a track, a group, or the whole mix. */
   | { type: "SET_CHANNEL_INSERTS"; channelId: string; inserts: TrackInserts }
   /** Someone has set an effect plugin in its own window. */
-  | { type: "SET_INSERT_PLUGIN_STATE"; channelId: string; insertId: string; state: string }
+  | { type: "SET_INSERT_PLUGIN_STATE"; channelId: string; insertId: string; state: string; values?: readonly KnobValue[] }
+  /** Has curves offer a knob of an effect, or of what plays the track's notes if there is no `insertId`. */
+  | { type: "ADD_PLUGIN_KNOB"; channelId: string; insertId?: string; knob: PluginKnob }
   /** From here on, the channel is a track, a group, or the whole mix. */
   | {
       type: "UPSERT_TRACK_AUTOMATION_POINT";

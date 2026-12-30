@@ -9,7 +9,7 @@ import {
   showAutomationLane,
 } from "@/lib/editor/automation-lane-ui-store";
 import {
-  getAutomationTargetSpec,
+  automationLabel,
   insertAutomationTarget,
 } from "@composer/song/automation-targets";
 import { getAutomationLane, type TrackAutomation } from "@composer/song/track-automation";
@@ -31,7 +31,7 @@ export function AutomateButton({
   const target = insertAutomationTarget(insert, param);
   if (!target) return null;
 
-  const { label } = getAutomationTargetSpec(target);
+  const label = automationLabel({ inserts: [insert] }, target);
   const hasCurve = (getAutomationLane(automation, target)?.points.length ?? 0) > 0;
   const isShown = isAutomationShown(laneUi, channelId) && laneUi.target === target;
   return (

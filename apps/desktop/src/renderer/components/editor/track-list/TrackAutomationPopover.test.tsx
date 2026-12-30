@@ -2,20 +2,27 @@
 import "../../../../test/setup-react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TrackAutomationPopover } from "./TrackAutomationPopover";
 import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
 import type { StoreAction, Track } from "@composer/song";
-import { createTrackInsert } from "@composer/song/track-inserts";
+import { createPluginInsert, createTrackInsert, type PluginKnob } from "@composer/song/track-inserts";
 import { createMidiTrackFixture } from "./track-insert-test-fixtures";
 import { getAutomationLaneUiSnapshot, resetAutomationLaneUiStoreForTests } from "@/lib/editor/automation-lane-ui-store";
+import { plugins } from "@/lib/audio/plugins";
 import { upsertAutomationPoint } from "@composer/song/track-automation";
 
 vi.mock("@/lib/audio/audio-engine", () => ({
   audioEngine: {
     getCurrentBeat: () => 4,
   },
+  onPluginChange: vi.fn(),
+  openPlugin: vi.fn(),
 }));
+
+const listPluginKnobs = vi.hoisted(() => vi.fn<() => Promise<PluginKnob[]>>());
+vi.mock("@/lib/audio/plugin-workbench", () => ({ listPluginKnobs }));
 
 vi.mock("@/hooks/useArrangementSession", () => ({
   useArrangementSession: () => ({ snapMode: "1/16" as const }),
@@ -115,6 +122,70 @@ describe("TrackAutomationPopover", () => {
         point: expect.objectContaining({ beat: 4, value: 500 }),
       }),
     );
+  });
+
+  describe("with a plugin", () => {
+    const echo = createPluginInsert("Echo", "echo");
+    const time = { id: 1, name: "Time", value: 0.5 };
+    const feedback = { id: 2, name: "Feedback", value: 0.25 };
+    const place = { channelId: "", insertId: "echo" };
+
+    /** Keeps the knob that is chosen, as the song does. */
+    function Harness({ onDispatch }: { onDispatch: (action: StoreAction) => void }) {
+      const [knobs, setKnobs] = useState<PluginKnob[]>([]);
+      const track = createMidiTrackFixture({ inserts: [{ ...echo, knobs }] });
+      place.channelId = track.id;
+      const dispatch = (action: StoreAction) => {
+        onDispatch(action);
+        if (action.type === "ADD_PLUGIN_KNOB") setKnobs([action.knob]);
+      };
+      return <TrackPopover track={track} dispatch={dispatch} />;
+    }
+
+    const openPicker = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByRole("button", { name: /automation/i }));
+      await user.click(screen.getByRole("button", { name: "Choose a knob…" }));
+    };
+    const knobsIn = (part: string) =>
+      within(screen.getByRole("group", { name: part })).getAllByRole("button").map((button) => button.textContent);
+
+    beforeEach(() => plugins.setAvailable([{ name: "Echo", path: "/Echo.vst3", kind: "effect" }]));
+    afterEach(() => plugins.setAvailable([]));
+
+    it("has a knob chosen from all it has, and shows its curve", async () => {
+      const user = userEvent.setup();
+      const dispatch = vi.fn();
+      listPluginKnobs.mockResolvedValue([time, feedback]);
+      render(<Harness onDispatch={dispatch} />);
+      plugins.noteTurned(place, "Echo", [feedback.id]);
+      await openPicker(user);
+      const search = await screen.findByRole("textbox", { name: "Search the knobs of Echo" });
+      expect(search).toHaveFocus();
+      expect(await screen.findByRole("group", { name: "Turned last" })).toBeVisible();
+      expect([knobsIn("Turned last"), knobsIn("Others")]).toEqual([["Feedback"], ["Time"]]);
+
+      await user.type(search, "zither");
+      expect(await screen.findByText("No knob has that name.")).toBeVisible();
+      await user.clear(search);
+      await user.type(search, "tim");
+      await user.click(await screen.findByRole("button", { name: "Time" }));
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith({
+        type: "ADD_PLUGIN_KNOB", channelId: place.channelId, insertId: "echo", knob: time,
+      });
+      expect(getAutomationLaneUiSnapshot()).toMatchObject({ visible: true, target: "knob:1:echo" });
+      expect(within(screen.getByRole("group", { name: "Echo" })).getByRole("button", { name: "Time" })).toHaveFocus();
+      expect(screen.getByRole("button", { name: /Echo: Time automation/, hidden: true })).toBeInTheDocument();
+    });
+
+    it("says why its knobs can't be read, and goes back", async () => {
+      const user = userEvent.setup();
+      listPluginKnobs.mockRejectedValue(new Error("no licence"));
+      render(<Harness onDispatch={vi.fn()} />);
+      await openPicker(user);
+      expect(await screen.findByRole("alert")).toHaveTextContent("Echo can’t be read: no licence.");
+      await user.click(screen.getByRole("button", { name: "Back" }));
+      expect(screen.getByRole("button", { name: "Choose a knob…" })).toHaveFocus();
+    });
   });
 
   it("reuses an existing point id when adding at playhead on the same beat", async () => {

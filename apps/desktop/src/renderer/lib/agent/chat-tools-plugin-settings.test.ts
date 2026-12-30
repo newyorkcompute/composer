@@ -25,6 +25,7 @@ import { kickstartState } from "@/lib/audio/kickstart-trigger.test-helpers";
 import { pluginSong } from "@/lib/audio/native-test-song";
 import { plugins } from "@/lib/audio/plugins";
 import type { MidiTrack, ProjectStore } from "@composer/song";
+import { drawAutomationPoints } from "@composer/song/track-automation";
 import { createPluginInsert, withSidechain } from "@composer/song/track-inserts";
 import { createInitialStore, projectReducer } from "@composer/song/store";
 
@@ -191,6 +192,24 @@ describe("a plugin's settings in the chat", () => {
     const before = store;
     expect(await set(["Reverb", "10 %"])).toMatchObject({ ok: false });
     expect(store).toBe(before);
+  });
+
+  it("leave a knob alone that a curve moves, and take the others along", async () => {
+    const knobs = [
+      { id: PITCH, name: "Pitch", value: 0.25 },
+      { id: LEVEL, name: "Level", value: 1 },
+    ];
+    const { automation } = drawAutomationPoints([], `knob:${PITCH}:`, [{ beat: 0, value: 1 }]);
+    store = createInitialStore(pluginSong({ name: "Serum", state: btoa("0.900,1.000,0.000"), knobs }, { automation }));
+    expect(await run("getPluginSettings", { search: "pitch" })).toMatchObject({
+      settings: expect.stringMatching(/^Pitch \| 575 Hz/),
+    });
+    expect(await set(["Pitch", "400 Hz"], ["Level", "-20 dB"])).toMatchObject({
+      ok: true,
+      changed: [{ setting: "Level" }],
+      failed: [{ setting: "Pitch", problem: expect.stringMatching(/curve/) }],
+    });
+    expect(plugin()!.knobs).toEqual([knobs[0], { ...knobs[1], value: 0.5 }]);
   });
 
   it("don't undo what the user did in the plugin meanwhile", async () => {

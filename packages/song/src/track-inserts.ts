@@ -180,14 +180,46 @@ export interface PluginSound {
   name: string;
   /** All its settings, as base64 that only the plugin understands. Without it, it sounds as it comes. */
   state?: string;
+  /** The ones that someone has chosen to move with curves. Plugins have too many to offer them all. */
+  knobs?: readonly PluginKnob[];
+}
+
+/** Where a knob of a plugin is, from 0 to 1. */
+export interface KnobValue {
+  /** The plugin's own number for it. */
+  id: number;
+  value: number;
+}
+
+/** A knob, switch or menu of a plugin that curves can move. */
+export interface PluginKnob extends KnobValue {
+  /** What the plugin calls it. */
+  name: string;
 }
 
 /** Some plugins keep their samples in there. */
 const MAX_PLUGIN_STATE_LENGTH = 1 << 26;
 
+/** The engine takes no more for one plugin. */
+export const MAX_PLUGIN_KNOBS = 64;
+
 export const pluginSoundSchema = z.object({
   name: z.string().trim().min(1).max(512),
   state: z.base64().max(MAX_PLUGIN_STATE_LENGTH).optional(),
+  knobs: z
+    .array(
+      z.object({
+        id: z.number().int().min(0).max(0xffff_ffff),
+        name: z.string().trim().min(1).max(128),
+        value: z.number().min(0).max(1),
+      }),
+    )
+    .max(MAX_PLUGIN_KNOBS)
+    .refine((knobs) => new Set(knobs.map(({ id }) => id)).size === knobs.length, {
+      message: "a plugin has each knob once",
+    })
+    .readonly()
+    .optional(),
 });
 
 export const MAX_TRACK_INSERTS = 16;
@@ -314,23 +346,53 @@ export function withSidechain(
   );
 }
 
-/** Keep what a plugin says about its settings. */
+const changePlugin = (
+  inserts: TrackInserts,
+  insertId: string,
+  change: (plugin: PluginInsert) => PluginInsert,
+): TrackInserts =>
+  inserts.map((insert) => (insert.id === insertId && insert.type === "plugin" ? change(insert) : insert));
+
+/** Keep what a plugin says about its settings, and about where some of its knobs are now. */
 export function withPluginState(
   inserts: TrackInserts,
   insertId: string,
-  state: string | undefined,
+  state: string,
+  values?: readonly KnobValue[],
 ): TrackInserts {
-  return inserts.map((insert) =>
-    insert.id === insertId && insert.type === "plugin" && insert.state !== state
-      ? { ...insert, state }
-      : insert,
-  );
+  return changePlugin(inserts, insertId, (plugin) => withKnobValues({ ...plugin, state }, values));
+}
+
+/** Has curves offer another knob of a plugin. */
+export function withInsertKnob(inserts: TrackInserts, insertId: string, knob: PluginKnob): TrackInserts {
+  return changePlugin(inserts, insertId, (plugin) => withKnob(plugin, knob));
+}
+
+/** The same plugin if it has the knob already, or too many. */
+export function withKnob<T extends PluginSound>(plugin: T, knob: PluginKnob): T {
+  const { knobs = [] } = plugin;
+  if (knobs.length >= MAX_PLUGIN_KNOBS || knobs.some(({ id }) => id === knob.id)) return plugin;
+  return { ...plugin, knobs: [...knobs, knob] };
+}
+
+/** Moves the chosen knobs of a plugin to where they are now. Ignores the others. */
+export function withKnobValues<T extends PluginSound>(plugin: T, values: readonly KnobValue[] = []): T {
+  if (!plugin.knobs || values.length === 0) return plugin;
+  const now = new Map(values.map(({ id, value }) => [id, value]));
+  return { ...plugin, knobs: plugin.knobs.map((knob) => ({ ...knob, value: now.get(knob.id) ?? knob.value })) };
 }
 
 /** For a change that began before the plugins in `current` were last set in their windows. */
 export function withPluginStatesOf(inserts: TrackInserts, current: TrackInserts): TrackInserts {
   return current.reduce(
-    (next, insert) => (insert.type === "plugin" ? withPluginState(next, insert.id, insert.state) : next),
+    (next, insert) =>
+      insert.type === "plugin"
+        ? changePlugin(next, insert.id, (plugin) =>
+            plugin.state === insert.state && plugin.knobs === insert.knobs
+              ? plugin
+              : { ...plugin, state: insert.state, knobs: insert.knobs },
+          )
+        : next,
     inserts,
   );
 }

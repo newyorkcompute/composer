@@ -217,6 +217,9 @@ describe("SwitchingEngine", () => {
     engine.onPluginChange(listener);
     listeners.onPluginReport({ channelId: "lead" }, "Serum", { id: 1, state: "bmV3" });
     expect(listener).toHaveBeenCalledExactlyOnceWith({ channelId: "lead" }, { name: "Serum", state: "bmV3" });
+    const turned = [{ id: 5, value: 0.5 }];
+    listeners.onPluginReport({ channelId: "lead" }, "Serum", { id: 1, state: "bmV3", turned });
+    expect(listener).toHaveBeenLastCalledWith({ channelId: "lead" }, { name: "Serum", state: "bmV3", values: turned });
   });
 
   it("plays on without a plugin that can't be loaded, and says why", async () => {
