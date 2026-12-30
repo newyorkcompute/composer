@@ -23,6 +23,8 @@ struct PluginReport {
   bool isLoaded = true;
   std::optional<double> latencySeconds = {};
   std::optional<double> tailSeconds = {};
+  /// It can listen to another track.
+  bool hasSidechain = false;
   /// The user has begun to change it.
   bool isChanging = false;
   std::vector<char> state = {};

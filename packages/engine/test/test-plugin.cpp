@@ -173,16 +173,27 @@ class TestPlugin : public Component, public AudioProcessor, public Controller {
 };
 
 /// An effect beside it, with the same settings. The left side comes out at its level, and late. On
-/// the right it says which beat it is, in hundredths, while the song plays.
+/// the right it says which beat it is, in hundredths, while the song plays. If it has a side chain,
+/// it takes the left side of that away from its input.
 class TestEffect final : public TestPlugin {
  public:
-  int32_t getBusCount(int32_t type, int32_t) override { return type == AUDIO; }
+  int32_t getBusCount(int32_t type, int32_t direction) override {
+    return type != AUDIO ? 0 : direction == INPUT ? 2 : 1;
+  }
+  /// Real plugins don't allow this while they are on either.
+  Result activateBus(int32_t, int32_t direction, int32_t index, uint8_t isActive) override {
+    if (isOn_) return FALSE_RESULT;
+    if (direction == INPUT && index == 1) hasSidechain_ = isActive;
+    return OK;
+  }
+  Result setActive(uint8_t isOn) override { return isOn_ = isOn, OK; }
   /// The louder, the longer.
   uint32_t getTailSamples() override { return static_cast<uint32_t>(4800 * level_); }
   Result process(ProcessData& data) override {
     applyChanges(data);
     for (int32_t frame = 0; frame < data.frames; frame += 1) {
-      sums_[now_ % MAX_LATENCY] = data.inputs[0].buffers[0][frame];
+      const float taken = hasSidechain_ ? data.inputs[1].buffers[0][frame] : 0;
+      sums_[now_ % MAX_LATENCY] = data.inputs[0].buffers[0][frame] - taken;
       const float late = sums_[(now_ + MAX_LATENCY - latency_) % MAX_LATENCY];
       now_ += 1;
       const auto& context = *data.context;
@@ -193,6 +204,10 @@ class TestEffect final : public TestPlugin {
     }
     return OK;
   }
+
+ private:
+  bool isOn_ = false;
+  bool hasSidechain_ = false;
 };
 
 class TestFactory : public Factory2 {

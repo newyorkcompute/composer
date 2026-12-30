@@ -22,10 +22,11 @@ class PluginEffect {
   };
 
   /// Audio thread. `version` tells which version of the song asks, and `clock` which block it is.
-  /// `parts` are the places in the song that the sound is from.
+  /// `sidechain` has both sides of the track that it listens to besides, or nulls. `parts` are the
+  /// places in the song that the sound is from.
   void process(
-      unsigned long long version, long long clock, float* left, float* right, const Parts& parts,
-      const Timing& timing);
+      unsigned long long version, long long clock, float* left, float* right,
+      const float* const (&sidechain)[2], const Parts& parts, const Timing& timing);
 
  private:
   std::unique_ptr<Plugin> plugin_;

@@ -54,6 +54,8 @@ const pluginReportSchema = z.union([
   z.object({ id: z.number(), latencySeconds: z.number().nonnegative() }),
   /** How long it sounds on once its input has ended, once that isn't zero, and whenever it changes. */
   z.object({ id: z.number(), tailSeconds: z.number().nonnegative() }),
+  /** An effect that can listen to another track besides the sound it works on. Said once it has loaded. */
+  z.object({ id: z.number(), hasSidechain: z.literal(true) }),
   /** What `listSettings` asked for. */
   z.object({ id: z.number(), settings: z.array(pluginSettingSchema) }),
   /** What `readSettings` asked for: for each setting, its text at each value. */

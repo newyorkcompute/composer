@@ -95,6 +95,16 @@ function addedInsertLines(insert: TrackInsert): string[] {
   ];
 }
 
+function sidechainChange(before: TrackInsert, after: TrackInsert, trackNames: Map<string, string>): string[] {
+  const [from, toId] = [before, after].map((insert) => {
+    const id = (insert.type === "plugin" && insert.sidechainTrackId) || "";
+    return trackNames.has(id) ? id : "";
+  });
+  if (from === toId) return [];
+  const to = trackNames.get(toId!);
+  return [`${insertLabel(after)} ${to ? `now listens to ${to}` : "no longer listens to another track"}`];
+}
+
 function insertChanges(before: TrackInsert, after: TrackInsert): string[] {
   const old = insertParamValues(before);
   return [
@@ -132,7 +142,12 @@ function automationChanges(before: TrackAutomation = [], after: TrackAutomation 
   });
 }
 
-function channelChanges(before: Channel, after: Channel, effectNames: Map<string, string>) {
+function channelChanges(
+  before: Channel,
+  after: Channel,
+  effectNames: Map<string, string>,
+  trackNames: Map<string, string>,
+) {
   const volumes = [before, after].map(({ volume }) =>
     formatTrackVolumeDb(linearTrackVolumeToDb(volume)),
   );
@@ -147,7 +162,7 @@ function channelChanges(before: Channel, after: Channel, effectNames: Map<string
     ...compareById(before.inserts, after.inserts, {
       added: addedInsertLines,
       removed: (insert) => [`removed ${insertLabel(insert)}`],
-      changed: insertChanges,
+      changed: (from, to) => [...insertChanges(from, to), ...sidechainChange(from, to, trackNames)],
     }),
     ...insertOrderChange(before.inserts, after.inserts),
     ...sendIds.flatMap((id) => {
@@ -270,7 +285,8 @@ export function describeProjectChanges(before: Project, after: Project): string[
   const effectNames = namesById(after.sharedEffects);
   const groupNames = namesById(after.groups);
   const trackNames = namesById(after.tracks);
-  const compareChannels = (from: Channel, to: Channel) => channelChanges(from, to, effectNames);
+  const compareChannels = (from: Channel, to: Channel) =>
+    channelChanges(from, to, effectNames, trackNames);
   return [
     ...songChanges(before, after),
     ...compareById(before.groups, after.groups, {

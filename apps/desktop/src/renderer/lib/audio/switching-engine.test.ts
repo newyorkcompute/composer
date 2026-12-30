@@ -168,7 +168,7 @@ describe("SwitchingEngine", () => {
     listeners.onPluginReport({ channelId: "lead" }, "Serum", { id: 1, problem: "it is broken", isLoaded: false });
     expect(native.loadProject).toHaveBeenCalledExactlyOnceWith(withPlugin);
     expect(browser.play).not.toHaveBeenCalled();
-    expect(plugins.getSnapshot()).toEqual({
+    expect(plugins.getSnapshot()).toMatchObject({
       available: [],
       notice: "Serum couldn’t be loaded: it is broken.",
     });

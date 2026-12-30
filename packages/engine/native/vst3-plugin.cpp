@@ -8,6 +8,7 @@
 #include <map>
 #include <stdexcept>
 #include <string_view>
+#include <thread>
 #include <utility>
 
 #include "engine.h"
@@ -407,46 +408,31 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   }
 
   void process(const NoteBlock& block, float* left, float* right) override {
-    // Only the first output is heard. The others need somewhere to go.
-    float* main[2] = {left, right};
-    float* spare[2] = {spare_[0].data(), spare_[1].data()};
-    float* silent[2] = {silence_.data(), silence_.data()};
-    float* source[2] = {source_[0].data(), source_[1].data()};
-    for (int bus = 0; bus < inputCount_; bus += 1) inputs_[bus] = {2, 3, silent};
-    for (int bus = 0; bus < outputCount_; bus += 1) outputs_[bus] = {2, 0, bus == 0 ? main : spare};
-    outputs_[0].channels = outputChannels_;
-    if (isEffect_) {
-      // Its first input is what it works on. The others would be for a side chain.
-      inputs_[0] = {inputChannels_, 0, source};
-      for (int side = 0; side < 2; side += 1) std::copy_n(main[side], block.frames, source[side]);
-      if (inputChannels_ == 1) {
-        for (int frame = 0; frame < block.frames; frame += 1) {
-          source[0][frame] = (left[frame] + right[frame]) / 2;
-        }
-      }
-    }
+    // While it is being switched over, the sound goes past it.
+    if (isBusy_.exchange(true, std::memory_order_acquire)) return;
+    run(block, left, right);
+    isBusy_.store(false, std::memory_order_release);
+  }
 
-    Context context{};
-    context.state = Context::HAS_BEAT | Context::HAS_TEMPO | (block.isPlaying ? Context::PLAYING : 0u);
-    context.sampleRate = sampleRate_;
-    context.beat = block.beat;
-    context.tempo = block.tempo;
-    context.songFrame = std::llround(block.beat * 60 / block.tempo * sampleRate_);
+  bool hasSidechain() const override { return sidechainChannels_ > 0; }
 
-    notes_.fill(block.events);
-    changes_.take(moves_);
-    outputNotes_.clear();
-    outputChanges_.clear();
-    ProcessData data{mode_, FLOAT_SAMPLES, block.frames, inputCount_, outputCount_,
-                     inputs_,  outputs_,      &changes_,    &outputChanges_,
-                     &notes_,  &outputNotes_, &context};
-    const bool isDone = processor_->process(data) == OK;
-    if (changes_.getParameterCount() > 0) mayHaveNewTail_ = true;
-    if (outputChannels_ == 1) std::copy_n(left, block.frames, right);
-    // A plugin's broken sample would silence the whole mix for good.
-    for (float* side : main) {
-      std::replace_if(side, side + block.frames, [=](float x) { return !isDone || !std::isfinite(x); }, 0.f);
+  void startSidechain() override {
+    if (!hasSidechain() || isSidechainUsed_) return;
+    // At most as long as it takes to fill one block. The audio thread never waits for this.
+    while (isBusy_.exchange(true, std::memory_order_acquire)) std::this_thread::sleep_for(std::chrono::microseconds(100));
+    processor_->setProcessing(0);
+    component_->setActive(0);
+    isSidechainUsed_ = component_->activateBus(AUDIO, INPUT, 1, 1) == OK && component_->setActive(1) == OK;
+    if (!isSidechainUsed_) {
+      // It plays on without, and isn't asked again.
+      sidechainChannels_ = 0;
+      component_->setActive(0);
+      component_->activateBus(AUDIO, INPUT, 1, 0);
+      component_->setActive(1);
     }
+    processor_->setProcessing(1);
+    isBusy_.store(false, std::memory_order_release);
+    mayHaveNewLatency_ = mayHaveNewTail_ = true;
   }
 
   /// The size of the sound's part, that part, then the controller's part.
@@ -523,6 +509,60 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   }
 
  private:
+  void run(const NoteBlock& block, float* left, float* right) {
+    // Only the first output is heard. The others need somewhere to go.
+    float* main[2] = {left, right};
+    float* spare[2] = {spare_[0].data(), spare_[1].data()};
+    float* silent[2] = {silence_.data(), silence_.data()};
+    float* source[2] = {source_[0].data(), source_[1].data()};
+    float* sidechain[2] = {sidechain_[0].data(), sidechain_[1].data()};
+    for (int bus = 0; bus < inputCount_; bus += 1) inputs_[bus] = {2, 3, silent};
+    for (int bus = 0; bus < outputCount_; bus += 1) outputs_[bus] = {2, 0, bus == 0 ? main : spare};
+    outputs_[0].channels = outputChannels_;
+    if (isEffect_) {
+      // Its first input is what it works on.
+      inputs_[0] = {inputChannels_, 0, source};
+      for (int side = 0; side < 2; side += 1) std::copy_n(main[side], block.frames, source[side]);
+      if (inputChannels_ == 1) {
+        for (int frame = 0; frame < block.frames; frame += 1) {
+          source[0][frame] = (left[frame] + right[frame]) / 2;
+        }
+      }
+      if (isSidechainUsed_) inputs_[1].channels = sidechainChannels_;
+      if (block.sidechain[0] && isSidechainUsed_) {
+        inputs_[1] = {sidechainChannels_, 0, sidechain};
+        for (int side = 0; side < 2; side += 1) std::copy_n(block.sidechain[side], block.frames, sidechain[side]);
+        if (sidechainChannels_ == 1) {
+          for (int frame = 0; frame < block.frames; frame += 1) {
+            sidechain[0][frame] = (sidechain[0][frame] + sidechain[1][frame]) / 2;
+          }
+        }
+      }
+    }
+
+    Context context{};
+    context.state = Context::HAS_BEAT | Context::HAS_TEMPO | (block.isPlaying ? Context::PLAYING : 0u);
+    context.sampleRate = sampleRate_;
+    context.beat = block.beat;
+    context.tempo = block.tempo;
+    context.songFrame = std::llround(block.beat * 60 / block.tempo * sampleRate_);
+
+    notes_.fill(block.events);
+    changes_.take(moves_);
+    outputNotes_.clear();
+    outputChanges_.clear();
+    ProcessData data{mode_, FLOAT_SAMPLES, block.frames, inputCount_, outputCount_,
+                     inputs_,  outputs_,      &changes_,    &outputChanges_,
+                     &notes_,  &outputNotes_, &context};
+    const bool isDone = processor_->process(data) == OK;
+    if (changes_.getParameterCount() > 0) mayHaveNewTail_ = true;
+    if (outputChannels_ == 1) std::copy_n(left, block.frames, right);
+    // A plugin's broken sample would silence the whole mix for good.
+    for (float* side : main) {
+      std::replace_if(side, side + block.frames, [=](float x) { return !isDone || !std::isfinite(x); }, 0.f);
+    }
+  }
+
   void create(Factory& factory, const std::string& classId) {
     const ClassInfo info = findSoundClass(factory, classId);
     const auto make = [&factory](const Id& classId, const Uid& interfaceId, void** object) {
@@ -571,6 +611,12 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     processor_->setBusArrangements(ins.data(), inputCount_, outs.data(), outputCount_);
     outputChannels_ = channelsOf(OUTPUT);
     if (isEffect_) inputChannels_ = channelsOf(INPUT);
+    if (isEffect_ && inputCount_ > 1) {
+      uint64_t speakers = STEREO;
+      processor_->getBusArrangement(INPUT, 1, speakers);
+      const int channels = std::popcount(speakers);
+      sidechainChannels_ = channels <= 2 ? channels : 0;
+    }
     Setup setup{mode_, FLOAT_SAMPLES, MAX_BLOCK_FRAMES, sampleRate_};
     check(processor_->setupProcessing(setup), "setting up its sound");
     component_->activateBus(AUDIO, OUTPUT, 0, 1);
@@ -648,6 +694,11 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   int32_t outputCount_ = 0;
   int32_t inputChannels_ = 2;
   int32_t outputChannels_ = 2;
+  /// Of its second input. Zero without one.
+  int32_t sidechainChannels_ = 0;
+  bool isSidechainUsed_ = false;
+  /// Held by whoever uses its sound: the audio thread, or the main thread to switch it over.
+  std::atomic<bool> isBusy_{false};
   std::unique_ptr<PluginWindow> window_;
 
   /// When its window opened last.
@@ -673,6 +724,7 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   std::array<float, MAX_BLOCK_FRAMES> spare_[2];
   /// What an effect works on.
   std::array<float, MAX_BLOCK_FRAMES> source_[2];
+  std::array<float, MAX_BLOCK_FRAMES> sidechain_[2];
 };
 
 }  // namespace
