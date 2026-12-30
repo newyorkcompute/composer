@@ -232,6 +232,18 @@ describe("a plugin's settings in the chat", () => {
     expect(plugin()!.knobs).toEqual([knob]);
   });
 
+  it("don't put a knob back that has moved in the song meanwhile", async () => {
+    const pitch = (value: number) => ({ id: PITCH, name: "Pitch", value });
+    const state = btoa("0.900,1.000,0.000");
+    store = createInitialStore(pluginSong({ name: "Serum", state, knobs: [pitch(0.25)] }));
+    synth.onRender = () => {
+      store = projectReducer(store, { type: "REMOVE_PLUGIN_KNOB", channelId: "lead", knobId: PITCH });
+      store = projectReducer(store, { type: "ADD_PLUGIN_KNOB", channelId: "lead", knob: pitch(0.9) });
+    };
+    expect(await set(["Level", "-20 dB"])).toMatchObject({ ok: false });
+    expect(plugin()!.knobs).toEqual([pitch(0.9)]);
+  });
+
   it.each<[string, () => void]>([
     ["the user is turning a knob", () => plugins.setChanging({ channelId: "lead" }, true)],
     ["another song is open", () => void (projectGeneration += 1)],

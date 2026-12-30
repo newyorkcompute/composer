@@ -131,7 +131,11 @@ function LaneActions({
   target,
   project,
   dispatch,
-}: Pick<TrackAutomationPopoverProps, "channel" | "project" | "dispatch"> & { target: TrackAutomationTarget }) {
+  onHide,
+}: Pick<TrackAutomationPopoverProps, "channel" | "project" | "dispatch"> & {
+  target: TrackAutomationTarget;
+  onHide: () => void;
+}) {
   const { snapMode } = useArrangementSession();
   const readOnly = channel.locked;
   const lane = getAutomationLane(channel.automation, target);
@@ -198,14 +202,14 @@ function LaneActions({
           disabled={readOnly || count > 0}
           title={count > 0 ? "Clear the lane first" : "Takes the knob off this list. The plugin keeps it."}
           onClick={() => {
-            hideAutomationLane();
+            onHide();
             dispatch({ type: "REMOVE_PLUGIN_KNOB", channelId: channel.id, insertId: knob.insertId, knobId: knob.knobId });
           }}
         >
           Remove knob
         </EditorButton>
       ) : null}
-      <EditorButton editor="automation-row" onClick={() => hideAutomationLane()}>
+      <EditorButton editor="automation-row" onClick={onHide}>
         Hide lane
       </EditorButton>
     </div>
@@ -278,7 +282,7 @@ export function TrackAutomationPopover({
             read={choice.read}
             turned={plugins.turnedKnobs({ channelId: channel.id, insertId: choice.plugin.insertId }, choice.plugin.name)}
             onBack={knobChoice.back}
-            onChoose={(knob) => knobChoice.choose(choice.plugin, knob)}
+            onChoose={(knob) => void knobChoice.choose(choice, knob)}
           />
         ) : (
           <>
@@ -318,7 +322,17 @@ export function TrackAutomationPopover({
               </div>
             ) : null}
             {shownTarget ? (
-              <LaneActions channel={channel} target={shownTarget} project={project} dispatch={dispatch} />
+              <LaneActions
+                channel={channel}
+                target={shownTarget}
+                project={project}
+                dispatch={dispatch}
+                onHide={() => {
+                  hideAutomationLane();
+                  // The button that was pressed goes away with the lane.
+                  firstTargetRef.current?.focus();
+                }}
+              />
             ) : null}
           </>
         )}

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { AutomationChannel, StoreAction } from "@composer/song";
 import { knobAutomationTarget, type AutomationTargetGroup } from "@composer/song/automation-targets";
-import type { PluginKnob } from "@composer/song/track-inserts";
+import { MAX_PLUGIN_KNOBS, type PluginKnob, type PluginSound } from "@composer/song/track-inserts";
 import { useInstalledPlugins } from "@/hooks/useTrackPlugins";
 import { listPluginKnobs } from "@/lib/audio/plugin-workbench";
 import { showAutomationLane } from "@/lib/editor/automation-lane-ui-store";
@@ -16,6 +16,8 @@ export type KnobsOrProblem = { knobs: readonly PluginKnob[] } | { problem: strin
 
 interface KnobChoice {
   plugin: ChannelPlugin;
+  /** What the knobs were read from. */
+  sound: PluginSound;
   /** Null until they are there. */
   read: KnobsOrProblem | null;
 }
@@ -32,10 +34,17 @@ export function useKnobChoice(channel: AutomationChannel, dispatch: (action: Sto
     return installed.find((plugin) => plugin.name === name && plugin.kind === kind);
   };
 
-  const soundOf = ({ insertId }: ChannelPlugin) => {
+  const soundOf = ({ insertId }: ChannelPlugin): PluginSound | undefined => {
     if (insertId === undefined) return channel.plugin;
     const insert = channel.inserts.find(({ id }) => id === insertId);
     return insert?.type === "plugin" ? insert : undefined;
+  };
+
+  /** The knob where it is now, as the chat or the user can have moved it since the list was read. */
+  const readAgain = async (plugin: ChannelPlugin, sound: PluginSound, knob: PluginKnob) => {
+    const found = findInstalled(plugin);
+    const knobs = found ? await listPluginKnobs(found, sound).catch(() => []) : [];
+    return knobs.find(({ id }) => id === knob.id);
   };
 
   return {
@@ -47,18 +56,24 @@ export function useKnobChoice(channel: AutomationChannel, dispatch: (action: Sto
       const sound = soundOf(plugin);
       if (!found || !sound) return;
       setReturnTo(groupId);
-      setChoice({ plugin, read: null });
+      setChoice({ plugin, sound, read: null });
       void listPluginKnobs(found, sound)
         .then(
           (knobs): KnobsOrProblem => ({ knobs }),
           (error: unknown) => ({ problem: `${plugin.name} can’t be read: ${errorMessage(error, "it gave no reason")}.` }),
         )
         // Someone may have gone on to another plugin.
-        .then((read) => setChoice((current) => (current?.plugin === plugin ? { plugin, read } : current)));
+        .then((read) => setChoice((current) => (current?.plugin === plugin ? { ...current, read } : current)));
     },
-    choose: ({ name, insertId }: ChannelPlugin, knob: PluginKnob) => {
-      // The chat can have put another plugin there meanwhile.
-      if (soundOf({ name, insertId })?.name !== name) return setChoice(null);
+    choose: async ({ plugin, sound: readFrom }: KnobChoice, chosen: PluginKnob) => {
+      const { name, insertId } = plugin;
+      const sound = soundOf(plugin);
+      const has = sound?.knobs?.some(({ id }) => id === chosen.id);
+      const isFull = (sound?.knobs?.length ?? 0) >= MAX_PLUGIN_KNOBS;
+      // The chat, Undo or a lock can have changed the plugin meanwhile.
+      if (sound?.name !== name || (!has && (channel.locked || isFull))) return setChoice(null);
+      const knob = has || sound === readFrom ? chosen : await readAgain(plugin, sound, chosen);
+      if (!knob) return setChoice(null);
       const target = knobAutomationTarget(knob.id, insertId);
       dispatch({ type: "ADD_PLUGIN_KNOB", channelId: channel.id, insertId, knob });
       showAutomationLane(channel.id, target);

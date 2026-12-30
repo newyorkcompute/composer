@@ -167,7 +167,11 @@ function lateProblem(plugin: UsedPlugin, projectGeneration: number, deps: ChatTo
   if (knobs.some(({ id }) => isMoved(current.channel, id) && !isMoved(channel, id))) {
     return "the user had a curve move one of its knobs meanwhile. Read its settings again";
   }
-  const isSame = current.name === name && current.state === state;
+  const before = new Map(plugin.knobs?.map(({ id, value }) => [id, value]));
+  const isSame =
+    current.name === name &&
+    current.state === state &&
+    knobs.every(({ id, value }) => (before.get(id) ?? value) === value);
   if (isSame && !plugins.isChanging({ channelId: channel.id, insertId })) return null;
   return "the user changed the plugin meanwhile. Read its settings again";
 }

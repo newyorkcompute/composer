@@ -65,6 +65,7 @@ describe("TrackAutomationPopover", () => {
     });
     await user.click(screen.getByRole("button", { name: /Hide lane/i }));
     expect(getAutomationLaneUiSnapshot()).toEqual({ visible: false });
+    expect(screen.getByRole("button", { name: "Volume" })).toHaveFocus();
   });
 
   it("adds a point at playhead and selects the lane", async () => {
@@ -180,6 +181,32 @@ describe("TrackAutomationPopover", () => {
       expect(dispatch).toHaveBeenLastCalledWith({
         type: "REMOVE_PLUGIN_KNOB", channelId: place.channelId, insertId: "echo", knobId: time.id,
       });
+      expect(getAutomationLaneUiSnapshot()).toEqual({ visible: false });
+    });
+
+    it("takes a knob as it is by the time it is chosen, and none once the track is locked", async () => {
+      const user = userEvent.setup();
+      const dispatch = vi.fn();
+      const track = createMidiTrackFixture({ inserts: [echo] });
+      listPluginKnobs.mockResolvedValue([time]);
+      const { rerender } = render(<TrackPopover track={track} dispatch={dispatch} />);
+      await openPicker(user);
+      await screen.findByRole("button", { name: "Time" });
+      listPluginKnobs.mockResolvedValue([{ ...time, value: 0.75 }]);
+      rerender(<TrackPopover track={{ ...track, inserts: [{ ...echo, state: "changed" }] }} dispatch={dispatch} />);
+      await user.click(screen.getByRole("button", { name: "Time" }));
+      await vi.waitFor(() =>
+        expect(dispatch).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ type: "ADD_PLUGIN_KNOB", knob: { ...time, value: 0.75 } }),
+        ),
+      );
+
+      resetAutomationLaneUiStoreForTests();
+      await user.click(await screen.findByRole("button", { name: "Choose a knob…" }));
+      await screen.findByRole("button", { name: "Time" });
+      rerender(<TrackPopover track={{ ...track, inserts: [echo], locked: true }} dispatch={dispatch} />);
+      await user.click(screen.getByRole("button", { name: "Time" }));
+      expect(dispatch).toHaveBeenCalledOnce();
       expect(getAutomationLaneUiSnapshot()).toEqual({ visible: false });
     });
 
