@@ -186,6 +186,7 @@ export function TimelineRuler() {
       <div
         ref={rulerRef}
         className={`editor-ruler-interactive${isScrubbing ? " is-scrubbing" : ""}`}
+        // eslint-disable-next-line no-restricted-syntax -- dragged on the ruler
         role="slider"
         tabIndex={0}
         aria-label="Timeline playhead position"
@@ -248,6 +249,7 @@ export function TimelineRuler() {
         >
           <span
             className="editor-cycle-handle is-start"
+            // eslint-disable-next-line no-restricted-syntax -- dragged on the ruler
             role="slider"
             tabIndex={0}
             aria-label="Cycle start"
@@ -271,6 +273,7 @@ export function TimelineRuler() {
           />
           <span
             className="editor-cycle-handle is-end"
+            // eslint-disable-next-line no-restricted-syntax -- dragged on the ruler
             role="slider"
             tabIndex={0}
             aria-label="Cycle end"

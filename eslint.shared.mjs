@@ -24,7 +24,20 @@ export const interfaceMistakes = [
     selector: ":matches(Literal[value=/\\btext-destructive\\b/], TemplateElement[value.raw=/\\btext-destructive\\b/])",
     message: "Use text-danger. The solid red is too dark for small text on a dialog.",
   },
+  {
+    selector:
+      "JSXAttribute[name.name='role'][value.value=/^(alertdialog|checkbox|combobox|dialog|grid|listbox|menu|menubar|menuitem|meter|option|progressbar|radio|radiogroup|scrollbar|searchbox|separator|slider|spinbutton|switch|tab|tablist|tabpanel|toolbar|tooltip|tree|treeitem)$/]",
+    message:
+      "ui-sdk has a component for this, with its keyboard and focus. Look in @composer/ui/components, then the ui-sdk skill. For a part drawn or dragged on the timeline, disable the rule on that line and say why.",
+  },
 ];
+
+/** Hand-made controls miss the shared look and keyboard behavior. */
+export const rawControl = {
+  selector:
+    "JSXOpeningElement[name.name=/^(button|input|select|textarea)$/]:not(:has(JSXAttribute[name.name='type'][value.value='hidden']))",
+  message: "Use a component from @composer/ui/components instead.",
+};
 
 /** For code that can't use CSS, where a color written out would miss light mode. */
 export function rawColor(message) {

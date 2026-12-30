@@ -54,6 +54,14 @@ async function pointOfBar(page, bar) {
   return { x: x + ((bar - 1) * width) / PROJECT_BARS + 2, y: y + height / 2 };
 }
 
+/** So that an earlier export's notice isn't taken for the next one's. */
+async function closeNotice(page) {
+  const close = await page.$(find("button", "Close notification"));
+  if (!close) return;
+  await close.click();
+  await page.waitForSelector('[data-slot="toast"]', { hidden: true });
+}
+
 /**
  * Runs `use` with the app open and the steps of making a song. Files land in `workDir`.
  * Without `usesNativeEngine`, the app has the setting that it starts with for everyone.
@@ -300,9 +308,10 @@ export async function withSongSession({ executable, workDir, usesNativeEngine },
         async exportSong(name, format = "WAV") {
           const file = path.join(workDir, name);
           await native.answerFileDialogs(file);
+          await closeNotice(page);
           await press(page, "button", "Export");
           await pointAt(page, `::-p-text(Song as ${format})`);
-          await page.waitForSelector(`::-p-text(Song exported as ${format}.)`, {
+          await page.waitForSelector(`[data-slot="toast"] ::-p-text(Song exported as ${format}.)`, {
             timeout: EXPORT_TIMEOUT_MS,
           });
           const bytes = fs.readFileSync(file);

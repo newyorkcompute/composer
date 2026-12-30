@@ -1,5 +1,7 @@
 import * as React from "react";
 import { Button as UiButton } from "@ui-sdk/react/button";
+import { Radio, RadioGroup } from "@ui-sdk/react/radio";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 
 import { Badge } from "@composer/ui/components/badge";
 import { Input } from "@composer/ui/components/input";
@@ -15,9 +17,6 @@ type EditorChromeButtonProps = Omit<
 
 const EDITOR_BUTTON_CLASS = {
   "automation-row": "editor-track-automation-row",
-  "browser-chip": "editor-browser-chip editor-pressable",
-  "browser-folder": "editor-browser-location-select",
-  "detail-tab": "editor-detail-tab editor-pressable",
   device: "editor-device-button editor-pressable",
   "device-automate": "editor-device-automate editor-pressable",
   "device-power": "editor-device-button editor-device-power editor-pressable",
@@ -47,6 +46,90 @@ function EditorButton({
       className={cn(EDITOR_BUTTON_CLASS[editor], active && "is-selected", className)}
       {...props}
     />
+  );
+}
+
+const EDITOR_CHOICE_CLASS = {
+  "browser-chip": { group: "editor-browser-chips", choice: "editor-browser-chip" },
+  "detail-tab": { group: "editor-detail-tabs", choice: "editor-detail-tab" },
+} as const;
+
+/** A few short choices next to each other, of which one is picked. */
+function EditorChoices<Value extends string>({
+  editor,
+  label,
+  choices,
+  value,
+  onValueChange,
+  ref,
+}: {
+  ref?: React.Ref<HTMLDivElement>;
+  editor: keyof typeof EDITOR_CHOICE_CLASS;
+  label: string;
+  choices: readonly { value: Value; label: string }[];
+  value: Value;
+  onValueChange: (value: Value) => void;
+}) {
+  const look = EDITOR_CHOICE_CLASS[editor];
+  return (
+    <RadioGroup
+      ref={ref}
+      className={look.group}
+      aria-label={label}
+      value={value}
+      onValueChange={(next) => {
+        if (next !== null) onValueChange(next);
+      }}
+    >
+      {choices.map((choice) => (
+        <Radio
+          key={choice.value}
+          value={choice.value}
+          className={cn(look.choice, "editor-pressable")}
+        >
+          {choice.label}
+        </Radio>
+      ))}
+    </RadioGroup>
+  );
+}
+
+/** The browser's pages. Each stays, so a search is still there on the way back. */
+function BrowserPages<Value extends string>({
+  label,
+  pages,
+  value,
+  onValueChange,
+}: {
+  label: string;
+  pages: readonly { value: Value; label: string; content: React.ReactNode }[];
+  value: Value;
+  onValueChange: (value: Value) => void;
+}) {
+  return (
+    <Tabs className="contents" value={value} onValueChange={(next) => onValueChange(next as Value)}>
+      <TabsList className="editor-browser-sources" aria-label={label}>
+        {pages.map((page) => (
+          <TabsTab
+            key={page.value}
+            value={page.value}
+            className="editor-browser-chip editor-pressable"
+          >
+            {page.label}
+          </TabsTab>
+        ))}
+      </TabsList>
+      {pages.map((page) => (
+        <TabsPanel
+          key={page.value}
+          value={page.value}
+          keepMounted
+          className="editor-browser-source"
+        >
+          {page.content}
+        </TabsPanel>
+      ))}
+    </Tabs>
   );
 }
 
@@ -211,6 +294,8 @@ function ClipEdgeHandle({
 }
 
 export {
+  BrowserPages,
+  EditorChoices,
   ClipEdgeHandle,
   ContextChip,
   EditorButton,

@@ -2,6 +2,7 @@
 import "../../../test/setup-react";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Toolbar } from "@ui-sdk/react/toolbar";
 import { expect, it, vi } from "vitest";
 
 import type { ComposerAccountStatus } from "../../../shared/composer-account";
@@ -21,7 +22,9 @@ it("shows the picture of whoever is signed in, and opens their account", async (
       },
     },
   });
-  const { container } = render(<AccountButton onOpenAccount={onOpenAccount} />);
+  const { container } = render(<AccountButton onOpenAccount={onOpenAccount} />, {
+    wrapper: Toolbar,
+  });
   await act(async () => report({ isAvailable: true, email: null }));
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
   expect(getPicture).not.toHaveBeenCalled();

@@ -330,5 +330,6 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          sed "s/VERSION/${GITHUB_REF_NAME#v}/g" docs/release-notes.md > notes.md
           find downloads -type f -print0 | xargs -0 gh release create "${GITHUB_REF_NAME}" \
-            --draft --verify-tag --title "Composer ${GITHUB_REF_NAME#v}" --notes-file docs/release-notes.md
+            --draft --verify-tag --title "Composer ${GITHUB_REF_NAME#v}" --notes-file notes.md

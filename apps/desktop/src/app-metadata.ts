@@ -11,8 +11,8 @@ export const appMetadata = {
   iconName: isRelease ? "Composer" : "ComposerDev",
   /**
    * Off in releases until OpenAI confirms that its rules for people's own ChatGPT plans cover
-   * Composer. When this goes on, add ChatGPT to the website's privacy page, and take the notes that
-   * it is only in Composer Dev out of README.md and docs/ai-services.md.
+   * Composer. When this goes on, add ChatGPT to the website's privacy page and to README.md, and
+   * take the note that it is only in Composer Dev out of docs/ai-services.md.
    */
   offersChatGptPlan: !isRelease,
   appBundleId: "com.newyorkcompute.composer",

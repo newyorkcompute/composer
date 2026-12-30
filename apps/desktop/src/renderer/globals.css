@@ -1438,7 +1438,7 @@ body {
   flex-direction: column;
   gap: 0;
   padding: 0.25rem;
-  overflow: hidden;
+  overflow: hidden auto;
 }
 
 .editor-samples {
@@ -1520,7 +1520,7 @@ body {
 
 .editor-track-automation-body {
   display: flex;
-  min-height: 0;
+  min-height: 3.5rem;
   flex-direction: column;
   overflow: hidden auto;
 }
@@ -2941,7 +2941,7 @@ body {
   color: var(--foreground);
 }
 
-.editor-detail-tab[aria-pressed="true"] {
+.editor-detail-tab[data-checked] {
   background: var(--surface-3);
   color: var(--foreground);
 }
@@ -4504,7 +4504,7 @@ body {
   color: var(--foreground);
 }
 
-.editor-browser-chip.is-selected {
+.editor-browser-chip:is([data-checked], [data-selected]) {
   background: var(--foreground);
   color: var(--color-text-on-accent);
 }
@@ -4531,7 +4531,7 @@ body {
   color: var(--muted-foreground);
 }
 
-.editor-browser-location-select span {
+.editor-browser-location-select > span:last-child {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4543,17 +4543,14 @@ body {
 }
 
 .editor-browser-chip:focus-visible,
-.editor-browser-location-select:focus-visible,
-.editor-browser-row:focus-visible {
+[data-slot="tree-item"]:focus-visible > .editor-browser-location,
+[data-slot="tree-item"]:focus-visible > .editor-browser-row {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
 
-.editor-browser-locations,
-.editor-browser-folder-tree {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.editor-browser :is([data-slot="tree"], [data-slot="tree-item"]) {
+  outline: none;
 }
 
 .editor-browser-locations {
@@ -4567,7 +4564,11 @@ body {
   padding-left: 0.1875rem;
 }
 
-.editor-browser-location-select svg.is-open {
+.editor-browser-location-arrow {
+  display: flex;
+}
+
+.editor-browser-location-arrow[data-expanded] {
   transform: rotate(90deg);
 }
 
@@ -4708,7 +4709,7 @@ body {
   background: color-mix(in oklab, var(--foreground) 6%, transparent);
 }
 
-.editor-browser-row.is-selected {
+.editor-browser-row[data-selected] {
   background: color-mix(in oklab, var(--foreground) 12%, transparent);
 }
 
@@ -4944,50 +4945,6 @@ body {
 .editor-composer-messages {
   flex: 1;
   min-height: 0;
-}
-
-.editor-import-notice {
-  position: absolute;
-  right: 1rem;
-  bottom: 1.5rem;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  max-width: min(calc(100% - 2rem), 30rem);
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-floating);
-  background: var(--surface-chrome-elevated);
-  color: var(--foreground);
-  font-size: var(--type-label-size);
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-  box-shadow: var(--shadow-floating);
-  transition:
-    opacity var(--motion-slow) var(--ease-out),
-    translate var(--motion-slow) var(--ease-out);
-
-  @starting-style {
-    translate: 0 0.5rem;
-    opacity: 0;
-  }
-}
-
-.editor-stale-preview-notice {
-  position: fixed;
-  left: 50%;
-  bottom: 1rem;
-  z-index: 60;
-  transform: translateX(-50%);
-  max-width: min(92vw, 28rem);
-  padding: 0.625rem 0.875rem;
-  border-radius: var(--radius-floating);
-  border: 1px solid color-mix(in oklab, var(--border-strong) 55%, transparent);
-  background: color-mix(in oklab, var(--surface-chrome-elevated) 94%, transparent);
-  color: var(--text-muted);
-  font-size: var(--type-label-size);
-  box-shadow: var(--shadow-floating);
 }
 
 .editor-plan-editor {

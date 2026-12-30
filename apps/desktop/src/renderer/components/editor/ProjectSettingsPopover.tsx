@@ -13,6 +13,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { Field, FieldLabel } from "@composer/ui/components/field";
 import { Button } from "@composer/ui/components/button";
 import { Checkbox } from "@composer/ui/components/checkbox";
 import { Input } from "@composer/ui/components/input";
@@ -59,7 +60,6 @@ function ProjectNumberField({
   /** Shown after the unit. */
   children?: ReactNode;
 }) {
-  const id = useId();
   const { value, setDraft, clearDraft } = useDraftValue(String(saved));
   const skipBlurCommitRef = useRef(false);
 
@@ -81,13 +81,10 @@ function ProjectNumberField({
   };
 
   return (
-    <div className="grid gap-1">
-      <label htmlFor={id} className="text-xs text-muted-foreground">
-        {label}
-      </label>
+    <Field>
+      <FieldLabel quiet>{label}</FieldLabel>
       <div className="flex items-center gap-1.5">
         <Input
-          id={id}
           type="number"
           inputMode={inputMode}
           min={min}
@@ -107,7 +104,7 @@ function ProjectNumberField({
         <span className="shrink-0 text-xs text-muted-foreground">{unit}</span>
         {children}
       </div>
-    </div>
+    </Field>
   );
 }
 
@@ -123,12 +120,8 @@ export function ProjectSettingsPopover({
   trigger,
 }: ProjectSettingsPopoverProps) {
   const { project, dispatch } = useProjectStore();
-  const fieldId = useId();
-  const keyId = `${fieldId}-key`;
-  const moveHintId = `${fieldId}-move-hint`;
+  const moveHintId = useId();
   const [movesMusic, setMovesMusic] = useState(false);
-  const scaleId = `${fieldId}-scale`;
-  const timeSignatureId = `${fieldId}-time-signature`;
   const currentTimeSignature = timeSignatureLabel(project.timeSignature);
   // One from a MIDI file may not be on the list.
   const timeSignatures = [...new Set<string>([...TIME_SIGNATURE_LABELS, currentTimeSignature])];
@@ -207,12 +200,9 @@ export function ProjectSettingsPopover({
               </Button>
             </ProjectNumberField>
 
-            <div className="grid gap-1">
-              <label htmlFor={timeSignatureId} className="text-xs text-muted-foreground">
-                Time signature
-              </label>
+            <Field>
+              <FieldLabel quiet>Time signature</FieldLabel>
               <SelectField
-                id={timeSignatureId}
                 size="sm"
                 className="h-8 w-full"
                 value={currentTimeSignature}
@@ -227,14 +217,11 @@ export function ProjectSettingsPopover({
                   </option>
                 ))}
               </SelectField>
-            </div>
+            </Field>
 
-            <div className="grid gap-1">
-              <label htmlFor={keyId} className="text-xs text-muted-foreground">
-                Key
-              </label>
+            <Field>
+              <FieldLabel quiet>Key</FieldLabel>
               <SelectField
-                id={keyId}
                 size="sm"
                 className="h-8 w-full"
                 value={project.key}
@@ -248,14 +235,11 @@ export function ProjectSettingsPopover({
                   </option>
                 ))}
               </SelectField>
-            </div>
+            </Field>
 
-            <div className="grid gap-1">
-              <label htmlFor={scaleId} className="text-xs text-muted-foreground">
-                Scale
-              </label>
+            <Field>
+              <FieldLabel quiet>Scale</FieldLabel>
               <SelectField
-                id={scaleId}
                 size="sm"
                 className="h-8 w-full"
                 value={project.scale}
@@ -269,7 +253,7 @@ export function ProjectSettingsPopover({
                   </option>
                 ))}
               </SelectField>
-            </div>
+            </Field>
 
             <div className="grid gap-1">
               <label className="flex items-center gap-2 text-xs">

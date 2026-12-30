@@ -68,7 +68,7 @@ describe("SpliceBrowserPanel", () => {
     const user = await searchFor("dusty drums");
     expect(screen.getByText("90 BPM · 10.7 s · Traktrain")).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "Loops" }));
+    await user.click(screen.getByRole("radio", { name: "Loops" }));
     await user.click(await screen.findByRole("button", { name: "Show more" }));
     await screen.findByText(kick.name);
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
@@ -106,7 +106,7 @@ describe("SpliceBrowserPanel", () => {
     const user = await searchFor("drums");
     splice.search.mockRejectedValueOnce(new Error("Splice signed you out."));
     splice.status.mockResolvedValue({ connected: false });
-    await user.click(screen.getByRole("button", { name: "One-Shots" }));
+    await user.click(screen.getByRole("radio", { name: "One-shots" }));
     expect(await screen.findByRole("button", { name: "Connect Splice" })).toBeVisible();
     expect(screen.getByRole("alert")).toHaveTextContent("Splice signed you out.");
   });

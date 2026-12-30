@@ -2,19 +2,16 @@
 
 import { barBeats, timeSignatureLabel } from "@composer/song/time-signature";
 import { useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import {
   Undo2,
   Redo2,
-  CheckCircle2,
-  CircleAlert,
 } from "lucide-react";
+import { Toolbar, ToolbarButton } from "@ui-sdk/react/toolbar";
 import { ProjectSettingsPopover } from "@/components/editor/ProjectSettingsPopover";
 import { ConfirmAlertDialog } from "@composer/ui/components/alert-dialog";
 import { EditorButton } from "@/components/ui/editor-chrome";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
-import { useProjectExport, type ExportNotice } from "@/hooks/useProjectExport";
-import { type RecordingNotice } from "@/hooks/useRecording";
+import { useProjectExport } from "@/hooks/useProjectExport";
 import { useProjectContent, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
 import { usePluginNotice } from "@/hooks/useTrackPlugins";
@@ -53,7 +50,6 @@ interface TransportBarProps {
     recordingKind: RecordingKind | null;
     toggleRecording: () => Promise<void>;
     stopRecordingIfActive: () => Promise<boolean>;
-    recordingNotice: RecordingNotice | null;
     canRecord: boolean;
   };
 }
@@ -101,23 +97,23 @@ function TransportReadout({
         <span className="editor-transport-readout-sep" aria-hidden>
           ·
         </span>
-        <EditorButton
-          editor="transport-tempo"
+        <ToolbarButton
+          render={<EditorButton editor="transport-tempo" />}
           onClick={onTempoClick}
           aria-label={`Tempo ${tempo} BPM. Open project settings`}
         >
           {tempo} BPM
-        </EditorButton>
+        </ToolbarButton>
         <span className="editor-transport-readout-sep" aria-hidden>
           ·
         </span>
-        <EditorButton
-          editor="transport-tempo"
+        <ToolbarButton
+          render={<EditorButton editor="transport-tempo" />}
           onClick={onTempoClick}
           aria-label={`Time signature ${meter}. Open project settings`}
         >
           {meter}
-        </EditorButton>
+        </ToolbarButton>
       </span>
       <span className="editor-transport-readout-key">
         <span className="editor-transport-readout-sep" aria-hidden>
@@ -127,13 +123,13 @@ function TransportReadout({
           open={settingsOpen}
           onOpenChange={onSettingsOpenChange}
           trigger={
-            <EditorButton
-              editor="transport-key"
+            <ToolbarButton
+              render={<EditorButton editor="transport-key" />}
               title={compactScaleLabelText}
               aria-label={`Key ${projectKey} ${scaleLabelText}. Open project settings`}
             >
               {compactScaleLabelText}
-            </EditorButton>
+            </ToolbarButton>
           }
         />
       </span>
@@ -160,7 +156,6 @@ export function TransportBar({
     recordingKind,
     toggleRecording,
     stopRecordingIfActive,
-    recordingNotice,
     canRecord,
   } = recording;
   const { cycleEnabled, toggleCycle, setCycleRange, setCycleEnabled } = useArrangementSession();
@@ -169,7 +164,6 @@ export function TransportBar({
     exportStems,
     exportMidi,
     cancelBounce,
-    exportNotice,
     isBouncing,
     canExportMidi,
     bounceProgressText,
@@ -223,14 +217,12 @@ export function TransportBar({
     "toggle-metronome": handleMetronomeToggle,
   });
 
-  const pluginNotice = usePluginNotice();
-  const transportNotice: RecordingNotice | ExportNotice | null =
-    recordingNotice ?? exportNotice ?? pluginNotice;
+  usePluginNotice();
 
   return (
     <header className="contents">
       <h1 className="sr-only">{projectWindowTitle(project.name)}</h1>
-      <div className="editor-transport" role="toolbar" aria-label="Transport controls">
+      <Toolbar className="editor-transport" aria-label="Transport controls">
         <div className="editor-transport-start">
           <TransportBrowserToggle
             browserOpen={browserOpen}
@@ -246,7 +238,6 @@ export function TransportBar({
               tooltip="Undo"
               icon={<Undo2 size={16} />}
               disabled={!canUndo}
-              focusableWhenDisabled
               onClick={() => dispatch({ type: "UNDO" })}
             />
             <TransportButton
@@ -254,7 +245,6 @@ export function TransportBar({
               tooltip="Redo"
               icon={<Redo2 size={16} />}
               disabled={!canRedo}
-              focusableWhenDisabled
               onClick={() => dispatch({ type: "REDO" })}
             />
           </div>
@@ -312,26 +302,8 @@ export function TransportBar({
           )}
           <AccountButton onOpenAccount={onOpenAccount} />
         </div>
-        {transportNotice
-          ? createPortal(
-              <div
-                data-testid="transport-notice"
-                className="fixed right-4 bottom-4 z-50 flex max-w-sm items-center gap-2 rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md"
-                role={transportNotice.kind === "error" ? "alert" : "status"}
-                aria-live={transportNotice.kind === "error" ? "assertive" : "polite"}
-              >
-                {transportNotice.kind === "success" ? (
-                  <CheckCircle2 size={16} className="shrink-0 text-success" />
-                ) : (
-                  <CircleAlert size={16} className="shrink-0 text-danger" />
-                )}
-                <span>{transportNotice.message}</span>
-              </div>,
-              document.body,
-            )
-          : null}
         <ConfirmAlertDialog controller={exportConfirmController} />
-      </div>
+      </Toolbar>
     </header>
   );
 }

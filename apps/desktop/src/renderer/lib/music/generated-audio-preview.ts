@@ -3,6 +3,7 @@ import { fitClipWithinProject } from "@composer/song/clip-edit";
 import { findFileHits } from "@/lib/audio/file-hits";
 import { fitBeatGrid, type BeatGrid } from "@composer/listen/fit-beat-grid";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
+import { buildTimedSectionPatches } from "@/lib/agent/plan-section-patches";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import {
   ALIGNMENT_TOLERANCE_BEATS,
@@ -70,6 +71,8 @@ export interface PlaceGeneratedAudioPreviewResult {
   clip: AudioClip;
   alignment: CompactAlignmentSummary;
   takes: ReadonlyArray<{ name: string; description?: string }>;
+  /** Names of the sections that a full song brought with it. */
+  sectionsAdded: readonly string[];
 }
 
 function fitAlignedClip(
@@ -439,6 +442,19 @@ export async function placeGeneratedAudioPreview(
     compositionPlan: input.compositionPlan,
   });
 
+  const sections = buildTimedSectionPatches(
+    deps.getStore(),
+    (input.fullSong && input.imported.songSections) || [],
+    {
+      startBar: input.barRange.startBar,
+      endBar: Math.ceil(
+        (startBeat + sourceDurationBeats - ALIGNMENT_TOLERANCE_BEATS) / beatsPerBar,
+      ),
+      msPerBar: (beatsPerBar * 60_000) / projectAfterAwait.tempo,
+    },
+  );
+  const commitOnlyPatches = [...(input.commitOnlyPatches ?? []), ...sections.patches];
+
   const takes: PreviewTake[] = [];
   let activeClip: AudioClip | null = null;
   let anyTimelineClamped = false;
@@ -504,7 +520,7 @@ export async function placeGeneratedAudioPreview(
         ),
       ].join(" · "),
       patches,
-      commitOnlyPatches: input.commitOnlyPatches,
+      commitOnlyPatches,
     });
 
     if (isDefault) {
@@ -542,5 +558,6 @@ export async function placeGeneratedAudioPreview(
       name: take.name,
       description: take.description,
     })),
+    sectionsAdded: sections.accepted,
   };
 }

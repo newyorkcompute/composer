@@ -46,6 +46,7 @@ import type { InterfaceSize } from "./interface-size";
 import type { ProjectsFolderStatus } from "./projects-folder";
 import type { ProjectViewState } from "./project-view-state";
 import type { SongFormat } from "./song-formats";
+import type { TimedSection } from "@composer/ai-music/result";
 import type { MusicGenerationSuccessMetadata } from "@composer/song/music-generation-provenance";
 import type { MusicExtendRequest } from "@composer/desktop/shared/music-extend-schema";
 import type { MusicInpaintRequest } from "@composer/desktop/shared/music-inpaint-schema";
@@ -318,6 +319,8 @@ export interface ImportedAudioFile {
   url: string;
   /** Successful generation metadata from the main process. */
   generationSuccess?: MusicGenerationSuccessMetadata;
+  /** When the sections of a generated song play, if the music service said so. */
+  songSections?: readonly TimedSection[];
 }
 
 export interface StemWavExport {

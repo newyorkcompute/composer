@@ -4,7 +4,7 @@ Please don't open a public issue for a security problem. Report it privately wit
 
 Say what someone could do with the problem and how to reproduce it. Leave out real API keys.
 
-Only the latest version on `main` gets fixes.
+Fixes go into `main` and the next version of the app. Older versions don't get them.
 
 On a Mac, other programs that you run can read the API keys that Composer saved, without macOS asking. That is known, and lasts until Composer has an Apple certificate. [`mac-key-storage.ts`](apps/desktop/src/main/mac-key-storage.ts) explains why.
 

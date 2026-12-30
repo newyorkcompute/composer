@@ -104,7 +104,7 @@ function ProfileDetails({
             min={MIN_BPM}
             max={MAX_BPM}
             step="any"
-            defaultValue={tempo?.bpm}
+            defaultValue={tempo && String(tempo.bpm)}
             placeholder="Unknown"
             aria-label="Sample tempo in BPM"
             onKeyDown={(event) => {

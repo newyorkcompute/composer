@@ -57,7 +57,6 @@ vi.mock("@/hooks/useProjectExport", () => ({
     exportStems: vi.fn(),
     exportMidi: vi.fn(),
     cancelBounce: vi.fn(),
-    exportNotice: null,
     isBouncing: false,
     canExportMidi: true,
     bounceProgressText: "",
@@ -84,7 +83,6 @@ function defaultRecording(overrides: Partial<{
     recordingKind: null,
     toggleRecording,
     stopRecordingIfActive: vi.fn(),
-    recordingNotice: null,
     canRecord: true,
     ...overrides,
   };

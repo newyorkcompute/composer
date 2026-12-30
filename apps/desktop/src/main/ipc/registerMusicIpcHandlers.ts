@@ -46,7 +46,7 @@ import {
 } from "../music-providers";
 import { createMusicProgressEmitter } from "../music-progress-emitter";
 import { MusicRequestRegistry } from "../music-request-registry";
-import type { MusicGenerationResult } from "@composer/ai-music/result";
+import type { MusicGenerationResult, TimedSection } from "@composer/ai-music/result";
 import type { MusicStemSeparationResult } from "../music-service";
 import type { GeneratedAudio, GeneratedLibrary } from "../generated-library";
 import type { AudioListeningService } from "../audio-listening-service";
@@ -200,6 +200,7 @@ export function registerMusicIpcHandlers(
     prompt,
     audio,
     generationSuccess,
+    songSections,
     projectGeneration,
     signal,
   }: {
@@ -208,6 +209,7 @@ export function registerMusicIpcHandlers(
     prompt: string;
     audio: Uint8Array;
     generationSuccess: MusicGenerationSuccessMetadata;
+    songSections?: readonly TimedSection[];
     projectGeneration: number;
     signal: AbortSignal;
   }): Promise<ImportedAudioFile> => {
@@ -219,7 +221,7 @@ export function registerMusicIpcHandlers(
     const result = await discardImportedAudioIfCancelled(
       service,
       signal,
-      { ...imported, generationSuccess },
+      { ...imported, generationSuccess, ...(songSections && { songSections }) },
       projectGeneration,
     );
     keepForAllProjects({ audio, prompt, providerId: provider.id }, imported.assetPath);
@@ -270,6 +272,7 @@ export function registerMusicIpcHandlers(
         prompt: "prompt" in request ? request.prompt : planPrompt(request.compositionPlan),
         audio: generation.audio,
         generationSuccess,
+        songSections: generation.sections,
         projectGeneration: request.projectGeneration,
         signal,
       });

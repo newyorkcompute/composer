@@ -3,6 +3,7 @@
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { Field, FieldLabel } from "@composer/ui/components/field";
 import { Button } from "@composer/ui/components/button";
 import { Input } from "@composer/ui/components/input";
 import type {
@@ -178,25 +179,23 @@ export function ApiKeySettingsSection({
         }}
       >
         <fieldset disabled={busy}>
-          <label htmlFor={`${id}-api-key`} className="block text-xs font-medium">
-            API key
-          </label>
-          <Input
-            id={`${id}-api-key`}
-            type="password"
-            value={apiKey}
-            onChange={(event) => setApiKey(event.target.value)}
-            placeholder={
-              status?.configured
-                ? "Enter a new key to replace the current key"
-                : `Paste your ${serviceName} API key`
-            }
-            autoComplete="off"
-            spellCheck={false}
-            disabled={storageUnavailable}
-            mono
-            className="mt-2"
-          />
+          <Field>
+            <FieldLabel>API key</FieldLabel>
+            <Input
+              type="password"
+              value={apiKey}
+              onChange={(event) => setApiKey(event.target.value)}
+              placeholder={
+                status?.configured
+                  ? "Enter a new key to replace the current key"
+                  : `Paste your ${serviceName} API key`
+              }
+              autoComplete="off"
+              spellCheck={false}
+              disabled={storageUnavailable}
+              mono
+            />
+          </Field>
           {storageUnavailable && (
             <p className="mt-2 text-xs text-danger">
               Secure operating-system storage is unavailable. Composer will not

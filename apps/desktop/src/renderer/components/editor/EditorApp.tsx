@@ -11,7 +11,6 @@ import { Toaster } from "@composer/ui/components/toast";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { Welcome } from "./welcome/Welcome";
 import { AppSettingsDialog, type SettingsPageId } from "./AppSettingsDialog";
-import { ImportNotice } from "./ImportNotice";
 import { AddTrackMenu } from "./AddTrackMenu";
 import { GroupTracksDialog } from "./GroupTracksDialog";
 import { MasterVolume } from "./MasterVolume";
@@ -205,8 +204,6 @@ function EditorAppInner() {
   });
 
   const {
-    importNotice,
-    dismissImportReport,
     showExternalDropOverlay,
     dropGuide,
     handleMidiImport,
@@ -383,7 +380,6 @@ function EditorAppInner() {
             onPointerDownCapture={handleArrangementPanePointerDownCapture}
           >
             <div className="editor-arrangement-workspace">
-              <ImportNotice notice={importNotice} onDismiss={dismissImportReport} />
               <aside
                 className="editor-browser"
                 data-state={browserOpen ? "open" : "closed"}
@@ -538,7 +534,7 @@ function EditorAppInner() {
       {projectSessionReady && (
         <Welcome isSongEmpty={project.tracks.length === 0} onFirstClose={openComposer} />
       )}
-      <Toaster />
+      <Toaster align="center" raised />
     </div>
   );
 }
