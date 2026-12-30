@@ -53,8 +53,22 @@ export type RecordingNotice = {
   message: string;
 };
 
-/** Playback stops a little before its last moment is heard. What is recorded beyond it is cut off. */
-const SONG_END_WAIT_MS = 500;
+const LAST_MOMENT_MS = 500;
+
+/**
+ * Playback stops a little before its last moment is heard, so this waits a bit longer. What is
+ * recorded past the end of the song is cut off anyway. Returns how to stop waiting.
+ */
+function afterPlaybackStops(callback: () => void): () => void {
+  let timeout: number | undefined;
+  const unsubscribe = audioEngine.subscribe(({ state }) => {
+    if (state === "stopped") timeout ??= window.setTimeout(callback, LAST_MOMENT_MS);
+  });
+  return () => {
+    unsubscribe();
+    window.clearTimeout(timeout);
+  };
+}
 
 const MICROPHONE_LOST_NOTICE: RecordingNotice = {
   kind: "error",
@@ -436,16 +450,7 @@ export function useRecording({ prefersMidi = false } = {}): {
   // Playback also stops by itself, at the end of the song.
   useEffect(() => {
     if (!isRecording) return;
-    let timeout: number | undefined;
-    const unsubscribe = audioEngine.subscribe(({ state }) => {
-      if (state === "stopped") {
-        timeout ??= window.setTimeout(() => void finishRecording(), SONG_END_WAIT_MS);
-      }
-    });
-    return () => {
-      unsubscribe();
-      window.clearTimeout(timeout);
-    };
+    return afterPlaybackStops(() => void finishRecording());
   }, [finishRecording, isRecording]);
 
   return {
