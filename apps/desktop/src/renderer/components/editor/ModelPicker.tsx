@@ -47,7 +47,8 @@ const keyNames = new Intl.ListFormat("en", { type: "disjunction" });
 interface ModelPickerProps {
   /** Null until it has loaded. */
   chat: AgentStatus | null;
-  chatDisabled: boolean;
+  /** While the chat works. Its next step uses the new model, but who pays stays. */
+  paymentDisabled: boolean;
   chatError: string | null;
   onChatSelect: (choice: ChatModelChoice) => void;
   /** Missing when nobody is signed in to Composer, so only their own keys can pay. */
@@ -64,7 +65,7 @@ interface ModelSectionProps {
   title: string;
   options: ModelOption[];
   value: string;
-  disabled: boolean;
+  disabled?: boolean;
   onSelect: (value: string) => void;
   /** More rows of the section, below its models. */
   children?: ReactNode;
@@ -104,16 +105,14 @@ function ModelSection({
 
 function EffortMenu({
   value,
-  disabled,
   onSelect,
 }: {
   value: ChatEffort;
-  disabled: boolean;
   onSelect: (effort: ChatEffort) => void;
 }) {
   return (
     <MenuSub>
-      <MenuSubTrigger disabled={disabled}>
+      <MenuSubTrigger>
         <span className="font-medium">Effort</span>
         <span className="ml-auto text-muted-foreground">{CHAT_EFFORT_NAMES[value]}</span>
         <ChevronRight className="size-3.5 opacity-60" aria-hidden />
@@ -180,7 +179,7 @@ function chatChoices({ providers, paysWithCredits }: AgentStatus) {
 /** One menu for the models that chat and make music. It offers those with a key, and the way to add the others. */
 export function ModelPicker({
   chat,
-  chatDisabled,
+  paymentDisabled,
   chatError,
   onChatSelect,
   payment,
@@ -235,7 +234,7 @@ export function ModelPicker({
               title="Pay with"
               options={PAYMENT_OPTIONS}
               value={payment}
-              disabled={chatDisabled}
+              disabled={paymentDisabled}
               onSelect={(next) => void setAiPayment(aiPaymentSchema.parse(next))}
             />
           )}
@@ -243,7 +242,6 @@ export function ModelPicker({
             title="Chat"
             options={chatOptions}
             value={chatValue}
-            disabled={chatDisabled}
             onSelect={(next) => {
               const option = chatOptions.find(({ value }) => value === next);
               if (option) onChatSelect(option.choice);
@@ -252,7 +250,6 @@ export function ModelPicker({
             {chatChoice && chat.effort && (
               <EffortMenu
                 value={chat.effort}
-                disabled={chatDisabled}
                 onSelect={(effort) => onChatSelect({ ...chatChoice, effort })}
               />
             )}

@@ -21,7 +21,7 @@ interface Setup {
   keys: (ChatProviderId | "elevenlabs" | "acemusic")[];
   chat?: ChatModelChoice;
   music?: MusicProviderId;
-  chatDisabled?: boolean;
+  paymentDisabled?: boolean;
   chatError?: string;
   effort?: AgentStatus["effort"];
   payment?: AiPayment;
@@ -31,7 +31,7 @@ async function openPicker({
   keys,
   chat = { providerId: "openai", modelId: "gpt-6.2-sol" },
   music = "lyria",
-  chatDisabled = false,
+  paymentDisabled = false,
   chatError,
   effort = "medium",
   payment,
@@ -70,7 +70,7 @@ async function openPicker({
   render(
     <ModelPicker
       chat={status}
-      chatDisabled={chatDisabled}
+      paymentDisabled={paymentDisabled}
       chatError={chatError ?? null}
       payment={payment}
       onChatSelect={onChatSelect}
@@ -137,14 +137,24 @@ describe("ModelPicker", () => {
     expect(option("Gemini 4 Neon")).not.toBeChecked();
   });
 
-  it("keeps the chat model, but not the music one, fixed during a reply", async () => {
-    await openPicker({ keys: ["openai", "gemini", "elevenlabs"], chatDisabled: true });
-    expect(option("GPT-6 Luna")).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByRole("menuitem", { name: /^Effort/ })).toHaveAttribute(
+  it("lets the models, but not who pays, change during a reply", async () => {
+    const { onChatSelect, setPayment } = await openPicker({
+      keys: ["openai"],
+      payment: "credits",
+      paymentDisabled: true,
+    });
+    await userEvent.click(option("My own keys"));
+    expect(setPayment).not.toHaveBeenCalled();
+    expect(option("Google Lyria 4")).not.toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("menuitem", { name: /^Effort/ })).not.toHaveAttribute(
       "aria-disabled",
       "true",
     );
-    expect(option("ElevenLabs Music v2.5")).not.toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(option("Gemini 4 Neon"));
+    expect(onChatSelect).toHaveBeenCalledExactlyOnceWith({
+      providerId: "gemini",
+      modelId: "gemini-4-neon",
+    });
   });
 
   it("sets how hard the chat model thinks", async () => {
