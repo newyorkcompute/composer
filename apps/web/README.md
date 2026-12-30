@@ -12,7 +12,7 @@ The site runs on [Vercel](https://vercel.com). Do these in order, so that nothin
 4. **Run the migrations** in `packages/database/supabase/migrations`, in order, then deploy again.
 5. **Add the domain.** It stays private too.
 6. **Count visits**, if you want to, as [below](#count-visits).
-7. **Open it to everyone:** merge a change that fills in the date on the privacy page, wait until it is deployed, then turn Deployment Protection off. Vercel's free plan is only for non-commercial use.
+7. **Open it to everyone:** update the date on the privacy page if its text changed, then turn Deployment Protection off. Vercel's free plan is only for non-commercial use.
 
 From then on, every merge to `main` goes live. When a pull request has a new migration, run it before you merge, because the new code expects it. `vercel.json` turns off deployments for other branches, which would use up the daily limit.
 
