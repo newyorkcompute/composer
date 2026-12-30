@@ -91,6 +91,15 @@ it("fits fades into the clip and says how long they became", async () => {
   expect(await set({ clipId: "pad", changeVolumeDb: 30 })).toMatchObject({ clips: [{ volumeDb: 6 }] });
 });
 
+it("replaces what a cut left of a fade, even at the same length", async () => {
+  const cut = { fadeInBeats: 4, fadeInOffsetBeats: 2, fadeOutBeats: 8, fadeOutOffsetBeats: 0, fadeOutAnchorBeats: 8 };
+  const { set, clips } = setup([clip("pad", cut)]);
+  await set({ clipId: "pad", fadeOutBars: 2 });
+  expect(clips()[0]).toMatchObject({ ...cut, fadeOutAnchorBeats: 0 });
+  await set({ clipId: "pad", fadeInBars: 1 });
+  expect(clips()[0]).toMatchObject({ fadeInBeats: 4, fadeInOffsetBeats: 0, fadeOutBeats: 8 });
+});
+
 it("changes nothing when one of the clips can't change", async () => {
   const { set, clips } = setup([clip("vocal"), clip("take", { locked: true, startBeat: 16 })]);
   const before = clips();

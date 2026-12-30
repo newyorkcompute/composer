@@ -25,11 +25,13 @@ function withLevels(
     changeVolumeDb === undefined ? volumeDb : faderDb(clip.gain) + changeVolumeDb;
   let next =
     decibels === undefined ? clip : { ...clip, gain: volumeFromFader(decibels, clip.gain) };
-  if (fadeInBars !== undefined) {
-    // The old fade-out must not get in the way of the new fade-in.
-    if (fadeOutBars !== undefined) next = setAudioClipFadeOut(next, 0);
-    next = setAudioClipFadeIn(next, fadeInBars * barLength);
+  // An old fade goes first: it must not get in the way of the other new one, and what a cut left
+  // of it can be as long as the new one without reaching silence.
+  if (fadeInBars !== undefined) next = { ...next, fadeInBeats: 0, fadeInOffsetBeats: 0 };
+  if (fadeOutBars !== undefined) {
+    next = { ...next, fadeOutBeats: 0, fadeOutOffsetBeats: 0, fadeOutAnchorBeats: 0 };
   }
+  if (fadeInBars !== undefined) next = setAudioClipFadeIn(next, fadeInBars * barLength);
   return fadeOutBars === undefined ? next : setAudioClipFadeOut(next, fadeOutBars * barLength);
 }
 

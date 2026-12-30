@@ -222,6 +222,22 @@ describe("rearranging bars", () => {
     expect(new Set(allIds(after)).size).toBe(allIds(after).length);
   });
 
+  it("leaves the ids and the loop with the original when a copy goes before it", () => {
+    const before = song();
+    const pieces = duplicateBarsPieces(before, chorus, { toBar: 0 });
+    const after = applyPatches(before, [arrange(pieces)]);
+    const idAt = (project: Project, bar: number) =>
+      project.sections.find(({ startBar }) => startBar === bar)?.id;
+    expect(idAt(after, 8)).toBe(idAt(before, 6));
+    expect(idAt(after, 0)).not.toBe(idAt(before, 6));
+    const keysAt = (project: Project, beat: number) =>
+      (project.tracks[1]!.clips as readonly MidiClip[]).find(({ startBeat }) => startBeat === beat);
+    expect(keysAt(after, 8)?.id).toBe("keys");
+    expect(keysAt(after, 8)?.notes.map(({ id }) => id)).toEqual(["n0", "n20"]);
+    expect(new Set(allIds(after)).size).toBe(allIds(after).length);
+    expect(arrangedRange(chorus, pieces)).toEqual({ startBar: 8, endBar: 10 });
+  });
+
   it("deletes bars and closes the gap, inside a section too", () => {
     const before = song();
     const after = applyPatches(before, [arrange(deleteBarsPieces(before, { startBar: 4, endBar: 7 }))]);
@@ -269,6 +285,11 @@ describe("rearranging bars", () => {
     expect(canArrangeBars(before, moveBarsPieces(before, chorus, 0))).toBe(true);
     expect(canArrangeBars(locked, moveBarsPieces(before, chorus, 0))).toBe(false);
     expect(canArrangeBars(before, insertBarsPieces(before, { atBar: 0, bars: 10_000 }))).toBe(false);
+    const clips = Array.from({ length: 33 }, (_, bar) => audioClip(`clip${bar}`, bar * 4, 4));
+    const busy = song({ lengthBars: 33, tracks: [{ ...createEmptyAudioTrack("Audio"), id: "audio", clips }] });
+    const all = { startBar: 0, endBar: 33 };
+    expect(canArrangeBars(busy, duplicateBarsPieces(busy, all, { copies: 30 }))).toBe(true);
+    expect(canArrangeBars(busy, duplicateBarsPieces(busy, all, { copies: 32 }))).toBe(false);
   });
 
   it("says where a loop goes", () => {
