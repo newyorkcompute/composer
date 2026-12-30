@@ -24,7 +24,7 @@ function describe(status: AppUpdateStatus, currentVersion: string): MessageBoxOp
     case "manual":
       return {
         message: `${NAME} ${status.version} is out`,
-        detail: `This copy couldn’t update itself. Download the new version and move it to your Applications folder.`,
+        detail: "This copy couldn’t update itself. Download the new version and move it to your Applications folder.",
         buttons: ["Open Download Page", "Later"],
       };
   }
