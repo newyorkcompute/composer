@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { MidiTrack, StoreAction } from "@composer/song";
+import { useNoticeToast, type Notice } from "@/hooks/useNoticeToast";
 import { onPluginChange, openPlugin } from "@/lib/audio/audio-engine";
 import { plugins } from "@/lib/audio/plugins";
 
@@ -9,17 +10,16 @@ function usePlugins() {
   return useSyncExternalStore(plugins.subscribe, plugins.getSnapshot);
 }
 
-const NOTICE_MS = 12_000;
+const clearNotice = () => plugins.setNotice(null);
 
-/** Why a plugin isn't heard, for a while. */
-export function usePluginNotice(): { kind: "error"; message: string } | null {
+/** Says why a plugin isn't heard. */
+export function usePluginNotice() {
   const { notice } = usePlugins();
-  useEffect(() => {
-    if (!notice) return;
-    const timeout = window.setTimeout(() => plugins.setNotice(null), NOTICE_MS);
-    return () => window.clearTimeout(timeout);
-  }, [notice]);
-  return notice === null ? null : { kind: "error", message: notice };
+  const shown = useMemo<Notice | null>(
+    () => (notice === null ? null : { kind: "error", message: notice }),
+    [notice],
+  );
+  useNoticeToast("plugins", shown, clearNotice);
 }
 
 type Dispatch = (action: StoreAction) => void;

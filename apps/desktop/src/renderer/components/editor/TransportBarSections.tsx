@@ -16,6 +16,7 @@ import {
   Square,
 } from "lucide-react";
 
+import { ToolbarButton } from "@ui-sdk/react/toolbar";
 import { Button } from "@composer/ui/components/button";
 import {
   Menu,
@@ -43,6 +44,7 @@ export function TransportButton({
   tooltip,
   icon,
   discClassName = "editor-transport-disc",
+  disabled,
   ...buttonProps
 }: {
   label: string;
@@ -55,7 +57,6 @@ export function TransportButton({
   | "className"
   | "aria-pressed"
   | "disabled"
-  | "focusableWhenDisabled"
   | "onClick"
   | "onMouseDown"
 >) {
@@ -64,12 +65,9 @@ export function TransportButton({
       <Tooltip>
         <TooltipTrigger
           render={
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={label}
-              {...buttonProps}
+            <ToolbarButton
+              disabled={disabled}
+              render={<Button variant="ghost" size="icon-sm" aria-label={label} {...buttonProps} />}
             />
           }
         >
@@ -150,7 +148,6 @@ export function TransportPlaybackCluster({
         }
         aria-pressed={isRecording}
         disabled={!canRecord && !isRecording}
-        focusableWhenDisabled
         onClick={onToggleRecording}
       />
       <TransportButton
@@ -162,7 +159,6 @@ export function TransportPlaybackCluster({
           active ? <Square size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />
         }
         disabled={isBouncing}
-        focusableWhenDisabled
         onClick={onTransportToggle}
       />
       <TransportButton
@@ -172,7 +168,6 @@ export function TransportPlaybackCluster({
         icon={<Repeat size={16} />}
         aria-pressed={cycleEnabled}
         disabled={isBouncing || isRecording}
-        focusableWhenDisabled
         onClick={onToggleCycle}
       />
       <TransportButton
@@ -182,7 +177,6 @@ export function TransportPlaybackCluster({
         icon={<Metronome size={16} />}
         aria-pressed={metronomeEnabled}
         disabled={isBouncing}
-        focusableWhenDisabled
         onClick={onToggleMetronome}
       />
       <TransportButton
@@ -214,7 +208,7 @@ export function TransportProjectStatus({
     return (
       <span role="alert" className="editor-transport-status editor-transport-status-error">
         <Tooltip>
-          <TooltipTrigger>
+          <TooltipTrigger render={<ToolbarButton />}>
             Auto-save failed<span className="sr-only">. {autosaveError}</span>
           </TooltipTrigger>
           <TooltipContent>{autosaveError}</TooltipContent>
@@ -246,15 +240,11 @@ export function TransportBounceProgress({
       <span className="min-w-0 truncate text-xs text-muted-foreground tabular-nums" title={bounceProgressText}>
         {bounceProgressText}
       </span>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="shrink-0"
-        onClick={onCancel}
+      <ToolbarButton
+        render={<Button variant="outline" size="sm" className="shrink-0" onClick={onCancel} />}
       >
         Cancel
-      </Button>
+      </ToolbarButton>
     </div>
   );
 }
@@ -305,7 +295,11 @@ export function TransportEndControls({
           <Tooltip>
             <TooltipTrigger
               render={
-                <MenuTrigger variant="ghost" size="icon-sm" className="shrink-0" aria-label="Export" />
+                <ToolbarButton
+                  render={
+                    <MenuTrigger variant="ghost" size="icon-sm" className="shrink-0" aria-label="Export" />
+                  }
+                />
               }
             >
               <Download size={16} />

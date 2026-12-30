@@ -92,7 +92,6 @@ vi.mock("@/hooks/useEditorShell", () => ({
 
 vi.mock("@/hooks/useEditorFileImport", () => ({
   useEditorFileImport: () => ({
-    importNotice: null,
     dismissImportReport: vi.fn(),
     showExternalDropOverlay: false,
     dropGuide: null,
@@ -114,7 +113,6 @@ vi.mock("@/hooks/useRecording", () => ({
     isRecording: false,
     toggleRecording: vi.fn(),
     stopRecordingIfActive: vi.fn(),
-    recordingNotice: null,
     canRecord: true,
   }),
 }));
@@ -157,7 +155,6 @@ vi.mock("@/hooks/useProjectExport", () => ({
     exportStems: vi.fn(),
     exportMidi: vi.fn(),
     cancelBounce: vi.fn(),
-    exportNotice: null,
     isBouncing: false,
     canExportMidi: true,
     bounceProgressText: "",

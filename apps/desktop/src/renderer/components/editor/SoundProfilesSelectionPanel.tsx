@@ -1,5 +1,6 @@
 "use client";
 
+import { Field, FieldLabel } from "@composer/ui/components/field";
 import { Button } from "@composer/ui/components/button";
 import { Slider } from "@composer/ui/components/slider";
 import {
@@ -47,23 +48,21 @@ export function SoundProfilesSelectionPanel({
           Clear selection
         </Button>
       </div>
-      <label className="mt-3 block text-xs font-medium" htmlFor="finetune-strength">
-        Profile strength
-      </label>
-      <Slider
-        id="finetune-strength"
-        className="mt-2"
-        min={MIN_FINETUNE_STRENGTH}
-        max={MAX_FINETUNE_STRENGTH}
-        step={0.05}
-        value={[strength]}
-        onValueChange={(values) =>
-          onStrengthChange(values[0] ?? DEFAULT_FINETUNE_STRENGTH)
-        }
-        aria-label="Sound profile strength"
-        aria-valuetext={`${strength.toFixed(2)}`}
-        disabled={strengthSaveState === "saving"}
-      />
+      <Field className="mt-3">
+        <FieldLabel>Profile strength</FieldLabel>
+        <Slider
+          min={MIN_FINETUNE_STRENGTH}
+          max={MAX_FINETUNE_STRENGTH}
+          step={0.05}
+          value={[strength]}
+          onValueChange={(values) =>
+            onStrengthChange(values[0] ?? DEFAULT_FINETUNE_STRENGTH)
+          }
+          aria-label="Sound profile strength"
+          aria-valuetext={`${strength.toFixed(2)}`}
+          disabled={strengthSaveState === "saving"}
+        />
+      </Field>
       {strengthSaveState === "saving" && (
         <p className="mt-2 text-xs text-muted-foreground" role="status">
           Saving strength…

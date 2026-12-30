@@ -1,5 +1,7 @@
 "use client";
 
+import { useNoticeToast, type Notice } from "@/hooks/useNoticeToast";
+import { SPLICE_PLANS_PAGE } from "@composer/desktop/shared/splice";
 import { cleanupStagedAsset } from "@/lib/music/cleanup-staged-asset";
 import { barBeats } from "@composer/song/time-signature";
 import { arrangementRows } from "@/lib/editor/arrangement-rows";
@@ -49,8 +51,10 @@ function sameDropGuide(
   );
 }
 
-/** What to tell the person about imports: running ones first, then the last report. */
-export type ImportNoticeState = { kind: "progress"; message: string } | ImportReport;
+const SEE_SPLICE_PLANS = {
+  label: "See plans",
+  onAction: () => void window.composer.splice.openPage(SPLICE_PLANS_PAGE),
+};
 
 export function useEditorFileImport(params: {
   clipScrollRef: RefObject<HTMLDivElement | null>;
@@ -59,8 +63,6 @@ export function useEditorFileImport(params: {
   trackRowHeight: number;
   snapMode: SnapMode;
 }): {
-  importNotice: ImportNoticeState | null;
-  dismissImportReport: () => void;
   /** OS file drag that is not currently aimed at the arrangement grid. */
   showExternalDropOverlay: boolean;
   /** Beat and track under the pointer while dragging audio onto the grid. */
@@ -285,15 +287,21 @@ export function useEditorFileImport(params: {
   );
 
   const progress = [...runningImports.values()].at(-1);
-  const importNotice = useMemo<ImportNoticeState | null>(
-    () => (progress ? { kind: "progress", message: progress } : report),
-    [progress, report],
-  );
-  const dismissImportReport = useCallback(() => setReport(null), []);
+  // Running imports first, then what the last one had to say.
+  const importNotice = useMemo<Notice | null>(() => {
+    if (progress) return { kind: "progress", message: progress };
+    if (!report) return null;
+    const { kind, message, offersSplicePlans } = report;
+    return {
+      kind,
+      message,
+      isKept: true,
+      action: offersSplicePlans ? SEE_SPLICE_PLANS : undefined,
+    };
+  }, [progress, report]);
+  useNoticeToast("import", importNotice, setReport);
 
   return {
-    importNotice,
-    dismissImportReport,
     showExternalDropOverlay: dragKind === "files" && dropGuide === null,
     dropGuide,
     handleMidiImport,

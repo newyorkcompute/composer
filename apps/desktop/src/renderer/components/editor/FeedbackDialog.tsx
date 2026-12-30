@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { Field, FieldLabel, FieldProblem } from "@composer/ui/components/field";
 import { Button } from "@composer/ui/components/button";
 import {
   Dialog,
@@ -83,15 +84,7 @@ export function FeedbackDialog({
   };
 
   const problemWith = (field: Problem["field"]) =>
-    problem?.field === field ? (
-      <p id={`${formId}-${field}-problem`} role="alert" className="text-xs text-danger">
-        {problem.text}
-      </p>
-    ) : null;
-  const describedBy = (field: Problem["field"]) =>
-    problem?.field === field
-      ? { "aria-invalid": true, "aria-describedby": `${formId}-${field}-problem` }
-      : {};
+    problem?.field === field ? problem.text : undefined;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -114,10 +107,8 @@ export function FeedbackDialog({
               </RadioChip>
             ))}
           </RadioChips>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${formId}-message`} className="text-xs font-medium">
-              Your feedback
-            </label>
+          <Field invalid={problemWith("message") ? true : undefined}>
+            <FieldLabel>Your feedback</FieldLabel>
             <Textarea
               id={`${formId}-message`}
               className="max-h-60 min-h-28 resize-none"
@@ -126,14 +117,13 @@ export function FeedbackDialog({
               readOnly={isSending}
               value={draft.message}
               onChange={(event) => change({ message: event.target.value })}
-              {...describedBy("message")}
             />
-            {problemWith("message")}
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${formId}-email`} className="text-xs font-medium">
+            <FieldProblem>{problemWith("message")}</FieldProblem>
+          </Field>
+          <Field invalid={problemWith("email") ? true : undefined}>
+            <FieldLabel>
               Email <span className="font-normal text-muted-foreground">(optional, if you’d like a reply)</span>
-            </label>
+            </FieldLabel>
             <Input
               id={`${formId}-email`}
               type="email"
@@ -141,14 +131,17 @@ export function FeedbackDialog({
               readOnly={isSending}
               value={draft.email}
               onChange={(event) => change({ email: event.target.value })}
-              {...describedBy("email")}
             />
-            {problemWith("email")}
-          </div>
+            <FieldProblem>{problemWith("email")}</FieldProblem>
+          </Field>
           <p className="text-xs text-muted-foreground">
             This also sends your Composer and system version, but not your song or chat.
           </p>
-          {problemWith("sending")}
+          {problemWith("sending") && (
+            <p role="alert" className="text-xs text-danger">
+              {problemWith("sending")}
+            </p>
+          )}
           <div className="flex justify-end gap-2">
             <DialogClose variant="ghost" size="sm">
               Cancel

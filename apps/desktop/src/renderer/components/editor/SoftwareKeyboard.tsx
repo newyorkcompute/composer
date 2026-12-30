@@ -156,7 +156,7 @@ export function SoftwareKeyboard({
 
   return (
     <div
-      role="toolbar"
+      role="group"
       className="editor-software-keyboard"
       aria-label="On-screen keyboard"
       style={{ "--track-accent": findTrackHeaderAccentColor(track?.id, project.tracks) }}

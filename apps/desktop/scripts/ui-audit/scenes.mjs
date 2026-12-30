@@ -24,23 +24,23 @@ export const SCENES = [
   },
   {
     id: "splice-sign-in",
-    open: (page) => press(page, "button", "Splice"),
+    open: (page) => press(page, "tab", "Splice"),
     shows: find("button", "Connect Splice"),
-    close: (page) => press(page, "button", "My samples"),
+    close: (page) => press(page, "tab", "My samples"),
   },
   {
     id: "generated-audio",
     open: async (page) => {
-      await press(page, "button", "Generated");
+      await press(page, "radio", "Generated");
       await pointAt(page, "::-p-text(Warm pads)");
     },
     shows: "::-p-text(Warm pads)",
-    close: (page) => press(page, "button", "All"),
+    close: (page) => press(page, "radio", "All"),
   },
   {
     id: "sample-folder",
     open: async (page) => {
-      await press(page, "button", "Drums folder");
+      await press(page, "treeitem", "Drums");
       await pointAt(page, "::-p-text(Kick Loop)");
     },
     shows: "::-p-text(Kick Loop)",
