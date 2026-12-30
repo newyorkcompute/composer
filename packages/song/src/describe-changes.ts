@@ -224,14 +224,18 @@ function soundChanges(before: Clip, after: Clip): string[] {
     ({ pitchSemitones = 0 }) => `${pitchSemitones > 0 ? "+" : ""}${pitchSemitones} st`,
   );
   const isReversed = after.reversedFromBeats !== undefined;
-  const fades = [before, after].map(({ fadeInBeats, fadeOutBeats }) => [fadeInBeats, fadeOutBeats]);
+  const fades = (["fadeInBeats", "fadeOutBeats"] as const).map((fade) =>
+    [before, after].map((clip) => String(Number((clip[fade] ?? 0).toFixed(2)))),
+  );
   return [
     ...(volumes[0] === volumes[1] ? [] : [`volume ${fromTo(volumes[0], volumes[1])}`]),
     ...(pitches[0] === pitches[1] ? [] : [`pitch ${fromTo(pitches[0], pitches[1])}`]),
     ...((before.reversedFromBeats !== undefined) === isReversed
       ? []
       : [isReversed ? "reversed" : "no longer reversed"]),
-    ...(isSame(fades[0], fades[1]) ? [] : ["fades changed"]),
+    ...fades.flatMap(([from, to], index) =>
+      from === to ? [] : [`${index === 0 ? "fade-in" : "fade-out"} ${fromTo(from, to)} beats`],
+    ),
     ...(isSame(before.sampleProfile, after.sampleProfile) ? [] : ["sample details updated"]),
   ];
 }
@@ -289,6 +293,11 @@ export function describeProjectChanges(before: Project, after: Project): string[
     channelChanges(from, to, effectNames, trackNames);
   return [
     ...songChanges(before, after),
+    ...compareById(before.sections, after.sections, {
+      added: (section) => [`Added section ${quote(section.name)}, ${formatBars(section)}`],
+      removed: ({ name }) => [`Removed section ${quote(name)}`],
+      changed: sectionChanges,
+    }),
     ...compareById(before.groups, after.groups, {
       added: ({ name }) => [`New group ${quote(name)}`],
       removed: ({ name }) => [`Removed group ${quote(name)}`],
@@ -315,11 +324,6 @@ export function describeProjectChanges(before: Project, after: Project): string[
       ],
       removed: ({ name }) => [`Removed ${quote(name)}`],
       changed: (from, to) => clipChanges(from, to, before, after),
-    }),
-    ...compareById(before.sections, after.sections, {
-      added: (section) => [`Added section ${quote(section.name)}, ${formatBars(section)}`],
-      removed: ({ name }) => [`Removed section ${quote(name)}`],
-      changed: sectionChanges,
     }),
   ];
 }

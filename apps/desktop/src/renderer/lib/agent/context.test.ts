@@ -23,4 +23,21 @@ describe("buildCompactProjectContext", () => {
     expect(without).not.toHaveProperty("plugins");
     expect(without).not.toHaveProperty("effectPlugins");
   });
+
+  it("says where the playhead is, in bars as the user sees them and as the tools take them", () => {
+    const at = (playheadBeat: number, beatsPerBar = 4, beatUnit = 4) =>
+      formatProjectContext(
+        buildCompactProjectContext(
+          { ...EMPTY_PROJECT, timeSignature: { beatsPerBar, beatUnit } },
+          { playheadBeat },
+        ),
+        undefined,
+      ).match(/^Playhead: .*$/m)?.[0];
+    expect(at(18)).toBe(
+      "Playhead: in bar 5 as the user sees it, 2 beats after it starts (timeline beat 18, 0-based bar 4.5)",
+    );
+    expect(at(15.99999)).toContain("in bar 5 as the user sees it, 0 beats");
+    expect(at(4, 6, 8)).toContain("in bar 2 as the user sees it, 1 beats");
+    expect(formatProjectContext(buildCompactProjectContext(EMPTY_PROJECT), undefined)).not.toContain("Playhead");
+  });
 });

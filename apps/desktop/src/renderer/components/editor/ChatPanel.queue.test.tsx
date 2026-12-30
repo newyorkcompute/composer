@@ -36,6 +36,7 @@ vi.mock("@/hooks/useAgentAvailability", () => ({
 }));
 vi.mock("@/hooks/useComposerBusy", () => ({ useComposerBusy: () => false }));
 
+import { audioEngine } from "@/lib/audio/audio-engine";
 import { ChatPanel } from "./ChatPanel";
 
 const noop = vi.fn();
@@ -76,6 +77,15 @@ describe("messages written while the chat is busy", () => {
     ({ rerender } = render(panel()));
   });
   afterEach(() => vi.useRealTimers());
+
+  it("sends each with where the playhead was as it was written", async () => {
+    const playhead = vi.spyOn(audioEngine, "getCurrentBeat").mockReturnValue(18);
+    await write("add a crash here");
+    playhead.mockReturnValue(40);
+    await answer();
+    expect(chat.sendChatMessage.mock.lastCall?.at(-1)).toBe(18);
+    playhead.mockRestore();
+  });
 
   it("sends them one by one, each after the reply before it", async () => {
     await write("Add drums");

@@ -6,11 +6,20 @@ import { pluginStateBytes } from "./plugins";
  */
 export const KICKSTART_TRIGGERS = [
   "Sync to the tempo",
-  "MIDI notes, and looping without them",
+  "MIDI notes plus looping",
   "MIDI notes only",
-  "Sidechain audio, and looping without it",
+  "Sidechain audio plus looping",
   "Sidechain audio only",
 ] as const;
+
+const CURVES = 16;
+
+/**
+ * How Kickstart shows the curve that it ducks with: it rounds the number to two places, and takes
+ * the curve before when it gets that number back.
+ */
+export const kickstartCurve = (text: string) =>
+  `Curve ${Math.min(CURVES, Math.floor(Number(text) * CURVES + 0.1) + 1)}`;
 
 /** Kickstart writes this, then its values, compressed, and then a part of a fixed length. */
 const HEAD = [...new TextEncoder().encode("#zip#"), 0];

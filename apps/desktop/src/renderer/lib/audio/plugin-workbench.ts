@@ -3,8 +3,8 @@ import type { ComposerDesktopApi } from "../../../shared/ipc";
 import type { InstalledPlugin } from "../../../shared/native-engine";
 import { hearSound, type HeardSound } from "./plugin-sound";
 import { pluginStateBytes } from "./plugins";
-import { KICKSTART_TRIGGERS, kickstartTrigger, withKickstartTrigger } from "./kickstart-trigger";
-import { findText, SETTING_STEPS, toControls, type PluginControl } from "./plugin-values";
+import { KICKSTART_TRIGGERS, kickstartCurve, kickstartTrigger, withKickstartTrigger } from "./kickstart-trigger";
+import { findText, SETTING_STEPS, toControls, valueShownAsIs, type PluginControl } from "./plugin-values";
 
 type Host = ComposerDesktopApi["nativeEngine"];
 
@@ -115,7 +115,13 @@ export class PluginWorkbench {
     const ids = settings.map(({ id }) => id);
     const controls = toControls(settings, await this.read(ids, { steps: SETTING_STEPS }));
     const trigger = await this.triggerControl();
-    return trigger ? [trigger, ...controls] : controls;
+    if (!trigger) return controls;
+    const withCurves = controls.map((control): PluginControl => {
+      if (control.name !== "Used Wave") return control;
+      const texts = control.texts.map(kickstartCurve);
+      return { ...control, now: kickstartCurve(control.now), texts, options: [...new Set(texts)], withUnit: kickstartCurve };
+    });
+    return [trigger, ...withCurves];
   }
 
   private async triggerControl(): Promise<PluginControl | null> {
@@ -147,7 +153,12 @@ export class PluginWorkbench {
       // react-doctor-disable-next-line react-doctor/async-await-in-loop -- each look depends on the last
       const [shown] = await this.read([id], { from, to, steps: SETTING_STEPS });
       const texts = shown!.map((text, index) => withUnit(text.trim(), valueAt(index)));
-      const found = findText(wanted, texts);
+      const shownAsIs = look === 1 ? valueShownAsIs(wanted, texts) : null;
+      if (shownAsIs !== null) {
+        await this.send(this.commands.changeSetting(this.pluginId, id, shownAsIs));
+        return null;
+      }
+      const found = findText(wanted, texts, from, to);
       if ("problem" in found) return found.problem;
       const value = valueAt(found.step);
       if (found.isExact || look === LOOKS) {

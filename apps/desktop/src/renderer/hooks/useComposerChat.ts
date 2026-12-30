@@ -13,6 +13,8 @@ import type { StoredChat } from "../../shared/chat-file";
 import { hasCost, NO_COST, type SessionCost } from "../../shared/session-cost";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import { dispatchAndRender } from "@/hooks/dispatch-and-render";
+import type { MoveCycleWithBars } from "@/hooks/useCycleWithSong";
+import { audioEngine } from "@/lib/audio/audio-engine";
 import { buildCompactProjectContext } from "@/lib/agent/context";
 import { plugins } from "@/lib/audio/plugins";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
@@ -43,6 +45,8 @@ export interface ComposerChatHelpers {
     text: string,
     contextRefs?: AgentContextRef[],
     pictures?: readonly ChatPicture[],
+    /** Where the playhead was as it was written, if that was earlier. */
+    playheadBeat?: number,
   ): void;
   /** Runs the last request again, in place of its reply. */
   retryLastTurn(contextRefs?: AgentContextRef[]): void;
@@ -66,6 +70,8 @@ export interface ComposerChatHelpers {
 
 export interface UseComposerChatOptions {
   getAudioReferenceConditioningTarget?: () => AudioReferenceConditioningTarget | null;
+  /** Always the same function. */
+  moveCycleWithBars?: MoveCycleWithBars;
   /** What a request made now would be about. */
   contextRefs?: AgentContextRef[];
 }
@@ -94,14 +100,19 @@ export function useComposerChat(
     generationRef.current = projectGeneration;
   });
 
+  /** Where the playhead was when the user wrote. The song can play on while the chat works. */
+  const playheadBeatRef = useRef<number | null>(null);
+
   const { tries, setTries, resetTries } = useRetryCount();
   const transport = useMemo(
     () =>
       new IpcChatTransport({
         onStepDone: resetTries,
-        getContext: () => buildCompactProjectContext(resolveProject(storeRef.current), {
+        getContext: () =>
+          buildCompactProjectContext(resolveProject(storeRef.current), {
             instruments: plugins.names("instrument"),
             effects: plugins.names("effect"),
+            playheadBeat: (playheadBeatRef.current ??= audioEngine.getCurrentBeat()),
           }),
       }),
     [resetTries],
@@ -135,6 +146,7 @@ export function useComposerChat(
           getUserTurn: () => userTurnRef.current,
           getAudioReferenceConditioningTarget: () =>
             getAudioReferenceConditioningTargetRef.current?.() ?? null,
+          moveCycleWithBars: options.moveCycleWithBars,
         };
         const addToolResult = addToolResultRef.current;
         if (!addToolResult) return;
@@ -177,6 +189,7 @@ export function useComposerChat(
   useEffect(() => {
     cancelTrackedMusicRequests();
     void stopRef.current();
+    playheadBeatRef.current = null;
     // Otherwise the last song's failed reply could go on in this one.
     clearErrorRef.current();
   }, [projectGeneration]);
@@ -267,6 +280,7 @@ export function useComposerChat(
       text: string,
       contextRefs?: AgentContextRef[],
       pictures: readonly ChatPicture[] = [],
+      playheadBeat = audioEngine.getCurrentBeat(),
     ) => {
       const id = crypto.randomUUID();
       // Models read pictures better when they come before the words about them.
@@ -274,6 +288,7 @@ export function useComposerChat(
       if (text) parts.push({ type: "text", text });
       saveCheckpoint(id);
       userTurnRef.current += 1;
+      playheadBeatRef.current = playheadBeat;
       resetTries();
       runTurn(
         (options) => sendMessage({ id, role: "user", parts }, options),

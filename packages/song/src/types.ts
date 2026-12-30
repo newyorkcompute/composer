@@ -275,7 +275,10 @@ export interface BarRange {
 
 /** Bars of a song, or new empty ones, listed in the order that they should play. */
 export type SongPiece =
-  | BarRange
+  | (BarRange & {
+      /** What is in it gets new ids, and the bars it repeats keep theirs. */
+      isCopy?: boolean;
+    })
   | {
       emptyBars: number;
       /** Cut the section around the new bars in two, to make room for a new one. */

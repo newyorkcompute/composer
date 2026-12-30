@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { kickstartTrigger, withKickstartTrigger } from "./kickstart-trigger";
+import { kickstartCurve, kickstartTrigger, withKickstartTrigger } from "./kickstart-trigger";
 import { kickstartState as state, TAIL } from "./kickstart-trigger.test-helpers";
+
+describe("the curve of Kickstart", () => {
+  it("is told from the rounded number, both as set and as kept", () => {
+    for (let curve = 0; curve < 16; curve += 1) {
+      const texts = [curve / 16, (curve + 0.5) / 16].map((value) => kickstartCurve(value.toFixed(2)));
+      expect(texts).toEqual([`Curve ${curve + 1}`, `Curve ${curve + 1}`]);
+    }
+    expect(kickstartCurve("1.00")).toBe("Curve 16");
+  });
+});
 
 describe("the trigger of Kickstart", () => {
   it("is read and changed, with the rest as it was", async () => {

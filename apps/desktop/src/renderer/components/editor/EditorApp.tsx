@@ -84,7 +84,7 @@ function EditorAppInner() {
   useArrangementSessionProjectSync();
   useCommitStagedEdits();
   useClearTrackSelectionOnOutsideClick();
-  const { snapMode } = useArrangementSession();
+  const { snapMode, moveCycleWithBars } = useArrangementSession();
   const { joinClips, bounceTrack, status: joinAndBounceStatus } = useJoinAndBounce();
   const clipCommands = useArrangementClipCommands(joinClips);
   const audioClipEdits = useAudioClipEdits();
@@ -109,6 +109,7 @@ function EditorAppInner() {
   } = useClipTarget(reconcileAudioReferenceConditioningTarget);
   useEditorMcpBridge({
     audioReferenceConditioningTarget,
+    moveCycleWithBars,
   });
   const softwareKeyboard = useSoftwareKeyboard();
   const recording = useRecording({ prefersMidi: softwareKeyboard.open });
@@ -498,6 +499,7 @@ function EditorAppInner() {
           onChatRequestHandled={handleChatRequestHandled}
           planOpenRequest={planOpenRequest}
           onPlanOpenRequestHandled={handlePlanOpenRequestHandled}
+          moveCycleWithBars={moveCycleWithBars}
           desktopWidth={composerWidth}
           onDesktopWidthPreview={previewComposerPanelWidth}
           onDesktopWidthChange={setComposerPanelWidth}
