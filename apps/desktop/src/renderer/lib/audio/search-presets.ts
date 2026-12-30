@@ -37,7 +37,9 @@ function pointsFor(preset: string, wanted: readonly string[]): number {
   for (const word of wanted) {
     const kind = KIND_OF.get(word);
     if (kind !== undefined && kinds.has(kind)) points += POINTS.kind;
+    // react-doctor-disable-next-line react-doctor/js-set-map-lookups -- these are texts, not lists
     if (name.includes(word)) points += POINTS.name;
+    // react-doctor-disable-next-line react-doctor/js-set-map-lookups -- these are texts, not lists
     else if (folder.includes(word)) points += POINTS.folder;
   }
   return points;
