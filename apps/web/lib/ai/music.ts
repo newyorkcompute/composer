@@ -1,10 +1,10 @@
 import "server-only";
 import { after } from "next/server";
 
-import { MusicCancelledError } from "@composer/ai-music/errors";
+import { isMusicCancelledError, MusicCancelledError } from "@composer/ai-music/errors";
 import { LYRIA_SONG_MODEL_ID } from "@composer/ai-music/lyria-limits";
 import { directLyria, type LyriaService } from "@composer/ai-music/lyria-service";
-import type { LyriaAudio, LyriaSongSource } from "@composer/ai-music/lyria-song";
+import { LyriaUploadNeededError, type LyriaAudio, type LyriaSongSource } from "@composer/ai-music/lyria-song";
 import { musicUsd } from "@composer/ai-music/music-provider";
 import type { MusicGenerationResult } from "@composer/ai-music/result";
 import {
@@ -18,7 +18,7 @@ import {
 import { encodeMusicReply, type MusicReply } from "@composer/cloud/music-reply";
 
 import { meter, requireAccountId, type MeteredRequest } from "./metering";
-import { Refusal } from "./refusal";
+import { logAiFailure, Refusal } from "./refusal";
 
 /** Ends a job before Vercel would, which stops a route at its `maxDuration` and leaves the job unsettled. */
 const JOB_TIMEOUT_MS = 760_000;
@@ -114,6 +114,11 @@ async function runAndSettle(
   }
 }
 
+async function reportMusicFailure(error: unknown): Promise<void> {
+  if (isMusicCancelledError(error) || error instanceof LyriaUploadNeededError) return;
+  await logAiFailure("A music request failed", error);
+}
+
 /** Makes music with Lyria, and charges it to whoever asked. The server keeps none of the audio. */
 export async function makeMusic(request: Request, send: typeof fetch = fetch): Promise<Response> {
   const accountId = await requireAccountId(request);
@@ -135,7 +140,8 @@ export async function makeMusic(request: Request, send: typeof fetch = fetch): P
     (countingSend) => runJob(job, audio, directLyria({ apiKey, fetch: countingSend, failuresAreFree: true })),
     send,
   );
-  after(() => running.catch(() => undefined));
+  // The reply carries a failure to the app, so nothing else hears of it.
+  after(() => running.catch(reportMusicFailure));
   return new Response(encodeMusicReply(running), {
     headers: { "content-type": "application/octet-stream", "cache-control": "no-store" },
   });

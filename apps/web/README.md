@@ -117,7 +117,6 @@ Music and long answers take minutes, so both routes run for up to 800 seconds. V
 | `signed in` | With `method`, and `first_time` for a new account |
 | `checkout started` | Someone goes to Stripe to pay, with the `product` |
 | `checkout finished` | They come back after paying. Someone who closes the page first is missing, and so are renewals. Stripe has the full list |
-
 | `$exception` | Something broke on the site or in the app. PostHog shows these under Error tracking |
 
 - **Errors:** `instrumentation-client.ts` hears of those in the browser and `instrumentation.ts` of those on the server. `packages/cloud/src/error-report.ts` cuts private text out of both, and out of the app's. Code that catches an error itself has to report it too, as `lib/ai/refusal.ts` does.

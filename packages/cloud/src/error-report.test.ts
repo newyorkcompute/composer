@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { describeError, isOurError } from "./error-report";
+import { errorText } from "./error-text";
 
 const PAGE_STACK = `    at saveSong (file:///Users/ana/My%20Apps/Composer.app/Contents/Resources/app.asar/.vite/renderer/main_window/assets/index-a1.js:12:34)
     at https://example.test/other.js:1:2`;
 
 function report(message: string, stack = "", name = "Error") {
-  return describeError({ name, message, stack: `${name}: ${message}\n${stack}` }, "browser");
+  return describeError(errorText({ name, message, stack: `${name}: ${message}\n${stack}` }), "browser");
 }
 
 const messageOf = (message: string) => report(message).$exception_list[0].value;
@@ -52,6 +53,11 @@ describe("what an error report says", () => {
     expect(text).not.toMatch(/Ana|Our Song/);
   });
 
+  it("doesn't take the end of a very long message for a place in code either", () => {
+    const text = JSON.stringify(report(`Broken${" ".repeat(10_000)}\n    at Ana (Our Song:1:2)`, PAGE_STACK));
+    expect(text).not.toMatch(/Ana|Our Song/);
+  });
+
   it("includes the causes, cleaned in the same way", () => {
     const cause = new Error("open '/Users/ana/Our Song'");
     const reported = describeError(new Error("Could not save", { cause }), "node");
@@ -68,5 +74,6 @@ describe("what an error report says", () => {
   it("knows whether our own code was running", () => {
     expect(isOurError(report("Broken", PAGE_STACK))).toBe(true);
     expect(isOurError(report("Broken", "    at chrome-extension://abc/inject.js:1:2"))).toBe(false);
+    expect(isOurError(report("Broken", "    at chrome-extension://abc/_next/static/main.js:1:2"))).toBe(false);
   });
 });

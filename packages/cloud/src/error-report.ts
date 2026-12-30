@@ -27,8 +27,11 @@ const parseStack = {
   node: createStackParser("node:javascript", nodeStackLineParser),
 };
 
-/** Where our own code is, in the packaged app and on the website. What comes before it can name a person. */
-const OWN_CODE = /^.*\/(?:app\.asar|_next|\.next)\//;
+/**
+ * Where our own code is, in the packaged app and on the website. What comes before it can name a person.
+ * A browser extension can have such a folder too.
+ */
+const OWN_CODE = /^(?![a-z-]+-extension:).*\/(?:app\.asar|_next|\.next)\//;
 const NODE_CODE = /^(?:node|electron):/;
 /** A name in code. Anything else could be someone's text. */
 const CODE_NAME = /^[\w$.<>#[\] ]{1,200}$/;
@@ -60,14 +63,8 @@ function cleanFrame({ platform, filename = "", function: name = "", lineno, coln
   };
 }
 
-/** The stack starts with the message, which can have lines that look like places in code. */
-function withoutMessage({ message, stack }: ErrorText): string {
-  const at = message ? stack.indexOf(message) : -1;
-  return at < 0 ? stack : stack.slice(at + message.length);
-}
-
 function describe(text: ErrorText, place: ErrorPlace): Exception {
-  const frames = parseStack[place](withoutMessage(text)).map(cleanFrame);
+  const frames = parseStack[place](text.stack).map(cleanFrame);
   return {
     type: /^\w{1,80}$/.test(text.name) ? text.name : "Error",
     value: cleanMessage(text.message),

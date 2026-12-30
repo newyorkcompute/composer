@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { APICallError, JSONParseError, TypeValidationError } from "ai";
 
+import { isMusicGenerationError } from "@composer/ai-music/errors";
 import { describeError } from "@composer/cloud/error-report";
 import { sendToPostHog } from "@/lib/posthog";
 
@@ -49,7 +50,7 @@ export class Refusal extends Error {
  */
 export async function logAiFailure(what: string, error: unknown): Promise<void> {
   const { name, message } = error instanceof Error ? error : new Error("Unknown error");
-  const quotesContent = TypeValidationError.isInstance(error) || JSONParseError.isInstance(error);
+  const quotesContent = TypeValidationError.isInstance(error) || JSONParseError.isInstance(error) || isMusicGenerationError(error);
   console.error(`${what}: ${name}${quotesContent ? "" : `: ${message}`}`);
   if (error instanceof Error) await reportAiFailure(what, error);
 }
