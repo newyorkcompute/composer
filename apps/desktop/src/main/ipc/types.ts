@@ -29,6 +29,7 @@ import type { ProjectService } from "../project-service";
 import type { Reports } from "../reports";
 import type { SampleLibraryService } from "../sample-library-service";
 import type { SpliceService } from "../splice/splice-service";
+import type { Welcome } from "../welcome";
 
 export interface MainAppState {
   projectContentDirty: boolean;
@@ -53,6 +54,7 @@ export interface RegisterIpcHandlersDeps {
   pendingChanges: PendingChanges;
   projectsFolder: ProjectsFolder;
   appearance: AppearanceSetting;
+  welcome: Welcome;
   reports: Reports;
   nativeEngine: NativeEngineService;
   sampleLibrary: SampleLibraryService;

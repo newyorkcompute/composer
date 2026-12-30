@@ -79,12 +79,14 @@ function stop(child) {
 /**
  * Runs `use` with the app's window, on a fresh profile, then stops the app.
  * `seedProfile` can write settings into the profile before the app reads them.
+ * The welcome screen would cover the window, so it only shows with `isFirstLaunch`.
  */
 export async function withComposer(
   use,
-  { executable = packagedExecutable(), extraArgs = [], extraEnv, seedProfile } = {},
+  { executable = packagedExecutable(), extraArgs = [], extraEnv, seedProfile, isFirstLaunch = false } = {},
 ) {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "composer-profile-"));
+  if (!isFirstLaunch) fs.writeFileSync(path.join(userDataDir, "welcome.json"), "{}");
   seedProfile?.(userDataDir);
   const args = [...extraArgs, "--remote-debugging-port=0", `--user-data-dir=${userDataDir}`];
   // Linux CI images block the sandbox helper, and macOS would ask for the keychain.
@@ -114,7 +116,8 @@ export async function withComposer(
     const page = await target.page();
     page.setDefaultTimeout(CONTROL_TIMEOUT_MS);
     // The last part of the window to appear, once the song is loaded.
-    await page.waitForSelector('::-p-aria([name="Arrangement"][role="region"])');
+    // Found by its attribute, because a dialog over it hides its role.
+    await page.waitForSelector('[aria-label="Arrangement"]');
     return await use(page);
   } finally {
     await browser?.disconnect();

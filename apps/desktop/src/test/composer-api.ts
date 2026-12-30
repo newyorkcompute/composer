@@ -65,6 +65,8 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
     settings: {
       getAppearance: vi.fn().mockResolvedValue("dark"),
       setAppearance: vi.fn(),
+      isWelcomeDue: vi.fn().mockResolvedValue(false),
+      finishWelcome: vi.fn().mockResolvedValue(undefined),
       getInterfaceSize: vi.fn().mockResolvedValue(100),
       setInterfaceSize: vi.fn(),
       getProjectsFolder: vi.fn().mockResolvedValue({ path: "/Music/Composer", isDefault: true }),

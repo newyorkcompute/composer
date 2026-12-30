@@ -9,6 +9,7 @@ import { BrowserPanel } from "./BrowserPanel";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { Toaster } from "@composer/ui/components/toast";
 import { FeedbackDialog } from "./FeedbackDialog";
+import { Welcome } from "./welcome/Welcome";
 import { AppSettingsDialog, type SettingsPageId } from "./AppSettingsDialog";
 import { ImportNotice } from "./ImportNotice";
 import { AddTrackMenu } from "./AddTrackMenu";
@@ -534,6 +535,9 @@ function EditorAppInner() {
         onChatSettingsChange={handleChatSettingsChange}
       />
       <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
+      {projectSessionReady && (
+        <Welcome isSongEmpty={project.tracks.length === 0} onFirstClose={openComposer} />
+      )}
       <Toaster />
     </div>
   );

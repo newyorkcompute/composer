@@ -50,6 +50,7 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.chatProvider,
     deps.projectsFolder,
     deps.appearance,
+    deps.welcome,
   );
   registerCreditsIpcHandlers(trustedWindow, deps.credits);
   registerNativeEngineIpcHandlers(trustedWindow, deps.nativeEngine, deps.reports);
