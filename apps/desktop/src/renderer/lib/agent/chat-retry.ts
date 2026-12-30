@@ -87,6 +87,14 @@ export function canResumeUnasked(messages: readonly UIMessage[]): boolean {
   });
 }
 
+/** The one clip that a request is about, whatever is selected. Saved with its message. */
+export interface RequestMetadata {
+  clipId?: string;
+}
+
+export const requestClipId = (message: UIMessage | undefined): string | undefined =>
+  (message?.metadata as RequestMetadata | undefined)?.clipId;
+
 export function messageText({ parts }: UIMessage): string {
   return parts
     .flatMap((part) => (part.type === "text" && part.text.trim() ? [part.text.trim()] : []))

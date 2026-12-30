@@ -127,6 +127,33 @@ describe("writeMidi", () => {
     expect(midiTracks(app.committed())[0].clips[0].notes[0].pitch).toBe(48);
   });
 
+  it("changes nothing when a looped version has too many notes to keep", async () => {
+    const track = createEmptyMidiTrack("Keys");
+    const notes = Array.from({ length: 200 }, (_, index) => ({
+      id: `note-${index}`,
+      pitch: 60,
+      startBeat: 16,
+      durationBeats: 0.1,
+      velocity: 90,
+    }));
+    const clip = {
+      id: "loop",
+      trackId: track.id,
+      name: "Loop",
+      startBeat: 16,
+      durationBeats: 16,
+      loopLengthBeats: 0.25,
+      locked: false,
+      notes,
+    };
+    const app = setup({ tracks: [{ ...track, clips: [clip] }] });
+    expect(await app.write({ notes: "C3@0:4", trackId: track.id })).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/repeats too many notes/),
+    });
+    expect(midiTracks(app.preview())[0].clips).toEqual([clip]);
+  });
+
   it("does not stack a part on notes that are already there", async () => {
     const app = setup();
     const { track } = (await app.write({ notes: "C3@0:4" })) as { track: { id: string } };

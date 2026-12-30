@@ -1,5 +1,6 @@
 import { barBeats } from "@composer/song/time-signature";
 import { MAX_CLIP_TAKES } from "@composer/song/clip-take-assets";
+import { MAX_NOTES_PER_CLIP } from "@composer/song/project-file";
 import type { InstrumentId } from "@composer/song/instrument-ids";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { missingPlugin } from "@/lib/agent/chat-tools-instrument";
@@ -97,8 +98,12 @@ export function runWriteMidi(
   if (retaken && takeChoice(retaken).numbers.length >= MAX_CLIP_TAKES) {
     return { ok: false, error: `That clip already has ${MAX_CLIP_TAKES} takes. Ask the user to remove some first.` };
   }
-  const clip: MidiClip = retaken
-    ? addMidiClipTake(writeOutMidiClipLoop(retaken, createNoteId), notes)
+  const unlooped = retaken && writeOutMidiClipLoop(retaken, createNoteId, MAX_NOTES_PER_CLIP);
+  if (unlooped === null) {
+    return { ok: false, error: "That clip's loop repeats too many notes to keep it as a take. Leave out trackId to put the part on a new track." };
+  }
+  const clip: MidiClip = unlooped
+    ? addMidiClipTake(unlooped, notes)
     : {
         id: createClipId("midi"),
         trackId: track.id,

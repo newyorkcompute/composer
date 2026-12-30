@@ -106,7 +106,7 @@ describe("writeOutMidiClipLoop", () => {
     const pitches = (clip: MidiClip) =>
       expandedMidiClipNotes(clip).map(({ pitch, startBeat }) => [pitch, startBeat]);
     const looped = addMidiClipTake({ ...original, loopLengthBeats: 2 }, [note("b", 62)]);
-    const longer = addMidiClipTake(writeOutMidiClipLoop(looped, () => `new-${id++}`), [
+    const longer = addMidiClipTake(writeOutMidiClipLoop(looped, () => `new-${id++}`, 100)!, [
       note("c", 64),
       note("d", 65, 11),
     ]);
@@ -116,6 +116,21 @@ describe("writeOutMidiClipLoop", () => {
   });
 
   it("leaves a clip without a loop as it is", () => {
-    expect(writeOutMidiClipLoop(original, () => "new")).toBe(original);
+    expect(writeOutMidiClipLoop(original, () => "new", 0)).toBe(original);
+  });
+
+  it("gives up when a take, also one that isn't playing, would get too many notes", () => {
+    const looped = addMidiClipTake(
+      { ...original, loopLengthBeats: 1, notes: [note("a", 60), note("b", 62)] },
+      [note("c", 64)],
+    );
+    expect(writeOutMidiClipLoop(looped, () => "new", 7)).toBeNull();
+    expect(writeOutMidiClipLoop(looped, () => "new", 8)).not.toBeNull();
+  });
+
+  it("leaves out the rest of a note that the clip's end cuts too short to save", () => {
+    const looped = { ...original, loopLengthBeats: 2, notes: [note("a", 60, 9.9995)] };
+    const { notes } = writeOutMidiClipLoop(looped, () => "new", 100)!;
+    expect(notes.map(({ startBeat }) => startBeat)).toEqual([9.9995]);
   });
 });

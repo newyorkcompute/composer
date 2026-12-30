@@ -19,7 +19,7 @@ import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import { messagePictures } from "@composer/assistant/chat-pictures";
 import type { ChatRequest } from "@/lib/agent/chat-request";
-import { messageText } from "@/lib/agent/chat-retry";
+import { messageText, requestClipId } from "@/lib/agent/chat-retry";
 import { newestReplyClips } from "@/lib/agent/written-part";
 import { getCredits, subscribeCredits } from "@/hooks/credits";
 import { useAgentAvailability } from "@/hooks/useAgentAvailability";
@@ -115,7 +115,7 @@ export const ChatPanel = memo(function ChatPanel({
   const handleSubmit = () => {
     if (agentSendBlocked || draftPictures.isReading) return;
     typedTextRef.current = measureTypedText(promptRef.current);
-    viewModel.handleSend(viewModel.prompt, draftPictures.pictures);
+    viewModel.handleSend(viewModel.prompt, draftPictures.pictures, viewModel.draftClipId);
   };
 
   const { isPictureDrag, dropHandlers } = usePictureDrop((files) => {
@@ -141,22 +141,23 @@ export const ChatPanel = memo(function ChatPanel({
     // Never lose what the user was typing.
     viewModel.setPrompt(typed);
   };
-  const putTextBack = (text: string) => {
+  const putTextBack = (text: string, clipId: string | undefined) => {
     // Never lose what the user was typing.
     const typed = viewModel.prompt.trim();
     if (!typed.includes(text)) {
       viewModel.setPrompt(typed ? `${typed}\n${text}` : text);
     }
+    if (clipId) viewModel.setDraftClipId(clipId);
     promptRef.current?.focus();
   };
   const handleEdit = (message: UIMessage) => {
     draftPictures.restore(messagePictures(message));
-    putTextBack(messageText(message));
+    putTextBack(messageText(message), requestClipId(message));
   };
-  const handleEditQueued = ({ id, text, pictures }: QueuedMessage) => {
+  const handleEditQueued = ({ id, text, pictures, clipId }: QueuedMessage) => {
     if (!draftPictures.restoreAll(pictures)) return;
     viewModel.queue.remove(id);
-    putTextBack(text);
+    putTextBack(text, clipId);
   };
   const dictation = useDictation({
     isAvailable: agentStatus != null && canDictate(agentStatus),

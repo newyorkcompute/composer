@@ -38,12 +38,14 @@ vi.mock("@/hooks/useAgentAvailability", () => ({
 vi.mock("@/hooks/useComposerBusy", () => ({ useComposerBusy: () => false }));
 
 import { audioEngine } from "@/lib/audio/audio-engine";
+import type { ChatRequest } from "@/lib/agent/chat-request";
 import { ChatPanel } from "./ChatPanel";
 
 const noop = vi.fn();
-const panel = () => (
+const panel = (chatRequest?: ChatRequest) => (
   <ChatPanel
     audioTarget={null}
+    chatRequest={chatRequest}
     // A new function each time, because the panel is memoized.
     onAudioTargetClear={() => undefined}
     onAudioInpaintTargetClear={noop}
@@ -85,7 +87,7 @@ describe("messages written while the chat is busy", () => {
     await write("add a crash here");
     playhead.mockReturnValue(40);
     await answer();
-    expect(chat.sendChatMessage.mock.lastCall?.at(-1)).toBe(18);
+    expect(chat.sendChatMessage.mock.lastCall?.[3]).toBe(18);
     playhead.mockRestore();
   });
 
@@ -138,6 +140,26 @@ describe("messages written while the chat is busy", () => {
     expect(upNext()).toBeNull();
     await answer();
     expect(sent()).toEqual([]);
+  });
+
+  it("keeps the clip that a message is about when it is edited", async () => {
+    const clipId = DEMO_PROJECT.tracks.find(({ clips }) => clips.length > 0)!.clips[0]!.id;
+    rerender(panel({ text: "Try another", clipId }));
+    rerender(panel());
+    await user.click(screen.getByRole("button", { name: "Edit message" }));
+    await answer();
+    await user.type(box(), ", softer{Enter}");
+    expect(chat.sendChatMessage.mock.lastCall).toEqual([
+      "Try another, softer",
+      [expect.objectContaining({ clipId })],
+      [],
+      expect.any(Number),
+      clipId,
+    ]);
+
+    await answer();
+    await write("Add drums");
+    expect(chat.sendChatMessage.mock.lastCall?.[4]).toBeUndefined();
   });
 
   it("waits for the user after Stop", async () => {
