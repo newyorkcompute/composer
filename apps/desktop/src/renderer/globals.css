@@ -161,6 +161,12 @@ body {
   isolation: isolate;
 }
 
+/* Else a drag selects bar numbers and names too, and the next press drags that text. */
+.editor-arrangement-content,
+.editor-piano-roll-body {
+  user-select: none;
+}
+
 .editor-arrangement-content {
   position: relative;
   display: flex;
@@ -2007,8 +2013,6 @@ body {
   width: max-content;
   min-width: 100%;
   min-height: 100%;
-  /* Else a box selects the names of clips too, and the next press drags that text. */
-  user-select: none;
 }
 
 .editor-clip-area {
@@ -3682,6 +3686,8 @@ body {
 }
 
 .editor-audio-editor-meta {
+  /* Lyrics, prompts and errors are worth copying. */
+  user-select: text;
   flex-shrink: 0;
   width: 200px;
   padding: 0.75rem;
@@ -3751,7 +3757,6 @@ body {
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  user-select: text;
 }
 
 .editor-audio-editor-takes > div {
