@@ -6,6 +6,7 @@ import {
   Download,
   KeyboardMusic,
   LoaderCircle,
+  Megaphone,
   MessageSquare,
   Metronome,
   PanelLeft,
@@ -264,6 +265,7 @@ interface TransportEndControlsProps {
   onExportSong: (format: SongFormat) => void;
   onExportMidi: () => void;
   onExportStems: () => void;
+  onSendFeedback: () => void;
   composerOpen: boolean;
   onComposerToggle: () => void;
 }
@@ -273,11 +275,19 @@ export function TransportEndControls({
   onExportSong,
   onExportMidi,
   onExportStems,
+  onSendFeedback,
   composerOpen,
   onComposerToggle,
 }: TransportEndControlsProps) {
   return (
     <>
+      <TransportButton
+        label="Send feedback"
+        tooltip="Send feedback"
+        icon={<Megaphone size={16} />}
+        className="shrink-0"
+        onClick={onSendFeedback}
+      />
       <Menu
         onAction={(value) => {
           switch (value) {

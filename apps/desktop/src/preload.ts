@@ -30,6 +30,9 @@ const api: ComposerDesktopApi = {
     transcribe: (request) =>
       ipcRenderer.invoke(IPC_CHANNELS.dictationTranscribe, request),
   },
+  feedback: {
+    send: (feedback) => ipcRenderer.invoke(IPC_CHANNELS.feedbackSend, feedback),
+  },
   music: {
     generate: (request) =>
       ipcRenderer.invoke(IPC_CHANNELS.musicGenerate, request),

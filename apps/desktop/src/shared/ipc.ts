@@ -27,6 +27,7 @@ import type { AiSpend } from "./session-cost";
 import type { LoadedChat, StoredChat } from "./chat-file";
 import type { DictationRequest } from "./dictation";
 import type { AiPayment, CreditsStatus } from "./credits";
+import type { Feedback } from "./feedback";
 import type {
   McpServerStatus,
   McpToolCallRequest,
@@ -81,6 +82,7 @@ import type {
 export const IPC_CHANNELS = {
   ...AGENT_IPC_CHANNELS,
   dictationTranscribe: "dictation:transcribe",
+  feedbackSend: "feedback:send",
   musicGenerate: "music:generate",
   musicInpaint: "music:inpaint",
   musicExtend: "music:extend",
@@ -220,6 +222,7 @@ export type MenuCommand =
   | "saveAs"
   | "settings"
   | "shortcuts"
+  | "feedback"
   | "undo"
   | "redo";
 
@@ -324,6 +327,10 @@ export interface ComposerDesktopApi {
   dictation: {
     /** Uploads speech and returns its words, or an empty text if there were none. */
     transcribe(request: DictationRequest): Promise<string>;
+  };
+  feedback: {
+    /** Rejects if it could not be sent. */
+    send(feedback: Feedback): Promise<void>;
   };
   music: {
     generate(

@@ -45,6 +45,7 @@ interface TransportBarProps {
   onBrowserToggle: () => void;
   keyboardOpen: boolean;
   onKeyboardToggle: () => void;
+  onSendFeedback: () => void;
   recording: {
     isRecording: boolean;
     recordingKind: RecordingKind | null;
@@ -146,6 +147,7 @@ export function TransportBar({
   recording,
   keyboardOpen,
   onKeyboardToggle,
+  onSendFeedback,
 }: TransportBarProps) {
   const { project, dispatch, canUndo, canRedo } = useProjectContent();
   const { needsSaving, autosaveError } = useProjectStoreMeta();
@@ -300,6 +302,7 @@ export function TransportBar({
               onExportSong={(format) => void exportSong(format)}
               onExportMidi={() => void exportMidi()}
               onExportStems={() => void exportStems()}
+              onSendFeedback={onSendFeedback}
               composerOpen={composerOpen}
               onComposerToggle={onComposerToggle}
             />
