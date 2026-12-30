@@ -47,8 +47,8 @@ function withoutPluginEffects(project: Project): Project {
  * Where the last sound ends, but not before `shortest`. Many plugins say that they ring on for ever,
  * even those that never do.
  */
-function soundEnd(sides: readonly Float32Array[], shortest: number): number {
-  let end = sides[0]!.length;
+function soundEnd(sides: readonly [Float32Array, Float32Array], shortest: number): number {
+  let end = sides[0].length;
   while (end > shortest && sides.every((side) => Math.abs(side[end - 1]!) < SILENCE)) end -= 1;
   return end;
 }
@@ -118,15 +118,15 @@ class NativeBounce {
     const { durationSeconds } = buildBounceSchedule(project);
     const length = Math.floor(durationSeconds * sampleRate);
     const audioBuffer = createEmptyOfflineBuffer(length, 2, sampleRate);
-    const sides = [audioBuffer.getChannelData(0), audioBuffer.getChannelData(1)];
+    const sides = [audioBuffer.getChannelData(0), audioBuffer.getChannelData(1)] as const;
     const partFrames = PART_SECONDS * sampleRate;
     for (let start = 0; start < length; start += partFrames) {
       const frames = Math.min(partFrames, length - start);
       // react-doctor-disable-next-line react-doctor/async-await-in-loop -- the parts follow each other
       const { samples } = await this.send(this.commands.render(frames / sampleRate));
       for (let frame = 0; frame < frames; frame += 1) {
-        sides[0]![start + frame] = samples[2 * frame]!;
-        sides[1]![start + frame] = samples[2 * frame + 1]!;
+        sides[0][start + frame] = samples[2 * frame]!;
+        sides[1][start + frame] = samples[2 * frame + 1]!;
       }
     }
     const shortest = buildBounceSchedule(withoutPluginEffects(project)).durationSeconds;

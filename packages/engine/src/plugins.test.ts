@@ -257,10 +257,14 @@ describe("plugins", () => {
 
   it("don't count as changed by what they do while they load", async () => {
     engine = startLiveEngine();
-    engine.send(...audio);
+    const { plugins } = engine;
+    engine.send(...audio, commands.listSettings(PLUGIN_ID));
+    // It answers once the plugin has loaded.
+    const answer = expect.objectContaining({ settings: expect.any(Array) });
+    await vi.waitFor(() => expect(plugins).toContainEqual(answer), 5000);
     // Longer than a change has to rest before it is reported.
     await new Promise((resolve) => setTimeout(resolve, 800));
-    expect(engine.plugins).toEqual([]);
+    expect(plugins).toEqual([answer]);
   });
 
   it("report how late they sound, at the start and when it changes", async () => {
