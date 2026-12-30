@@ -13,6 +13,10 @@ export function registerAccountIpcHandlers(
     trustedWindow(event);
     return account.getStatus();
   });
+  ipcMain.handle(IPC_CHANNELS.accountGetPicture, (event) => {
+    trustedWindow(event);
+    return account.getPicture();
+  });
   ipcMain.handle(IPC_CHANNELS.accountSignIn, (event) => {
     trustedWindow(event);
     return account.signIn();
