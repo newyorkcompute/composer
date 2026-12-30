@@ -427,6 +427,15 @@ describe("music", () => {
     );
     await expect(generate()).rejects.toThrow(/copyright filter/);
     expect(await credits()).toBe(100);
+    await Promise.all(background);
+    expect(vi.mocked(console.error).mock.calls).toEqual([["A music request failed: MusicGenerationError"]]);
+  });
+
+  it("logs a reply that can't be read without quoting it", async () => {
+    google.mockImplementation(async () => new Response("Dear Ana"));
+    await expect(generate()).rejects.toThrow();
+    await Promise.all(background);
+    expect(vi.mocked(console.error).mock.calls).toEqual([["A music request failed: SyntaxError"]]);
   });
 
   it("uploads a song only once Google has lost its own version", async () => {
@@ -546,6 +555,7 @@ describe("music", () => {
     );
     await Promise.all(background.map((work) => work.catch(() => undefined)));
     expect(google).toHaveBeenCalledOnce();
+    expect(console.error).not.toHaveBeenCalled();
     expect(await credits()).toBe(90);
   });
 
