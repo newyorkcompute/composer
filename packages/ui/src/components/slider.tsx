@@ -14,6 +14,8 @@ import { mergePartClassName } from "@composer/ui/lib/utils";
 type SliderProps<Value extends number | number[] = number[]> =
   React.ComponentProps<typeof UiSlider<Value>> & {
     "aria-valuetext"?: string;
+    /** `lg` is easy to grab with a finger. */
+    size?: "sm" | "lg";
   };
 
 function Slider<Value extends number | number[] = number[]>({
@@ -22,6 +24,7 @@ function Slider<Value extends number | number[] = number[]>({
   value,
   min = 0,
   max = 100,
+  size = "sm",
   format,
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
@@ -49,14 +52,15 @@ function Slider<Value extends number | number[] = number[]>({
       min={min}
       max={max}
       format={resolvedFormat}
+      data-size={size}
       className={mergePartClassName(
-        "relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col",
+        "group/slider relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col",
         className,
       )}
       {...props}
     >
-      <UiSliderControl className="relative flex w-full touch-none items-center data-horizontal:h-full data-horizontal:min-h-3 data-vertical:h-full data-vertical:w-full data-vertical:min-w-3 data-vertical:justify-center">
-        <UiSliderTrack className="relative grow rounded-full bg-muted data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1">
+      <UiSliderControl className="relative flex w-full touch-none items-center data-horizontal:h-full data-horizontal:min-h-3 group-data-[size=lg]/slider:min-h-11 data-vertical:h-full data-vertical:w-full data-vertical:min-w-3 data-vertical:justify-center">
+        <UiSliderTrack className="relative grow rounded-full bg-muted data-horizontal:h-1 group-data-[size=lg]/slider:data-horizontal:h-1.5 data-horizontal:w-full data-vertical:h-full data-vertical:w-1">
           <UiSliderIndicator className="rounded-full bg-primary select-none data-horizontal:h-full data-vertical:w-full" />
           {Array.from({ length: thumbCount }, (_, index) => (
             <UiSliderThumb
@@ -65,7 +69,7 @@ function Slider<Value extends number | number[] = number[]>({
               aria-label={ariaLabel}
               aria-labelledby={ariaLabelledBy}
               aria-describedby={ariaDescribedBy}
-              className="block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 has-[:focus-visible]:ring-3 active:ring-3 data-dragging:ring-3 data-disabled:pointer-events-none data-disabled:opacity-50"
+              className="block size-3 group-data-[size=lg]/slider:size-5 shrink-0 rounded-full border border-ring bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 has-[:focus-visible]:ring-3 active:ring-3 data-dragging:ring-3 data-disabled:pointer-events-none data-disabled:opacity-50"
             />
           ))}
         </UiSliderTrack>

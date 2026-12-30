@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@composer/ui/components/checkbox";
 import { GoogleButton } from "@composer/ui/components/google-button";
 import googleLogo from "@composer/ui/google-logo.svg";
 import { Mail } from "lucide-react";
@@ -92,17 +93,19 @@ function SignInSteps({
       </AccountHeading>
       <form action={startAction} className="flex flex-col gap-5" noValidate>
         {/* Pressing Return uses a form's first button, and that shouldn't be Google. */}
-        {canEmail ? <button type="submit" name="method" value="email" hidden /> : null}
+        {canEmail ? (
+          // eslint-disable-next-line no-restricted-syntax -- nobody sees it
+          <button type="submit" name="method" value="email" hidden />
+        ) : null}
         <NextField />
         <div className="flex flex-col items-center gap-1 text-center">
           <label className="flex min-h-11 items-center gap-3">
-            <input
-              type="checkbox"
+            <Checkbox
               name="adult"
               defaultChecked={start.typed?.adult}
               aria-invalid={problemWith("adult") ? true : undefined}
               aria-describedby={problemWith("adult") ? "adult-problem" : undefined}
-              className="size-5 accent-primary"
+              className="size-5 rounded-md"
             />
             I&apos;m 18 or older
           </label>
@@ -122,7 +125,6 @@ function SignInSteps({
               or
             </p>
             <TextField
-              id="email"
               name="email"
               type="email"
               label="Email"
@@ -172,7 +174,6 @@ function CodeStep({
         <NextField />
         <input type="hidden" name="email" value={email} />
         <TextField
-          id="code"
           name="code"
           label="Code"
           inputMode="numeric"
