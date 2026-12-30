@@ -210,7 +210,7 @@ export function TransportBar({
   };
   useTransportShortcuts({
     "toggle-playback": handleTransportToggle,
-    "go-to-start": unlessRecording(() => seek(0)),
+    "go-to-start": () => seek(0),
     record: handleRecordToggle,
     "toggle-cycle": unlessRecording(handleCycleToggle),
     "cycle-selection": unlessRecording(cycleSelection),

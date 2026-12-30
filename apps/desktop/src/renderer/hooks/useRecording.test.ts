@@ -29,6 +29,7 @@ const engine = vi.hoisted(() => ({
   getHeardPosition: vi.fn(),
   getActiveCycle: vi.fn(),
   silenceClip: vi.fn(),
+  subscribe: vi.fn(),
 }));
 
 vi.mock("@/lib/audio/bounce-lock", () => ({
@@ -89,6 +90,7 @@ describe("useRecording", () => {
     engine.getHeardPosition.mockReset().mockReturnValue(heardAt(8, 0));
     engine.getActiveCycle.mockReset().mockReturnValue(null);
     engine.silenceClip.mockReset();
+    engine.subscribe.mockReset().mockReturnValue(() => undefined);
     committed = DEMO_PROJECT;
     stopPlayback.mockClear();
     dispatch.mockClear();
@@ -162,6 +164,20 @@ describe("useRecording", () => {
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "COMMIT_PATCHES" }));
     expect(result.current.isRecording).toBe(false);
     expect(result.current.recordingNotice?.message).toMatch(/microphone was disconnected/);
+  });
+
+  it("keeps what was recorded when the song reaches its end", async () => {
+    const { AudioRecorder } = await import("@/lib/audio/audio-recorder");
+    vi.spyOn(AudioRecorder.prototype, "start").mockResolvedValue(undefined);
+    vi.spyOn(AudioRecorder.prototype, "stop").mockReturnValue(new Uint8Array([0, 1, 2]));
+    const { result } = renderHook(() => useRecording());
+    await act(() => result.current.toggleRecording());
+
+    engine.getHeardPosition.mockReturnValue(null);
+    await act(async () => engine.subscribe.mock.lastCall![0]({ state: "stopped" }));
+
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "COMMIT_PATCHES" }));
+    expect(result.current.isRecording).toBe(false);
   });
 
   it("does not record when the microphone is unplugged before recording begins", async () => {

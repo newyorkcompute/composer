@@ -430,6 +430,14 @@ export function useRecording({ prefersMidi = false } = {}): {
     return () => setRecordStopHandler(null);
   }, [finishRecording]);
 
+  // Playback also stops by itself, at the end of the song.
+  useEffect(() => {
+    if (!isRecording) return;
+    return audioEngine.subscribe(({ state }) => {
+      if (state === "stopped") void finishRecording();
+    });
+  }, [finishRecording, isRecording]);
+
   return {
     isRecording,
     recordingKind,

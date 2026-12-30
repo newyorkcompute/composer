@@ -177,11 +177,17 @@ export function AudioAnalysisSection({
   barRange,
   namespace,
 }: AudioAnalysisSectionProps) {
+  const clipEndBeat = clip.startBeat + clip.durationBeats;
+  const isInClip =
+    barRange &&
+    barRange.startBar * beatsPerBar >= clip.startBeat &&
+    barRange.endBar * beatsPerBar <= clipEndBeat;
   const { status, analyze, retry, cancel } = useAudioAnalysis({
     clip,
     tempoBpm,
     beatsPerBar,
-    barRange,
+    // Bars selected elsewhere, such as a section, say nothing about this clip.
+    barRange: isInClip ? barRange : null,
     namespace,
   });
 

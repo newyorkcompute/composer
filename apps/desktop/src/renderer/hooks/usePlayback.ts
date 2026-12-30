@@ -70,6 +70,9 @@ export function usePlayback() {
 
   const play = useCallback((countInBeats = 0) => {
     forgetHeardPart();
+    // Playback ends by itself at the end of the project, with nothing left to play or record over.
+    const projectEnd = barsToBeats(project.lengthBars, project.timeSignature);
+    if (audioEngine.getCurrentBeat() >= projectEnd) seek(0);
     const fromBeat = resolveTransportPlayStartBeat(
       audioEngine.getCurrentBeat(),
       cycleEnabled,
@@ -95,9 +98,6 @@ export function usePlayback() {
       }
       return;
     }
-    // Playback ends by itself at the end of the project, with nothing left to play.
-    const projectEnd = barsToBeats(project.lengthBars, project.timeSignature);
-    if (audioEngine.getCurrentBeat() >= projectEnd) seek(0);
     startedFromRef.current = resolveTransportPlayStartBeat(
       audioEngine.getCurrentBeat(),
       cycleEnabled,

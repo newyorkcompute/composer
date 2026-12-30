@@ -1,24 +1,91 @@
-/* global console, process */
+/* global Buffer, console, process */
 
 /**
  * Uses the packaged app at random with Bombadil, and checks the rules in composer.spec.ts.
  * Run it with `npm run test:random`. Add the path of a recording to repeat that run.
  */
 
+import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
+import { isDeepStrictEqual } from "node:util";
+import toneMidi from "@tonejs/midi";
 import { build } from "vite";
 
 import { desktopRoot, withComposer } from "../composer-app/app.mjs";
-import { dropFile, find, press } from "../composer-app/controls.mjs";
+import { dropFile, find, pointAt, press } from "../composer-app/controls.mjs";
 import { LOOP_FILE, SONG_FILE } from "../ui-audit/fixtures.mjs";
+import { readContent } from "./read-content.ts";
 
 const APPS = 2;
 const SECONDS = process.env.RANDOM_TEST_SECONDS ?? "240";
-/** Bombadil's exit code when a rule was broken. */
-const BROKEN_RULE = 2;
+/** Our own exit code, beside Bombadil's. */
+const LOST_WORK = -1;
+const REASONS = new Map([
+  [2, "a rule was broken"],
+  [LOST_WORK, "no rule was broken, but the copy for after a crash is not the song"],
+]);
+const SAVE_TIMEOUT_MS = 15_000;
+
+/** Four long chords, for what the piano roll does with chords. */
+function chordSong() {
+  const midi = new toneMidi.Midi();
+  const track = midi.addTrack();
+  track.name = "Chords";
+  for (const [bar, root] of [60, 57, 53, 55].entries()) {
+    for (const step of [0, 4, 7]) track.addNote({ midi: root + step, time: bar * 2, duration: 1.9 });
+  }
+  return { name: "Chords.mid", type: "audio/midi", bytes: Buffer.from(midi.toArray()) };
+}
+
+/** Random clicks rarely get as far as a section, a group, a shared effect or automation. */
+async function arrange(page) {
+  await press(page, "button", "Add section at playhead marker. Right-click the section lane to add at a specific bar.");
+  await page.waitForSelector(find("textbox", "Section name"));
+  await page.keyboard.press("Enter");
+  await press(page, "button", "Add track or import");
+  await press(page, "menuitem", "Group tracks…");
+  await page.waitForSelector("[role=dialog] [role=checkbox]");
+  for (const checkbox of (await page.$$("[role=dialog] [role=checkbox]")).slice(0, 2)) await checkbox.click();
+  await press(page, "button", "Create group");
+  await press(page, "button", "Add track or import");
+  await press(page, "menuitem", "Shared reverb");
+  await press(page, "button", "Keys FX 0 on");
+  await press(page, "button", "Add device");
+  await press(page, "menuitem", "Filter");
+  await press(page, "button", "Master automation");
+  await press(page, "button", "Fade out the song");
+  await page.keyboard.press("Escape");
+  // Opens the piano roll.
+  await pointAt(page, '.editor-clip[aria-label*="Chords"]', { count: 2 });
+}
+
+/** Composer keeps this copy of an unsaved song, to bring it back after a crash. */
+async function checkRecoveryCopy(page, userData) {
+  const read = (file) => JSON.parse(fs.readFileSync(path.join(userData, "recovery", file), "utf8"));
+  // The window saves it a moment after an edit, and never writes what is only shown.
+  const changesOf = async () => {
+    const song = await page.evaluate(`(${readContent})(document).store.committed`);
+    const { project } = read("project.composer");
+    const shown = { selection: null, removedTakeAssets: null };
+    return { saved: { ...project, ...shown }, song: { ...song, ...shown } };
+  };
+  const deadline = Date.now() + SAVE_TIMEOUT_MS;
+  let copy = await changesOf();
+  while (!isDeepStrictEqual(copy.saved, copy.song) && Date.now() < deadline) {
+    await setTimeout(500);
+    copy = await changesOf();
+  }
+  assert.deepEqual(copy.saved, copy.song);
+
+  const { folder } = read("recovery-source.json");
+  const files = JSON.stringify(copy.song).match(/assets\/[^"]+/g) ?? [];
+  const missing = [...new Set(files)].filter((file) => !fs.existsSync(path.join(folder, file)));
+  assert.deepEqual(missing, [], "audio files are gone");
+}
 
 const recording = process.argv[2];
 const reportDir = path.join(desktopRoot, "random-test-report");
@@ -49,16 +116,21 @@ async function bundleSpecification() {
 /** Runs Bombadil in a new window with a short song in it, and returns its exit code. */
 async function explore(name, options) {
   const profile = path.join(outputDir, `${name}-projects`);
+  let userData;
   return withComposer(
     async (page) => {
       await dropFile(page, LOOP_FILE, "start");
       await page.waitForSelector(find("group", "Loop track"));
       await dropFile(page, SONG_FILE, "start");
       await page.waitForSelector(find("group", "Keys track"));
+      await dropFile(page, chordSong(), "start");
+      await page.waitForSelector(find("group", "Chords track"));
+      await arrange(page);
       // The chat costs money, so it stays closed.
       if (await page.$(find("button", "Hide Composer"))) await press(page, "button", "Hide Composer");
 
-      const log = fs.openSync(path.join(outputDir, `${name}.log`), "w");
+      const logFile = path.join(outputDir, `${name}.log`);
+      const log = fs.openSync(logFile, "w");
       const child = spawn(
         bombadil,
         [
@@ -76,17 +148,26 @@ async function explore(name, options) {
       );
       const [code] = await once(child, "close");
       fs.closeSync(log);
+      if (code !== 0) return code;
+      try {
+        await checkRecoveryCopy(page, userData);
+      } catch (error) {
+        fs.appendFileSync(logFile, `\n${error.message}\n`);
+        return LOST_WORK;
+      }
       return code;
     },
     {
       // Recording needs a microphone. This one beeps.
       extraArgs: ["--use-fake-device-for-media-stream"],
       // Keeps Composer from making its folder in the real Music folder.
-      seedProfile: (directory) =>
+      seedProfile: (directory) => {
+        userData = directory;
         fs.writeFileSync(
           path.join(directory, "projects-folder.json"),
           JSON.stringify({ version: 1, path: profile }),
-        ),
+        );
+      },
     },
   );
 }
@@ -122,7 +203,7 @@ for (const [index, code] of codes.entries()) {
     console.log(`${name}: no rule was broken.`);
     continue;
   }
-  const reason = code === BROKEN_RULE ? "a rule was broken" : `Bombadil stopped with code ${code}`;
+  const reason = REASONS.get(code) ?? `Bombadil stopped with code ${code}`;
   console.log(`${name}: ${reason}.\n\n${summarize(log)}\n`);
 }
 console.log(`Recordings and logs: ${outputDir}`);
