@@ -408,7 +408,7 @@ export type StoreAction =
   | { type: "LOAD_PROJECT"; project: Project }
   | { type: "RENAME_PROJECT"; name: string }
   | { type: "SET_SELECTION"; selection: Selection }
-  | { type: "SET_TRACK_MUTE"; trackId: TrackId; mute: boolean }
+  | { type: "SET_TRACK_MUTE"; trackIds: readonly TrackId[]; mute: boolean }
   /** The channels are tracks or groups. Others that are soloed stay so. */
   | { type: "SET_CHANNEL_SOLO"; channelIds: readonly string[]; solo: boolean }
   /** Creates the group, or renames it and changes which tracks it has. */

@@ -224,7 +224,7 @@ export function TrackRowContextMenu({
         onSelect={() =>
           dispatch({
             type: "SET_TRACK_MUTE",
-            trackId: track.id,
+            trackIds: [track.id],
             mute: !track.mute,
           })
         }

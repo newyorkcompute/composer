@@ -42,7 +42,7 @@ const track = (store: ProjectStore, id: string) => findTrack(resolveProject(stor
 
 describe("tracks that the chat has staged", () => {
   it.each<[string, StoreAction, object]>([
-    ["mute", { type: "SET_TRACK_MUTE", trackId: pads.id, mute: true }, { mute: true }],
+    ["mute", { type: "SET_TRACK_MUTE", trackIds: [pads.id], mute: true }, { mute: true }],
     ["solo", { type: "SET_CHANNEL_SOLO", channelIds: [pads.id], solo: true }, { solo: true }],
     ["volume", { type: "SET_TRACK_VOLUME", trackId: pads.id, volume: 0.5 }, { volume: 0.5 }],
     ["pan", { type: "SET_TRACK_PAN", trackId: pads.id, pan: -0.5 }, { pan: -0.5 }],
@@ -101,14 +101,26 @@ describe("tracks that the chat has staged", () => {
     expect(soloed(store).sort()).toEqual([pads.id, "trk-drums"].sort());
   });
 
+  it("mute together with the tracks of the song, in one undo step", () => {
+    const staged = storeWithStagedTracks();
+    const muted = run(staged, {
+      type: "SET_TRACK_MUTE",
+      trackIds: [pads.id, "trk-drums"],
+      mute: true,
+    });
+    expect(track(muted, pads.id)?.mute).toBe(true);
+    expect(track(muted, "trk-drums")?.mute).toBe(true);
+    expect(muted.past).toHaveLength(staged.past.length + 1);
+  });
+
   it("can be unmuted after the chat muted them or a track of the song", () => {
     const store = run(
       storeWithStagedTracks(
         { type: "setTrackMute", trackId: pads.id, mute: true },
         { type: "setTrackMute", trackId: "trk-drums", mute: true },
       ),
-      { type: "SET_TRACK_MUTE", trackId: pads.id, mute: false },
-      { type: "SET_TRACK_MUTE", trackId: "trk-drums", mute: false },
+      { type: "SET_TRACK_MUTE", trackIds: [pads.id], mute: false },
+      { type: "SET_TRACK_MUTE", trackIds: ["trk-drums"], mute: false },
     );
     expect(track(store, pads.id)?.mute).toBe(false);
     expect(track(store, "trk-drums")?.mute).toBe(false);
@@ -116,7 +128,7 @@ describe("tracks that the chat has staged", () => {
 
   it("are heard with their new mix, without loading the song again", () => {
     const staged = storeWithStagedTracks();
-    const muted = run(staged, { type: "SET_TRACK_MUTE", trackId: pads.id, mute: true });
+    const muted = run(staged, { type: "SET_TRACK_MUTE", trackIds: [pads.id], mute: true });
     expect(projectPlaybackMixLoadKey(muted)).not.toBe(projectPlaybackMixLoadKey(staged));
     expect(projectPlaybackContentLoadKey(muted)).toBe(projectPlaybackContentLoadKey(staged));
   });

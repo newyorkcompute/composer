@@ -112,7 +112,7 @@ describe("project store subscriptions", () => {
 
     const next = projectReducer(store, {
       type: "SET_TRACK_MUTE",
-      trackId: "trk-drums",
+      trackIds: ["trk-drums"],
       mute: true,
     });
     subscriptions.syncFromReact(next, true, false);

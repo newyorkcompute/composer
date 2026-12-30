@@ -110,5 +110,5 @@ export function muteAction(project: Project, channelId: string, mute: boolean): 
   if (project.sharedEffects.some(({ id }) => id === channelId)) {
     return { type: "UPDATE_SHARED_EFFECT", effectId: channelId, changes: { mute } };
   }
-  return { type: "SET_TRACK_MUTE", trackId: channelId, mute };
+  return { type: "SET_TRACK_MUTE", trackIds: [channelId], mute };
 }

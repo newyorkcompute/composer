@@ -25,7 +25,7 @@ describe("projectReducer", () => {
     let state = createInitialStore();
     state = projectReducer(state, {
       type: "SET_TRACK_MUTE",
-      trackId: "trk-drums",
+      trackIds: ["trk-drums"],
       mute: true,
     });
     state = projectReducer(state, {
@@ -46,7 +46,7 @@ describe("projectReducer", () => {
   });
 
   it("renames the project without an edit, and keeps the name through undo and redo", () => {
-    const mute = { type: "SET_TRACK_MUTE", trackId: "trk-drums", mute: true } as const;
+    const mute = { type: "SET_TRACK_MUTE", trackIds: ["trk-drums"], mute: true } as const;
     const edited = projectReducer(createInitialStore(), mute);
     const renamed = projectReducer(edited, { type: "RENAME_PROJECT", name: "Night Song" });
     expect(renamed.committed.name).toBe("Night Song");
@@ -63,7 +63,7 @@ describe("projectReducer", () => {
     let state = createInitialStore();
     state = projectReducer(state, {
       type: "SET_TRACK_MUTE",
-      trackId: "trk-drums",
+      trackIds: ["trk-drums"],
       mute: true,
     });
     const drums = state.committed.tracks.find((t) => t.id === "trk-drums");
@@ -333,7 +333,7 @@ describe("projectReducer", () => {
 
     state = projectReducer(state, {
       type: "SET_TRACK_MUTE",
-      trackId: "trk-drums",
+      trackIds: ["trk-drums"],
       mute: true,
     });
     state = projectReducer(state, {
@@ -1311,7 +1311,7 @@ describe("content revision dirty tracking", () => {
 
     state = projectReducer(state, {
       type: "SET_TRACK_MUTE",
-      trackId: "trk-drums",
+      trackIds: ["trk-drums"],
       mute: true,
     });
     expect(state.contentRevision).toBe(1);
@@ -1358,7 +1358,7 @@ describe("content revision dirty tracking", () => {
     let state = createInitialStore();
     state = projectReducer(state, {
       type: "SET_TRACK_MUTE",
-      trackId: "trk-drums",
+      trackIds: ["trk-drums"],
       mute: true,
     });
     expect(state.contentRevision).toBe(1);
