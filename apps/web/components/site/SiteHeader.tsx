@@ -5,23 +5,23 @@ import { REPOSITORY_URL } from "@/lib/repository";
 
 export function SiteHeader() {
   return (
-    <header className="site-width flex min-h-18 items-center justify-between gap-3">
+    <header className="site-width sticky top-0 z-10 flex h-(--header-height) items-center justify-between gap-3 bg-background">
       <Link
         href="/"
         className="flex min-h-11 items-center gap-2.5 text-lg font-semibold tracking-tight"
       >
-        <ComposerLogo className="size-8" />
+        <ComposerLogo className="size-7" />
         Composer
       </Link>
       <nav aria-label="Main" className="flex items-center gap-1 max-sm:-me-2 max-sm:gap-0">
-        <Button variant="ghost" size="xl" className="max-sm:px-2" render={<Link href="/#pricing" />}>
+        <Button variant="ghost" size="xl" className="h-11 px-4 max-sm:px-2" render={<Link href="/pricing" />}>
           Pricing
         </Button>
         {/* A plain link: GitHub's own star button would load its scripts and tell it about every visit. */}
         <Button
           variant="ghost"
           size="xl"
-          className="max-sm:px-2"
+          className="h-11 px-4 max-sm:px-2"
           render={<a href={REPOSITORY_URL} aria-label="Star Composer on GitHub" />}
         >
           <GitHubMark />
@@ -31,7 +31,7 @@ export function SiteHeader() {
         <Button
           variant="outline"
           size="xl"
-          className="max-sm:hidden"
+          className="h-11 px-4 max-sm:hidden"
           render={<Link href="/#waitlist" />}
         >
           Join the waitlist

@@ -6,14 +6,14 @@ import { addToWaitlist, parseEmail } from "@/lib/waitlist";
 
 type WaitlistState =
   | { status: "idle" }
-  | { status: "joined" }
+  | { status: "joined"; email: string }
   | { status: "error"; message: string; email: string };
 
 export async function joinWaitlist(_: WaitlistState, form: FormData): Promise<WaitlistState> {
-  // Only a program fills in the hidden field. It gets the same answer as everyone else.
-  if (form.get("leave-empty")) return { status: "joined" };
-
   const typed = String(form.get("email") ?? "");
+  // Only a program fills in the hidden field. It gets the same answer as everyone else.
+  if (form.get("leave-empty")) return { status: "joined", email: typed };
+
   const email = parseEmail(typed);
   if (!email) {
     return {
@@ -41,5 +41,5 @@ export async function joinWaitlist(_: WaitlistState, form: FormData): Promise<Wa
   }
   await count("waitlist joined");
   // The same answer for a new address and a known one, so nobody can check who has signed up.
-  return { status: "joined" };
+  return { status: "joined", email };
 }

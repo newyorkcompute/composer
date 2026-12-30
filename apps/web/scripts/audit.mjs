@@ -13,7 +13,7 @@ import lighthouse, { desktopConfig } from "lighthouse";
 import { computeMedianRun } from "lighthouse/core/lib/median-run.js";
 import puppeteer from "puppeteer-core";
 
-const PAGES = ["/", "/privacy", "/sign-in"];
+const PAGES = ["/", "/pricing", "/privacy", "/sign-in"];
 /** Each device in one of the two appearances, so that the contrast of both is checked. */
 const DEVICES = [
   { name: "phone", appearance: "dark", config: undefined },

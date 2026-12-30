@@ -1,27 +1,23 @@
 "use client";
 
+import { CircleCheckIcon } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useId } from "react";
+import { useActionState, useEffect, useId, useRef } from "react";
 import { Button } from "@composer/ui/components/button";
 import { Input } from "@composer/ui/components/input";
+import { toast } from "@composer/ui/components/toast";
 import { joinWaitlist } from "@/app/(site)/join-waitlist";
 
 export function WaitlistForm() {
   const [state, action, isPending] = useActionState(joinWaitlist, { status: "idle" });
   const id = useId();
 
-  if (state.status === "joined") {
-    return (
-      <p role="status" className="flex min-h-12 items-center text-lg transition-[opacity,translate] duration-300 starting:translate-y-1 starting:opacity-0">
-        You’re on the list. We’ll email you when you can try Composer.
-      </p>
-    );
-  }
+  if (state.status === "joined") return <Joined email={state.email} />;
 
   const error = state.status === "error" ? state.message : undefined;
   return (
     <form action={action} className="flex w-full max-w-lg flex-col gap-2">
-      <label htmlFor={id} className="font-medium">
+      <label htmlFor={id} className="text-sm font-medium">
         Email
       </label>
       <div className="flex flex-wrap gap-2">
@@ -65,5 +61,33 @@ export function WaitlistForm() {
         )}
       </p>
     </form>
+  );
+}
+
+/** Takes the form's place. The toast is what people notice, and this is still there after it. */
+function Joined({ email }: { email: string }) {
+  const messageRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    // The button that had the focus is gone.
+    messageRef.current?.focus({ preventScroll: true });
+    toast.success("You’re on the waitlist", {
+      id: "waitlist",
+      description: "We’ll email you when you can try Composer.",
+      duration: 8000,
+    });
+  }, []);
+
+  return (
+    <p
+      ref={messageRef}
+      tabIndex={-1}
+      className="flex min-h-12 w-full max-w-lg items-center gap-3 text-lg outline-none"
+    >
+      <CircleCheckIcon aria-hidden className="size-6 shrink-0 text-success" />
+      <span className="min-w-0 wrap-break-word">
+        You’re on the waitlist. We’ll email {email}.
+      </span>
+    </p>
   );
 }

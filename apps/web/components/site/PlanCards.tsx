@@ -21,7 +21,7 @@ function PlanCard({ plan }: { plan: Plan }) {
       className={`flex flex-col gap-5 rounded-[14px] p-6 ${isMain ? "bg-popover" : "bg-card"}`}
     >
       <div className="flex flex-col gap-1.5">
-        <h3 className="text-lg font-semibold">{plan.name}</h3>
+        <h2 className="text-lg font-semibold">{plan.name}</h2>
         <p className="flex items-baseline gap-1.5">
           <span className="text-[2.75rem] leading-none font-semibold tracking-tight">
             ${plan.price}

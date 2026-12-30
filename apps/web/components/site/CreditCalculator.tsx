@@ -19,11 +19,11 @@ export function CreditCalculator() {
       className="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] items-center gap-x-12 gap-y-7 rounded-[14px] bg-card p-6"
     >
       <div className="flex flex-col gap-3.5">
-        <h3 className="text-lg font-semibold">What a month looks like</h3>
+        <h2 className="text-lg font-semibold">What a month looks like</h2>
         <div
           role="group"
           aria-label="Plan"
-          className="flex gap-1 self-start rounded-[10px] bg-(--color-bg-sunken) p-1"
+          className="flex gap-1 self-start rounded-full bg-(--color-bg-sunken) p-1"
         >
           {PAID_PLANS.map((option) => (
             <Button
