@@ -1,3 +1,4 @@
+import { sourceMsPerBeat } from "../../../shared/music-inpaint-range";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import {
   assembleClipGenerationMetadata,
@@ -7,6 +8,7 @@ import {
 import type { CompositionPlan } from "@composer/song/composition-plan";
 import type { AudioClip, BarRange, TrackId } from "@composer/song";
 import type { GeneratedTake } from "./add-generated-take";
+import { toInpaintClipContext } from "./inpaint-selection";
 
 export interface AudioInpaintTarget {
   clipId: string;
@@ -21,6 +23,8 @@ export function buildInpaintTake(input: {
   userPrompt: string;
   barRange: BarRange;
   sourceWindowMs: { startMs: number; endMs: number };
+  /** The song's tempo when `sourceWindowMs` was worked out. */
+  tempoBpm: number;
   compositionPlan?: CompositionPlan;
   sourceProviderSongId?: string;
   generatedAt?: string;
@@ -38,14 +42,19 @@ export function buildInpaintTake(input: {
     compositionPlan: input.compositionPlan,
   });
 
-  // Lyria edits are spliced into a copy of the source file, so the clip keeps its
-  // place in it. ElevenLabs returns only the clip's window.
-  const isSplicedSource = generationMetadata.provider === "lyria";
+  // A Lyria edit is a copy of the whole source file, so the clip keeps its place in it.
+  // An ElevenLabs edit starts at the clip's window, less than a millisecond before the clip.
+  const isWholeSource = generationMetadata.provider === "lyria";
+  const windowStartBeats =
+    input.sourceWindowMs.startMs /
+    sourceMsPerBeat(toInpaintClipContext(input.sourceClip), input.tempoBpm);
   return {
     assetPath: input.imported.assetPath,
-    sourceOffsetBeats: isSplicedSource ? input.sourceClip.sourceOffsetBeats : 0,
+    sourceOffsetBeats: isWholeSource
+      ? input.sourceClip.sourceOffsetBeats
+      : Math.max(0, input.sourceClip.sourceOffsetBeats - windowStartBeats),
     alignment: input.sourceClip.alignment,
-    generationMetadata: isSplicedSource
+    generationMetadata: isWholeSource
       ? { ...generationMetadata, outputFormat: "audio/wav" }
       : generationMetadata,
   };

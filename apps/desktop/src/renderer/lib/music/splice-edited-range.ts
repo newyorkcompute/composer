@@ -2,9 +2,9 @@ import { mergeChannelsToMono } from "@composer/listen/mono";
 import { clampLevelMatch, matchTracks, type SampleWindow } from "./track-match";
 
 /**
- * Lyria re-creates the whole track when it edits a section, so audio outside the
- * requested range can change. This keeps the original samples and takes only the
- * edited range, corrected for the constant offset and level shift Lyria adds.
+ * Lyria and ElevenLabs re-create the audio around a section when they edit it, so it
+ * can change too. This keeps the original samples and takes only the edited range,
+ * corrected for the constant offset and level shift that they add.
  */
 
 const CROSSFADE_SECONDS = 0.01;
@@ -40,7 +40,7 @@ export interface EditMatch {
 const UNMATCHED: EditMatch = { lag: 0, gain: 1 };
 
 /**
- * Audio Lyria was told to leave alone. Empty when there is too little of it: the
+ * Audio the service was told to leave alone. Empty when there is too little of it: the
  * edited range is different music, so matching against that would shift it.
  */
 function matchWindows(

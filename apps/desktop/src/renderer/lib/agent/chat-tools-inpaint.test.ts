@@ -97,6 +97,7 @@ function replaceAudioClipFromDispatch(dispatch: ReturnType<typeof vi.fn>) {
 describe("inpaintAudioSelection chat tool", () => {
   beforeEach(() => {
     invokeMusicInpaint.mockReset();
+    importSplicedInpaint.mockReset().mockImplementation(async ({ edited }) => edited);
     clearPendingPreviewAssets();
     globalThis.window = {
       composer: {
@@ -217,9 +218,16 @@ describe("inpaintAudioSelection chat tool", () => {
       startMs: expect.any(Number),
       endMs: expect.any(Number),
     });
+    expect(importSplicedInpaint).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceAssetPath: "assets/original.mp3",
+        replaceRangeMs: result.replaceRangeMs,
+        returnedWindowMs: result.sourceWindowMs,
+      }),
+    );
     expect(replaceAudioClipFromDispatch(dispatch)).toMatchObject({
       assetPath: "assets/inpaint.mp3",
-      sourceOffsetBeats: 0,
+      sourceOffsetBeats: expect.closeTo(0, 2),
       take: { number: 2 },
       otherTakes: [{ number: 1, assetPath: "assets/original.mp3" }],
       generationMetadata: { sourceProviderSongId: "stored-song" },
@@ -371,7 +379,7 @@ describe("inpaintAudioSelection chat tool", () => {
       fadeInBeats: 2,
       fadeOutBeats: 3,
       locked: true,
-      sourceOffsetBeats: 0,
+      sourceOffsetBeats: expect.closeTo(0, 2),
     });
   });
 
