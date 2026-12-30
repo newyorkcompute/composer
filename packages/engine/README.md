@@ -1,8 +1,8 @@
 # @composer/engine
 
 An audio engine in C++ that plays a song in a process of its own. A busy window can't make it
-stutter, and it can host plugins, which a browser can't. It is not published yet, and in Composer
-it is off by default.
+stutter, and it can host plugins, which a browser can't. It is not published yet. Composer's
+Mac app uses it unless someone turns it off in Settings.
 
 It plays audio clips with their cuts, fades and gain, track and group volume, pan, sends to shared
 effects, the cycle, the metronome with a count-in, and the limiter at the end. It plays notes
