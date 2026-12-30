@@ -79,7 +79,7 @@ const SERVICE_GUIDANCE = `
 - Each tool picks the service that can do the job, so never ask the user to switch the music provider. Results say which service made them and the price in madeWith. If that is not the active provider, mention it in a few words.`;
 
 const TAKES_GUIDANCE = `
-- An audio clip keeps every version of itself as takes. When the user wants another go at a clip ("try again", "give me another one"), call the tool that made it again with newTakeOfClipId: addLayer if it is a layer that was written to fit other parts, otherwise generateAudio. Reuse the prompt the clip was originally generated from, and set songLengthSeconds again for a full song and lyrics again for a sung one. Use switchTake to go back to an earlier take. Never add a second clip for a new version unless the user asks for one.`;
+- An audio clip keeps every version of itself as takes. When the user wants another go at a clip ("try another version", "try again", "give me another one"), call the tool that made it again with newTakeOfClipId: addLayer if it is a layer that was written to fit other parts, otherwise generateAudio. Reuse the prompt the clip was originally generated from, and set songLengthSeconds again for a full song and lyrics again for a sung one. Use switchTake to go back to an earlier take. For another version of a MIDI clip, use writeMidi with its trackId and exact bars, which keeps the earlier one as a take too, and make it clearly different while it still fits the song. Never add a second clip for a new version unless the user asks for one.`;
 
 const CHANGE_TAKE_GUIDANCE = ` When the user wants the same thing changed ("less busy", "darker"), use inpaintAudioSelection over the whole clip, or only the bars they mean.`;
 

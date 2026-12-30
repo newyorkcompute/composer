@@ -103,18 +103,21 @@ describe("ClipActionBar", () => {
 
   it("offers another try only for AI clips that play their original audio", () => {
     show(imported);
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try another" })).toBeNull();
     show({ ...generated, pitchSemitones: 2 });
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try another" })).toBeNull();
     const { onChatRequest } = show(generated);
-    press("Try again");
-    expect(onChatRequest).toHaveBeenCalledWith({ text: "Try again" });
+    press("Try another");
+    expect(onChatRequest).toHaveBeenCalledWith({
+      text: `Try another version of “${generated.name}”`,
+      clipId: generated.id,
+    });
   });
 
   it("cannot ask the chat for more while it is busy", () => {
     chat.controlsDisabled = true;
     const { onChatRequest } = show(generated);
-    press("Try again");
+    press("Try another");
     press("Add a layer");
     expect(screen.queryByRole("menuitem")).toBeNull();
     expect(onChatRequest).not.toHaveBeenCalled();

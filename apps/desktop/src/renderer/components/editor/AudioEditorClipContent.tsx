@@ -1,5 +1,6 @@
 "use client";
 
+import type { ChatRequest } from "@/lib/agent/chat-request";
 import {
   barBeats,
   type TimeSignature,
@@ -38,7 +39,7 @@ interface AudioEditorClipContentProps {
   onToggleTempoMatch: () => void;
   /** Null while the clip cannot be edited. */
   clipEdits: AudioClipEdits | null;
-  onTryAgain?: () => void;
+  onChatRequest?: (request: ChatRequest) => void;
   canRegenerateSelection: boolean;
   onRegenerateSelection?: () => void;
   canUseAsReference: boolean;
@@ -61,7 +62,7 @@ export function AudioEditorClipContent({
   tempoToggle,
   onToggleTempoMatch,
   clipEdits,
-  onTryAgain,
+  onChatRequest,
   canRegenerateSelection,
   onRegenerateSelection,
   canUseAsReference,
@@ -111,7 +112,7 @@ export function AudioEditorClipContent({
         <AudioEditorTakes
           clip={clip}
           canEdit={clipEdits !== null}
-          onTryAgain={onTryAgain}
+          onChatRequest={onChatRequest}
         />
         <AudioEditorLyrics clip={clip} />
         {clipEdits && (

@@ -124,6 +124,14 @@ export function chatContextRefKey(ref: AgentContextRef): string {
   }
 }
 
+/** For a message about one clip, whatever is selected. */
+export function clipContextRefs(project: Project, clipId: string): AgentContextRef[] {
+  return buildChatContextRefs({
+    ...project,
+    selection: { ...project.selection, trackIds: [], clipIds: [clipId], noteIds: [], barRange: null },
+  });
+}
+
 /** Leaves out what was deleted since the refs were made, also bars past the end of the song. */
 export function contextRefsInSong(
   refs: readonly AgentContextRef[],

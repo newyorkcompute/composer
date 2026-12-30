@@ -15,9 +15,15 @@ import { useMessageQueue, type QueuedMessage } from "@/hooks/useMessageQueue";
 import { useComposerBusy } from "@/hooks/useComposerBusy";
 import { useChatPanelPlanEditor } from "@/hooks/useChatPanelPlanEditor";
 import { useStableChatToolDeps } from "@/hooks/useStableChatToolDeps";
-import { isToolRunning, needsApproval, needsSplice, toolNameOfPart } from "@/lib/agent/tool-parts";
+import {
+  isToolRunning,
+  needsApproval,
+  needsSplice,
+  songChangingRequests,
+  toolNameOfPart,
+} from "@/lib/agent/tool-parts";
 import { canResumeReply, canRetryLastTurn } from "@/lib/agent/chat-retry";
-import { buildChatContextRefs, contextRefsInSong } from "@/lib/agent/chat-context-refs";
+import { buildChatContextRefs, clipContextRefs, contextRefsInSong } from "@/lib/agent/chat-context-refs";
 import { dismissChatContextRef } from "@/lib/agent/chat-context-dismiss";
 import type { ChatPicture } from "@composer/assistant/chat-pictures";
 import type { AgentContextRef } from "@composer/assistant/chat-request";
@@ -167,19 +173,23 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
   };
 
   const { remove: removeDraftPictures } = draftPictures;
-  /** Sends a message, or lines it up while something still works on the song. */
-  const handleSend = (text: string, pictures: readonly ChatPicture[] = []) => {
+  /**
+   * Sends a message, or lines it up while something still works on the song. It is about what is
+   * selected, or about one clip.
+   */
+  const handleSend = (text: string, pictures: readonly ChatPicture[] = [], clipId?: string) => {
+    const refs = clipId ? clipContextRefs(store.committed, clipId) : contextRefs;
     const message = {
       text: text.trim(),
       pictures,
-      contextRefs,
+      contextRefs: refs,
       playheadBeat: audioEngine.getCurrentBeat(),
     };
     if (!message.text && pictures.length === 0) return;
     // Also in the moment before the next one goes out, or this one would overtake it.
     const isBehindOthers = queue.messages.length > 0 && !queue.isPaused;
     if (isWorking || isBehindOthers) queue.add(message);
-    else sendNow({ ...message, contextRefs: contextRefs.length > 0 ? contextRefs : undefined });
+    else sendNow({ ...message, contextRefs: refs.length > 0 ? refs : undefined });
     setPrompt("");
     removeDraftPictures(pictures);
   };
@@ -201,6 +211,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
         };
 
   const canRestoreSong = !isWorking;
+  const songChanging = songChangingRequests(messages);
 
   const dismissContextRef = useCallback(
     (ref: AgentContextRef) => {
@@ -260,7 +271,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     handleResume,
     connection,
     canRestoreSong,
-    canGoBackTo,
+    canGoBackTo: (messageId: string) => songChanging.has(messageId) && canGoBackTo(messageId),
     goBackTo: (messageId: string) => {
       queue.hold();
       return goBackTo(messageId);

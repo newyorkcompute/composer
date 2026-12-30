@@ -1,15 +1,37 @@
 import { barBeats } from "@composer/song/time-signature";
 import { formatBars } from "@composer/song/format-bars";
-import type { AudioClip, AudioTrack, BarRange, Project } from "@composer/song";
+import {
+  isReversedOrRepitched,
+  type AudioClip,
+  type AudioTrack,
+  type BarRange,
+  type MidiClip,
+  type Project,
+} from "@composer/song";
 
 /** A chat message that a button outside the chat asks for. */
 export interface ChatRequest {
   text: string;
   /** Leave the text in the chat box, for the user to finish. */
   isDraft?: boolean;
+  /** The clip it is about, instead of what is selected. */
+  clipId?: string;
 }
 
-export const TRY_AGAIN_REQUEST: ChatRequest = { text: "Try again" };
+/** Puts the cursor in the chat box. */
+export const FOCUS_CHAT_REQUEST: ChatRequest = { text: "", isDraft: true };
+
+/** Whether the chat can make another version of a clip. Imported audio has nothing to go by. */
+export function canTryAnother(clip: MidiClip | AudioClip): boolean {
+  if (clip.locked) return false;
+  return "notes" in clip || (clip.generationMetadata !== undefined && !isReversedOrRepitched(clip));
+}
+
+/** Names the clip, so that a retry still knows it once something else is selected. */
+export function tryAnotherRequest(clip: MidiClip | AudioClip): ChatRequest {
+  const kind = "notes" in clip ? "the MIDI part " : "";
+  return { text: `Try another version of ${kind}“${clip.name}”`, clipId: clip.id };
+}
 
 export const LAYER_PARTS = ["Drums", "Bass", "Chords", "Melody", "Pad", "Vocals"] as const;
 export type LayerPart = (typeof LAYER_PARTS)[number];

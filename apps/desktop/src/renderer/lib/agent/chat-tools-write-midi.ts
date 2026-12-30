@@ -1,4 +1,5 @@
 import { barBeats } from "@composer/song/time-signature";
+import { MAX_CLIP_TAKES } from "@composer/song/clip-take-assets";
 import type { InstrumentId } from "@composer/song/instrument-ids";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { missingPlugin } from "@/lib/agent/chat-tools-instrument";
@@ -7,12 +8,15 @@ import { countFeature } from "@/lib/count-feature";
 import { parseNoteText } from "@/lib/music/note-text";
 import { shortName } from "@/lib/music/short-name";
 import {
+  addMidiClipTake,
   applyPatches,
   barRangeToBeatRange,
   createClipId,
   createEmptyMidiTrack,
   createNoteId,
+  findMidiClipById,
   resolveProject,
+  takeChoice,
   type BarRange,
   type MidiClip,
   type MidiTrack,
@@ -30,6 +34,9 @@ const MAX_PART_BARS = 128;
 
 const MIDI_NOTE =
   "The part is on the timeline, with Undo. To refine it, call editNotes with its clipId.";
+
+const KEPT_TAKE_NOTE =
+  "It plays as a new take of the clip. Earlier takes are kept, and the user can switch between them.";
 
 export type WriteMidiInput = {
   part: string;
@@ -78,20 +85,29 @@ export function runWriteMidi(
   if ("error" in target) return { ok: false, error: target.error };
   const { track, isNew, replaces } = target;
 
-  const clip: MidiClip = {
-    id: createClipId("midi"),
-    trackId: track.id,
-    name,
-    startBeat,
-    durationBeats: lengthBeats,
-    locked: false,
-    ...(replaces?.color ? { color: replaces.color } : {}),
-    notes: written.notes.map((note) => ({
-      ...note,
-      id: createNoteId(),
-      startBeat: note.startBeat + startBeat,
-    })),
-  };
+  const notes = written.notes.map((note) => ({
+    ...note,
+    id: createNoteId(),
+    startBeat: note.startBeat + startBeat,
+  }));
+  // A part from earlier in this turn was never heard, so it is not worth keeping.
+  const retaken =
+    replaces && findMidiClipById(store.committed, replaces.id) ? replaces : undefined;
+  if (retaken && takeChoice(retaken).numbers.length >= MAX_CLIP_TAKES) {
+    return { ok: false, error: `That clip already has ${MAX_CLIP_TAKES} takes. Ask the user to remove some first.` };
+  }
+  const clip: MidiClip = retaken
+    ? addMidiClipTake(retaken, notes)
+    : {
+        id: createClipId("midi"),
+        trackId: track.id,
+        name,
+        startBeat,
+        durationBeats: lengthBeats,
+        locked: false,
+        ...(replaces?.color ? { color: replaces.color } : {}),
+        notes,
+      };
   const patches: ProjectPatch[] = [
     ...(barRange.endBar > project.lengthBars
       ? [{ type: "extendProject" as const, lengthBars: barRange.endBar }]
@@ -102,8 +118,8 @@ export function runWriteMidi(
       : { type: "addMidiClip", trackId: track.id, clip },
   ];
   const take: PreviewTake = {
-    id: `take-${clip.id}`,
-    name,
+    id: `take-${clip.id}-${takeChoice(clip).playing}`,
+    name: clip.name,
     description: `MIDI for bars ${barRange.startBar + 1}–${barRange.endBar}`,
     patches,
   };
@@ -122,7 +138,8 @@ export function runWriteMidi(
     noteCount: clip.notes.length,
     affectedClips,
     followUpScope: buildFollowUpScope(affectedClips),
-    note: MIDI_NOTE,
+    ...(retaken && { takeNumber: clip.take?.number }),
+    note: retaken ? `${MIDI_NOTE} ${KEPT_TAKE_NOTE}` : MIDI_NOTE,
   };
 }
 

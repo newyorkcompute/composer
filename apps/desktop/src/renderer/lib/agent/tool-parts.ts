@@ -21,6 +21,8 @@ export interface ToolStep {
   outcome: ToolOutcome;
   /** What it changed, or why it changed nothing. */
   details: string[];
+  /** Also when it failed or was stopped halfway. */
+  changedSong: boolean;
   /** The music service that did it, with the price where known. */
   madeWith?: string;
   /** What it wrote and where, as in "Bass, bars 5–8". Older saved chats lack it. */
@@ -49,6 +51,7 @@ function readToolResult(result: unknown): Omit<ToolStep, "toolName"> {
   return {
     outcome,
     details: details.filter(isString),
+    changedSong: Array.isArray(changes) && changes.length > 0,
     writtenClipIds: Array.isArray(writtenClipIds) ? writtenClipIds.filter(isString) : [],
     ...(typeof wrote === "string" && { wrote }),
     ...(typeof clipId === "string" && { clipId }),
@@ -64,14 +67,25 @@ export function readToolStep(part: MessagePart): ToolStep | null {
     case "output-available":
       return { toolName, ...readToolResult(part.output) };
     case "output-error":
-      return { toolName, outcome: "failed", details: [part.errorText], writtenClipIds: [] };
+      return { toolName, outcome: "failed", details: [part.errorText], changedSong: false, writtenClipIds: [] };
     default:
-      return { toolName, outcome: "running", details: [], writtenClipIds: [] };
+      return { toolName, outcome: "running", details: [], changedSong: false, writtenClipIds: [] };
   }
 }
 
 export const toolSteps = ({ parts }: UIMessage): ToolStep[] =>
   parts.map(readToolStep).filter((step) => step !== null);
+
+/** The ids of the user's messages whose replies changed the song. */
+export function songChangingRequests(messages: readonly UIMessage[]): ReadonlySet<string> {
+  const ids = new Set<string>();
+  let request: string | null = null;
+  for (const message of messages) {
+    if (message.role === "user") request = message.id;
+    else if (request && toolSteps(message).some((step) => step.changedSong)) ids.add(request);
+  }
+  return ids;
+}
 
 /** Whether the last thing the assistant tried is waiting for a yes. */
 export function needsApproval(message: UIMessage): boolean {

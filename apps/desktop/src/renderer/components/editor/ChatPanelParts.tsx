@@ -14,6 +14,7 @@ import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-referen
 import { messagePictures } from "@composer/assistant/chat-pictures";
 import type { AgentContextRef } from "@composer/assistant/chat-request";
 import type { SessionCost } from "../../../shared/session-cost";
+import type { ChatRequest } from "@/lib/agent/chat-request";
 import { messageText } from "@/lib/agent/chat-retry";
 import { pastedPictures } from "@/lib/agent/read-picture";
 import { needsApproval, needsSplice, readToolStep } from "@/lib/agent/tool-parts";
@@ -24,6 +25,7 @@ import { ChatConnectSplice } from "./ChatConnectSplice";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatMessageActions } from "./ChatMessageActions";
 import { ChatReplyPlayer } from "./ChatReplyPlayer";
+import { ChatReplyVersions } from "./ChatReplyVersions";
 import { ChatToolStep } from "./ChatToolStep";
 import { ChatContextChips } from "./ChatContextChips";
 import { AddPictureButton, DraftPictureList, SentPictures } from "./ChatPictures";
@@ -40,6 +42,8 @@ export function AssistantMessageParts({
   onRetry,
   onApprove,
   onSpliceConnected,
+  versionsOfClipId,
+  onTryAnother,
   isSongBusy = false,
 }: {
   message: UIMessage;
@@ -50,6 +54,9 @@ export function AssistantMessageParts({
   onApprove?: () => void;
   /** Goes on with what needed Splice. */
   onSpliceConnected?: () => void;
+  /** The one clip it wrote, unless a later reply is about that too. */
+  versionsOfClipId?: string;
+  onTryAnother?: (request: ChatRequest) => void;
   /** Whether something other than the chat changes the song. */
   isSongBusy?: boolean;
 }) {
@@ -83,7 +90,17 @@ export function AssistantMessageParts({
       {onSpliceConnected && !isStreaming && needsSplice(message) && (
         <ChatConnectSplice canContinue={!isSongBusy} onContinue={onSpliceConnected} />
       )}
-      {!isStreaming && clipIds.length > 0 && <ChatReplyPlayer clipIds={clipIds} />}
+      {!isStreaming && clipIds.length > 0 && (
+        <ChatReplyPlayer clipIds={clipIds}>
+          {versionsOfClipId && (
+            <ChatReplyVersions
+              clipId={versionsOfClipId}
+              disabled={isSongBusy}
+              onTryAnother={onTryAnother}
+            />
+          )}
+        </ChatReplyPlayer>
+      )}
       {!isStreaming && (
         <ChatMessageActions
           text={messageText(message)}

@@ -20,6 +20,7 @@ import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-referen
 import { messagePictures } from "@composer/assistant/chat-pictures";
 import type { ChatRequest } from "@/lib/agent/chat-request";
 import { messageText } from "@/lib/agent/chat-retry";
+import { newestReplyClips } from "@/lib/agent/written-part";
 import { getCredits, subscribeCredits } from "@/hooks/credits";
 import { useAgentAvailability } from "@/hooks/useAgentAvailability";
 import type { QueuedMessage } from "@/hooks/useMessageQueue";
@@ -122,20 +123,21 @@ export const ChatPanel = memo(function ChatPanel({
     promptRef.current?.focus();
   });
 
-  const handleChatRequest = useEffectEvent(({ text, isDraft }: ChatRequest) => {
+  const handleChatRequest = useEffectEvent(({ text, isDraft, clipId }: ChatRequest) => {
     const typed = viewModel.prompt;
     const canSend = !agentSendBlocked && !isDraft;
-    if (canSend) viewModel.handleSend(text);
+    if (canSend) viewModel.handleSend(text, [], clipId);
     // Never lose what the user was typing.
     if (!canSend || typed) viewModel.setPrompt(typed || text);
     if (isDraft) promptRef.current?.focus();
     onChatRequestHandled?.();
   });
   const lastMessage = viewModel.messages.at(-1);
+  const replyClips = newestReplyClips(viewModel.messages);
   const handleRetry = agentSendBlocked ? undefined : viewModel.handleRetry;
-  const answer = (text: string) => {
+  const answer = (text: string, clipId?: string) => {
     const typed = viewModel.prompt;
-    viewModel.handleSend(text);
+    viewModel.handleSend(text, [], clipId);
     // Never lose what the user was typing.
     viewModel.setPrompt(typed);
   };
@@ -236,6 +238,10 @@ export const ChatPanel = memo(function ChatPanel({
                     message === lastMessage && !inputDisabled
                       ? () => answer("Yes, go ahead")
                       : undefined
+                  }
+                  versionsOfClipId={replyClips.get(message.id)}
+                  onTryAnother={
+                    agentSendBlocked ? undefined : ({ text, clipId }) => answer(text, clipId)
                   }
                   isSongBusy={viewModel.controlsDisabled}
                   onSpliceConnected={

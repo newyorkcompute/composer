@@ -3,18 +3,19 @@
 import { Button } from "@composer/ui/components/button";
 import { useComposerBusy } from "@/hooks/useComposerBusy";
 import { useProjectStore } from "@/hooks/useProjectStore";
+import { tryAnotherRequest, type ChatRequest } from "@/lib/agent/chat-request";
 import { activeTakeFit, clipTakes, type AudioClip } from "@composer/song";
 
 interface AudioEditorTakesProps {
   clip: AudioClip;
   canEdit: boolean;
-  onTryAgain?: () => void;
+  onChatRequest?: (request: ChatRequest) => void;
 }
 
 export function AudioEditorTakes({
   clip,
   canEdit,
-  onTryAgain,
+  onChatRequest,
 }: AudioEditorTakesProps) {
   const { dispatch } = useProjectStore();
   const controlsDisabled = useComposerBusy();
@@ -58,16 +59,16 @@ export function AudioEditorTakes({
         </>
       )}
       <div>
-        {clip.generationMetadata && onTryAgain && (
+        {clip.generationMetadata && onChatRequest && (
           <Button
             type="button"
             variant="secondary"
             size="sm"
             // One request at a time. A queued one could land on another clip.
             disabled={controlsDisabled}
-            onClick={onTryAgain}
+            onClick={() => onChatRequest(tryAnotherRequest(clip))}
           >
-            Try again
+            Try another
           </Button>
         )}
         {hasChoice && (

@@ -29,6 +29,7 @@ import {
   useArrangementSessionProjectSync,
 } from "@/hooks/useArrangementSession";
 import { useClearTrackSelectionOnOutsideClick } from "@/hooks/useClearTrackSelectionOnOutsideClick";
+import { useChatShortcut } from "@/hooks/useChatShortcut";
 import { useSoftwareKeyboard } from "@/hooks/useSoftwareKeyboard";
 import { useMidiKeyboard } from "@/hooks/useMidiKeyboard";
 import { usePluginChanges } from "@/hooks/useTrackPlugins";
@@ -43,7 +44,7 @@ import {
   createSharedEffect,
   nextNumberedTrackName,
 } from "@composer/song";
-import { TRY_AGAIN_REQUEST, type ChatRequest } from "@/lib/agent/chat-request";
+import { FOCUS_CHAT_REQUEST, type ChatRequest } from "@/lib/agent/chat-request";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { ExternalPlanOpenRequest } from "@/hooks/useCompositionPlanEditorState";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
@@ -278,10 +279,14 @@ function EditorAppInner() {
     openComposer();
   }, [clearAudioInpaintTarget, clearAudioReferenceConditioningTarget, openComposer]);
 
-  const handleTryAgain = useCallback(
-    () => handleChatRequest(TRY_AGAIN_REQUEST),
-    [handleChatRequest],
-  );
+  useChatShortcut({
+    isOpen: composerOpen,
+    onOpen: () => {
+      openComposer();
+      setChatRequest(FOCUS_CHAT_REQUEST);
+    },
+    onClose: closeComposer,
+  });
 
   const handleOpenInpaintSelection = useCallback(
     (target: Parameters<typeof openAudioInpaintTarget>[0]) => {
@@ -483,7 +488,7 @@ function EditorAppInner() {
                 onPanelHeightChange={setPianoRollPanelHeight}
                 panelHeightBounds={pianoRollSizeBounds}
                 clipEdits={audioClipEdits}
-                onTryAgain={handleTryAgain}
+                onChatRequest={handleChatRequest}
                 onOpenInpaintSelection={handleOpenInpaintSelection}
                 onOpenReferenceConditioning={handleOpenReferenceConditioning}
                 onOpenCompositionPlan={handleOpenCompositionPlan}

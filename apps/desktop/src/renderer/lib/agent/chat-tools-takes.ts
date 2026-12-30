@@ -11,8 +11,9 @@ import { alignGeneratedTake } from "@/lib/music/generated-audio-preview";
 import { assertGeneratedAudioPreviewGenerationFresh } from "@/lib/music/generated-audio-preview-stale";
 import {
   activeTakeFit,
-  clipTakes,
+  findMidiClipById,
   sourceDurationForAudioClip,
+  takeChoice,
   type AudioClip,
   type BarRange,
 } from "@composer/song";
@@ -113,10 +114,12 @@ export function runSwitchTake(
   const { committed } = deps.getStore();
   const { clipIds } = committed.selection;
   const clipId = input.clipId ?? (clipIds.length === 1 ? clipIds[0] : undefined);
-  const clip = clipId ? findAudioClipById(committed, clipId) : undefined;
-  if (!clip) return { ok: false, error: "Select one audio clip, or pass clipId." };
+  const clip = clipId
+    ? (findAudioClipById(committed, clipId) ?? findMidiClipById(committed, clipId)?.clip)
+    : undefined;
+  if (!clip) return { ok: false, error: "Select one clip, or pass clipId." };
   if (clip.locked) return { ok: false, error: "That clip is locked." };
-  const available = clipTakes(clip).map(({ number }) => number);
+  const available = takeChoice(clip).numbers;
   if (!available.includes(input.takeNumber)) {
     return {
       ok: false,

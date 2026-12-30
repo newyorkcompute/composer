@@ -35,6 +35,8 @@ import {
   SONG_FORMATS,
   type SongFormat,
 } from "../../../shared/song-formats";
+import { IS_MAC } from "@/lib/editor/is-mac";
+import { CHAT_SHORTCUT, shortcutLabel } from "@/lib/editor/shortcut-list";
 import { KEYBOARD_SHORTCUT_LABEL } from "@/lib/midi/typing-keys";
 import { InputLevelMeter } from "./InputLevelMeter";
 
@@ -346,7 +348,7 @@ export function TransportEndControls({
       </Menu>
       <TransportButton
         label="Ask Composer"
-        tooltip={composerOpen ? "Hide chat" : "Ask Composer"}
+        tooltip={`${composerOpen ? "Hide chat" : "Ask Composer"} (${shortcutLabel(CHAT_SHORTCUT, IS_MAC)})`}
         icon={<MessageSquare size={16} />}
         className="shrink-0"
         aria-pressed={composerOpen}
