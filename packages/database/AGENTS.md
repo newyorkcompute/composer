@@ -4,7 +4,7 @@
 
 - Tests run the real SQL in memory. Never point one at a hosted database.
 - Don't edit a migration that is on `main`. Add another.
-- A migration that adds a table has to `grant` each role the rights it needs, and no more. The hosted database gives none by default. The one in the tests gives all of them, so tests pass without a grant.
+- Supabase gives `anon` and `authenticated` every right on a new table or function. So a migration that adds one has to `revoke` those first, then `grant` only what each role needs, also to `service_role`.
 - The server reserves credits with `reserve_ai_request` before every paid AI request, and settles it with `finish_ai_request`. That is also where the spending cap is enforced.
 
 The `supabase` and `supabase-postgres-best-practices` skills apply here. Where they disagree with this file or [the website's](../../apps/web/AGENTS.md), these files win.
