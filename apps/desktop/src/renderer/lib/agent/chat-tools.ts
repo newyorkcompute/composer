@@ -17,6 +17,7 @@ import { buildMidiExcerptResult } from "@/lib/agent/midi-excerpt";
 import { runSetClipLevels } from "@/lib/agent/chat-tools-clip-levels";
 import { runSetKey } from "@/lib/agent/chat-tools-key";
 import { runSetTrackInstrument, type SetTrackInstrumentInput } from "@/lib/agent/chat-tools-instrument";
+import { runLoadSerumPreset, runSearchSerumPresets } from "@/lib/agent/chat-tools-serum-presets";
 import { runGetPluginSettings, runSetPluginSettings } from "@/lib/agent/chat-tools-plugin-settings";
 import { plugins } from "@/lib/audio/plugins";
 import { runWriteMidi, type WriteMidiInput } from "@/lib/agent/chat-tools-write-midi";
@@ -1271,6 +1272,7 @@ const TOOLS_THAT_KEEP_EDITS_STAGED: ReadonlySet<AgentToolCallName> = new Set([
   "generateAudioFromPlan",
   "addLayer",
   "searchSplice",
+  "searchSerumPresets",
 ]);
 
 export async function executeChatTool(
@@ -1467,6 +1469,14 @@ export async function executeChatTool(
       const request = input as AgentToolInput<"setPluginSettings">;
       const trackId = request.trackId ?? resolveTrackIdOrDefault(deps.getStore().committed);
       return runSetPluginSettings({ ...request, trackId }, deps);
+    }
+
+    case "searchSerumPresets":
+      return runSearchSerumPresets(input as AgentToolInput<"searchSerumPresets">);
+
+    case "loadSerumPreset": {
+      const { trackId, preset } = input as AgentToolInput<"loadSerumPreset">;
+      return runLoadSerumPreset({ trackId: resolveTrackIdOrDefault(deps.getStore().committed, trackId), preset }, deps);
     }
 
     case "editSections":

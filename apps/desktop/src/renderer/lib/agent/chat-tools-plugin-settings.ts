@@ -58,7 +58,7 @@ function findPlugin({ trackId, effectId }: PluginRequest, deps: ChatToolDeps): U
 }
 
 /** Opens a copy of a plugin of the song. */
-async function withPlugin(
+export async function withPlugin(
   request: PluginRequest,
   deps: ChatToolDeps,
   use: (workbench: PluginWorkbench, plugin: UsedPlugin) => Promise<ToolResult>,
@@ -81,7 +81,7 @@ async function withPlugin(
 }
 
 /** Where the plugin is, in the words of the other tools. */
-const describePlace = ({ channel, name, insertId, sidechainTrackId }: UsedPlugin) => ({
+export const describePlace = ({ channel, name, insertId, sidechainTrackId }: UsedPlugin) => ({
   track: { id: channel.id, name: channel.name },
   plugin: name,
   effectId: insertId,
@@ -160,8 +160,31 @@ function lateProblem(plugin: UsedPlugin, projectGeneration: number, deps: ChatTo
   return "the user changed the plugin meanwhile. Read its settings again";
 }
 
+/** Puts the state of the copy into the song. Returns why not if it can't. */
+export function keepState(
+  plugin: UsedPlugin,
+  state: string,
+  projectGeneration: number,
+  deps: ChatToolDeps,
+): string | null {
+  const problem = lateProblem(plugin, projectGeneration, deps);
+  if (problem) return problem;
+  const { name, insertId, channel } = plugin;
+  deps.dispatch(
+    insertId === undefined
+      ? { type: "SET_TRACK_PLUGIN", trackId: channel.id, plugin: { name, state } }
+      : { type: "SET_INSERT_PLUGIN_STATE", channelId: channel.id, insertId, state },
+  );
+  return null;
+}
+
 const inDb = ({ loudnessDb }: HeardSound) => (loudnessDb === null ? "silent" : `${loudnessDb.toFixed(1)} dB`);
 const inHz = ({ brightnessHz }: HeardSound) => (brightnessHz === null ? "silent" : `${Math.round(brightnessHz)} Hz`);
+
+export const describeSound = (before: HeardSound, after: HeardSound) => ({
+  loudness: { before: inDb(before), after: inDb(after) },
+  brightness: { before: inHz(before), after: inHz(after) },
+});
 
 /** A pitch in the middle of what the track plays. */
 function typicalPitch(track: Track | undefined): number {
@@ -192,14 +215,8 @@ export function runSetPluginSettings(
     const isSame = changed.every((control) => control.now === now.get(control.id));
     const state = await workbench.save();
 
-    const problem = lateProblem(plugin, projectGeneration, deps);
+    const problem = keepState(plugin, state, projectGeneration, deps);
     if (problem) return { ok: false, error: `Nothing was changed, because ${problem}.` };
-    const { name: pluginName, insertId, channel } = plugin;
-    deps.dispatch(
-      insertId === undefined
-        ? { type: "SET_TRACK_PLUGIN", trackId: channel.id, plugin: { name: pluginName, state } }
-        : { type: "SET_INSERT_PLUGIN_STATE", channelId: channel.id, insertId, state },
-    );
     const isHeard = hasChanged(before, again, after);
     return {
       ok: true,
@@ -208,8 +225,7 @@ export function runSetPluginSettings(
       failed: failed.length > 0 ? explain(failed, controlsAfter) : undefined,
       sound: {
         hasChanged: isHeard,
-        loudness: { before: inDb(before), after: inDb(after) },
-        brightness: { before: inHz(before), after: inHz(after) },
+        ...describeSound(before, after),
       },
       note: isHeard ? undefined : isSame ? SAME_SETTINGS : SAME_SOUND,
     };

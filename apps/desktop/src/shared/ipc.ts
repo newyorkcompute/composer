@@ -37,7 +37,7 @@ import type { SyncPreviewManifestInput } from "./preview-manifest";
 import type { EngineStatus, OfflineReply, PluginReport } from "@composer/engine";
 import type { Appearance } from "./appearance";
 import type { ComposerAccountStatus } from "./composer-account";
-import type { InstalledPlugin, NativeEngineSetting } from "./native-engine";
+import type { InstalledPlugin, NativeEngineSetting, PluginPreset } from "./native-engine";
 import type { InterfaceSize } from "./interface-size";
 import type { ProjectsFolderStatus } from "./projects-folder";
 import type { ProjectViewState } from "./project-view-state";
@@ -145,6 +145,8 @@ export const IPC_CHANNELS = {
   nativeEngineExit: "native-engine:exit",
   nativeEnginePlugin: "native-engine:plugin",
   nativeEngineListPlugins: "native-engine:list-plugins",
+  nativeEngineListSerumPresets: "native-engine:list-serum-presets",
+  nativeEngineReadSerumPreset: "native-engine:read-serum-preset",
   nativeEngineStartOffline: "native-engine:start-offline",
   nativeEngineSendOffline: "native-engine:send-offline",
   nativeEngineStopOffline: "native-engine:stop-offline",
@@ -456,6 +458,10 @@ export interface ComposerDesktopApi {
     /** Something happened to a plugin that `EngineCommands` added. */
     onPlugin(listener: (report: PluginReport) => void): () => void;
     listPlugins(): Promise<InstalledPlugin[]>;
+    /** What `readSerumPreset` takes: each preset of Serum on this computer, as "folder/name". */
+    listSerumPresets(): Promise<string[]>;
+    /** One of those. Fails if it is gone or damaged. */
+    readSerumPreset(preset: string): Promise<PluginPreset>;
     /** The engine crashed or could not start. */
     onExit(listener: () => void): () => void;
     /** Starts another engine, without a device, and returns what to call it. Stop it when done. */

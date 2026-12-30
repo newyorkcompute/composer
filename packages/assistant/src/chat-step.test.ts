@@ -117,6 +117,8 @@ describe("MIDI tools", () => {
       (await buildChatStep({ context: { ...SAMPLE_CONTEXT, plugins, effectPlugins }, messages: [] }, {})).tools;
     expect(await toolsWith(["Serum2"])).toHaveProperty("setPluginSettings");
     expect(await toolsWith(undefined, ["Kickstart 2"])).toHaveProperty("setPluginSettings");
+    expect(await toolsWith(["Serum"])).toHaveProperty("loadSerumPreset");
+    expect(await toolsWith(["Surge XT"])).not.toHaveProperty("searchSerumPresets");
     expect(await toolsWith()).not.toHaveProperty("getPluginSettings");
     expect(await toolsWith()).not.toHaveProperty("setPluginSettings");
   });
