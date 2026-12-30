@@ -50,6 +50,8 @@ describe("SwitchingEngine", () => {
   let listeners: NativeEngineListeners;
   const nativeExports = { exportSong: vi.fn(), exportStems: vi.fn(), renderMixes: vi.fn() };
 
+  const listPlugins = vi.fn(async () => [SERUM]);
+
   beforeEach(() => {
     plugins.setAvailable([SERUM]);
     plugins.setNotice(null);
@@ -58,7 +60,7 @@ describe("SwitchingEngine", () => {
     engine = new SwitchingEngine(browser as never, (on) => {
       listeners = on;
       return native as unknown as NativeEngine;
-    }, nativeExports);
+    }, nativeExports, listPlugins);
     engine.setNativeEnabled(true);
   });
 
@@ -104,6 +106,8 @@ describe("SwitchingEngine", () => {
     });
     listeners.onFailure(5);
     expect(browser.play).toHaveBeenCalledOnce();
+    // It lets go of its audio once it stops.
+    expect(browser.setStandby).toHaveBeenLastCalledWith(true);
   });
 
   it("stops when another song is opened", async () => {
@@ -113,12 +117,45 @@ describe("SwitchingEngine", () => {
     expect(browser.play).not.toHaveBeenCalled();
   });
 
-  it("plays on in the browser when the native engine fails, and stays there", async () => {
+  it("plays on in the browser when the native engine fails, and natively from the next Play", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    await engine.play(song);
+    const withPlugin = pluginSong();
+    await engine.play(withPlugin);
+    native.prepare.mockClear();
     listeners.onFailure(5);
-    expect(browser.play).toHaveBeenCalledExactlyOnceWith(song, 5);
+    expect(browser.play).toHaveBeenCalledExactlyOnceWith(withPlugin, 5);
     expect(engine.getCurrentBeat()).toBe(1);
+    expect(plugins.getSnapshot().notice).toBe(
+      "The audio engine stopped working. Until you press Play again: Saw Lead plays “Lead” instead of Serum.",
+    );
+    expect(native.prepare).toHaveBeenCalledWith(withPlugin);
+    await vi.waitFor(() => expect(plugins.getSnapshot().available).toEqual([SERUM]));
+    await engine.play(withPlugin);
+    expect(native.play).toHaveBeenCalledTimes(2);
+  });
+
+  it("stays with the browser once the native engine keeps failing, until it is turned on again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    listeners.onFailure(null);
+    await engine.play(pluginSong());
+    listeners.onFailure(5);
+    expect(plugins.getSnapshot().notice).toBe(
+      "The audio engine keeps failing. Until you restart Composer: Saw Lead plays “Lead” instead of Serum.",
+    );
+    await engine.play(song);
+    expect(native.play).toHaveBeenCalledOnce();
+    engine.setNativeEnabled(true);
+    await engine.play(song);
+    expect(native.play).toHaveBeenCalledTimes(2);
+  });
+
+  it("starts the native engine again when failures are far apart", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const now = vi.spyOn(performance, "now").mockReturnValue(0);
+    listeners.onFailure(null);
+    now.mockReturnValue(61_000);
+    listeners.onFailure(null);
+    now.mockRestore();
     await engine.play(song);
     expect(native.play).toHaveBeenCalledOnce();
   });
@@ -201,14 +238,6 @@ describe("SwitchingEngine", () => {
     engine.stop();
     expect(native.stop).toHaveBeenCalledOnce();
     expect(browser.stop).toHaveBeenCalledOnce();
-  });
-
-  it("turns to the browser for good when the native engine fails while nothing plays", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    listeners.onFailure(null);
-    expect(browser.play).not.toHaveBeenCalled();
-    engine.auditionMidiNoteOn("lead", 60);
-    expect(browser.auditionMidiNoteOn).toHaveBeenCalledOnce();
   });
 
   it("exports through the engine that is on", () => {

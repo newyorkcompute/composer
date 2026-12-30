@@ -77,6 +77,24 @@ describe("NativeEngineService", () => {
     expect(onExit).toHaveBeenCalledOnce();
   });
 
+  it("ends an engine that stops answering", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      service.start({ onStatus, onPlugin, onExit });
+      vi.advanceTimersByTime(15_000);
+      send("hello");
+      await vi.waitUntil(() => onStatus.mock.calls.length > 0, 5000);
+      vi.advanceTimersByTime(15_000);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(onExit).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(5000);
+    } finally {
+      vi.useRealTimers();
+    }
+    await vi.waitFor(() => expect(onExit).toHaveBeenCalledOnce(), 5000);
+  });
+
   it("ends an engine whose reports make no sense", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     service.start({ onStatus, onPlugin, onExit });
