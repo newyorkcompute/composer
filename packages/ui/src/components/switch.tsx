@@ -13,7 +13,7 @@ function Switch({
   return (
     <UiSwitch
       className={mergePartClassName(
-        "inline-flex h-5 w-8.5 shrink-0 items-center rounded-full border border-transparent bg-(--color-border-field) p-0.5 outline-none transition-[background-color] duration-150 ease-(--ease-out) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-checked:bg-primary data-disabled:cursor-not-allowed data-disabled:opacity-50",
+        "inline-flex h-5 w-8.5 shrink-0 items-center rounded-full border border-transparent bg-(--color-bg-switch) p-0.5 outline-none transition-[background-color] duration-150 ease-(--ease-out) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-checked:bg-primary data-disabled:cursor-not-allowed data-disabled:opacity-50",
         className,
       )}
       {...props}

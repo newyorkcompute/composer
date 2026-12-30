@@ -492,8 +492,8 @@ export const SCENES = [
           messages: [],
           cost: { chatUsd: 0.12, musicUsd: 0.3, hasUnpriced: true },
         });
-        window.location.reload();
       });
+      await page.reload();
       await press(page, "button", "Ask Composer");
       await press(page, "button", "AI cost: $0.42+");
     },
@@ -524,8 +524,8 @@ export const SCENES = [
             },
           ],
         });
-        window.location.reload();
       });
+      await page.reload();
       await press(page, "button", "Ask Composer");
     },
     shows: "::-p-text(Connect your Splice account)",
