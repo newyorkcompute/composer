@@ -27,7 +27,7 @@ import { getCredits, subscribeCredits } from "@/hooks/credits";
 import { useAgentAvailability } from "@/hooks/useAgentAvailability";
 import type { QueuedMessage } from "@/hooks/useMessageQueue";
 import { useDictation } from "@/hooks/useDictation";
-import { dictationProvider } from "../../../shared/dictation";
+import { canDictate } from "../../../shared/dictation";
 import { AgentAvailabilityBanner } from "./AgentAvailabilityBanner";
 import { ChatErrorBar } from "./ChatErrorBar";
 import { ChatMessageLog } from "./ChatMessageLog";
@@ -170,7 +170,7 @@ export const ChatPanel = memo(function ChatPanel({
     putTextBack(text);
   };
   const dictation = useDictation({
-    isAvailable: agentStatus != null && dictationProvider(agentStatus) !== null,
+    isAvailable: agentStatus != null && canDictate(agentStatus),
     isChatOpen: isOpen,
     names: viewModel.store.committed.tracks.map(({ name }) => name),
     onText: (text) => {

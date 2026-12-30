@@ -8,7 +8,7 @@ import { setDictationRelease } from "@/lib/audio/dictation-lock";
 import { isRecordActive } from "@/lib/audio/record-lock";
 import { toSpeechWav } from "@/lib/audio/speech-wav";
 import { errorMessage } from "@/lib/ipc-error-message";
-import { DICTATION_MAX_NAMES, DICTATION_MAX_SECONDS } from "../../shared/dictation";
+import { DICTATION_MAX_NAMES, DICTATION_MAX_SECONDS } from "@composer/assistant/dictation";
 
 export type DictationStatus = "idle" | "starting" | "listening" | "transcribing";
 
@@ -19,7 +19,7 @@ const NOTHING_HEARD =
 type Session = { recorder: AudioRecorder; startedAtMs: number };
 
 export interface UseDictationOptions {
-  /** Whether a service that turns speech into text has a key. */
+  /** Whether credits or a key pay for turning speech into text. */
   isAvailable: boolean;
   /** The microphone is let go once the chat is hidden. */
   isChatOpen: boolean;

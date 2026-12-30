@@ -852,6 +852,7 @@ async function start(): Promise<void> {
       chatProvider,
       openAi: openAiSettingsService,
       gemini: geminiSettingsService,
+      credits,
       onSpend,
     }),
     feedback: new FeedbackService(postHog),

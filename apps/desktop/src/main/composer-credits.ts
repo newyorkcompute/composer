@@ -51,7 +51,7 @@ export class ComposerCredits {
   }
 
   /** The server to send AI requests to, or null when the user's own keys pay. */
-  async activeClient(): Promise<Pick<CloudClient, "streamChat" | "lyria"> | null> {
+  async activeClient(): Promise<Pick<CloudClient, "streamChat" | "transcribe" | "lyria"> | null> {
     const isActive = (await this.isSignedIn()) && (await this.getPayment()) === "credits";
     return isActive ? this.client : null;
   }

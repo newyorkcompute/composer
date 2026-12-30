@@ -12,6 +12,11 @@ import {
 import type { MusicGenerationResult } from "@composer/ai-music/result";
 
 import type { CloudChatRequest } from "./chat-contract";
+import {
+  DICTATION_AUDIO_FIELD,
+  DICTATION_NAMES_FIELD,
+  dictationReplySchema,
+} from "./dictation-contract";
 import { creditBalanceSchema, type CreditBalance } from "./credits";
 import {
   MAX_MUSIC_UPLOAD_BYTES,
@@ -49,6 +54,10 @@ const refusalSchema = z.object({ reason: z.string(), message: z.string() });
 async function toCloudError(response: Response): Promise<CloudError> {
   const refusal = refusalSchema.safeParse(await response.json().catch(() => null));
   if (refusal.success) return new CloudError(refusal.data.reason, refusal.data.message);
+  // Vercel turns away a large upload before our server sees it, in words of its own.
+  if (response.status === 413) {
+    return new CloudError("too_large", "This is too large to send to Composer's server. Use a shorter part.");
+  }
   return new CloudError("server_error", "Composer's server has a problem. Try again in a minute.");
 }
 
@@ -82,6 +91,29 @@ export class CloudClient {
         flush: () => this.deps.onPaid?.(),
       }),
     );
+  }
+
+  /** Turns speech into text. Empty if no words were heard. */
+  async transcribe(
+    { wav, names }: { wav: Uint8Array; names: readonly string[] },
+    signal?: AbortSignal,
+  ): Promise<string> {
+    const body = new FormData();
+    body.set(DICTATION_AUDIO_FIELD, new Blob([Buffer.from(wav)], { type: "audio/wav" }));
+    body.set(DICTATION_NAMES_FIELD, JSON.stringify(names));
+    try {
+      const response = await this.send("/api/ai/dictation", { method: "POST", body, signal });
+      return dictationReplySchema.parse(await response.json()).text;
+    } catch (error) {
+      if (!(error instanceof CloudError && error.reason === "too_large")) throw error;
+      throw new CloudError(
+        error.reason,
+        "This is too long to dictate with Composer credits. Keep it under two minutes, or use your own OpenAI or Gemini key.",
+        { cause: error },
+      );
+    } finally {
+      this.deps.onPaid?.();
+    }
   }
 
   /** Lyria, paid for with credits. */
