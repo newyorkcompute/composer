@@ -4,6 +4,7 @@ import type { AgentService } from "../agent-service";
 import type { AceMusicSettingsService } from "../ace-music-settings-service";
 import type { AnthropicSettingsService } from "../anthropic-settings-service";
 import type { AppearanceSetting } from "../appearance-setting";
+import type { AppUpdates } from "../app-updates";
 import type { ChatProviderService } from "../chat-provider-service";
 import type { AudioListeningService } from "../audio-listening-service";
 import type { ChatStore } from "../chat-store";
@@ -37,8 +38,8 @@ export interface MainAppState {
   dirtyProjectGeneration: number;
   dirtySequence: number;
   forceClose: boolean;
-  /** The window is closing because Composer is quitting. */
-  quitting: boolean;
+  /** Set while the window closes because Composer is quitting, for good or to start an update. */
+  quitting: false | "quit" | "update";
   menuCanUndo: boolean;
   menuCanRedo: boolean;
 }
@@ -47,6 +48,7 @@ export interface RegisterIpcHandlersDeps {
   getMainWindow: () => BrowserWindow | null;
   appState: MainAppState;
   account: ComposerAccount;
+  updates: AppUpdates;
   projectService: ProjectService;
   pendingChanges: PendingChanges;
   projectsFolder: ProjectsFolder;

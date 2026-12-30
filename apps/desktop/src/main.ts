@@ -3,6 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   app,
+  autoUpdater,
   BrowserWindow,
   dialog,
   Menu,
@@ -13,6 +14,7 @@ import {
 
 import { appMetadata } from "./app-metadata";
 import { AppearanceSetting } from "./main/appearance-setting";
+import { AppUpdates } from "./main/app-updates";
 import { AgentService } from "./main/agent-service";
 import { AudioListeningService } from "./main/audio-listening-service";
 import { DictationService } from "./main/dictation-service";
@@ -27,11 +29,13 @@ import { AceMusicSettingsService } from "./main/ace-music-settings-service";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
 import { FeedbackService } from "./main/feedback-service";
 import { finishClosing } from "./main/finish-closing";
+import { MacKeyStorage } from "./main/mac-key-storage";
 import { PostHog } from "./main/posthog";
 import { PendingChanges } from "./main/pending-changes";
 import { restoreVersion } from "./main/restore-version";
 import { GeminiSettingsService } from "./main/gemini-settings-service";
 import { MusicProviderRegistry } from "./main/music-providers";
+import { showUpdateStatus } from "./main/show-update-status";
 import { openInBrowser } from "./main/open-in-browser";
 import { OpenAiCredentialStore } from "./main/openai-credential-store";
 import { OpenAiSettingsService } from "./main/openai-settings-service";
@@ -76,6 +80,12 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
+/**
+ * Only a Mac download that our certificate signed can update itself. A copy that someone built has
+ * no such signature. vite.main.config.ts fills this in at build time.
+ */
+const CAN_UPDATE = process.platform === "darwin" && process.env.COMPOSER_IS_SIGNED === "true";
+
 /** As PostHog names them. */
 const SYSTEM_NAMES: Partial<Record<NodeJS.Platform, string>> = {
   darwin: "Mac OS X",
@@ -88,6 +98,7 @@ let mainWindow: BrowserWindow | null = null;
 let isClosingWithChanges = false;
 let projectService: ProjectService | null = null;
 let account: ComposerAccount | null = null;
+let updates: AppUpdates | null = null;
 let reports: Reports | null = null;
 let nativeEngine: NativeEngineService | null = null;
 let editorToolBridge: RendererEditorToolBridge | null = null;
@@ -175,6 +186,16 @@ async function rebuildApplicationMenu(): Promise<void> {
             label: app.name,
             submenu: [
               { role: "about" as const },
+              ...(CAN_UPDATE
+                ? [
+                    {
+                      label: "Check for Updates…",
+                      click: () => {
+                        if (updates) void showUpdateStatus(updates, app.getVersion());
+                      },
+                    },
+                  ]
+                : []),
               { type: "separator" as const },
               {
                 label: "Settings…",
@@ -605,6 +626,22 @@ async function finishSignIn(link: string): Promise<void> {
   }
 }
 
+let isReopening = false;
+
+async function reopenWindow(): Promise<void> {
+  if (!projectService || isReopening || BrowserWindow.getAllWindows().length > 0) return;
+  isReopening = true;
+  try {
+    await projectService.startNew();
+    createWindow();
+    await rebuildApplicationMenu();
+  } catch (error) {
+    console.error("Composer could not open its window again:", error);
+  } finally {
+    isReopening = false;
+  }
+}
+
 /** Only the app that people download reports, and a development build that was told where to. */
 function shouldReport(): boolean {
   if (process.env.COMPOSER_DESKTOP_SMOKE === "1") return false;
@@ -644,11 +681,15 @@ async function start(): Promise<void> {
   );
   projectService = new ProjectService(app.getPath("userData"), projectsFolder);
   const sampleLibrary = new SampleLibraryService(app.getPath("userData"));
+  const keyStorage =
+    process.platform === "darwin"
+      ? new MacKeyStorage(appMetadata.productName, safeStorage)
+      : safeStorage;
   const splice = new SpliceService({
     credentials: new SpliceCredentialStore(
       new ApiKeyCredentialStore(
         app.getPath("userData"),
-        safeStorage,
+        keyStorage,
         "splice-credentials.json",
         "Splice",
       ),
@@ -662,7 +703,7 @@ async function start(): Promise<void> {
   });
   const credentialStore = new ApiKeyCredentialStore(
     app.getPath("userData"),
-    safeStorage,
+    keyStorage,
     "elevenlabs-credentials.json",
     "ElevenLabs",
   );
@@ -670,7 +711,7 @@ async function start(): Promise<void> {
   const geminiSettingsService = new GeminiSettingsService(
     new ApiKeyCredentialStore(
       app.getPath("userData"),
-      safeStorage,
+      keyStorage,
       "gemini-credentials.json",
       "Gemini",
     ),
@@ -678,7 +719,7 @@ async function start(): Promise<void> {
   const aceMusicSettingsService = new AceMusicSettingsService(
     new ApiKeyCredentialStore(
       app.getPath("userData"),
-      safeStorage,
+      keyStorage,
       "ace-music-credentials.json",
       "ACE Music",
     ),
@@ -686,7 +727,7 @@ async function start(): Promise<void> {
   const anthropicSettingsService = new AnthropicSettingsService(
     new ApiKeyCredentialStore(
       app.getPath("userData"),
-      safeStorage,
+      keyStorage,
       "anthropic-credentials.json",
       "Claude",
     ),
@@ -695,7 +736,7 @@ async function start(): Promise<void> {
     serverUrl: parseServerUrl(process.env.COMPOSER_SERVER_URL),
     store: new ApiKeyCredentialStore(
       app.getPath("userData"),
-      safeStorage,
+      keyStorage,
       "composer-account.json",
       "Composer",
     ),
@@ -703,7 +744,7 @@ async function start(): Promise<void> {
   });
   const openAiCredentialStore = new OpenAiCredentialStore(
     app.getPath("userData"),
-    safeStorage,
+    keyStorage,
   );
   const openAiSettingsService = new OpenAiSettingsService(openAiCredentialStore);
   const finetuneSelectionStore = new MusicFinetuneSelectionStore(
@@ -774,10 +815,21 @@ async function start(): Promise<void> {
   protocol.handle("composer-asset", (request) =>
     projectService!.getAssetResponse(request.url),
   );
+  updates = new AppUpdates({
+    currentVersion: app.getVersion(),
+    updater: autoUpdater,
+    restart: () => {
+      appState.quitting = "update";
+      app.quit();
+    },
+    openInBrowser,
+    onChange: (status) => mainWindow?.webContents.send(IPC_CHANNELS.updatesChanged, status),
+  });
   registerIpcHandlers({
     getMainWindow: () => mainWindow,
     appState,
     account,
+    updates,
     projectService,
     pendingChanges,
     projectsFolder,
@@ -817,25 +869,30 @@ async function start(): Promise<void> {
   createWindow();
   reports.countOpening();
   await rebuildApplicationMenu();
+  if (CAN_UPDATE) updates.start();
   app.on("before-quit", () => {
-    appState.quitting = true;
+    appState.quitting ||= "quit";
   });
   // Not before-quit: the person can still cancel then, and Composer keeps running.
-  app.on("will-quit", () => {
+  app.on("will-quit", (event) => {
+    if (appState.quitting === "update") {
+      // The songs are saved and the windows closed. This quits again, for good.
+      event.preventDefault();
+      appState.quitting = "quit";
+      autoUpdater.once("error", () => {
+        appState.quitting = false;
+        void reopenWindow();
+      });
+      autoUpdater.quitAndInstall();
+      return;
+    }
     void mcpServer.stop().catch((error: unknown) => {
       const message = error instanceof Error ? error.message : "unknown error";
       console.error(`Composer MCP server failed to stop: ${message}`);
     });
   });
 
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      void projectService?.startNew().then(() => {
-        createWindow();
-        return rebuildApplicationMenu();
-      });
-    }
-  });
+  app.on("activate", () => void reopenWindow());
 }
 
 app.on("open-url", (event, link) => {

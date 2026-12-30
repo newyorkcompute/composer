@@ -14,7 +14,6 @@ const subscribe =
   };
 
 const api: ComposerDesktopApi = {
-  version: "0.1.0",
   agent: {
     stream: (request) => ipcRenderer.invoke(IPC_CHANNELS.agentStream, request),
     abort: (requestId) =>
@@ -137,6 +136,11 @@ const api: ComposerDesktopApi = {
     signIn: () => ipcRenderer.invoke(IPC_CHANNELS.accountSignIn),
     signOut: () => ipcRenderer.invoke(IPC_CHANNELS.accountSignOut),
     onChange: subscribe(IPC_CHANNELS.accountChanged),
+  },
+  updates: {
+    getStatus: () => ipcRenderer.invoke(IPC_CHANNELS.updatesGetStatus),
+    install: () => ipcRenderer.invoke(IPC_CHANNELS.updatesInstall),
+    onChange: subscribe(IPC_CHANNELS.updatesChanged),
   },
   reports: {
     isEnabled: () => ipcRenderer.invoke(IPC_CHANNELS.reportsIsEnabled),

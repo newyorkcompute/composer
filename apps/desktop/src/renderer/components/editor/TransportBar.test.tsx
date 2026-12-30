@@ -4,8 +4,9 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@composer/song/demo";
+import { mockComposerApi } from "../../../test/composer-api";
 import { TransportBar } from "./TransportBar";
 
 const toggle = vi.fn();
@@ -90,6 +91,10 @@ function defaultRecording(overrides: Partial<{
 }
 
 describe("TransportBar", () => {
+  beforeEach(() => {
+    window.composer = mockComposerApi();
+  });
+
   it("keeps its popups out of the area that moves the window on macOS", () => {
     const css = readFileSync(resolve(__dirname, "../../globals.css"), "utf8");
     const [, noDrag] = css.match(/([^{}/]+)\{\s*-webkit-app-region: no-drag;/) ?? [];

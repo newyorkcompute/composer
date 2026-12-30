@@ -37,6 +37,7 @@ import type { Project } from "@composer/song";
 import type { SyncPreviewManifestInput } from "./preview-manifest";
 import type { EngineStatus, OfflineReply, PluginReport } from "@composer/engine";
 import type { Appearance } from "./appearance";
+import type { AppUpdateStatus } from "./app-update";
 import type { ErrorText } from "@composer/cloud/error-text";
 import type { ComposerAccountStatus } from "./composer-account";
 import type { InstalledPlugin, NativeEngineSetting, PluginPreset } from "./native-engine";
@@ -209,6 +210,9 @@ export const IPC_CHANNELS = {
   creditsGet: "credits:get",
   creditsSetPayment: "credits:set-payment",
   creditsChanged: "credits:changed",
+  updatesGetStatus: "updates:get-status",
+  updatesInstall: "updates:install",
+  updatesChanged: "updates:changed",
   mcpGetStatus: "mcp:get-status",
   mcpSetReady: "mcp:set-ready",
   mcpToolCall: "mcp:tool-call",
@@ -311,7 +315,6 @@ export interface StemWavExport {
 }
 
 export interface ComposerDesktopApi {
-  version: string;
   agent: {
     /** Starts streaming one agent turn; resolves when the stream ends. */
     stream(request: AgentStreamRequest): Promise<void>;
@@ -457,6 +460,12 @@ export interface ComposerDesktopApi {
     signIn(): Promise<void>;
     signOut(): Promise<void>;
     onChange(listener: (status: ComposerAccountStatus) => void): () => void;
+  };
+  updates: {
+    getStatus(): Promise<AppUpdateStatus>;
+    /** Restarts into an update that is ready, or opens the page to download it from. */
+    install(): Promise<void>;
+    onChange(listener: (status: AppUpdateStatus) => void): () => void;
   };
   /** What Composer tells us about errors and use. */
   reports: {

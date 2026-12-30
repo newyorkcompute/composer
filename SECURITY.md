@@ -6,4 +6,6 @@ Say what someone could do with the problem and how to reproduce it. Leave out re
 
 Only the latest version on `main` gets fixes.
 
-The [MCP server](docs/ai-services.md#mcp-server) has no password, so other programs on the same computer can use it. That is known. A way for a website or another computer to reach it is a security problem, so please report that.
+On a Mac, other programs that you run can read the API keys that Composer saved, without macOS asking. That is known, and lasts until Composer has an Apple certificate. [`mac-key-storage.ts`](apps/desktop/src/main/mac-key-storage.ts) explains why.
+
+The [MCP server](docs/ai-services.md#mcp-server) has no password, so other programs on the same computer can use it. That is known too. A way for a website or another computer to reach it is a security problem, so please report that.
