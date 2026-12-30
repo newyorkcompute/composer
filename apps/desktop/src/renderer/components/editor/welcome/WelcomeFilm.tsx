@@ -1,6 +1,6 @@
 "use client";
 
-import type { Ref } from "react";
+import { useRef, type Ref } from "react";
 import { ArrowUp, Check, Pause, Play } from "lucide-react";
 
 import { Button } from "@composer/ui/components/button";
@@ -17,7 +17,20 @@ const WAVE = [8, 14, 20, 12, 18, 10, 15];
 
 /** A silent picture of the editor, in which a song is made in three steps. */
 export function WelcomeFilm() {
-  const { picture, parts, isPlaying, isStill, showStep, togglePlaying } = useFilm();
+  const world = useRef<HTMLDivElement>(null);
+  const timeline = useRef<HTMLDivElement>(null);
+  const playhead = useRef<HTMLDivElement>(null);
+  const pointer = useRef<SVGSVGElement>(null);
+  const recording = useRef<HTMLDivElement>(null);
+  const range = useRef<HTMLDivElement>(null);
+  const { picture, isPlaying, isStill, showStep, togglePlaying } = useFilm({
+    world,
+    timeline,
+    playhead,
+    pointer,
+    recording,
+    range,
+  });
   const { step, chat, hasParts, isChanged, isEnding } = picture;
 
   return (
@@ -31,18 +44,18 @@ export function WelcomeFilm() {
         )}
       >
         <div
-          ref={parts.world}
+          ref={world}
           className="absolute inset-0 origin-top-left bg-(--color-bg-surface) text-(--color-text-primary)"
         >
           <div className="grid h-7 grid-cols-[76px_minmax(0,1fr)] bg-(--color-bg-raised) text-caption text-(--color-text-secondary)">
-            <div ref={parts.timeline} className="relative col-start-2 grid grid-cols-8 items-center">
+            <div ref={timeline} className="relative col-start-2 grid grid-cols-8 items-center">
               {BAR_NUMBERS.map((bar) => (
                 <span key={bar} className="pl-1.5 tabular-nums">
                   {bar}
                 </span>
               ))}
               <div
-                ref={parts.range}
+                ref={range}
                 className={cn(
                   "absolute right-0 bottom-0 left-1/2 h-1 origin-left rounded-full bg-(--color-warning-solid) transition-opacity duration-250",
                   (step !== 2 || isEnding) && "opacity-0",
@@ -50,7 +63,7 @@ export function WelcomeFilm() {
               />
             </div>
           </div>
-          <Track track={RECORDING} clipRef={parts.recording} isEnding={isEnding} />
+          <Track track={RECORDING} clipRef={recording} isEnding={isEnding} />
           {GENERATED_TRACKS.map((track) => (
             <Track
               key={track.name}
@@ -64,12 +77,12 @@ export function WelcomeFilm() {
           ))}
           <div className="absolute top-7 right-0 bottom-[76px] left-[76px] overflow-hidden">
             <div
-              ref={parts.playhead}
+              ref={playhead}
               className={cn("size-full border-l-2 border-(--playhead)", isStill && "opacity-0")}
             />
           </div>
           <Chat chat={chat} />
-          <svg ref={parts.pointer} viewBox="0 0 20 20" className="absolute top-0 left-0 size-5">
+          <svg ref={pointer} viewBox="0 0 20 20" className="absolute top-0 left-0 size-5">
             <path
               d="M2 1.5l5.2 15.2 2.7-6.4 6.5-2.6z"
               className="fill-(--color-text-primary) stroke-(--color-bg-page)"

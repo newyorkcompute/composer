@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from "react";
 
 import {
   cameraAt,
@@ -19,6 +26,16 @@ const LONGEST_FRAME_SECONDS = 0.1;
 const BLUR_SPEED = 900;
 const MAX_BLUR = 2.5;
 
+/** The elements that move on every frame. */
+interface FilmParts {
+  world: RefObject<HTMLDivElement | null>;
+  timeline: RefObject<HTMLDivElement | null>;
+  playhead: RefObject<HTMLDivElement | null>;
+  pointer: RefObject<SVGSVGElement | null>;
+  recording: RefObject<HTMLDivElement | null>;
+  range: RefObject<HTMLDivElement | null>;
+}
+
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 function subscribeReducedMotion(onChange: () => void) {
@@ -34,7 +51,7 @@ const prefersReducedMotion = () => Boolean(window.matchMedia(REDUCED_MOTION).mat
  * and React only draws again when something happened. With reduced motion it is
  * a still picture until someone presses play.
  */
-export function useFilm() {
+export function useFilm({ world, timeline, playhead, pointer, recording, range }: FilmParts) {
   const isReduced = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion);
   /** Null until someone pressed play or pause. */
   const [choice, setChoice] = useState<boolean | null>(null);
@@ -46,13 +63,6 @@ export function useFilm() {
   const start = isStill ? STILL : 0;
   const time = useRef(start);
   const [picture, setPicture] = useState(() => pictureAt(start));
-
-  const world = useRef<HTMLDivElement>(null);
-  const timeline = useRef<HTMLDivElement>(null);
-  const playhead = useRef<HTMLDivElement>(null);
-  const pointer = useRef<SVGSVGElement>(null);
-  const recording = useRef<HTMLDivElement>(null);
-  const range = useRef<HTMLDivElement>(null);
 
   const draw = useEffectEvent((elapsed: number) => {
     const now = time.current;
@@ -113,7 +123,6 @@ export function useFilm() {
     picture,
     isPlaying,
     isStill,
-    parts: { world, timeline, playhead, pointer, recording, range },
     showStep(index: number) {
       const step = FILM_STEPS[index]!;
       if (isStill) return setStillAt(step.still);
