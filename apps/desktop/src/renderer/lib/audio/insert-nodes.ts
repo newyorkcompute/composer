@@ -4,14 +4,13 @@ import {
   type TrackInsertParams,
   type TrackInsertType,
 } from "@composer/song/track-inserts";
-import type { EffectType } from "@composer/effects/effect-voices";
 import { FILTER_RULES, settingRule, type ControlRule } from "./device-controls";
-import { createEffectNode } from "./effect-node";
+import { createDuckerNode } from "./ducker-node";
+import { createEffectNode, type StockEffectType } from "./effect-node";
 import { EQ_BANDS } from "./eq-bands";
+import { rampParam, type RampableParam } from "./ramp-param";
 import type { SchedulableParam } from "./track-automation-audio";
 
-/** How long a changed setting takes to arrive, so a dragged control doesn't click. */
-const PARAM_RAMP_SECONDS = 0.02;
 /** Fine enough to tell low notes apart. */
 const SPECTRUM_SIZE = 4096;
 /** The longest delay, at the slowest tempo. */
@@ -40,6 +39,8 @@ export interface InsertNode<T extends TrackInsertType> {
     /** Puts it at a place in its cycle, from 0 to 1, at this audio time. */
     moveTo(turns: number, audioTime: number): void;
   };
+  /** On a device that listens to another sound: which one, and how much earlier than its own that comes. */
+  listenTo?(source: Tone.ToneAudioNode | null, aheadSeconds: number): void;
   /** For the settings that no control covers. */
   update?(insert: TrackInsertOf<T>, secondsPerBeat: number): void;
   /** Settles once the device sounds as set. Rejects when it can't. */
@@ -47,20 +48,6 @@ export interface InsertNode<T extends TrackInsertType> {
   /** The sound that leaves the device, where its editor draws it. */
   analyser?: Tone.Analyser;
   dispose(): void;
-}
-
-type RampableParam = {
-  linearRampTo(value: number, rampTime: number, startTime: number): unknown;
-};
-
-/** Straight away: Tone's own "now" is later, to leave room for scheduling. */
-export function rampParam(
-  param: RampableParam,
-  value: number,
-  seconds = PARAM_RAMP_SECONDS,
-  delaySeconds = 0,
-): void {
-  param.linearRampTo(value, seconds, Tone.immediate() + delaySeconds);
 }
 
 /** A control that is one of the device's settings, as it is. */
@@ -107,6 +94,10 @@ function createEq(insert: TrackInsertOf<"eq">): InsertNode<"eq"> {
 }
 
 function createCompressor(insert: TrackInsertOf<"compressor">): InsertNode<"compressor"> {
+  if (insert.sidechainTrackId !== undefined) {
+    const { settings, ...node } = createDuckerNode(insert);
+    return { ...node, controls: settings.map(({ name, signal }) => settingControl("compressor", name, signal)) };
+  }
   const compressor = new Tone.Compressor({
     threshold: insert.thresholdDb,
     ratio: insert.ratio,
@@ -299,10 +290,10 @@ function createFilter(insert: TrackInsertOf<"filter">): InsertNode<"filter"> {
 }
 
 /** One of Composer's own effects. The effects package makes its sound. */
-function createEffect<T extends EffectType>(insert: TrackInsertOf<T>): InsertNode<T> {
+function createEffect<T extends StockEffectType>(insert: TrackInsertOf<T>): InsertNode<T> {
   const { settings, moveTo, ...node } = createEffectNode(insert);
   const controls = settings.map(({ name, signal }) =>
-    settingControl<T>(insert.type, name as keyof TrackInsertParams<T> & string, signal),
+    settingControl<T>(insert.type, name, signal),
   );
   const rate = controls.find(({ follows }) => follows.some((name) => name === "rateHz"));
   return { ...node, controls, ...(rate ? { movement: { rate, moveTo } } : {}) };

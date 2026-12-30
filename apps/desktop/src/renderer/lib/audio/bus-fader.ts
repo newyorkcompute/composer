@@ -4,7 +4,7 @@ import {
   type TrackAutomationLane,
 } from "@composer/song/track-automation";
 import type { AutomationWindow } from "./insert-automation";
-import { rampParam } from "./insert-nodes";
+import { rampParam } from "./ramp-param";
 import { scheduleParam } from "./track-automation-audio";
 
 /** The fader of a group, a shared effect or the whole mix. A curve can move it. */

@@ -1,21 +1,18 @@
-import type { TrackInsert, TrackInserts } from "./track-inserts";
+import { sidechainTrackIdOf, type TrackInsert, type TrackInserts } from "./track-inserts";
 
 interface Channel {
   id: string;
   inserts: TrackInserts;
 }
 
-const listensTo = (insert: TrackInsert) =>
-  insert.type === "plugin" ? insert.sidechainTrackId : undefined;
-
-/** The tracks that the plugins of some channels listen to, and those that these listen to in turn. */
+/** The tracks that the devices of some channels listen to, and those that these listen to in turn. */
 export function sidechainTracks<T extends Channel>(
   tracks: readonly T[],
   channels: readonly Pick<Channel, "inserts">[],
 ): T[] {
   const found = new Set<T>();
   const search = ({ inserts }: Pick<Channel, "inserts">) => {
-    const wanted = new Set(inserts.map(listensTo));
+    const wanted = new Set(inserts.map(sidechainTrackIdOf));
     for (const track of tracks) {
       if (!wanted.has(track.id) || found.has(track)) continue;
       found.add(track);
@@ -26,7 +23,7 @@ export function sidechainTracks<T extends Channel>(
   return tracks.filter((track) => found.has(track));
 }
 
-/** The tracks that a plugin on this channel can listen to without hearing itself. */
+/** The tracks that a device on this channel can listen to without hearing itself. */
 export function sidechainChoices<T extends Channel>(tracks: readonly T[], channelId: string): T[] {
   return tracks.filter(
     (track) =>
@@ -35,7 +32,7 @@ export function sidechainChoices<T extends Channel>(tracks: readonly T[], channe
 }
 
 export interface Sidechains<T extends Channel> {
-  /** The tracks, each after the ones that its plugins listen to. */
+  /** The tracks, each after the ones that its devices listen to. */
   order: T[];
   /**
    * The track that a device listens to. Null if there is none, if that track is gone, or if it
@@ -46,7 +43,7 @@ export interface Sidechains<T extends Channel> {
 
 export function lineUpSidechains<T extends Channel>(tracks: readonly T[]): Sidechains<T> {
   const byId = new Map(tracks.map((track) => [track.id, track]));
-  const sourceOf = (insert: TrackInsert) => byId.get(listensTo(insert) ?? "") ?? null;
+  const sourceOf = (insert: TrackInsert) => byId.get(sidechainTrackIdOf(insert) ?? "") ?? null;
   const circular = new Set<TrackInsert>();
   const started = new Set<T>();
   const order = new Set<T>();

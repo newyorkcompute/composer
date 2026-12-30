@@ -2,6 +2,7 @@ import * as Tone from "tone";
 import { effectLatencyFrames } from "@composer/effects/effect-voices";
 import {
   activeInserts,
+  sidechainTrackIdOf,
   trackInsertsSignature,
   TRACK_INSERT_LABELS,
   type StockInsert,
@@ -9,6 +10,8 @@ import {
   type TrackInserts,
   type TrackInsertType,
 } from "@composer/song/track-inserts";
+import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
+import type { MixPaths } from "@composer/song/mix-timing";
 import type { TrackAutomation } from "@composer/song/track-automation";
 import {
   buildControlSchedule,
@@ -16,8 +19,10 @@ import {
   windowFrom,
   type AutomationWindow,
 } from "./insert-automation";
+import type { BrowserMixTiming } from "./browser-mix-timing";
 import { plugins } from "./plugins";
-import { createInsertNode, rampParam, type InsertNode } from "./insert-nodes";
+import { createInsertNode, type InsertNode } from "./insert-nodes";
+import { rampParam } from "./ramp-param";
 import { scheduleParam } from "./track-automation-audio";
 
 export type TrackInsertWarning = {
@@ -97,6 +102,36 @@ export function insertLatencyFrames(inserts: TrackInserts, sampleRate: number): 
   );
 }
 
+/** A compressor becomes another node when it starts or stops to listen to another track. */
+const nodeIdOf = (insert: StockInsert) =>
+  sidechainTrackIdOf(insert) === undefined ? insert.id : `${insert.id} ducker`;
+
+/** What a device listens to, and how much earlier than its own sound that comes. */
+interface Sidechain {
+  source: Tone.ToneAudioNode;
+  aheadSeconds: number;
+}
+
+/**
+ * Lets the devices of every channel hear the tracks that they listen to. They hear them behind their
+ * devices and before their faders, so also muted ones.
+ */
+export function connectSidechains(
+  { tracks, groups, sharedEffects, masterInserts }: MixPaths,
+  sidechainsOf: BrowserMixTiming["sidechainsOf"],
+  chainOf: (channelId: string) => TrackInsertChain | undefined,
+): void {
+  const master = { id: MASTER_CHANNEL_ID, inserts: masterInserts };
+  for (const { id, inserts } of [...tracks, ...groups, ...sharedEffects, master]) {
+    const sidechains = new Map<string, Sidechain>();
+    for (const [insertId, { trackId, aheadSeconds }] of sidechainsOf(id, inserts)) {
+      const source = chainOf(trackId)?.output;
+      if (source) sidechains.set(insertId, { source, aheadSeconds });
+    }
+    chainOf(id)?.setSidechains(sidechains);
+  }
+}
+
 const isStock = (insert: TrackInsert): insert is StockInsert => insert.type !== "plugin";
 
 /** Rewiring clicks, so the chain dips to silence for this long on each side of it. */
@@ -125,6 +160,8 @@ export class TrackInsertChain {
   private readonly failed = new Map<string, string>();
   /** The curves that move the devices' settings while the song plays. */
   private curves: { automation: TrackAutomation; window: AutomationWindow } | null = null;
+  /** By the id of the device that listens. */
+  private sidechains: ReadonlyMap<string, Sidechain> = new Map();
   private rewireTimer: ReturnType<typeof setTimeout> | undefined;
   private disposed = false;
 
@@ -146,13 +183,13 @@ export class TrackInsertChain {
     this.secondsPerBeat = secondsPerBeat;
     const wanted = this.wantedInserts();
     for (const insert of wanted) {
-      const node = this.nodes.get(insert.id);
+      const node = this.nodes.get(nodeIdOf(insert));
       if (!node) continue;
       node.update?.(insert, secondsPerBeat);
       this.syncControls(node, insert);
     }
     if (this.rewireTimer !== undefined) return;
-    if (wanted.map(({ id }) => id).join() === this.wired.join()) return;
+    if (wanted.map(nodeIdOf).join() === this.wired.join()) return;
 
     rampParam(this.output.gain, 0, REWIRE_FADE_SECONDS);
     this.rewireTimer = setTimeout(() => {
@@ -169,6 +206,12 @@ export class TrackInsertChain {
   automate(automation: TrackAutomation, window: AutomationWindow): void {
     this.setCurves({ automation, window });
     for (const insert of this.inserts) this.placeInCycle(insert);
+  }
+
+  /** What its devices listen to from here on, by their ids. The others listen to nothing. */
+  setSidechains(sidechains: ReadonlyMap<string, Sidechain>): void {
+    this.sidechains = sidechains;
+    for (const insert of this.inserts) this.connectSidechain(insert);
   }
 
   /** Puts every setting back where the device has it. */
@@ -196,7 +239,7 @@ export class TrackInsertChain {
     const previous = this.curves;
     this.curves = curves;
     for (const insert of this.inserts) {
-      for (const control of this.nodes.get(insert.id)?.controls ?? []) {
+      for (const control of this.nodes.get(nodeIdOf(insert))?.controls ?? []) {
         const scheduleOf = (from: typeof curves) =>
           from && buildControlSchedule(control, insert, from.automation, from.window);
         const schedule = scheduleOf(curves);
@@ -209,8 +252,13 @@ export class TrackInsertChain {
     }
   }
 
+  private connectSidechain(insert: StockInsert): void {
+    const { source = null, aheadSeconds = 0 } = this.sidechains.get(insert.id) ?? {};
+    this.nodes.get(nodeIdOf(insert))?.listenTo?.(source, aheadSeconds);
+  }
+
   private placeInCycle(insert: StockInsert): void {
-    const movement = this.nodes.get(insert.id)?.movement;
+    const movement = this.nodes.get(nodeIdOf(insert))?.movement;
     if (!movement || !this.curves) return;
     const { automation, window } = this.curves;
     const rest = windowFrom(window, Tone.now());
@@ -248,7 +296,7 @@ export class TrackInsertChain {
     this.input.disconnect();
     for (const [id, node] of this.nodes) {
       node.output.disconnect();
-      if (wanted.some((insert) => insert.id === id)) continue;
+      if (wanted.some((insert) => nodeIdOf(insert) === id)) continue;
       node.dispose();
       this.nodes.delete(id);
     }
@@ -257,11 +305,11 @@ export class TrackInsertChain {
     let last: Tone.ToneAudioNode = this.input;
     const wired: string[] = [];
     for (const insert of wanted) {
-      const node = this.nodes.get(insert.id) ?? this.start(insert, starting);
+      const node = this.nodes.get(nodeIdOf(insert)) ?? this.start(insert, starting);
       if (!node) continue;
       last.connect(node.input);
       last = node.output;
-      wired.push(insert.id);
+      wired.push(nodeIdOf(insert));
     }
     last.connect(this.output);
     this.wired = wired;
@@ -279,7 +327,9 @@ export class TrackInsertChain {
       this.fail(insert);
       return null;
     }
-    this.nodes.set(insert.id, node);
+    const nodeId = nodeIdOf(insert);
+    this.nodes.set(nodeId, node);
+    this.connectSidechain(insert);
     if (this.curves) {
       this.syncControls(node, insert);
       this.placeInCycle(insert);
@@ -287,12 +337,12 @@ export class TrackInsertChain {
     starting.push(
       node.ready.then(
         () => {
-          if (this.nodes.get(insert.id) !== node) return;
+          if (this.nodes.get(nodeId) !== node) return;
           this.failed.delete(insert.id);
           this.options.onInsertRecovered?.(insert.id);
         },
         () => {
-          if (this.nodes.get(insert.id) !== node) return;
+          if (this.nodes.get(nodeId) !== node) return;
           this.fail(insert);
           this.rewire();
         },

@@ -1,7 +1,7 @@
 import { MASTER_CHANNEL_ID } from "./mix-channels";
 import type { Sends, SharedEffect, TrackGroup } from "./types";
 import { lineUpSidechains } from "./sidechains";
-import type { TrackInserts } from "./track-inserts";
+import { activeInserts, type TrackInsert, type TrackInserts } from "./track-inserts";
 
 /** Everything that decides which way sound takes to the whole mix. */
 export interface MixPaths {
@@ -22,12 +22,55 @@ export interface MixTiming {
   latency: number;
 }
 
+/** The devices of one channel, and when sound gets to them. */
+interface DevicePath<T> {
+  inserts: TrackInserts;
+  /** When sound gets to the first one. */
+  arrivesAt: number;
+  /** How long a device holds the sound back. */
+  latencyOf: (insert: TrackInsert) => number;
+  /** The track that a device listens to, or null. */
+  sourceOf: (insert: TrackInsert) => T | null;
+  departureFrom: MixTiming["departureFrom"];
+}
+
+export interface DeviceStop<T> {
+  insert: TrackInsert;
+  /** How late the sound gets to it. */
+  arrivesAt: number;
+  /**
+   * The track that it listens to, and how much earlier that comes out of its devices. Below zero,
+   * the sound waits for that track, and `arrivesAt` has that wait in it.
+   */
+  sidechain?: { source: T; ahead: number };
+}
+
+/** When sound gets to each device of a channel that is on, and when it has passed them all. */
+export function passDevices<T extends { id: string }>({
+  inserts,
+  arrivesAt,
+  latencyOf,
+  sourceOf,
+  departureFrom,
+}: DevicePath<T>): { stops: DeviceStop<T>[]; departsAt: number } {
+  let now = arrivesAt;
+  const stops = activeInserts(inserts).map((insert) => {
+    const source = sourceOf(insert);
+    const ahead = source ? now - departureFrom(source.id) : 0;
+    now += Math.max(0, -ahead);
+    const stop = { insert, arrivesAt: now, ...(source && { sidechain: { source, ahead } }) };
+    now += latencyOf(insert);
+    return stop;
+  });
+  return { stops, departsAt: now };
+}
+
 /**
  * Some devices and instruments hold their sound back, to look ahead in it. This finds how long
  * everything else has to wait, so that all channels stay in time wherever they meet. The times are
  * in the unit of `latencyOf`, which tells how long a channel with these devices holds its sound
  * back in the engine at hand. By then the timing knows when sound arrives there, and all about the
- * tracks that its plugins listen to.
+ * tracks that its devices listen to.
  */
 export function lineUpMix(
   { tracks, groups, sharedEffects, masterInserts }: MixPaths,

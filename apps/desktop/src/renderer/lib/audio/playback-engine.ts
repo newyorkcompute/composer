@@ -6,6 +6,7 @@ import type {
   PlaybackState,
   SongPosition,
 } from "./audio-engine-types";
+import { lineUpBrowserMix } from "./browser-mix-timing";
 import { bounceProjectStemsToWav, bounceProjectToWav, renderMixes } from "./bounce-engine";
 import {
   automationChannels,
@@ -37,6 +38,7 @@ import { liveAudioContext } from "./live-audio-context";
 import { PlaybackMaster } from "./playback-master";
 import { PlaybackRequestState } from "./playback-request-state";
 import { SegmentGenerationState } from "./playback-segment-state";
+import { neededTracks } from "./needed-tracks";
 import { isTrackAudible } from "./track-audible";
 import { loadInstruments } from "./note-player";
 import { keepSampleSounds } from "./sample-sounds";
@@ -73,7 +75,7 @@ import {
 } from "./playback-resources";
 import type { Spectrum } from "./spectrum-path";
 import {
-  insertLatencyFrames,
+  connectSidechains,
   TrackInsertChain,
   type TrackInsertChainOptions,
 } from "./track-insert-chain";
@@ -88,7 +90,6 @@ import { ChannelSends } from "./channel-sends";
 import { HoldBack } from "./hold-back";
 import { MixBus, sharedEffectSound } from "./mix-bus";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
-import { lineUpMix } from "@composer/song/mix-timing";
 import type { TrackInserts } from "@composer/song/track-inserts";
 import { trackAutomationPlaybackSignature } from "@composer/song/track-automation";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
@@ -153,16 +154,8 @@ function mixAutomationSignature(project: Project | null): string {
   );
 }
 
-function trackAudibilityChanged(
-  before: Map<string, boolean>,
-  after: Map<string, boolean>,
-): boolean {
-  if (before.size !== after.size) return true;
-  for (const [trackId, wasAudible] of before) {
-    if (after.get(trackId) !== wasAudible) return true;
-  }
-  return false;
-}
+const neededTrackIds = (project: Project | null): string =>
+  project ? JSON.stringify(neededTracks(project).map(({ id }) => id)) : "";
 
 function hasMissedSource(arrangement: PlaybackArrangement | null): boolean {
   return [...(arrangement?.values() ?? [])].some(
@@ -554,9 +547,7 @@ class PlaybackEngine implements AudioEngine {
   /** Channels wait for the ones whose devices are late, so that all stay in time. */
   private lineUpChannels(project: Project): void {
     const { sampleRate } = Tone.getContext();
-    const timing = lineUpMix(project, (inserts) => insertLatencyFrames(inserts, sampleRate));
-    const waitSeconds = (fromId: string, toId: string) =>
-      timing.waitBetween(fromId, toId) / sampleRate;
+    const { latencyFrames, waitSeconds, sidechainsOf } = lineUpBrowserMix(project, sampleRate);
     for (const { id, groupId } of project.tracks) {
       const channel = this.trackChannels.get(id);
       const isGrouped = groupId !== undefined && this.groupBuses.has(groupId);
@@ -567,7 +558,9 @@ class PlaybackEngine implements AudioEngine {
       bus.holdBack.set(waitSeconds(id, MASTER_CHANNEL_ID));
       this.groupSends.get(id)?.lineUp((effectId) => waitSeconds(id, effectId));
     }
-    this.getMaster().setDeviceLatency(timing.latency / sampleRate);
+    this.getMaster().setDeviceLatency(latencyFrames / sampleRate);
+
+    connectSidechains(project, sidechainsOf, (id) => this.findChannel(id)?.insertChain);
   }
 
   private applyMixLevels(
@@ -695,18 +688,19 @@ class PlaybackEngine implements AudioEngine {
   }
 
   applyMix(project: Project): void {
-    const previousAudibility = trackAudibilityById(this.project);
+    const previouslyNeeded = neededTrackIds(this.project);
     const previousAutomationSignature = mixAutomationSignature(this.project);
     this.project = project;
     const nextAudibility = trackAudibilityById(project);
-    const audibilityChanged = trackAudibilityChanged(previousAudibility, nextAudibility);
+    // A muted track plays on while a device listens to it.
+    const neededChanged = neededTrackIds(project) !== previouslyNeeded;
     const automationMixChanged =
       previousAutomationSignature !== mixAutomationSignature(project);
 
     this.applyMixLevels(project, nextAudibility);
 
     if (automationMixChanged) this.rescheduleTrackAutomationFromCurrentBeat();
-    if (audibilityChanged) void this.syncArrangement();
+    if (neededChanged) void this.syncArrangement();
   }
 
   /** Get takes ready to be switched to while the song plays. */

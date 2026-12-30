@@ -1,7 +1,8 @@
 # @composer/effects
 
 The sound of Composer's own distortion, saturator, bitcrusher, chorus,
-flanger, phaser, tremolo, limiter and gate, in C++. It is not published yet.
+flanger, phaser, tremolo, limiter and gate, and of its compressor while that listens to another
+track, in C++. It is not published yet.
 
 It is written once for two engines. The app runs it as WebAssembly in an audio worklet, through
 `effect-voices.ts`. The native engine compiles `effects.cpp` and uses `effects.h`. Both give the
@@ -37,7 +38,9 @@ distortion.release();
 - Pass the settings with every block. They glide to new values, so a turned knob doesn't click.
 - `moveTo` puts a chorus, flanger, phaser or tremolo at a place in its cycle, from 0 to 1. Without
   it, they run freely.
-- The limiter and the gate look ahead, so they play 5 ms late. `effectLatencyFrames` says how many
+- The `ducker` turns a sound down when another one gets loud, such as a bass under a kick. Pass the
+  two sides of that other sound after its own two. Without them it changes nothing.
+- The limiter and the gate look ahead, so they play 5 ms late, and the ducker 6 ms. `effectLatencyFrames` says how many
   samples other tracks have to wait.
 
 In a browser, compile the module on the page and pass it to an audio worklet. Composer does that in
@@ -58,9 +61,10 @@ In this order. Amounts, depth, feedback, warmth and spread go from 0 to 1, and f
 | `tremolo` | Rate (0.1 to 16 Hz), depth, spread from side to side |
 | `limiter` | Gain (0 to 24 dB), ceiling (-12 to 0 dB), release (0.01 to 1 s) |
 | `gate` | Threshold (-60 to 0 dB), release (0.02 to 1 s), floor (-60 to 0 dB) |
+| `ducker` | Threshold (-60 to 0 dB), ratio (1 to 20), attack (0.001 to 0.1 s), release (0.01 to 1 s), knee (0 to 40 dB) |
 
 These are the ranges of Composer's knobs. `TRACK_INSERT_PARAM_SPECS` in `@composer/song` has them
-with their defaults. The effects don't check them.
+with their defaults, the ducker's under `compressor`. The effects don't check them.
 
 ## Working on it
 

@@ -18,7 +18,7 @@ class Timeline {
  public:
   /// The places in a block that starts at `clock`.
   virtual Parts partsAt(long long clock, int frames) const = 0;
-  /// One side of a track in this block, for a plugin that listens to it.
+  /// One side of a track in this block, for a device that listens to it.
   virtual const float* soundOf(int track, int side) const = 0;
 
  protected:
@@ -54,8 +54,8 @@ class DeviceRack {
   void process(size_t row, float* left, float* right, const Parts& parts, const Timeline& timeline);
 
  private:
-  /// Keeps the sound of another track in time with what reaches the plugin.
-  struct Sidechain {
+  /// Keeps the sound of another track in time with what reaches the device.
+  struct Listening {
     HoldBack trackWait;
     HoldBack soundWait;
     std::vector<float> sides[2];
@@ -66,11 +66,11 @@ class DeviceRack {
     std::unique_ptr<DeviceSound> sound;
     /// The knobs may not be where they were last set.
     bool hasMoved = true;
-    /// Only for a plugin that listens to another track.
-    std::unique_ptr<Sidechain> sidechain = nullptr;
+    /// Only for a device that listens to another track.
+    std::unique_ptr<Listening> listening = nullptr;
 
     void set(const Place& place);
-    void process(float* left, float* right, int frames, const Place& place);
+    void process(float* left, float* right, int frames, const Sidechain& sidechain, const Place& place);
   };
 
   /// Tells one version of the song from the next.

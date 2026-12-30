@@ -3239,7 +3239,7 @@ body {
 
 /* In a short panel the knobs matter more than the pictures above them. */
 @container device-panel (height < 10.5rem) {
-  .editor-device:not([data-device-type="eq"], [data-device-type="compressor"]) .editor-plot {
+  .editor-device:not([data-device-type="eq"]) .editor-plot {
     display: none;
   }
 

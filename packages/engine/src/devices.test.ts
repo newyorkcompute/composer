@@ -36,6 +36,8 @@ const SETTINGS: Record<EffectType, readonly number[]> = {
   bitcrusher: [6, 8000, 1],
   limiter: [12, -6, 0.2],
   gate: [-10, 0.05, -20],
+  // Nothing plays for it to listen to, so it only comes late.
+  ducker: [-30, 4, 0.01, 0.2, 6],
 };
 
 const device = (type: EffectType, settings = SETTINGS[type], id = 1): EngineOwnDevice => ({
@@ -626,5 +628,89 @@ describe("devices that look ahead", () => {
     const after = await engine.status(({ position }) => position.revision === 2);
     expect(after.position.startsAtMs - before.position.startsAtMs).toBeCloseTo(50, -1);
     await engine.close();
+  });
+});
+
+describe("a compressor that listens to another track", () => {
+  const KICK_ID = 5;
+  const LATE = effectLatencyFrames("ducker", SAMPLE_RATE) / SAMPLE_RATE;
+  const SETTINGS_OF_DUCKER = [-30, 4, 0.01, 0.1, 6];
+  /** Short hits at 0.5 and 1 seconds. */
+  const kick = Float32Array.from({ length: 2 * SAMPLE_RATE }, (_, frame) =>
+    frame >= 0.5 * SAMPLE_RATE && frame % (0.5 * SAMPLE_RATE) < 0.05 * SAMPLE_RATE ? 0.9 : 0,
+  );
+  const listeningAudio = [
+    ...setUp(new Float32Array(2 * SAMPLE_RATE).fill(0.4)),
+    ...commands.addAudio(KICK_ID, { sides: [kick] }),
+  ];
+  const ducker = (aheadSeconds = 0, settings: EngineOwnDevice["settings"] = SETTINGS_OF_DUCKER): EngineOwnDevice => ({
+    id: 1,
+    type: "ducker",
+    settings,
+    sidechain: { track: 1, aheadSeconds },
+  });
+  /** The kick is muted, so that only what listens to it is heard. */
+  const song = (device: EngineOwnDevice, changes: Partial<EngineScore> = {}) =>
+    score({
+      tracks: [track({ devices: [device] }), track({ gain: 0 })],
+      regions: [region({ durationSeconds: 2 }), region({ track: 1, audioId: KICK_ID, durationSeconds: 2 })],
+      ...changes,
+    });
+  const at = (left: Float32Array, seconds: number) => left[Math.round(seconds * SAMPLE_RATE)]!;
+
+  it("turns down when that is heard, though it is muted, and comes back after", () => {
+    const [left] = renderSong(song(ducker()), { audio: listeningAudio, seconds: 1.4 });
+    for (const hit of [0.5, 1]) {
+      expect(at(left, hit - 0.02)).toBeGreaterThan(0.39);
+      expect(at(left, hit + 0.04)).toBeLessThan(0.05);
+      expect(at(left, hit + 0.3)).toBeGreaterThan(0.38);
+    }
+  });
+
+  it("sounds the same from a group and from the whole mix", () => {
+    const [onTrack] = renderSong(song(ducker()), { audio: listeningAudio, seconds: 1 });
+    const quiet = track({ gain: 0 });
+    for (const changes of [
+      { tracks: [track({ group: 0 }), quiet], groups: [bus({ devices: [ducker()] })] },
+      { tracks: [track(), quiet], masterDevices: [ducker()] },
+    ]) {
+      const [left] = renderSong(song(ducker(), changes), { audio: listeningAudio, seconds: 1 });
+      expect(largestDifference(left, onTrack)).toBeLessThan(1e-5);
+    }
+  });
+
+  it("stays in time with it when either one is late", () => {
+    const seconds = 1;
+    const [left] = renderSong(song(ducker()), { audio: listeningAudio, seconds });
+    const wait = Math.round(LATE * SAMPLE_RATE);
+    // One that listens to nothing only holds the sound back.
+    const late: EngineOwnDevice = { id: 2, type: "ducker", settings: SETTINGS_OF_DUCKER };
+    const lateSound = { tracks: [track({ devices: [late, ducker(LATE)] }), track({ gain: 0 })] };
+    const lateKick = { tracks: [track({ devices: [ducker(-LATE)] }), track({ gain: 0, devices: [late] })] };
+    for (const changes of [lateSound, lateKick]) {
+      const [later] = renderSong(song(ducker(), changes), { audio: listeningAudio, seconds });
+      const end = seconds * SAMPLE_RATE - wait;
+      expect(largestDifference(later.subarray(wait), left.subarray(0, end), 0.1 * SAMPLE_RATE, end)).toBeLessThan(1e-3);
+    }
+  });
+
+  it("hears an edit to the other track, and moves its knobs along curves", () => {
+    const edited = song(ducker(), { revision: 2, regions: [region({ durationSeconds: 2 })] });
+    const [left] = renderOffline([
+      ...listeningAudio,
+      commands.setScore(song(ducker())),
+      play(),
+      commands.render(0.8),
+      commands.setScore(edited),
+      commands.render(0.4),
+    ]);
+    expect(at(left, 0.55)).toBeLessThan(0.05);
+    expect(loudest(left.subarray(0.95 * SAMPLE_RATE).map((sample) => sample - 0.4))).toBeLessThan(0.02);
+
+    const threshold = { base: -30, points: [{ atSeconds: 0.7, value: 0, shape: "set" as const }] };
+    const moving = song(ducker(0, [threshold, ...SETTINGS_OF_DUCKER.slice(1)]));
+    const [open] = renderSong(moving, { audio: listeningAudio, seconds: 1.2 });
+    expect(at(open, 0.54)).toBeLessThan(0.05);
+    expect(at(open, 1.04)).toBeGreaterThan(0.38);
   });
 });

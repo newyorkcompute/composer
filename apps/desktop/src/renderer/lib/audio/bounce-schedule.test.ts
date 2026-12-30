@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createDefaultTrackInserts,
   createTrackInsert,
+  withSidechain,
 } from "@composer/song/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/song/track-automation";
 import {
@@ -131,6 +132,23 @@ describe("buildBounceSchedule", () => {
     expect(schedule.channels.map((c) => c.trackId)).toEqual(["trk-midi"]);
     expect(schedule.audioEvents).toHaveLength(0);
     expect(schedule.midiEvents).toHaveLength(1);
+  });
+
+  it("plays a muted track that a compressor listens to, without a channel of its own", () => {
+    const project = withTrack("trk-audio", { mute: true });
+    const [audio, bass] = project.tracks;
+    const inserts = withSidechain([createTrackInsert("compressor", "duck")], "duck", "trk-audio");
+    const listening = (changes: object) =>
+      buildBounceSchedule({ ...project, tracks: [audio!, { ...bass!, inserts, ...changes }] });
+
+    const schedule = listening({});
+    expect(schedule.channels.map((c) => c.trackId)).toEqual(["trk-midi"]);
+    expect(schedule.listenedChannels.map((c) => c.trackId)).toEqual(["trk-audio"]);
+    expect(schedule.audioEvents).toHaveLength(1);
+
+    const off = listening({ inserts: withSidechain(inserts, "duck", undefined) });
+    expect(off.listenedChannels).toEqual([]);
+    expect(off.audioEvents).toHaveLength(0);
   });
 
   it("respects solo", () => {

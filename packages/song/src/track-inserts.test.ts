@@ -28,6 +28,11 @@ describe("trackInsertsSchema", () => {
     expect(accepts([{ ...plugin, sidechainTrackId: "kick" }])).toBe(true);
   });
 
+  it("lets only a compressor and a plugin listen to another track", () => {
+    expect(accepts([{ ...compressor, sidechainTrackId: "kick" }])).toBe(true);
+    expect(accepts([{ ...eq, sidechainTrackId: "kick" }])).toBe(false);
+  });
+
   it.each([
     ["an unknown device", [{ ...eq, type: "vocoder" }]],
     ["an unknown setting", [{ ...eq, extra: 1 }]],

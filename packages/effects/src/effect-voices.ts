@@ -9,6 +9,7 @@ export const EFFECT_TYPES = [
   "bitcrusher",
   "limiter",
   "gate",
+  "ducker",
 ] as const;
 
 export type EffectType = (typeof EFFECT_TYPES)[number];
@@ -17,16 +18,20 @@ export type EffectType = (typeof EFFECT_TYPES)[number];
  * How many samples late an effect plays, because it looks ahead. The same as `latencyFrames` in
  * effects.cpp, for code that has no instance of it. Other devices are not late.
  */
-export const effectLatencyFrames = (type: string, sampleRate: number) =>
-  type === "limiter" || type === "gate" ? Math.floor(sampleRate / 200) : 0;
+export function effectLatencyFrames(type: string, sampleRate: number): number {
+  if (type === "ducker") return Math.floor((sampleRate * 6) / 1000);
+  return type === "limiter" || type === "gate" ? Math.floor(sampleRate / 200) : 0;
+}
 
 /** The most settings an effect has. */
-export const MAX_EFFECT_SETTINGS = 4;
+export const MAX_EFFECT_SETTINGS = 5;
 
 /** How many samples are processed at a time. It is what an audio worklet gets. */
 export const BLOCK_FRAMES = 128;
 
 const SIDES = 2;
+/** The ducker gets both sides of another sound too. */
+const MAX_INPUT_SIDES = 2 * SIDES;
 const FLOAT_BYTES = 4;
 const PAGE_BYTES = 65_536;
 const ALIGNMENT = 16;
@@ -45,10 +50,13 @@ interface EffectsModule {
 export interface EffectVoice {
   /** Puts a moving effect at a place in its cycle, from 0 to 1. */
   moveTo(turns: number): void;
-  /** Writes one block. A missing input is silence. */
+  /**
+   * Writes one block. A missing input is silence. The ducker takes four: both sides of its sound,
+   * then both of the one that it listens to.
+   */
   process(
     settings: ArrayLike<number>,
-    input: readonly Float32Array[],
+    input: readonly (Float32Array | undefined)[],
     output: readonly Float32Array[],
   ): void;
   /** Gives its memory to the next voice. */
@@ -73,8 +81,8 @@ export class EffectVoices {
     this.effects = new WebAssembly.Instance(module).exports as unknown as EffectsModule;
     const blockBytes = SIDES * BLOCK_FRAMES * FLOAT_BYTES;
     this.settingsAt = Math.ceil(this.effects.__heap_base.value / ALIGNMENT) * ALIGNMENT;
-    this.inputAt = this.settingsAt + MAX_EFFECT_SETTINGS * FLOAT_BYTES;
-    this.outputAt = this.inputAt + blockBytes;
+    this.inputAt = Math.ceil((this.settingsAt + MAX_EFFECT_SETTINGS * FLOAT_BYTES) / ALIGNMENT) * ALIGNMENT;
+    this.outputAt = this.inputAt + MAX_INPUT_SIDES * BLOCK_FRAMES * FLOAT_BYTES;
     this.nextAt = this.outputAt + blockBytes;
     this.voiceBytes = this.effects.voiceBytes();
     this.floats = this.withRoomUntil(this.nextAt);
@@ -93,11 +101,11 @@ export class EffectVoices {
   private process(
     voice: number,
     settings: ArrayLike<number>,
-    input: readonly Float32Array[],
+    input: readonly (Float32Array | undefined)[],
     output: readonly Float32Array[],
   ): void {
     this.floats.set(settings, this.settingsAt / FLOAT_BYTES);
-    for (let side = 0; side < SIDES; side += 1) {
+    for (let side = 0; side < MAX_INPUT_SIDES; side += 1) {
       const at = this.inputAt / FLOAT_BYTES + side * BLOCK_FRAMES;
       const samples = input[side];
       if (samples) this.floats.set(samples, at);

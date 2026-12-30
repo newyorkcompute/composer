@@ -4,7 +4,9 @@ import effectsWasm from "@composer/effects/effects.wasm?url&inline";
 import {
   TRACK_INSERT_PARAM_SPECS,
   type TrackInsertOf,
+  type TrackInsertParams,
   type TrackInsertParamSpec,
+  type TrackInsertType,
 } from "@composer/song/track-inserts";
 import effectWorkletUrl from "./effect.worklet?worker&url";
 import type { EffectNodeOptions } from "./effect.worklet";
@@ -42,17 +44,28 @@ const startOf = (worklet: AudioWorkletNode) =>
 /** Counted up to here, because the audio thread sees the count with a limited precision. */
 const MAX_MOVES = 1000;
 
+/** The effects that are devices of their own. */
+export type StockEffectType = EffectType & TrackInsertType;
+
+type SettingName<T extends TrackInsertType> = keyof TrackInsertParams<T> & string;
+
 /**
- * Runs one of the effects package's effects in the audio thread. It is silent until it is ready.
- * Its settings can be scheduled before then, and arrive once it is.
+ * Runs one of the effects package's effects in the audio thread, with the settings of a device. It
+ * is silent until it is ready. Its settings can be scheduled before then, and arrive once it is.
  */
-export function createEffectNode(insert: TrackInsertOf<EffectType>) {
+function startEffectNode<T extends TrackInsertType>(
+  type: EffectType,
+  insert: TrackInsertOf<T>,
+  inputs: readonly Tone.ToneAudioNode[],
+) {
   const context = Tone.getContext();
   const specs: readonly TrackInsertParamSpec[] = TRACK_INSERT_PARAM_SPECS[insert.type];
-  const values = insert as unknown as Readonly<Record<string, number>>;
-  const input = new Tone.Gain(1);
+  const values = insert as TrackInsertParams<T>;
   const output = new Tone.Gain(1);
-  const settings = specs.map(({ name }) => ({ name, signal: new Tone.Signal(values[name]) }));
+  const settings = specs.map((spec) => {
+    const name = spec.name as SettingName<T>;
+    return { name, signal: new Tone.Signal<"number">(values[name]) };
+  });
   const place = new Tone.Signal(0);
   let moves = 0;
   let worklet: AudioWorkletNode | undefined;
@@ -63,11 +76,12 @@ export function createEffectNode(insert: TrackInsertOf<EffectType>) {
     if (disposed) return;
     const native = nativeAudioContext(context);
     worklet = context.createAudioWorkletNode("effect", {
+      numberOfInputs: inputs.length,
       channelCount: 2,
       channelCountMode: "explicit",
       outputChannelCount: [2],
       processorOptions: {
-        type: insert.type,
+        type,
         module,
         endFrame: native instanceof OfflineAudioContext ? native.length : Infinity,
       } satisfies EffectNodeOptions,
@@ -76,13 +90,12 @@ export function createEffectNode(insert: TrackInsertOf<EffectType>) {
       signal.connect(worklet.parameters.get(`setting${index}`)!);
     }
     place.connect(worklet.parameters.get("place")!);
-    input.connect(worklet);
+    for (const [index, input] of inputs.entries()) input.connect(worklet, 0, index);
     Tone.connect(worklet, output);
     await startOf(worklet);
   };
 
   return {
-    input,
     output,
     settings,
     ready: start(),
@@ -100,7 +113,20 @@ export function createEffectNode(insert: TrackInsertOf<EffectType>) {
       worklet?.port.postMessage("stop");
       worklet?.disconnect();
       for (const { signal } of settings) signal.dispose();
-      for (const node of [input, output, place]) node.dispose();
+      for (const node of [...inputs, output, place]) node.dispose();
     },
   };
+}
+
+export function createEffectNode<T extends StockEffectType>(insert: TrackInsertOf<T>) {
+  const input = new Tone.Gain(1);
+  return { input, ...startEffectNode<T>(insert.type, insert, [input]) };
+}
+
+/** What a compressor is once it listens to another sound, which comes in at `otherInput`. */
+export function createDuckerEffectNode(insert: TrackInsertOf<"compressor">) {
+  const input = new Tone.Gain(1);
+  const otherInput = new Tone.Gain(1);
+  const { moveTo: _, ...node } = startEffectNode<"compressor">("ducker", insert, [input, otherInput]);
+  return { input, otherInput, ...node };
 }

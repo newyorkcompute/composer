@@ -237,6 +237,25 @@ describe("the score", () => {
     expect(sidechainOf(gone)).toMatchObject([{ sidechain: undefined }]);
   });
 
+  it("lines a compressor up with the track that it listens to", () => {
+    const listening = withSidechain([createTrackInsert("compressor", "duck")], "duck", "track");
+    const devicesFor = (inserts: typeof listening) =>
+      nativeSongSettings(pluginSong(undefined, { inserts }), 16, null, context).tracks[1]!.devices;
+    expect(devicesFor(listening)).toMatchObject([
+      { type: "ducker", sidechain: { track: 0, aheadSeconds: 0 } },
+    ]);
+    expect(devicesFor([createTrackInsert("limiter"), ...listening])).toMatchObject([
+      { type: "limiter" },
+      { type: "ducker", sidechain: { track: 0, aheadSeconds: 0.005 } },
+    ]);
+    expect(devicesFor(withSidechain(listening, "duck", "gone"))).toMatchObject([
+      { type: "ducker", sidechain: undefined },
+    ]);
+    expect(devicesFor(withSidechain(listening, "duck", undefined))).toMatchObject([
+      { type: "compressor", sidechain: undefined },
+    ]);
+  });
+
   it("keeps muted tracks, silent, so that they can be unmuted at once", () => {
     const song = audioSong({ mute: true });
     expect(nativeAudioEvents(song)).toHaveLength(1);

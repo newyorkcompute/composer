@@ -27,7 +27,7 @@ void require(bool isTrue, const char* problem) {
   if (!isTrue) throw std::runtime_error(problem);
 }
 
-/// Puts the tracks that plugins listen to before the ones with the plugins.
+/// Puts the tracks that devices listen to before the ones with the devices.
 std::vector<size_t> orderTracks(const std::vector<Track>& tracks) {
   enum class State { WAITING, STARTED, DONE };
   std::vector<State> states(tracks.size(), State::WAITING);
@@ -442,14 +442,14 @@ Devices Commands::readDevices(Reader& reader) {
     device.id = reader.next<uint32_t>();
     device.type = reader.next<int32_t>();
     require(device.type >= 0 && device.type < DEVICE_TYPE_COUNT, "unknown device");
+    device.sidechain = reader.next<int32_t>();
+    const auto ahead = reader.next<double>();
+    require(std::fabs(ahead) <= MAX_WAIT_FRAMES, "bad wait");
+    device.sidechainAhead = std::llround(ahead);
     if (device.type == PLUGIN) {
       const auto& loaded = findInstrument(reader.next<uint32_t>());
       device.plugin = loaded.effect;
       device.lateFrames = static_cast<long long>(reader.wait());
-      device.sidechain = reader.next<int32_t>();
-      const auto ahead = reader.next<double>();
-      require(std::fabs(ahead) <= MAX_WAIT_FRAMES, "bad wait");
-      device.sidechainAhead = std::llround(ahead);
       device.knobs = reader.knobs();
       if (device.plugin && device.sidechain >= 0) loaded.plugin->startSidechain();
       continue;

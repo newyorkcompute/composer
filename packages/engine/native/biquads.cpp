@@ -14,7 +14,7 @@ class Biquads : public DeviceSound {
     memory_ = static_cast<const Biquads&>(other).memory_;
   }
 
-  void process(float* left, float* right, int frames) override {
+  void process(float* left, float* right, int frames, const Sidechain&) override {
     for (size_t index = 0; index < filters_.size(); index += 1) {
       filters_[index].process(memory_[index].sides[0], left, frames);
       filters_[index].process(memory_[index].sides[1], right, frames);

@@ -1,7 +1,7 @@
 import * as Tone from "tone";
 import type { Sends } from "@composer/song";
 import { HoldBack } from "./hold-back";
-import { rampParam } from "./insert-nodes";
+import { rampParam } from "./ramp-param";
 import type { MixBus } from "./mix-bus";
 
 /** The first half of a send slider stays quiet, so small amounts are easy to set. */
