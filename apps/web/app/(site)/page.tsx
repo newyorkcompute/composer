@@ -10,11 +10,15 @@ import editorPhoneDark from "../../../../docs/assets/screenshots/editor-phone-da
 import editorPhoneLight from "../../../../docs/assets/screenshots/editor-phone-light.png";
 import modelsDark from "../../../../docs/assets/screenshots/models-dark.png";
 import modelsLight from "../../../../docs/assets/screenshots/models-light.png";
+import pluginsDark from "../../../../docs/assets/screenshots/plugins-dark.png";
+import pluginsLight from "../../../../docs/assets/screenshots/plugins-light.png";
 import vocalsDark from "../../../../docs/assets/screenshots/vocals-dark.png";
 import vocalsLight from "../../../../docs/assets/screenshots/vocals-light.png";
 import { AppPicture } from "@/components/site/AppPicture";
+import { CodePicture } from "@/components/site/CodePicture";
 import { SongPlayer } from "@/components/song-player/SongPlayer";
 import { WaitlistForm } from "@/components/site/WaitlistForm";
+import { REPOSITORY_URL } from "@/lib/repository";
 
 export default function HomePage() {
   return (
@@ -92,6 +96,34 @@ export default function HomePage() {
             keeps="start"
           />
         </Feature>
+        <Feature
+          title="Use your own plugins"
+          text="Play Serum, add Kickstart, or ask the chat to adjust them for you."
+          more={
+            <p className="mt-3 text-sm text-muted-foreground">
+              Works with VST3 plugins made for Apple silicon.
+            </p>
+          }
+        >
+          <PanelPicture
+            dark={pluginsDark}
+            light={pluginsLight}
+            alt="A pad played by Serum in Composer, with Kickstart 2 and an EQ after it, and the chat saying what it changed in both plugins"
+            keeps="all"
+          />
+        </Feature>
+        <Feature
+          title="Composer is open source"
+          text="Found a bug, or have an idea? Tell us on GitHub."
+          more={
+            <p className="mt-2 flex flex-wrap gap-x-6 text-base">
+              <MoreLink href={`${REPOSITORY_URL}/issues/new/choose`}>Open an issue</MoreLink>
+              <MoreLink href={REPOSITORY_URL}>See the code</MoreLink>
+            </p>
+          }
+        >
+          <CodePicture />
+        </Feature>
       </div>
 
       <section
@@ -105,16 +137,39 @@ export default function HomePage() {
   );
 }
 
-/** One thing Composer does: a few words, and beside them the app doing it. */
-function Feature({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+/** One thing Composer does: a few words, and beside them a picture of it. */
+function Feature({
+  title,
+  text,
+  more,
+  children,
+}: {
+  title: string;
+  text: string;
+  /** A note or links under the text. */
+  more?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className="grid gap-x-8 gap-y-6 grid-cols-[minmax(0,1fr)] rounded-3xl bg-card p-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="flex flex-col gap-1 p-3 text-xl leading-[1.4] lg:justify-end">
         <h2 className="font-medium text-balance">{title}</h2>
         <p className="text-pretty text-muted-foreground">{text}</p>
+        {more}
       </div>
       {children}
     </section>
+  );
+}
+
+function MoreLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} className="group inline-flex min-h-11 items-center gap-1.5">
+      <span className="underline-offset-4 group-hover:underline">{children}</span>
+      <span aria-hidden className="transition-[translate] duration-150 group-hover:translate-x-0.5">
+        →
+      </span>
+    </a>
   );
 }
 
