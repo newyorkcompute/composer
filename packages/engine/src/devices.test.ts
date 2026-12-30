@@ -250,6 +250,37 @@ it("carries a device's sound over an edit and a stop", () => {
   expect(loudest(render(commands.stop()).subarray(afterStop, afterStop + 100))).toBeGreaterThan(0.01);
 });
 
+it("leaves the other tracks as they were when tracks are muted, removed and brought back", () => {
+  const kept = track({
+    gain: 0.5,
+    devices: [device("flanger", [0.05, 0.5, 0.9, 0.5], 1), device("saturator", SETTINGS.saturator, 2)],
+  });
+  const other = track({ gain: 0.5, devices: [device("chorus", SETTINGS.chorus, 3)] });
+  const clip = (index: number) => region({ track: index, durationSeconds: 2 });
+  const alone = score({ tracks: [kept], regions: [clip(0)] });
+  const both = score({ tracks: [other, kept], regions: [clip(0), clip(1)] });
+  const muted = score({ tracks: [{ ...other, gain: 0 }, kept], regions: [clip(0), clip(1)] });
+  const render = (...songs: EngineScore[][]) =>
+    renderOffline([
+      ...audio,
+      commands.setScore(songs[0]![0]!),
+      play(),
+      commands.render(0.3),
+      ...songs
+        .slice(1)
+        .flatMap((edits) => [...edits.map((edit) => commands.setScore(edit)), commands.render(0.2)]),
+    ])[0];
+
+  // Several edits can arrive between two blocks, and only the last of them is heard.
+  const edited = render([both], [muted], [both, alone], [both], [both, muted, both, alone]);
+  const untouched = render([alone], [alone], [alone], [alone], [alone]);
+  for (const from of [0.35, 0.55, 0.95]) {
+    const part = [from * SAMPLE_RATE, (from + 0.1) * SAMPLE_RATE] as const;
+    expect(loudest(untouched.subarray(...part))).toBeGreaterThan(0.05);
+    expect(largestDifference(edited.subarray(...part), untouched.subarray(...part))).toBeLessThan(1e-5);
+  }
+});
+
 it("puts a moving device at its place in the song each time a cycle starts over", () => {
   const cycle = { startSeconds: 0.5, endSeconds: 0.8 };
   // Turns 0.3 times in one pass, so without this every pass would sound different.

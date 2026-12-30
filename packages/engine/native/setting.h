@@ -13,6 +13,8 @@ struct CurvePoint {
   double at;
   float value;
   Shape shape;
+
+  bool operator==(const CurvePoint&) const = default;
 };
 
 /// A stretch of a block, and where in the song it is.
@@ -38,6 +40,8 @@ struct Setting {
   bool movesIn(const Place& place, int frames) const;
   /// All its values from the start of the song to this frame, added up.
   double sumUntil(double frame) const;
+
+  bool operator==(const Setting&) const = default;
 
  private:
   /// The first point after this frame.
