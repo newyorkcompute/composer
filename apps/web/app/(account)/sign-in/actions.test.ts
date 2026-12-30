@@ -61,6 +61,13 @@ describe("starting to sign in", () => {
     });
   });
 
+  it("points to Google while Supabase can't email this address", async () => {
+    auth.signInWithOtp.mockResolvedValue({ error: { code: "email_address_not_authorized" } });
+    expect(await startSignIn({}, form({ adult: "on", email: "ana@example.com" }))).toMatchObject({
+      problem: { field: "email", message: expect.stringContaining("Google") },
+    });
+  });
+
   it("comes back from Google to this site", async () => {
     const fields = { adult: "on", method: "google", next: "//evil.example" };
     await expect(startSignIn({}, form(fields))).rejects.toThrow("redirect https://accounts.google.test/");

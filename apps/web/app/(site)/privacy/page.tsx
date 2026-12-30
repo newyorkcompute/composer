@@ -20,8 +20,7 @@ export default function PrivacyPage() {
           <p className="text-muted-foreground">
             This page covers Composer’s website, its waitlist, Composer accounts, the AI you use
             with your credits, feedback you send from the app, and what the app tells us. Last
-            changed on{" "}
-            <ToFillIn>date of publishing</ToFillIn>.
+            changed on December 30, 2026.
           </p>
         </div>
 
@@ -162,9 +161,4 @@ function Topic({ title, children }: { title: string; children: ReactNode }) {
       {children}
     </section>
   );
-}
-
-/** Something the owner has to fill in or confirm before the site is published. */
-function ToFillIn({ children }: { children: string }) {
-  return <mark className="rounded-sm bg-warning px-1 text-(--color-text-on-bright)">[{children}]</mark>;
 }

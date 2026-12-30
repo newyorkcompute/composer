@@ -30,6 +30,9 @@ function describe(error: AuthError): string {
     case "over_email_send_rate_limit":
     case "over_request_rate_limit":
       return "That was a lot of tries. Wait a minute, then try again.";
+    // Without our own mail server, Supabase only writes to its own team.
+    case "email_address_not_authorized":
+      return "We can't email codes yet. Continue with Google instead.";
     case "email_address_invalid":
     case "validation_failed":
       return "Check the email address.";
