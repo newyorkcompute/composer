@@ -345,8 +345,7 @@ export const ChatPanel = memo(function ChatPanel({
           modelPicker={
             <ModelPicker
               chat={agentStatus}
-              // Every step of a turn asks for the model again.
-              chatDisabled={viewModel.isBusy}
+              paymentDisabled={viewModel.isBusy}
               chatError={selectError}
               payment={payment}
               onChatSelect={(choice) => void selectModel(choice)}
