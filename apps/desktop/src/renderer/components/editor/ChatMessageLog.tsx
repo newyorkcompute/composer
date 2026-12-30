@@ -76,13 +76,11 @@ export function ChatMessageLog({
       `[data-message-id="${CSS.escape(lastRequestId)}"]`,
     );
     if (!item) return;
-    const typed = typedText?.current ?? null;
-    if (typedText) typedText.current = null;
     const finishGlide = glideFrom(item);
     // The scroller moves in a microtask that was queued before this one.
     queueMicrotask(() => {
       finishGlide();
-      flyToBubble(item, typed);
+      flyToBubble(item, typedText?.current ?? null);
     });
   }, [lastRequestId, sentRequestId, scrollToEnd, typedText]);
 
