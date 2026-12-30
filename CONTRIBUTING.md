@@ -10,7 +10,7 @@ Bug reports and ideas are welcome. For now, only collaborators can open pull req
 
 For collaborators:
 
-1. Set the repository up as in the [quick start](README.md#quick-start).
+1. Set the repository up as in the [README](README.md#run-it-from-the-code).
 2. Work on a branch. Commit messages and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), such as `fix(desktop): keep the selection after undo`.
 3. Add a test for anything that could break again.
 4. Push. A hook runs the type check, the tests related to your change and a few other checks first.

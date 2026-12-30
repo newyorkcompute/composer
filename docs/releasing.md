@@ -7,7 +7,7 @@ Composer looks for a newer version when it starts and every 4 hours. It download
 1. Raise `version` in `apps/desktop/package.json` in a pull request, and merge it.
 2. Tag that commit on `main` with the same number and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
 3. The **Desktop** workflow tests it, builds and signs it, and makes a draft release with [these notes](release-notes.md). Only collaborators see a draft.
-4. Write what is new at the top of the notes. Download the `.dmg` from the draft and go through the [release checklist](release-checklist.md).
+4. Write what is new at the top of the notes. Their download link works once the release is published, so take the `.dmg` from the draft's files and go through the [release checklist](release-checklist.md).
 5. Publish it. From then on, every copy of Composer updates to it, and the website offers its `.dmg`, on the home page and the account page.
 6. Open the version before it, press **Update**, and check that the new one starts and still has your API keys. A draft can't be tested this way, because Composer only sees published releases.
 
