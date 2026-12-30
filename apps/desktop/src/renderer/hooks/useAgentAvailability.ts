@@ -30,6 +30,7 @@ export function useAgentAvailability(refreshToken: string | number = 0) {
   const [agentStatus, setAgentStatus] = useState<AgentStatus | null>(null);
   const [selectError, setSelectError] = useState<string | null>(null);
   const requestIdRef = useRef(0);
+  const selectIdRef = useRef(0);
 
   const refresh = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -58,6 +59,7 @@ export function useAgentAvailability(refreshToken: string | number = 0) {
 
   const selectModel = useCallback(async (choice: ChatModelChoice) => {
     const requestId = ++requestIdRef.current;
+    const selectId = ++selectIdRef.current;
     setSelectError(null);
     try {
       const status = await window.composer.settings.setChatModel(choice);
@@ -66,7 +68,8 @@ export function useAgentAvailability(refreshToken: string | number = 0) {
       setAgentStatus(status);
       setAvailability(toAvailability(status));
     } catch {
-      if (requestId !== requestIdRef.current) return;
+      // Checking again meanwhile doesn't make this choice work, only another choice replaces it.
+      if (selectId !== selectIdRef.current) return;
       setSelectError("Could not change the chat model.");
     }
   }, [refresh]);

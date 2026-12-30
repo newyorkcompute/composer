@@ -105,10 +105,13 @@ export function ChatSetup({
   const { status, isWaiting, error: signInError, signIn } = useComposerSignIn();
   const chatGpt = useChatGptSignIn();
   const [creditsError, setCreditsError] = useState<string | null>(null);
+  /** An older error of another button would hide why this one failed. */
+  const [lastTried, setLastTried] = useState<"google" | "chatgpt" | "credits">("google");
 
   if (!status || !chatGpt.status) return <div className={isBelowLog ? undefined : "flex-1"} />;
 
   const payWithCredits = async () => {
+    setLastTried("credits");
     setCreditsError(null);
     try {
       await setAiPayment("credits");
@@ -119,14 +122,22 @@ export function ChatSetup({
 
   const offersChatGpt = chatGpt.status.isAvailable;
   const { title, description } = setupText(status, isWaiting, chatGpt.isWaiting, offersChatGpt);
-  const error = signInError ?? creditsError ?? chatGpt.error;
+  const errors = { google: signInError, chatgpt: chatGpt.error, credits: creditsError };
+  const signInWithGoogle = () => {
+    setLastTried("google");
+    void signIn();
+  };
+  const signInWithChatGpt = () => {
+    setLastTried("chatgpt");
+    void chatGpt.signIn();
+  };
 
   const composerButton = status.email ? (
     <Button type="button" onClick={() => void payWithCredits()}>
       Use Composer credits
     </Button>
   ) : (
-    <GoogleSignIn isWaiting={isWaiting} onSignIn={() => void signIn()} />
+    <GoogleSignIn isWaiting={isWaiting} onSignIn={signInWithGoogle} />
   );
   const actions = chatGpt.isWaiting ? (
     <Button type="button" variant="outline" onClick={() => void chatGpt.cancel()}>
@@ -136,7 +147,7 @@ export function ChatSetup({
     <>
       {status.isAvailable && composerButton}
       {offersChatGpt && !isWaiting && (
-        <Button type="button" variant="outline" size="lg" onClick={() => void chatGpt.signIn()}>
+        <Button type="button" variant="outline" size="lg" onClick={signInWithChatGpt}>
           Continue with ChatGPT
         </Button>
       )}
@@ -165,7 +176,7 @@ export function ChatSetup({
         </p>
       </div>
       <div className="flex flex-col items-center gap-2">{actions}</div>
-      <ChatError>{error}</ChatError>
+      <ChatError>{errors[lastTried]}</ChatError>
     </section>
   );
 }

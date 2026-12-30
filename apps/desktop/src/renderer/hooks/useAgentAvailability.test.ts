@@ -143,6 +143,24 @@ describe("useAgentAvailability", () => {
     await waitFor(() => expect(result.current.agentStatus?.providerId).toBe("openai"));
   });
 
+  it("says that a model could not be saved, also when a ChatGPT plan changed meanwhile", async () => {
+    const { agent, chatGpt, settings } = window.composer;
+    vi.mocked(agent.status).mockResolvedValue(agentStatus("chatgpt", true));
+    const { result } = renderHook(() => useAgentAvailability());
+    await waitFor(() => expect(result.current.agentStatus?.providerId).toBe("chatgpt"));
+
+    const saved = Promise.withResolvers<AgentStatus>();
+    vi.mocked(settings.setChatModel).mockReturnValue(saved.promise);
+    const planChanged = vi.mocked(chatGpt.onChange).mock.calls[0]![0];
+    await act(async () => {
+      const picked = result.current.selectModel({ providerId: "openai", modelId: "gpt-6-luna" });
+      planChanged({ isAvailable: true, email: "ana@example.com", previousEmail: null });
+      saved.reject(new Error("disk full"));
+      await picked;
+    });
+    expect(result.current.selectError).toBe("Could not change the chat model.");
+  });
+
   it("ignores stale status responses when a newer request finishes first", async () => {
     let resolveFirst: ((value: AgentStatus) => void) | undefined;
     const first = new Promise<AgentStatus>((resolve) => {

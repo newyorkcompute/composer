@@ -129,7 +129,10 @@ describe("ChatPanel agent availability", () => {
   it("signs in with ChatGPT instead, and can be called off", async () => {
     const waiting = Promise.withResolvers<never>();
     window.composer = mockComposerApi({
-      account: { getStatus: async () => ({ isAvailable: true, email: null }) },
+      account: {
+        getStatus: async () => ({ isAvailable: true, email: null }),
+        signIn: vi.fn().mockRejectedValue(new Error("offline")),
+      },
       chatGpt: {
         signIn: () => waiting.promise,
         cancelSignIn: async () => waiting.reject(new Error("Signing in to ChatGPT was cancelled.")),
@@ -137,7 +140,9 @@ describe("ChatPanel agent availability", () => {
     });
     renderPanel({ status: "not-set-up" });
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Continue with ChatGPT" }));
+    await user.click(await screen.findByRole("button", { name: "Continue with Google" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("couldn’t reach its server");
+    await user.click(screen.getByRole("button", { name: "Continue with ChatGPT" }));
     expect(screen.getByText(/Finish signing in with your browser/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Continue with Google" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Cancel" }));

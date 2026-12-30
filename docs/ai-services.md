@@ -16,7 +16,7 @@ For now this is only in Composer Dev, which you get by running Composer from sou
 With ChatGPT Plus or Pro you can use GPT in chat without an API key. Press **Continue with ChatGPT** in the chat or under **Settings → API keys** and allow Composer to use your plan. This is [OpenAI's own sign-in](https://developers.openai.com/siwc/token-sharing-open-source) for open-source apps: Composer never sees your password or your ChatGPT conversations.
 
 - Chat then counts toward your plan's Work and Codex usage. **Manage usage** opens ChatGPT's settings, where you can give Composer a weekly limit.
-- The model menu lists the plan's models apart from those that a key or Composer credits pay for. The one you pick decides who pays, and that never changes by itself, not even when you sign out. If OpenAI takes away a model you picked, chat uses another one on the same plan.
+- The model menu lists the plan's models apart from those that a key or Composer credits pay for. A model of your plan is only ever paid for by the plan, even after you sign out of ChatGPT or the plan runs out. The other models use your Composer credits while those are picked under **Pay with**, and your saved keys once you sign out of Composer. If OpenAI takes away a model you picked, chat uses another one on the same plan.
 - The plan covers chat only. Dictation, listening and music still need a key or credits.
 - It is separate from your Composer account, which holds your credits. You can be signed in to both, for example to chat on the plan and make music with credits.
 - Your messages, pictures and a description of the song go straight to OpenAI. Composer keeps your email address and the sign-in on your computer, encrypted, and signing out ends it at OpenAI too.

@@ -75,7 +75,7 @@ npm install
 npm run dev
 ```
 
-The editor works without any keys. To use AI, open **Settings → API keys** (`Cmd/Ctrl+,`) and add at least one key:
+The editor works without any keys. To use AI, open **Settings → API keys** (`Cmd/Ctrl+,`) and sign in with ChatGPT or add at least one key:
 
 | Service | Used for |
 | --- | --- |
