@@ -21,9 +21,9 @@ import {
 import { loadInstruments, type NoteDestination } from "./note-player";
 import type { Project } from "@composer/song";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
-import { lineUpMix } from "@composer/song/mix-timing";
 import type { TrackInserts, TrackInsertType } from "@composer/song/track-inserts";
 import { getAutomationLane, type TrackAutomation } from "@composer/song/track-automation";
+import { lineUpBrowserMix } from "./browser-mix-timing";
 import { BusFader } from "./bus-fader";
 import { ClipSource } from "./clip-source";
 import { ChannelSends } from "./channel-sends";
@@ -39,7 +39,7 @@ import {
   type StemBounceResult,
 } from "./song-export";
 import {
-  insertLatencyFrames,
+  connectSidechains,
   TrackInsertChain,
   type TrackInsertChainOptions,
 } from "./track-insert-chain";
@@ -412,15 +412,17 @@ const renderInBrowser: RenderSong = async ({
     sampleRate,
   ).catch((error: unknown) => console.error("Could not load an instrument", error));
 
-  const timing = lineUpMix(
-    { ...schedule, tracks: schedule.channels.map((channel) => ({ ...channel, id: channel.trackId })) },
-    (inserts) => insertLatencyFrames(inserts, sampleRate),
-  );
+  const paths = {
+    ...schedule,
+    tracks: [...schedule.channels, ...schedule.listenedChannels].map((channel) => ({
+      ...channel,
+      id: channel.trackId,
+    })),
+  };
+  const { latencyFrames, waitSeconds, sidechainsOf } = lineUpBrowserMix(paths, sampleRate);
   const leadInFrames =
-    timing.latency > 0 ? Math.ceil((LEAD_IN_SECONDS * sampleRate) / BLOCK_FRAMES) * BLOCK_FRAMES : 0;
+    latencyFrames > 0 ? Math.ceil((LEAD_IN_SECONDS * sampleRate) / BLOCK_FRAMES) * BLOCK_FRAMES : 0;
   const leadInSeconds = leadInFrames / sampleRate;
-  const waitSeconds = (fromId: string, toId: string) =>
-    timing.waitBetween(fromId, toId) / sampleRate;
 
   const rendered = await renderOffline(
     (_context, scheduleDuringRender) => {
@@ -440,12 +442,15 @@ const renderInBrowser: RenderSong = async ({
       const insertChainOptions = (channelId: string): TrackInsertChainOptions => ({
         onInsertWarning: (warning) => warningCollector.onInsertWarning(channelId, warning),
       });
-      const createInsertChain = (channelId: string, inserts: TrackInserts) =>
-        new TrackInsertChain(inserts, schedule.secondsPerBeat, insertChainOptions(channelId));
+      const insertChains = new Map<string, TrackInsertChain>();
+      const createInsertChain = (channelId: string, inserts: TrackInserts) => {
+        const chain = new TrackInsertChain(inserts, schedule.secondsPerBeat, insertChainOptions(channelId));
+        insertChains.set(channelId, chain);
+        return chain;
+      };
       const masterChain = createInsertChain(MASTER_CHANNEL_ID, schedule.masterInserts);
       masterChain.output.connect(masterFader.node);
       masterChain.automate(schedule.masterAutomation, automationWindow);
-      const insertChains = [masterChain];
 
       const createBus = (
         channel: { id: string; inserts: TrackInserts; volume: number },
@@ -457,7 +462,7 @@ const renderInBrowser: RenderSong = async ({
           masterChain.input,
           insertChainOptions(channel.id),
         );
-        insertChains.push(bus.insertChain);
+        insertChains.set(channel.id, bus.insertChain);
         bus.automate(automation, automationWindow);
         bus.holdBack.set(waitSeconds(channel.id, MASTER_CHANNEL_ID));
         return bus;
@@ -477,7 +482,6 @@ const renderInBrowser: RenderSong = async ({
 
       for (const channel of schedule.channels) {
         const insertChain = createInsertChain(channel.trackId, channel.inserts);
-        insertChains.push(insertChain);
         const panner = new TrackPanner(channel.pan);
         const automationGain = new Tone.Gain(channel.volume);
         const volume = new Tone.Volume(0);
@@ -504,6 +508,13 @@ const renderInBrowser: RenderSong = async ({
         insertChain.automate(channel.automation, automationWindow);
       }
 
+      for (const { trackId, inserts, automation } of schedule.listenedChannels) {
+        const insertChain = createInsertChain(trackId, inserts);
+        destinations.set(trackId, nativeInput(insertChain.input));
+        insertChain.automate(automation, automationWindow);
+      }
+      connectSidechains(paths, sidechainsOf, (id) => insertChains.get(id));
+
       scheduleMidiEvents(schedule.midiEvents, destinations, scheduleDuringRender, leadInSeconds);
       scheduleAudioEvents(
         schedule.audioEvents,
@@ -513,19 +524,19 @@ const renderInBrowser: RenderSong = async ({
         leadInSeconds,
       );
 
-      return Promise.all(insertChains.map((chain) => chain.ready));
+      return Promise.all([...insertChains.values()].map((chain) => chain.ready));
     },
     leadInSeconds +
       schedule.durationSeconds -
       (endsAtLastBar ? schedule.effectTailSeconds : 0) +
-      timing.latency / sampleRate,
+      latencyFrames / sampleRate,
     numberOfChannels,
     sampleRate,
   );
 
   const audioBuffer = withoutStart(
     rendered.get() as AudioBuffer,
-    leadInFrames + timing.latency,
+    leadInFrames + latencyFrames,
   );
   return { audioBuffer, effectWarnings: warningCollector.warnings };
 };

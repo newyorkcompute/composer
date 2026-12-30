@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MASTER_CHANNEL_ID } from "./mix-channels";
-import { lineUpMix, type MixPaths } from "./mix-timing";
+import { lineUpMix, passDevices, type MixPaths } from "./mix-timing";
 import { createPluginInsert, createTrackInsert, withSidechain } from "./track-inserts";
 
 const late = [createTrackInsert("compressor")];
@@ -68,6 +68,30 @@ describe("lineUpMix", () => {
       },
     );
     expect(asked).toEqual([5]);
+  });
+
+  it.each([
+    ["later than the sound, which waits", 12, { arrivesAt: 12, ahead: -5 }, 17],
+    ["sooner, so that it has to wait itself", 3, { arrivesAt: 7, ahead: 4 }, 12],
+  ])("lines a device up with a track that comes %s", (_, departure, { arrivesAt, ahead }, departsAt) => {
+    const [first] = late;
+    const [duck] = withSidechain([createTrackInsert("compressor", "duck")], "duck", "kick");
+    const off = { ...createTrackInsert("limiter"), bypass: true };
+    const kick = { id: "kick" };
+    const passed = passDevices({
+      inserts: [first!, off, duck!],
+      arrivesAt: 2,
+      latencyOf: () => 5,
+      sourceOf: (insert) => (insert === duck ? kick : null),
+      departureFrom: () => departure,
+    });
+    expect(passed).toEqual({
+      stops: [
+        { insert: first, arrivesAt: 2 },
+        { insert: duck, arrivesAt, sidechain: { source: kick, ahead } },
+      ],
+      departsAt,
+    });
   });
 
   it("plays a track whose group is gone into the whole mix", () => {

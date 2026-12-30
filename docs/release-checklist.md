@@ -59,7 +59,7 @@ These use paid requests. Run them with your own keys.
 - [ ] Undo removes each generated clip and any track it added.
 - [ ] ElevenLabs generates a clip and splits it into stems.
 - [ ] **Separate stems** splits a clip with no key saved, the packaged app included, and **Stop splitting** ends it.
-- [ ] "Try again" adds a take to the clip. Switching takes while the song plays stays in time and at the same loudness, and takes survive save and reopen.
+- [ ] "Try another" adds a take to the clip. Switching takes while the song plays stays in time and at the same loudness, and takes survive save and reopen.
 
 ## Native files and recovery
 

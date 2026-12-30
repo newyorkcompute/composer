@@ -2,7 +2,7 @@
 
 import { beatsToDurationSeconds } from "@composer/song/audio-clip-alignment";
 import { extendProjectPatches, projectEndBeat } from "@composer/song/clip-edit";
-import { applyPatches, type ProjectPatch } from "@composer/song";
+import { applyPatches, MAX_PROJECT_BARS, type ProjectPatch } from "@composer/song";
 import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNoticeToast, type Notice } from "@/hooks/useNoticeToast";
@@ -190,10 +190,9 @@ export function useRecording({ prefersMidi = false } = {}): {
     const kind = recordingKindRef.current;
     const token = importTokenRef.current;
     // A new time signature or length can end the song before the take. It keeps the room it had.
-    const committed = applyPatches(
-      store.committed,
-      extendProjectPatches(store.committed, songEndBeatRef.current),
-    );
+    const longestSong = projectEndBeat(MAX_PROJECT_BARS, barBeats(store.committed.timeSignature));
+    const room = Math.min(songEndBeatRef.current, longestSong);
+    const committed = applyPatches(store.committed, extendProjectPatches(store.committed, room));
     const target = {
       committed,
       selection: targetSelectionRef.current,

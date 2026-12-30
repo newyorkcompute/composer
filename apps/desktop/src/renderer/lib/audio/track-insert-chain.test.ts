@@ -138,8 +138,14 @@ vi.mock("tone", () => {
 });
 
 vi.mock("./effect-node", async () => {
-  const { Gain } = await import("tone");
+  const { Gain, Analyser } = await import("tone");
   return {
+    createDuckerEffectNode() {
+      const input = new Gain(1);
+      const output = new Analyser();
+      input.connect(output);
+      return { input, otherInput: output, output, settings: [], ready: Promise.resolve(), dispose: () => output.dispose() };
+    },
     createEffectNode(insert: Record<string, unknown>) {
       const effect = {
         input: new Gain(1),
@@ -246,6 +252,33 @@ describe("TrackInsertChain", () => {
     vi.runAllTimers();
     expect(paths(chain)).toEqual([EQ_PATH]);
     expect(created("Compressor")[0]!.disposed).toBe(true);
+  });
+
+  it("swaps a compressor for one that can listen, and connects it to the other track", () => {
+    const kick = new TrackInsertChain([], BEAT);
+    const chain = new TrackInsertChain([compressor], BEAT);
+    const listening = { ...compressor, sidechainTrackId: "kick" };
+    const heardFrom = () => (kick.output as unknown as FakeNode).targets.size;
+    const listen = (to = kick) =>
+      chain.setSidechains(new Map([["compressor", { source: to.output, aheadSeconds: 0 }]]));
+
+    chain.sync([listening], BEAT);
+    listen();
+    vi.runAllTimers();
+    expect(paths(chain).join()).not.toContain("Compressor");
+    expect(created("Compressor")[0]!.disposed).toBe(true);
+    expect(heardFrom()).toBe(1);
+
+    listen();
+    expect(heardFrom()).toBe(1);
+    chain.setSidechains(new Map());
+    expect(heardFrom()).toBe(0);
+
+    listen();
+    chain.sync([compressor], BEAT);
+    vi.runAllTimers();
+    expect(paths(chain)).toEqual(["Compressor"]);
+    expect(heardFrom()).toBe(0);
   });
 
   it("wires the newest order when it changes again during the fade", () => {

@@ -19,7 +19,8 @@ import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import { messagePictures } from "@composer/assistant/chat-pictures";
 import type { ChatRequest } from "@/lib/agent/chat-request";
-import { messageText } from "@/lib/agent/chat-retry";
+import { messageText, requestClipId } from "@/lib/agent/chat-retry";
+import { newestReplyClips } from "@/lib/agent/written-part";
 import { getCredits, subscribeCredits } from "@/hooks/credits";
 import { useAgentAvailability } from "@/hooks/useAgentAvailability";
 import type { QueuedMessage } from "@/hooks/useMessageQueue";
@@ -114,7 +115,7 @@ export const ChatPanel = memo(function ChatPanel({
   const handleSubmit = () => {
     if (agentSendBlocked || draftPictures.isReading) return;
     typedTextRef.current = measureTypedText(promptRef.current);
-    viewModel.handleSend(viewModel.prompt, draftPictures.pictures);
+    viewModel.handleSend(viewModel.prompt, draftPictures.pictures, viewModel.draftClipId);
   };
 
   const { isPictureDrag, dropHandlers } = usePictureDrop((files) => {
@@ -122,39 +123,42 @@ export const ChatPanel = memo(function ChatPanel({
     promptRef.current?.focus();
   });
 
-  const handleChatRequest = useEffectEvent(({ text, isDraft }: ChatRequest) => {
+  const handleChatRequest = useEffectEvent(({ text, isDraft, clipId }: ChatRequest) => {
     const typed = viewModel.prompt;
     const canSend = !agentSendBlocked && !isDraft;
-    if (canSend) viewModel.handleSend(text);
+    if (canSend) viewModel.handleSend(text, [], clipId);
     // Never lose what the user was typing.
     if (!canSend || typed) viewModel.setPrompt(typed || text);
+    if (!canSend && !typed) viewModel.setDraftClipId(clipId);
     if (isDraft) promptRef.current?.focus();
     onChatRequestHandled?.();
   });
   const lastMessage = viewModel.messages.at(-1);
+  const replyClips = newestReplyClips(viewModel.messages);
   const handleRetry = agentSendBlocked ? undefined : viewModel.handleRetry;
-  const answer = (text: string) => {
+  const answer = (text: string, clipId?: string) => {
     const typed = viewModel.prompt;
-    viewModel.handleSend(text);
+    viewModel.handleSend(text, [], clipId);
     // Never lose what the user was typing.
     viewModel.setPrompt(typed);
   };
-  const putTextBack = (text: string) => {
+  const putTextBack = (text: string, clipId: string | undefined) => {
     // Never lose what the user was typing.
     const typed = viewModel.prompt.trim();
     if (!typed.includes(text)) {
       viewModel.setPrompt(typed ? `${typed}\n${text}` : text);
     }
+    if (clipId) viewModel.setDraftClipId(clipId);
     promptRef.current?.focus();
   };
   const handleEdit = (message: UIMessage) => {
     draftPictures.restore(messagePictures(message));
-    putTextBack(messageText(message));
+    putTextBack(messageText(message), requestClipId(message));
   };
-  const handleEditQueued = ({ id, text, pictures }: QueuedMessage) => {
+  const handleEditQueued = ({ id, text, pictures, clipId }: QueuedMessage) => {
     if (!draftPictures.restoreAll(pictures)) return;
     viewModel.queue.remove(id);
-    putTextBack(text);
+    putTextBack(text, clipId);
   };
   const dictation = useDictation({
     isAvailable: agentStatus != null && canDictate(agentStatus),
@@ -236,6 +240,10 @@ export const ChatPanel = memo(function ChatPanel({
                     message === lastMessage && !inputDisabled
                       ? () => answer("Yes, go ahead")
                       : undefined
+                  }
+                  versionsOfClipId={replyClips.get(message.id)}
+                  onTryAnother={
+                    agentSendBlocked ? undefined : ({ text, clipId }) => answer(text, clipId)
                   }
                   isSongBusy={viewModel.controlsDisabled}
                   onSpliceConnected={

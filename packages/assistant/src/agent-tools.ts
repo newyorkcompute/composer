@@ -172,6 +172,8 @@ const effectSwitch = {
     ),
 };
 
+const sidechainTrackId = z.string().min(1).nullable().optional();
+
 const sendAmount = z.number().min(0).max(1).describe("0 is none, 0.3 is a little, 1 is all.");
 
 const trackMixChangeSchema = z
@@ -209,7 +211,15 @@ const trackMixChangeSchema = z
       .describe(
         "low and high are shelves, lowMid and highMid are bells. A higher Q is narrower.",
       ),
-    compressor: insertParamsSchema("compressor").partial().extend(effectSwitch).optional(),
+    compressor: insertParamsSchema("compressor")
+      .partial()
+      .extend({
+        ...effectSwitch,
+        sidechainTrackId: sidechainTrackId.describe(
+          "Has it listen to that track instead of its own sound, so that this one ducks whenever that plays, also while that is muted. Null to stop. It then adds no loudness. For a clear duck to a kick, use thresholdDb -30, ratio 6, attackSeconds 0.005 and releaseSeconds 0.2: a longer release pumps more.",
+        ),
+      })
+      .optional(),
     limiter: insertParamsSchema("limiter")
       .partial()
       .extend(effectSwitch)
@@ -286,14 +296,9 @@ const trackMixChangeSchema = z
       .object({
         name: pluginName.describe("Exact name from the effect plugins in the project snapshot or getProjectOverview."),
         ...effectSwitch,
-        sidechainTrackId: z
-          .string()
-          .min(1)
-          .nullable()
-          .optional()
-          .describe(
-            "A track for it to listen to besides, such as the kick drum that makes it duck, also while that is muted. Null for none. getPluginSettings says whether it can.",
-          ),
+        sidechainTrackId: sidechainTrackId.describe(
+          "A track for it to listen to besides, such as the kick drum that makes it duck, also while that is muted. Null for none. getPluginSettings says whether it can.",
+        ),
       })
       .optional()
       .describe(
@@ -591,7 +596,7 @@ export const AGENT_TOOL_DEFINITIONS = {
     }),
   },
   writeMidi: {
-    description: `${MIDI_ONLY} Compose one part by writing its notes. It goes straight onto the timeline, with Undo. Write what a good player of that style would play: real voicings and voice leading, a rhythm with rests, accents and varied velocity. Avoid plain block chords on every bar unless asked for. Finish the phrase. Fit the key and the MIDI parts already there, which getMidiNotes shows. Call it once per part. To change a whole part, write it again with its trackId and exact bars. For small fixes use editNotes.`,
+    description: `${MIDI_ONLY} Compose one part by writing its notes. It goes straight onto the timeline, with Undo. Write what a good player of that style would play: real voicings and voice leading, a rhythm with rests, accents and varied velocity. Avoid plain block chords on every bar unless asked for. Finish the phrase. Fit the key and the MIDI parts already there, which getMidiNotes shows. Call it once per part. To change a whole part, write it again with its trackId and exact bars, which keeps the earlier version as a take. For small fixes use editNotes.`,
     inputSchema: z.object({
       part: partName,
       instrument: z
@@ -863,13 +868,13 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   switchTake: {
     description:
-      "Play another take of an audio clip, in the same place. Free. Use it to go back to an earlier version, also before changing that version with inpaintAudioSelection.",
+      "Play another take of an audio or MIDI clip, in the same place. Free. Use it to go back to an earlier version, also before changing that version with inpaintAudioSelection or editNotes.",
     inputSchema: z.object({
       clipId: z
         .string()
         .min(1)
         .optional()
-        .describe("Defaults to the sole selected audio clip."),
+        .describe("Defaults to the sole selected clip."),
       takeNumber: z.number().int().min(1).describe("The first take is 1."),
     }),
   },

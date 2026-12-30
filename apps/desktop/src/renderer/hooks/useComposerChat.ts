@@ -22,10 +22,13 @@ import { executeChatTool } from "@/lib/agent/chat-tools";
 import { recordToolChanges } from "@/lib/agent/record-tool-changes";
 import { withEditorToolLock } from "@/lib/agent/editor-tool-lock";
 import { IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
+import { clipContextRefs } from "@/lib/agent/chat-context-refs";
 import {
+  requestClipId,
   withoutCutOffStep,
   withoutHalfCalls,
   withoutUnfinishedTools,
+  type RequestMetadata,
 } from "@/lib/agent/chat-retry";
 import { cancelTrackedMusicRequests } from "@/lib/music/music-request-tracker";
 import { clearPreviewRegistryOnProjectLoad } from "@/lib/preview/preview-actions";
@@ -47,11 +50,13 @@ export interface ComposerChatHelpers {
     pictures?: readonly ChatPicture[],
     /** Where the playhead was as it was written, if that was earlier. */
     playheadBeat?: number,
+    /** The one clip it is about. `contextRefs` are about it too. */
+    clipId?: string,
   ): void;
   /** Runs the last request again, in place of its reply. */
-  retryLastTurn(contextRefs?: AgentContextRef[]): void;
+  retryLastTurn(): void;
   /** Goes on with a reply that failed, after what it already did. */
-  resumeReply(contextRefs?: AgentContextRef[]): void;
+  resumeReply(): void;
   connection: ChatConnection;
   /** Whether the song can return to how it was before this message. */
   canGoBackTo(messageId: string): boolean;
@@ -72,7 +77,7 @@ export interface UseComposerChatOptions {
   getAudioReferenceConditioningTarget?: () => AudioReferenceConditioningTarget | null;
   /** Always the same function. */
   moveCycleWithBars?: MoveCycleWithBars;
-  /** What a request made now would be about. */
+  /** What is selected. A request is about this, unless it is about one clip. */
   contextRefs?: AgentContextRef[];
 }
 
@@ -179,6 +184,9 @@ export function useComposerChat(
 
   const { sendMessage, regenerate, stop, clearError, status, messages, error, setMessages } =
     chat;
+  const clipId = requestClipId(messages.findLast(({ role }) => role === "user"));
+  /** What the last request is about, if it runs again now. */
+  const requestRefs = clipId ? clipContextRefs(store.committed, clipId) : options.contextRefs;
   const stopRef = useRef(stop);
   const clearErrorRef = useRef(clearError);
   useLayoutEffect(() => {
@@ -281,7 +289,9 @@ export function useComposerChat(
       contextRefs?: AgentContextRef[],
       pictures: readonly ChatPicture[] = [],
       playheadBeat = audioEngine.getCurrentBeat(),
+      clipId?: string,
     ) => {
+      const metadata: RequestMetadata | undefined = clipId ? { clipId } : undefined;
       const id = crypto.randomUUID();
       // Models read pictures better when they come before the words about them.
       const parts: UIMessage["parts"] = [...pictures];
@@ -291,15 +301,11 @@ export function useComposerChat(
       playheadBeatRef.current = playheadBeat;
       resetTries();
       runTurn(
-        (options) => sendMessage({ id, role: "user", parts }, options),
+        (options) => sendMessage({ id, role: "user", parts, metadata }, options),
         contextRefs,
       );
     },
     [resetTries, runTurn, saveCheckpoint, sendMessage],
-  );
-  const retryLastTurn = useCallback(
-    (contextRefs?: AgentContextRef[]) => runTurn(regenerate, contextRefs),
-    [runTurn, regenerate],
   );
   const resume = (contextRefs?: AgentContextRef[]) =>
     runTurn((options) => {
@@ -317,7 +323,7 @@ export function useComposerChat(
     // Tools can use what is selected, so a request about one clip must not go on with another.
     isRequestUnchanged:
       !turnContextRefs?.length ||
-      JSON.stringify(turnContextRefs) === JSON.stringify(options.contextRefs),
+      JSON.stringify(turnContextRefs) === JSON.stringify(requestRefs),
     resume: () => resume(turnContextRefs),
     tries,
     setTries,
@@ -334,10 +340,10 @@ export function useComposerChat(
     error,
     isBusy,
     sendChatMessage,
-    retryLastTurn,
-    resumeReply: (contextRefs) => {
+    retryLastTurn: () => runTurn(regenerate, requestRefs),
+    resumeReply: () => {
       resetTries();
-      resume(contextRefs);
+      resume(requestRefs);
     },
     connection,
     canGoBackTo: (messageId) => checkpoints.ids.has(messageId),

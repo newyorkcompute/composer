@@ -1,5 +1,5 @@
 import * as Tone from "tone";
-import { rampParam } from "./insert-nodes";
+import { rampParam } from "./ramp-param";
 
 /** Long enough not to click. */
 const CROSSFADE_SECONDS = 0.02;

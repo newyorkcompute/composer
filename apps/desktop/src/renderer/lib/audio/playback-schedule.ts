@@ -4,14 +4,13 @@ import {
   expandedMidiClipNotesInRange,
   type AudioClip,
   type MidiClip,
-  type Project,
 } from "@composer/song";
 import {
   clipScheduleWindowsForPlayback,
   resolvePlaybackStartBeat,
   type CycleBeatRange,
 } from "./playback-cycle";
-import { isTrackAudible } from "./track-audible";
+import { neededTracks, type PlayedProject } from "./needed-tracks";
 
 export interface NormalizedCycleConfig {
   cycleEnabled: boolean;
@@ -162,7 +161,7 @@ export function midiPlaybackDurationSeconds(
 }
 
 export function audioClipsForPlaybackSegment(
-  project: Pick<Project, "tracks" | "groups">,
+  project: PlayedProject,
   transportOriginBeat: number,
   scheduleFromBeat: number,
   scheduleUntilBeat: number,
@@ -173,8 +172,8 @@ export function audioClipsForPlaybackSegment(
   const clipIds = new Set<string>();
   const clips: AudioClip[] = [];
 
-  for (const track of project.tracks) {
-    if (!isTrackAudible(track, project) || track.kind !== "audio") continue;
+  for (const track of neededTracks(project)) {
+    if (track.kind !== "audio") continue;
     for (const clip of track.clips) {
       if (clipIds.has(clip.id)) continue;
       const matchesWindow = expandedAudioClipIterations(clip).some(

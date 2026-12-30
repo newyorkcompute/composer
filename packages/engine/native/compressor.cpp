@@ -93,7 +93,7 @@ class Compressor : public DeviceSound {
 
   int framesPerSet() const override { return BROWSER_BLOCK_FRAMES; }
 
-  void process(float* left, float* right, int frames) override {
+  void process(float* left, float* right, int frames, const Sidechain&) override {
     auto& [waiting, next, frame, level, gain, target, rate, deepestDb] = state_;
     for (int index = 0; index < frames; index += 1) {
       if (frame == 0) {

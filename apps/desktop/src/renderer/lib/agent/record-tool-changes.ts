@@ -13,6 +13,10 @@ const clipSounds = ({ tracks }: Project): Map<string, unknown> => {
   return new Map(clips.map((clip) => [clip.id, "notes" in clip ? clip.notes : clip.assetPath]));
 };
 
+/** A change too small to describe still counts. What is selected does not. */
+const hasOtherSong = (before: Project, after: Project) =>
+  !isSameData({ ...before, selection: null }, { ...after, selection: null });
+
 /** The clips that are new or have other notes or audio, so that the user can listen to them. */
 function findWrittenClips(before: Project, after: Project): string[] {
   const old = clipSounds(before);
@@ -31,21 +35,25 @@ export async function recordToolChanges(
 ): Promise<Record<string, unknown>> {
   const changes: string[] = [];
   const writtenClipIds = new Set<string>();
+  let changedSong = false;
   const output = await runTool({
     ...deps,
     dispatch: (action) => {
       const before = resolveProject(deps.getStore());
       deps.dispatch(action);
       const after = resolveProject(deps.getStore());
+      changedSong ||= hasOtherSong(before, after);
       changes.push(...describeProjectChanges(before, after));
       for (const id of findWrittenClips(before, after)) writtenClipIds.add(id);
     },
   });
-  if (changes.length === 0) return output;
+  if (!changedSong) return output;
+  if (changes.length === 0) return { ...output, changedSong };
   const wrote = describeWrittenPart(resolveProject(deps.getStore()), [...writtenClipIds]);
   const hidden = changes.length - MAX_CHANGES;
   return {
     ...output,
+    changedSong,
     changes:
       hidden > 0 ? [...changes.slice(0, MAX_CHANGES), `and ${hidden} more`] : changes,
     ...(wrote && { wrote }),

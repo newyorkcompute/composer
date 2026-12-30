@@ -1,5 +1,12 @@
 #include "effects.h"
 
+namespace {
+struct InPlace {};
+}  // namespace
+
+/// Makes a voice where it will stay. A copy of one is larger than the stack of WebAssembly.
+void* operator new(decltype(sizeof(0)), InPlace, void* place) noexcept { return place; }
+
 namespace composer {
 namespace {
 
@@ -29,7 +36,25 @@ float powerOfTwo(float x) {
   return fraction * __builtin_bit_cast(float, (whole + 127) << 23);
 }
 
+/// The power of 2 that gives x, which must be above zero.
+float logOfTwo(float x) {
+  const int bits = __builtin_bit_cast(int, x);
+  int whole = (bits >> 23) - 127;
+  float rest = __builtin_bit_cast(float, (bits & 0x7fffff) | 0x3f800000);
+  if (rest > 1.4142135f) {
+    rest *= 0.5f;
+    whole++;
+  }
+  const float y = (rest - 1) / (rest + 1);
+  const float square = y * y;
+  return static_cast<float>(whole) +
+         y * 2.8853901f * (1 + square * (0.33333333f + square * (0.2f + square * 0.14285714f)));
+}
+
 float decibelsToGain(float db) { return powerOfTwo(db * 0.16609640f); }
+
+/// What is quieter than -120 dB counts as that.
+float gainToDecibels(float gain) { return 6.0205999f * logOfTwo(gain > 1e-6f ? gain : 1e-6f); }
 
 float hyperbolicTangent(float x) {
   if (x > 9) return 1;
@@ -425,12 +450,13 @@ int lookaheadFrames(float sampleRate) { return static_cast<int>(sampleRate) / 20
 /// Enough for the look ahead up to 192 kHz. A power of two.
 constexpr unsigned AHEAD_SAMPLES = 1024;
 
+template <unsigned SAMPLES = AHEAD_SAMPLES>
 struct Lookahead {
-  float lines[SIDES][AHEAD_SAMPLES] = {};
+  float lines[SIDES][SAMPLES] = {};
   unsigned frame = 0;
 
-  void put(int side, float x) { lines[side][frame % AHEAD_SAMPLES] = x; }
-  float late(int side, unsigned ahead) const { return lines[side][(frame - ahead) % AHEAD_SAMPLES]; }
+  void put(int side, float x) { lines[side][frame % SAMPLES] = x; }
+  float late(int side, unsigned ahead) const { return lines[side][(frame - ahead) % SAMPLES]; }
 };
 
 float louder(float a, float b) {
@@ -443,7 +469,7 @@ float louder(float a, float b) {
 constexpr float WHOLE_GAIN = 1 << 20;
 
 struct Limiter {
-  Lookahead sound;
+  Lookahead<> sound;
   /// The lowest gain needed within the look ahead: a queue of rising gains, lowest first.
   float queuedGains[AHEAD_SAMPLES] = {};
   unsigned queuedFrames[AHEAD_SAMPLES] = {};
@@ -480,7 +506,7 @@ struct Limiter {
 /// Turns peaks down before they arrive, so that none passes the ceiling.
 void limit(Limiter& limiter, const float* settings, float sampleRate, const float* input, float* output, int frames) {
   const unsigned ahead = static_cast<unsigned>(lookaheadFrames(sampleRate));
-  Lookahead& sound = limiter.sound;
+  Lookahead<>& sound = limiter.sound;
   limiter.gain.begin(decibelsToGain(settings[LIMITER_GAIN_DB]), frames);
   limiter.ceiling.begin(decibelsToGain(settings[CEILING_DB]), frames);
   limiter.release.begin(onePoleStep(1 / (TAU * settings[LIMITER_RELEASE_SECONDS]), sampleRate), frames);
@@ -502,7 +528,7 @@ constexpr float SILENT_DB = -60;
 constexpr float TIMES_FADED = 3;
 
 struct Gate {
-  Lookahead sound;
+  Lookahead<> sound;
   float open = 0;
   /// How many samples it stays open without a loud one.
   int left = 0;
@@ -515,7 +541,7 @@ void gate(Gate& gate, const float* settings, float sampleRate, const float* inpu
   const int hold = ahead + static_cast<int>(GATE_HOLD_SECONDS * sampleRate);
   const float opening = 1 / static_cast<float>(ahead);
   const float floor = settings[FLOOR_DB];
-  Lookahead& sound = gate.sound;
+  Lookahead<>& sound = gate.sound;
   gate.threshold.begin(decibelsToGain(settings[GATE_THRESHOLD_DB]), frames);
   gate.release.begin(onePoleStep(TIMES_FADED / (TAU * settings[GATE_RELEASE_SECONDS]), sampleRate), frames);
   gate.floor.begin(floor > SILENT_DB ? decibelsToGain(floor) : 0, frames);
@@ -537,6 +563,55 @@ void gate(Gate& gate, const float* settings, float sampleRate, const float* inpu
   }
 }
 
+/// How many dB a sound is turned down. It gets there as fast as the attack, and back as fast as the
+/// release, without following the single waves of what it listens to.
+struct Follower {
+  float highest = 0;
+  float cutDb = 0;
+
+  float next(float wantedDb, float attackStep, float releaseStep) {
+    highest = wantedDb > highest ? wantedDb : keepSound(highest + (wantedDb - highest) * releaseStep);
+    cutDb = keepSound(cutDb + (highest - cutDb) * attackStep);
+    return cutDb;
+  }
+};
+
+/// 6 ms, as long as the compressor of both engines, which it stands in for.
+int duckerFrames(float sampleRate) { return static_cast<int>(sampleRate) * 6 / 1000; }
+
+struct Ducker {
+  /// Twice as long, because it looks further ahead than the others.
+  Lookahead<2 * AHEAD_SAMPLES> sound;
+  Follower follower;
+  Glide threshold, slope, attack, release, knee;
+};
+
+/// A compressor that turns the sound down when another one gets loud. It adds no loudness of its
+/// own, so that nothing changes while the other is quiet.
+void duck(Ducker& ducker, const float* settings, float sampleRate, const float* input, float* output, int frames) {
+  const unsigned ahead = static_cast<unsigned>(duckerFrames(sampleRate));
+  auto& sound = ducker.sound;
+  ducker.threshold.begin(settings[DUCKER_THRESHOLD_DB], frames);
+  ducker.slope.begin(1 - 1 / settings[DUCKER_RATIO], frames);
+  ducker.attack.begin(onePoleStep(TIMES_FADED / (TAU * settings[DUCKER_ATTACK_SECONDS]), sampleRate), frames);
+  ducker.release.begin(onePoleStep(TIMES_FADED / (TAU * settings[DUCKER_RELEASE_SECONDS]), sampleRate), frames);
+  ducker.knee.begin(settings[DUCKER_KNEE_DB], frames);
+  const float* other = input + SIDES * frames;
+  for (int i = 0; i < frames; i++) {
+    const float threshold = ducker.threshold.next(), slope = ducker.slope.next(), knee = ducker.knee.next();
+    const float attack = ducker.attack.next(), release = ducker.release.next();
+    const float over = gainToDecibels(louder(keepSound(other[i]), keepSound(other[frames + i]))) - threshold;
+    // The knee starts at the threshold, as in the compressor.
+    const float wanted = over <= 0 ? 0 : over < knee ? slope * over * over / (2 * knee) : slope * (over - 0.5f * knee);
+    const float turned = decibelsToGain(-ducker.follower.next(wanted, attack, release));
+    for (int side = 0; side < SIDES; side++) {
+      sound.put(side, keepSound(input[side * frames + i]));
+      output[side * frames + i] = sound.late(side, ahead) * turned;
+    }
+    sound.frame++;
+  }
+}
+
 }  // namespace
 
 // ---- One effect on one channel ----
@@ -552,16 +627,18 @@ struct alignas(16) Voice {
   Bitcrusher crusher;
   Limiter limiter;
   Gate gate;
+  Ducker ducker;
 };
 
 int composer_voice_bytes() { return sizeof(Voice); }
 
 int composer_latency_frames(int effect, float sampleRate) {
+  if (effect == DUCKER) return duckerFrames(sampleRate);
   return effect == LIMITER || effect == GATE ? lookaheadFrames(sampleRate) : 0;
 }
 
 void composer_start(Voice* voice, int effect, float sampleRate) {
-  *voice = Voice{};
+  new (InPlace{}, voice) Voice{};
   voice->effect = effect;
   voice->sampleRate = sampleRate;
 }
@@ -569,7 +646,7 @@ void composer_start(Voice* voice, int effect, float sampleRate) {
 void composer_move_to(Voice* voice, float turns) { voice->movement.moveTo(turns); }
 
 void composer_process(Voice* voice, const float* settings, const float* input, float* output, int frames) {
-  auto& [effect, sampleRate, movement, drive, delay, tremolo, phaser, crusher, limiter, gated] = *voice;
+  auto& [effect, sampleRate, movement, drive, delay, tremolo, phaser, crusher, limiter, gated, ducker] = *voice;
   switch (effect) {
     case DISTORTION: return distort(drive, settings, sampleRate, input, output, frames);
     case SATURATOR: return saturate(drive, settings, sampleRate, input, output, frames);
@@ -580,6 +657,7 @@ void composer_process(Voice* voice, const float* settings, const float* input, f
     case BITCRUSHER: return crush(crusher, settings, sampleRate, input, output, frames);
     case LIMITER: return limit(limiter, settings, sampleRate, input, output, frames);
     case GATE: return gate(gated, settings, sampleRate, input, output, frames);
+    case DUCKER: return duck(ducker, settings, sampleRate, input, output, frames);
   }
 }
 

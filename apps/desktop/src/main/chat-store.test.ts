@@ -16,6 +16,7 @@ function sampleChat(messageCount = 1): StoredChat {
     id: `msg-${index}`,
     role: "user" as const,
     parts: [{ type: "text", text: `message ${index}` }],
+    metadata: { clipId: "clip-1" },
   }));
   return {
     version: 1,

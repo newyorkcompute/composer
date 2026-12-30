@@ -44,6 +44,21 @@ export interface EngineKnob {
   setting: EngineSetting;
 }
 
+/**
+ * A track that a device listens to besides, such as a kick drum that makes it duck. It hears that
+ * track after its devices but before its volume, so also while it is muted. Tracks can't listen to
+ * each other in a circle.
+ */
+export interface EngineSidechain {
+  /** Index into the score's tracks. */
+  track: number;
+  /**
+   * How much earlier that track comes out of its devices than the sound reaches the device. Below
+   * zero the sound waits for it. The `lateSeconds` of a plugin has that wait in it.
+   */
+  aheadSeconds: number;
+}
+
 /** An effect of someone else's. */
 export interface EnginePluginDevice {
   id: number;
@@ -54,20 +69,7 @@ export interface EnginePluginDevice {
   lateSeconds: number;
   /** At most 64. */
   knobs?: readonly EngineKnob[];
-  /**
-   * A track that it listens to besides, such as a kick drum that makes it duck. It hears that track
-   * after its devices but before its volume, so also while it is muted. Tracks can't listen to each
-   * other in a circle.
-   */
-  sidechain?: {
-    /** Index into the score's tracks. */
-    track: number;
-    /**
-     * How much earlier that track comes out of its devices than the sound reaches the plugin. Below
-     * zero the sound waits for it. `lateSeconds` has that wait in it.
-     */
-    aheadSeconds: number;
-  };
+  sidechain?: EngineSidechain;
 }
 
 /** One of Composer's own devices. */
@@ -81,6 +83,8 @@ export interface EngineOwnDevice {
    * a reverb, can't move.
    */
   settings: readonly EngineSetting[];
+  /** Only a ducker listens. Without one, it leaves the sound as it is. */
+  sidechain?: EngineSidechain;
 }
 
 export type EngineDevice = EngineOwnDevice | EnginePluginDevice;

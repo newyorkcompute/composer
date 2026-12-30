@@ -19,6 +19,7 @@ vi.mock("@/hooks/useProjectStore", () => {
   return { useProjectStore: () => ({ store, dispatch, ...session }) };
 });
 
+import { clipContextRefs } from "@/lib/agent/chat-context-refs";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { useComposerChat, type UseComposerChatOptions } from "./useComposerChat";
 import { RETRY_DELAYS_MS } from "./useConnectionRetry";
@@ -170,6 +171,22 @@ describe("useComposerChat without a connection", () => {
     await wait(0);
     expect(result.current.error).toBeUndefined();
     expect(result.current.messages).toHaveLength(2);
+  });
+
+  it("retries a request about one clip with that clip, whatever is selected", async () => {
+    replies = [unreachable, answered, answered, answered];
+    const { result } = await send();
+    await wait(RETRY_DELAYS_MS[0]!);
+    const clipId = DEMO_PROJECT.tracks.find(({ clips }) => clips.length > 0)!.clips[0]!.id;
+    const refs = [expect.objectContaining({ clipId })];
+    act(() =>
+      result.current.sendChatMessage("Try another", clipContextRefs(DEMO_PROJECT, clipId), [], 0, clipId),
+    );
+    await wait(0);
+    act(() => result.current.retryLastTurn());
+    await wait(0);
+    expect(requests).toHaveLength(4);
+    expect(requests.slice(2).map(({ contextRefs }) => contextRefs)).toEqual([refs, refs]);
   });
 
   it("leaves it to the user when music may have been paid for", async () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { DEMO_PROJECT } from "./demo";
 import { describeProjectChanges } from "./describe-changes";
-import { createPluginInsert, withSidechain } from "./track-inserts";
+import { createPluginInsert, createTrackInsert, withSidechain } from "./track-inserts";
 import type { AudioClip, Project } from "./types";
 
 const track = { ...DEMO_PROJECT.tracks[0]!, kind: "audio" };
@@ -69,6 +69,11 @@ describe("describeProjectChanges", () => {
     expect(describeProjectChanges(one!, other!)).toEqual([expect.stringMatching(/now listens to Kick$/)]);
     expect(describeProjectChanges(ducked, alone)).toEqual([
       expect.stringMatching(/Kickstart no longer listens to another track$/),
+    ]);
+    const added = { ...heard, masterInserts: withSidechain([createTrackInsert("compressor", "duck")], "duck", kick!.id) };
+    expect(describeProjectChanges(heard, added)).toEqual([
+      expect.stringMatching(/added Compressor$/),
+      expect.stringMatching(/Compressor now listens to Kick$/),
     ]);
   });
 

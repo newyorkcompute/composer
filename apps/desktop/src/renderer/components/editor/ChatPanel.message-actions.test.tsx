@@ -55,6 +55,13 @@ const mixStep = {
   output: { ok: true },
 };
 
+const changedSong = (id: string): UIMessage =>
+  ({
+    id,
+    role: "assistant",
+    parts: [{ ...mixStep, output: { ok: true, changes: ["Turned down “Drums”"] } }],
+  }) as UIMessage;
+
 function renderPanel() {
   render(panel());
   return userEvent.setup();
@@ -145,7 +152,16 @@ describe("chat message actions", () => {
     expect(screen.getByLabelText("Composer prompt")).toHaveValue("Hey");
   });
 
+  it("offers a way back only from a request that changed the song", () => {
+    const { rerender } = render(panel());
+    expect(button("Go back to before this")).toBeNull();
+    chat.messages = [chat.messages[0], changedSong("2")];
+    rerender(panel());
+    expect(button("Go back to before this")).toBeEnabled();
+  });
+
   it("goes back to before a request and puts its words in the box", async () => {
+    chat.messages = [chat.messages[0], changedSong("2")];
     chat.goBackTo.mockResolvedValue(true);
     const user = renderPanel();
     await user.click(button("Go back to before this")!);
@@ -154,6 +170,7 @@ describe("chat message actions", () => {
   });
 
   it("leaves the box empty when going back failed", async () => {
+    chat.messages = [chat.messages[0], changedSong("2")];
     chat.goBackTo.mockResolvedValue(false);
     const user = renderPanel();
     await user.click(button("Go back to before this")!);
@@ -266,6 +283,7 @@ describe("chat message actions", () => {
   });
 
   it("offers no way back while a reply is on its way", () => {
+    chat.messages = [chat.messages[0], changedSong("2")];
     chat.isBusy = true;
     renderPanel();
     expect(button("Go back to before this")).toBeDisabled();

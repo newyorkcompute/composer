@@ -28,9 +28,9 @@ import { withCrossfades, type CrossfadedAudioClip } from "@composer/song/clip-cr
 import { resolveClipAudioRender, type ClipAudioRender } from "./clip-audio-render";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { trackSampleAssetPaths } from "@composer/song/track-samples";
+import { neededTracks } from "./needed-tracks";
 import { isTrackAudible } from "./track-audible";
 import { insertsAtTheirPeak } from "./insert-automation";
-import { plugins } from "./plugins";
 import { insertTailSeconds } from "./track-insert-chain";
 import { trackInstrument, type TrackInstrument } from "./track-instrument";
 
@@ -64,6 +64,9 @@ export type BounceTrackChannel = {
   sends?: Sends;
 };
 
+/** A track that makes no sound of its own, but that a device listens to. */
+export type BounceListenedChannel = Pick<BounceTrackChannel, "trackId" | "inserts" | "automation">;
+
 export type BounceSchedule = {
   durationSeconds: number;
   /** Beat index of project end used for automation and clip scheduling. */
@@ -75,6 +78,7 @@ export type BounceSchedule = {
   masterInserts: TrackInserts;
   masterAutomation: TrackAutomation;
   channels: readonly BounceTrackChannel[];
+  listenedChannels: readonly BounceListenedChannel[];
   /** The groups that the channels play through. */
   groups: readonly TrackGroup[];
   /** The shared effects that can be heard. */
@@ -173,22 +177,8 @@ export type BounceScheduleOptions = {
 };
 
 /**
- * The tracks to play for what is heard: the audible ones, and those that a plugin listens to. Only
- * the native engine has plugins, so for the other one these are just the audible ones.
- */
-export function neededTracks(project: Project): readonly Track[] {
-  const { tracks, groups, sharedEffects, masterInserts } = project;
-  const heard = new Set(tracks.filter((track) => isTrackAudible(track, project)));
-  const channels = [...heard, ...groups, ...sharedEffects, { inserts: masterInserts }].map(({ inserts }) => ({
-    inserts: inserts.filter((insert) => insert.type === "plugin" && plugins.find(insert.name, "effect")),
-  }));
-  const sources = new Set(sidechainTracks(tracks, channels));
-  return tracks.filter((track) => heard.has(track) || sources.has(track));
-}
-
-/**
  * A stem leaves out the group, the shared effects and the whole mix, so stems can be balanced later.
- * The tracks that its plugins listen to are still there, muted.
+ * The tracks that its devices listen to are still there, muted.
  */
 export function withOnlyTrack(project: Project, track: Track): Project {
   const alone = { ...track, mute: false, solo: false, groupId: undefined, sends: undefined };
@@ -207,7 +197,7 @@ export function withOnlyTrack(project: Project, track: Track): Project {
   };
 }
 
-/** Build a linear schedule of the audible mix, and of what its plugins listen to, from beat 0 through project end. */
+/** Build a linear schedule of the audible mix, and of what its devices listen to, from beat 0 through project end. */
 export function buildBounceSchedule(
   project: Project,
   options: BounceScheduleOptions = {},
@@ -217,6 +207,7 @@ export function buildBounceSchedule(
   const projectDurationSeconds = Math.max(0, endBeat * secondsPerBeat);
 
   const channels: BounceTrackChannel[] = [];
+  const listenedChannels: BounceListenedChannel[] = [];
   const midiEvents: BounceMidiEvent[] = [];
   const audioEvents: BounceAudioEvent[] = [];
   const assetPaths = new Set<string>();
@@ -224,17 +215,21 @@ export function buildBounceSchedule(
   const ignoreMixAudibility = options.ignoreMixAudibility === true;
 
   for (const track of ignoreMixAudibility ? project.tracks : neededTracks(project)) {
-    // One that is only listened to makes no sound of its own.
+    const listened: BounceListenedChannel = {
+      trackId: track.id,
+      inserts: cloneTrackInserts(track.inserts),
+      automation: cloneTrackAutomation(track.automation),
+    };
     if (ignoreMixAudibility || isTrackAudible(track, project)) {
       channels.push({
-        trackId: track.id,
+        ...listened,
         volume: track.volume,
         pan: track.pan,
-        inserts: cloneTrackInserts(track.inserts),
-        automation: cloneTrackAutomation(track.automation),
         groupId: track.groupId,
         sends: track.sends,
       });
+    } else {
+      listenedChannels.push(listened);
     }
 
     if (track.kind === "midi") {
@@ -296,6 +291,7 @@ export function buildBounceSchedule(
     masterInserts,
     masterAutomation: cloneTrackAutomation(project.masterAutomation),
     channels,
+    listenedChannels,
     groups,
     sharedEffects,
     midiEvents,

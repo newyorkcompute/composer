@@ -20,6 +20,8 @@ std::unique_ptr<DeviceSound> createSound(const Device& device, double sampleRate
     default: return createEffect(device, sampleRate);
   }
 }
+
+const float* later(const float* side, int frames) { return side ? side + frames : nullptr; }
 }  // namespace
 
 void DeviceRack::Running::set(const Place& place) {
@@ -28,7 +30,8 @@ void DeviceRack::Running::set(const Place& place) {
   sound->set(values);
 }
 
-void DeviceRack::Running::process(float* left, float* right, int frames, const Place& place) {
+void DeviceRack::Running::process(
+    float* left, float* right, int frames, const Sidechain& sidechain, const Place& place) {
   const auto& settings = device.settings;
   const bool moves = std::any_of(std::begin(settings), std::end(settings), [&](const Setting& setting) {
     return setting.movesIn(place, frames);
@@ -36,14 +39,15 @@ void DeviceRack::Running::process(float* left, float* right, int frames, const P
   if (!moves) {
     if (hasMoved) set(place);
     hasMoved = false;
-    sound->process(left, right, frames);
+    sound->process(left, right, frames, sidechain);
     return;
   }
   hasMoved = true;
   const int step = sound->framesPerSet();
   for (int done = 0; done < frames; done += step) {
     set(place.after(done));
-    sound->process(left + done, right + done, std::min(step, frames - done));
+    const Sidechain rest = {later(sidechain[0], done), later(sidechain[1], done)};
+    sound->process(left + done, right + done, std::min(step, frames - done), rest);
   }
 }
 
@@ -51,9 +55,9 @@ void DeviceRack::addRow(const Devices& devices) {
   auto row = std::make_shared<Row>();
   for (const auto& device : devices) {
     row->push_back(std::make_unique<Running>(device, createSound(device, sampleRate_, framesPerBeat_)));
-    if (device.plugin && device.sidechain >= 0) {
+    if (device.sidechain >= 0 && (device.type != PLUGIN || device.plugin)) {
       const std::vector<float> silence(MAX_BLOCK_FRAMES);
-      row->back()->sidechain = std::make_unique<Sidechain>(Sidechain{
+      row->back()->listening = std::make_unique<Listening>(Listening{
           HoldBack(static_cast<size_t>(std::max(0LL, device.sidechainAhead))),
           HoldBack(static_cast<size_t>(std::max(0LL, -device.sidechainAhead))),
           {silence, silence},
@@ -73,9 +77,9 @@ void DeviceRack::continueFrom(const DeviceRack& other) {
     const auto found = other.known_.find(id);
     if (found == other.known_.end() || found->second->device.type != running->device.type) continue;
     if (found->second == running) continue;
-    if (running->sidechain && found->second->sidechain) {
-      running->sidechain->trackWait.continueFrom(found->second->sidechain->trackWait);
-      running->sidechain->soundWait.continueFrom(found->second->sidechain->soundWait);
+    if (running->listening && found->second->listening) {
+      running->listening->trackWait.continueFrom(found->second->listening->trackWait);
+      running->listening->soundWait.continueFrom(found->second->listening->soundWait);
     }
     if (!running->sound) continue;
     running->sound->continueFrom(*found->second->sound);
@@ -84,24 +88,25 @@ void DeviceRack::continueFrom(const DeviceRack& other) {
 
 void DeviceRack::process(size_t row, float* left, float* right, const Parts& parts, const Timeline& timeline) {
   for (const auto& running : *rows_[row]) {
+    const auto& device = running->device;
+    const float* sides[2] = {nullptr, nullptr};
+    if (running->listening) {
+      auto& [trackWait, soundWait, heard] = *running->listening;
+      for (int side = 0; side < 2; side += 1) {
+        std::copy_n(timeline.soundOf(device.sidechain, side), parts.frames(), heard[side].begin());
+        sides[side] = heard[side].data();
+      }
+      trackWait.process(heard[0].data(), heard[1].data(), parts.frames());
+      soundWait.process(left, right, parts.frames());
+    }
     if (running->sound) {
       for (const auto& [offset, frames, place, movesTo] : parts) {
         if (movesTo) running->sound->moveTo(*movesTo);
-        running->process(left + offset, right + offset, frames, place);
+        running->process(
+            left + offset, right + offset, frames, {later(sides[0], offset), later(sides[1], offset)}, place);
       }
-      const auto& spectrum = running->device.spectrum;
-      if (spectrum) spectrum->record(parts.clock, left, right, parts.frames());
-    } else if (const auto& device = running->device; device.plugin) {
-      const float* sides[2] = {nullptr, nullptr};
-      if (running->sidechain) {
-        auto& [trackWait, soundWait, heard] = *running->sidechain;
-        for (int side = 0; side < 2; side += 1) {
-          std::copy_n(timeline.soundOf(device.sidechain, side), parts.frames(), heard[side].begin());
-          sides[side] = heard[side].data();
-        }
-        trackWait.process(heard[0].data(), heard[1].data(), parts.frames());
-        soundWait.process(left, right, parts.frames());
-      }
+      if (device.spectrum) device.spectrum->record(parts.clock, left, right, parts.frames());
+    } else if (device.plugin) {
       const auto places = timeline.partsAt(parts.clock - device.lateFrames, parts.frames());
       device.plugin->process(
           version_, parts.clock, left, right, sides, device.knobs, places, {framesPerBeat_, sampleRate_});

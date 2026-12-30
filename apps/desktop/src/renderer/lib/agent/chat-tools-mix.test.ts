@@ -105,6 +105,28 @@ describe("mixTracks with the user's own effects", () => {
 });
 
 describe("mixTracks", () => {
+  it("has a compressor listen to another track, and stop again", async () => {
+    const { mix, track } = setup({ inserts: [] });
+    const compressor = () => track().inserts[0];
+    const change = (settings: object) => mix({ trackId: DRUMS, compressor: settings });
+    expect(await change({ thresholdDb: -30, sidechainTrackId: CHORDS })).toMatchObject({
+      ok: true,
+      tracks: [{ effects: [{ sidechainTrackId: CHORDS }] }],
+    });
+    await change({ ratio: 8 });
+    expect(compressor()).toMatchObject({ thresholdDb: -30, ratio: 8, sidechainTrackId: CHORDS });
+
+    for (const sidechainTrackId of [DRUMS, "gone"]) {
+      expect(await change({ sidechainTrackId })).toMatchObject({
+        ok: false,
+        error: expect.stringMatching(/can't listen/),
+      });
+    }
+    await change({ sidechainTrackId: null });
+    expect(compressor()).toMatchObject({ thresholdDb: -30, ratio: 8 });
+    expect(compressor()).toHaveProperty("sidechainTrackId", undefined);
+  });
+
   it("turns a track down and leaves the rest of its mix alone", async () => {
     const { mix, track } = setup();
     const before = track();

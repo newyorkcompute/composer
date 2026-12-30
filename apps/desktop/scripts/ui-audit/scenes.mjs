@@ -10,6 +10,24 @@ const LOOP_CLIP = '[aria-label^="Loop on Loop"]';
 
 const escape = (page) => page.keyboard.press("Escape");
 
+const userMessage = (text) => ({ id: "ask", role: "user", parts: [{ type: "text", text }] });
+
+/** The audit's requests are never answered, so what a reply leads to comes from a saved chat. */
+async function reopenWithChat(page, chat) {
+  await page.evaluate(
+    (saved) =>
+      window.composer.chat.save({
+        version: 1,
+        chatId: "proj-new",
+        updatedAt: new Date().toISOString(),
+        ...saved,
+      }),
+    chat,
+  );
+  await page.reload();
+  await press(page, "button", "Ask Composer");
+}
+
 /**
  * What the audit looks at, in order. Each scene builds on the one before it.
  * `open` brings the surface up, `shows` must be on screen for the scene to count,
@@ -393,17 +411,6 @@ export const SCENES = [
     close: (page) => press(page, "button", "Cancel dictation"),
   },
   {
-    id: "chat-went-back",
-    // The audit's requests are never answered, so this one is stopped.
-    open: async (page) => {
-      await press(page, "button", "Send message");
-      await press(page, "button", "Stop generation");
-      await press(page, "button", "Go back to before this");
-      await press(page, "button", "Show 1 undone request");
-    },
-    shows: find("button", "Bring it all back"),
-  },
-  {
     id: "chat-queue",
     // A stopped reply leaves the next message waiting for the user.
     open: async (page) => {
@@ -487,17 +494,10 @@ export const SCENES = [
     // because a reload asks to recover an autosaved song, in a dialog that nothing here answers.
     ownAppEnv: {},
     open: async (page) => {
-      await page.evaluate(async () => {
-        await window.composer.chat.save({
-          version: 1,
-          chatId: "proj-new",
-          updatedAt: new Date().toISOString(),
-          messages: [],
-          cost: { chatUsd: 0.12, musicUsd: 0.3, hasUnpriced: true },
-        });
+      await reopenWithChat(page, {
+        messages: [],
+        cost: { chatUsd: 0.12, musicUsd: 0.3, hasUnpriced: true },
       });
-      await page.reload();
-      await press(page, "button", "Ask Composer");
       await press(page, "button", "AI cost: $0.42+");
     },
     shows: "::-p-text(Music models)",
@@ -506,34 +506,42 @@ export const SCENES = [
     id: "chat-connect-splice",
     // Reloads too, so it also needs an app without a song.
     ownAppEnv: {},
-    open: async (page) => {
-      await page.evaluate(async () => {
-        await window.composer.chat.save({
-          version: 1,
-          chatId: "proj-new",
-          updatedAt: new Date().toISOString(),
-          messages: [
-            { id: "ask", role: "user", parts: [{ type: "text", text: "Find a dusty drum loop" }] },
-            {
-              id: "reply",
-              role: "assistant",
-              parts: [
-                {
-                  type: "tool-searchSplice",
-                  toolCallId: "search",
-                  state: "output-available",
-                  input: { query: "dusty drum loop" },
-                  output: { status: "splice-not-connected", message: "Splice is not connected." },
-                },
-              ],
-            },
-          ],
-        });
-      });
-      await page.reload();
-      await press(page, "button", "Ask Composer");
-    },
+    open: (page) =>
+      reopenWithChat(page, {
+        messages: [
+          userMessage("Find a dusty drum loop"),
+          {
+            id: "reply",
+            role: "assistant",
+            parts: [
+              {
+                type: "tool-searchSplice",
+                toolCallId: "search",
+                state: "output-available",
+                input: { query: "dusty drum loop" },
+                output: { status: "splice-not-connected", message: "Splice is not connected." },
+              },
+            ],
+          },
+        ],
+      }),
     shows: "::-p-text(Connect your Splice account)",
+  },
+  {
+    id: "chat-went-back",
+    // Reloads too, so it also needs an app without a song.
+    ownAppEnv: {},
+    open: async (page) => {
+      await reopenWithChat(page, {
+        messages: [],
+        undone: {
+          messages: [userMessage("Make the drums hit harder")],
+          changes: ["Turned up “Drums” by 3 dB"],
+        },
+      });
+      await press(page, "button", "Show 1 undone request");
+    },
+    shows: find("button", "Bring it all back"),
   },
   {
     id: "plugin-knobs",

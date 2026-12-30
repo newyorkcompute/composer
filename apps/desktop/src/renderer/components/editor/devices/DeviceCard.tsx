@@ -137,6 +137,7 @@ export function DeviceCard({
           editing={editing}
           isShared={isShared}
           disabled={disabled}
+          tracks={tracks}
           automateButton={(param) =>
             automation && (
               <AutomateButton channelId={channelId} automation={automation} insert={insert} param={param} />

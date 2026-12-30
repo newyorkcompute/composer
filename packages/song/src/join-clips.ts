@@ -1,11 +1,12 @@
 import { splitAudioClipAtBeat } from "./clip-edit";
 import { trackCrossfades } from "./clip-crossfades";
+import { expandedMidiClipNotes, isMidiClipLooping } from "./clip-loop";
 import {
-  expandedMidiClipNotes,
-  expandedMidiClipNotesOverlappingRange,
-  isMidiClipLooping,
-} from "./clip-loop";
-import { activeMidiTakeNumber, midiClipTakes, selectMidiClipTake } from "./midi-clip-takes";
+  activeMidiTakeNumber,
+  loopedNoteCount,
+  midiClipTakes,
+  selectMidiClipTake,
+} from "./midi-clip-takes";
 import { isSameData } from "./same-data";
 import type { AudioClip, Beat, MidiClip } from "./types";
 
@@ -35,12 +36,10 @@ function sharedTakeNumbers([first, ...rest]: readonly MidiClip[]): number[] {
   );
 }
 
-/** How many notes `expandedMidiClipNotes` gives. A short loop in a long clip can stand for millions. */
+/** How many notes `expandedMidiClipNotes` gives. */
 function noteCount(clip: MidiClip): number {
   // Without a loop, notes outside the clip play too.
-  if (!isMidiClipLooping(clip)) return clip.notes.length;
-  const { startBeat, endBeat } = clipSpan([clip]);
-  return expandedMidiClipNotesOverlappingRange(clip, startBeat, endBeat, 0).totalCount;
+  return isMidiClipLooping(clip) ? loopedNoteCount(clip) : clip.notes.length;
 }
 
 /**

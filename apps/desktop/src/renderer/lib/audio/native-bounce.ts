@@ -14,7 +14,8 @@ import {
   type LoadedSong,
   type RenderSong,
 } from "./bounce-engine";
-import { buildBounceSchedule, neededTracks } from "./bounce-schedule";
+import { buildBounceSchedule } from "./bounce-schedule";
+import { neededTracks } from "./needed-tracks";
 import { NativeInstrumentRack } from "./native-instrument-rack";
 import { NativeRecordings } from "./native-recordings";
 import { deviceNumbers, nativeRegion, nativeSongSettings } from "./native-score";

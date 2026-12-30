@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NO_COST } from "../../../shared/session-cost";
 import { resetMusicProviderSelectionForTest } from "@/hooks/music-provider-selection";
-import { TRY_AGAIN_REQUEST, type ChatRequest } from "@/lib/agent/chat-request";
+import type { ChatRequest } from "@/lib/agent/chat-request";
 import { mockComposerApi } from "../../../test/composer-api";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { createInitialStore } from "@composer/song/store";
@@ -80,7 +80,7 @@ describe("ChatPanel send guard", () => {
     expect(mockUseComposerChat().sendChatMessage).not.toHaveBeenCalled();
   });
 
-  it("keeps a half-typed message when Try again is clicked", async () => {
+  it("keeps a half-typed message when Try another is clicked", async () => {
     const sendChatMessage = vi.fn();
     mockUseComposerChat.mockReturnValue({
       messages: [],
@@ -92,6 +92,7 @@ describe("ChatPanel send guard", () => {
       clearError: vi.fn(),
     });
     mockUseComposerBusy.mockReturnValue(false);
+    const clipId = DEMO_PROJECT.tracks.find(({ clips }) => clips.length > 0)!.clips[0]!.id;
     const panel = (chatRequest: ChatRequest | null) => (
       <ChatPanel
         audioTarget={null}
@@ -105,9 +106,12 @@ describe("ChatPanel send guard", () => {
     const input = screen.getByRole("textbox", { name: "Composer prompt" });
     fireEvent.change(input, { target: { value: "and then a" } });
 
-    rerender(panel(TRY_AGAIN_REQUEST));
+    rerender(panel({ text: "Try another", clipId }));
 
-    expect(sendChatMessage.mock.calls[0]).toContain("Try again");
+    // About that clip, though nothing is selected.
+    expect(sendChatMessage.mock.calls[0]).toEqual(
+      expect.arrayContaining(["Try another", [expect.objectContaining({ clipId })]]),
+    );
     expect(input).toHaveValue("and then a");
   });
 

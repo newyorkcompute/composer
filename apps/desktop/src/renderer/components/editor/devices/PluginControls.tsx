@@ -2,54 +2,11 @@
 
 import { AppWindow } from "lucide-react";
 import { Button } from "@composer/ui/components/button";
-import { SelectField } from "@composer/ui/components/select-field";
 import { useEffectPlugins, useHasSidechain } from "@/hooks/useTrackPlugins";
 import { openPlugin } from "@/lib/audio/audio-engine";
-import { sidechainChoices, type Track } from "@composer/song";
+import type { Track } from "@composer/song";
 import type { PluginInsert } from "@composer/song/track-inserts";
-
-const NO_TRACK = "none";
-
-/** Which other track the plugin listens to, such as a kick drum that makes it duck. */
-function SidechainField({
-  channelId,
-  insert,
-  tracks,
-  disabled,
-  onChange,
-}: {
-  channelId: string;
-  insert: PluginInsert;
-  tracks: readonly Track[];
-  disabled: boolean;
-  onChange: (trackId: string | undefined) => void;
-}) {
-  const possible = sidechainChoices(tracks, channelId);
-  const current = tracks.find(({ id }) => id === insert.sidechainTrackId);
-  // A song that was edited elsewhere can have one that isn't possible, to take away here.
-  const choices = !current || possible.includes(current) ? possible : [...possible, current];
-  return (
-    <div className="flex items-center gap-2 text-xs">
-      <span className="text-muted-foreground">Sidechain</span>
-      <SelectField
-        size="sm"
-        className="min-w-0 flex-1"
-        value={current?.id ?? NO_TRACK}
-        disabled={disabled}
-        onValueChange={(value) => onChange(value === NO_TRACK ? undefined : value)}
-        aria-label={`Track that ${insert.name} listens to`}
-        title="The track it listens to, also while that is muted. Turn its sidechain or audio trigger on in its own window too"
-      >
-        <option value={NO_TRACK}>None</option>
-        {choices.map(({ id, name }) => (
-          <option key={id} value={id}>
-            {name}
-          </option>
-        ))}
-      </SelectField>
-    </div>
-  );
-}
+import { SidechainField } from "./SidechainField";
 
 /** A plugin has its settings in a window of its own. */
 export function PluginControls({
@@ -94,6 +51,7 @@ export function PluginControls({
           insert={insert}
           tracks={tracks}
           disabled={disabled}
+          hint="The track it listens to, also while that is muted. Turn its sidechain or audio trigger on in its own window too"
           onChange={onSidechainChange}
         />
       ) : null}
