@@ -19,6 +19,7 @@
 #include <cstring>
 #include <exception>
 #include <functional>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -338,6 +339,17 @@ int runOffline() {
   return runMessages(handle, [] {});
 }
 
+/// Nothing if it isn't a positive number of seconds.
+std::optional<double> readRestAfter(const std::string& option) {
+  const std::string name = "--rest-after=";
+  if (option.rfind(name, 0) != 0) return {};
+  const char* text = option.c_str() + name.size();
+  char* end = nullptr;
+  const double seconds = std::strtod(text, &end);
+  if (end == text || *end != '\0' || !std::isfinite(seconds) || seconds <= 0) return {};
+  return seconds;
+}
+
 [[noreturn]] void listPlugins(const std::string& path) {
   int exitCode = 0;
   try {
@@ -364,9 +376,8 @@ int main(int argc, char** argv) {
   if (option == "--list-plugins" && argc == 3) listPlugins(argv[2]);
   if (option == "--offline") return runOffline();
   if (option == "--output=speakers" || option == "--output=muted" || option == "--output=clock") {
-    const std::string rest = argc > 2 ? argv[2] : "";
-    const bool hasRest = rest.rfind("--rest-after=", 0) == 0;
-    return runLive(option.substr(9), hasRest ? std::atof(rest.c_str() + 13) : REST_AFTER_SECONDS);
+    const auto restAfter = argc > 2 ? readRestAfter(argv[2]) : std::optional(REST_AFTER_SECONDS);
+    if (restAfter) return runLive(option.substr(9), *restAfter);
   }
   std::fprintf(stderr, "usage: composer-engine --output=speakers|muted|clock [--rest-after=SECONDS] or --offline\n"
                "       composer-engine --list-plugins FILE\n");
