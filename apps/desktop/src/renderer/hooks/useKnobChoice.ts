@@ -32,14 +32,19 @@ export function useKnobChoice(channel: AutomationChannel, dispatch: (action: Sto
     return installed.find((plugin) => plugin.name === name && plugin.kind === kind);
   };
 
+  const soundOf = ({ insertId }: ChannelPlugin) => {
+    if (insertId === undefined) return channel.plugin;
+    const insert = channel.inserts.find(({ id }) => id === insertId);
+    return insert?.type === "plugin" ? insert : undefined;
+  };
+
   return {
     choice,
     returnTo,
     canChoose: (plugin: ChannelPlugin) => findInstalled(plugin) !== undefined,
     start: (groupId: string, plugin: ChannelPlugin) => {
       const found = findInstalled(plugin);
-      const insert = channel.inserts.find(({ id }) => id === plugin.insertId);
-      const sound = insert?.type === "plugin" ? insert : channel.plugin;
+      const sound = soundOf(plugin);
       if (!found || !sound) return;
       setReturnTo(groupId);
       setChoice({ plugin, read: null });
@@ -51,7 +56,9 @@ export function useKnobChoice(channel: AutomationChannel, dispatch: (action: Sto
         // Someone may have gone on to another plugin.
         .then((read) => setChoice((current) => (current?.plugin === plugin ? { plugin, read } : current)));
     },
-    choose: ({ insertId }: ChannelPlugin, knob: PluginKnob) => {
+    choose: ({ name, insertId }: ChannelPlugin, knob: PluginKnob) => {
+      // The chat can have put another plugin there meanwhile.
+      if (soundOf({ name, insertId })?.name !== name) return setChoice(null);
       const target = knobAutomationTarget(knob.id, insertId);
       dispatch({ type: "ADD_PLUGIN_KNOB", channelId: channel.id, insertId, knob });
       showAutomationLane(channel.id, target);

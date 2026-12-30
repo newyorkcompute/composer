@@ -69,7 +69,7 @@ const pluginReportSchema = z.union([
   z.object({
     id: z.number(),
     state: z.string(),
-    /** Where the user has turned knobs to, from 0 to 1. */
+    /** Where the user has turned knobs to, from 0 to 1, the latest first. */
     turned: knobValuesSchema.optional(),
     /** Where all knobs are, if something else has moved them, such as a preset. */
     knobs: knobValuesSchema.optional(),

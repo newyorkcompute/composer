@@ -175,6 +175,12 @@ describe("TrackAutomationPopover", () => {
       expect(getAutomationLaneUiSnapshot()).toMatchObject({ visible: true, target: "knob:1:echo" });
       expect(within(screen.getByRole("group", { name: "Echo" })).getByRole("button", { name: "Time" })).toHaveFocus();
       expect(screen.getByRole("button", { name: /Echo: Time automation/, hidden: true })).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Remove knob" }));
+      expect(dispatch).toHaveBeenLastCalledWith({
+        type: "REMOVE_PLUGIN_KNOB", channelId: place.channelId, insertId: "echo", knobId: time.id,
+      });
+      expect(getAutomationLaneUiSnapshot()).toEqual({ visible: false });
     });
 
     it("says why its knobs can't be read, and goes back", async () => {

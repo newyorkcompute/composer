@@ -371,8 +371,9 @@ describe("plugins", () => {
       expect(left[frames(0.5) + STEP]).toBeCloseTo(0.2, 2);
       expect(left[frames(0.75)]).toBeCloseTo(0.4, 2);
       expect(left[frames(1.2)]).toBeCloseTo(0.6, 4);
-      const ramp = steps(left.subarray(frames(0.6), frames(0.9))).map(([frame]) => frame);
-      const gaps = ramp.slice(2).map((frame, index) => frame - ramp[index + 1]!);
+      const ramp = left.subarray(frames(0.6), frames(0.9));
+      const changes = [0, ...steps(ramp).map(([frame]) => frame), ramp.length];
+      const gaps = changes.slice(1).map((frame, index) => frame - changes[index]!);
       expect(Math.max(...gaps)).toBeLessThanOrEqual(STEP);
     });
 

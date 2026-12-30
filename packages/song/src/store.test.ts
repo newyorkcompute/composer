@@ -1444,6 +1444,12 @@ describe("content revision dirty tracking", () => {
     expect(bass().plugin).toEqual({ name: "Serum", state: "bmV3", knobs });
     expect(bass().inserts).toEqual([{ ...duck, state: "bmV3", knobs }]);
 
+    for (const insertId of [undefined, "duck"]) dispatch({ type: "REMOVE_PLUGIN_KNOB", channelId, insertId, knobId: 7 });
+    expect(curves()).toEqual([]);
+    expect([bass().plugin!.knobs, bass().inserts[0]]).toMatchObject([[], { knobs: [] }]);
+    dispatch({ type: "UNDO" });
+    dispatch({ type: "UNDO" });
+
     dispatch({ type: "SET_TRACK_PLUGIN", trackId: channelId, plugin: { name: "Other" } });
     expect(curves()).toEqual(["knob:7:duck"]);
     dispatch({ type: "UNDO" });

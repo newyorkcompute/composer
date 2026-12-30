@@ -27,7 +27,7 @@ struct KnobNews {
     uint32_t id;
     double value;
   };
-  /// By hand.
+  /// By hand, the latest first.
   std::vector<Value> turned;
   /// All that there are, if something else than a hand has moved them, such as a preset.
   std::vector<Value> all;

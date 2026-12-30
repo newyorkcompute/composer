@@ -37,6 +37,7 @@ import {
   automationBaseValue,
   automationLabel,
   listAutomationTargets,
+  parseKnobTarget,
   type TrackAutomationTarget,
 } from "@composer/song/automation-targets";
 import { MAX_PLUGIN_KNOBS } from "@composer/song/track-inserts";
@@ -135,6 +136,7 @@ function LaneActions({
   const readOnly = channel.locked;
   const lane = getAutomationLane(channel.automation, target);
   const count = lane?.points.length ?? 0;
+  const knob = parseKnobTarget(target);
   const atCap = count >= MAX_AUTOMATION_POINTS_PER_LANE;
 
   const addAtPlayhead = () => {
@@ -190,6 +192,19 @@ function LaneActions({
       >
         Clear lane
       </EditorButton>
+      {knob ? (
+        <EditorButton
+          editor="automation-row"
+          disabled={readOnly || count > 0}
+          title={count > 0 ? "Clear the lane first" : "Takes the knob off this list. The plugin keeps it."}
+          onClick={() => {
+            hideAutomationLane();
+            dispatch({ type: "REMOVE_PLUGIN_KNOB", channelId: channel.id, insertId: knob.insertId, knobId: knob.knobId });
+          }}
+        >
+          Remove knob
+        </EditorButton>
+      ) : null}
       <EditorButton editor="automation-row" onClick={() => hideAutomationLane()}>
         Hide lane
       </EditorButton>

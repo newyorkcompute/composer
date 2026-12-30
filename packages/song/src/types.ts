@@ -503,6 +503,8 @@ export type StoreAction =
   | { type: "SET_INSERT_PLUGIN_STATE"; channelId: string; insertId: string; state: string; values?: readonly KnobValue[] }
   /** Has curves offer a knob of an effect, or of what plays the track's notes if there is no `insertId`. */
   | { type: "ADD_PLUGIN_KNOB"; channelId: string; insertId?: string; knob: PluginKnob }
+  /** The other way round. Takes its curve away too. */
+  | { type: "REMOVE_PLUGIN_KNOB"; channelId: string; insertId?: string; knobId: number }
   /** From here on, the channel is a track, a group, or the whole mix. */
   | {
       type: "UPSERT_TRACK_AUTOMATION_POINT";

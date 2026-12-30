@@ -162,6 +162,11 @@ function lateProblem(plugin: UsedPlugin, projectGeneration: number, deps: ChatTo
   const current = findPlugin({ trackId: channel.id, effectId: insertId }, deps);
   if (typeof current === "string" || current.kind !== kind) return "the user took the plugin away meanwhile";
   if (insertId !== undefined && current.channel.locked) return `"${channel.name}" is locked`;
+  const { knobs = [] } = current;
+  const isMoved = (from: MixChannel, id: number) => isAutomated(from, knobAutomationTarget(id, insertId));
+  if (knobs.some(({ id }) => isMoved(current.channel, id) && !isMoved(channel, id))) {
+    return "the user had a curve move one of its knobs meanwhile. Read its settings again";
+  }
   const isSame = current.name === name && current.state === state;
   if (isSame && !plugins.isChanging({ channelId: channel.id, insertId })) return null;
   return "the user changed the plugin meanwhile. Read its settings again";

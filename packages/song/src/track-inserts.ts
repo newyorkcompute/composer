@@ -375,6 +375,17 @@ export function withKnob<T extends PluginSound>(plugin: T, knob: PluginKnob): T 
   return { ...plugin, knobs: [...knobs, knob] };
 }
 
+/** Has curves no longer offer a knob of a plugin. */
+export function withoutInsertKnob(inserts: TrackInserts, insertId: string, knobId: number): TrackInserts {
+  return changePlugin(inserts, insertId, (plugin) => withoutKnob(plugin, knobId));
+}
+
+/** The same plugin if it doesn't have the knob. */
+export function withoutKnob<T extends PluginSound>(plugin: T, knobId: number): T {
+  if (!plugin.knobs?.some(({ id }) => id === knobId)) return plugin;
+  return { ...plugin, knobs: plugin.knobs.filter(({ id }) => id !== knobId) };
+}
+
 /** Moves the chosen knobs of a plugin to where they are now. Ignores the others. */
 export function withKnobValues<T extends PluginSound>(plugin: T, values: readonly KnobValue[] = []): T {
   if (!plugin.knobs || values.length === 0) return plugin;

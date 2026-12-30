@@ -221,6 +221,17 @@ describe("a plugin's settings in the chat", () => {
     expect(plugin()).toEqual(turned);
   });
 
+  it("don't change once a curve has begun to move a knob", async () => {
+    const knob = { id: LEVEL, name: "Level", value: 1 };
+    synth.onRender = () => {
+      store = projectReducer(store, { type: "ADD_PLUGIN_KNOB", channelId: "lead", knob });
+      const curve = { channelId: "lead", target: `knob:${LEVEL}:`, point: { beat: 0, value: 1 } } as const;
+      store = projectReducer(store, { type: "UPSERT_TRACK_AUTOMATION_POINT", ...curve });
+    };
+    expect(await set(["Level", "-20 dB"])).toMatchObject({ ok: false, error: expect.stringMatching(/curve/) });
+    expect(plugin()!.knobs).toEqual([knob]);
+  });
+
   it.each<[string, () => void]>([
     ["the user is turning a knob", () => plugins.setChanging({ channelId: "lead" }, true)],
     ["another song is open", () => void (projectGeneration += 1)],

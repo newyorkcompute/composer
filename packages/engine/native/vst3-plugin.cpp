@@ -374,18 +374,19 @@ class GivenValues {
   }
   void note(KnobMove move) {
     if (auto* known = const_cast<KnobMove*>(find(move.id))) *known = move;
-    else if (count_ < moves_.size()) moves_[count_++] = move;
+    else moves_[count_++ % moves_.size()] = move;
   }
 
  private:
   const KnobMove* find(uint32_t id) const {
-    const auto* end = moves_.data() + count_;
+    const auto* end = moves_.data() + std::min(count_, moves_.size());
     const auto* found = std::find_if(moves_.data(), end, [id](const KnobMove& move) { return move.id == id; });
     return found == end ? nullptr : found;
   }
 
-  /// More than one song has at a time, since knobs can come and go.
+  /// More than one song has at a time, since knobs can come and go. New ones replace the oldest.
   std::array<KnobMove, 4 * MAX_KNOBS> moves_;
+  /// Ever noted, also those that were replaced.
   size_t count_ = 0;
 };
 
@@ -498,7 +499,8 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
 
   KnobNews takeKnobs() override {
     KnobNews news;
-    for (const auto& [id, value] : std::exchange(turned_, {})) news.turned.push_back({id, value});
+    news.turned = std::exchange(turned_, {});
+    std::reverse(news.turned.begin(), news.turned.end());
     if (!std::exchange(haveAllMoved_, false)) return news;
     forEachKnob([&](const ParameterInfo& info) {
       news.all.push_back({info.id, controller_->getParamNormalized(info.id)});
@@ -748,7 +750,10 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   Result beginEdit(uint32_t) override { return isHeld_ = hasTouched_ = openedAt_.has_value(), OK; }
   Result performEdit(uint32_t id, double value) override {
     moves_.push({id, value});
-    if (isUsersDoing()) turned_[id] = value;
+    if (isUsersDoing()) {
+      std::erase_if(turned_, [id](const KnobNews::Value& other) { return other.id == id; });
+      turned_.push_back({id, value});
+    }
     noteChange();
     return OK;
   }
@@ -792,8 +797,8 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   bool hasChanged_ = false;
   bool isHeld_ = false;
   bool isStartTaken_ = false;
-  /// Since the last report, by the user's hand. And whether something else has moved them too.
-  std::map<uint32_t, double> turned_;
+  /// Since the last report, by the user's hand, the latest last. And whether something else has moved them too.
+  std::vector<KnobNews::Value> turned_;
   bool haveAllMoved_ = false;
   SteadyClock::time_point changedAt_;
   double latency_ = 0;
