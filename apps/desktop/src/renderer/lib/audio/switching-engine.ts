@@ -55,15 +55,16 @@ export class SwitchingEngine implements AudioEngine {
     this.native = createNative({
       onFailure: (beat) => {
         console.error("The native audio engine ended, so the browser's engine takes over.");
-        const canRetry = performance.now() - this.failedAtMs > RETRY_AFTER_MS;
+        const wasEnabled = this.isEnabled;
+        const canRetry = wasEnabled && performance.now() - this.failedAtMs > RETRY_AFTER_MS;
         this.failedAtMs = performance.now();
         this.turnNativeOff();
-        if (beat !== null) {
-          this.continueInBrowser(
-            beat,
-            canRetry
-              ? "The audio engine stopped working. Until you press Play again:"
-              : "The audio engine keeps failing. Until you restart Composer:",
+        if (beat !== null) this.continueInBrowser(beat);
+        if (wasEnabled && !canRetry) {
+          this.explainStandIns("The audio engine keeps failing. Until you restart Composer:");
+        } else if (beat !== null) {
+          this.explainStandIns(
+            canRetry ? "The audio engine stopped working. Until you press Play again:" : undefined,
           );
         }
         if (canRetry) this.turnNativeOn();
@@ -154,10 +155,9 @@ export class SwitchingEngine implements AudioEngine {
   }
 
   /** Playback goes on after a short gap, in which the browser's engine loads what it needs. */
-  private continueInBrowser(beat: number, reason: string): void {
+  private continueInBrowser(beat: number): void {
     this.active = this.browser;
     this.native.stop();
-    this.explainStandIns(reason);
     this.handover = this.project && this.browser.play(this.project, beat);
   }
 

@@ -149,6 +149,25 @@ describe("SwitchingEngine", () => {
     expect(native.play).toHaveBeenCalledTimes(2);
   });
 
+  it("corrects what it said when the native engine fails again before the next Play", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await engine.play(pluginSong());
+    listeners.onFailure(5);
+    listeners.onFailure(null);
+    expect(browser.play).toHaveBeenCalledOnce();
+    expect(plugins.getSnapshot().notice).toMatch(/^The audio engine keeps failing\./);
+  });
+
+  it("leaves the native engine off if it fails after it was turned off", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await engine.play(pluginSong());
+    engine.setNativeEnabled(false);
+    listeners.onFailure(5);
+    expect(browser.play).toHaveBeenCalledOnce();
+    expect(plugins.getSnapshot().notice).toMatch(/^The new audio engine is off\./);
+    expect(engine.isNativeEnabled).toBe(false);
+  });
+
   it("starts the native engine again when failures are far apart", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const now = vi.spyOn(performance, "now").mockReturnValue(0);
