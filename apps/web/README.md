@@ -119,6 +119,8 @@ Music and long answers take minutes, so both routes run for up to 800 seconds. V
 | `checkout finished` | They come back after paying. Someone who closes the page first is missing, and so are renewals. Stripe has the full list |
 | `$exception` | Something broke on the site or in the app. PostHog shows these under Error tracking |
 
+The desktop app sends counts of its own, listed in `apps/desktop/src/main/reports.ts`.
+
 - **Errors:** `instrumentation-client.ts` hears of those in the browser and `instrumentation.ts` of those on the server. `packages/cloud/src/error-report.ts` cuts private text out of both, and out of the app's. Code that catches an error itself has to report it too, as `lib/ai/refusal.ts` does.
 - Events go through our server, in `lib/analytics.ts`, and not from the browser to PostHog. So all of one person's events come from the same address, which is how PostHog knows that they belong together.
 - PostHog's own script would load over 100 KB on each page. Ours is a few lines.

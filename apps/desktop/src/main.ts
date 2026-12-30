@@ -53,6 +53,8 @@ import { SpliceCredentialStore } from "./main/splice/splice-oauth";
 import { SpliceService } from "./main/splice/splice-service";
 import { StemModelStore } from "./main/stem-model-store";
 import { ProjectsFolder } from "./main/projects-folder";
+import { Reports } from "./main/reports";
+import { watchForCrashes, watchWindow } from "./main/watch-for-crashes";
 import { ProjectService } from "./main/project-service";
 import { configureMediaPermissions } from "./main/media-permission";
 import { openRecentProject } from "./main/open-recent-project";
@@ -86,6 +88,7 @@ let mainWindow: BrowserWindow | null = null;
 let isClosingWithChanges = false;
 let projectService: ProjectService | null = null;
 let account: ComposerAccount | null = null;
+let reports: Reports | null = null;
 let nativeEngine: NativeEngineService | null = null;
 let editorToolBridge: RendererEditorToolBridge | null = null;
 
@@ -537,6 +540,7 @@ const createWindow = () => {
   }
 
   configureMediaPermissions(mainWindow);
+  if (reports) watchWindow(mainWindow, reports);
 
   mainWindow.webContents.once("did-finish-load", () => {
     if (process.env.COMPOSER_DESKTOP_SMOKE !== "1" || !mainWindow) return;
@@ -601,8 +605,29 @@ async function finishSignIn(link: string): Promise<void> {
   }
 }
 
+/** Only the app that people download reports, and a development build that was told where to. */
+function shouldReport(): boolean {
+  if (process.env.COMPOSER_DESKTOP_SMOKE === "1") return false;
+  return app.isPackaged ? process.env.COMPOSER_RELEASE === "1" : Boolean(process.env.COMPOSER_POSTHOG_URL);
+}
+
 async function start(): Promise<void> {
   loadDevelopmentEnvironment();
+  const postHog = new PostHog({
+    appVersion: app.getVersion(),
+    system: {
+      name: SYSTEM_NAMES[process.platform] ?? process.platform,
+      version: process.getSystemVersion(),
+    },
+    serverUrl: app.isPackaged ? undefined : process.env.COMPOSER_POSTHOG_URL,
+  });
+  reports = new Reports({
+    userDataDirectory: app.getPath("userData"),
+    capture: shouldReport() ? (...event) => postHog.capture(...event) : null,
+  });
+  await reports.restore();
+  watchForCrashes(reports);
+  const { count } = reports;
   setDevelopmentDockIcon();
   const appearance = new AppearanceSetting(app.getPath("userData"));
   await appearance.restore();
@@ -706,6 +731,7 @@ async function start(): Promise<void> {
   });
   const musicProviders = new MusicProviderRegistry({
     onSpend,
+    count,
     credits,
     elevenLabsSettings: settingsService,
     finetuneSelection: finetuneSelectionService,
@@ -729,15 +755,8 @@ async function start(): Promise<void> {
     chatProvider,
     credits,
     onSpend,
+    count,
     getMusicProviders: () => musicProviders.getStatus(),
-  });
-  const postHog = new PostHog({
-    appVersion: app.getVersion(),
-    system: {
-      name: SYSTEM_NAMES[process.platform] ?? process.platform,
-      version: process.getSystemVersion(),
-    },
-    serverUrl: app.isPackaged ? undefined : process.env.COMPOSER_POSTHOG_URL,
   });
   const chatStore = new ChatStore((task) => projectService!.withProjectFolder(task));
   const toolBridge = new RendererEditorToolBridge({
@@ -763,6 +782,7 @@ async function start(): Promise<void> {
     pendingChanges,
     projectsFolder,
     appearance,
+    reports,
     nativeEngine,
     sampleLibrary,
     splice,
@@ -795,6 +815,7 @@ async function start(): Promise<void> {
     syncEditHistoryMenuState,
   });
   createWindow();
+  reports.countOpening();
   await rebuildApplicationMenu();
   app.on("before-quit", () => {
     appState.quitting = true;
@@ -822,8 +843,10 @@ app.on("open-url", (event, link) => {
   void finishSignIn(link);
 });
 
-app.whenReady().then(start).catch((error: unknown) => {
+app.whenReady().then(start).catch(async (error: unknown) => {
   console.error("Composer failed to start:", error);
+  // The message below stops everything else until it is closed, and then Composer ends.
+  await Promise.race([reports?.reportError(error, "start"), wait(3000)]);
   dialog.showErrorBox(
     "Composer couldn’t start",
     error instanceof Error ? error.message : String(error),

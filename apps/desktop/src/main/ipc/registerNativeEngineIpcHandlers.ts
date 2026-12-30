@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { NativeEngineService } from "../native-engine-service";
+import type { Reports } from "../reports";
 import { listSerumPresets, readSerumPreset } from "../serum-presets";
 import type { TrustedWindow } from "./trusted-window";
 
@@ -11,6 +12,7 @@ const messageSchema = z.instanceof(Uint8Array);
 export function registerNativeEngineIpcHandlers(
   trustedWindow: TrustedWindow,
   engine: NativeEngineService,
+  reports: Pick<Reports, "reportError">,
 ): void {
   ipcMain.handle(IPC_CHANNELS.nativeEngineGetSetting, (event) => {
     trustedWindow(event);
@@ -58,6 +60,10 @@ export function registerNativeEngineIpcHandlers(
         if (!webContents.isDestroyed()) webContents.send(IPC_CHANNELS.nativeEnginePlugin, report);
       },
       onExit: () => {
+        void reports.reportError(
+          { name: "AudioEngineCrash", message: "The audio engine ended by itself", stack: "" },
+          "audio engine",
+        );
         if (!webContents.isDestroyed()) webContents.send(IPC_CHANNELS.nativeEngineExit);
       },
     });

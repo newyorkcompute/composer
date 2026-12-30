@@ -105,6 +105,11 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       }),
       setMusicProvider: vi.fn(),
     },
+    reports: {
+      isEnabled: vi.fn().mockResolvedValue(true),
+      setEnabled: vi.fn(),
+      error: vi.fn().mockResolvedValue(undefined),
+    },
     account: {
       getStatus: vi.fn().mockResolvedValue({ isAvailable: false, email: null }),
       signIn: vi.fn(),
