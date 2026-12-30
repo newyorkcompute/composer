@@ -30,6 +30,8 @@ struct Device {
   long long sidechainAhead = 0;
   /// Only for an EQ, whose sound the app draws. The versions of the song share it.
   std::shared_ptr<Spectrum> spectrum = nullptr;
+
+  bool operator==(const Device&) const = default;
 };
 
 /// The devices that are only in this engine come after the effects of the effects package.

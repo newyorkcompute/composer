@@ -516,10 +516,10 @@ void Commands::setScore(Reader& reader) {
     click.isAccent = reader.next<uint32_t>() != 0;
   }
 
-  score->regions.resize(reader.count(44));
-  for (auto& region : score->regions) {
-    region.track = reader.next<int32_t>();
-    require(region.track >= 0 && region.track < static_cast<int>(score->tracks.size()), "no such track");
+  for (size_t left = reader.count(44); left > 0; left -= 1) {
+    const auto track = reader.next<int32_t>();
+    require(track >= 0 && track < static_cast<int>(score->tracks.size()), "no such track");
+    auto& region = score->tracks[static_cast<size_t>(track)].regions.emplace_back();
     region.audio = useAudio(reader.next<uint32_t>());
     region.start = reader.next<double>();
     region.length = reader.next<double>();

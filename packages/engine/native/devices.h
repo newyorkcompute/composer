@@ -47,14 +47,23 @@ class Timeline {
 
 /// The devices of one version of the song at work. Each has memory, such as an echo that is still
 /// to come. The next version starts with a copy of it, so that both can play while one fades into
-/// the other. A plugin can't be copied, so both versions share it.
+/// the other. A plugin can't be copied, so both versions share it. They can also share a whole row
+/// whose sound is the same in both.
 class DeviceRack {
+  struct Running;
+
  public:
+  /// The devices of one track, group or mix.
+  using Row = std::vector<std::unique_ptr<Running>>;
+
   DeviceRack(double sampleRate, double framesPerBeat)
       : sampleRate_(sampleRate), framesPerBeat_(framesPerBeat) {}
 
-  /// Adds the devices of one track, group or mix. Rows count from zero.
+  /// Rows count from zero.
   void addRow(const Devices& devices);
+  /// Adds one that another version of the song has too. Only one of them may run it in each block.
+  void addRow(std::shared_ptr<Row> row);
+  const std::shared_ptr<Row>& lastRow() const { return rows_.back(); }
 
   // Audio thread.
 
@@ -89,7 +98,7 @@ class DeviceRack {
   static inline unsigned long long versions_ = 0;
   double sampleRate_;
   double framesPerBeat_;
-  std::vector<std::vector<std::unique_ptr<Running>>> rows_;
+  std::vector<std::shared_ptr<Row>> rows_;
   /// By the id of the device.
   std::unordered_map<unsigned, Running*> known_;
 };

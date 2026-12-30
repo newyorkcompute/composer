@@ -48,25 +48,31 @@ void DeviceRack::Running::process(float* left, float* right, int frames, const P
 }
 
 void DeviceRack::addRow(const Devices& devices) {
-  auto& row = rows_.emplace_back();
+  auto row = std::make_shared<Row>();
   for (const auto& device : devices) {
-    row.push_back(std::make_unique<Running>(device, createSound(device, sampleRate_, framesPerBeat_)));
+    row->push_back(std::make_unique<Running>(device, createSound(device, sampleRate_, framesPerBeat_)));
     if (device.plugin && device.sidechain >= 0) {
       const std::vector<float> silence(MAX_BLOCK_FRAMES);
-      row.back()->sidechain = std::make_unique<Sidechain>(Sidechain{
+      row->back()->sidechain = std::make_unique<Sidechain>(Sidechain{
           HoldBack(static_cast<size_t>(std::max(0LL, device.sidechainAhead))),
           HoldBack(static_cast<size_t>(std::max(0LL, -device.sidechainAhead))),
           {silence, silence},
       });
     }
-    known_[device.id] = row.back().get();
   }
+  addRow(std::move(row));
+}
+
+void DeviceRack::addRow(std::shared_ptr<Row> row) {
+  for (const auto& running : *row) known_[running->device.id] = running.get();
+  rows_.push_back(std::move(row));
 }
 
 void DeviceRack::continueFrom(const DeviceRack& other) {
   for (const auto& [id, running] : known_) {
     const auto found = other.known_.find(id);
     if (found == other.known_.end() || found->second->device.type != running->device.type) continue;
+    if (found->second == running) continue;
     if (running->sidechain && found->second->sidechain) {
       running->sidechain->trackWait.continueFrom(found->second->sidechain->trackWait);
       running->sidechain->soundWait.continueFrom(found->second->sidechain->soundWait);
@@ -77,7 +83,7 @@ void DeviceRack::continueFrom(const DeviceRack& other) {
 }
 
 void DeviceRack::process(size_t row, float* left, float* right, const Parts& parts, const Timeline& timeline) {
-  for (const auto& running : rows_[row]) {
+  for (const auto& running : *rows_[row]) {
     if (running->sound) {
       for (const auto& [offset, frames, place, movesTo] : parts) {
         if (movesTo) running->sound->moveTo(*movesTo);

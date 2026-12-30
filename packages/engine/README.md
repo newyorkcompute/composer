@@ -149,3 +149,5 @@ show [its license](../../THIRD_PARTY_NOTICES.md#chromium).
   crashes takes the engine with it.
 - `native/engine.cpp` has the mixer. `render` runs on the audio thread, so it may not allocate,
   free, lock or wait. Each change arrives there as a finished plan, and goes back to be freed.
+  For a moment, the plan before it plays too, to fade out. The two share the tracks that sound the
+  same in both up to their faders, because playing all of them twice takes too long in a big song.
