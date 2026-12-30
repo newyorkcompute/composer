@@ -107,4 +107,17 @@ describe("Welcome", () => {
     await userEvent.click(screen.getByRole("button", { name: "Pause the animation" }));
     expect(screen.getByRole("button", { name: "Play the animation" })).toBeVisible();
   });
+
+  it("with reduced motion, stays where someone paused it", async () => {
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) => Object.assign(new EventTarget(), { matches: true, media: query }) as MediaQueryList,
+    );
+    setUp();
+    const last = await screen.findByRole("button", { name: "Change only some bars" });
+    expect(last).toHaveAttribute("aria-current", "step");
+    await userEvent.click(screen.getByRole("button", { name: "Play the animation" }));
+    await waitFor(() => expect(last).not.toHaveAttribute("aria-current"));
+    await userEvent.click(screen.getByRole("button", { name: "Pause the animation" }));
+    expect(last).not.toHaveAttribute("aria-current");
+  });
 });

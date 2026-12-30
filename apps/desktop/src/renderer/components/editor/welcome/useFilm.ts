@@ -56,7 +56,7 @@ export function useFilm({ world, timeline, playhead, pointer, recording, range }
   /** Null until someone pressed play or pause. */
   const [choice, setChoice] = useState<boolean | null>(null);
   const isPlaying = choice ?? !isReduced;
-  const isStill = isReduced && !isPlaying;
+  const isStill = isReduced && choice === null;
 
   const [stillAt, setStillAt] = useState<number>(STILL);
 
@@ -106,7 +106,10 @@ export function useFilm({ world, timeline, playhead, pointer, recording, range }
     if (!isPlaying) {
       if (isStill) time.current = stillAt;
       draw(0);
-      return;
+      if (!world.current) return;
+      const resize = new ResizeObserver(() => draw(0));
+      resize.observe(world.current);
+      return () => resize.disconnect();
     }
     let last = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
@@ -117,7 +120,7 @@ export function useFilm({ world, timeline, playhead, pointer, recording, range }
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
-  }, [isPlaying, isStill, stillAt]);
+  }, [isPlaying, isStill, stillAt, world]);
 
   return {
     picture,
@@ -125,7 +128,11 @@ export function useFilm({ world, timeline, playhead, pointer, recording, range }
     isStill,
     showStep(index: number) {
       const step = FILM_STEPS[index]!;
-      if (isStill) return setStillAt(step.still);
+      if (isReduced && !isPlaying) {
+        setStillAt(step.still);
+        setChoice(null);
+        return;
+      }
       time.current = step.from;
       setChoice(true);
     },
