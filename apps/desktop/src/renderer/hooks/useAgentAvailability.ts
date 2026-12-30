@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { AgentStatus } from "../../shared/agent-chat";
-import type { ChatModelChoice, ChatSourceId } from "@composer/assistant/chat-models";
+import { CHATGPT_PLAN, type ChatModelChoice, type ChatSourceId } from "@composer/assistant/chat-models";
 
 export type AgentAvailabilityState =
   | { status: "loading" }
@@ -78,5 +78,6 @@ export function useAgentAvailability(refreshToken: string | number = 0) {
 
   useEffect(() => window.composer.chatGpt.onChange(() => void refresh()), [refresh]);
 
-  return { availability, agentStatus, selectError, refresh, selectModel };
+  const usesPlan = agentStatus?.providerId === CHATGPT_PLAN && agentStatus.configured;
+  return { availability, agentStatus, usesPlan, selectError, refresh, selectModel };
 }

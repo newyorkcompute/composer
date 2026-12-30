@@ -25,9 +25,8 @@ export function useChatGptSignIn() {
       setStatus(await window.composer.chatGpt.signIn(options));
     } catch (cause) {
       setError(errorMessage(cause, "Could not sign in with ChatGPT."));
-    } finally {
-      setIsWaiting(false);
     }
+    setIsWaiting(false);
   };
 
   const cancel = () => window.composer.chatGpt.cancelSignIn();

@@ -21,7 +21,6 @@ import { messagePictures } from "@composer/assistant/chat-pictures";
 import type { ChatRequest } from "@/lib/agent/chat-request";
 import { messageText } from "@/lib/agent/chat-retry";
 import { getCredits, subscribeCredits } from "@/hooks/credits";
-import { CHATGPT_PLAN } from "@composer/assistant/chat-models";
 import { useAgentAvailability } from "@/hooks/useAgentAvailability";
 import type { QueuedMessage } from "@/hooks/useMessageQueue";
 import { useDictation } from "@/hooks/useDictation";
@@ -83,7 +82,7 @@ export const ChatPanel = memo(function ChatPanel({
 }: ChatPanelProps) {
   const credits = useSyncExternalStore(subscribeCredits, getCredits);
   const payment = credits?.payment;
-  const { availability, agentStatus, selectError, refresh, selectModel } =
+  const { availability, agentStatus, usesPlan, selectError, refresh, selectModel } =
     useAgentAvailability(`${agentAvailabilityRefreshToken} ${payment}`);
   const agentSendBlocked = availability.status !== "configured";
   const viewModel = useChatPanelViewModel({
@@ -328,7 +327,7 @@ export const ChatPanel = memo(function ChatPanel({
           onAudioReferenceConditioningTargetClear={
             onAudioReferenceConditioningTargetClear
           }
-          usesPlan={agentStatus?.providerId === CHATGPT_PLAN && agentStatus.configured}
+          usesPlan={usesPlan}
           cost={viewModel.cost}
           credits={payment === "credits" ? credits?.credits : undefined}
           modelPicker={

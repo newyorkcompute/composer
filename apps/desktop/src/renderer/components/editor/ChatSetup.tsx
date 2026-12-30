@@ -7,11 +7,49 @@ import { GoogleButton } from "@composer/ui/components/google-button";
 import { ComposerLogo } from "@composer/ui/composer-logo";
 import googleLogo from "@composer/ui/google-logo.svg";
 import { cn } from "@composer/ui/lib/utils";
+import type { ComposerAccountStatus } from "../../../shared/composer-account";
 import { setAiPayment } from "@/hooks/credits";
 import { useChatGptSignIn } from "@/hooks/useChatGptSignIn";
 import { FINISH_SIGN_IN, useComposerSignIn } from "@/hooks/useComposerSignIn";
 
 const KEY_KINDS = "OpenAI, Claude or Gemini";
+
+/** What someone is told, by what they can sign in to and whether they are in the browser for it. */
+function setupText(
+  { isAvailable, email }: ComposerAccountStatus,
+  isWaiting: boolean,
+  isWaitingForChatGpt: boolean,
+): { title: string; description: string } {
+  if (isWaitingForChatGpt) return { title: "Sign in with ChatGPT", description: FINISH_SIGN_IN };
+  if (!isAvailable) {
+    return {
+      title: "Choose what answers the chat",
+      description: `Use your ChatGPT Plus or Pro plan, or your own ${KEY_KINDS} key.`,
+    };
+  }
+  if (email) {
+    return {
+      title: "Choose what pays for AI",
+      description: `You’re signed in, but Composer is set to use your own keys, and there is no ${KEY_KINDS} key yet. A ChatGPT Plus or Pro plan can also pay for the chat.`,
+    };
+  }
+  return {
+    title: "Sign in to use AI",
+    description: isWaiting
+      ? FINISH_SIGN_IN
+      : "Google signs you in to Composer, with credits for chat and music. ChatGPT uses your Plus or Pro plan, for chat only.",
+  };
+}
+
+function GoogleSignIn({ isWaiting, onSignIn }: { isWaiting: boolean; onSignIn: () => void }) {
+  return isWaiting ? (
+    <Button type="button" variant="outline" onClick={onSignIn}>
+      Open the browser again
+    </Button>
+  ) : (
+    <GoogleButton type="button" size="lg" logo={googleLogo} onClick={onSignIn} />
+  );
+}
 
 /** Takes the place of the message box while nothing can answer, and leaves once something can. */
 export function ChatSetup({
@@ -26,9 +64,10 @@ export function ChatSetup({
   onAddKey?: () => void;
 }) {
   const { status, isWaiting, error: signInError, signIn } = useComposerSignIn();
-  const [creditsError, setCreditsError] = useState<string | null>(null);
   const chatGpt = useChatGptSignIn();
-  const error = signInError ?? creditsError ?? chatGpt.error;
+  const [creditsError, setCreditsError] = useState<string | null>(null);
+
+  if (!status) return <div className={isBelowLog ? undefined : "flex-1"} />;
 
   const payWithCredits = async () => {
     setCreditsError(null);
@@ -39,72 +78,35 @@ export function ChatSetup({
     }
   };
 
-  const addKey = (label: string, variant: "default" | "quiet") =>
-    onAddKey && (
-      <Button type="button" variant={variant} onClick={onAddKey}>
-        {label}
-      </Button>
-    );
+  const { title, description } = setupText(status, isWaiting, chatGpt.isWaiting);
+  const error = signInError ?? creditsError ?? chatGpt.error;
 
-  const planButton = (
-    <Button type="button" variant="outline" size="lg" onClick={() => void chatGpt.signIn()}>
-      Continue with ChatGPT
+  const composerButton = status.email ? (
+    <Button type="button" onClick={() => void payWithCredits()}>
+      Use Composer credits
     </Button>
+  ) : (
+    <GoogleSignIn isWaiting={isWaiting} onSignIn={() => void signIn()} />
   );
-
-  let title: string;
-  let description: string;
-  let actions: ReactNode;
-  if (!status) {
-    return <div className={isBelowLog ? undefined : "flex-1"} />;
-  } else if (chatGpt.isWaiting) {
-    title = "Sign in with ChatGPT";
-    description = FINISH_SIGN_IN;
-    actions = (
-      <Button type="button" variant="outline" onClick={() => void chatGpt.cancel()}>
-        Cancel
-      </Button>
-    );
-  } else if (!status.isAvailable) {
-    title = "Choose what answers the chat";
-    description = `Use your ChatGPT Plus or Pro plan, or your own ${KEY_KINDS} key.`;
-    actions = (
-      <>
-        {planButton}
-        {addKey("Add an API key", "quiet")}
-      </>
-    );
-  } else if (status.email) {
-    title = "Choose what pays for AI";
-    description = `You’re signed in, but Composer is set to use your own keys, and there is no ${KEY_KINDS} key yet. A ChatGPT Plus or Pro plan can also pay for the chat.`;
-    actions = (
-      <>
-        <Button type="button" onClick={() => void payWithCredits()}>
-          Use Composer credits
+  const actions = chatGpt.isWaiting ? (
+    <Button type="button" variant="outline" onClick={() => void chatGpt.cancel()}>
+      Cancel
+    </Button>
+  ) : (
+    <>
+      {status.isAvailable && composerButton}
+      {!isWaiting && (
+        <Button type="button" variant="outline" size="lg" onClick={() => void chatGpt.signIn()}>
+          Continue with ChatGPT
         </Button>
-        {planButton}
-        {addKey("Add my own API key", "quiet")}
-      </>
-    );
-  } else {
-    title = "Sign in to use AI";
-    description = isWaiting
-      ? FINISH_SIGN_IN
-      : "Google signs you in to Composer, with credits for chat and music. ChatGPT uses your Plus or Pro plan, for chat only.";
-    actions = (
-      <>
-        {isWaiting ? (
-          <Button type="button" variant="outline" onClick={() => void signIn()}>
-            Open the browser again
-          </Button>
-        ) : (
-          <GoogleButton type="button" size="lg" logo={googleLogo} onClick={() => void signIn()} />
-        )}
-        {!isWaiting && planButton}
-        {addKey("Use my own API key", "quiet")}
-      </>
-    );
-  }
+      )}
+      {onAddKey && (
+        <Button type="button" variant="quiet" onClick={onAddKey}>
+          {status.isAvailable ? "Use my own API key" : "Add an API key"}
+        </Button>
+      )}
+    </>
+  );
 
   return (
     <section
