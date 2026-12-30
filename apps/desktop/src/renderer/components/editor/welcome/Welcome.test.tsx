@@ -116,8 +116,11 @@ describe("Welcome", () => {
     const last = await screen.findByRole("button", { name: "Change only some bars" });
     expect(last).toHaveAttribute("aria-current", "step");
     await userEvent.click(screen.getByRole("button", { name: "Play the animation" }));
-    await waitFor(() => expect(last).not.toHaveAttribute("aria-current"));
+    const middle = screen.getByRole("button", { name: "Ask for the parts" });
+    await userEvent.click(middle);
+    await waitFor(() => expect(middle).toHaveAttribute("aria-current", "step"));
     await userEvent.click(screen.getByRole("button", { name: "Pause the animation" }));
-    expect(last).not.toHaveAttribute("aria-current");
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    expect(middle).toHaveAttribute("aria-current", "step");
   });
 });
