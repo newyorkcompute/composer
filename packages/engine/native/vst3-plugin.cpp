@@ -33,6 +33,7 @@ constexpr double MAX_LATENCY_SECONDS = 1;
 /// Some plugins say that they never fall silent.
 constexpr double MAX_TAIL_SECONDS = 10;
 constexpr auto REST_AFTER_CHANGE = std::chrono::milliseconds(500);
+constexpr auto SETTLES_AFTER_OPENING = std::chrono::seconds(1);
 
 void check(Result result, const char* step) {
   if (result != OK) throw std::runtime_error(std::string("the plugin failed at ") + step);
@@ -514,6 +515,8 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
 
   void openWindow(const std::string& title) override {
     if (window_) return window_->bringToFront();
+    openedAt_ = SteadyClock::now();
+    hasTouched_ = false;
     View* view = controller_->createView("editor");
     if (!view) throw std::runtime_error("the plugin has no window");
     window_ = openPluginWindow(view, title, [this] { window_.reset(); });
@@ -601,13 +604,20 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     if (!controls.data.empty()) controller_->setState(&controls);
   }
 
+  /// Many plugins also report changes while they load or open their window.
+  bool isUsersDoing() const {
+    return openedAt_ && (hasTouched_ || SteadyClock::now() - *openedAt_ > SETTLES_AFTER_OPENING);
+  }
+
   void noteChange() {
-    hasChanged_ = mayHaveNewTail_ = true;
+    mayHaveNewTail_ = true;
+    if (!isUsersDoing()) return;
+    hasChanged_ = true;
     changedAt_ = SteadyClock::now();
   }
 
   // The plugin's window reports what the user does.
-  Result beginEdit(uint32_t) override { return isHeld_ = true, OK; }
+  Result beginEdit(uint32_t) override { return isHeld_ = hasTouched_ = openedAt_.has_value(), OK; }
   Result performEdit(uint32_t id, double value) override {
     moves_.push({id, value});
     noteChange();
@@ -640,6 +650,10 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   int32_t outputChannels_ = 2;
   std::unique_ptr<PluginWindow> window_;
 
+  /// When its window opened last.
+  std::optional<SteadyClock::time_point> openedAt_;
+  /// Whether the user has taken hold of a knob since.
+  bool hasTouched_ = false;
   bool hasChanged_ = false;
   bool isHeld_ = false;
   bool isStartTaken_ = false;

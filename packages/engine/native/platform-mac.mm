@@ -155,6 +155,12 @@ void endMainLoop() {
            atStart:YES];
 }
 
+void letPluginsCatchUp() {
+  @autoreleasepool {
+    CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.1, false);
+  }
+}
+
 void runOnMain(const std::function<void()>& work) {
   dispatch_sync(dispatch_get_main_queue(), ^{ @autoreleasepool { work(); } });
 }

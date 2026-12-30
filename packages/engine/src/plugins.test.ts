@@ -255,6 +255,14 @@ describe("plugins", () => {
     ]);
   });
 
+  it("don't count as changed by what they do while they load", async () => {
+    engine = startLiveEngine();
+    engine.send(...audio);
+    // Longer than a change has to rest before it is reported.
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    expect(engine.plugins).toEqual([]);
+  });
+
   it("report how late they sound, at the start and when it changes", async () => {
     engine = startLiveEngine();
     const { plugins } = engine;

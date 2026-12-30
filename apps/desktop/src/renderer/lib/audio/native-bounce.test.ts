@@ -38,6 +38,8 @@ describe("nativeExports", () => {
   let report: (message: Sent) => PluginReport[];
   let beforeReply: (message: Sent) => void;
   let isStopped: boolean;
+  /** When it falls silent. */
+  let soundSeconds: number;
   const host = { startOffline: vi.fn(), sendOffline: vi.fn(), stopOffline: vi.fn() };
   const { exportSong, exportStems } = nativeExports(
     host as unknown as Parameters<typeof nativeExports>[0],
@@ -50,6 +52,7 @@ describe("nativeExports", () => {
     report = () => [];
     beforeReply = () => {};
     isStopped = false;
+    soundSeconds = Infinity;
     vi.clearAllMocks();
     plugins.setAvailable([{ name: "Serum", path: "/Serum.vst3", kind: "instrument" }]);
     host.startOffline.mockResolvedValue(3);
@@ -59,8 +62,13 @@ describe("nativeExports", () => {
       sent.push(message);
       beforeReply(message);
       if (isStopped) throw new Error("The audio engine has ended.");
-      const samples = new Float32Array(2 * ((message.frames as number | undefined) ?? 0));
-      return { plugins: report(message), samples: samples.map((_, index) => (index % 2 ? -0.25 : 0.5)) };
+      const frames = (message.frames as number | undefined) ?? 0;
+      const start = all("render").reduce((sum, { frames }) => sum + (frames as number), 0) - frames;
+      const samples = new Float32Array(2 * frames).map((_, index) => {
+        if (start + Math.floor(index / 2) >= soundSeconds * SAMPLE_RATE) return 0;
+        return index % 2 ? -0.25 : 0.5;
+      });
+      return { plugins: report(message), samples };
     });
   });
 
@@ -101,6 +109,20 @@ describe("nativeExports", () => {
     // Eight seconds of song.
     expect(durationSeconds).toBeCloseTo(11);
     expect(new Int16Array(wav.slice(44).buffer)).toHaveLength(2 * 11 * SAMPLE_RATE);
+  });
+
+  it("ends with the last sound when a plugin says that it rings on for longer", async () => {
+    plugins.setAvailable([{ name: "Kickstart", path: "/Kickstart.vst3", kind: "effect" }]);
+    report = ({ type, id }) => (type === "addPlugin" ? [{ id: id as number, tailSeconds: 10 }] : []);
+    const song = audioSong({ inserts: [createPluginInsert("Kickstart", "duck")] });
+    const lengths = [];
+    for (soundSeconds of [9, 2]) {
+      isStopped = false;
+      sent = [];
+      lengths.push((await exportSong(song, options)).durationSeconds);
+    }
+    // The song itself is eight seconds long.
+    expect(lengths).toEqual([9, 8]);
   });
 
   it("doesn't wait for a plugin that was there before", async () => {
