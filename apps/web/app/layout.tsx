@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import localFont from "next/font/local";
 import { CountVisits } from "@/components/CountVisits";
+import { VercelAnalytics } from "@/components/VercelAnalytics";
 import "./globals.css";
 
 /** Next.js preloads it, and gives the font shown until then the same width, so no text jumps. */
@@ -23,6 +24,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         {children}
         {process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && <CountVisits />}
+        {/* Its script only exists on Vercel, and previews would cost the same as real visits. */}
+        {process.env.VERCEL_ENV === "production" && <VercelAnalytics />}
       </body>
     </html>
   );
