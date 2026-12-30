@@ -1136,7 +1136,7 @@ export const AGENT_TOOL_DEFINITIONS = {
     }),
   },
   setTrackSolo: {
-    description: "Solo or unsolo a track or a group. Applied immediately (undoable).",
+    description: "Solo or unsolo a track or a group. Every soloed track is heard together, so to hear one alone, unsolo the others first. Applied immediately (undoable).",
     inputSchema: z.object({
       trackId: optionalTrackId.describe(
         "Track id. Defaults to the first selected track.",

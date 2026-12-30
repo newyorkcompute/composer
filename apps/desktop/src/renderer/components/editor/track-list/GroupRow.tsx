@@ -62,7 +62,7 @@ export function GroupRow({
             noun="group"
             pressed={group.solo}
             onToggle={() =>
-              dispatch({ type: "SET_CHANNEL_SOLO", channelId: groupId, solo: !group.solo })
+              dispatch({ type: "SET_CHANNEL_SOLO", channelIds: [groupId], solo: !group.solo })
             }
           />
         </>

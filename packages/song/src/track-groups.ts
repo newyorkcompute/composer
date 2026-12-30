@@ -82,11 +82,9 @@ export function updateTrackGroup(
   };
 }
 
-/** Solo is for one track or group at a time. */
-export function withSolo(project: Project, channelId: string, solo: boolean): Project {
+/** Solos add up: the other tracks and groups keep theirs, and all that are soloed are heard. */
+export function withSolo(project: Project, channelIds: readonly string[], solo: boolean): Project {
   const set = <T extends { id: string; solo: boolean }>(channel: T): T =>
-    channel.id === channelId || solo
-      ? { ...channel, solo: channel.id === channelId && solo }
-      : channel;
+    channelIds.includes(channel.id) ? { ...channel, solo } : channel;
   return { ...project, tracks: project.tracks.map(set), groups: project.groups.map(set) };
 }

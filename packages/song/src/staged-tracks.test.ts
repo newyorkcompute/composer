@@ -43,7 +43,7 @@ const track = (store: ProjectStore, id: string) => findTrack(resolveProject(stor
 describe("tracks that the chat has staged", () => {
   it.each<[string, StoreAction, object]>([
     ["mute", { type: "SET_TRACK_MUTE", trackId: pads.id, mute: true }, { mute: true }],
-    ["solo", { type: "SET_CHANNEL_SOLO", channelId: pads.id, solo: true }, { solo: true }],
+    ["solo", { type: "SET_CHANNEL_SOLO", channelIds: [pads.id], solo: true }, { solo: true }],
     ["volume", { type: "SET_TRACK_VOLUME", trackId: pads.id, volume: 0.5 }, { volume: 0.5 }],
     ["pan", { type: "SET_TRACK_PAN", trackId: pads.id, pan: -0.5 }, { pan: -0.5 }],
     ["name", { type: "RENAME_TRACK", trackId: pads.id, name: "Air" }, { name: "Air" }],
@@ -85,9 +85,9 @@ describe("tracks that the chat has staged", () => {
   });
 
   it("share solo with the tracks of the song", () => {
-    const solo = (channelId: string): StoreAction => ({
+    const solo = (...channelIds: string[]): StoreAction => ({
       type: "SET_CHANNEL_SOLO",
-      channelId,
+      channelIds,
       solo: true,
     });
     const soloed = (store: ProjectStore) =>
@@ -96,9 +96,9 @@ describe("tracks that the chat has staged", () => {
     let store = run(storeWithStagedTracks(), solo("trk-drums"));
     expect(soloed(store)).toEqual(["trk-drums"]);
     store = run(store, solo(pads.id));
-    expect(soloed(store)).toEqual([pads.id]);
-    store = run(store, solo("trk-drums"));
-    expect(soloed(store)).toEqual(["trk-drums"]);
+    expect(soloed(store).sort()).toEqual([pads.id, "trk-drums"].sort());
+    store = run(storeWithStagedTracks(), solo("trk-drums", pads.id));
+    expect(soloed(store).sort()).toEqual([pads.id, "trk-drums"].sort());
   });
 
   it("can be unmuted after the chat muted them or a track of the song", () => {

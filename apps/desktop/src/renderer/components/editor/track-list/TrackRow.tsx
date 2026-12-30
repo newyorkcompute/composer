@@ -164,7 +164,7 @@ export const TrackRow = memo(function TrackRow({
             noun="track"
             pressed={track.solo}
             onToggle={() =>
-              dispatch({ type: "SET_CHANNEL_SOLO", channelId: track.id, solo: !track.solo })
+              dispatch({ type: "SET_CHANNEL_SOLO", channelIds: [track.id], solo: !track.solo })
             }
           />
         </div>

@@ -72,7 +72,7 @@ describe("projectReducer", () => {
 
     state = projectReducer(state, {
       type: "SET_CHANNEL_SOLO",
-      channelId: "trk-bass",
+      channelIds: ["trk-bass"],
       solo: true,
     });
     expect(state.committed.tracks.find((t) => t.id === "trk-bass")?.solo).toBe(true);
@@ -338,7 +338,7 @@ describe("projectReducer", () => {
     });
     state = projectReducer(state, {
       type: "SET_CHANNEL_SOLO",
-      channelId: "trk-bass",
+      channelIds: ["trk-bass"],
       solo: true,
     });
     expect(projectPlaybackContentLoadKey(state)).toBe(before);
