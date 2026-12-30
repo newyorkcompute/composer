@@ -13,6 +13,7 @@ import modelsLight from "../../../../docs/assets/screenshots/models-light.png";
 import vocalsDark from "../../../../docs/assets/screenshots/vocals-dark.png";
 import vocalsLight from "../../../../docs/assets/screenshots/vocals-light.png";
 import { AppPicture } from "@/components/site/AppPicture";
+import { SongPlayer } from "@/components/song-player/SongPlayer";
 import { WaitlistForm } from "@/components/site/WaitlistForm";
 
 export default function HomePage() {
@@ -43,6 +44,7 @@ export default function HomePage() {
             isFirst
           />
         </div>
+        <SongPlayer />
       </div>
 
       <div className="flex flex-col gap-3">
