@@ -1,13 +1,19 @@
+import { Download } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { Button, buttonVariants } from "@composer/ui/components/button";
+import { cn } from "@composer/ui/lib/utils";
 import { toCredits } from "@composer/cloud/credits";
 
+import { AccountHeading } from "@/components/AccountPage";
 import { FormButton, PrimaryLink } from "@/components/form-controls";
 import { currentAccount } from "@/lib/account";
 import { creditBalance } from "@/lib/ai/metering";
 import { signInPath } from "@/lib/next-path";
+import { macDownload } from "@/lib/mac-download";
 import { liveSubscription, planName, type Subscription } from "@/lib/plan";
 import { TOP_UP } from "@/lib/stripe/catalog";
 import { stripeSettings } from "@/lib/stripe/client";
@@ -19,7 +25,7 @@ export const metadata: Metadata = { title: "Your account" };
 export default function AccountPage({ searchParams }: PageProps<"/account">) {
   return (
     <>
-      <h1 className="text-3xl font-semibold tracking-tight">Your account</h1>
+      <AccountHeading title="Your account" />
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
         <AccountDetails searchParams={searchParams} />
       </Suspense>
@@ -48,10 +54,11 @@ function planStatus(subscription: Subscription | null) {
 async function AccountDetails({ searchParams }: Pick<PageProps<"/account">, "searchParams">) {
   const account = await currentAccount();
   if (!account) redirect(signInPath("/account"));
-  const [{ paid }, subscription, balance] = await Promise.all([
+  const [{ paid }, subscription, balance, download] = await Promise.all([
     searchParams,
     liveSubscription(account.id),
     creditBalance(account.id),
+    macDownload(),
   ]);
   const canPay = stripeSettings() !== null;
   return (
@@ -61,6 +68,8 @@ async function AccountDetails({ searchParams }: Pick<PageProps<"/account">, "sea
           Thank you for your payment. New credits can take a minute to appear.
         </p>
       ) : null}
+
+      <MacApp download={download} />
 
       <section className="flex flex-col gap-4 rounded-xl bg-card p-6">
         <div>
@@ -72,6 +81,15 @@ async function AccountDetails({ searchParams }: Pick<PageProps<"/account">, "sea
               {credits(balance.topUpMicros)} of them are ones you bought. Those don&apos;t run out.
             </p>
           ) : null}
+          <p className="mt-1 text-muted-foreground">
+            They pay for music and chat in Composer.
+          </p>
+          <Link
+            href="/pricing"
+            className="mt-2 inline-flex min-h-11 items-center underline underline-offset-4"
+          >
+            See what credits buy
+          </Link>
         </div>
         {canPay && subscription?.paid ? (
           <form action={buyCredits}>
@@ -87,16 +105,57 @@ async function AccountDetails({ searchParams }: Pick<PageProps<"/account">, "sea
           <h2 className="text-lg font-semibold">{planName(subscription)}</h2>
           <p className="mt-1 text-muted-foreground">{planStatus(subscription)}</p>
         </div>
-        {canPay ? <PlanButtons subscription={subscription} /> : null}
+        {canPay ? (
+          <PlanButtons subscription={subscription} />
+        ) : (
+          <Button variant="outline" size="xl" render={<Link href="/pricing" />}>
+            See plans
+          </Button>
+        )}
       </section>
 
-      <div className="flex flex-col gap-4">
-        <p className="break-words text-muted-foreground">Signed in as {account.email}</p>
+      <div className="flex flex-col items-center gap-4 text-center">
+        <p className="max-w-full break-words text-muted-foreground">Signed in as {account.email}</p>
         <form action={signOut}>
           <FormButton>Sign out</FormButton>
         </form>
       </div>
     </>
+  );
+}
+
+/** What to do next: everything else happens in the app. */
+function MacApp({ download }: { download: string | null }) {
+  if (!download) {
+    return (
+      <section className="flex flex-col gap-1 rounded-xl bg-card p-6">
+        <h2 className="text-lg font-semibold">Composer for Mac is coming soon</h2>
+        <p className="text-muted-foreground">
+          Your account and credits are ready. You&apos;ll download the app here.
+        </p>
+      </section>
+    );
+  }
+  return (
+    <section className="flex flex-col gap-4 rounded-xl bg-card p-6">
+      <div>
+        <h2 className="text-lg font-semibold">Get Composer for Mac</h2>
+        <p className="mt-1 text-muted-foreground">For Macs with an Apple chip, M1 or later.</p>
+      </div>
+      <a href={download} className={cn(buttonVariants({ size: "xl" }))}>
+        <Download aria-hidden className="size-5" />
+        Download for Mac
+      </a>
+      <ol className="flex list-decimal flex-col gap-2 ps-5 text-muted-foreground">
+        <li>Open the download and drag Composer into Applications.</li>
+        <li>
+          Open Composer. macOS blocks it the first time, so click Done, then{" "}
+          <strong className="font-medium text-foreground">Open Anyway</strong> in System Settings,
+          under Privacy &amp; Security.
+        </li>
+        <li>In Composer, open Settings and sign in to use your credits.</li>
+      </ol>
+    </section>
   );
 }
 

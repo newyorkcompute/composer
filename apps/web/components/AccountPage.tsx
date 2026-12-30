@@ -15,3 +15,14 @@ export function AccountPage({ children }: { children: ReactNode }) {
     </>
   );
 }
+
+export function AccountHeading({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <header className="flex flex-col gap-3 text-center">
+      <h1 className="text-3xl font-medium tracking-tight text-balance sm:text-4xl">{title}</h1>
+      {children ? (
+        <p className="text-balance break-words text-muted-foreground">{children}</p>
+      ) : null}
+    </header>
+  );
+}
