@@ -13,74 +13,11 @@ import {
   TraceTrigger,
 } from "@/components/ui/trace";
 import { MUSIC_PROVIDER_NAMES } from "@composer/ai-music/music-provider";
+import { toolLabel } from "@/lib/agent/tool-labels";
 import type { ToolOutcome, ToolStep } from "@/lib/agent/tool-parts";
-import { ComposingWave } from "./ComposingWave";
+import { ComposedSound } from "./ComposedSound";
 import { StemSplitLabel } from "./StemProgressStatus";
 import { ToolElapsedTime } from "./ToolElapsedTime";
-
-const TOOL_LABELS: Record<string, string> = {
-  getProjectOverview: "Reading project",
-  getMidiNotes: "Reading MIDI",
-  editNotes: "Editing notes",
-  writeMidi: "Writing MIDI",
-  // Tools that older saved chats used.
-  generateMidiChords: "Writing MIDI chords",
-  generateMidiBass: "Writing MIDI bass",
-  generateMidiDrums: "Writing MIDI drums",
-  generateMidiMelody: "Writing a MIDI melody",
-  generateMidiDropPack: "Writing a MIDI drop pack",
-  generateChords: "Writing MIDI chords",
-  generateBass: "Writing MIDI bass",
-  generateDrums: "Writing MIDI drums",
-  generateMelodyContinuation: "Writing a MIDI melody",
-  generateDropPack: "Writing a MIDI drop pack",
-  addSection: "Editing sections",
-  updateSection: "Editing sections",
-  removeSection: "Editing sections",
-  generateAudio: "Composing audio",
-  draftCompositionPlan: "Drafting composition plan",
-  generateAudioFromPlan: "Composing full arrangement",
-  inpaintAudioSelection: "Regenerating audio selection",
-  extendAudioClip: "Writing more of the song",
-  generateAudioWithReference: "Generating audio with reference conditioning",
-  analyzeAudio: "Analyzing audio",
-  understandSample: "Understanding the sample",
-  listenToAudio: "Listening",
-  addLayer: "Writing a layer that fits",
-  switchTake: "Switching takes",
-  separateAudioStems: "Separating audio stems",
-  searchSplice: "Searching Splice",
-  addSpliceSound: "Adding a Splice sound",
-  createTrack: "Creating track",
-  setTrackInstrument: "Changing the instrument",
-  getPluginSettings: "Reading the plugin’s settings",
-  setPluginSettings: "Changing the plugin’s sound",
-  searchSerumPresets: "Looking through Serum’s presets",
-  loadSerumPreset: "Loading a Serum preset",
-  repeatClips: "Repeating clips",
-  moveClips: "Moving clips",
-  deleteClips: "Deleting clips",
-  renameClip: "Renaming clip",
-  splitClips: "Splitting clips",
-  trimClip: "Trimming clip",
-  setClipLevels: "Setting clip volume and fades",
-  moveClipsToTrack: "Moving clips to track",
-  setTrackMute: "Updating track mute",
-  setTrackSolo: "Updating track solo",
-  mixTracks: "Adjusting the mix",
-  automateTracks: "Drawing automation",
-  renameTracks: "Renaming tracks",
-  groupTracks: "Grouping tracks",
-  addSharedEffect: "Adding a shared effect",
-  removeGroupOrEffect: "Adjusting the mix",
-  arrangeSong: "Arranging the song",
-  editSections: "Editing sections",
-  setTempo: "Setting tempo",
-  setTimeSignature: "Setting time signature",
-  setKey: "Setting key",
-  // Only in chats from before setKey did this too.
-  setScale: "Setting scale",
-};
 
 /** The tools that wait for a music service to make new sound. */
 const COMPOSING_TOOLS = new Set([
@@ -112,38 +49,57 @@ const OUTCOMES: Record<
 };
 
 /** One thing the assistant did. Opens to show what changed, or why nothing did. */
-export function ChatToolStep({ step: { toolName, outcome, details, madeWith } }: { step: ToolStep }) {
-  const label = TOOL_LABELS[toolName] ?? toolName;
-  const service = madeWith ?? FIXED_SERVICES[toolName];
-  if (outcome === "running") {
-    return (
-      <>
-        <TraceLine>
-          <TraceTitle running>{label}</TraceTitle>
-          {service && <TraceStatus>{service}</TraceStatus>}
-          <ToolElapsedTime toolName={toolName} />
-        </TraceLine>
-        {COMPOSING_TOOLS.has(toolName) && <ComposingWave />}
-        {STEM_TOOLS.has(toolName) && <StemSplitLabel />}
-      </>
-    );
-  }
+export function ChatToolStep({ step }: { step: ToolStep }) {
+  const { toolName, outcome } = step;
+  const isRunning = outcome === "running";
+  return (
+    <>
+      {isRunning ? <RunningLine step={step} /> : <FinishedLine step={step} outcome={outcome} />}
+      {COMPOSING_TOOLS.has(toolName) && (isRunning || outcome === "done") && (
+        <ComposedSound isComposing={isRunning} clipIds={step.writtenClipIds} />
+      )}
+      {isRunning && STEM_TOOLS.has(toolName) && <StemSplitLabel />}
+    </>
+  );
+}
 
+const serviceOf = ({ toolName, madeWith }: ToolStep) => madeWith ?? FIXED_SERVICES[toolName];
+
+function RunningLine({ step }: { step: ToolStep }) {
+  const service = serviceOf(step);
+  return (
+    <TraceLine>
+      <TraceTitle running>{toolLabel(step)}</TraceTitle>
+      {service && <TraceStatus>{service}</TraceStatus>}
+      <ToolElapsedTime toolName={step.toolName} />
+    </TraceLine>
+  );
+}
+
+function FinishedLine({
+  step,
+  outcome,
+}: {
+  step: ToolStep;
+  outcome: Exclude<ToolOutcome, "running">;
+}) {
   const { icon, status } = OUTCOMES[outcome];
+  const label = toolLabel(step);
+  const service = serviceOf(step);
   const line = (
     <>
       <TraceIcon>{icon}</TraceIcon>
-      <TraceTitle>{label}</TraceTitle>{" "}
+      <TraceTitle title={label}>{label}</TraceTitle>{" "}
       {status}
       {service && <TraceStatus>{service}</TraceStatus>}
     </>
   );
-  if (details.length === 0) return <TraceLine>{line}</TraceLine>;
+  if (step.details.length === 0) return <TraceLine>{line}</TraceLine>;
   return (
     <TraceCollapsible>
       <TraceTrigger>{line}</TraceTrigger>
       <TraceContent>
-        <p className="leading-5 whitespace-pre-line">{details.join("\n")}</p>
+        <p className="leading-5 whitespace-pre-line">{step.details.join("\n")}</p>
       </TraceContent>
     </TraceCollapsible>
   );

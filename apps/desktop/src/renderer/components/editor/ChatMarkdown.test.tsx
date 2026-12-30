@@ -56,3 +56,15 @@ it("keeps tildes and shows checklists", () => {
   expect(container).toHaveTextContent("☑ Drums");
   expect(container).toHaveTextContent("☐ Bass");
 });
+
+it("keeps the words that are already there while more of a reply arrives", () => {
+  const { container, rerender } = render(<ChatMarkdown isStreaming>{"A **warm** ba"}</ChatMarkdown>);
+  const words = () => [...container.querySelectorAll(".editor-chat-appear")];
+  const before = words();
+  expect(before.map((word) => word.textContent)).toEqual(["A", "warm", "ba"]);
+  rerender(<ChatMarkdown isStreaming>{"A **warm** bass with `C2` notes"}</ChatMarkdown>);
+  expect(words().slice(0, 3)).toEqual(before);
+  expect(words().map((word) => word.textContent)).toEqual(["A", "warm", "bass", "with", "notes"]);
+  rerender(<ChatMarkdown>{"A **warm** bass with `C2` notes"}</ChatMarkdown>);
+  expect(words()).toHaveLength(0);
+});

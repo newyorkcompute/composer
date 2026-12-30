@@ -5,6 +5,7 @@ import Markdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import { Button } from "@composer/ui/components/button";
+import { fadeInWords } from "@/lib/ui/fade-in-words";
 import { spliceOpenPageSchema } from "@composer/desktop/shared/splice";
 
 /**
@@ -15,6 +16,7 @@ const ALLOWED_ELEMENTS = [
   "a",
   "p", "strong", "em", "del", "code", "pre", "br", "ul", "ol", "li", "input",
   "h1", "h2", "h3", "h4", "h5", "h6",
+  "span",
   "table", "thead", "tbody", "tr", "th", "td",
 ];
 
@@ -94,6 +96,8 @@ const COMPONENTS: Components = {
 /** One tilde means "about", as in "~90 to ~95 BPM", and must not strike text out. */
 const REMARK_PLUGINS: Options["remarkPlugins"] = [[remarkGfm, { singleTilde: false }]];
 
+const STREAMING_REHYPE_PLUGINS: Options["rehypePlugins"] = [fadeInWords];
+
 /** Assistant replies come as Markdown. */
 export function ChatMarkdown({
   children,
@@ -103,9 +107,11 @@ export function ChatMarkdown({
   isStreaming?: boolean;
 }) {
   return (
-    <div className="grid gap-2 text-sm leading-relaxed">
+    // Busy, so that a screen reader waits for the text instead of reading word by word.
+    <div className="grid gap-2 text-sm leading-relaxed" aria-busy={isStreaming}>
       <Markdown
         remarkPlugins={REMARK_PLUGINS}
+        rehypePlugins={isStreaming ? STREAMING_REHYPE_PLUGINS : undefined}
         allowedElements={ALLOWED_ELEMENTS}
         unwrapDisallowed
         components={COMPONENTS}

@@ -42,7 +42,7 @@ export function ChatReplyPlayer({ clipIds }: { clipIds: readonly string[] }) {
   const hasOtherTracks = trackIds.length < project.tracks.length;
 
   return (
-    <div role="group" aria-label="Listen to this part" className="flex flex-wrap items-center gap-1.5">
+    <div role="group" aria-label="Listen to this part" className="editor-chat-appear flex flex-wrap items-center gap-1.5">
       {playButton("Play", null)}
       {hasOtherTracks && playButton("Play alone", trackIds)}
       <Button

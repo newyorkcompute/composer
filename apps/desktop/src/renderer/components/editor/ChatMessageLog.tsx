@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import type { UIMessage } from "ai";
 
 import { Button } from "@composer/ui/components/button";
+import { cn } from "@composer/ui/lib/utils";
 import {
   MessageScrollerButton,
   MessageScrollerContent,
@@ -89,7 +90,13 @@ export function ChatMessageLog({
     <>
       {footer}
       {showThinking && (
-        <p className="editor-chat-thinking text-xs text-muted-foreground">
+        // As close to a reply as its next line will be. If it took more room, the log would jump back.
+        <p
+          className={cn(
+            "editor-chat-thinking text-xs text-muted-foreground",
+            messages.at(-1)?.role === "assistant" && "-mt-2",
+          )}
+        >
           <span className="shimmer">Thinking…</span>
         </p>
       )}

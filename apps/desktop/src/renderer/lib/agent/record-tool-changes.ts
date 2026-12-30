@@ -1,4 +1,5 @@
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
+import { describeWrittenPart } from "@/lib/agent/written-part";
 import { resolveProject, type AudioClip, type MidiClip, type Project } from "@composer/song";
 import { isSameData } from "@composer/song/same-data";
 import { describeProjectChanges } from "@composer/song/describe-changes";
@@ -41,11 +42,13 @@ export async function recordToolChanges(
     },
   });
   if (changes.length === 0) return output;
+  const wrote = describeWrittenPart(resolveProject(deps.getStore()), [...writtenClipIds]);
   const hidden = changes.length - MAX_CHANGES;
   return {
     ...output,
     changes:
       hidden > 0 ? [...changes.slice(0, MAX_CHANGES), `and ${hidden} more`] : changes,
+    ...(wrote && { wrote }),
     ...(writtenClipIds.size > 0 && {
       writtenClipIds: [...writtenClipIds].slice(-MAX_WRITTEN_CLIPS),
     }),
