@@ -591,7 +591,7 @@ export const AGENT_TOOL_DEFINITIONS = {
     }),
   },
   writeMidi: {
-    description: `${MIDI_ONLY} Compose one part by writing its notes. It goes straight onto the timeline, with Undo. Write what a good player of that style would play: real voicings and voice leading, a rhythm with rests, accents and varied velocity. Avoid plain block chords on every bar unless asked for. Finish the phrase. Fit the key and the MIDI parts already there, which getMidiNotes shows. Call it once per part. To change a whole part, write it again with its trackId and exact bars. For small fixes use editNotes.`,
+    description: `${MIDI_ONLY} Compose one part by writing its notes. It goes straight onto the timeline, with Undo. Write what a good player of that style would play: real voicings and voice leading, a rhythm with rests, accents and varied velocity. Avoid plain block chords on every bar unless asked for. Finish the phrase. Fit the key and the MIDI parts already there, which getMidiNotes shows. Call it once per part. To change a whole part, write it again with its trackId and exact bars, which keeps the earlier version as a take. For small fixes use editNotes.`,
     inputSchema: z.object({
       part: partName,
       instrument: z
@@ -863,13 +863,13 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   switchTake: {
     description:
-      "Play another take of an audio clip, in the same place. Free. Use it to go back to an earlier version, also before changing that version with inpaintAudioSelection.",
+      "Play another take of an audio or MIDI clip, in the same place. Free. Use it to go back to an earlier version, also before changing that version with inpaintAudioSelection or editNotes.",
     inputSchema: z.object({
       clipId: z
         .string()
         .min(1)
         .optional()
-        .describe("Defaults to the sole selected audio clip."),
+        .describe("Defaults to the sole selected clip."),
       takeNumber: z.number().int().min(1).describe("The first take is 1."),
     }),
   },

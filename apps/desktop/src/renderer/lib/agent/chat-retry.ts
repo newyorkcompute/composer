@@ -1,4 +1,5 @@
 import type { UIMessage } from "ai";
+import { z } from "zod";
 
 import { readToolStep, toolNameOfPart } from "@/lib/agent/tool-parts";
 
@@ -86,6 +87,13 @@ export function canResumeUnasked(messages: readonly UIMessage[]): boolean {
     return step?.outcome !== "failed" || REPEATABLE_TOOLS.has(step.toolName);
   });
 }
+
+/** The one clip that a request is about, whatever is selected. Saved with its message. */
+const requestMetadataSchema = z.object({ clipId: z.string().optional() });
+export type RequestMetadata = z.infer<typeof requestMetadataSchema>;
+
+export const requestClipId = (message: UIMessage | undefined): string | undefined =>
+  requestMetadataSchema.safeParse(message?.metadata).data?.clipId;
 
 export function messageText({ parts }: UIMessage): string {
   return parts

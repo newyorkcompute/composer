@@ -9,6 +9,19 @@ export function writtenClipIds(message: UIMessage): string[] {
   return [...new Set(toolSteps(message).flatMap((step) => step.writtenClipIds))];
 }
 
+/**
+ * For each reply that wrote just one clip, by message id, that clip. Only the newest such reply
+ * about a clip counts, or every earlier one would offer the same versions again.
+ */
+export function newestReplyClips(messages: readonly UIMessage[]): ReadonlyMap<string, string> {
+  const replies = new Map<string, string>();
+  for (const message of messages) {
+    const [clipId, ...others] = writtenClipIds(message);
+    if (clipId && others.length === 0) replies.set(clipId, message.id);
+  }
+  return new Map([...replies].map(([clipId, messageId]) => [messageId, clipId]));
+}
+
 export interface WrittenPart {
   trackIds: TrackId[];
   bars: BarRange;

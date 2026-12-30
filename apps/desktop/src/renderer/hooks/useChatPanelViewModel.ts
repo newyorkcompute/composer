@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import type { UIMessage } from "ai";
 
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
@@ -11,16 +11,24 @@ import { useProjectStore } from "@/hooks/useProjectStore";
 import { useComposerChat } from "@/hooks/useComposerChat";
 import type { MoveCycleWithBars } from "@/hooks/useCycleWithSong";
 import { useDraftPictures } from "@/hooks/useDraftPictures";
+import { useDraftPrompt } from "@/hooks/useDraftPrompt";
 import { useMessageQueue, type QueuedMessage } from "@/hooks/useMessageQueue";
 import { useComposerBusy } from "@/hooks/useComposerBusy";
 import { useChatPanelPlanEditor } from "@/hooks/useChatPanelPlanEditor";
 import { useStableChatToolDeps } from "@/hooks/useStableChatToolDeps";
-import { isToolRunning, needsApproval, needsSplice, toolNameOfPart } from "@/lib/agent/tool-parts";
+import {
+  isToolRunning,
+  needsApproval,
+  needsSplice,
+  songChangingRequests,
+  toolNameOfPart,
+} from "@/lib/agent/tool-parts";
 import { canResumeReply, canRetryLastTurn } from "@/lib/agent/chat-retry";
-import { buildChatContextRefs, contextRefsInSong } from "@/lib/agent/chat-context-refs";
+import { buildChatContextRefs, clipContextRefs, contextRefsInSong } from "@/lib/agent/chat-context-refs";
 import { dismissChatContextRef } from "@/lib/agent/chat-context-dismiss";
 import type { ChatPicture } from "@composer/assistant/chat-pictures";
 import type { AgentContextRef } from "@composer/assistant/chat-request";
+import type { Project } from "@composer/song";
 import type { ExternalPlanOpenRequest } from "@/hooks/useCompositionPlanEditorState";
 
 const MUSIC_TOOL_NAMES = new Set([
@@ -63,6 +71,10 @@ export interface UseChatPanelViewModelOptions {
 /** Without `contextRefs`, a message is about what is selected as it is sent. */
 type NewMessage = Omit<QueuedMessage, "id" | "contextRefs"> & Partial<Pick<QueuedMessage, "contextRefs">>;
 
+/** A message is about its own clip if it has one, or else about what is selected. */
+const refsAbout = (project: Project, clipId: string | undefined, selected: AgentContextRef[]) =>
+  clipId ? clipContextRefs(project, clipId) : selected;
+
 export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
   const {
     isSendBlocked,
@@ -78,7 +90,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
   } = options;
 
   const { store, dispatch, projectGeneration } = useProjectStore();
-  const [prompt, setPrompt] = useState("");
+  const { prompt, setPrompt, draftClipId, setDraftClipId } = useDraftPrompt(projectGeneration);
   const draftPictures = useDraftPictures();
   const audioReferenceConditioningTargetRef = useRef(
     audioReferenceConditioningTarget,
@@ -88,7 +100,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     audioReferenceConditioningTargetRef.current = audioReferenceConditioningTarget;
   });
 
-  const contextRefs = useMemo(
+  const selectedRefs = useMemo(
     () =>
       buildChatContextRefs(store.committed, {
         audioTarget,
@@ -124,7 +136,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     getAudioReferenceConditioningTarget: () =>
       audioReferenceConditioningTargetRef.current ?? null,
     moveCycleWithBars,
-    contextRefs,
+    contextRefs: selectedRefs,
   });
 
   const controlsDisabled = useComposerBusy();
@@ -161,25 +173,30 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     send: (message) => sendNow({ ...message, contextRefs: contextRefsInSong(message.contextRefs, store.committed) }),
   });
 
-  const sendNow = ({ text, contextRefs, pictures, playheadBeat }: NewMessage) => {
+  const sendNow = ({ text, contextRefs, pictures, playheadBeat, clipId }: NewMessage) => {
     queue.release();
-    sendChatMessage(text, contextRefs, pictures, playheadBeat);
+    sendChatMessage(text, contextRefs, pictures, playheadBeat, clipId);
   };
 
   const { remove: removeDraftPictures } = draftPictures;
-  /** Sends a message, or lines it up while something still works on the song. */
-  const handleSend = (text: string, pictures: readonly ChatPicture[] = []) => {
+  /**
+   * Sends a message, or lines it up while something still works on the song. It is about what is
+   * selected, or about one clip.
+   */
+  const handleSend = (text: string, pictures: readonly ChatPicture[] = [], clipId?: string) => {
+    const refs = refsAbout(store.committed, clipId, selectedRefs);
     const message = {
       text: text.trim(),
       pictures,
-      contextRefs,
+      contextRefs: refs,
+      clipId,
       playheadBeat: audioEngine.getCurrentBeat(),
     };
     if (!message.text && pictures.length === 0) return;
     // Also in the moment before the next one goes out, or this one would overtake it.
     const isBehindOthers = queue.messages.length > 0 && !queue.isPaused;
     if (isWorking || isBehindOthers) queue.add(message);
-    else sendNow({ ...message, contextRefs: contextRefs.length > 0 ? contextRefs : undefined });
+    else sendNow({ ...message, contextRefs: refs.length > 0 ? refs : undefined });
     setPrompt("");
     removeDraftPictures(pictures);
   };
@@ -189,7 +206,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
       ? undefined
       : () => {
           queue.release();
-          retryLastTurn(contextRefs);
+          retryLastTurn();
         };
 
   const handleResume =
@@ -197,10 +214,11 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
       ? undefined
       : () => {
           queue.release();
-          resumeReply(contextRefs);
+          resumeReply();
         };
 
   const canRestoreSong = !isWorking;
+  const songChanging = songChangingRequests(messages);
 
   const dismissContextRef = useCallback(
     (ref: AgentContextRef) => {
@@ -234,6 +252,8 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     projectGeneration,
     prompt,
     setPrompt,
+    draftClipId,
+    setDraftClipId,
     draftPictures,
     messages,
     error,
@@ -248,7 +268,8 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     },
     controlsDisabled,
     queue,
-    contextRefs,
+    /** What the message in the box is about. */
+    contextRefs: refsAbout(store.committed, draftClipId, selectedRefs),
     audioTrack,
     referenceConditioningClip,
     showThinking,
@@ -260,7 +281,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     handleResume,
     connection,
     canRestoreSong,
-    canGoBackTo,
+    canGoBackTo: (messageId: string) => songChanging.has(messageId) && canGoBackTo(messageId),
     goBackTo: (messageId: string) => {
       queue.hold();
       return goBackTo(messageId);
@@ -270,7 +291,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     bringBackUndone,
     restoreError,
     clearRestoreError,
-    dismissContextRef,
+    dismissContextRef: draftClipId ? () => setDraftClipId(undefined) : dismissContextRef,
     ...planEditor,
   };
 }

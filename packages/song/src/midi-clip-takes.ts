@@ -1,6 +1,10 @@
+import {
+  expandedMidiClipNotesInRange,
+  expandedMidiClipNotesOverlappingRange,
+  isMidiClipLooping,
+} from "./clip-loop";
+import { MIN_NOTE_BEATS } from "./project-file";
 import type { Beat, MidiClip, MidiClipTake, MidiNote } from "./types";
-
-const EPSILON = 1e-6;
 
 /** The number of the take a clip is playing. */
 export function activeMidiTakeNumber(clip: MidiClip): number {
@@ -19,6 +23,9 @@ export function midiClipTakes(clip: MidiClip): MidiClipTake[] {
   );
 }
 
+/** A shorter rest of a cut note can't be saved, and nobody would hear it. */
+const isLongEnough = ({ durationBeats }: { durationBeats: Beat }) => durationBeats >= MIN_NOTE_BEATS;
+
 /** The notes of a take where the clip is now, cut to its length. */
 function notesInClip(clip: MidiClip, take: MidiClipTake): MidiNote[] {
   const shift = clip.startBeat - take.startBeat;
@@ -31,11 +38,12 @@ function notesInClip(clip: MidiClip, take: MidiClipTake): MidiNote[] {
 
 function notesWithin(notes: readonly MidiNote[], startBeat: Beat, endBeat: Beat): MidiNote[] {
   return notes.flatMap((note) => {
+    // Subtracting could make a whole note a little too short.
+    if (note.startBeat >= startBeat && note.startBeat + note.durationBeats <= endBeat) return [note];
     const from = Math.max(note.startBeat, startBeat);
     const until = Math.min(note.startBeat + note.durationBeats, endBeat);
-    return until - from > EPSILON
-      ? [{ ...note, startBeat: from, durationBeats: until - from }]
-      : [];
+    const cut = { ...note, startBeat: from, durationBeats: until - from };
+    return isLongEnough(cut) ? [cut] : [];
   });
 }
 
@@ -60,6 +68,43 @@ export function addMidiClipTake(clip: MidiClip, notes: readonly MidiNote[]): Mid
   const takes = midiClipTakes(clip);
   const take = { number: takes.at(-1)!.number + 1, startBeat: clip.startBeat, notes };
   return playMidiTake(clip, take, takes);
+}
+
+/** How many notes a looping clip plays. A short loop in a long clip can stand for millions. */
+export function loopedNoteCount(clip: MidiClip): number {
+  const endBeat = clip.startBeat + clip.durationBeats;
+  return expandedMidiClipNotesOverlappingRange(clip, clip.startBeat, endBeat, 0).totalCount;
+}
+
+/**
+ * The same clip with its loop written out as notes, in every take. A loop belongs to the whole
+ * clip, so notes for all of its length could otherwise not play as another take.
+ * Null if a take would get more notes than `maxNotes`.
+ */
+export function writeOutMidiClipLoop(
+  clip: MidiClip,
+  nextNoteId: () => string,
+  maxNotes: number,
+): MidiClip | null {
+  if (!isMidiClipLooping(clip)) return clip;
+  const playingNumber = activeMidiTakeNumber(clip);
+  const endBeat = clip.startBeat + clip.durationBeats;
+  const looped = midiClipTakes(clip).map((take) => ({
+    number: take.number,
+    // The playing take repeats from where its notes start, also before the clip. Others are cut first.
+    clip: take.number === playingNumber ? clip : { ...clip, notes: notesInClip(clip, take) },
+  }));
+  if (looped.some((take) => loopedNoteCount(take.clip) > maxNotes)) return null;
+  const takes = looped.map((take) => ({
+    number: take.number,
+    startBeat: clip.startBeat,
+    notes: expandedMidiClipNotesInRange(take.clip, clip.startBeat, endBeat)
+      .filter(isLongEnough)
+      .map((note) => ({ ...note, id: nextNoteId() })),
+  }));
+  const playing = takes.find(({ number }) => number === playingNumber)!;
+  const { loopOffsetBeats: _offset, loopLengthBeats: _length, ...unlooped } = clip;
+  return playMidiTake(unlooped, playing, takes);
 }
 
 /** Drop takes, moving to the newest one left if the playing one goes. */

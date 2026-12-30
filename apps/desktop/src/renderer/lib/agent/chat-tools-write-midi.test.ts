@@ -4,6 +4,7 @@ import { executeChatTool } from "@/lib/agent/chat-tools";
 import {
   createEmptyMidiTrack,
   DEMO_PROJECT,
+  midiClipTakes,
   resolveProject,
   type MidiTrack,
   type Project,
@@ -20,19 +21,23 @@ function setup(project: Partial<Project> = {}) {
     lengthBars: 32,
     ...project,
   });
+  const run = (toolName: string, input: Record<string, unknown>) =>
+    executeChatTool(toolName, input, {
+      getStore: () => store,
+      dispatch: (action) => {
+        store = projectReducer(store, action);
+      },
+      getProjectGeneration: () => 0,
+    });
   return {
+    run,
     write: (input: Record<string, unknown>) =>
-      executeChatTool(
-        "writeMidi",
-        { part: "Jazz chords", instrument: "electric-piano", barRange: FOUR_BARS, ...input },
-        {
-          getStore: () => store,
-          dispatch: (action) => {
-            store = projectReducer(store, action);
-          },
-          getProjectGeneration: () => 0,
-        },
-      ),
+      run("writeMidi", {
+        part: "Jazz chords",
+        instrument: "electric-piano",
+        barRange: FOUR_BARS,
+        ...input,
+      }),
     committed: () => store.committed,
     preview: () => resolveProject(store),
     apply: () => {
@@ -104,6 +109,52 @@ describe("writeMidi", () => {
     const [track] = midiTracks(app.committed());
     expect(track.clips).toHaveLength(1);
     expect(track.clips[0].notes.map((note) => note.pitch)).toEqual([52]);
+  });
+
+  it("keeps the version from an earlier turn as a take, which switchTake plays again", async () => {
+    const app = setup();
+    const { track } = (await app.write({ notes: "C3@0:4" })) as { track: { id: string } };
+    app.apply();
+    const [first] = midiTracks(app.committed())[0].clips;
+    const again = await app.write({ notes: "E3@0:4", trackId: track.id, part: "Other name" });
+    expect(again).toMatchObject({ status: "midi-added", takeNumber: 2 });
+    // Written again in the same turn, it replaces the one that nobody heard.
+    const fixed = await app.write({ notes: "F3@0:4", trackId: track.id });
+    expect(fixed).toMatchObject({ status: "midi-added", takeNumber: 2 });
+    app.apply();
+
+    const [second] = midiTracks(app.committed())[0].clips;
+    expect(second).toMatchObject({ id: first.id, name: first.name, take: { number: 2 } });
+    expect(midiClipTakes(second).map(({ notes }) => notes.map(({ pitch }) => pitch))).toEqual([[48], [53]]);
+    expect(await app.run("switchTake", { clipId: first.id, takeNumber: 1 })).toMatchObject({ ok: true });
+    expect(midiTracks(app.committed())[0].clips[0].notes[0].pitch).toBe(48);
+  });
+
+  it("changes nothing when a looped version has too many notes to keep", async () => {
+    const track = createEmptyMidiTrack("Keys");
+    const notes = Array.from({ length: 200 }, (_, index) => ({
+      id: `note-${index}`,
+      pitch: 60,
+      startBeat: 16,
+      durationBeats: 0.1,
+      velocity: 90,
+    }));
+    const clip = {
+      id: "loop",
+      trackId: track.id,
+      name: "Loop",
+      startBeat: 16,
+      durationBeats: 16,
+      loopLengthBeats: 0.25,
+      locked: false,
+      notes,
+    };
+    const app = setup({ tracks: [{ ...track, clips: [clip] }] });
+    expect(await app.write({ notes: "C3@0:4", trackId: track.id })).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/repeats too many notes/),
+    });
+    expect(midiTracks(app.preview())[0].clips).toEqual([clip]);
   });
 
   it("does not stack a part on notes that are already there", async () => {

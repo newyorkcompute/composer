@@ -20,17 +20,18 @@ import { usePreloadTakes } from "@/hooks/usePreloadTakes";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import {
   addLayerRequest,
+  canTryAnother,
   LAYER_PARTS,
   layerBarRange,
-  TRY_AGAIN_REQUEST,
+  tryAnotherRequest,
   type ChatRequest,
 } from "@/lib/agent/chat-request";
 import { arrangementRows, rowOfTrack } from "@/lib/editor/arrangement-rows";
+import { switchTakeBy } from "@/lib/editor/take-switch";
 import { clipActionBarPlacement } from "@/lib/editor/clip-action-bar-placement";
 import {
   findMidiClipById,
   isPreviewOnlyClip,
-  isReversedOrRepitched,
   takeChoice,
   type AudioClip,
   type MidiClip,
@@ -84,6 +85,7 @@ function AudioClipActionBar({
   const { selectedClip: clip, isPreviewClip, isLocked } =
     useAudioEditorSelection();
   usePreloadTakes(clip);
+  const { project } = useProjectStore();
   const controlsDisabled = useComposerBusy();
 
   if (!clip || hidden || isPreviewClip || isLocked) return null;
@@ -106,13 +108,13 @@ function AudioClipActionBar({
           <ToolbarSeparator className="editor-clip-action-separator" />
         </>
       )}
-      {clip.generationMetadata && !isReversedOrRepitched(clip) && (
+      {canTryAnother(clip, project) && (
         <ToolbarButton
           disabled={controlsDisabled}
-          onClick={() => onChatRequest(TRY_AGAIN_REQUEST)}
+          onClick={() => onChatRequest(tryAnotherRequest(clip))}
           render={<Button type="button" variant="ghost" size="xs" />}
         >
-          Try again
+          Try another
         </ToolbarButton>
       )}
       <ToolbarButton
@@ -233,19 +235,11 @@ function AddLayerMenu({
 function TakeSwitcher({ clip }: { clip: MidiClip | AudioClip }) {
   const { dispatch } = useProjectStore();
   const { numbers, playing } = takeChoice(clip);
-  const position = numbers.indexOf(playing);
-  const switchBy = (step: number) =>
-    dispatch({
-      type: "SELECT_CLIP_TAKE",
-      clipId: clip.id,
-      takeNumber: numbers[(position + step + numbers.length) % numbers.length]!,
-    });
-
   return (
     <>
       <ToolbarButton
         aria-label="Previous take"
-        onClick={() => switchBy(-1)}
+        onClick={() => dispatch(switchTakeBy(clip, -1))}
         render={<Button type="button" variant="ghost" size="icon-xs" />}
       >
         <ChevronLeft aria-hidden />
@@ -255,7 +249,7 @@ function TakeSwitcher({ clip }: { clip: MidiClip | AudioClip }) {
       </output>
       <ToolbarButton
         aria-label="Next take"
-        onClick={() => switchBy(1)}
+        onClick={() => dispatch(switchTakeBy(clip, 1))}
         render={<Button type="button" variant="ghost" size="icon-xs" />}
       >
         <ChevronRight aria-hidden />

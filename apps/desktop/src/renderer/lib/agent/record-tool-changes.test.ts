@@ -45,6 +45,17 @@ describe("recordToolChanges", () => {
     ).toEqual(["Master: Filter high cut 8.0 kHz → 4.0 kHz"]);
   });
 
+  it("counts a change too small to describe, but not a tool that changes nothing", async () => {
+    const { deps } = setup();
+    const run = (volumeDb: number) =>
+      recordToolChanges(deps, (recording) =>
+        executeChatTool("mixTracks", { tracks: [{ trackId: DRUMS.id, volumeDb }] }, recording),
+      );
+    await run(0);
+    expect(await run(0.01)).toMatchObject({ changedSong: true });
+    expect(await run(0.01)).not.toHaveProperty("changedSong");
+  });
+
   it("names the new order of effects", async () => {
     const { run } = setup();
     const trackId = "master";

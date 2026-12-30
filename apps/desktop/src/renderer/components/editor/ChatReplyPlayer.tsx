@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Play, Square } from "lucide-react";
 
 import { Button } from "@composer/ui/components/button";
@@ -12,7 +12,13 @@ import { audioEngine } from "@/lib/audio/audio-engine";
 import type { HeardPart } from "@/lib/audio/heard-project";
 
 /** Plays what a reply wrote, with the song or alone, and jumps to its bars. */
-export function ChatReplyPlayer({ clipIds }: { clipIds: readonly string[] }) {
+export function ChatReplyPlayer({
+  clipIds,
+  children,
+}: {
+  clipIds: readonly string[];
+  children?: ReactNode;
+}) {
   const { project } = useProjectContent();
   const { heardPart, hearPart, seek } = useArrangementSession();
   const [ownPart, setOwnPart] = useState<HeardPart | null>(null);
@@ -53,6 +59,7 @@ export function ChatReplyPlayer({ clipIds }: { clipIds: readonly string[] }) {
       >
         Go to {formatBars(bars)}
       </Button>
+      {children}
     </div>
   );
 }

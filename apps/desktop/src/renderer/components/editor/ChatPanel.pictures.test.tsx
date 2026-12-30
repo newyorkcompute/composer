@@ -153,7 +153,14 @@ it("shows sent pictures, and puts them back in the box to edit", async () => {
 
 it("clears the box when a request with a picture is brought back", async () => {
   const request: UIMessage = { id: "1", role: "user", parts: [pictureOf("a")] };
-  chat.messages = [request];
+  const reply = {
+    id: "2",
+    role: "assistant",
+    parts: [
+      { type: "tool-setKey", toolCallId: "call", state: "output-available", input: {}, output: { changes: ["Key: C to D"] } },
+    ],
+  } as UIMessage;
+  chat.messages = [request, reply];
   chat.goBackTo.mockResolvedValue(true);
   chat.bringBackUndone.mockResolvedValue(true);
   chat.undone = { messages: [request], changes: [] };

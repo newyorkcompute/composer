@@ -6,6 +6,7 @@ const uiMessageSchema = z.object({
   id: z.string(),
   role: z.enum(["user", "assistant", "system"]),
   parts: z.array(z.unknown()),
+  metadata: z.unknown().optional(),
 });
 
 const messagesSchema = z.array(uiMessageSchema);

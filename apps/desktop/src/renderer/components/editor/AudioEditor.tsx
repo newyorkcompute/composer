@@ -1,5 +1,6 @@
 "use client";
 
+import type { ChatRequest } from "@/lib/agent/chat-request";
 import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
@@ -38,7 +39,7 @@ interface AudioEditorProps {
     max: number;
     default: number;
   };
-  onTryAgain?: () => void;
+  onChatRequest?: (request: ChatRequest) => void;
   onOpenInpaintSelection?: (target: AudioInpaintTarget) => void;
   onOpenReferenceConditioning?: (target: AudioReferenceConditioningTarget) => void;
   onOpenCompositionPlan?: (clipId: string, plan: CompositionPlan) => void;
@@ -59,7 +60,7 @@ export function AudioEditor({
   onPanelHeightPreview,
   onPanelHeightChange,
   panelHeightBounds,
-  onTryAgain,
+  onChatRequest,
   onOpenInpaintSelection,
   onOpenReferenceConditioning,
   onOpenCompositionPlan,
@@ -232,7 +233,7 @@ export function AudioEditor({
             tempoToggle={tempoToggle}
             onToggleTempoMatch={onToggleTempoMatch}
             clipEdits={!isPreviewClip && !isLocked ? clipEdits : null}
-            onTryAgain={onTryAgain}
+            onChatRequest={onChatRequest}
             canRegenerateSelection={canRegenerateSelection}
             onRegenerateSelection={handleRegenerateSelection}
             canUseAsReference={canUseAsReference}

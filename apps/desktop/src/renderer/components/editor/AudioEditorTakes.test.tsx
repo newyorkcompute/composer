@@ -39,15 +39,15 @@ describe("AudioEditorTakes", () => {
       <AudioEditorTakes
         clip={{ ...takes, generationMetadata: { prompt: "pad" } } as AudioClip}
         canEdit
-        onTryAgain={vi.fn()}
+        onChatRequest={vi.fn()}
       />,
     );
-    expect(screen.getByRole("button", { name: "Try again" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Try another" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Take 1" })).toBeEnabled();
   });
 
   it("stays out of the way of an imported clip with one take", () => {
-    const { container } = render(<AudioEditorTakes clip={single} canEdit onTryAgain={vi.fn()} />);
+    const { container } = render(<AudioEditorTakes clip={single} canEdit onChatRequest={vi.fn()} />);
     expect(container).toBeEmptyDOMElement();
   });
 
