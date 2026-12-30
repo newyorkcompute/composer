@@ -39,6 +39,15 @@ it("goes to the chat from anywhere else, and hides it from its own box", () => {
   expect(onClose).toHaveBeenCalledOnce();
 });
 
+it("goes by the key's place only where it gives no Latin letter", () => {
+  render(<Editor isOpen={false} />);
+  press("Track name", { key: "ш", code: "KeyI", ctrlKey: true });
+  expect(onOpen).toHaveBeenCalledOnce();
+  // Dvorak's Copy. False would mean that its default was prevented.
+  expect(press("Track name", { key: "c", code: "KeyI", ctrlKey: true })).toBe(true);
+  expect(onOpen).toHaveBeenCalledOnce();
+});
+
 it("leaves the letter, other shortcuts and dialogs alone", () => {
   render(<Editor isOpen />);
   press("Chat", {});

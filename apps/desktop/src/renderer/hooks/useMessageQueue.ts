@@ -12,6 +12,8 @@ export interface QueuedMessage {
   pictures: readonly ChatPicture[];
   /** What was selected when it was written. The user can select something else before it is sent. */
   contextRefs: AgentContextRef[];
+  /** The one clip it is about, whatever is selected. */
+  clipId?: string;
   /** Where the playhead was then. */
   playheadBeat: number;
 }

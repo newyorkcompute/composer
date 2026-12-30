@@ -115,6 +115,40 @@ describe("ChatPanel send guard", () => {
     expect(input).toHaveValue("and then a");
   });
 
+  it("retries a request about one clip with that clip, not with what is selected", () => {
+    const retryLastTurn = vi.fn();
+    mockUseComposerChat.mockReturnValue({
+      messages: [
+        { id: "1", role: "user", parts: [{ type: "text", text: "Try another" }] },
+        { id: "2", role: "assistant", parts: [{ type: "text", text: "Sorry" }] },
+      ],
+      error: undefined,
+      isBusy: false,
+      cost: NO_COST,
+      canGoBackTo: () => false,
+      sendChatMessage: vi.fn(),
+      retryLastTurn,
+      stop: vi.fn(),
+      clearError: vi.fn(),
+    });
+    mockUseComposerBusy.mockReturnValue(false);
+    const clipId = DEMO_PROJECT.tracks.find(({ clips }) => clips.length > 0)!.clips[0]!.id;
+    render(
+      <ChatPanel
+        audioTarget={null}
+        chatRequest={{ text: "Try another", clipId }}
+        onAudioTargetClear={vi.fn()}
+        onAudioInpaintTargetClear={vi.fn()}
+        onAudioReferenceConditioningTargetClear={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    const refs = [expect.objectContaining({ clipId })];
+    expect(retryLastTurn).toHaveBeenCalledExactlyOnceWith(refs);
+    // An automatic retry compares with this, to see that the request is still the same.
+    expect(mockUseComposerChat).toHaveBeenLastCalledWith(expect.objectContaining({ contextRefs: refs }));
+  });
+
   it("leaves a draft in the box for the user to finish", () => {
     const sendChatMessage = vi.fn();
     mockUseComposerChat.mockReturnValue({

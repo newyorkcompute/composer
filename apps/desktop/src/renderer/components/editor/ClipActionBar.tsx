@@ -85,6 +85,7 @@ function AudioClipActionBar({
   const { selectedClip: clip, isPreviewClip, isLocked } =
     useAudioEditorSelection();
   usePreloadTakes(clip);
+  const { project } = useProjectStore();
   const controlsDisabled = useComposerBusy();
 
   if (!clip || hidden || isPreviewClip || isLocked) return null;
@@ -107,7 +108,7 @@ function AudioClipActionBar({
           <ToolbarSeparator className="editor-clip-action-separator" />
         </>
       )}
-      {canTryAnother(clip) && (
+      {canTryAnother(clip, project) && (
         <ToolbarButton
           disabled={controlsDisabled}
           onClick={() => onChatRequest(tryAnotherRequest(clip))}

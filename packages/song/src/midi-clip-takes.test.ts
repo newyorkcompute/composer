@@ -7,9 +7,11 @@ import {
   duplicateTrack,
   removeMidiClipTakes,
   selectMidiClipTake,
+  writeOutMidiClipLoop,
   type MidiClip,
   type Project,
 } from "./index";
+import { expandedMidiClipNotes } from "./clip-loop";
 import { moveMidiClip } from "./clip-edit";
 import { createInitialStore, projectReducer } from "./store";
 
@@ -95,5 +97,25 @@ describe("MIDI clip takes", () => {
   it("survives saving and opening", () => {
     const opened = parseProjectFile(JSON.parse(JSON.stringify(createProjectFile(project))));
     expect(opened.project.tracks[0]!.clips[0]).toEqual(clip);
+  });
+});
+
+describe("writeOutMidiClipLoop", () => {
+  it("lets a take play the clip's whole length, and every looped take sounds as before", () => {
+    let id = 0;
+    const pitches = (clip: MidiClip) =>
+      expandedMidiClipNotes(clip).map(({ pitch, startBeat }) => [pitch, startBeat]);
+    const looped = addMidiClipTake({ ...original, loopLengthBeats: 2 }, [note("b", 62)]);
+    const longer = addMidiClipTake(writeOutMidiClipLoop(looped, () => `new-${id++}`), [
+      note("c", 64),
+      note("d", 65, 11),
+    ]);
+    expect(pitches(longer)).toEqual([[64, 8], [65, 11]]);
+    expect(pitches(selectMidiClipTake(longer, 1))).toEqual(pitches(selectMidiClipTake(looped, 1)));
+    expect(pitches(selectMidiClipTake(longer, 2))).toEqual([[62, 8], [62, 10]]);
+  });
+
+  it("leaves a clip without a loop as it is", () => {
+    expect(writeOutMidiClipLoop(original, () => "new")).toBe(original);
   });
 });

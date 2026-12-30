@@ -21,10 +21,22 @@ export interface ChatRequest {
 /** Puts the cursor in the chat box. */
 export const FOCUS_CHAT_REQUEST: ChatRequest = { text: "", isDraft: true };
 
-/** Whether the chat can make another version of a clip. Imported audio has nothing to go by. */
-export function canTryAnother(clip: MidiClip | AudioClip): boolean {
+/**
+ * Whether the chat can make another version of a clip. Imported audio has nothing to go by, and
+ * notes are written for whole bars.
+ */
+export function canTryAnother(
+  clip: MidiClip | AudioClip,
+  { timeSignature }: Pick<Project, "timeSignature">,
+): boolean {
   if (clip.locked) return false;
-  return "notes" in clip || (clip.generationMetadata !== undefined && !isReversedOrRepitched(clip));
+  if ("notes" in clip) {
+    const beatsPerBar = barBeats(timeSignature);
+    return clip.startBeat % beatsPerBar === 0 && clip.durationBeats % beatsPerBar === 0;
+  }
+  return (
+    clip.generationMetadata !== undefined && !isReversedOrRepitched(clip)
+  );
 }
 
 /** Names the clip, so that a retry still knows it once something else is selected. */

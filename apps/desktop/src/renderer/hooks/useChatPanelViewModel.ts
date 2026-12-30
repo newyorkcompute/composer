@@ -14,6 +14,7 @@ import { useDraftPictures } from "@/hooks/useDraftPictures";
 import { useMessageQueue, type QueuedMessage } from "@/hooks/useMessageQueue";
 import { useComposerBusy } from "@/hooks/useComposerBusy";
 import { useChatPanelPlanEditor } from "@/hooks/useChatPanelPlanEditor";
+import { useRequestContextRefs } from "@/hooks/useRequestContextRefs";
 import { useStableChatToolDeps } from "@/hooks/useStableChatToolDeps";
 import {
   isToolRunning,
@@ -109,6 +110,12 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     ],
   );
 
+  const { requestContextRefs, setRequestClip } = useRequestContextRefs(
+    store.committed,
+    projectGeneration,
+    contextRefs,
+  );
+
   const {
     messages,
     error,
@@ -130,7 +137,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     getAudioReferenceConditioningTarget: () =>
       audioReferenceConditioningTargetRef.current ?? null,
     moveCycleWithBars,
-    contextRefs,
+    contextRefs: requestContextRefs,
   });
 
   const controlsDisabled = useComposerBusy();
@@ -167,8 +174,9 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     send: (message) => sendNow({ ...message, contextRefs: contextRefsInSong(message.contextRefs, store.committed) }),
   });
 
-  const sendNow = ({ text, contextRefs, pictures, playheadBeat }: NewMessage) => {
+  const sendNow = ({ text, contextRefs, pictures, playheadBeat, clipId }: NewMessage) => {
     queue.release();
+    setRequestClip(clipId);
     sendChatMessage(text, contextRefs, pictures, playheadBeat);
   };
 
@@ -183,6 +191,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
       text: text.trim(),
       pictures,
       contextRefs: refs,
+      clipId,
       playheadBeat: audioEngine.getCurrentBeat(),
     };
     if (!message.text && pictures.length === 0) return;
@@ -199,7 +208,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
       ? undefined
       : () => {
           queue.release();
-          retryLastTurn(contextRefs);
+          retryLastTurn(requestContextRefs);
         };
 
   const handleResume =
@@ -207,7 +216,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
       ? undefined
       : () => {
           queue.release();
-          resumeReply(contextRefs);
+          resumeReply(requestContextRefs);
         };
 
   const canRestoreSong = !isWorking;

@@ -44,14 +44,15 @@ const isString = (value: unknown): value is string => typeof value === "string";
 
 /** A tool that turns a request down still returns normally, and says so in its result. */
 function readToolResult(result: unknown): Omit<ToolStep, "toolName"> {
-  const { ok, status, error, message, reason, changes, madeWith, wrote, writtenClipIds, clipId } = (result ?? {}) as Record<string, unknown>;
+  const { changedSong, ok, status, error, message, reason, changes, madeWith, wrote, writtenClipIds, clipId } = (result ?? {}) as Record<string, unknown>;
   const outcome = ok === false ? "failed" : (OUTCOME_BY_STATUS[String(status)] ?? "done");
   const details =
     outcome === "done" ? (Array.isArray(changes) ? changes : []) : [error ?? message ?? reason];
   return {
     outcome,
     details: details.filter(isString),
-    changedSong: Array.isArray(changes) && changes.length > 0,
+    // Older saved chats only have the descriptions.
+    changedSong: changedSong === true || (Array.isArray(changes) && changes.length > 0),
     writtenClipIds: Array.isArray(writtenClipIds) ? writtenClipIds.filter(isString) : [],
     ...(typeof wrote === "string" && { wrote }),
     ...(typeof clipId === "string" && { clipId }),

@@ -17,6 +17,7 @@ import {
   findMidiClipById,
   resolveProject,
   takeChoice,
+  writeOutMidiClipLoop,
   type BarRange,
   type MidiClip,
   type MidiTrack,
@@ -97,7 +98,7 @@ export function runWriteMidi(
     return { ok: false, error: `That clip already has ${MAX_CLIP_TAKES} takes. Ask the user to remove some first.` };
   }
   const clip: MidiClip = retaken
-    ? addMidiClipTake(retaken, notes)
+    ? addMidiClipTake(writeOutMidiClipLoop(retaken, createNoteId), notes)
     : {
         id: createClipId("midi"),
         trackId: track.id,

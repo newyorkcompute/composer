@@ -1,56 +1,80 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
+import { useLayoutEffect } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addMidiClipTake, DEMO_PROJECT, type MidiClip, type Project } from "@composer/song";
-
-const dispatch = vi.hoisted(() => vi.fn());
-const song = vi.hoisted(() => ({ project: null as unknown }));
-vi.mock("@/hooks/useProjectStore", () => ({
-  useProjectContent: () => ({ project: song.project, dispatch }),
-}));
-
+import { addMidiClipTake, createEmptyMidiTrack, type MidiClip } from "@composer/song";
+import { ProjectStoreProvider, useProjectStore } from "@/hooks/useProjectStore";
+import type { ChatRequest } from "@/lib/agent/chat-request";
+import { mockComposerApi } from "../../../test/composer-api";
 import { ChatReplyVersions } from "./ChatReplyVersions";
 
-const midiTrack = DEMO_PROJECT.tracks.find(({ kind, clips }) => kind === "midi" && clips.length > 0)!;
-const clip = midiTrack.clips[0] as MidiClip;
-const withClip = (next: MidiClip): Project => ({
-  ...DEMO_PROJECT,
-  tracks: DEMO_PROJECT.tracks.map((track) =>
-    track.kind === "midi" && track.id === midiTrack.id ? { ...track, clips: [next] } : track,
-  ),
-});
+const track = createEmptyMidiTrack("Bass");
+const clip: MidiClip = {
+  id: "clip-bass",
+  trackId: track.id,
+  name: "Bass",
+  startBeat: 0,
+  durationBeats: 4,
+  locked: false,
+  notes: [],
+};
 const button = (name: string) => screen.queryByRole("button", { name });
 
-function show(next: MidiClip, onTryAnother: (() => void) | undefined = vi.fn()) {
-  song.project = withClip(next);
-  render(<ChatReplyVersions clipId={clip.id} disabled={false} onTryAnother={onTryAnother} />);
+function Seed({ clip }: { clip: MidiClip }) {
+  const { dispatch } = useProjectStore();
+  useLayoutEffect(() => {
+    dispatch({ type: "ADD_MIDI_TRACK", track: { ...track, clips: [clip] } });
+  }, [dispatch, clip]);
+  return null;
+}
+
+function show(next: MidiClip) {
+  const onTryAnother = vi.fn<(request: ChatRequest) => void>();
+  render(
+    <ProjectStoreProvider>
+      <Seed clip={next} />
+      <ChatReplyVersions clipId={clip.id} disabled={false} onTryAnother={onTryAnother} />
+    </ProjectStoreProvider>,
+  );
   return { user: userEvent.setup(), onTryAnother };
 }
 
 describe("ChatReplyVersions", () => {
-  beforeEach(() => dispatch.mockReset());
+  beforeEach(() => {
+    window.composer = mockComposerApi();
+  });
 
   it("asks for another version of the clip, by name", async () => {
     const { user, onTryAnother } = show(clip);
     expect(button("Next take")).toBeNull();
     await user.click(button("Try another")!);
     expect(onTryAnother).toHaveBeenCalledWith({
-      text: `Try another version of the MIDI part “${clip.name}”`,
+      text: "Try another version of the MIDI part “Bass”",
       clipId: clip.id,
     });
   });
 
   it("switches between the takes, going round at the end", async () => {
     const { user } = show(addMidiClipTake(clip, []));
-    expect(screen.getByRole("status", { name: "Playing take" })).toHaveTextContent("Take 2");
+    const playing = screen.getByRole("status", { name: "Playing take" });
+    expect(playing).toHaveTextContent("Take 2");
     await user.click(button("Next take")!);
-    expect(dispatch).toHaveBeenCalledWith({ type: "SELECT_CLIP_TAKE", clipId: clip.id, takeNumber: 1 });
+    expect(playing).toHaveTextContent("Take 1");
+    await user.click(button("Previous take")!);
+    expect(playing).toHaveTextContent("Take 2");
   });
 
   it("offers nothing for a locked clip", () => {
-    show({ ...clip, locked: true });
+    show({ ...addMidiClipTake(clip, []), locked: true });
     expect(button("Try another")).toBeNull();
+    expect(button("Next take")).toBeNull();
+  });
+
+  it("only switches takes of a clip that is no whole number of bars, which can't be rewritten", () => {
+    show({ ...addMidiClipTake(clip, []), durationBeats: 3 });
+    expect(button("Try another")).toBeNull();
+    expect(button("Next take")).toBeVisible();
   });
 });

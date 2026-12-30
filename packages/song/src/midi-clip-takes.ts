@@ -1,3 +1,4 @@
+import { expandedMidiClipNotes, isMidiClipLooping } from "./clip-loop";
 import type { Beat, MidiClip, MidiClipTake, MidiNote } from "./types";
 
 const EPSILON = 1e-6;
@@ -60,6 +61,26 @@ export function addMidiClipTake(clip: MidiClip, notes: readonly MidiNote[]): Mid
   const takes = midiClipTakes(clip);
   const take = { number: takes.at(-1)!.number + 1, startBeat: clip.startBeat, notes };
   return playMidiTake(clip, take, takes);
+}
+
+/**
+ * The same clip with its loop written out as notes, in every take. A loop belongs to the whole
+ * clip, so notes for all of its length could otherwise not play as another take.
+ */
+export function writeOutMidiClipLoop(clip: MidiClip, nextNoteId: () => string): MidiClip {
+  if (!isMidiClipLooping(clip)) return clip;
+  const playingNumber = activeMidiTakeNumber(clip);
+  const takes = midiClipTakes(clip).map((take) => ({
+    number: take.number,
+    startBeat: clip.startBeat,
+    notes: expandedMidiClipNotes({ ...clip, notes: notesInClip(clip, take) }).map((note) => ({
+      ...note,
+      id: nextNoteId(),
+    })),
+  }));
+  const playing = takes.find(({ number }) => number === playingNumber)!;
+  const { loopOffsetBeats: _offset, loopLengthBeats: _length, ...unlooped } = clip;
+  return playMidiTake(unlooped, playing, takes);
 }
 
 /** Drop takes, moving to the newest one left if the playing one goes. */

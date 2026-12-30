@@ -27,7 +27,7 @@ export function ChatReplyVersions({
 
   return (
     <>
-      {onTryAnother && canTryAnother(clip) && (
+      {onTryAnother && canTryAnother(clip, project) && (
         <Button
           type="button"
           variant="outline"
@@ -43,7 +43,7 @@ export function ChatReplyVersions({
           Try another
         </Button>
       )}
-      {numbers.length > 1 && (
+      {numbers.length > 1 && !clip.locked && (
         <div role="group" aria-label={`Takes of ${clip.name}`} className="flex items-center">
           <Button
             type="button"
