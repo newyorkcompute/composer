@@ -104,29 +104,26 @@ async function runCase({ name, from, to, requirement, updates }) {
   return passed;
 }
 
-let failed = false;
-try {
-  const ours = makeIdentity("ours");
-  const other = makeIdentity("other");
-  const cases = [
-    { name: "same-certificate", from: ours, to: ours, updates: true },
-    { name: "no-certificate", from: null, to: null, updates: false },
-    { name: "other-certificate", from: ours, to: other, updates: false },
-    // How to move to an Apple certificate later: the last version signed with ours names both.
-    {
-      name: "named-certificate",
-      from: ours,
-      to: other,
-      requirement: `certificate leaf = H"${ours.hash}" or certificate leaf = H"${other.hash}"`,
-      updates: true,
-    },
-  ];
-  for (const item of cases) {
-    if (only && item.name !== only) continue;
-    if (!(await runCase(item))) failed = true;
-  }
-} finally {
-  // Making a keychain can add it to the ones macOS searches.
-  run("security", "list-keychains", "-d", "user", "-s", ...userKeychains);
+const ours = makeIdentity("ours");
+const other = makeIdentity("other");
+// Making a keychain can add it to the ones macOS searches.
+run("security", "list-keychains", "-d", "user", "-s", ...userKeychains);
+
+const cases = [
+  { name: "same-certificate", from: ours, to: ours, updates: true },
+  { name: "no-certificate", from: null, to: null, updates: false },
+  { name: "other-certificate", from: ours, to: other, updates: false },
+  // How to move to an Apple certificate later: the last version signed with ours names both.
+  {
+    name: "named-certificate",
+    from: ours,
+    to: other,
+    requirement: `certificate leaf = H"${ours.hash}" or certificate leaf = H"${other.hash}"`,
+    updates: true,
+  },
+].filter(({ name }) => !only || name === only);
+if (cases.length === 0) throw new Error(`There is no case called ${only}.`);
+
+for (const item of cases) {
+  if (!(await runCase(item))) process.exitCode = 1;
 }
-process.exitCode = failed ? 1 : 0;

@@ -11,7 +11,7 @@ Composer looks for a newer version when it starts and every 4 hours. It download
 5. Publish it. From then on, every copy of Composer updates to it.
 6. Open the version before it, press **Update**, and check that the new one starts and still has your API keys. A draft can't be tested this way, because Composer only sees published releases.
 
-To take a release back, delete it or mark it as a prerelease. Copies that already have it stay on it, so fix the problem in a higher version.
+To take a release back, delete it or mark it as a prerelease. Copies that already have it stay on it, and those that downloaded it still install it when they quit. So fix the problem in a higher version.
 
 ## The certificate
 
@@ -25,7 +25,7 @@ base64 -i ~/composer-update-certificate/certificate.p12 | gh secret set COMPOSER
 gh secret set COMPOSER_UPDATE_CERTIFICATE_PASSWORD < ~/composer-update-certificate/password.txt
 ```
 
-Then keep both files in a password manager. If they are lost, a new certificate works for new downloads, but everyone who has Composer has to download it again by hand.
+Then put both files in a password manager and delete the folder. If they are lost, a new certificate works for new downloads, but everyone who has Composer has to download it again by hand.
 
 `node apps/desktop/scripts/update-test/run.mjs <new folder>` shows on a Mac that updates work, and that one with another signature is refused. It uses a small stand-in app.
 

@@ -624,6 +624,14 @@ async function finishSignIn(link: string): Promise<void> {
   }
 }
 
+function reopenWindow(): void {
+  if (BrowserWindow.getAllWindows().length > 0) return;
+  void projectService?.startNew().then(() => {
+    createWindow();
+    return rebuildApplicationMenu();
+  });
+}
+
 async function start(): Promise<void> {
   loadDevelopmentEnvironment();
   setDevelopmentDockIcon();
@@ -844,6 +852,10 @@ async function start(): Promise<void> {
       // The songs are saved and the windows closed. This quits again, for good.
       event.preventDefault();
       appState.quitting = "quit";
+      autoUpdater.once("error", () => {
+        appState.quitting = false;
+        reopenWindow();
+      });
       autoUpdater.quitAndInstall();
       return;
     }
@@ -853,14 +865,7 @@ async function start(): Promise<void> {
     });
   });
 
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      void projectService?.startNew().then(() => {
-        createWindow();
-        return rebuildApplicationMenu();
-      });
-    }
-  });
+  app.on("activate", reopenWindow);
 }
 
 app.on("open-url", (event, link) => {
