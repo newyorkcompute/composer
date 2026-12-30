@@ -16,10 +16,9 @@ export default function PricingPage() {
     >
       <div className="flex flex-col gap-10">
         <div className="flex flex-col gap-3">
-          <h1 className="page-title">The editor is free. Pay for the AI.</h1>
+          <h1 className="page-title">Start free. Add AI when you need it.</h1>
           <p className="max-w-[60ch] text-lg text-pretty text-muted-foreground">
-            Credits cover music and chat. These are our planned prices and may still change before
-            launch.
+            Credits pay for music and chat. These are planned prices and may change before launch.
           </p>
         </div>
         <div className="flex flex-col gap-3">

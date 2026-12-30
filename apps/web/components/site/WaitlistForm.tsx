@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useActionState, useEffect, useId, useRef } from "react";
 import { Button } from "@composer/ui/components/button";
 import { Input } from "@composer/ui/components/input";
-import { toast } from "@composer/ui/components/toast";
 import { joinWaitlist } from "@/app/(site)/join-waitlist";
+import { announceWaitlistJoined } from "@/lib/waitlist-joined";
 
 export function WaitlistForm() {
   const [state, action, isPending] = useActionState(joinWaitlist, { status: "idle" });
@@ -37,7 +37,11 @@ export function WaitlistForm() {
           aria-describedby={`${id}-note`}
         />
         <Button type="submit" size="xl" disabled={isPending} focusableWhenDisabled>
-          {isPending ? "Joining…" : "Join the waitlist"}
+          {/* Both take up room, so the button keeps its width. */}
+          <span className="grid *:col-start-1 *:row-start-1 *:transition-opacity *:duration-150">
+            <span className={isPending ? "invisible opacity-0" : undefined}>Join the waitlist</span>
+            <span className={isPending ? undefined : "invisible opacity-0"}>Joining…</span>
+          </span>
         </Button>
       </div>
       {/* People never see this field. Programs that fill in every field do. A name such as
@@ -53,7 +57,7 @@ export function WaitlistForm() {
       >
         {error ?? (
           <>
-            Only news about Composer’s launch. You have to be 18 or older.{" "}
+            We’ll only email you about the launch. You must be 18 or older.{" "}
             <Link href="/privacy" className="underline underline-offset-4">
               Privacy
             </Link>
@@ -71,18 +75,14 @@ function Joined({ email }: { email: string }) {
   useEffect(() => {
     // The button that had the focus is gone.
     messageRef.current?.focus({ preventScroll: true });
-    toast.success("You’re on the waitlist", {
-      id: "waitlist",
-      description: "We’ll email you when you can try Composer.",
-      duration: 8000,
-    });
+    announceWaitlistJoined();
   }, []);
 
   return (
     <p
       ref={messageRef}
       tabIndex={-1}
-      className="flex min-h-12 w-full max-w-lg items-center gap-3 text-lg outline-none"
+      className="flex min-h-12 w-full max-w-lg items-center gap-3 text-lg outline-none transition-[opacity,translate] duration-200 starting:translate-y-1 starting:opacity-0"
     >
       <CircleCheckIcon aria-hidden className="size-6 shrink-0 text-success" />
       <span className="min-w-0 wrap-break-word">

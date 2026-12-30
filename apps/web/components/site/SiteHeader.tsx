@@ -8,7 +8,7 @@ export function SiteHeader() {
     <header className="site-width sticky top-0 z-10 flex h-(--header-height) items-center justify-between gap-3 bg-background">
       <Link
         href="/"
-        className="flex min-h-11 items-center gap-2.5 text-lg font-semibold tracking-tight"
+        className="flex min-h-11 items-center gap-2.5 text-lg font-semibold tracking-tight transition-[scale] duration-150 active:scale-[0.96]"
       >
         <ComposerLogo className="size-7" />
         Composer

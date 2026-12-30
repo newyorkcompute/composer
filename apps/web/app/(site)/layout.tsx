@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Toaster } from "@composer/ui/components/toast";
+import { JoinedToast } from "@/components/site/JoinedToast";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { REPOSITORY_URL } from "@/lib/repository";
 
@@ -14,18 +14,18 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
       <footer className="site-width mt-16 flex flex-wrap items-center gap-x-6 py-8 text-sm text-muted-foreground">
         <p className="me-auto py-3">© 2026 New York Compute</p>
         <div className="flex gap-x-6">
-          <Link href="/pricing" className="py-3 hover:text-foreground">
+          <Link href="/pricing" className="py-3 transition-colors hover:text-foreground">
             Pricing
           </Link>
-          <Link href="/privacy" className="py-3 hover:text-foreground">
+          <Link href="/privacy" className="py-3 transition-colors hover:text-foreground">
             Privacy
           </Link>
-          <a href={REPOSITORY_URL} className="py-3 hover:text-foreground">
+          <a href={REPOSITORY_URL} className="py-3 transition-colors hover:text-foreground">
             GitHub
           </a>
         </div>
       </footer>
-      <Toaster />
+      <JoinedToast />
     </>
   );
 }
