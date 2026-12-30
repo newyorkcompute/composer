@@ -41,6 +41,12 @@ function chordSong() {
   return { name: "Chords.mid", type: "audio/midi", bytes: Buffer.from(midi.toArray()) };
 }
 
+/** A Mac without a keyboard. GitHub's machines have no MIDI at all, so recording notes would fail there. */
+const connectNoKeyboard = (page) =>
+  page.evaluate(() => {
+    navigator.requestMIDIAccess = async () => ({ inputs: new Map() });
+  });
+
 /** Random clicks rarely get as far as a section, a group, a shared effect or automation. */
 async function arrange(page) {
   await press(page, "button", "Add section at playhead marker. Right-click the section lane to add at a specific bar.");
@@ -125,6 +131,7 @@ async function explore(name, options) {
   let userData;
   return withComposer(
     async (page) => {
+      await connectNoKeyboard(page);
       await dropFile(page, LOOP_FILE, "start");
       await page.waitForSelector(find("group", "Loop track"));
       await dropFile(page, SONG_FILE, "start");
