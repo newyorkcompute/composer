@@ -93,6 +93,7 @@ describe("counting a page view", () => {
   it.each([
     ["someone who opted out of tracking", { "sec-gpc": "1" }],
     ["someone who asked not to be tracked", { dnt: "1" }],
+    ["a browser that a program drives", { "user-agent": "Mozilla/5.0 (X11; Linux x86_64) HeadlessChrome/159.0.0.0" }],
     ["a search engine", { "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1)" }],
   ])("doesn't count %s", async (_, more) => {
     expect(await visit(page, more)).toEqual({ status: 204, events: [] });

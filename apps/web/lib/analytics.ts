@@ -15,7 +15,9 @@ export async function count(event: AnalyticsEvent, properties: Record<string, un
 
   const sent = await headers();
   const { browser, device, isBot, os, ua } = userAgent({ headers: sent });
-  if (isBot || sent.get("sec-gpc") === "1" || sent.get("dnt") === "1") return;
+  // Next.js's list of bots leaves out browsers driven by a program, such as ones that take screenshots.
+  const isProgram = isBot || ua.includes("Headless");
+  if (isProgram || sent.get("sec-gpc") === "1" || sent.get("dnt") === "1") return;
 
   const body = JSON.stringify({
     api_key: token,
