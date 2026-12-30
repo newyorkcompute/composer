@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { AccountPage } from "@/components/AccountPage";
+import { AccountHeading, AccountPage } from "@/components/AccountPage";
 import { currentAccount } from "@/lib/account";
 import { signInPath } from "@/lib/next-path";
 import { personClient } from "@/lib/supabase/clients";
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Sign in to the app" };
 export default function ConsentPage({ searchParams }: PageProps<"/oauth/consent">) {
   return (
     <AccountPage>
-      <h1 className="text-3xl font-semibold tracking-tight">Sign in to the Composer app</h1>
+      <AccountHeading title="Sign in to the Composer app" />
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
         <Consent searchParams={searchParams} />
       </Suspense>

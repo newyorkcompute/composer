@@ -5,21 +5,13 @@ import { Mail } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useActionState, useState, type ReactNode } from "react";
+import { Suspense, useActionState, useState } from "react";
 
+import { AccountHeading } from "@/components/AccountPage";
 import { FormButton, Problem, TextField } from "@/components/form-controls";
 
 import { finishSignIn, startSignIn, type SignInState } from "./actions";
 import googleLogo from "./google.svg";
-
-function StepHeader({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <header className="flex flex-col gap-3 text-center">
-      <h1 className="text-3xl font-medium tracking-tight text-balance sm:text-4xl">{title}</h1>
-      <p className="text-balance break-words text-muted-foreground">{children}</p>
-    </header>
-  );
-}
 
 /** Its colors, logo and words follow Google's rules for this button. */
 function GoogleButton({ disabled }: { disabled: boolean }) {
@@ -52,21 +44,23 @@ function NextFieldFromAddress() {
   return <input type="hidden" name="next" value={useSearchParams().get("next") ?? ""} />;
 }
 
-function GoogleProblem() {
+function GoogleProblem({ canEmail }: { canEmail: boolean }) {
   if (useSearchParams().get("failed") !== "google") return null;
   return (
     <Problem id="google-problem">
-      Google didn&apos;t sign you in. Try again, or use your email.
+      Google didn&apos;t sign you in. Try again{canEmail ? ", or use your email" : ""}.
     </Problem>
   );
 }
 
-export function SignInForm() {
+/** Codes by email need a mail server, so they only show where one is set up. */
+export function SignInForm({ canEmail }: { canEmail: boolean }) {
   // Asking for a new code starts over, which clears both forms.
   const [attempt, setAttempt] = useState(0);
   return (
     <SignInSteps
       key={attempt}
+      canEmail={canEmail}
       isFirstAttempt={attempt === 0}
       onStartOver={() => setAttempt(attempt + 1)}
     />
@@ -74,9 +68,11 @@ export function SignInForm() {
 }
 
 function SignInSteps({
+  canEmail,
   isFirstAttempt,
   onStartOver,
 }: {
+  canEmail: boolean;
   isFirstAttempt: boolean;
   onStartOver: () => void;
 }) {
@@ -88,10 +84,10 @@ function SignInSteps({
 
   return (
     <>
-      <StepHeader title="Sign in to Composer">New here? This makes your account too.</StepHeader>
+      <AccountHeading title="Sign in to Composer">New here? This makes your account too.</AccountHeading>
       <form action={startAction} className="flex flex-col gap-5" noValidate>
         {/* Pressing Return uses a form's first button, and that shouldn't be Google. */}
-        <button type="submit" name="method" value="email" hidden />
+        {canEmail ? <button type="submit" name="method" value="email" hidden /> : null}
         <NextField />
         <div className="flex flex-col items-center gap-1 text-center">
           <label className="flex min-h-11 items-center gap-3">
@@ -108,27 +104,31 @@ function SignInSteps({
           <Problem id="adult-problem">{problemWith("adult")}</Problem>
         </div>
         <GoogleButton disabled={starting} />
-        <p className="flex items-center gap-4 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
-          or
-        </p>
-        <TextField
-          id="email"
-          name="email"
-          type="email"
-          label="Email"
-          autoComplete="email"
-          placeholder="you@example.com"
-          defaultValue={start.typed?.email}
-          problem={problemWith("email")}
-        />
-        <FormButton name="method" value="email" disabled={starting}>
-          <Mail aria-hidden className="size-5" />
-          Email me a code
-        </FormButton>
+        {canEmail ? (
+          <>
+            <p className="flex items-center gap-4 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+              or
+            </p>
+            <TextField
+              id="email"
+              name="email"
+              type="email"
+              label="Email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              defaultValue={start.typed?.email}
+              problem={problemWith("email")}
+            />
+            <FormButton name="method" value="email" disabled={starting}>
+              <Mail aria-hidden className="size-5" />
+              Email me a code
+            </FormButton>
+          </>
+        ) : null}
         <Problem id="form-problem">{problemWith("form")}</Problem>
         {isFirstAttempt && !start.problem ? (
           <Suspense fallback={null}>
-            <GoogleProblem />
+            <GoogleProblem canEmail={canEmail} />
           </Suspense>
         ) : null}
       </form>
@@ -153,9 +153,9 @@ function CodeStep({
   const [state, action, checking] = useActionState<SignInState, FormData>(finishSignIn, {});
   return (
     <>
-      <StepHeader title="Check your email">
+      <AccountHeading title="Check your email">
         We sent a code to {email}. It works for ten minutes.
-      </StepHeader>
+      </AccountHeading>
       <form action={action} className="flex flex-col gap-4" noValidate>
         <NextField />
         <input type="hidden" name="email" value={email} />
