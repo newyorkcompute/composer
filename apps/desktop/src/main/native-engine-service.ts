@@ -157,11 +157,12 @@ export class NativeEngineService {
     this.child = child;
   }
 
+  /** On until someone turns it off. */
   private async readStored(): Promise<boolean> {
     try {
       return storedSettingSchema.parse(JSON.parse(await readFile(this.settingFile, "utf8"))).enabled;
     } catch {
-      return false;
+      return true;
     }
   }
 }

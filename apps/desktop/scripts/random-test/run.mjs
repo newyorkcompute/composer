@@ -15,7 +15,7 @@ import { isDeepStrictEqual } from "node:util";
 import toneMidi from "@tonejs/midi";
 import { build } from "vite";
 
-import { desktopRoot, withComposer } from "../composer-app/app.mjs";
+import { addNativeEngine, desktopRoot, packagedExecutable, withComposer } from "../composer-app/app.mjs";
 import { dropFile, find, pointAt, press } from "../composer-app/controls.mjs";
 import { LOOP_FILE, SONG_FILE } from "../ui-audit/fixtures.mjs";
 import { readContent } from "./read-content.ts";
@@ -189,6 +189,7 @@ function summarize(log) {
 fs.rmSync(outputDir, { recursive: true, force: true });
 fs.mkdirSync(outputDir, { recursive: true });
 await bundleSpecification();
+addNativeEngine(packagedExecutable());
 
 const runs = recording
   ? [explore("repeat", ["--reproduce", path.resolve(recording)])]

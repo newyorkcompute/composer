@@ -14,7 +14,7 @@ export function missingPlugin(name: string, kind: InstalledPlugin["kind"]): stri
   const names = plugins.names(kind);
   return names.length > 0
     ? `There is no ${kind} plugin called "${name}". Available: ${names.join(", ")}.`
-    : `"${name}" can't be used now. Plugins need a Mac and "New audio engine (early test)" turned on in Settings.`;
+    : `"${name}" can't be used now. Plugins need a Mac and "New audio engine" turned on in Settings.`;
 }
 
 /** Changes what plays the notes of a MIDI track. */

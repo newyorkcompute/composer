@@ -26,8 +26,8 @@ export function NativeEngineSettingsSection() {
   return (
     <SettingsRow
       titleId="native-engine-settings-title"
-      title="New audio engine (early test)"
-      description="Lets MIDI tracks use VST3 instruments, such as Serum."
+      title="New audio engine"
+      description="Plays big songs more smoothly, and lets them use VST3 plugins such as Serum. If songs don’t play right, turn it off."
       control={
         <Checkbox
           checked={setting.isEnabled}

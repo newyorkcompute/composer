@@ -39,18 +39,17 @@ describe("NativeEngineService", () => {
     await rm(directory, { recursive: true, force: true });
   });
 
-  it("is off until it is turned on, and stays on after a restart", async () => {
-    expect(await service.getSetting()).toEqual({ isAvailable: true, isEnabled: false });
-    await service.setEnabled(true);
+  it("is on until it is turned off, and stays off after a restart", async () => {
+    expect(await service.getSetting()).toEqual({ isAvailable: true, isEnabled: true });
+    await service.setEnabled(false);
     const restarted = new NativeEngineService({
       userDataDirectory: directory,
       enginePath: path.join(directory, "engine"),
     });
-    expect(await restarted.getSetting()).toEqual({ isAvailable: true, isEnabled: true });
+    expect(await restarted.getSetting()).toEqual({ isAvailable: true, isEnabled: false });
   });
 
   it("stays off on a computer without the engine", async () => {
-    await service.setEnabled(true);
     const without = new NativeEngineService({
       userDataDirectory: directory,
       enginePath: path.join(directory, "missing"),
