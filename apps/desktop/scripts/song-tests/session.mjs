@@ -29,10 +29,6 @@ async function readWhenWritten(file) {
   return fs.readFileSync(file, "utf8");
 }
 
-/** Keeps the native engine from needing a sound card, or making a sound. */
-process.env.COMPOSER_ENGINE_OUTPUT = "clock";
-
-/** Runs `use` with the app open and the steps of making a song. Files land in `workDir`. */
 /** Reads any audio file that Chromium can play, in the same shape as decodeWav. */
 async function decodeInBrowser(page, bytes) {
   const { channels, ...song } = await page.evaluate(async (base64) => {
@@ -58,7 +54,11 @@ async function pointOfBar(page, bar) {
   return { x: x + ((bar - 1) * width) / PROJECT_BARS + 2, y: y + height / 2 };
 }
 
-export async function withSongSession({ executable, workDir, usesNativeEngine = false }, use) {
+/**
+ * Runs `use` with the app open and the steps of making a song. Files land in `workDir`.
+ * Without `usesNativeEngine`, the app has the setting that it starts with for everyone.
+ */
+export async function withSongSession({ executable, workDir, usesNativeEngine }, use) {
   const port = await findFreePort();
   const native = nativeControls(port);
 
@@ -318,7 +318,7 @@ export async function withSongSession({ executable, workDir, usesNativeEngine = 
         const write = (name, setting) =>
           fs.writeFileSync(path.join(profile, name), JSON.stringify({ version: 1, ...setting }));
         write("projects-folder.json", { path: workDir });
-        write("native-engine.json", { enabled: usesNativeEngine });
+        if (usesNativeEngine !== undefined) write("native-engine.json", { enabled: usesNativeEngine });
       },
     },
   );

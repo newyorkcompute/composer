@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { buildEngine } from "@composer/engine/build";
 import puppeteer from "puppeteer-core";
 
 export const desktopRoot = path.resolve(import.meta.dirname, "../..");
@@ -25,9 +26,18 @@ export function packagedExecutable() {
   return executable;
 }
 
+/** Only the Mac app comes with the native engine, but it can keep time and export on any system. */
+export function addNativeEngine(executable) {
+  if (process.platform === "darwin") return;
+  const resources = path.join(path.dirname(executable), "resources");
+  fs.copyFileSync(buildEngine(), path.join(resources, "composer-engine"));
+}
+
 /** The placeholder unlocks the chat box. Nothing here sends a request with it. */
-function keylessEnvironment() {
+function testEnvironment() {
   const env = { ...process.env, GEMINI_API_KEY: "placeholder" };
+  // Keeps the native engine from needing a sound card, or making a sound.
+  env.COMPOSER_ENGINE_OUTPUT = "clock";
   delete env.ELEVENLABS_API_KEY;
   delete env.ACE_MUSIC_API_KEY;
   delete env.OPENAI_API_KEY;
@@ -79,7 +89,7 @@ export async function withComposer(
   const command = needsDisplay ? "xvfb-run" : executable;
   const child = spawn(command, needsDisplay ? ["-a", executable, ...args] : args, {
     detached: true,
-    env: { ...keylessEnvironment(), ...extraEnv },
+    env: { ...testEnvironment(), ...extraEnv },
     stdio: "ignore",
   });
   await new Promise((resolve, reject) => {
