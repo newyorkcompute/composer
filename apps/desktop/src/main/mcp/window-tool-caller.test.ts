@@ -37,6 +37,20 @@ describe("a connected app's tool calls", () => {
     expect(await callTool("setTempo", {})).toBe("second");
   });
 
+  it("stay out of the other window while its project can't be read", async () => {
+    const [first, second] = [openWindow("first"), openWindow("second")];
+    const windows = { all: [first, second], current: first };
+    const { callTool } = createWindowToolCaller(windows);
+    await callTool("setTempo", {});
+    first.isClosed = true;
+    windows.current = second;
+    vi.mocked(second.toolBridge.call).mockRejectedValueOnce(new Error("not ready"));
+
+    await expect(callTool("getProjectOverview", {})).rejects.toThrow("not ready");
+    await expect(callTool("setTempo", {})).rejects.toThrow(/was closed/);
+    expect(second.toolBridge.call).toHaveBeenCalledTimes(1);
+  });
+
   it("need a connection only when several windows are open", async () => {
     const [first, second] = [openWindow("first"), openWindow("second")];
     const windows = { all: [first], current: first };

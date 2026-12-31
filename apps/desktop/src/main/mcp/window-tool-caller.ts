@@ -13,11 +13,16 @@ export function createWindowToolCaller(windows: OpenWindows): McpToolCaller {
   let window: ProjectWindow | null = null;
   return {
     callTool: async (name, input) => {
-      if (window?.isClosed && name === "getProjectOverview") window = null;
       if (window?.isClosed) {
-        throw new Error(
-          "The Composer window you were working in was closed. Call getProjectOverview to continue with the project in the window that is in front.",
-        );
+        const next = windows.current;
+        if (name !== "getProjectOverview" || !next) {
+          throw new Error(
+            "The Composer window you were working in was closed. Call getProjectOverview to continue with the project in the window that is in front.",
+          );
+        }
+        const overview = await next.toolBridge.call(name, input);
+        window = next; // Only now has the app seen the other project.
+        return overview;
       }
       window ??= windows.current;
       if (!window) throw new Error("Composer editor is not open.");

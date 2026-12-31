@@ -39,7 +39,10 @@ export class OpenProjectFolders {
           const other = await this.find(folder, own);
           if (other) return other;
         }
-        this.folders.set(own, [...kept, ...added]);
+        const taken = [...kept, ...added];
+        // An entry holds on to its window, so a closed one must not stay.
+        if (taken.length > 0) this.folders.set(own, taken);
+        else this.folders.delete(own);
         return null;
       });
     const own: OpenFolder = {
