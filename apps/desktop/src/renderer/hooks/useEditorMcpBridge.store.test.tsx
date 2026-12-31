@@ -15,7 +15,7 @@ it("shows each tool the changes made by the tools before it", async () => {
     projects: {
       getGeneration: vi.fn().mockResolvedValue({
         projectGeneration: 1,
-        viewState: { browserOpen: true },
+        viewState: { browserOpen: true, snapMode: "1/16" },
       }),
       loadRecovery: vi.fn().mockResolvedValue(null),
       autosave: nothing,

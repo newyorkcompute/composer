@@ -80,11 +80,11 @@ function EditorAppInner() {
   }, [windowTitle]);
   const {
     projectSessionReady,
-    browserOpen: projectBrowserOpen,
-    setBrowserOpen,
+    viewState,
+    updateViewState,
   } = useProjectStoreMeta();
   // Until the session is known, a sidebar shown now could close again at once.
-  const browserOpen = projectSessionReady && projectBrowserOpen;
+  const browserOpen = projectSessionReady && viewState.browserOpen;
   useArrangementSessionProjectSync();
   useCommitStagedEdits();
   useClearTrackSelectionOnOutsideClick();
@@ -161,8 +161,8 @@ function EditorAppInner() {
   }, []);
 
   const toggleBrowser = useCallback(() => {
-    setBrowserOpen(!browserOpen);
-  }, [browserOpen, setBrowserOpen]);
+    updateViewState({ browserOpen: !browserOpen });
+  }, [browserOpen, updateViewState]);
 
   useEffect(
     () =>

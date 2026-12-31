@@ -58,7 +58,7 @@ describe("preload IPC bridge", () => {
       projectGeneration: 3,
       sequence: 1,
     });
-    await api.projects.setViewState({ browserOpen: false }, 3);
+    await api.projects.setViewState({ browserOpen: false, snapMode: "1/16" }, 3);
     await api.projects.syncPreviewManifest({ projectGeneration: 3, assets: [] }, 2);
     await api.projects.clearPreviewManifest(2);
     await api.projects.rejectPreviewManifest(3);
@@ -110,7 +110,7 @@ describe("preload IPC bridge", () => {
           sequence: 1,
         },
       ],
-      [IPC_CHANNELS.projectSetViewState, { browserOpen: false }, 3],
+      [IPC_CHANNELS.projectSetViewState, { browserOpen: false, snapMode: "1/16" }, 3],
       [
         IPC_CHANNELS.projectSyncPreviewManifest,
         { projectGeneration: 3, assets: [] },

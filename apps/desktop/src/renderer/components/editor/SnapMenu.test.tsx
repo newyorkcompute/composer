@@ -3,13 +3,19 @@ import "../../../test/setup-react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ArrangementSessionProvider } from "@/hooks/useArrangementSession";
+import { DEFAULT_PROJECT_VIEW_STATE } from "@composer/desktop/shared/project-view-state";
 import { SnapMenu } from "./SnapMenu";
 
 const project = vi.hoisted(() => ({ timeSignature: { beatsPerBar: 4, beatUnit: 4 } }));
 vi.mock("@/hooks/useProjectStore", () => ({
   useProjectContent: () => ({ project, store: { contentRevision: 0 } }),
+  useProjectStoreMeta: () => {
+    const [viewState, updateViewState] = useState(DEFAULT_PROJECT_VIEW_STATE);
+    return { viewState, updateViewState };
+  },
 }));
 
 beforeEach(() => {

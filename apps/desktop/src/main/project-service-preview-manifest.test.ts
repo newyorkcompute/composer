@@ -283,7 +283,7 @@ describe("ProjectService bootstrap session notice", () => {
     const firstGet = service.getGeneration();
     expect(firstGet).toEqual({
       projectGeneration: 1,
-      viewState: { browserOpen: true },
+      viewState: { browserOpen: true, snapMode: "1/16" },
       discardedStalePreview: true,
       stalePreviewAssetsRemoved: 1,
     });
@@ -291,7 +291,7 @@ describe("ProjectService bootstrap session notice", () => {
     const secondGet = service.getGeneration();
     expect(secondGet).toEqual({
       projectGeneration: 1,
-      viewState: { browserOpen: true },
+      viewState: { browserOpen: true, snapMode: "1/16" },
     });
   });
 
