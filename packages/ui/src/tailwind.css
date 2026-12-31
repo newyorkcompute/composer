@@ -7,9 +7,11 @@
 @import "tailwindcss";
 @import "shadcn/tailwind.css";
 @import "./theme.css";
+@import "./song-film/song-film.css";
 
 /* An app's Tailwind reads only the app's own files, so it would drop these classes. */
 @source "./components";
+@source "./song-film";
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
 

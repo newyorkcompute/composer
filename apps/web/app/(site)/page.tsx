@@ -4,20 +4,19 @@ import devicesDark from "../../../../docs/assets/screenshots/devices-dark.png";
 import devicesLight from "../../../../docs/assets/screenshots/devices-light.png";
 import editDark from "../../../../docs/assets/screenshots/edit-dark.png";
 import editLight from "../../../../docs/assets/screenshots/edit-light.png";
-import editorDark from "../../../../docs/assets/screenshots/editor-dark.png";
-import editorLight from "../../../../docs/assets/screenshots/editor-light.png";
-import editorPhoneDark from "../../../../docs/assets/screenshots/editor-phone-dark.png";
-import editorPhoneLight from "../../../../docs/assets/screenshots/editor-phone-light.png";
 import modelsDark from "../../../../docs/assets/screenshots/models-dark.png";
 import modelsLight from "../../../../docs/assets/screenshots/models-light.png";
 import pluginsDark from "../../../../docs/assets/screenshots/plugins-dark.png";
 import pluginsLight from "../../../../docs/assets/screenshots/plugins-light.png";
 import vocalsDark from "../../../../docs/assets/screenshots/vocals-dark.png";
 import vocalsLight from "../../../../docs/assets/screenshots/vocals-light.png";
+import { SongFilm } from "@composer/ui/song-film";
 import { AppPicture } from "@/components/site/AppPicture";
 import { CodePicture } from "@/components/site/CodePicture";
 import { DownloadForMac } from "@/components/site/DownloadForMac";
 import { EmailForm } from "@/components/site/EmailForm";
+import { LatestUpdates } from "@/components/site/LatestUpdates";
+import { MoreLink } from "@/components/site/MoreLink";
 import { SongPlayer } from "@/components/song-player/SongPlayer";
 import { downloadForNewUsers } from "@/lib/mac-download";
 import { REPOSITORY_URL } from "@/lib/repository";
@@ -28,28 +27,20 @@ export default async function HomePage() {
     <main id="content" className="home-page site-width flex flex-col gap-[clamp(80px,10vw,144px)]">
       <div className="flex flex-col gap-[clamp(40px,5vw,72px)] pt-[clamp(40px,6vw,88px)]">
         <div id="download" className="flex flex-col gap-8">
-          <div className="flex flex-col gap-3">
-            <h1 className="page-title">
-              {/* Each sentence stays whole, so a phone doesn’t split "with AI". */}
-              <span className="inline-block">Make songs with AI.</span>{" "}
-              <span className="inline-block">Edit every part.</span>
+          <div className="flex flex-col gap-5">
+            <h1 className="hero-title">
+              <span className="block">Make songs with AI.</span>{" "}
+              <span className="block">Edit every part.</span>
             </h1>
-            <p className="max-w-[44ch] text-lg text-pretty text-muted-foreground">
+            <p className="max-w-[44ch] text-lg leading-[30px] text-pretty text-muted-foreground">
               Composer is a music editor for Mac. Ask for a part, change a few bars, or play it
               yourself.
             </p>
           </div>
           {download ? <DownloadForMac url={download} /> : <EmailForm list="waitlist" />}
         </div>
-        <div className="editor-window">
-          <AppPicture
-            dark={editorDark}
-            light={editorLight}
-            phone={{ dark: editorPhoneDark, light: editorPhoneLight }}
-            alt="A song open in Composer: samples on the left, vocal, drum, bass and keys tracks in the middle, and the chat on the right"
-            sizes="(min-width: 1176px) 1136px, (min-width: 768px) 100vw, 900px"
-            isFirst
-          />
+        <div className="film-window">
+          <SongFilm opensOnSong />
         </div>
         <SongPlayer />
       </div>
@@ -119,7 +110,7 @@ export default async function HomePage() {
           title="Composer is open source"
           text="Found a bug, or have an idea? Tell us on GitHub."
           more={
-            <p className="mt-2 flex flex-wrap gap-x-6 text-base">
+            <p className="mt-2 flex flex-wrap gap-x-6 text-sm">
               <MoreLink href={`${REPOSITORY_URL}/issues/new/choose`}>Open an issue</MoreLink>
               <MoreLink href={REPOSITORY_URL}>See the code</MoreLink>
             </p>
@@ -129,11 +120,13 @@ export default async function HomePage() {
         </Feature>
       </div>
 
+      <LatestUpdates />
+
       {download ? (
         <section className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-2">
           <div className="flex flex-col gap-1">
             <h2 className="section-title">Get updates</h2>
-            <p className="max-w-[44ch] text-pretty text-muted-foreground">
+            <p className="max-w-[44ch] text-[0.9375rem] leading-6 text-pretty text-muted-foreground">
               On Windows or an Intel Mac? We’ll tell you if Composer comes to yours.
             </p>
           </div>
@@ -167,24 +160,13 @@ function Feature({
 }) {
   return (
     <section className="grid gap-x-8 gap-y-6 grid-cols-[minmax(0,1fr)] rounded-3xl bg-card p-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-      <div className="flex flex-col gap-1 p-3 text-xl leading-[1.4] lg:justify-end">
-        <h2 className="font-medium text-balance">{title}</h2>
-        <p className="text-pretty text-muted-foreground">{text}</p>
+      <div className="flex flex-col gap-1 p-3 lg:justify-end">
+        <h2 className="text-xl leading-[1.4] font-medium text-balance">{title}</h2>
+        <p className="text-[0.9375rem] leading-6 text-pretty text-muted-foreground">{text}</p>
         {more}
       </div>
       {children}
     </section>
-  );
-}
-
-function MoreLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a href={href} className="group inline-flex min-h-11 items-center gap-1.5">
-      <span className="underline-offset-4 group-hover:underline">{children}</span>
-      <span aria-hidden className="transition-[translate] duration-150 group-hover:translate-x-0.5">
-        →
-      </span>
-    </a>
   );
 }
 

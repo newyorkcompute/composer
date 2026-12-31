@@ -10,7 +10,7 @@ describe("text fields", () => {
   it("has a size for web pages, and lets the caller's classes win", () => {
     render(<Input aria-label="Email" type="email" size="xl" className="px-6" />);
     const input = screen.getByRole("textbox", { name: "Email" });
-    expect(input).toHaveClass("h-12", "px-6");
+    expect(input).toHaveClass("h-11", "px-6");
     expect(input).not.toHaveClass("h-8");
     expect(input).not.toHaveClass("px-4");
     // `size` is Composer's own, not the number of characters.

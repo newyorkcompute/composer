@@ -1,5 +1,5 @@
 /**
- * The welcome film as functions of time. One pass of the song is one pass of the camera:
+ * The film as functions of time. One pass of the song is one pass of the camera:
  * 16 seconds, 2 seconds a bar, so new parts land on bar lines.
  */
 
@@ -148,6 +148,9 @@ export function cameraAt(time: number, { width, height }: Size) {
     tilt,
   };
 }
+
+/** The playhead crosses the timeline once, as a CSS transform of something as wide as it. */
+export const playheadAt = (time: number) => `translateX(${(time / FILM_SECONDS) * 100}%)`;
 
 export function pointerAt(time: number) {
   const [, x, y, opacity] = between(POINTER, time) as [number, number, number, number];

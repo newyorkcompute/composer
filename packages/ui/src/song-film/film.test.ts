@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { cameraAt, dragAt, FILM_SECONDS, FILM_STEPS, pictureAt, rangeAt, STILL } from "./welcome-film";
+import { cameraAt, dragAt, FILM_SECONDS, FILM_STEPS, pictureAt, rangeAt, STILL } from "./film";
 
 const SIZE = { width: 780, height: 352 };
 
-describe("the welcome film", () => {
+describe("the film", () => {
   it("builds the song in three steps", () => {
     expect(pictureAt(0)).toMatchObject({ step: 0, chat: { kind: "empty" }, hasParts: false });
     expect(pictureAt(2.5).chat).toEqual({ kind: "typing", text: "Add bass, drums " });

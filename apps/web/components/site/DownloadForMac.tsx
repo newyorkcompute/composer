@@ -1,16 +1,29 @@
 "use client";
 
 import { ChevronDownIcon } from "lucide-react";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { DownloadLink } from "@/components/DownloadLink";
 import { InstallSteps, MAC_NEEDED } from "@/components/InstallSteps";
+import { onDownloadRequest } from "@/lib/download-request";
 
 /** The steps open with the download, because macOS blocks the app the first time. */
 export function DownloadForMac({ url }: { url: string }) {
+  const linkRef = useRef<HTMLAnchorElement>(null);
   const stepsRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(
+    () =>
+      onDownloadRequest(() => {
+        linkRef.current?.click();
+        stepsRef.current?.scrollIntoView({ block: "nearest" });
+      }),
+    [],
+  );
+
   return (
     <div className="flex max-w-lg flex-col items-start gap-3">
       <DownloadLink
+        ref={linkRef}
         url={url}
         onDownload={() => {
           if (stepsRef.current) stepsRef.current.open = true;
