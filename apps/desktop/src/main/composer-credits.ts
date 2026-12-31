@@ -41,7 +41,8 @@ export class ComposerCredits {
             },
             fetch: deps.fetch,
           });
-    account.onChange(() => {
+    account.onChange((change) => {
+      if (change === "name") return;
       this.balance = null;
       this.hasElevenLabs = false;
       void this.announce();

@@ -112,10 +112,6 @@ interface TransportPlaybackClusterProps {
   onToggleRecording: () => void;
   onTransportToggle: () => void;
   onToggleCycle: () => void;
-  metronomeEnabled: boolean;
-  onToggleMetronome: () => void;
-  keyboardOpen: boolean;
-  onKeyboardToggle: () => void;
 }
 
 export function TransportPlaybackCluster({
@@ -128,10 +124,6 @@ export function TransportPlaybackCluster({
   onToggleRecording,
   onTransportToggle,
   onToggleCycle,
-  metronomeEnabled,
-  onToggleMetronome,
-  keyboardOpen,
-  onKeyboardToggle,
 }: TransportPlaybackClusterProps) {
   const active = isPlaying || isRecording;
   return (
@@ -172,6 +164,28 @@ export function TransportPlaybackCluster({
         disabled={isBouncing || isRecording}
         onClick={onToggleCycle}
       />
+    </div>
+  );
+}
+
+interface TransportToolsClusterProps {
+  isBouncing: boolean;
+  metronomeEnabled: boolean;
+  onToggleMetronome: () => void;
+  keyboardOpen: boolean;
+  onKeyboardToggle: () => void;
+}
+
+/** What helps while playing or recording, after the readout. */
+export function TransportToolsCluster({
+  isBouncing,
+  metronomeEnabled,
+  onToggleMetronome,
+  keyboardOpen,
+  onKeyboardToggle,
+}: TransportToolsClusterProps) {
+  return (
+    <div className="flex shrink-0 items-center gap-1">
       <TransportButton
         discClassName={TOGGLE_DISC}
         label="Metronome"
@@ -226,7 +240,7 @@ export function TransportProjectStatus({
 
   return (
     <span className="editor-transport-status editor-transport-status-dirty" title="Unsaved changes">
-      <span className="editor-transport-status-text">Unsaved changes</span>
+      <span className="sr-only">Unsaved changes</span>
     </span>
   );
 }

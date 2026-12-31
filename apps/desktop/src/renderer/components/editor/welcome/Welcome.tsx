@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 
 import { Button } from "@composer/ui/components/button";
 import {
@@ -57,10 +57,15 @@ export function Welcome({
     setIsFirst(false);
   };
 
-  const closeOnceSignedIn = useEffectEvent((email: string | null) => {
-    if (isOpen && email) changeOpen(false);
+  const email = status?.email;
+  const wasSignedOut = useRef(false);
+  const closeOnceSignedIn = useEffectEvent(() => {
+    if (isOpen) changeOpen(false);
   });
-  useEffect(() => window.composer.account.onChange(({ email }) => closeOnceSignedIn(email)), []);
+  useEffect(() => {
+    if (email && wasSignedOut.current) closeOnceSignedIn();
+    wasSignedOut.current = email === null;
+  }, [email]);
 
   if (!status) return null;
   const canSignIn = status.isAvailable && !status.email;

@@ -9,8 +9,8 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
   TransportExportMenu,
-  TransportPlaybackCluster,
   TransportProjectStatus,
+  TransportToolsCluster,
 } from "./TransportBarSections";
 
 const agent = createAgent();
@@ -51,37 +51,28 @@ function MetronomeClusterHarness({
   const [metronomeEnabled, setMetronomeEnabled] = useState(false);
 
   return (
-    <TransportPlaybackCluster
-      isRecording={false}
-        showsInputLevel={false}
-      canRecord
-      isPlaying={false}
+    <TransportToolsCluster
       isBouncing={bouncing}
-      cycleEnabled={false}
       metronomeEnabled={metronomeEnabled}
       onToggleMetronome={() => {
         onMetronomeEnabledChange?.(!metronomeEnabled);
         setMetronomeEnabled(!metronomeEnabled);
       }}
-      onToggleRecording={vi.fn()}
-      onTransportToggle={vi.fn()}
-      onToggleCycle={vi.fn()}
       keyboardOpen={false}
       onKeyboardToggle={vi.fn()}
     />
   );
 }
 
-describe("TransportPlaybackCluster metronome", () => {
-  it("places the metronome toggle beside cycle and presses it with click and Enter", async () => {
+describe("TransportToolsCluster metronome", () => {
+  it("places the metronome toggle before the keyboard and presses it with click and Enter", async () => {
     const user = userEvent.setup();
     const onMetronomeEnabledChange = vi.fn();
     render(<MetronomeClusterHarness onMetronomeEnabledChange={onMetronomeEnabledChange} />, { wrapper: TransportToolbar });
 
-    const cycle = screen.getByRole("button", { name: /cycle/i });
     const metronome = screen.getByRole("button", { name: "Metronome" });
-    const buttons = screen.getAllByRole("button");
-    expect(buttons.indexOf(metronome)).toBe(buttons.indexOf(cycle) + 1);
+    const keyboard = screen.getByRole("button", { name: "On-screen keyboard" });
+    expect(screen.getAllByRole("button")).toEqual([metronome, keyboard]);
     expect(metronome).toHaveAttribute("aria-pressed", "false");
     expect(metronome).not.toHaveAttribute("aria-disabled");
 

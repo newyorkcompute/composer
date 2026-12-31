@@ -31,6 +31,7 @@ import {
   TransportExportMenu,
   TransportPlaybackCluster,
   TransportProjectStatus,
+  TransportToolsCluster,
 } from "./TransportBarSections";
 import { UpdateButton } from "./UpdateButton";
 import { ComposerLogo } from "@composer/ui/composer-logo";
@@ -231,6 +232,10 @@ export function TransportBar({
           <span className="editor-transport-project" title={project.name}>
             {project.name}
           </span>
+          <TransportProjectStatus
+            needsSaving={needsSaving}
+            autosaveError={autosaveError}
+          />
           <div className="flex shrink-0 items-center gap-1">
             <TransportButton
               label="Undo"
@@ -254,10 +259,6 @@ export function TransportBar({
               onExportStems={() => void exportStems()}
             />
           </div>
-          <TransportProjectStatus
-            needsSaving={needsSaving}
-            autosaveError={autosaveError}
-          />
         </div>
 
         <div className="editor-transport-center">
@@ -271,10 +272,6 @@ export function TransportBar({
             onToggleRecording={handleRecordToggle}
             onTransportToggle={handleTransportToggle}
             onToggleCycle={handleCycleToggle}
-            metronomeEnabled={metronomeEnabled}
-            onToggleMetronome={handleMetronomeToggle}
-            keyboardOpen={keyboardOpen}
-            onKeyboardToggle={onKeyboardToggle}
           />
           <TransportReadout
             tempo={project.tempo}
@@ -285,6 +282,13 @@ export function TransportBar({
             settingsOpen={settingsOpen}
             onTempoClick={() => setSettingsOpen(true)}
             onSettingsOpenChange={setSettingsOpen}
+          />
+          <TransportToolsCluster
+            isBouncing={isBouncing}
+            metronomeEnabled={metronomeEnabled}
+            onToggleMetronome={handleMetronomeToggle}
+            keyboardOpen={keyboardOpen}
+            onKeyboardToggle={onKeyboardToggle}
           />
         </div>
 

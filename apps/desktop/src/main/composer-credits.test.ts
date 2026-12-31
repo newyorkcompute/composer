@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AiPayment } from "@composer/desktop/shared/credits";
 
+import type { AccountChange } from "./composer-account";
 import { ComposerCredits } from "./composer-credits";
 
 let email: string | null;
 let saved: AiPayment | undefined;
-let changeAccount: () => void;
+let changeAccount: (change?: AccountChange) => void;
 const onChange = vi.fn();
 const onRanOut = vi.fn();
 const server = vi.fn<typeof fetch>();
@@ -31,7 +32,7 @@ function createCredits(
       getStatus: async () => ({ isAvailable: serverUrl !== null, email }),
       getAccessToken: async () => "token",
       onChange: (listener) => {
-        changeAccount = listener;
+        changeAccount = (change = "account") => listener(change);
         return () => false;
       },
     },
@@ -129,6 +130,9 @@ describe("ComposerCredits", () => {
     server.mockRejectedValueOnce(new TypeError("fetch failed"));
     await credits.getStatus();
     await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ ...offered, credits: null }));
+    expect(await credits.elevenLabsClient()).not.toBeNull();
+    // Neither does a new name.
+    changeAccount("name");
     expect(await credits.elevenLabsClient()).not.toBeNull();
 
     await credits.setPayment("keys");
