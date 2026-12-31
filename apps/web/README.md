@@ -154,7 +154,7 @@ New people see either the download, with a small "Get updates" form, or the wait
 
 To stop taking new people, turn off **Allow new users to sign up** in Supabase, under Authentication > Sign In / Providers. Supabase then refuses new accounts, on the site and from the app, and the sign-in page points to the waitlist. People who have an account keep signing in and still find the download on their account page. Turn it on again to open up. Anyone can still get the app from GitHub and use it with their own API keys.
 
-The two lists are separate tables, `waitlist` and `updates_list`. People on the waitlist asked to hear when they can try Composer, and nothing else. The privacy page says so, and says when we delete the waitlist: check that before you bring it back.
+The two lists are separate tables, `waitlist` and `updates_list`. The second also has the `computer` people say they use, so `select computer, count(*) from updates_list group by computer` shows what to build for next. People on the waitlist asked to hear when they can try Composer, and nothing else. The privacy page says so, and says when we delete the waitlist: check that before you bring it back.
 
 ## Who is signed in
 

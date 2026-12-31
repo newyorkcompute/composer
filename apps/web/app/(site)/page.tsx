@@ -12,6 +12,7 @@ import vocalsDark from "../../../../docs/assets/screenshots/vocals-dark.png";
 import vocalsLight from "../../../../docs/assets/screenshots/vocals-light.png";
 import { Button } from "@composer/ui/components/button";
 import { AppPicture } from "@/components/site/AppPicture";
+import { ComputerChoice } from "@/components/site/ComputerChoice";
 import { DownloadForMac } from "@/components/site/DownloadForMac";
 import { EmailForm } from "@/components/site/EmailForm";
 import { FeaturePicker } from "@/components/site/FeaturePicker";
@@ -146,14 +147,17 @@ export default async function HomePage() {
       <LatestUpdates />
 
       {download ? (
-        <section className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-2">
+        <section id="updates" className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-2">
           <div className="flex flex-col gap-1">
             <h2 className="section-title">Get updates</h2>
             <p className="max-w-[44ch] text-[0.9375rem] leading-6 text-pretty text-muted-foreground">
-              On Windows or an Intel Mac? We’ll tell you if Composer comes to yours.
+              Composer runs only on Mac for now. Windows and Linux are on the roadmap, and your answer
+              helps us decide which comes first.
             </p>
           </div>
-          <EmailForm list="updates" />
+          <EmailForm list="updates">
+            <ComputerChoice />
+          </EmailForm>
         </section>
       ) : (
         <section

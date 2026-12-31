@@ -53,6 +53,25 @@ describe("joining a list", () => {
     ]);
   });
 
+  it("saves the computer with a sign-up for updates, also for someone who is on the list", async () => {
+    const fetch = connectDatabase(() => new Response(null, { status: 201 }));
+
+    await submit({ email: "ada@example.com", computer: "linux" }, joinUpdates);
+
+    const [, request] = fetch.mock.calls[0];
+    expect(request?.body).toBe('{"email":"ada@example.com","computer":"linux"}');
+    expect(new Headers(request?.headers).get("prefer")).toContain("merge-duplicates");
+  });
+
+  it("still takes a sign-up for updates that names no computer we know", async () => {
+    const fetch = connectDatabase(() => new Response(null, { status: 201 }));
+
+    const answer = await submit({ email: "ada@example.com", computer: "amiga" }, joinUpdates);
+
+    expect(answer).toMatchObject({ status: "joined" });
+    expect(fetch.mock.calls[0][1]?.body).toBe('{"email":"ada@example.com"}');
+  });
+
   it.each(["", "ada", "ada@", "ada@example", `${"a".repeat(250)}@example.com`])(
     "asks again for %j and gives it back to correct",
     async (email) => {

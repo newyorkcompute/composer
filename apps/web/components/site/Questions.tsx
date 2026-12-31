@@ -14,8 +14,8 @@ const OWN_KEYS = {
 };
 
 const WINDOWS = {
-  question: "Does it run on Windows?",
-  answer: "Not yet. Composer needs a Mac with an Apple chip, M1 or later.",
+  question: "Does it run on Windows or Linux?",
+  answer: "Not yet, but both are on the roadmap. For now, Composer needs a Mac with an Apple chip, M1 or later.",
 };
 
 const ABOUT_PLANS = [

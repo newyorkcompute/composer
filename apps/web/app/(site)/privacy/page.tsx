@@ -30,8 +30,9 @@ export default function PrivacyPage() {
             only to email you about Composer’s launch and to invite you to try it.
           </p>
           <p>
-            If you sign up for updates, we store the same two things on a separate list. We use them
-            only to send you news about Composer.
+            If you sign up for updates, we store the same two things on a separate list, and which kind of
+            computer you said you use. We use them only to send you news about Composer and to decide
+            which computers to make it for next.
           </p>
           <p>
             If you ask for more credits, we store the same two things on a third list. We use them only
