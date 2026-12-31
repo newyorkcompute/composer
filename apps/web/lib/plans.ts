@@ -47,8 +47,8 @@ export const PLANS: Plan[] = [
 ];
 
 const CREDITS_PER_MUSIC_REQUEST = 10;
-/** With GPT-6.2 Sol. An estimate from a simulated session, to check in the private test. */
-const CREDITS_PER_CHAT_MESSAGE = 2.3;
+/** With Claude Opus 5.6, the default on credits. Measured over the first five messages of a new song. */
+const CREDITS_PER_CHAT_MESSAGE = 11.4;
 
 /** What some credits pay for when `musicPercent` of them go to music and the rest to chat. */
 export function estimateUse(credits: number, musicPercent: number) {
@@ -56,7 +56,7 @@ export function estimateUse(credits: number, musicPercent: number) {
   const messages = (credits - forMusic) / CREDITS_PER_CHAT_MESSAGE;
   return {
     musicRequests: Math.floor(forMusic / CREDITS_PER_MUSIC_REQUEST),
-    // To the nearest ten, because it is only an estimate.
-    chatMessages: Math.round(messages / 10) * 10,
+    // It is only an estimate, so to the nearest ten, unless that would be far off.
+    chatMessages: messages < 50 ? Math.floor(messages) : Math.round(messages / 10) * 10,
   };
 }

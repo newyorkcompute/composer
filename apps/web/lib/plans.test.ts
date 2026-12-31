@@ -3,8 +3,9 @@ import { estimateUse, PLANS } from "./plans";
 
 it("estimates what a plan's credits pay for", () => {
   expect(estimateUse(800, 100)).toEqual({ musicRequests: 80, chatMessages: 0 });
-  expect(estimateUse(800, 0)).toEqual({ musicRequests: 0, chatMessages: 350 });
-  expect(estimateUse(2500, 50)).toEqual({ musicRequests: 125, chatMessages: 540 });
+  expect(estimateUse(800, 0)).toEqual({ musicRequests: 0, chatMessages: 70 });
+  expect(estimateUse(150, 0)).toEqual({ musicRequests: 0, chatMessages: 13 });
+  expect(estimateUse(2500, 50)).toEqual({ musicRequests: 125, chatMessages: 110 });
 });
 
 it("keeps what the Pro plan promises next to Plus", () => {
