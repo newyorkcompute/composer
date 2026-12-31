@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useId, useRef } from "react";
 import { Button } from "@composer/ui/components/button";
 import { Input } from "@composer/ui/components/input";
-import { joinUpdates, joinWaitlist } from "@/app/(site)/join-list";
+import { joinCredits, joinUpdates, joinWaitlist } from "@/app/(site)/join-list";
 import type { EmailList } from "@/lib/email-lists";
 import { announceJoined } from "@/lib/list-joined";
 
@@ -23,6 +23,13 @@ const LISTS = {
     variant: "outline",
     promise: "News about Composer, now and then.",
     joined: (email: string) => `You’re signed up. We’ll send updates to ${email}.`,
+  },
+  credits: {
+    join: joinCredits,
+    button: "Ask for more",
+    variant: "outline",
+    promise: "We’ll only email you about credits.",
+    joined: (email: string) => `You’re on the list. We’ll email ${email}.`,
   },
 } as const;
 

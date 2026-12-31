@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Button } from "@composer/ui/components/button";
+import { EmailForm } from "@/components/site/EmailForm";
 import { FeatureList } from "@/components/site/FeatureList";
 import { HomeDownloadLink } from "@/components/site/HomeDownloadLink";
 import { toDollars, type FreeOffer } from "@/lib/free-offer";
@@ -10,8 +11,18 @@ import { TRIAL_CREDITS } from "@/lib/stripe/catalog";
 const FEATURES = ["Lyria for music, no API keys", "GPT, Claude and Gemini for chat", ...FREE_FEATURES];
 
 /** What new people get while no plans are on sale. */
-export async function FreeOfferCard({ offer: { credits, places } }: { offer: FreeOffer }) {
+export async function FreeOfferCards({ offer }: { offer: FreeOffer }) {
   const isOpen = (await downloadForNewUsers()) !== null;
+  return (
+    <div className="flex flex-col gap-3">
+      <OfferCard offer={offer} isOpen={isOpen} />
+      {/* Until then, people get more credits than they could ask for. */}
+      {isOpen && offer.places === null ? <MoreCreditsCard /> : null}
+    </div>
+  );
+}
+
+function OfferCard({ offer: { credits, places }, isOpen }: { offer: FreeOffer; isOpen: boolean }) {
   return (
     <section
       aria-labelledby="free-offer"
@@ -38,6 +49,25 @@ export async function FreeOfferCard({ offer: { credits, places } }: { offer: Fre
         </Button>
       </div>
       <FeatureList features={FEATURES} />
+    </section>
+  );
+}
+
+function MoreCreditsCard() {
+  return (
+    <section
+      aria-labelledby="more-credits"
+      className="grid gap-x-16 gap-y-6 rounded-[14px] bg-card p-6 sm:p-8 md:grid-cols-2"
+    >
+      <div className="flex flex-col gap-1.5">
+        <h2 id="more-credits" className="text-lg font-semibold">
+          Want more credits?
+        </h2>
+        <p className="max-w-[40ch] text-pretty text-muted-foreground">
+          Leave your email, and we’ll write when we can give you more.
+        </p>
+      </div>
+      <EmailForm list="credits" />
     </section>
   );
 }

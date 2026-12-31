@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { CreditCalculator } from "@/components/site/CreditCalculator";
-import { FreeOfferCard } from "@/components/site/FreeOfferCard";
+import { FreeOfferCards } from "@/components/site/FreeOfferCards";
 import { PlanCards } from "@/components/site/PlanCards";
 import { Questions } from "@/components/site/Questions";
 import { freeOffer } from "@/lib/free-offer";
@@ -25,7 +25,7 @@ export default async function PricingPage() {
             title="Free while we’re getting started"
             text="The editor is free, and you get credits for AI music and chat. We’re still working out paid plans."
           />
-          <FreeOfferCard offer={offer} />
+          <FreeOfferCards offer={offer} />
         </div>
       ) : (
         <div className="flex flex-col gap-10">

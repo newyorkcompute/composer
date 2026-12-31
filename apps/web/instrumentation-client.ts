@@ -8,6 +8,7 @@ if (process.env.ON_VERCEL) {
   initBotId({
     protect: [
       { path: "/", method: "POST" },
+      { path: "/pricing", method: "POST" },
       { path: "/sign-in", method: "POST" },
     ],
   });

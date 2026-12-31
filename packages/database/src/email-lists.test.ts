@@ -11,7 +11,7 @@ beforeAll(async () => {
 
 afterAll(() => db.close());
 
-describe.each(["waitlist", "updates_list"])("the table %s", (table) => {
+describe.each(["waitlist", "updates_list", "credits_list"])("the table %s", (table) => {
   it("takes an address once, from our server", async () => {
     const join = `insert into ${table} (email) values ('ada@example.com') on conflict do nothing`;
     await queryAs(db, "service_role", join);
