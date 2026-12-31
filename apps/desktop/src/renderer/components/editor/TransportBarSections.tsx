@@ -255,7 +255,7 @@ export function TransportBounceProgress({
   onCancel,
 }: TransportBounceProgressProps) {
   return (
-    <div className="flex min-w-0 max-w-full items-center gap-2" aria-live="polite">
+    <div className="editor-transport-bounce flex min-w-0 max-w-full items-center gap-2" aria-live="polite">
       <LoaderCircle size={14} className="shrink-0 animate-spin text-muted-foreground" />
       <span className="min-w-0 truncate text-xs text-muted-foreground tabular-nums" title={bounceProgressText}>
         {bounceProgressText}

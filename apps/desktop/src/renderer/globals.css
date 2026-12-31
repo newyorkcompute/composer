@@ -276,6 +276,11 @@ body {
   -webkit-app-region: drag;
 }
 
+/* During an export the right side needs its half too, or Cancel gets cut off beside Update. */
+.editor-transport:where(:has(.editor-transport-bounce)) {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
 /*
  * A drag area takes every click, also from what is drawn above it. What is inside
  * the bar inherits it, so a tooltip left out here blocks its own button while open.
@@ -291,6 +296,24 @@ body {
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
+}
+
+/*
+ * The song's name is hidden here, so the left side takes just what its buttons need.
+ * The time and key give way before the buttons on the right do.
+ */
+@media (max-width: 900px) {
+  .editor-transport {
+    grid-template-columns: max-content minmax(0, max-content) minmax(6.5rem, 1fr);
+  }
+
+  .editor-transport:where(:has(.editor-transport-bounce)) {
+    grid-template-columns: max-content minmax(0, max-content) minmax(12.5rem, 1fr);
+  }
+
+  .editor-transport-start {
+    container-type: normal;
+  }
 }
 
 .editor-transport-project {

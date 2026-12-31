@@ -88,6 +88,7 @@ it("shows the name, and the email address only in the menu", async () => {
   const { signInAs } = renderMenu({ getPicture: vi.fn().mockResolvedValue(null) });
   await signInAs("ana@example.com", "Ana Lima");
   const button = screen.getByRole("button", { name: "Profile menu: Ana Lima" });
+  expect(button).toHaveTextContent("Ana Lima");
   expect(button).not.toHaveTextContent("ana@example.com");
   await userEvent.click(button);
   expect(await screen.findByText("ana@example.com")).toBeVisible();
