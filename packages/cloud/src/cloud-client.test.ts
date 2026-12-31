@@ -143,15 +143,18 @@ describe("CloudClient music whose connection was lost", () => {
     expect(send).toHaveBeenCalledOnce();
   });
 
-  it("tells our server when someone presses Stop", async () => {
+  it("tells our server when someone presses Stop, and again if that fails", async () => {
     const stop = new AbortController();
     const { client, send } = clientFor(async () => new Response(null, { status: 204 }));
     send.mockImplementationOnce(async () => {
       stop.abort();
       throw stop.signal.reason;
     });
+    send.mockImplementationOnce(refusal);
     await expect(client.lyria(stop.signal).generate(song)).rejects.toThrow();
-    await vi.waitFor(() => expect(methods(send)).toEqual(["POST", "DELETE"]));
+    await vi.waitFor(() => expect(methods(send)).toEqual(["POST", "DELETE", "DELETE"]));
+    await Promise.resolve();
+    expect(send).toHaveBeenCalledTimes(3);
   });
 });
 

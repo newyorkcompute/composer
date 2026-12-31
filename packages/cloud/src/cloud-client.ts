@@ -56,6 +56,9 @@ export class CloudError extends Error {
 /** The pause before each try to get music whose connection was lost. Our server keeps it for 15 minutes. */
 const FETCH_AGAIN_DELAYS_MS = [2_000, 5_000, 15_000, 30_000, 60_000, 60_000, 60_000, 60_000, 60_000];
 
+/** The pause before each try to pass on Stop. */
+const STOP_DELAYS_MS = [0, 2_000, 5_000];
+
 const isCutOff = (error: unknown) =>
   error instanceof MusicReplyCutOffError || connectionProblem(error) === "cut-off";
 
@@ -193,7 +196,7 @@ export class CloudClient {
       const response = await this.send("/api/ai/music", { method: "POST", body, signal });
       return await decodeMusicReply(await response.arrayBuffer());
     } catch (error) {
-      if (signal?.aborted) this.stopMusic(job.requestId);
+      if (signal?.aborted) void this.stopMusic(job.requestId);
       const again = isCutOff(error) ? await this.fetchMusicAgain(job.requestId, signal) : null;
       if (again) return again;
       const lost = toMusicConnectionError(error, "Composer's server");
@@ -215,7 +218,7 @@ export class CloudClient {
         return await decodeMusicReply(await response.arrayBuffer());
       } catch (error) {
         if (signal?.aborted) {
-          this.stopMusic(requestId);
+          void this.stopMusic(requestId);
           throw error;
         }
         if (isCutOff(error) || (error instanceof CloudError && error.reason === "unreachable")) continue;
@@ -227,10 +230,18 @@ export class CloudClient {
   }
 
   /** Closing the connection doesn't tell our server that someone pressed Stop. */
-  private stopMusic(requestId: string): void {
-    this.send(musicPath(requestId), { method: "DELETE" }).catch((error: unknown) =>
-      console.error("Composer's server could not be told to stop:", error),
-    );
+  private async stopMusic(requestId: string): Promise<void> {
+    let problem: unknown;
+    for (const delay of STOP_DELAYS_MS) {
+      try {
+        await pause(delay, undefined);
+        await this.send(musicPath(requestId), { method: "DELETE" });
+        return;
+      } catch (error) {
+        problem = error;
+      }
+    }
+    console.error("Composer's server could not be told to stop:", problem);
   }
 
   private async send(path: string, init: RequestInit): Promise<Response> {

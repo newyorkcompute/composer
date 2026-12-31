@@ -679,6 +679,22 @@ describe("music", () => {
     expect(refused).toMatchObject({ sessionExpired: true });
   });
 
+  it("asks for the song's audio even if the connection was lost as Google refused its version", async () => {
+    loseNextReply = true;
+    google
+      .mockImplementationOnce(async () => Response.json({ error: {} }, { status: 403 }))
+      .mockImplementationOnce(async () => song("edited"));
+    const result = await composer.lyria().replaceSection({
+      requestId,
+      musicLengthMs: 60_000,
+      rangeMs: { startMs: 10_000, endMs: 20_000 },
+      prompt: "A sax solo",
+      song: { songId: "old", readAudio: async () => audio },
+    });
+    expect(decoded(result.audio)).toBe("edited");
+    expect(await credits()).toBe(90);
+  });
+
   const addPart = (signal?: AbortSignal) =>
     composer.lyria(signal).addPart({
       requestId,

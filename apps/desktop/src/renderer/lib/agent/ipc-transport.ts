@@ -74,7 +74,7 @@ export interface IpcChatTransportOptions {
  */
 export class IpcChatTransport implements ChatTransport<UIMessage> {
   /** The last request, if its connection was lost. */
-  private lost: { requestId: string; messages: string } | null = null;
+  private lost: { requestId: string; asked: string } | null = null;
 
   constructor(private readonly options: IpcChatTransportOptions) {}
 
@@ -82,15 +82,15 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
     options: Parameters<ChatTransport<UIMessage>["sendMessages"]>[0],
   ): Promise<ReadableStream<UIMessageChunk>> {
     const { chatId, messages, abortSignal, body } = options;
+    const sendBody = (body ?? {}) as AgentSendBody;
     // Composer's server answers the same request again without charging twice.
-    const asked = JSON.stringify(messages);
-    const requestId = this.lost?.messages === asked ? this.lost.requestId : crypto.randomUUID();
+    const asked = JSON.stringify([chatId, messages, sendBody.contextRefs]);
+    const requestId = this.lost?.asked === asked ? this.lost.requestId : crypto.randomUUID();
     this.lost = null;
     const connectionLost = (error: Error) => {
-      if (error instanceof ChatConnectionError) this.lost = { requestId, messages: asked };
+      if (error instanceof ChatConnectionError) this.lost = { requestId, asked };
       return error;
     };
-    const sendBody = (body ?? {}) as AgentSendBody;
 
     const request: AgentStreamRequest = {
       requestId,

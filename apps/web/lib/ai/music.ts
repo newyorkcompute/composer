@@ -132,15 +132,6 @@ async function reportMusicFailure(error: unknown): Promise<void> {
   await logAiFailure("A music request failed", error);
 }
 
-/** Keeps the reply for an app that loses its connection, except where that sends the job again by itself. */
-async function keepMusic(kept: KeptReply, running: Promise<MusicReply>): Promise<void> {
-  const isSentAgain = await running.then(
-    () => false,
-    (error: unknown) => error instanceof LyriaUploadNeededError,
-  );
-  if (!isSentAgain) await kept.keep(encodeMusicReply(running));
-}
-
 const LOST_MUSIC = JSON.stringify({
   outcome: "failed",
   message: "The connection to Composer's server was lost before the music arrived. It may still be billed, so ask before making it again.",
@@ -162,7 +153,9 @@ export async function musicAgain(request: Request): Promise<Response> {
 
 /** Sends Google nothing more for a request. What it had already accepted is still paid for. */
 export async function stopMusic(request: Request): Promise<Response> {
-  await readKeptMusic(request, await requireAccountId(request)).stop();
+  const kept = readKeptMusic(request, await requireAccountId(request));
+  await kept.stop();
+  if (!(await kept.isStopped())) throw new Refusal("not_stopped");
   return new Response(null, { status: 204 });
 }
 
@@ -193,7 +186,7 @@ export async function makeMusic(request: Request, send: typeof fetch = fetch): P
   );
   // The reply carries a failure to the app, so nothing else hears of it.
   after(() => running.catch(reportMusicFailure));
-  const keeping = keepMusic(kept, running);
+  const keeping = kept.keep(encodeMusicReply(running));
   after(() => keeping);
   return new Response(encodeMusicReply(running), { headers: MUSIC_HEADERS });
 }
