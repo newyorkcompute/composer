@@ -265,7 +265,7 @@ export const ChatPanel = memo(function ChatPanel({
       )}
 
       <ChatOutsideNote
-        isShown={viewModel.isLastOutside}
+        isShown={viewModel.hasOutsideMessages}
         onTrust={viewModel.trustOutsideMessages}
       />
       <ChatReplyStatus

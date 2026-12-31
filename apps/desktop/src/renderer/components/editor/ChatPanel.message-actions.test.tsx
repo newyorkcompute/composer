@@ -20,6 +20,7 @@ const chat = vi.hoisted(() => ({
   sendChatMessage: vi.fn(),
   retryLastTurn: vi.fn(),
   isLastOutside: false,
+  hasOutsideMessages: false,
   trustOutsideMessages: vi.fn(),
   resumeReply: vi.fn(),
   connection: "ok" as ChatConnection,
@@ -93,12 +94,14 @@ describe("chat message actions", () => {
     chat.undone = null;
     chat.retryLastTurn.mockReset();
     chat.isLastOutside = false;
+    chat.hasOutsideMessages = false;
     chat.resumeReply.mockReset();
     chat.connection = "ok";
   });
 
   it("offers to let the assistant read messages that came with the song, and not to retry them", async () => {
     chat.isLastOutside = true;
+    chat.hasOutsideMessages = true;
     const user = renderPanel();
     expect(button("Retry")).toBeNull();
     await user.click(button("Let It Read Them")!);

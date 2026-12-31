@@ -31,6 +31,13 @@ describe("tool calls of other apps", () => {
     expect(callTool.mock.calls).toEqual([["addSpliceSound", { soundId: "1", confirmCredit: false }]]);
     expect(ask).toHaveBeenCalledWith(expect.objectContaining({ detail: expect.stringContaining("Kick.wav") }));
 
+    // Asking again and again must not wear the user down.
+    expect(await add()).toMatchObject({ status: "declined" });
+    expect(await layer()).toMatchObject({ status: "declined" });
+    expect(ask).toHaveBeenCalledOnce();
+    expect(callTool).toHaveBeenCalledOnce();
+
+    vi.advanceTimersByTime(11 * 60_000);
     expect(await add()).toEqual({ ok: true });
     expect(ask).toHaveBeenCalledTimes(2);
     expect(callTool).toHaveBeenLastCalledWith("addSpliceSound", { soundId: "1", confirmCredit: true });

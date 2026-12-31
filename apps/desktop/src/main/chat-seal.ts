@@ -56,16 +56,21 @@ export class ChatSeal {
 
   private async readOrCreate(): Promise<SealFile> {
     let isFirst: boolean;
+    let isUnreadable: boolean;
     try {
       return sealFileSchema.parse(JSON.parse(await readFile(this.file, "utf8")));
     } catch (error) {
-      isFirst = (error as NodeJS.ErrnoException).code === "ENOENT";
+      const { code } = error as NodeJS.ErrnoException;
+      isFirst = code === "ENOENT";
+      isUnreadable = code !== undefined && !isFirst;
     }
     const created: SealFile = {
       version: 1,
       key: randomBytes(32).toString("base64url"),
       olderSongs: isFirst ? (await this.listOlderSongs()).map((folder) => path.resolve(folder)) : [],
     };
+    // The key in there may still be good, and every chat depends on it.
+    if (isUnreadable) return created;
     try {
       await mkdir(this.userDataDirectory, { recursive: true });
       await placeFile(this.file, (temporaryPath) =>

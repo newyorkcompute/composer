@@ -6,7 +6,7 @@ export function ChatOutsideNote({ isShown, onTrust }: { isShown: boolean; onTrus
   return (
     <div className="flex items-center gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground">
       <span className="min-w-0 flex-1 text-pretty">
-        These messages came with the song, so the assistant doesn’t read them.
+        Earlier messages came with the song, so the assistant doesn’t read them.
       </span>
       <Button type="button" variant="outline" size="xs" onClick={onTrust}>
         Let It Read Them

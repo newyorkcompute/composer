@@ -70,6 +70,7 @@ export interface ComposerChatHelpers {
   cost: SessionCost;
   /** Whether the newest message came with the song from somewhere else. The model doesn't get those. */
   isLastOutside: boolean;
+  hasOutsideMessages: boolean;
   /** Takes them as the user's own. */
   trustOutsideMessages(): void;
   restoreError: string | null;
@@ -413,6 +414,7 @@ export function useComposerChat(
     },
     undone,
     isLastOutside: outsideIds.has(messages.at(-1)?.id ?? ""),
+    hasOutsideMessages: messages.some(({ id }) => outsideIds.has(id)),
     trustOutsideMessages: () => setOutsideIds(NO_IDS),
     cost,
     bringBackUndone: checkpoints.bringBack,

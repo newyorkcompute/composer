@@ -18,6 +18,7 @@ const chat = vi.hoisted(() => ({
   sendChatMessage: vi.fn(),
   retryLastTurn: vi.fn(),
   isLastOutside: false,
+  hasOutsideMessages: false,
   trustOutsideMessages: vi.fn(),
   resumeReply: vi.fn(),
   connection: "ok",

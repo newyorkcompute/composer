@@ -16,7 +16,7 @@ type CallTool = McpToolCaller["callTool"];
 const REFUSED = {
   ok: false,
   status: "declined",
-  error: "The user said no in Composer, so nothing was spent. Don't try again unless they ask you to.",
+  error: "The user said no in Composer, so nothing was spent. Composer refuses paid requests for 10 minutes after that. Don't try again unless they ask you to.",
 };
 
 const spliceQuestion = (output: unknown): string | null => {
@@ -53,10 +53,11 @@ export class OtherAppCalls {
     const callWith = (confirmCredit: boolean) =>
       callTool("addSpliceSound", { ...(input as object), confirmCredit });
     return this.inTurn(async () => {
+      if (this.isRefusing()) return REFUSED;
       const output = await callWith(false);
       const message = spliceQuestion(output);
       if (!message) return output;
-      const isAgreed = await this.ask({
+      const isAgreed = await this.askOnce({
         message: "Use a Splice credit?",
         detail: `Another app connected to Composer asks for this. ${message}`,
         yes: "Use Credit",
@@ -66,22 +67,30 @@ export class OtherAppCalls {
   }
 
   private async mayPay(): Promise<boolean> {
-    if (Date.now() < this.refusedUntil) return false;
+    if (this.isRefusing()) return false;
     this.paidAt = this.paidAt.filter((time) => time > Date.now() - HOUR_MS);
     if (this.paidAt.length >= MAX_PAID_CALLS) {
-      const isAgreed = await this.ask({
+      const isAgreed = await this.askOnce({
         message: `Allow ${MAX_PAID_CALLS} more paid requests?`,
         detail: `Another app connected to Composer made ${MAX_PAID_CALLS} paid requests in the last hour, and wants to make more.`,
         yes: "Allow",
       });
-      if (!isAgreed) {
-        this.refusedUntil = Date.now() + REFUSED_MS;
-        return false;
-      }
+      if (!isAgreed) return false;
       this.paidAt = [];
     }
     this.paidAt.push(Date.now());
     return true;
+  }
+
+  private isRefusing(): boolean {
+    return Date.now() < this.refusedUntil;
+  }
+
+  /** A no holds for a while, for every paid call. */
+  private async askOnce(question: ApprovalQuestion): Promise<boolean> {
+    const isAgreed = await this.ask(question);
+    if (!isAgreed) this.refusedUntil = Date.now() + REFUSED_MS;
+    return isAgreed;
   }
 
   private inTurn<T>(task: () => Promise<T>): Promise<T> {

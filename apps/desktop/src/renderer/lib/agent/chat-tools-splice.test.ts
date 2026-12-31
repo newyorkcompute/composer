@@ -46,7 +46,8 @@ describe("Splice chat tools", () => {
   beforeEach(async () => {
     vi.resetAllMocks();
     store = createInitialStore(project);
-    userTurn = (userTurn ?? 0) + 1;
+    // Two on, so that an offer from the test before is not answered.
+    userTurn = (userTurn ?? 0) + 2;
     splice.status.mockResolvedValue({ connected: true });
     splice.search.mockResolvedValue({ sounds: [loop], total: 40, hasMore: true });
     splice.importSound.mockResolvedValue({
@@ -126,6 +127,18 @@ describe("Splice chat tools", () => {
     userTurn = turn;
     expect(await add({ confirmCredit: true })).toMatchObject({ status: "confirmation-required" });
     expect(splice.importSound).not.toHaveBeenCalled();
+  });
+
+  it("keeps the offers of the chat and of another app apart", async () => {
+    await run("searchSplice", { query: "drums" });
+    await add();
+    const turn = userTurn!;
+    userTurn = undefined;
+    await add();
+    userTurn = turn + 1;
+    expect(await add({ confirmCredit: true })).toMatchObject({ status: "sound-added" });
+    userTurn = undefined;
+    expect(await add({ confirmCredit: true })).toMatchObject({ status: "sound-added" });
   });
 
   it("takes a yes only for the last sound asked about, in the next message", async () => {

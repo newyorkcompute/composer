@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -173,6 +173,14 @@ describe("a chat that someone else saved", () => {
     const store = storeIn(directory, await makeSeal());
     await store.save({ ...sampleChat(3), outsideIds }, 1);
     expect((await store.load())?.outsideIds).toEqual(outsideIds);
+  });
+
+  it("leaves a key that can't be read for now where it is", async () => {
+    const userData = await makeTempDir();
+    const file = path.join(userData, "chat-seal.json");
+    await symlink(file, file); // Can't be read, but could be replaced.
+    await (await makeSeal([], userData)).load();
+    expect((await lstat(file)).isSymbolicLink()).toBe(true);
   });
 
   it("is not assumed for songs from before chats were sealed", async () => {

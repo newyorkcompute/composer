@@ -16,8 +16,10 @@ const NOT_CONNECTED = {
 /** What Splice found, so that the user is asked about a real sound by its real name. */
 const foundSounds = new Map<string, SpliceSound>();
 
-/** The last sound the user was asked about, and in which turn. One yes covers only this one. */
-let offer: { soundId: string; turn: number | undefined } | null = null;
+/** The last sound the user was asked about in the chat, and in which turn. One yes covers only this one. */
+let chatOffer: { soundId: string; turn: number } | null = null;
+/** The last sound that another app asked for. Apart, so that neither can use up the other's yes. */
+let appOffer: string | null = null;
 
 async function isConnected(): Promise<boolean> {
   return (await refreshSpliceConnection()).connected;
@@ -68,10 +70,12 @@ export async function runAddSpliceSound(
   // which have no turns here, main/mcp/user-approval.ts asks in Composer's window.
   const turn = deps.getUserTurn?.();
   const wasOffered =
-    offer?.soundId === soundId &&
-    (turn === undefined ? offer.turn === undefined : offer.turn !== undefined && turn === offer.turn + 1);
+    turn === undefined
+      ? appOffer === soundId
+      : chatOffer?.soundId === soundId && turn === chatOffer.turn + 1;
   if (!confirmCredit || !wasOffered) {
-    offer = { soundId, turn };
+    if (turn === undefined) appOffer = soundId;
+    else chatOffer = { soundId, turn };
     return {
       status: "confirmation-required",
       message: `Adding "${sound.name}" from Splice uses 1 Splice credit, unless you downloaded it before.`,
@@ -79,7 +83,8 @@ export async function runAddSpliceSound(
       note: "Tell the user this and stop. Ask about one sound at a time: a yes covers only the last one. Once they agree in their next message, call addSpliceSound again with the same input and confirmCredit:true.",
     };
   }
-  offer = null;
+  if (turn === undefined) appOffer = null;
+  else chatOffer = null;
 
   const token = { projectGeneration: deps.getProjectGeneration(), importGeneration: 0 };
   const importContext = () => ({ projectGeneration: deps.getProjectGeneration() });

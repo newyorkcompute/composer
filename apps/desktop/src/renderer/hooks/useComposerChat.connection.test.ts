@@ -156,6 +156,8 @@ describe("useComposerChat without a connection", () => {
     for (const [saved] of save.mock.calls) expect(saved.outsideIds).toEqual(["theirs", "reply"]);
     expect(save).toHaveBeenCalled();
 
+    // Still offered after the user went on without them.
+    expect(result.current).toMatchObject({ isLastOutside: false, hasOutsideMessages: true });
     act(() => result.current.trustOutsideMessages());
     act(() => result.current.sendChatMessage("And here"));
     await wait(0);
