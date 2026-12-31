@@ -26,7 +26,7 @@ export function FeaturePicker({ features }: { features: [Feature, ...Feature[]] 
         value={[open]}
         onValueChange={([title]) => title && setPicked(title)}
         // The tallest text is three lines, so that the page below stays where it is.
-        className="flex min-h-80 flex-col max-lg:order-last"
+        className="flex min-h-100 flex-col max-lg:order-last"
       >
         {features.map(({ title, text }) => (
           <AccordionItem key={title} value={title}>

@@ -61,6 +61,7 @@ Composer is in early development. It also runs on Linux, but only from the code.
 - **Loops lock to the tempo:** drop in a loop of up to 90 seconds with a clear beat and it follows the song. **Original speed** switches it back.
 - **Change the tempo any time:** notes, recordings and generated songs all follow, and keep their pitch.
 - **Change the key:** ask the chat for another key and the notes and audio move there. Drums stay as they are.
+- **Find sounds on Splice:** search Splice in the panel on the left, or ask the chat, and drag a sound into the song. Searching is free. Downloads need a paid Splice plan.
 - **Chop and change:** slice at the hits, reverse, change the pitch or volume, crossfade.
 - **Join and bounce:** make one clip of several with **Join clips**, or turn a track with its instrument and effects into audio with **Bounce in Place**. The original track stays, muted.
 - **Record:** the microphone or MIDI, after a one-bar count-in. With the cycle on, each pass becomes a take.

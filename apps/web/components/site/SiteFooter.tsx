@@ -23,6 +23,7 @@ export async function SiteFooter() {
         </div>
         <LinkGroup name="Product">
           {isOpen && <HomeDownloadLink className={LINK_STYLE}>Download</HomeDownloadLink>}
+          <FooterLink href="/#features">Features</FooterLink>
           <FooterLink href="/pricing">Pricing</FooterLink>
           {isOpen && <FooterLink href="/#updates">Windows and Linux</FooterLink>}
           {allPosts().length > 0 && <FooterLink href="/blog">Blog</FooterLink>}
