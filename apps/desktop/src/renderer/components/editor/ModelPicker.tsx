@@ -17,7 +17,8 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "@composer/ui/components/menu";
-import { CompanyLogo, MODEL_COMPANIES } from "./CompanyLogo";
+import googleLogo from "@composer/ui/company-logos/google.svg";
+import { CompanyLogo, type LogoCompany } from "@composer/ui/components/company-logo";
 import { isMusicProviderId } from "@/hooks/music-provider-selection";
 import { useMusicProviderSelection } from "@/hooks/useMusicProviderSelection";
 import { setAiPayment } from "@/hooks/credits";
@@ -50,12 +51,22 @@ type ModelProvider = ChatProviderId | MusicProviderId;
 
 const PROVIDER_NAMES = { ...CHAT_PROVIDER_NAMES, ...MUSIC_PROVIDER_NAMES };
 
+/** The company behind each model. */
+const MODEL_COMPANIES: Record<ModelProvider, LogoCompany> = {
+  openai: "openai",
+  anthropic: "anthropic",
+  gemini: "google",
+  lyria: "google",
+  elevenlabs: "elevenlabs",
+  acemusic: "acemusic",
+};
+
 /** Empty in a row without a company, so that the names line up. */
 function LogoSlot({ provider }: { provider?: ModelProvider }) {
   const company = provider && MODEL_COMPANIES[provider];
   return (
     <MenuItemIcon className="size-3.5">
-      {company && <CompanyLogo company={company} />}
+      {company && <CompanyLogo company={company} googleLogo={googleLogo} className="size-3.5" />}
     </MenuItemIcon>
   );
 }
