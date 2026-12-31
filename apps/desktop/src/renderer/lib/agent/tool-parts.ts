@@ -29,6 +29,8 @@ export interface ToolStep {
   wrote?: string;
   /** The clips it wrote. */
   writtenClipIds: string[];
+  /** It was refused until someone pays, which only the account page can help with. */
+  needsAccountPage?: boolean;
   /** The clip that its result is about. */
   clipId?: string;
 }
@@ -44,7 +46,7 @@ const isString = (value: unknown): value is string => typeof value === "string";
 
 /** A tool that turns a request down still returns normally, and says so in its result. */
 function readToolResult(result: unknown): Omit<ToolStep, "toolName"> {
-  const { changedSong, ok, status, error, message, reason, changes, madeWith, wrote, writtenClipIds, clipId } = (result ?? {}) as Record<string, unknown>;
+  const { changedSong, ok, status, error, message, reason, changes, madeWith, wrote, writtenClipIds, clipId, needsAccountPage } = (result ?? {}) as Record<string, unknown>;
   const outcome = ok === false ? "failed" : (OUTCOME_BY_STATUS[String(status)] ?? "done");
   const details =
     outcome === "done" ? (Array.isArray(changes) ? changes : []) : [error ?? message ?? reason];
@@ -55,6 +57,7 @@ function readToolResult(result: unknown): Omit<ToolStep, "toolName"> {
     changedSong: changedSong === true || (Array.isArray(changes) && changes.length > 0),
     writtenClipIds: Array.isArray(writtenClipIds) ? writtenClipIds.filter(isString) : [],
     ...(typeof wrote === "string" && { wrote }),
+    ...(needsAccountPage === true && { needsAccountPage }),
     ...(typeof clipId === "string" && { clipId }),
     ...(outcome === "done" && typeof madeWith === "string" && { madeWith }),
   };

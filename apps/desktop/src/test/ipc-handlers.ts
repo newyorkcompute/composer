@@ -55,6 +55,7 @@ export function fakeProjectWindow(
     },
     pendingChanges: new PendingChanges((requestId) => send(IPC_CHANNELS.requestAutosave, requestId)),
     saveBeforeClose: new PageAnswer(() => send(IPC_CHANNELS.requestSaveBeforeClose)),
+    musicRequests: new Set<string>(),
     isClosed: false,
     show: vi.fn(),
     hide: vi.fn(),

@@ -57,7 +57,17 @@ describe("CloudClient", () => {
       message: "Wait until noon.",
     });
     const failure = await client.lyria().generate(song).catch((error: unknown) => error);
-    expect(failure).toEqual(new MusicGenerationError("Wait until noon."));
+    expect(failure).toEqual(new MusicGenerationError("Wait until noon.", { needsAccountPage: false }));
+  });
+
+  it("says that music needs the account page when the credits are used up", async () => {
+    const { client } = clientFor(async () =>
+      Response.json({ reason: "no_credits", message: "Add credits." }, { status: 402 }),
+    );
+    await expect(client.lyria().generate(song)).rejects.toMatchObject({
+      message: "Add credits.",
+      needsAccountPage: true,
+    });
   });
 
   it("sends speech with the names in the song, and says what to do if it is too long", async () => {

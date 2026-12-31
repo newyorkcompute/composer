@@ -58,6 +58,8 @@ export class ProjectWindow {
   );
   /** Asks the page to save the song before the window closes, which can take a file dialog. */
   readonly saveBeforeClose = new PageAnswer(() => this.send(IPC_CHANNELS.requestSaveBeforeClose));
+  /** The requests for music that are not answered yet. Closing the window loses what they make. */
+  readonly musicRequests = new Set<string>();
   readonly toolBridge = new RendererEditorToolBridge({
     getTarget: () => (this.isClosed ? null : this.webContents),
   });
