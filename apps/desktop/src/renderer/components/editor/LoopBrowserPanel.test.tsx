@@ -171,6 +171,22 @@ describe("LoopBrowserPanel", () => {
     });
   });
 
+  it("shows a scan on reopening only when there is something to scan", async () => {
+    const { rerender } = render(<LoopBrowserPanel active />);
+    const invitation = () => screen.queryByText("Add your own samples");
+    await waitFor(() => expect(invitation()).toBeVisible());
+
+    rerender(<LoopBrowserPanel active={false} />);
+    listEntries.mockReturnValue(new Promise(() => {}));
+    rerender(<LoopBrowserPanel active />);
+    expect(invitation()).toBeVisible();
+
+    // A drive with a sample folder is back.
+    act(() => onScanProgress.mock.calls[0]![0]({ found: 3, indexed: 1, total: 3 }));
+    expect(screen.getByRole("progressbar", { name: "Sample indexing progress" })).toBeVisible();
+    expect(invitation()).toBeNull();
+  });
+
   it("shows samples inside their folders, filters them, and removes a folder", async () => {
     const user = userEvent.setup();
     listRoots.mockResolvedValue([

@@ -31,7 +31,8 @@ export function useSampleLibraryScan(
     refreshRequestRef.current = requestId;
     scanningRef.current = true;
     setScanProgress(null);
-    // Reopening the panel reads what the first scan kept, too fast to show that it loads.
+    // Reopening the panel mostly reads what the last scan kept, too fast to show that it loads.
+    // If it does scan, the first progress shows it.
     if (force) setLoadingRequest(requestId);
     onError(null);
   }, [onError]);
@@ -68,6 +69,7 @@ export function useSampleLibraryScan(
       const parsed = parseSampleLibraryScanProgress(progress);
       if (!parsed) return;
       setScanProgress(parsed);
+      setLoadingRequest(refreshRequestRef.current);
     });
   }, []);
 
