@@ -103,7 +103,7 @@ The parts below have a file each. Import them as `@composer/song/<file>`.
 
 | File | Has |
 | --- | --- |
-| `track-inserts` | The 14 devices, with the range and default of each setting. `createTrackInsert("reverb")` makes one |
+| `track-inserts` | Composer's own devices, with the range and default of each setting. `createTrackInsert("reverb")` makes one |
 | `track-automation` | Curves that move volume, pan or a device's setting |
 | `change-key`, `change-tempo`, `change-time-signature`, `insert-bars` | Changes to the whole song that keep its parts together |
 | `clip-edit`, `clip-crossfades`, `clip-reverse` | Moving, copying, splitting, trimming and reversing clips, and fades where two overlap |

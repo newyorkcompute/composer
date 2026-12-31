@@ -8,7 +8,7 @@ The parts of Composer that other music apps can use, one at a time or together.
 | [`listen`](listen/README.md) | The tempo, key, chords, notes, hits and loudness of recorded audio | Anywhere | `song` |
 | [`ai-music`](ai-music/README.md) | Songs, parts, edits and stems from Google's Lyria and ElevenLabs, and songs from ACE Music | Node, Electron's main process | `song`, API keys |
 | [`ui`](ui/README.md) | A knob, a fader, level meters, a graph, buttons, form fields, menus and dialogs | React 19 | Tailwind 4, except for the first four |
-| [`effects`](effects/README.md) | Nine audio effects, such as distortion, chorus and a limiter | Browsers, Node, C++ | |
+| [`effects`](effects/README.md) | Audio effects, such as distortion, chorus and a limiter | Browsers, Node, C++ | |
 | [`engine`](engine/README.md) | An audio engine in its own process, which can play VST3 instruments | macOS. Elsewhere without sound | `effects`, a C++20 compiler |
 
 "Anywhere" is a browser, a web worker, Node or Electron.
