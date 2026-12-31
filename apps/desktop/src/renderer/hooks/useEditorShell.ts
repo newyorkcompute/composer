@@ -391,8 +391,12 @@ export function useEditorShell(params: {
   const showWholeSong = useEffectEvent(() => {
     const clipEl = clipScrollRef.current;
     if (!clipEl) return;
-    const visibleEnd = clipEl.scrollLeft + clipEl.clientWidth;
-    if (songEndBeat(project) * pixelsPerBeat > visibleEnd) fitSong();
+    const clipStarts = project.tracks.flatMap((track) => track.clips.map((clip) => clip.startBeat));
+    const start = Math.min(...clipStarts) * pixelsPerBeat;
+    const end = songEndBeat(project) * pixelsPerBeat;
+    // A clip that someone drew further along is in view, and the view stays with it.
+    const isInView = start >= clipEl.scrollLeft && end <= clipEl.scrollLeft + clipEl.clientWidth;
+    if (!isInView) fitSong();
   });
   useEffect(() => {
     if (!arrangementReady) return;
