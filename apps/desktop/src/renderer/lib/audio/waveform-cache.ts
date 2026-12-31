@@ -1,13 +1,7 @@
 import { generateWaveformPeaksWithWorker } from "./waveform-peaks-worker-client";
 import { type GenerateWaveformPeaksOptions, type WaveformPeaks } from "./waveform-peaks";
 import { assetUrl } from "./asset-url";
-import {
-  getSharedByteCache,
-  type WaveformAssetByteCache,
-} from "./waveform-byte-cache-bridge";
-
-export type { WaveformAssetByteCache };
-export { bindWaveformAssetByteCache } from "./waveform-byte-cache-bridge";
+import { getSharedByteCache } from "./waveform-byte-cache-bridge";
 
 export type GenerateWaveformPeaksFn = (
   channelData: Float32Array[],

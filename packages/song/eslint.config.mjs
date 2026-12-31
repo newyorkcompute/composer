@@ -2,7 +2,7 @@ import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
 
-import { barLengthFromField, rawColor, unusedVars } from "../../eslint.shared.mjs";
+import { barLengthFromField, handledPromises, rawColor, unusedVars } from "../../eslint.shared.mjs";
 
 export default defineConfig([
   {
@@ -36,4 +36,5 @@ export default defineConfig([
       ],
     },
   },
+  handledPromises(import.meta.dirname),
 ]);

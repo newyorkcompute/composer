@@ -160,6 +160,26 @@ describe("ProjectService openPath", () => {
   });
 });
 
+describe("ProjectService save", () => {
+  it("counts a song as saved even if the list of recent ones can't be written", async () => {
+    const userData = await makeTempDir();
+    const service = createTestProjectService(userData);
+    await service.initialize();
+    const directory = path.join(await makeTempDir(), "Saved");
+    showSaveDialog.mockResolvedValue({ canceled: false, filePath: directory });
+    await mkdir(path.join(userData, "recent-projects.json"));
+
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await service.saveAs({} as never, DEMO_PROJECT)).toEqual({ saved: true, name: "Saved" });
+    expect(await service.save({} as never, { ...DEMO_PROJECT, name: "Saved", tempo: 97 })).toMatchObject({
+      saved: true,
+    });
+    const onDisk = await readFile(path.join(directory, "project.composer"), "utf8");
+    expect(JSON.parse(onDisk)).toMatchObject({ project: { tempo: 97 } });
+    logged.mockRestore();
+  });
+});
+
 describe("ProjectService recent", () => {
   it("returns available projects in file order and filters missing paths", async () => {
     const userData = await makeTempDir();

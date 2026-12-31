@@ -36,7 +36,7 @@
     "lint": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "eslint --config apps/desktop/eslint.config.mjs apps/desktop/src apps/desktop/*.ts --max-warnings=0"
+        "command": "eslint --config apps/desktop/eslint.config.mjs apps/desktop/src apps/desktop/scripts apps/desktop/*.ts --max-warnings=0"
       }
     },
     "doctor": {

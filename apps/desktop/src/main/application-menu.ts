@@ -46,13 +46,23 @@ export class ApplicationMenu {
     const { windows, recentProjects } = this.deps;
     const [recent, versions] = await Promise.all([
       recentProjects.list(),
-      windows.current?.services.projectService.listVersions() ?? [],
+      this.listVersions(),
     ]);
     // Another window can come to the front meanwhile, and its versions must stay.
     if (rebuild !== this.latestRebuild) return;
     const template = this.template(windows.current, recent, versions);
     Menu.setApplicationMenu(Menu.buildFromTemplate(template));
   };
+
+  /** None when their folder can't be read. The song is fine, and what asked for the menu has to go on. */
+  private async listVersions() {
+    try {
+      return (await this.deps.windows.current?.services.projectService.listVersions()) ?? [];
+    } catch (error) {
+      console.error("Could not list the older versions:", error);
+      return [];
+    }
+  }
 
   private template(
     current: ProjectWindow | null,

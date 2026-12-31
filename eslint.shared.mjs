@@ -89,3 +89,19 @@ export const colorTokens = {
     ],
   },
 };
+
+/**
+ * A promise nobody waits for hides its error. Await it or catch it. Where the error is handled
+ * elsewhere, mark it with `void`. `tsconfigRootDir` is the folder of the config that uses this.
+ */
+export function handledPromises(tsconfigRootDir) {
+  return {
+    files: ["**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir } },
+    rules: {
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-misused-promises": "error",
+    },
+  };
+}

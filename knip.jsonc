@@ -2,9 +2,7 @@
   "$schema": "./node_modules/knip/schema-jsonc.json",
   "ignoreExportsUsedInFile": true,
   "rules": {
-    // Reported but not blocking until the existing ones are cleaned up.
-    "exports": "warn",
-    "types": "warn",
+    // One value under two names, where each name says what it is for.
     "duplicates": "warn"
   },
   // Agent skills are standalone scripts, mostly copied from elsewhere.

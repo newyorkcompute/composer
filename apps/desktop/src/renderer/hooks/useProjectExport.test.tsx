@@ -4,13 +4,17 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfirmAlertDialog } from "@composer/ui/components/alert-dialog";
+import { Toaster } from "@composer/ui/components/toast";
+import { BounceCancelledError, type SongExportOptions } from "@/lib/audio/song-export";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { useProjectExport } from "./useProjectExport";
 
-const { encodeSong, exportSong, exportStems } = vi.hoisted(() => ({
+const { encodeSong, exportSong, exportStems, recording, setBounceActive } = vi.hoisted(() => ({
   encodeSong: vi.fn(),
   exportSong: vi.fn(),
   exportStems: vi.fn(),
+  recording: { isActive: false },
+  setBounceActive: vi.fn(),
 }));
 
 vi.mock("@/lib/audio/audio-engine", () => ({
@@ -24,8 +28,10 @@ vi.mock("@/lib/audio/encode-song", () => ({ encodeSong }));
 
 vi.mock("@/lib/audio/bounce-lock", () => ({
   isBounceActive: () => false,
-  setBounceActive: vi.fn(),
+  setBounceActive,
 }));
+
+vi.mock("@/lib/audio/record-lock", () => ({ isRecordActive: () => recording.isActive }));
 
 vi.mock("@/hooks/usePlayback", () => ({
   usePlayback: () => ({
@@ -43,7 +49,7 @@ vi.mock("@/hooks/useProjectStore", () => ({
 }));
 
 function ExportHarness() {
-  const { exportSong, exportStems, cancelBounce, exportConfirmController } =
+  const { exportSong, exportStems, exportMidi, cancelBounce, exportConfirmController } =
     useProjectExport();
 
   return (
@@ -57,10 +63,14 @@ function ExportHarness() {
       <button type="button" onClick={() => void exportStems()}>
         Export Stems
       </button>
+      <button type="button" onClick={() => void exportMidi()}>
+        Export MIDI
+      </button>
       <button type="button" onClick={cancelBounce}>
         Cancel Bounce
       </button>
       <ConfirmAlertDialog controller={exportConfirmController} />
+      <Toaster />
     </div>
   );
 }
@@ -69,6 +79,8 @@ describe("useProjectExport", () => {
   beforeEach(() => {
     exportSong.mockReset();
     exportStems.mockReset();
+    setBounceActive.mockReset();
+    recording.isActive = false;
     window.composer = {
       files: {
         exportSong: vi.fn().mockResolvedValue(true),
@@ -261,5 +273,90 @@ describe("useProjectExport", () => {
     await waitFor(() => {
       expect(window.composer.files.exportWavStems).toHaveBeenCalledTimes(1);
     });
+  });
+
+  const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+  const wav = {
+    wav: new Uint8Array(48000),
+    durationSeconds: 1,
+    missingAssets: [],
+    sampleRate: 44100,
+    effectWarnings: [],
+  };
+
+  it.each([
+    ["Export WAV", exportSong],
+    ["Export Stems", exportStems],
+  ])("saves nothing once %s is cancelled, and can start again", async (button, startRender) => {
+    // Stops when it is told to, as the real render does.
+    const untilCancelled = (_song: unknown, { signal }: SongExportOptions) =>
+      new Promise<never>((_resolve, reject) =>
+        signal?.addEventListener("abort", () => reject(new BounceCancelledError())),
+      );
+    startRender.mockImplementationOnce(untilCancelled);
+    render(<ExportHarness />);
+    await press(button);
+    await press("Cancel Bounce");
+
+    await waitFor(() => expect(setBounceActive).toHaveBeenLastCalledWith(false));
+    expect(window.composer.files.exportSong).not.toHaveBeenCalled();
+    expect(window.composer.files.exportWavStems).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Couldn’t export/)).not.toBeInTheDocument();
+
+    exportSong.mockResolvedValue(wav);
+    await press("Export WAV");
+    await waitFor(() => expect(window.composer.files.exportSong).toHaveBeenCalledOnce());
+  });
+
+  it("saves nothing when it is cancelled just as the render ends", async () => {
+    let finish: (result: typeof wav) => void = () => undefined;
+    exportSong.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    render(<ExportHarness />);
+    await press("Export WAV");
+    await press("Cancel Bounce");
+    finish(wav);
+    await waitFor(() => expect(setBounceActive).toHaveBeenLastCalledWith(false));
+    expect(window.composer.files.exportSong).not.toHaveBeenCalled();
+  });
+
+  it("says that an export failed, and lets playback start again", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    exportSong.mockRejectedValue(new Error("Out of memory"));
+    render(<ExportHarness />);
+    await press("Export WAV");
+    expect(await screen.findByText(/Couldn’t export the song as WAV\./)).toBeInTheDocument();
+    expect(setBounceActive.mock.calls).toEqual([[true], [false]]);
+    expect(window.composer.files.exportSong).not.toHaveBeenCalled();
+    logged.mockRestore();
+  });
+
+  it("doesn't start while something is being recorded", async () => {
+    recording.isActive = true;
+    render(<ExportHarness />);
+    await press("Export WAV");
+    await press("Export Stems");
+    expect(exportSong).not.toHaveBeenCalled();
+    expect(exportStems).not.toHaveBeenCalled();
+  });
+
+  it("explains that a song without clips has no stems", async () => {
+    exportStems.mockResolvedValue([]);
+    render(<ExportHarness />);
+    await press("Export Stems");
+    expect(await screen.findByText(/There is nothing to export yet/)).toBeInTheDocument();
+    expect(window.composer.files.exportWavStems).not.toHaveBeenCalled();
+  });
+
+  it("says nothing was exported when the save dialog is closed", async () => {
+    vi.mocked(window.composer.files.exportMidi).mockResolvedValueOnce(false);
+    render(<ExportHarness />);
+    await press("Export MIDI");
+    expect(window.composer.files.exportMidi).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/\.mid$/),
+      expect.any(Uint8Array),
+    );
+    expect(screen.queryByText("MIDI tracks exported.")).not.toBeInTheDocument();
+    await press("Export MIDI");
+    expect(await screen.findByText("MIDI tracks exported.")).toBeInTheDocument();
   });
 });
