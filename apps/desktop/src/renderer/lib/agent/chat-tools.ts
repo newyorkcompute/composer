@@ -385,6 +385,8 @@ async function runGenerateAudio(
     });
   if (written && "error" in written) return { ok: false, error: written.error };
 
+  // Read before the request, because saving a key while it runs changes how the next one is paid.
+  const service = madeWith(activeProviderId, { lengthMs: timing.musicLengthMs });
   let imported;
   try {
     imported = await invokeMusicGenerate({
@@ -410,7 +412,6 @@ async function runGenerateAudio(
     return MUSIC_CANCELLED_RESULT;
   }
 
-  const service = madeWith(activeProviderId, { lengthMs: timing.musicLengthMs });
   try {
     if (takeSource) {
       const placed = await placeGeneratedAudioTake(

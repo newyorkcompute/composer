@@ -36,6 +36,7 @@ describe("music guidance", () => {
     const status = { activeProviderId: "elevenlabs", configuredProviderIds: both } as const;
     const onCredits = buildAgentSystemPrompt({ ...status, newSongsOnlyIds: ["elevenlabs"] });
     expect(onCredits).toContain("15 credits per minute");
+    expect(onCredits).toContain("unless the rules for the active music provider tell you to say the price first");
     expect(onCredits).toContain("How to write prompts for ElevenLabs");
     expect(onCredits).toContain("Do not call draftCompositionPlan");
     expect(onCredits).not.toContain("can be edited with inpaintAudioSelection as many times");

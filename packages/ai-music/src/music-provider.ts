@@ -255,7 +255,7 @@ export function musicUsd(
 
 export function musicPrice(providerId: MusicProviderId, job?: MusicJob): string | null {
   const usd = musicUsd(providerId, job);
-  if (usd !== null && job?.inCredits) return `${Math.round(usd * 100)} credits`;
+  if (usd !== null && job?.inCredits) return `${Number((usd * 100).toFixed(1))} credits`;
   return usd === null ? null : `about $${Math.max(0.01, usd).toFixed(2)}`;
 }
 
