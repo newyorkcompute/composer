@@ -14,6 +14,7 @@ function canClose({ state }: ProjectWindow): boolean {
 export class Closing {
   /** Set while Composer is quitting, for good or to start an update. */
   quitting: false | "quit" | "update" = false;
+  private quitQuestions: Promise<unknown> | null = null;
   private readonly settling = new Map<ProjectWindow, Promise<Outcome>>();
 
   constructor(
@@ -37,7 +38,21 @@ export class Closing {
     this.quitting ||= "quit";
     if (this.allWindows().every(canClose)) return;
     event.preventDefault();
-    void this.close(this.allWindows, this.quit).then((isClosing) => {
+    if (!this.quitQuestions) return this.askBeforeQuit();
+    // The questions are still open, and go on. Only a page that never answers makes them start over.
+    const stuck = this.allWindows().find(({ saveBeforeClose }) => saveBeforeClose.isWaiting);
+    if (!stuck) return;
+    const reason = this.quitting;
+    void this.quitQuestions.then(() => {
+      this.quitting = reason;
+      this.quit();
+    });
+    stuck.saveBeforeClose.settle(false);
+  }
+
+  private askBeforeQuit(): void {
+    this.quitQuestions = this.close(this.allWindows, this.quit).then((isClosing) => {
+      this.quitQuestions = null;
       if (!isClosing) this.quitting = false;
     });
   }
@@ -67,6 +82,8 @@ export class Closing {
         saved.add(window);
       }
     }
+    // Nothing can change in a hidden window while the discarded files are deleted.
+    for (const window of getWindows()) window.hide();
     for (const { services } of discarded) {
       await services.projectService.discardChanges().catch(console.error);
     }

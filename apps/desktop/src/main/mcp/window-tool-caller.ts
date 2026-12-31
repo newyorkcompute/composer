@@ -6,16 +6,17 @@ type OpenWindows = Pick<ProjectWindows, "all" | "current">;
 
 /**
  * Keeps one connected app on the window that was in front at its first call, so that its edits
- * don't jump to another song when the person switches windows.
+ * don't jump to another song when the person switches windows. Once that window has closed, the app
+ * has to look at the project in front before it can change it.
  */
 export function createWindowToolCaller(windows: OpenWindows): McpToolCaller {
   let window: ProjectWindow | null = null;
   return {
     callTool: async (name, input) => {
+      if (window?.isClosed && name === "getProjectOverview") window = null;
       if (window?.isClosed) {
-        window = null;
         throw new Error(
-          "The Composer window you were working in was closed. Your next call goes to the window that is in front, which has another project. Check it with getProjectOverview first.",
+          "The Composer window you were working in was closed. Call getProjectOverview to continue with the project in the window that is in front.",
         );
       }
       window ??= windows.current;

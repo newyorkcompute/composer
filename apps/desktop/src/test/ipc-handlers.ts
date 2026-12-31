@@ -57,6 +57,7 @@ export function fakeProjectWindow(
     saveBeforeClose: new PageAnswer(() => send(IPC_CHANNELS.requestSaveBeforeClose)),
     isClosed: false,
     show: vi.fn(),
+    hide: vi.fn(),
     send,
     showError,
     ...overrides,

@@ -57,6 +57,24 @@ describe("useAgentAvailability", () => {
     });
   });
 
+  it("asks again on focus, but not while a new model is being saved", async () => {
+    vi.mocked(window.composer.agent.status).mockResolvedValue(agentStatus("openai", true));
+    window.composer.settings.setChatModel = vi.fn().mockResolvedValue(agentStatus("anthropic", true));
+    const { result } = renderHook(() => useAgentAvailability());
+    await waitFor(() => expect(result.current.agentStatus?.providerId).toBe("openai"));
+
+    await act(async () => {
+      const selecting = result.current.selectModel({ providerId: "anthropic", modelId: "claude" } as never);
+      window.dispatchEvent(new Event("focus"));
+      await selecting;
+    });
+    expect(result.current.agentStatus?.providerId).toBe("anthropic");
+    expect(window.composer.agent.status).toHaveBeenCalledOnce();
+
+    await act(async () => void window.dispatchEvent(new Event("focus")));
+    expect(window.composer.agent.status).toHaveBeenCalledTimes(2);
+  });
+
   it("surfaces safe errors from status checks", async () => {
     vi.mocked(window.composer.agent.status).mockRejectedValue(
       new Error("Agent unavailable."),

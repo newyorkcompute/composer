@@ -22,7 +22,7 @@ describe("a connected app's tool calls", () => {
     expect(await later.callTool("setTempo", {})).toBe("second");
   });
 
-  it("move to another window only after saying that theirs was closed", async () => {
+  it("move to another window only once they look at its project", async () => {
     const [first, second] = [openWindow("first"), openWindow("second")];
     const windows = { all: [first, second], current: first };
     const { callTool } = createWindowToolCaller(windows);
@@ -31,7 +31,9 @@ describe("a connected app's tool calls", () => {
     windows.current = second;
 
     await expect(callTool("setTempo", {})).rejects.toThrow(/was closed/);
+    await expect(callTool("addLayer", {})).rejects.toThrow(/was closed/);
     expect(second.toolBridge.call).not.toHaveBeenCalled();
+    expect(await callTool("getProjectOverview", {})).toBe("second");
     expect(await callTool("setTempo", {})).toBe("second");
   });
 

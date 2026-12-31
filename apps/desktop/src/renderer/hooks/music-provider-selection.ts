@@ -100,9 +100,9 @@ async function performLoad(generation: number): Promise<void> {
   }
 }
 
-/** Another window can have changed it. */
+/** Another window can have changed it. A choice being saved here is newer than what this would read. */
 function checkAgain(): void {
-  void refreshMusicProviderSelection();
+  if (!snapshot.isSelecting) void refreshMusicProviderSelection();
 }
 
 export function subscribeMusicProviderSelection(

@@ -69,6 +69,6 @@ You can set a different base URL and model for OpenAI in Settings. The model men
 
 While Composer is open, other AI apps on your computer can control the project with the same tools as chat. This needs no API key. Copy the client configuration from **Settings → MCP server**, and copy it again if the port changes.
 
-With several windows open, an app stays with the project of the window that was in front when it first used a tool. To move it to another window, connect it again.
+With several windows open, an app stays with the project of the window that was in front when it first used a tool. To move it to another window, connect it again. If its window closes, it can go on with the one in front, after it has looked at that project.
 
 There is no password, so any program on your computer can connect, including to the paid tools.

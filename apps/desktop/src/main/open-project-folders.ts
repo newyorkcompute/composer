@@ -19,6 +19,8 @@ export interface OpenFolder {
    * open, nothing changes and that window is returned.
    */
   take(folder: string | null): Promise<Pick<OpenFolder, "show"> | null>;
+  /** Like take, but keeps the folder it had too, until the next take. For moving to a new folder, which can fail. */
+  takeAlso(folder: string): Promise<Pick<OpenFolder, "show"> | null>;
   /** The other window that has the folder open. */
   findOther(folder: string): Promise<Pick<OpenFolder, "show"> | null>;
   /** Brings the window to the front. */
@@ -27,20 +29,23 @@ export interface OpenFolder {
 
 /** Keeps a project from being open in two windows, which would save over each other's changes. */
 export class OpenProjectFolders {
-  private readonly folders = new Map<OpenFolder, string>();
+  private readonly folders = new Map<OpenFolder, string[]>();
   private changes: Promise<unknown> = Promise.resolve();
 
   forWindow(show: () => void): OpenFolder {
+    const claim = (added: string[], kept: string[]) =>
+      this.oneAtATime(async () => {
+        for (const folder of added) {
+          const other = await this.find(folder, own);
+          if (other) return other;
+        }
+        this.folders.set(own, [...kept, ...added]);
+        return null;
+      });
     const own: OpenFolder = {
       show,
-      take: (folder) =>
-        this.oneAtATime(async () => {
-          const other = folder === null ? null : await this.find(folder, own);
-          if (other) return other;
-          if (folder === null) this.folders.delete(own);
-          else this.folders.set(own, folder);
-          return null;
-        }),
+      take: (folder) => claim(folder === null ? [] : [folder], []),
+      takeAlso: (folder) => claim([folder], this.folders.get(own) ?? []),
       findOther: (folder) => this.oneAtATime(() => this.find(folder, own)),
     };
     return own;
@@ -48,7 +53,8 @@ export class OpenProjectFolders {
 
   private async find(folder: string, except: OpenFolder): Promise<OpenFolder | null> {
     for (const [owner, taken] of this.folders) {
-      if (owner !== except && (await isSameFolder(taken, folder))) return owner;
+      if (owner === except) continue;
+      for (const other of taken) if (await isSameFolder(other, folder)) return owner;
     }
     return null;
   }

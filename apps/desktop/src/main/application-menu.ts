@@ -64,7 +64,8 @@ export class ApplicationMenu {
     const send = (command: MenuCommand) => windows.current?.send(IPC_CHANNELS.menuCommand, command);
     const zoom = (change: (window: ProjectWindow) => void) => windows.current && change(windows.current);
     const goBackToVersion = async (fileName: string) => {
-      if (!current || current.isClosed) return;
+      // This menu can still show for a moment after another window came to the front.
+      if (!current || current.isClosed || current !== windows.current) return;
       await restoreVersion(current, fileName);
       // Going back can keep another version.
       await rebuild();

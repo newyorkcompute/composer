@@ -477,7 +477,7 @@ export class ProjectService {
       const targetDirectory = result.filePath!;
       const oldAssetRoot = this.assetRoot;
       await mkdir(targetDirectory, { recursive: true });
-      if (await this.openFolder.take(targetDirectory)) throw new ProjectOpenElsewhereError();
+      if (await this.openFolder.takeAlso(targetDirectory)) throw new ProjectOpenElsewhereError();
       try {
         await this.copyAssets(oldAssetRoot, targetDirectory);
         await copyChatFiles(oldAssetRoot, targetDirectory);
@@ -487,6 +487,7 @@ export class ProjectService {
       }
       this.currentProjectDirectory = targetDirectory;
       this.assetRoot = targetDirectory;
+      await this.openFolder.take(targetDirectory);
       this.migrateStagedAssets(
         this.projectGeneration,
         oldAssetRoot,
@@ -658,6 +659,7 @@ export class ProjectService {
     return this.enqueueOperation(async () => {
       const resumed =
         source && (await this.canResume(source, document.project)) ? source : null;
+      if (!resumed?.isSaved) await this.openFolder.take(null);
       this.currentProjectDirectory = resumed?.isSaved ? resumed.folder : null;
       this.assetRoot = resumed?.folder ?? this.recoveryDirectory;
       this.viewState = await readProjectViewState(this.assetRoot);
@@ -678,9 +680,7 @@ export class ProjectService {
   private async canResume(source: RecoverySource, project: Project): Promise<boolean> {
     // The person may have opened the project in another window before they answered.
     if (source.isSaved && (await this.openFolder.take(source.folder))) return false;
-    if (await canResumeInSource(this.recoveryDirectory, source, project)) return true;
-    await this.openFolder.take(null);
-    return false;
+    return canResumeInSource(this.recoveryDirectory, source, project);
   }
 
   async confirmDiscard(

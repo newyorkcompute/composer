@@ -85,6 +85,10 @@ export class ProjectWindow {
     await dialog.showMessageBox(this.browserWindow, { type: "error", title, message: title, detail });
   }
 
+  hide(): void {
+    if (!this.isClosed) this.browserWindow.hide();
+  }
+
   show(): void {
     if (this.isClosed) return;
     if (this.browserWindow.isMinimized()) this.browserWindow.restore();

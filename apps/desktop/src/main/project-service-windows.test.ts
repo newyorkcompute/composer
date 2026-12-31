@@ -1,4 +1,4 @@
-import { mkdir, readFile, symlink } from "node:fs/promises";
+import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,7 +18,7 @@ import { createTestProjectService } from "../test/project-service";
 import { OpenProjectFolders } from "./open-project-folders";
 import { ProjectOpenElsewhereError, type ProjectService } from "./project-service";
 import { PROJECT_FILENAME } from "./recovery-autosave";
-import { windowsToRecover } from "./recovery-folders";
+import { recoveryFolder, windowsToRecover } from "./recovery-folders";
 
 const makeTempDir = tempDirMaker();
 const parent = {} as never;
@@ -104,6 +104,34 @@ describe("two windows", () => {
     await expect(saveInto(second, folder, 150)).rejects.toThrow(ProjectOpenElsewhereError);
     expect(await tempoIn(file)).toBe(90);
     expect(second.getCurrentProjectDirectory()).toBeNull();
+  });
+
+  it("keep a project when Save As fails", async () => {
+    const { first, second } = await openTwo();
+    const file = await saveInto(first, path.join(userData, "One"));
+    const target = path.join(userData, "Copy");
+    await mkdir(target);
+    await writeFile(path.join(target, "assets"), "A file where the folder has to go");
+
+    await expect(saveInto(first, target)).rejects.toThrow();
+    expect(await second.openPath(file)).toBeNull();
+    await rm(path.join(target, "assets"));
+    await saveInto(second, target);
+    expect(second.getCurrentProjectDirectory()).toBe(target);
+  });
+
+  it("free a project when its window goes back to an unsaved song", async () => {
+    const { first, second } = await openTwo();
+    await first.autosave(DEMO_PROJECT, generationOf(first));
+    const recovery = path.join(recoveryFolder(userData, 1), PROJECT_FILENAME);
+    const unsaved = await readFile(recovery);
+    const file = await saveInto(first, path.join(userData, "One"));
+    await mkdir(path.dirname(recovery), { recursive: true });
+    await writeFile(recovery, unsaved);
+
+    await first.loadRecovery(parent);
+    expect(first.getCurrentProjectDirectory()).toBeNull();
+    expect(await second.openPath(file)).not.toBeNull();
   });
 
   it("free a project once its window closes or moves on", async () => {

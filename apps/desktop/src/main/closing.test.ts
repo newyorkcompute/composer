@@ -140,6 +140,52 @@ describe("quitting", () => {
     expect(second.promptClose).toHaveBeenCalledOnce();
   });
 
+  it("goes on with the same questions when quit twice", async () => {
+    const first = unsavedWindow("discard");
+    const second = unsavedWindow("cancel");
+    let answer = (_choice: Choice): void => undefined;
+    second.promptClose.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { closing, quit, event } = setUp(first.window, second.window);
+
+    closing.handleBeforeQuit(event);
+    await vi.waitFor(() => expect(second.promptClose).toHaveBeenCalledOnce());
+    closing.handleBeforeQuit(event);
+    expect(event.preventDefault).toHaveBeenCalledTimes(2);
+    answer("cancel");
+    await vi.waitFor(() => expect(closing.quitting).toBe(false));
+
+    expect(first.promptClose).toHaveBeenCalledOnce();
+    expect(first.discardChanges).not.toHaveBeenCalled();
+    expect(quit).not.toHaveBeenCalled();
+  });
+
+  it("starts over when a page never answers", async () => {
+    const { window, send } = unsavedWindow("save");
+    const { closing, quit, event } = setUp(window);
+    closing.quitting = "update";
+    closing.handleBeforeQuit(event);
+    await pageAsked(send);
+    closing.handleBeforeQuit(event);
+    await vi.waitFor(() => expect(quit).toHaveBeenCalledOnce());
+    expect(window.state.forceClose).toBe(false);
+    expect(closing.quitting).toBe("update");
+  });
+
+  it("hides every window before it deletes what was discarded", async () => {
+    const first = unsavedWindow("discard");
+    const second = unsavedWindow("discard");
+    second.window.state.projectContentDirty = false;
+    first.discardChanges.mockImplementation(async () => {
+      expect(first.window.hide).toHaveBeenCalled();
+      expect(second.window.hide).toHaveBeenCalled();
+      return undefined;
+    });
+    const { closing, quit, event } = setUp(first.window, second.window);
+    closing.handleBeforeQuit(event);
+    await vi.waitFor(() => expect(quit).toHaveBeenCalledOnce());
+    expect(first.discardChanges).toHaveBeenCalledOnce();
+  });
+
   it("keeps the reason for quitting", () => {
     const { closing, event } = setUp();
     closing.quitting = "update";
