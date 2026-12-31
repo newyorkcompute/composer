@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
 
-import { Button } from "@composer/ui/components/button";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
@@ -110,23 +108,9 @@ export function RightRail({
       />
 
       <div className="flex min-h-0 flex-1 flex-col">
-        <header className="editor-composer-header">
-          <h2 className="truncate text-sm font-medium">Composer</h2>
-          {onClose && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="ml-auto shrink-0"
-              onClick={onClose}
-              aria-label="Hide Composer"
-            >
-              <X size={14} />
-            </Button>
-          )}
-        </header>
         <ChatPanel
           isOpen={open}
+          onClose={onClose}
           audioTarget={audioTarget}
           audioInpaintTarget={audioInpaintTarget}
           audioReferenceConditioningTarget={audioReferenceConditioningTarget}

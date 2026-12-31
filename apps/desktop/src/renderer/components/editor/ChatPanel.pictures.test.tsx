@@ -11,6 +11,8 @@ import { createInitialStore } from "@composer/song/store";
 
 const chat = vi.hoisted(() => ({
   messages: [] as unknown[],
+  earlierMessages: [],
+  chatEndIds: new Set(),
   error: undefined as Error | undefined,
   isBusy: false,
   cost: { chatUsd: 0, musicUsd: 0, hasUnpriced: false },

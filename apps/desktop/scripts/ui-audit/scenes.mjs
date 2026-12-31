@@ -561,6 +561,22 @@ export const SCENES = [
     shows: find("button", "Let It Read Them"),
   },
   {
+    id: "chat-new",
+    // Reloads too, so it also needs an app without a song.
+    ownAppEnv: {},
+    open: async (page) => {
+      await reopenWithChat(page, {
+        messages: [
+          { ...userMessage("Make the drums hit harder"), id: "earlier" },
+          userMessage("Add a bassline"),
+        ],
+        chatEndIds: ["earlier"],
+      });
+      await press(page, "button", "Show earlier messages");
+    },
+    shows: find("button", "New chat"),
+  },
+  {
     id: "chat-went-back",
     // Reloads too, so it also needs an app without a song.
     ownAppEnv: {},

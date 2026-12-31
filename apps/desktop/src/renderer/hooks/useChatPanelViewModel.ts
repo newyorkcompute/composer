@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { UIMessage } from "ai";
 
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
@@ -8,7 +8,7 @@ import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { useProjectStore } from "@/hooks/useProjectStore";
-import { useComposerChat } from "@/hooks/useComposerChat";
+import { useComposerChat, type ComposerChatHelpers } from "@/hooks/useComposerChat";
 import type { MoveCycleWithBars } from "@/hooks/useCycleWithSong";
 import { useDraftPictures } from "@/hooks/useDraftPictures";
 import { useDraftPrompt } from "@/hooks/useDraftPrompt";
@@ -75,6 +75,31 @@ type NewMessage = Omit<QueuedMessage, "id" | "contextRefs"> & Partial<Pick<Queue
 const refsAbout = (project: Project, clipId: string | undefined, selected: AgentContextRef[]) =>
   clipId ? clipContextRefs(project, clipId) : selected;
 
+/** Messages from before the current chat are hidden until the user asks for them. */
+function useEarlierMessages({
+  messages,
+  earlierMessages,
+  startNewChat,
+  returnToEarlierChat,
+}: Pick<ComposerChatHelpers, "messages" | "earlierMessages" | "startNewChat" | "returnToEarlierChat">) {
+  const chatStartId = earlierMessages.at(-1)?.id;
+  /** Asking counts for one chat, so the next one starts empty again. */
+  const [shownBeforeId, setShownBeforeId] = useState<string>();
+  const hasHidden = chatStartId !== undefined && shownBeforeId !== chatStartId;
+  // An empty chat gives way to the one before it.
+  const show = messages.length > 0 ? () => setShownBeforeId(chatStartId) : returnToEarlierChat;
+  return {
+    shownMessages: useMemo(
+      () => (hasHidden ? messages : [...earlierMessages, ...messages]),
+      [earlierMessages, hasHidden, messages],
+    ),
+    /** Undefined when all are shown. */
+    showEarlierMessages: hasHidden ? show : undefined,
+    /** Undefined while there is nothing to leave. */
+    startNewChat: messages.length > 0 ? startNewChat : undefined,
+  };
+}
+
 /** Nothing asks for an answer or a retry in messages that came with the song from somewhere else. */
 const newestOwnMessage = (messages: readonly UIMessage[], isLastOutside: boolean) =>
   isLastOutside ? undefined : messages.at(-1);
@@ -119,8 +144,15 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     ],
   );
 
+  const chat = useComposerChat({
+    getAudioReferenceConditioningTarget: () =>
+      audioReferenceConditioningTargetRef.current ?? null,
+    moveCycleWithBars,
+    contextRefs: selectedRefs,
+  });
   const {
     messages,
+    chatEndIds,
     error,
     isBusy,
     sendChatMessage,
@@ -139,12 +171,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     clearRestoreError,
     stop,
     clearError,
-  } = useComposerChat({
-    getAudioReferenceConditioningTarget: () =>
-      audioReferenceConditioningTargetRef.current ?? null,
-    moveCycleWithBars,
-    contextRefs: selectedRefs,
-  });
+  } = chat;
 
   const controlsDisabled = useComposerBusy();
 
@@ -225,7 +252,14 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
         };
 
   const canRestoreSong = !isWorking;
-  const songChanging = songChangingRequests(messages);
+  const { shownMessages, showEarlierMessages, startNewChat } = useEarlierMessages({
+    ...chat,
+    startNewChat: () => {
+      queue.hold();
+      chat.startNewChat();
+    },
+  });
+  const songChanging = songChangingRequests(shownMessages);
 
   const dismissContextRef = useCallback(
     (ref: AgentContextRef) => {
@@ -262,7 +296,10 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     draftClipId,
     setDraftClipId,
     draftPictures,
-    messages,
+    messages: shownMessages,
+    chatEndIds,
+    startNewChat,
+    showEarlierMessages,
     error,
     isBusy,
     stop: () => {

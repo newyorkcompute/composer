@@ -6,6 +6,7 @@ import {
   useEffectEvent,
   useRef,
   useSyncExternalStore,
+  type RefObject,
 } from "react";
 import type { UIMessage } from "ai";
 import {
@@ -30,6 +31,7 @@ import { measureTypedText, type TypedText } from "@/lib/ui/send-motion";
 import { canDictate } from "../../../shared/dictation";
 import { AgentAvailabilityBanner } from "./AgentAvailabilityBanner";
 import { ChatErrorBar } from "./ChatErrorBar";
+import { ChatHeader } from "./ChatHeader";
 import { ChatMessageLog } from "./ChatMessageLog";
 import { ChatOutsideNote } from "./ChatOutsideNote";
 import { ChatQueue } from "./ChatQueue";
@@ -48,6 +50,7 @@ import { ChatPanelPlanSections } from "./ChatPanelPlanSections";
 export interface ChatPanelProps {
   /** The panel stays mounted while it is hidden. */
   isOpen?: boolean;
+  onClose?: () => void;
   /** Set when the user chose "Generate audio here" on a track lane. */
   audioTarget: AudioGenerationTarget | null;
   /** Set when the user chose "Regenerate selection" on an audio clip. */
@@ -66,9 +69,18 @@ export interface ChatPanelProps {
   agentAvailabilityRefreshToken?: number;
 }
 
+/** For a button that goes away once it is pressed. */
+const thenFocus = (box: RefObject<HTMLElement | null>, action: (() => void) | undefined) =>
+  action &&
+  (() => {
+    action();
+    box.current?.focus();
+  });
+
 /** Memoized so that zooming the arrangement does not redraw it. */
 export const ChatPanel = memo(function ChatPanel({
   isOpen = true,
+  onClose,
   audioTarget,
   audioInpaintTarget,
   audioReferenceConditioningTarget,
@@ -184,6 +196,8 @@ export const ChatPanel = memo(function ChatPanel({
     viewModel.setPrompt("");
     draftPictures.remove(pictures);
   };
+  const handleNewChat = thenFocus(promptRef, viewModel.startNewChat);
+  const handleShowEarlier = thenFocus(promptRef, viewModel.showEarlierMessages);
   const hasLog = viewModel.messages.length > 0 || Boolean(undone);
   const isAgentLoading = availability.status === "loading";
   useEffect(() => {
@@ -196,11 +210,20 @@ export const ChatPanel = memo(function ChatPanel({
       aria-label="Composer assistant"
       {...(needsSetup ? undefined : dropHandlers)}
     >
+      <ChatHeader
+        isBusy={viewModel.isBusy}
+        // Without a message box, an empty chat would have nothing in it.
+        canStart={!needsSetup}
+        onNewChat={handleNewChat}
+        onClose={onClose}
+      />
       {(hasLog || !needsSetup) && (
         <MessageScrollerProvider autoScroll scrollPreviousItemPeek={0}>
           <MessageScroller composer>
             <ChatMessageLog
               messages={viewModel.messages}
+              chatEndIds={viewModel.chatEndIds}
+              onShowEarlier={handleShowEarlier}
               isSongEmpty={viewModel.store.committed.tracks.length === 0}
               isBusy={viewModel.isBusy}
               showThinking={viewModel.showThinking}

@@ -129,19 +129,25 @@ export function UserMessageBubble({
   const text = messageText(message);
   const pictures = messagePictures(message);
   if (!text && pictures.length === 0) return null;
+  const actions = <ChatMessageActions text={text} disabled={disabled} onEdit={onEdit} />;
 
   return (
     <Message align="end">
       <MessageContent>
         <SentPictures pictures={pictures} />
-        {text && (
-          <Bubble variant="secondary" align="end">
-            <BubbleContent>{text}</BubbleContent>
-          </Bubble>
+        {text ? (
+          // Beside the bubble, where hidden buttons leave no gap below it.
+          <div className="flex w-full flex-row-reverse items-end gap-2">
+            <Bubble variant="secondary" align="end">
+              <BubbleContent>{text}</BubbleContent>
+            </Bubble>
+            {actions}
+          </div>
+        ) : (
+          actions
         )}
-        <div data-slot="message-footer" className="flex items-center gap-2">
-          <ChatMessageActions text={text} disabled={disabled} onEdit={onEdit} />
-          {onGoBack && (
+        {onGoBack && (
+          <div data-slot="message-footer">
             <Button
               type="button"
               variant="quiet"
@@ -152,8 +158,8 @@ export function UserMessageBubble({
               <Undo2 data-icon="inline-start" />
               Go back to before this
             </Button>
-          )}
-        </div>
+          </div>
+        )}
       </MessageContent>
     </Message>
   );

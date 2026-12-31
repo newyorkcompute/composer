@@ -12,6 +12,8 @@ import { mockComposerApi } from "../../../test/composer-api";
 
 const chat = vi.hoisted(() => ({
   messages: [] as unknown[],
+  earlierMessages: [],
+  chatEndIds: new Set(),
   error: undefined as Error | undefined,
   isBusy: true,
   cost: { chatUsd: 0, musicUsd: 0, hasUnpriced: false },
