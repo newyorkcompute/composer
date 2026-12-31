@@ -22,7 +22,11 @@ const tokensSchema = z.object({
 });
 
 /** What stays on disk, encrypted: enough to stay signed in, but no access token. */
-const sessionSchema = z.object({ refreshToken: z.string().min(1), email: z.string().min(1) });
+const sessionSchema = z.object({
+  refreshToken: z.string().min(1),
+  email: z.string().min(1),
+  name: z.string().optional(),
+});
 type Session = z.infer<typeof sessionSchema>;
 
 const PICTURE_HOST = "https://lh3.googleusercontent.com/";
@@ -32,7 +36,10 @@ const claimsSchema = z.object({
   email: z.string().min(1),
   // People can change this part themselves, so only a picture at Google counts.
   user_metadata: z
-    .object({ avatar_url: z.string().startsWith(PICTURE_HOST) })
+    .object({
+      avatar_url: z.string().startsWith(PICTURE_HOST).optional().catch(undefined),
+      full_name: z.string().trim().min(1).optional().catch(undefined),
+    })
     .optional()
     .catch(undefined),
 });
@@ -40,7 +47,8 @@ const claimsSchema = z.object({
 /** Only to show who signed in. Our server checks the token's signature. */
 function claimsIn(accessToken: string) {
   const claims = Buffer.from(accessToken.split(".")[1] ?? "", "base64url").toString();
-  return claimsSchema.parse(JSON.parse(claims));
+  const { email, user_metadata: about } = claimsSchema.parse(JSON.parse(claims));
+  return { email, name: about?.full_name, pictureUrl: about?.avatar_url };
 }
 
 const randomText = () => randomBytes(32).toString("base64url");
@@ -85,7 +93,11 @@ export class ComposerAccount {
 
   async getStatus(): Promise<ComposerAccountStatus> {
     const session = await this.loadSession();
-    return { isAvailable: this.serverUrl !== null, email: session?.email ?? null };
+    return {
+      isAvailable: this.serverUrl !== null,
+      email: session?.email ?? null,
+      name: session?.name,
+    };
   }
 
   /**
@@ -95,7 +107,7 @@ export class ComposerAccount {
   async getPicture(): Promise<string | null> {
     try {
       const token = await this.getAccessToken();
-      const url = token && claimsIn(token).user_metadata?.avatar_url;
+      const url = token && claimsIn(token).pictureUrl;
       if (!url) return null;
       const response = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
       const type = response.headers.get("content-type") ?? "";
@@ -154,7 +166,8 @@ export class ComposerAccount {
       code_verifier: started.verifier,
     });
     if (!tokens) throw new Error("Composer's server didn't accept the sign-in. Try again.");
-    await this.saveSession({ refreshToken: tokens.refresh_token, email: claimsIn(tokens.access_token).email });
+    const { email, name } = claimsIn(tokens.access_token);
+    await this.saveSession({ refreshToken: tokens.refresh_token, email, name });
     this.keepAccess(tokens);
     this.notify();
     return true;
@@ -219,7 +232,10 @@ export class ComposerAccount {
     }
     // Kept before the session is saved, so that signing out meanwhile also forgets it.
     this.keepAccess(tokens);
-    await this.saveSession({ ...session, refreshToken: tokens.refresh_token });
+    const { name } = claimsIn(tokens.access_token);
+    await this.saveSession({ ...session, refreshToken: tokens.refresh_token, name });
+    // It can change, and sessions from before Composer kept it have none.
+    if (name !== session.name) this.notify();
     return tokens.access_token;
   }
 

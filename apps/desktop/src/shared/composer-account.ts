@@ -6,4 +6,6 @@ export type ComposerAccountStatus = {
   isAvailable: boolean;
   /** Null when signed out. */
   email: string | null;
+  /** Missing when their account has none. */
+  name?: string;
 };
