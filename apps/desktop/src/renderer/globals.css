@@ -744,7 +744,8 @@ body {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 8px;
+  /* At most a third each, so a short section can still be dragged by its middle. */
+  width: min(8px, var(--section-chip-width) / 3);
   cursor: ew-resize;
 }
 
