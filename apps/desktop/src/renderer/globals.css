@@ -608,6 +608,7 @@ body {
 }
 
 .editor-section-lane {
+  --section-gap: 2px;
   position: relative;
   width: var(--section-lane-width);
   height: 32px;
@@ -620,9 +621,9 @@ body {
   top: 4px;
   bottom: 4px;
   left: var(--section-left);
-  width: var(--section-width);
-  background-color: color-mix(in oklab, var(--section-color) 20%, var(--surface-2));
-  box-shadow: inset 3px 0 0 var(--section-color);
+  /* The gap after each section shows where the next one starts. */
+  width: calc(var(--section-width) - var(--section-gap));
+  background-color: color-mix(in oklab, var(--section-color) 32%, var(--surface-2));
   border: none;
   border-radius: var(--radius-control);
   color: var(--foreground);
@@ -751,6 +752,13 @@ body {
 
 .editor-section-resize-handle.is-end {
   right: 0;
+}
+
+/* The gap resizes too, so the pointer finds no dead spot between two sections. */
+.editor-section-resize-handle.is-end::after {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--section-gap)) 0 0;
 }
 
 .editor-section-resize-handle:hover {
