@@ -39,6 +39,18 @@ describe("a new window", () => {
     expect(placeNewWindow(front, workArea, [front, corner])).toMatchObject({ x: 1948, y: 53 });
   });
 
+  it("finds the last free spot after starting over", () => {
+    const workArea = { x: 0, y: 0, width: 1024, height: 664 };
+    const front = { x: 10, y: 10, width: 960, height: 600 };
+    expect(placeNewWindow(front, workArea, [front, { x: 28, y: 28 }])).toMatchObject({ x: 56, y: 56 });
+  });
+
+  it("goes to the corner when the one in front hangs off the left of the screen", () => {
+    const workArea = { x: 0, y: 0, width: 1280, height: 860 };
+    const front = { x: -100, y: 100, width: 1280, height: 800 };
+    expect(placeNewWindow(front, workArea, [front])).toMatchObject({ x: 0, y: 0 });
+  });
+
   it("still opens when every spot is taken", () => {
     const workArea = { x: 0, y: 0, width: 960, height: 600 };
     const front = { x: 0, y: 0, width: 960, height: 600 };

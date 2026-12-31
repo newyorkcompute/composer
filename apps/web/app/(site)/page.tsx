@@ -4,10 +4,14 @@ import devicesDark from "../../../../docs/assets/screenshots/devices-dark.png";
 import devicesLight from "../../../../docs/assets/screenshots/devices-light.png";
 import editDark from "../../../../docs/assets/screenshots/edit-dark.png";
 import editLight from "../../../../docs/assets/screenshots/edit-light.png";
+import midiDark from "../../../../docs/assets/screenshots/midi-dark.png";
+import midiLight from "../../../../docs/assets/screenshots/midi-light.png";
 import modelsDark from "../../../../docs/assets/screenshots/models-dark.png";
 import modelsLight from "../../../../docs/assets/screenshots/models-light.png";
 import pluginsDark from "../../../../docs/assets/screenshots/plugins-dark.png";
 import pluginsLight from "../../../../docs/assets/screenshots/plugins-light.png";
+import spliceDark from "../../../../docs/assets/screenshots/splice-dark.png";
+import spliceLight from "../../../../docs/assets/screenshots/splice-light.png";
 import vocalsDark from "../../../../docs/assets/screenshots/vocals-dark.png";
 import vocalsLight from "../../../../docs/assets/screenshots/vocals-light.png";
 import { Button } from "@composer/ui/components/button";
@@ -65,8 +69,9 @@ export default async function HomePage() {
               whole song, and it lands on the timeline.
             </p>
             <p>
-              Then move a note, cut a take, add an effect, or ask again for just a few bars. It runs
-              on your Mac, and the code is open.
+              Audio, MIDI, Splice sounds and your own VST3 plugins work together in one song. Edit any
+              of it by hand, or ask again for just a few bars. It runs on your Mac, and the code is
+              open.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -81,7 +86,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="flex flex-col gap-8">
+      <section id="features" className="flex flex-col gap-8">
         <h2 className="section-title">See what you can do</h2>
         <FeaturePicker
           features={[
@@ -97,8 +102,8 @@ export default async function HomePage() {
               ),
             },
             {
-              title: "Pick your music model",
-              text: "Credits cover Google Lyria and the chat, with no API key. You can also add your own keys for Lyria, ElevenLabs or ACE Music.",
+              title: "Generate music with AI",
+              text: "Ask for a part, a voice or a whole song. Credits cover Google Lyria, or add your own key for ElevenLabs or ACE Music.",
               picture: (
                 <PanelPicture
                   dark={modelsDark}
@@ -108,8 +113,8 @@ export default async function HomePage() {
               ),
             },
             {
-              title: "Build on your own recordings",
-              text: "Drop in a guitar take or a voice memo. Composer finds the tempo and key, and new parts follow.",
+              title: "Record and edit audio",
+              text: "Record a take or drop in a file. Composer finds the tempo and key, and you can cut it, loop it or change its pitch.",
               picture: (
                 <PanelPicture
                   dark={vocalsDark}
@@ -119,25 +124,49 @@ export default async function HomePage() {
               ),
             },
             {
-              title: "Mix in the same place",
-              text: "EQ, compressor, delay, reverb and twelve more effects. Turn the knobs yourself or ask the chat.",
+              title: "Write and play MIDI",
+              text: "Draw notes in the piano roll, play them on a MIDI keyboard or your computer’s keys, or ask the chat.",
+              picture: (
+                <PanelPicture
+                  dark={midiDark}
+                  light={midiLight}
+                  alt="Electric piano chords in Composer’s piano roll, under the song’s timeline"
+                  keeps="start"
+                />
+              ),
+            },
+            {
+              title: "Find sounds on Splice",
+              text: "Search Splice inside Composer and drag a sound into your song. Downloads need a paid Splice plan.",
+              picture: (
+                <PanelPicture
+                  dark={spliceDark}
+                  light={spliceLight}
+                  alt="A search for a dusty drum loop on Splice, in the panel beside a song in Composer"
+                  keeps="start"
+                />
+              ),
+            },
+            {
+              title: "Use your VST3 plugins",
+              text: "Play Serum, add Kickstart, or ask the chat to adjust them for you. Works with plugins made for Apple silicon.",
+              picture: (
+                <PanelPicture
+                  dark={pluginsDark}
+                  light={pluginsLight}
+                  alt="A pad played by Serum in Composer, with Kickstart 2 and an EQ after it, and the chat saying what it changed in both plugins"
+                />
+              ),
+            },
+            {
+              title: "Mix and export",
+              text: "Sixteen effects, from EQ to reverb. Turn the knobs or ask the chat, then export the song, its stems or MIDI.",
               picture: (
                 <PanelPicture
                   dark={devicesDark}
                   light={devicesLight}
                   alt="Effects on a vocal in Composer: an EQ with the live sound behind its curve, a compressor and a delay"
                   keeps="start"
-                />
-              ),
-            },
-            {
-              title: "Use your own plugins",
-              text: "Play Serum, add Kickstart, or ask the chat to adjust them for you. Works with VST3 plugins made for Apple silicon.",
-              picture: (
-                <PanelPicture
-                  dark={pluginsDark}
-                  light={pluginsLight}
-                  alt="A pad played by Serum in Composer, with Kickstart 2 and an EQ after it, and the chat saying what it changed in both plugins"
                 />
               ),
             },

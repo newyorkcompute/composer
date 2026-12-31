@@ -56,7 +56,7 @@ Before deleting something that `knip` calls unused, check that nothing loads it 
 
 # Verification
 
-- **A change people can see or hear:** run the app with the `verify-composer` skill, which also starts it in a cloud container, and attach screenshots or a short video to the PR. `gh api` can't upload images. Then give them to the user with your reply instead, and don't commit them. Tests and CI are enough for changes with no visible behavior.
+- **A change people can see or hear:** run the app with the `verify-composer` skill, which also starts it in a cloud container, and attach screenshots or a short video to the PR. For a UI change, in the app or on the website, try to attach before and after images of the same view, and take the first one before you change anything. `gh api` can't upload images. Then give them to the user with your reply instead, and don't commit them. Tests and CI are enough for changes with no visible behavior.
 - **Playback, export, import or project files:** run `npm run test:songs`. It makes songs in the packaged app through its real controls, then checks the exported audio and that nothing is lost on reopening. The unit tests use a fake audio engine and can't hear a difference.
 - **The app's interface:** run `npm run audit:ui`, and add a scene for each new panel, menu or dialog. The `ui-audit` skill explains the results.
 - **A page of the website:** run `npm run audit:web`.

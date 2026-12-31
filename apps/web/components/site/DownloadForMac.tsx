@@ -5,6 +5,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { DownloadLink } from "@/components/DownloadLink";
 import { InstallSteps, MAC_NEEDED } from "@/components/InstallSteps";
 import { onDownloadRequest } from "@/lib/download-request";
+import { watchMainDownloadButton } from "@/lib/main-download-button";
 
 /** The steps open with the download, because macOS blocks the app the first time. */
 export function DownloadForMac({ url, children }: { url: string; children: ReactNode }) {
@@ -19,6 +20,7 @@ export function DownloadForMac({ url, children }: { url: string; children: React
       }),
     [],
   );
+  useEffect(() => (linkRef.current ? watchMainDownloadButton(linkRef.current) : undefined), []);
 
   return (
     <div className="flex flex-col items-start gap-3">

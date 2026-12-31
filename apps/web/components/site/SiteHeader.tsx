@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Button } from "@composer/ui/components/button";
 import { AccountLink } from "@/components/site/AccountLink";
-import { HomeDownloadLink } from "@/components/site/HomeDownloadLink";
+import { HeaderDownloadButton } from "@/components/site/HeaderDownloadButton";
 import { HomeLink } from "@/components/site/HomeLink";
 import { downloadForNewUsers } from "@/lib/mac-download";
 import { REPOSITORY_URL } from "@/lib/repository";
@@ -12,6 +12,15 @@ export async function SiteHeader() {
     <header className="site-header site-width sticky top-0 z-10 flex h-(--header-height) items-center justify-between gap-3">
       <HomeLink />
       <nav aria-label="Main" className="flex items-center gap-1 max-sm:-me-2 max-sm:gap-0">
+        {/* On a phone there is no room for it. The footer has it too. */}
+        <Button
+          variant="ghost"
+          size="xl"
+          className="px-3.5 pointer-fine:h-8 max-sm:hidden"
+          render={<Link href="/#features" />}
+        >
+          Features
+        </Button>
         <Button variant="ghost" size="xl" className="px-3.5 pointer-fine:h-8 max-sm:px-2" render={<Link href="/pricing" />}>
           Pricing
         </Button>
@@ -27,14 +36,18 @@ export async function SiteHeader() {
           Star
         </Button>
         {/* On a phone there is no room for it, and the home page starts with the same thing. */}
-        <Button
-          variant="outline"
-          size="xl"
-          className="px-3.5 pointer-fine:h-8 max-sm:hidden"
-          render={isOpen ? <HomeDownloadLink /> : <Link href="/#waitlist" />}
-        >
-          {isOpen ? "Download" : "Join the waitlist"}
-        </Button>
+        {isOpen ? (
+          <HeaderDownloadButton className="px-3.5 pointer-fine:h-8 max-sm:hidden" />
+        ) : (
+          <Button
+            variant="outline"
+            size="xl"
+            className="px-3.5 pointer-fine:h-8 max-sm:hidden"
+            render={<Link href="/#waitlist" />}
+          >
+            Join the waitlist
+          </Button>
+        )}
         <AccountLink />
       </nav>
     </header>
