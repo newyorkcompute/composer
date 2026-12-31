@@ -171,6 +171,42 @@ describe("closing while music is being made", () => {
     expect(making.window.state.projectContentDirty).toBe(false);
   });
 
+  it("doesn't throw away music that arrives after the person discarded their changes", async () => {
+    const { window, promptMusicClose, promptPreviewClose, promptClose } = unsavedWindow("discard");
+    promptClose.mockImplementation(async () => {
+      window.musicRequests.add("song");
+      return "discard";
+    });
+    promptMusicClose.mockImplementation(async () => {
+      window.musicRequests.clear();
+      window.state.previewActive = true;
+      return true;
+    });
+    const { closing, event } = setUp(window);
+    closing.handleClose(event, window);
+    await vi.waitFor(() => expect(promptPreviewClose).toHaveBeenCalledOnce());
+    expect(window.browserWindow.close).not.toHaveBeenCalled();
+  });
+
+  it("asks about music that starts between closing and quitting", async () => {
+    const { window, promptMusicClose } = unsavedWindow("discard");
+    window.state.projectContentDirty = false;
+    window.musicRequests.add("first");
+    let answer = (_isGivenUp: boolean): void => undefined;
+    promptMusicClose
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      .mockResolvedValue(false);
+    const { closing, quit, event } = setUp(window);
+    closing.handleClose(event, window);
+    window.musicRequests.add("second");
+    closing.handleBeforeQuit(event);
+    answer(true);
+    await vi.waitFor(() => expect(closing.quitting).toBe(false));
+    expect(promptMusicClose).toHaveBeenCalledTimes(2);
+    expect(quit).not.toHaveBeenCalled();
+    expect(window.state.forceClose).toBe(false);
+  });
+
   it("asks before quitting too", async () => {
     const making = unsavedWindow("discard");
     making.window.state.projectContentDirty = false;

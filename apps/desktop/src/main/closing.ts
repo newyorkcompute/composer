@@ -1,17 +1,17 @@
 import type { ProjectWindow } from "./project-window";
 
-type Outcome = "saved" | "discard" | "without-music" | "cancel";
+/** `withoutMusic` holds the requests for music that the question was about, and not those that came later. */
+type Outcome = "saved" | "discard" | "cancel" | { withoutMusic: readonly string[] };
 
 interface PreventableEvent {
   preventDefault(): void;
 }
 
-function isSongSafe({ state }: ProjectWindow): boolean {
-  return state.forceClose || (!state.projectContentDirty && !state.previewActive);
-}
-
-function canClose(window: ProjectWindow): boolean {
-  return window.state.forceClose || (isSongSafe(window) && window.musicRequests.size === 0);
+function canClose({ state, musicRequests }: ProjectWindow): boolean {
+  return (
+    state.forceClose ||
+    (!state.projectContentDirty && !state.previewActive && musicRequests.size === 0)
+  );
 }
 
 /** Makes sure that no window closes with changes, or music in the making, that its person has neither saved nor given up. */
@@ -69,25 +69,27 @@ export class Closing {
     const discarded = new Set<ProjectWindow>();
     /** The requests for music that their person closes the window without. A later one is a new question. */
     const givenUpMusic = new Set<string>();
-    const losesMusic = ({ state, musicRequests }: ProjectWindow) =>
-      !state.forceClose && [...musicRequests].some((requestId) => !givenUpMusic.has(requestId));
+    const losesMusic = ({ musicRequests }: ProjectWindow) =>
+      [...musicRequests].some((requestId) => !givenUpMusic.has(requestId));
     const findUnsettled = () =>
       getWindows().find(
         (window) =>
           !window.isClosed &&
-          (losesMusic(window) || !(discarded.has(window) || isSongSafe(window))),
+          !window.state.forceClose &&
+          (losesMusic(window) ||
+            window.state.previewActive ||
+            (window.state.projectContentDirty && !discarded.has(window))),
       );
     // Another song can change while the person answers for this one.
     for (let window = findUnsettled(); window; window = findUnsettled()) {
-      const requestIds = [...window.musicRequests];
       const outcome = await this.settle(window, losesMusic(window));
       if (outcome === "cancel") {
         // Songs that stay open may have changed since, and only the page knows. Saving again is harmless.
         for (const { state } of saved) state.projectContentDirty = true;
         return false;
       }
-      if (outcome === "without-music") {
-        for (const requestId of requestIds) givenUpMusic.add(requestId);
+      if (typeof outcome === "object") {
+        for (const requestId of outcome.withoutMusic) givenUpMusic.add(requestId);
       } else if (outcome === "discard") {
         discarded.add(window);
       } else {
@@ -129,9 +131,10 @@ export class Closing {
       return "cancel";
     }
     if (losesMusic) {
+      const withoutMusic = [...window.musicRequests];
       window.show();
       const isGivenUp = await services.projectService.promptMusicClose(browserWindow);
-      return isGivenUp ? "without-music" : "cancel";
+      return isGivenUp ? { withoutMusic } : "cancel";
     }
     if (await window.pendingChanges.save()) return "saved";
     if (window.isClosed) return "saved";
