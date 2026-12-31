@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Button } from "@composer/ui/components/button";
 import { EmailForm } from "@/components/site/EmailForm";
 import { FeatureList } from "@/components/site/FeatureList";
-import { HomeDownloadLink } from "@/components/site/HomeDownloadLink";
+import { MainDownloadButton } from "@/components/site/MainDownloadButton";
 import { toDollars, type FreeOffer } from "@/lib/free-offer";
 import { downloadForNewUsers } from "@/lib/mac-download";
 import { FREE_FEATURES } from "@/lib/plans";
@@ -44,9 +44,13 @@ function OfferCard({ offer: { credits, places }, isOpen }: { offer: FreeOffer; i
               : `For the first ${places} people who sign in. No card needed. After that, new accounts get ${TRIAL_CREDITS} credits.`}
           </p>
         </div>
-        <Button size="xl" render={isOpen ? <HomeDownloadLink /> : <Link href="/#waitlist" />}>
-          {isOpen ? "Download for Mac" : "Join the waitlist"}
-        </Button>
+        {isOpen ? (
+          <MainDownloadButton />
+        ) : (
+          <Button size="xl" render={<Link href="/#waitlist" />}>
+            Join the waitlist
+          </Button>
+        )}
       </div>
       <FeatureList features={FEATURES} />
     </section>

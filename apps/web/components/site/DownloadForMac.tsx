@@ -20,7 +20,7 @@ export function DownloadForMac({ url, children }: { url: string; children: React
       }),
     [],
   );
-  useEffect(() => (linkRef.current ? watchMainDownloadButton(linkRef.current) : undefined), []);
+  useEffect(() => watchMainDownloadButton(linkRef.current), []);
 
   return (
     <div className="flex flex-col items-start gap-3">
