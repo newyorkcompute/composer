@@ -47,7 +47,7 @@ export default async function HomePage() {
             light={editorLight}
             phone={{ dark: editorPhoneDark, light: editorPhoneLight }}
             alt="A song open in Composer: samples on the left, vocal, drum, bass and keys tracks in the middle, and the chat on the right"
-            sizes="(min-width: 1320px) 1280px, (min-width: 768px) 100vw, 900px"
+            sizes="(min-width: 1176px) 1136px, (min-width: 768px) 100vw, 900px"
             isFirst
           />
         </div>
@@ -205,7 +205,7 @@ function PanelPicture({
         {...picture}
         sizes={
           keeps === "all"
-            ? "(min-width: 1024px) 66vw, (min-width: 768px) 100vw, 680px"
+            ? "(min-width: 1176px) 720px, (min-width: 1024px) 66vw, (min-width: 768px) 100vw, 680px"
             : "(min-width: 1024px) 1700px, 1300px"
         }
       />

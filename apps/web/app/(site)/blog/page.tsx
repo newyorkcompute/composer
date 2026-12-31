@@ -26,7 +26,7 @@ export default function BlogPage() {
             <PostPicture
               name={picture}
               alt=""
-              sizes="(min-width: 1320px) 900px, (min-width: 768px) 70vw, 140vw"
+              sizes="(min-width: 1176px) 800px, (min-width: 768px) 70vw, 140vw"
               className="aspect-16/10 w-full rounded-xl border object-cover object-left-top"
               isFirst={index === 0}
             />

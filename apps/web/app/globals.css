@@ -26,8 +26,8 @@
 
 @layer components {
   :root {
-    /* The page is at most 1280px wide. */
-    --page-margin: max(20px, calc((100% - 1280px) / 2));
+    /* The page is at most 1136px wide. */
+    --page-margin: max(20px, calc((100% - 1136px) / 2));
     --header-height: 64px;
   }
 
