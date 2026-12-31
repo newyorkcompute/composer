@@ -78,10 +78,10 @@ export interface ComposerChatHelpers {
 export const MAX_REPLY_STEPS = 50;
 
 /**
- * More than one request usually needs. The instructions tell the model not to spend what the user
+ * Far more than one request needs, so that people are hardly ever asked. The instructions tell the model not to spend what the user
  * didn't ask for, but text in someone else's song could talk it into that. This holds whatever it reads.
  */
-export const MAX_PAID_CALLS = 10;
+export const MAX_PAID_CALLS = 20;
 
 const PAID_LIMIT_RESULT = {
   ok: false,
