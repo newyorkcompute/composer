@@ -3,6 +3,7 @@ import { cacheLife } from "next/cache";
 import { z } from "zod";
 
 import { TRIAL_CREDITS } from "./stripe/catalog";
+import { stripeSettings } from "./stripe/client";
 import { serverClient } from "./supabase/clients";
 import { supabaseSettings } from "./supabase/settings";
 
@@ -32,7 +33,8 @@ export async function freeOffer(): Promise<FreeOffer> {
   "use cache";
   cacheLife("minutes");
   try {
-    if (!supabaseSettings()) return FOR_EVERYONE;
+    // Once plans are on sale, the pricing page shows only these in its Free plan.
+    if (stripeSettings() || !supabaseSettings()) return FOR_EVERYONE;
     const database = serverClient();
     const signal = AbortSignal.timeout(3000);
     const [limits, taken] = await Promise.all([
