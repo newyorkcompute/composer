@@ -279,6 +279,23 @@ function BrowserFooter({
   );
 }
 
+/** The lines above and below the waveform. `duration` is 0 until the sample has loaded. */
+function previewCaptions(
+  entry: SampleLibraryEntry,
+  duration: number,
+): { place: string; details: string } {
+  const place = sampleFolderName(entry);
+  if (!entry.generated) {
+    return { place, details: describeSamplePreview(entry.relativePath, duration > 0 ? duration : null) };
+  }
+  const { durationMs } = entry.generated;
+  // Beside the volume there is only room for the model and the day.
+  return {
+    place: durationMs === null ? place : `${place} · ${formatPreviewClock(durationMs / 1000)}`,
+    details: describeGeneratedSample({ ...entry.generated, durationMs: null }),
+  };
+}
+
 function BrowserPreview({
   entry,
   onPlay,
@@ -317,17 +334,7 @@ function BrowserPreview({
   const currentTime = active ? Math.min(preview.currentTime, duration || preview.currentTime) : 0;
   const playing = active && preview.playing;
   const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
-  const { generated } = entry;
-  // The volume leaves no room for a generated sample's length beside its model and day.
-  const place = [
-    sampleFolderName(entry),
-    generated?.durationMs && formatPreviewClock(generated.durationMs / 1000),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const details = generated
-    ? describeGeneratedSample({ ...generated, durationMs: null })
-    : describeSamplePreview(entry.relativePath, duration > 0 ? duration : null);
+  const { place, details } = previewCaptions(entry, duration);
 
   const toggle = () => {
     const snap = samplePreviewPlayer.snapshot;
