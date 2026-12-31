@@ -4,7 +4,7 @@ Add keys under **Settings → API keys**. They are encrypted with a key that you
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/api-keys-light.png" />
-  <img src="assets/screenshots/api-keys-dark.png" alt="The API keys page in Settings, with a row each for OpenAI, Anthropic, Google and ElevenLabs" width="720" />
+  <img src="assets/screenshots/api-keys-dark.png" alt="The API keys page in Settings, with a row each for OpenAI, Anthropic, Google, ElevenLabs and ACE Music" width="720" />
 </picture>
 
 ## Chat
