@@ -185,6 +185,8 @@ export interface MusicProviderStatus {
   activeProviderId: MusicProviderId;
   /** Providers that can be used: they have a saved key, or Composer credits pay for them. */
   configuredProviderIds: readonly MusicProviderId[];
+  /** Those of them that only write new songs from a prompt, because credits pay and there is no key. */
+  newSongsOnlyIds?: readonly MusicProviderId[];
 }
 
 /**
@@ -192,14 +194,30 @@ export interface MusicProviderStatus {
  * can and has a key. Null when no key covers the job.
  */
 export function musicProviderFor(
-  { activeProviderId, configuredProviderIds }: MusicProviderStatus,
+  { activeProviderId, configuredProviderIds, newSongsOnlyIds }: MusicProviderStatus,
   capability: MusicProviderCapability,
 ): MusicProviderId | null {
   return (
-    [activeProviderId, ...configuredProviderIds].find((id) =>
-      musicProviderSupports(MUSIC_PROVIDER_CAPABILITIES[id], capability),
+    [activeProviderId, ...configuredProviderIds].find(
+      (id) =>
+        (capability === "promptGenerate" || !newSongsOnlyIds?.includes(id)) &&
+        musicProviderSupports(MUSIC_PROVIDER_CAPABILITIES[id], capability),
     ) ?? null
   );
+}
+
+/**
+ * The longest ElevenLabs song that credits pay for. Its reply comes in one piece, and Node closes
+ * a connection that stays silent for five minutes, when the song may already be paid for.
+ */
+export const ELEVENLABS_CREDITS_MAX_MS = 300_000;
+
+/** The longest song that the active provider writes from a prompt. */
+export function maxPromptMusicMs({ activeProviderId, newSongsOnlyIds }: MusicProviderStatus): number {
+  const { promptPathMaxMs } = MUSIC_PROVIDER_CAPABILITIES[activeProviderId].duration;
+  return newSongsOnlyIds?.includes(activeProviderId)
+    ? Math.min(promptPathMaxMs, ELEVENLABS_CREDITS_MAX_MS)
+    : promptPathMaxMs;
 }
 
 /** What to tell the user when no saved key covers a job. */
@@ -237,7 +255,7 @@ export function musicUsd(
 
 export function musicPrice(providerId: MusicProviderId, job?: MusicJob): string | null {
   const usd = musicUsd(providerId, job);
-  if (usd !== null && job?.inCredits) return `${Math.round(usd * 100)} credits`;
+  if (usd !== null && job?.inCredits) return `${Number((usd * 100).toFixed(1))} credits`;
   return usd === null ? null : `about $${Math.max(0.01, usd).toFixed(2)}`;
 }
 

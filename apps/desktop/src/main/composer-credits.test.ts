@@ -11,8 +11,9 @@ const onChange = vi.fn();
 const onRanOut = vi.fn();
 const server = vi.fn<typeof fetch>();
 
-const balance = (micros: number) =>
+const balance = (micros: number, elevenLabs?: boolean) =>
   Response.json({
+    elevenLabs,
     totalMicros: micros,
     trialMicros: 0,
     planMicros: micros,
@@ -100,6 +101,30 @@ describe("ComposerCredits", () => {
     answerFirst(balance(7_429_999));
     await new Promise((resolve) => setTimeout(resolve));
     expect(onChange).toHaveBeenCalledTimes(announced);
+  });
+
+  it("pays for ElevenLabs only while the server says so, and forgets it with the account", async () => {
+    server.mockImplementation(async () => balance(50_000, true));
+    const credits = createCredits();
+    expect(await credits.elevenLabsClient()).toBeNull();
+    const offered = { payment: "credits", credits: 5, elevenLabs: true };
+    await credits.getStatus();
+    await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith(offered));
+    expect(await credits.elevenLabsClient()).not.toBeNull();
+
+    // A lost connection says nothing about it.
+    server.mockRejectedValueOnce(new TypeError("fetch failed"));
+    await credits.getStatus();
+    await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ ...offered, credits: null }));
+    expect(await credits.elevenLabsClient()).not.toBeNull();
+
+    await credits.setPayment("keys");
+    expect(await credits.elevenLabsClient()).toBeNull();
+    await credits.setPayment("credits");
+    server.mockImplementation(async () => balance(50_000, false));
+    await credits.getStatus();
+    await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ payment: "credits", credits: 5 }));
+    expect(await credits.elevenLabsClient()).toBeNull();
   });
 
   it("still knows who pays when the server can't be reached", async () => {

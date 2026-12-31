@@ -223,12 +223,17 @@ function finetuneMetadata({ finetune }: ElevenLabsComposeDeps) {
     : {};
 }
 
-function buildPrompt(prompt: string, lyrics: string | undefined): string {
+/** The prompt with its lyrics. `ifTooLong` tells the user what to do when they don't fit. */
+export function elevenLabsPrompt(
+  prompt: string,
+  lyrics: string | undefined,
+  ifTooLong = "Put the lyrics in the sections of a composition plan instead.",
+): string {
   if (!lyrics) return prompt;
   const withLyrics = `${prompt}\n\nLyrics:\n${lyrics}`;
   if (withLyrics.length > MAX_PROMPT_LENGTH) {
     throw new MusicGenerationError(
-      `ElevenLabs takes a prompt and lyrics of ${MAX_PROMPT_LENGTH} characters together, and these are ${withLyrics.length}. Nothing was generated. Put the lyrics in the sections of a composition plan instead.`,
+      `ElevenLabs takes a prompt and lyrics of ${MAX_PROMPT_LENGTH} characters together, and these are ${withLyrics.length}. Nothing was generated. ${ifTooLong}`,
     );
   }
   return withLyrics;
@@ -277,7 +282,7 @@ export async function generateElevenLabsMusic(
       : {
           lengthMs: input.musicLengthMs,
           body: {
-            prompt: buildPrompt(input.prompt, input.lyrics),
+            prompt: elevenLabsPrompt(input.prompt, input.lyrics),
             music_length_ms: input.musicLengthMs,
             force_instrumental: input.forceInstrumental ?? !input.lyrics,
           },

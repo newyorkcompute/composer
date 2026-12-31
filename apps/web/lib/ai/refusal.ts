@@ -20,6 +20,7 @@ const REFUSALS = {
   too_fast: [429, "That's a lot of requests in a short time. Wait a minute and try again."],
   too_many_at_once: [429, "Your other AI requests are still running. Try again when one of them has finished."],
   too_many_failures: [429, "Too many of your AI requests didn't finish today. Your credits are safe. Try again tomorrow."],
+  elevenlabs_off: [503, "Composer credits can't pay for ElevenLabs right now. Pick Google Lyria in the model menu, or add your own ElevenLabs key in Settings."],
   dictation_failed: [502, "Your speech could not be turned into text. This was free. Try again."],
   ai_paused: [503, "AI is paused for everyone right now. Your credits are safe, and editing still works."],
   spending_cap: [503, "AI is paused for everyone right now. Your credits are safe, and editing still works."],

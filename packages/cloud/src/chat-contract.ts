@@ -22,6 +22,7 @@ export const cloudChatRequestSchema = z
       .object({
         activeProviderId: musicProviderIdSchema,
         configuredProviderIds: z.array(musicProviderIdSchema).max(MUSIC_PROVIDER_IDS.length).readonly(),
+        newSongsOnlyIds: z.array(musicProviderIdSchema).max(MUSIC_PROVIDER_IDS.length).readonly().optional(),
       })
       .optional(),
   })

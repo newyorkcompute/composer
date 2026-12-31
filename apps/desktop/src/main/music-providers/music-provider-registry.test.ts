@@ -3,12 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 import type { MusicProviderId } from "@composer/ai-music/music-provider";
 import { MusicProviderRegistry } from "./music-provider-registry";
 
+const elevenLabsSong = vi.fn();
+
 type Key = boolean | "unreadable";
 
 function createRegistry(
   keys: Partial<Record<MusicProviderId, Key>>,
   chosen?: MusicProviderId,
-  credits = false,
+  credits: boolean | "with ElevenLabs" = false,
 ) {
   const settings = (providerId: MusicProviderId) =>
     ({
@@ -18,14 +20,20 @@ function createRegistry(
         }
         return { configured: keys[providerId] ?? false };
       },
-      resolveApiKey: vi.fn(),
+      resolveApiKey: async () => {
+        if (keys[providerId] !== true) throw new Error("no key");
+        return "key";
+      },
     }) as never;
   return new MusicProviderRegistry({
     elevenLabsSettings: settings("elevenlabs"),
     geminiSettings: settings("lyria"),
     aceMusicSettings: settings("acemusic"),
     finetuneSelection: { resolveForGeneration: vi.fn() } as never,
-    credits: { activeClient: async () => (credits ? ({} as never) : null) },
+    credits: {
+      activeClient: async () => (credits ? ({} as never) : null),
+      elevenLabsClient: async () => (credits === "with ElevenLabs" ? ({ elevenLabsSong } as never) : null),
+    },
     selection: {
       get: async () => chosen,
       set: async (next) => {
@@ -55,6 +63,44 @@ describe("which provider makes music", () => {
     expect(await registry.getStatus()).toEqual({
       activeProviderId: "lyria",
       configuredProviderIds: ["lyria"],
+    });
+  });
+
+  describe("while credits pay for ElevenLabs too", () => {
+    const song = {
+      requestId: crypto.randomUUID(),
+      prompt: "Warm jazz",
+      musicLengthMs: 60_000,
+      projectGeneration: 1,
+    };
+    const session = { signal: new AbortController().signal };
+
+    it("keeps Lyria until someone picks ElevenLabs, which then only writes new songs", async () => {
+      const registry = createRegistry({}, undefined, "with ElevenLabs");
+      expect(await registry.getStatus()).toEqual({
+        activeProviderId: "lyria",
+        configuredProviderIds: ["lyria", "elevenlabs"],
+        newSongsOnlyIds: ["elevenlabs"],
+      });
+      await registry.select("elevenlabs");
+      const { projectGeneration: _, ...sent } = song;
+      await (await registry.getFor("promptGenerate")).generate(song, session);
+      expect(elevenLabsSong).toHaveBeenCalledExactlyOnceWith(sent, session.signal);
+      expect((await registry.getFor("inpaint", "elevenlabs")).id).toBe("lyria");
+      const stems = (await registry.getFor("stemSeparation")).separateStems({} as never, session);
+      await expect(stems).rejects.toThrow("Add one under Settings → API keys.");
+    });
+
+    it("uses someone's own key for everything", async () => {
+      const registry = createRegistry({ elevenlabs: true }, "elevenlabs", "with ElevenLabs");
+      expect(await registry.getStatus()).not.toHaveProperty("newSongsOnlyIds");
+      expect((await registry.getFor("inpaint")).id).toBe("elevenlabs");
+    });
+
+    it("goes back to Lyria when our server stops offering it", async () => {
+      const registry = createRegistry({}, "elevenlabs", true);
+      expect((await registry.getStatus()).activeProviderId).toBe("lyria");
+      expect((await registry.getFor("promptGenerate")).id).toBe("lyria");
     });
   });
 

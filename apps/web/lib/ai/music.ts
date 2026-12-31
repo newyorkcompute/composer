@@ -7,6 +7,7 @@ import { directLyria, type LyriaService } from "@composer/ai-music/lyria-service
 import { LyriaUploadNeededError, type LyriaAudio, type LyriaSongSource } from "@composer/ai-music/lyria-song";
 import { musicRequestIdSchema } from "@composer/ai-music/music-generation-schema";
 import { musicUsd } from "@composer/ai-music/music-provider";
+import { ELEVENLABS_MUSIC_MODEL_ID } from "@composer/song/music-generation-provenance";
 import type { MusicGenerationResult } from "@composer/ai-music/result";
 import {
   LYRIA_AUDIO_TYPES,
@@ -14,10 +15,12 @@ import {
   MUSIC_AUDIO_FIELD,
   MUSIC_JOB_FIELD,
   musicJobSchema,
+  type ElevenLabsSongJob,
   type MusicJob,
 } from "@composer/cloud/music-contract";
 import { encodeMusicReply, type MusicReply } from "@composer/cloud/music-reply";
 
+import { creditsPayElevenLabs, writeElevenLabsSong } from "./elevenlabs-song";
 import { KeptReply } from "./kept-reply";
 import { meter, requireAccountId, type MeteredRequest } from "./metering";
 import { logAiFailure, Refusal } from "./refusal";
@@ -30,10 +33,16 @@ const JOB_TIMEOUT_MS = 760_000;
 
 const MUSIC_HEADERS = { "content-type": "application/octet-stream", "cache-control": "no-store" };
 
-const LYRIA_USD = musicUsd("lyria") ?? 0;
-
-/** How many paid requests a job takes. A new part takes a third if Google blocks the second. */
-const requestsOf = ({ job }: MusicJob) => (job === "addPart" ? { least: 2, most: 3 } : { least: 1, most: 1 });
+/** Who does a job, what each paid request costs, and how many it takes. */
+function planOf(job: MusicJob) {
+  if (job.job === "elevenLabsSong") {
+    const usd = musicUsd("elevenlabs", { lengthMs: job.musicLengthMs });
+    return { provider: "elevenlabs", model: ELEVENLABS_MUSIC_MODEL_ID, usd: usd ?? 0, least: 1, most: 1 };
+  }
+  // A new part takes a third request if Google blocks the second.
+  const requests = job.job === "addPart" ? { least: 2, most: 3 } : { least: 1, most: 1 };
+  return { provider: "lyria", model: LYRIA_SONG_MODEL_ID, usd: musicUsd("lyria") ?? 0, ...requests };
+}
 
 async function readAudio(file: FormDataEntryValue | null): Promise<LyriaAudio | undefined> {
   if (file === null) return undefined;
@@ -72,8 +81,8 @@ const songSource = (
   audio: LyriaAudio | undefined,
 ): LyriaSongSource => ({ ...song, ...(audio && { readAudio: async () => audio }) });
 
-async function runJob(
-  job: MusicJob,
+async function runLyriaJob(
+  job: Exclude<MusicJob, ElevenLabsSongJob>,
   audio: LyriaAudio | undefined,
   lyria: LyriaService,
 ): Promise<MusicReply> {
@@ -93,10 +102,17 @@ async function runJob(
   }
 }
 
-/** Runs a job and settles it. Whoever stops it still pays for the requests that Google had accepted. */
+function runJob(job: MusicJob, audio: LyriaAudio | undefined, send: typeof fetch): Promise<MusicReply> {
+  if (job.job === "elevenLabsSong") return writeElevenLabsSong(job, send).then(single);
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("Lyria needs GEMINI_API_KEY. apps/web/README.md says how to set it up.");
+  return runLyriaJob(job, audio, directLyria({ apiKey, fetch: send, failuresAreFree: true }));
+}
+
+/** Runs a job and settles it. Whoever stops it still pays for the requests that were accepted. */
 async function runAndSettle(
   metered: MeteredRequest,
-  { isStopped, outOfTime }: { isStopped: () => Promise<boolean>; outOfTime: AbortSignal },
+  { usd, isStopped, outOfTime }: { usd: number; isStopped: () => Promise<boolean>; outOfTime: AbortSignal },
   run: (send: typeof fetch) => Promise<MusicReply>,
   send: typeof fetch,
 ): Promise<MusicReply> {
@@ -107,7 +123,7 @@ async function runAndSettle(
     if (stopped) throw new MusicCancelledError();
     outOfTime.throwIfAborted();
     const signal = init?.signal ? AbortSignal.any([init.signal, outOfTime]) : outOfTime;
-    // Google may also bill a request whose answer never came.
+    // The service may also bill a request whose answer never came.
     accepted += 1;
     const response = await send(url, { ...init, signal });
     if (!response.ok) accepted -= 1;
@@ -121,7 +137,7 @@ async function runAndSettle(
   } finally {
     await metered.settle({
       succeeded: succeeded || stopped,
-      usd: accepted * LYRIA_USD,
+      usd: accepted * usd,
       usage: { requests: accepted },
     });
   }
@@ -151,7 +167,7 @@ export async function musicAgain(request: Request): Promise<Response> {
   return new Response(reply, { headers: MUSIC_HEADERS });
 }
 
-/** Sends Google nothing more for a request. What it had already accepted is still paid for. */
+/** Sends nothing more to the music service for a request. What it had already accepted is still paid for. */
 export async function stopMusic(request: Request): Promise<Response> {
   const kept = readKeptMusic(request, await requireAccountId(request));
   await kept.stop();
@@ -159,29 +175,28 @@ export async function stopMusic(request: Request): Promise<Response> {
   return new Response(null, { status: 204 });
 }
 
-/** Makes music with Lyria, and charges it to whoever asked. */
+/** Makes music, and charges it to whoever asked. */
 export async function makeMusic(request: Request, send: typeof fetch = fetch): Promise<Response> {
   const outOfTime = AbortSignal.timeout(JOB_TIMEOUT_MS);
   const accountId = await requireAccountId(request);
   const { job, audio } = await readMusicRequest(request);
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Error("Music needs GEMINI_API_KEY. apps/web/README.md says how to set it up.");
+  if (job.job === "elevenLabsSong" && !creditsPayElevenLabs()) throw new Refusal("elevenlabs_off");
 
   if (outOfTime.aborted) throw new Refusal("too_slow");
-  const { least, most } = requestsOf(job);
+  const { provider, model, usd, least, most } = planOf(job);
   const metered = await meter(request, accountId, {
     kind: "music",
-    provider: "lyria",
-    model: LYRIA_SONG_MODEL_ID,
-    leastUsd: least * LYRIA_USD,
-    mostUsd: most * LYRIA_USD,
+    provider,
+    model,
+    leastUsd: least * usd,
+    mostUsd: most * usd,
   });
   const kept = new KeptReply("music", accountId, job.requestId);
   await kept.start();
   const running = runAndSettle(
     metered,
-    { isStopped: () => kept.isStopped(), outOfTime },
-    (countingSend) => runJob(job, audio, directLyria({ apiKey, fetch: countingSend, failuresAreFree: true })),
+    { usd, isStopped: () => kept.isStopped(), outOfTime },
+    async (countingSend) => runJob(job, audio, countingSend),
     send,
   );
   // The reply carries a failure to the app, so nothing else hears of it.

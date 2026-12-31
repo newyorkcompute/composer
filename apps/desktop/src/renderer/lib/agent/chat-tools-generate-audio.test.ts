@@ -536,7 +536,7 @@ describe("generateAudio chat tool", () => {
   });
 
   it("points a song that is too long for Lyria to a composition plan", async () => {
-    getMusicProvider.mockResolvedValue({ activeProviderId: "lyria" });
+    getMusicProvider.mockResolvedValue({ activeProviderId: "lyria", configuredProviderIds: ["lyria", "elevenlabs"] });
     const result = await executeChatTool(
       "generateAudio",
       { prompt: "Melodic house", songLengthSeconds: 480 },
@@ -548,6 +548,26 @@ describe("generateAudio chat tool", () => {
     );
 
     expect(result.error).toContain("draftCompositionPlan");
+    expect(invokeMusicGenerate).not.toHaveBeenCalled();
+  });
+
+  it("offers no plan for a song that is too long for ElevenLabs on credits", async () => {
+    getMusicProvider.mockResolvedValue({
+      activeProviderId: "elevenlabs",
+      configuredProviderIds: ["lyria", "elevenlabs"],
+      newSongsOnlyIds: ["elevenlabs"],
+    });
+    const result = await executeChatTool(
+      "generateAudio",
+      { prompt: "Melodic house", songLengthSeconds: 480 },
+      {
+        getStore: () => createInitialStore(DEMO_PROJECT),
+        dispatch: vi.fn(),
+        getProjectGeneration: () => 0,
+      },
+    );
+
+    expect(result.error).toMatch(/up to 300 seconds from a prompt\.$/);
     expect(invokeMusicGenerate).not.toHaveBeenCalled();
   });
 });

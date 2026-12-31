@@ -87,13 +87,14 @@ People with a Composer account can use AI without a key of their own, and pay wi
 | --- | --- |
 | `POST /api/ai/chat` | One step of a chat, through [Vercel's AI Gateway](https://vercel.com/docs/ai-gateway) |
 | `POST /api/ai/dictation` | Speech into text for the chat box, through the AI Gateway |
-| `POST /api/ai/music` | A song, an edit or a new part from Google's Lyria |
-| `GET /api/ai/credits` | What is left to spend |
+| `POST /api/ai/music` | A song, an edit or a new part from Google's Lyria, or a new song from ElevenLabs through the AI Gateway |
+| `GET /api/ai/credits` | What is left to spend, and whether ElevenLabs takes it |
 
 | Name | What it is |
 | --- | --- |
-| `AI_GATEWAY_API_KEY` | Pays for chat and dictation. A site on Vercel doesn't need it |
+| `AI_GATEWAY_API_KEY` | Pays for chat, dictation and ElevenLabs songs. A site on Vercel doesn't need it |
 | `GEMINI_API_KEY` | Pays for Lyria, which the Gateway doesn't have |
+| `ELEVENLABS_ON_CREDITS` | Set it to `on` to let credits pay for new ElevenLabs songs, at 15 credits a minute. Lyria stays the default. Remove it and deploy again to turn that off: the app then stops offering ElevenLabs by itself, without an update. People with their own ElevenLabs key keep it |
 | `RESEND_API_KEY`, `SPENDING_ALERTS_TO` | Email you at 50%, 80% and 100% of a spending cap, through [Resend](https://resend.com). Without them, alerts are only in the logs |
 | `SPENDING_ALERTS_FROM` | The sender of those emails. Without it, Resend only writes to the owner of the Resend account |
 | `VERCEL_SUPPORT_LARGE_REQUEST_BODY` | Set it to `1`, so that people can send more than 4.5 MB of audio: a longer song for Lyria, or a dictation of over two minutes. It is in beta and needs a function with 4 GB of memory |

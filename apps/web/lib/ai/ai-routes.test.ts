@@ -46,6 +46,8 @@ let askedModels: string[];
 const hear = vi.fn<MockTranscriptionModelV4["doGenerate"]>();
 /** Stands in for Google. */
 const google = vi.fn<typeof fetch>();
+/** Stands in for ElevenLabs at the AI Gateway. */
+const elevenLabs = vi.fn<typeof fetch>();
 /** Stands in for Resend. */
 const email = vi.fn<typeof fetch>();
 let ana: string;
@@ -66,6 +68,9 @@ async function orLost(response: Promise<Response>, signal?: AbortSignal): Promis
   throw Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" });
 }
 
+const sendMusic: typeof fetch = (url, init) =>
+  String(url).startsWith("https://ai-gateway.vercel.sh/") ? elevenLabs(url, init) : google(url, init);
+
 const composer = new CloudClient({
   baseUrl: "https://composer.test",
   getAccessToken: async () => signedInAs,
@@ -84,7 +89,7 @@ const composer = new CloudClient({
             stopped = true;
           });
         }
-        return orLost(answer(() => makeMusic(request, google)), init?.signal ?? undefined);
+        return orLost(answer(() => makeMusic(request, sendMusic)), init?.signal ?? undefined);
       default:
         return answer(() =>
           answerChat(request, (id) => {
@@ -155,6 +160,12 @@ const song = (audio: string, id = "song-1") =>
     ],
   });
 
+const gatewaySong = (audio: string, words?: unknown) =>
+  Response.json({
+    audio: Buffer.from(audio).toString("base64"),
+    providerMetadata: { elevenlabs: { wordTimestamps: words } },
+  });
+
 const decoded = (audio: Uint8Array) => Buffer.from(audio).toString();
 
 beforeAll(async () => {
@@ -177,6 +188,9 @@ beforeEach(async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   email.mockReset().mockImplementation(async () => Response.json({ id: "email-1" }));
   google.mockReset();
+  elevenLabs.mockReset().mockImplementation(async () => gatewaySong("jazz"));
+  vi.stubEnv("AI_GATEWAY_API_KEY", "gateway-key");
+  vi.stubEnv("ELEVENLABS_ON_CREDITS", "on");
   hear.mockReset();
   model = replyWith(...text("Done."), finish(10_000, 1_000));
   askedModels = [];
@@ -844,5 +858,106 @@ describe("music", () => {
     );
     expect(response.status).toBe(400);
     expect(await ledger.requests()).toEqual([]);
+  });
+});
+
+describe("ElevenLabs songs", () => {
+  const write = (changes: { lyrics?: string; musicLengthMs?: number } = {}, signal?: AbortSignal) =>
+    composer.elevenLabsSong({ requestId, prompt: "Warm jazz", musicLengthMs: 120_000, ...changes }, signal);
+
+  it("asks the Gateway for one song, and charges it by its length", async () => {
+    const words = [{ word: "Hello", startMs: 0, endMs: 400 }];
+    elevenLabs.mockImplementation(async () => gatewaySong("jazz", words));
+    const result = await write({ lyrics: "[Verse]\nHello" });
+    expect(decoded(result.audio)).toBe("jazz");
+    expect(result.metadata).toEqual({
+      clientRequestId: requestId,
+      generationMode: "prompt",
+      providerPrompt: "Warm jazz",
+      wordTimestamps: words,
+    });
+    expect(await credits()).toBe(70);
+    expect(await ledger.requests()).toMatchObject([{ kind: "music", model: "music_v2_5", status: "done" }]);
+
+    const [, init] = elevenLabs.mock.calls[0];
+    expect(new Headers(init?.headers).get("ai-model-id")).toBe("elevenlabs/music-v2.5");
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      text: "Warm jazz\n\nLyrics:\n[Verse]\nHello",
+      outputFormat: "mp3_48000_192",
+      providerOptions: {
+        elevenlabs: { musicLengthMs: 120_000, forceInstrumental: false },
+        gateway: { only: ["elevenlabs"] },
+      },
+    });
+  });
+
+  it("keeps a paid song whose words have times that make no sense", async () => {
+    elevenLabs.mockImplementation(async () => gatewaySong("jazz", [{ word: "Hello", startMs: 5, endMs: 5 }]));
+    const { metadata } = await write();
+    expect(metadata).not.toHaveProperty("wordTimestamps");
+  });
+
+  it("sends nothing when the credits don't cover the whole song", async () => {
+    signedInAs = await ledger.reset({ credits: 29 });
+    await expect(write()).rejects.toThrow(/enough credits/);
+    expect(elevenLabs).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [400, /turned this song down.*no credits/],
+    [429, /busy right now.*no credits/],
+    [503, /could not make this song.*no credits/],
+  ])("tries once and charges nothing after a %d", async (status, message) => {
+    elevenLabs.mockImplementation(async () =>
+      Response.json({ error: { message: "Warm jazz is bad", type: "internal_server_error" } }, { status }),
+    );
+    await expect(write()).rejects.toThrow(message);
+    await Promise.all(background);
+    expect(elevenLabs).toHaveBeenCalledOnce();
+    expect(await credits()).toBe(100);
+    expect(await ledger.requests()).toMatchObject([{ status: "failed", cost_micros: 0 }]);
+    expect(inspect(vi.mocked(console.error).mock.calls)).not.toContain("Warm jazz");
+  });
+
+  it("counts a song that never arrived toward our cap, but not to the person", async () => {
+    elevenLabs.mockRejectedValue(new TypeError("fetch failed"));
+    await expect(write()).rejects.toThrow(/no credits/);
+    expect(await credits()).toBe(100);
+    expect(await ledger.requests()).toMatchObject([
+      { status: "failed", cost_micros: 30 * CREDIT, charged_micros: 0 },
+    ]);
+  });
+
+  it("brings back a song whose connection was lost, for the price of one", async () => {
+    loseNextReply = true;
+    expect(decoded((await write()).audio)).toBe("jazz");
+    expect(elevenLabs).toHaveBeenCalledOnce();
+    expect(await credits()).toBe(70);
+  });
+
+  it("refuses lyrics that don't fit, and songs that are too long, for free", async () => {
+    await expect(write({ lyrics: "la ".repeat(1_300) })).resolves.toBeDefined();
+    requestId = crypto.randomUUID();
+    signedInAs = await ledger.reset({ credits: 100 });
+    const { signal } = new AbortController();
+    const long = composer.elevenLabsSong(
+      { requestId, prompt: "Warm jazz ".repeat(50), lyrics: "la ".repeat(1_300), musicLengthMs: 60_000 },
+      signal,
+    );
+    await expect(long).rejects.toThrow(/Shorten the lyrics/);
+    await expect(write({ musicLengthMs: 300_001 })).rejects.toThrow(/Update Composer/);
+    expect(elevenLabs).toHaveBeenCalledOnce();
+    expect(await credits()).toBe(100);
+  });
+
+  it("stops at once when we turn the switch off, while Lyria goes on", async () => {
+    expect((await composer.getCredits()).elevenLabs).toBe(true);
+    vi.stubEnv("ELEVENLABS_ON_CREDITS", undefined);
+    expect((await composer.getCredits()).elevenLabs).toBe(false);
+    await expect(write()).rejects.toThrow(/can't pay for ElevenLabs right now/);
+    expect(elevenLabs).not.toHaveBeenCalled();
+    google.mockImplementation(async () => song("lyria"));
+    await composer.lyria().generate({ requestId, prompt: "Jazz", musicLengthMs: 60_000 });
+    expect(await credits()).toBe(90);
   });
 });

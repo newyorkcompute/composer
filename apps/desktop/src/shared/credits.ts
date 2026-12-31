@@ -10,4 +10,6 @@ export type CreditsStatus = {
   payment: AiPayment;
   /** Whole credits left. Null when our server could not say. */
   credits: number | null;
+  /** Credits can also pay for new songs from ElevenLabs. */
+  elevenLabs?: boolean;
 } | null;

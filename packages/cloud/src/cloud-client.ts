@@ -24,6 +24,7 @@ import {
   MAX_MUSIC_UPLOAD_BYTES,
   MUSIC_AUDIO_FIELD,
   MUSIC_JOB_FIELD,
+  type ElevenLabsSongJob,
   type MusicJob,
 } from "./music-contract";
 import { decodeMusicReply, MusicReplyCutOffError, type MusicReply } from "./music-reply";
@@ -132,12 +133,17 @@ export class CloudClient {
     }
   }
 
+  /** A new song from ElevenLabs, paid for with credits. */
+  elevenLabsSong(
+    input: Omit<ElevenLabsSongJob, "job">,
+    signal?: AbortSignal,
+  ): Promise<MusicGenerationResult> {
+    return this.makeOne({ job: "elevenLabsSong", ...input }, undefined, signal);
+  }
+
   /** Lyria, paid for with credits. */
   lyria(signal?: AbortSignal): LyriaService {
-    const make = async (job: MusicJob, audio?: LyriaAudio): Promise<MusicGenerationResult> => {
-      const { audio: files, ...reply } = await this.runMusicJob(job, audio, signal);
-      return { ...reply, audio: files[0]! };
-    };
+    const make = (job: MusicJob, audio?: LyriaAudio) => this.makeOne(job, audio, signal);
     /** Uploads the song only if Lyria can't continue its own version of it. */
     const edit = async (
       { songId, lyrics, readAudio }: LyriaSongSource,
@@ -174,6 +180,15 @@ export class CloudClient {
         return { arrangement, part, metadata };
       },
     };
+  }
+
+  private async makeOne(
+    job: MusicJob,
+    audio: LyriaAudio | undefined,
+    signal: AbortSignal | undefined,
+  ): Promise<MusicGenerationResult> {
+    const { audio: files, ...reply } = await this.runMusicJob(job, audio, signal);
+    return { ...reply, audio: files[0]! };
   }
 
   private async runMusicJob(

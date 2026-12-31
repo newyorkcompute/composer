@@ -72,7 +72,7 @@ interface SettingsPagesProps {
 
 function SettingsPages({ initialPage, onChatSettingsChange }: SettingsPagesProps) {
   const [page, setPage] = useState(initialPage);
-  const { configuredProviderIds } = useMusicProviderSelection();
+  const { configuredProviderIds, newSongsOnlyIds } = useMusicProviderSelection();
 
   return (
     <Tabs
@@ -127,7 +127,7 @@ function SettingsPages({ initialPage, onChatSettingsChange }: SettingsPagesProps
           <SettingsGroup>
             <MusicProviderSettingsSection />
             <SoundProfilesSection
-              enabled={configuredProviderIds.includes("elevenlabs")}
+              enabled={configuredProviderIds.includes("elevenlabs") && !newSongsOnlyIds.includes("elevenlabs")}
               onAddKey={() => setPage("keys")}
             />
           </SettingsGroup>

@@ -38,7 +38,18 @@ describe("credits", () => {
     expect(getCredits()?.credits).toBe(790);
     expect(window.composer.settings.getMusicProvider).toHaveBeenCalledOnce();
 
+    vi.mocked(window.composer.settings.getMusicProvider).mockResolvedValue({
+      activeProviderId: "elevenlabs",
+      configuredProviderIds: ["lyria", "elevenlabs"],
+      newSongsOnlyIds: ["elevenlabs"],
+    });
+    act(() => change({ payment: "credits", credits: 790, elevenLabs: true }));
+    await vi.waitFor(() =>
+      expect(madeWith("elevenlabs", { lengthMs: 60_000 })).toBe("ElevenLabs · 15 credits"),
+    );
+
     await setAiPayment("keys");
+    expect(madeWith("elevenlabs", { lengthMs: 60_000 })).toContain("$");
     expect(madeWith("lyria")).toBe("Google Lyria · about $0.10");
     unsubscribe();
     expect(stop).toHaveBeenCalledOnce();
