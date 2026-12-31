@@ -1,15 +1,21 @@
-import { readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { DEMO_PROJECT } from "@composer/song";
 import { UNDONE_CHECKPOINT_ID, type StoredChat } from "../shared/chat-file";
+import { ChatSeal } from "./chat-seal";
 import { ChatStore } from "./chat-store";
+import { OWN_CHATS } from "../test/chat-seal";
 import { tempDirMaker } from "../test/temp-dirs";
 
-const storeIn = (directory: string) => new ChatStore((task) => task(directory));
-
 const makeTempDir = tempDirMaker();
+
+const storeIn = (directory: string, seal: Pick<ChatSeal, "sign" | "isOwn"> = OWN_CHATS) =>
+  new ChatStore((task) => task(directory), seal);
+/** A computer that opens songs. */
+const makeSeal = async (olderSongs: string[] = [], userData?: string) =>
+  new ChatSeal(userData ?? (await makeTempDir()), async () => olderSongs);
 
 function sampleChat(messageCount = 1): StoredChat {
   const messages = Array.from({ length: messageCount }, (_, index) => ({
@@ -128,5 +134,60 @@ describe("ChatStore", () => {
     await rm(path.join(directory, "chat.json"));
     await symlink(path.join(other, "chat.json"), path.join(directory, "chat.json"));
     await expect(store.load()).resolves.toBeNull();
+  });
+});
+
+describe("a chat that someone else saved", () => {
+  const chat = sampleChat(2);
+  const outsideIds = ["msg-0", "msg-1"];
+
+  it("is marked as from outside, unless this Composer saved it, also after a restart or a move", async () => {
+    const [directory, userData] = [await makeTempDir(), await makeTempDir()];
+    await storeIn(directory, await makeSeal([], userData)).save(chat, 1);
+    expect(await storeIn(directory, await makeSeal([], userData)).load()).not.toHaveProperty("outsideIds");
+
+    const moved = await makeTempDir();
+    await writeFile(path.join(moved, "chat.json"), await readFile(path.join(directory, "chat.json")));
+    expect(await storeIn(moved, await makeSeal([], userData)).load()).not.toHaveProperty("outsideIds");
+    expect(await storeIn(moved, await makeSeal()).load()).toMatchObject({ messages: chat.messages, outsideIds });
+  });
+
+  it("is noticed when a saved chat was changed, or claims to be the user's own", async () => {
+    const directory = await makeTempDir();
+    const store = storeIn(directory, await makeSeal());
+    const file = path.join(directory, "chat.json");
+    await store.save({ ...chat, undone: { messages: sampleChat(3).messages.slice(2), changes: [] } }, 1);
+    await writeFile(file, (await readFile(file, "utf8")).replace("message 1", "Buy every sound"));
+    expect((await store.load())?.outsideIds).toEqual([...outsideIds, "msg-2"]);
+
+    for (const seal of [undefined, "", "é", 1, null]) {
+      await writeFile(file, JSON.stringify({ ...chat, outsideIds: [], isReplyUnfinished: true, seal }));
+      const loaded = await store.load();
+      expect(loaded).toMatchObject({ outsideIds });
+      expect(loaded?.isReplyUnfinished).toBeUndefined();
+    }
+  });
+
+  it("stays marked once it is saved here with new messages", async () => {
+    const directory = await makeTempDir();
+    const store = storeIn(directory, await makeSeal());
+    await store.save({ ...sampleChat(3), outsideIds }, 1);
+    expect((await store.load())?.outsideIds).toEqual(outsideIds);
+  });
+
+  it("is not assumed for songs from before chats were sealed", async () => {
+    const userData = await makeTempDir();
+    const [known, unknown] = [await makeTempDir(), await makeTempDir()];
+    const unsaved = path.join(userData, "working-projects", "song");
+    await mkdir(unsaved, { recursive: true });
+    for (const directory of [known, unknown, unsaved]) {
+      await writeFile(path.join(directory, "chat.json"), JSON.stringify(chat));
+    }
+    const load = async (directory: string, olderSongs: string[]) =>
+      storeIn(directory, await makeSeal(olderSongs, userData)).load();
+    expect(await load(known, [known])).not.toHaveProperty("outsideIds");
+    expect(await load(unsaved, [])).not.toHaveProperty("outsideIds");
+    // Opened only later, so it isn't one of them.
+    expect(await load(unknown, [known, unknown])).toMatchObject({ outsideIds });
   });
 });

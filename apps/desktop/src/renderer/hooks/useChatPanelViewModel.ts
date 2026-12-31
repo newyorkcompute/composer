@@ -75,6 +75,10 @@ type NewMessage = Omit<QueuedMessage, "id" | "contextRefs"> & Partial<Pick<Queue
 const refsAbout = (project: Project, clipId: string | undefined, selected: AgentContextRef[]) =>
   clipId ? clipContextRefs(project, clipId) : selected;
 
+/** Nothing asks for an answer or a retry in messages that came with the song from somewhere else. */
+const newestOwnMessage = (messages: readonly UIMessage[], isLastOutside: boolean) =>
+  isLastOutside ? undefined : messages.at(-1);
+
 export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
   const {
     isSendBlocked,
@@ -128,6 +132,8 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     undone,
     cost,
     bringBackUndone,
+    isLastOutside,
+    trustOutsideMessages,
     restoreError,
     clearRestoreError,
     stop,
@@ -164,12 +170,12 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
 
   const planToolDeps = useStableChatToolDeps(store, dispatch, projectGeneration);
 
-  const lastMessage = messages.at(-1);
+  const lastOwnMessage = newestOwnMessage(messages, isLastOutside);
   const isWorking = isBusy || controlsDisabled;
   const queue = useMessageQueue({
     songKey: persistenceKey,
     isBusy: isWorking || connection !== "ok",
-    canContinue: !error && !isSendBlocked && !(lastMessage && (needsApproval(lastMessage) || needsSplice(lastMessage))),
+    canContinue: !error && !isSendBlocked && !(lastOwnMessage && (needsApproval(lastOwnMessage) || needsSplice(lastOwnMessage))),
     send: (message) => sendNow({ ...message, contextRefs: contextRefsInSong(message.contextRefs, store.committed) }),
   });
 
@@ -289,6 +295,9 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     undone,
     cost,
     bringBackUndone,
+    lastOwnMessage,
+    isLastOutside,
+    trustOutsideMessages,
     restoreError,
     clearRestoreError,
     dismissContextRef: draftClipId ? () => setDraftClipId(undefined) : dismissContextRef,

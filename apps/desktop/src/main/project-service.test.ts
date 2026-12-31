@@ -31,6 +31,7 @@ import { ChatStore } from "./chat-store";
 import { RecentProjects } from "./recent-projects";
 import { createTestProjectService } from "../test/project-service";
 import { wavBytes } from "../test/audio-project";
+import { OWN_CHATS } from "../test/chat-seal";
 import { tempDirMaker } from "../test/temp-dirs";
 
 const makeTempDir = tempDirMaker();
@@ -324,7 +325,7 @@ describe("ProjectService chat files", () => {
   it("never saves a chat into a project that opened after it", async () => {
     const service = createTestProjectService(await makeTempDir());
     const { projectGeneration } = await service.initialize();
-    const chat = new ChatStore((task, generation) => service.withProjectFolder(task, generation));
+    const chat = new ChatStore((task, generation) => service.withProjectFolder(task, generation), OWN_CHATS);
     const chatOf = (chatId: string) => ({ version: 1 as const, chatId, updatedAt: "", messages: [] });
     await chat.save(chatOf("old"), projectGeneration);
     await expect(chat.load()).resolves.toMatchObject({ chatId: "old" });
@@ -344,7 +345,7 @@ describe("ProjectService chat files", () => {
     await writeFile(replaced, "{}");
     const service = createTestProjectService(userData);
     await service.initialize();
-    const chat = new ChatStore((task, generation) => service.withProjectFolder(task, generation));
+    const chat = new ChatStore((task, generation) => service.withProjectFolder(task, generation), OWN_CHATS);
     await chat.saveCheckpoint("m1", DEMO_PROJECT);
     await chat.save({
       version: 1,

@@ -16,9 +16,11 @@ interface ChatToSave {
   undone: UndoneRequests | null;
   cost: SessionCost;
   isReplyUnfinished: boolean;
+  /** The messages that came with the song from somewhere else. */
+  outsideIds: ReadonlySet<string>;
 }
 
-const toStoredChat = ({ chatId, messages, undone, cost, isReplyUnfinished }: ChatToSave): StoredChat => ({
+const toStoredChat = ({ chatId, messages, undone, cost, isReplyUnfinished, outsideIds }: ChatToSave): StoredChat => ({
   version: 1,
   chatId,
   updatedAt: new Date().toISOString(),
@@ -26,6 +28,7 @@ const toStoredChat = ({ chatId, messages, undone, cost, isReplyUnfinished }: Cha
   ...(undone && { undone: undone as StoredChat["undone"] }),
   ...(hasCost(cost) && { cost }),
   ...(isReplyUnfinished && { isReplyUnfinished }),
+  ...(outsideIds.size > 0 && { outsideIds: [...outsideIds] }),
 });
 
 type StoredMessages = Pick<ChatToSave, "messages" | "undone"> & {
@@ -59,6 +62,7 @@ export function useChatAutosave({
   undone,
   cost,
   isReplyUnfinished,
+  outsideIds,
 }: ChatToSave & {
   /** Changes when another song opens. */
   songKey: string;
@@ -130,7 +134,7 @@ export function useChatAutosave({
       forget();
       return;
     }
-    latestRef.current = { projectGeneration, chatId, messages, undone, cost, isReplyUnfinished };
+    latestRef.current = { projectGeneration, chatId, messages, undone, cost, isReplyUnfinished, outsideIds };
     const chat = readChat(isSongStored);
     if (!chat?.isReplyUnfinished) {
       void save(chat);
@@ -140,5 +144,5 @@ export function useChatAutosave({
     if (timerRef.current === undefined) {
       timerRef.current = window.setTimeout(() => void save(readChat(false)), CHAT_AUTOSAVE_WAIT_MS);
     }
-  }, [chatId, cost, forget, isReplyUnfinished, isSongStored, messages, projectGeneration, readChat, save, songKey, undone]);
+  }, [chatId, cost, forget, isReplyUnfinished, isSongStored, messages, outsideIds, projectGeneration, readChat, save, songKey, undone]);
 }

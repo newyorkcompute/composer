@@ -64,11 +64,12 @@ export async function runAddSpliceSound(
     return { ok: false, error: `There is no audio track with the id ${trackId}.` };
   }
 
-  // The model cannot agree for the user: the yes has to be their next message.
+  // The model cannot agree for the user: the yes has to be their next message. For other apps,
+  // which have no turns here, main/mcp/user-approval.ts asks in Composer's window.
   const turn = deps.getUserTurn?.();
   const wasOffered =
     offer?.soundId === soundId &&
-    (turn === undefined || offer.turn === undefined || turn === offer.turn + 1);
+    (turn === undefined ? offer.turn === undefined : offer.turn !== undefined && turn === offer.turn + 1);
   if (!confirmCredit || !wasOffered) {
     offer = { soundId, turn };
     return {
