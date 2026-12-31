@@ -10,6 +10,7 @@ export interface ShortcutGroup {
 }
 
 export const CHAT_SHORTCUT = "mod+I";
+export const SETTINGS_SHORTCUT = "mod+,";
 
 /** Every shortcut that the app handles, for people to look up. */
 export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
@@ -93,7 +94,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { action: "New project", keys: ["mod+N"] },
       { action: "New window", keys: ["mod+shift+N"] },
       { action: "Close window", keys: ["mod+W"] },
-      { action: "Settings", keys: ["mod+,"] },
+      { action: "Settings", keys: [SETTINGS_SHORTCUT] },
       { action: "This list", keys: ["mod+/"] },
     ],
   },

@@ -235,11 +235,11 @@ describe("EditorApp", () => {
     const user = userEvent.setup();
     const { unmount } = renderEditorApp();
 
-    const askComposer = await screen.findByRole("button", { name: "Ask Composer" });
+    const chatButton = await screen.findByRole("button", { name: "AI Chat" });
     expect(screen.getByLabelText("Composer panel")).toHaveAttribute("data-state", "closed");
 
-    await user.click(askComposer);
-    expect(askComposer).toHaveAttribute("aria-pressed", "true");
+    await user.click(chatButton);
+    expect(chatButton).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByLabelText("Composer panel")).toHaveAttribute("data-state", "open");
 
     unmount();

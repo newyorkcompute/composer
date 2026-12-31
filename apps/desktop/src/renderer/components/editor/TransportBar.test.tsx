@@ -104,8 +104,6 @@ describe("TransportBar", () => {
         browserOpen={false}
         keyboardOpen={false}
         onKeyboardToggle={vi.fn()}
-        onSendFeedback={vi.fn()}
-        onOpenAccount={vi.fn()}
         onBrowserToggle={vi.fn()}
         recording={defaultRecording()}
       />,
@@ -126,8 +124,6 @@ describe("TransportBar", () => {
         browserOpen={false}
         keyboardOpen={false}
         onKeyboardToggle={vi.fn()}
-        onSendFeedback={vi.fn()}
-        onOpenAccount={vi.fn()}
         onBrowserToggle={vi.fn()}
         recording={defaultRecording()}
       />,
@@ -145,8 +141,6 @@ describe("TransportBar", () => {
         browserOpen={false}
         keyboardOpen={false}
         onKeyboardToggle={vi.fn()}
-        onSendFeedback={vi.fn()}
-        onOpenAccount={vi.fn()}
         onBrowserToggle={vi.fn()}
         recording={defaultRecording({ isRecording: true })}
       />,
@@ -166,8 +160,6 @@ describe("TransportBar", () => {
         browserOpen={false}
         keyboardOpen={false}
         onKeyboardToggle={vi.fn()}
-        onSendFeedback={vi.fn()}
-        onOpenAccount={vi.fn()}
         onBrowserToggle={vi.fn()}
         recording={defaultRecording({ isRecording: true, recordingKind })}
       />

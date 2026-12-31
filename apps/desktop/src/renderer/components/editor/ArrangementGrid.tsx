@@ -38,6 +38,7 @@ export function ArrangementGrid({
   onTrackHeaderWidthPreview,
   onTrackHeaderWidthChange,
   dropGuide,
+  isEmpty,
   onImportAudio,
 }: {
   /** Sits over the track headers, beside the ruler. */
@@ -66,6 +67,8 @@ export function ArrangementGrid({
   onTrackHeaderWidthPreview: (width: number) => void;
   onTrackHeaderWidthChange: (width: number) => void;
   dropGuide: ArrangementDropGuide | null;
+  /** Without tracks, a first step covers the grid. */
+  isEmpty: boolean;
   onImportAudio: () => void | Promise<void>;
 }) {
   return (
@@ -106,7 +109,12 @@ export function ArrangementGrid({
           aria-label="Arrangement"
           tabIndex={0}
           onScroll={onClipScroll}
-          title="Scroll: trackpad or wheel · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom · Option/Alt+wheel: track height"
+          // Would cover the words of the first step.
+          title={
+            isEmpty
+              ? undefined
+              : "Scroll: trackpad or wheel · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom · Option/Alt+wheel: track height"
+          }
         >
           <ClipLane
             commands={clipCommands}

@@ -8,7 +8,7 @@ import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
-  TransportEndControls,
+  TransportExportMenu,
   TransportPlaybackCluster,
   TransportProjectStatus,
 } from "./TransportBarSections";
@@ -31,14 +31,12 @@ function Harness({
   onExportStems?: () => void;
 }) {
   return (
-    <TransportEndControls
+    <TransportExportMenu
+      disabled={false}
       canExportMidi={canExportMidi}
       onExportSong={onExportSong}
       onExportMidi={onExportMidi}
       onExportStems={onExportStems}
-      onSendFeedback={vi.fn()}
-      composerOpen
-      onComposerToggle={vi.fn()}
     />
   );
 }
@@ -150,7 +148,7 @@ describe("TransportProjectStatus", () => {
   });
 });
 
-describe("TransportEndControls export menu", () => {
+describe("TransportExportMenu", () => {
   it("opens the Export menu and invokes export callbacks", async () => {
     const user = userEvent.setup();
     const onExportSong = vi.fn();

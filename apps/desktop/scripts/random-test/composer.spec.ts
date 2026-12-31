@@ -154,7 +154,7 @@ export const undoAndRedoBringBackTheSameSong = always(() => {
  * operating system: the chat, AI music, signing in, and choosing or saving a file.
  */
 const LEAVES_THE_WINDOW =
-  /Ask Composer|Send|Dictate|Add a layer|Generate|Describe|Lyria|Splice|Sign (in|up|out)|Account|API key|Export|Import|Load|Replace|Choose a file|Sample Folder|About/i;
+  /AI Chat|Profile menu|Send|Dictate|Add a layer|Generate|Describe|Lyria|Splice|Sign (in|up|out)|Account|API key|Export|Import|Load|Replace|Choose a file|Sample Folder|About/i;
 
 const HISTORY = /^(Undo|Redo)$/;
 

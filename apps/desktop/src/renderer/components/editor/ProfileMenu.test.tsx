@@ -1,0 +1,99 @@
+// @vitest-environment jsdom
+import "../../../test/setup-react";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it, vi } from "vitest";
+
+import type { ComposerAccountStatus } from "../../../shared/composer-account";
+import { mockComposerApi } from "../../../test/composer-api";
+import { useProfile } from "@/hooks/useProfile";
+import { ProfileMenu } from "./ProfileMenu";
+
+const onOpenSettings = vi.fn();
+const onSendFeedback = vi.fn();
+
+function Harness() {
+  const profile = useProfile();
+  return (
+    <ProfileMenu
+      profile={profile}
+      onOpenSettings={onOpenSettings}
+      onSendFeedback={onSendFeedback}
+    />
+  );
+}
+
+/** Renders the menu, and returns the way to change who is signed in. */
+function renderMenu(
+  account: Partial<Window["composer"]["account"]>,
+  credits: Partial<Window["composer"]["credits"]> = {},
+) {
+  let report: (status: ComposerAccountStatus) => void = () => undefined;
+  window.composer = mockComposerApi({
+    account: {
+      ...account,
+      // Only what the test reports counts.
+      getStatus: () => new Promise(() => undefined),
+      onChange: (listener) => {
+        report = listener;
+        return () => undefined;
+      },
+    },
+    credits,
+  });
+  const { container } = render(<Harness />);
+  return {
+    container,
+    signInAs: (email: string | null) => act(async () => report({ isAvailable: true, email })),
+  };
+}
+
+const choose = async (item: string | RegExp) => {
+  await userEvent.click(screen.getByRole("button", { name: /^Profile menu/ }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: item }));
+};
+
+it("shows whoever is signed in, and leads to their settings, usage, feedback and sign-out", async () => {
+  const getPicture = vi.fn().mockResolvedValue("data:image/png;base64,ana");
+  const openPage = vi.fn().mockResolvedValue(undefined);
+  const signOut = vi.fn().mockResolvedValue(undefined);
+  const { container, signInAs } = renderMenu(
+    { getPicture, openPage, signOut },
+    { get: vi.fn().mockResolvedValue({ payment: "credits", credits: 1954 }) },
+  );
+  await signInAs("ana@example.com");
+  await waitFor(() =>
+    expect(container.querySelector("img")).toHaveAttribute("src", "data:image/png;base64,ana"),
+  );
+  expect(screen.getByRole("button")).toHaveTextContent("ana@example.com");
+
+  await choose(/^Settings/);
+  expect(onOpenSettings).toHaveBeenCalledOnce();
+  await choose(/^Send feedback/);
+  expect(onSendFeedback).toHaveBeenCalledOnce();
+  await userEvent.click(screen.getByRole("button", { name: /^Profile menu/ }));
+  expect(await screen.findByRole("menuitem", { name: /^Usage/ })).toHaveTextContent("1,954 left");
+  await userEvent.click(screen.getByRole("menuitem", { name: /^Usage/ }));
+  expect(openPage).toHaveBeenCalledOnce();
+  await choose("Sign out");
+  expect(signOut).toHaveBeenCalledOnce();
+
+  getPicture.mockResolvedValue(null);
+  await signInAs("bo@example.com");
+  expect(container.querySelector("img")).toBeNull();
+});
+
+it("offers to sign in while signed out, and keeps settings and feedback", async () => {
+  const signIn = vi.fn().mockResolvedValue(undefined);
+  const { signInAs } = renderMenu({ signIn });
+  await signInAs(null);
+  await choose("Sign in");
+  expect(signIn).toHaveBeenCalledOnce();
+
+  await userEvent.click(screen.getByRole("button", { name: "Profile menu: Not signed in" }));
+  expect(await screen.findByRole("menuitem", { name: "Open the browser again" })).toBeVisible();
+  expect(screen.getByRole("menuitem", { name: /^Settings/ })).toBeVisible();
+  expect(screen.getByRole("menuitem", { name: "Send feedback" })).toBeVisible();
+  expect(screen.queryByRole("menuitem", { name: /^Usage/ })).toBeNull();
+  expect(screen.queryByRole("menuitem", { name: "Sign out" })).toBeNull();
+});
