@@ -49,7 +49,7 @@ On a Mac, only a packaged app can receive the `composer://` link that ends a sig
 Everyone gets free credits once, when they first sign in: 2,000 for the first 100 accounts, which is $20 of what the AI companies charge, and 50 for everyone after them.
 
 - The first two numbers are `welcome_credits` and `welcome_accounts` in the `ai_limits` table. Set `welcome_accounts` to 0 to end the offer.
-- The pricing page reads both, and says 50 credits by itself within a few minutes of the last place going.
+- The pricing page reads both, and says 50 credits by itself soon after the last place goes.
 - Only one account per network address gets the 2,000, so that one person with many mailboxes can't take them all. A second person on the same Wi-Fi gets 50. To give them more, use `add_credits`.
 - `packages/database` remembers a fingerprint of their mailbox, also after they delete the account. Other ways to write the same address, such as `ana+1@`, count as the same person.
 - Throwaway addresses can sign in and pay, but get nothing free. The list comes from `disposable-email-domains-js`, so update that package now and then.

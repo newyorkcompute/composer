@@ -44,6 +44,13 @@ test("promises only what everyone gets when the database doesn't answer, and log
   expect(log).toHaveBeenCalled();
 });
 
+test("doesn't break the page when a setting is missing", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.stubEnv("SUPABASE_SECRET_KEY", "");
+  expect(await freeOffer()).toEqual({ credits: 50, places: null });
+  expect(log).toHaveBeenCalled();
+});
+
 test("works without a database", async () => {
   vi.stubEnv("SUPABASE_URL", "");
   expect(await freeOffer()).toEqual({ credits: 50, places: null });

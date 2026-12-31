@@ -42,7 +42,7 @@ function aboutFreeCredits({ credits, places }: FreeOffer) {
       : [
           {
             question: `Who gets the ${toDollars(credits)}?`,
-            answer: `The first ${places} people who sign in to Composer, one for each internet connection. If someone on your Wi-Fi already has it, you get ${TRIAL_CREDITS} credits.`,
+            answer: `The first ${places} people who sign in to Composer, one for each internet connection. If someone on your Wi-Fi already has it, you get ${TRIAL_CREDITS} credits. Throwaway email addresses get none.`,
           },
         ]),
     {

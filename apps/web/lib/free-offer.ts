@@ -25,13 +25,14 @@ const FOR_EVERYONE: FreeOffer = { credits: TRIAL_CREDITS, places: null };
 
 /**
  * Only for what the pages say. The database decides what each person gets, in claim_trial_credits.
- * Pages can be a minute behind it, so the last place may go while the offer still shows.
+ * A page is made again after a minute, but only once somebody opens it, and they still see the old one.
+ * So for up to an hour, the offer can show to one more person after the last place has gone.
  */
 export async function freeOffer(): Promise<FreeOffer> {
   "use cache";
   cacheLife("minutes");
-  if (!supabaseSettings()) return FOR_EVERYONE;
   try {
+    if (!supabaseSettings()) return FOR_EVERYONE;
     const database = serverClient();
     const signal = AbortSignal.timeout(3000);
     const [limits, taken] = await Promise.all([
@@ -56,7 +57,7 @@ export async function freeOffer(): Promise<FreeOffer> {
     if (taken.count >= welcome_accounts) return FOR_EVERYONE;
     return { credits: welcome_credits, places: welcome_accounts };
   } catch (error) {
-    // Better to promise too little for a minute than credits that may be gone.
+    // Better to promise too little until the next try than credits that may be gone.
     console.error("Looking up the free credits failed", error);
     return FOR_EVERYONE;
   }
