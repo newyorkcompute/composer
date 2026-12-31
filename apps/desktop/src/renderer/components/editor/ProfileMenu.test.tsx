@@ -83,17 +83,20 @@ it("shows whoever is signed in, and leads to their settings, usage, feedback and
   expect(container.querySelector("img")).toBeNull();
 });
 
-it("offers to sign in while signed out, and keeps settings and feedback", async () => {
+it("shows a sign-in button while signed out, and keeps settings and feedback", async () => {
   const signIn = vi.fn().mockResolvedValue(undefined);
   const { signInAs } = renderMenu({ signIn });
   await signInAs(null);
-  await choose("Sign in");
+  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
   expect(signIn).toHaveBeenCalledOnce();
+  expect(await screen.findByRole("button", { name: "Open browser again" })).toBeVisible();
 
   await userEvent.click(screen.getByRole("button", { name: "Profile menu: Not signed in" }));
-  expect(await screen.findByRole("menuitem", { name: "Open the browser again" })).toBeVisible();
-  expect(screen.getByRole("menuitem", { name: /^Settings/ })).toBeVisible();
+  expect(await screen.findByRole("menuitem", { name: /^Settings/ })).toBeVisible();
   expect(screen.getByRole("menuitem", { name: "Send feedback" })).toBeVisible();
   expect(screen.queryByRole("menuitem", { name: /^Usage/ })).toBeNull();
   expect(screen.queryByRole("menuitem", { name: "Sign out" })).toBeNull();
+
+  await signInAs("ana@example.com");
+  expect(screen.queryByRole("button", { name: "Open browser again" })).toBeNull();
 });

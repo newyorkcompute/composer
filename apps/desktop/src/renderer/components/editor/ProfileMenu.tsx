@@ -6,13 +6,13 @@ import {
   CircleUser,
   ExternalLink,
   Gauge,
-  LogIn,
   LogOut,
   Megaphone,
   Settings,
 } from "lucide-react";
 
 import { Avatar } from "@composer/ui/components/avatar";
+import { Button } from "@composer/ui/components/button";
 import {
   Menu,
   MenuContent,
@@ -36,24 +36,42 @@ interface ProfileMenuProps {
 }
 
 /** The way to everything about the app and the person, in the window's bottom left corner. */
-export function ProfileMenu({
+export function ProfileMenu({ compact = false, ...props }: ProfileMenuProps) {
+  const { email, status, isWaiting, signIn } = props.profile;
+
+  if (email || !status?.isAvailable) {
+    return <PersonMenu {...props} label={email ?? "Settings"} compact={compact} />;
+  }
+
+  return (
+    <div className={compact ? "flex items-center gap-1 pr-2" : "flex w-full items-center gap-1"}>
+      <PersonMenu {...props} label="Not signed in" compact />
+      <Button
+        variant="secondary"
+        size="sm"
+        className={compact ? undefined : "flex-1"}
+        onClick={() => void signIn()}
+      >
+        {isWaiting ? "Open browser again" : "Sign in"}
+      </Button>
+    </div>
+  );
+}
+
+function PersonMenu({
   profile,
+  label,
   onOpenSettings,
   onSendFeedback,
-  compact = false,
-}: ProfileMenuProps) {
-  const { email, picture, status, isWaiting, signIn } = profile;
+  compact,
+}: ProfileMenuProps & { label: string }) {
+  const { email, picture } = profile;
   const credits = useSyncExternalStore(subscribeCredits, getCredits)?.credits ?? null;
-  const canSignIn = status?.isAvailable === true && !email;
-  const label = email ?? (canSignIn ? "Not signed in" : "Settings");
 
   return (
     <Menu
       onAction={(value) => {
         switch (value) {
-          case "sign-in":
-            void signIn();
-            break;
           case "settings":
             onOpenSettings();
             break;
@@ -88,15 +106,6 @@ export function ProfileMenu({
         )}
       </MenuTrigger>
       <MenuContent side="top" align="start" className="w-60">
-        {canSignIn && (
-          <>
-            <MenuItem value="sign-in" compact>
-              <MenuItemIcon><LogIn /></MenuItemIcon>
-              {isWaiting ? "Open the browser again" : "Sign in"}
-            </MenuItem>
-            <MenuSeparator />
-          </>
-        )}
         <MenuItem value="settings" label="Settings" compact>
           <MenuItemIcon><Settings /></MenuItemIcon>
           Settings
