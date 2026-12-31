@@ -1,3 +1,4 @@
+import type { Metadata, ResolvingMetadata } from "next";
 import type { StaticImageData } from "next/image";
 import Link from "next/link";
 import devicesDark from "../../../../docs/assets/screenshots/devices-dark.png";
@@ -30,6 +31,13 @@ import { REPOSITORY_URL } from "@/lib/repository";
 
 /** As in .feature-pictures. */
 const FRAME_RATIO = 28 / 15;
+
+/** Without a title for shared links, Messages cuts "Composer:" off the page's own and shows the rest. */
+export async function generateMetadata(_: PageProps<"/">, parent: ResolvingMetadata): Promise<Metadata> {
+  // A page's own openGraph replaces the whole one of the layout, also its picture.
+  const images = (await parent).openGraph?.images;
+  return { openGraph: { type: "website", title: "Make songs with AI. Edit every part.", images } };
+}
 
 export default async function HomePage() {
   const download = await downloadForNewUsers();
