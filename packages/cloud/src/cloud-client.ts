@@ -4,7 +4,7 @@ import { parseJsonEventStream, uiMessageChunkSchema, type UIMessageChunk } from 
 import { z } from "zod";
 
 import { connectionProblem, toMusicConnectionError } from "@composer/ai-music/connection-error";
-import { MusicGenerationError } from "@composer/ai-music/errors";
+import { MusicCancelledError, MusicGenerationError } from "@composer/ai-music/errors";
 import type { LyriaService } from "@composer/ai-music/lyria-service";
 import {
   LyriaUploadNeededError,
@@ -211,7 +211,10 @@ export class CloudClient {
       const response = await this.send("/api/ai/music", { method: "POST", body, signal });
       return await decodeMusicReply(await response.arrayBuffer());
     } catch (error) {
-      if (signal?.aborted) void this.stopMusic(job.requestId);
+      if (signal?.aborted) {
+        void this.stopMusic(job.requestId);
+        throw new MusicCancelledError();
+      }
       const again = isCutOff(error) ? await this.fetchMusicAgain(job.requestId, signal) : null;
       if (again) return again;
       const lost = toMusicConnectionError(error, "Composer's server");
@@ -234,7 +237,7 @@ export class CloudClient {
       } catch (error) {
         if (signal?.aborted) {
           void this.stopMusic(requestId);
-          throw error;
+          throw new MusicCancelledError();
         }
         if (isCutOff(error) || (error instanceof CloudError && error.reason === "unreachable")) continue;
         if (error instanceof CloudError) return null;

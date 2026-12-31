@@ -26,6 +26,12 @@ const song = (changes: Partial<AudioClip>) =>
   ({ ...DEMO_PROJECT, tracks: [{ ...track, clips: [{ ...clip, ...changes }] }] }) as Project;
 
 describe("describeProjectChanges", () => {
+  it("says nothing about a song that was only saved and opened, which reorders its fields", () => {
+    const reordered = Object.fromEntries(Object.entries(clip).reverse());
+    const opened = { ...DEMO_PROJECT, tracks: [{ ...track, clips: [reordered] }] } as unknown as Project;
+    expect(describeProjectChanges(song({}), opened)).toEqual([]);
+  });
+
   it("names changes to the sound of a clip", () => {
     const after = song({ gain: 0.5, pitchSemitones: 2, reversedFromBeats: 8, fadeInBeats: 1 });
     expect(describeProjectChanges(song({}), after)).toEqual([

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 const pauses = vi.hoisted((): number[] => []);
 vi.mock("node:timers/promises", () => ({ setTimeout: async (ms: number) => void pauses.push(ms) }));
 
-import { MusicGenerationError } from "@composer/ai-music/errors";
+import { MusicCancelledError, MusicGenerationError } from "@composer/ai-music/errors";
 import { LyriaUploadNeededError } from "@composer/ai-music/lyria-song";
 
 import { CloudClient } from "./cloud-client";
@@ -151,7 +151,7 @@ describe("CloudClient music whose connection was lost", () => {
       throw stop.signal.reason;
     });
     send.mockImplementationOnce(refusal);
-    await expect(client.lyria(stop.signal).generate(song)).rejects.toThrow();
+    await expect(client.lyria(stop.signal).generate(song)).rejects.toThrow(MusicCancelledError);
     await vi.waitFor(() => expect(methods(send)).toEqual(["POST", "DELETE", "DELETE"]));
     await Promise.resolve();
     expect(send).toHaveBeenCalledTimes(3);

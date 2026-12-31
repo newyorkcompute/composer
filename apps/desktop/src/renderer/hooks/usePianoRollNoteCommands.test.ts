@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
-import { useReducer } from "react";
+import { useReducer, type MouseEvent } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MidiClip, Project } from "@composer/song";
+import type { MidiClip, Project, StoreAction } from "@composer/song";
 import { createInitialStore, DEMO_PROJECT, projectReducer } from "@composer/song";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { usePianoRollNoteCommands } from "./usePianoRollNoteCommands";
@@ -352,6 +352,29 @@ describe("usePianoRollNoteCommands", () => {
 
     const [{ patches }] = dispatch.mock.calls[0]!;
     expect(patches[0].notes[0].startBeat).toBeCloseTo(1 / 3);
+  });
+
+  it("adds one note for a double-click, even when the note snapped away from the pointer", () => {
+    let clip = { ...testClip, notes: [] as typeof testClip.notes };
+    const dispatch = vi.fn((action: StoreAction) => {
+      if (action.type !== "COMMIT_PATCHES") return;
+      const [patch] = action.patches;
+      if (patch?.type === "setMidiClipNotes") clip = { ...clip, notes: [...patch.notes] };
+    });
+    const { result, rerender } = renderHook(() =>
+      usePianoRollNoteCommands(baseOptions({ dispatch, selectedClip: clip })),
+    );
+    const click = {
+      currentTarget: mountGrid({ current: null }),
+      clientX: 22,
+      clientY: 65,
+    } as unknown as MouseEvent<HTMLDivElement>;
+
+    act(() => result.current.handleGridClick(click));
+    rerender();
+    act(() => result.current.handleGridClick(click));
+
+    expect(clip.notes).toHaveLength(1);
   });
 
   it("ignores copy shortcut when the key event was already default-prevented", () => {

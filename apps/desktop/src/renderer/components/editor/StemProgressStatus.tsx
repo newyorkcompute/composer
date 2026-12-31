@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@composer/ui/components/button";
+import { cn } from "@composer/ui/lib/utils";
 import { cancelTrackedMusicRequest } from "@/lib/music/music-request-tracker";
 import { stopStemModelDownload } from "@/lib/stems/stem-model-download";
 import { stemProgressLabel, useStemProgress } from "@/lib/stems/stem-progress";
@@ -11,7 +12,10 @@ export function StemProgressLabel({ short = false }: { short?: boolean }) {
   return (
     label && (
       <span
-        className="editor-arrangement-problem tabular-nums"
+        className={cn(
+          "editor-arrangement-problem tabular-nums",
+          short && "editor-stem-progress",
+        )}
         title={short ? label.full : undefined}
       >
         {short ? label.short : label.full}

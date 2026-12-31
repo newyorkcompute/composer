@@ -413,7 +413,7 @@ export function PianoRoll({
         {isDisabled && (
           <div className="editor-piano-roll-overlay" aria-hidden>
             <p className="text-xs text-muted-foreground">
-              Select a MIDI clip to edit notes
+              Select a MIDI clip to edit notes, or right-click a MIDI track to create one
             </p>
           </div>
         )}

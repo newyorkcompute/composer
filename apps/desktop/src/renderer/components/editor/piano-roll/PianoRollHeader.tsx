@@ -204,7 +204,7 @@ export function PianoRollHeader({
         <div
           className={cn(
             "flex items-center gap-2",
-            editableSelectedCount > 0 && "@max-[52rem]/piano-roll:hidden",
+            editableSelectedCount > 0 && "@max-[64rem]/piano-roll:hidden",
           )}
         >
           <ZoomGroup

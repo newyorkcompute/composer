@@ -74,8 +74,12 @@ const MICROPHONE_LOST_NOTICE: Notice = {
   message: "The microphone was disconnected, so recording stopped.",
 };
 
-function recordingFileName(): string {
-  return `recording-${Date.now()}.wav`;
+/** The clip and a new track take this name, so it counts up like the names of tracks. */
+function recordingFileName({ tracks }: Project): string {
+  const taken = new Set(tracks.flatMap(({ name, clips }) => [name, ...clips.map((clip) => clip.name)]));
+  let number = 1;
+  while (taken.has(`Recording ${number}`)) number += 1;
+  return `Recording ${number}.wav`;
 }
 
 function recordingErrorMessage(error: unknown, kind: RecordingKind): string {
@@ -235,9 +239,10 @@ export function useRecording({ prefersMidi = false } = {}): {
       }
 
       const { projectGeneration: generation } = token;
+      const fileName = recordingFileName(committed);
       const results = await Promise.allSettled(
         wavs.map((wav) =>
-          window.composer.files.importAudioData(recordingFileName(), wav, {
+          window.composer.files.importAudioData(fileName, wav, {
             projectGeneration: generation,
           }),
         ),

@@ -48,10 +48,6 @@ const quote = (name: string) => `“${name}”`;
 
 const fromTo = (before: string, after: string) => `${before} → ${after}`;
 
-/** The store copies what it didn't change, so the same object isn't enough to go by. */
-const isSame = (before: unknown, after: unknown) =>
-  before === after || JSON.stringify(before) === JSON.stringify(after);
-
 /** A line for every item that came, went or changed, found by id. */
 function compareById<T extends { id: string }>(
   before: readonly T[],
@@ -138,7 +134,7 @@ function automationChanges(from: Channel, to: Channel): string[] {
   const targets = new Set([...before, ...after].map(({ target }) => target));
   return [...targets].flatMap((target) => {
     const isTarget = (lane: TrackAutomation[number]) => lane.target === target;
-    return isSame(before.find(isTarget), after.find(isTarget))
+    return isSameData(before.find(isTarget), after.find(isTarget))
       ? []
       : [`${automationLabel(hasAutomationTarget(to, target) ? to : from, target)} automation changed`];
   });
@@ -212,7 +208,7 @@ const takeNumber = (clip: Clip) =>
   "notes" in clip ? activeMidiTakeNumber(clip) : activeTakeFit(clip).number;
 
 function noteChange(before: Clip, after: Clip): string[] {
-  if (!("notes" in before && "notes" in after) || isSame(before.notes, after.notes)) return [];
+  if (!("notes" in before && "notes" in after) || isSameData(before.notes, after.notes)) return [];
   const [from, to] = [before.notes.length, after.notes.length];
   return [from === to ? "notes edited" : `notes ${fromTo(String(from), String(to))}`];
 }
@@ -238,7 +234,7 @@ function soundChanges(before: Clip, after: Clip): string[] {
     ...fades.flatMap(([from, to], index) =>
       from === to ? [] : [`${index === 0 ? "fade-in" : "fade-out"} ${fromTo(from, to)} beats`],
     ),
-    ...(isSame(before.sampleProfile, after.sampleProfile) ? [] : ["sample details updated"]),
+    ...(isSameData(before.sampleProfile, after.sampleProfile) ? [] : ["sample details updated"]),
   ];
 }
 
@@ -259,7 +255,7 @@ function clipChanges(before: Clip, after: Clip, was: Project, now: Project): str
     ...noteChange(before, after),
     ...soundChanges(before, after),
   ];
-  if (lines.length === 0 && !isSame(before, after)) lines.push("edited");
+  if (lines.length === 0 && !isSameData(before, after)) lines.push("edited");
   return lines.map((line) => `${quote(after.name)}: ${line}`);
 }
 

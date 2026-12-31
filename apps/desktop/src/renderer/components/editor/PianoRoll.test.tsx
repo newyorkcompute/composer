@@ -47,6 +47,6 @@ describe("PianoRoll", () => {
     renderPianoRoll();
 
     expect(screen.getByRole("region", { name: "Piano roll" })).toBeInTheDocument();
-    expect(screen.getByText("Select a MIDI clip to edit notes")).toBeInTheDocument();
+    expect(screen.getByText("Select a MIDI clip to edit notes, or right-click a MIDI track to create one")).toBeInTheDocument();
   });
 });

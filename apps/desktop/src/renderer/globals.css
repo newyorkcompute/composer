@@ -499,6 +499,7 @@ body {
 }
 
 .editor-arrangement-footer {
+  container: arrangement-footer / inline-size;
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -554,6 +555,34 @@ body {
   gap: 0.5rem;
   margin-right: 0.5rem;
   color: var(--text-muted);
+}
+
+.editor-stem-progress {
+  flex-shrink: 0;
+}
+
+/* The slider for the height of the tracks goes first, because Alt and the wheel do the same. */
+@container arrangement-footer (width < 52rem) {
+  .editor-arrangement-footer:has(.editor-stem-progress) .editor-zoom-row-height {
+    display: none;
+  }
+}
+
+@container arrangement-footer (width < 36rem) {
+  .editor-zoom-row-height,
+  .editor-mixer-button-label,
+  .editor-arrangement-footer:has(.editor-stem-progress) :is(.editor-zoom-controls, .editor-mixer-button) {
+    display: none;
+  }
+
+  .editor-master-volume {
+    margin-right: -0.5rem;
+  }
+
+  .editor-zoom-controls {
+    margin-left: -0.5rem;
+    padding-right: 0;
+  }
 }
 
 .editor-zoom-slider {
