@@ -14,10 +14,12 @@ import { AppSettingsDialog, type SettingsPageId } from "./AppSettingsDialog";
 import { AddTrackMenu } from "./AddTrackMenu";
 import { GroupTracksDialog } from "./GroupTracksDialog";
 import { MasterVolume } from "./MasterVolume";
+import { ProfileMenu } from "./ProfileMenu";
 import { SnapMenu } from "./SnapMenu";
 import { ZoomControls } from "./ZoomControls";
 import { ArrangementGrid } from "./ArrangementGrid";
 import { ArrangementZoomProvider } from "@/hooks/useArrangementZoom";
+import { useProfile } from "@/hooks/useProfile";
 import { useProjectStore, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { useAudioClipEdits } from "@/hooks/useAudioClipEdits";
 import { TrackSampleLoaderContext } from "@/hooks/useTrackSampleLoader";
@@ -126,13 +128,20 @@ function EditorAppInner() {
     setSettings({ open: true, page: "keys" });
   }, []);
 
-  const openAccountSettings = useCallback(() => {
+  const openSettings = useCallback(() => {
     setSettings({ open: true, page: "general" });
   }, []);
 
   const openFeedback = useCallback(() => {
     setFeedbackOpen(true);
   }, []);
+
+  const profile = useProfile();
+  const profileMenuProps = {
+    profile,
+    onOpenSettings: openSettings,
+    onSendFeedback: openFeedback,
+  };
 
   const clearAudioGenerationTarget = useCallback(() => {
     setAudioGenerationTarget(null);
@@ -370,8 +379,6 @@ function EditorAppInner() {
         recording={recording}
         keyboardOpen={softwareKeyboard.open}
         onKeyboardToggle={softwareKeyboard.toggle}
-        onSendFeedback={openFeedback}
-        onOpenAccount={openAccountSettings}
       />
       <TrackSampleLoaderContext value={handleLoadTrackSample}>
         <main
@@ -392,6 +399,9 @@ function EditorAppInner() {
                 inert={!browserOpen ? true : undefined}
               >
                 <BrowserPanel active={browserOpen} />
+                <div className="editor-browser-profile">
+                  <ProfileMenu {...profileMenuProps} />
+                </div>
               </aside>
               <PanelResizeSeparator
                 orientation="vertical"
@@ -424,6 +434,9 @@ function EditorAppInner() {
                   }
                   footer={
                     <>
+                      <div className="editor-footer-profile">
+                        <ProfileMenu {...profileMenuProps} compact />
+                      </div>
                       <MasterVolume
                         onOpenDevices={() => detail.openChannelDevices(MASTER_CHANNEL_ID)}
                         onFadeOut={fitSong}
@@ -461,6 +474,7 @@ function EditorAppInner() {
                   onTrackHeaderWidthPreview={previewTrackHeaderWidth}
                   onTrackHeaderWidthChange={setTrackHeaderPanelWidth}
                   dropGuide={dropGuide}
+                  isEmpty={project.tracks.length === 0}
                   onImportAudio={handleAudioImport}
                 />
               ) : (

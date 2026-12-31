@@ -27,11 +27,11 @@ import {
   TransportBounceProgress,
   TransportBrowserToggle,
   TransportButton,
-  TransportEndControls,
+  TransportChatButton,
+  TransportExportMenu,
   TransportPlaybackCluster,
   TransportProjectStatus,
 } from "./TransportBarSections";
-import { AccountButton } from "./AccountButton";
 import { UpdateButton } from "./UpdateButton";
 import { ComposerLogo } from "@composer/ui/composer-logo";
 
@@ -43,8 +43,6 @@ interface TransportBarProps {
   onBrowserToggle: () => void;
   keyboardOpen: boolean;
   onKeyboardToggle: () => void;
-  onSendFeedback: () => void;
-  onOpenAccount: () => void;
   recording: {
     isRecording: boolean;
     recordingKind: RecordingKind | null;
@@ -145,8 +143,6 @@ export function TransportBar({
   recording,
   keyboardOpen,
   onKeyboardToggle,
-  onSendFeedback,
-  onOpenAccount,
 }: TransportBarProps) {
   const { project, dispatch, canUndo, canRedo } = useProjectContent();
   const { needsSaving, autosaveError } = useProjectStoreMeta();
@@ -247,6 +243,13 @@ export function TransportBar({
               disabled={!canRedo}
               onClick={() => dispatch({ type: "REDO" })}
             />
+            <TransportExportMenu
+              disabled={isBouncing}
+              canExportMidi={canExportMidi}
+              onExportSong={(format) => void exportSong(format)}
+              onExportMidi={() => void exportMidi()}
+              onExportStems={() => void exportStems()}
+            />
           </div>
           <TransportProjectStatus
             needsSaving={needsSaving}
@@ -284,23 +287,13 @@ export function TransportBar({
 
         <div className="editor-transport-end">
           <UpdateButton />
-          {isBouncing ? (
+          {isBouncing && (
             <TransportBounceProgress
               bounceProgressText={bounceProgressText}
               onCancel={cancelBounce}
             />
-          ) : (
-            <TransportEndControls
-              canExportMidi={canExportMidi}
-              onExportSong={(format) => void exportSong(format)}
-              onExportMidi={() => void exportMidi()}
-              onExportStems={() => void exportStems()}
-              onSendFeedback={onSendFeedback}
-              composerOpen={composerOpen}
-              onComposerToggle={onComposerToggle}
-            />
           )}
-          <AccountButton onOpenAccount={onOpenAccount} />
+          <TransportChatButton chatOpen={composerOpen} onChatToggle={onComposerToggle} />
         </div>
         <ConfirmAlertDialog controller={exportConfirmController} />
       </Toolbar>

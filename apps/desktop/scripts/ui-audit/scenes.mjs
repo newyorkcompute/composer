@@ -29,7 +29,7 @@ async function reopenWithChat(page, chat) {
     chat,
   );
   await page.reload();
-  await press(page, "button", "Ask Composer");
+  await press(page, "button", "AI Chat");
 }
 
 /**
@@ -102,9 +102,16 @@ export const SCENES = [
     close: escape,
   },
   {
+    id: "profile-menu",
+    open: (page) => press(page, "button", "Profile menu: Settings"),
+    shows: find("menuitem", "Send feedback"),
+    close: escape,
+  },
+  {
     id: "feedback",
     open: async (page) => {
-      await press(page, "button", "Send feedback");
+      await press(page, "button", "Profile menu: Settings");
+      await press(page, "menuitem", "Send feedback");
       await page.waitForSelector(find("dialog", "Send feedback"));
       await press(page, "radio", "An idea");
       await press(page, "button", "Send");
@@ -374,7 +381,7 @@ export const SCENES = [
   {
     id: "chat",
     open: async (page) => {
-      await press(page, "button", "Ask Composer");
+      await press(page, "button", "AI Chat");
       const prompt = await page.waitForSelector(find("textbox", "Composer prompt"));
       await prompt.type("Make the drums hit harder");
     },
@@ -577,7 +584,7 @@ export const SCENES = [
     id: "chat-sign-in",
     // Without a key and signed out. Nothing asks this server for anything.
     ownAppEnv: { GEMINI_API_KEY: "", COMPOSER_SERVER_URL: "http://127.0.0.1:1" },
-    open: (page) => press(page, "button", "Ask Composer"),
+    open: (page) => press(page, "button", "AI Chat"),
     shows: find("button", "Continue with Google"),
   },
   {

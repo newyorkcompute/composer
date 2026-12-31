@@ -5050,6 +5050,28 @@ body {
   font-size: var(--type-caption-size);
 }
 
+/* As tall as the arrangement's footer beside it, so that their lines meet. */
+.editor-browser-profile {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 2.5rem;
+  padding-inline: 0.375rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Stands in for the one above while the browser is closed. */
+.editor-footer-profile {
+  flex-shrink: 0;
+  margin-inline: 0.5rem -0.75rem;
+}
+
+@media (min-width: 901px) {
+  .editor-browser[data-state="open"] ~ .editor-arrangement-content .editor-footer-profile {
+    display: none;
+  }
+}
+
 .editor-browser-volume {
   width: 4.5rem;
   flex-shrink: 0;
@@ -5071,6 +5093,8 @@ body {
     transform: none;
   }
 
+  /* The browser is on top here, so the profile stays in the footer. */
+  .editor-browser-profile,
   .editor-resize-handle-browser,
   .editor-transport-project,
   .editor-transport-status-dirty {

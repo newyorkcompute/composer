@@ -6,7 +6,6 @@ import {
   Download,
   KeyboardMusic,
   LoaderCircle,
-  Megaphone,
   MessageSquare,
   Metronome,
   PanelLeft,
@@ -251,109 +250,123 @@ export function TransportBounceProgress({
   );
 }
 
-interface TransportEndControlsProps {
+interface TransportExportMenuProps {
+  disabled: boolean;
   canExportMidi: boolean;
   onExportSong: (format: SongFormat) => void;
   onExportMidi: () => void;
   onExportStems: () => void;
-  onSendFeedback: () => void;
-  composerOpen: boolean;
-  onComposerToggle: () => void;
 }
 
-export function TransportEndControls({
+export function TransportExportMenu({
+  disabled,
   canExportMidi,
   onExportSong,
   onExportMidi,
   onExportStems,
-  onSendFeedback,
-  composerOpen,
-  onComposerToggle,
-}: TransportEndControlsProps) {
+}: TransportExportMenuProps) {
   return (
-    <>
-      <TransportButton
-        label="Send feedback"
-        tooltip="Send feedback"
-        icon={<Megaphone size={16} />}
-        className="shrink-0"
-        onClick={onSendFeedback}
-      />
-      <Menu
-        onAction={(value) => {
-          switch (value) {
-            case "midi":
-              onExportMidi();
-              break;
-            case "stems":
-              onExportStems();
-              break;
-            default:
-              if (isSongFormat(value)) onExportSong(value);
-          }
-        }}
+    <Menu
+      onAction={(value) => {
+        switch (value) {
+          case "midi":
+            onExportMidi();
+            break;
+          case "stems":
+            onExportStems();
+            break;
+          default:
+            if (isSongFormat(value)) onExportSong(value);
+        }
+      }}
+    >
+      <span className="editor-transport-disc">
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <ToolbarButton
+                disabled={disabled}
+                render={
+                  <MenuTrigger variant="ghost" size="icon-sm" className="shrink-0" aria-label="Export" />
+                }
+              />
+            }
+          >
+            <Download size={16} />
+          </TooltipTrigger>
+          <TooltipContent>Export</TooltipContent>
+        </Tooltip>
+      </span>
+      <MenuContent align="end" className="w-60">
+        <div className="flex flex-col gap-0.5">
+          {SONG_FORMAT_IDS.map((format) => {
+            const { label, hint } = SONG_FORMATS[format];
+            return (
+              <MenuItem key={format} value={format} label={`Song as ${label}`} stack>
+                <span>Song as {label}</span>{" "}
+                <span className="text-xs font-normal text-muted-foreground">{hint}</span>
+              </MenuItem>
+            );
+          })}
+          <MenuItem
+            value="midi"
+            label="MIDI tracks"
+            disabled={!canExportMidi}
+            stack
+          >
+            <span>MIDI tracks</span>{" "}
+            <span className="text-xs font-normal text-muted-foreground">
+              {canExportMidi
+                ? "All MIDI clips in the song"
+                : "No MIDI notes in this song"}
+            </span>
+          </MenuItem>
+          <MenuItem
+            value="stems"
+            label="Track stems as WAV"
+            stack
+          >
+            <span>Track stems as WAV</span>{" "}
+            <span className="text-xs font-normal text-muted-foreground">
+              One pre-master file per track
+            </span>
+          </MenuItem>
+        </div>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+/** The most prominent button of the bar until the chat is open. */
+export function TransportChatButton({
+  chatOpen,
+  onChatToggle,
+}: {
+  chatOpen: boolean;
+  onChatToggle: () => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <ToolbarButton
+            render={
+              <Button
+                variant={chatOpen ? "secondary" : "default"}
+                size="sm"
+                aria-pressed={chatOpen}
+                onClick={onChatToggle}
+              />
+            }
+          />
+        }
       >
-        <span className="editor-transport-disc">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <ToolbarButton
-                  render={
-                    <MenuTrigger variant="ghost" size="icon-sm" className="shrink-0" aria-label="Export" />
-                  }
-                />
-              }
-            >
-              <Download size={16} />
-            </TooltipTrigger>
-            <TooltipContent>Export</TooltipContent>
-          </Tooltip>
-        </span>
-        <MenuContent align="end" className="w-60">
-          <div className="flex flex-col gap-0.5">
-            {SONG_FORMAT_IDS.map((format) => {
-              const { label, hint } = SONG_FORMATS[format];
-              return (
-                <MenuItem key={format} value={format} label={`Song as ${label}`} stack>
-                  <span>Song as {label}</span>{" "}
-                  <span className="text-xs font-normal text-muted-foreground">{hint}</span>
-                </MenuItem>
-              );
-            })}
-            <MenuItem
-              value="midi"
-              label="MIDI tracks"
-              disabled={!canExportMidi}
-              stack
-            >
-              <span>MIDI tracks</span>{" "}
-              <span className="text-xs font-normal text-muted-foreground">
-                {canExportMidi
-                  ? "All MIDI clips in the song"
-                  : "No MIDI notes in this song"}
-              </span>
-            </MenuItem>
-            <MenuItem
-              value="stems"
-              label="Track stems as WAV"
-              stack
-            >
-              <span>Track stems as WAV</span>{" "}
-              <span className="text-xs font-normal text-muted-foreground">
-                One pre-master file per track
-              </span>
-            </MenuItem>
-          </div>
-        </MenuContent>
-      </Menu>
-      <TransportButton
-        label="Ask Composer"
-        tooltip={`${composerOpen ? "Hide chat" : "Ask Composer"} (${shortcutLabel(CHAT_SHORTCUT, IS_MAC)})`}
-        icon={<MessageSquare size={16} />}
-        className="shrink-0"
-        aria-pressed={composerOpen}
-        onClick={onComposerToggle}
-      />
-    </>
+        <MessageSquare aria-hidden />
+        AI Chat
+      </TooltipTrigger>
+      <TooltipContent>
+        {`${chatOpen ? "Hide chat" : "Ask Composer"} (${shortcutLabel(CHAT_SHORTCUT, IS_MAC)})`}
+      </TooltipContent>
+    </Tooltip>
   );
 }
