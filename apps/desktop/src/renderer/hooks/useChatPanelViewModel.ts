@@ -85,18 +85,21 @@ function useEarlierMessages({
   const chatStartId = earlierMessages.at(-1)?.id;
   /** Asking counts for one chat, so the next one starts empty again. */
   const [shownBeforeId, setShownBeforeId] = useState<string>();
-  const hasHidden = chatStartId !== undefined && shownBeforeId !== chatStartId;
+  const isEmpty = messages.length === 0;
+  const hasHidden = chatStartId !== undefined && (isEmpty || shownBeforeId !== chatStartId);
   // An empty chat gives way to the one before it.
-  const show = messages.length > 0 ? () => setShownBeforeId(chatStartId) : returnToEarlierChat;
+  const show = isEmpty ? returnToEarlierChat : () => setShownBeforeId(chatStartId);
   return {
     shownMessages: useMemo(
       () => (hasHidden ? messages : [...earlierMessages, ...messages]),
       [earlierMessages, hasHidden, messages],
     ),
+    /** Hidden ones count too. */
+    hasMessages: messages.length + earlierMessages.length > 0,
     /** Undefined when all are shown. */
     showEarlierMessages: hasHidden ? show : undefined,
     /** Undefined while there is nothing to leave. */
-    startNewChat: messages.length > 0 ? startNewChat : undefined,
+    startNewChat: isEmpty ? undefined : startNewChat,
   };
 }
 
@@ -252,7 +255,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
         };
 
   const canRestoreSong = !isWorking;
-  const { shownMessages, showEarlierMessages, startNewChat } = useEarlierMessages({
+  const { shownMessages, hasMessages, showEarlierMessages, startNewChat } = useEarlierMessages({
     ...chat,
     startNewChat: () => {
       queue.hold();
@@ -297,6 +300,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     setDraftClipId,
     draftPictures,
     messages: shownMessages,
+    hasMessages,
     chatEndIds,
     startNewChat,
     showEarlierMessages,

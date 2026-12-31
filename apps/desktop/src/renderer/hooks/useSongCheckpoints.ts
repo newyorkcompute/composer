@@ -16,6 +16,8 @@ export interface UndoneRequests {
   messages: UIMessage[];
   /** What that changed in the song, one line each. */
   changes: string[];
+  /** Where chats ended before that, so that each message returns to its own chat. */
+  chatEndIds?: string[];
 }
 
 interface Checkpoints {
@@ -44,12 +46,16 @@ export function useSongCheckpoints({
   dispatch,
   messages,
   setMessages,
+  chatEndIds,
+  setChatEndIds,
 }: {
   storeRef: RefObject<ProjectStore>;
   generationRef: RefObject<number>;
   dispatch: (action: StoreAction) => void;
   messages: UIMessage[];
   setMessages: (messages: UIMessage[]) => void;
+  chatEndIds: ReadonlySet<string>;
+  setChatEndIds: (ids: ReadonlySet<string>) => void;
 }) {
   const [{ ids, undone, error }, setCheckpoints] = useState(NO_CHECKPOINTS);
   const isRestoringRef = useRef(false);
@@ -118,6 +124,7 @@ export function useSongCheckpoints({
           undone: {
             messages: [...messages.slice(index), ...(undone?.messages ?? [])],
             changes: describeUndone(latest, restored),
+            chatEndIds: undone ? undone.chatEndIds : [...chatEndIds],
           },
           error: null,
         }));
@@ -131,6 +138,7 @@ export function useSongCheckpoints({
       return () => {
         dispatch({ type: "RESTORE_PROJECT", project: latest });
         setMessages([...messages, ...undone.messages]);
+        setChatEndIds(new Set(undone.chatEndIds));
         forgetUndone();
       };
     });

@@ -34,7 +34,7 @@ const toStoredChat = ({ chatId, messages, undone, cost, isReplyUnfinished, outsi
   ...(chatEndIds.size > 0 && { chatEndIds: [...chatEndIds] }),
 });
 
-type StoredMessages = Pick<ChatToSave, "messages" | "undone"> & {
+type StoredMessages = Pick<ChatToSave, "messages" | "undone" | "chatEndIds"> & {
   /** The tool calls whose results the song on disk has. */
   calls: ReadonlySet<string>;
 };
@@ -110,6 +110,7 @@ export function useChatAutosave({
         (id) => stored.calls.has(id),
       ),
       undone: isOtherSong ? stored.undone : latest.undone,
+      chatEndIds: isOtherSong ? stored.chatEndIds : latest.chatEndIds,
       isReplyUnfinished: latest.isReplyUnfinished || isReplyHeldBack(stored, latest.messages),
     };
   }, []);

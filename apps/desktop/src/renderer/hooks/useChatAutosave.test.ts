@@ -117,6 +117,22 @@ it("keeps every request sent while the song has changes that aren't on disk", as
   expect(saved()?.messages[1]?.parts).toEqual([]);
 });
 
+it("saves where chats end only together with their messages", async () => {
+  const messages = [message("user-0"), message("reply-0"), request, message("reply")];
+  const update = open({ messages, isReplyUnfinished: false });
+  const undone = { messages: messages.slice(2), changes: [] };
+  // Went back and started a new chat before the song was saved.
+  const chatEndIds = new Set(["reply-0"]);
+  update({ messages: messages.slice(0, 2), undone, chatEndIds, isSongStored: false });
+  await wait(CHAT_AUTOSAVE_WAIT_MS);
+  expect(saved()?.messages).toEqual(messages);
+  expect(saved()).not.toHaveProperty("chatEndIds");
+
+  update({ isSongStored: true });
+  await wait(0);
+  expect(saved()).toMatchObject({ chatEndIds: ["reply-0"], messages: messages.slice(0, 2) });
+});
+
 it("saves going back only together with the song from then", async () => {
   const messages = [message("user-0"), message("reply-0"), request, message("reply")];
   const update = open({ messages, isReplyUnfinished: false });
