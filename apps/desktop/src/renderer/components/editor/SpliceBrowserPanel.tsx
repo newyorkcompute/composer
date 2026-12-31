@@ -188,6 +188,46 @@ function SpliceResults({
   );
 }
 
+/** What the search found, or what to do while there is nothing. */
+function SpliceSounds({
+  asked,
+  found,
+  searching,
+  onSearch,
+  ...resultActions
+}: {
+  asked: SpliceSearchRequest | null;
+  found: SpliceSearchResult | null;
+  searching: boolean;
+  /** Searches loops and one-shots alike. */
+  onSearch: (query: string) => void;
+  onListen: (page: string) => void;
+  onMore: () => void;
+}) {
+  if (asked && found) {
+    return found.sounds.length > 0 ? (
+      <SpliceResults found={found} searching={searching} {...resultActions} />
+    ) : (
+      <NoSpliceSounds asked={asked} onSearch={onSearch} />
+    );
+  }
+  if (searching) {
+    return (
+      <p className="px-4 py-10 text-center text-sm text-muted-foreground" role="status">
+        Searching Splice…
+      </p>
+    );
+  }
+  return (
+    <BrowserEmptyState
+      title="What sound do you need?"
+      description="Describe it in the search box, or try one of these."
+    >
+      <ExampleSearches onSearch={onSearch} />
+    </BrowserEmptyState>
+  );
+}
+
 export function SpliceBrowserPanel({ active }: { active: boolean }) {
   const { connected, connecting, error: connectionError } = useSpliceConnection();
   const [query, setQuery] = useState("");
@@ -319,26 +359,12 @@ export function SpliceBrowserPanel({ active }: { active: boolean }) {
             onCancel={cancelSpliceConnect}
           />
         )}
-        {connected && searching && !found && (
-          <p className="px-4 py-10 text-center text-sm text-muted-foreground" role="status">
-            Searching Splice…
-          </p>
-        )}
-        {connected && !searching && !found && (
-          <BrowserEmptyState
-            title="What sound do you need?"
-            description="Describe it in the search box, or try one of these."
-          >
-            <ExampleSearches onSearch={searchAllKinds} />
-          </BrowserEmptyState>
-        )}
-        {connected && asked && found?.sounds.length === 0 && (
-          <NoSpliceSounds asked={asked} onSearch={searchAllKinds} />
-        )}
-        {connected && found && found.sounds.length > 0 && (
-          <SpliceResults
+        {connected && (
+          <SpliceSounds
+            asked={asked}
             found={found}
             searching={searching}
+            onSearch={searchAllKinds}
             onListen={listen}
             onMore={() => asked && void search({ ...asked, page: asked.page + 1 })}
           />
