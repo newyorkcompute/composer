@@ -37,6 +37,13 @@ export interface MusicReply {
   sections?: TimedSection[];
 }
 
+/** The reply ended early, though the music may have been made. */
+export class MusicReplyCutOffError extends MusicGenerationError {
+  constructor() {
+    super("The connection broke before all of the music arrived. It may still be billed, so ask before making it again.");
+  }
+}
+
 const WAITING_MS = 15_000;
 const NEW_LINE = 10;
 const UNKNOWN_FAILURE = "Composer's server could not make this music. Your credits are safe. Try again.";
@@ -89,7 +96,7 @@ export async function decodeMusicReply(body: ArrayBuffer): Promise<MusicReply> {
   const bytes = new Uint8Array(body);
   const start = bytes.findIndex((byte) => byte !== NEW_LINE);
   const end = start < 0 ? -1 : bytes.indexOf(NEW_LINE, start);
-  if (end < 0) throw new MusicGenerationError(UNKNOWN_FAILURE);
+  if (end < 0) throw new MusicReplyCutOffError();
 
   const head = headSchema.parse(JSON.parse(new TextDecoder().decode(bytes.subarray(start, end))));
   switch (head.outcome) {
@@ -103,7 +110,7 @@ export async function decodeMusicReply(body: ArrayBuffer): Promise<MusicReply> {
       let offset = end + 1;
       const audio = head.audioBytes.map((length) => bytes.slice(offset, (offset += length)));
       if (offset !== bytes.byteLength) {
-        throw new MusicGenerationError("The connection broke before all of the music arrived. Try again.");
+        throw new MusicReplyCutOffError();
       }
       return { metadata: head.metadata, audio, ...(head.sections && { sections: head.sections }) };
     }

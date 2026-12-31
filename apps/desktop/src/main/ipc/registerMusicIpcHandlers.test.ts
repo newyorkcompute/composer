@@ -799,9 +799,18 @@ describe("registerMusicIpcHandlers stem separation", () => {
     await expect(handler?.({}, STEM_REQUEST)).rejects.toThrow(
       /project changed/i,
     );
-    await vi.waitFor(() =>
-      expect(keep).toHaveBeenCalledWith(expect.objectContaining({ prompt: expect.stringMatching(/stem$/) })),
-    );
+    await vi.waitFor(() => expect(keep).toHaveBeenCalledTimes(2));
+    for (const [label, bytes] of [
+      ["vocals", [1, 2, 3]],
+      ["drums", [4, 5, 6]],
+    ] as const) {
+      expect(keep).toHaveBeenCalledWith(
+        expect.objectContaining({
+          audio: new Uint8Array(bytes),
+          prompt: `${label} stem`,
+        }),
+      );
+    }
     expect(deleteStagedAsset).toHaveBeenCalledWith(
       "assets/vocals.mp3",
       STEM_REQUEST.projectGeneration,

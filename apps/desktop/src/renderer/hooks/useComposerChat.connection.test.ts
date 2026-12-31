@@ -117,6 +117,21 @@ describe("useComposerChat without a connection", () => {
     vi.restoreAllMocks();
   });
 
+  it("sends a request whose connection was lost as the same one, so that it is paid for once", async () => {
+    const { result } = await send();
+    await failNow();
+    replies = [cutOffAfterTool("setTempo"), answered, answered];
+    await wait(RETRY_DELAYS_MS[0]!);
+    // The tool's step was cut off too, but going on from its result asks something else.
+    await failNow();
+    await wait(RETRY_DELAYS_MS[1]!);
+    act(() => result.current.sendChatMessage("And here"));
+    await wait(0);
+    const [first, retried, afterTool, next] = requests.map(({ requestId }) => requestId);
+    expect(retried).toBe(first);
+    expect(new Set([first, afterTool, next]).size).toBe(3);
+  });
+
   it("keeps to where the playhead was when the user wrote, while the song plays on", async () => {
     const playhead = vi.spyOn(audioEngine, "getCurrentBeat").mockReturnValue(18);
     replies = [cutOffAfterTool("setTempo"), answered, answered];

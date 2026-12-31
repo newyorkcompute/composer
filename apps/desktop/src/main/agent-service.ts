@@ -130,7 +130,10 @@ export class AgentService {
       sender.send({ requestId: request.requestId, type: "error", ...reportFailure(error, answerer) });
       countAnswer?.(false);
     } finally {
-      this.activeRequests.delete(request.requestId);
+      // After a lost connection, the same request can already run again.
+      if (this.activeRequests.get(request.requestId) === controller) {
+        this.activeRequests.delete(request.requestId);
+      }
     }
   }
 

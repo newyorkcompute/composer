@@ -1,7 +1,9 @@
+import { setTimeout as pauseFor } from "node:timers/promises";
+
 import { parseJsonEventStream, uiMessageChunkSchema, type UIMessageChunk } from "ai";
 import { z } from "zod";
 
-import { toMusicConnectionError } from "@composer/ai-music/connection-error";
+import { connectionProblem, toMusicConnectionError } from "@composer/ai-music/connection-error";
 import { MusicGenerationError } from "@composer/ai-music/errors";
 import type { LyriaService } from "@composer/ai-music/lyria-service";
 import {
@@ -24,7 +26,7 @@ import {
   MUSIC_JOB_FIELD,
   type MusicJob,
 } from "./music-contract";
-import { decodeMusicReply, type MusicReply } from "./music-reply";
+import { decodeMusicReply, MusicReplyCutOffError, type MusicReply } from "./music-reply";
 
 export interface CloudClientDeps {
   /** Such as `https://composer.example`. */
@@ -50,6 +52,15 @@ export class CloudError extends Error {
     this.name = "CloudError";
   }
 }
+
+/** The pause before each try to get music whose connection was lost. Our server keeps it for 15 minutes. */
+const FETCH_AGAIN_DELAYS_MS = [2_000, 5_000, 15_000, 30_000, 60_000, 60_000, 60_000, 60_000, 60_000];
+
+const isCutOff = (error: unknown) =>
+  error instanceof MusicReplyCutOffError || connectionProblem(error) === "cut-off";
+
+const musicPath = (requestId: string) => `/api/ai/music?requestId=${encodeURIComponent(requestId)}`;
+const pause = (ms: number, signal: AbortSignal | undefined) => pauseFor(ms, undefined, { signal });
 
 const refusalSchema = z.object({ reason: z.string(), message: z.string() });
 
@@ -182,11 +193,44 @@ export class CloudClient {
       const response = await this.send("/api/ai/music", { method: "POST", body, signal });
       return await decodeMusicReply(await response.arrayBuffer());
     } catch (error) {
+      if (signal?.aborted) this.stopMusic(job.requestId);
+      const again = isCutOff(error) ? await this.fetchMusicAgain(job.requestId, signal) : null;
+      if (again) return again;
       const lost = toMusicConnectionError(error, "Composer's server");
       throw lost ?? (error instanceof CloudError ? new MusicGenerationError(error.message) : error);
     } finally {
       this.deps.onPaid?.();
     }
+  }
+
+  /** Music that was made while the connection was lost, or null. It asks for nothing new, so it is free. */
+  private async fetchMusicAgain(
+    requestId: string,
+    signal: AbortSignal | undefined,
+  ): Promise<MusicReply | null> {
+    for (const delay of FETCH_AGAIN_DELAYS_MS) {
+      try {
+        await pause(delay, signal);
+        const response = await this.send(musicPath(requestId), { signal });
+        return await decodeMusicReply(await response.arrayBuffer());
+      } catch (error) {
+        if (signal?.aborted) {
+          this.stopMusic(requestId);
+          throw error;
+        }
+        if (isCutOff(error) || (error instanceof CloudError && error.reason === "unreachable")) continue;
+        if (error instanceof CloudError) return null;
+        throw error;
+      }
+    }
+    return null;
+  }
+
+  /** Closing the connection doesn't tell our server that someone pressed Stop. */
+  private stopMusic(requestId: string): void {
+    this.send(musicPath(requestId), { method: "DELETE" }).catch((error: unknown) =>
+      console.error("Composer's server could not be told to stop:", error),
+    );
   }
 
   private async send(path: string, init: RequestInit): Promise<Response> {

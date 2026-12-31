@@ -85,6 +85,6 @@ describe("music reply", () => {
   it("notices a reply that breaks off", async () => {
     const bytes = await bytesOf(Promise.resolve({ metadata, audio: [new Uint8Array(100)] }));
     await expect(decodeMusicReply(bytes.slice(0, -1))).rejects.toThrow(/connection broke/);
-    await expect(decodeMusicReply(new Uint8Array([10, 10]).buffer)).rejects.toThrow(/could not make/);
+    await expect(decodeMusicReply(new Uint8Array([10, 10]).buffer)).rejects.toThrow(/broke before/);
   });
 });

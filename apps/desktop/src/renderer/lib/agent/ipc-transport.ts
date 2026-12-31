@@ -73,13 +73,23 @@ export interface IpcChatTransportOptions {
  * chunks back over a broadcast channel keyed by request id.
  */
 export class IpcChatTransport implements ChatTransport<UIMessage> {
+  /** The last request, if its connection was lost. */
+  private lost: { requestId: string; messages: string } | null = null;
+
   constructor(private readonly options: IpcChatTransportOptions) {}
 
   sendMessages(
     options: Parameters<ChatTransport<UIMessage>["sendMessages"]>[0],
   ): Promise<ReadableStream<UIMessageChunk>> {
     const { chatId, messages, abortSignal, body } = options;
-    const requestId = crypto.randomUUID();
+    // Composer's server answers the same request again without charging twice.
+    const asked = JSON.stringify(messages);
+    const requestId = this.lost?.messages === asked ? this.lost.requestId : crypto.randomUUID();
+    this.lost = null;
+    const connectionLost = (error: Error) => {
+      if (error instanceof ChatConnectionError) this.lost = { requestId, messages: asked };
+      return error;
+    };
     const sendBody = (body ?? {}) as AgentSendBody;
 
     const request: AgentStreamRequest = {
@@ -107,7 +117,7 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
         network = watchForLostNetwork(() => {
           finish();
           void window.composer.agent.abort(requestId);
-          controller.error(new ChatConnectionError("The connection was lost before the reply was finished."));
+          controller.error(connectionLost(new ChatConnectionError("The connection was lost before the reply was finished.")));
         });
         unsubscribe = window.composer.agent.onChunk((envelope) => {
           if (settled || envelope.requestId !== requestId) return;
@@ -123,7 +133,7 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
             return;
           }
           finish();
-          controller.error(toChatError(envelope));
+          controller.error(connectionLost(toChatError(envelope)));
         });
 
         window.composer.agent.stream(request).catch((error: unknown) => {

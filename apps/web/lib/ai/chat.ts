@@ -4,6 +4,7 @@ import {
   createUIMessageStreamResponse,
   streamText,
   toUIMessageStream,
+  UI_MESSAGE_STREAM_HEADERS,
   type FinishReason,
   type LanguageModel,
   type UIMessageChunk,
@@ -18,6 +19,7 @@ import { describeToolCallProblem } from "@composer/assistant/tool-call-problem";
 import { cloudChatRequestSchema } from "@composer/cloud/chat-contract";
 
 import { mostInputTokens, parseChatMessages } from "./chat-input";
+import { KeptReply } from "./kept-reply";
 import { meter, requireAccountId, type MeteredRequest } from "./metering";
 import { logAiFailure, Refusal } from "./refusal";
 
@@ -82,7 +84,15 @@ function highestUsd(modelId: string, inputTokens: number, outputTokens: number):
   return usd;
 }
 
-/** Answers one step of a chat, and charges it to whoever sent it. */
+const LOST_ANSWER = `data: ${JSON.stringify({
+  type: "error",
+  errorText: "The connection was lost before the answer was finished. It may have used credits. Try again.",
+} satisfies UIMessageChunk)}\n\n`;
+
+/**
+ * Answers one step of a chat, and charges it to whoever sent it. An app that lost its connection sends
+ * the same request again, and gets the same answer without paying twice.
+ */
 export async function answerChat(
   request: Request,
   modelFor: (gatewayId: string) => LanguageModel = gatewayModel,
@@ -90,6 +100,10 @@ export async function answerChat(
   const outOfTime = AbortSignal.timeout(ANSWER_TIMEOUT_MS);
   const accountId = await requireAccountId(request);
   const { step, model, musicProviders } = await readChatRequest(request);
+  const kept = new KeptReply("chat", accountId, step.requestId);
+  const sameAnswer = await kept.replay(outOfTime, LOST_ANSWER);
+  if (sameAnswer) return new Response(sameAnswer, { headers: UI_MESSAGE_STREAM_HEADERS });
+
   const { providerId, modelId, effort } = model;
   const options = chatModelOptions(providerId, effort);
   const chatStep = await buildChatStep(step, options, musicProviders).catch(() => {
@@ -106,6 +120,8 @@ export async function answerChat(
     leastUsd: costOf(LEAST_ANSWER_TOKENS),
     mostUsd: costOf(MOST_ANSWER_TOKENS[effort ?? "medium"]),
   });
+
+  await kept.start();
 
   const usdPerAnswerToken = (costOf(LEAST_ANSWER_TOKENS) - costOf(0)) / LEAST_ANSWER_TOKENS;
   let answerChars = 0;
@@ -149,7 +165,7 @@ export async function answerChat(
     outOfTime.aborted && answerChars > 0
       ? "The answer took too long, so it was cut off. It still used credits. Ask for less at once, or pick another model."
       : "The model could not answer. This request was free. Try again, or pick another model.";
-  return createUIMessageStreamResponse({
+  const response = createUIMessageStreamResponse({
     stream: toUIMessageStream({
       stream: result.stream,
       sendReasoning: true,
@@ -164,6 +180,10 @@ export async function answerChat(
       }),
     ),
   });
+  const [forApp, toKeep] = response.body!.tee();
+  const keeping = kept.keep(toKeep);
+  after(() => keeping);
+  return new Response(forApp, response);
 }
 
 async function settleChat(

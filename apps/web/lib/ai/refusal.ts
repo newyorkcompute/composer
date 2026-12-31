@@ -10,6 +10,7 @@ import { sendToPostHog } from "@/lib/posthog";
 const REFUSALS = {
   invalid: [400, "This version of Composer sent something our server doesn't understand. Update Composer and try again."],
   too_large: [413, "This is too much for one request. Use a shorter part, or start a new chat."],
+  not_kept: [404, "Our server no longer has this. It may have used credits."],
   too_slow: [408, "This took too long to send. Check your connection and try again."],
   signed_out: [401, "Sign in to Composer again to use your credits."],
   no_credits: [402, "You don't have enough credits for this. Add credits or change your plan on your account page."],
