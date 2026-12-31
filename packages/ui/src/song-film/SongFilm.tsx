@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type Ref } from "react";
+import { useEffect, useRef, type Ref } from "react";
 import { ArrowUp, Check, Pause, Play } from "lucide-react";
 
 import type {} from "../css-custom-properties";
@@ -19,9 +19,12 @@ const WAVE = [8, 14, 20, 12, 18, 10, 15];
 /** A silent picture of the editor, in which a song is made in three steps. */
 export function SongFilm({
   opensOnSong = false,
+  onPlayingChange,
 }: {
   /** Whether the finished song is what people see first, before the film starts over. */
   opensOnSong?: boolean;
+  /** Told when it starts and stops, and once at the start, for what moves along with it. */
+  onPlayingChange?: (isPlaying: boolean) => void;
 }) {
   const world = useRef<HTMLDivElement>(null);
   const timeline = useRef<HTMLDivElement>(null);
@@ -38,6 +41,7 @@ export function SongFilm({
     range,
     opensOnSong,
   });
+  useEffect(() => onPlayingChange?.(isPlaying), [isPlaying, onPlayingChange]);
   const { step, chat, hasParts, isChanged, isEnding } = picture;
 
   return (
@@ -169,7 +173,7 @@ function Track({
     >
       <div className="flex items-center gap-2 text-sm font-medium">
         <span className="w-[5px] self-stretch bg-(--film-track)" />
-        <span className={cn("transition-opacity duration-300", isWaiting && "opacity-60")}>
+        <span className={cn("transition-opacity duration-300", isWaiting && "opacity-70")}>
           {track.name}
         </span>
       </div>

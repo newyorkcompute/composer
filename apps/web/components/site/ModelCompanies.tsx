@@ -12,7 +12,7 @@ const COMPANIES: { id: LogoCompany; name: string }[] = [
 /** Whose models work in Composer, for the chat and for music. */
 export function ModelCompanies() {
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
       <p className="text-muted-foreground">Works with models from</p>
       <ul className="flex items-center gap-4">
         {COMPANIES.map(({ id, name }) => (

@@ -146,16 +146,14 @@
 
   /* The edge keeps a picture from melting into the page. */
   .film-window,
-  .panel-picture,
-  .code-picture {
+  .panel-picture {
     position: relative;
     overflow: clip;
     border-radius: 12px;
   }
 
   .film-window::after,
-  .panel-picture::after,
-  .code-picture::after {
+  .panel-picture::after {
     position: absolute;
     inset: 0;
     border: 1px solid var(--color-border);
@@ -164,57 +162,45 @@
     pointer-events: none;
   }
 
-  .panel-picture {
-    display: flex;
-  }
-
-  /* "all" fits from a tablet up. A phone gets its end, where the chat is. */
-  .panel-picture:is([data-keeps="end"], [data-keeps="all"]) {
-    justify-content: flex-end;
-  }
-
-  .panel-picture img {
-    flex: none;
-    width: 1300px;
-    max-width: none;
-    height: auto;
-  }
-
-  .panel-picture[data-keeps="all"] img {
-    width: 680px;
-  }
-
-  @media (width >= 48rem) {
-    /* Without a width of its own, the picture shrinks to the file's size on a sharp screen. */
-    .panel-picture[data-keeps="all"] :is(picture, img) {
-      width: 100%;
-    }
-  }
-
-  @media (width >= 64rem) {
-    .panel-picture img {
-      width: 1700px;
-    }
-  }
-
-  .code-picture {
-    display: grid;
-    place-items: center;
-    padding: clamp(24px, 3vw, 40px);
+  /* The wave is behind it. */
+  .film-window {
     background: var(--background);
   }
 
-  .code-picture pre {
-    font-family: ui-monospace, monospace;
-    font-size: clamp(0.9375rem, 1.5vw, 1.125rem);
-    line-height: 1.5;
+  .film-panel {
+    position: relative;
+    overflow: clip;
+    padding: 56px 12px;
+    border-radius: 24px;
+    background: var(--card);
   }
 
-  /* The logo's colors, at a lightness that reads as text. */
-  .code-picture .note {
-    color: light-dark(
-      oklch(from var(--note-color) min(l, 0.45) c h),
-      oklch(from var(--note-color) max(l, 0.7) c h)
-    );
+  @media (width >= 48rem) {
+    .film-panel {
+      padding: clamp(40px, 4.5vw, 64px);
+    }
+  }
+
+  .feature-pictures {
+    display: grid;
+    aspect-ratio: 5 / 4;
+  }
+
+  @media (width >= 48rem) {
+    .feature-pictures {
+      aspect-ratio: 28 / 15;
+    }
+  }
+
+  .panel-picture {
+    grid-area: 1 / 1;
+    min-height: 0;
+  }
+
+  .panel-picture :is(picture, img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 }
