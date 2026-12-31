@@ -1,28 +1,30 @@
 "use client";
 
-import { useId, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 
-import { LOGO_SLICES } from "@composer/ui/logo-motion";
 import { useProjectContent } from "@/hooks/useProjectStore";
 import { findWrittenAudio } from "@/lib/agent/written-part";
 import { resolveTrackAccentColor } from "@/lib/editor/track-accent-color";
 import { AudioClipWaveform } from "./AudioClipWaveform";
 
-const BARS = 52;
-const BAR_WIDTH = 3;
-const HEIGHT = 32;
-/** Bars from one hit to the next. */
-const HIT_BARS = 8;
+const LINE_HEIGHT = 32;
+/** The line repeats after this distance, so that it can drift by exactly that much forever. */
+const LINE_PERIOD = 400;
 
-/** Four phrases of hits that fade out, so that the row reads as a waveform. */
-const BAR_HEIGHTS = Array.from({ length: BARS }, (_, index) => {
-  const fade = Math.exp(-(index % HIT_BARS) / 3.5);
-  const swell = 0.7 + 0.3 * Math.sin((index / BARS) * Math.PI * 3);
-  const grain = 0.75 + 0.25 * Math.sin(index * 2.4);
-  return Math.max(BAR_WIDTH, HEIGHT * (0.15 + 0.85 * fade) * swell * grain);
-});
+/** Two waves whose sizes change along the way, so that the line doesn't look regular. */
+function lineHeightAt(x: number): number {
+  const turn = (x / LINE_PERIOD) * 2 * Math.PI;
+  const slow = 0.55 * Math.sin(3 * turn) * (0.6 + 0.4 * Math.sin(turn + 1));
+  const quick = 0.4 * Math.sin(5 * turn + 0.8) * (0.5 + 0.5 * Math.sin(turn - 1));
+  return LINE_HEIGHT / 2 + 11 * (slow + quick);
+}
 
-/** A waveform in the logo's colors with light passing over it while music is made. The new clip's own replaces it. */
+const LINE_POINTS = Array.from({ length: LINE_PERIOD + 1 }, (_, index) => {
+  const x = index * 2;
+  return `${x},${lineHeightAt(x).toFixed(2)}`;
+}).join(" ");
+
+/** A thin line that drifts while music is made. It swells into the new clip's waveform. */
 export function ComposedSound({
   isComposing,
   clipIds,
@@ -42,7 +44,7 @@ export function ComposedSound({
       style={color ? ({ "--clip-color": color } as CSSProperties) : undefined}
       aria-hidden
     >
-      <RainbowWave />
+      <ComposingLine />
       {written && color && (
         <AudioClipWaveform
           accentColor={color}
@@ -63,32 +65,12 @@ export function ComposedSound({
   );
 }
 
-function RainbowWave() {
-  const gradientId = `composing-wave-${useId()}`;
+function ComposingLine() {
   return (
-    <svg height={HEIGHT}>
-      <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" x1="0" x2="100%">
-        {Array.from({ length: LOGO_SLICES }, (_, index) => (
-          <stop
-            key={index}
-            offset={index / (LOGO_SLICES - 1)}
-            stopColor={`var(--logo-${index})`}
-          />
-        ))}
-      </linearGradient>
-      <g fill={`url(#${gradientId})`}>
-        {BAR_HEIGHTS.map((height, index) => (
-          <rect
-            key={index}
-            x={`${((index + 0.5) / BARS) * 100}%`}
-            y={(HEIGHT - height) / 2}
-            width={BAR_WIDTH}
-            height={height}
-            rx={BAR_WIDTH / 2}
-            style={{ "--bar": index } as CSSProperties}
-          />
-        ))}
-      </g>
-    </svg>
+    <div className="editor-composing-line">
+      <svg viewBox={`0 0 ${LINE_PERIOD * 2} ${LINE_HEIGHT}`} preserveAspectRatio="none">
+        <polyline points={LINE_POINTS} vectorEffect="non-scaling-stroke" />
+      </svg>
+    </div>
   );
 }

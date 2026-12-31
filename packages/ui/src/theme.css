@@ -165,6 +165,8 @@
   --color-waveform-rest: rgb(255 255 255 / 32%);
   /* On the page itself, the part of a song that is still to come. */
   --color-waveform-ahead: oklch(0.52 0.012 92);
+  /* In the chat, the line that moves while music is being made. */
+  --color-waveform-composing: oklch(0.6 0.012 92);
   /* For a track or section without a color of its own. */
   --color-uncolored: var(--neutral-400);
   --color-uncolored-muted: var(--neutral-500);
@@ -318,6 +320,7 @@
     --color-generating: var(--pink-700);
     --color-waveform-rest: rgb(0 0 0 / 32%);
     --color-waveform-ahead: oklch(0.58 0.012 92);
+    --color-waveform-composing: oklch(0.58 0.012 92);
     --track-ink-max-lightness: 0.48;
     --track-line-max-lightness: 0.58;
     --inaudible-opacity: 0.92;
