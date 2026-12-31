@@ -61,6 +61,7 @@ export function DemoSongs() {
           Composer.
         </p>
       </div>
+      {/* react-doctor-disable-next-line react-doctor/media-has-caption -- the words are under Lyrics */}
       <audio
         ref={audioRef}
         preload="none"
