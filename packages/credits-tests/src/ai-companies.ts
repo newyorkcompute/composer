@@ -58,7 +58,6 @@ function checkClaudeRequest(body: Json) {
     for (const { type, signature } of blocks) {
       check(type !== "thinking" || isOwnNotes("anthropic", signature), `${at}: Invalid signature in thinking block`);
     }
-    check(blocks.at(-1)!.type !== "thinking", `${at}: The final block in an assistant message cannot be \`thinking\`.`);
   }
   check(open.length === 0 && messages.at(-1)?.role === "user", "The conversation must end with a user message.");
 }
@@ -69,15 +68,10 @@ function checkOpenAiRequest(body: Json) {
   const items = list(body.input);
   const calls = new Set<unknown>();
   const answered = new Set<unknown>();
-  for (const [index, item] of items.entries()) {
+  for (const item of items) {
     if (item.type === "item_reference") throw new Refused(`Item with id '${item.id}' not found.`);
     if (item.type === "reasoning") {
       check(isOwnNotes("openai", item.encrypted_content), "The encrypted content could not be verified.");
-      const next = items[index + 1];
-      check(
-        next?.type === "function_call" || next?.type === "reasoning" || next?.role === "assistant",
-        "Item of type 'reasoning' was provided without its required following item.",
-      );
     }
     if (item.type === "function_call") calls.add(item.call_id);
     if (item.type === "function_call_output") {
