@@ -608,7 +608,6 @@ body {
 }
 
 .editor-section-lane {
-  --section-gap: 2px;
   position: relative;
   width: var(--section-lane-width);
   height: 32px;
@@ -621,7 +620,8 @@ body {
   top: 4px;
   bottom: 4px;
   left: var(--section-left);
-  /* The gap after each section shows where the next one starts. */
+  /* The gap after each section shows where the next one starts. It never hides a tiny section. */
+  --section-gap: min(2px, var(--section-width) / 4);
   --section-chip-width: calc(var(--section-width) - var(--section-gap));
   width: var(--section-chip-width);
   background-color: color-mix(in oklab, var(--section-color) 32%, var(--surface-2));
