@@ -26,7 +26,10 @@ export function placeNewWindow(
   const next = ({ x, y }: Point): Point => {
     const spot = { x: x + CASCADE_PX, y: y + CASCADE_PX };
     const hasRoom =
-      spot.x + MIN_WINDOW_SIZE.width <= right && spot.y + MIN_WINDOW_SIZE.height <= bottom;
+      spot.x >= workArea.x &&
+      spot.y >= workArea.y &&
+      spot.x + MIN_WINDOW_SIZE.width <= right &&
+      spot.y + MIN_WINDOW_SIZE.height <= bottom;
     // Starts over from the corner, as other apps do.
     return hasRoom ? spot : { x: workArea.x, y: workArea.y };
   };
@@ -36,8 +39,9 @@ export function placeNewWindow(
     );
 
   let spot = next(front);
-  // With more windows than spots, one has to be used twice.
-  for (let tries = 0; tries < others.length && isTaken(spot); tries += 1) spot = next(spot);
+  // A window can be near one spot on the way to the edge and one after starting over from the
+  // corner. When all of those are taken, one has to be used twice.
+  for (let tries = 0; tries < 2 * others.length && isTaken(spot); tries += 1) spot = next(spot);
   return {
     ...spot,
     width: Math.min(front.width, right - spot.x),
