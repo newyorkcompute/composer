@@ -37,6 +37,8 @@ You do this once. After that, Composer downloads new versions itself. Click **Up
 
 To use AI, sign in under **Settings → General** and use credits, or add [your own API keys](#use-your-own-api-keys). The editor works without either.
 
+The first 100 people who sign in get [$20 of AI credits, free](https://heycomposer.com/pricing). After that, new accounts get a smaller amount. No card needed.
+
 Composer is in early development. It also runs on Linux, but only from the code. Windows is untested.
 
 ## What you can do
