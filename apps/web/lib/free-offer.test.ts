@@ -37,6 +37,14 @@ test("stops offering them by itself once every place is taken", async () => {
   expect(await freeOffer()).toEqual({ credits: 50, places: null });
 });
 
+test("stops offering them once plans are on sale", async () => {
+  databaseWithTaken(0);
+  vi.stubEnv("STRIPE_SECRET_KEY", "secret");
+  vi.stubEnv("STRIPE_WEBHOOK_SECRET", "webhook");
+  vi.stubEnv("STRIPE_PORTAL_CONFIGURATION", "portal");
+  expect(await freeOffer()).toEqual({ credits: 50, places: null });
+});
+
 test("promises only what everyone gets when the database doesn't answer, and logs it", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));

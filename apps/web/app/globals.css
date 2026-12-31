@@ -185,7 +185,8 @@
   }
 
   @media (width >= 48rem) {
-    .panel-picture[data-keeps="all"] img {
+    /* Without a width of its own, the picture shrinks to the file's size on a sharp screen. */
+    .panel-picture[data-keeps="all"] :is(picture, img) {
       width: 100%;
     }
   }
