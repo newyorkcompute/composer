@@ -298,6 +298,24 @@ body {
   min-width: 0;
 }
 
+/*
+ * The song's name is hidden here, so the left side takes just what its buttons need.
+ * The time and key give way before the buttons on the right do.
+ */
+@media (max-width: 900px) {
+  .editor-transport {
+    grid-template-columns: max-content minmax(0, max-content) minmax(6.5rem, 1fr);
+  }
+
+  .editor-transport:where(:has(.editor-transport-bounce)) {
+    grid-template-columns: max-content minmax(0, max-content) minmax(12.5rem, 1fr);
+  }
+
+  .editor-transport-start {
+    container-type: normal;
+  }
+}
+
 .editor-transport-project {
   min-width: 0;
   overflow: hidden;
