@@ -1,4 +1,4 @@
-/** How loud "Long Way Home" is over its length, from 0 to 1, as drawn in the song player's outline. */
+/** How loud "Long Way Home" is over its length, from 0 to 1. */
 export const LONG_WAY_HOME = [
   0.3, 0.67, 0.4, 0.39, 0.49, 0.33, 0.32, 0.64, 0.61, 0.73, 0.31, 0.23, 0.38, 0.36, 0.21, 0.24,
   0.33, 0.73, 0.44, 0.38, 0.31, 0.57, 0.2, 0.32, 0.68, 0.56, 0.27, 0.24, 0.24, 0.52, 0.21, 0.49,

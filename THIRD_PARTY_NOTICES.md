@@ -15,8 +15,8 @@ license. npm packages carry theirs in `node_modules`. Agent skills are in
   [Authors and sources](packages/listen/src/chord-weights/CREDITS.md).
 - **SwiftF0 pitch model** by Lars Nieradzik, MIT.
   [License](packages/listen/src/swift-f0/CREDITS.md).
-- **"Long Way Home"**, the song on the website, made with ACE Music. Not under the MIT license.
-  [Terms](apps/web/components/song-player/CREDITS.md).
+- **The six songs on the website's home page and their covers**, made with ACE Music, ElevenLabs and
+  Google's models. Not under the MIT license. [Terms](apps/web/components/demo-songs/CREDITS.md).
 
 ## Company logos
 

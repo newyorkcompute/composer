@@ -11,6 +11,7 @@ import pluginsLight from "../../../../docs/assets/screenshots/plugins-light.png"
 import vocalsDark from "../../../../docs/assets/screenshots/vocals-dark.png";
 import vocalsLight from "../../../../docs/assets/screenshots/vocals-light.png";
 import { Button } from "@composer/ui/components/button";
+import { DemoSongs } from "@/components/demo-songs/DemoSongs";
 import { AppPicture } from "@/components/site/AppPicture";
 import { ComputerChoice } from "@/components/site/ComputerChoice";
 import { DownloadForMac } from "@/components/site/DownloadForMac";
@@ -20,7 +21,6 @@ import { FilmPanel } from "@/components/site/FilmPanel";
 import { FreeOfferLine } from "@/components/site/FreeOfferLine";
 import { LatestUpdates } from "@/components/site/LatestUpdates";
 import { ModelCompanies } from "@/components/site/ModelCompanies";
-import { SongPlayer } from "@/components/song-player/SongPlayer";
 import { downloadForNewUsers } from "@/lib/mac-download";
 import { REPOSITORY_URL } from "@/lib/repository";
 
@@ -52,8 +52,9 @@ export default async function HomePage() {
           )}
         </div>
         <FilmPanel />
-        <SongPlayer />
       </div>
+
+      <DemoSongs />
 
       <section className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
         <h2 className="section-title">What is Composer?</h2>
