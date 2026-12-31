@@ -1,18 +1,4 @@
-import googleLogo from "@/assets/company-logos/google.svg";
-import type { ChatProviderId } from "@composer/assistant/chat-models";
-import type { MusicProviderId } from "@composer/ai-music/music-provider";
-
-type LogoCompany = "openai" | "anthropic" | "elevenlabs" | "acemusic" | "google";
-
-/** The company behind each model. */
-export const MODEL_COMPANIES: Record<ChatProviderId | MusicProviderId, LogoCompany> = {
-  openai: "openai",
-  anthropic: "anthropic",
-  gemini: "google",
-  lyria: "google",
-  elevenlabs: "elevenlabs",
-  acemusic: "acemusic",
-};
+export type LogoCompany = "openai" | "anthropic" | "elevenlabs" | "acemusic" | "google";
 
 /** These come in one color, so they take the color of the text. */
 const ONE_COLOR_LOGOS: Record<Exclude<LogoCompany, "google">, { viewBox: string; path: string }> = {
@@ -34,13 +20,24 @@ const ONE_COLOR_LOGOS: Record<Exclude<LogoCompany, "google">, { viewBox: string;
   },
 };
 
-/** Sits beside the company's name, so screen readers skip it. */
-export function CompanyLogo({ company }: { company: LogoCompany }) {
+/**
+ * Screen readers skip it, so put the company's name beside it.
+ * `googleLogo` is the address of `@composer/ui/company-logos/google.svg`, which each bundler gives in its own way.
+ */
+export function CompanyLogo({
+  company,
+  googleLogo,
+  className,
+}: {
+  company: LogoCompany;
+  googleLogo: string;
+  className?: string;
+}) {
   // Google's rules forbid its G in any other colors.
-  if (company === "google") return <img src={googleLogo} alt="" className="size-3.5" />;
+  if (company === "google") return <img src={googleLogo} alt="" className={className} />;
   const { viewBox, path } = ONE_COLOR_LOGOS[company];
   return (
-    <svg viewBox={viewBox} fill="currentColor" aria-hidden>
+    <svg viewBox={viewBox} fill="currentColor" aria-hidden className={className}>
       <path d={path} />
     </svg>
   );

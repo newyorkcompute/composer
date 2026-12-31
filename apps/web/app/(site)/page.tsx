@@ -17,6 +17,7 @@ import { DownloadForMac } from "@/components/site/DownloadForMac";
 import { EmailForm } from "@/components/site/EmailForm";
 import { FreeOfferLine } from "@/components/site/FreeOfferLine";
 import { LatestUpdates } from "@/components/site/LatestUpdates";
+import { ModelCompanies } from "@/components/site/ModelCompanies";
 import { MoreLink } from "@/components/site/MoreLink";
 import { SongPlayer } from "@/components/song-player/SongPlayer";
 import { downloadForNewUsers } from "@/lib/mac-download";
@@ -67,6 +68,7 @@ export default async function HomePage() {
         <Feature
           title="Pick your music model"
           text="Credits cover Google Lyria and the chat, with no API key. You can also add your own keys for Lyria, ElevenLabs or ACE Music."
+          more={<ModelCompanies />}
         >
           <PanelPicture
             dark={modelsDark}
