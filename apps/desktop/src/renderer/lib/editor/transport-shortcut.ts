@@ -19,6 +19,13 @@ const INTERACTIVE_ROLES = new Set([
   "separator",
 ]);
 
+/** A volume fader keeps focus in a range input, which has no use for Space. Dialogs keep their keys. */
+function isFader(element: Element): boolean {
+  return (
+    element.matches("input[type=range]") && !element.closest("[role=dialog], [role=alertdialog]")
+  );
+}
+
 export function domElementToTransportNode(
   element: Element | null,
 ): TransportDomNode | null {
@@ -27,7 +34,7 @@ export function domElementToTransportNode(
   return {
     tagName: element.tagName,
     isContentEditable: htmlElement?.isContentEditable ?? false,
-    role: element.getAttribute("role"),
+    role: element.getAttribute("role") ?? (isFader(element) ? "slider" : null),
     parent: domElementToTransportNode(element.parentElement),
   };
 }
@@ -38,12 +45,11 @@ export function isTransportBlockedTarget(
   let current = target;
   while (current) {
     const tag = current.tagName.toLowerCase();
+    const role = current.role?.toLowerCase() ?? null;
 
+    if (role === "slider") return false;
     if (tag === "input" || tag === "textarea" || tag === "select") return true;
     if (current.isContentEditable) return true;
-
-    const role = current.role?.toLowerCase() ?? null;
-    if (role === "slider") return false;
 
     if (tag === "button" || tag === "a") return true;
     if (role && INTERACTIVE_ROLES.has(role)) return true;

@@ -48,6 +48,13 @@ describe("useTransportShortcuts", () => {
     expect(toggle).not.toHaveBeenCalled();
   });
 
+  it("plays after a volume fader was moved, but not from one in a dialog", () => {
+    pressSpace(add('<div role="dialog"><input type="range"></div>', "input"));
+    expect(toggle).not.toHaveBeenCalled();
+    pressSpace(add('<input type="range">', "input"));
+    expect(toggle).toHaveBeenCalledTimes(1);
+  });
+
   it("plays instead of pressing a button again that was just clicked", () => {
     const button = add("<button><svg></svg></button>", "button");
     fireEvent.pointerDown(button.firstElementChild!);
