@@ -17,6 +17,7 @@ const actions = {
   "toggle-cycle": toggleCycle,
   "cycle-selection": vi.fn(),
   "toggle-metronome": vi.fn(),
+  "toggle-mixer": vi.fn(),
 };
 /** False when the shortcut took the key, so that the browser does not press the button. */
 const pressSpace = (target: Element) => fireEvent.keyDown(target, { key: " " });

@@ -3,7 +3,7 @@ import type { MeterWaveformValue, TrackMeterDisplay } from "@composer/ui/meter-l
 import type { ClipAudioFields } from "./playback-resources";
 import type { BounceResult, RenderedMixes, SongExportOptions, StemBounceResult } from "./song-export";
 import type { Spectrum } from "./spectrum-path";
-import type { Project } from "@composer/song";
+import type { ChannelMix, Project } from "@composer/song";
 import type { TrackInserts } from "@composer/song/track-inserts";
 
 export type PlaybackState = "stopped" | "playing";
@@ -64,6 +64,8 @@ export interface AudioEngine {
   auditionMidiNoteOff(trackId: string, pitch: number): void;
   /** Play a send that is still being dragged. The next project version replaces it. */
   previewSend(channelId: string, effectId: string, amount: number): void;
+  /** Play a volume or pan that is still being dragged. The next project version replaces it. */
+  previewMix(channelId: string, mix: Pick<ChannelMix, "volume" | "pan">): void;
   /** Play device settings that are still being dragged. The next project version replaces them. */
   previewInserts(channelId: string, inserts: TrackInserts): void;
 

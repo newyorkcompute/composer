@@ -7,17 +7,19 @@ import {
   resolveMixChannel,
   type DetailView,
 } from "@/lib/editor/detail-track";
-import { createSelectChannelSelection } from "@/lib/editor/track-list";
+import { createSelectChannelSelection, createSelectTrackSelection } from "@/lib/editor/track-list";
 import type { Project, StoreAction } from "@composer/song";
 
 /** What the bottom panel shows, and whether it is open. */
 export function useDetailPanel(project: Project, dispatch: (action: StoreAction) => void) {
   const [collapsed, setCollapsed] = useState(true);
-  const [view, setView] = useState<DetailView>("clip");
+  const [chosenView, setView] = useState<DetailView>("clip");
   const track = useMemo(() => resolveDetailTrack(project), [project]);
   const mixChannel = useMemo(() => resolveMixChannel(project), [project]);
+  /** A group and the whole mix have no clips. */
+  const view = mixChannel && chosenView === "clip" ? "devices" : chosenView;
   const activeEditingSurface = useActiveEditingSurface();
-  const showsNotes = !mixChannel && view === "clip" && track?.kind !== "audio";
+  const showsNotes = view === "clip" && track?.kind !== "audio";
 
   const open = useCallback((next: DetailView) => {
     setView(next);
@@ -25,17 +27,28 @@ export function useDetailPanel(project: Project, dispatch: (action: StoreAction)
   }, []);
   const openClipEditor = useCallback(() => open("clip"), [open]);
   const openDevices = useCallback(() => open("devices"), [open]);
-  const { barRange } = project.selection;
-  /** For a group or the whole mix, which cannot be selected like a track. */
+  const toggleMixer = useCallback(() => {
+    if (!collapsed && view === "mixer") setCollapsed(true);
+    else open("mixer");
+  }, [collapsed, open, view]);
+  const { tracks, selection } = project;
+  const { barRange } = selection;
+  /** A track, or a group, a shared effect or the whole mix, which are selected in another way. */
+  const selectChannel = useCallback(
+    (channelId: string) => {
+      const select = tracks.some(({ id }) => id === channelId)
+        ? createSelectTrackSelection
+        : createSelectChannelSelection;
+      dispatch({ type: "SET_SELECTION", selection: select(channelId, barRange) });
+    },
+    [barRange, dispatch, tracks],
+  );
   const openChannelDevices = useCallback(
     (channelId: string) => {
-      dispatch({
-        type: "SET_SELECTION",
-        selection: createSelectChannelSelection(channelId, barRange),
-      });
+      selectChannel(channelId);
       openDevices();
     },
-    [barRange, dispatch, openDevices],
+    [openDevices, selectChannel],
   );
 
   return {
@@ -49,6 +62,8 @@ export function useDetailPanel(project: Project, dispatch: (action: StoreAction)
     editingSurface: showsNotes ? activeEditingSurface : "arrangement",
     openClipEditor,
     openDevices,
+    toggleMixer,
+    selectChannel,
     openChannelDevices,
   };
 }

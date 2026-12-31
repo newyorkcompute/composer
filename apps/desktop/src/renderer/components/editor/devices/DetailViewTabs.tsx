@@ -7,14 +7,19 @@ import type { DetailView } from "@/lib/editor/detail-track";
 const VIEWS: readonly { value: DetailView; label: string }[] = [
   { value: "clip", label: "Clip" },
   { value: "devices", label: "Devices" },
+  { value: "mixer", label: "Mixer" },
 ];
+const VIEWS_WITHOUT_CLIP = VIEWS.filter(({ value }) => value !== "clip");
 
 export function DetailViewTabs({
   view,
+  hasClips,
   onViewChange,
   takesFocusRef,
 }: {
   view: DetailView;
+  /** False for a group or the whole mix. */
+  hasClips: boolean;
   onViewChange: (view: DetailView) => void;
   /** Each view has its own copy of these tabs. Set when the next copy takes over the focus. */
   takesFocusRef: RefObject<boolean>;
@@ -32,7 +37,7 @@ export function DetailViewTabs({
       ref={groupRef}
       editor="detail-tab"
       label="Detail view"
-      choices={VIEWS}
+      choices={hasClips ? VIEWS : VIEWS_WITHOUT_CLIP}
       value={view}
       onValueChange={(next) => {
         // Not after a click, so that Space still plays the song.

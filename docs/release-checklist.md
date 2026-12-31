@@ -29,6 +29,7 @@ Run this against both `npm run dev` and the packaged macOS application.
 - [ ] Tracks can be grouped, and the group's fader and effects change all of them. Ungroup restores them.
 - [ ] A shared reverb or delay takes sound from the tracks sent to it, live and in the WAV export.
 - [ ] Effects on **Master** change the whole mix, live and in the WAV export.
+- [ ] The **Mixer** button and the X key open the mixer. Its faders and pan knobs are heard while they are dragged, every meter moves during playback, Master included, and one Undo takes back a drag.
 - [ ] Dark, Light and Match system change the whole window, waveforms included.
 - [ ] Track automation (A button): show a volume, pan or effect setting lane, add at playhead, double-click lane, drag/nudge/delete points, lane enable/bypass, save/reopen preserves lanes, live playback and WAV/stem bounce follow automation.
 - [ ] Enabled insert settings affect live playback on slider release and are included in WAV bounce and stem export.

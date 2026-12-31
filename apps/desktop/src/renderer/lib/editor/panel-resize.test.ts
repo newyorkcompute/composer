@@ -13,6 +13,7 @@ import {
   composerPanelDesktopBounds,
   composerPanelMobileBounds,
   browserPanelBounds,
+  mixerBounds,
   pianoRollBounds,
   trackHeaderBounds,
 } from "./panel-resize";
@@ -29,6 +30,13 @@ describe("applySeparatorDrag on a top edge", () => {
   it("clamps to min and max", () => {
     expect(applySeparatorDrag(150, 20, "horizontal", 140, 520)).toBe(140);
     expect(applySeparatorDrag(510, -30, "horizontal", 140, 520)).toBe(520);
+  });
+});
+
+describe("mixerBounds", () => {
+  it("leaves the arrangement at least 40% of the window", () => {
+    expect(mixerBounds(600)).toEqual({ min: 240, max: 360, default: 360 });
+    expect(mixerBounds(2000)).toEqual({ min: 240, max: 640, default: 520 });
   });
 });
 

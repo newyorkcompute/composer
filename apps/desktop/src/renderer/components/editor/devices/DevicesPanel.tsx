@@ -1,21 +1,8 @@
 "use client";
 
 import { useSyncExternalStore, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 import { Button } from "@composer/ui/components/button";
-import {
-  Menu,
-  MenuContent,
-  MenuItem,
-  MenuSeparator,
-  MenuSub,
-  MenuSubTrigger,
-  MenuTrigger,
-} from "@composer/ui/components/menu";
-import { TrackMenuSubContent } from "@/components/ui/editor-overlays";
-import { useEffectPlugins } from "@/hooks/useTrackPlugins";
-import { openPlugin } from "@/lib/audio/audio-engine";
-import { countFeature } from "@/lib/count-feature";
 import {
   getTrackInsertWarnings,
   subscribeTrackInsertWarnings,
@@ -30,16 +17,10 @@ import {
   type Project,
   type StoreAction,
 } from "@composer/song";
-import {
-  createPluginInsert,
-  createTrackInsert,
-  MAX_TRACK_INSERTS,
-  moveTrackInsert,
-  TRACK_INSERT_LABELS,
-  TRACK_INSERT_TYPES,
-} from "@composer/song/track-inserts";
+import { moveTrackInsert } from "@composer/song/track-inserts";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { PanelResizeSeparator } from "../PanelResizeSeparator";
+import { AddDeviceMenu } from "./AddDeviceMenu";
 import { DeviceCard } from "./DeviceCard";
 import { OutputCard } from "./OutputCard";
 import { SamplesCard } from "./SamplesCard";
@@ -95,30 +76,6 @@ function ChannelSends({ project, channelId, dispatch }: SendsProps & { channelId
   );
 }
 
-/** The effects that are installed on this computer. */
-function PluginMenu({ onAdd }: { onAdd: (name: string) => void }) {
-  const names = useEffectPlugins();
-  if (names.length === 0) return null;
-  return (
-    <>
-      <MenuSeparator />
-      <MenuSub>
-        <MenuSubTrigger>
-          <span>Plugins</span>
-          <ChevronRight className="editor-track-menu-chevron" aria-hidden />
-        </MenuSubTrigger>
-        <TrackMenuSubContent aria-label="Plugins">
-          {names.map((name) => (
-            <MenuItem key={name} compact onClick={() => onAdd(name)}>
-              {name}
-            </MenuItem>
-          ))}
-        </TrackMenuSubContent>
-      </MenuSub>
-    </>
-  );
-}
-
 function DeviceRow({
   project,
   channel,
@@ -129,12 +86,6 @@ function DeviceRow({
   dispatch: (action: StoreAction) => void;
 }) {
   const editing = useInsertEditing(channel, dispatch);
-  const addPlugin = (name: string) => {
-    const insert = createPluginInsert(name);
-    editing.commit([...editing.inserts, insert]);
-    countFeature("effect plugin");
-    openPlugin({ channelId: channel.id, insertId: insert.id });
-  };
   const isShared = project.sharedEffects.some(({ id }) => id === channel.id);
   const track = project.tracks.find(({ id }) => id === channel.id);
   const { rowRef, beginDrag, draggedId, ordered } = useDeviceReorder(
@@ -169,26 +120,10 @@ function DeviceRow({
         />
       ))}
       <div className="editor-device-add">
-        <Menu>
-          <MenuTrigger
-            disabled={channel.locked || channel.inserts.length >= MAX_TRACK_INSERTS}
-          >
-            <Plus size={14} aria-hidden />
-            Add device
-          </MenuTrigger>
-          <MenuContent side="top" align="start">
-            {TRACK_INSERT_TYPES.map((type) => (
-              <MenuItem
-                key={type}
-                compact
-                onClick={() => editing.commit([...editing.inserts, createTrackInsert(type)])}
-              >
-                {TRACK_INSERT_LABELS[type]}
-              </MenuItem>
-            ))}
-            <PluginMenu onAdd={addPlugin} />
-          </MenuContent>
-        </Menu>
+        <AddDeviceMenu channel={channel} editing={editing}>
+          <Plus size={14} aria-hidden />
+          Add device
+        </AddDeviceMenu>
       </div>
       <ChannelSends project={project} channelId={channel.id} dispatch={dispatch} />
       {channel.id === MASTER_CHANNEL_ID ? <FinalLimiterCard /> : null}
@@ -327,12 +262,15 @@ export function DevicesPanel({
       {channel ? (
         <div key={channel.id} className="editor-device-panel">
           <DeviceRow project={project} channel={channel} dispatch={dispatch} />
-          <OutputCard
-            project={project}
-            channelId={channel.id}
-            channelName={channel.name}
-            dispatch={dispatch}
-          />
+          {/* The volume of the whole mix is always in view below the arrangement. */}
+          {channel.id === MASTER_CHANNEL_ID ? null : (
+            <OutputCard
+              project={project}
+              channelId={channel.id}
+              channelName={channel.name}
+              dispatch={dispatch}
+            />
+          )}
         </div>
       ) : (
         <div className="editor-audio-editor-empty">

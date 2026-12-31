@@ -9,6 +9,29 @@ import {
   SliderTrack,
 } from "@ui-sdk/react/slider";
 
+const heightOf = (db: number, min: number, max: number) => `${((db - min) / (max - min)) * 100}%`;
+
+/** The marks of a `Fader` with the same range and height. */
+export function FaderScale({
+  marks,
+  min,
+  max,
+}: {
+  marks: readonly number[];
+  min: number;
+  max: number;
+}) {
+  return (
+    <div className="editor-output-scale" aria-hidden>
+      {marks.map((mark) => (
+        <span key={mark} style={{ "--mark-y": heightOf(mark, min, max) }}>
+          {Math.abs(mark)}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** A volume fader in dB, with room for a `LevelMeter` and marks beside it. Double-click to reset it. */
 export function Fader({
   label,
@@ -34,7 +57,8 @@ export function Fader({
   /** 0 or more. */
   max: number;
   step: number;
-  marks: readonly number[];
+  /** Left out where several faders share one scale. */
+  marks?: readonly number[];
   /** Its top lines up with 0 dB. */
   meter?: ReactNode;
   disabled?: boolean;
@@ -43,10 +67,9 @@ export function Fader({
   onReset: () => void;
   onCancel: () => void;
 }) {
-  const heightOf = (db: number) => `${((db - min) / (max - min)) * 100}%`;
   const format = useCallback(() => text, [text]);
   return (
-    <div className="editor-output" style={{ "--meter-height": heightOf(0) }}>
+    <div className="editor-output" style={{ "--meter-height": heightOf(0, min, max) }}>
       <Slider
         className="editor-output-slider"
         orientation="vertical"
@@ -76,13 +99,7 @@ export function Fader({
         </SliderControl>
       </Slider>
       {meter}
-      <div className="editor-output-scale" aria-hidden>
-        {marks.map((mark) => (
-          <span key={mark} style={{ "--mark-y": heightOf(mark) }}>
-            {Math.abs(mark)}
-          </span>
-        ))}
-      </div>
+      {marks ? <FaderScale marks={marks} min={min} max={max} /> : null}
     </div>
   );
 }

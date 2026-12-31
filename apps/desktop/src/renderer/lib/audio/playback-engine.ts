@@ -17,6 +17,8 @@ import {
   type MidiTrack,
   type Project,
   type Track,
+  withChannelMix,
+  type ChannelMix,
 } from "@composer/song";
 import { type MeterWaveformValue, type TrackMeterDisplay } from "@composer/ui/meter-levels";
 import { PlaybackMeters } from "./playback-meters";
@@ -295,11 +297,14 @@ class PlaybackEngine implements AudioEngine {
   }
 
   private getMaster(): PlaybackMaster {
-    this.master ??= new PlaybackMaster(
-      this.project?.masterInserts ?? [],
-      this.secondsPerBeat,
-      this.insertChainOptions(MASTER_CHANNEL_ID),
-    );
+    if (!this.master) {
+      this.master = new PlaybackMaster(
+        this.project?.masterInserts ?? [],
+        this.secondsPerBeat,
+        this.insertChainOptions(MASTER_CHANNEL_ID),
+      );
+      this.meters.attach(MASTER_CHANNEL_ID, this.master.output);
+    }
     return this.master;
   }
 
@@ -426,6 +431,11 @@ class PlaybackEngine implements AudioEngine {
       this.effectBuses.get(channelId) ??
       null
     );
+  }
+
+  /** Play a volume or pan that is still being dragged. The next project version replaces it. */
+  previewMix(channelId: string, mix: Pick<ChannelMix, "volume" | "pan">): void {
+    if (this.project) this.applyMix(withChannelMix(this.project, channelId, mix));
   }
 
   /** Play device settings that are still being dragged. The next project version replaces them. */
@@ -1636,6 +1646,7 @@ class PlaybackEngine implements AudioEngine {
     this.disposeUnusedBuses(this.effectBuses, []);
     this.resources.disposeAll();
     clearAllTrackInsertWarnings();
+    this.meters.dispose(MASTER_CHANNEL_ID);
     this.master?.dispose();
     this.master = null;
   }

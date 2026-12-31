@@ -1,5 +1,5 @@
 import type {} from "./css-custom-properties";
-export { Fader } from "./Fader";
+export { Fader, FaderScale } from "./Fader";
 export { Knob } from "./Knob";
 export { KnobDial } from "./KnobDial";
 export type { KnobScale } from "./knob-scale";

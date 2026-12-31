@@ -10,6 +10,7 @@ export interface ShortcutGroup {
 }
 
 export const CHAT_SHORTCUT = "mod+I";
+export const MIXER_SHORTCUT = "X";
 export const SETTINGS_SHORTCUT = "mod+,";
 
 /** Every shortcut that the app handles, for people to look up. */
@@ -77,6 +78,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     title: "View",
     shortcuts: [
       { action: "Open or hide the chat", keys: [CHAT_SHORTCUT] },
+      { action: "Open or hide the mixer", keys: [MIXER_SHORTCUT] },
       { action: "Zoom in time", keys: ["mod+Scroll"] },
       { action: "Zoom track or note height", keys: ["alt+Scroll"] },
       { action: "Scroll sideways", keys: ["shift+Scroll"] },

@@ -2,6 +2,10 @@ export const PIANO_ROLL_DEFAULT_HEIGHT = 248;
 export const PIANO_ROLL_MIN_HEIGHT = 140;
 export const PIANO_ROLL_ABSOLUTE_MAX_HEIGHT = 520;
 export const PIANO_ROLL_COLLAPSED_HEIGHT = 40;
+/** The mixer needs room for its faders below everything else in a strip. */
+export const MIXER_DEFAULT_HEIGHT = 520;
+export const MIXER_MIN_HEIGHT = 240;
+export const MIXER_ABSOLUTE_MAX_HEIGHT = 640;
 
 export const BROWSER_PANEL_DEFAULT_WIDTH = 220;
 export const BROWSER_PANEL_MIN_WIDTH = 200;
@@ -96,6 +100,11 @@ export function pianoRollBounds(viewportHeight: number) {
     max,
     default: PIANO_ROLL_DEFAULT_HEIGHT,
   };
+}
+
+export function mixerBounds(viewportHeight: number) {
+  const max = clampDimension(viewportHeight * 0.6, MIXER_MIN_HEIGHT, MIXER_ABSOLUTE_MAX_HEIGHT);
+  return { min: MIXER_MIN_HEIGHT, max, default: Math.min(MIXER_DEFAULT_HEIGHT, max) };
 }
 
 export function composerPanelDesktopBounds(viewportWidth: number) {

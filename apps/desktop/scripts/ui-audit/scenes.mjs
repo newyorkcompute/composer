@@ -356,6 +356,12 @@ export const SCENES = [
     close: (page) => press(page, "button", "Collapse devices"),
   },
   {
+    id: "mixer",
+    open: (page) => press(page, "button", "Mixer"),
+    shows: find("group", "Master channel"),
+    close: (page) => press(page, "button", "Collapse mixer"),
+  },
+  {
     id: "drum-pads",
     open: async (page) => {
       await pointAt(page, LOOP_CLIP, { button: "right" });

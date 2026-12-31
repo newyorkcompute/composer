@@ -23,6 +23,12 @@ const EDITOR_BUTTON_CLASS = {
   "device-reset": "editor-device-button editor-device-reset editor-pressable",
   "group-fold": "editor-group-fold editor-pressable",
   "master-name": "editor-master-volume-label",
+  "mixer-clear-solo": "editor-mixer-clear-solo editor-pressable",
+  "mixer-device-name": "editor-mixer-device-name",
+  "mixer-device-power": "editor-mixer-device-power",
+  "mixer-eq": "editor-mixer-eq editor-plot",
+  "mixer-name": "editor-mixer-name-button",
+  "mixer-peak": "editor-mixer-peak",
   "row-select": "editor-track-select-overlay",
   "section-add": "editor-section-add editor-pressable",
   "transport-key":

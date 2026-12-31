@@ -30,6 +30,7 @@ import { DevicesPanel } from "./DevicesPanel";
 
 const engine = vi.hoisted(() => ({
   previewInserts: vi.fn(),
+  previewMix: vi.fn(),
   previewSend: vi.fn(),
   getInsertSpectrum: vi.fn(),
   readTrackWaveform: vi.fn(() => []),

@@ -43,6 +43,7 @@ interface TransportBarProps {
   onBrowserToggle: () => void;
   keyboardOpen: boolean;
   onKeyboardToggle: () => void;
+  onMixerToggle: () => void;
   recording: {
     isRecording: boolean;
     recordingKind: RecordingKind | null;
@@ -143,6 +144,7 @@ export function TransportBar({
   recording,
   keyboardOpen,
   onKeyboardToggle,
+  onMixerToggle,
 }: TransportBarProps) {
   const { project, dispatch, canUndo, canRedo } = useProjectContent();
   const { needsSaving, autosaveError } = useProjectStoreMeta();
@@ -211,6 +213,7 @@ export function TransportBar({
     "toggle-cycle": unlessRecording(handleCycleToggle),
     "cycle-selection": unlessRecording(cycleSelection),
     "toggle-metronome": handleMetronomeToggle,
+    "toggle-mixer": onMixerToggle,
   });
 
   usePluginNotice();

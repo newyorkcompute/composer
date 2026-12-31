@@ -1,4 +1,4 @@
-import type { Project } from "@composer/song";
+import type { ChannelMix, Project } from "@composer/song";
 import type { InstalledPlugin } from "../../../shared/native-engine";
 import type { KnobValue } from "@composer/song/track-inserts";
 import { withChannelMix } from "@composer/song/device-channel";
@@ -274,6 +274,13 @@ export class SwitchingEngine implements AudioEngine {
     this.browser.previewSend(channelId, effectId, amount);
     if (this.project && this.native.isActive()) {
       this.native.loadProject(withSend(this.project, channelId, effectId, amount));
+    }
+  }
+
+  previewMix(channelId: string, mix: Pick<ChannelMix, "volume" | "pan">): void {
+    this.browser.previewMix(channelId, mix);
+    if (this.project && this.native.isActive()) {
+      this.native.loadProject(withChannelMix(this.project, channelId, mix));
     }
   }
 

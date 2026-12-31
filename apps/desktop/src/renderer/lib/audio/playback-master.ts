@@ -54,6 +54,11 @@ export class PlaybackMaster {
     this.limiterInput.connect(this.limiter);
   }
 
+  /** The mix after its fader, before the limiter and without the click. */
+  get output(): Tone.ToneAudioNode {
+    return this.fader.node;
+  }
+
   setVolume(volume: number): void {
     this.fader.setVolume(volume);
   }

@@ -47,6 +47,7 @@ vi.mock("./piano-samples", async (importOriginal) => ({
 import { NativeEngine } from "./native-engine";
 import type { MidiClip } from "@composer/song";
 import type { InstrumentId } from "@composer/song/instruments";
+import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { createSharedEffect } from "@composer/song/shared-effects";
 import { createPluginInsert, createTrackInsert } from "@composer/song/track-inserts";
 import { audioClip, audioSong, pluginSong } from "./native-test-song";
@@ -260,6 +261,11 @@ describe("NativeEngine", () => {
     status({}, [[0.5, 0.25]]);
     expect(engine.readTrackWaveform("track")).toEqual([Float32Array.of(0.5), Float32Array.of(0.25)]);
     expect(engine.advanceMeter("track", 16)).toBe(true);
+    status({}, [[0.5, 0.25], [0.75, 1]]);
+    expect(engine.readTrackWaveform(MASTER_CHANNEL_ID)).toEqual([
+      Float32Array.of(0.75),
+      Float32Array.of(1),
+    ]);
     engine.stop();
     expect(engine.readTrackWaveform("track")).toBeNull();
   });

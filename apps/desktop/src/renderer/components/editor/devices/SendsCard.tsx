@@ -15,7 +15,8 @@ export type Send = {
 
 const SEND_SCALE = { min: 0, max: 1, step: 0.01, default: 0, unit: "%" } as const;
 
-function SendKnob({
+/** How much of a channel goes into a shared effect. */
+export function SendKnob({
   send: { channelId, effectId, label, amount },
   dispatch,
 }: {

@@ -14,6 +14,7 @@ import { AppSettingsDialog, type SettingsPageId } from "./AppSettingsDialog";
 import { AddTrackMenu } from "./AddTrackMenu";
 import { GroupTracksDialog } from "./GroupTracksDialog";
 import { MasterVolume } from "./MasterVolume";
+import { MixerButton } from "./mixer/MixerButton";
 import { ProfileMenu } from "./ProfileMenu";
 import { SnapMenu } from "./SnapMenu";
 import { ZoomControls } from "./ZoomControls";
@@ -208,7 +209,7 @@ function EditorAppInner() {
   } = useEditorShell({
     composerOpen,
     browserOpen,
-    bottomEditorCollapsed: detail.collapsed,
+    bottomPanel: detail.collapsed ? null : detail.view,
     arrangementReady: projectSessionReady,
   });
 
@@ -379,6 +380,7 @@ function EditorAppInner() {
         recording={recording}
         keyboardOpen={softwareKeyboard.open}
         onKeyboardToggle={softwareKeyboard.toggle}
+        onMixerToggle={detail.toggleMixer}
       />
       <TrackSampleLoaderContext value={handleLoadTrackSample}>
         <main
@@ -441,6 +443,10 @@ function EditorAppInner() {
                         onOpenDevices={() => detail.openChannelDevices(MASTER_CHANNEL_ID)}
                         onFadeOut={fitSong}
                       />
+                      <MixerButton
+                        open={!detail.collapsed && detail.view === "mixer"}
+                        onToggle={detail.toggleMixer}
+                      />
                       {[joinAndBounceStatus, audioClipEdits.status].map(
                         (status) =>
                           status && (
@@ -495,6 +501,8 @@ function EditorAppInner() {
                 view={detail.view}
                 onViewChange={detail.setView}
                 onEditGroup={groupDialog.editGroup}
+                onSelectChannel={detail.selectChannel}
+                onOpenChannel={detail.openChannelDevices}
                 dispatch={dispatch}
                 onCollapsedChange={detail.setCollapsed}
                 panelHeight={pianoRollExpandedHeight}

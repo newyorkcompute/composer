@@ -230,6 +230,8 @@ struct Engine::Plan final : Timeline {
   static void turnFader(const Setting& gain, Sound& sound, const Parts& parts);
   /// The devices and the fader of a group or a shared effect, and on to the whole mix.
   void mixBus(size_t channel, const Bus& bus, Sound& sound, const Parts& parts, int frames);
+  /// Keep the loudest sample for the next report.
+  void measure(size_t channel, const Sound& sound, int frames);
   /// Play what leaves the fader of a channel into the shared effects, and into `target`.
   void passOn(size_t channel, const std::vector<Send>& sends, Sound& sound, Sound& target, int frames);
 };
@@ -383,6 +385,7 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
   isNew = false;
 
   turnFader(score->masterGain, mix, parts);
+  measure(channel, mix, frames);
   if (!isPlaying) return;
   const long long clickClock = clock - static_cast<long long>(score->latency);
   for (const auto& click : play.countInClicks) {
@@ -513,8 +516,9 @@ void Engine::Plan::mixBus(size_t channel, const Bus& bus, Sound& sound, const Pa
   passOn(channel, bus.sends, sound, mix, frames);
 }
 
-void Engine::Plan::passOn(
-    size_t channel, const std::vector<Send>& sends, Sound& sound, Sound& target, int frames) {
+void Engine::Plan::measure(size_t channel, const Sound& sound, int frames) {
+  // Before the first score there is nothing to report.
+  if (!meters) return;
   float peaks[2] = {0, 0};
   for (int side = 0; side < 2; side += 1) {
     for (int frame = 0; frame < frames; frame += 1) {
@@ -523,6 +527,11 @@ void Engine::Plan::passOn(
   }
   raise(meters->channels[channel].left, peaks[0]);
   raise(meters->channels[channel].right, peaks[1]);
+}
+
+void Engine::Plan::passOn(
+    size_t channel, const std::vector<Send>& sends, Sound& sound, Sound& target, int frames) {
+  measure(channel, sound, frames);
 
   const auto play = [frames](HoldBack& holdBack, Sound& from, Sound& to) {
     holdBack.process(from.sides[0].data(), from.sides[1].data(), frames);
@@ -568,7 +577,7 @@ void Engine::setScore(std::shared_ptr<const Score> score) {
   score_ = std::move(score);
   meters_ = std::make_shared<Meters>(Meters{
       score_->revision,
-      std::vector<Peaks>(score_->tracks.size() + score_->groups.size() + score_->effects.size())});
+      std::vector<Peaks>(score_->tracks.size() + score_->groups.size() + score_->effects.size() + 1)});
   submit(std::make_unique<Plan>(Plan::Action::CONTINUE, score_, meters_, sampleRate_, std::move(shared)));
 }
 

@@ -20,6 +20,7 @@ function fakeEngine(beat: number) {
     loadProject: vi.fn(),
     applyMix: vi.fn(),
     previewInserts: vi.fn(),
+    previewMix: vi.fn(),
     previewSend: vi.fn(),
     prepare: vi.fn(),
     setStandby: vi.fn(),
@@ -286,6 +287,13 @@ describe("SwitchingEngine", () => {
     engine.previewInserts("track", turned);
     expect(browser.previewInserts).toHaveBeenCalledTimes(2);
     expect(native.loadProject).toHaveBeenCalledExactlyOnceWith(audioSong({ inserts: turned }));
+  });
+
+  it("lets a fader be heard while it is dragged", async () => {
+    await engine.play(song);
+    engine.previewMix("track", { volume: 0.25 });
+    expect(browser.previewMix).toHaveBeenCalledExactlyOnceWith("track", { volume: 0.25 });
+    expect(native.loadProject).toHaveBeenLastCalledWith(audioSong({ volume: 0.25 }));
   });
 
   it("lets a send be heard while it is dragged", async () => {

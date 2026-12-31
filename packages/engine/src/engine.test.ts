@@ -229,7 +229,7 @@ describe("running live", () => {
     engine = startLiveEngine();
     const steady = new Float32Array(SAMPLE_RATE).fill(0.5);
     const before = Date.now();
-    engine.send(...setUp(steady), commands.setScore(score({ revision: 7, endSeconds: 0.5 })), play(0.1));
+    engine.send(...setUp(steady), commands.setScore(score({ revision: 7, endSeconds: 0.5, masterGain: 0.5 })), play(0.1));
 
     const { position, levels } = await engine.status(
       ({ position, levels }) => position.isPlaying && levels!.peaks[0]![0] > 0,
@@ -239,6 +239,9 @@ describe("running live", () => {
     expect(position.startsAtMs).toBeLessThan(Date.now() + 100);
     expect(levels!.revision).toBe(7);
     expect(levels!.peaks[0]![0]).toBeCloseTo(0.5, 3);
+    // The whole mix comes last, after its own fader.
+    expect(levels!.peaks).toHaveLength(2);
+    expect(levels!.peaks[1]![0]).toBeCloseTo(0.25, 3);
 
     await engine.status(({ position: { play, isPlaying } }) => play === 1 && !isPlaying);
     expect(Date.now() - position.startsAtMs).toBeGreaterThan(350);
