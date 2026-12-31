@@ -43,7 +43,7 @@ export default async function HomePage() {
               <span className="block">Edit every part.</span>
             </h1>
             <p className="max-w-[44ch] text-lg leading-[30px] text-pretty text-muted-foreground">
-              Composer is a music editor for Mac. Ask for a part, change a few bars, or play it
+              Composer is an AI-native DAW for Mac. Ask for a part, change a few bars, or play it
               yourself.
             </p>
           </div>
@@ -65,8 +65,8 @@ export default async function HomePage() {
         <div className="flex flex-col items-start gap-6">
           <div className="flex flex-col gap-4 text-lg leading-[30px] text-pretty text-muted-foreground">
             <p>
-              Composer is a music editor with an AI chat in it. Ask for drums, a bass line or a
-              whole song, and it lands on the timeline.
+              Composer is an AI-native DAW: the chat works in the same song you do. Ask for drums, a
+              bass line or a whole song, and it lands on the timeline.
             </p>
             <p>
               Audio, MIDI, Splice sounds and your own VST3 plugins work together in one song. Edit any

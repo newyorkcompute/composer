@@ -18,7 +18,7 @@ export async function SiteFooter() {
           <div className="flex text-base text-foreground">
             <HomeLink />
           </div>
-          <p>A music editor for Mac, with AI in it.</p>
+          <p>The AI-native DAW for Mac.</p>
           <p>© 2026 New York Compute</p>
         </div>
         <LinkGroup name="Product">
