@@ -32,7 +32,7 @@ it("notes the age and gives the free credits, with a hash of where they signed i
   expect(update).toHaveBeenCalledWith({ adult_confirmed_at: expect.any(String) });
   expect(callDatabase).toHaveBeenCalledWith("claim_trial_credits", {
     p_account: "ana",
-    p_credits: 50,
+    p_credits: 150,
     p_network: expect.stringMatching(/^[0-9a-f]{64}$/),
   });
 });
