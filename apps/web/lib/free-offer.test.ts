@@ -34,7 +34,7 @@ test("offers the welcome credits up to the last place", async () => {
 
 test("stops offering them by itself once every place is taken", async () => {
   databaseWithTaken(100);
-  expect(await freeOffer()).toEqual({ credits: 50, places: null });
+  expect(await freeOffer()).toEqual({ credits: 150, places: null });
 });
 
 test("stops offering them once plans are on sale", async () => {
@@ -42,24 +42,24 @@ test("stops offering them once plans are on sale", async () => {
   vi.stubEnv("STRIPE_SECRET_KEY", "secret");
   vi.stubEnv("STRIPE_WEBHOOK_SECRET", "webhook");
   vi.stubEnv("STRIPE_PORTAL_CONFIGURATION", "portal");
-  expect(await freeOffer()).toEqual({ credits: 50, places: null });
+  expect(await freeOffer()).toEqual({ credits: 150, places: null });
 });
 
 test("promises only what everyone gets when the database doesn't answer, and logs it", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
-  expect(await freeOffer()).toEqual({ credits: 50, places: null });
+  expect(await freeOffer()).toEqual({ credits: 150, places: null });
   expect(log).toHaveBeenCalled();
 });
 
 test("doesn't break the page when a setting is missing", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubEnv("SUPABASE_SECRET_KEY", "");
-  expect(await freeOffer()).toEqual({ credits: 50, places: null });
+  expect(await freeOffer()).toEqual({ credits: 150, places: null });
   expect(log).toHaveBeenCalled();
 });
 
 test("works without a database", async () => {
   vi.stubEnv("SUPABASE_URL", "");
-  expect(await freeOffer()).toEqual({ credits: 50, places: null });
+  expect(await freeOffer()).toEqual({ credits: 150, places: null });
 });
