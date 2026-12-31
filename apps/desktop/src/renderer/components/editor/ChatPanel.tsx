@@ -198,7 +198,7 @@ export const ChatPanel = memo(function ChatPanel({
   };
   const handleNewChat = thenFocus(promptRef, viewModel.startNewChat);
   const handleShowEarlier = thenFocus(promptRef, viewModel.showEarlierMessages);
-  const hasLog = viewModel.messages.length > 0 || Boolean(undone);
+  const hasLog = viewModel.hasMessages || Boolean(undone);
   const isAgentLoading = availability.status === "loading";
   useEffect(() => {
     if (chatRequest && !isAgentLoading) handleChatRequest(chatRequest);
@@ -224,6 +224,7 @@ export const ChatPanel = memo(function ChatPanel({
               messages={viewModel.messages}
               chatEndIds={viewModel.chatEndIds}
               onShowEarlier={handleShowEarlier}
+              canAsk={!needsSetup}
               isSongEmpty={viewModel.store.committed.tracks.length === 0}
               isBusy={viewModel.isBusy}
               showThinking={viewModel.showThinking}

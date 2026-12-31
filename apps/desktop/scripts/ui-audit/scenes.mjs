@@ -574,7 +574,7 @@ export const SCENES = [
       });
       await press(page, "button", "Show earlier messages");
     },
-    shows: find("button", "New chat"),
+    shows: "::-p-text(Make the drums hit harder)",
   },
   {
     id: "chat-went-back",

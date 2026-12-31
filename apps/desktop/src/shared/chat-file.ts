@@ -29,6 +29,8 @@ export const storedChatSchema = z.object({
     .object({
       messages: messagesSchema.min(1),
       changes: z.array(z.string()).max(MAX_UNDONE_CHANGES + 1),
+      /** `chatEndIds` from before going back. */
+      chatEndIds: z.array(z.string()).optional(),
     })
     .optional(),
   /** Missing in chats saved before costs were counted. */

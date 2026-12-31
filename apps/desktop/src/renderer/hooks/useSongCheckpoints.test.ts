@@ -23,14 +23,17 @@ function useSong() {
     storeRef.current = store;
   });
   const generationRef = useRef(1);
+  const [chatEndIds, setChatEndIds] = useState<ReadonlySet<string>>(new Set());
   const checkpoints = useSongCheckpoints({
     storeRef,
     generationRef,
     dispatch,
     messages,
     setMessages,
+    chatEndIds,
+    setChatEndIds,
   });
-  return { store, dispatch, messages, setMessages, generationRef, checkpoints };
+  return { chatEndIds, setChatEndIds, store, dispatch, messages, setMessages, generationRef, checkpoints };
 }
 
 /** A song where the first request set the tempo to 90, and the second to 100. */
@@ -65,6 +68,19 @@ describe("useSongCheckpoints", () => {
         },
       },
     });
+  });
+
+  it.each([
+    { change: "the earlier chat was returned to", before: ["first"], after: [] },
+    { change: "a new chat was started", before: [], after: ["first"] },
+  ])("brings messages back into their own chat after $change", async ({ before, after }) => {
+    const { result } = await songWithTwoRequests();
+    act(() => result.current.setChatEndIds(new Set(before)));
+    await act(() => result.current.checkpoints.goBack("second"));
+    act(() => result.current.setChatEndIds(new Set(after)));
+    await act(() => result.current.checkpoints.bringBack());
+    expect(result.current.messages.map(({ id }) => id)).toEqual(["first", "second"]);
+    expect([...result.current.chatEndIds]).toEqual(before);
   });
 
   it("goes back step by step, and returns to where the user started", async () => {

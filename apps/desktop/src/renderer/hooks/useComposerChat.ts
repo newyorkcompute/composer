@@ -269,6 +269,8 @@ export function useComposerChat(
     dispatch,
     messages,
     setMessages,
+    chatEndIds,
+    setChatEndIds,
   });
   const { reset: resetCheckpoints, save: saveCheckpoint, forgetUndone, undone } = checkpoints;
 

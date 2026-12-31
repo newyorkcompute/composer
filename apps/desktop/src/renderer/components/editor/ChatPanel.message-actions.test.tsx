@@ -44,8 +44,9 @@ vi.mock("@/hooks/useProjectStore", () => ({
     projectGeneration: 0,
   }),
 }));
+const agent = vi.hoisted(() => ({ availability: { status: "configured" } }));
 vi.mock("@/hooks/useAgentAvailability", () => ({
-  useAgentAvailability: () => ({ availability: { status: "configured" }, refresh: vi.fn() }),
+  useAgentAvailability: () => ({ ...agent, refresh: vi.fn() }),
 }));
 vi.mock("@/hooks/useComposerBusy", () => ({ useComposerBusy: () => chat.isSongBusy }));
 
@@ -92,6 +93,7 @@ describe("chat message actions", () => {
   beforeEach(() => {
     window.composer = mockComposerApi();
     chat.messages = [words("1", "user", "Add drums"), words("2", "assistant", "Which **kind**?")];
+    agent.availability = { status: "configured" };
     chat.earlierMessages = [];
     chat.chatEndIds = new Set();
     chat.startNewChat.mockReset();
@@ -164,6 +166,27 @@ describe("chat message actions", () => {
     expect(screen.getByRole("log")).toHaveTextContent(/Add drums.*New chat.*Add bass/);
     expect(button("Show earlier messages")).toBeNull();
     expect(chat.returnToEarlierChat).not.toHaveBeenCalled();
+  });
+
+  it("hides them again, with a way back, once going back empties the new chat", async () => {
+    chat.earlierMessages = chat.messages;
+    chat.messages = [words("3", "user", "Add bass")];
+    const { rerender } = render(panel());
+    await userEvent.click(button("Show earlier messages")!);
+    chat.messages = [];
+    rerender(panel());
+    expect(screen.queryByText("Add drums")).toBeNull();
+    await userEvent.click(button("Show earlier messages")!);
+    expect(chat.returnToEarlierChat).toHaveBeenCalledOnce();
+  });
+
+  it("still offers earlier messages when the user has to sign in first", () => {
+    agent.availability = { status: "not-set-up" };
+    chat.earlierMessages = chat.messages;
+    chat.messages = [];
+    renderPanel();
+    expect(button("Show earlier messages")).toBeVisible();
+    expect(screen.queryByText(/then describe what you want/)).toBeNull();
   });
 
   it("copies a message as it was written", async () => {
