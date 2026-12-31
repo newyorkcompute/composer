@@ -89,7 +89,7 @@ it("shows a sign-in button while signed out, and keeps settings and feedback", a
   await signInAs(null);
   await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
   expect(signIn).toHaveBeenCalledOnce();
-  expect(await screen.findByRole("button", { name: "Open the browser again" })).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Open browser again" })).toBeVisible();
 
   await userEvent.click(screen.getByRole("button", { name: "Profile menu: Not signed in" }));
   expect(await screen.findByRole("menuitem", { name: /^Settings/ })).toBeVisible();
@@ -98,5 +98,5 @@ it("shows a sign-in button while signed out, and keeps settings and feedback", a
   expect(screen.queryByRole("menuitem", { name: "Sign out" })).toBeNull();
 
   await signInAs("ana@example.com");
-  expect(screen.queryByRole("button", { name: "Open the browser again" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Open browser again" })).toBeNull();
 });

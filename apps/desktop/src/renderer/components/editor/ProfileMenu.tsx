@@ -52,7 +52,7 @@ export function ProfileMenu({ compact = false, ...props }: ProfileMenuProps) {
         className={compact ? undefined : "flex-1"}
         onClick={() => void signIn()}
       >
-        {isWaiting ? "Open the browser again" : "Sign in"}
+        {isWaiting ? "Open browser again" : "Sign in"}
       </Button>
     </div>
   );
