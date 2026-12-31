@@ -2069,6 +2069,14 @@ body {
   place-content: center;
   gap: 0.35rem;
   padding: 2rem;
+  /* Fades the grid lines out behind the words, without an edge. */
+  background: radial-gradient(
+      closest-side,
+      color-mix(in oklab, var(--surface-lane) 88%, transparent) 45%,
+      color-mix(in oklab, var(--surface-lane) 45%, transparent) 72%,
+      transparent
+    )
+    center / min(52rem, 100%) min(22rem, 100%) no-repeat;
   color: var(--text-muted);
   text-align: center;
   pointer-events: none;

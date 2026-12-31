@@ -21,7 +21,7 @@ export function ArrangementEmptyState({
         loops follow it. You can also ask Composer to make a sound.
       </span>
       <div>
-        <Button type="button" variant="outline" size="sm" onClick={() => void onImportAudio()}>
+        <Button type="button" variant="secondary" size="sm" onClick={() => void onImportAudio()}>
           <FileAudio size={14} aria-hidden />
           Choose a file…
         </Button>
@@ -42,7 +42,7 @@ function OpenLastSong() {
 
   if (name === null) return null;
   return (
-    <Button type="button" variant="outline" size="sm" onClick={() => void openLastProject()}>
+    <Button type="button" variant="secondary" size="sm" onClick={() => void openLastProject()}>
       <FolderOpen size={14} aria-hidden />
       <span>Open “{name}”</span>
     </Button>
