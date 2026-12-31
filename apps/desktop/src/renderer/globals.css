@@ -642,9 +642,11 @@ body {
   top: 4px;
   bottom: 4px;
   left: var(--section-left);
-  width: var(--section-width);
-  background-color: color-mix(in oklab, var(--section-color) 20%, var(--surface-2));
-  box-shadow: inset 3px 0 0 var(--section-color);
+  /* The gap after each section shows where the next one starts. It never hides a tiny section. */
+  --section-gap: min(2px, var(--section-width) / 4);
+  --section-chip-width: calc(var(--section-width) - var(--section-gap));
+  width: var(--section-chip-width);
+  background-color: color-mix(in oklab, var(--section-color) 32%, var(--surface-2));
   border: none;
   border-radius: var(--radius-control);
   color: var(--foreground);
@@ -656,7 +658,8 @@ body {
   letter-spacing: 0.05em;
   cursor: grab;
   transition: opacity var(--motion-fast) var(--ease-out);
-  padding: 0 0.75rem;
+  /* Zoomed far out, full padding would push a short section over the next one. */
+  padding: 0 min(0.75rem, var(--section-chip-width) / 2);
   touch-action: none;
   user-select: none;
 }
@@ -763,7 +766,8 @@ body {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 8px;
+  /* At most a third each, so a short section can still be dragged by its middle. */
+  width: min(8px, var(--section-chip-width) / 3);
   cursor: ew-resize;
 }
 
@@ -773,6 +777,13 @@ body {
 
 .editor-section-resize-handle.is-end {
   right: 0;
+}
+
+/* The gap resizes too, so the pointer finds no dead spot between two sections. */
+.editor-section-resize-handle.is-end::after {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--section-gap)) 0 0;
 }
 
 .editor-section-resize-handle:hover {
