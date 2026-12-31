@@ -18,6 +18,7 @@ Each folder below has its own `AGENTS.md`. Before you plan, change or review any
 | [`packages/ai-music`](packages/ai-music/AGENTS.md) | Requests to Lyria, ElevenLabs and ACE Music |
 | [`packages/assistant`](packages/assistant/AGENTS.md) | What the chat tells a model |
 | [`packages/cloud`](packages/cloud/AGENTS.md) | How the app talks to our server |
+| [`packages/credits-tests`](packages/credits-tests/AGENTS.md) | Tests of the app and our server together, on credits |
 | [`packages/database`](packages/database/AGENTS.md) | The tables behind accounts, credits and AI spending |
 | [`packages/ui`](packages/ui/AGENTS.md) | Controls, menus, dialogs, `ui-sdk` and shadcn. Also the rules for every color in the app and on the website |
 | [`packages/effects`](packages/effects/AGENTS.md) | The sound of our own effects |

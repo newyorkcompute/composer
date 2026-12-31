@@ -350,11 +350,15 @@ describe("chat", () => {
     ["a message", message("user", { type: "text", text: rare })],
     [
       "what should be a model's notes",
-      message("assistant", {
-        type: "reasoning",
-        text: "",
-        providerMetadata: { openai: { reasoningEncryptedContent: rare } },
-      }),
+      message(
+        "assistant",
+        {
+          type: "reasoning",
+          text: "",
+          providerMetadata: { openai: { reasoningEncryptedContent: rare } },
+        },
+        { type: "text", text: "Done." },
+      ),
     ],
   ])("sets enough aside for text that has far more tokens than it looks, in %s", async (_where, sent) => {
     await read(await chat({}, [message("user", { type: "text", text: "Hi" }), sent]));

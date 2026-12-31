@@ -1,0 +1,45 @@
+{
+  "name": "credits-tests",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/credits-tests/src",
+  "projectType": "library",
+  "tags": [
+    "type:lib"
+  ],
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsc --noEmit -p packages/credits-tests/tsconfig.json"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "eslint --config packages/credits-tests/eslint.config.mjs packages/credits-tests/src --max-warnings=0"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --config packages/credits-tests/vitest.config.ts"
+      }
+    },
+    "test-changed": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --config packages/credits-tests/vitest.config.ts --changed origin/main --passWithNoTests"
+      }
+    },
+    "test-coverage": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --config packages/credits-tests/vitest.config.ts"
+      }
+    }
+  },
+  "implicitDependencies": [
+    "desktop",
+    "web"
+  ]
+}

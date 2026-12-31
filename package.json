@@ -49,6 +49,7 @@
     "apps/web/**/*.{ts,tsx,css}": "eslint --config apps/web/eslint.config.mjs --max-warnings=0",
     "packages/ai-music/**/*.ts": "eslint --config packages/ai-music/eslint.config.mjs --max-warnings=0",
     "packages/cloud/**/*.ts": "eslint --config packages/cloud/eslint.config.mjs --max-warnings=0",
+    "packages/credits-tests/**/*.ts": "eslint --config packages/credits-tests/eslint.config.mjs --max-warnings=0",
     "packages/database/**/*.ts": "eslint --config packages/database/eslint.config.mjs --max-warnings=0",
     "packages/assistant/**/*.ts": "eslint --config packages/assistant/eslint.config.mjs --max-warnings=0",
     "packages/effects/**/*.{ts,mjs}": "eslint --config packages/effects/eslint.config.mjs --max-warnings=0",
