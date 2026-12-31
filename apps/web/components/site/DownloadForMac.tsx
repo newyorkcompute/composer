@@ -22,24 +22,18 @@ export function DownloadForMac({ url, children }: { url: string; children: React
 
   return (
     <div className="flex flex-col items-start gap-3">
-      <DownloadLink
-        ref={linkRef}
-        url={url}
-        onDownload={() => {
-          if (stepsRef.current) stepsRef.current.open = true;
-        }}
-      />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <DownloadLink
+          ref={linkRef}
+          url={url}
+          onDownload={() => {
+            if (stepsRef.current) stepsRef.current.open = true;
+          }}
+        />
+        {/* In sight before the download, because the app doesn't open on an Intel Mac. */}
+        <p className="text-sm text-muted-foreground">M1 or later</p>
+      </div>
       {children}
-      <p className="text-sm text-muted-foreground">{MAC_NEEDED}</p>
-      <p className="text-sm text-pretty text-muted-foreground">
-        Mac for now. Windows and Linux are on the roadmap.{" "}
-        <a
-          href="#updates"
-          className="text-foreground underline decoration-muted-foreground/50 underline-offset-4 transition-colors hover:decoration-current"
-        >
-          Tell us which you need
-        </a>
-      </p>
       <details ref={stepsRef} className="group max-w-lg">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-medium transition-colors hover:text-muted-foreground [&::-webkit-details-marker]:hidden">
           How to install it
@@ -48,7 +42,8 @@ export function DownloadForMac({ url, children }: { url: string; children: React
             className="size-4 transition-transform duration-200 group-open:rotate-180"
           />
         </summary>
-        <div className="pt-1">
+        <div className="flex flex-col gap-3 pt-1 text-pretty">
+          <p className="text-muted-foreground">{MAC_NEEDED}</p>
           <InstallSteps />
         </div>
       </details>
