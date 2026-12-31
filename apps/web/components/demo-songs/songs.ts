@@ -1,4 +1,5 @@
 import type { StaticImageData } from "next/image";
+import type { LogoCompany } from "@composer/ui/components/company-logo";
 import easyNow from "./easy-now.jpg";
 import lastLightOn from "./last-light-on.jpg";
 import longWayHome from "./long-way-home.jpg";
@@ -9,8 +10,9 @@ import stayTillSix from "./stay-till-six.jpg";
 export interface DemoSong {
   title: string;
   genre: string;
-  /** Who made the model that wrote it. */
+  /** The model that wrote it, and whose it is. */
   model: string;
+  company: LogoCompany;
   description: string;
   lyrics: string;
   cover: StaticImageData;
@@ -24,6 +26,7 @@ export const DEMO_SONGS: DemoSong[] = [
     title: "Easy Now",
     genre: "Afrobeats",
     model: "ElevenLabs",
+    company: "elevenlabs",
     description: "Sung by a man over plucked guitar, shakers and a log drum.",
     lyrics: `You walk in slow and the whole room turns
 Gold on your wrist, nothing to prove
@@ -42,6 +45,7 @@ Dance with me till the sun goes down`,
     title: "Last Light On",
     genre: "Cinematic",
     model: "Google Lyria",
+    company: "google",
     description: "Sung by a man over piano, strings, a choir and big drums.",
     lyrics: `Snow on the harbor, boats coming in
 One lamp burning where the dark begins
@@ -60,6 +64,7 @@ I’ll find my way to the last light on`,
     title: "Long Way Home",
     genre: "R&B",
     model: "ACE Music",
+    company: "acemusic",
     description: "Sung by a woman over electric piano, bass and slow drums.",
     lyrics: `Streetlights hung on an empty avenue
 Window down and the night is coming through
@@ -79,6 +84,7 @@ Take the long way home`,
     title: "Stay Till Six",
     genre: "House",
     model: "ElevenLabs",
+    company: "elevenlabs",
     description: "Sung by a woman over a steady kick and a deep bass line.",
     lyrics: `Coat on the chair, shoes by the door
 You said one song, that was hours ago
@@ -97,6 +103,7 @@ Stay till six, stay till six`,
     title: "Rain Check",
     genre: "Lo-fi",
     model: "Google Lyria",
+    company: "google",
     description: "Sung by a woman over dusty drums, felt piano and guitar.",
     lyrics: `Kettle’s on, the window’s grey
 Cancelled all my plans today
@@ -115,6 +122,7 @@ Call it a rain check`,
     title: "Only Loud",
     genre: "Indie rock",
     model: "ACE Music",
+    company: "acemusic",
     description: "Sung by a man over jangly guitars and fast live drums.",
     lyrics: `Your brother’s van and a broken tape
 We drew the coast on a paper plate

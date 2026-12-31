@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import googleLogo from "@composer/ui/company-logos/google.svg";
+import { CompanyLogo } from "@composer/ui/components/company-logo";
 import {
   Popover,
   PopoverContent,
@@ -120,7 +122,12 @@ function SongCard({
         </button>
         {seconds !== undefined && (
           <div className="demo-song-position">
-            <div aria-hidden style={{ scale: `${seconds / song.seconds} 1` }} />
+            <div aria-hidden className="demo-song-line">
+              <div style={{ width: `${(seconds / song.seconds) * 100}%` }} />
+            </div>
+            <span aria-hidden className="demo-song-time">
+              {timeText(seconds)}
+            </span>
             {/* eslint-disable-next-line no-restricted-syntax -- invisible, over the drawn line */}
             <input
               type="range"
@@ -136,7 +143,14 @@ function SongCard({
       <div className="flex flex-col items-start">
         <h3 className="font-medium">{song.title}</h3>
         <p className="text-sm text-muted-foreground">{song.genre}</p>
-        <p className="text-sm text-muted-foreground">{song.model}</p>
+        <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+          <CompanyLogo
+            company={song.company}
+            googleLogo={googleLogo.src}
+            className="size-3.5 shrink-0"
+          />
+          {song.model}
+        </p>
         <Popover>
           <PopoverTrigger
             variant="quiet"
