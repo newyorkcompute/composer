@@ -53,6 +53,13 @@ export const finishedToolCalls = (messages: readonly UIMessage[]): ReadonlySet<s
     ),
   );
 
+/** Separating stems is free, unless ElevenLabs does it. */
+const isPaidFor = (part: MessagePart) =>
+  COMPOSING_TOOLS.has(toolNameOfPart(part) ?? "") ||
+  (toolNameOfPart(part) === "separateAudioStems" &&
+    "input" in part &&
+    (part.input as { useElevenLabs?: unknown } | undefined)?.useElevenLabs === true);
+
 const LOST_MUSIC =
   "Composer restarted before this was in the song. It may have been paid for, and may be in My samples, under Generated. Ask the user before making it again.";
 
@@ -66,8 +73,8 @@ const stepsOf = (parts: readonly MessagePart[]): MessagePart[][] => {
 };
 
 /**
- * For saving. A restart loses every call that isn't in the song, so those are left out. Only music
- * stays, as failed, because making it again would be paid for again.
+ * For saving. A restart loses every call that isn't in the song, so those are left out. Only paid
+ * music stays, as failed, because making it again would be paid for again.
  */
 export function withoutLostTools(
   messages: readonly UIMessage[],
@@ -82,7 +89,7 @@ export function withoutLostTools(
     return step.flatMap((part): MessagePart[] => {
       if (part.type === "reasoning") return isReasoningUsed ? [part] : [];
       if (!isLost(part) || !("toolCallId" in part)) return [part];
-      if (isHalfCall(part) || !COMPOSING_TOOLS.has(toolNameOfPart(part) ?? "")) return [];
+      if (isHalfCall(part) || !isPaidFor(part)) return [];
       const { type, toolCallId, input } = part;
       return [{ type, toolCallId, input, state: "output-error", errorText: LOST_MUSIC } as MessagePart];
     });

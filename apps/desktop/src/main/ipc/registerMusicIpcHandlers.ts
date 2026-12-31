@@ -452,6 +452,13 @@ export function registerMusicIpcHandlers(
       if (signal.aborted) {
         throw new MusicCancelledError();
       }
+      const keepStems = (separated?: MusicStemSeparationSuccess) =>
+        outcome.stems.forEach(({ label, bytes }, index) => {
+          keepForAllProjects(
+            { audio: bytes, prompt: `${label} stem`, providerId: provider.id },
+            separated?.stems[index]?.assetPath,
+          );
+        });
       const separated = await importStemSeparationStems(
         service,
         {
@@ -460,13 +467,11 @@ export function registerMusicIpcHandlers(
         },
         outcome,
         signal,
-      );
-      outcome.stems.forEach(({ label, bytes }, index) => {
-        keepForAllProjects(
-          { audio: bytes, prompt: `${label} stem`, providerId: provider.id },
-          separated.stems[index]?.assetPath,
-        );
+      ).catch((error: unknown) => {
+        if (error instanceof StaleImportError) keepStems();
+        throw error;
       });
+      keepStems(separated);
       return separated;
     } catch (error) {
       return toMusicIpcResult<MusicStemSeparationSuccess>(error);

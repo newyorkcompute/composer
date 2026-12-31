@@ -293,18 +293,24 @@ describe("useComposerChat without a connection", () => {
         id,
         { type: "start-step" },
         { type: "tool-input-available", toolCallId: `call-${(calls += 1)}`, toolName: "setTempo", input: {} },
+        ...words(`Step ${calls}`),
+        { type: "text-end", id: `Step ${calls}` },
         { type: "finish-step" },
       ),
       { requestId: id, type: "done" },
     ]);
+    // Going on by itself after a lost connection doesn't start the count again.
+    replies.splice(MAX_REPLY_STEPS - 2, 0, unreachable);
     const { result } = await send();
     await wait(60_000);
-    expect(requests).toHaveLength(MAX_REPLY_STEPS);
+    expect(requests).toHaveLength(MAX_REPLY_STEPS + 1);
+    expect(executeChatTool).toHaveBeenCalledTimes(MAX_REPLY_STEPS);
     expect(result.current).toMatchObject({ isBusy: false, error: { name: "ChatStepLimitError" } });
 
     act(() => result.current.resumeReply());
     await wait(60_000);
-    expect(requests).toHaveLength(MAX_REPLY_STEPS * 2);
+    expect(requests).toHaveLength(MAX_REPLY_STEPS * 2 + 1);
+    expect(JSON.stringify(requests[MAX_REPLY_STEPS + 1]!.messages)).toContain(`"Step ${MAX_REPLY_STEPS}"`);
     expect(executeChatTool).toHaveBeenCalledTimes(MAX_REPLY_STEPS * 2);
     expect(result.current.messages).toHaveLength(2);
   });

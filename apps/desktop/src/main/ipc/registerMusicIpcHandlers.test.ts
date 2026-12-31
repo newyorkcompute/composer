@@ -786,7 +786,7 @@ describe("registerMusicIpcHandlers stem separation", () => {
     });
   });
 
-  it("rolls back partial imports when project generation is stale", async () => {
+  it("rolls back partial imports when project generation is stale, but keeps the stems for later", async () => {
     importAudioFromBytes
       .mockReset()
       .mockResolvedValueOnce({
@@ -798,6 +798,9 @@ describe("registerMusicIpcHandlers stem separation", () => {
     const handler = handlers.get(IPC_CHANNELS.musicSeparateStems);
     await expect(handler?.({}, STEM_REQUEST)).rejects.toThrow(
       /project changed/i,
+    );
+    await vi.waitFor(() =>
+      expect(keep).toHaveBeenCalledWith(expect.objectContaining({ prompt: expect.stringMatching(/stem$/) })),
     );
     expect(deleteStagedAsset).toHaveBeenCalledWith(
       "assets/vocals.mp3",

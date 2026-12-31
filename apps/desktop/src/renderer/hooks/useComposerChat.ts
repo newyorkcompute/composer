@@ -322,15 +322,18 @@ export function useComposerChat(
     },
     [resetTries, runTurn, saveCheckpoint, sendMessage],
   );
-  const resume = (contextRefs?: AgentContextRef[]) => {
-    const kept = withoutCutOffStep(messages);
+  const resume = (contextRefs?: AgentContextRef[], isAutomatic = false) => {
+    // A reply that was paused ended on a whole step.
+    const kept = pause === "step-limit" ? messages : withoutCutOffStep(messages);
+    const steps = countSteps(kept);
     runTurn(
       (options) => {
         setMessages(kept);
         return sendMessage(undefined, options);
       },
       contextRefs,
-      countSteps(kept),
+      // Only the user can let a reply go past its limit.
+      isAutomatic ? Math.min(stepsBeforeTurnRef.current, steps) : steps,
     );
   };
 
@@ -343,7 +346,7 @@ export function useComposerChat(
     isRequestUnchanged:
       !turnContextRefs?.length ||
       JSON.stringify(turnContextRefs) === JSON.stringify(requestRefs),
-    resume: () => resume(turnContextRefs),
+    resume: () => resume(turnContextRefs, true),
     tries,
     setTries,
   });

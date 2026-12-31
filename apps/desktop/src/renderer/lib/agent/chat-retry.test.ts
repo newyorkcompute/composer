@@ -102,6 +102,13 @@ describe("going on with a reply that was cut off", () => {
     ]);
   });
 
+  it("saves that a lost stem split may have been paid for only when ElevenLabs did it", () => {
+    const split = tool("separateAudioStems", { ok: true });
+    const paid = { ...split, toolCallId: "paid", input: { useElevenLabs: true } };
+    const [, saved] = withoutLostTools(reply(step, split, paid), () => false);
+    expect(saved!.parts).toEqual([step, expect.objectContaining({ toolCallId: "paid", state: "output-error" })]);
+  });
+
   it("asks first only if the latest step has a failed tool", () => {
     const lost = tool("addLayer", { status: "music-provider-error", message: "Lost" });
     expect(canResumeUnasked(reply(step, lost, step))).toBe(false);
