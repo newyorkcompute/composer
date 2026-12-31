@@ -49,7 +49,7 @@ import type { MusicGenerationResult, TimedSection } from "@composer/ai-music/res
 import type { MusicStemSeparationResult } from "../music-service";
 import type { GeneratedAudio, GeneratedLibrary } from "../generated-library";
 import { StaleImportError, type ProjectService } from "../project-service";
-import type { ProjectServices } from "../project-window";
+import type { ProjectWindow } from "../project-window";
 import type { StemModelStore } from "../stem-model-store";
 import type { TrustedWindow } from "./trusted-window";
 
@@ -173,6 +173,17 @@ export function registerMusicIpcHandlers(
   stemModel: Pick<StemModelStore, "read" | "isSaved" | "download">,
   registry: MusicRequestRegistry = defaultMusicRequestRegistry,
 ): void {
+  /** Closing the window asks first until `endMusic`, because music costs money. */
+  const startMusic = (window: ProjectWindow, requestId: string): AbortSignal => {
+    const signal = registry.register(requestId);
+    window.musicRequests.add(requestId);
+    return signal;
+  };
+  const endMusic = (window: ProjectWindow, requestId: string): void => {
+    window.musicRequests.delete(requestId);
+    registry.release(requestId);
+  };
+
   /** Also keeps a copy that every project can use. That copy failing never fails the import. */
   const keepForAllProjects = (
     service: ProjectService,
@@ -230,18 +241,19 @@ export function registerMusicIpcHandlers(
   };
 
   ipcMain.handle(IPC_CHANNELS.musicGenerate, async (event, input: unknown) => {
-    const { musicProviders, projectService } = trustedWindow(event).services;
+    const window = trustedWindow(event);
+    const { musicProviders, projectService } = window.services;
     const request = musicGenerationRequestSchema.parse(input);
-    const signal = registry.register(request.requestId);
+    const signal = startMusic(window, request.requestId);
     const progress = createMusicProgressEmitter({
       sender: event.sender,
       requestId: request.requestId,
       channel: IPC_CHANNELS.musicProgress,
     });
-    const provider = await musicProviders.getFor(
-      "prompt" in request ? "promptGenerate" : "compositionPlan",
-    );
     try {
+      const provider = await musicProviders.getFor(
+        "prompt" in request ? "promptGenerate" : "compositionPlan",
+      );
       const { promptPathMaxMs } = provider.capabilities.duration;
       if ("prompt" in request && request.musicLengthMs > promptPathMaxMs) {
         throw new MusicGenerationError(
@@ -284,13 +296,13 @@ export function registerMusicIpcHandlers(
       return toMusicIpcResult<ImportedAudioFile>(error);
     } finally {
       progress.release();
-      registry.release(request.requestId);
+      endMusic(window, request.requestId);
     }
   });
 
   /** Changes a clip's own audio, and imports the version that comes back. */
   const editClipAudio = async (
-    { projectService }: Pick<ProjectServices, "projectService">,
+    window: ProjectWindow,
     request: { requestId: string; projectGeneration: number },
     kind: "inpaint" | "extend",
     prompt: string,
@@ -300,7 +312,8 @@ export function registerMusicIpcHandlers(
       session: MusicProviderSession,
     ) => Promise<MusicGenerationResult>,
   ) => {
-    const signal = registry.register(request.requestId);
+    const { projectService } = window.services;
+    const signal = startMusic(window, request.requestId);
     try {
       const provider = await getProvider();
       const outcome = await edit(provider, {
@@ -328,36 +341,36 @@ export function registerMusicIpcHandlers(
     } catch (error) {
       return toMusicIpcResult<ImportedAudioFile>(error);
     } finally {
-      registry.release(request.requestId);
+      endMusic(window, request.requestId);
     }
   };
 
   ipcMain.handle(IPC_CHANNELS.musicInpaint, async (event, input: unknown) => {
-    const { services } = trustedWindow(event);
+    const window = trustedWindow(event);
     const request = musicInpaintRequestSchema.parse(input);
     const refusal = refuseSpliceAudio(request.assetPath);
     if (refusal) return refusal;
     return editClipAudio(
-      services,
+      window,
       request,
       "inpaint",
       stylePrompt(request.replacement),
-      () => services.musicProviders.getFor("inpaint"),
+      () => window.services.musicProviders.getFor("inpaint"),
       (provider, session) => provider.inpaint(request, session),
     );
   });
 
   ipcMain.handle(IPC_CHANNELS.musicExtend, async (event, input: unknown) => {
-    const { services } = trustedWindow(event);
+    const window = trustedWindow(event);
     const request = musicExtendRequestSchema.parse(input);
     const refusal = refuseSpliceAudio(request.assetPath);
     if (refusal) return refusal;
     return editClipAudio(
-      services,
+      window,
       request,
       "extend",
       request.prompt,
-      () => services.musicProviders.getFor("inpaint", request.sourceProviderId),
+      () => window.services.musicProviders.getFor("inpaint", request.sourceProviderId),
       (provider, session) => provider.extend(request, session),
     );
   });
@@ -365,13 +378,14 @@ export function registerMusicIpcHandlers(
   ipcMain.handle(
     IPC_CHANNELS.musicGenerateWithReference,
     async (event, input: unknown) => {
-      const { musicProviders, projectService } = trustedWindow(event).services;
+      const window = trustedWindow(event);
+      const { musicProviders, projectService } = window.services;
       const request = musicReferenceConditioningRequestSchema.parse(input);
       const refusal = refuseSpliceAudio(request.assetPath);
       if (refusal) return refusal;
-      const signal = registry.register(request.requestId);
-      const provider = await musicProviders.getFor("referenceConditioning");
+      const signal = startMusic(window, request.requestId);
       try {
+        const provider = await musicProviders.getFor("referenceConditioning");
         const outcome = await provider.generateWithReference(request, {
           signal,
           readAsset: (assetPath, readSignal) =>
@@ -397,15 +411,16 @@ export function registerMusicIpcHandlers(
       } catch (error) {
         return toMusicIpcResult<ImportedAudioFile>(error);
       } finally {
-        registry.release(request.requestId);
+        endMusic(window, request.requestId);
       }
     },
   );
 
   ipcMain.handle(IPC_CHANNELS.musicAddLayer, async (event, input: unknown) => {
-    const { musicProviders, projectService } = trustedWindow(event).services;
+    const window = trustedWindow(event);
+    const { musicProviders, projectService } = window.services;
     const request = musicLayerRequestSchema.parse(input);
-    const signal = registry.register(request.requestId);
+    const signal = startMusic(window, request.requestId);
     try {
       const provider = await musicProviders.getFor("addLayer");
       const result = await provider.addLayer(request, { signal });
@@ -420,7 +435,7 @@ export function registerMusicIpcHandlers(
     } catch (error) {
       return toMusicIpcResult<MusicLayerResult>(error);
     } finally {
-      registry.release(request.requestId);
+      endMusic(window, request.requestId);
     }
   });
 
@@ -438,13 +453,14 @@ export function registerMusicIpcHandlers(
   });
 
   ipcMain.handle(IPC_CHANNELS.musicSeparateStems, async (event, input: unknown) => {
-    const { musicProviders, projectService } = trustedWindow(event).services;
+    const window = trustedWindow(event);
+    const { musicProviders, projectService } = window.services;
     const request = musicStemSeparationRequestSchema.parse(input);
     const refusal = refuseSpliceAudio(request.assetPath);
     if (refusal) return refusal;
-    const signal = registry.register(request.requestId);
-    const provider = await musicProviders.getFor("stemSeparation");
+    const signal = startMusic(window, request.requestId);
     try {
+      const provider = await musicProviders.getFor("stemSeparation");
       const outcome = await provider.separateStems(request, {
         signal,
         readAsset: (assetPath, readSignal) =>
@@ -482,7 +498,7 @@ export function registerMusicIpcHandlers(
     } catch (error) {
       return toMusicIpcResult<MusicStemSeparationSuccess>(error);
     } finally {
-      registry.release(request.requestId);
+      endMusic(window, request.requestId);
     }
   });
 

@@ -739,6 +739,20 @@ export class ProjectService {
     }
   }
 
+  /** Whether to close although music is still being made. */
+  async promptMusicClose(parent: BrowserWindow): Promise<boolean> {
+    const { response } = await dialog.showMessageBox(parent, {
+      type: "warning",
+      title: "Music still being made",
+      message: "Close before the music is ready?",
+      detail: "It won’t be in your song, and you may still pay for it.",
+      buttons: ["Keep open", "Close anyway"],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    return response === 1;
+  }
+
   async promptClose(
     parent: BrowserWindow,
   ): Promise<"save" | "discard" | "cancel"> {

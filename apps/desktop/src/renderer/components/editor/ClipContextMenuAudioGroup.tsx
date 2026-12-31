@@ -10,6 +10,7 @@ import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import {
   formatSemitones,
 } from "@/lib/editor/audio-clip-edit-labels";
+import { useStemProgress } from "@/lib/stems/stem-progress";
 import { SNAP_GRIDS } from "@composer/song/snap-grid";
 import type { AudioClip } from "@composer/song";
 
@@ -20,6 +21,7 @@ export function ClipContextMenuAudioGroup({
   clip: AudioClip;
   edits: AudioClipEdits;
 }) {
+  const isSplitting = useStemProgress().split !== null;
   return (
     <>
       <MenuGroup>
@@ -48,6 +50,14 @@ export function ClipContextMenuAudioGroup({
           onSelect={() => void edits.turnIntoNotes(clip.trackId, clip.id)}
         >
           Turn into notes
+        </MenuItem>
+        <MenuItem
+          value="separate-stems"
+          compact
+          disabled={isSplitting}
+          onSelect={() => void edits.separateStems(clip.id)}
+        >
+          Separate stems
         </MenuItem>
         <MenuItem value="play-on-keys" compact onSelect={() => void edits.playOnKeys(clip)}>
           Play on keys

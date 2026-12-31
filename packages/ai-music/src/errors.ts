@@ -8,6 +8,8 @@ export type MusicProviderFailureDetails = {
   compositionPlanSuggestion?: CompositionPlan;
   retryAfterMs?: number;
   compositionPlanSuggestionUnusable?: boolean;
+  /** Only the account page can help, such as when the credits are used up. */
+  needsAccountPage?: boolean;
 };
 
 export type MusicProviderFailureEnvelope = MusicProviderFailureDetails & {
@@ -21,6 +23,7 @@ export class MusicGenerationError extends Error {
   readonly compositionPlanSuggestion?: CompositionPlan;
   readonly retryAfterMs?: number;
   readonly compositionPlanSuggestionUnusable?: boolean;
+  readonly needsAccountPage?: boolean;
 
   constructor(message: string, details?: MusicProviderFailureDetails) {
     super(message);
@@ -31,6 +34,7 @@ export class MusicGenerationError extends Error {
     this.retryAfterMs = details?.retryAfterMs;
     this.compositionPlanSuggestionUnusable =
       details?.compositionPlanSuggestionUnusable;
+    this.needsAccountPage = details?.needsAccountPage;
   }
 
   static fromEnvelope(
@@ -71,6 +75,7 @@ export function toMusicProviderFailureEnvelope(
     compositionPlanSuggestion: error.compositionPlanSuggestion,
     retryAfterMs: error.retryAfterMs,
     compositionPlanSuggestionUnusable: error.compositionPlanSuggestionUnusable,
+    needsAccountPage: error.needsAccountPage,
   };
 }
 

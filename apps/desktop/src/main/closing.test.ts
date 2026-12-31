@@ -11,12 +11,13 @@ type Choice = "save" | "discard" | "cancel";
 function unsavedWindow(choice: Choice, { isInProject = false } = {}) {
   const promptClose = vi.fn(async () => choice);
   const promptPreviewClose = vi.fn(async () => undefined);
+  const promptMusicClose = vi.fn(async () => true);
   const discardChanges = vi.fn(async () => undefined);
   const { window, send } = fakeProjectWindow(
-    { projectService: { promptClose, promptPreviewClose, discardChanges } },
+    { projectService: { promptClose, promptPreviewClose, promptMusicClose, discardChanges } },
     { state: { projectContentDirty: true }, pendingChanges: { save: async () => isInProject } },
   );
-  return { window, send, promptClose, promptPreviewClose, discardChanges };
+  return { window, send, promptClose, promptPreviewClose, promptMusicClose, discardChanges };
 }
 
 function setUp(...windows: ProjectWindow[]) {
@@ -84,6 +85,71 @@ describe("closing one window", () => {
     closing.handleClose(event, window);
     await vi.waitFor(() => expect(promptPreviewClose).toHaveBeenCalledOnce());
     expect(window.browserWindow.close).not.toHaveBeenCalled();
+  });
+});
+
+describe("closing while music is being made", () => {
+  it("stays open when its person keeps waiting", async () => {
+    const { window, promptMusicClose, promptClose } = unsavedWindow("discard", { isInProject: true });
+    window.musicRequests.add("song");
+    promptMusicClose.mockResolvedValue(false);
+    const { closing, event } = setUp(window);
+    closing.handleClose(event, window);
+    await vi.waitFor(() => expect(promptMusicClose).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(window.browserWindow.close).not.toHaveBeenCalled();
+    expect(promptClose).not.toHaveBeenCalled();
+
+    // The next try asks again.
+    closing.handleClose(event, window);
+    await vi.waitFor(() => expect(promptMusicClose).toHaveBeenCalledTimes(2));
+  });
+
+  it("closes a song without changes after one question", async () => {
+    const { window, promptMusicClose, promptClose } = unsavedWindow("cancel");
+    window.state.projectContentDirty = false;
+    window.musicRequests.add("song");
+    const { closing, event } = setUp(window);
+    closing.handleClose(event, window);
+    await vi.waitFor(() => expect(window.browserWindow.close).toHaveBeenCalledOnce());
+    expect(promptMusicClose).toHaveBeenCalledOnce();
+    expect(promptClose).not.toHaveBeenCalled();
+  });
+
+  it("still asks about unsaved changes", async () => {
+    const { window, promptMusicClose, promptClose } = unsavedWindow("cancel");
+    window.musicRequests.add("song");
+    const { closing, event } = setUp(window);
+    closing.handleClose(event, window);
+    await vi.waitFor(() => expect(promptClose).toHaveBeenCalledOnce());
+    expect(promptMusicClose).toHaveBeenCalledOnce();
+    expect(window.browserWindow.close).not.toHaveBeenCalled();
+  });
+
+  it("doesn't throw away music that arrived while the question was open", async () => {
+    const { window, promptMusicClose, promptPreviewClose } = unsavedWindow("discard");
+    window.musicRequests.add("song");
+    promptMusicClose.mockImplementation(async () => {
+      window.musicRequests.clear();
+      window.state.previewActive = true;
+      return true;
+    });
+    const { closing, event } = setUp(window);
+    closing.handleClose(event, window);
+    await vi.waitFor(() => expect(promptPreviewClose).toHaveBeenCalledOnce());
+    expect(window.browserWindow.close).not.toHaveBeenCalled();
+  });
+
+  it("asks before quitting too", async () => {
+    const making = unsavedWindow("discard");
+    making.window.state.projectContentDirty = false;
+    making.window.musicRequests.add("song");
+    making.promptMusicClose.mockResolvedValue(false);
+    const { closing, quit, event } = setUp(making.window);
+    closing.handleBeforeQuit(event);
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(closing.quitting).toBe(false));
+    expect(quit).not.toHaveBeenCalled();
   });
 });
 

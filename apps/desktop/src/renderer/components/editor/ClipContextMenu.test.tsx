@@ -188,6 +188,13 @@ describe("ClipContextMenu", () => {
       expect(edits.sliceOnGrid).toHaveBeenCalledWith(CLIP_ID);
     });
 
+    it("separates stems", async () => {
+      const edits = mockAudioClipEdits();
+      const user = await openMenu({}, edits);
+      await user.click(screen.getByRole("menuitem", { name: "Separate stems" }));
+      expect(edits.separateStems).toHaveBeenCalledWith(CLIP_ID);
+    });
+
     it("stays open while the pitch is changed", async () => {
       const edits = mockAudioClipEdits();
       const user = await openMenu({ pitchSemitones: -2 }, edits);

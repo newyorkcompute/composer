@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
+import { mockComposerApi } from "../../../test/composer-api";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { UIMessage } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -136,6 +137,16 @@ describe("AssistantMessageParts", () => {
     renderParts(finishedTool(output));
     fireEvent.click(screen.getByRole("button", { name: `Adjusting the mix ${status}` }));
     expect(screen.getByText(why)).toBeVisible();
+  });
+
+  it("shows why right away when the credits are used up, with the way to the account page", async () => {
+    window.composer = mockComposerApi();
+    renderParts(
+      finishedTool({ status: "music-provider-error", message: "Out of credits", needsAccountPage: true }),
+    );
+    expect(screen.getByText("Out of credits")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Open account page" }));
+    expect(window.composer.account.openPage).toHaveBeenCalledOnce();
   });
 
   it("has nothing to open on a step without changes", () => {

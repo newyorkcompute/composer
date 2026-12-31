@@ -41,6 +41,9 @@ export interface CloudClientDeps {
   fetch?: typeof fetch;
 }
 
+/** What our server refuses for until someone pays, and says so. */
+const PAYMENT_REASONS: ReadonlySet<string> = new Set(["no_credits", "payment_failed", "trial_cap"]);
+
 /** Composer's server refused a request, or could not be reached. Its message is for the user. */
 export class CloudError extends Error {
   /** `reason` is one of the server's reasons, `signed_out`, `server_error` or `unreachable`. */
@@ -51,6 +54,11 @@ export class CloudError extends Error {
   ) {
     super(message, options);
     this.name = "CloudError";
+  }
+
+  /** Only the account page can help, such as when the credits are used up. */
+  get needsAccountPage(): boolean {
+    return PAYMENT_REASONS.has(this.reason);
   }
 }
 
@@ -218,7 +226,8 @@ export class CloudClient {
       const again = isCutOff(error) ? await this.fetchMusicAgain(job.requestId, signal) : null;
       if (again) return again;
       const lost = toMusicConnectionError(error, "Composer's server");
-      throw lost ?? (error instanceof CloudError ? new MusicGenerationError(error.message) : error);
+      if (lost || !(error instanceof CloudError)) throw lost ?? error;
+      throw new MusicGenerationError(error.message, { needsAccountPage: error.needsAccountPage });
     } finally {
       this.deps.onPaid?.();
     }

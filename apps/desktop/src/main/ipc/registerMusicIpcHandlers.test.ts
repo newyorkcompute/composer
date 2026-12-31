@@ -195,6 +195,19 @@ describe("registerMusicIpcHandlers", () => {
     await registerHandlers(registry);
   });
 
+  it("tells the window that music is being made until it is here or has failed", async () => {
+    const { musicRequests } = trustedWindow({} as never);
+    const generate = () => handlers.get(IPC_CHANNELS.musicGenerate)!({}, GENERATE_INPUT);
+    const making = generate();
+    expect([...musicRequests]).toEqual([REQUEST_ID]);
+    await making;
+    expect(musicRequests.size).toBe(0);
+
+    generateElevenLabsMusic.mockRejectedValueOnce(new Error("Lost"));
+    await expect(generate()).rejects.toThrow("Lost");
+    expect(musicRequests.size).toBe(0);
+  });
+
   it("wires musicCancel to abort only the matching request id", async () => {
     const generateHandler = handlers.get(IPC_CHANNELS.musicGenerate);
     const cancelHandler = handlers.get(IPC_CHANNELS.musicCancel);

@@ -181,6 +181,7 @@ function musicProviderFailureResult(error: MusicGenerationError): ToolResult {
     compositionPlanSuggestion: error.compositionPlanSuggestion,
     retryAfterMs: error.retryAfterMs,
     compositionPlanSuggestionUnusable: error.compositionPlanSuggestionUnusable,
+    needsAccountPage: error.needsAccountPage,
   };
 }
 

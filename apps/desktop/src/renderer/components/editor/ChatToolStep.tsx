@@ -16,6 +16,7 @@ import { MUSIC_PROVIDER_NAMES } from "@composer/ai-music/music-provider";
 import { toolLabel } from "@/lib/agent/tool-labels";
 import type { ToolOutcome, ToolStep } from "@/lib/agent/tool-parts";
 import { COMPOSING_TOOLS } from "../../../shared/paid-calls";
+import { AccountPageButton } from "./AccountPageButton";
 import { ComposedSound } from "./ComposedSound";
 import { StemSplitLabel } from "./StemProgressStatus";
 import { ToolElapsedTime } from "./ToolElapsedTime";
@@ -91,10 +92,16 @@ function FinishedLine({
   );
   if (step.details.length === 0) return <TraceLine>{line}</TraceLine>;
   return (
-    <TraceCollapsible>
+    // Open from the start when it takes the person to go on.
+    <TraceCollapsible defaultOpen={step.needsAccountPage}>
       <TraceTrigger>{line}</TraceTrigger>
       <TraceContent>
         <p className="leading-5 whitespace-pre-line">{step.details.join("\n")}</p>
+        {step.needsAccountPage && (
+          <div className="py-2">
+            <AccountPageButton size="xs" />
+          </div>
+        )}
       </TraceContent>
     </TraceCollapsible>
   );
