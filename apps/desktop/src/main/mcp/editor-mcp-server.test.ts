@@ -86,6 +86,7 @@ describe("EditorMcpServer", () => {
   it("rejects an oversized body before running a tool", async () => {
     const callTool = vi.fn(async () => ({ ok: true }));
     const server = new EditorMcpServer({
+      appVersion: "9.8.7",
       port: 0,
       maxBodyBytes: 32,
       callTool,
@@ -129,7 +130,7 @@ describe("EditorMcpServer", () => {
     callTool: McpToolCaller["callTool"],
     connect: () => McpToolCaller = () => ({ callTool }),
   ): Promise<EditorMcpServer> {
-    const server = new EditorMcpServer({ port: 0, callTool, connect });
+    const server = new EditorMcpServer({ appVersion: "9.8.7", port: 0, callTool, connect });
     servers.push(server);
     await server.start();
     return server;

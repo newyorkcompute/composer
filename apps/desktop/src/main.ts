@@ -429,6 +429,7 @@ async function start(): Promise<void> {
     return response === 1;
   });
   const mcpServer = new EditorMcpServer({
+    appVersion: app.getVersion(),
     connect: () => otherAppCalls.guard(createWindowToolCaller(windows)),
     callTool: otherAppCalls.guard({ callTool: callToolInOnlyWindow(windows) }).callTool,
   });
