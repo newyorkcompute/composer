@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { AGENT_TOOL_NAMES } from "@composer/assistant/agent-tools";
-import { handleMcpRpc } from "./mcp-rpc";
+import { handleMcpRpc, type McpToolCaller } from "./mcp-rpc";
 import {
   cursorMcpClientConfig,
   EDITOR_MCP_TOOLS,
@@ -44,8 +44,10 @@ describe("cursor MCP client config", () => {
 });
 
 describe("handleMcpRpc", () => {
+  const callRpc = (message: unknown, caller: McpToolCaller) => handleMcpRpc(message, caller, "9.8.7");
+
   it("lists editor tools and forwards a validated call", async () => {
-    const init = await handleMcpRpc(
+    const init = await callRpc(
       {
         jsonrpc: "2.0",
         id: 1,
@@ -64,12 +66,13 @@ describe("handleMcpRpc", () => {
         id: 1,
         result: {
           protocolVersion: "2025-06-18",
+          serverInfo: { name: "Composer", version: "9.8.7" },
           instructions: expect.stringContaining("the user can undo it"),
         },
       },
     });
 
-    const listed = await handleMcpRpc(
+    const listed = await callRpc(
       { jsonrpc: "2.0", id: 2, method: "tools/list" },
       { callTool: async () => ({}) },
     );
@@ -79,7 +82,7 @@ describe("handleMcpRpc", () => {
     expect(tools.map((tool) => tool.name)).toContain("setTempo");
 
     const calls: Array<{ name: string; input: unknown }> = [];
-    const called = await handleMcpRpc(
+    const called = await callRpc(
       {
         jsonrpc: "2.0",
         id: 3,
@@ -109,7 +112,7 @@ describe("handleMcpRpc", () => {
     const callTool = async () => {
       throw new Error("should not run");
     };
-    const outcome = await handleMcpRpc(
+    const outcome = await callRpc(
       {
         jsonrpc: "2.0",
         id: "call-1",
@@ -129,14 +132,14 @@ describe("handleMcpRpc", () => {
 
   it("accepts initialized notifications and reports unknown methods", async () => {
     await expect(
-      handleMcpRpc(
+      callRpc(
         { jsonrpc: "2.0", method: "notifications/initialized" },
         { callTool: async () => ({}) },
       ),
     ).resolves.toEqual({ type: "accepted" });
 
     await expect(
-      handleMcpRpc(
+      callRpc(
         { jsonrpc: "2.0", id: 4, method: "resources/list" },
         { callTool: async () => ({}) },
       ),
@@ -147,7 +150,7 @@ describe("handleMcpRpc", () => {
   });
 
   it("turns an editor failure into a tool error", async () => {
-    const outcome = await handleMcpRpc(
+    const outcome = await callRpc(
       {
         jsonrpc: "2.0",
         id: 5,

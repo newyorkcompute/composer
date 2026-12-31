@@ -19,6 +19,8 @@ const CONNECTION_HEADER = "mcp-session-id";
 
 /** The tools here answer calls that don't belong to a connection. */
 export interface EditorMcpServerOptions extends McpToolCaller {
+  /** Tells an app that connects which Composer it is. */
+  appVersion: string;
   /** Makes the tools for an app that connects. */
   connect: () => McpToolCaller;
   /** Preferred port. Port 0 asks the OS for an ephemeral port. */
@@ -33,6 +35,7 @@ export interface EditorMcpServerOptions extends McpToolCaller {
  */
 export class EditorMcpServer {
   private httpServer: http.Server | null = null;
+  private readonly appVersion: string;
   private readonly preferredPort: number;
   private readonly portAttempts: number;
   private readonly maxBodyBytes: number;
@@ -41,6 +44,7 @@ export class EditorMcpServer {
   private readonly connections = new Map<string, McpToolCaller>();
 
   constructor(options: EditorMcpServerOptions) {
+    this.appVersion = options.appVersion;
     this.preferredPort = options.port ?? COMPOSER_MCP_PORT;
     this.portAttempts =
       options.port === 0 ? 1 : (options.portAttempts ?? COMPOSER_MCP_PORT_ATTEMPTS);
@@ -233,7 +237,7 @@ export class EditorMcpServer {
       return;
     }
 
-    const outcome = await handleMcpRpc(message, caller);
+    const outcome = await handleMcpRpc(message, caller, this.appVersion);
     if (outcome.type === "accepted") {
       response.writeHead(202, { "cache-control": "no-store" });
       response.end();

@@ -12,8 +12,6 @@ const SUPPORTED_PROTOCOL_VERSIONS = new Set([
 
 const DEFAULT_PROTOCOL_VERSION = "2025-03-26";
 
-const SERVER_INFO = { name: "Composer", version: "0.1.0" };
-
 export interface McpToolCaller {
   callTool(name: string, input: unknown): Promise<unknown>;
 }
@@ -40,6 +38,7 @@ interface ToolCallResult {
 export async function handleMcpRpc(
   message: unknown,
   caller: McpToolCaller,
+  appVersion: string,
 ): Promise<McpRpcOutcome> {
   if (!isRecord(message)) {
     return rpcError(null, -32600, "Invalid request.");
@@ -65,7 +64,7 @@ export async function handleMcpRpc(
           result: {
             protocolVersion: negotiateProtocol(message.params),
             capabilities: { tools: { listChanged: false } },
-            serverInfo: SERVER_INFO,
+            serverInfo: { name: "Composer", version: appVersion },
             instructions: EDITOR_MCP_INSTRUCTIONS,
           },
         },
