@@ -6,9 +6,11 @@ import { ArrowUp, Check, Pause, Play } from "lucide-react";
 import type {} from "../css-custom-properties";
 import { Button } from "../components/button";
 import { cn } from "../lib/utils";
-import { useFilm } from "./useFilm";
+import { useFilm, type FilmPlayback } from "./useFilm";
 import { FILM_STEPS, playheadAt, STILL, type FilmChat } from "./film";
 import { BAR_NUMBERS, GENERATED_TRACKS, RECORDING, type FilmTrack } from "./song";
+
+export { useFilmPlayback } from "./useFilm";
 
 const DESCRIPTION =
   "A song building itself: a guitar recording drops in, AI adds bass, drums and chords, then only the drums in bars 5 to 8 change.";
@@ -18,8 +20,11 @@ const WAVE = [8, 14, 20, 12, 18, 10, 15];
 
 /** A silent picture of the editor, in which a song is made in three steps. */
 export function SongFilm({
+  playback,
   opensOnSong = false,
 }: {
+  /** From `useFilmPlayback`. */
+  playback: FilmPlayback;
   /** Whether the finished song is what people see first, before the film starts over. */
   opensOnSong?: boolean;
 }) {
@@ -29,13 +34,15 @@ export function SongFilm({
   const pointer = useRef<SVGSVGElement>(null);
   const recording = useRef<HTMLDivElement>(null);
   const range = useRef<HTMLDivElement>(null);
-  const { picture, isPlaying, isStill, showStep, togglePlaying } = useFilm({
+  const { isPlaying, isStill } = playback;
+  const { picture, showStep, togglePlaying } = useFilm({
     world,
     timeline,
     playhead,
     pointer,
     recording,
     range,
+    playback,
     opensOnSong,
   });
   const { step, chat, hasParts, isChanged, isEnding } = picture;
@@ -169,7 +176,7 @@ function Track({
     >
       <div className="flex items-center gap-2 text-sm font-medium">
         <span className="w-[5px] self-stretch bg-(--film-track)" />
-        <span className={cn("transition-opacity duration-300", isWaiting && "opacity-60")}>
+        <span className={cn("transition-opacity duration-300", isWaiting && "opacity-70")}>
           {track.name}
         </span>
       </div>

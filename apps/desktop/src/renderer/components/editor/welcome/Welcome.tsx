@@ -14,7 +14,7 @@ import {
 import { GoogleButton } from "@composer/ui/components/google-button";
 import { ComposerLogo } from "@composer/ui/composer-logo";
 import googleLogo from "@composer/ui/google-logo.svg";
-import { SongFilm } from "@composer/ui/song-film";
+import { SongFilm, useFilmPlayback } from "@composer/ui/song-film";
 import { FINISH_SIGN_IN, useComposerSignIn } from "@/hooks/useComposerSignIn";
 
 /** Shows how Composer works on the first launch, and again from the Help menu. */
@@ -73,7 +73,7 @@ export function Welcome({
         // The film's steps come first in the page.
         initialFocus={() => document.getElementById(actionsId)?.querySelector("button") ?? null}
       >
-        <SongFilm />
+        <WelcomeFilm />
         <div className="sticky bottom-0 flex items-center justify-between gap-8 border-t border-(--color-border) bg-(--surface-floating) p-5">
           <div className="flex items-center gap-3.5">
             <ComposerLogo className="size-11 shrink-0" />
@@ -111,4 +111,9 @@ export function Welcome({
       </DialogContent>
     </Dialog>
   );
+}
+
+/** Lives as long as the dialog is open, so that the film plays from its start each time. */
+function WelcomeFilm() {
+  return <SongFilm playback={useFilmPlayback()} />;
 }

@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
 import type { StaticImageData } from "next/image";
+import Link from "next/link";
 import devicesDark from "../../../../docs/assets/screenshots/devices-dark.png";
 import devicesLight from "../../../../docs/assets/screenshots/devices-light.png";
 import editDark from "../../../../docs/assets/screenshots/edit-dark.png";
@@ -10,19 +10,22 @@ import pluginsDark from "../../../../docs/assets/screenshots/plugins-dark.png";
 import pluginsLight from "../../../../docs/assets/screenshots/plugins-light.png";
 import vocalsDark from "../../../../docs/assets/screenshots/vocals-dark.png";
 import vocalsLight from "../../../../docs/assets/screenshots/vocals-light.png";
-import { SongFilm } from "@composer/ui/song-film";
+import { Button } from "@composer/ui/components/button";
 import { AppPicture } from "@/components/site/AppPicture";
-import { CodePicture } from "@/components/site/CodePicture";
 import { ComputerChoice } from "@/components/site/ComputerChoice";
 import { DownloadForMac } from "@/components/site/DownloadForMac";
 import { EmailForm } from "@/components/site/EmailForm";
+import { FeaturePicker } from "@/components/site/FeaturePicker";
+import { FilmPanel } from "@/components/site/FilmPanel";
 import { FreeOfferLine } from "@/components/site/FreeOfferLine";
 import { LatestUpdates } from "@/components/site/LatestUpdates";
 import { ModelCompanies } from "@/components/site/ModelCompanies";
-import { MoreLink } from "@/components/site/MoreLink";
 import { SongPlayer } from "@/components/song-player/SongPlayer";
 import { downloadForNewUsers } from "@/lib/mac-download";
 import { REPOSITORY_URL } from "@/lib/repository";
+
+/** As in .feature-pictures. */
+const FRAME_RATIO = 28 / 15;
 
 export default async function HomePage() {
   const download = await downloadForNewUsers();
@@ -48,87 +51,98 @@ export default async function HomePage() {
             <EmailForm list="waitlist" />
           )}
         </div>
-        <div className="film-window">
-          <SongFilm opensOnSong />
-        </div>
+        <FilmPanel />
         <SongPlayer />
       </div>
 
-      <div className="flex flex-col gap-3">
-        <Feature
-          title="Change only the bars you pick"
-          text="Ask for a new drum fill in bars 17 to 20. The rest of the song stays the same."
-        >
-          <PanelPicture
-            dark={editDark}
-            light={editLight}
-            alt="A new drum fill in bars 17 to 20 of a song in Composer, and the chat saying that every other bar is as it was"
-            keeps="all"
-          />
-        </Feature>
-        <Feature
-          title="Pick your music model"
-          text="Credits cover Google Lyria and the chat, with no API key. You can also add your own keys for Lyria, ElevenLabs or ACE Music."
-          more={<ModelCompanies />}
-        >
-          <PanelPicture
-            dark={modelsDark}
-            light={modelsLight}
-            alt="The model menu in Composer’s chat, with ElevenLabs, Google Lyria and ACE Music under Music"
-            keeps="all"
-          />
-        </Feature>
-        <Feature
-          title="Build on your own recordings"
-          text="Drop in a guitar take or a voice memo. Composer finds the tempo and key, and new parts follow."
-        >
-          <PanelPicture
-            dark={vocalsDark}
-            light={vocalsLight}
-            alt="The end of an AI vocal in Composer’s audio editor, with its waveform and its lyrics"
-            keeps="end"
-          />
-        </Feature>
-        <Feature
-          title="Mix in the same place"
-          text="EQ, compressor, delay, reverb and twelve more effects. Turn the knobs yourself or ask the chat."
-        >
-          <PanelPicture
-            dark={devicesDark}
-            light={devicesLight}
-            alt="Effects on a vocal in Composer: an EQ with the live sound behind its curve, a compressor and a delay"
-            keeps="start"
-          />
-        </Feature>
-        <Feature
-          title="Use your own plugins"
-          text="Play Serum, add Kickstart, or ask the chat to adjust them for you."
-          more={
-            <p className="mt-3 text-sm text-muted-foreground">
-              Works with VST3 plugins made for Apple silicon.
+      <section className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
+        <h2 className="section-title">What is Composer?</h2>
+        <div className="flex flex-col items-start gap-6">
+          <div className="flex flex-col gap-4 text-lg leading-[30px] text-pretty text-muted-foreground">
+            <p>
+              Composer is a music editor with an AI chat in it. Ask for drums, a bass line or a
+              whole song, and it lands on the timeline.
             </p>
-          }
-        >
-          <PanelPicture
-            dark={pluginsDark}
-            light={pluginsLight}
-            alt="A pad played by Serum in Composer, with Kickstart 2 and an EQ after it, and the chat saying what it changed in both plugins"
-            keeps="all"
-          />
-        </Feature>
-        <Feature
-          title="Composer is open source"
-          text="Found a bug, or have an idea? Tell us on GitHub."
-          more={
-            <p className="mt-2 flex flex-wrap gap-x-6 text-sm">
-              <MoreLink href={`${REPOSITORY_URL}/issues/new/choose`}>Open an issue</MoreLink>
-              <MoreLink href={REPOSITORY_URL}>See the code</MoreLink>
+            <p>
+              Then move a note, cut a take, add an effect, or ask again for just a few bars. It runs
+              on your Mac, and the code is open.
             </p>
-          }
-        >
-          <CodePicture />
-        </Feature>
-      </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="xl" render={<Link href={REPOSITORY_URL} />}>
+              See the code
+            </Button>
+            <Button variant="ghost" size="xl" render={<Link href="/pricing" />}>
+              Pricing
+            </Button>
+          </div>
+          <ModelCompanies />
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-8">
+        <h2 className="section-title">See what you can do</h2>
+        <FeaturePicker
+          features={[
+            {
+              title: "Change only the bars you pick",
+              text: "Ask for a new drum fill in bars 17 to 20. The rest of the song stays the same.",
+              picture: (
+                <PanelPicture
+                  dark={editDark}
+                  light={editLight}
+                  alt="A new drum fill in bars 17 to 20 of a song in Composer, and the chat saying that every other bar is as it was"
+                />
+              ),
+            },
+            {
+              title: "Pick your music model",
+              text: "Credits cover Google Lyria and the chat, with no API key. You can also add your own keys for Lyria, ElevenLabs or ACE Music.",
+              picture: (
+                <PanelPicture
+                  dark={modelsDark}
+                  light={modelsLight}
+                  alt="The model menu in Composer’s chat, with ElevenLabs, Google Lyria and ACE Music under Music"
+                />
+              ),
+            },
+            {
+              title: "Build on your own recordings",
+              text: "Drop in a guitar take or a voice memo. Composer finds the tempo and key, and new parts follow.",
+              picture: (
+                <PanelPicture
+                  dark={vocalsDark}
+                  light={vocalsLight}
+                  alt="The end of an AI vocal in Composer’s audio editor, with its waveform and its lyrics"
+                />
+              ),
+            },
+            {
+              title: "Mix in the same place",
+              text: "EQ, compressor, delay, reverb and twelve more effects. Turn the knobs yourself or ask the chat.",
+              picture: (
+                <PanelPicture
+                  dark={devicesDark}
+                  light={devicesLight}
+                  alt="Effects on a vocal in Composer: an EQ with the live sound behind its curve, a compressor and a delay"
+                  keeps="start"
+                />
+              ),
+            },
+            {
+              title: "Use your own plugins",
+              text: "Play Serum, add Kickstart, or ask the chat to adjust them for you. Works with VST3 plugins made for Apple silicon.",
+              picture: (
+                <PanelPicture
+                  dark={pluginsDark}
+                  light={pluginsLight}
+                  alt="A pad played by Serum in Composer, with Kickstart 2 and an EQ after it, and the chat saying what it changed in both plugins"
+                />
+              ),
+            },
+          ]}
+        />
+      </section>
 
       <LatestUpdates />
 
@@ -158,52 +172,24 @@ export default async function HomePage() {
   );
 }
 
-/** One thing Composer does: a few words, and beside them a picture of it. */
-function Feature({
-  title,
-  text,
-  more,
-  children,
-}: {
-  title: string;
-  text: string;
-  /** A note or links under the text. */
-  more?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section className="grid gap-x-8 gap-y-6 grid-cols-[minmax(0,1fr)] rounded-3xl bg-card p-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-      <div className="flex flex-col gap-1 p-3 lg:justify-end">
-        <h2 className="text-xl leading-[1.4] font-medium text-balance">{title}</h2>
-        <p className="text-[0.9375rem] leading-6 text-pretty text-muted-foreground">{text}</p>
-        {more}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/** A panel of the app at a size that can be read. What doesn't fit is cut off. */
+/** A panel of the app that fills its frame. What doesn't fit is cut off. */
 function PanelPicture({
-  keeps,
+  keeps = "end",
   ...picture
 }: {
   alt: string;
   dark: StaticImageData;
   light: StaticImageData;
-  /** The end of the panel that stays in view. "all" cuts nothing off, except on a phone. */
-  keeps: "start" | "end" | "all";
+  /** The end of the panel that stays in view. */
+  keeps?: "start" | "end";
 }) {
+  // A panel wider than the frame is drawn as tall as the frame, and so wider than it.
+  const scale = Math.max(1, picture.dark.width / picture.dark.height / FRAME_RATIO);
   return (
-    <div className="panel-picture" data-keeps={keeps}>
-      <AppPicture
-        {...picture}
-        sizes={
-          keeps === "all"
-            ? "(min-width: 1176px) 720px, (min-width: 1024px) 66vw, (min-width: 768px) 100vw, 680px"
-            : "(min-width: 1024px) 1700px, 1300px"
-        }
-      />
-    </div>
+    <AppPicture
+      {...picture}
+      className={keeps === "start" ? "object-left" : "object-right"}
+      sizes={`(min-width: 1176px) ${Math.round(728 * scale)}px, (min-width: 1024px) ${Math.round(64 * scale)}vw, ${Math.round(150 * scale)}vw`}
+    />
   );
 }

@@ -38,6 +38,7 @@ interface FilmParts {
 }
 
 interface FilmOptions extends FilmParts {
+  playback: FilmPlayback;
   /** Whether it opens on the finished song. */
   opensOnSong: boolean;
 }
@@ -52,18 +53,43 @@ function subscribeReducedMotion(onChange: () => void) {
 
 const prefersReducedMotion = () => Boolean(window.matchMedia(REDUCED_MOTION).matches);
 
+export interface FilmPlayback {
+  isPlaying: boolean;
+  isReduced: boolean;
+  /** It waits as a still picture for someone who asked for less motion. */
+  isStill: boolean;
+  /** Null goes back to what the person's motion setting says. */
+  choose: (isPlaying: boolean | null) => void;
+}
+
+/** Whether the film plays, for the page that shows it and whatever moves along with it. */
+export function useFilmPlayback(): FilmPlayback {
+  const isReduced = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion, () => false);
+  /** Null until someone pressed play or pause. */
+  const [choice, choose] = useState<boolean | null>(null);
+  return {
+    isPlaying: choice ?? !isReduced,
+    isReduced,
+    isStill: isReduced && choice === null,
+    choose,
+  };
+}
+
 /**
  * Plays the film. What moves on every frame is written straight to the elements,
  * and React only draws again when something happened. With reduced motion it is
  * a still picture until someone presses play.
  */
-export function useFilm({ world, timeline, playhead, pointer, recording, range, opensOnSong }: FilmOptions) {
-  const isReduced = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion, () => false);
-  /** Null until someone pressed play or pause. */
-  const [choice, setChoice] = useState<boolean | null>(null);
-  const isPlaying = choice ?? !isReduced;
-  const isStill = isReduced && choice === null;
-
+export function useFilm({
+  world,
+  timeline,
+  playhead,
+  pointer,
+  recording,
+  range,
+  playback: { isPlaying, isReduced, isStill, choose },
+  opensOnSong,
+}: FilmOptions) {
   const [stillAt, setStillAt] = useState<number>(STILL);
 
   const start = isStill || opensOnSong ? STILL : 0;
@@ -142,21 +168,19 @@ export function useFilm({ world, timeline, playhead, pointer, recording, range, 
 
   return {
     picture,
-    isPlaying,
-    isStill,
     showStep(index: number) {
       const step = FILM_STEPS[index]!;
       if (isReduced && !isPlaying) {
         setStillAt(step.still);
-        setChoice(null);
+        choose(null);
         return;
       }
       time.current = step.from;
-      setChoice(true);
+      choose(true);
     },
     togglePlaying() {
       if (isStill) time.current = 0;
-      setChoice(!isPlaying);
+      choose(!isPlaying);
     },
   };
 }
