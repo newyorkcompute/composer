@@ -1,30 +1,41 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { audioEngine } from "@/lib/audio/audio-engine";
+import { heardProject } from "@/lib/audio/heard-project";
 import { withFaderMoved, type ChannelMix, type Project } from "@composer/song";
+import { useArrangementSession } from "./useArrangementSession";
 
-/** Plays a fader or a pan knob while it is dragged. If it goes away before it is let go, the saved song is back. */
+/**
+ * Plays a fader or a pan knob while it is dragged, over whatever is heard now, such as a part that plays alone. If it
+ * goes away before it is let go, its saved value is back.
+ */
 export function useMixPreview(project: Project, channelId: string) {
-  const undoRef = useRef<(() => void) | null>(null);
+  const { clipHeardAsRecorded, heardPart } = useArrangementSession();
+  const heardRef = useRef(project);
+  const isPlayingRef = useRef(false);
+  useLayoutEffect(() => {
+    heardRef.current = heardProject(project, { clipHeardAsRecorded, heardPart });
+  }, [project, clipHeardAsRecorded, heardPart]);
+
   const undo = () => {
-    undoRef.current?.();
-    undoRef.current = null;
+    if (isPlayingRef.current) audioEngine.applyMix(heardRef.current);
+    isPlayingRef.current = false;
   };
   useEffect(
     () => () => {
-      undoRef.current?.();
+      if (isPlayingRef.current) audioEngine.applyMix(heardRef.current);
     },
     [],
   );
   return {
     play: (mix: Pick<ChannelMix, "volume" | "pan">) => {
-      undoRef.current = () => audioEngine.applyMix(project);
-      audioEngine.applyMix(withFaderMoved(project, channelId, mix));
+      isPlayingRef.current = true;
+      audioEngine.applyMix(withFaderMoved(heardRef.current, channelId, mix));
     },
     /** The last one played is about to be saved. */
     keep: () => {
-      undoRef.current = null;
+      isPlayingRef.current = false;
     },
     undo,
   };

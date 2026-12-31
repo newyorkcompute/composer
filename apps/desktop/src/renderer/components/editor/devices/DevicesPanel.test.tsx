@@ -39,6 +39,9 @@ const engine = vi.hoisted(() => ({
 const meters = vi.hoisted(() => ({ register: vi.fn(), unregister: vi.fn() }));
 const openPlugin = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/audio/audio-engine", () => ({ audioEngine: engine, openPlugin, onPluginChange: vi.fn() }));
+vi.mock("@/hooks/useArrangementSession", () => ({
+  useArrangementSession: () => ({ clipHeardAsRecorded: null, heardPart: null }),
+}));
 vi.mock("@composer/ui/meter-animation-runner", () => ({ meterAnimationRunner: meters }));
 
 const { countFeature } = vi.hoisted(() => ({ countFeature: vi.fn() }));
