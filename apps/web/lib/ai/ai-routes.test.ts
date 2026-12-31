@@ -452,7 +452,7 @@ describe("limits", () => {
     signedInAs = await ledger.reset({ credits: 0 });
     await expect(chat()).rejects.toMatchObject({
       reason: "no_credits",
-      message: expect.stringContaining("Add credits"),
+      message: expect.stringContaining("enough credits"),
     });
     expect(model.doStreamCalls).toHaveLength(0);
   });

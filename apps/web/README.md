@@ -49,6 +49,7 @@ On a Mac, only a packaged app can receive the `composer://` link that ends a sig
 Everyone gets free credits once, when they first sign in: 2,000 for the first 100 accounts, which is $20 of what the AI companies charge, and 50 for everyone after them.
 
 - The first two numbers are `welcome_credits` and `welcome_accounts` in the `ai_limits` table. Set `welcome_accounts` to 0 to end the offer.
+- The pricing page reads both, and says 50 credits by itself within a few minutes of the last place going.
 - Only one account per network address gets the 2,000, so that one person with many mailboxes can't take them all. A second person on the same Wi-Fi gets 50. To give them more, use `add_credits`.
 - `packages/database` remembers a fingerprint of their mailbox, also after they delete the account. Other ways to write the same address, such as `ana+1@`, count as the same person.
 - Throwaway addresses can sign in and pay, but get nothing free. The list comes from `disposable-email-domains-js`, so update that package now and then.
@@ -56,6 +57,8 @@ Everyone gets free credits once, when they first sign in: 2,000 for the first 10
 - What gets past all this is limited by the smaller spending cap for free credits, `trial_daily_usd` and `trial_monthly_usd`. It covers the welcome credits too, so raise it, and the cap for everyone, before you invite many people.
 
 ## Set up payments
+
+Until the three Stripe settings below are there, the site offers only the free credits. With them, the pricing page shows Plus, Pro and the credit calculator, and people can buy. So check the prices in `lib/stripe/catalog.ts` first.
 
 [Stripe](https://stripe.com) takes the payments. Use a sandbox until launch: it works the same, and no money moves.
 

@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { Avatar } from "@composer/ui/components/avatar";
-import { Button } from "@composer/ui/components/button";
 import { toCredits } from "@composer/cloud/credits";
 
 import { AccountHeading } from "@/components/AccountPage";
@@ -38,8 +37,10 @@ const day = (date: Date) =>
   date.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 const credits = (micros: number) => toCredits(micros).toLocaleString("en-US");
 
-function planStatus(subscription: Subscription | null) {
-  if (!subscription) return "The full editor, free. A plan adds AI every month.";
+function planStatus(subscription: Subscription | null, canPay: boolean) {
+  if (!subscription) {
+    return `The full editor, free. ${canPay ? "A plan adds AI every month." : "We’re still working out paid plans."}`;
+  }
   if (!subscription.paid) {
     const next = subscription.endsAt
       ? `Your plan is canceled and ends on ${day(subscription.endsAt)}.`
@@ -104,15 +105,9 @@ async function AccountDetails({ searchParams }: Pick<PageProps<"/account">, "sea
       <section className="flex flex-col gap-4 rounded-xl bg-card p-6">
         <div>
           <h2 className="text-lg font-semibold">{planName(subscription)}</h2>
-          <p className="mt-1 text-muted-foreground">{planStatus(subscription)}</p>
+          <p className="mt-1 text-muted-foreground">{planStatus(subscription, canPay)}</p>
         </div>
-        {canPay ? (
-          <PlanButtons subscription={subscription} />
-        ) : (
-          <Button variant="outline" size="xl" render={<Link href="/pricing" />}>
-            See plans
-          </Button>
-        )}
+        {canPay ? <PlanButtons subscription={subscription} /> : null}
       </section>
 
       <div className="flex flex-col items-center gap-4 text-center">

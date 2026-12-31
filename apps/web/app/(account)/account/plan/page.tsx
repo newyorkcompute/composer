@@ -32,7 +32,7 @@ async function PlanForm({ searchParams }: Pick<PageProps<"/account/plan">, "sear
   const account = await currentAccount();
   if (!account) redirect(signInPath(`/account/plan?plan=${chosen}`));
   if (await liveSubscription(account.id)) redirect("/account");
-  if (!stripeSettings()) return <p>Paid plans aren&apos;t set up on this server.</p>;
+  if (!stripeSettings()) return <p>We’re still working out paid plans, so there is nothing to choose yet.</p>;
 
   const canUseCode = !(await hasHadPlan(account.id));
   return (

@@ -12,17 +12,19 @@ export type Plan = {
   features: string[];
 };
 
+export const FREE_FEATURES = [
+  "The full editor, effects and instruments",
+  "Split songs into stems on your Mac",
+  "AI with your own API keys",
+];
+
 export const PLANS: Plan[] = [
   {
     id: "free",
     name: "Free",
     price: 0,
     credits: TRIAL_CREDITS,
-    features: [
-      "The full editor, effects and instruments",
-      "Split songs into stems on your Mac",
-      "AI with your own API keys",
-    ],
+    features: FREE_FEATURES,
   },
   {
     id: "plus",

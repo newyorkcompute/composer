@@ -1,39 +1,54 @@
 import type { Metadata } from "next";
 import { CreditCalculator } from "@/components/site/CreditCalculator";
+import { FreeOfferCard } from "@/components/site/FreeOfferCard";
 import { PlanCards } from "@/components/site/PlanCards";
 import { Questions } from "@/components/site/Questions";
+import { freeOffer } from "@/lib/free-offer";
 import { stripeSettings } from "@/lib/stripe/client";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: "Composer’s editor is free. Plans with AI credits start at $20 a month.",
+  description: "Composer’s editor is free, and new accounts get free AI credits. No card needed.",
 };
 
-export default function PricingPage() {
+export default async function PricingPage() {
   // The page is made again after each minute, so a setting that was missing during the build shows up.
-  const canPay = stripeSettings() !== null;
+  const offer = stripeSettings() ? null : await freeOffer();
   return (
     <main
       id="content"
       className="site-width flex flex-col gap-[clamp(72px,9vw,128px)] pt-[clamp(40px,6vw,88px)]"
     >
-      <div className="flex flex-col gap-10">
-        <div className="flex flex-col gap-3">
-          <h1 className="page-title">Start free. Add AI when you need it.</h1>
-          <p className="max-w-[60ch] text-lg text-pretty text-muted-foreground">
-            Credits pay for music and chat.
-            {canPay ? null : " Plus and Pro aren’t on sale yet, and their prices may change."}
-          </p>
+      {offer ? (
+        <div className="flex flex-col gap-10">
+          <Heading
+            title="Free while we’re getting started"
+            text="The editor is free, and you get credits for AI music and chat. We’re still working out paid plans."
+          />
+          <FreeOfferCard offer={offer} />
         </div>
-        <div className="flex flex-col gap-3">
-          <PlanCards canPay={canPay} />
-          <CreditCalculator />
+      ) : (
+        <div className="flex flex-col gap-10">
+          <Heading title="Start free. Add AI when you need it." text="Credits pay for music and chat." />
+          <div className="flex flex-col gap-3">
+            <PlanCards />
+            <CreditCalculator />
+          </div>
         </div>
-      </div>
+      )}
       <section className="grid gap-x-16 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <h2 className="section-title">Questions</h2>
-        <Questions />
+        <Questions offer={offer} />
       </section>
     </main>
+  );
+}
+
+function Heading({ title, text }: { title: string; text: string }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <h1 className="page-title">{title}</h1>
+      <p className="max-w-[60ch] text-lg text-pretty text-muted-foreground">{text}</p>
+    </div>
   );
 }
