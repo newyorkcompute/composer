@@ -84,8 +84,9 @@ const missingFromSong = extract(({ document }) => {
   return [...selection.trackIds, ...selection.clipIds, ...selection.noteIds].filter((id) => !existing.has(id));
 });
 
-/** Recording without a keyboard, or stopping while a recording starts. */
-const EXPECTED_ERRORS = /^(No MIDI keyboard found|Playback stopped before recording began)/;
+/** Recording without a keyboard, or stopping while a recording starts or right after. */
+const EXPECTED_ERRORS =
+  /^(No MIDI keyboard found|Playback stopped before recording began|The recording was too short to keep)/;
 
 const errorMessages = extract(({ document }) =>
   [
