@@ -16,6 +16,16 @@ const modelNotesSchema = z.object({
   google: z.object({ thoughtSignature: z.string().nullish() }).optional(),
 });
 
+const toolCallSchema = z.object({
+  toolCallId: z.string(),
+  state: z.enum(["input-streaming", "input-available", "output-available", "output-error"]),
+  input: z.unknown().optional(),
+  rawInput: z.unknown().optional(),
+  output: z.unknown().optional(),
+  errorText: z.string().optional(),
+  callProviderMetadata: modelNotesSchema.optional(),
+});
+
 /** What Composer's chat puts in a message. Only pictures inside the message are taken as files, never links, and unknown fields are left out. */
 const partSchema = z.union([
   z.object({ type: z.literal("step-start") }),
@@ -24,16 +34,9 @@ const partSchema = z.union([
     text: z.string(),
     providerMetadata: modelNotesSchema.optional(),
   }),
-  z.object({
-    type: z.templateLiteral(["tool-", z.string().min(1)]),
-    toolCallId: z.string(),
-    state: z.enum(["input-streaming", "input-available", "output-available", "output-error"]),
-    input: z.unknown().optional(),
-    rawInput: z.unknown().optional(),
-    output: z.unknown().optional(),
-    errorText: z.string().optional(),
-    callProviderMetadata: modelNotesSchema.optional(),
-  }),
+  toolCallSchema.extend({ type: z.templateLiteral(["tool-", z.string().min(1)]) }),
+  // A call that could not run, if the model sent it in one piece. The model needs to see why.
+  toolCallSchema.extend({ type: z.literal("dynamic-tool"), toolName: z.string().min(1) }),
   z
     .object({ type: z.literal("file"), mediaType: z.string(), url: z.string().max(MAX_PICTURE_CHARS) })
     .refine(isPicture),
@@ -46,7 +49,7 @@ const partSchema = z.union([
  */
 const isUsedPart = (part: unknown) => {
   const { type } = (part ?? {}) as { type?: unknown };
-  return typeof type === "string" && /^(?:step-start|text|reasoning|file|tool-.*)$/s.test(type);
+  return typeof type === "string" && /^(?:step-start|text|reasoning|file|dynamic-tool|tool-.*)$/s.test(type);
 };
 
 const messagesSchema = z.array(
