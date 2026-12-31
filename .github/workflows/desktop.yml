@@ -90,7 +90,8 @@ jobs:
       !cancelled() && github.event_name != 'pull_request' &&
       (github.event_name != 'schedule' || needs.nightly-gate.outputs.should_run == 'true')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 11 to 15 minutes, depending on the machine. Releases wait for it too.
+    timeout-minutes: 25
     env:
       NX_NO_CLOUD: 'true'
     steps:
