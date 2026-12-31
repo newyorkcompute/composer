@@ -1,7 +1,7 @@
 import type { UIMessage } from "ai";
 import { z } from "zod";
 
-import { readToolStep, toolNameOfPart } from "@/lib/agent/tool-parts";
+import { COMPOSING_TOOLS, readToolStep, toolNameOfPart } from "@/lib/agent/tool-parts";
 
 /** These cost nothing and leave the song alone. */
 const REPEATABLE_TOOLS: ReadonlySet<string> = new Set([
@@ -36,9 +36,6 @@ const isToolFinished = (part: MessagePart) =>
 /** The input of such a call was cut off, so it never ran. */
 const isHalfCall = (part: MessagePart) => "state" in part && part.state === "input-streaming";
 
-const isToolUnfinished = (part: MessagePart) =>
-  isHalfCall(part) || ("state" in part && part.state === "input-available");
-
 const withoutParts = (messages: readonly UIMessage[], isGone: (part: MessagePart) => boolean) =>
   messages.map((message) =>
     message.parts.some(isGone)
@@ -48,9 +45,63 @@ const withoutParts = (messages: readonly UIMessage[], isGone: (part: MessagePart
 
 export const withoutHalfCalls = (messages: readonly UIMessage[]) => withoutParts(messages, isHalfCall);
 
-/** For saving. No tool goes on after the song is opened again, so it would look busy forever. */
-export const withoutUnfinishedTools = (messages: readonly UIMessage[]) =>
-  withoutParts(messages, isToolUnfinished);
+/** The calls that ended, as ids. */
+export const finishedToolCalls = (messages: readonly UIMessage[]): ReadonlySet<string> =>
+  new Set(
+    messages.flatMap(({ parts }) =>
+      parts.flatMap((part) => (isToolFinished(part) && "toolCallId" in part ? [part.toolCallId] : [])),
+    ),
+  );
+
+/** Separating stems is free, unless ElevenLabs does it. */
+const isPaidFor = (part: MessagePart) =>
+  COMPOSING_TOOLS.has(toolNameOfPart(part) ?? "") ||
+  (toolNameOfPart(part) === "separateAudioStems" &&
+    "input" in part &&
+    (part.input as { useElevenLabs?: unknown } | undefined)?.useElevenLabs === true);
+
+const LOST_MUSIC =
+  "Composer restarted before this was in the song. It may have been paid for, and may be in My samples, under Generated. Ask the user before making it again.";
+
+const stepsOf = (parts: readonly MessagePart[]): MessagePart[][] => {
+  const steps: MessagePart[][] = [[]];
+  for (const part of parts) {
+    if (part.type === "step-start") steps.push([]);
+    steps.at(-1)!.push(part);
+  }
+  return steps;
+};
+
+/**
+ * For saving. A restart loses every call that isn't in the song, so those are left out. Only paid
+ * music stays, as failed, because making it again would be paid for again.
+ */
+export function withoutLostTools(
+  messages: readonly UIMessage[],
+  isInSong: (toolCallId: string) => boolean,
+): UIMessage[] {
+  const isTool = (part: MessagePart) => toolNameOfPart(part) !== null;
+  const isLost = (part: MessagePart) => isTool(part) && "toolCallId" in part && !isInSong(part.toolCallId);
+  const keepStep = (step: MessagePart[]): MessagePart[] => {
+    if (!step.some(isLost)) return step;
+    // OpenAI refuses a chat that has the reasoning for a call but not the call.
+    const isReasoningUsed = step.some((part) => isTool(part) && !isLost(part));
+    return step.flatMap((part): MessagePart[] => {
+      if (part.type === "reasoning") return isReasoningUsed ? [part] : [];
+      if (!isLost(part) || !("toolCallId" in part)) return [part];
+      if (isHalfCall(part) || !isPaidFor(part)) return [];
+      const { type, toolCallId, input } = part;
+      return [{ type, toolCallId, input, state: "output-error", errorText: LOST_MUSIC } as MessagePart];
+    });
+  };
+  return messages.map((message) => ({ ...message, parts: stepsOf(message.parts).flatMap(keepStep) }));
+}
+
+/** How many times the model has answered in the newest reply. */
+export function countSteps(messages: readonly UIMessage[]): number {
+  const last = messages.at(-1);
+  return last?.role === "assistant" ? last.parts.filter(({ type }) => type === "step-start").length : 0;
+}
 
 /**
  * The chat up to the last tool that finished, without what a failed request left after it. Sending
