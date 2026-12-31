@@ -14,7 +14,7 @@ const REFUSALS = {
   not_stopped: [503, "This could not be stopped. Try again."],
   too_slow: [408, "This took too long to send. Check your connection and try again."],
   signed_out: [401, "Sign in to Composer again to use your credits."],
-  no_credits: [402, "You don't have enough credits for this. Add credits or change your plan on your account page."],
+  no_credits: [402, "You don't have enough credits for this. Your account page shows what's left, and you can also use your own API keys."],
   payment_failed: [402, "Your last payment didn't go through. Update your card on your account page to keep using AI."],
   account_paused: [403, "AI is paused for your account. Contact us if you think this is a mistake."],
   too_fast: [429, "That's a lot of requests in a short time. Wait a minute and try again."],
@@ -23,7 +23,7 @@ const REFUSALS = {
   dictation_failed: [502, "Your speech could not be turned into text. This was free. Try again."],
   ai_paused: [503, "AI is paused for everyone right now. Your credits are safe, and editing still works."],
   spending_cap: [503, "AI is paused for everyone right now. Your credits are safe, and editing still works."],
-  trial_cap: [503, "Free credits are paused for everyone right now. Yours are safe. Try again later, or choose a plan to go on now."],
+  trial_cap: [503, "Free credits are paused for everyone right now. Yours are safe. Try again later, or use your own API keys to go on now."],
 } as const satisfies Record<string, readonly [status: number, message: string]>;
 
 export type RefusalReason = keyof typeof REFUSALS;
