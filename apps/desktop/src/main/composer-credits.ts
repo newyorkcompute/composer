@@ -10,6 +10,8 @@ const BALANCE_TIMEOUT_MS = 10_000;
 export interface ComposerCreditsDeps {
   account: Pick<ComposerAccount, "serverUrl" | "getStatus" | "getAccessToken" | "onChange">;
   selection: Pick<ProviderSelectionStore<AiPayment>, "get" | "set">;
+  /** Who pays until someone picks. Credits, unless this says otherwise. */
+  defaultPayment?: AiPayment;
   onChange: (status: CreditsStatus) => void;
   /** A request was refused, because too few credits are left for it. */
   onRanOut?: () => void;
@@ -71,7 +73,7 @@ export class ComposerCredits {
 
   /** People sign in to use their credits, so those pay until they pick otherwise. */
   private async getPayment(): Promise<AiPayment> {
-    return (await this.deps.selection.get()) ?? "credits";
+    return (await this.deps.selection.get()) ?? this.deps.defaultPayment ?? "credits";
   }
 
   private async isSignedIn(): Promise<boolean> {

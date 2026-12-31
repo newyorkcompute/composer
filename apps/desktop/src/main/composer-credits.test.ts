@@ -21,7 +21,10 @@ const balance = (micros: number, elevenLabs?: boolean) =>
     planEndsAt: null,
   });
 
-function createCredits(serverUrl: string | null = "https://composer.test") {
+function createCredits(
+  serverUrl: string | null = "https://composer.test",
+  defaultPayment?: AiPayment,
+) {
   return new ComposerCredits({
     account: {
       serverUrl,
@@ -38,6 +41,7 @@ function createCredits(serverUrl: string | null = "https://composer.test") {
         saved = payment;
       },
     },
+    defaultPayment,
     onChange,
     onRanOut,
     fetch: server,
@@ -53,6 +57,15 @@ beforeEach(() => {
 });
 
 describe("ComposerCredits", () => {
+  it("lets a developer's own keys pay until they pick credits", async () => {
+    const credits = createCredits(undefined, "keys");
+    expect(await credits.getStatus()).toMatchObject({ payment: "keys" });
+    expect(await credits.activeClient()).toBeNull();
+
+    await credits.setPayment("credits");
+    expect(await credits.activeClient()).not.toBeNull();
+  });
+
   it("pays with credits once someone signs in, until they pick their own keys", async () => {
     const credits = createCredits();
     expect(await credits.getStatus()).toMatchObject({ payment: "credits" });

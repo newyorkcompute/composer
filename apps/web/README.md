@@ -40,9 +40,11 @@ A hosted project needs these, in its dashboard:
 
 ## Sign in from the desktop app
 
-Set `COMPOSER_SERVER_URL` to this site's address when you build or start the desktop app. Without it, the app shows nothing about accounts. It asks `/api/desktop/sign-in` for the rest, so changing a Supabase project needs no new build of the app.
+`npm run dev` connects the desktop app to heycomposer.com. Set `COMPOSER_SERVER_URL` to use another address, or to `off` to hide accounts. API keys in `.env.local` or `.env` pay before credits do, until you pick credits in the app. A build that you package has no accounts unless you set `COMPOSER_SERVER_URL`.
 
-On a Mac, only a packaged app can receive the `composer://` link that ends a sign-in. With `npm run dev`, the browser can't open it.
+The app asks `/api/desktop/sign-in` for the rest, so changing a Supabase project needs no new build of the app.
+
+On a Mac, only a packaged app can receive the `composer://` link that ends a sign-in. With `npm run dev`, you can press **Sign in**, but the browser opens your installed Composer at the end, which ignores the link. The development copy stays signed out.
 
 ## Free credits
 
