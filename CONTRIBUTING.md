@@ -1,16 +1,14 @@
 # Contributing
 
-Bug reports and ideas are welcome. For now, only collaborators can open pull requests, to keep reviews manageable.
+Bug reports, ideas and pull requests are welcome. Anyone can open a pull request, and a maintainer reviews it and decides whether to merge it.
 
 - **Bugs and ideas:** [open an issue](https://github.com/newyorkcompute/composer/issues/new/choose). The [roadmap](https://github.com/newyorkcompute/composer/issues/196) shows what comes next and what is not planned for now.
-- **Fixes:** if you know how to fix a bug, describe it in the issue or link to your fork.
+- **Fixes:** if you know how to fix a bug, open a pull request, or describe the fix in the issue.
 - **Your own version:** Composer is under the [MIT license](LICENSE), so you can fork it and change what you like.
 
 ## Making a change
 
-For collaborators:
-
-1. Set the repository up as in the [README](README.md#run-it-from-the-code).
+1. [Fork the repository](https://github.com/newyorkcompute/composer/fork), unless you can push to it. Then set it up as in the [README](README.md#run-it-from-the-code), but clone your fork.
 2. Work on a branch. Commit messages and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), such as `fix(desktop): keep the selection after undo`.
 3. Add a test for anything that could break again.
 4. Push. A hook runs the type check, the tests related to your change and a few other checks first.
