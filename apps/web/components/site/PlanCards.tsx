@@ -1,7 +1,8 @@
+import type { Route } from "next";
 import Link from "next/link";
 import { Button } from "@composer/ui/components/button";
 import { FeatureList } from "@/components/site/FeatureList";
-import { HomeDownloadLink } from "@/components/site/HomeDownloadLink";
+import { MainDownloadButton } from "@/components/site/MainDownloadButton";
 import { downloadForNewUsers } from "@/lib/mac-download";
 import { PLANS, type Plan } from "@/lib/plans";
 
@@ -17,14 +18,15 @@ export async function PlanCards() {
 }
 
 /** What someone who wants this plan can do now. */
-function nextStep({ id, name }: Plan, isOpen: boolean) {
-  if (!isOpen) return { label: "Join the waitlist", href: "/#waitlist" } as const;
-  if (id === "free") return { label: "Download for Mac", href: "/#download" } as const;
-  return { label: `Get ${name}`, href: `/account/plan?plan=${id}` } as const;
+function nextStep({ id, name }: Plan, isOpen: boolean): "download" | { label: string; href: Route } {
+  if (!isOpen) return { label: "Join the waitlist", href: "/#waitlist" };
+  if (id === "free") return "download";
+  return { label: `Get ${name}`, href: `/account/plan?plan=${id}` };
 }
 
 function PlanCard({ plan, next }: { plan: Plan; next: ReturnType<typeof nextStep> }) {
   const isMain = plan.id === "plus";
+  const variant = isMain ? "default" : "outline";
   const credits = plan.credits.toLocaleString("en-US");
   return (
     <section
@@ -43,13 +45,13 @@ function PlanCard({ plan, next }: { plan: Plan; next: ReturnType<typeof nextStep
           {plan.price > 0 ? `${credits} credits every month` : `${credits} credits to try the AI`}
         </p>
       </div>
-      <Button
-        variant={isMain ? "default" : "outline"}
-        size="xl"
-        render={next.href === "/#download" ? <HomeDownloadLink /> : <Link href={next.href} />}
-      >
-        {next.label}
-      </Button>
+      {next === "download" ? (
+        <MainDownloadButton variant={variant} />
+      ) : (
+        <Button variant={variant} size="xl" render={<Link href={next.href} />}>
+          {next.label}
+        </Button>
+      )}
       <FeatureList features={plan.features} />
     </section>
   );

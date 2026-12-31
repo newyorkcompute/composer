@@ -9,8 +9,9 @@ function update(next: boolean) {
   window.dispatchEvent(new Event(CHANGED));
 }
 
-/** Follows whether the home page's download button is on screen and not under the header. */
-export function watchMainDownloadButton(button: Element) {
+/** Follows whether the page's own download button is on screen and not under the header. */
+export function watchMainDownloadButton(button: Element | null) {
+  if (!button) return;
   const headerHeight = getComputedStyle(button).getPropertyValue("--header-height").trim();
   const visibility = new IntersectionObserver(
     (entries) => update(entries.at(-1)?.isIntersecting === false),
