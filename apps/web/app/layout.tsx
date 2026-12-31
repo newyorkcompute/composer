@@ -14,7 +14,7 @@ const geist = localFont({
 
 export const metadata: Metadata = {
   title: { default: "Composer", template: "%s · Composer" },
-  description: "Make songs with AI and edit every part. Composer is a music editor for Mac.",
+  description: "Make songs with AI and edit every part. Composer is a music editor for Mac, with audio, MIDI, Splice sounds and VST3 plugins.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

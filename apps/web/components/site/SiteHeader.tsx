@@ -12,6 +12,15 @@ export async function SiteHeader() {
     <header className="site-header site-width sticky top-0 z-10 flex h-(--header-height) items-center justify-between gap-3">
       <HomeLink />
       <nav aria-label="Main" className="flex items-center gap-1 max-sm:-me-2 max-sm:gap-0">
+        {/* On a phone there is no room for it. The footer has it too. */}
+        <Button
+          variant="ghost"
+          size="xl"
+          className="px-3.5 pointer-fine:h-8 max-sm:hidden"
+          render={<Link href="/#features" />}
+        >
+          Features
+        </Button>
         <Button variant="ghost" size="xl" className="px-3.5 pointer-fine:h-8 max-sm:px-2" render={<Link href="/pricing" />}>
           Pricing
         </Button>
