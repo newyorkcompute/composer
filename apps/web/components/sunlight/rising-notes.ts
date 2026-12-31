@@ -8,6 +8,7 @@ const NOTE_WIDTHS = [26, 14, 14, 36, 14, 22];
 const NOTE_PLACES = [1, 6, 3, 0, 5, 2, 7, 4];
 const COLOR_COUNT = 4;
 
+/** Places are in dots from the laptop, where they start. */
 interface Note {
   x: number;
   y: number;
@@ -29,9 +30,6 @@ interface Spark {
 }
 
 interface NotesOptions {
-  /** Where they start, in dots. */
-  x: number;
-  y: number;
   dotsPerPixel: number;
   scale: number;
   /** How long each note is in sight. */
@@ -59,7 +57,7 @@ export function startNotes(options: NotesOptions): Notes {
 }
 
 export function moveNotes(state: Notes, seconds: number) {
-  const { x, y, dotsPerPixel, random } = state;
+  const { dotsPerPixel, random } = state;
   const unit = state.scale * dotsPerPixel;
   const noteScale = Math.max(0.6, state.scale) * dotsPerPixel;
   const before = Math.floor(state.clock / SECONDS_BETWEEN_NOTES);
@@ -67,8 +65,8 @@ export function moveNotes(state: Notes, seconds: number) {
   const count = Math.floor(state.clock / SECONDS_BETWEEN_NOTES);
   if (count !== before) {
     state.notes.push({
-      x: x + (NOTE_PLACES[count % NOTE_PLACES.length]! * 8.6 - 40) * unit,
-      y,
+      x: (NOTE_PLACES[count % NOTE_PLACES.length]! * 8.6 - 40) * unit,
+      y: 0,
       width: Math.round(NOTE_WIDTHS[count % NOTE_WIDTHS.length]! * noteScale),
       height: Math.max(3, Math.round(7 * noteScale)),
       color: (count * 3 + (count >> 2)) % COLOR_COUNT,
@@ -78,8 +76,8 @@ export function moveNotes(state: Notes, seconds: number) {
   }
   if (random() < seconds * SPARKS_PER_SECOND) {
     state.sparks.push({
-      x: x + (random() * 80 - 40) * unit,
-      y,
+      x: (random() * 80 - 40) * unit,
+      y: 0,
       speedX: (random() - 0.5) * 9,
       speedY: 12 + random() * 14,
       color: Math.floor(random() * COLOR_COUNT),
@@ -105,10 +103,11 @@ export function drawNotes(
   context: CanvasRenderingContext2D,
   state: Notes,
   colors: string[],
+  laptop: { x: number; y: number },
   dotSize: number,
 ) {
   const dot = (x: number, y: number) =>
-    context.fillRect(x * dotSize, y * dotSize, dotSize, dotSize);
+    context.fillRect((laptop.x + x) * dotSize, (laptop.y + y) * dotSize, dotSize, dotSize);
   for (const spark of state.sparks) {
     context.fillStyle = colors[spark.color]!;
     context.globalAlpha = spark.age < spark.seconds * 0.6 ? 0.9 : 0.5;

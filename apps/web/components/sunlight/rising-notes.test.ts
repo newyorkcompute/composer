@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { moveNotes, startNotes } from "./rising-notes";
 
-const options = { x: 100, y: 200, dotsPerPixel: 0.5, scale: 1, seconds: 11 };
+const options = { dotsPerPixel: 0.5, scale: 1, seconds: 11 };
 
 describe("rising notes", () => {
   it("starts with notes in the air, all above the laptop", () => {
     const { notes } = startNotes(options);
     expect(notes.length).toBeGreaterThan(3);
-    for (const note of notes) expect(note.y).toBeLessThanOrEqual(options.y);
+    for (const note of notes) expect(note.y).toBeLessThanOrEqual(0);
   });
 
   it("keeps about as many notes however long the page is open", () => {

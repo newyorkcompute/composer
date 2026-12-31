@@ -21,7 +21,9 @@ export function drawSunlight(canvas: HTMLCanvasElement, picture: HTMLImageElemen
   const lightMode = window.matchMedia("(prefers-color-scheme: light)");
   let dots: HTMLCanvasElement | undefined;
   let notes: Notes | undefined;
+  let notedColumns = 0;
   let noteColors: string[] = [];
+  let laptop = { x: 0, y: 0 };
   let dotSize = 1;
 
   const draw = () => {
@@ -29,7 +31,7 @@ export function drawSunlight(canvas: HTMLCanvasElement, picture: HTMLImageElemen
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.imageSmoothingEnabled = false;
     context.drawImage(dots, 0, 0, dots.width * dotSize, dots.height * dotSize);
-    drawNotes(context, notes, noteColors, dotSize);
+    drawNotes(context, notes, noteColors, laptop, dotSize);
   };
 
   const layOut = () => {
@@ -59,18 +61,26 @@ export function drawSunlight(canvas: HTMLCanvasElement, picture: HTMLImageElemen
       fadesLeft: isWide || edges.left > 1,
       fadesRight: edges.right < document.documentElement.clientWidth - 1,
     });
-    notes = startNotes({
-      x: columns * LAPTOP.x,
-      y: top + pictureRows * LAPTOP.y,
-      dotsPerPixel: density / dotSize,
-      scale: isWide ? Math.min(1, width / 590) : 0.5,
-      seconds: isWide ? 11 : 6,
-    });
+    laptop = {
+      x: Math.round(columns * LAPTOP.x),
+      y: Math.round(top + pictureRows * LAPTOP.y),
+    };
+    // Notes in the air stay there when only the colors or the height of the page change.
+    if (columns !== notedColumns) {
+      notedColumns = columns;
+      notes = startNotes({
+        dotsPerPixel: density / dotSize,
+        scale: isWide ? Math.min(1, width / 590) : 0.5,
+        seconds: isWide ? 11 : 6,
+      });
+    }
     draw();
   };
 
+  // The picture can reach the window's edge without changing size. Its parent, with its
+  // padding, is as wide as the window.
   const resize = new ResizeObserver(layOut);
-  resize.observe(canvas);
+  resize.observe(canvas.parentElement!, { box: "border-box" });
   lightMode.addEventListener("change", layOut);
 
   let pause: (() => void) | undefined;
