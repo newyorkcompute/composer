@@ -1,4 +1,5 @@
 import { ipcMain } from "electron";
+import { z } from "zod";
 
 import { checkpointIdSchema } from "../../shared/chat-file";
 import { IPC_CHANNELS } from "../../shared/ipc";
@@ -14,9 +15,9 @@ export function registerChatIpcHandlers(
     trustedWindow(event);
     return chatStore.load();
   });
-  ipcMain.handle(IPC_CHANNELS.chatSave, (event, input: unknown) => {
+  ipcMain.handle(IPC_CHANNELS.chatSave, (event, input: unknown, projectGeneration: unknown) => {
     trustedWindow(event);
-    return chatStore.save(storedChatSchema.parse(input));
+    return chatStore.save(storedChatSchema.parse(input), z.number().int().parse(projectGeneration));
   });
   ipcMain.handle(IPC_CHANNELS.chatSaveCheckpoint, (event, id: unknown, project: unknown) => {
     trustedWindow(event);

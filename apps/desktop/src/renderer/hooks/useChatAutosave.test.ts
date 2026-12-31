@@ -10,7 +10,7 @@ import { mockComposerApi } from "../../test/composer-api";
 import { saveChatNow } from "@/lib/agent/chat-save";
 import { CHAT_AUTOSAVE_WAIT_MS, useChatAutosave } from "./useChatAutosave";
 
-const save = vi.fn<(chat: StoredChat) => Promise<void>>(async () => undefined);
+const save = vi.fn<(chat: StoredChat, projectGeneration: number) => Promise<void>>(async () => undefined);
 const message = (id: string, ...parts: unknown[]) =>
   ({ id, role: id.startsWith("user") ? "user" : "assistant", parts }) as UIMessage;
 const tool = (toolCallId: string, state: string) => ({ type: "tool-addLayer", toolCallId, state });
@@ -20,9 +20,10 @@ function open(first: Partial<Parameters<typeof useChatAutosave>[0]> = {}) {
   const props = {
     songKey: "1:song",
     isSongStored: true,
+    projectGeneration: 1,
     chatId: "song",
     messages: [] as UIMessage[],
-    undone: null,
+    undone: null as Parameters<typeof useChatAutosave>[0]["undone"],
     cost: NO_COST,
     isReplyUnfinished: true,
     ...first,
@@ -116,7 +117,7 @@ it("keeps every request sent while the song has changes that aren't on disk", as
 it("saves going back only together with the song from then", async () => {
   const messages = [message("user-0"), message("reply-0"), request, message("reply")];
   const update = open({ messages, isReplyUnfinished: false });
-  const undone = { messages: messages.slice(2) } as NonNullable<Parameters<typeof useChatAutosave>[0]["undone"]>;
+  const undone = { messages: messages.slice(2), changes: [] };
   update({ messages: messages.slice(0, 2), undone, isSongStored: false });
   await wait(CHAT_AUTOSAVE_WAIT_MS);
   expect(saved()?.messages).toEqual(messages);
@@ -125,6 +126,12 @@ it("saves going back only together with the song from then", async () => {
   update({ isSongStored: true });
   await wait(0);
   expect(saved()).toMatchObject({ messages: messages.slice(0, 2), undone });
+
+  // Bringing it back changes the song again, and a restart before it is on disk undoes that.
+  update({ messages, undone: null, isSongStored: false });
+  await wait(CHAT_AUTOSAVE_WAIT_MS);
+  expect(saved()).toMatchObject({ messages: messages.slice(0, 2), undone });
+  expect(saved()).not.toHaveProperty("isReplyUnfinished");
 });
 
 it("saves the whole reply right after the song, before the window closes", async () => {

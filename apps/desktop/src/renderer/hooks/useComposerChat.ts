@@ -260,6 +260,7 @@ export function useComposerChat(
   const [turnContextRefs, setTurnContextRefs] = useState<AgentContextRef[] | undefined>();
   useChatAutosave({
     songKey: persistenceKey,
+    projectGeneration,
     isSongStored: isStored && store.preview === null,
     chatId: projectId,
     messages,

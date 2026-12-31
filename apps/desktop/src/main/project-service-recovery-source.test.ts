@@ -78,7 +78,7 @@ describe("a song recovered after a crash", () => {
     const before = await launch();
     const song = await importSong(before);
     await before.saveAs(WINDOW, song);
-    await chatOf(before).save(CHAT);
+    await chatOf(before).save(CHAT, 1);
     await autosaveOutsideProject(before, { ...song, tempo: 97 });
 
     const after = await launch();
@@ -97,7 +97,7 @@ describe("a song recovered after a crash", () => {
   it("keeps the chat and audio of a song that was never saved", async () => {
     const before = await launch();
     const song = await importSong(before);
-    await chatOf(before).save(CHAT);
+    await chatOf(before).save(CHAT, 1);
     await before.autosave(song, before.getGeneration().projectGeneration);
 
     const after = await launch();

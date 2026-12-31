@@ -10,6 +10,7 @@ import { setChatSave } from "@/lib/agent/chat-save";
 export const CHAT_AUTOSAVE_WAIT_MS = 1000;
 
 interface ChatToSave {
+  projectGeneration: number;
   chatId: string;
   messages: UIMessage[];
   undone: UndoneRequests | null;
@@ -27,16 +28,18 @@ const toStoredChat = ({ chatId, messages, undone, cost, isReplyUnfinished }: Cha
   ...(isReplyUnfinished && { isReplyUnfinished }),
 });
 
+type StoredMessages = Pick<ChatToSave, "messages" | "undone">;
+
 /** Adds the requests that the user sent since, but not what was made for them. */
-function withNewRequests(stored: UIMessage[], messages: UIMessage[]): UIMessage[] {
-  const storedIds = new Set(stored.map(({ id }) => id));
+function withNewRequests({ messages: stored, undone }: StoredMessages, messages: UIMessage[]): UIMessage[] {
+  const storedIds = new Set([...stored, ...(undone?.messages ?? [])].map(({ id }) => id));
   return [...stored, ...messages.filter(({ id, role }) => role === "user" && !storedIds.has(id))];
 }
 
 /** Whether the saved chat lacks some of the latest reply, which a restart then cuts off. */
-function isReplyHeldBack(stored: UIMessage[], messages: UIMessage[]): boolean {
+function isReplyHeldBack({ messages: stored, undone }: StoredMessages, messages: UIMessage[]): boolean {
   const latest = messages.at(-1);
-  return latest?.role === "assistant" && !stored.includes(latest);
+  return latest?.role === "assistant" && !stored.includes(latest) && !undone?.messages.some(({ id }) => id === latest.id);
 }
 
 /**
@@ -46,6 +49,7 @@ function isReplyHeldBack(stored: UIMessage[], messages: UIMessage[]): boolean {
 export function useChatAutosave({
   songKey,
   isSongStored,
+  projectGeneration,
   chatId,
   messages,
   undone,
@@ -61,7 +65,7 @@ export function useChatAutosave({
   isSongStored: boolean;
 }): void {
   /** The chat from when the song was last on disk. A chat that was just opened comes from there too. */
-  const storedRef = useRef<Pick<ChatToSave, "messages" | "undone"> | null>(null);
+  const storedRef = useRef<StoredMessages | null>(null);
   const latestRef = useRef<ChatToSave | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
   const seenRef = useRef({ songKey, messages });
@@ -81,9 +85,9 @@ export function useChatAutosave({
     const stored = storedRef.current;
     return {
       ...latest,
-      messages: withNewRequests(stored.messages, latest.messages),
+      messages: withNewRequests(stored, latest.messages),
       undone: stored.undone,
-      isReplyUnfinished: latest.isReplyUnfinished || isReplyHeldBack(stored.messages, latest.messages),
+      isReplyUnfinished: latest.isReplyUnfinished || isReplyHeldBack(stored, latest.messages),
     };
   }, []);
 
@@ -92,7 +96,7 @@ export function useChatAutosave({
     timerRef.current = undefined;
     if (!chat) return;
     try {
-      await window.composer.chat.save(toStoredChat(chat));
+      await window.composer.chat.save(toStoredChat(chat), chat.projectGeneration);
     } catch (error) {
       console.error("Could not save the chat:", error);
     }
@@ -111,7 +115,7 @@ export function useChatAutosave({
       forget();
       return;
     }
-    latestRef.current = { chatId, messages, undone, cost, isReplyUnfinished };
+    latestRef.current = { projectGeneration, chatId, messages, undone, cost, isReplyUnfinished };
     const chat = readChat(isSongStored);
     if (!chat?.isReplyUnfinished) {
       void save(chat);
@@ -121,5 +125,5 @@ export function useChatAutosave({
     if (timerRef.current === undefined) {
       timerRef.current = window.setTimeout(() => void save(readChat(false)), CHAT_AUTOSAVE_WAIT_MS);
     }
-  }, [chatId, cost, forget, isReplyUnfinished, isSongStored, messages, readChat, save, songKey, undone]);
+  }, [chatId, cost, forget, isReplyUnfinished, isSongStored, messages, projectGeneration, readChat, save, songKey, undone]);
 }

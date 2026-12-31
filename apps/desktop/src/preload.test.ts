@@ -87,7 +87,7 @@ describe("preload IPC bridge", () => {
     await api.splice.openPage("sound-1");
     await api.splice.importSound({ id: "sound-1", name: "a.wav" }, context);
     await api.chat.load();
-    await api.chat.save(chat as never);
+    await api.chat.save(chat as never, 3);
     await api.chat.saveCheckpoint("m1", project as never);
     await api.chat.loadCheckpoint("m1");
     await api.app.setHistoryState(history);
@@ -143,7 +143,7 @@ describe("preload IPC bridge", () => {
       [IPC_CHANNELS.spliceOpenPage, "sound-1"],
       [IPC_CHANNELS.spliceImportSound, { id: "sound-1", name: "a.wav" }, context],
       [IPC_CHANNELS.chatLoad],
-      [IPC_CHANNELS.chatSave, chat],
+      [IPC_CHANNELS.chatSave, chat, 3],
       [IPC_CHANNELS.chatSaveCheckpoint, "m1", project],
       [IPC_CHANNELS.chatLoadCheckpoint, "m1"],
       [IPC_CHANNELS.menuSetHistoryState, history],

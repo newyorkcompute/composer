@@ -611,7 +611,8 @@ export interface ComposerDesktopApi {
   };
   chat: {
     load(): Promise<LoadedChat | null>;
-    save(chat: StoredChat): Promise<void>;
+    /** Fails if another project has opened since the one from `projectGeneration`. */
+    save(chat: StoredChat, projectGeneration: number): Promise<void>;
     /** Keeps a state of the song in its folder, for `loadCheckpoint` with the same id. */
     saveCheckpoint(id: string, project: Project): Promise<void>;
     loadCheckpoint(id: string): Promise<Project | null>;

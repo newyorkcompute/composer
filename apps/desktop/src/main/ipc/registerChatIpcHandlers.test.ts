@@ -43,22 +43,23 @@ describe("registerChatIpcHandlers", () => {
     save.mockReturnValue(CHAT);
 
     await expect(
-      invoke(IPC_CHANNELS.chatSave, { ...CHAT, apiKey: "sk-test" }),
+      invoke(IPC_CHANNELS.chatSave, { ...CHAT, apiKey: "sk-test" }, 2),
     ).resolves.toEqual(CHAT);
 
-    expect(save).toHaveBeenCalledWith(CHAT);
+    expect(save).toHaveBeenCalledWith(CHAT, 2);
   });
 
   it("rejects a chat that does not match the stored schema", async () => {
     await expect(
-      invoke(IPC_CHANNELS.chatSave, { ...CHAT, version: 2 }),
+      invoke(IPC_CHANNELS.chatSave, { ...CHAT, version: 2 }, 2),
     ).rejects.toBeInstanceOf(ZodError);
     await expect(
       invoke(IPC_CHANNELS.chatSave, {
         ...CHAT,
         messages: [{ id: "m1", role: "tool", parts: [] }],
-      }),
+      }, 2),
     ).rejects.toBeInstanceOf(ZodError);
+    await expect(invoke(IPC_CHANNELS.chatSave, CHAT)).rejects.toBeInstanceOf(ZodError);
     expect(save).not.toHaveBeenCalled();
   });
 

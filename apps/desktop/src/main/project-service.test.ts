@@ -322,6 +322,21 @@ describe("ProjectService asset operation serialization", () => {
 });
 
 describe("ProjectService chat files", () => {
+  it("never saves a chat into a project that opened after it", async () => {
+    const service = createTestProjectService(await makeTempDir());
+    const { projectGeneration } = await service.initialize();
+    const chat = new ChatStore((task, generation) => service.withProjectFolder(task, generation));
+    const chatOf = (chatId: string) => ({ version: 1 as const, chatId, updatedAt: "", messages: [] });
+    await chat.save(chatOf("old"), projectGeneration);
+    await expect(chat.load()).resolves.toMatchObject({ chatId: "old" });
+
+    // The save waits behind the switch, as one from a reply that is still coming in can.
+    const next = service.startNew();
+    await expect(chat.save(chatOf("old"), projectGeneration)).rejects.toThrow();
+    await next;
+    await expect(chat.load()).resolves.toBeNull();
+  });
+
   it("takes the chat and its song states along when an unsaved song is saved", async () => {
     const userData = await makeTempDir();
     const target = path.join(await makeTempDir(), "Song");
@@ -330,14 +345,14 @@ describe("ProjectService chat files", () => {
     await writeFile(replaced, "{}");
     const service = createTestProjectService(userData);
     await service.initialize();
-    const chat = new ChatStore((task) => service.withProjectFolder(task));
+    const chat = new ChatStore((task, generation) => service.withProjectFolder(task, generation));
     await chat.saveCheckpoint("m1", DEMO_PROJECT);
     await chat.save({
       version: 1,
       chatId: DEMO_PROJECT.id,
       updatedAt: "2026-12-24T00:00:00.000Z",
       messages: [{ id: "m1", role: "user", parts: [{ type: "text", text: "Add bass" }] }],
-    });
+    }, 1);
 
     showSaveDialog.mockResolvedValue({ canceled: false, filePath: target });
     await service.saveAs({} as never, DEMO_PROJECT);

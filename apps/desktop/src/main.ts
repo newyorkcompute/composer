@@ -807,7 +807,7 @@ async function start(): Promise<void> {
     count,
     getMusicProviders: () => musicProviders.getStatus(),
   });
-  const chatStore = new ChatStore((task) => projectService!.withProjectFolder(task));
+  const chatStore = new ChatStore((task, generation) => projectService!.withProjectFolder(task, generation));
   const toolBridge = new RendererEditorToolBridge({
     getTarget: () => {
       if (!mainWindow || mainWindow.isDestroyed()) return null;

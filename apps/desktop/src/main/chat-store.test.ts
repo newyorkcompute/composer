@@ -32,7 +32,7 @@ describe("ChatStore", () => {
     const store = storeIn(directory);
     const chat = sampleChat(2);
 
-    await store.save(chat);
+    await store.save(chat, 1);
     await expect(store.load()).resolves.toEqual({ ...chat, checkpointIds: [] });
   });
 
@@ -49,7 +49,7 @@ describe("ChatStore", () => {
     const chat = sampleChat(3000);
     for (const message of chat.messages) message.parts.push({ type: "text", text: "x".repeat(2000) });
 
-    await store.save(chat);
+    await store.save(chat, 1);
     await expect(store.load()).resolves.toEqual({ ...chat, checkpointIds: [] });
   });
 
@@ -69,7 +69,7 @@ describe("ChatStore", () => {
       ...sampleChat(),
       messages: messages.slice(0, 40),
       undone: { messages: messages.slice(40), changes: ["Tempo 120 → 90 BPM"] },
-    });
+    }, 1);
 
     const loaded = await store.load();
     expect(loaded?.checkpointIds.sort()).toEqual([...ids.slice(2), UNDONE_CHECKPOINT_ID].sort());
@@ -96,7 +96,7 @@ describe("ChatStore", () => {
     await symlink(outside, path.join(directory, ".composer-checkpoints"));
     const store = storeIn(directory);
 
-    await store.save(sampleChat());
+    await store.save(sampleChat(), 1);
     await store.saveCheckpoint("msg-0", DEMO_PROJECT);
 
     expect(await readdir(outside)).toEqual(["project.composer"]);
@@ -106,7 +106,7 @@ describe("ChatStore", () => {
 
   it("reads no chat or song through a link", async () => {
     const other = await makeTempDir();
-    await storeIn(other).save(sampleChat());
+    await storeIn(other).save(sampleChat(), 1);
     await storeIn(other).saveCheckpoint("msg-0", DEMO_PROJECT);
     const checkpoints = path.join(other, ".composer-checkpoints");
 
@@ -116,7 +116,7 @@ describe("ChatStore", () => {
 
     const directory = await makeTempDir();
     const store = storeIn(directory);
-    await store.save(sampleChat());
+    await store.save(sampleChat(), 1);
     await store.saveCheckpoint("own", DEMO_PROJECT);
     await symlink(
       path.join(checkpoints, "msg-0.composer"),

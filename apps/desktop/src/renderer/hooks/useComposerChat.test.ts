@@ -146,7 +146,7 @@ describe("useComposerChat", () => {
     const cost = { chatUsd: 0.75, musicUsd: 0.1, hasUnpriced: true };
     expect(result.current.cost).toEqual(cost);
     await vi.waitFor(
-      () => expect(window.composer.chat.save).toHaveBeenCalledWith(expect.objectContaining({ cost })),
+      () => expect(window.composer.chat.save).toHaveBeenCalledWith(expect.objectContaining({ cost }), expect.any(Number)),
       { timeout: 3000 },
     );
 
