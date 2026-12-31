@@ -673,7 +673,9 @@ export const AGENT_TOOL_DEFINITIONS = {
       vocals: z
         .boolean()
         .optional()
-        .describe("True to allow vocals. Defaults to instrumental."),
+        .describe(
+          "True for singing. Set it for a full song unless the user wants an instrumental. Leave it out for a single part, which is then instrumental.",
+        ),
       lyrics: musicLyricsSchema
         .optional()
         .describe(

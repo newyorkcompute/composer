@@ -506,9 +506,13 @@ describe("paying with Composer credits", () => {
   });
 
   it("has a default model for someone who never picked one", async () => {
-    expect(await createService({ credits: true }).getStatus()).toMatchObject({
-      configured: true,
-      modelId: DEFAULT_OPENAI_MODEL,
-    });
+    // Credits pay for chat even when there is a key, so the key doesn't decide.
+    for (const keys of [{}, { openAi: true }]) {
+      expect(await createService({ ...keys, credits: true }).getStatus()).toMatchObject({
+        configured: true,
+        providerId: "anthropic",
+        modelId: "claude-opus-5-6",
+      });
+    }
   });
 });
