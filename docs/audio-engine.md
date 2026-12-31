@@ -39,7 +39,7 @@ flowchart LR
 
 1. [`usePlayback`](../apps/desktop/src/renderer/hooks/usePlayback.ts) hands each new version of the song to the engine.
 2. [`native-score.ts`](../apps/desktop/src/renderer/lib/audio/native-score.ts) turns it into a score. Beats become seconds, and clips become regions that name a piece of audio.
-3. Stretching, pitch changes and reversing happen in the window, before the engine gets the audio. The engine keeps each piece for as long as the song needs it, so moving or trimming a clip doesn't send it again. A new pitch or length does, because it makes new audio. Notes are different: the engine plays the instruments itself.
+3. Stretching, pitch changes and reversing happen in the window, before the engine gets the audio. The engine keeps each piece for as long as the song needs it, so moving or trimming a clip doesn't send it again. Stretching it or changing its pitch does, because that makes new audio. Notes are different: the engine plays the instruments itself.
 4. The main process passes the messages on to the engine, and sends back where the song is and how loud each channel is.
 
 The whole score is sent again after each edit. That keeps the two sides from drifting apart, and is cheap because audio isn't part of it.
