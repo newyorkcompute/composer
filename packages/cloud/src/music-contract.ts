@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { LYRIA_MAX_UPLOAD_MS, LYRIA_MIN_UPLOAD_MS } from "@composer/ai-music/lyria-limits";
 import type { LyriaAudio } from "@composer/ai-music/lyria-song";
+import { ELEVENLABS_CREDITS_MAX_MS, ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES } from "@composer/ai-music/music-provider";
 import { musicLyricsSchema, musicRequestIdSchema } from "@composer/ai-music/music-generation-schema";
 import { musicLayerPromptSchema, musicLayerVoiceSchema } from "@composer/ai-music/music-layer-schema";
 import { lyricsSchema, providerIdSchema } from "@composer/song/music-generation-provenance";
@@ -33,7 +34,7 @@ const songSchema = z
   .object({ songId: providerIdSchema.optional(), lyrics: lyricsSchema.optional() })
   .strict();
 
-/** What Composer can ask Lyria for through its server. The audio comes next to it. */
+/** The music that Composer can ask its server for. Lyria makes it, unless the job names ElevenLabs. The audio comes next to it. */
 export const musicJobSchema = z.discriminatedUnion("job", [
   z
     .object({
@@ -41,6 +42,20 @@ export const musicJobSchema = z.discriminatedUnion("job", [
       ...shared,
       prompt: promptSchema.min(1),
       musicLengthMs: lengthSchema,
+      forceInstrumental: z.boolean().optional(),
+      lyrics: musicLyricsSchema.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      job: z.literal("elevenLabsSong"),
+      ...shared,
+      prompt: promptSchema.min(1),
+      musicLengthMs: z
+        .number()
+        .int()
+        .min(ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES.duration.minMs)
+        .max(ELEVENLABS_CREDITS_MAX_MS),
       forceInstrumental: z.boolean().optional(),
       lyrics: musicLyricsSchema.optional(),
     })
@@ -94,6 +109,7 @@ export const musicJobSchema = z.discriminatedUnion("job", [
 ]);
 
 export type MusicJob = z.infer<typeof musicJobSchema>;
+export type ElevenLabsSongJob = Extract<MusicJob, { job: "elevenLabsSong" }>;
 
 /** The names of the two parts of a music request. */
 export const MUSIC_JOB_FIELD = "job";

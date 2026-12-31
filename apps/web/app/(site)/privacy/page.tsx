@@ -20,7 +20,7 @@ export default function PrivacyPage() {
           <p className="text-muted-foreground">
             This page covers Composer’s website, its email lists, Composer accounts, the AI you use
             with your credits, feedback you send from the app, and what the app tells us. Last
-            changed on December 30, 2026.
+            changed on December 31, 2026.
           </p>
         </div>
 
@@ -114,7 +114,7 @@ export default function PrivacyPage() {
             your song, go through Vercel to the company whose model you pick: OpenAI, Anthropic or
             Google. When you dictate a message, the recording and the names of your tracks go through
             Vercel to OpenAI, whichever model you pick. Requests for music go to Google, with your audio when you ask to change or build
-            on it. We don’t tell them who you are. They keep what they get for a time that their own
+            on it. If you pick ElevenLabs for new songs, your description and lyrics go through Vercel to ElevenLabs instead. We don’t tell them who you are. They keep what they get for a time that their own
             terms set. Google keeps songs for up to 55 days, so that you can still change them.
           </p>
           <p>

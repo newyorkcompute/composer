@@ -9,6 +9,8 @@ type StoreListener = () => void;
 export type MusicProviderSelectionSnapshot = {
   activeProviderId: MusicProviderId;
   configuredProviderIds: readonly MusicProviderId[];
+  /** Those of them that credits pay for, and that only write new songs. */
+  newSongsOnlyIds: readonly MusicProviderId[];
   isLoading: boolean;
   isSelecting: boolean;
   error: string | null;
@@ -19,6 +21,7 @@ export type MusicProviderSelectionSnapshot = {
 const DEFAULT_SNAPSHOT: MusicProviderSelectionSnapshot = {
   activeProviderId: DEFAULT_MUSIC_PROVIDER_ID,
   configuredProviderIds: [],
+  newSongsOnlyIds: [],
   isLoading: false,
   isSelecting: false,
   error: null,
@@ -68,12 +71,13 @@ async function performLoad(generation: number): Promise<void> {
   patch({ isLoading: true, error: null });
 
   try {
-    const { activeProviderId, configuredProviderIds } =
+    const { activeProviderId, configuredProviderIds, newSongsOnlyIds = [] } =
       await window.composer.settings.getMusicProvider();
     if (generation !== loadGeneration) return;
     publish({
       activeProviderId,
       configuredProviderIds,
+      newSongsOnlyIds,
       isLoading: false,
       isSelecting: false,
       error: null,

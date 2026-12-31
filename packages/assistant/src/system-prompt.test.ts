@@ -32,6 +32,16 @@ describe("music guidance", () => {
     expect(prompt).toContain("Settings → API keys");
   });
 
+  it("gives the price in credits, and offers no edits, where credits pay for ElevenLabs", () => {
+    const status = { activeProviderId: "elevenlabs", configuredProviderIds: both } as const;
+    const onCredits = buildAgentSystemPrompt({ ...status, newSongsOnlyIds: ["elevenlabs"] });
+    expect(onCredits).toContain("15 credits per minute");
+    expect(onCredits).toContain("How to write prompts for ElevenLabs");
+    expect(onCredits).toContain("Do not call draftCompositionPlan");
+    expect(onCredits).not.toContain("can be edited with inpaintAudioSelection as many times");
+    expect(buildAgentSystemPrompt(status)).not.toContain("15 credits");
+  });
+
   it("changes a take only where a saved key can", () => {
     const promptWith = (configuredProviderIds: ("acemusic" | "lyria")[]) =>
       buildAgentSystemPrompt({ activeProviderId: "acemusic", configuredProviderIds });

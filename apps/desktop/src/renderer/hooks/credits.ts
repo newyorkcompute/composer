@@ -7,8 +7,8 @@ const listeners = new Set<() => void>();
 let stopListening: (() => void) | null = null;
 
 function publish(next: CreditsStatus): void {
-  // Credits bring Lyria along, and it goes when they do.
-  if (next?.payment !== status?.payment) void refreshMusicProviderSelection();
+  // Credits bring Lyria along, and sometimes ElevenLabs. Those go when the credits do.
+  if (next?.payment !== status?.payment || next?.elevenLabs !== status?.elevenLabs) void refreshMusicProviderSelection();
   status = next;
   for (const listener of listeners) listener();
 }

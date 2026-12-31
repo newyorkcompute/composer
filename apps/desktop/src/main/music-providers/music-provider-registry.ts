@@ -17,7 +17,7 @@ import type { CountUsage } from "../reports";
 import type { ProviderSelectionStore } from "../provider-selection-store";
 import { AceMusicProvider } from "./ace-music-provider";
 import { countMusic } from "./count-music";
-import { ElevenLabsMusicProvider } from "./elevenlabs-music-provider";
+import { ElevenLabsMusicProvider, elevenLabsOnCredits } from "./elevenlabs-music-provider";
 import { LyriaMusicProvider } from "./lyria-music-provider";
 import type { MusicAudioProvider } from "./music-audio-provider";
 
@@ -27,7 +27,7 @@ export type MusicProviderRegistryDeps = {
   aceMusicSettings: AceMusicSettingsService;
   finetuneSelection: MusicFinetuneSelectionService;
   selection: Pick<ProviderSelectionStore<MusicProviderId>, "get" | "set">;
-  credits?: Pick<ComposerCredits, "activeClient">;
+  credits?: Pick<ComposerCredits, "activeClient" | "elevenLabsClient">;
   onSpend?: ReportSpend;
   count?: CountUsage;
 };
@@ -44,6 +44,7 @@ export class MusicProviderRegistry {
       elevenlabs: new ElevenLabsMusicProvider({
         settings: deps.elevenLabsSettings,
         finetuneSelection: deps.finetuneSelection,
+        credits: deps.credits,
         onSpend: deps.onSpend,
       }),
       lyria: new LyriaMusicProvider({
@@ -77,17 +78,23 @@ export class MusicProviderRegistry {
   }
 
   async getStatus(): Promise<MusicProviderStatus> {
-    const [chosen, isUsable] = await Promise.all([
+    const { elevenLabsSettings: settings, credits } = this.deps;
+    const [chosen, isUsable, onCredits, creditsPay] = await Promise.all([
       this.deps.selection.get(),
       Promise.all(MUSIC_PROVIDER_PREFERENCE.map((id) => this.isUsable(id))),
+      elevenLabsOnCredits({ settings, credits }),
+      credits?.activeClient(),
     ]);
     const configuredProviderIds = MUSIC_PROVIDER_PREFERENCE.filter(
-      (_id, index) => isUsable[index],
+      (id, index) => isUsable[index] || (id === "elevenlabs" && onCredits),
     );
+    // Our server can stop offering ElevenLabs. Credits then pay for Lyria until it is back.
+    const isGone = chosen === "elevenlabs" && creditsPay && !configuredProviderIds.includes(chosen);
     return {
       activeProviderId:
-        chosen ?? configuredProviderIds[0] ?? DEFAULT_MUSIC_PROVIDER_ID,
+        (isGone ? undefined : chosen) ?? configuredProviderIds[0] ?? DEFAULT_MUSIC_PROVIDER_ID,
       configuredProviderIds,
+      ...(onCredits && { newSongsOnlyIds: ["elevenlabs"] as const }),
     };
   }
 

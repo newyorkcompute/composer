@@ -7,6 +7,9 @@ import {
 
 const ELEVENLABS_GUIDANCE = `- The active music provider is ElevenLabs. Use generateAudio for single parts and for full songs up to 10 minutes, with or without vocals. For a full song, set songLengthSeconds (about 180 unless the user gives a length), and pass lyrics when the user has some. Otherwise, use the bar range. ElevenLabs charges about $0.15 per minute of music. Its songs can be edited with inpaintAudioSelection as many times as the user likes, vocals included, on at least 3 seconds at a time.`;
 
+/** For someone without an ElevenLabs key, whose credits pay for it. */
+const ELEVENLABS_CREDITS_GUIDANCE = `- The active music provider is ElevenLabs, paid with the user's Composer credits. Use generateAudio for single parts and for full songs up to 5 minutes, with or without vocals. For a full song, set songLengthSeconds (about 180 unless the user gives a length), and pass lyrics when the user has some. Otherwise, use the bar range. ElevenLabs costs 15 credits per minute of music, so 45 for a 3-minute song, while Google Lyria costs 10 for a song of any length. Say the price before you make several songs, or one over 3 minutes. On credits, ElevenLabs only writes new music: Google Lyria does the changes, longer versions and new layers, and it rejects songs with vocals. So for a change to a sung ElevenLabs song, offer a new take of it, or tell the user that their own ElevenLabs key, under Settings → API keys, lets them edit it.`;
+
 /**
  * From ElevenLabs' prompting guide, cut to what the chat can act on:
  * https://elevenlabs.io/docs/overview/capabilities/music/best-practices
@@ -17,12 +20,12 @@ const ELEVENLABS_PROMPT_GUIDANCE = `
   - For a single part, put "solo" before the instrument (solo electric guitar, solo piano), so that nothing else plays. For a voice alone, write "a cappella" before the vocal description.
   - For a full song, tell the arrangement in order (start with, then, bring in), with times where they matter: vocals begin at 0:15, instrumental only after 1:45. Say where there should be silence, or it gets filled.
   - For singing, set vocals:true and describe the delivery: raw, breathy, belted, whispered, stacked harmonies. Give the language if it is not English.
-  - Put words to sing in lyrics, never in prompt: [Verse 1] and [Chorus] on their own lines. When the user has no words, say what the song is about and ElevenLabs writes them. The prompt and lyrics together can be about 4,000 characters. Put longer lyrics in a composition plan.
+  - Put words to sing in lyrics, never in prompt: [Verse 1] and [Chorus] on their own lines. When the user has no words, say what the song is about and ElevenLabs writes them. The prompt and lyrics together can be about 4,000 characters.
   - Leave tempo and key out of generateAudio prompts, because Composer adds them.
   - Fill in detail the user left open, but never against what they asked for.`;
 
 const PLAN_GUIDANCE = `
-- When the user wants control over each section of a song, or a song longer than the active music provider can write from a prompt, use draftCompositionPlan (free). If they want that control, show the sections and call generateAudioFromPlan once they are happy with them. If the plan is only for the length, call it right away. ElevenLabs makes these, up to 10 minutes. In a plan:
+- When the user wants control over each section of a song, or a song longer than the active music provider can write from a prompt, use draftCompositionPlan (free). If they want that control, show the sections and call generateAudioFromPlan once they are happy with them. If the plan is only for the length, call it right away. ElevenLabs makes these, up to 10 minutes. Lyrics that are too long for generateAudio also fit in a plan. In a plan:
   - Styles are in English, and lyrics can be in any language. Put genre, instruments, voice, tempo ("80 BPM") and key ("D minor") in positiveStyles. The first section sets the tone of the whole song, so give it at least 6 or 7 specific styles.
   - Use negativeStyles freely, such as "vocals" in an instrumental section.
   - In text, the section name goes in [square brackets], lyrics on their own lines, sounds in (round brackets) and short cues in {curly braces}, such as {guitar solo}.`;
@@ -104,8 +107,11 @@ export function buildMusicGuidance(
       ? guidance
       : `\n- Do not call ${tools}. If the user needs it, tell them: ${missingMusicProviderMessage(capability)}`,
   );
+  const isOnCredits = providers.newSongsOnlyIds?.includes("elevenlabs");
   return [
-    PROVIDER_GUIDANCE[providers.activeProviderId],
+    providers.activeProviderId === "elevenlabs" && isOnCredits
+      ? ELEVENLABS_CREDITS_GUIDANCE + ELEVENLABS_PROMPT_GUIDANCE
+      : PROVIDER_GUIDANCE[providers.activeProviderId],
     ...jobs,
     STEMS_GUIDANCE,
     SERVICE_GUIDANCE,

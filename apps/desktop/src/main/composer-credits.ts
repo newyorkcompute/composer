@@ -1,5 +1,5 @@
 import { CloudClient } from "@composer/cloud/cloud-client";
-import { toCredits } from "@composer/cloud/credits";
+import { toCredits, type CreditBalance } from "@composer/cloud/credits";
 import type { AiPayment, CreditsStatus } from "@composer/desktop/shared/credits";
 
 import type { ComposerAccount } from "./composer-account";
@@ -21,6 +21,8 @@ export class ComposerCredits {
   private readonly client: CloudClient | null;
   /** The last balance our server gave for this account. */
   private balance: number | null = null;
+  /** Whether our server said that credits can pay for ElevenLabs. Kept if a later look at the balance fails. */
+  private hasElevenLabs = false;
   private latestRefresh = 0;
 
   constructor(private readonly deps: ComposerCreditsDeps) {
@@ -39,6 +41,7 @@ export class ComposerCredits {
           });
     account.onChange(() => {
       this.balance = null;
+      this.hasElevenLabs = false;
       void this.announce();
       void this.refreshBalance();
     });
@@ -61,6 +64,11 @@ export class ComposerCredits {
     return isActive ? this.client : null;
   }
 
+  /** The server to ask for ElevenLabs songs, or null when credits don't pay for them. */
+  async elevenLabsClient(): Promise<Pick<CloudClient, "elevenLabsSong"> | null> {
+    return this.hasElevenLabs && (await this.activeClient()) ? this.client : null;
+  }
+
   /** People sign in to use their credits, so those pay until they pick otherwise. */
   private async getPayment(): Promise<AiPayment> {
     return (await this.deps.selection.get()) ?? "credits";
@@ -72,7 +80,11 @@ export class ComposerCredits {
 
   private async currentStatus(): Promise<CreditsStatus> {
     if (!(await this.isSignedIn())) return null;
-    return { payment: await this.getPayment(), credits: this.balance };
+    return {
+      payment: await this.getPayment(),
+      credits: this.balance,
+      ...(this.hasElevenLabs && { elevenLabs: true }),
+    };
   }
 
   private async refreshBalance(): Promise<void> {
@@ -80,14 +92,14 @@ export class ComposerCredits {
     const balance = await this.fetchBalance().catch(() => null);
     // A slower answer to an earlier question is out of date, or about another account.
     if (refresh !== this.latestRefresh) return;
-    this.balance = balance;
+    this.balance = balance && toCredits(balance.totalMicros);
+    if (balance) this.hasElevenLabs = balance.elevenLabs ?? false;
     await this.announce();
   }
 
-  private async fetchBalance(): Promise<number | null> {
+  private async fetchBalance(): Promise<CreditBalance | null> {
     if (!this.client || !(await this.isSignedIn())) return null;
-    const { totalMicros } = await this.client.getCredits(AbortSignal.timeout(BALANCE_TIMEOUT_MS));
-    return toCredits(totalMicros);
+    return this.client.getCredits(AbortSignal.timeout(BALANCE_TIMEOUT_MS));
   }
 
   private async announce(): Promise<void> {

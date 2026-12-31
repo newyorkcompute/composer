@@ -35,7 +35,7 @@ import {
   DEFAULT_MUSIC_BAR_COUNT,
 } from "@/lib/music/elevenlabs-generation";
 import { cutReferenceUpload } from "@/lib/music/cut-reference-upload";
-import { MUSIC_PROVIDER_CAPABILITIES, musicProviderFor } from "@composer/ai-music/music-provider";
+import { maxPromptMusicMs, MUSIC_PROVIDER_CAPABILITIES, musicProviderFor } from "@composer/ai-music/music-provider";
 import { writeSongScore, type FollowInput } from "@/lib/music/song-score";
 import { madeWith, musicPrice } from "@/lib/music/music-prices";
 import type { CompositionPlan } from "@composer/song/composition-plan";
@@ -285,14 +285,16 @@ async function runGenerateAudio(
   deps: ChatToolDeps,
 ): Promise<ToolResult> {
   const generationAtStart = deps.getProjectGeneration();
-  const { activeProviderId } = await window.composer.settings.getMusicProvider();
+  const providers = await window.composer.settings.getMusicProvider();
+  const { activeProviderId } = providers;
   if (deps.getProjectGeneration() !== generationAtStart) {
     return MUSIC_CANCELLED_RESULT;
   }
   const { lyrics } = input;
   const instrumental = !input.vocals && !lyrics;
   const { duration, score: canFollow } = MUSIC_PROVIDER_CAPABILITIES[activeProviderId];
-  const { minMs, promptPathMaxMs } = duration;
+  const { minMs } = duration;
+  const promptPathMaxMs = maxPromptMusicMs(providers);
   if (input.follow && !canFollow) {
     return {
       ok: false,
@@ -304,7 +306,9 @@ async function runGenerateAudio(
   if (songLengthSeconds && songLengthSeconds * 1000 > promptPathMaxMs) {
     return {
       ok: false,
-      error: `The active music provider can generate up to ${promptPathMaxMs / 1000} seconds from a prompt. Use draftCompositionPlan for a longer song.`,
+      error: `The active music provider can generate up to ${promptPathMaxMs / 1000} seconds from a prompt.${
+        musicProviderFor(providers, "compositionPlan") ? " Use draftCompositionPlan for a longer song." : ""
+      }`,
     };
   }
 
