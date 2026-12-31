@@ -15,9 +15,8 @@ import { Button } from "@composer/ui/components/button";
 import { EditorChoices, LoopList } from "@/components/ui/editor-chrome";
 import { Input } from "@composer/ui/components/input";
 import { Slider } from "@composer/ui/components/slider";
-import {
-  samplePreviewPlayer,
-} from "@/lib/audio/sample-preview";
+import { getPreviewVolume, rememberPreviewVolume } from "@/lib/audio/preview-volume";
+import { samplePreviewPlayer } from "@/lib/audio/sample-preview";
 import { loadPreviewPeaks } from "@/lib/audio/sample-preview-waveform";
 import { useGeneratedSamples } from "@/hooks/useGeneratedSamples";
 import { useSampleLibraryScan } from "@/hooks/useSampleLibraryScan";
@@ -266,41 +265,47 @@ function LibrarySamples({
 function BrowserFooter({
   count,
   scan,
-  volume,
-  onVolumeChange,
 }: {
   /** Such as `5,000+`, when there are more than the scan lists. */
   count: string;
   scan: { progress: SampleLibraryScanProgress | null } | null;
-  volume: number;
-  onVolumeChange: (volume: number) => void;
 }) {
   return (
     <footer className="editor-browser-footer">
-      <span className="min-w-0 flex-1 truncate tabular-nums">
+      <span className="min-w-0 truncate tabular-nums">
         {scan ? `Indexing: ${indexingCount(scan.progress).label}` : `${count} ${count === "1" ? "item" : "items"}`}
       </span>
-      <Volume2 size={14} className="shrink-0 text-muted-foreground" aria-hidden />
-      <div className="editor-browser-volume">
-        <Slider
-          value={[volume]}
-          min={0}
-          max={1}
-          step={0.01}
-          aria-label="Preview volume"
-          onValueChange={([next]) => onVolumeChange(next)}
-        />
-      </div>
     </footer>
   );
+}
+
+/** The lines above and below the waveform. `duration` is 0 until the sample has loaded. */
+function previewCaptions(
+  entry: SampleLibraryEntry,
+  duration: number,
+): { place: string; details: string } {
+  const place = sampleFolderName(entry);
+  if (!entry.generated) {
+    return { place, details: describeSamplePreview(entry.relativePath, duration > 0 ? duration : null) };
+  }
+  const { durationMs } = entry.generated;
+  // Beside the volume there is only room for the model and the day.
+  return {
+    place: durationMs === null ? place : `${place} · ${formatPreviewClock(durationMs / 1000)}`,
+    details: describeGeneratedSample({ ...entry.generated, durationMs: null }),
+  };
 }
 
 function BrowserPreview({
   entry,
   onPlay,
+  volume,
+  onVolumeChange,
 }: {
   entry: SampleLibraryEntry;
   onPlay: (entry: SampleLibraryEntry) => void;
+  volume: number;
+  onVolumeChange: (volume: number) => void;
 }) {
   const [preview, setPreview] = useState(samplePreviewPlayer.snapshot);
   const [loaded, setLoaded] = useState<{ entryId: string; peaks: Float32Array } | null>(
@@ -329,9 +334,7 @@ function BrowserPreview({
   const currentTime = active ? Math.min(preview.currentTime, duration || preview.currentTime) : 0;
   const playing = active && preview.playing;
   const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
-  const details = entry.generated
-    ? describeGeneratedSample(entry.generated)
-    : describeSamplePreview(entry.relativePath, duration > 0 ? duration : null);
+  const { place, details } = previewCaptions(entry, duration);
 
   const toggle = () => {
     const snap = samplePreviewPlayer.snapshot;
@@ -363,7 +366,7 @@ function BrowserPreview({
         <p className="editor-browser-preview-name" title={entry.name}>
           {entry.name}
         </p>
-        <p className="editor-browser-preview-meta">{sampleFolderName(entry)}</p>
+        <p className="editor-browser-preview-meta">{place}</p>
       </div>
       <div className="editor-browser-preview-track">
         <SamplePreviewWaveform peaks={peaks} progress={progress} />
@@ -385,7 +388,22 @@ function BrowserPreview({
           onChange={(event) => samplePreviewPlayer.seek(Number(event.target.value))}
         />
       </div>
-      <p className="editor-browser-preview-meta">{details}</p>
+      <div className="editor-browser-preview-details">
+        <p className="editor-browser-preview-meta" title={details}>
+          {details}
+        </p>
+        <Volume2 size={14} aria-hidden />
+        <div className="editor-browser-volume">
+          <Slider
+            value={[volume]}
+            min={0}
+            max={1}
+            step={0.01}
+            aria-label="Preview volume"
+            onValueChange={([next]) => onVolumeChange(next)}
+          />
+        </div>
+      </div>
     </div>
   );
 }
@@ -428,15 +446,19 @@ function useShownSamples({
   return { ...shown, disclosure };
 }
 
-/** Plays the chosen sample, for as long as it is listed and the panel is open. */
+/** Plays the chosen sample. It stays while it is listed or sounding, until the panel closes. */
 function useSamplePreview(
   active: boolean,
   listed: readonly SampleLibraryEntry[],
   onError: (message: string | null) => void,
 ) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [previewVolume, setPreviewVolume] = useState(0.8);
+  const [chosen, setChosen] = useState<SampleLibraryEntry | null>(null);
+  const [loadingRequest, setLoadingRequest] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [previewVolume, setPreviewVolume] = useState(getPreviewVolume);
   const previewRequestRef = useRef(0);
+
+  useEffect(() => samplePreviewPlayer.subscribe((preview) => setPlaying(preview.playing)), []);
 
   useEffect(() => {
     samplePreviewPlayer.setVolume(previewVolume);
@@ -456,37 +478,43 @@ function useSamplePreview(
     };
   }, []);
 
-  const selectedEntry = useMemo(
-    () => listed.find((entry) => entry.id === selectedId) ?? null,
-    [listed, selectedId],
+  const listedEntry = useMemo(
+    () => listed.find((entry) => entry.id === chosen?.id) ?? null,
+    [listed, chosen],
   );
-  // Forgotten once it isn't listed, so the player doesn't come back on its own.
-  if (selectedId !== null && !selectedEntry) setSelectedId(null);
-  const hasSelectedEntry = selectedEntry !== null;
+  const isSounding = playing || loadingRequest !== null;
+  const previewedEntry = listedEntry ?? (isSounding ? chosen : null);
+  // Forgotten once it is neither, so the player doesn't come back on its own.
+  if (chosen && !previewedEntry) setChosen(null);
+  const hasPreviewedEntry = previewedEntry !== null;
   useEffect(() => {
-    if (hasSelectedEntry) return;
-    // Also one that is still loading: without the player, nothing could stop it.
-    previewRequestRef.current += 1;
-    samplePreviewPlayer.stop();
-  }, [hasSelectedEntry]);
+    if (!hasPreviewedEntry) samplePreviewPlayer.stop();
+  }, [hasPreviewedEntry]);
 
   const handlePreview = useCallback(async (entry: SampleLibraryEntry) => {
     const requestId = previewRequestRef.current + 1;
     previewRequestRef.current = requestId;
-    setSelectedId(entry.id);
+    setChosen(entry);
+    setLoadingRequest(requestId);
     onError(null);
     try {
       const { data } = await window.composer.library.readFile(entry.id);
-      if (previewRequestRef.current !== requestId) return;
-      await samplePreviewPlayer.play(entry.id, data);
+      if (previewRequestRef.current === requestId) await samplePreviewPlayer.play(entry.id, data);
     } catch (err) {
-      if (previewRequestRef.current !== requestId) return;
-      onError(errorMessage(err, "Preview failed."));
-      samplePreviewPlayer.stop();
+      if (previewRequestRef.current === requestId) {
+        onError(errorMessage(err, "Preview failed."));
+        samplePreviewPlayer.stop();
+      }
     }
+    setLoadingRequest((current) => (current === requestId ? null : current));
   }, [onError]);
 
-  return { selectedEntry, handlePreview, previewVolume, setPreviewVolume };
+  const changePreviewVolume = useCallback((volume: number) => {
+    setPreviewVolume(volume);
+    rememberPreviewVolume(volume);
+  }, []);
+
+  return { previewedEntry, handlePreview, previewVolume, changePreviewVolume };
 }
 
 export function LoopBrowserPanel({ active }: { active: boolean }) {
@@ -507,7 +535,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
     entries,
     generated,
   });
-  const { selectedEntry, handlePreview, previewVolume, setPreviewVolume } = useSamplePreview(
+  const { previewedEntry, handlePreview, previewVolume, changePreviewVolume } = useSamplePreview(
     active,
     shown.filtered,
     setError,
@@ -637,25 +665,25 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
               // The button that had the focus goes away.
               searchRef.current?.focus();
             }}
-            selectedId={selectedEntry?.id ?? null}
+            selectedId={previewedEntry?.id ?? null}
             onDragStart={handleDragStart}
             onPreview={(entry) => void handlePreview(entry)}
           />
         </LoopList>
       </div>
 
-      {selectedEntry && (
+      {previewedEntry && (
         <BrowserPreview
-          entry={selectedEntry}
+          entry={previewedEntry}
           onPlay={(entry) => void handlePreview(entry)}
+          volume={previewVolume}
+          onVolumeChange={changePreviewVolume}
         />
       )}
 
       <BrowserFooter
         count={`${shown.filtered.length.toLocaleString()}${truncated && !generatedOnly ? "+" : ""}`}
         scan={loading ? { progress: scanProgress } : null}
-        volume={previewVolume}
-        onVolumeChange={setPreviewVolume}
       />
     </div>
   );
