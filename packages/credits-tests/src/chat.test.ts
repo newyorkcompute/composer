@@ -143,8 +143,11 @@ describe.each(ONE_EACH)("after Stop, $providerId", (model) => {
       goOn = resolve;
     });
     server.gateway.replies = [{ thinking: "This takes a while.", calls: [{ name: "setTempo", input: { tempo: 107 } }], ...more, pauseInCall }];
-    await stopAt((part) => (model.providerId === "gemini" ? part.type === "reasoning" : part.type.startsWith("tool-")));
-    goOn();
+    try {
+      await stopAt((part) => (model.providerId === "gemini" ? part.type === "reasoning" : part.type.startsWith("tool-")));
+    } finally {
+      goOn();
+    }
     server.gateway.replies = [TWO_CALLS, { text: "Here I am." }];
     expect(wordsIn(await app.ask("Never mind. Are you there?"))).toContain("Here I am.");
   });

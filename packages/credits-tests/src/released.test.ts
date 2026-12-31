@@ -22,6 +22,11 @@ interface SavedRequest {
   json?: unknown;
   form?: Field[];
 }
+interface Recording {
+  /** The audio of every upload, in base64, as that version wrote it. */
+  audio: string;
+  requests: SavedRequest[];
+}
 
 async function save(request: Request): Promise<SavedRequest> {
   const path = new URL(request.url).pathname;
@@ -32,7 +37,7 @@ async function save(request: Request): Promise<SavedRequest> {
   return { path, form };
 }
 
-function load({ path, json, form }: SavedRequest): Request {
+function load({ path, json, form }: SavedRequest, audio: string): Request {
   const init = { method: "POST", headers: new Headers({ authorization: `Bearer ${server.account}` }) };
   if (!form) {
     init.headers.set("content-type", "application/json");
@@ -41,7 +46,7 @@ function load({ path, json, form }: SavedRequest): Request {
   const body = new FormData();
   for (const field of form) {
     if ("text" in field) body.set(field.name, field.text);
-    else body.set(field.name, new Blob([SONG_FILE], { type: field.audioType }));
+    else body.set(field.name, new Blob([Buffer.from(audio, "base64")], { type: field.audioType }));
   }
   return new Request(SERVER_URL + path, { ...init, body });
 }
@@ -80,9 +85,9 @@ async function useEverything(): Promise<SavedRequest[]> {
 
 if (process.env.RECORD_APP_REQUESTS) {
   it(`records what Composer ${version} sends`, async () => {
-    const requests = await useEverything();
+    const recording: Recording = { requests: await useEverything(), audio: Buffer.from(SONG_FILE).toString("base64") };
     mkdirSync(FOLDER, { recursive: true });
-    writeFileSync(new URL(`${version}.json`, FOLDER), `${JSON.stringify(requests)}\n`);
+    writeFileSync(new URL(`${version}.json`, FOLDER), `${JSON.stringify(recording)}\n`);
   });
 } else {
   const files = readdirSync(FOLDER);
@@ -92,11 +97,11 @@ if (process.env.RECORD_APP_REQUESTS) {
   });
 
   describe.each(files)("%s", (file) => {
-    const requests = JSON.parse(readFileSync(new URL(file, FOLDER), "utf8")) as SavedRequest[];
+    const { requests, audio } = JSON.parse(readFileSync(new URL(file, FOLDER), "utf8")) as Recording;
 
     it.each(requests.map((request, index) => ({ index, request, path: request.path })))("$index: $path", async ({ request }) => {
       server.gateway.replies = [{ text: "Fine." }];
-      const response = await server.answer(load(request));
+      const response = await server.answer(load(request, audio));
       const reply = await response.text();
       expect(response.status, reply).toBe(200);
       expect(reply).not.toMatch(/"type":"error"|"outcome":"failed"/);
