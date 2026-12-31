@@ -8,7 +8,7 @@ import { sendToPostHog } from "@/lib/posthog";
 
 /** Why an AI request was turned away, at no cost to the account. Composer shows the message as it is. */
 const REFUSALS = {
-  invalid: [400, "This version of Composer sent something our server doesn't understand. Update Composer and try again."],
+  invalid: [400, "Composer's server couldn't read this request, so it was free. If Composer has an update, install it and try again."],
   too_large: [413, "This is too much for one request. Use a shorter part, or start a new chat."],
   not_kept: [404, "Our server no longer has this. It may have used credits."],
   not_stopped: [503, "This could not be stopped. Try again."],
@@ -43,10 +43,37 @@ export const ledgerReasonSchema = z.enum([
 ]);
 
 export class Refusal extends Error {
-  constructor(readonly reason: RefusalReason) {
-    super(REFUSALS[reason][1]);
+  /** The `cause` of an invalid request is reported, without what the request held. */
+  constructor(readonly reason: RefusalReason, options?: ErrorOptions) {
+    super(REFUSALS[reason][1], options);
     this.name = "Refusal";
   }
+}
+
+const MAX_PROBLEM_LENGTH = 500;
+
+/** Where a request differs from what we take, such as `messages.1.parts.0.type: invalid_value`. Never what it said there. */
+function placesOf(issues: readonly z.core.$ZodIssue[], parent: PropertyKey[] = []): string[] {
+  return issues.flatMap((issue) => {
+    const path = [...parent, ...issue.path];
+    if (issue.code === "invalid_union" && issue.errors.length > 0) {
+      return issue.errors.flatMap((errors) => placesOf(errors, path));
+    }
+    return [`${path.join(".")}: ${issue.code}`];
+  });
+}
+
+function describeCause(cause: unknown): string {
+  if (cause instanceof z.ZodError) return [...new Set(placesOf(cause.issues))].join(", ").slice(0, MAX_PROBLEM_LENGTH);
+  if (!(cause instanceof Error)) return "no details";
+  return cause.cause === undefined ? cause.name : describeCause(cause.cause);
+}
+
+/** The app that sent it is probably broken for everyone who has it, and only we can find out why. */
+async function reportInvalidRequest(refusal: Refusal): Promise<void> {
+  const what = `A request was invalid (${describeCause(refusal.cause)})`;
+  console.error(what);
+  await reportAiFailure(what, refusal);
 }
 
 /**
@@ -83,6 +110,7 @@ export async function answer(work: () => Promise<Response>): Promise<Response> {
   } catch (error) {
     if (error instanceof Refusal) {
       const { reason, message } = error;
+      if (reason === "invalid") await reportInvalidRequest(error);
       return Response.json({ reason, message }, { status: REFUSALS[reason][0] });
     }
     await logAiFailure("An AI request failed", error);

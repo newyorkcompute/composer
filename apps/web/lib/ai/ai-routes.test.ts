@@ -1,6 +1,6 @@
 import { inspect } from "node:util";
 
-import { APICallError, simulateReadableStream, type UIMessage, type UIMessageChunk } from "ai";
+import { APICallError, readUIMessageStream, simulateReadableStream, type UIMessage, type UIMessageChunk } from "ai";
 import { MockLanguageModelV4, MockTranscriptionModelV4 } from "ai/test";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -408,6 +408,43 @@ describe("chat", () => {
     expect(sent).toContain("call_1");
     expect(sent).not.toMatch(/itemId|cacheControl|"providerExecuted":true/);
     expect(providerOptions?.openai).toMatchObject({ store: false, reasoningEffort: "medium" });
+  });
+
+  it("goes on after a tool, though Claude's answers hold parts that Composer doesn't use", async () => {
+    model = replyWith(
+      { type: "custom", kind: "anthropic.message_start", providerMetadata: { anthropic: { id: "msg_1" } } },
+      { type: "reasoning-start", id: "0" },
+      { type: "reasoning-end", id: "0", providerMetadata: { anthropic: { signature: "signed" } } },
+      { type: "tool-call", toolCallId: "call_1", toolName: "getProjectOverview", input: "{}" },
+      finish(10_000, 1_000),
+    );
+    const claude = { providerId: "anthropic", modelId: "claude-opus-5-6" } as const;
+    let reply: UIMessage | undefined;
+    for await (const soFar of readUIMessageStream({ stream: await chat(claude) })) reply = soFar;
+    expect(reply?.parts).toContainEqual(expect.objectContaining({ type: "custom" }));
+
+    model = replyWith(...text("Done."), finish(10_000, 1_000));
+    const parts = reply!.parts.map((part) =>
+      part.type === "tool-getProjectOverview" ? { ...part, state: "output-available", output: { ok: true } } : part,
+    ) as UIMessage["parts"];
+    await read(await chat(claude, [message("user", { type: "text", text: "Make a song" }), message("assistant", ...parts)]));
+    const sent = JSON.stringify(model.doStreamCalls[0].prompt);
+    expect(sent).toContain("call_1");
+    expect(sent).toContain("signed");
+    expect(sent).not.toContain("message_start");
+  });
+
+  it("says where an invalid request differs, without what it said there", async () => {
+    const said = { type: "text", text: ["my secret lyrics"] } as unknown as UIMessage["parts"][number];
+    await expect(chat({}, [message("user", said)])).rejects.toThrow("couldn't read this request");
+    await expect(chat({}, [])).rejects.toThrow("couldn't read this request");
+    await expect(chat({ modelId: "my-secret-model" })).rejects.toThrow("couldn't read this request");
+    const logged = inspect(vi.mocked(console.error).mock.calls, { depth: null });
+    expect(logged).toContain("0.parts.0.text: invalid_type");
+    expect(logged).toContain("messages: too_small");
+    expect(logged).toContain("RangeError");
+    expect(logged).not.toContain("secret");
+    expect(await ledger.requests()).toEqual([]);
   });
 
   it("gives the same answer to the same request, and charges it once", async () => {
@@ -945,7 +982,7 @@ describe("ElevenLabs songs", () => {
       signal,
     );
     await expect(long).rejects.toThrow(/Shorten the lyrics/);
-    await expect(write({ musicLengthMs: 300_001 })).rejects.toThrow(/Update Composer/);
+    await expect(write({ musicLengthMs: 300_001 })).rejects.toThrow(/install it and try again/);
     expect(elevenLabs).toHaveBeenCalledOnce();
     expect(await credits()).toBe(100);
   });

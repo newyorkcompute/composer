@@ -39,8 +39,25 @@ const partSchema = z.union([
     .refine(isPicture),
 ]);
 
+/**
+ * The AI SDK also puts parts of its own in an answer, such as `custom` at the start of each of Claude's,
+ * and an update can add more. The app sends them all back. No model needs them, so they are left out
+ * instead of refusing the chat.
+ */
+const isUsedPart = (part: unknown) => {
+  const { type } = (part ?? {}) as { type?: unknown };
+  return typeof type === "string" && /^(?:step-start|text|reasoning|file|tool-.*)$/s.test(type);
+};
+
 const messagesSchema = z.array(
-  z.object({ id: z.string(), role: z.enum(["user", "assistant"]), parts: z.array(partSchema) }),
+  z.object({
+    id: z.string(),
+    role: z.enum(["user", "assistant"]),
+    parts: z
+      .array(z.unknown())
+      .transform((parts) => parts.filter(isUsedPart))
+      .pipe(z.array(partSchema)),
+  }),
 );
 
 /** Throws for a chat that Composer wouldn't send. */
