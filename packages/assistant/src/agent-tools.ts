@@ -674,12 +674,12 @@ export const AGENT_TOOL_DEFINITIONS = {
         .boolean()
         .optional()
         .describe(
-          "True for singing. Set it for a full song unless the user wants an instrumental. Leave it out for a single part, which is then instrumental.",
+          "True for singing. Set it for a full song unless the user wants an instrumental. For a single part, set it only when that part is sung.",
         ),
       lyrics: musicLyricsSchema
         .optional()
         .describe(
-          "The words to sing, only when the user gave or asked you for some, with tags such as [Verse 1] and [Chorus] on their own lines and backing vocals in (round brackets). Leave it out to have them written.",
+          "The words to sing, only when the user gave or asked you for some or ACE Music sings, with tags such as [Verse 1] and [Chorus] on their own lines and backing vocals in (round brackets). Leave it out to have them written.",
         ),
       follow: z
         .object({
