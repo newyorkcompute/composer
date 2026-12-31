@@ -62,6 +62,12 @@ export const SCENES = [
     close: (page) => press(page, "radio", "All"),
   },
   {
+    id: "no-matching-samples",
+    open: (page) => page.type(find("textbox", "Search samples"), "kazoo"),
+    shows: find("button", "Show all samples"),
+    close: (page) => press(page, "button", "Show all samples"),
+  },
+  {
     id: "sample-folder",
     open: async (page) => {
       await press(page, "treeitem", "Drums");

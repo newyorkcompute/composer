@@ -22,12 +22,20 @@ import {
   type SpliceSound,
   type SpliceSoundRef,
 } from "../../../shared/splice";
+import { BrowserEmptyState } from "./BrowserEmptyState";
 
 const KINDS = [
   { value: "all", label: "All" },
   { value: "loop", label: "Loops" },
   { value: "one-shot", label: "One-shots" },
 ] as const;
+
+const EXAMPLE_SEARCHES = [
+  "Lo-fi drum loop, 85 BPM",
+  "Warm analog bass, C minor",
+  "Airy female vocal",
+  "Vinyl crackle",
+];
 
 function describeSound({ bpm, key, durationSeconds, pack }: SpliceSound): string {
   return [
@@ -85,22 +93,69 @@ function ConnectSplice({
   onCancel: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-      <p className="text-sm font-medium">Splice</p>
-      <p className="text-sm text-pretty text-muted-foreground">
-        {connecting
-          ? "Finish signing in to Splice in your browser."
-          : "Search Splice’s sounds and drag them into your song. Searching is free. Downloads need a paid Splice plan."}
-      </p>
+    <BrowserEmptyState
+      title={connecting ? "Finish in your browser" : "Find sounds on Splice"}
+      description={
+        connecting
+          ? "Sign in to Splice there, then come back here."
+          : "Search Splice’s sounds and drag them into your song. Searching is free. Downloads need a paid Splice plan."
+      }
+    >
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         onClick={connecting ? onCancel : onConnect}
       >
         {connecting ? "Cancel" : "Connect Splice"}
       </Button>
+    </BrowserEmptyState>
+  );
+}
+
+function ExampleSearches({ onSearch }: { onSearch: (query: string) => void }) {
+  return (
+    <div className="flex max-w-full flex-wrap justify-center gap-2">
+      {EXAMPLE_SEARCHES.map((example) => (
+        <Button
+          key={example}
+          type="button"
+          variant="suggestion"
+          size="chip"
+          onClick={() => onSearch(example)}
+        >
+          {example}
+        </Button>
+      ))}
     </div>
+  );
+}
+
+function NoSpliceSounds({
+  asked: { query, kind },
+  onSearch,
+}: {
+  asked: SpliceSearchRequest;
+  onSearch: (query: string) => void;
+}) {
+  if (kind) {
+    return (
+      <BrowserEmptyState
+        title={`No ${kind === "loop" ? "loops" : "one-shots"} match “${query}”`}
+      >
+        <Button type="button" variant="secondary" size="sm" onClick={() => onSearch(query)}>
+          Search all sounds
+        </Button>
+      </BrowserEmptyState>
+    );
+  }
+  return (
+    <BrowserEmptyState
+      title={`No sounds match “${query}”`}
+      description="Describe it another way, or try one of these."
+    >
+      <ExampleSearches onSearch={onSearch} />
+    </BrowserEmptyState>
   );
 }
 
@@ -122,11 +177,6 @@ function SpliceResults({
           <SpliceSoundRow key={sound.id} sound={sound} onListen={onListen} />
         ))}
       </ul>
-      {sounds.length === 0 && (
-        <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-          Splice found nothing for this.
-        </p>
-      )}
       {hasMore && (
         <div className="flex justify-center p-2">
           <Button type="button" variant="ghost" size="sm" disabled={searching} onClick={onMore}>
@@ -138,6 +188,46 @@ function SpliceResults({
   );
 }
 
+/** What the search found, or what to do while there is nothing. */
+function SpliceSounds({
+  asked,
+  found,
+  searching,
+  onSearch,
+  ...resultActions
+}: {
+  asked: SpliceSearchRequest | null;
+  found: SpliceSearchResult | null;
+  searching: boolean;
+  /** Searches loops and one-shots alike. */
+  onSearch: (query: string) => void;
+  onListen: (page: string) => void;
+  onMore: () => void;
+}) {
+  if (asked && found) {
+    return found.sounds.length > 0 ? (
+      <SpliceResults found={found} searching={searching} {...resultActions} />
+    ) : (
+      <NoSpliceSounds asked={asked} onSearch={onSearch} />
+    );
+  }
+  if (searching) {
+    return (
+      <p className="px-4 py-10 text-center text-sm text-muted-foreground" role="status">
+        Searching Splice…
+      </p>
+    );
+  }
+  return (
+    <BrowserEmptyState
+      title="What sound do you need?"
+      description="Describe it in the search box, or try one of these."
+    >
+      <ExampleSearches onSearch={onSearch} />
+    </BrowserEmptyState>
+  );
+}
+
 export function SpliceBrowserPanel({ active }: { active: boolean }) {
   const { connected, connecting, error: connectionError } = useSpliceConnection();
   const [query, setQuery] = useState("");
@@ -146,6 +236,7 @@ export function SpliceBrowserPanel({ active }: { active: boolean }) {
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const latestSearch = useRef(0);
+  const searchRef = useRef<HTMLInputElement>(null);
   const error = searchError ?? connectionError;
   const dismissError = () => {
     setSearchError(null);
@@ -193,6 +284,13 @@ export function SpliceBrowserPanel({ active }: { active: boolean }) {
     }
   };
 
+  /** From a button that goes away once the search starts, so the focus moves to the search box. */
+  const searchAllKinds = (nextQuery: string) => {
+    setQuery(nextQuery);
+    searchRef.current?.focus();
+    void search({ query: nextQuery, page: 1 });
+  };
+
   const listen = (page: string) => {
     window.composer.splice
       .openPage(page)
@@ -214,6 +312,7 @@ export function SpliceBrowserPanel({ active }: { active: boolean }) {
             <div className="editor-browser-search">
               <Search size={14} aria-hidden />
               <Input
+                ref={searchRef}
                 value={query}
                 maxLength={200}
                 onChange={(event) => setQuery(event.target.value)}
@@ -260,18 +359,12 @@ export function SpliceBrowserPanel({ active }: { active: boolean }) {
             onCancel={cancelSpliceConnect}
           />
         )}
-        {connected && !found && (
-          <p
-            className="px-4 py-10 text-center text-sm text-pretty text-muted-foreground"
-            role="status"
-          >
-            {searching ? "Searching Splice…" : "Describe a sound and press Enter."}
-          </p>
-        )}
-        {connected && found && (
-          <SpliceResults
+        {connected && (
+          <SpliceSounds
+            asked={asked}
             found={found}
             searching={searching}
+            onSearch={searchAllKinds}
             onListen={listen}
             onMore={() => asked && void search({ ...asked, page: asked.page + 1 })}
           />

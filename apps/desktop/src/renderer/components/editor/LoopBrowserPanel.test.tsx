@@ -171,6 +171,22 @@ describe("LoopBrowserPanel", () => {
     });
   });
 
+  it("shows a scan on reopening only when there is something to scan", async () => {
+    const { rerender } = render(<LoopBrowserPanel active />);
+    const invitation = () => screen.queryByText("Add your own samples");
+    await waitFor(() => expect(invitation()).toBeVisible());
+
+    rerender(<LoopBrowserPanel active={false} />);
+    listEntries.mockReturnValue(new Promise(() => {}));
+    rerender(<LoopBrowserPanel active />);
+    expect(invitation()).toBeVisible();
+
+    // A drive with a sample folder is back.
+    act(() => onScanProgress.mock.calls[0]![0]({ found: 3, indexed: 1, total: 3 }));
+    expect(screen.getByRole("progressbar", { name: "Sample indexing progress" })).toBeVisible();
+    expect(invitation()).toBeNull();
+  });
+
   it("shows samples inside their folders, filters them, and removes a folder", async () => {
     const user = userEvent.setup();
     listRoots.mockResolvedValue([
@@ -251,6 +267,35 @@ describe("LoopBrowserPanel", () => {
     act(() => onGeneratedChanged.mock.calls[0]![0]());
     expect(await screen.findByText(/Deep house bass/)).toBeInTheDocument();
     expect(screen.getByText(/Google Lyria · 0:32/)).toBeInTheDocument();
+  });
+
+  it("offers to add a folder until there is one, also below generated audio", async () => {
+    const user = userEvent.setup();
+    const added = { path: "/samples/kits", name: "kits" };
+    const invitation = () => screen.queryByText("Add your own samples");
+    listGenerated.mockResolvedValue([generatedBass]);
+    render(<LoopBrowserPanel active />);
+    expect(await screen.findByRole("treeitem", { name: "Generated" })).toBeVisible();
+    await waitFor(() => expect(invitation()).toBeVisible());
+
+    // Nothing was found, so the way out is to show all again.
+    await user.click(screen.getByRole("radio", { name: "Vocals" }));
+    expect(screen.getByText("No samples in this category")).toBeVisible();
+    expect(invitation()).toBeNull();
+    const search = screen.getByRole("textbox", { name: "Search samples" });
+    await user.type(search, "kazoo");
+    await user.click(screen.getByRole("button", { name: "Show all samples" }));
+    expect(search).toHaveValue("");
+    expect(search).toHaveFocus();
+    expect(screen.getByRole("radio", { name: "All" })).toBeChecked();
+
+    addRoot.mockResolvedValue(added);
+    listRoots.mockResolvedValue([added]);
+    listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
+    // The first is the button beside the search box.
+    await user.click(screen.getAllByRole("button", { name: "Add sample folder" })[1]!);
+    expect(await screen.findByRole("treeitem", { name: "kits" })).toBeVisible();
+    expect(invitation()).toBeNull();
   });
 
   it("lists a generated file once when its folder is also a sample folder", async () => {
