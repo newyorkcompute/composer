@@ -36,7 +36,7 @@ const FRAME_RATIO = 28 / 15;
 export async function generateMetadata(_: PageProps<"/">, parent: ResolvingMetadata): Promise<Metadata> {
   // A page's own openGraph replaces the whole one of the layout, also its picture.
   const images = (await parent).openGraph?.images;
-  return { openGraph: { type: "website", title: "Make songs with AI. Edit every part.", images } };
+  return { openGraph: { type: "website", title: "Make anything you can hear.", images } };
 }
 
 export default async function HomePage() {
@@ -47,12 +47,12 @@ export default async function HomePage() {
         <div id="download" className="flex flex-col gap-8">
           <div className="flex flex-col gap-5">
             <h1 className="hero-title">
-              <span className="block">Make songs with AI.</span>{" "}
-              <span className="block">Edit every part.</span>
+              <span className="block">Make anything</span>{" "}
+              <span className="block">you can hear.</span>
             </h1>
             <p className="max-w-[44ch] text-lg leading-[30px] text-pretty text-muted-foreground">
-              Composer is an AI-native DAW for Mac. Ask for a part, change a few bars, or play it
-              yourself.
+              Composer is the AI-native DAW for Mac. Start with an idea, a sample or a melody, and
+              take it all the way to a finished song.
             </p>
           </div>
           {download ? (
