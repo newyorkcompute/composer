@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { joinUpdates, joinWaitlist } from "../app/(site)/join-list";
+import { joinCredits, joinUpdates, joinWaitlist } from "../app/(site)/join-list";
 
 const { isBot } = vi.hoisted(() => ({ isBot: vi.fn(async () => false) }));
 vi.mock("./bot-check", () => ({ isBot }));
@@ -40,13 +40,16 @@ describe("joining a list", () => {
     expect(new Headers(request?.headers).get("prefer")).toContain("ignore-duplicates");
   });
 
-  it("keeps people who want updates apart from the waitlist", async () => {
+  it.each([
+    ["updates", joinUpdates, "updates_list"],
+    ["more credits", joinCredits, "credits_list"],
+  ])("keeps people who want %s apart from the waitlist", async (_, join, table) => {
     const fetch = connectDatabase(() => new Response(null, { status: 201 }));
 
-    expect(await submit({ email: "ada@example.com" }, joinUpdates)).toMatchObject({ status: "joined" });
+    expect(await submit({ email: "ada@example.com" }, join)).toMatchObject({ status: "joined" });
 
     expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([
-      "http://database.test/rest/v1/updates_list?on_conflict=email",
+      `http://database.test/rest/v1/${table}?on_conflict=email`,
     ]);
   });
 

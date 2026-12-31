@@ -4,12 +4,12 @@ import { z } from "zod";
 import { serverClient } from "./supabase/clients";
 
 /**
- * Two lists, because people asked for different things. Those on the waitlist only want to hear when
- * Composer opens, so don't send them other news.
+ * Separate lists, because people asked for different things. Those on the waitlist only want to hear
+ * when Composer opens, and those on the credits list when they can get more. Don't send them other news.
  */
-export type EmailList = "waitlist" | "updates";
+export type EmailList = "waitlist" | "updates" | "credits";
 
-const TABLES = { waitlist: "waitlist", updates: "updates_list" } as const;
+const TABLES = { waitlist: "waitlist", updates: "updates_list", credits: "credits_list" } as const;
 
 const emailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email());
 

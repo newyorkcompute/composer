@@ -34,6 +34,10 @@ export default function PrivacyPage() {
             only to send you news about Composer.
           </p>
           <p>
+            If you ask for more credits, we store the same two things on a third list. We use them only
+            to email you about credits.
+          </p>
+          <p>
             If you make an account, we store your email address, when you signed up and when you
             told us that you are 18 or older. If you sign in with Google, we also get your name and
             picture from Google. We show the picture only to you, on this site
@@ -64,7 +68,7 @@ export default function PrivacyPage() {
           <p>
             We count how this site is used: which pages are opened, which site or link people came
             from, their country and city, and the kind of browser and device. We also count when someone joins
-            the waitlist, signs up for updates, clicks the download button, signs in, or starts or finishes a payment. These counts don’t say who you
+            the waitlist, signs up for updates, asks for more credits, clicks the download button, signs in, or starts or finishes a payment. These counts don’t say who you
             are. Nothing for them is saved in your browser, and we can’t recognize you the next day.
           </p>
           <p>
@@ -93,7 +97,8 @@ export default function PrivacyPage() {
           <p>
             Supabase keeps the email lists and accounts, and Vercel runs this site, both on our behalf. Like any web
             host, Vercel also sees technical details of each visit, such as your IP address and
-            browser. When you sign in, it also checks that you are a person and not a program.
+            browser. When you sign in or join an email list, it also checks that you are a person and
+            not a program.
             It counts page visits for us as well, with a scrambled code that it drops within a day.
           </p>
           <p>
@@ -126,8 +131,8 @@ export default function PrivacyPage() {
         <Topic title="How long we keep it">
           <p>
             We delete the waitlist 12 months after Composer opens to everyone,
-            or your address sooner if you ask. We keep an address on the updates list until you ask us to
-            take it off. We keep an account until you ask us to delete it. The records of what AI requests cost
+            or your address sooner if you ask. We keep an address on the updates and credits lists
+            until you ask us to take it off. We keep an account until you ask us to delete it. The records of what AI requests cost
             stay after that, without a link to your account.
           </p>
           <p>

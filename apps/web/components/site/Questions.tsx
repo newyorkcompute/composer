@@ -1,34 +1,75 @@
+import { toDollars, type FreeOffer } from "@/lib/free-offer";
 import { downloadForNewUsers } from "@/lib/mac-download";
+import { estimateUse } from "@/lib/plans";
+import { TRIAL_CREDITS } from "@/lib/stripe/catalog";
 
 const WHILE_CLOSED = {
   question: "When can I use it?",
   answer: "Soon. Join the waitlist and we’ll email you when you can try it.",
 };
 
-const QUESTIONS = [
+const OWN_KEYS = {
+  question: "Can I use my own API keys?",
+  answer: "Yes, in the free app. You then pay Google, OpenAI, Anthropic or ElevenLabs directly.",
+};
+
+const WINDOWS = {
+  question: "Does it run on Windows?",
+  answer: "Not yet. Composer needs a Mac with an Apple chip, M1 or later.",
+};
+
+const ABOUT_PLANS = [
   {
     question: "What happens when I run out of credits?",
     answer:
       "The AI pauses until your next month starts, or you can add 400 credits for $10. You can keep editing, and we never charge you without asking.",
   },
-  {
-    question: "Can I use my own API keys?",
-    answer:
-      "Yes, in the free app. You then pay Google, OpenAI, Anthropic or ElevenLabs directly.",
-  },
+  OWN_KEYS,
   {
     question: "What if I cancel?",
     answer:
       "Your songs stay on your Mac, and the editor stays free. You keep Plus or Pro until the month ends.",
   },
-  {
-    question: "Does it run on Windows?",
-    answer: "Not yet. Composer needs a Mac with an Apple chip, M1 or later.",
-  },
 ];
 
-export async function Questions() {
-  const questions = (await downloadForNewUsers()) ? QUESTIONS : [WHILE_CLOSED, ...QUESTIONS];
+function aboutFreeCredits({ credits, places }: FreeOffer) {
+  const amount = credits.toLocaleString("en-US");
+  const songs = estimateUse(credits, 100).musicRequests;
+  const messages = estimateUse(credits, 0).chatMessages;
+  return [
+    ...(places === null
+      ? []
+      : [
+          {
+            question: `Who gets the ${toDollars(credits)}?`,
+            answer: `The first ${places} people who sign in to Composer, one for each internet connection. If someone on your Wi-Fi already has it, you get ${TRIAL_CREDITS} credits. Throwaway email addresses get none.`,
+          },
+        ]),
+    {
+      question: `What do ${amount} credits buy?`,
+      answer: `About ${songs} songs or edits with Lyria 4, or about ${messages} chat messages with GPT-6.2 Sol. Bigger chat models use more.`,
+    },
+    {
+      question: "What happens when I run out of credits?",
+      answer:
+        "You can keep editing, and use AI with your own API keys. We don’t sell more credits yet.",
+    },
+    {
+      question: "Can free credits pause?",
+      answer:
+        "Yes. Everyone’s free credits share a daily and a monthly limit. When we reach it, they pause until the next day or month. You don’t lose yours, and your own API keys still work.",
+    },
+    OWN_KEYS,
+  ];
+}
+
+/** Pass what new people get for free while no plans are on sale, and null once they are. */
+export async function Questions({ offer }: { offer: FreeOffer | null }) {
+  const questions = [
+    ...((await downloadForNewUsers()) ? [] : [WHILE_CLOSED]),
+    ...(offer ? aboutFreeCredits(offer) : ABOUT_PLANS),
+    WINDOWS,
+  ];
   return (
     <div>
       {questions.map(({ question, answer }) => (

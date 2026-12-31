@@ -13,6 +13,10 @@ const MESSAGES: Record<EmailList, { title: string; description: string }> = {
     title: "You’re signed up for updates",
     description: "We’ll email you when there’s news about Composer.",
   },
+  credits: {
+    title: "You’re on the list",
+    description: "We’ll email you when you can get more credits.",
+  },
 };
 
 /** Put it once in the layout. The toast's code is large, so it loads only when somebody joins. */

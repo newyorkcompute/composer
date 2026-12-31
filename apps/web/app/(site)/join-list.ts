@@ -17,6 +17,10 @@ export async function joinUpdates(_: JoinState, form: FormData): Promise<JoinSta
   return join("updates", form);
 }
 
+export async function joinCredits(_: JoinState, form: FormData): Promise<JoinState> {
+  return join("credits", form);
+}
+
 async function join(list: EmailList, form: FormData): Promise<JoinState> {
   const typed = String(form.get("email") ?? "");
   // Only a program fills in the hidden field. It gets the same answer as everyone else.
