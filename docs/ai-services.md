@@ -9,7 +9,7 @@ Add keys under **Settings → API keys**. They are encrypted with a key that you
 
 ## Chat
 
-One menu in the message box picks the chat model and the music service. It lists the chat models of each service that has a key, and you can switch in the middle of a conversation. Until you pick one, Composer uses GPT-6.2 Sol, Gemini 4 Neon or Claude Opus 5.6, the first of these that has a key.
+One menu in the message box picks the chat model and the music service. It lists the chat models of each service that has a key, and you can switch in the middle of a conversation. Until you pick one, Composer uses GPT-6.2 Sol, Gemini 4 Neon or Claude Opus 5.6, the first of these that has a key. With Composer credits, it uses Claude Opus 5.6.
 
 Listening to your audio always uses Gemini, whichever chat model you pick, and includes vocals. Gemini can mishear, and does not notice wrong notes or bad timing.
 

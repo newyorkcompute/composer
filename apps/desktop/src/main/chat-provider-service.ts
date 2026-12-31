@@ -50,6 +50,8 @@ export interface ChatProviderServiceDeps {
 
 /** Which provider answers until the user picks a model, if several have a key. */
 const DEFAULT_ORDER: readonly ChatProviderId[] = ["openai", "gemini", "anthropic"];
+/** Which provider answers until the user picks a model, when Composer credits pay. */
+const DEFAULT_ON_CREDITS: ChatProviderId = "anthropic";
 
 /** Decides which model answers chat, and builds it. */
 export class ChatProviderService {
@@ -68,11 +70,11 @@ export class ChatProviderService {
       : ownProviders;
     const activeId =
       chosen?.providerId ??
-      DEFAULT_ORDER.find((id) =>
-        providers.some(
-          (provider) => provider.id === id && (provider.configured || paysWithCredits),
-        ),
-      );
+      (paysWithCredits
+        ? DEFAULT_ON_CREDITS
+        : DEFAULT_ORDER.find((id) =>
+            providers.some((provider) => provider.id === id && provider.configured),
+          ));
     const active = providers.find(({ id }) => id === activeId);
     if (!active) {
       return {
