@@ -276,6 +276,11 @@ body {
   -webkit-app-region: drag;
 }
 
+/* During an export the right side needs its half too, or Cancel gets cut off beside Update. */
+.editor-transport:where(:has(.editor-transport-bounce)) {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
 /*
  * A drag area takes every click, also from what is drawn above it. What is inside
  * the bar inherits it, so a tooltip left out here blocks its own button while open.
