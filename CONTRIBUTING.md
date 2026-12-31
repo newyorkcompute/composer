@@ -8,7 +8,7 @@ Bug reports, ideas and pull requests are welcome. Anyone can open a pull request
 
 ## Making a change
 
-1. [Fork the repository](https://github.com/newyorkcompute/composer/fork), unless you can push to it, and set it up as in the [README](README.md#run-it-from-the-code).
+1. [Fork the repository](https://github.com/newyorkcompute/composer/fork), unless you can push to it. Then set it up as in the [README](README.md#run-it-from-the-code), but clone your fork.
 2. Work on a branch. Commit messages and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), such as `fix(desktop): keep the selection after undo`.
 3. Add a test for anything that could break again.
 4. Push. A hook runs the type check, the tests related to your change and a few other checks first.
