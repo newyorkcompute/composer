@@ -8,7 +8,7 @@ export function FilmPanel() {
   const playback = useFilmPlayback();
   return (
     <div className="film-panel">
-      <SongWave isMoving={playback.isPlaying} />
+      <SongWave isMoving={playback.isPlaying && !playback.isReduced} />
       <div className="film-window">
         <SongFilm playback={playback} opensOnSong />
       </div>
