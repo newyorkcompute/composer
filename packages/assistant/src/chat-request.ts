@@ -165,7 +165,7 @@ const agentStreamRequestSchema = z
 export function parseAgentStreamRequest(input: unknown): AgentStreamRequest {
   const parsed = agentStreamRequestSchema.safeParse(input);
   if (!parsed.success) {
-    throw new Error("Invalid agent request.");
+    throw new Error("Invalid agent request.", { cause: parsed.error });
   }
   return parsed.data as AgentStreamRequest;
 }

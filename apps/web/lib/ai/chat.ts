@@ -56,6 +56,7 @@ const MOST_ANSWER_TOKENS: Record<ChatEffort, number> = {
 async function readChatRequest(request: Request) {
   const body = await request.text();
   if (Buffer.byteLength(body) > MAX_BODY_BYTES) throw new Refusal("too_large");
+  let cause: unknown;
   try {
     const parsed = cloudChatRequestSchema.parse(JSON.parse(body));
     const { providerId, modelId } = parsed.model;
@@ -63,10 +64,11 @@ async function readChatRequest(request: Request) {
     if (known) {
       return { ...parsed, step: { ...parsed.step, messages: parseChatMessages(parsed.step.messages) } };
     }
-  } catch {
-    // Refused below.
+    cause = new RangeError("Unknown chat model");
+  } catch (error) {
+    cause = error;
   }
-  throw new Refusal("invalid");
+  throw new Refusal("invalid", { cause });
 }
 
 /** The highest price of a request: nothing in it has been read before, and all of it gets stored. */
@@ -106,8 +108,8 @@ export async function answerChat(
 
   const { providerId, modelId, effort } = model;
   const options = chatModelOptions(providerId, effort);
-  const chatStep = await buildChatStep(step, options, musicProviders).catch(() => {
-    throw new Refusal("invalid");
+  const chatStep = await buildChatStep(step, options, musicProviders).catch((cause: unknown) => {
+    throw new Refusal("invalid", { cause });
   });
 
   const inputTokens = await mostInputTokens(chatStep);

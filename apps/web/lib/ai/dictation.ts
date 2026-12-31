@@ -83,13 +83,14 @@ async function readDictationRequest(request: Request) {
   if (!(file instanceof File)) throw new Refusal("invalid");
   if (file.size > DICTATION_MAX_WAV_BYTES) throw new Refusal("too_large");
   const wav = Buffer.from(await file.arrayBuffer());
+  let cause: unknown;
   try {
     const names = dictationNamesSchema.parse(JSON.parse(String(form.get(DICTATION_NAMES_FIELD))));
     if (isSpeechWav(wav)) return { wav, names };
-  } catch {
-    // Refused below.
+  } catch (error) {
+    cause = error;
   }
-  throw new Refusal("invalid");
+  throw new Refusal("invalid", { cause });
 }
 
 /** The AI SDK throws when no words were heard, but OpenAI charges for listening. */

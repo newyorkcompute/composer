@@ -54,19 +54,20 @@ async function readAudio(file: FormDataEntryValue | null): Promise<LyriaAudio | 
 }
 
 async function readMusicRequest(request: Request) {
-  const form = await request.formData().catch(() => {
-    throw new Refusal("invalid");
+  const form = await request.formData().catch((cause: unknown) => {
+    throw new Refusal("invalid", { cause });
   });
   const audio = await readAudio(form.get(MUSIC_AUDIO_FIELD));
+  let cause: unknown;
   try {
     const job = musicJobSchema.parse(JSON.parse(String(form.get(MUSIC_JOB_FIELD))));
     const needsAudio =
       job.job === "followReference" || job.job === "addPart" || ("song" in job && !job.song.songId);
     if (needsAudio === (audio !== undefined)) return { job, audio };
-  } catch {
-    // Refused below.
+  } catch (error) {
+    cause = error;
   }
-  throw new Refusal("invalid");
+  throw new Refusal("invalid", { cause });
 }
 
 const single = ({ audio, metadata, sections }: MusicGenerationResult): MusicReply => ({
@@ -155,7 +156,7 @@ const LOST_MUSIC = JSON.stringify({
 
 function readKeptMusic(request: Request, accountId: string): KeptReply {
   const id = musicRequestIdSchema.safeParse(new URL(request.url).searchParams.get("requestId"));
-  if (!id.success) throw new Refusal("invalid");
+  if (!id.success) throw new Refusal("invalid", { cause: id.error });
   return new KeptReply("music", accountId, id.data);
 }
 
