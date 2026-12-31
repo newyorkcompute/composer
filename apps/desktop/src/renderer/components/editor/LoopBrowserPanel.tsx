@@ -43,6 +43,7 @@ import {
   type SampleRowActions,
   type SampleTreeRoot,
 } from "./SampleFolderTree";
+import { BrowserEmptyState } from "./BrowserEmptyState";
 import { SamplePreviewWaveform } from "./SamplePreviewWaveform";
 
 /** `all`, `generated`, or a kind or instrument to filter by. */
@@ -73,17 +74,6 @@ function filtersFor(selection: BrowserSelection): {
     default:
       return { instrument: selection };
   }
-}
-
-function emptySamplesMessage(search: string, selection: BrowserSelection): string {
-  const trimmed = search.trim();
-  if (trimmed) {
-    return `No samples match “${trimmed}”.`;
-  }
-  if (selection === "generated") {
-    return "Audio you generate in any project is kept here, ready for your next song.";
-  }
-  return "No samples in this category.";
 }
 
 /** Scanned files, with the details of those that Composer generated, by any folder they are in. */
@@ -173,47 +163,92 @@ function IndexingProgress({
 
 function AddFolderInvitation({ onAddFolder }: { onAddFolder: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-      <p className="text-sm font-medium">Sample library</p>
-      <p className="text-sm text-pretty text-muted-foreground">
-        Add a folder of samples to browse, preview, and drag onto the grid.
-      </p>
-      <Button type="button" variant="outline" size="sm" onClick={onAddFolder}>
-        <FolderPlus size={14} />
+    <BrowserEmptyState
+      title="Add your own samples"
+      description="Choose a folder of loops and one-shots to browse, preview and drag into your song."
+    >
+      <Button type="button" variant="secondary" size="sm" onClick={onAddFolder}>
+        <FolderPlus size={14} aria-hidden />
         Add sample folder
       </Button>
-    </div>
+    </BrowserEmptyState>
   );
 }
 
-/** The samples, or what to show while there are none. */
+/** Nothing matches the search and filter. */
+function NoMatchingSamples({
+  selection,
+  search,
+  onShowAll,
+}: {
+  selection: BrowserSelection;
+  search: string;
+  onShowAll: () => void;
+}) {
+  if (selection === "generated" && !search) {
+    return (
+      <BrowserEmptyState
+        title="Nothing generated yet"
+        description="Audio you generate in any project is kept here, ready for your next song."
+      />
+    );
+  }
+  return (
+    <BrowserEmptyState
+      title={search ? `No samples match “${search}”` : "No samples in this category"}
+    >
+      <Button type="button" variant="secondary" size="sm" onClick={onShowAll}>
+        Show all samples
+      </Button>
+    </BrowserEmptyState>
+  );
+}
+
+/** The samples, or what to do while there are none. */
 function LibrarySamples({
   shown: { filtered, treeRoots, disclosure },
-  emptyMessage,
-  generatedOnly,
-  libraryEmpty,
+  selection,
+  search,
+  hasFolders,
+  hasGenerated,
   loading,
   scanProgress,
   revealRootRef,
   onAddFolder,
   onRemoveRoot,
+  onShowAll,
   ...rowActions
 }: SampleRowActions & {
   shown: ReturnType<typeof useShownSamples>;
-  emptyMessage: string;
-  generatedOnly: boolean;
-  libraryEmpty: boolean;
+  selection: BrowserSelection;
+  /** Without spaces around it. */
+  search: string;
+  hasFolders: boolean;
+  hasGenerated: boolean;
   loading: boolean;
   scanProgress: SampleLibraryScanProgress | null;
   revealRootRef: RefObject<string | null>;
   onAddFolder: () => void;
   onRemoveRoot: (rootPath: string) => void;
+  onShowAll: () => void;
 }) {
+  const generatedOnly = selection === "generated";
   if (generatedOnly && filtered.length > 0) {
     return <SampleRows entries={filtered} {...rowActions} />;
   }
-  if (treeRoots.length > 0) {
-    return (
+  if (!hasFolders && !hasGenerated && !generatedOnly) {
+    return loading ? (
+      <IndexingProgress progress={scanProgress} />
+    ) : (
+      <AddFolderInvitation onAddFolder={onAddFolder} />
+    );
+  }
+  if (treeRoots.length === 0) {
+    return <NoMatchingSamples selection={selection} search={search} onShowAll={onShowAll} />;
+  }
+  const showsEverything = selection === "all" && !search;
+  return (
+    <>
       <SampleFolderTree
         roots={treeRoots}
         disclosure={disclosure}
@@ -221,19 +256,10 @@ function LibrarySamples({
         onRemoveRoot={onRemoveRoot}
         {...rowActions}
       />
-    );
-  }
-  if (libraryEmpty && !generatedOnly) {
-    return loading ? (
-      <IndexingProgress progress={scanProgress} />
-    ) : (
-      <AddFolderInvitation onAddFolder={onAddFolder} />
-    );
-  }
-  return (
-    <div className="px-4 py-10 text-center text-sm text-pretty text-muted-foreground">
-      {emptyMessage}
-    </div>
+      {!hasFolders && !loading && showsEverything && (
+        <AddFolderInvitation onAddFolder={onAddFolder} />
+      )}
+    </>
   );
 }
 
@@ -472,6 +498,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
   );
   const [search, setSearch] = useState("");
   const [selection, setSelection] = useState<BrowserSelection>("all");
+  const searchRef = useRef<HTMLInputElement>(null);
   const addedRootRef = useRef<string | null>(null);
   const shown = useShownSamples({
     selection,
@@ -486,19 +513,23 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
     setError,
   );
 
+  const showAll = useCallback(() => {
+    setSelection("all");
+    setSearch("");
+  }, []);
+
   const handleAddFolder = useCallback(async () => {
     setError(null);
     try {
       const root = await window.composer.library.addRoot();
       if (!root) return;
-      setSelection("all");
-      setSearch("");
+      showAll();
       addedRootRef.current = root.path;
       await refresh(true);
     } catch (err) {
       setError(errorMessage(err, "Could not add folder."));
     }
-  }, [refresh]);
+  }, [refresh, showAll]);
 
   const handleRemoveRoot = useCallback(
     async (rootPath: string) => {
@@ -530,6 +561,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
         <div className="editor-browser-search">
           <Search size={14} aria-hidden />
           <Input
+            ref={searchRef}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search samples"
@@ -591,14 +623,20 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
         <LoopList>
           <LibrarySamples
             shown={shown}
-            emptyMessage={emptySamplesMessage(search, selection)}
-            generatedOnly={generatedOnly}
-            libraryEmpty={roots.length === 0 && generated.length === 0}
+            selection={selection}
+            search={search.trim()}
+            hasFolders={roots.length > 0}
+            hasGenerated={generated.length > 0}
             loading={loading}
             scanProgress={scanProgress}
             revealRootRef={addedRootRef}
             onAddFolder={() => void handleAddFolder()}
             onRemoveRoot={(rootPath) => void handleRemoveRoot(rootPath)}
+            onShowAll={() => {
+              showAll();
+              // The button that had the focus goes away.
+              searchRef.current?.focus();
+            }}
             selectedId={selectedEntry?.id ?? null}
             onDragStart={handleDragStart}
             onPreview={(entry) => void handlePreview(entry)}

@@ -253,6 +253,35 @@ describe("LoopBrowserPanel", () => {
     expect(screen.getByText(/Google Lyria · 0:32/)).toBeInTheDocument();
   });
 
+  it("offers to add a folder until there is one, also below generated audio", async () => {
+    const user = userEvent.setup();
+    const added = { path: "/samples/kits", name: "kits" };
+    const invitation = () => screen.queryByText("Add your own samples");
+    listGenerated.mockResolvedValue([generatedBass]);
+    render(<LoopBrowserPanel active />);
+    expect(await screen.findByRole("treeitem", { name: "Generated" })).toBeVisible();
+    await waitFor(() => expect(invitation()).toBeVisible());
+
+    // Nothing was found, so the way out is to show all again.
+    await user.click(screen.getByRole("radio", { name: "Vocals" }));
+    expect(screen.getByText("No samples in this category")).toBeVisible();
+    expect(invitation()).toBeNull();
+    const search = screen.getByRole("textbox", { name: "Search samples" });
+    await user.type(search, "kazoo");
+    await user.click(screen.getByRole("button", { name: "Show all samples" }));
+    expect(search).toHaveValue("");
+    expect(search).toHaveFocus();
+    expect(screen.getByRole("radio", { name: "All" })).toBeChecked();
+
+    addRoot.mockResolvedValue(added);
+    listRoots.mockResolvedValue([added]);
+    listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
+    // The first is the button beside the search box.
+    await user.click(screen.getAllByRole("button", { name: "Add sample folder" })[1]!);
+    expect(await screen.findByRole("treeitem", { name: "kits" })).toBeVisible();
+    expect(invitation()).toBeNull();
+  });
+
   it("lists a generated file once when its folder is also a sample folder", async () => {
     const { generated: _details, ...details } = generatedBass;
     const asPlainFile = {

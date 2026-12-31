@@ -27,11 +27,12 @@ export function useSampleLibraryScan(
   const scanningRef = useRef(false);
   const loading = loadingRequest !== null;
 
-  const startScan = useCallback((requestId: number) => {
+  const startScan = useCallback((requestId: number, force: boolean) => {
     refreshRequestRef.current = requestId;
     scanningRef.current = true;
     setScanProgress(null);
-    setLoadingRequest(requestId);
+    // Reopening the panel reads what the first scan kept, too fast to show that it loads.
+    if (force) setLoadingRequest(requestId);
     onError(null);
   }, [onError]);
 
@@ -43,7 +44,7 @@ export function useSampleLibraryScan(
 
   const refresh = useCallback(async (force = false) => {
     const requestId = refreshRequestRef.current + 1;
-    startScan(requestId);
+    startScan(requestId, force);
     try {
       const [nextRoots, scan] = await Promise.all([
         window.composer.library.listRoots(),

@@ -79,6 +79,33 @@ describe("SpliceBrowserPanel", () => {
     ]);
   });
 
+  it("starts from an example search, and offers a way on when nothing matches", async () => {
+    const user = userEvent.setup();
+    const nothing = { sounds: [], total: 0, hasMore: false };
+    render(<SpliceBrowserPanel active />);
+    await user.click(await screen.findByRole("button", { name: "Vinyl crackle" }));
+    await screen.findByText(loop.name);
+    const box = screen.getByRole("textbox", { name: "Search Splice" });
+    expect(box).toHaveValue("Vinyl crackle");
+    expect(box).toHaveFocus();
+
+    splice.search.mockResolvedValueOnce(nothing);
+    await user.click(screen.getByRole("radio", { name: "One-shots" }));
+    expect(await screen.findByText("No one-shots match “Vinyl crackle”")).toBeVisible();
+
+    splice.search.mockResolvedValueOnce(nothing);
+    await user.click(screen.getByRole("button", { name: "Search all sounds" }));
+    expect(await screen.findByText("No sounds match “Vinyl crackle”")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Airy female vocal" }));
+    await screen.findByText(loop.name);
+    expect(splice.search.mock.calls.map(([request]) => request)).toEqual([
+      { query: "Vinyl crackle", page: 1 },
+      { query: "Vinyl crackle", kind: "one-shot", page: 1 },
+      { query: "Vinyl crackle", page: 1 },
+      { query: "Airy female vocal", page: 1 },
+    ]);
+  });
+
   it("asks for the same page again after it could not be loaded", async () => {
     const user = await searchFor("drums");
     splice.search.mockRejectedValueOnce(new Error("Splice did not answer."));
