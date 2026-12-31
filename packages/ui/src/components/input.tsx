@@ -30,7 +30,7 @@ function Input({
         mono && "font-mono",
         numeric && "tabular-nums",
         textSize === "sm" && "text-xs",
-        size === "xl" && "h-11 rounded-full px-4 sm:h-9",
+        size === "xl" && "h-11 rounded-full px-4 sm:h-9 md:text-base",
         inset === "start" && "ps-8 text-sm",
       ), className)}
       {...props}
