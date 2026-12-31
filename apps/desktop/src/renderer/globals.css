@@ -319,35 +319,23 @@ body {
   border-radius: var(--radius-surface);
 }
 
-.editor-transport-disc button {
-  background: var(--surface-chrome-elevated);
-  color: var(--foreground);
-}
-
-.editor-transport-disc button:hover:not(:where(:disabled, [aria-disabled="true"])) {
-  background: var(--surface-control-hover);
-}
-
 /*
- * Shows or hides a side panel. A fill means that the panel is open, so a closed one has
- * none, and its hover stays fainter: the pointer is still there after a click closes it.
+ * A fill means on: a panel or menu that is open, or a mode that runs. The rest have none.
+ * Hover stays fainter, because the pointer is still there after a click turns something off.
  */
-.editor-transport-disc-panel button[aria-pressed="false"] {
+.editor-transport-disc button {
   background: transparent;
   color: var(--color-text-secondary);
 }
 
-.editor-transport-disc-panel button[aria-pressed="false"]:hover:not(:where(:disabled, [aria-disabled="true"])) {
+.editor-transport-disc button:hover:not(:where(:disabled, [aria-disabled="true"])) {
   background: color-mix(in oklab, var(--foreground) 6%, transparent);
   color: var(--foreground);
 }
 
-.editor-transport-disc-panel button[aria-pressed="true"] {
+.editor-transport-disc button:is([aria-pressed="true"], [aria-expanded="true"]) {
   background: color-mix(in oklab, var(--foreground) 18%, transparent);
-}
-
-.editor-transport-disc-panel button[aria-pressed="true"]:hover:not(:where(:disabled, [aria-disabled="true"])) {
-  background: color-mix(in oklab, var(--foreground) 24%, transparent);
+  color: var(--foreground);
 }
 
 .editor-transport-disc-toggle button[aria-pressed="true"] {

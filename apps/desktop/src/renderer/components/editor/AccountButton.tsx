@@ -24,7 +24,7 @@ export function AccountButton({ onOpenAccount }: { onOpenAccount: () => void }) 
       tooltip={status.email}
       // Someone else's picture must not stay while theirs loads.
       icon={<AccountPicture key={status.email} email={status.email} />}
-      discClassName="flex shrink-0"
+      className="shrink-0"
       onClick={onOpenAccount}
     />
   );
