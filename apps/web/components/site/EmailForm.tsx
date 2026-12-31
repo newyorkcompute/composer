@@ -2,7 +2,7 @@
 
 import { CircleCheckIcon } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useEffect, useId, useRef } from "react";
+import { useActionState, useEffect, useId, useRef, type ReactNode } from "react";
 import { Button } from "@composer/ui/components/button";
 import { Input } from "@composer/ui/components/input";
 import { joinCredits, joinUpdates, joinWaitlist } from "@/app/(site)/join-list";
@@ -33,7 +33,8 @@ const LISTS = {
   },
 } as const;
 
-export function EmailForm({ list }: { list: EmailList }) {
+/** Its children are more questions, above the email address. */
+export function EmailForm({ list, children }: { list: EmailList; children?: ReactNode }) {
   const { join, button, variant, promise, joined } = LISTS[list];
   const [state, action, isPending] = useActionState(join, { status: "idle" });
   const id = useId();
@@ -48,6 +49,7 @@ export function EmailForm({ list }: { list: EmailList }) {
   const error = state.status === "error" ? state.message : undefined;
   return (
     <form action={action} className="flex w-full max-w-lg flex-col gap-2">
+      {children}
       <label htmlFor={id} className="text-sm font-medium">
         Email
       </label>

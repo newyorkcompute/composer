@@ -31,6 +31,15 @@ export function DownloadForMac({ url, children }: { url: string; children: React
       />
       {children}
       <p className="text-sm text-muted-foreground">{MAC_NEEDED}</p>
+      <p className="text-sm text-pretty text-muted-foreground">
+        Mac for now. Windows and Linux are on the roadmap.{" "}
+        <a
+          href="#updates"
+          className="text-foreground underline decoration-muted-foreground/50 underline-offset-4 transition-colors hover:decoration-current"
+        >
+          Tell us which you need
+        </a>
+      </p>
       <details ref={stepsRef} className="group max-w-lg">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-medium transition-colors hover:text-muted-foreground [&::-webkit-details-marker]:hidden">
           How to install it
