@@ -2162,7 +2162,8 @@ body {
     scale var(--motion-slow) var(--ease-out);
 }
 
-.editor-composed-sound[data-ready] .editor-composing-line {
+/* The clip's waveform can take a moment to load. Until then, the line stays, in the clip's ink. */
+.editor-composed-sound:has(.editor-waveform:not(.is-loading)) .editor-composing-line {
   opacity: 0;
   scale: 1 0.1;
 }
@@ -2179,9 +2180,14 @@ body {
   animation:
     editor-composing-line-drift 14s linear infinite,
     editor-composing-line-breathe 4.5s ease-in-out infinite alternate;
+  transition: stroke var(--motion-slow) var(--ease-out);
 }
 
 .editor-composed-sound[data-ready] .editor-composing-line svg {
+  stroke: currentColor;
+}
+
+.editor-composed-sound:has(.editor-waveform:not(.is-loading)) .editor-composing-line svg {
   animation-play-state: paused;
 }
 
@@ -2231,7 +2237,7 @@ body {
     animation: none;
   }
 
-  .editor-composed-sound[data-ready] .editor-composing-line {
+  .editor-composed-sound:has(.editor-waveform:not(.is-loading)) .editor-composing-line {
     scale: none;
   }
 
