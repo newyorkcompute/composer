@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import type { ComposerAccountStatus } from "../../shared/composer-account";
 
@@ -22,6 +22,14 @@ export function useComposerSignIn() {
       setError(null);
     });
   }, []);
+
+  // Other places that offer the sign-in, such as Settings, have nothing to say about it.
+  const showDeclined = useEffectEvent(() => {
+    if (!isWaiting) return;
+    setIsWaiting(false);
+    setError("Sign-in was declined in your browser. You can try again whenever you like.");
+  });
+  useEffect(() => window.composer.account.onSignInDeclined(() => showDeclined()), []);
 
   const signIn = async () => {
     setError(null);

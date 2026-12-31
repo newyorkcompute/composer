@@ -10,9 +10,10 @@ import {
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { showSaveDialog, showOpenDialog } = vi.hoisted(() => ({
+const { showSaveDialog, showOpenDialog, showItemInFolder } = vi.hoisted(() => ({
   showSaveDialog: vi.fn(),
   showOpenDialog: vi.fn(),
+  showItemInFolder: vi.fn(),
 }));
 
 vi.mock("electron", () => ({
@@ -23,6 +24,7 @@ vi.mock("electron", () => ({
     showMessageBox: vi.fn(),
   },
   net: { fetch: vi.fn() },
+  shell: { showItemInFolder },
 }));
 
 import { DEMO_PROJECT } from "@composer/song";
@@ -82,11 +84,16 @@ describe("ProjectService exportSong", () => {
     await service.initialize();
     showSaveDialog.mockResolvedValue({ canceled: false, filePath: exportPath });
 
+    service.showLastExport();
+    expect(showItemInFolder).not.toHaveBeenCalled();
+
     const data = wavBytes(128);
     const result = await service.exportSong({} as never, "bounce.wav", "wav", data);
 
     expect(result).toBe(true);
     expect(new Uint8Array(await readFile(exportPath))).toEqual(data);
+    service.showLastExport();
+    expect(showItemInFolder).toHaveBeenCalledExactlyOnceWith(exportPath);
   });
 
   it("returns false when save dialog is canceled", async () => {

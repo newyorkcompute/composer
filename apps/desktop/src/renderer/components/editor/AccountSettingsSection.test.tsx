@@ -9,6 +9,7 @@ import { AccountSettingsSection } from "./AccountSettingsSection";
 
 function renderSection(status: ComposerAccountStatus) {
   let report: (status: ComposerAccountStatus) => void = () => {};
+  let reportDeclined = () => {};
   const account = {
     getStatus: vi.fn().mockResolvedValue(status),
     signIn: vi.fn().mockResolvedValue(undefined),
@@ -17,10 +18,18 @@ function renderSection(status: ComposerAccountStatus) {
       report = listener;
       return () => {};
     },
+    onSignInDeclined: (listener: () => void) => {
+      reportDeclined = listener;
+      return () => {};
+    },
   };
   window.composer = { account } as never;
   render(<AccountSettingsSection />);
-  return { account, change: (next: ComposerAccountStatus) => act(() => report(next)) };
+  return {
+    account,
+    change: (next: ComposerAccountStatus) => act(() => report(next)),
+    decline: () => act(() => reportDeclined()),
+  };
 }
 
 it("waits for the browser, then shows who is signed in", async () => {
@@ -32,6 +41,19 @@ it("waits for the browser, then shows who is signed in", async () => {
   expect(screen.getByText("ana@example.com")).toBeVisible();
   await userEvent.setup().click(screen.getByRole("button", { name: "Sign out" }));
   expect(account.signOut).toHaveBeenCalledOnce();
+});
+
+it("says so when someone declined in the browser, but only where they started", async () => {
+  const { decline } = renderSection({ isAvailable: true, email: null });
+  const signIn = await screen.findByRole("button", { name: "Sign in" });
+  decline();
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  await userEvent.setup().click(signIn);
+  decline();
+  expect(screen.getByRole("alert")).toHaveTextContent(/declined in your browser/);
+  expect(screen.queryByText(/Finish signing in/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeVisible();
 });
 
 it("says so when the server can't be reached", async () => {

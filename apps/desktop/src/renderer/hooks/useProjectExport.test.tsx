@@ -86,6 +86,7 @@ describe("useProjectExport", () => {
         exportSong: vi.fn().mockResolvedValue(true),
         exportWavStems: vi.fn().mockResolvedValue(true),
         exportMidi: vi.fn().mockResolvedValue(true),
+        showLastExport: vi.fn().mockResolvedValue(undefined),
       },
     } as unknown as typeof window.composer;
   });
@@ -358,5 +359,7 @@ describe("useProjectExport", () => {
     expect(screen.queryByText("MIDI tracks exported.")).not.toBeInTheDocument();
     await press("Export MIDI");
     expect(await screen.findByText("MIDI tracks exported.")).toBeInTheDocument();
+    await press("Show in folder");
+    expect(window.composer.files.showLastExport).toHaveBeenCalledOnce();
   });
 });

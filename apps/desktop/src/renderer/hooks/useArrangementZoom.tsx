@@ -39,18 +39,26 @@ const ArrangementZoomContext = createContext<ArrangementZoomContextValue | null>
 );
 
 export function ArrangementZoomProvider({ children }: { children: ReactNode }) {
-  const [pixelsPerBeat, setPixelsPerBeatState] = useState(DEFAULT_PIXELS_PER_BEAT);
+  // Together, so that a zoom right after a new minimum is limited by that one and not the last.
+  const [{ pixelsPerBeat, minPixelsPerBeat }, setHorizontal] = useState({
+    pixelsPerBeat: DEFAULT_PIXELS_PER_BEAT,
+    minPixelsPerBeat: MIN_PIXELS_PER_BEAT,
+  });
   const [trackRowHeight, setTrackRowHeightState] = useState(DEFAULT_TRACK_ROW_HEIGHT);
-  const [minPixelsPerBeat, setMinPixelsPerBeatState] = useState(MIN_PIXELS_PER_BEAT);
 
   const setPixelsPerBeat = useCallback((value: number) => {
-    setPixelsPerBeatState(Math.max(minPixelsPerBeat, clampPixelsPerBeat(value)));
-  }, [minPixelsPerBeat]);
+    setHorizontal(({ minPixelsPerBeat: min }) => ({
+      pixelsPerBeat: Math.max(min, clampPixelsPerBeat(value)),
+      minPixelsPerBeat: min,
+    }));
+  }, []);
 
   const setMinPixelsPerBeat = useCallback((value: number) => {
-    const nextMin = clampPixelsPerBeat(value);
-    setMinPixelsPerBeatState(nextMin);
-    setPixelsPerBeatState((current) => Math.max(nextMin, current));
+    const min = clampPixelsPerBeat(value);
+    setHorizontal((current) => ({
+      pixelsPerBeat: Math.max(min, current.pixelsPerBeat),
+      minPixelsPerBeat: min,
+    }));
   }, []);
 
   const setTrackRowHeight = useCallback((value: number) => {
@@ -58,10 +66,11 @@ export function ArrangementZoomProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const zoomHorizontal = useCallback((direction: "in" | "out") => {
-    setPixelsPerBeatState((current) =>
-      stepZoom(current, direction, minPixelsPerBeat, MAX_PIXELS_PER_BEAT),
-    );
-  }, [minPixelsPerBeat]);
+    setHorizontal(({ pixelsPerBeat: current, minPixelsPerBeat: min }) => ({
+      pixelsPerBeat: stepZoom(current, direction, min, MAX_PIXELS_PER_BEAT),
+      minPixelsPerBeat: min,
+    }));
+  }, []);
 
   const zoomVertical = useCallback((direction: "in" | "out") => {
     setTrackRowHeightState((current) =>

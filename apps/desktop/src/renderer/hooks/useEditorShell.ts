@@ -5,6 +5,7 @@ import { barBeats } from "@composer/song/time-signature";
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -134,7 +135,7 @@ export function useEditorShell(params: {
     };
   });
 
-  const { project } = useProjectStore();
+  const { project, projectGeneration } = useProjectStore();
   const {
     pixelsPerBeat,
     trackRowHeight,
@@ -382,6 +383,27 @@ export function useEditorShell(params: {
     pendingZoomScroll.current = { scrollLeft: 0 };
     setPixelsPerBeat(fitted);
   }, [pixelsPerBeat, project, setPixelsPerBeat]);
+
+  // A new song often comes at once and is longer than the window. This runs after the effect
+  // that sets the minimum zoom, which a longer song lowers.
+  const hasClips = project.tracks.some((track) => track.clips.length > 0);
+  const emptyGeneration = useRef<number | null>(null);
+  const showWholeSong = useEffectEvent(() => {
+    const clipEl = clipScrollRef.current;
+    if (!clipEl) return;
+    const visibleEnd = clipEl.scrollLeft + clipEl.clientWidth;
+    if (songEndBeat(project) * pixelsPerBeat > visibleEnd) fitSong();
+  });
+  useEffect(() => {
+    if (!arrangementReady) return;
+    if (!hasClips) {
+      emptyGeneration.current = projectGeneration;
+      return;
+    }
+    // A saved song that opens in place of an empty one is another generation.
+    if (emptyGeneration.current === projectGeneration) showWholeSong();
+    emptyGeneration.current = null;
+  }, [arrangementReady, hasClips, projectGeneration]);
 
   useEffect(() => {
     if (!arrangementReady) return;

@@ -130,4 +130,7 @@ export function registerImportExportIpcHandlers(
       ),
     );
   });
+  ipcMain.handle(IPC_CHANNELS.showLastExport, (event) => {
+    trustedWindow(event).services.projectService.showLastExport();
+  });
 }

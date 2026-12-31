@@ -147,6 +147,7 @@ export const IPC_CHANNELS = {
   accountSignOut: "account:sign-out",
   accountOpenPage: "account:open-page",
   accountChanged: "account:changed",
+  accountSignInDeclined: "account:sign-in-declined",
   reportsIsEnabled: "reports:is-enabled",
   reportsSetEnabled: "reports:set-enabled",
   reportsError: "reports:error",
@@ -185,6 +186,7 @@ export const IPC_CHANNELS = {
   exportMidi: "file:export-midi",
   exportSong: "file:export-song",
   exportWavStems: "file:export-wav-stems",
+  showLastExport: "file:show-last-export",
   libraryListRoots: "library:list-roots",
   libraryAddRoot: "library:add-root",
   libraryRemoveRoot: "library:remove-root",
@@ -479,6 +481,7 @@ export interface ComposerDesktopApi {
     /** Opens the page with their credits and plan in the browser. */
     openPage(): Promise<void>;
     onChange(listener: (status: ComposerAccountStatus) => void): () => void;
+    onSignInDeclined(listener: () => void): () => void;
   };
   updates: {
     getStatus(): Promise<AppUpdateStatus>;
@@ -561,6 +564,8 @@ export interface ComposerDesktopApi {
       data: Uint8Array,
     ): Promise<boolean>;
     exportWavStems(stems: StemWavExport[]): Promise<boolean>;
+    /** Shows what this window exported last in Finder. */
+    showLastExport(): Promise<void>;
   };
   library: {
     listRoots(): Promise<SampleLibraryRoot[]>;

@@ -10,7 +10,7 @@ import {
   pianoRollBounds,
 } from "@/lib/editor/panel-resize";
 import { DEFAULT_PIXELS_PER_BEAT, DEFAULT_TRACK_ROW_HEIGHT } from "@/lib/editor/zoom";
-import { DEMO_PROJECT } from "@composer/song";
+import { DEMO_PROJECT, EMPTY_PROJECT } from "@composer/song";
 import { songEndBeat } from "@composer/song/song-end";
 import { useEditorShell } from "./useEditorShell";
 
@@ -18,10 +18,9 @@ const setMinPixelsPerBeat = vi.fn();
 const setPixelsPerBeat = vi.fn();
 const setTrackRowHeight = vi.fn();
 
+let opened = { project: DEMO_PROJECT, projectGeneration: 1 };
 vi.mock("@/hooks/useProjectStore", () => ({
-  useProjectStore: () => ({
-    project: DEMO_PROJECT,
-  }),
+  useProjectStore: () => opened,
 }));
 
 vi.mock("@/hooks/useArrangementZoom", () => ({
@@ -44,6 +43,7 @@ const defaultParams = {
 
 describe("useEditorShell", () => {
   beforeEach(() => {
+    opened = { project: DEMO_PROJECT, projectGeneration: 1 };
     setMinPixelsPerBeat.mockReset();
     setPixelsPerBeat.mockReset();
     setTrackRowHeight.mockReset();
@@ -121,6 +121,31 @@ describe("useEditorShell", () => {
 
     expect(setPixelsPerBeat).toHaveBeenCalledWith(10);
     expect(clipScroll.scrollLeft).toBe(0);
+  });
+
+  /** Shows an empty song in a window of this width, then puts the demo song in its place. */
+  function fillEmptySong({ width, projectGeneration = 1 }: { width: number; projectGeneration?: number }) {
+    opened = { project: EMPTY_PROJECT, projectGeneration: 1 };
+    const { result, rerender } = renderHook(() =>
+      useEditorShell({ ...defaultParams, arrangementReady: true }),
+    );
+    const clipScroll = document.createElement("div");
+    Object.defineProperty(clipScroll, "clientWidth", { value: width });
+    result.current.clipScrollRef.current = clipScroll;
+    opened = { project: DEMO_PROJECT, projectGeneration };
+    rerender();
+  }
+
+  it("shows a whole new song that is longer than the window", () => {
+    fillEmptySong({ width: songEndBeat(DEMO_PROJECT) * 10 });
+    expect(setPixelsPerBeat).toHaveBeenCalledExactlyOnceWith(10);
+  });
+
+  it("keeps the zoom for a new song that already fits, and for a saved one that opens", () => {
+    const songWidth = songEndBeat(DEMO_PROJECT) * DEFAULT_PIXELS_PER_BEAT;
+    fillEmptySong({ width: songWidth });
+    fillEmptySong({ width: songWidth / 2, projectGeneration: 2 });
+    expect(setPixelsPerBeat).not.toHaveBeenCalled();
   });
 
   it("recomputes viewport-dependent bounds when the window resizes", () => {

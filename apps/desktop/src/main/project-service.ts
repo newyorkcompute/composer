@@ -12,7 +12,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { BrowserWindow, dialog, net } from "electron";
+import { BrowserWindow, dialog, net, shell } from "electron";
 
 import {
   isAudioFileName,
@@ -153,6 +153,7 @@ export interface ProjectServiceOptions {
 /** The project of one window. */
 export class ProjectService {
   private currentProjectDirectory: string | null = null;
+  private lastExportPath: string | null = null;
   private assetRoot: string;
   private readonly recoveryDirectory: string;
   private readonly recentProjects: RecentProjects;
@@ -911,6 +912,7 @@ export class ProjectService {
     });
     if (result.canceled || !result.filePath) return false;
     await writeFile(result.filePath, data);
+    this.lastExportPath = result.filePath;
     return true;
   }
 
@@ -928,6 +930,7 @@ export class ProjectService {
     });
     if (result.canceled || !result.filePath) return false;
     await writeFile(result.filePath, data);
+    this.lastExportPath = result.filePath;
     return true;
   }
 
@@ -947,9 +950,16 @@ export class ProjectService {
       if (fileName.length < 1 || fileName === "." || fileName === "..") {
         throw new Error("Invalid stem file name.");
       }
-      await writeFile(path.join(directory, fileName), stem.data);
+      const filePath = path.join(directory, fileName);
+      await writeFile(filePath, stem.data);
+      this.lastExportPath = filePath;
     }
     return true;
+  }
+
+  /** The page can't name a path itself, so it can only ever show what was exported here. */
+  showLastExport(): void {
+    if (this.lastExportPath) shell.showItemInFolder(this.lastExportPath);
   }
 
   /** The way back from the open song, so never that song itself, nor one in another window. */
