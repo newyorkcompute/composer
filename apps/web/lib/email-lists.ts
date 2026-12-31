@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 
+import type { Computer } from "./computers";
 import { serverClient } from "./supabase/clients";
 
 /**
@@ -23,5 +24,14 @@ export async function addToList(list: EmailList, email: string): Promise<void> {
   const { error } = await serverClient()
     .from(TABLES[list])
     .upsert({ email }, { onConflict: "email", ignoreDuplicates: true });
+  if (error) throw error;
+}
+
+/** Joining again changes the computer, and keeps the first date. */
+export async function addToUpdates(email: string, computer: Computer | undefined): Promise<void> {
+  if (!computer) return addToList("updates", email);
+  const { error } = await serverClient()
+    .from(TABLES.updates)
+    .upsert({ email, computer }, { onConflict: "email" });
   if (error) throw error;
 }

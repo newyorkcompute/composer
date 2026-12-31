@@ -2,7 +2,8 @@
 
 import { count } from "@/lib/analytics";
 import { isBot } from "@/lib/bot-check";
-import { addToList, parseEmail, type EmailList } from "@/lib/email-lists";
+import { parseComputer } from "@/lib/computers";
+import { addToList, addToUpdates, parseEmail, type EmailList } from "@/lib/email-lists";
 
 export type JoinState =
   | { status: "idle" }
@@ -14,14 +15,19 @@ export async function joinWaitlist(_: JoinState, form: FormData): Promise<JoinSt
 }
 
 export async function joinUpdates(_: JoinState, form: FormData): Promise<JoinState> {
-  return join("updates", form);
+  const computer = parseComputer(form.get("computer"));
+  return join("updates", form, (email) => addToUpdates(email, computer));
 }
 
 export async function joinCredits(_: JoinState, form: FormData): Promise<JoinState> {
   return join("credits", form);
 }
 
-async function join(list: EmailList, form: FormData): Promise<JoinState> {
+async function join(
+  list: EmailList,
+  form: FormData,
+  save = (email: string) => addToList(list, email),
+): Promise<JoinState> {
   const typed = String(form.get("email") ?? "");
   // Only a program fills in the hidden field. It gets the same answer as everyone else.
   if (form.get("leave-empty")) return { status: "joined", email: typed };
@@ -42,7 +48,7 @@ async function join(list: EmailList, form: FormData): Promise<JoinState> {
     };
   }
   try {
-    await addToList(list, email);
+    await save(email);
   } catch (error) {
     console.error(error);
     return {

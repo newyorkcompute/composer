@@ -38,3 +38,32 @@ describe.each(["waitlist", "updates_list", "credits_list"])("the table %s", (tab
     ).rejects.toThrow(`${table}_email_check`);
   });
 });
+
+describe("the computer on the updates list", () => {
+  const join = (computer: string) =>
+    queryAs(
+      db,
+      "service_role",
+      `insert into updates_list (email, computer) values ('linus@example.com', $1)
+       on conflict (email) do update set email = excluded.email, computer = excluded.computer`,
+      [computer],
+    );
+  const saved = () =>
+    queryAs<{ computer: string; joined_at: Date }>(
+      db,
+      "service_role",
+      "select computer, joined_at from updates_list where email = 'linus@example.com'",
+    );
+
+  it("changes when someone joins again, and their first date stays", async () => {
+    await join("windows");
+    const [first] = await saved();
+    await join("linux");
+
+    expect(await saved()).toEqual([{ computer: "linux", joined_at: first.joined_at }]);
+  });
+
+  it("is one that the form offers", async () => {
+    await expect(join("amiga")).rejects.toThrow("updates_list_computer_check");
+  });
+});
