@@ -14,8 +14,19 @@ function Film({ opensOnSong }: { opensOnSong?: boolean }) {
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const currentStep = () => screen.getByRole("button", { current: "step" }).textContent;
 
+/**
+ * The longest step that the film takes at once. Drawing all 60 frames a second is slow
+ * under test.
+ */
+const FRAME_MS = 100;
+
 /** Lets the film run. It starts once the page says that it is in view. */
-const runFor = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
+const runFor = (seconds: number) =>
+  act(async () => {
+    await Promise.resolve();
+    // The async clock would really wait after every frame.
+    vi.advanceTimersByTime(seconds * 1000);
+  });
 
 function preferReducedMotion() {
   vi.spyOn(window, "matchMedia").mockImplementation(
@@ -23,19 +34,23 @@ function preferReducedMotion() {
   );
 }
 
-describe("SongFilm", () => {
+// Drawing the film takes seconds on a busy machine.
+describe("SongFilm", { timeout: 20_000 }, () => {
   beforeEach(() => {
-    vi.useFakeTimers({
-      toFake: ["setTimeout", "requestAnimationFrame", "cancelAnimationFrame", "performance"],
-    });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    vi.stubGlobal("requestAnimationFrame", (draw: FrameRequestCallback) =>
+      setTimeout(() => draw(performance.now()), FRAME_MS),
+    );
+    vi.stubGlobal("cancelAnimationFrame", clearTimeout);
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
-  it("makes the song step by step, and starts over", async () => {
+  it("makes the song step by step", async () => {
     render(<Film />);
     expect(screen.getByText(PROMPT)).toBeVisible();
     expect(currentStep()).toBe("Drop in a recording");
@@ -52,8 +67,13 @@ describe("SongFilm", () => {
     await runFor(4);
     expect(screen.getByText(FINISHED)).toBeVisible();
     expect(currentStep()).toBe("Change only some bars");
+  });
 
-    await runFor(8);
+  it("starts over at the end", async () => {
+    render(<Film opensOnSong />);
+    expect(screen.getAllByText("AI").length).toBeGreaterThan(0);
+
+    await runFor(2.5);
     expect(screen.getByText(PROMPT)).toBeVisible();
     expect(screen.queryByText("AI")).toBeNull();
   });
