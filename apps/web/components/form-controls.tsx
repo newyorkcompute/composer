@@ -17,7 +17,7 @@ export function FormButton({
       size="xl"
       variant={primary ? "default" : "outline"}
       // Long labels wrap on a small phone.
-      className={cn("h-auto min-h-11 py-1.5 whitespace-normal sm:h-auto sm:min-h-9", className)}
+      className={cn("h-auto min-h-11 py-1.5 whitespace-normal pointer-fine:h-auto pointer-fine:min-h-9", className)}
       {...props}
     />
   );

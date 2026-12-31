@@ -12,7 +12,7 @@ export async function SiteHeader() {
     <header className="site-header site-width sticky top-0 z-10 flex h-(--header-height) items-center justify-between gap-3">
       <HomeLink />
       <nav aria-label="Main" className="flex items-center gap-1 max-sm:-me-2 max-sm:gap-0">
-        <Button variant="ghost" size="xl" className="px-3.5 sm:h-8 max-sm:px-2" render={<Link href="/pricing" />}>
+        <Button variant="ghost" size="xl" className="px-3.5 pointer-fine:h-8 max-sm:px-2" render={<Link href="/pricing" />}>
           Pricing
         </Button>
         {/* A plain link: GitHub's own star button would load its scripts and tell it about every visit.
@@ -20,7 +20,7 @@ export async function SiteHeader() {
         <Button
           variant="ghost"
           size="xl"
-          className="px-3.5 sm:h-8 max-sm:px-2 max-[379px]:hidden"
+          className="px-3.5 pointer-fine:h-8 max-sm:px-2 max-[379px]:hidden"
           render={<a href={REPOSITORY_URL} aria-label="Star Composer on GitHub" />}
         >
           <GitHubMark />
@@ -30,7 +30,7 @@ export async function SiteHeader() {
         <Button
           variant="outline"
           size="xl"
-          className="px-3.5 sm:h-8 max-sm:hidden"
+          className="px-3.5 pointer-fine:h-8 max-sm:hidden"
           render={isOpen ? <HomeDownloadLink /> : <Link href="/#waitlist" />}
         >
           {isOpen ? "Download" : "Join the waitlist"}

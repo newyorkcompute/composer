@@ -18,7 +18,7 @@ function Input({
   mono?: boolean
   numeric?: boolean
   textSize?: "sm"
-  /** For web pages. Big enough to touch on a phone. */
+  /** For web pages. Big enough to touch, and smaller with a mouse. */
   size?: "xl"
   inset?: "start"
 }) {
@@ -30,7 +30,7 @@ function Input({
         mono && "font-mono",
         numeric && "tabular-nums",
         textSize === "sm" && "text-xs",
-        size === "xl" && "h-11 rounded-full px-4 sm:h-9 md:text-base",
+        size === "xl" && "h-11 rounded-full px-4 pointer-fine:h-9 md:text-base",
         inset === "start" && "ps-8 text-sm",
       ), className)}
       {...props}

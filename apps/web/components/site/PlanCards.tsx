@@ -51,7 +51,7 @@ function PlanCard({ plan, next }: { plan: Plan; next: ReturnType<typeof nextStep
           {next.label}
         </Button>
       ) : (
-        <p className="flex min-h-11 items-center sm:min-h-9 text-muted-foreground">Coming soon</p>
+        <p className="flex min-h-11 items-center pointer-fine:min-h-9 text-muted-foreground">Coming soon</p>
       )}
       <ul className="flex flex-col gap-2.5">
         {plan.features.map((feature) => (
