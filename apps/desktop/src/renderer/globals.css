@@ -359,6 +359,7 @@ body {
 }
 
 .editor-transport-status {
+  display: flex;
   flex-shrink: 0;
   font-size: var(--type-caption-size);
   white-space: nowrap;

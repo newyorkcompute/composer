@@ -214,8 +214,8 @@ export function TransportProjectStatus({
             <span className="flex items-center gap-1">
               <TriangleAlert size={14} aria-hidden />
               <span className="editor-transport-status-text">Auto-save failed</span>
+              <span className="sr-only">. {autosaveError}</span>
             </span>
-            <span className="sr-only">. {autosaveError}</span>
           </TooltipTrigger>
           <TooltipContent>{autosaveError}</TooltipContent>
         </Tooltip>
