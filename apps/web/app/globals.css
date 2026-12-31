@@ -1,5 +1,5 @@
 @import "@composer/ui/tailwind.css";
-@import "../components/song-player/song-player.css";
+@import "../components/demo-songs/demo-songs.css";
 
 /* The website's own grounds. Everything else looks as it does in the app. */
 :root {

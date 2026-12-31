@@ -1,0 +1,133 @@
+.demo-songs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 16px;
+}
+
+@media (width >= 40rem) {
+  .demo-songs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (width >= 64rem) {
+  .demo-songs {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.demo-song-cover {
+  position: relative;
+  overflow: clip;
+  aspect-ratio: 1;
+  border-radius: 12px;
+}
+
+.demo-song-cover > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The whole cover plays the song. */
+.demo-song-cover > button {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--color-border);
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.demo-song-cover > button:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: -4px;
+}
+
+/* On a dark disc, so that it shows on every cover. */
+.demo-song-icon {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-start: 10px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-scrim-picture);
+  color: var(--color-text-on-picture);
+  transition: scale var(--motion-fast) var(--ease-out);
+}
+
+.demo-song-cover > button:active .demo-song-icon {
+  scale: 0.96;
+}
+
+/* A dark bar with the line and the time, so that both show on every cover. */
+.demo-song-position {
+  --time-width: 30px;
+
+  position: absolute;
+  inset-inline: 10px;
+  inset-block-end: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 28px;
+  padding-inline: 12px 10px;
+  border-radius: 14px;
+  background: var(--color-scrim-picture);
+  color: var(--color-text-on-picture);
+}
+
+.demo-song-line {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentcolor 35%, transparent);
+}
+
+.demo-song-line > div {
+  position: relative;
+  height: 100%;
+  border-radius: inherit;
+  background: currentcolor;
+}
+
+/* The handle. */
+.demo-song-line > div::after {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: currentcolor;
+  content: "";
+}
+
+.demo-song-time {
+  width: var(--time-width);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/*
+ * The line is what people see. This makes it work with a mouse, a finger and the arrow keys.
+ * It is half a browser's own handle wider than the line at each end, so that a press lands where it is.
+ */
+.demo-song-position > input {
+  position: absolute;
+  inset-block: -8px;
+  inset-inline: 4px calc(var(--time-width) + 12px);
+  width: calc(100% - var(--time-width) - 16px);
+  height: 44px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.demo-song-position:has(:focus-visible) {
+  outline: 2px solid var(--color-text-on-picture);
+  outline-offset: 2px;
+}
