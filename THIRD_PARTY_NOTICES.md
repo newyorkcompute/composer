@@ -18,6 +18,14 @@ license. npm packages carry theirs in `node_modules`. Agent skills are in
 - **"Long Way Home"**, the song on the website, made with ACE Music. Not under the MIT license.
   [Terms](apps/web/components/song-player/CREDITS.md).
 
+## Company logos
+
+The logos in the chat's model menu belong to OpenAI, Anthropic, Google, ElevenLabs and ACE Music.
+They only show which company makes each model, are not under the MIT license, and don't mean that
+these companies endorse Composer. The drawings of the OpenAI and ACE Music logos come from
+[Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT, LobeHub), and the Google one from
+[theSVG](https://github.com/glincker/thesvg) (MIT, copyright 2025 thesvg.org). The other two are the companies' own files.
+
 ## Chromium
 
 The compressor (`packages/engine/native/compressor.cpp`) and the synth waves

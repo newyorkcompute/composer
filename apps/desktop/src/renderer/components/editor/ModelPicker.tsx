@@ -8,6 +8,7 @@ import {
   MenuContent,
   MenuGroupLabel,
   MenuItem,
+  MenuItemIcon,
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
@@ -16,6 +17,7 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "@composer/ui/components/menu";
+import { CompanyLogo, MODEL_COMPANIES } from "./CompanyLogo";
 import { isMusicProviderId } from "@/hooks/music-provider-selection";
 import { useMusicProviderSelection } from "@/hooks/useMusicProviderSelection";
 import { setAiPayment } from "@/hooks/credits";
@@ -27,11 +29,13 @@ import {
   CHAT_PROVIDER_NAMES,
   type ChatEffort,
   type ChatModelChoice,
+  type ChatProviderId,
 } from "@composer/assistant/chat-models";
 import {
   MUSIC_MODELS,
   MUSIC_PROVIDER_IDS,
   MUSIC_PROVIDER_NAMES,
+  type MusicProviderId,
 } from "@composer/ai-music/music-provider";
 
 const optionValue = ({ providerId, modelId }: ChatModelChoice) =>
@@ -41,6 +45,20 @@ const PAYMENT_OPTIONS: ModelOption[] = [
   { value: "credits", name: "Composer credits" },
   { value: "keys", name: "My own keys" },
 ];
+
+type ModelProvider = ChatProviderId | MusicProviderId;
+
+const PROVIDER_NAMES = { ...CHAT_PROVIDER_NAMES, ...MUSIC_PROVIDER_NAMES };
+
+/** Empty in a row without a company, so that the names line up. */
+function LogoSlot({ provider }: { provider?: ModelProvider }) {
+  const company = provider && MODEL_COMPANIES[provider];
+  return (
+    <MenuItemIcon className="size-3.5">
+      {company && <CompanyLogo company={company} />}
+    </MenuItemIcon>
+  );
+}
 
 const keyNames = new Intl.ListFormat("en", { type: "disjunction" });
 
@@ -59,6 +77,7 @@ interface ModelPickerProps {
 interface ModelOption {
   value: string;
   name: string;
+  provider?: ModelProvider;
 }
 
 interface ModelSectionProps {
@@ -93,6 +112,7 @@ function ModelSection({
             closeOnSelect
             compact
           >
+            <LogoSlot provider={option.provider} />
             {option.name}
           </MenuRadioItem>
         ))}
@@ -113,6 +133,7 @@ function EffortMenu({
   return (
     <MenuSub>
       <MenuSubTrigger>
+        <LogoSlot />
         <span className="font-medium">Effort</span>
         <span className="ml-auto text-muted-foreground">{CHAT_EFFORT_NAMES[value]}</span>
         <ChevronRight className="size-3.5 opacity-60" aria-hidden />
@@ -147,17 +168,22 @@ function AddKeyItem({
   missingKeys,
   onSelect,
 }: {
-  missingKeys: string[];
+  missingKeys: ModelProvider[];
   onSelect: () => void;
 }) {
   return (
-    <MenuItem stack compact onSelect={onSelect}>
-      <span>{`Add ${keyNames.format(missingKeys)} key…`}</span>
-      {missingKeys.includes(CHAT_PROVIDER_NAMES.gemini) && (
-        <span className="text-xs font-normal text-muted-foreground">
-          Lyria and listening to your audio need Gemini.
-        </span>
-      )}
+    <MenuItem compact className="items-start" onSelect={onSelect}>
+      <span className="flex h-lh items-center">
+        <LogoSlot provider={missingKeys.length === 1 ? missingKeys[0] : undefined} />
+      </span>
+      <span className="flex flex-col gap-0.5">
+        <span>{`Add ${keyNames.format(missingKeys.map((id) => PROVIDER_NAMES[id]))} key…`}</span>
+        {missingKeys.includes("gemini") && (
+          <span className="text-xs font-normal text-muted-foreground">
+            Lyria and listening to your audio need Gemini.
+          </span>
+        )}
+      </span>
     </MenuItem>
   );
 }
@@ -171,7 +197,7 @@ function chatChoices({ providers, paysWithCredits }: AgentStatus) {
     .flatMap(({ id, models }) =>
       models.map(({ id: modelId, name }) => {
         const choice = { providerId: id, modelId };
-        return { choice, name, value: optionValue(choice) };
+        return { choice, name, value: optionValue(choice), provider: id };
       }),
     );
 }
@@ -194,15 +220,16 @@ export function ModelPicker({
   const musicWithKey = new Set(music.configuredProviderIds);
   const musicOptions = MUSIC_PROVIDER_IDS.filter((id) => musicWithKey.has(id)).map((id) => ({
     value: id,
+    provider: id,
     ...MUSIC_MODELS[id],
   }));
 
   // Lyria uses the Gemini key, which chat already lists.
-  const missingKeys = chat.providers
+  const missingKeys: ModelProvider[] = chat.providers
     .filter((provider) => !provider.configured && !chat.paysWithCredits)
-    .map(({ id }) => CHAT_PROVIDER_NAMES[id]);
+    .map(({ id }) => id);
   for (const id of ["elevenlabs", "acemusic"] as const) {
-    if (!musicWithKey.has(id)) missingKeys.push(MUSIC_PROVIDER_NAMES[id]);
+    if (!musicWithKey.has(id)) missingKeys.push(id);
   }
 
   const chatName = nameOf(chatOptions, chatValue) ?? "No chat model";
