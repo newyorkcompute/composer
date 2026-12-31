@@ -26,6 +26,12 @@ const toStoredChat = ({ chatId, messages, undone, cost, isReplyUnfinished }: Cha
   ...(isReplyUnfinished && { isReplyUnfinished }),
 });
 
+/** Adds the request that the user sent since, but not what was made for it. */
+function withNewRequest(stored: UIMessage[], messages: UIMessage[]): UIMessage[] {
+  const request = messages.findLast(({ role }) => role === "user");
+  return !request || stored.some(({ id }) => id === request.id) ? stored : [...stored, request];
+}
+
 /**
  * Saves the chat in the project's folder within a second of a change, also while a reply comes in,
  * so that a restart doesn't lose it.
@@ -47,12 +53,15 @@ export function useChatAutosave({
    */
   isSongStored: boolean;
 }): void {
+  /** The messages from when the song was last on disk. A chat that was just opened comes from there too. */
+  const storedMessagesRef = useRef<UIMessage[] | null>(null);
   const waitingRef = useRef<{ chat: ChatToSave; timer: number } | null>(null);
 
   useEffect(
     () => () => {
       window.clearTimeout(waitingRef.current?.timer);
       waitingRef.current = null;
+      storedMessagesRef.current = null;
     },
     [songKey],
   );
@@ -62,10 +71,12 @@ export function useChatAutosave({
     if (messages.length === 0 && !undone && !hasCost(cost)) {
       window.clearTimeout(waitingRef.current?.timer);
       waitingRef.current = null;
+      storedMessagesRef.current = null;
       return;
     }
-    if (!isSongStored) return;
-    const chat = { chatId, messages, undone, cost, isReplyUnfinished };
+    const stored = isSongStored ? messages : (storedMessagesRef.current ?? messages);
+    storedMessagesRef.current = stored;
+    const chat = { chatId, messages: withNewRequest(stored, messages), undone, cost, isReplyUnfinished };
     // A reply changes the chat all the time, so a change must not put off the save.
     if (waitingRef.current) {
       waitingRef.current.chat = chat;

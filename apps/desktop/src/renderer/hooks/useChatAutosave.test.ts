@@ -72,6 +72,20 @@ it("doesn't say that something was made until the song on disk has it", async ()
   expect(saved()?.messages[1]?.parts).toEqual([tool("a", "output-available")]);
 });
 
+it("saves a request at once, also while the song has changes that aren't on disk", async () => {
+  const earlier = [message("user-0"), message("reply-0", tool("a", "output-available"))];
+  // A song brought back after a crash is not on disk either, but the chat with it is.
+  const update = open({ messages: earlier, isSongStored: false });
+  await wait(CHAT_AUTOSAVE_WAIT_MS);
+  expect(saved()?.messages).toEqual(earlier);
+
+  const made = message("reply", tool("b", "output-available"));
+  update({ messages: [...earlier, request, made], isSongStored: false });
+  await wait(CHAT_AUTOSAVE_WAIT_MS);
+  expect(saved()).toMatchObject({ isReplyUnfinished: true });
+  expect(saved()?.messages.map(({ id }) => id)).toEqual(["user-0", "reply-0", "user-1"]);
+});
+
 it("never saves a chat into the next song", async () => {
   const update = open({ messages: [request] });
   update({ songKey: "2:song" });
