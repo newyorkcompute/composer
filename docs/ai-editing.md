@@ -54,11 +54,11 @@ Only one tool runs at a time, so each sees what the one before it did.
 
 ### Undo
 
-You can undo each edit. New notes and new audio are first collected while the model works, and become one undo step when it finishes, or earlier if another kind of edit has to come after them. The code calls this a [preview](../packages/song/README.md#preview-a-change). You can also go back to how the song was before a request.
+You can undo each edit. Switching a clip to another take is the exception: it counts as listening, so you switch back by hand. New notes and new audio are first collected while the model works, and become one undo step when it finishes, or earlier if another kind of edit has to come after them. The code calls this a [preview](../packages/song/README.md#preview-a-change). You can also go back to how the song was before a request.
 
 ### Checking the result
 
-A model can't hear what it did. After a change to the mix or a plugin, the tool renders the sound before and after, and returns measurements such as loudness. The model can use them to notice that a change was too much, or did nothing.
+A model can't hear what it did. After a change to the mix or a plugin, the tool renders the sound before and after, and returns measurements such as loudness. The model can use them to notice that a change was too much, or did nothing. If the sound can't be measured, the change stays in the song, and the tool tells the model not to say how it sounds.
 
 ## Making new audio
 
@@ -82,11 +82,11 @@ From there on it is the same code as for the chat, so a tool added for one works
 Text in a song may come from someone else, and could try to give the model orders. A few rules hold whatever the model reads:
 
 - Names, lyrics and other text from songs and plugins are marked as quotes.
-- The number of paid requests is limited, and going on needs your yes.
-- Composer always asks before it uses a Splice credit, and a tool can't skip the question.
+- The number of paid requests is limited. At the limit, the chat has to stop until you write again.
+- The chat can't use a Splice credit in the same turn in which it brings it up. It has to wait for your next message.
 - Once you have entered an API key, it stays in the main process. The model never gets it.
 
-These limits are in code, not only in the instructions, because a model can be talked out of instructions.
+These limits are in code, because a model can be talked out of its instructions. But the code only checks that you wrote again. Whether you agreed is up to the model to judge. For other AI apps, Composer asks you in its own window instead, and the call waits for your answer.
 
 ## Adding a tool
 

@@ -54,7 +54,9 @@ flowchart LR
   song --> file["Saved file"]
 ```
 
-An edit never changes the song in place. [`projectReducer`](../packages/song/src/store.ts) takes the old version and a `StoreAction`, and returns a new version. The old one goes into the undo history. The screen, playback and saving then follow the new version, so none of them needs to know where an edit came from.
+An edit never changes the song in place. [`projectReducer`](../packages/song/src/store.ts) takes the old version and a `StoreAction`, and returns a new version. The old one goes into the undo history, unless you only switched to another take of a clip. The screen, playback and saving then follow the new version, so none of them needs to know where an edit came from.
+
+While the chat works, some of its edits are only a [preview](../packages/song/README.md#preview-a-change). You see and hear them, but they aren't saved and can't be undone until they become part of the song.
 
 This is why you can undo what the chat did just like your own edits, and why the chat needs no way of its own into the editor.
 

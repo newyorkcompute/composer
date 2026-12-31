@@ -76,4 +76,4 @@ Kickstart also has a little code of its own, for its [trigger](../apps/desktop/s
 
 ### When a plugin crashes
 
-It takes the engine process with it, but not the app or the song. The browser engine [takes over](audio-engine.md#when-the-native-engine-fails).
+It takes the engine process with it, but not the app or the song. During playback, the browser engine [takes over](audio-engine.md#when-the-native-engine-fails). Exports and the chat's plugin changes run in engine processes of their own. If a plugin crashes there, only that export or change fails.

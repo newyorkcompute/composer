@@ -39,16 +39,16 @@ flowchart LR
 
 1. [`usePlayback`](../apps/desktop/src/renderer/hooks/usePlayback.ts) hands each new version of the song to the engine.
 2. [`native-score.ts`](../apps/desktop/src/renderer/lib/audio/native-score.ts) turns it into a score. Beats become seconds, and clips become regions that name a piece of audio.
-3. Stretching, pitch changes and reversing happen in the window, before the engine gets the audio. The engine only plays finished samples, and gets each piece of audio once.
+3. Stretching, pitch changes and reversing happen in the window, before the engine gets the audio. The engine keeps each piece of audio for as long as the song needs it, so an edit doesn't send it again. Notes are different: the engine plays the instruments itself.
 4. The main process passes the messages on to the engine, and sends back where the song is and how loud each channel is.
 
 The whole score is sent again after each edit. That keeps the two sides from drifting apart, and is cheap because audio isn't part of it.
 
 ## Changing a song while it plays
 
-The audio thread has to deliver sound every few milliseconds, or you hear a crackle. So [`Engine::render`](../packages/engine/native/engine.cpp) never allocates memory, waits for a lock or reads a file.
+The audio thread has to deliver sound every few milliseconds, or you hear a crackle. So [`Engine::render`](../packages/engine/native/engine.cpp) never allocates memory, waits for a lock or reads a file. Plugins run on the same thread and should follow the same rule, but Composer can't make them.
 
-The control thread does that work instead. It builds everything the new version of the song needs, then hands it over in one step. The audio thread fades quickly from the old version to the new one, so that an edit doesn't click. Tracks that didn't change are shared between both versions, so an edit costs only what it changes.
+The control thread does that work instead. It builds everything the new version of the song needs, then hands it over in one step. The audio thread fades quickly from the old version to the new one, so that an edit doesn't click. Most tracks that didn't change are shared between both versions, so they don't play twice during the fade. Tracks with plugin effects, automated devices or a device that listens to another track do, and so does every track after a change of tempo, length or loop.
 
 ## The way through the mix
 
