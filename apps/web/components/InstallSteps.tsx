@@ -11,7 +11,7 @@ export function InstallSteps() {
         <strong className="font-medium text-foreground">Open Anyway</strong> in System Settings,
         under Privacy &amp; Security.
       </li>
-      <li>In Composer, open Settings and sign in to use your credits.</li>
+      <li>In Composer, click Continue with Google to use your free credits.</li>
     </ol>
   );
 }

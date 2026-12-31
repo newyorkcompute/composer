@@ -13,6 +13,7 @@ const makeTempDir = tempDirMaker();
 async function createService(
   environmentKey = "",
   fetchImpl = vi.fn(),
+  googleKey?: string,
 ) {
   const directory = await makeTempDir();
   const safeStorage: SafeStorageAdapter = {
@@ -32,7 +33,7 @@ async function createService(
   return {
     fetchImpl,
     service: new GeminiSettingsService(credentialStore, {
-      env: { GEMINI_API_KEY: environmentKey },
+      env: { GEMINI_API_KEY: environmentKey, GOOGLE_API_KEY: googleKey },
       fetch: fetchImpl as unknown as typeof fetch,
     }),
   };
@@ -47,6 +48,11 @@ describe("GeminiSettingsService", () => {
       configured: true,
       source: "stored",
     });
+  });
+
+  it("uses GOOGLE_API_KEY when GEMINI_API_KEY is empty", async () => {
+    const { service } = await createService("", undefined, "google-key");
+    await expect(service.resolveApiKey()).resolves.toBe("google-key");
   });
 
   it("falls back to GEMINI_API_KEY", async () => {

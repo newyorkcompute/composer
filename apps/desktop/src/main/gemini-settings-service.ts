@@ -18,17 +18,14 @@ const GEMINI_MODELS_URL =
 export class GeminiSettingsService extends ApiKeySettingsService {
   constructor(
     credentialStore: ApiKeyCredentialStore,
-    { env = {}, fetch }: GeminiSettingsServiceDeps = {},
+    { env = process.env, fetch }: GeminiSettingsServiceDeps = {},
   ) {
     super(
       credentialStore,
       {
         name: "Gemini",
-        getEnvironmentKey: () =>
-          env.GEMINI_API_KEY ??
-          env.GOOGLE_API_KEY ??
-          process.env.GEMINI_API_KEY ??
-          process.env.GOOGLE_API_KEY,
+        // An empty line in .env counts as no key.
+        getEnvironmentKey: () => env.GEMINI_API_KEY?.trim() || env.GOOGLE_API_KEY,
         testRequest: (apiKey) => ({
           url: GEMINI_MODELS_URL,
           headers: { "x-goog-api-key": apiKey },

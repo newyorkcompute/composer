@@ -40,7 +40,7 @@ A hosted project needs these, in its dashboard:
 
 ## Sign in from the desktop app
 
-`npm run dev` connects the desktop app to heycomposer.com. Set `COMPOSER_SERVER_URL` to use another address, or to `off` to hide accounts. API keys in `.env.local` or `.env` pay before credits do, until you pick credits in the app. A build that you package has no accounts unless you set `COMPOSER_SERVER_URL`.
+`npm run dev` connects the desktop app to heycomposer.com. Set `COMPOSER_SERVER_URL` to use another address, or to `off` to hide accounts. Chat API keys in `.env.local` or `.env` pay before credits do, until you pick credits in the app. A build that you package has no accounts unless you set `COMPOSER_SERVER_URL`.
 
 The app asks `/api/desktop/sign-in` for the rest, so changing a Supabase project needs no new build of the app.
 

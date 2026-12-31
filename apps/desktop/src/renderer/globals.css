@@ -285,6 +285,7 @@ body {
 }
 
 .editor-transport-start {
+  container: transport-start / inline-size;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -358,6 +359,7 @@ body {
 }
 
 .editor-transport-status {
+  display: flex;
   flex-shrink: 0;
   font-size: var(--type-caption-size);
   white-space: nowrap;
@@ -369,6 +371,26 @@ body {
 
 .editor-transport-status-error {
   color: var(--color-text-danger);
+}
+
+/* Too narrow for the words beside the song's name, so a dot or an icon stands in for them. */
+@container transport-start (width < 21rem) {
+  .editor-transport-status-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .editor-transport-status-dirty::before {
+    content: "";
+    display: block;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: currentColor;
+  }
 }
 
 .editor-transport-end {
@@ -4855,6 +4877,11 @@ body {
 
   .editor-transport {
     grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  /* Its column is as wide as its content here. */
+  .editor-transport-start {
+    container-type: normal;
   }
 
   .editor-transport-center {
