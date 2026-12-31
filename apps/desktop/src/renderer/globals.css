@@ -255,7 +255,8 @@ body {
   z-index: 30;
   display: grid;
   grid-column: 1 / -1;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* In a narrow window the center gives way to the right, so the song's name stays readable. */
+  grid-template-columns: minmax(18rem, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
@@ -365,15 +366,26 @@ body {
   white-space: nowrap;
 }
 
+/* The padding makes the dot easier to point at, and the margin takes its space back. */
 .editor-transport-status-dirty {
+  margin-inline: -0.25rem;
+  padding: 0.25rem;
   color: var(--text-muted);
+}
+
+.editor-transport-status-dirty::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .editor-transport-status-error {
   color: var(--color-text-danger);
 }
 
-/* Too narrow for the words beside the song's name, so a dot or an icon stands in for them. */
+/* Too narrow for the words beside the song's name, so the icon stands in for them. */
 @container transport-start (width < 21rem) {
   .editor-transport-status-text {
     position: absolute;
@@ -381,15 +393,6 @@ body {
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
-  }
-
-  .editor-transport-status-dirty::before {
-    content: "";
-    display: block;
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 50%;
-    background: currentColor;
   }
 }
 
@@ -5519,8 +5522,7 @@ body {
   /* The browser is on top here, so the profile stays in the footer. */
   .editor-browser-profile,
   .editor-resize-handle-browser,
-  .editor-transport-project,
-  .editor-transport-status-dirty {
+  .editor-transport-project {
     display: none;
   }
 }

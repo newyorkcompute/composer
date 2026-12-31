@@ -99,6 +99,15 @@ describe("Welcome", () => {
     expect(screen.queryByRole("button", { name: "Continue with Google" })).toBeNull();
   });
 
+  it("stays open when the name of someone who is signed in changes", async () => {
+    const status = { isAvailable: true, email: "ana@example.com" };
+    const { changeAccount } = setUp({ status });
+    await screen.findByRole("button", { name: "Get started" });
+    changeAccount({ ...status, name: "Ana Lima" });
+    await settle();
+    expect(dialog()).toBeVisible();
+  });
+
   it("goes to a step of the film, and pauses", async () => {
     setUp();
     const last = await screen.findByRole("button", { name: "Change only some bars" });

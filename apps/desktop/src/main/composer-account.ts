@@ -63,6 +63,9 @@ export function parseServerUrl(value: string | undefined): string | null {
   return origin;
 }
 
+/** Someone signed in or out, or the same person's name is another one now. */
+export type AccountChange = "account" | "name";
+
 /**
  * Signs in to Composer's paid service with the browser, so this app never sees a password.
  * It follows OAuth 2.1 with PKCE: another app that catches the link back can't use its code.
@@ -71,7 +74,7 @@ export class ComposerAccount {
   readonly serverUrl: string | null;
   private readonly store: Pick<ApiKeyCredentialStore, "get" | "set" | "remove">;
   private readonly openInBrowser: (url: string) => Promise<void>;
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = new Set<(change: AccountChange) => void>();
 
   /** Undefined until the file was read. */
   private session: Session | null | undefined;
@@ -119,8 +122,8 @@ export class ComposerAccount {
     }
   }
 
-  /** Calls back after someone signs in or out. Returns a function that stops it. */
-  onChange(listener: () => void): () => void {
+  /** Calls back after someone signs in or out, or their name changes. Returns a function that stops it. */
+  onChange(listener: (change: AccountChange) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
@@ -235,7 +238,7 @@ export class ComposerAccount {
     const { name } = claimsIn(tokens.access_token);
     await this.saveSession({ ...session, refreshToken: tokens.refresh_token, name });
     // It can change, and sessions from before Composer kept it have none.
-    if (name !== session.name) this.notify();
+    if (name !== session.name) this.notify("name");
     return tokens.access_token;
   }
 
@@ -314,7 +317,7 @@ export class ComposerAccount {
     };
   }
 
-  private notify(): void {
-    for (const listener of this.listeners) listener();
+  private notify(change: AccountChange = "account"): void {
+    for (const listener of this.listeners) listener(change);
   }
 }
