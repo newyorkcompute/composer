@@ -9,6 +9,11 @@ interface Update {
 /** The last few published versions, newest first. docs/releasing.md says when to add one. */
 export const LATEST_UPDATES: Update[] = [
   {
+    version: "0.1.6",
+    date: "2026-12-31",
+    text: "A New chat button that keeps your old chats, sample volume in the player, and a tidier top bar.",
+  },
+  {
     version: "0.1.5",
     date: "2026-12-31",
     text: "A mixer with every track side by side, and faders and pan knobs that you hear while you drag them.",
