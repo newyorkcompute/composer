@@ -35,7 +35,7 @@ You need a Mac with an Apple chip (M1 or later) and macOS 13 or later.
 
 You do this once. After that, Composer downloads new versions itself. Click **Update** at the top right to install one.
 
-To use AI, sign in under **Settings → General** and use credits, or add [your own API keys](#use-your-own-api-keys). The editor works without either.
+To use AI, sign in and use credits, or add [your own API keys](#use-your-own-api-keys). The editor works without either. To sign in, click **Continue with Google** on the welcome screen, or **Sign in** at the bottom left.
 
 The first 100 people who sign in get [$20 of AI credits, free](https://heycomposer.com/pricing). After that, new accounts get a smaller amount. No card needed.
 

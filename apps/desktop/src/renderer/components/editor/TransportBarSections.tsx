@@ -13,6 +13,7 @@ import {
   Play,
   Repeat,
   Square,
+  TriangleAlert,
 } from "lucide-react";
 
 import { ToolbarButton } from "@ui-sdk/react/toolbar";
@@ -210,7 +211,11 @@ export function TransportProjectStatus({
       <span role="alert" className="editor-transport-status editor-transport-status-error">
         <Tooltip>
           <TooltipTrigger render={<ToolbarButton />}>
-            Auto-save failed<span className="sr-only">. {autosaveError}</span>
+            <span className="flex items-center gap-1">
+              <TriangleAlert size={14} aria-hidden />
+              <span className="editor-transport-status-text">Auto-save failed</span>
+            </span>
+            <span className="sr-only">. {autosaveError}</span>
           </TooltipTrigger>
           <TooltipContent>{autosaveError}</TooltipContent>
         </Tooltip>
@@ -220,8 +225,8 @@ export function TransportProjectStatus({
   if (!needsSaving) return null;
 
   return (
-    <span className="editor-transport-status editor-transport-status-dirty">
-      Unsaved changes
+    <span className="editor-transport-status editor-transport-status-dirty" title="Unsaved changes">
+      <span className="editor-transport-status-text">Unsaved changes</span>
     </span>
   );
 }
