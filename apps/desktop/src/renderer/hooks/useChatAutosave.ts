@@ -1,10 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { UIMessage } from "ai";
 
 import type { StoredChat } from "../../shared/chat-file";
 import { hasCost, type SessionCost } from "../../shared/session-cost";
 import type { UndoneRequests } from "@/hooks/useSongCheckpoints";
 import { withoutUnfinishedTools } from "@/lib/agent/chat-retry";
+import { setChatSave } from "@/lib/agent/chat-save";
 
 export const CHAT_AUTOSAVE_WAIT_MS = 1000;
 
@@ -26,10 +27,10 @@ const toStoredChat = ({ chatId, messages, undone, cost, isReplyUnfinished }: Cha
   ...(isReplyUnfinished && { isReplyUnfinished }),
 });
 
-/** Adds the request that the user sent since, but not what was made for it. */
-function withNewRequest(stored: UIMessage[], messages: UIMessage[]): UIMessage[] {
-  const request = messages.findLast(({ role }) => role === "user");
-  return !request || stored.some(({ id }) => id === request.id) ? stored : [...stored, request];
+/** Adds the requests that the user sent since, but not what was made for them. */
+function withNewRequests(stored: UIMessage[], messages: UIMessage[]): UIMessage[] {
+  const storedIds = new Set(stored.map(({ id }) => id));
+  return [...stored, ...messages.filter(({ id, role }) => role === "user" && !storedIds.has(id))];
 }
 
 /** Whether the saved chat lacks some of the latest reply, which a restart then cuts off. */
@@ -39,7 +40,7 @@ function isReplyHeldBack(stored: UIMessage[], messages: UIMessage[]): boolean {
 }
 
 /**
- * Saves the chat in the project's folder within a second of a change, also while a reply comes in,
+ * Saves the chat in the project's folder when a reply ends, and every second while one comes in,
  * so that a restart doesn't lose it.
  */
 export function useChatAutosave({
@@ -59,46 +60,66 @@ export function useChatAutosave({
    */
   isSongStored: boolean;
 }): void {
-  /** The messages from when the song was last on disk. A chat that was just opened comes from there too. */
-  const storedMessagesRef = useRef<UIMessage[] | null>(null);
-  const waitingRef = useRef<{ chat: ChatToSave; timer: number } | null>(null);
+  /** The chat from when the song was last on disk. A chat that was just opened comes from there too. */
+  const storedRef = useRef<Pick<ChatToSave, "messages" | "undone"> | null>(null);
+  const latestRef = useRef<ChatToSave | null>(null);
+  const timerRef = useRef<number | undefined>(undefined);
+  const seenRef = useRef({ songKey, messages });
 
-  useEffect(
-    () => () => {
-      window.clearTimeout(waitingRef.current?.timer);
-      waitingRef.current = null;
-      storedMessagesRef.current = null;
-    },
-    [songKey],
-  );
+  const forget = useCallback(() => {
+    window.clearTimeout(timerRef.current);
+    timerRef.current = undefined;
+    storedRef.current = null;
+    latestRef.current = null;
+  }, []);
+
+  /** The latest chat, without what the song on disk lacks. */
+  const readChat = useCallback((isStored: boolean): ChatToSave | null => {
+    const latest = latestRef.current;
+    if (!latest) return null;
+    if (isStored || !storedRef.current) storedRef.current = latest;
+    const stored = storedRef.current;
+    return {
+      ...latest,
+      messages: withNewRequests(stored.messages, latest.messages),
+      undone: stored.undone,
+      isReplyUnfinished: latest.isReplyUnfinished || isReplyHeldBack(stored.messages, latest.messages),
+    };
+  }, []);
+
+  const save = useCallback(async (chat: ChatToSave | null) => {
+    window.clearTimeout(timerRef.current);
+    timerRef.current = undefined;
+    if (!chat) return;
+    try {
+      await window.composer.chat.save(toStoredChat(chat));
+    } catch (error) {
+      console.error("Could not save the chat:", error);
+    }
+  }, []);
+
+  useEffect(() => forget, [forget, songKey]);
+  useEffect(() => setChatSave((isStored) => save(readChat(isStored))), [readChat, save]);
 
   // react-doctor-disable-next-line react-doctor/effect-needs-cleanup -- the effect above stops the timer: here, every word of a reply would put off the save
   useEffect(() => {
+    const seen = seenRef.current;
+    // Right after another song opens, these are still the last song's messages.
+    if (seen.songKey !== songKey && seen.messages === messages) return;
+    seenRef.current = { songKey, messages };
     if (messages.length === 0 && !undone && !hasCost(cost)) {
-      window.clearTimeout(waitingRef.current?.timer);
-      waitingRef.current = null;
-      storedMessagesRef.current = null;
+      forget();
       return;
     }
-    const stored = isSongStored ? messages : (storedMessagesRef.current ?? messages);
-    storedMessagesRef.current = stored;
-    const chat = {
-      chatId,
-      messages: withNewRequest(stored, messages),
-      undone,
-      cost,
-      isReplyUnfinished: isReplyUnfinished || isReplyHeldBack(stored, messages),
-    };
+    latestRef.current = { chatId, messages, undone, cost, isReplyUnfinished };
+    const chat = readChat(isSongStored);
+    if (!chat?.isReplyUnfinished) {
+      void save(chat);
+      return;
+    }
     // A reply changes the chat all the time, so a change must not put off the save.
-    if (waitingRef.current) {
-      waitingRef.current.chat = chat;
-      return;
+    if (timerRef.current === undefined) {
+      timerRef.current = window.setTimeout(() => void save(readChat(false)), CHAT_AUTOSAVE_WAIT_MS);
     }
-    const timer = window.setTimeout(() => {
-      const latest = waitingRef.current?.chat ?? chat;
-      waitingRef.current = null;
-      void window.composer.chat.save(toStoredChat(latest)).catch(console.error);
-    }, CHAT_AUTOSAVE_WAIT_MS);
-    waitingRef.current = { chat, timer };
-  }, [chatId, cost, isReplyUnfinished, isSongStored, messages, undone]);
+  }, [chatId, cost, forget, isReplyUnfinished, isSongStored, messages, readChat, save, songKey, undone]);
 }

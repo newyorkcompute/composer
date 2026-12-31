@@ -5,6 +5,7 @@ import { useLayoutEffect, useReducer, useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createInitialStore, DEMO_PROJECT, projectReducer } from "@composer/song";
 import type { SaveProjectResult } from "@composer/desktop/shared/ipc";
+import { setChatSave } from "@/lib/agent/chat-save";
 import {
   PROJECT_AUTOSAVE_DEBOUNCE_MS,
   PROJECT_AUTOSAVE_MAX_WAIT_MS,
@@ -131,6 +132,29 @@ describe("autosave", () => {
     await changeTempo(101);
     await wait();
     expect(result.current.autosaveError).toBeNull();
+  });
+
+  it("saves the chat after the song, before another song opens", async () => {
+    const steps: string[] = [];
+    const { result, changeTempo } = renderAutosave(
+      vi.fn(async () => {
+        steps.push("song");
+        return { isInProject: true };
+      }),
+    );
+    const takeBack = setChatSave(async (isSongStored) => {
+      await Promise.resolve();
+      steps.push(`chat, song stored: ${isSongStored}`);
+    });
+
+    await changeTempo(100);
+    await act(() => result.current.confirmReplacement());
+    expect(steps).toEqual(["song", "chat, song stored: true"]);
+
+    // Nothing to save in the song, but the chat may have an answer that isn't saved.
+    await act(() => result.current.confirmReplacement());
+    expect(steps).toHaveLength(3);
+    takeBack();
   });
 
   it("asks before another song only if the changes are not in a project", async () => {

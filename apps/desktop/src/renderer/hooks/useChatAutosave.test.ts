@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { StoredChat } from "../../shared/chat-file";
 import { NO_COST } from "../../shared/session-cost";
 import { mockComposerApi } from "../../test/composer-api";
+import { saveChatNow } from "@/lib/agent/chat-save";
 import { CHAT_AUTOSAVE_WAIT_MS, useChatAutosave } from "./useChatAutosave";
 
 const save = vi.fn<(chat: StoredChat) => Promise<void>>(async () => undefined);
@@ -104,9 +105,45 @@ it("offers to go on with a reply that finished before the song with it was on di
   expect(saved()).not.toHaveProperty("isReplyUnfinished");
 });
 
-it("never saves a chat into the next song", async () => {
+it("keeps every request sent while the song has changes that aren't on disk", async () => {
   const update = open({ messages: [request] });
-  update({ songKey: "2:song" });
+  const more = [request, message("reply", tool("a", "output-available")), message("user-2"), message("reply-2"), message("user-3")];
+  update({ messages: more, isSongStored: false });
+  await wait(CHAT_AUTOSAVE_WAIT_MS);
+  expect(saved()?.messages.map(({ id }) => id)).toEqual(["user-1", "user-2", "user-3"]);
+});
+
+it("saves going back only together with the song from then", async () => {
+  const messages = [message("user-0"), message("reply-0"), request, message("reply")];
+  const update = open({ messages, isReplyUnfinished: false });
+  const undone = { messages: messages.slice(2) } as NonNullable<Parameters<typeof useChatAutosave>[0]["undone"]>;
+  update({ messages: messages.slice(0, 2), undone, isSongStored: false });
+  await wait(CHAT_AUTOSAVE_WAIT_MS);
+  expect(saved()?.messages).toEqual(messages);
+  expect(saved()).not.toHaveProperty("undone");
+
+  update({ isSongStored: true });
+  await wait(0);
+  expect(saved()).toMatchObject({ messages: messages.slice(0, 2), undone });
+});
+
+it("saves the whole reply right after the song, before the window closes", async () => {
+  const update = open({ messages: [request] });
+  const messages = [request, message("reply", tool("a", "output-available"))];
+  update({ messages, isSongStored: false, isReplyUnfinished: false });
+  await saveChatNow(false);
+  expect(saved()?.messages).toHaveLength(1);
+  await saveChatNow(true);
+  expect(saved()?.messages).toEqual(messages);
+  expect(saved()).not.toHaveProperty("isReplyUnfinished");
+});
+
+it.each([true, false])("never saves a chat into the next song (reply unfinished: %s)", async (isReplyUnfinished) => {
+  const update = open({ messages: [request], isReplyUnfinished });
+  await wait(0);
+  save.mockClear();
+  update({ songKey: "2:song", isSongStored: false, isReplyUnfinished: false });
+  await saveChatNow(true);
   update({ messages: [] });
   await wait(CHAT_AUTOSAVE_WAIT_MS * 5);
   expect(save).not.toHaveBeenCalled();

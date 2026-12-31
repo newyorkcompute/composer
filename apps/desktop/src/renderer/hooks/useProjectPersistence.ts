@@ -5,6 +5,7 @@ import {
   type ProjectStore,
   type StoreAction,
 } from "@composer/song";
+import { saveChatNow } from "@/lib/agent/chat-save";
 import { errorMessage } from "@/lib/ipc-error-message";
 import { discardActivePreview } from "@/lib/preview/preview-actions";
 
@@ -81,6 +82,15 @@ export function useProjectPersistence({
 
   const dirtySnapshot = getProjectDirtySnapshot(store, savedRevision);
 
+  /** The saved chat leaves out what the song on disk lacks, so it is saved again after the song. */
+  const saveChat = useCallback(
+    (storedRevision: number) => {
+      const { contentRevision, preview } = storeRef.current;
+      return saveChatNow(contentRevision === storedRevision && preview === null);
+    },
+    [storeRef],
+  );
+
   const writeProject = useCallback(
     async (method: "save" | "saveAs"): Promise<boolean> => {
       // The song can change while it is being written. Only this version is saved.
@@ -92,13 +102,14 @@ export function useProjectPersistence({
         setSavedRevision(contentRevision);
         // The song has a project now, whatever the last autosave said.
         setLastAutosave(null);
+        await saveChat(contentRevision);
         return true;
       } catch (error) {
         console.error("Could not save Composer project:", error);
         return false;
       }
     },
-    [dispatch, storeRef],
+    [dispatch, saveChat, storeRef],
   );
   const saveProject = useCallback(() => writeProject("save"), [writeProject]);
   const saveProjectAs = useCallback(() => writeProject("saveAs"), [writeProject]);
@@ -115,18 +126,20 @@ export function useProjectPersistence({
     try {
       const { isInProject } = await window.composer.projects.autosave(committed, generation);
       finish(isInProject, null);
+      if (generation === generationRef.current) await saveChat(contentRevision);
       return isInProject;
     } catch (error) {
       console.error("Could not autosave Composer project:", error);
       finish(false, errorMessage(error, "Something went wrong."));
       return false;
     }
-  }, [storeRef]);
+  }, [saveChat, storeRef]);
 
   const confirmReplacement = useCallback(async (): Promise<boolean> => {
     const current = storeRef.current;
     const snapshot = getProjectDirtySnapshot(current, savedRevision);
     const hasUnsavedContent = snapshot.isContentDirty && !(await autosave());
+    if (!snapshot.isContentDirty) await saveChat(current.contentRevision);
     if (!hasUnsavedContent && !snapshot.isPreviewActive) return true;
 
     const confirmed = await window.composer.projects.confirmDiscard({
@@ -142,7 +155,7 @@ export function useProjectPersistence({
       });
     }
     return true;
-  }, [autosave, dispatch, savedRevision, storeRef]);
+  }, [autosave, dispatch, saveChat, savedRevision, storeRef]);
 
   useEffect(() => {
     dirtySequenceRef.current += 1;
