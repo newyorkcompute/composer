@@ -1,13 +1,14 @@
-import { ipcMain, type BrowserWindow } from "electron";
+import { ipcMain } from "electron";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { ComposerAccount } from "../composer-account";
+import type { ProjectWindows } from "../project-windows";
 import type { CountUsage } from "../reports";
 import type { TrustedWindow } from "./trusted-window";
 
 export function registerAccountIpcHandlers(
   trustedWindow: TrustedWindow,
-  getMainWindow: () => BrowserWindow | null,
+  windows: Pick<ProjectWindows, "broadcast">,
   account: ComposerAccount,
   count: CountUsage,
 ): void {
@@ -33,8 +34,6 @@ export function registerAccountIpcHandlers(
     return account.openPage();
   });
   account.onChange(() => {
-    void account.getStatus().then((status) => {
-      getMainWindow()?.webContents.send(IPC_CHANNELS.accountChanged, status);
-    });
+    void account.getStatus().then((status) => windows.broadcast(IPC_CHANNELS.accountChanged, status));
   });
 }

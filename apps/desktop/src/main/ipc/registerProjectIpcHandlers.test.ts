@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
-import type { MainAppState } from "./types";
+import type { ProjectWindowState } from "../project-window";
 import {
-  createAppState,
+  fakeProjectWindow,
   handlers,
   invoke,
   rejectUntrusted,
@@ -63,14 +63,34 @@ const rebuildApplicationMenu = vi.fn();
 const dialogError = vi.fn();
 const syncEditHistoryMenuState = vi.fn();
 
-let appState: MainAppState;
+let appState: ProjectWindowState;
 
 describe("registerProjectIpcHandlers", () => {
   beforeEach(async () => {
     handlers.clear();
     vi.clearAllMocks();
-    trustedWindow.mockReturnValue(mainWindow);
-    appState = createAppState();
+    const { window } = fakeProjectWindow(
+      {
+        projectService: {
+          open,
+          save,
+          saveAs,
+          startNew,
+          getGeneration,
+          autosave,
+          dropRecovery,
+          loadRecovery,
+          setViewState,
+          syncPreviewManifest,
+          clearPreviewManifest,
+          rejectPreviewManifest,
+          confirmDiscard,
+        },
+      },
+      { browserWindow: mainWindow, showError: dialogError },
+    );
+    trustedWindow.mockReturnValue(window);
+    appState = window.state;
     getGeneration.mockReturnValue({ projectGeneration: 6 });
     dialogError.mockResolvedValue(undefined);
     rebuildApplicationMenu.mockResolvedValue(undefined);
@@ -80,24 +100,7 @@ describe("registerProjectIpcHandlers", () => {
     );
     registerProjectIpcHandlers(
       trustedWindow,
-      {
-        open,
-        save,
-        saveAs,
-        startNew,
-        getGeneration,
-        autosave,
-        dropRecovery,
-        loadRecovery,
-        setViewState,
-        syncPreviewManifest,
-        clearPreviewManifest,
-        rejectPreviewManifest,
-        confirmDiscard,
-      } as never,
-      appState,
       rebuildApplicationMenu,
-      dialogError,
       syncEditHistoryMenuState,
     );
   });
@@ -111,17 +114,13 @@ describe("registerProjectIpcHandlers", () => {
     expect(dialogError).not.toHaveBeenCalled();
   });
 
-  it("reports an untrusted project open as a dialog error", async () => {
+  it("opens nothing for an untrusted page", async () => {
     appState.projectContentDirty = true;
     rejectUntrusted(trustedWindow);
 
-    await expect(invoke(IPC_CHANNELS.projectOpen)).resolves.toBeNull();
+    await expect(invoke(IPC_CHANNELS.projectOpen)).rejects.toThrow(/untrusted renderer/i);
 
     expect(open).not.toHaveBeenCalled();
-    expect(dialogError).toHaveBeenCalledWith(
-      "Could not open project",
-      expect.any(String),
-    );
     expect(appState.projectContentDirty).toBe(true);
     expect(rebuildApplicationMenu).not.toHaveBeenCalled();
   });

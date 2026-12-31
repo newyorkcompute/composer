@@ -10,7 +10,7 @@ describe("window security", () => {
     "sandbox: true",
     "webSecurity: true",
   ])("opens the window with %s", (setting) => {
-    expect(source("../main.ts")).toContain(setting);
+    expect(source("./create-browser-window.ts")).toContain(setting);
   });
 
   it("has a content security policy that still lets Tone.js start its timing worker", () => {

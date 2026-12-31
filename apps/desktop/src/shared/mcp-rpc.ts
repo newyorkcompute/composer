@@ -20,7 +20,8 @@ export interface McpToolCaller {
 
 export type McpRpcOutcome =
   | { type: "accepted" }
-  | { type: "message"; body: JsonRpcResponse };
+  /** `isConnected` is set for the answer to an app that connects. */
+  | { type: "message"; body: JsonRpcResponse; isConnected?: true };
 
 interface JsonRpcResponse {
   jsonrpc: "2.0";
@@ -55,12 +56,20 @@ export async function handleMcpRpc(
 
   switch (message.method) {
     case "initialize":
-      return rpcResult(id, {
-        protocolVersion: negotiateProtocol(message.params),
-        capabilities: { tools: { listChanged: false } },
-        serverInfo: SERVER_INFO,
-        instructions: EDITOR_MCP_INSTRUCTIONS,
-      });
+      return {
+        type: "message",
+        isConnected: true,
+        body: {
+          jsonrpc: "2.0",
+          id,
+          result: {
+            protocolVersion: negotiateProtocol(message.params),
+            capabilities: { tools: { listChanged: false } },
+            serverInfo: SERVER_INFO,
+            instructions: EDITOR_MCP_INSTRUCTIONS,
+          },
+        },
+      };
     case "ping":
       return rpcResult(id, {});
     case "tools/list":

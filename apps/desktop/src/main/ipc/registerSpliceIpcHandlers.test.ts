@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
-import { invoke } from "../../test/ipc-handlers";
+import { fakeProjectWindow, invoke } from "../../test/ipc-handlers";
 import { registerSpliceIpcHandlers } from "./registerSpliceIpcHandlers";
 
 vi.mock("electron", async () => ({
@@ -15,9 +15,8 @@ it("spends no credit on a sound for a project that is no longer open", async () 
     throw new Error("The project changed.");
   });
   registerSpliceIpcHandlers(
-    vi.fn(),
+    () => fakeProjectWindow({ projectService: { assertCurrentGeneration } }).window,
     { download } as never,
-    { assertCurrentGeneration } as never,
     count,
   );
 
@@ -37,9 +36,11 @@ it("counts a sound that was added, but not one that needs a plan", async () => {
   const download = vi.fn().mockResolvedValueOnce({ needsPlan: true }).mockResolvedValue({ name: "loop.wav" });
   const count = vi.fn();
   registerSpliceIpcHandlers(
-    vi.fn(),
+    () =>
+      fakeProjectWindow({
+        projectService: { assertCurrentGeneration: vi.fn(), importAudioFromBytes: vi.fn() },
+      }).window,
     { download } as never,
-    { assertCurrentGeneration: vi.fn(), importAudioFromBytes: vi.fn() } as never,
     count,
   );
   const add = () =>

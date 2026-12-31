@@ -78,7 +78,7 @@ export function registerMusicFinetuneIpcHandlers(
   ipcMain.handle(
     IPC_CHANNELS.musicFinetuneCreate,
     async (event, input: unknown) => {
-      const parent = trustedWindow(event);
+      const { browserWindow } = trustedWindow(event);
       const request = musicFinetuneCreateRequestSchema.parse(input);
       const signal = registry.register(request.requestId);
       try {
@@ -86,7 +86,7 @@ export function registerMusicFinetuneIpcHandlers(
           return createMusicFinetuneCreateConfirmationRequiredEnvelope();
         }
 
-        const trainingFiles = await pickFinetuneTrainingFiles(parent, { signal });
+        const trainingFiles = await pickFinetuneTrainingFiles(browserWindow, { signal });
         if (signal.aborted || trainingFiles === null) {
           return createMusicFinetuneCreateCancelledEnvelope();
         }

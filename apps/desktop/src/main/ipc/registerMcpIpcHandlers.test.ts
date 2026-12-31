@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
 import { registerMcpIpcHandlers } from "./registerMcpIpcHandlers";
-import { handlers, invoke, rejectUntrusted } from "../../test/ipc-handlers";
+import { fakeProjectWindow, handlers, invoke, rejectUntrusted } from "../../test/ipc-handlers";
 
 vi.mock("electron", async () => ({
   ipcMain: (await import("../../test/ipc-handlers")).ipcMain,
@@ -17,7 +17,9 @@ describe("registerMcpIpcHandlers", () => {
   beforeEach(() => {
     handlers.clear();
     vi.clearAllMocks();
-    trustedWindow.mockReturnValue({ id: "main" });
+    trustedWindow.mockReturnValue(
+      fakeProjectWindow({}, { toolBridge: { setReady, settle } }).window,
+    );
     getStatus.mockReturnValue({
       running: true,
       url: "http://127.0.0.1:47321/mcp",
@@ -25,7 +27,6 @@ describe("registerMcpIpcHandlers", () => {
     registerMcpIpcHandlers(
       trustedWindow,
       { getStatus } as never,
-      { setReady, settle } as never,
     );
   });
 

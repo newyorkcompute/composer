@@ -14,7 +14,9 @@ vi.mock("electron", () => ({
 }));
 
 import { DEMO_PROJECT } from "@composer/song";
-import { ProjectService } from "./project-service";
+import type { ProjectService } from "./project-service";
+import { RecentProjects } from "./recent-projects";
+import { createTestProjectService } from "../test/project-service";
 import { freeProjectDirectory, ProjectsFolder } from "./projects-folder";
 import { PROJECT_FILENAME } from "./recovery-autosave";
 
@@ -127,7 +129,7 @@ describe("saving into the projects folder", () => {
   let service: ProjectService;
 
   beforeEach(async () => {
-    service = new ProjectService(userData, folder);
+    service = createTestProjectService(userData, { projectsFolder: folder });
     await service.initialize();
     acceptSuggestion();
   });
@@ -171,8 +173,8 @@ describe("saving into the projects folder", () => {
     const target = path.join(defaultPath, "夜の歌.composer-project");
     showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: target });
     expect(await service.save(WINDOW, SONG)).toEqual({ saved: true, name: "夜の歌" });
-    expect((await service.recent())[0]?.name).toBe("夜の歌");
-    expect((await service.openPath(path.join(target, PROJECT_FILENAME))).project.name).toBe(
+    expect((await new RecentProjects(userData).list())[0]?.name).toBe("夜の歌");
+    expect((await service.openPath(path.join(target, PROJECT_FILENAME)))?.project.name).toBe(
       "夜の歌",
     );
   });

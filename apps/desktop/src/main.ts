@@ -1,18 +1,16 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import {
   app,
   autoUpdater,
-  BrowserWindow,
   dialog,
-  Menu,
   nativeImage,
   protocol,
   safeStorage,
 } from "electron";
 
 import { appMetadata } from "./app-metadata";
+import { ApplicationMenu } from "./main/application-menu";
 import { AppearanceSetting } from "./main/appearance-setting";
 import { AppUpdates } from "./main/app-updates";
 import { AgentService } from "./main/agent-service";
@@ -23,16 +21,16 @@ import { ApiKeyCredentialStore } from "./main/api-key-credential-store";
 import { ChatModelSelectionStore } from "./main/chat-model-selection-store";
 import { ChatProviderService } from "./main/chat-provider-service";
 import { ChatStore } from "./main/chat-store";
+import { Closing } from "./main/closing";
 import { ComposerAccount, parseServerUrl } from "./main/composer-account";
 import { ComposerCredits } from "./main/composer-credits";
+import { createBrowserWindow, loadEditor } from "./main/create-browser-window";
 import { AceMusicSettingsService } from "./main/ace-music-settings-service";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
 import { FeedbackService } from "./main/feedback-service";
-import { finishClosing } from "./main/finish-closing";
+import { fileErrorMessage } from "./main/file-error-message";
 import { MacKeyStorage } from "./main/mac-key-storage";
 import { PostHog } from "./main/posthog";
-import { PendingChanges } from "./main/pending-changes";
-import { restoreVersion } from "./main/restore-version";
 import { GeminiSettingsService } from "./main/gemini-settings-service";
 import { MusicProviderRegistry } from "./main/music-providers";
 import { showUpdateStatus } from "./main/show-update-status";
@@ -46,10 +44,9 @@ import { MusicFinetuneService } from "./main/music-finetune-service";
 import { aiPaymentSchema } from "./shared/credits";
 import { musicProviderIdSchema } from "./shared/music-provider-settings";
 import type { ReportSpend } from "./shared/session-cost";
-import { setInterfaceSize, stepInterfaceSize } from "./main/interface-size";
-import { registerIpcHandlers, type MainAppState } from "./main/ipc";
+import { registerIpcHandlers } from "./main/ipc";
 import { EditorMcpServer } from "./main/mcp/editor-mcp-server";
-import { RendererEditorToolBridge } from "./main/mcp/renderer-tool-bridge";
+import { callToolInOnlyWindow, createWindowToolCaller } from "./main/mcp/window-tool-caller";
 import { NativeEngineService } from "./main/native-engine-service";
 import { GeneratedLibrary } from "./main/generated-library";
 import { SampleLibraryService } from "./main/sample-library-service";
@@ -59,14 +56,16 @@ import { StemModelStore } from "./main/stem-model-store";
 import { ProjectsFolder } from "./main/projects-folder";
 import { Reports } from "./main/reports";
 import { watchForCrashes, watchWindow } from "./main/watch-for-crashes";
+import { OpenProjectFolders } from "./main/open-project-folders";
 import { ProjectService } from "./main/project-service";
+import { ProjectWindow, type ProjectServices } from "./main/project-window";
+import { ProjectWindows } from "./main/project-windows";
+import { RecentProjects } from "./main/recent-projects";
+import { recoveryFolder, windowsToRecover } from "./main/recovery-folders";
 import { configureMediaPermissions } from "./main/media-permission";
-import { openRecentProject } from "./main/open-recent-project";
 import { Welcome } from "./main/welcome";
-import {
-  IPC_CHANNELS,
-  type MenuCommand,
-} from "./shared/ipc";
+import { assetHost } from "./shared/asset-host";
+import { IPC_CHANNELS } from "./shared/ipc";
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -94,31 +93,18 @@ const SYSTEM_NAMES: Partial<Record<NodeJS.Platform, string>> = {
   linux: "Linux",
 };
 
-let mainWindow: BrowserWindow | null = null;
-/** Closing twice while changes are saved must not ask twice. */
-let isClosingWithChanges = false;
-let projectService: ProjectService | null = null;
 let account: ComposerAccount | null = null;
-let updates: AppUpdates | null = null;
 let reports: Reports | null = null;
-let nativeEngine: NativeEngineService | null = null;
-let editorToolBridge: RendererEditorToolBridge | null = null;
+let menu: ApplicationMenu | null = null;
 
-const pendingChanges = new PendingChanges((requestId) =>
-  mainWindow?.webContents.send(IPC_CHANNELS.requestAutosave, requestId),
+const windows = new ProjectWindows(() => {
+  menu?.syncHistory();
+  void menu?.rebuild();
+});
+const closing = new Closing(
+  () => windows.all,
+  () => app.quit(),
 );
-
-const appState: MainAppState = {
-  projectContentDirty: false,
-  previewActive: false,
-  previewActiveSuppressed: false,
-  dirtyProjectGeneration: 0,
-  dirtySequence: 0,
-  forceClose: false,
-  quitting: false,
-  menuCanUndo: false,
-  menuCanRedo: false,
-};
 
 function loadDevelopmentEnvironment(): void {
   if (app.isPackaged) return;
@@ -143,446 +129,14 @@ function setDevelopmentDockIcon(): void {
   }
 }
 
-function sendMenuCommand(command: MenuCommand): void {
-  mainWindow?.webContents.send(IPC_CHANNELS.menuCommand, command);
-}
-
-function syncEditHistoryMenuState(): void {
-  const menu = Menu.getApplicationMenu();
-  const undoItem = menu?.getMenuItemById("edit-undo");
-  const redoItem = menu?.getMenuItemById("edit-redo");
-  const redoAltItem = menu?.getMenuItemById("edit-redo-alt");
-  if (undoItem) undoItem.enabled = appState.menuCanUndo;
-  if (redoItem) redoItem.enabled = appState.menuCanRedo;
-  if (redoAltItem) redoAltItem.enabled = appState.menuCanRedo;
-}
-
-const VERSION_DATE = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "medium",
-});
-
-async function goBackToVersion(fileName: string): Promise<void> {
-  if (!projectService) return;
-  await restoreVersion({
-    projectService,
-    appState,
-    pendingChanges,
-    fileName,
-    notifyVersionRestored: (version) =>
-      mainWindow?.webContents.send(IPC_CHANNELS.versionRestored, version),
-    dialogError,
-  });
-  // Going back can keep another version.
-  await rebuildApplicationMenu();
-}
-
-async function rebuildApplicationMenu(): Promise<void> {
-  const recent = (await projectService?.recent()) ?? [];
-  const versions = (await projectService?.listVersions()) ?? [];
-  const template: Electron.MenuItemConstructorOptions[] = [
-    ...(process.platform === "darwin"
-      ? [
-          {
-            label: app.name,
-            submenu: [
-              { role: "about" as const },
-              ...(CAN_UPDATE
-                ? [
-                    {
-                      label: "Check for Updates…",
-                      click: () => {
-                        if (updates) void showUpdateStatus(updates, app.getVersion());
-                      },
-                    },
-                  ]
-                : []),
-              { type: "separator" as const },
-              {
-                label: "Settings…",
-                accelerator: "CmdOrCtrl+,",
-                click: () => sendMenuCommand("settings"),
-              },
-              { type: "separator" as const },
-              { role: "hide" as const },
-              { role: "hideOthers" as const },
-              { role: "unhide" as const },
-              { type: "separator" as const },
-              { role: "quit" as const },
-            ],
-          },
-        ]
-      : []),
-    {
-      label: "File",
-      submenu: [
-        {
-          label: "New Project",
-          accelerator: "CmdOrCtrl+N",
-          click: () => sendMenuCommand("new"),
-        },
-        {
-          label: "Open…",
-          accelerator: "CmdOrCtrl+O",
-          click: () => sendMenuCommand("open"),
-        },
-        {
-          label: "Open Recent",
-          submenu:
-            recent.length > 0
-              ? recent.map((item) => ({
-                  label: item.name,
-                  click: async () => {
-                    if (!mainWindow || !projectService) return;
-                    const opened = await openRecentProject({
-                      mainWindow,
-                      projectService,
-                      appState,
-                      pendingChanges,
-                      filePath: item.filePath,
-                      notifyPreviewDiscarded: (event) => {
-                        mainWindow!.webContents.send(
-                          IPC_CHANNELS.previewDiscardedByMain,
-                          event,
-                        );
-                      },
-                      notifyProjectOpened: (result) => {
-                        mainWindow!.webContents.send(
-                          IPC_CHANNELS.projectOpened,
-                          result,
-                        );
-                      },
-                      dialogError,
-                    });
-                    if (opened) {
-                      await rebuildApplicationMenu();
-                    }
-                  },
-                }))
-              : [{ label: "No Recent Projects", enabled: false }],
-        },
-        { type: "separator" },
-        {
-          label: "Save",
-          accelerator: "CmdOrCtrl+S",
-          click: () => sendMenuCommand("save"),
-        },
-        {
-          label: "Save As…",
-          accelerator: "CmdOrCtrl+Shift+S",
-          click: () => sendMenuCommand("saveAs"),
-        },
-        {
-          label: "Go Back to Version",
-          submenu:
-            versions.length > 0
-              ? versions.map(({ fileName, mtimeMs }) => ({
-                  label: VERSION_DATE.format(mtimeMs),
-                  click: () => void goBackToVersion(fileName),
-                }))
-              : [{ label: "No Older Versions", enabled: false }],
-        },
-        ...(process.platform === "darwin"
-          ? []
-          : [
-              { type: "separator" as const },
-              {
-                label: "Settings…",
-                accelerator: "CmdOrCtrl+," as const,
-                click: () => sendMenuCommand("settings"),
-              },
-              { type: "separator" as const },
-              { role: "quit" as const },
-            ]),
-      ],
-    },
-    {
-      label: "Edit",
-      submenu: [
-        {
-          id: "edit-undo",
-          label: "Undo",
-          accelerator: "CmdOrCtrl+Z",
-          enabled: appState.menuCanUndo,
-          click: () => sendMenuCommand("undo"),
-        },
-        {
-          id: "edit-redo",
-          label: "Redo",
-          accelerator:
-            process.platform === "win32" ? "Ctrl+Y" : "CmdOrCtrl+Shift+Z",
-          enabled: appState.menuCanRedo,
-          click: () => sendMenuCommand("redo"),
-        },
-        ...(process.platform === "win32"
-          ? [
-              {
-                id: "edit-redo-alt",
-                label: "Redo",
-                accelerator: "Ctrl+Shift+Z" as const,
-                enabled: appState.menuCanRedo,
-                visible: false,
-                click: () => sendMenuCommand("redo"),
-              },
-            ]
-          : []),
-        { type: "separator" as const },
-        { role: "cut" as const },
-        { role: "copy" as const },
-        { role: "paste" as const },
-        { role: "selectAll" as const },
-      ],
-    },
-    {
-      label: "View",
-      submenu: [
-        // A reload drops unsaved changes, so it is only for development.
-        ...(app.isPackaged ? [] : [{ role: "reload" as const }]),
-        { role: "toggleDevTools" },
-        { type: "separator" },
-        {
-          label: "Actual Size",
-          accelerator: "CmdOrCtrl+0",
-          click: () => mainWindow && setInterfaceSize(mainWindow.webContents, 100),
-        },
-        {
-          label: "Zoom In",
-          accelerator: "CmdOrCtrl+Plus",
-          click: () => mainWindow && stepInterfaceSize(mainWindow.webContents, 1),
-        },
-        {
-          label: "Zoom Out",
-          accelerator: "CmdOrCtrl+-",
-          click: () => mainWindow && stepInterfaceSize(mainWindow.webContents, -1),
-        },
-        { type: "separator" },
-        { role: "togglefullscreen" },
-      ],
-    },
-    {
-      role: "help",
-      submenu: [
-        {
-          label: "Keyboard Shortcuts",
-          accelerator: "CmdOrCtrl+/",
-          click: () => sendMenuCommand("shortcuts"),
-        },
-        {
-          label: "Welcome to Composer",
-          click: () => sendMenuCommand("welcome"),
-        },
-        {
-          label: "Send Feedback…",
-          click: () => sendMenuCommand("feedback"),
-        },
-      ],
-    },
-  ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-}
-
-async function dialogError(title: string, detail: string): Promise<void> {
-  if (!mainWindow) return;
-  await dialog.showMessageBox(mainWindow, {
-    type: "error",
-    title,
-    message: title,
-    detail,
-  });
-}
-
-function isDisposedFrameError(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    error.message.includes("Render frame was disposed")
-  );
-}
-
-async function lockVisualZoom(window: BrowserWindow | null): Promise<void> {
-  if (!window || window.isDestroyed()) return;
-  try {
-    await window.webContents.setVisualZoomLevelLimits(1, 1);
-  } catch (error) {
-    if (window.isDestroyed() || isDisposedFrameError(error)) return;
-    console.error(error);
-  }
-}
-
-function sameDocumentUrl(left: string, right: string): boolean {
-  try {
-    const a = new URL(left);
-    const b = new URL(right);
-    const pathA = a.pathname.replace(/\/$/, "") || "/";
-    const pathB = b.pathname.replace(/\/$/, "") || "/";
-    return a.origin === b.origin && pathA === pathB && a.search === b.search;
-  } catch {
-    return left === right;
-  }
-}
-
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function rendererChildCount(window: BrowserWindow): Promise<number> {
-  try {
-    const count = await window.webContents.executeJavaScript(
-      `document.getElementById("root")?.childElementCount ?? 0`,
-    );
-    return typeof count === "number" ? count : 0;
-  } catch (error) {
-    if (!isDisposedFrameError(error)) console.error(error);
-    return 0;
-  }
-}
-
-// Vite can finish the HTML load before the renderer module runs, which leaves
-// a white window. Reload a couple of times in dev, then show whatever landed.
-async function revealDevRenderer(window: BrowserWindow): Promise<void> {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    if (window.isDestroyed()) return;
-    await wait(400);
-    if (window.isDestroyed()) return;
-    if ((await rendererChildCount(window)) > 0) {
-      window.show();
-      return;
-    }
-    if (attempt === 2) {
-      window.show();
-      return;
-    }
-    const loaded = new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, 5000);
-      window.webContents.once("did-finish-load", () => {
-        clearTimeout(timer);
-        resolve();
-      });
-    });
-    window.webContents.reload();
-    await loaded;
-  }
-}
-
-/**
- * Twice the distance from the window's top edge to the middle of the renderer's
- * top bar, which puts the macOS window buttons level with the controls in it.
- * The bar's left padding in globals.css is a share of this height.
- */
-const MAC_WINDOW_CONTROLS_HEIGHT = 42;
-
-/**
- * Puts the same space left of the macOS window buttons as above and below them.
- * Setting x turns off Electron's own centering, so y has to center them again.
- * Their frames are 14 px high since macOS 26 and were 16 px before.
- */
-function macWindowControlsPosition(): Electron.Point {
-  const buttonHeight = Number.parseInt(process.getSystemVersion(), 10) >= 26 ? 14 : 16;
-  return { x: 14, y: (MAC_WINDOW_CONTROLS_HEIGHT - buttonHeight) / 2 };
-}
-
-async function closeWithChanges(service: ProjectService): Promise<void> {
-  if (isClosingWithChanges) return;
-  isClosingWithChanges = true;
-  try {
-    if (await pendingChanges.save()) {
-      if (mainWindow) finishClosing(mainWindow, appState);
-      return;
-    }
-    if (!mainWindow) return;
-    const choice = await service.promptClose(mainWindow);
-    if (choice === "discard") {
-      await service.discardChanges().catch(console.error);
-      if (mainWindow) finishClosing(mainWindow, appState);
-    } else if (choice === "save") {
-      mainWindow?.webContents.send(IPC_CHANNELS.requestSaveBeforeClose);
-    } else {
-      appState.quitting = false;
-    }
-  } finally {
-    isClosingWithChanges = false;
-  }
-}
-
-const createWindow = () => {
-  mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 960,
-    minHeight: 600,
-    title: appMetadata.productName,
-    show: false,
-    // On macOS the renderer's top bar is also the title bar.
-    ...(process.platform === "darwin" && {
-      titleBarStyle: "hidden",
-      titleBarOverlay: { height: MAC_WINDOW_CONTROLS_HEIGHT },
-      trafficLightPosition: macWindowControlsPosition(),
-    }),
-    webPreferences: {
-      preload: path.join(__dirname, "preload.cjs"),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      webSecurity: true,
-    },
-  });
-
-  mainWindow.once("ready-to-show", () => {
-    if (!MAIN_WINDOW_VITE_DEV_SERVER_URL) mainWindow?.show();
-  });
-  // A new or reloaded page knows nothing of the engine that the last one started.
-  mainWindow.webContents.on("did-navigate", () => nativeEngine?.stop());
-  mainWindow.webContents.on("destroyed", () => nativeEngine?.stop());
-  mainWindow.webContents.on("did-finish-load", () => {
-    void lockVisualZoom(mainWindow);
-  });
-  mainWindow.webContents.once("did-finish-load", () => {
-    if (MAIN_WINDOW_VITE_DEV_SERVER_URL && mainWindow) {
-      void revealDevRenderer(mainWindow);
-    }
-  });
-  mainWindow.webContents.on(
-    "did-fail-load",
-    (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
-      // -3 is ERR_ABORTED, which fires when will-navigate cancels a load.
-      if (!isMainFrame || errorCode === -3) return;
-      console.error(
-        `Composer window failed to load (${errorCode}): ${errorDescription}`,
-      );
-      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
-    },
-  );
-  mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  mainWindow.webContents.on("will-navigate", (event, url) => {
-    const allowedUrl =
-      MAIN_WINDOW_VITE_DEV_SERVER_URL ??
-      pathToFileURL(
-        path.join(
-          __dirname,
-          `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`,
-        ),
-      ).toString();
-    if (!sameDocumentUrl(url, allowedUrl)) event.preventDefault();
-  });
-
-  // did-fail-load above reports a failed load.
-  if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
-    void mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
-  } else {
-    void mainWindow.loadFile(
-      path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`),
-    );
-  }
-
-  if (!app.isPackaged) {
-    mainWindow.webContents.openDevTools({ mode: "detach" });
-  }
-
-  configureMediaPermissions(mainWindow);
-  if (reports) watchWindow(mainWindow, reports);
-
-  mainWindow.webContents.once("did-finish-load", () => {
-    if (process.env.COMPOSER_DESKTOP_SMOKE !== "1" || !mainWindow) return;
-    void mainWindow.webContents
+/** For a test of the packaged app, which ends as soon as its window has loaded. */
+function checkSecurityOnly(window: ProjectWindow): void {
+  window.webContents.once("did-finish-load", () => {
+    void window.webContents
       .executeJavaScript(
         `typeof process === "undefined" &&
          typeof require === "undefined" &&
@@ -590,37 +144,32 @@ const createWindow = () => {
          !("ipcRenderer" in window.composer)`,
       )
       .then((secureBoundary: unknown) => {
+        window.state.forceClose = true;
         if (secureBoundary !== true) {
           console.error("COMPOSER_DESKTOP_SMOKE_SECURITY_FAILED");
-          appState.forceClose = true;
           app.exit(1);
           return;
         }
         console.log("COMPOSER_DESKTOP_SMOKE_OK");
-        appState.forceClose = true;
         app.quit();
       });
   });
+}
 
-  mainWindow.on("close", (event) => {
-    if (appState.forceClose || !mainWindow || !projectService) return;
-    if (appState.previewActive) {
-      event.preventDefault();
-      appState.quitting = false;
-      void projectService.promptPreviewClose(mainWindow);
-      return;
-    }
-    if (!appState.projectContentDirty) return;
-    event.preventDefault();
-    void closeWithChanges(projectService);
+/** Ties the window's song to the window itself, from its first page to its end. */
+function followWindow(window: ProjectWindow): void {
+  const { browserWindow, webContents, services, state } = window;
+  // A new or reloaded page knows nothing of the engine that the last one started.
+  webContents.on("did-navigate", () => services.nativeEngine.stop());
+  webContents.on("destroyed", () => services.nativeEngine.stop());
+  browserWindow.on("close", (event) => closing.handleClose(event, window));
+  browserWindow.on("closed", () => {
+    window.toolBridge.setReady(false);
+    services.agentService.abortAll();
+    const hasLostChanges = state.projectContentDirty && !state.forceClose;
+    services.projectService.close({ hasLostChanges }).catch(console.error);
   });
-
-  mainWindow.on("closed", () => {
-    editorToolBridge?.setReady(false);
-    mainWindow = null;
-    appState.forceClose = false;
-  });
-};
+}
 
 app.setName(appMetadata.productName);
 app.setAboutPanelOptions({
@@ -633,30 +182,14 @@ async function finishSignIn(link: string): Promise<void> {
   try {
     if (!(await account?.finishSignIn(link))) return;
     reports?.count("app sign-in finished", {});
-    mainWindow?.show();
+    windows.current?.show();
     app.focus({ steal: true });
   } catch (error) {
     console.error("Sign-in failed:", error);
-    await dialogError(
+    await windows.current?.showError(
       "Composer couldn’t sign you in",
       "Check your connection, then sign in again in Settings.",
     );
-  }
-}
-
-let isReopening = false;
-
-async function reopenWindow(): Promise<void> {
-  if (!projectService || isReopening || BrowserWindow.getAllWindows().length > 0) return;
-  isReopening = true;
-  try {
-    await projectService.startNew();
-    createWindow();
-    await rebuildApplicationMenu();
-  } catch (error) {
-    console.error("Composer could not open its window again:", error);
-  } finally {
-    isReopening = false;
   }
 }
 
@@ -686,19 +219,13 @@ async function start(): Promise<void> {
   setDevelopmentDockIcon();
   const appearance = new AppearanceSetting(app.getPath("userData"));
   await appearance.restore();
-  nativeEngine = new NativeEngineService({
-    userDataDirectory: app.getPath("userData"),
-    enginePath: app.isPackaged
-      ? path.join(process.resourcesPath, "composer-engine")
-      : path.resolve(app.getAppPath(), "../../packages/engine/build/composer-engine"),
-    output: process.env.COMPOSER_ENGINE_OUTPUT,
-  });
   const projectsFolder = new ProjectsFolder(
     app.getPath("userData"),
     // The same for every build: songs are the person's files, not the app's.
     path.join(app.getPath("music"), "Composer"),
   );
-  projectService = new ProjectService(app.getPath("userData"), projectsFolder);
+  const recentProjects = new RecentProjects(app.getPath("userData"));
+  const openProjectFolders = new OpenProjectFolders();
   const sampleLibrary = new SampleLibraryService(app.getPath("userData"));
   const keyStorage =
     process.platform === "darwin"
@@ -717,9 +244,9 @@ async function start(): Promise<void> {
     // A stand-in for Splice, to try this without an account.
     serverUrl: app.isPackaged ? undefined : process.env.COMPOSER_SPLICE_URL,
   });
-  const generatedLibrary = new GeneratedLibrary(projectsFolder, () => {
-    mainWindow?.webContents.send(IPC_CHANNELS.libraryGeneratedChanged);
-  });
+  const generatedLibrary = new GeneratedLibrary(projectsFolder, () =>
+    windows.broadcast(IPC_CHANNELS.libraryGeneratedChanged),
+  );
   const credentialStore = new ApiKeyCredentialStore(
     app.getPath("userData"),
     keyStorage,
@@ -774,35 +301,19 @@ async function start(): Promise<void> {
     finetuneSelectionStore,
     finetuneService,
   );
-  const onSpend: ReportSpend = (spend) => {
-    if (!mainWindow || mainWindow.isDestroyed()) return;
-    mainWindow.webContents.send(IPC_CHANNELS.aiSpend, spend);
-  };
   const credits = new ComposerCredits({
     account,
     selection: new ProviderSelectionStore(
       path.join(app.getPath("userData"), "ai-payment.json"),
       aiPaymentSchema,
     ),
-    onChange: (status) => {
-      if (!mainWindow || mainWindow.isDestroyed()) return;
-      mainWindow.webContents.send(IPC_CHANNELS.creditsChanged, status);
-    },
+    onChange: (status) => windows.broadcast(IPC_CHANNELS.creditsChanged, status),
     onRanOut: () => count("credits ran out", {}),
   });
-  const musicProviders = new MusicProviderRegistry({
-    onSpend,
-    count,
-    credits,
-    elevenLabsSettings: settingsService,
-    finetuneSelection: finetuneSelectionService,
-    geminiSettings: geminiSettingsService,
-    aceMusicSettings: aceMusicSettingsService,
-    selection: new ProviderSelectionStore(
-      path.join(app.getPath("userData"), "music-provider-selection.json"),
-      musicProviderIdSchema,
-    ),
-  });
+  const musicProviderSelection = new ProviderSelectionStore(
+    path.join(app.getPath("userData"), "music-provider-selection.json"),
+    musicProviderIdSchema,
+  );
   const chatProvider = new ChatProviderService({
     openAi: openAiSettingsService,
     gemini: geminiSettingsService,
@@ -812,51 +323,134 @@ async function start(): Promise<void> {
     ),
     credits,
   });
-  const agentService = new AgentService({
-    chatProvider,
-    credits,
-    onSpend,
-    count,
-    getMusicProviders: () => musicProviders.getStatus(),
-  });
-  const chatStore = new ChatStore((task, generation) => projectService!.withProjectFolder(task, generation));
-  const toolBridge = new RendererEditorToolBridge({
-    getTarget: () => {
-      if (!mainWindow || mainWindow.isDestroyed()) return null;
-      return mainWindow.webContents;
-    },
-  });
-  editorToolBridge = toolBridge;
+
+  /** `onSpend` counts towards the song in the window, which keeps what it has cost. */
+  const createServices = (
+    windowNumber: number,
+    showWindow: () => void,
+    onSpend: ReportSpend,
+  ): ProjectServices => {
+    const userDataDirectory = app.getPath("userData");
+    const projectService = new ProjectService(userDataDirectory, projectsFolder, {
+      recoveryDirectory: recoveryFolder(userDataDirectory, windowNumber),
+      recentProjects,
+      openFolder: openProjectFolders.forWindow(showWindow),
+      assetHost: assetHost(windowNumber),
+    });
+    const musicProviders = new MusicProviderRegistry({
+      onSpend,
+      count,
+      credits,
+      elevenLabsSettings: settingsService,
+      finetuneSelection: finetuneSelectionService,
+      geminiSettings: geminiSettingsService,
+      aceMusicSettings: aceMusicSettingsService,
+      selection: musicProviderSelection,
+    });
+    return {
+      projectService,
+      musicProviders,
+      chatStore: new ChatStore((task, generation) => projectService.withProjectFolder(task, generation)),
+      nativeEngine: new NativeEngineService({
+        userDataDirectory,
+        enginePath: app.isPackaged
+          ? path.join(process.resourcesPath, "composer-engine")
+          : path.resolve(app.getAppPath(), "../../packages/engine/build/composer-engine"),
+        output: process.env.COMPOSER_ENGINE_OUTPUT,
+      }),
+      agentService: new AgentService({
+        chatProvider,
+        credits,
+        onSpend,
+        count,
+        getMusicProviders: () => musicProviders.getStatus(),
+      }),
+      audioListening: new AudioListeningService(geminiSettingsService, onSpend),
+      dictation: new DictationService({
+        chatProvider,
+        openAi: openAiSettingsService,
+        gemini: geminiSettingsService,
+        credits,
+        onSpend,
+      }),
+    };
+  };
+
+  const openWindow = async (
+    windowNumber = windows.freeNumber(),
+    { isFirst = false } = {},
+  ): Promise<void> => {
+    const browserWindow = createBrowserWindow(windows.current?.browserWindow ?? null);
+    const window: ProjectWindow = new ProjectWindow(
+      windowNumber,
+      browserWindow,
+      createServices(
+        windowNumber,
+        () => window.show(),
+        (spend) => window.send(IPC_CHANNELS.aiSpend, spend),
+      ),
+    );
+    windows.add(window);
+    followWindow(window);
+    if (reports) watchWindow(browserWindow, reports);
+    if (process.env.COMPOSER_DESKTOP_SMOKE === "1") checkSecurityOnly(window);
+    try {
+      await window.services.projectService.initialize({ isFirst });
+    } catch (error) {
+      browserWindow.destroy();
+      throw error;
+    }
+    loadEditor(browserWindow, windowNumber);
+  };
+  const openAnotherWindow = () => {
+    openWindow().catch((error: unknown) => {
+      console.error("Composer could not open a window:", error);
+      dialog.showErrorBox(
+        "Composer couldn’t open a window",
+        fileErrorMessage(error, "save") ?? "Something went wrong. Try again, or restart Composer.",
+      );
+    });
+  };
+
   const mcpServer = new EditorMcpServer({
-    callTool: (name, input) => toolBridge.call(name, input),
+    connect: () => createWindowToolCaller(windows),
+    callTool: callToolInOnlyWindow(windows),
   });
   await mcpServer.start();
-  await projectService.initialize();
-  protocol.handle("composer-asset", (request) =>
-    projectService!.getAssetResponse(request.url),
-  );
-  updates = new AppUpdates({
+  protocol.handle("composer-asset", (request) => {
+    const { host } = new URL(request.url);
+    const owner = windows.all.find(({ number }) => assetHost(number) === host);
+    return (
+      owner?.services.projectService.getAssetResponse(request.url) ??
+      new Response("Not found", { status: 404 })
+    );
+  });
+  configureMediaPermissions((webContents) => windows.find(webContents) !== null);
+  const updates = new AppUpdates({
     currentVersion: app.getVersion(),
     updater: autoUpdater,
     restart: () => {
-      appState.quitting = "update";
+      closing.quitting = "update";
       app.quit();
     },
     openInBrowser,
-    onChange: (status) => mainWindow?.webContents.send(IPC_CHANNELS.updatesChanged, status),
+    onChange: (status) => windows.broadcast(IPC_CHANNELS.updatesChanged, status),
   });
+  menu = new ApplicationMenu({
+    windows,
+    recentProjects,
+    openWindow: openAnotherWindow,
+    checkForUpdates: CAN_UPDATE ? () => void showUpdateStatus(updates, app.getVersion()) : undefined,
+  });
+  const { rebuild: rebuildApplicationMenu } = menu;
   registerIpcHandlers({
-    getMainWindow: () => mainWindow,
-    appState,
+    windows,
     account,
     updates,
-    projectService,
-    pendingChanges,
     projectsFolder,
     appearance,
     welcome: new Welcome(app.getPath("userData")),
     reports,
-    nativeEngine,
     sampleLibrary,
     splice,
     generatedLibrary,
@@ -865,47 +459,35 @@ async function start(): Promise<void> {
     geminiSettings: geminiSettingsService,
     aceMusicSettings: aceMusicSettingsService,
     anthropicSettings: anthropicSettingsService,
-    musicProviders,
     chatProvider,
     credits,
-    audioListening: new AudioListeningService(geminiSettingsService, onSpend),
-    dictation: new DictationService({
-      chatProvider,
-      openAi: openAiSettingsService,
-      gemini: geminiSettingsService,
-      credits,
-      onSpend,
-    }),
     feedback: new FeedbackService(postHog),
     openAiSettings: openAiSettingsService,
     finetuneService,
     finetuneSelection: finetuneSelectionService,
-    agentService,
-    chatStore,
     mcpServer,
-    toolBridge,
     rebuildApplicationMenu,
-    dialogError,
-    syncEditHistoryMenuState,
+    syncEditHistoryMenuState: () => menu?.syncHistory(),
   });
-  createWindow();
+  // Every song that a crash left behind comes back in a window of its own.
+  const [firstNumber = 1, ...otherNumbers] = await windowsToRecover(app.getPath("userData"));
+  await openWindow(firstNumber, { isFirst: true });
+  await Promise.all(otherNumbers.map((number) => openWindow(number)));
   reports.countOpening();
   // Composer can stay open for days. Coming back to it counts for the day too.
   app.on("browser-window-focus", () => reports?.countOpening());
   await rebuildApplicationMenu();
   if (CAN_UPDATE) updates.start();
-  app.on("before-quit", () => {
-    appState.quitting ||= "quit";
-  });
+  app.on("before-quit", (event) => closing.handleBeforeQuit(event));
   // Not before-quit: the person can still cancel then, and Composer keeps running.
   app.on("will-quit", (event) => {
-    if (appState.quitting === "update") {
+    if (closing.quitting === "update") {
       // The songs are saved and the windows closed. This quits again, for good.
       event.preventDefault();
-      appState.quitting = "quit";
+      closing.quitting = "quit";
       autoUpdater.once("error", () => {
-        appState.quitting = false;
-        void reopenWindow();
+        closing.quitting = false;
+        openAnotherWindow();
       });
       autoUpdater.quitAndInstall();
       return;
@@ -916,7 +498,9 @@ async function start(): Promise<void> {
     });
   });
 
-  app.on("activate", () => void reopenWindow());
+  app.on("activate", () => {
+    if (windows.all.length === 0) openAnotherWindow();
+  });
 }
 
 app.on("open-url", (event, link) => {

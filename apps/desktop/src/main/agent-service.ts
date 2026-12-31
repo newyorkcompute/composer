@@ -99,6 +99,11 @@ export class AgentService {
     this.activeRequests.delete(requestId);
   }
 
+  /** For a window that has closed: nobody would see the answers, and they cost money. */
+  abortAll(): void {
+    for (const requestId of [...this.activeRequests.keys()]) this.abort(requestId);
+  }
+
   /** Streams one agent turn, forwarding UI message chunks to the sender. */
   async stream(
     request: AgentStreamRequest,

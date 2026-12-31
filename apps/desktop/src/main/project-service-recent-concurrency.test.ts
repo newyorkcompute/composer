@@ -24,7 +24,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   };
 });
 
-import { createTestProjectService } from "../test/project-service";
+import { RecentProjects } from "./recent-projects";
 import { tempDirMaker } from "../test/temp-dirs";
 
 const makeTempDir = tempDirMaker();
@@ -54,8 +54,7 @@ describe("ProjectService recent concurrency", () => {
       });
     });
 
-    const service = createTestProjectService(userData);
-    const recentPromise = service.recent();
+    const recentPromise = new RecentProjects(userData).list();
 
     await vi.waitFor(() => {
       expect(pending.size).toBe(3);

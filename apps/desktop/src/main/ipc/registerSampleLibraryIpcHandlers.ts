@@ -3,7 +3,6 @@ import { ipcMain } from "electron";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import { parseSampleLibraryScanProgress } from "../../shared/sample-library";
 import type { GeneratedLibrary } from "../generated-library";
-import type { ProjectService } from "../project-service";
 import type { CountUsage } from "../reports";
 import type { SampleLibraryService } from "../sample-library-service";
 import { parseImportContext } from "./ipc-utils";
@@ -13,7 +12,6 @@ export function registerSampleLibraryIpcHandlers(
   trustedWindow: TrustedWindow,
   library: SampleLibraryService,
   generated: Pick<GeneratedLibrary, "list" | "readFile">,
-  projectService: ProjectService,
   count: CountUsage,
 ): void {
   ipcMain.handle(IPC_CHANNELS.libraryListGenerated, (event) => {
@@ -27,7 +25,7 @@ export function registerSampleLibraryIpcHandlers(
   });
 
   ipcMain.handle(IPC_CHANNELS.libraryAddRoot, (event) => {
-    return library.addRoot(trustedWindow(event));
+    return library.addRoot(trustedWindow(event).browserWindow);
   });
 
   ipcMain.handle(
@@ -46,10 +44,8 @@ export function registerSampleLibraryIpcHandlers(
     (event, forceRefresh: unknown) => {
       const window = trustedWindow(event);
       return library.listEntries(forceRefresh === true, (progress) => {
-        if (window.isDestroyed()) return;
         const parsed = parseSampleLibraryScanProgress(progress);
-        if (!parsed) return;
-        window.webContents.send(IPC_CHANNELS.libraryScanProgress, parsed);
+        if (parsed) window.send(IPC_CHANNELS.libraryScanProgress, parsed);
       });
     },
   );
@@ -65,7 +61,7 @@ export function registerSampleLibraryIpcHandlers(
   ipcMain.handle(
     IPC_CHANNELS.libraryImportEntry,
     async (event, entryId: unknown, context: unknown) => {
-      trustedWindow(event);
+      const { projectService } = trustedWindow(event).services;
       if (typeof entryId !== "string" || entryId.length < 8) {
         throw new Error("Invalid sample library entry.");
       }

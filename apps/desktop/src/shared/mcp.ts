@@ -18,7 +18,7 @@ export const MCP_HTTP_REQUEST_TIMEOUT_MS = MCP_TOOL_TIMEOUT_MS + 60_000;
 export const MCP_MAX_BODY_BYTES = 1_048_576;
 
 export const EDITOR_MCP_INSTRUCTIONS = [
-  "These tools control the open Composer project.",
+  "These tools control the open Composer project. If several windows are open, they stay with the one that was in front at your first call.",
   "They do not use or reveal model API keys.",
   "Every edit goes straight into the project, and the user can undo it.",
   "Many tools default to the on-screen selection. Pass explicit ids from getProjectOverview when you need a specific target.",

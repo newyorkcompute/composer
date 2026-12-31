@@ -1,0 +1,46 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { fakeProjectWindow } from "../../test/ipc-handlers";
+import { callToolInOnlyWindow, createWindowToolCaller } from "./window-tool-caller";
+
+function openWindow(name: string) {
+  const overrides = { isClosed: false, toolBridge: { call: vi.fn(async () => name) } };
+  const { window } = fakeProjectWindow({}, overrides);
+  return window as typeof window & { isClosed: boolean };
+}
+
+describe("a connected app's tool calls", () => {
+  it("stay in the window that was in front at the first one", async () => {
+    const [first, second] = [openWindow("first"), openWindow("second")];
+    const windows = { all: [first, second], current: first };
+    const { callTool } = createWindowToolCaller(windows);
+    const later = createWindowToolCaller(windows);
+
+    expect(await callTool("getProjectOverview", {})).toBe("first");
+    windows.current = second;
+    expect(await callTool("setTempo", {})).toBe("first");
+    expect(await later.callTool("setTempo", {})).toBe("second");
+  });
+
+  it("move to another window only after saying that theirs was closed", async () => {
+    const [first, second] = [openWindow("first"), openWindow("second")];
+    const windows = { all: [first, second], current: first };
+    const { callTool } = createWindowToolCaller(windows);
+    await callTool("setTempo", {});
+    first.isClosed = true;
+    windows.current = second;
+
+    await expect(callTool("setTempo", {})).rejects.toThrow(/was closed/);
+    expect(second.toolBridge.call).not.toHaveBeenCalled();
+    expect(await callTool("setTempo", {})).toBe("second");
+  });
+
+  it("need a connection only when several windows are open", async () => {
+    const [first, second] = [openWindow("first"), openWindow("second")];
+    const windows = { all: [first], current: first };
+    const callTool = callToolInOnlyWindow(windows);
+    expect(await callTool("setTempo", {})).toBe("first");
+    windows.all.push(second);
+    await expect(callTool("setTempo", {})).rejects.toThrow(/Several Composer windows/);
+  });
+});

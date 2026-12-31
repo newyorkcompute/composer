@@ -12,7 +12,6 @@ import type { ChatProviderService } from "../chat-provider-service";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { GeminiSettingsService } from "../gemini-settings-service";
 import { getInterfaceSize, setInterfaceSize } from "../interface-size";
-import type { MusicProviderRegistry } from "../music-providers";
 import type { OpenAiSettingsService } from "../openai-settings-service";
 import type { ProjectsFolder } from "../projects-folder";
 import type { Welcome } from "../welcome";
@@ -25,7 +24,6 @@ export function registerSettingsIpcHandlers(
   geminiSettings: GeminiSettingsService,
   aceMusicSettings: AceMusicSettingsService,
   anthropicSettings: AnthropicSettingsService,
-  musicProviders: MusicProviderRegistry,
   chatProvider: ChatProviderService,
   projectsFolder: ProjectsFolder,
   appearance: AppearanceSetting,
@@ -120,13 +118,12 @@ export function registerSettingsIpcHandlers(
   });
 
   ipcMain.handle(IPC_CHANNELS.settingsGetMusicProvider, (event) => {
-    trustedWindow(event);
-    return musicProviders.getStatus();
+    return trustedWindow(event).services.musicProviders.getStatus();
   });
   ipcMain.handle(
     IPC_CHANNELS.settingsSetMusicProvider,
     async (event, providerId: unknown) => {
-      trustedWindow(event);
+      const { musicProviders } = trustedWindow(event).services;
       await musicProviders.select(musicProviderIdSchema.parse(providerId));
       return musicProviders.getStatus();
     },
@@ -169,7 +166,7 @@ export function registerSettingsIpcHandlers(
     return projectsFolder.getStatus();
   });
   ipcMain.handle(IPC_CHANNELS.settingsChooseProjectsFolder, (event) =>
-    projectsFolder.choose(trustedWindow(event)),
+    projectsFolder.choose(trustedWindow(event).browserWindow),
   );
   ipcMain.handle(IPC_CHANNELS.settingsResetProjectsFolder, (event) => {
     trustedWindow(event);

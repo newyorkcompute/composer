@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
-import { handlers, rejectUntrusted } from "../../test/ipc-handlers";
+import { fakeProjectWindow, handlers, rejectUntrusted } from "../../test/ipc-handlers";
 
 vi.mock("electron", async () => ({
   ipcMain: (await import("../../test/ipc-handlers")).ipcMain,
@@ -23,18 +23,13 @@ describe("registerAgentIpcHandlers", () => {
     getStatus.mockResolvedValue({ providerId: "gemini", configured: true });
 
     const { registerAgentIpcHandlers } = await import("./registerAgentIpcHandlers");
-    registerAgentIpcHandlers(
-      trustedWindow,
-      {
-        getStatus,
-        stream,
-        abort,
-      } as never,
-    );
+    registerAgentIpcHandlers(trustedWindow);
   });
 
   it("returns agent availability without exposing secrets", async () => {
-    trustedWindow.mockReturnValue({ isDestroyed: () => false });
+    trustedWindow.mockReturnValue(
+      fakeProjectWindow({ agentService: { getStatus, stream, abort } }).window,
+    );
     const handler = handlers.get(IPC_CHANNELS.agentStatus);
 
     await expect(handler?.({}, {})).resolves.toEqual({

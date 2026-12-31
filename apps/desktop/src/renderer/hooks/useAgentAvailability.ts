@@ -74,5 +74,12 @@ export function useAgentAvailability(refreshToken: string | number = 0) {
     void refresh();
   }, [refresh, refreshToken]);
 
+  // Another window can have changed the model or a key.
+  useEffect(() => {
+    const checkAgain = () => void refresh();
+    window.addEventListener("focus", checkAgain);
+    return () => window.removeEventListener("focus", checkAgain);
+  }, [refresh]);
+
   return { availability, agentStatus, selectError, refresh, selectModel };
 }

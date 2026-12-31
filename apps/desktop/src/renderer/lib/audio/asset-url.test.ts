@@ -1,7 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { assetUrl } from "./asset-url";
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe("assetUrl", () => {
+  it("asks for the files of the window that the page is in", () => {
+    vi.stubGlobal("location", { search: "?assets=window-2" });
+    expect(assetUrl("assets/audio/kick.wav")).toBe("composer-asset://window-2/assets/audio/kick.wav");
+  });
+
   it("encodes assets/ path segments", () => {
     expect(assetUrl("assets/audio/kick.wav")).toBe(
       "composer-asset://local/assets/audio/kick.wav",

@@ -68,7 +68,8 @@ async function performLoad(generation: number): Promise<void> {
     return;
   }
 
-  patch({ isLoading: true, error: null });
+  // Once it has loaded, the choice stays usable while it is checked again.
+  patch({ isLoading: !snapshot.hasLoaded, error: null });
 
   try {
     const { activeProviderId, configuredProviderIds, newSongsOnlyIds = [] } =
@@ -99,12 +100,19 @@ async function performLoad(generation: number): Promise<void> {
   }
 }
 
+/** Another window can have changed it. */
+function checkAgain(): void {
+  void refreshMusicProviderSelection();
+}
+
 export function subscribeMusicProviderSelection(
   listener: StoreListener,
 ): () => void {
+  if (listeners.size === 0) window.addEventListener("focus", checkAgain);
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
+    if (listeners.size === 0) window.removeEventListener("focus", checkAgain);
   };
 }
 
@@ -179,4 +187,5 @@ export function resetMusicProviderSelectionForTest(): void {
   inflightLoad = null;
   snapshot = { ...DEFAULT_SNAPSHOT };
   listeners.clear();
+  if (typeof window !== "undefined") window.removeEventListener("focus", checkAgain);
 }
