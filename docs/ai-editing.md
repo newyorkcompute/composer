@@ -58,7 +58,7 @@ You can undo each edit. Switching a clip to another take is the exception: it co
 
 ### Checking the result
 
-A model can't hear what it did. After a change to the mix or a plugin, the tool renders the sound before and after, and returns measurements such as loudness. The model can use them to notice that a change was too much, or did nothing. If the sound can't be measured, the change stays in the song, and the tool tells the model not to say how it sounds.
+A model can't hear what it did. After a change to the mix or a plugin, the tool renders the sound before and after, and returns measurements such as loudness. The model can use them to notice that a change was too much, or did nothing. If the sound can't be measured, a mix change stays in the song, and the tool tells the model not to say how it sounds. A plugin change is measured before it goes into the song, so it is dropped.
 
 ## Making new audio
 
@@ -82,11 +82,11 @@ From there on it is the same code as for the chat, so a tool added for one works
 Text in a song may come from someone else, and could try to give the model orders. A few rules hold whatever the model reads:
 
 - Names, lyrics and other text from songs and plugins are marked as quotes.
-- The number of paid requests is limited. At the limit, the chat has to stop until you write again.
+- The number of paid requests is limited. After that, paid tools refuse to run until you write again or let the reply continue.
 - The chat can't use a Splice credit in the same turn in which it brings it up. It has to wait for your next message.
 - Once you have entered an API key, it stays in the main process. The model never gets it.
 
-These limits are in code, because a model can be talked out of its instructions. But the code only checks that you wrote again. Whether you agreed is up to the model to judge. For other AI apps, Composer asks you in its own window instead, and the call waits for your answer.
+These limits are in code, because a model can be talked out of its instructions. But in the chat, the code only checks that you did something, not that you agreed. That is up to the model to judge. For other AI apps, Composer asks you in its own window instead, and the call waits for your answer.
 
 ## Adding a tool
 
