@@ -270,7 +270,7 @@ export async function withSongSession({ executable, workDir, usesNativeEngine },
         { timeout: PLAY_TIMEOUT_MS },
       );
       await press(page, "button", "Record");
-      await page.waitForSelector('[aria-label^="recording-"]');
+      await page.waitForSelector('[aria-label^="Recording 1"]');
     },
 
     /** Saves a copy in a new folder and returns what was written. */
