@@ -35,6 +35,8 @@ export const storedChatSchema = z.object({
   cost: sessionCostSchema.optional(),
   /** Set while a reply comes in. Still there after a restart that cut it off. */
   isReplyUnfinished: z.boolean().optional(),
+  /** The messages that came with the song from somewhere else. The model doesn't get them. */
+  outsideIds: z.array(z.string()).optional(),
 });
 
 export type StoredChat = z.infer<typeof storedChatSchema>;

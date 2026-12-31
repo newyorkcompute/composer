@@ -7,7 +7,6 @@ import {
   spliceSearchRequestSchema,
   spliceSoundRefSchema,
 } from "../../shared/splice";
-import type { ProjectService } from "../project-service";
 import type { CountUsage } from "../reports";
 import type { SpliceService } from "../splice/splice-service";
 import { parseImportContext } from "./ipc-utils";
@@ -16,7 +15,6 @@ import type { TrustedWindow } from "./trusted-window";
 export function registerSpliceIpcHandlers(
   trustedWindow: TrustedWindow,
   splice: SpliceService,
-  projectService: ProjectService,
   count: CountUsage,
 ): void {
   ipcMain.handle(IPC_CHANNELS.spliceStatus, (event) => {
@@ -28,7 +26,7 @@ export function registerSpliceIpcHandlers(
     const window = trustedWindow(event);
     const status = await splice.connect();
     // The person is still looking at the browser.
-    if (!window.isDestroyed()) window.focus();
+    if (!window.isClosed) window.browserWindow.focus();
     return status;
   });
 
@@ -55,7 +53,7 @@ export function registerSpliceIpcHandlers(
   ipcMain.handle(
     IPC_CHANNELS.spliceImportSound,
     async (event, sound: unknown, context: unknown) => {
-      trustedWindow(event);
+      const { projectService } = trustedWindow(event).services;
       const ref = spliceSoundRefSchema.parse(sound);
       const generation = parseImportContext(context);
       // Before the download, because that can cost a credit.

@@ -31,6 +31,7 @@ import { canDictate } from "../../../shared/dictation";
 import { AgentAvailabilityBanner } from "./AgentAvailabilityBanner";
 import { ChatErrorBar } from "./ChatErrorBar";
 import { ChatMessageLog } from "./ChatMessageLog";
+import { ChatOutsideNote } from "./ChatOutsideNote";
 import { ChatQueue } from "./ChatQueue";
 import { ChatReplyStatus } from "./ChatReplyStatus";
 import { ChatSetup } from "./ChatSetup";
@@ -234,10 +235,10 @@ export const ChatPanel = memo(function ChatPanel({
                   isLast={message === lastMessage}
                   isStreaming={viewModel.isBusy && message === lastMessage}
                   onRetry={
-                    message === lastMessage && !viewModel.error ? handleRetry : undefined
+                    message === viewModel.lastOwnMessage && !viewModel.error ? handleRetry : undefined
                   }
                   onApprove={
-                    message === lastMessage && !inputDisabled
+                    message === viewModel.lastOwnMessage && !inputDisabled
                       ? () => answer("Yes, go ahead")
                       : undefined
                   }
@@ -247,7 +248,7 @@ export const ChatPanel = memo(function ChatPanel({
                   }
                   isSongBusy={viewModel.controlsDisabled}
                   onSpliceConnected={
-                    message === lastMessage && !agentSendBlocked
+                    message === viewModel.lastOwnMessage && !agentSendBlocked
                       ? () => answer("Splice is connected, go on")
                       : undefined
                   }
@@ -263,6 +264,10 @@ export const ChatPanel = memo(function ChatPanel({
         </MessageScrollerProvider>
       )}
 
+      <ChatOutsideNote
+        isShown={viewModel.hasOutsideMessages}
+        onTrust={viewModel.trustOutsideMessages}
+      />
       <ChatReplyStatus
         connection={viewModel.connection}
         error={viewModel.error}

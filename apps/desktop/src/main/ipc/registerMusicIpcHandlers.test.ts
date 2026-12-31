@@ -5,13 +5,14 @@ import { IPC_CHANNELS } from "../../shared/ipc";
 import { MusicRequestRegistry } from "../music-request-registry";
 import { StaleImportError } from "../project-service";
 import { musicStemSeparationSuccessSchema } from "../../shared/music-stem-separation-schema";
-import { handlers } from "../../test/ipc-handlers";
+import { fakeProjectWindow, handlers } from "../../test/ipc-handlers";
 
 vi.mock("electron", async () => ({
   ipcMain: (await import("../../test/ipc-handlers")).ipcMain,
 }));
 
 const trustedWindow = vi.fn();
+const sendToWindow = vi.fn();
 const importAudioFromBytes = vi.fn();
 const deleteStagedAsset = vi.fn();
 const resolveApiKey = vi.fn();
@@ -85,17 +86,23 @@ async function registerHandlers(registry: MusicRequestRegistry) {
   const { registerMusicIpcHandlers } = await import("./registerMusicIpcHandlers");
   const { MusicProviderRegistry } = await import("../music-providers");
   const noKey = { getStatus: async () => ({ configured: false }) };
+  const { window } = fakeProjectWindow(
+    {
+      projectService: { importAudioFromBytes, deleteStagedAsset, withProjectFolder },
+      musicProviders: new MusicProviderRegistry({
+        elevenLabsSettings: { ...noKey, resolveApiKey } as never,
+        geminiSettings: noKey as never,
+        aceMusicSettings: noKey as never,
+        finetuneSelection: { resolveForGeneration } as never,
+        selection: { get: async () => "elevenlabs", set: vi.fn() },
+      }),
+      audioListening: { listen },
+    },
+    { send: sendToWindow },
+  );
+  trustedWindow.mockReturnValue(window);
   registerMusicIpcHandlers(
     trustedWindow,
-    { importAudioFromBytes, deleteStagedAsset, withProjectFolder } as never,
-    new MusicProviderRegistry({
-      elevenLabsSettings: { ...noKey, resolveApiKey } as never,
-      geminiSettings: noKey as never,
-      aceMusicSettings: noKey as never,
-      finetuneSelection: { resolveForGeneration } as never,
-      selection: { get: async () => "elevenlabs", set: vi.fn() },
-    }),
-    { listen },
     { keep },
     { read: readStemModel, isSaved: vi.fn(), download: downloadStemModel },
     registry,
@@ -106,8 +113,7 @@ describe("registerMusicIpcHandlers", () => {
   let registry: MusicRequestRegistry;
 
   it("tells the window about each new percent of the stem model, and stops on cancel", async () => {
-    const webContents = { isDestroyed: () => false, send: vi.fn() };
-    trustedWindow.mockReturnValue({ webContents });
+    sendToWindow.mockReset();
     downloadStemModel.mockImplementationOnce(
       (signal: AbortSignal, onProgress: (fraction: number) => void) =>
         new Promise((_resolve, reject) => {
@@ -118,7 +124,7 @@ describe("registerMusicIpcHandlers", () => {
     const downloading = handlers.get(IPC_CHANNELS.musicStemModelDownload)!({}, REQUEST_ID);
     await handlers.get(IPC_CHANNELS.musicCancel)!({}, REQUEST_ID);
     await expect(downloading).rejects.toThrow(MusicCancelledError);
-    expect(webContents.send.mock.calls.map(([, fraction]) => fraction)).toEqual([0.101, 0.11]);
+    expect(sendToWindow.mock.calls.map(([, fraction]) => fraction)).toEqual([0.101, 0.11]);
   });
 
   it("stops the download of the stem model on cancel, and reports a failed one", async () => {

@@ -16,6 +16,7 @@ vi.mock("electron", () => ({
 import type { Project } from "@composer/song";
 import { audioClip, projectWithAudioClips, wavBytes } from "../test/audio-project";
 import { createTestProjectService } from "../test/project-service";
+import { OWN_CHATS } from "../test/chat-seal";
 import { tempDirMaker } from "../test/temp-dirs";
 import { ChatStore } from "./chat-store";
 import type { ProjectService } from "./project-service";
@@ -36,7 +37,7 @@ async function launch(): Promise<ProjectService> {
 }
 
 const chatOf = (service: ProjectService) =>
-  new ChatStore((task) => service.withProjectFolder(task));
+  new ChatStore((task) => service.withProjectFolder(task), OWN_CHATS);
 
 const CHAT = {
   version: 1 as const,

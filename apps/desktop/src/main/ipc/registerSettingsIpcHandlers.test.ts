@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_OPENAI_BASE_URL } from "../../shared/openai-settings";
 import { DEFAULT_OPENAI_MODEL } from "@composer/assistant/chat-models";
 import { IPC_CHANNELS } from "../../shared/ipc";
-import { handlers, rejectUntrusted } from "../../test/ipc-handlers";
+import { fakeProjectWindow, handlers, rejectUntrusted } from "../../test/ipc-handlers";
 
 vi.mock("electron", async () => ({
   ipcMain: (await import("../../test/ipc-handlers")).ipcMain,
@@ -44,6 +44,12 @@ const ELEVENLABS_STATUS = {
   source: "stored" as const,
   secureStorageAvailable: true,
 };
+
+const projectWindow = (overrides = {}) =>
+  fakeProjectWindow(
+    { musicProviders: { getStatus: getMusicProviders, select: selectMusicProvider } },
+    overrides,
+  ).window;
 
 describe("registerSettingsIpcHandlers OpenAI boundary", () => {
   beforeEach(async () => {
@@ -138,10 +144,6 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
       } as never,
       { getStatus: getAceMusicStatus, setApiKey: setAceMusicApiKey } as never,
       { getStatus: getAnthropicStatus, setApiKey: setAnthropicApiKey } as never,
-      {
-        getStatus: getMusicProviders,
-        select: selectMusicProvider,
-      } as never,
       { select: selectChatProvider } as never,
       {
         getStatus: getProjectsFolder,
@@ -165,7 +167,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
   });
 
   it("returns OpenAI status without exposing an API key", async () => {
-    trustedWindow.mockReturnValue({ isDestroyed: () => false });
+    trustedWindow.mockReturnValue(projectWindow());
     const handler = handlers.get(IPC_CHANNELS.settingsGetOpenAi);
 
     await expect(handler?.({}, {})).resolves.toEqual({
@@ -179,7 +181,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
   });
 
   it("validates strict OpenAI set input at the service boundary", async () => {
-    trustedWindow.mockReturnValue({ isDestroyed: () => false });
+    trustedWindow.mockReturnValue(projectWindow());
     setConfig.mockRejectedValue(new Error("Invalid input."));
     const handler = handlers.get(IPC_CHANNELS.settingsSetOpenAi);
 
@@ -200,14 +202,14 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
   });
 
   it("returns ElevenLabs status without an API key", async () => {
-    trustedWindow.mockReturnValue({ isDestroyed: () => false });
+    trustedWindow.mockReturnValue(projectWindow());
     const handler = handlers.get(IPC_CHANNELS.settingsGetElevenLabs);
 
     await expect(handler?.({}, {})).resolves.toEqual(ELEVENLABS_STATUS);
   });
 
   it("reads and saves the ACE Music key", async () => {
-    trustedWindow.mockReturnValue({ isDestroyed: () => false });
+    trustedWindow.mockReturnValue(projectWindow());
     getAceMusicStatus.mockResolvedValue(ELEVENLABS_STATUS);
     setAceMusicApiKey.mockResolvedValue(ELEVENLABS_STATUS);
 
@@ -219,7 +221,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
   });
 
   it("forwards ElevenLabs key changes and connection tests", async () => {
-    trustedWindow.mockReturnValue({ isDestroyed: () => false });
+    trustedWindow.mockReturnValue(projectWindow());
 
     await expect(
       handlers.get(IPC_CHANNELS.settingsSetElevenLabs)?.({}, "xi-test"),
@@ -241,7 +243,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
   });
 
   it("returns Gemini status without an API key", async () => {
-    trustedWindow.mockReturnValue({ isDestroyed: () => false });
+    trustedWindow.mockReturnValue(projectWindow());
     const handler = handlers.get(IPC_CHANNELS.settingsGetGemini);
 
     await expect(handler?.({}, {})).resolves.toEqual({
@@ -252,7 +254,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
   });
 
   it("forwards Gemini key changes and persists the music provider", async () => {
-    trustedWindow.mockReturnValue({ isDestroyed: () => false });
+    trustedWindow.mockReturnValue(projectWindow());
 
     await expect(
       handlers.get(IPC_CHANNELS.settingsSetGemini)?.({}, "gem-test"),
@@ -273,7 +275,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
   });
 
   it("saves only a chat model of a provider it knows", async () => {
-    trustedWindow.mockReturnValue({ isDestroyed: () => false });
+    trustedWindow.mockReturnValue(projectWindow());
     selectChatProvider.mockResolvedValue({ providerId: "anthropic" });
     const handler = handlers.get(IPC_CHANNELS.settingsSetChatModel)!;
     const choice = { providerId: "anthropic", modelId: "claude-opus-5-6" };
@@ -286,7 +288,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
   });
 
   it("keeps the Claude key apart from the Gemini one", async () => {
-    trustedWindow.mockReturnValue({ isDestroyed: () => false });
+    trustedWindow.mockReturnValue(projectWindow());
     setGeminiApiKey.mockClear();
     await handlers.get(IPC_CHANNELS.settingsSetAnthropic)!({}, "sk-ant-test");
     expect(setAnthropicApiKey).toHaveBeenCalledExactlyOnceWith("sk-ant-test");
@@ -294,7 +296,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
   });
 
   it("reads the appearance and sets only one it offers", () => {
-    trustedWindow.mockReturnValue({});
+    trustedWindow.mockReturnValue(projectWindow());
     getAppearance.mockReturnValue("system");
     const set = handlers.get(IPC_CHANNELS.settingsSetAppearance)!;
 
@@ -306,7 +308,9 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
 
   it("reads the interface size and sets only a size it offers", () => {
     const setZoomFactor = vi.fn();
-    trustedWindow.mockReturnValue({ webContents: { getZoomFactor: () => 1.1, setZoomFactor } });
+    trustedWindow.mockReturnValue(
+      projectWindow({ webContents: { getZoomFactor: () => 1.1, setZoomFactor } }),
+    );
     const set = handlers.get(IPC_CHANNELS.settingsSetInterfaceSize)!;
 
     expect(handlers.get(IPC_CHANNELS.settingsGetInterfaceSize)!({})).toBe(110);
@@ -317,7 +321,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
 
   it("reads, changes and resets the projects folder for the trusted window only", async () => {
     const window = { isDestroyed: () => false };
-    trustedWindow.mockReturnValue(window);
+    trustedWindow.mockReturnValue(projectWindow({ browserWindow: window }));
     const chosen = { path: "/Songs", isDefault: false };
     const original = { path: "/Music/Composer", isDefault: true };
     getProjectsFolder.mockResolvedValue(original);

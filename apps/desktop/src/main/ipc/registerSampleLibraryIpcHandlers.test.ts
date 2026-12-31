@@ -1,17 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
-import { handlers, invoke, rejectUntrusted } from "../../test/ipc-handlers";
+import { fakeProjectWindow, handlers, invoke, rejectUntrusted } from "../../test/ipc-handlers";
 
 vi.mock("electron", async () => ({
   ipcMain: (await import("../../test/ipc-handlers")).ipcMain,
 }));
 
 const send = vi.fn();
-const isDestroyed = vi.fn(() => false);
 const mainWindow = {
   id: "main",
-  isDestroyed,
   webContents: { send },
 };
 const trustedWindow = vi.fn();
@@ -32,8 +30,9 @@ describe("registerSampleLibraryIpcHandlers", () => {
   beforeEach(async () => {
     handlers.clear();
     vi.clearAllMocks();
-    isDestroyed.mockReturnValue(false);
-    trustedWindow.mockReturnValue(mainWindow);
+    trustedWindow.mockReturnValue(
+      fakeProjectWindow({ projectService: { importAudioFromBytes } }, { browserWindow: mainWindow, send }).window,
+    );
     readGenerated.mockResolvedValue(null);
 
     const { registerSampleLibraryIpcHandlers } = await import(
@@ -49,7 +48,6 @@ describe("registerSampleLibraryIpcHandlers", () => {
         readFile,
       } as never,
       { list: listGenerated, readFile: readGenerated },
-      { importAudioFromBytes } as never,
       count,
     );
   });
@@ -119,20 +117,6 @@ describe("registerSampleLibraryIpcHandlers", () => {
       total: 2,
     });
     expect(send).toHaveBeenCalledTimes(2);
-  });
-
-  it("does not send scan progress after the window is destroyed", async () => {
-    isDestroyed.mockReturnValue(true);
-    listEntries.mockImplementation(
-      async (_force: boolean, onProgress: (progress: unknown) => void) => {
-        onProgress({ indexed: 1, found: 1, total: 1 });
-        return { entries: [], truncated: false, rootCount: 0 };
-      },
-    );
-
-    await invoke(IPC_CHANNELS.libraryListEntries, false);
-
-    expect(send).not.toHaveBeenCalled();
   });
 
   it("reads a file only for an entry id of at least 8 characters", async () => {

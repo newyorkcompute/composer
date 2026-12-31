@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import type { ProjectWindowState } from "../project-window";
 import { applyProjectDirtyState } from "./project-dirty-state";
 import { parseProjectDirtyState } from "./ipc-utils";
-import { createAppState } from "../../test/ipc-handlers";
+import { fakeProjectWindow } from "../../test/ipc-handlers";
+
+const createState = (state: Partial<ProjectWindowState>) => fakeProjectWindow({}, { state }).window.state;
 
 describe("parseProjectDirtyState", () => {
   it("requires generation and monotonic sequence", () => {
@@ -32,7 +35,7 @@ describe("parseProjectDirtyState", () => {
 
 describe("project dirty IPC ordering", () => {
   it("ignores stale generation and out-of-order previewActive updates", () => {
-    const appState = createAppState({ dirtyProjectGeneration: 3, dirtySequence: 5 });
+    const appState = createState({ dirtyProjectGeneration: 3, dirtySequence: 5 });
 
     applyProjectDirtyState(appState, {
       contentDirty: false,
@@ -62,7 +65,7 @@ describe("project dirty IPC ordering", () => {
   });
 
   it("ignores previewActive=true while preview discard suppression is active", () => {
-    const appState = createAppState({
+    const appState = createState({
       dirtyProjectGeneration: 3,
       dirtySequence: 5,
       previewActive: false,
@@ -84,7 +87,7 @@ describe("project dirty IPC ordering", () => {
   });
 
   it("clears preview suppression when renderer reports preview inactive", () => {
-    const appState = createAppState({
+    const appState = createState({
       dirtyProjectGeneration: 3,
       dirtySequence: 5,
       previewActiveSuppressed: true,

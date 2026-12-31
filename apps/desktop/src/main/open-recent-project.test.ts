@@ -22,12 +22,25 @@ import { PROJECT_FILENAME } from "./recovery-autosave";
 import { createTestProjectService } from "../test/project-service";
 import { openRecentProject } from "./open-recent-project";
 import { tempDirMaker } from "../test/temp-dirs";
-import { createAppState } from "../test/ipc-handlers";
+import { IPC_CHANNELS } from "../shared/ipc";
+import { fakeProjectWindow } from "../test/ipc-handlers";
+import type { ProjectService } from "./project-service";
+import type { ProjectWindowState } from "./project-window";
 
 const makeTempDir = tempDirMaker();
 
 /** A song without a project, so its changes have nowhere to go. */
 const NOT_SAVED = { save: async () => false };
+
+/** What the page was told, in order. */
+function windowWith(
+  service: ProjectService,
+  state: Partial<ProjectWindowState>,
+  pendingChanges = NOT_SAVED,
+) {
+  const { window, send, showError } = fakeProjectWindow({ projectService: service }, { state, pendingChanges });
+  return { window, state: window.state, send, showError, told: () => send.mock.calls.map(([channel]) => channel) };
+}
 
 afterEach(() => {
   showMessageBox.mockReset();
@@ -39,21 +52,12 @@ describe("openRecentProject", () => {
     await service.initialize();
     const opened = { projectGeneration: 2 } as never;
     vi.spyOn(service, "openPath").mockResolvedValue(opened);
-    const notifyProjectOpened = vi.fn();
 
-    await openRecentProject({
-      mainWindow: {} as never,
-      projectService: service,
-      appState: createAppState({ projectContentDirty: true }),
-      pendingChanges: { save: async () => true },
-      filePath: "/song/project.composer",
-      notifyPreviewDiscarded: vi.fn(),
-      notifyProjectOpened,
-      dialogError: vi.fn(),
-    });
+    const { window, send } = windowWith(service, { projectContentDirty: true }, { save: async () => true });
+    await openRecentProject(window, "/song/project.composer");
 
     expect(showMessageBox).not.toHaveBeenCalled();
-    expect(notifyProjectOpened).toHaveBeenCalledWith(opened);
+    expect(send).toHaveBeenCalledWith(IPC_CHANNELS.projectOpened, opened);
   });
 
   it("does not notify renderer or open when discard is cancelled", async () => {
@@ -68,24 +72,13 @@ describe("openRecentProject", () => {
     );
 
     showMessageBox.mockResolvedValue({ response: 0 });
-    const notifyPreviewDiscarded = vi.fn();
-    const notifyProjectOpened = vi.fn();
     const openPath = vi.spyOn(service, "openPath");
 
-    const opened = await openRecentProject({
-      mainWindow: {} as never,
-      projectService: service,
-      appState: createAppState({ dirtyProjectGeneration: 1, previewActive: true }),
-      pendingChanges: NOT_SAVED,
-      filePath: path.join(projectDir, PROJECT_FILENAME),
-      notifyPreviewDiscarded,
-      notifyProjectOpened,
-      dialogError: vi.fn(),
-    });
+    const { window, told } = windowWith(service, { dirtyProjectGeneration: 1, previewActive: true });
+    const opened = await openRecentProject(window, path.join(projectDir, PROJECT_FILENAME));
 
     expect(opened).toBe(false);
-    expect(notifyPreviewDiscarded).not.toHaveBeenCalled();
-    expect(notifyProjectOpened).not.toHaveBeenCalled();
+    expect(told()).toEqual([]);
     expect(openPath).not.toHaveBeenCalled();
   });
 
@@ -96,32 +89,17 @@ describe("openRecentProject", () => {
     const generation = service.getGeneration().projectGeneration;
 
     showMessageBox.mockResolvedValue({ response: 1 });
-    const order: string[] = [];
-    const notifyPreviewDiscarded = vi.fn(() => {
-      order.push("previewDiscarded");
-    });
-    const notifyProjectOpened = vi.fn();
     vi.spyOn(service, "openPath").mockRejectedValue(new Error("bad project"));
-    const dialogError = vi.fn();
 
-    const opened = await openRecentProject({
-      mainWindow: {} as never,
-      projectService: service,
-      appState: createAppState({ dirtyProjectGeneration: 1, previewActive: true }),
-      pendingChanges: NOT_SAVED,
-      filePath: path.join(await makeTempDir("missing-"), PROJECT_FILENAME),
-      notifyPreviewDiscarded,
-      notifyProjectOpened,
-      dialogError,
-    });
+    const { window, told, send, showError } = windowWith(service, { dirtyProjectGeneration: 1, previewActive: true });
+    const opened = await openRecentProject(window, path.join(await makeTempDir("missing-"), PROJECT_FILENAME));
 
     expect(opened).toBe(false);
-    expect(order).toEqual(["previewDiscarded"]);
-    expect(notifyPreviewDiscarded).toHaveBeenCalledWith({
+    expect(told()).toEqual([IPC_CHANNELS.previewDiscardedByMain]);
+    expect(send).toHaveBeenCalledWith(IPC_CHANNELS.previewDiscardedByMain, {
       projectGeneration: generation,
     });
-    expect(notifyProjectOpened).not.toHaveBeenCalled();
-    expect(dialogError).toHaveBeenCalledOnce();
+    expect(showError).toHaveBeenCalledOnce();
   });
 
   it("clears previewActive before openPath and preserves content dirty on failure", async () => {
@@ -129,7 +107,7 @@ describe("openRecentProject", () => {
     const service = createTestProjectService(userData);
     await service.initialize();
     showMessageBox.mockResolvedValue({ response: 1 });
-    const state = createAppState({
+    const { window, state } = windowWith(service, {
       dirtyProjectGeneration: 1,
       previewActive: true,
       projectContentDirty: true,
@@ -137,16 +115,7 @@ describe("openRecentProject", () => {
 
     vi.spyOn(service, "openPath").mockRejectedValue(new Error("bad project"));
 
-    await openRecentProject({
-      mainWindow: {} as never,
-      projectService: service,
-      appState: state,
-      pendingChanges: NOT_SAVED,
-      filePath: path.join(await makeTempDir("missing-"), PROJECT_FILENAME),
-      notifyPreviewDiscarded: vi.fn(),
-      notifyProjectOpened: vi.fn(),
-      dialogError: vi.fn(),
-    });
+    await openRecentProject(window, path.join(await makeTempDir("missing-"), PROJECT_FILENAME));
 
     expect(state.previewActive).toBe(false);
     expect(state.previewActiveSuppressed).toBe(true);
@@ -158,7 +127,7 @@ describe("openRecentProject", () => {
     const service = createTestProjectService(userData);
     await service.initialize();
     showMessageBox.mockResolvedValue({ response: 1 });
-    const state = createAppState({ dirtyProjectGeneration: 1, previewActive: true, projectContentDirty: false });
+    const { window, state } = windowWith(service, { dirtyProjectGeneration: 1, previewActive: true, projectContentDirty: false });
 
     vi.spyOn(service, "openPath").mockImplementation(async () => {
       state.projectContentDirty = true;
@@ -166,16 +135,7 @@ describe("openRecentProject", () => {
       throw new Error("bad project");
     });
 
-    await openRecentProject({
-      mainWindow: {} as never,
-      projectService: service,
-      appState: state,
-      pendingChanges: NOT_SAVED,
-      filePath: path.join(await makeTempDir("missing-"), PROJECT_FILENAME),
-      notifyPreviewDiscarded: vi.fn(),
-      notifyProjectOpened: vi.fn(),
-      dialogError: vi.fn(),
-    });
+    await openRecentProject(window, path.join(await makeTempDir("missing-"), PROJECT_FILENAME));
 
     expect(state.projectContentDirty).toBe(true);
     expect(state.previewActive).toBe(false);
@@ -186,7 +146,7 @@ describe("openRecentProject", () => {
     const service = createTestProjectService(userData);
     await service.initialize();
     showMessageBox.mockResolvedValue({ response: 1 });
-    const state = createAppState({ dirtyProjectGeneration: 1, previewActive: true, projectContentDirty: true });
+    const { window, state } = windowWith(service, { dirtyProjectGeneration: 1, previewActive: true, projectContentDirty: true });
 
     vi.spyOn(service, "openPath").mockImplementation(async () => {
       state.projectContentDirty = false;
@@ -194,16 +154,7 @@ describe("openRecentProject", () => {
       throw new Error("bad project");
     });
 
-    await openRecentProject({
-      mainWindow: {} as never,
-      projectService: service,
-      appState: state,
-      pendingChanges: NOT_SAVED,
-      filePath: path.join(await makeTempDir("missing-"), PROJECT_FILENAME),
-      notifyPreviewDiscarded: vi.fn(),
-      notifyProjectOpened: vi.fn(),
-      dialogError: vi.fn(),
-    });
+    await openRecentProject(window, path.join(await makeTempDir("missing-"), PROJECT_FILENAME));
 
     expect(state.projectContentDirty).toBe(false);
     expect(state.previewActive).toBe(false);
@@ -223,36 +174,19 @@ describe("openRecentProject", () => {
     );
 
     showMessageBox.mockResolvedValue({ response: 1 });
-    const order: string[] = [];
-    const notifyPreviewDiscarded = vi.fn(() => {
-      order.push("previewDiscarded");
-    });
-    const notifyProjectOpened = vi.fn(() => {
-      order.push("projectOpened");
-    });
-    const state = createAppState({
+    const { window, state, told, send } = windowWith(service, {
       dirtyProjectGeneration: 1,
       previewActive: true,
       projectContentDirty: true,
     });
 
-    const opened = await openRecentProject({
-      mainWindow: {} as never,
-      projectService: service,
-      appState: state,
-      pendingChanges: NOT_SAVED,
-      filePath,
-      notifyPreviewDiscarded,
-      notifyProjectOpened,
-      dialogError: vi.fn(),
-    });
+    const opened = await openRecentProject(window, filePath);
 
     expect(opened).toBe(true);
-    expect(order).toEqual(["previewDiscarded", "projectOpened"]);
-    expect(notifyPreviewDiscarded).toHaveBeenCalledWith({
+    expect(told()).toEqual([IPC_CHANNELS.previewDiscardedByMain, IPC_CHANNELS.projectOpened]);
+    expect(send).toHaveBeenCalledWith(IPC_CHANNELS.previewDiscardedByMain, {
       projectGeneration: generation,
     });
-    expect(notifyProjectOpened).toHaveBeenCalledOnce();
     expect(state.projectContentDirty).toBe(false);
     expect(state.previewActive).toBe(false);
     expect(state.previewActiveSuppressed).toBe(false);
@@ -271,21 +205,10 @@ describe("openRecentProject", () => {
     );
 
     showMessageBox.mockResolvedValue({ response: 1 });
-    const notifyPreviewDiscarded = vi.fn();
-    const notifyProjectOpened = vi.fn();
 
-    await openRecentProject({
-      mainWindow: {} as never,
-      projectService: service,
-      appState: createAppState({ dirtyProjectGeneration: 1, projectContentDirty: true, previewActive: false }),
-      pendingChanges: NOT_SAVED,
-      filePath,
-      notifyPreviewDiscarded,
-      notifyProjectOpened,
-      dialogError: vi.fn(),
-    });
+    const { window, told } = windowWith(service, { dirtyProjectGeneration: 1, projectContentDirty: true, previewActive: false });
+    await openRecentProject(window, filePath);
 
-    expect(notifyPreviewDiscarded).not.toHaveBeenCalled();
-    expect(notifyProjectOpened).toHaveBeenCalledOnce();
+    expect(told()).toEqual([IPC_CHANNELS.projectOpened]);
   });
 });

@@ -2,16 +2,6 @@ import type { UIMessage } from "ai";
 
 type MessagePart = UIMessage["parts"][number];
 
-/** The tools that wait for a music service to make new sound, which is paid for. */
-export const COMPOSING_TOOLS: ReadonlySet<string> = new Set([
-  "generateAudio",
-  "generateAudioFromPlan",
-  "generateAudioWithReference",
-  "inpaintAudioSelection",
-  "extendAudioClip",
-  "addLayer",
-]);
-
 /** Null for a part that is not a tool call. */
 export function toolNameOfPart(part: MessagePart): string | null {
   if (part.type === "dynamic-tool") return part.toolName;

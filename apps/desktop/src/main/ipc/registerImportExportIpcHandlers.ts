@@ -9,14 +9,12 @@ import { IPC_CHANNELS } from "../../shared/ipc";
 import { isSongFormat } from "../../shared/song-formats";
 import { isSpliceAsset, SPLICE_ASSET_DIRECTORY } from "../../shared/splice";
 import { withReadableFileErrors } from "../file-error-message";
-import type { ProjectService } from "../project-service";
 import type { CountUsage, UsageCounts } from "../reports";
 import { parseImportContext, toUint8Array } from "./ipc-utils";
 import type { TrustedWindow } from "./trusted-window";
 
 export function registerImportExportIpcHandlers(
   trustedWindow: TrustedWindow,
-  service: ProjectService,
   count: CountUsage,
 ): void {
   /** Counts only what was written, not a dialog that was closed. */
@@ -30,17 +28,17 @@ export function registerImportExportIpcHandlers(
   };
 
   ipcMain.handle(IPC_CHANNELS.importMidi, (event) => {
-    const window = trustedWindow(event);
-    return withReadableFileErrors("import", () => service.importMidi(window));
+    const { browserWindow, services } = trustedWindow(event);
+    return withReadableFileErrors("import", () => services.projectService.importMidi(browserWindow));
   });
   ipcMain.handle(IPC_CHANNELS.importAudio, (event) => {
-    const window = trustedWindow(event);
-    return withReadableFileErrors("import", () => service.importAudio(window));
+    const { browserWindow, services } = trustedWindow(event);
+    return withReadableFileErrors("import", () => services.projectService.importAudio(browserWindow));
   });
   ipcMain.handle(
     IPC_CHANNELS.importAudioData,
     (event, name: unknown, data: unknown, context: unknown) => {
-      trustedWindow(event);
+      const { projectService } = trustedWindow(event).services;
       if (typeof name !== "string" || name.length < 1 || name.length > 240) {
         throw new Error("Invalid audio import request.");
       }
@@ -53,26 +51,26 @@ export function registerImportExportIpcHandlers(
       const { madeFrom } = context as { madeFrom?: unknown };
       // Audio made from a Splice sound stays as recognizable as the sound itself.
       if (typeof madeFrom === "string" && isSpliceAsset(madeFrom)) {
-        return service.importAudioFromBytes(name, bytes, generation, SPLICE_ASSET_DIRECTORY);
+        return projectService.importAudioFromBytes(name, bytes, generation, SPLICE_ASSET_DIRECTORY);
       }
-      return service.importAudioFromBytes(name, bytes, generation);
+      return projectService.importAudioFromBytes(name, bytes, generation);
     },
   );
   ipcMain.handle(
     IPC_CHANNELS.deleteStagedAsset,
     (event, assetPath: unknown, context: unknown) => {
-      trustedWindow(event);
+      const { projectService } = trustedWindow(event).services;
       if (typeof assetPath !== "string" || assetPath.length < 1) {
         throw new Error("Invalid staged asset cleanup request.");
       }
       const generation = parseImportContext(context);
-      return service.deleteStagedAsset(assetPath, generation);
+      return projectService.deleteStagedAsset(assetPath, generation);
     },
   );
   ipcMain.handle(
     IPC_CHANNELS.exportMidi,
     (event, suggestedName: unknown, data: unknown) => {
-      const window = trustedWindow(event);
+      const { browserWindow, services } = trustedWindow(event);
       if (
         typeof suggestedName !== "string" ||
         suggestedName.length < 1 ||
@@ -82,14 +80,14 @@ export function registerImportExportIpcHandlers(
         throw new Error("Invalid MIDI export request.");
       }
       return exportFile("midi", () =>
-        service.exportMidi(window, suggestedName, data),
+        services.projectService.exportMidi(browserWindow, suggestedName, data),
       );
     },
   );
   ipcMain.handle(
     IPC_CHANNELS.exportSong,
     (event, suggestedName: unknown, format: unknown, data: unknown) => {
-      const window = trustedWindow(event);
+      const { browserWindow, services } = trustedWindow(event);
       if (
         typeof suggestedName !== "string" ||
         suggestedName.length < 1 ||
@@ -101,12 +99,12 @@ export function registerImportExportIpcHandlers(
       }
       assertExportSongSize(data.byteLength);
       return exportFile(format, () =>
-        service.exportSong(window, suggestedName, format, data),
+        services.projectService.exportSong(browserWindow, suggestedName, format, data),
       );
     },
   );
   ipcMain.handle(IPC_CHANNELS.exportWavStems, (event, stems: unknown) => {
-    const window = trustedWindow(event);
+    const { browserWindow, services } = trustedWindow(event);
     if (!Array.isArray(stems) || stems.length === 0) {
       throw new Error("Invalid stem export request.");
     }
@@ -126,8 +124,8 @@ export function registerImportExportIpcHandlers(
       stems as { fileName: string; data: Uint8Array }[],
     );
     return exportFile("stems", () =>
-      service.exportWavStems(
-        window,
+      services.projectService.exportWavStems(
+        browserWindow,
         stems as { fileName: string; data: Uint8Array }[],
       ),
     );

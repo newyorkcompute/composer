@@ -621,6 +621,27 @@ test("a section that is dragged to the start takes the music of every track alon
   assertLevel(peak(left.slice(middle)), HIT_LEVEL * TRACK_LEVEL, "The loop after the piano");
 });
 
+test("two songs in two windows are saved, played and exported apart", async () => {
+  const folders = ["First", "Second"].map((name) => path.join(workDir, name));
+  const [first, second] = await openSession(async (session) => {
+    await session.importSong();
+    await session.saveAs(folders[0]);
+    const other = await session.openWindow();
+    await other.importSong();
+    await other.saveAs(folders[1]);
+
+    await session.setTempo(120, 100);
+    await other.setTempo(120, 150);
+    await session.waitForAutosave(folders[0], 100);
+    await other.waitForAutosave(folders[1], 150);
+    return [await session.exportSong("first.wav"), await other.exportSong("second.wav")];
+  });
+
+  // Both songs last 16 beats.
+  assert.equal(first.seconds, (16 * 60) / 100);
+  assert.equal(second.seconds, (16 * 60) / 150);
+});
+
 test("a song survives import, edit, play, save, reopen and export", async () => {
   const saved = path.join(workDir, "Demo.composer-project");
   const moved = path.join(workDir, "moved", "Demo.composer-project");

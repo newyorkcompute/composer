@@ -1,15 +1,15 @@
-import type { BrowserWindow, IpcMainInvokeEvent } from "electron";
+import type { IpcMainInvokeEvent } from "electron";
 
-export type TrustedWindow = (event: IpcMainInvokeEvent) => BrowserWindow;
+import type { ProjectWindow } from "../project-window";
+import type { ProjectWindows } from "../project-windows";
 
-export function createTrustedWindow(
-  getMainWindow: () => BrowserWindow | null,
-): (event: IpcMainInvokeEvent) => BrowserWindow {
-  return (event: IpcMainInvokeEvent): BrowserWindow => {
-    const mainWindow = getMainWindow();
-    if (!mainWindow || event.sender !== mainWindow.webContents) {
-      throw new Error("Rejected IPC from an untrusted renderer.");
-    }
-    return mainWindow;
+/** The window that sent a request. Work on a song has to use that window's own services. */
+export type TrustedWindow = (event: IpcMainInvokeEvent) => ProjectWindow;
+
+export function createTrustedWindow(windows: Pick<ProjectWindows, "find">): TrustedWindow {
+  return (event) => {
+    const window = windows.find(event.sender);
+    if (!window) throw new Error("Rejected IPC from an untrusted renderer.");
+    return window;
   };
 }

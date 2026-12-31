@@ -28,8 +28,10 @@ vi.mock("electron", () => ({
 import { DEMO_PROJECT } from "@composer/song";
 import { MAX_IMPORT_FILE_BYTES } from "../shared/import-limits";
 import { ChatStore } from "./chat-store";
+import { RecentProjects } from "./recent-projects";
 import { createTestProjectService } from "../test/project-service";
 import { wavBytes } from "../test/audio-project";
+import { OWN_CHATS } from "../test/chat-seal";
 import { tempDirMaker } from "../test/temp-dirs";
 
 const makeTempDir = tempDirMaker();
@@ -151,7 +153,7 @@ describe("ProjectService openPath", () => {
     await mkdir(path.join(userData, "recent-projects.json"));
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const opened = await service.openPath(path.join(directory, "project.composer"));
-    expect(opened.project.name).toBe("Other");
+    expect(opened?.project.name).toBe("Other");
     expect(service.getCurrentProjectDirectory()).toBe(directory);
     expect(logged).toHaveBeenCalledOnce();
     logged.mockRestore();
@@ -190,8 +192,7 @@ describe("ProjectService recent", () => {
       ]),
     );
 
-    const service = createTestProjectService(userData);
-    const result = await service.recent();
+    const result = await new RecentProjects(userData).list();
 
     expect(result).toEqual([
       {
@@ -208,7 +209,9 @@ describe("ProjectService recent", () => {
   });
 
   it("remembers projects on a drive that is away", async () => {
-    const service = createTestProjectService(await makeTempDir());
+    const userData = await makeTempDir();
+    const recent = new RecentProjects(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     const parent = await makeTempDir();
     const saveTo = async (directory: string) => {
@@ -218,9 +221,9 @@ describe("ProjectService recent", () => {
     await saveTo("Drive");
     await rename(path.join(parent, "Drive"), path.join(parent, "Away"));
     await saveTo("Local");
-    expect((await service.recent()).map(({ name }) => name)).toEqual(["Local"]);
+    expect((await recent.list()).map(({ name }) => name)).toEqual(["Local"]);
     await rename(path.join(parent, "Away"), path.join(parent, "Drive"));
-    expect((await service.recent()).map(({ name }) => name)).toEqual(["Local", "Drive"]);
+    expect((await recent.list()).map(({ name }) => name)).toEqual(["Local", "Drive"]);
   });
 
   it("leads back to the song before the open one, not to the open one", async () => {
@@ -256,8 +259,7 @@ describe("ProjectService recent", () => {
       JSON.stringify(projects),
     );
 
-    const service = createTestProjectService(userData);
-    const result = await service.recent();
+    const result = await new RecentProjects(userData).list();
 
     expect(result).toHaveLength(10);
     expect(result.map((project) => project.name)).toEqual(
@@ -269,9 +271,7 @@ describe("ProjectService recent", () => {
     const userData = await makeTempDir();
     await writeFile(path.join(userData, "recent-projects.json"), "{ not json");
 
-    const service = createTestProjectService(userData);
-
-    await expect(service.recent()).resolves.toEqual([]);
+    await expect(new RecentProjects(userData).list()).resolves.toEqual([]);
   });
 });
 
@@ -325,7 +325,7 @@ describe("ProjectService chat files", () => {
   it("never saves a chat into a project that opened after it", async () => {
     const service = createTestProjectService(await makeTempDir());
     const { projectGeneration } = await service.initialize();
-    const chat = new ChatStore((task, generation) => service.withProjectFolder(task, generation));
+    const chat = new ChatStore((task, generation) => service.withProjectFolder(task, generation), OWN_CHATS);
     const chatOf = (chatId: string) => ({ version: 1 as const, chatId, updatedAt: "", messages: [] });
     await chat.save(chatOf("old"), projectGeneration);
     await expect(chat.load()).resolves.toMatchObject({ chatId: "old" });
@@ -345,7 +345,7 @@ describe("ProjectService chat files", () => {
     await writeFile(replaced, "{}");
     const service = createTestProjectService(userData);
     await service.initialize();
-    const chat = new ChatStore((task, generation) => service.withProjectFolder(task, generation));
+    const chat = new ChatStore((task, generation) => service.withProjectFolder(task, generation), OWN_CHATS);
     await chat.saveCheckpoint("m1", DEMO_PROJECT);
     await chat.save({
       version: 1,

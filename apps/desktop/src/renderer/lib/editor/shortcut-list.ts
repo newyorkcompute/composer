@@ -91,6 +91,8 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { action: "Save as", keys: ["mod+shift+S"] },
       { action: "Open", keys: ["mod+O"] },
       { action: "New project", keys: ["mod+N"] },
+      { action: "New window", keys: ["mod+shift+N"] },
+      { action: "Close window", keys: ["mod+W"] },
       { action: "Settings", keys: ["mod+,"] },
       { action: "This list", keys: ["mod+/"] },
     ],

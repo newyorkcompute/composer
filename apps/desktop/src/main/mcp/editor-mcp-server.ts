@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import http from "node:http";
 
 import { handleMcpRpc, type McpToolCaller } from "../../shared/mcp-rpc";
@@ -12,7 +13,14 @@ import {
   type McpServerStatus,
 } from "../../shared/mcp";
 
+/** Enough for every app that is connected at once. */
+const MAX_CONNECTIONS = 100;
+const CONNECTION_HEADER = "mcp-session-id";
+
+/** The tools here answer calls that don't belong to a connection. */
 export interface EditorMcpServerOptions extends McpToolCaller {
+  /** Makes the tools for an app that connects. */
+  connect: () => McpToolCaller;
   /** Preferred port. Port 0 asks the OS for an ephemeral port. */
   port?: number;
   portAttempts?: number;
@@ -29,6 +37,8 @@ export class EditorMcpServer {
   private readonly portAttempts: number;
   private readonly maxBodyBytes: number;
   private readonly callTool: McpToolCaller["callTool"];
+  private readonly connect: () => McpToolCaller;
+  private readonly connections = new Map<string, McpToolCaller>();
 
   constructor(options: EditorMcpServerOptions) {
     this.preferredPort = options.port ?? COMPOSER_MCP_PORT;
@@ -36,6 +46,7 @@ export class EditorMcpServer {
       options.port === 0 ? 1 : (options.portAttempts ?? COMPOSER_MCP_PORT_ATTEMPTS);
     this.maxBodyBytes = options.maxBodyBytes ?? MCP_MAX_BODY_BYTES;
     this.callTool = options.callTool;
+    this.connect = options.connect;
   }
 
   getStatus(): McpServerStatus {
@@ -76,6 +87,15 @@ export class EditorMcpServer {
     await new Promise<void>((resolve, reject) => {
       httpServer.close((error) => (error ? reject(error) : resolve()));
     });
+  }
+
+  private addConnection(): string {
+    const id = randomUUID();
+    this.connections.set(id, this.connect());
+    if (this.connections.size > MAX_CONNECTIONS) {
+      this.connections.delete(this.connections.keys().next().value!);
+    }
+    return id;
   }
 
   private boundPort(): number | null {
@@ -204,12 +224,22 @@ export class EditorMcpServer {
       return;
     }
 
-    const outcome = await handleMcpRpc(message, { callTool: this.callTool });
+    const connectionId = headerValue(request.headers[CONNECTION_HEADER]);
+    const caller =
+      connectionId === undefined ? { callTool: this.callTool } : this.connections.get(connectionId);
+    if (!caller) {
+      // As when Composer has restarted. The protocol then has the app connect again.
+      writeJson(response, 404, { error: "Session not found" });
+      return;
+    }
+
+    const outcome = await handleMcpRpc(message, caller);
     if (outcome.type === "accepted") {
       response.writeHead(202, { "cache-control": "no-store" });
       response.end();
       return;
     }
+    if (outcome.isConnected) response.setHeader(CONNECTION_HEADER, this.addConnection());
     writeJson(response, 200, outcome.body);
   }
 }

@@ -20,20 +20,13 @@ import { registerUpdateIpcHandlers } from "./registerUpdateIpcHandlers";
 import type { RegisterIpcHandlersDeps } from "./types";
 
 export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
-  const trustedWindow = createTrustedWindow(deps.getMainWindow);
+  const trustedWindow = createTrustedWindow(deps.windows);
 
-  registerAccountIpcHandlers(trustedWindow, deps.getMainWindow, deps.account, deps.reports.count);
-  registerAgentIpcHandlers(trustedWindow, deps.agentService);
-  registerDictationIpcHandlers(trustedWindow, deps.dictation, deps.reports.count);
+  registerAccountIpcHandlers(trustedWindow, deps.windows, deps.account, deps.reports.count);
+  registerAgentIpcHandlers(trustedWindow);
+  registerDictationIpcHandlers(trustedWindow, deps.reports.count);
   registerFeedbackIpcHandlers(trustedWindow, deps.feedback);
-  registerMusicIpcHandlers(
-    trustedWindow,
-    deps.projectService,
-    deps.musicProviders,
-    deps.audioListening,
-    deps.generatedLibrary,
-    deps.stemModel,
-  );
+  registerMusicIpcHandlers(trustedWindow, deps.generatedLibrary, deps.stemModel);
   registerMusicFinetuneIpcHandlers(
     trustedWindow,
     deps.finetuneService,
@@ -46,39 +39,29 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.geminiSettings,
     deps.aceMusicSettings,
     deps.anthropicSettings,
-    deps.musicProviders,
     deps.chatProvider,
     deps.projectsFolder,
     deps.appearance,
     deps.welcome,
   );
   registerCreditsIpcHandlers(trustedWindow, deps.credits);
-  registerNativeEngineIpcHandlers(trustedWindow, deps.nativeEngine, deps.reports);
+  registerNativeEngineIpcHandlers(trustedWindow, deps.reports);
   registerReportsIpcHandlers(trustedWindow, deps.reports);
   registerProjectIpcHandlers(
     trustedWindow,
-    deps.projectService,
-    deps.appState,
     deps.rebuildApplicationMenu,
-    deps.dialogError,
     deps.syncEditHistoryMenuState,
   );
-  registerImportExportIpcHandlers(trustedWindow, deps.projectService, deps.reports.count);
+  registerImportExportIpcHandlers(trustedWindow, deps.reports.count);
   registerSampleLibraryIpcHandlers(
     trustedWindow,
     deps.sampleLibrary,
     deps.generatedLibrary,
-    deps.projectService,
     deps.reports.count,
   );
-  registerSpliceIpcHandlers(trustedWindow, deps.splice, deps.projectService, deps.reports.count);
-  registerCloseIpcHandlers(
-    trustedWindow,
-    deps.getMainWindow,
-    deps.appState,
-    deps.pendingChanges,
-  );
-  registerChatIpcHandlers(trustedWindow, deps.chatStore);
+  registerSpliceIpcHandlers(trustedWindow, deps.splice, deps.reports.count);
+  registerCloseIpcHandlers(trustedWindow);
+  registerChatIpcHandlers(trustedWindow);
   registerUpdateIpcHandlers(trustedWindow, deps.updates);
-  registerMcpIpcHandlers(trustedWindow, deps.mcpServer, deps.toolBridge);
+  registerMcpIpcHandlers(trustedWindow, deps.mcpServer);
 }

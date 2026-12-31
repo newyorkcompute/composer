@@ -1,4 +1,5 @@
 import type { MidiTrackExcerpt } from "./project-context-schema";
+import { formatSongId, quoteSongText } from "./song-text";
 
 export interface FormatMidiExcerptOptions {
   tracksTruncated?: boolean;
@@ -22,7 +23,7 @@ export function formatMidiExcerptForPrompt(
   }
 
   const lines = excerpts.map((track) => {
-    const header = `[${track.id}] ${track.name} (${track.scope})`;
+    const header = `[${formatSongId(track.id)}] ${quoteSongText(track.name)} (${track.scope})`;
     if (track.notes.length === 0) {
       return `${header}: (no notes)`;
     }

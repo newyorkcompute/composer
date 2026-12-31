@@ -534,6 +534,14 @@ export const SCENES = [
     shows: "::-p-text(Connect your Splice account)",
   },
   {
+    id: "chat-from-outside",
+    // Reloads too, so it also needs an app without a song.
+    ownAppEnv: {},
+    open: (page) =>
+      reopenWithChat(page, { messages: [userMessage("Make the drums hit harder")], outsideIds: ["ask"] }),
+    shows: find("button", "Let It Read Them"),
+  },
+  {
     id: "chat-went-back",
     // Reloads too, so it also needs an app without a song.
     ownAppEnv: {},

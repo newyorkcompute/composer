@@ -26,6 +26,7 @@ function open(first: Partial<Parameters<typeof useChatAutosave>[0]> = {}) {
     undone: null as Parameters<typeof useChatAutosave>[0]["undone"],
     cost: NO_COST,
     isReplyUnfinished: true,
+    outsideIds: new Set<string>(),
     ...first,
   };
   const hook = renderHook(useChatAutosave, { initialProps: props });

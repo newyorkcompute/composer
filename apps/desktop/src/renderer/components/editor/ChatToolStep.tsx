@@ -14,7 +14,8 @@ import {
 } from "@/components/ui/trace";
 import { MUSIC_PROVIDER_NAMES } from "@composer/ai-music/music-provider";
 import { toolLabel } from "@/lib/agent/tool-labels";
-import { COMPOSING_TOOLS, type ToolOutcome, type ToolStep } from "@/lib/agent/tool-parts";
+import type { ToolOutcome, ToolStep } from "@/lib/agent/tool-parts";
+import { COMPOSING_TOOLS } from "../../../shared/paid-calls";
 import { ComposedSound } from "./ComposedSound";
 import { StemSplitLabel } from "./StemProgressStatus";
 import { ToolElapsedTime } from "./ToolElapsedTime";

@@ -33,8 +33,7 @@ describe("configureMediaPermissions", () => {
   });
 
   it("grants media for the trusted window and denies others", () => {
-    const mainWindow = { webContents: { id: 42 } } as never;
-    configureMediaPermissions(mainWindow);
+    configureMediaPermissions((webContents) => webContents?.id === 42);
 
     const requestCallback = vi.fn();
     handlers.request?.({ id: 42 }, "media", requestCallback);
@@ -56,7 +55,7 @@ describe("configureMediaPermissions", () => {
   });
 
   it.each(["midi", "midiSysex", "clipboard-sanitized-write"])("grants %s only to the trusted window", (permission) => {
-    configureMediaPermissions({ webContents: { id: 42 } } as never);
+    configureMediaPermissions((webContents) => webContents?.id === 42);
 
     for (const [id, allowed] of [[42, true], [99, false]] as const) {
       const callback = vi.fn();

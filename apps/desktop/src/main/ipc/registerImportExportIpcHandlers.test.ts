@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
-import { handlers, invoke, rejectUntrusted } from "../../test/ipc-handlers";
+import { fakeProjectWindow, handlers, invoke, rejectUntrusted } from "../../test/ipc-handlers";
 
 vi.mock("electron", async () => ({
   ipcMain: (await import("../../test/ipc-handlers")).ipcMain,
@@ -26,12 +26,7 @@ describe("registerImportExportIpcHandlers", () => {
   beforeEach(async () => {
     handlers.clear();
     vi.clearAllMocks();
-    trustedWindow.mockReturnValue(mainWindow);
-
-    const { registerImportExportIpcHandlers } = await import(
-      "./registerImportExportIpcHandlers"
-    );
-    registerImportExportIpcHandlers(trustedWindow, {
+    const projectService = {
       importMidi,
       importAudio,
       importAudioFromBytes,
@@ -39,7 +34,15 @@ describe("registerImportExportIpcHandlers", () => {
       exportMidi,
       exportSong,
       exportWavStems,
-    } as never, count);
+    };
+    trustedWindow.mockReturnValue(
+      fakeProjectWindow({ projectService }, { browserWindow: mainWindow }).window,
+    );
+
+    const { registerImportExportIpcHandlers } = await import(
+      "./registerImportExportIpcHandlers"
+    );
+    registerImportExportIpcHandlers(trustedWindow, count);
   });
 
   it("imports MIDI and audio through the trusted window", async () => {

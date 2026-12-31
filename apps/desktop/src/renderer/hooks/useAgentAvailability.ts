@@ -29,6 +29,7 @@ export function useAgentAvailability(refreshToken: string | number = 0) {
   const [agentStatus, setAgentStatus] = useState<AgentStatus | null>(null);
   const [selectError, setSelectError] = useState<string | null>(null);
   const requestIdRef = useRef(0);
+  const selectionsRunningRef = useRef(0);
 
   const refresh = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -58,12 +59,15 @@ export function useAgentAvailability(refreshToken: string | number = 0) {
   const selectModel = useCallback(async (choice: ChatModelChoice) => {
     const requestId = ++requestIdRef.current;
     setSelectError(null);
+    selectionsRunningRef.current += 1;
     try {
       const status = await window.composer.settings.setChatModel(choice);
+      selectionsRunningRef.current -= 1;
       if (requestId !== requestIdRef.current) return;
       setAgentStatus(status);
       setAvailability(toAvailability(status));
     } catch {
+      selectionsRunningRef.current -= 1;
       if (requestId !== requestIdRef.current) return;
       setSelectError("Could not change the chat model.");
     }
@@ -73,6 +77,15 @@ export function useAgentAvailability(refreshToken: string | number = 0) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- asks the main process, and shows that it is loading
     void refresh();
   }, [refresh, refreshToken]);
+
+  // Another window can have changed the model or a key. A choice being saved here is newer than that.
+  useEffect(() => {
+    const checkAgain = () => {
+      if (selectionsRunningRef.current === 0) void refresh();
+    };
+    window.addEventListener("focus", checkAgain);
+    return () => window.removeEventListener("focus", checkAgain);
+  }, [refresh]);
 
   return { availability, agentStatus, selectError, refresh, selectModel };
 }

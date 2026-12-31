@@ -15,6 +15,7 @@ import {
   readCheckpoint,
   writeCheckpoint,
 } from "./chat-checkpoints";
+import type { ChatSeal } from "./chat-seal";
 import { readOwnFile } from "./own-files";
 import { placeFile } from "./place-file";
 
@@ -44,7 +45,10 @@ export async function copyChatFiles(from: string, to: string): Promise<void> {
 }
 
 export class ChatStore {
-  constructor(private readonly inProjectFolder: InProjectFolder) {}
+  constructor(
+    private readonly inProjectFolder: InProjectFolder,
+    private readonly seal: Pick<ChatSeal, "sign" | "isOwn">,
+  ) {}
 
   load(): Promise<LoadedChat | null> {
     return this.inProjectFolder(async (directory) => {
@@ -93,13 +97,25 @@ export class ChatStore {
 
     const result = storedChatSchema.safeParse(parsed);
     if (!result.success) return null;
-    return result.data;
+    const chat = result.data;
+    const { seal, ...contents } = parsed as Record<string, unknown>;
+    if (await this.seal.isOwn(projectDirectory, JSON.stringify(contents), seal)) return chat;
+    const messages = [...chat.messages, ...(chat.undone?.messages ?? [])];
+    return {
+      ...chat,
+      outsideIds: messages.map(({ id }) => id),
+      // Going on with it would answer a request that the user didn't make.
+      isReplyUnfinished: undefined,
+    };
   }
 
   /** Keeps the whole chat, however long it is. */
-  private write(projectDirectory: string, chat: StoredChat): Promise<void> {
+  private async write(projectDirectory: string, chat: StoredChat): Promise<void> {
+    // As it reads back from the file, which has no undefined values.
+    const contents = JSON.parse(JSON.stringify(chat)) as object;
+    const seal = await this.seal.sign(JSON.stringify(contents));
     return placeFile(path.join(projectDirectory, CHAT_FILENAME), (temporaryPath) =>
-      writeFile(temporaryPath, JSON.stringify(chat), "utf8"),
+      writeFile(temporaryPath, JSON.stringify({ ...contents, seal }), "utf8"),
     );
   }
 }

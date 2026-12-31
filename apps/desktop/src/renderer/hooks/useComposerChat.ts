@@ -9,6 +9,7 @@ import {
 
 import type { ChatPicture } from "@composer/assistant/chat-pictures";
 import type { AgentContextRef } from "@composer/assistant/chat-request";
+import { isPaidCall, MAX_PAID_CALLS } from "../../shared/paid-calls";
 import { NO_COST, type SessionCost } from "../../shared/session-cost";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import { dispatchAndRender } from "@/hooks/dispatch-and-render";
@@ -67,6 +68,11 @@ export interface ComposerChatHelpers {
   bringBackUndone(): Promise<boolean>;
   /** What the chat and music models have cost for this song. */
   cost: SessionCost;
+  /** Whether the newest message came with the song from somewhere else. The model doesn't get those. */
+  isLastOutside: boolean;
+  hasOutsideMessages: boolean;
+  /** Takes them as the user's own. */
+  trustOutsideMessages(): void;
   restoreError: string | null;
   clearRestoreError(): void;
   stop(): void;
@@ -75,6 +81,13 @@ export interface ComposerChatHelpers {
 
 /** Far more than a whole song with many layers takes. It stops a model that goes in circles. */
 export const MAX_REPLY_STEPS = 50;
+
+const PAID_LIMIT_RESULT = {
+  ok: false,
+  error: `Composer stopped this before it cost anything, because one request can make at most ${MAX_PAID_CALLS} paid calls. Say what is done and what is left, and ask the user whether to go on. Don't call a paid tool again before they answer.`,
+};
+
+const NO_IDS: ReadonlySet<string> = new Set();
 
 /** Why a reply waits for the user to go on with it. */
 const PAUSES = {
@@ -118,11 +131,18 @@ export function useComposerChat(
   /** Where the playhead was when the user wrote. The song can play on while the chat works. */
   const playheadBeatRef = useRef<number | null>(null);
 
+  const [outsideIds, setOutsideIds] = useState(NO_IDS);
+  const outsideIdsRef = useRef(outsideIds);
+  useLayoutEffect(() => {
+    outsideIdsRef.current = outsideIds;
+  });
+
   const { tries, setTries, resetTries } = useRetryCount();
   const transport = useMemo(
     () =>
       new IpcChatTransport({
         onStepDone: resetTries,
+        isOutside: (id) => outsideIdsRef.current.has(id),
         getContext: () =>
           buildCompactProjectContext(resolveProject(storeRef.current), {
             instruments: plugins.names("instrument"),
@@ -138,6 +158,7 @@ export function useComposerChat(
   const userTurnRef = useRef(0);
   /** The steps that the reply already had when the user last let it go on. */
   const stepsBeforeTurnRef = useRef(0);
+  const paidCallsRef = useRef(0);
   const [pause, setPause] = useState<keyof typeof PAUSES | null>(null);
   const isTurnStale = () => turnGenerationRef.current !== generationRef.current;
 
@@ -172,10 +193,16 @@ export function useComposerChat(
         };
         const addToolResult = addToolResultRef.current;
         if (!addToolResult) return;
+        const { toolName, input } = toolCall;
+        const isPaid = isPaidCall(toolName, input);
+        if (isPaid) paidCallsRef.current += 1;
         try {
-          const output = await recordToolChanges(deps, (recordingDeps) =>
-            executeChatTool(toolCall.toolName, toolCall.input, recordingDeps),
-          );
+          const output =
+            isPaid && paidCallsRef.current > MAX_PAID_CALLS
+              ? PAID_LIMIT_RESULT
+              : await recordToolChanges(deps, (recordingDeps) =>
+                  executeChatTool(toolName, input, recordingDeps),
+                );
           if (isStale()) return;
           void addToolResult({
             tool: toolCall.toolName,
@@ -244,12 +271,14 @@ export function useComposerChat(
     resetCheckpoints(null);
     setCost(NO_COST);
     setPause(null);
+    setOutsideIds(NO_IDS);
     let cancelled = false;
     void window.composer.chat
       .load()
       .then((stored) => {
         if (cancelled || loadedKeyRef.current !== persistenceKey) return;
         const loaded = stored?.chatId === projectId ? stored : null;
+        setOutsideIds(new Set(loaded?.outsideIds));
         setMessages((loaded?.messages ?? []) as UIMessage[]);
         resetCheckpoints(loaded);
         setCost(loaded?.cost ?? NO_COST);
@@ -280,6 +309,7 @@ export function useComposerChat(
     undone,
     cost,
     isReplyUnfinished: isBusy || pause !== null,
+    outsideIds,
   });
   const runTurn = useCallback(
     (
@@ -313,6 +343,7 @@ export function useComposerChat(
       if (text) parts.push({ type: "text", text });
       saveCheckpoint(id);
       userTurnRef.current += 1;
+      paidCallsRef.current = 0;
       playheadBeatRef.current = playheadBeat;
       resetTries();
       runTurn(
@@ -326,13 +357,14 @@ export function useComposerChat(
     // A reply that was paused ended on a whole step.
     const kept = pause === "step-limit" ? messages : withoutCutOffStep(messages);
     const steps = countSteps(kept);
+    // Only the user can let a reply go past its limits.
+    if (!isAutomatic) paidCallsRef.current = 0;
     runTurn(
       (options) => {
         setMessages(kept);
         return sendMessage(undefined, options);
       },
       contextRefs,
-      // Only the user can let a reply go past its limit.
       isAutomatic ? Math.min(stepsBeforeTurnRef.current, steps) : steps,
     );
   };
@@ -362,7 +394,10 @@ export function useComposerChat(
     error: error ?? (pause && !isBusy ? PAUSES[pause] : undefined),
     isBusy,
     sendChatMessage,
-    retryLastTurn: () => runTurn(regenerate, requestRefs),
+    retryLastTurn: () => {
+      paidCallsRef.current = 0;
+      runTurn(regenerate, requestRefs);
+    },
     resumeReply: () => {
       resetTries();
       resume(requestRefs);
@@ -378,6 +413,9 @@ export function useComposerChat(
       return isBack;
     },
     undone,
+    isLastOutside: outsideIds.has(messages.at(-1)?.id ?? ""),
+    hasOutsideMessages: messages.some(({ id }) => outsideIds.has(id)),
+    trustOutsideMessages: () => setOutsideIds(NO_IDS),
     cost,
     bringBackUndone: checkpoints.bringBack,
     restoreError: checkpoints.error,

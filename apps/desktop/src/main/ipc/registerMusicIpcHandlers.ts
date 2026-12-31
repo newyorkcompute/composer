@@ -42,15 +42,14 @@ import {
   MusicCapabilityUnsupportedError,
   type MusicAudioProvider,
   type MusicProviderSession,
-  type MusicProviderRegistry,
 } from "../music-providers";
 import { createMusicProgressEmitter } from "../music-progress-emitter";
 import { MusicRequestRegistry } from "../music-request-registry";
 import type { MusicGenerationResult, TimedSection } from "@composer/ai-music/result";
 import type { MusicStemSeparationResult } from "../music-service";
 import type { GeneratedAudio, GeneratedLibrary } from "../generated-library";
-import type { AudioListeningService } from "../audio-listening-service";
 import { StaleImportError, type ProjectService } from "../project-service";
+import type { ProjectServices } from "../project-window";
 import type { StemModelStore } from "../stem-model-store";
 import type { TrustedWindow } from "./trusted-window";
 
@@ -170,15 +169,13 @@ function planPrompt({ chunks }: CompositionPlan): string {
 
 export function registerMusicIpcHandlers(
   trustedWindow: TrustedWindow,
-  service: ProjectService,
-  musicProviders: MusicProviderRegistry,
-  audioListening: Pick<AudioListeningService, "listen">,
   generatedLibrary: Pick<GeneratedLibrary, "keep">,
   stemModel: Pick<StemModelStore, "read" | "isSaved" | "download">,
   registry: MusicRequestRegistry = defaultMusicRequestRegistry,
 ): void {
   /** Also keeps a copy that every project can use. That copy failing never fails the import. */
   const keepForAllProjects = (
+    service: ProjectService,
     generation: Omit<GeneratedAudio, "sourceFile">,
     assetPath?: string,
   ) => {
@@ -195,6 +192,7 @@ export function registerMusicIpcHandlers(
   };
 
   const importGenerated = async ({
+    service,
     provider,
     kind,
     prompt,
@@ -204,6 +202,7 @@ export function registerMusicIpcHandlers(
     projectGeneration,
     signal,
   }: {
+    service: ProjectService;
     provider: MusicAudioProvider;
     kind: string;
     prompt: string;
@@ -217,7 +216,7 @@ export function registerMusicIpcHandlers(
       .importAudioFromBytes(assetBasename(provider.id, kind, audio), audio, projectGeneration)
       .catch((error: unknown) => {
         // The song was opened again meanwhile, as after a restart of the window. This is paid for.
-        if (error instanceof StaleImportError) keepForAllProjects({ audio, prompt, providerId: provider.id });
+        if (error instanceof StaleImportError) keepForAllProjects(service, { audio, prompt, providerId: provider.id });
         throw error;
       });
     const result = await discardImportedAudioIfCancelled(
@@ -226,12 +225,12 @@ export function registerMusicIpcHandlers(
       { ...imported, generationSuccess, ...(songSections && { songSections }) },
       projectGeneration,
     );
-    keepForAllProjects({ audio, prompt, providerId: provider.id }, imported.assetPath);
+    keepForAllProjects(service, { audio, prompt, providerId: provider.id }, imported.assetPath);
     return result;
   };
 
   ipcMain.handle(IPC_CHANNELS.musicGenerate, async (event, input: unknown) => {
-    trustedWindow(event);
+    const { musicProviders, projectService } = trustedWindow(event).services;
     const request = musicGenerationRequestSchema.parse(input);
     const signal = registry.register(request.requestId);
     const progress = createMusicProgressEmitter({
@@ -269,6 +268,7 @@ export function registerMusicIpcHandlers(
         );
       }
       const result = await importGenerated({
+        service: projectService,
         provider,
         kind: "music",
         prompt: "prompt" in request ? request.prompt : planPrompt(request.compositionPlan),
@@ -290,6 +290,7 @@ export function registerMusicIpcHandlers(
 
   /** Changes a clip's own audio, and imports the version that comes back. */
   const editClipAudio = async (
+    { projectService }: Pick<ProjectServices, "projectService">,
     request: { requestId: string; projectGeneration: number },
     kind: "inpaint" | "extend",
     prompt: string,
@@ -305,7 +306,7 @@ export function registerMusicIpcHandlers(
       const outcome = await edit(provider, {
         signal,
         readAsset: (assetPath, readSignal) =>
-          service.readProjectAssetBytes(
+          projectService.readProjectAssetBytes(
             assetPath,
             request.projectGeneration,
             readSignal,
@@ -315,6 +316,7 @@ export function registerMusicIpcHandlers(
         throw new MusicCancelledError();
       }
       return await importGenerated({
+        service: projectService,
         provider,
         kind,
         prompt,
@@ -331,29 +333,31 @@ export function registerMusicIpcHandlers(
   };
 
   ipcMain.handle(IPC_CHANNELS.musicInpaint, async (event, input: unknown) => {
-    trustedWindow(event);
+    const { services } = trustedWindow(event);
     const request = musicInpaintRequestSchema.parse(input);
     const refusal = refuseSpliceAudio(request.assetPath);
     if (refusal) return refusal;
     return editClipAudio(
+      services,
       request,
       "inpaint",
       stylePrompt(request.replacement),
-      () => musicProviders.getFor("inpaint"),
+      () => services.musicProviders.getFor("inpaint"),
       (provider, session) => provider.inpaint(request, session),
     );
   });
 
   ipcMain.handle(IPC_CHANNELS.musicExtend, async (event, input: unknown) => {
-    trustedWindow(event);
+    const { services } = trustedWindow(event);
     const request = musicExtendRequestSchema.parse(input);
     const refusal = refuseSpliceAudio(request.assetPath);
     if (refusal) return refusal;
     return editClipAudio(
+      services,
       request,
       "extend",
       request.prompt,
-      () => musicProviders.getFor("inpaint", request.sourceProviderId),
+      () => services.musicProviders.getFor("inpaint", request.sourceProviderId),
       (provider, session) => provider.extend(request, session),
     );
   });
@@ -361,7 +365,7 @@ export function registerMusicIpcHandlers(
   ipcMain.handle(
     IPC_CHANNELS.musicGenerateWithReference,
     async (event, input: unknown) => {
-      trustedWindow(event);
+      const { musicProviders, projectService } = trustedWindow(event).services;
       const request = musicReferenceConditioningRequestSchema.parse(input);
       const refusal = refuseSpliceAudio(request.assetPath);
       if (refusal) return refusal;
@@ -371,7 +375,7 @@ export function registerMusicIpcHandlers(
         const outcome = await provider.generateWithReference(request, {
           signal,
           readAsset: (assetPath, readSignal) =>
-            service.readProjectAssetBytes(
+            projectService.readProjectAssetBytes(
               assetPath,
               request.projectGeneration,
               readSignal,
@@ -381,6 +385,7 @@ export function registerMusicIpcHandlers(
           throw new MusicCancelledError();
         }
         return await importGenerated({
+          service: projectService,
           provider,
           kind: "reference",
           prompt: stylePrompt(request.generation),
@@ -398,14 +403,14 @@ export function registerMusicIpcHandlers(
   );
 
   ipcMain.handle(IPC_CHANNELS.musicAddLayer, async (event, input: unknown) => {
-    trustedWindow(event);
+    const { musicProviders, projectService } = trustedWindow(event).services;
     const request = musicLayerRequestSchema.parse(input);
     const signal = registry.register(request.requestId);
     try {
       const provider = await musicProviders.getFor("addLayer");
       const result = await provider.addLayer(request, { signal });
       if (!signal.aborted) {
-        keepForAllProjects({
+        keepForAllProjects(projectService, {
           audio: result.layer,
           prompt: `${request.part}: ${request.description}`,
           providerId: provider.id,
@@ -420,7 +425,7 @@ export function registerMusicIpcHandlers(
   });
 
   ipcMain.handle(IPC_CHANNELS.musicListen, async (event, input: unknown) => {
-    trustedWindow(event);
+    const { audioListening } = trustedWindow(event).services;
     const request = musicListenRequestSchema.parse(input);
     const signal = registry.register(request.requestId);
     try {
@@ -433,7 +438,7 @@ export function registerMusicIpcHandlers(
   });
 
   ipcMain.handle(IPC_CHANNELS.musicSeparateStems, async (event, input: unknown) => {
-    trustedWindow(event);
+    const { musicProviders, projectService } = trustedWindow(event).services;
     const request = musicStemSeparationRequestSchema.parse(input);
     const refusal = refuseSpliceAudio(request.assetPath);
     if (refusal) return refusal;
@@ -443,7 +448,7 @@ export function registerMusicIpcHandlers(
       const outcome = await provider.separateStems(request, {
         signal,
         readAsset: (assetPath, readSignal) =>
-          service.readProjectAssetBytes(
+          projectService.readProjectAssetBytes(
             assetPath,
             request.projectGeneration,
             readSignal,
@@ -455,12 +460,13 @@ export function registerMusicIpcHandlers(
       const keepStems = (separated?: MusicStemSeparationSuccess) =>
         outcome.stems.forEach(({ label, bytes }, index) => {
           keepForAllProjects(
+            projectService,
             { audio: bytes, prompt: `${label} stem`, providerId: provider.id },
             separated?.stems[index]?.assetPath,
           );
         });
       const separated = await importStemSeparationStems(
-        service,
+        projectService,
         {
           projectGeneration: request.projectGeneration,
           requestId: request.requestId,
@@ -486,16 +492,16 @@ export function registerMusicIpcHandlers(
   });
 
   ipcMain.handle(IPC_CHANNELS.musicStemModelDownload, async (event, input: unknown) => {
-    const { webContents } = trustedWindow(event);
+    const window = trustedWindow(event);
     const requestId = musicRequestIdSchema.parse(input);
     const signal = registry.register(requestId);
     let shownPercent = -1;
     try {
       await stemModel.download(signal, (fraction) => {
         const percent = Math.floor(fraction * 100);
-        if (percent === shownPercent || webContents.isDestroyed()) return;
+        if (percent === shownPercent) return;
         shownPercent = percent;
-        webContents.send(IPC_CHANNELS.musicStemModelProgress, fraction);
+        window.send(IPC_CHANNELS.musicStemModelProgress, fraction);
       });
       return null;
     } catch (error) {
@@ -519,7 +525,7 @@ export function registerMusicIpcHandlers(
   });
 
   ipcMain.handle(IPC_CHANNELS.musicPlan, async (event, input: unknown) => {
-    trustedWindow(event);
+    const { musicProviders } = trustedWindow(event).services;
     const request = musicPlanRequestSchema.parse(input);
     const signal = registry.register(request.requestId);
     const provider = await musicProviders.getFor("compositionPlan");

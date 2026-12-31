@@ -1,4 +1,4 @@
-import type { BrowserWindow, WebContents } from "electron";
+import type { WebContents } from "electron";
 import { session } from "electron";
 
 /**
@@ -12,11 +12,12 @@ const ALLOWED_PERMISSIONS: ReadonlySet<string> = new Set([
   "clipboard-sanitized-write",
 ]);
 
-/** Let the app's own window, and nothing else, use what it records from and copy text. */
-export function configureMediaPermissions(mainWindow: BrowserWindow): void {
-  const trustedWebContentsId = mainWindow.webContents.id;
+/** Let the app's own windows, and nothing else, use what it records from and copy text. */
+export function configureMediaPermissions(
+  isOwnWindow: (webContents: WebContents | null) => boolean,
+): void {
   const isAllowed = (webContents: WebContents | null, permission: string) =>
-    webContents?.id === trustedWebContentsId && ALLOWED_PERMISSIONS.has(permission);
+    isOwnWindow(webContents) && ALLOWED_PERMISSIONS.has(permission);
 
   session.defaultSession.setPermissionRequestHandler(
     (webContents, permission, callback) => callback(isAllowed(webContents, permission)),
