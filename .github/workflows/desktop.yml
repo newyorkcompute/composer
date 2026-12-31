@@ -9,8 +9,7 @@ on:
       - '.cursor/**'
       - '.claude/**'
       - 'skills-lock.json'
-  # Merges to main are not checked one by one: the free plan's minutes are
-  # limited, and the nightly run checks them together.
+  # Merges to main are not checked one by one. The nightly run checks them together.
   push:
     tags: ['v*']
   schedule:
@@ -33,27 +32,24 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Three jobs side by side. GitHub bills each one in whole minutes, so the
-  # checks are spread to finish every job in under two. If one grows past that,
-  # move a check to another.
+  # Side by side, so that a pull request waits only for the slowest one. GitHub's standard machines
+  # are free for a public repository.
   verify:
     if: github.event_name == 'pull_request'
     name: verify (${{ matrix.part }})
     strategy:
       fail-fast: false
       matrix:
-        part: [checks, app tests, song and package tests]
-    # Faster than ubuntu-latest for these checks, and 17% cheaper a minute. The
-    # nightly run stays on x64, so both kinds of machine are covered.
+        part: [checks, app tests, package tests, song tests, interface]
+    # Faster than ubuntu-latest for these checks. The nightly run stays on x64, so both kinds of
+    # machine are covered.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     env:
       # Check only the projects this changes, compared with the commit it would
-      # merge into. Coverage and the UI audit are slow, so they run at night.
+      # merge into.
       NX_BASE: HEAD^1
       NX_NO_CLOUD: 'true'
-      # Each test file starts afresh. This lets them share compiled code.
-      NODE_COMPILE_CACHE: /tmp/node-compile-cache
     steps:
       - uses: actions/checkout@v7
         with:
@@ -70,19 +66,31 @@ jobs:
         if: matrix.part == 'checks'
         run: npx nx affected -t lint,typecheck,build --parallel=2 --outputStyle=static
 
+      # With coverage, because code without tests would otherwise stop the next release instead.
       - name: Unit tests of the app
         if: matrix.part == 'app tests'
-        run: npx nx affected -t test --exclude='*,!desktop' --outputStyle=static
+        run: npx nx affected -t test-coverage --exclude='*,!desktop' --outputStyle=static
+      - name: Unit tests of the website and the packages
+        if: matrix.part == 'package tests'
+        run: npx nx affected -t test-coverage --exclude=desktop --parallel=2 --outputStyle=static
 
-      - name: Unit tests of the packages
-        if: matrix.part == 'song and package tests'
-        run: npx nx affected -t test --exclude=desktop --parallel=2 --outputStyle=static
-      - uses: ./.github/actions/cache-electron
-        if: matrix.part == 'song and package tests'
       # These need the packaged app, which Nx builds first.
+      - uses: ./.github/actions/cache-electron
+        if: matrix.part == 'song tests' || matrix.part == 'interface'
       - name: Song tests in the real app
-        if: matrix.part == 'song and package tests'
+        if: matrix.part == 'song tests'
         run: npx nx affected -t test-songs --outputStyle=stream
+      # In dark mode only, which takes half as long. The nightly run also checks light mode.
+      - name: UI audit
+        if: matrix.part == 'interface'
+        run: npx nx affected -t audit-ui --outputStyle=stream -- dark
+      - uses: actions/upload-artifact@v7
+        if: failure() && matrix.part == 'interface'
+        with:
+          name: ui-audit-report
+          path: apps/desktop/ui-audit-report
+          retention-days: 7
+          if-no-files-found: ignore
 
   verify-all:
     needs: nightly-gate

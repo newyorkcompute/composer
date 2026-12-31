@@ -42,7 +42,7 @@ GitHub lets you merge without a review, with failing checks or with open comment
 - Before opening a PR, review the branch with `.agents/skills/thermo-nuclear-code-quality-review/SKILL.md`. Read the file directly: agents can't start that skill by name.
 - When you work for the maintainer, `siddharthkul`, merge your own PR once CI is green and its comments are resolved. They have agreed to this for every PR, so don't ask each time. When you work for anyone else, leave the merge to the maintainer.
 - **A merge that changes the website puts it live on heycomposer.com.** If the PR has a migration, that has to run on the live database before the merge, because the new code expects it. Ask for that step.
-- Before merging, wait for CI (all three `verify` jobs) and the `CodeRabbit` check to finish on the latest commit. `verify` does not run on PRs that only change docs or skills.
+- Before merging, wait for CI (every `verify` job) and the `CodeRabbit` check to finish on the latest commit. `verify` does not run on PRs that only change docs or skills.
 - If the `CodeRabbit` check hasn't appeared after 5 minutes, or says that the review was skipped or paused, comment `@coderabbitai review` once. If CodeRabbit reports a review or usage limit or a failed review, or none has started 5 minutes after your comment, merge without its review.
 - Triage every CodeRabbit finding. Fix valid ones on the branch, and say briefly why any other is invalid. A passing `CodeRabbit` check is not approval: it also passes when no review ran.
 
@@ -50,7 +50,7 @@ GitHub lets you merge without a review, with failing checks or with open comment
 
 Run tasks from the repo root with `npm run <task>`: `dev`, `dev:web`, `test`, `typecheck`, `lint`, `knip`, `doctor:changed`. To run one unit test file, go to its app or package first, then `npx vitest run <file>`. From the root it can't find the imports.
 
-Hooks run lint on commit, and `typecheck`, `knip`, `doctor:changed` and `test:changed` on push. Pull requests repeat those and add all unit tests and the song tests. Coverage, `audit:ui`, `audit:web`, `test:random` and the engine's tests on macOS run only at night on `main`, so run the ones your change can affect yourself. A failed night opens an issue called “The nightly check failed”, which closes by itself after a good one.
+Hooks run lint on commit, and `typecheck`, `knip`, `doctor:changed` and `test:changed` on push. Pull requests repeat those and add all unit tests with their coverage floors, the song tests, and `audit:ui` in dark mode. Light mode, `audit:web`, `test:random` and the engine's tests on macOS run only at night on `main`, so run the ones your change can affect yourself. A failed night opens an issue called “The nightly check failed”, which closes by itself after a good one.
 
 Before deleting something that `knip` calls unused, check that nothing loads it by name. If something does, add it to `knip.jsonc`.
 
