@@ -4,10 +4,9 @@ import { app, BrowserWindow, screen } from "electron";
 
 import { appMetadata } from "../app-metadata";
 import { pageQuery } from "../shared/asset-host";
+import { MIN_WINDOW_SIZE, placeNewWindow } from "./window-placement";
 
 const DEFAULT_SIZE = { width: 1280, height: 800 };
-/** How far a new window sits below and right of the one it was opened from. */
-const CASCADE_PX = 28;
 
 function isDisposedFrameError(error: unknown): boolean {
   return (
@@ -98,25 +97,21 @@ function macWindowControlsPosition(): Electron.Point {
   return { x: 14, y: (MAC_WINDOW_CONTROLS_HEIGHT - buttonHeight) / 2 };
 }
 
-/** Next to the window in front, and not exactly over it. Without one, Electron centers the window. */
+/** Next to the window in front. Without one, Electron centers the window. */
 function windowBounds(front: BrowserWindow | null): Electron.BrowserWindowConstructorOptions {
   if (!front || front.isFullScreen() || front.isMaximized()) return DEFAULT_SIZE;
-  const { x, y, width, height } = front.getBounds();
-  const { workArea } = screen.getDisplayMatching({ x, y, width, height });
-  const isPastEdge =
-    x + CASCADE_PX + width > workArea.x + workArea.width ||
-    y + CASCADE_PX + height > workArea.y + workArea.height;
-  // Starts over from the corner, as other apps do.
-  const [left, top] = isPastEdge ? [workArea.x, workArea.y] : [x + CASCADE_PX, y + CASCADE_PX];
-  return { x: left, y: top, width, height };
+  const bounds = front.getBounds();
+  const { workArea } = screen.getDisplayMatching(bounds);
+  const others = BrowserWindow.getAllWindows().map((window) => window.getBounds());
+  return placeNewWindow(bounds, workArea, others);
 }
 
 /** Makes the window without its page, so that everything the page asks for can be set up first. */
 export function createBrowserWindow(front: BrowserWindow | null): BrowserWindow {
   const window = new BrowserWindow({
     ...windowBounds(front),
-    minWidth: 960,
-    minHeight: 600,
+    minWidth: MIN_WINDOW_SIZE.width,
+    minHeight: MIN_WINDOW_SIZE.height,
     title: appMetadata.productName,
     show: false,
     // On macOS the renderer's top bar is also the title bar.
