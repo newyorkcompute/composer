@@ -82,6 +82,7 @@ export function TransportButton({
 }
 
 const TOGGLE_DISC = "editor-transport-disc editor-transport-disc-toggle";
+const PANEL_DISC = "editor-transport-disc editor-transport-disc-panel";
 
 export function TransportBrowserToggle({
   browserOpen,
@@ -92,6 +93,7 @@ export function TransportBrowserToggle({
 }) {
   return (
     <TransportButton
+      discClassName={PANEL_DISC}
       label="Show browser"
       tooltip={browserOpen ? "Hide browser" : "Show browser"}
       icon={browserOpen ? <PanelLeftClose size={16} /> : <PanelLeft size={16} />}
@@ -347,6 +349,7 @@ export function TransportEndControls({
         </MenuContent>
       </Menu>
       <TransportButton
+        discClassName={PANEL_DISC}
         label="Ask Composer"
         tooltip={`${composerOpen ? "Hide chat" : "Ask Composer"} (${shortcutLabel(CHAT_SHORTCUT, IS_MAC)})`}
         icon={<MessageSquare size={16} />}

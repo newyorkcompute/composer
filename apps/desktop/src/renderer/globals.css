@@ -328,6 +328,28 @@ body {
   background: var(--surface-control-hover);
 }
 
+/*
+ * Shows or hides a side panel. A fill means that the panel is open, so a closed one has
+ * none, and its hover stays fainter: the pointer is still there after a click closes it.
+ */
+.editor-transport-disc-panel button[aria-pressed="false"] {
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.editor-transport-disc-panel button[aria-pressed="false"]:hover:not(:where(:disabled, [aria-disabled="true"])) {
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+  color: var(--foreground);
+}
+
+.editor-transport-disc-panel button[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--foreground) 18%, transparent);
+}
+
+.editor-transport-disc-panel button[aria-pressed="true"]:hover:not(:where(:disabled, [aria-disabled="true"])) {
+  background: color-mix(in oklab, var(--foreground) 24%, transparent);
+}
+
 .editor-transport-disc-toggle button[aria-pressed="true"] {
   border-color: color-mix(in oklab, var(--accent-cycle) 62%, transparent);
   background: color-mix(in oklab, var(--accent-cycle) 34%, var(--surface-control));
