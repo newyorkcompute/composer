@@ -1,77 +1,46 @@
-import type { BrowserWindow } from "electron";
-
-import type {
-  OpenProjectResult,
-  PreviewDiscardedByMainEvent,
-} from "../shared/ipc";
+import { IPC_CHANNELS, type PreviewDiscardedByMainEvent } from "../shared/ipc";
 import { projectOpenErrorMessage } from "./file-error-message";
-import type { PendingChanges } from "./pending-changes";
-import type { ProjectService } from "./project-service";
-import type { MainAppState } from "./ipc/types";
+import { markProjectOpened } from "./ipc/project-dirty-state";
+import type { ProjectWindow, ProjectWindowState } from "./project-window";
 
-export interface OpenRecentProjectDeps {
-  mainWindow: BrowserWindow;
-  projectService: ProjectService;
-  appState: MainAppState;
-  pendingChanges: Pick<PendingChanges, "save">;
-  filePath: string;
-  notifyPreviewDiscarded: (event: PreviewDiscardedByMainEvent) => void;
-  notifyProjectOpened: (result: OpenProjectResult) => void;
-  dialogError: (title: string, detail: string) => Promise<void>;
+export function markPreviewDiscardedOnMain(state: ProjectWindowState): void {
+  state.previewActive = false;
+  state.previewActiveSuppressed = true;
 }
 
-export function markPreviewDiscardedOnMain(appState: MainAppState): void {
-  appState.previewActive = false;
-  appState.previewActiveSuppressed = true;
-}
+/** Opens it in place of the window's song, unless another window has it open already. */
+export async function openRecentProject(window: ProjectWindow, filePath: string): Promise<boolean> {
+  const { browserWindow, services, state, pendingChanges } = window;
+  const { projectService } = services;
+  if (await projectService.showElsewhere(filePath)) return false;
 
-export async function openRecentProject(
-  deps: OpenRecentProjectDeps,
-): Promise<boolean> {
-  const {
-    mainWindow,
-    projectService,
-    appState,
-    pendingChanges,
-    filePath,
-    notifyPreviewDiscarded,
-    notifyProjectOpened,
-    dialogError,
-  } = deps;
-
-  const hadActivePreview = appState.previewActive;
-  const hadUnsavedContent =
-    appState.projectContentDirty && !(await pendingChanges.save());
+  const hadActivePreview = state.previewActive;
+  const hadUnsavedContent = state.projectContentDirty && !(await pendingChanges.save());
 
   if (hadUnsavedContent || hadActivePreview) {
-    const confirmed = await projectService.confirmDiscard(mainWindow, {
+    const { projectGeneration } = projectService.getGeneration();
+    const confirmed = await projectService.confirmDiscard(browserWindow, {
       hasUnsavedContent: hadUnsavedContent,
       hasActivePreview: hadActivePreview,
-      projectGeneration: projectService.getGeneration().projectGeneration,
+      projectGeneration,
     });
     if (!confirmed) return false;
 
     if (hadActivePreview) {
-      notifyPreviewDiscarded({
-        projectGeneration: projectService.getGeneration().projectGeneration,
-      });
-      markPreviewDiscardedOnMain(appState);
+      const event: PreviewDiscardedByMainEvent = { projectGeneration };
+      window.send(IPC_CHANNELS.previewDiscardedByMain, event);
+      markPreviewDiscardedOnMain(state);
     }
   }
 
   try {
     const opened = await projectService.openPath(filePath);
-    appState.projectContentDirty = false;
-    appState.previewActive = false;
-    appState.previewActiveSuppressed = false;
-    appState.dirtyProjectGeneration = opened.projectGeneration;
-    notifyProjectOpened(opened);
+    if (!opened) return false;
+    markProjectOpened(state, opened.projectGeneration);
+    window.send(IPC_CHANNELS.projectOpened, opened);
     return true;
   } catch (error) {
-    await dialogError(
-      "Could not open project",
-      projectOpenErrorMessage(error),
-    );
+    await window.showError("Could not open project", projectOpenErrorMessage(error));
     return false;
   }
 }

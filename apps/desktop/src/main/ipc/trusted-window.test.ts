@@ -1,40 +1,18 @@
-import type { BrowserWindow, IpcMainInvokeEvent } from "electron";
-import { describe, expect, it } from "vitest";
+import type { IpcMainInvokeEvent } from "electron";
+import { expect, it } from "vitest";
 
+import { fakeProjectWindow } from "../../test/ipc-handlers";
 import { createTrustedWindow } from "./trusted-window";
 
-function mainWindowWith(webContents: object): BrowserWindow {
-  return { webContents } as BrowserWindow;
-}
-
-function invokeEvent(sender: object): IpcMainInvokeEvent {
-  return { sender } as unknown as IpcMainInvokeEvent;
-}
-
-describe("createTrustedWindow", () => {
-  it("returns the main window when the event sender is that window", () => {
-    const webContents = { id: "renderer" };
-    const mainWindow = mainWindowWith(webContents);
-    const trustedWindow = createTrustedWindow(() => mainWindow);
-
-    expect(trustedWindow(invokeEvent(webContents))).toBe(mainWindow);
+it("gives each page its own window, and refuses any other sender", () => {
+  const pages = [{ id: 1 }, { id: 2 }];
+  const windows = pages.map((webContents) => fakeProjectWindow({}, { webContents }).window);
+  const trustedWindow = createTrustedWindow({
+    find: (webContents) => windows.find((window) => window.webContents === webContents) ?? null,
   });
+  const from = (sender: object) => ({ sender }) as unknown as IpcMainInvokeEvent;
 
-  it("rejects IPC when no main window exists", () => {
-    const trustedWindow = createTrustedWindow(() => null);
-
-    expect(() => trustedWindow(invokeEvent({ id: "renderer" }))).toThrow(
-      /untrusted renderer/i,
-    );
-  });
-
-  it("rejects IPC from a sender other than the main window", () => {
-    const trustedWindow = createTrustedWindow(() =>
-      mainWindowWith({ id: "main" }),
-    );
-
-    expect(() => trustedWindow(invokeEvent({ id: "other" }))).toThrow(
-      /untrusted renderer/i,
-    );
-  });
+  expect(trustedWindow(from(pages[0]!))).toBe(windows[0]);
+  expect(trustedWindow(from(pages[1]!))).toBe(windows[1]);
+  expect(() => trustedWindow(from({ id: 1 }))).toThrow(/untrusted renderer/i);
 });

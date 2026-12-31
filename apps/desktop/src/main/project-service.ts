@@ -33,6 +33,7 @@ import {
   DEFAULT_PROJECT_VIEW_STATE,
   type ProjectViewState,
 } from "../shared/project-view-state";
+import { assetUrl, DEFAULT_ASSET_HOST } from "../shared/asset-host";
 import { EMPTY_PROJECT } from "@composer/song/empty";
 import type { Project } from "@composer/song";
 import type {
@@ -54,7 +55,9 @@ import {
   statReadableProjectAsset,
   writeProjectAsset,
 } from "./project-asset-write";
+import type { OpenFolder } from "./open-project-folders";
 import { pathExists } from "./path-exists";
+import type { RecentProjects } from "./recent-projects";
 import {
   freeProjectDirectory,
   projectNameFromDirectory,
@@ -80,6 +83,7 @@ import {
   canResumeInSource,
   readRecoverySource,
   writeRecoverySource,
+  type RecoverySource,
 } from "./recovery-source";
 import {
   cleanupStalePreviewManifest,
@@ -90,10 +94,6 @@ import {
   writePreviewManifest,
 } from "./preview-manifest";
 import { parseSyncPreviewManifestInput } from "./ipc/ipc-utils";
-
-const MAX_RECENT_PROJECTS = 10;
-/** More than are shown, so that unreachable ones don't crowd out the rest. */
-const MAX_STORED_RECENT_PROJECTS = 30;
 
 function safeFilename(filename: string): string {
   const extension = path.extname(filename);
@@ -113,17 +113,17 @@ function assertAssetPath(assetPath: string): string {
   return assertRelativeAssetPath(assetPath);
 }
 
-function assetUrl(relativePath: string): string {
-  return `composer-asset://local/${relativePath
-    .split("/")
-    .map(encodeURIComponent)
-    .join("/")}`;
-}
-
 export class StaleImportError extends Error {
   constructor(message = "Import was cancelled because the project changed.") {
     super(message);
     this.name = "StaleImportError";
+  }
+}
+
+export class ProjectOpenElsewhereError extends Error {
+  constructor() {
+    super("That project is open in another window. Close it there first, or pick another folder.");
+    this.name = "ProjectOpenElsewhereError";
   }
 }
 
@@ -141,11 +141,23 @@ export interface AutosaveOutcome extends AutosaveProjectResult {
   hasNewVersion: boolean;
 }
 
+export interface ProjectServiceOptions {
+  /** Where the copy for after a crash goes. No other window may use it. */
+  recoveryDirectory: string;
+  recentProjects: RecentProjects;
+  openFolder: OpenFolder;
+  /** What the window's asset addresses start with. */
+  assetHost?: string;
+}
+
+/** The project of one window. */
 export class ProjectService {
   private currentProjectDirectory: string | null = null;
   private assetRoot: string;
   private readonly recoveryDirectory: string;
-  private readonly recentFile: string;
+  private readonly recentProjects: RecentProjects;
+  private readonly openFolder: OpenFolder;
+  private readonly assetHost: string;
   private projectGeneration = 1;
   private viewState = DEFAULT_PROJECT_VIEW_STATE;
   private operationTail: Promise<void> = Promise.resolve();
@@ -163,24 +175,30 @@ export class ProjectService {
   constructor(
     private readonly userDataDirectory: string,
     private readonly projectsFolder: ProjectsFolder,
+    { recoveryDirectory, recentProjects, openFolder, assetHost = DEFAULT_ASSET_HOST }: ProjectServiceOptions,
   ) {
     this.assetRoot = path.join(
       userDataDirectory,
       "working-projects",
       randomUUID(),
     );
-    this.recoveryDirectory = path.join(userDataDirectory, "recovery");
-    this.recentFile = path.join(userDataDirectory, "recent-projects.json");
+    this.recoveryDirectory = recoveryDirectory;
+    this.recentProjects = recentProjects;
+    this.openFolder = openFolder;
+    this.assetHost = assetHost;
   }
 
-  async initialize(): Promise<ProjectSessionResult> {
+  /**
+   * Only the first window of a launch may clean up after earlier unsaved projects. Later on,
+   * those can be open in other windows.
+   */
+  async initialize({ isFirst = true } = {}): Promise<ProjectSessionResult> {
     await mkdir(path.join(this.assetRoot, ASSETS_DIRECTORY), {
       recursive: true,
     });
-    const removedFromOthers = await scanStaleWorkingProjectManifests(
-      this.userDataDirectory,
-      this.assetRoot,
-    );
+    const removedFromOthers = isFirst
+      ? await scanStaleWorkingProjectManifests(this.userDataDirectory, this.assetRoot)
+      : 0;
     const removedHere = await cleanupStalePreviewManifest(
       this.assetRoot,
       new Set<string>(),
@@ -320,7 +338,7 @@ export class ProjectService {
   async getAssetResponse(requestUrl: string): Promise<Response> {
     try {
       const url = new URL(requestUrl);
-      if (url.host !== "local") {
+      if (url.host !== this.assetHost) {
         return new Response("Not found", { status: 404 });
       }
 
@@ -340,6 +358,7 @@ export class ProjectService {
   async startNew(): Promise<ProjectSessionResult> {
     return this.enqueueOperation(async () => {
       const previousAssetRoot = this.assetRoot;
+      await this.openFolder.take(null);
       this.currentProjectDirectory = null;
       this.viewState = DEFAULT_PROJECT_VIEW_STATE;
       this.assetRoot = path.join(
@@ -383,11 +402,24 @@ export class ProjectService {
     );
   }
 
-  async openPath(filePath: string): Promise<OpenProjectResult> {
+  /** Brings the window forward that has the project open, if another one does. */
+  async showElsewhere(filePath: string): Promise<boolean> {
+    const other = await this.openFolder.findOther(path.dirname(filePath));
+    other?.show();
+    return other !== null;
+  }
+
+  /** Null if another window has the project open. That one comes to the front instead. */
+  async openPath(filePath: string): Promise<OpenProjectResult | null> {
     const document = parseProjectFile(
       JSON.parse(await readFile(filePath, "utf8")) as unknown,
     );
     return this.enqueueOperation(async () => {
+      const other = await this.openFolder.take(path.dirname(filePath));
+      if (other) {
+        other.show();
+        return null;
+      }
       const previousAssetRoot = this.assetRoot;
       this.currentProjectDirectory = path.dirname(filePath);
       this.assetRoot = this.currentProjectDirectory;
@@ -402,7 +434,7 @@ export class ProjectService {
           console.error("Could not tidy up after opening a project:", error);
         }
       };
-      await tidyUp(() => this.addRecent(document.project.name, filePath));
+      await tidyUp(() => this.recentProjects.add(document.project.name, filePath));
       await tidyUp(() => this.clearRecovery());
       await tidyUp(() => this.cleanupWorkingRoot(previousAssetRoot));
       const cleanup = (await tidyUp(() =>
@@ -445,10 +477,17 @@ export class ProjectService {
       const targetDirectory = result.filePath!;
       const oldAssetRoot = this.assetRoot;
       await mkdir(targetDirectory, { recursive: true });
-      await this.copyAssets(oldAssetRoot, targetDirectory);
-      await copyChatFiles(oldAssetRoot, targetDirectory);
+      if (await this.openFolder.takeAlso(targetDirectory)) throw new ProjectOpenElsewhereError();
+      try {
+        await this.copyAssets(oldAssetRoot, targetDirectory);
+        await copyChatFiles(oldAssetRoot, targetDirectory);
+      } catch (error) {
+        await this.openFolder.take(this.currentProjectDirectory);
+        throw error;
+      }
       this.currentProjectDirectory = targetDirectory;
       this.assetRoot = targetDirectory;
+      await this.openFolder.take(targetDirectory);
       this.migrateStagedAssets(
         this.projectGeneration,
         oldAssetRoot,
@@ -535,6 +574,18 @@ export class ProjectService {
     });
   }
 
+  /**
+   * For a window that has closed. Requests that still run belong to no project any more. An empty
+   * song leaves nothing behind, unless its changes were lost and the next launch can recover them.
+   */
+  async close({ hasLostChanges }: { hasLostChanges: boolean }): Promise<void> {
+    await this.enqueueOperation(async () => {
+      this.bumpProjectGeneration();
+      await this.openFolder.take(null);
+      if (!hasLostChanges) await this.cleanupWorkingRoot(this.assetRoot);
+    });
+  }
+
   /** Saved right away, because it isn't part of the project's unsaved changes. */
   async setViewState(
     viewState: ProjectViewState,
@@ -607,9 +658,8 @@ export class ProjectService {
     );
     return this.enqueueOperation(async () => {
       const resumed =
-        source && (await canResumeInSource(this.recoveryDirectory, source, document.project))
-          ? source
-          : null;
+        source && (await this.canResume(source, document.project)) ? source : null;
+      if (!resumed?.isSaved) await this.openFolder.take(null);
       this.currentProjectDirectory = resumed?.isSaved ? resumed.folder : null;
       this.assetRoot = resumed?.folder ?? this.recoveryDirectory;
       this.viewState = await readProjectViewState(this.assetRoot);
@@ -625,6 +675,12 @@ export class ProjectService {
         ...stalePreviewTotals(cleanup),
       };
     });
+  }
+
+  private async canResume(source: RecoverySource, project: Project): Promise<boolean> {
+    // The person may have opened the project in another window before they answered.
+    if (source.isSaved && (await this.openFolder.take(source.folder))) return false;
+    return canResumeInSource(this.recoveryDirectory, source, project);
   }
 
   async confirmDiscard(
@@ -689,7 +745,7 @@ export class ProjectService {
     const result = await dialog.showMessageBox(parent, {
       type: "warning",
       title: "Save changes?",
-      message: "Do you want to save your changes before closing Composer?",
+      message: "Do you want to save your changes before closing this project?",
       buttons: ["Save", "Cancel", "Discard"],
       defaultId: 0,
       cancelId: 1,
@@ -768,7 +824,7 @@ export class ProjectService {
       return {
         name: path.basename(originalName),
         assetPath: relativePath,
-        url: assetUrl(relativePath),
+        url: assetUrl(this.assetHost, relativePath),
       };
     });
   }
@@ -882,38 +938,14 @@ export class ProjectService {
     return true;
   }
 
-  async recent(): Promise<RecentProject[]> {
-    const projects = await this.storedRecent();
-    const availability = await Promise.all(
-      projects.map((project) => pathExists(project.filePath)),
-    );
-    return projects.filter((_, index) => availability[index]).slice(0, MAX_RECENT_PROJECTS);
-  }
-
-  /** The way back from the open song, so never that song itself. */
+  /** The way back from the open song, so never that song itself, nor one in another window. */
   async lastOther(): Promise<RecentProject | null> {
-    const others = (await this.recent()).filter(
-      ({ filePath }) => path.dirname(filePath) !== this.currentProjectDirectory,
-    );
-    return others[0] ?? null;
-  }
-
-  /** Includes projects that can't be reached now, such as those on an unplugged drive. */
-  private async storedRecent(): Promise<RecentProject[]> {
-    try {
-      const value = JSON.parse(await readFile(this.recentFile, "utf8")) as unknown;
-      if (!Array.isArray(value)) return [];
-      return value.filter(
-        (item): item is RecentProject =>
-          typeof item === "object" &&
-          item !== null &&
-          typeof (item as RecentProject).name === "string" &&
-          typeof (item as RecentProject).filePath === "string" &&
-          typeof (item as RecentProject).openedAt === "string",
-      );
-    } catch {
-      return [];
+    for (const project of await this.recentProjects.list()) {
+      const directory = path.dirname(project.filePath);
+      if (directory === this.currentProjectDirectory) continue;
+      if (!(await this.openFolder.findOther(directory))) return project;
     }
+    return null;
   }
 
   /** The folder that holds the open project, or null if it isn't saved or is gone. */
@@ -932,7 +964,7 @@ export class ProjectService {
     await this.writeSong(directory, project);
     // The song itself is saved by now.
     await keepProjectVersion(directory).catch(console.error);
-    await this.addRecent(project.name, path.join(directory, PROJECT_FILENAME));
+    await this.recentProjects.add(project.name, path.join(directory, PROJECT_FILENAME));
     await this.clearRecovery();
     return { saved: true, name: project.name };
   }
@@ -954,16 +986,6 @@ export class ProjectService {
       path.join(directory, VIEW_STATE_FILENAME),
       JSON.stringify(this.viewState, null, 2),
     );
-  }
-
-  private async addRecent(name: string, filePath: string): Promise<void> {
-    const previous = await this.storedRecent();
-    const next = [
-      { name, filePath, openedAt: new Date().toISOString() },
-      ...previous.filter((item) => item.filePath !== filePath),
-    ].slice(0, MAX_STORED_RECENT_PROJECTS);
-    await mkdir(path.dirname(this.recentFile), { recursive: true });
-    await this.atomicWrite(this.recentFile, JSON.stringify(next, null, 2));
   }
 
   private async copyAssets(sourceRoot: string, targetRoot: string): Promise<void> {

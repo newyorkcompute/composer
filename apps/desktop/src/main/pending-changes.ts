@@ -30,3 +30,26 @@ export class PendingChanges {
     if (requestId === this.requestId) this.respond(isInProject);
   }
 }
+
+/** A question to the page that has no time limit, because the person may have to answer it. */
+export class PageAnswer {
+  private respond: ((isYes: boolean) => void) | null = null;
+
+  constructor(private readonly ask: () => void) {}
+
+  get isWaiting(): boolean {
+    return this.respond !== null;
+  }
+
+  request(): Promise<boolean> {
+    return new Promise((resolve) => {
+      this.respond = resolve;
+      this.ask();
+    });
+  }
+
+  settle(isYes: boolean): void {
+    this.respond?.(isYes);
+    this.respond = null;
+  }
+}

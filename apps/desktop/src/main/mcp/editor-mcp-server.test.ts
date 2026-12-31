@@ -1,6 +1,7 @@
 import http from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { McpToolCaller } from "../../shared/mcp-rpc";
 import { EditorMcpServer } from "./editor-mcp-server";
 
 describe("EditorMcpServer", () => {
@@ -58,12 +59,37 @@ describe("EditorMcpServer", () => {
     });
   });
 
+  it("keeps the calls of each connected app apart", async () => {
+    const callers = [vi.fn(async () => "first"), vi.fn(async () => "second")];
+    const connected = [...callers];
+    const { url } = (
+      await startServer(vi.fn(), () => ({ callTool: connected.shift()! }))
+    ).getStatus();
+    const [first, second] = [
+      await post(url!, { body: initializeBody() }),
+      await post(url!, { body: initializeBody() }),
+    ];
+    const callFrom = (connection?: string) =>
+      post(url!, {
+        connection,
+        body: { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "setTempo", arguments: { tempo: 120 } } },
+      });
+
+    await callFrom(second!.connection);
+    expect(callers.map(({ mock }) => mock.calls.length)).toEqual([0, 1]);
+    await callFrom(first!.connection);
+    expect(callers.map(({ mock }) => mock.calls.length)).toEqual([1, 1]);
+    // One from before Composer restarted has to connect again.
+    expect((await callFrom("11111111-1111-4111-8111-111111111111")).status).toBe(404);
+  });
+
   it("rejects an oversized body before running a tool", async () => {
     const callTool = vi.fn(async () => ({ ok: true }));
     const server = new EditorMcpServer({
       port: 0,
       maxBodyBytes: 32,
       callTool,
+      connect: () => ({ callTool }),
     });
     servers.push(server);
     await server.start();
@@ -100,9 +126,10 @@ describe("EditorMcpServer", () => {
   });
 
   async function startServer(
-    callTool: (name: string, input: unknown) => Promise<unknown>,
+    callTool: McpToolCaller["callTool"],
+    connect: () => McpToolCaller = () => ({ callTool }),
   ): Promise<EditorMcpServer> {
-    const server = new EditorMcpServer({ port: 0, callTool });
+    const server = new EditorMcpServer({ port: 0, callTool, connect });
     servers.push(server);
     await server.start();
     return server;
@@ -124,8 +151,8 @@ function initializeBody(): unknown {
 
 function post(
   url: string,
-  options: { body: unknown; origin?: string; host?: string },
-): Promise<{ status: number; json: unknown }> {
+  options: { body: unknown; origin?: string; host?: string; connection?: string },
+): Promise<{ status: number; json: unknown; connection?: string }> {
   const target = new URL(url);
   const payload = JSON.stringify(options.body);
   return new Promise((resolve, reject) => {
@@ -141,6 +168,7 @@ function post(
           accept: "application/json, text/event-stream",
           "content-length": Buffer.byteLength(payload),
           ...(options.origin ? { origin: options.origin } : {}),
+          ...(options.connection ? { "mcp-session-id": options.connection } : {}),
         },
       },
       (incoming) => {
@@ -151,6 +179,7 @@ function post(
           resolve({
             status: incoming.statusCode ?? 0,
             json: text ? (JSON.parse(text) as unknown) : null,
+            connection: incoming.headers["mcp-session-id"]?.toString(),
           });
         });
       },

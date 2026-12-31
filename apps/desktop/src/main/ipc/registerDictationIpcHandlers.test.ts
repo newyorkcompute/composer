@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DICTATION_MAX_SECONDS, DICTATION_SAMPLE_RATE } from "@composer/assistant/dictation";
 import { IPC_CHANNELS } from "../../shared/ipc";
-import { handlers, invoke, rejectUntrusted } from "../../test/ipc-handlers";
+import { fakeProjectWindow, handlers, invoke, rejectUntrusted } from "../../test/ipc-handlers";
 import { registerDictationIpcHandlers } from "./registerDictationIpcHandlers";
 
 vi.mock("electron", async () => ({
@@ -17,10 +17,10 @@ const send = async (request: unknown) => invoke(IPC_CHANNELS.dictationTranscribe
 describe("registerDictationIpcHandlers", () => {
   beforeEach(() => {
     handlers.clear();
-    trustedWindow.mockReset();
+    trustedWindow.mockReset().mockReturnValue(fakeProjectWindow({ dictation: { transcribe } }).window);
     count.mockReset();
     transcribe.mockReset().mockResolvedValue("Add drums");
-    registerDictationIpcHandlers(trustedWindow, { transcribe } as never, count);
+    registerDictationIpcHandlers(trustedWindow, count);
   });
 
   it("passes on the longest recording the chat makes", async () => {

@@ -61,7 +61,7 @@ describe("ProjectService view state", () => {
     await service.setViewState(CLOSED, currentGeneration(service));
 
     expect(await readFile(filePath, "utf8")).toBe(before);
-    expect((await (await launch()).openPath(filePath)).viewState).toEqual(CLOSED);
+    expect((await (await launch()).openPath(filePath))?.viewState).toEqual(CLOSED);
   });
 
   it("remembers a different state for each project", async () => {
@@ -71,8 +71,8 @@ describe("ProjectService view state", () => {
     await service.startNew();
     const second = await saveAs(service, "second");
 
-    expect((await service.openPath(first)).viewState).toEqual(CLOSED);
-    expect((await service.openPath(second)).viewState).toEqual(OPEN);
+    expect((await service.openPath(first))?.viewState).toEqual(CLOSED);
+    expect((await service.openPath(second))?.viewState).toEqual(OPEN);
   });
 
   it("carries the state of an unsaved project into its first save", async () => {
@@ -80,7 +80,7 @@ describe("ProjectService view state", () => {
     await service.setViewState(CLOSED, currentGeneration(service));
     const filePath = await saveAs(service, "song");
 
-    expect((await (await launch()).openPath(filePath)).viewState).toEqual(CLOSED);
+    expect((await (await launch()).openPath(filePath))?.viewState).toEqual(CLOSED);
   });
 
   it("starts new projects with the default, whatever the last project used", async () => {
@@ -120,7 +120,7 @@ describe("ProjectService view state", () => {
 
     await service.setViewState(CLOSED, staleGeneration);
 
-    expect((await service.openPath(filePath)).viewState).toEqual(OPEN);
+    expect((await service.openPath(filePath))?.viewState).toEqual(OPEN);
   });
 
   it.each(["{ not json", '{"browserOpen":"no"}'])(
@@ -130,7 +130,7 @@ describe("ProjectService view state", () => {
       const filePath = await saveAs(service, "song");
       await writeFile(path.join(root, "song", VIEW_STATE_FILENAME), contents);
 
-      expect((await service.openPath(filePath)).viewState).toEqual(OPEN);
+      expect((await service.openPath(filePath))?.viewState).toEqual(OPEN);
     },
   );
 });

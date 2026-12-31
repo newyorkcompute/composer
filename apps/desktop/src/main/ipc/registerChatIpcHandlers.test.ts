@@ -3,7 +3,7 @@ import { ZodError } from "zod";
 
 import { DEMO_PROJECT } from "@composer/song";
 import { IPC_CHANNELS } from "../../shared/ipc";
-import { handlers, invoke, rejectUntrusted } from "../../test/ipc-handlers";
+import { fakeProjectWindow, handlers, invoke, rejectUntrusted } from "../../test/ipc-handlers";
 
 vi.mock("electron", async () => ({
   ipcMain: (await import("../../test/ipc-handlers")).ipcMain,
@@ -26,10 +26,12 @@ describe("registerChatIpcHandlers", () => {
   beforeEach(async () => {
     handlers.clear();
     vi.clearAllMocks();
-    trustedWindow.mockReturnValue({ id: "main" });
+    trustedWindow.mockReturnValue(
+      fakeProjectWindow({ chatStore: { load, save, saveCheckpoint, loadCheckpoint } }).window,
+    );
 
     const { registerChatIpcHandlers } = await import("./registerChatIpcHandlers");
-    registerChatIpcHandlers(trustedWindow, { load, save, saveCheckpoint, loadCheckpoint } as never);
+    registerChatIpcHandlers(trustedWindow);
   });
 
   it("loads the stored chat for a trusted renderer", async () => {

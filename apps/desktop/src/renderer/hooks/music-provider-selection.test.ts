@@ -54,6 +54,20 @@ describe("music-provider-selection", () => {
     expect(getMusicProviderSelectionSnapshot().activeProviderId).toBe("lyria");
   });
 
+  it("keeps a new choice when the window gets focus while it is saved", async () => {
+    const unsubscribe = subscribeMusicProviderSelection(vi.fn());
+    await loadMusicProviderSelection();
+    const selecting = selectMusicProvider("lyria");
+    window.dispatchEvent(new Event("focus"));
+    await selecting;
+    expect(window.composer.settings.getMusicProvider).toHaveBeenCalledOnce();
+    expect(getMusicProviderSelectionSnapshot().activeProviderId).toBe("lyria");
+
+    window.dispatchEvent(new Event("focus"));
+    expect(window.composer.settings.getMusicProvider).toHaveBeenCalledTimes(2);
+    unsubscribe();
+  });
+
   it("saves the active provider when the user picks it", async () => {
     await loadMusicProviderSelection();
 

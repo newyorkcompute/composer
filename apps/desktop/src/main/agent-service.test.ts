@@ -320,6 +320,27 @@ describe("AgentService", () => {
     expect(send.mock.calls.map(([envelope]) => envelope.type)).toEqual(["chunk", "done"]);
   });
 
+  it("stops every answer when its window closes", async () => {
+    const signals: AbortSignal[] = [];
+    const streamText = vi.fn().mockImplementation(({ abortSignal }: { abortSignal: AbortSignal }) => {
+      signals.push(abortSignal);
+      return {
+        stream: new ReadableStream({
+          start: (controller) => abortSignal.addEventListener("abort", () => controller.close()),
+        }),
+      };
+    });
+    const service = new AgentService({ chatProvider, streamText });
+    const answers = ["one", "two"].map((requestId) =>
+      service.stream({ ...baseRequest, requestId }, { send: vi.fn() }),
+    );
+    await vi.waitFor(() => expect(signals).toHaveLength(2));
+
+    service.abortAll();
+    await Promise.all(answers);
+    expect(signals.every(({ aborted }) => aborted)).toBe(true);
+  });
+
   it("sends done when the stream is aborted mid-turn", async () => {
     const streamText = vi.fn().mockImplementation(({ abortSignal }) => ({
       stream: new ReadableStream({

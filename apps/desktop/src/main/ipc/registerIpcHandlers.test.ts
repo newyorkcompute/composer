@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
-import type { MainAppState } from "./types";
 
 const handlers = new Map<string, (...args: unknown[]) => unknown>();
 const registrationCounts = new Map<string, number>();
@@ -40,18 +39,6 @@ const RENDERER_PUSH_CHANNELS = new Set<string>([
   IPC_CHANNELS.libraryGeneratedChanged,
 ]);
 
-const appState: MainAppState = {
-  projectContentDirty: false,
-  previewActive: false,
-  previewActiveSuppressed: false,
-  dirtyProjectGeneration: 0,
-  dirtySequence: 0,
-  forceClose: false,
-  quitting: false,
-  menuCanUndo: false,
-  menuCanRedo: false,
-};
-
 describe("registerIpcHandlers", () => {
   beforeEach(async () => {
     handlers.clear();
@@ -59,17 +46,13 @@ describe("registerIpcHandlers", () => {
 
     const { registerIpcHandlers } = await import("./registerIpcHandlers");
     registerIpcHandlers({
-      getMainWindow: () => null,
-      appState,
+      windows: {} as never,
       account: { onChange: () => () => undefined } as never,
       updates: {} as never,
-      projectService: {} as never,
-      pendingChanges: {} as never,
       projectsFolder: {} as never,
       appearance: {} as never,
       welcome: {} as never,
       reports: { count: vi.fn() } as never,
-    nativeEngine: {} as never,
       credits: {} as never,
       sampleLibrary: {} as never,
       splice: {} as never,
@@ -79,20 +62,13 @@ describe("registerIpcHandlers", () => {
       geminiSettings: {} as never,
     aceMusicSettings: {} as never,
       anthropicSettings: {} as never,
-      musicProviders: {} as never,
       chatProvider: {} as never,
-      audioListening: {} as never,
       openAiSettings: {} as never,
       finetuneService: {} as never,
       finetuneSelection: {} as never,
-      agentService: {} as never,
-      chatStore: {} as never,
-      dictation: {} as never,
       feedback: {} as never,
       mcpServer: { getStatus: () => ({ running: false, url: null }) } as never,
-      toolBridge: { setReady: () => undefined, settle: () => undefined } as never,
       rebuildApplicationMenu: async () => {},
-      dialogError: async () => {},
       syncEditHistoryMenuState: () => {},
     });
   });

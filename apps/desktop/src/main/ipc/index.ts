@@ -1,2 +1,2 @@
 export { registerIpcHandlers } from "./registerIpcHandlers";
-export type { MainAppState, RegisterIpcHandlersDeps } from "./types";
+export type { RegisterIpcHandlersDeps } from "./types";

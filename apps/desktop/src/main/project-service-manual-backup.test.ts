@@ -205,7 +205,7 @@ describe("ProjectService manual save backups", () => {
         file,
         JSON.stringify(createProjectFile({ ...DEMO_PROJECT, tempo: 90 })),
       );
-      const { project, projectGeneration } = await service.openPath(file);
+      const { project, projectGeneration } = (await service.openPath(file))!;
       return {
         service,
         target,
