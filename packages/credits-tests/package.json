@@ -1,0 +1,18 @@
+{
+  "name": "@composer/credits-tests",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "devDependencies": {
+    "@ai-sdk/anthropic": "^4.0.129",
+    "@ai-sdk/google": "^4.0.149",
+    "@ai-sdk/openai": "^4.0.145",
+    "@ai-sdk/react": "^4.0.217",
+    "@composer/ai-music": "0.1.0",
+    "@composer/assistant": "0.1.0",
+    "ai": "^7.1.21",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
+  }
+}

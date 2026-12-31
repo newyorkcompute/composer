@@ -5,7 +5,8 @@ import type { LyriaAudio } from "@composer/ai-music/lyria-song";
 import { ELEVENLABS_CREDITS_MAX_MS, ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES } from "@composer/ai-music/music-provider";
 import { musicLyricsSchema, musicRequestIdSchema } from "@composer/ai-music/music-generation-schema";
 import { musicLayerPromptSchema, musicLayerVoiceSchema } from "@composer/ai-music/music-layer-schema";
-import { lyricsSchema, providerIdSchema } from "@composer/song/music-generation-provenance";
+import { millisecondRangeSchema } from "@composer/song/composition-plan";
+import { lyricsSchema, MUSIC_LENGTH_MS_MAX, providerIdSchema } from "@composer/song/music-generation-provenance";
 
 /** Vercel accepts requests of up to 20 MiB. This leaves room for the rest of the request. */
 export const MAX_MUSIC_UPLOAD_BYTES = 19 * 1024 * 1024;
@@ -65,8 +66,9 @@ export const musicJobSchema = z.discriminatedUnion("job", [
       job: z.literal("replaceSection"),
       ...shared,
       song: songSchema,
-      musicLengthMs: lengthSchema,
-      rangeMs: rangeSchema,
+      // Google decides what is too long. Its own 5-minute songs can come out slightly longer.
+      musicLengthMs: z.number().int().min(1).max(MUSIC_LENGTH_MS_MAX),
+      rangeMs: millisecondRangeSchema,
       prompt: promptSchema,
     })
     .strict(),

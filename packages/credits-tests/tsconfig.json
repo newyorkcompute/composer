@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["node", "react", "react-dom"],
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true,
+    // The app's window has the same short name for its own folder, so only its code without that name can be used here.
+    "paths": {
+      "@/*": ["../../apps/web/*"],
+      "@composer/desktop/*": ["../../apps/desktop/src/*"]
+    }
+  },
+  "include": ["src", "vitest.config.ts"]
+}

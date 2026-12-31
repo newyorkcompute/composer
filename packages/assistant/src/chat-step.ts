@@ -111,6 +111,23 @@ function buildAgentTools(request: ChatStepRequest): ToolSet {
 }
 
 /**
+ * Leaves out what a stopped answer can end on. Claude and OpenAI refuse thinking with nothing after it,
+ * which is what is left once a half-written tool call is gone, and Claude refuses text without a word in
+ * it. Every later message in the chat would fail too, because each request has the whole chat.
+ */
+function withoutLooseEnds(messages: ModelMessage[]): ModelMessage[] {
+  return messages.flatMap((message) => {
+    if (message.role !== "assistant" || typeof message.content === "string") return [message];
+    // Gemini can sign a part that has no text.
+    const said = message.content.filter(
+      (part) => part.type !== "text" || part.text.trim() !== "" || part.providerOptions?.google,
+    );
+    const content = said.slice(0, said.findLastIndex(({ type }) => type !== "reasoning") + 1);
+    return content.length > 0 ? [{ ...message, content }] : [];
+  });
+}
+
+/**
  * Puts the project after the conversation. Services charge far less for text they
  * have already read, up to the first difference, and most steps change the project.
  * It also has to follow the tool results it reflects: a model that reads "107 BPM"
@@ -185,7 +202,7 @@ export async function buildChatStep(
       providerOptions: cachePoint,
     },
     messages: withProjectSnapshot(
-      await convertToModelMessages(request.messages, { ignoreIncompleteToolCalls: true }),
+      withoutLooseEnds(await convertToModelMessages(request.messages, { ignoreIncompleteToolCalls: true })),
       formatProjectContext(request.context, request.contextRefs),
       cachePoint,
     ).map(withPictureDetail),

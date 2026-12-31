@@ -1,7 +1,7 @@
 import type { UIMessage } from "ai";
 import { z } from "zod";
 
-import { readToolStep, toolNameOfPart } from "@/lib/agent/tool-parts";
+import { readToolStep, toolNameOfPart } from "./tool-parts";
 import { isPaidMusicCall } from "../../../shared/paid-calls";
 
 /** These cost nothing and leave the song alone. */
