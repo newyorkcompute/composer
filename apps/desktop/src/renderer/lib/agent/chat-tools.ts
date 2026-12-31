@@ -161,7 +161,8 @@ const REFERENCE_CONDITIONING_GENERATION_STALE_RESULT: ToolResult = {
 
 const STEM_SEPARATION_SOURCE_GONE_RESULT: ToolResult = {
   status: "cancelled",
-  reason: "The clip was deleted or got other audio while its stems were being separated.",
+  // Unlike a reason, a message is also shown when someone separates stems without the chat.
+  message: "The clip was deleted or got other audio while its stems were being separated.",
 };
 
 const STEM_SEPARATION_GENERATION_STALE_RESULT: ToolResult = {

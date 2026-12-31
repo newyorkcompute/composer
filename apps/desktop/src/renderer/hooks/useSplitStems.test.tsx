@@ -37,6 +37,10 @@ it("says why a clip could not be split, and nothing when it was stopped or worke
   expect(executeChatTool).toHaveBeenCalledTimes(2);
   expect(screen.queryByRole("button", { name: "Close notification" })).not.toBeInTheDocument();
 
+  executeChatTool.mockResolvedValue({ status: "cancelled", message: "The clip was deleted." });
+  await split();
+  expect(await screen.findByText("The clip was deleted.")).toBeVisible();
+
   executeChatTool.mockResolvedValue({ status: "music-provider-error", message: FAILURE });
   await split();
   expect(await screen.findByText(FAILURE)).toBeVisible();

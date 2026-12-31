@@ -1,6 +1,6 @@
 import type { ProjectWindow } from "./project-window";
 
-type Outcome = "saved" | "discard" | "cancel";
+type Outcome = "saved" | "discard" | "without-music" | "cancel";
 
 interface PreventableEvent {
   preventDefault(): void;
@@ -10,10 +10,8 @@ function isSongSafe({ state }: ProjectWindow): boolean {
   return state.forceClose || (!state.projectContentDirty && !state.previewActive);
 }
 
-const isMakingMusic = ({ musicRequests }: ProjectWindow): boolean => musicRequests.size > 0;
-
 function canClose(window: ProjectWindow): boolean {
-  return window.state.forceClose || (isSongSafe(window) && !isMakingMusic(window));
+  return window.state.forceClose || (isSongSafe(window) && window.musicRequests.size === 0);
 }
 
 /** Makes sure that no window closes with changes, or music in the making, that its person has neither saved nor given up. */
@@ -69,23 +67,28 @@ export class Closing {
   ): Promise<boolean> {
     const saved = new Set<ProjectWindow>();
     const discarded = new Set<ProjectWindow>();
-    /** Their person closes them without the music that is being made. */
-    const givenUpMusic = new Set<ProjectWindow>();
-    const isSettled = (window: ProjectWindow) =>
-      discarded.has(window) || (givenUpMusic.has(window) ? isSongSafe(window) : canClose(window));
+    /** The requests for music that their person closes the window without. A later one is a new question. */
+    const givenUpMusic = new Set<string>();
+    const losesMusic = ({ state, musicRequests }: ProjectWindow) =>
+      !state.forceClose && [...musicRequests].some((requestId) => !givenUpMusic.has(requestId));
     const findUnsettled = () =>
-      getWindows().find((window) => !window.isClosed && !isSettled(window));
+      getWindows().find(
+        (window) =>
+          !window.isClosed &&
+          (losesMusic(window) || !(discarded.has(window) || isSongSafe(window))),
+      );
     // Another song can change while the person answers for this one.
     for (let window = findUnsettled(); window; window = findUnsettled()) {
-      const wasMakingMusic = isMakingMusic(window);
-      const outcome = await this.settle(window, givenUpMusic.has(window));
+      const requestIds = [...window.musicRequests];
+      const outcome = await this.settle(window, losesMusic(window));
       if (outcome === "cancel") {
         // Songs that stay open may have changed since, and only the page knows. Saving again is harmless.
         for (const { state } of saved) state.projectContentDirty = true;
         return false;
       }
-      if (wasMakingMusic) givenUpMusic.add(window);
-      if (outcome === "discard") {
+      if (outcome === "without-music") {
+        for (const requestId of requestIds) givenUpMusic.add(requestId);
+      } else if (outcome === "discard") {
         discarded.add(window);
       } else {
         window.state.projectContentDirty = false;
@@ -103,13 +106,13 @@ export class Closing {
   }
 
   /** Closing a window twice asks only once. */
-  private async settle(window: ProjectWindow, hasGivenUpMusic: boolean): Promise<Outcome> {
+  private async settle(window: ProjectWindow, losesMusic: boolean): Promise<Outcome> {
     // The page may never answer, if it crashed. Trying again must still be possible.
     if (window.saveBeforeClose.isWaiting) {
       window.saveBeforeClose.settle(false);
       await this.settling.get(window);
     }
-    const current = this.settling.get(window) ?? this.ask(window, hasGivenUpMusic);
+    const current = this.settling.get(window) ?? this.ask(window, losesMusic);
     this.settling.set(window, current);
     try {
       return await current;
@@ -118,19 +121,17 @@ export class Closing {
     }
   }
 
-  private async ask(window: ProjectWindow, hasGivenUpMusic: boolean): Promise<Outcome> {
+  private async ask(window: ProjectWindow, losesMusic: boolean): Promise<Outcome> {
     const { browserWindow, services, state } = window;
     if (state.previewActive) {
       window.show();
       await services.projectService.promptPreviewClose(browserWindow);
       return "cancel";
     }
-    if (isMakingMusic(window) && !hasGivenUpMusic) {
+    if (losesMusic) {
       window.show();
-      if (!(await services.projectService.promptMusicClose(browserWindow))) return "cancel";
-      if (isSongSafe(window) || window.isClosed) return "saved";
-      // What was being made may have arrived while the question was open.
-      if (state.previewActive) return this.ask(window, true);
+      const isGivenUp = await services.projectService.promptMusicClose(browserWindow);
+      return isGivenUp ? "without-music" : "cancel";
     }
     if (await window.pendingChanges.save()) return "saved";
     if (window.isClosed) return "saved";
