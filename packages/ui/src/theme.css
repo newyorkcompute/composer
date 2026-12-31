@@ -100,7 +100,7 @@
   --color-bg-switch: oklch(0.57 0.012 92);
   --color-scrim: rgb(0 0 0 / 65%);
   /* Under controls on a photo. The same in both modes, as the photo is. */
-  --color-scrim-picture: rgb(0 0 0 / 60%);
+  --color-scrim-picture: oklch(0 0 0 / 60%);
 
   --color-text-primary: var(--neutral-50);
   --color-text-secondary: var(--neutral-300);

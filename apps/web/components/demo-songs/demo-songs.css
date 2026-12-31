@@ -59,7 +59,7 @@
 }
 
 .demo-song-cover > button:active .demo-song-icon {
-  scale: 0.94;
+  scale: 0.96;
 }
 
 /* A dark bar with the line and the time, so that both show on every cover. */

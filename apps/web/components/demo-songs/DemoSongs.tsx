@@ -44,7 +44,7 @@ export function DemoSongs() {
       audio.load();
     }
     // It fails when the song can't load, or when another one is picked before it starts.
-    audio.play().catch(() => setIsPlaying(!audio.paused));
+    audio.play().catch(() => setIsPlaying(!audio.paused && !audio.error));
   }
 
   function moveTo(position: number) {
@@ -69,6 +69,7 @@ export function DemoSongs() {
         preload="none"
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
+        onError={() => setIsPlaying(false)}
         onEnded={() => moveTo(0)}
       />
       <ul className="demo-songs">
