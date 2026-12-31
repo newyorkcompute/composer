@@ -1,7 +1,7 @@
 import type { UIMessage } from "ai";
 import { z } from "zod";
 
-import { COMPOSING_TOOLS, readToolStep, toolNameOfPart } from "@/lib/agent/tool-parts";
+import { isPaidMusicCall, readToolStep, toolNameOfPart } from "@/lib/agent/tool-parts";
 
 /** These cost nothing and leave the song alone. */
 const REPEATABLE_TOOLS: ReadonlySet<string> = new Set([
@@ -53,12 +53,8 @@ export const finishedToolCalls = (messages: readonly UIMessage[]): ReadonlySet<s
     ),
   );
 
-/** Separating stems is free, unless ElevenLabs does it. */
 const isPaidFor = (part: MessagePart) =>
-  COMPOSING_TOOLS.has(toolNameOfPart(part) ?? "") ||
-  (toolNameOfPart(part) === "separateAudioStems" &&
-    "input" in part &&
-    (part.input as { useElevenLabs?: unknown } | undefined)?.useElevenLabs === true);
+  isPaidMusicCall(toolNameOfPart(part) ?? "", "input" in part ? part.input : undefined);
 
 const LOST_MUSIC =
   "Composer restarted before this was in the song. It may have been paid for, and may be in My samples, under Generated. Ask the user before making it again.";

@@ -1,4 +1,5 @@
 import type { ScopedOverview } from "./scoped-overview-schema";
+import { formatSongId, quoteSongText } from "./song-text";
 
 export function formatBarRangeUi(startBar: number, endBar: number): string {
   return `bars ${startBar + 1}–${endBar} (startBar=${startBar}, endBar=${endBar})`;
@@ -47,7 +48,7 @@ export function formatScopedOverviewForPrompt(overview: ScopedOverview): string 
     lines.push("Sections in scope:");
     for (const section of overview.sectionSummaries) {
       lines.push(
-        `  - ${section.name} (${formatBarRangeUi(section.startBar, section.endBar)}, id=${section.sectionId})`,
+        `  - ${quoteSongText(section.name)} (${formatBarRangeUi(section.startBar, section.endBar)}, id=${formatSongId(section.sectionId)})`,
       );
     }
     if (overview.sectionSummariesTruncated) {
@@ -66,7 +67,7 @@ export function formatScopedOverviewForPrompt(overview: ScopedOverview): string 
           ? formatBarRangeUi(clip.overlapBarRange.startBar, clip.overlapBarRange.endBar)
           : formatBeatRange(clip.overlapStartBeat, clip.overlapEndBeat)
         : "no overlap";
-      let line = `  - ${clip.trackName} · ${clip.name} (${clip.kind}${selectedTag}, id=${clip.clipId}, track=${clip.trackId}, clip ${formatBeatRange(clip.startBeat, clip.endBeat)}, overlap ${overlapLabel})`;
+      let line = `  - ${quoteSongText(clip.trackName)} · ${quoteSongText(clip.name)} (${clip.kind}${selectedTag}, id=${formatSongId(clip.clipId)}, track=${formatSongId(clip.trackId)}, clip ${formatBeatRange(clip.startBeat, clip.endBeat)}, overlap ${overlapLabel})`;
       if (clip.midiStats) {
         const stats = clip.midiStats;
         const pitch =

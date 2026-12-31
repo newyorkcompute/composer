@@ -24,7 +24,7 @@ vi.mock("@/hooks/useProjectStore", () => {
 
 import { clipContextRefs } from "@/lib/agent/chat-context-refs";
 import { audioEngine } from "@/lib/audio/audio-engine";
-import { MAX_REPLY_STEPS, useComposerChat, type UseComposerChatOptions } from "./useComposerChat";
+import { MAX_PAID_CALLS, MAX_REPLY_STEPS, useComposerChat, type UseComposerChatOptions } from "./useComposerChat";
 import { RETRY_DELAYS_MS } from "./useConnectionRetry";
 
 type Reply = (requestId: string) => AgentChunkEnvelope[];
@@ -334,5 +334,33 @@ describe("useComposerChat without a connection", () => {
     expect(JSON.stringify(requests[MAX_REPLY_STEPS + 1]!.messages)).toContain(`"Step ${MAX_REPLY_STEPS}"`);
     expect(executeChatTool).toHaveBeenCalledTimes(MAX_REPLY_STEPS * 2);
     expect(result.current.messages).toHaveLength(2);
+  });
+
+  it("stops paying after a number of calls, also several at once, until the user writes again", async () => {
+    let calls = 0;
+    const layers = (count: number): Reply => (id) => [
+      ...chunks(
+        id,
+        { type: "start-step" },
+        ...Array.from({ length: count }, () => ({
+          type: "tool-input-available" as const,
+          toolCallId: `call-${(calls += 1)}`,
+          toolName: "addLayer",
+          input: {},
+        })),
+        { type: "finish-step" },
+      ),
+      { requestId: id, type: "done" },
+    ];
+    replies = [layers(MAX_PAID_CALLS - 1), layers(3), answered];
+    const { result } = await send();
+    await wait(1_000);
+    expect(executeChatTool).toHaveBeenCalledTimes(MAX_PAID_CALLS);
+    expect(JSON.stringify(requests.at(-1)!.messages)).toContain("ask the user whether to go on");
+
+    replies = [layers(1), answered];
+    act(() => result.current.sendChatMessage("Yes, go on"));
+    await wait(1_000);
+    expect(executeChatTool).toHaveBeenCalledTimes(MAX_PAID_CALLS + 1);
   });
 });

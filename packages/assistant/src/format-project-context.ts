@@ -3,6 +3,7 @@ import type { AgentContextRef } from "./chat-request";
 import { formatMidiExcerptForPrompt } from "./composer-midi-excerpt-format";
 import { formatBarRangeUi, formatScopedOverviewForPrompt } from "./format-scoped-overview";
 import type { ComposerProjectContext } from "./project-context-schema";
+import { formatSongId, quoteSongText } from "./song-text";
 
 function formatSelectionScope(context: ComposerProjectContext): string {
   const overview = context.scopedOverview;
@@ -27,14 +28,14 @@ export function formatContextRef(ref: AgentContextRef): string {
         ref.scopeBarRange != null
           ? `, scope ${formatBarRangeUi(ref.scopeBarRange.startBar, ref.scopeBarRange.endBar)}`
           : "";
-      return `- Track "${ref.name}" (${ref.trackKind}, id=${ref.trackId}${range})`;
+      return `- Track ${quoteSongText(ref.name)} (${ref.trackKind}, id=${formatSongId(ref.trackId)}${range})`;
     }
     case "section":
-      return `- Section "${ref.name}" (${formatBarRangeUi(ref.startBar, ref.endBar)}, id=${ref.sectionId})`;
+      return `- Section ${quoteSongText(ref.name)} (${formatBarRangeUi(ref.startBar, ref.endBar)}, id=${formatSongId(ref.sectionId)})`;
     case "barRange": {
       const sectionNames =
         ref.sectionNames && ref.sectionNames.length > 0
-          ? `, sections: ${ref.sectionNames.join(", ")}`
+          ? `, sections: ${ref.sectionNames.map(quoteSongText).join(", ")}`
           : "";
       const beats =
         ref.startBeat != null && ref.endBeat != null
@@ -44,11 +45,11 @@ export function formatContextRef(ref: AgentContextRef): string {
     }
     case "audioClip": {
       const range = formatBeatScope(ref.scopeStartBeat, ref.scopeEndBeat, ref.scopeBarRange, ref.scopeHasOverlap);
-      return `- Audio clip "${ref.name}" on track "${ref.trackName}" (id=${ref.clipId}, track=${ref.trackId}, clip beats ${ref.clipStartBeat}–${ref.clipEndBeat}${range})${
+      return `- Audio clip ${quoteSongText(ref.name)} on track ${quoteSongText(ref.trackName)} (id=${formatSongId(ref.clipId)}, track=${formatSongId(ref.trackId)}, clip beats ${ref.clipStartBeat}–${ref.clipEndBeat}${range})${
         ref.takeNumbers ? `, playing take ${ref.playingTake} of takes ${ref.takeNumbers.join(", ")}` : ""
       }${
-        ref.generationPrompt ? ` originally generated from prompt: "${ref.generationPrompt}"` : ""
-      }${ref.lyrics ? `, sung lyrics: ${JSON.stringify(ref.lyrics)}` : ""}`;
+        ref.generationPrompt ? ` originally generated from prompt: ${quoteSongText(ref.generationPrompt)}` : ""
+      }${ref.lyrics ? `, sung lyrics: ${quoteSongText(ref.lyrics)}` : ""}`;
     }
     case "midiClip": {
       const range = formatBeatScope(ref.scopeStartBeat, ref.scopeEndBeat, ref.scopeBarRange, ref.scopeHasOverlap);
@@ -56,7 +57,7 @@ export function formatContextRef(ref: AgentContextRef): string {
         ref.noteCountInScope != null
           ? `, ${ref.noteCountInScope} note occurrences (${ref.selectedNoteCount ?? 0} selected source notes)`
           : "";
-      return `- MIDI clip "${ref.name}" on track "${ref.trackName}" (id=${ref.clipId}, track=${ref.trackId}, clip beats ${ref.clipStartBeat}–${ref.clipEndBeat}${range}${noteStats})`;
+      return `- MIDI clip ${quoteSongText(ref.name)} on track ${quoteSongText(ref.trackName)} (id=${formatSongId(ref.clipId)}, track=${formatSongId(ref.trackId)}, clip beats ${ref.clipStartBeat}–${ref.clipEndBeat}${range}${noteStats})`;
     }
   }
 }
@@ -103,16 +104,16 @@ export function formatProjectContext(
   const selectedTracks =
     context.selectedTrackIds.length > 0
       ? context.selectedTrackIds
-          .map((id) => context.tracks.find((t) => t.id === id)?.name ?? id)
+          .map((id) => quoteSongText(context.tracks.find((t) => t.id === id)?.name ?? id))
           .join(", ")
       : "none";
   const trackLines = context.tracks
-    .map((t) => `- ${t.name} (${t.kind}, ${t.clipCount} clips, id=${t.id})`)
+    .map((t) => `- ${quoteSongText(t.name)} (${t.kind}, ${t.clipCount} clips, id=${formatSongId(t.id)})`)
     .join("\n");
 
   const lines = [
-    `Current project snapshot (scope fingerprint=${context.scopeFingerprint}; prior tool outputs with a different fingerprint are stale—call getProjectOverview / getMidiNotes again before surgical edits):`,
-    `Project: ${context.name}`,
+    `Current project snapshot (scope fingerprint=${formatSongId(context.scopeFingerprint)}; prior tool outputs with a different fingerprint are stale—call getProjectOverview / getMidiNotes again before surgical edits):`,
+    `Project: ${quoteSongText(context.name)}`,
     `Tempo: ${context.tempo} BPM`,
     `Time signature: ${context.timeSignature}`,
     `Key/scale: ${context.key} ${context.scale}`,
@@ -124,9 +125,9 @@ export function formatProjectContext(
     ...(context.tracks.length > 0
       ? [`Tracks${context.tracksTruncated ? " (truncated)" : ""}:`, trackLines]
       : ["Tracks: none yet. Tools that add audio create their own track."]),
-    ...(context.plugins ? [`Plugins that can play MIDI tracks: ${JSON.stringify(context.plugins)}`] : []),
+    ...(context.plugins ? [`Plugins that can play MIDI tracks: [${context.plugins.map(quoteSongText).join(",")}]`] : []),
     ...(context.effectPlugins
-      ? [`Effect plugins that mixTracks can add: ${JSON.stringify(context.effectPlugins)}`]
+      ? [`Effect plugins that mixTracks can add: [${context.effectPlugins.map(quoteSongText).join(",")}]`]
       : []),
     "",
     formatScopedOverviewForPrompt(context.scopedOverview),

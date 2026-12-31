@@ -20,6 +20,7 @@ import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { executeChatTool } from "@/lib/agent/chat-tools";
 import { recordToolChanges } from "@/lib/agent/record-tool-changes";
 import { withEditorToolLock } from "@/lib/agent/editor-tool-lock";
+import { isPaidMusicCall } from "@/lib/agent/tool-parts";
 import { ChatStepLimitError, IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
 import { clipContextRefs } from "@/lib/agent/chat-context-refs";
 import {
@@ -75,6 +76,17 @@ export interface ComposerChatHelpers {
 
 /** Far more than a whole song with many layers takes. It stops a model that goes in circles. */
 export const MAX_REPLY_STEPS = 50;
+
+/**
+ * More than one request usually needs. The instructions tell the model not to spend what the user
+ * didn't ask for, but text in someone else's song could talk it into that. This holds whatever it reads.
+ */
+export const MAX_PAID_CALLS = 10;
+
+const PAID_LIMIT_RESULT = {
+  ok: false,
+  error: `Composer stopped this before it cost anything, because one request can make at most ${MAX_PAID_CALLS} paid calls. Say what is done and what is left, and ask the user whether to go on. Don't call a paid tool again before they answer.`,
+};
 
 /** Why a reply waits for the user to go on with it. */
 const PAUSES = {
@@ -138,6 +150,7 @@ export function useComposerChat(
   const userTurnRef = useRef(0);
   /** The steps that the reply already had when the user last let it go on. */
   const stepsBeforeTurnRef = useRef(0);
+  const paidCallsRef = useRef(0);
   const [pause, setPause] = useState<keyof typeof PAUSES | null>(null);
   const isTurnStale = () => turnGenerationRef.current !== generationRef.current;
 
@@ -172,10 +185,16 @@ export function useComposerChat(
         };
         const addToolResult = addToolResultRef.current;
         if (!addToolResult) return;
+        const { toolName, input } = toolCall;
+        const isPaid = toolName === "listenToAudio" || isPaidMusicCall(toolName, input);
+        if (isPaid) paidCallsRef.current += 1;
         try {
-          const output = await recordToolChanges(deps, (recordingDeps) =>
-            executeChatTool(toolCall.toolName, toolCall.input, recordingDeps),
-          );
+          const output =
+            isPaid && paidCallsRef.current > MAX_PAID_CALLS
+              ? PAID_LIMIT_RESULT
+              : await recordToolChanges(deps, (recordingDeps) =>
+                  executeChatTool(toolName, input, recordingDeps),
+                );
           if (isStale()) return;
           void addToolResult({
             tool: toolCall.toolName,
@@ -313,6 +332,7 @@ export function useComposerChat(
       if (text) parts.push({ type: "text", text });
       saveCheckpoint(id);
       userTurnRef.current += 1;
+      paidCallsRef.current = 0;
       playheadBeatRef.current = playheadBeat;
       resetTries();
       runTurn(
@@ -326,13 +346,14 @@ export function useComposerChat(
     // A reply that was paused ended on a whole step.
     const kept = pause === "step-limit" ? messages : withoutCutOffStep(messages);
     const steps = countSteps(kept);
+    // Only the user can let a reply go past its limits.
+    if (!isAutomatic) paidCallsRef.current = 0;
     runTurn(
       (options) => {
         setMessages(kept);
         return sendMessage(undefined, options);
       },
       contextRefs,
-      // Only the user can let a reply go past its limit.
       isAutomatic ? Math.min(stepsBeforeTurnRef.current, steps) : steps,
     );
   };
@@ -362,7 +383,10 @@ export function useComposerChat(
     error: error ?? (pause && !isBusy ? PAUSES[pause] : undefined),
     isBusy,
     sendChatMessage,
-    retryLastTurn: () => runTurn(regenerate, requestRefs),
+    retryLastTurn: () => {
+      paidCallsRef.current = 0;
+      runTurn(regenerate, requestRefs);
+    },
     resumeReply: () => {
       resetTries();
       resume(requestRefs);
