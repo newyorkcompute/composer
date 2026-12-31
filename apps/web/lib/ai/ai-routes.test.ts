@@ -12,7 +12,7 @@ import { CloudClient } from "@composer/cloud/cloud-client";
 import { GET as getCredits } from "../../app/api/ai/credits/route";
 import { answerChat } from "./chat";
 import { transcribeSpeech } from "./dictation";
-import { makeMusic } from "./music";
+import { makeMusic, musicAgain, stopMusic } from "./music";
 import { answer } from "./refusal";
 import { TestLedger } from "./test-server.test-helpers";
 
@@ -20,11 +20,11 @@ type StreamResult = Awaited<ReturnType<MockLanguageModelV4["doStream"]>>;
 type ModelStreamPart = StreamResult["stream"] extends ReadableStream<infer Part> ? Part : never;
 
 const CREDIT = 10_000;
-const REQUEST_ID = "6f1f0d3e-7a53-4b8e-9a55-0d8c3f1f7f10";
 
 let ledger: TestLedger;
 const background: Promise<unknown>[] = [];
 
+vi.mock("node:timers/promises", () => ({ setTimeout: async () => undefined }));
 vi.mock("next/server", () => ({
   after: (work: () => Promise<unknown>) => void background.push(work()),
 }));
@@ -50,6 +50,21 @@ const google = vi.fn<typeof fetch>();
 const email = vi.fn<typeof fetch>();
 let ana: string;
 let signedInAs: string | null;
+let requestId: string;
+/** The app loses the connection to our server right after it asked. */
+let loseNextReply = false;
+let stopped: boolean;
+
+async function orLost(response: Promise<Response>, signal?: AbortSignal): Promise<Response> {
+  const answered = await response;
+  if (!loseNextReply) {
+    // Like a real connection, it closes when the app gives up.
+    return new Response(answered.body?.pipeThrough(new TransformStream(), { signal }), answered);
+  }
+  loseNextReply = false;
+  await answered.body?.cancel();
+  throw Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" });
+}
 
 const composer = new CloudClient({
   baseUrl: "https://composer.test",
@@ -63,7 +78,13 @@ const composer = new CloudClient({
       case "/api/ai/dictation":
         return answer(() => transcribeSpeech(request, () => new MockTranscriptionModelV4({ doGenerate: hear })));
       case "/api/ai/music":
-        return answer(() => makeMusic(request, google));
+        if (request.method === "GET") return answer(() => musicAgain(request));
+        if (request.method === "DELETE") {
+          return answer(() => stopMusic(request)).finally(() => {
+            stopped = true;
+          });
+        }
+        return orLost(answer(() => makeMusic(request, google)), init?.signal ?? undefined);
       default:
         return answer(() =>
           answerChat(request, (id) => {
@@ -102,10 +123,10 @@ const message = (role: UIMessage["role"], ...parts: UIMessage["parts"]): UIMessa
   parts,
 });
 
-function chat(changes: Partial<CloudChatRequest["model"]> = {}, messages?: UIMessage[]) {
+function chat(changes: Partial<CloudChatRequest["model"]> = {}, messages?: UIMessage[], id: string = crypto.randomUUID()) {
   return composer.streamChat({
     step: {
-      requestId: "request-1",
+      requestId: id,
       chatId: "chat-1",
       messages: messages ?? [message("user", { type: "text", text: "Add drums" })],
       context: SAMPLE_CONTEXT,
@@ -142,6 +163,9 @@ beforeAll(async () => {
 afterAll(() => ledger.db.close());
 
 beforeEach(async () => {
+  requestId = crypto.randomUUID();
+  loseNextReply = false;
+  stopped = false;
   vi.stubEnv("SUPABASE_URL", "https://project.supabase.test");
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "publishable");
   vi.stubEnv("SUPABASE_SECRET_KEY", "secret");
@@ -372,6 +396,17 @@ describe("chat", () => {
     expect(providerOptions?.openai).toMatchObject({ store: false, reasoningEffort: "medium" });
   });
 
+  it("gives the same answer to the same request, and charges it once", async () => {
+    const ask = () => chat({}, undefined, "lost-1");
+    await (await ask()).cancel();
+    const again = await read(await ask());
+    const later = await read(await ask());
+    expect(again.at(-1)).toMatchObject({ type: "finish" });
+    expect(later).toEqual(again);
+    expect(model.doStreamCalls).toHaveLength(1);
+    expect(await credits()).toBe(97);
+  });
+
   it("still charges for an answer that nobody waited for", async () => {
     const stream = await chat();
     await stream.cancel();
@@ -424,10 +459,10 @@ describe("limits", () => {
 
   it("stops at the spending cap, and emails about it once", async () => {
     await ledger.db.exec("update public.ai_limits set daily_usd = 0.04");
-    await expect(composer.lyria().generate({ requestId: REQUEST_ID, prompt: "Jazz", musicLengthMs: 60_000 })).rejects.toThrow(
+    await expect(composer.lyria().generate({ requestId, prompt: "Jazz", musicLengthMs: 60_000 })).rejects.toThrow(
       /paused for everyone.*credits are safe/,
     );
-    await expect(composer.lyria().generate({ requestId: REQUEST_ID, prompt: "Jazz", musicLengthMs: 60_000 })).rejects.toThrow();
+    await expect(composer.lyria().generate({ requestId, prompt: "Jazz", musicLengthMs: 60_000 })).rejects.toThrow();
     expect(google).not.toHaveBeenCalled();
     const subjects = email.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).subject);
     expect(new Set(subjects).size).toBe(subjects.length);
@@ -590,7 +625,7 @@ describe("dictation", () => {
 
 describe("music", () => {
   const generate = () =>
-    composer.lyria().generate({ requestId: REQUEST_ID, prompt: "Warm jazz", musicLengthMs: 60_000 });
+    composer.lyria().generate({ requestId, prompt: "Warm jazz", musicLengthMs: 60_000 });
   const audio = { bytes: Buffer.from("mix"), mimeType: "audio/wav" as const };
 
   it("returns the song and charges one request", async () => {
@@ -627,7 +662,7 @@ describe("music", () => {
       .mockImplementationOnce(async () => Response.json({ error: {} }, { status: 403 }))
       .mockImplementationOnce(async () => song("edited"));
     const edit = {
-      requestId: REQUEST_ID,
+      requestId,
       musicLengthMs: 60_000,
       rangeMs: { startMs: 10_000, endMs: 20_000 },
       prompt: "A sax solo",
@@ -644,9 +679,25 @@ describe("music", () => {
     expect(refused).toMatchObject({ sessionExpired: true });
   });
 
-  const addPart = () =>
-    composer.lyria().addPart({
-      requestId: REQUEST_ID,
+  it("asks for the song's audio even if the connection was lost as Google refused its version", async () => {
+    loseNextReply = true;
+    google
+      .mockImplementationOnce(async () => Response.json({ error: {} }, { status: 403 }))
+      .mockImplementationOnce(async () => song("edited"));
+    const result = await composer.lyria().replaceSection({
+      requestId,
+      musicLengthMs: 60_000,
+      rangeMs: { startMs: 10_000, endMs: 20_000 },
+      prompt: "A sax solo",
+      song: { songId: "old", readAudio: async () => audio },
+    });
+    expect(decoded(result.audio)).toBe("edited");
+    expect(await credits()).toBe(90);
+  });
+
+  const addPart = (signal?: AbortSignal) =>
+    composer.lyria(signal).addPart({
+      requestId,
       mix: audio.bytes,
       durationMs: 60_000,
       tempoBpm: 97,
@@ -720,39 +771,54 @@ describe("music", () => {
     expect(await ledger.requests()).toMatchObject([{ status: "failed", cost_micros: 10 * CREDIT }]);
   });
 
-  it("sends nothing more to Google after a cancel, and charges what it had accepted", async () => {
-    const cancel = new AbortController();
+  it("sends nothing more to Google after Stop, and charges what it had accepted", async () => {
+    const stop = new AbortController();
     google.mockImplementation(async () => {
-      cancel.abort();
+      stop.abort();
+      await vi.waitFor(() => expect(stopped).toBe(true));
       return song("mix and bass");
     });
-    const form = new FormData();
-    form.set(
-      "job",
-      JSON.stringify({
-        job: "addPart",
-        requestId: REQUEST_ID,
-        durationMs: 60_000,
-        tempoBpm: 97,
-        description: "a warm bassline",
-        part: "bass",
-        otherParts: "the drums",
-      }),
-    );
-    form.set("audio", new Blob(["mix"], { type: "audio/wav" }));
-    await makeMusic(
-      new Request("https://composer.test/api/ai/music", {
-        method: "POST",
-        headers: { authorization: `Bearer ${ana}` },
-        body: form,
-        signal: cancel.signal,
-      }),
-      google,
-    );
+    await expect(addPart(stop.signal)).rejects.toThrow();
     await Promise.all(background.map((work) => work.catch(() => undefined)));
     expect(google).toHaveBeenCalledOnce();
     expect(console.error).not.toHaveBeenCalled();
     expect(await credits()).toBe(90);
+  });
+
+  it("brings back a song whose connection was lost, for the price of one", async () => {
+    loseNextReply = true;
+    // More than one piece of Vercel's cache.
+    const long = "jazz".repeat(500_000);
+    google.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return song(long);
+    });
+    expect(decoded((await generate()).audio)).toBe(long);
+    expect(google).toHaveBeenCalledOnce();
+    expect(await credits()).toBe(90);
+  });
+
+  it("says why a lost song could not be made", async () => {
+    loseNextReply = true;
+    google.mockImplementation(async () => Response.json({ error: { message: "Overloaded" } }, { status: 503 }));
+    await expect(generate()).rejects.not.toThrow(/may still be billed/);
+    expect(await credits()).toBe(100);
+  });
+
+  it("gives a song to nobody else, and never makes one that it doesn't have", async () => {
+    google.mockImplementation(async () => song("jazz"));
+    await generate();
+    await Promise.all(background);
+    const fetchAgain = (account: string, id = requestId) =>
+      musicAgain(
+        new Request(`https://composer.test/api/ai/music?requestId=${id}`, {
+          headers: { authorization: `Bearer ${account}` },
+        }),
+      );
+    expect(decoded(new Uint8Array(await (await fetchAgain(ana)).arrayBuffer()))).toContain("jazz");
+    await expect(fetchAgain("someone-else")).rejects.toMatchObject({ reason: "not_kept" });
+    await expect(fetchAgain(ana, crypto.randomUUID())).rejects.toMatchObject({ reason: "not_kept" });
+    expect(google).toHaveBeenCalledOnce();
   });
 
   it("counts its time from the start of the upload, and starts nothing once it is up", async () => {

@@ -5,6 +5,7 @@ import { isMusicCancelledError, MusicCancelledError } from "@composer/ai-music/e
 import { LYRIA_SONG_MODEL_ID } from "@composer/ai-music/lyria-limits";
 import { directLyria, type LyriaService } from "@composer/ai-music/lyria-service";
 import { LyriaUploadNeededError, type LyriaAudio, type LyriaSongSource } from "@composer/ai-music/lyria-song";
+import { musicRequestIdSchema } from "@composer/ai-music/music-generation-schema";
 import { musicUsd } from "@composer/ai-music/music-provider";
 import type { MusicGenerationResult } from "@composer/ai-music/result";
 import {
@@ -17,6 +18,7 @@ import {
 } from "@composer/cloud/music-contract";
 import { encodeMusicReply, type MusicReply } from "@composer/cloud/music-reply";
 
+import { KeptReply } from "./kept-reply";
 import { meter, requireAccountId, type MeteredRequest } from "./metering";
 import { logAiFailure, Refusal } from "./refusal";
 
@@ -25,6 +27,8 @@ import { logAiFailure, Refusal } from "./refusal";
  * Counts from the start of the upload, as Vercel does.
  */
 const JOB_TIMEOUT_MS = 760_000;
+
+const MUSIC_HEADERS = { "content-type": "application/octet-stream", "cache-control": "no-store" };
 
 const LYRIA_USD = musicUsd("lyria") ?? 0;
 
@@ -89,16 +93,18 @@ async function runJob(
   }
 }
 
-/** Runs a job and settles it. Whoever cancels still pays for the requests that Google had accepted. */
+/** Runs a job and settles it. Whoever stops it still pays for the requests that Google had accepted. */
 async function runAndSettle(
   metered: MeteredRequest,
-  { cancelled, outOfTime }: { cancelled: AbortSignal; outOfTime: AbortSignal },
+  { isStopped, outOfTime }: { isStopped: () => Promise<boolean>; outOfTime: AbortSignal },
   run: (send: typeof fetch) => Promise<MusicReply>,
   send: typeof fetch,
 ): Promise<MusicReply> {
   let accepted = 0;
+  let stopped = false;
   const countingSend: typeof fetch = async (url, init) => {
-    if (cancelled.aborted) throw new MusicCancelledError();
+    stopped = await isStopped();
+    if (stopped) throw new MusicCancelledError();
     outOfTime.throwIfAborted();
     const signal = init?.signal ? AbortSignal.any([init.signal, outOfTime]) : outOfTime;
     // Google may also bill a request whose answer never came.
@@ -114,7 +120,7 @@ async function runAndSettle(
     return reply;
   } finally {
     await metered.settle({
-      succeeded: succeeded || cancelled.aborted,
+      succeeded: succeeded || stopped,
       usd: accepted * LYRIA_USD,
       usage: { requests: accepted },
     });
@@ -126,7 +132,34 @@ async function reportMusicFailure(error: unknown): Promise<void> {
   await logAiFailure("A music request failed", error);
 }
 
-/** Makes music with Lyria, and charges it to whoever asked. The server keeps none of the audio. */
+const LOST_MUSIC = JSON.stringify({
+  outcome: "failed",
+  message: "The connection to Composer's server was lost before the music arrived. It may still be billed, so ask before making it again.",
+});
+
+function readKeptMusic(request: Request, accountId: string): KeptReply {
+  const id = musicRequestIdSchema.safeParse(new URL(request.url).searchParams.get("requestId"));
+  if (!id.success) throw new Refusal("invalid");
+  return new KeptReply("music", accountId, id.data);
+}
+
+/** The reply to a music request again, or once it is ready. This never makes music, so it is free. */
+export async function musicAgain(request: Request): Promise<Response> {
+  const outOfTime = AbortSignal.timeout(JOB_TIMEOUT_MS);
+  const reply = await readKeptMusic(request, await requireAccountId(request)).replay(outOfTime, `${LOST_MUSIC}\n`);
+  if (!reply) throw new Refusal("not_kept");
+  return new Response(reply, { headers: MUSIC_HEADERS });
+}
+
+/** Sends Google nothing more for a request. What it had already accepted is still paid for. */
+export async function stopMusic(request: Request): Promise<Response> {
+  const kept = readKeptMusic(request, await requireAccountId(request));
+  await kept.stop();
+  if (!(await kept.isStopped())) throw new Refusal("not_stopped");
+  return new Response(null, { status: 204 });
+}
+
+/** Makes music with Lyria, and charges it to whoever asked. */
 export async function makeMusic(request: Request, send: typeof fetch = fetch): Promise<Response> {
   const outOfTime = AbortSignal.timeout(JOB_TIMEOUT_MS);
   const accountId = await requireAccountId(request);
@@ -143,15 +176,17 @@ export async function makeMusic(request: Request, send: typeof fetch = fetch): P
     leastUsd: least * LYRIA_USD,
     mostUsd: most * LYRIA_USD,
   });
+  const kept = new KeptReply("music", accountId, job.requestId);
+  await kept.start();
   const running = runAndSettle(
     metered,
-    { cancelled: request.signal, outOfTime },
+    { isStopped: () => kept.isStopped(), outOfTime },
     (countingSend) => runJob(job, audio, directLyria({ apiKey, fetch: countingSend, failuresAreFree: true })),
     send,
   );
   // The reply carries a failure to the app, so nothing else hears of it.
   after(() => running.catch(reportMusicFailure));
-  return new Response(encodeMusicReply(running), {
-    headers: { "content-type": "application/octet-stream", "cache-control": "no-store" },
-  });
+  const keeping = kept.keep(encodeMusicReply(running));
+  after(() => keeping);
+  return new Response(encodeMusicReply(running), { headers: MUSIC_HEADERS });
 }

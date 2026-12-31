@@ -293,6 +293,33 @@ describe("AgentService", () => {
     );
   });
 
+  it("lets only the newest try of a request answer", async () => {
+    let endFirst = () => {};
+    const streamText = vi
+      .fn()
+      .mockReturnValueOnce({
+        stream: new ReadableStream({
+          start(controller) {
+            endFirst = () => controller.close();
+          },
+        }),
+      })
+      .mockReturnValueOnce(streamResult([textDelta]));
+    const service = new AgentService({
+      chatProvider,
+      getMusicProviders: async () => ({ activeProviderId: "lyria", configuredProviderIds: ["lyria"] }),
+      streamText,
+    });
+    const send = vi.fn();
+    const first = service.stream(baseRequest, { send });
+    await vi.waitFor(() => expect(streamText).toHaveBeenCalledOnce());
+    service.abort("req-1");
+    const second = service.stream(baseRequest, { send });
+    endFirst();
+    await Promise.all([first, second]);
+    expect(send.mock.calls.map(([envelope]) => envelope.type)).toEqual(["chunk", "done"]);
+  });
+
   it("sends done when the stream is aborted mid-turn", async () => {
     const streamText = vi.fn().mockImplementation(({ abortSignal }) => ({
       stream: new ReadableStream({

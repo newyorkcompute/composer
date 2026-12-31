@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
+const pauses = vi.hoisted((): number[] => []);
+vi.mock("node:timers/promises", () => ({ setTimeout: async (ms: number) => void pauses.push(ms) }));
+
 import { MusicGenerationError } from "@composer/ai-music/errors";
 import { LyriaUploadNeededError } from "@composer/ai-music/lyria-song";
 
@@ -99,6 +102,59 @@ describe("CloudClient", () => {
       }),
     ).rejects.toThrow(/too long to send/);
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe("CloudClient music whose connection was lost", () => {
+  const lost = async () => {
+    throw Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" });
+  };
+  const offline = async () => {
+    throw Object.assign(new Error("no network"), { code: "ENOTFOUND" });
+  };
+  const failed = async () =>
+    new Response(`\n${JSON.stringify({ outcome: "failed", message: "Google blocked it." })}\n`);
+  const methods = (send: { mock: { calls: Parameters<typeof fetch>[] } }) =>
+    send.mock.calls.map(([, init]) => init?.method ?? "GET");
+
+  it("asks for the reply again, also while offline or when that is cut short", async () => {
+    pauses.length = 0;
+    const { client, send } = clientFor(failed);
+    send
+      .mockImplementationOnce(lost)
+      .mockImplementationOnce(offline)
+      .mockImplementationOnce(async () => new Response("\n\n"));
+    await expect(client.lyria().generate(song)).rejects.toThrow("Google blocked it.");
+    expect(methods(send)).toEqual(["POST", "GET", "GET", "GET"]);
+    expect(String(send.mock.calls[1][0])).toBe(`https://composer.test/api/ai/music?requestId=${requestId}`);
+    expect(pauses).toEqual([2_000, 5_000, 15_000]);
+  });
+
+  it("says that it may be billed when our server doesn't have it either, and pays for nothing new", async () => {
+    const { client, send } = clientFor(refusal);
+    send.mockImplementationOnce(lost);
+    await expect(client.lyria().generate(song)).rejects.toThrow(/may still be billed/);
+    expect(methods(send)).toEqual(["POST", "GET"]);
+  });
+
+  it("asks for nothing when the request never left", async () => {
+    const { client, send } = clientFor(offline);
+    await expect(client.lyria().generate(song)).rejects.toThrow(/internet connection/);
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("tells our server when someone presses Stop, and again if that fails", async () => {
+    const stop = new AbortController();
+    const { client, send } = clientFor(async () => new Response(null, { status: 204 }));
+    send.mockImplementationOnce(async () => {
+      stop.abort();
+      throw stop.signal.reason;
+    });
+    send.mockImplementationOnce(refusal);
+    await expect(client.lyria(stop.signal).generate(song)).rejects.toThrow();
+    await vi.waitFor(() => expect(methods(send)).toEqual(["POST", "DELETE", "DELETE"]));
+    await Promise.resolve();
+    expect(send).toHaveBeenCalledTimes(3);
   });
 });
 

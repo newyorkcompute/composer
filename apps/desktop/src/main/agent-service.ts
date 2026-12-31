@@ -104,16 +104,33 @@ export class AgentService {
     request: AgentStreamRequest,
     sender: AgentChunkSender,
   ): Promise<void> {
-    const answerer = await this.findAnswerer();
-    const countAnswer = this.answerCounter();
     const controller = new AbortController();
     this.activeRequests.set(request.requestId, controller);
+    // After a lost connection the same request can run again, and then this one must stay silent.
+    const isReplaced = () => (this.activeRequests.get(request.requestId) ?? controller) !== controller;
+    try {
+      await this.answer(request, controller.signal, {
+        send: (envelope) => {
+          if (!isReplaced()) sender.send(envelope);
+        },
+      });
+    } finally {
+      if (!isReplaced()) this.activeRequests.delete(request.requestId);
+    }
+  }
 
+  private async answer(
+    request: AgentStreamRequest,
+    signal: AbortSignal,
+    sender: AgentChunkSender,
+  ): Promise<void> {
+    const answerer = await this.findAnswerer();
+    const countAnswer = this.answerCounter();
     let worked = true;
     let usedTool = false;
     try {
-      for await (const chunk of await answerer.answer(request, controller.signal)) {
-        if (controller.signal.aborted) break;
+      for await (const chunk of await answerer.answer(request, signal)) {
+        if (signal.aborted) break;
         // Composer's server sends a failure as a part of the answer.
         if (chunk.type === "error") worked = false;
         if (chunk.type === "tool-input-available" || chunk.type === "tool-input-error") usedTool = true;
@@ -121,16 +138,14 @@ export class AgentService {
       }
       sender.send({ requestId: request.requestId, type: "done" });
       // After a tool the chat goes back to the model, and only the end of that counts.
-      if (!controller.signal.aborted && !(worked && usedTool)) countAnswer?.(worked);
+      if (!signal.aborted && !(worked && usedTool)) countAnswer?.(worked);
     } catch (error) {
-      if (controller.signal.aborted) {
+      if (signal.aborted) {
         sender.send({ requestId: request.requestId, type: "done" });
         return;
       }
       sender.send({ requestId: request.requestId, type: "error", ...reportFailure(error, answerer) });
       countAnswer?.(false);
-    } finally {
-      this.activeRequests.delete(request.requestId);
     }
   }
 
