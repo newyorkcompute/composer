@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useRef, type Ref } from "react";
+import { useRef, type Ref } from "react";
 import { ArrowUp, Check, Pause, Play } from "lucide-react";
 
 import type {} from "../css-custom-properties";
 import { Button } from "../components/button";
 import { cn } from "../lib/utils";
-import { useFilm } from "./useFilm";
+import { useFilm, type FilmPlayback } from "./useFilm";
 import { FILM_STEPS, playheadAt, STILL, type FilmChat } from "./film";
 import { BAR_NUMBERS, GENERATED_TRACKS, RECORDING, type FilmTrack } from "./song";
+
+export { useFilmPlayback } from "./useFilm";
 
 const DESCRIPTION =
   "A song building itself: a guitar recording drops in, AI adds bass, drums and chords, then only the drums in bars 5 to 8 change.";
@@ -18,13 +20,13 @@ const WAVE = [8, 14, 20, 12, 18, 10, 15];
 
 /** A silent picture of the editor, in which a song is made in three steps. */
 export function SongFilm({
+  playback,
   opensOnSong = false,
-  onPlayingChange,
 }: {
+  /** From `useFilmPlayback`. */
+  playback: FilmPlayback;
   /** Whether the finished song is what people see first, before the film starts over. */
   opensOnSong?: boolean;
-  /** Told when it starts and stops, and once at the start, for what moves along with it. */
-  onPlayingChange?: (isPlaying: boolean) => void;
 }) {
   const world = useRef<HTMLDivElement>(null);
   const timeline = useRef<HTMLDivElement>(null);
@@ -32,16 +34,17 @@ export function SongFilm({
   const pointer = useRef<SVGSVGElement>(null);
   const recording = useRef<HTMLDivElement>(null);
   const range = useRef<HTMLDivElement>(null);
-  const { picture, isPlaying, isStill, showStep, togglePlaying } = useFilm({
+  const { isPlaying, isStill } = playback;
+  const { picture, showStep, togglePlaying } = useFilm({
     world,
     timeline,
     playhead,
     pointer,
     recording,
     range,
+    playback,
     opensOnSong,
   });
-  useEffect(() => onPlayingChange?.(isPlaying), [isPlaying, onPlayingChange]);
   const { step, chat, hasParts, isChanged, isEnding } = picture;
 
   return (

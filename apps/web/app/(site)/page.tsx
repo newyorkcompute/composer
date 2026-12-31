@@ -69,7 +69,7 @@ export default async function HomePage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="xl" render={<a href={REPOSITORY_URL} />}>
+            <Button variant="outline" size="xl" render={<Link href={REPOSITORY_URL} />}>
               See the code
             </Button>
             <Button variant="ghost" size="xl" render={<Link href="/pricing" />}>

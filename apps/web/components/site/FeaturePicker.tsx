@@ -17,13 +17,14 @@ interface Feature {
 
 /** What Composer does, as a list. The picture beside it shows the one that is open. */
 export function FeaturePicker({ features }: { features: Feature[] }) {
-  const [open, setOpen] = useState(features[0]!.title);
+  const [picked, setPicked] = useState<string>();
+  const open = picked ?? features[0]!.title;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <Accordion
         collapsible={false}
         value={[open]}
-        onValueChange={([title]) => title && setOpen(title)}
+        onValueChange={([title]) => title && setPicked(title)}
         // The tallest text is three lines, so that the page below stays where it is.
         className="flex min-h-80 flex-col max-lg:order-last"
       >
