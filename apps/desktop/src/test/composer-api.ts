@@ -119,6 +119,7 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       signOut: vi.fn(),
       openPage: vi.fn().mockResolvedValue(undefined),
       onChange: vi.fn(() => () => undefined),
+      onSignInDeclined: vi.fn(() => () => undefined),
     },
     updates: {
       getStatus: vi.fn().mockResolvedValue({ kind: "none" }),
@@ -168,6 +169,7 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       exportMidi: vi.fn(),
       exportSong: vi.fn(),
       exportWavStems: vi.fn(),
+      showLastExport: vi.fn(),
     },
     library: {
       listRoots: vi.fn(),

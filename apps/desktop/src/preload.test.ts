@@ -73,6 +73,7 @@ describe("preload IPC bridge", () => {
     await api.files.exportMidi("part.mid", bytes);
     await api.files.exportSong("mix.mp3", "mp3", bytes);
     await api.files.exportWavStems([{ fileName: "drums.wav", data: bytes }]);
+    await api.files.showLastExport();
     await api.library.listRoots();
     await api.library.addRoot();
     await api.library.removeRoot("/samples");
@@ -129,6 +130,7 @@ describe("preload IPC bridge", () => {
       [IPC_CHANNELS.exportMidi, "part.mid", bytes],
       [IPC_CHANNELS.exportSong, "mix.mp3", "mp3", bytes],
       [IPC_CHANNELS.exportWavStems, [{ fileName: "drums.wav", data: bytes }]],
+      [IPC_CHANNELS.showLastExport],
       [IPC_CHANNELS.libraryListRoots],
       [IPC_CHANNELS.libraryAddRoot],
       [IPC_CHANNELS.libraryRemoveRoot, "/samples"],

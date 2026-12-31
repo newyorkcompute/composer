@@ -169,8 +169,10 @@ app.setAboutPanelOptions({
 /** The browser opens a composer:// link once someone has signed in there. */
 async function finishSignIn(link: string): Promise<void> {
   try {
-    if (!(await account?.finishSignIn(link))) return;
-    reports?.count("app sign-in finished", {});
+    const outcome = await account?.finishSignIn(link);
+    if (!outcome || outcome === "ignored") return;
+    if (outcome === "declined") windows.broadcast(IPC_CHANNELS.accountSignInDeclined);
+    else reports?.count("app sign-in finished", {});
     windows.current?.show();
     app.focus({ steal: true });
   } catch (error) {

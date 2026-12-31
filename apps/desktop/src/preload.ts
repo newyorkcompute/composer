@@ -140,6 +140,7 @@ const api: ComposerDesktopApi = {
     signOut: () => ipcRenderer.invoke(IPC_CHANNELS.accountSignOut),
     openPage: () => ipcRenderer.invoke(IPC_CHANNELS.accountOpenPage),
     onChange: subscribe(IPC_CHANNELS.accountChanged),
+    onSignInDeclined: subscribe(IPC_CHANNELS.accountSignInDeclined),
   },
   updates: {
     getStatus: () => ipcRenderer.invoke(IPC_CHANNELS.updatesGetStatus),
@@ -218,6 +219,7 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.exportSong, suggestedName, format, data),
     exportWavStems: (stems) =>
       ipcRenderer.invoke(IPC_CHANNELS.exportWavStems, stems),
+    showLastExport: () => ipcRenderer.invoke(IPC_CHANNELS.showLastExport),
   },
   library: {
     listRoots: () => ipcRenderer.invoke(IPC_CHANNELS.libraryListRoots),

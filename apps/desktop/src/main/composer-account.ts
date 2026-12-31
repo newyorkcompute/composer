@@ -153,14 +153,15 @@ export class ComposerAccount {
     await this.openInBrowser(url.toString());
   }
 
-  /** Returns false for a link that doesn't belong to a sign-in started here, or that was declined. */
-  async finishSignIn(link: string): Promise<boolean> {
+  /** "ignored" is a link that doesn't belong to a sign-in started here. */
+  async finishSignIn(link: string): Promise<"signed-in" | "declined" | "ignored"> {
     const answer = URL.canParse(link) ? new URL(link) : null;
     const started = this.started;
-    if (!answer || !started || answer.searchParams.get("state") !== started.state) return false;
+    if (!answer || !started || answer.searchParams.get("state") !== started.state) return "ignored";
     this.started = null;
+    if (answer.searchParams.get("error") === "access_denied") return "declined";
     const code = answer.searchParams.get("code");
-    if (!code) return false;
+    if (!code) throw new Error(`The sign-in page answered ${answer.searchParams.get("error") ?? "without a code"}.`);
 
     const tokens = await this.requestTokens(await started.settings, {
       grant_type: "authorization_code",
@@ -173,7 +174,7 @@ export class ComposerAccount {
     await this.saveSession({ refreshToken: tokens.refresh_token, email, name });
     this.keepAccess(tokens);
     this.notify();
-    return true;
+    return "signed-in";
   }
 
   async signOut(): Promise<void> {

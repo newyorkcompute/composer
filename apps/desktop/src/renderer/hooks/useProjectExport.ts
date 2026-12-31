@@ -15,6 +15,7 @@ import {
 } from "@/lib/audio/song-export";
 import { isBounceActive, setBounceActive } from "@/lib/audio/bounce-lock";
 import { isRecordActive } from "@/lib/audio/record-lock";
+import { IS_MAC } from "@/lib/editor/is-mac";
 import { ipcErrorMessage } from "@/lib/ipc-error-message";
 import { exportProjectMidi, projectHasExportableMidi } from "@/lib/midi/io";
 import { endAtLastClip } from "@composer/song/song-end";
@@ -51,6 +52,17 @@ function suggestedExportStem(name: string): string {
 function exportFailedNotice(what: string, error: unknown): Notice {
   const advice = ipcErrorMessage(error) ?? "Try again. If it keeps failing, restart Composer.";
   return { kind: "error", message: `${what} ${advice}` };
+}
+
+function exportedNotice(message: string): Notice {
+  return {
+    kind: "success",
+    message,
+    action: {
+      label: IS_MAC ? "Show in Finder" : "Show in folder",
+      onAction: () => void window.composer.files.showLastExport(),
+    },
+  };
 }
 
 function throwIfExportAborted(signal: AbortSignal): void {
@@ -94,7 +106,7 @@ export function useProjectExport(): {
         new Uint8Array(buffer),
       );
       if (saved) {
-        setExportNotice({ kind: "success", message: "MIDI tracks exported." });
+        setExportNotice(exportedNotice("MIDI tracks exported."));
       }
     } catch (error) {
       console.error("MIDI export failed", error);
@@ -203,10 +215,7 @@ export function useProjectExport(): {
         data,
       );
       if (saved) {
-        setExportNotice({
-          kind: "success",
-          message: exportedMessage(`Song exported as ${label}.`),
-        });
+        setExportNotice(exportedNotice(exportedMessage(`Song exported as ${label}.`)));
       }
     });
   };
@@ -242,12 +251,8 @@ export function useProjectExport(): {
 
       const saved = await window.composer.files.exportWavStems(exports);
       if (saved) {
-        setExportNotice({
-          kind: "success",
-          message: exportedMessage(
-            `${exports.length} ${exports.length === 1 ? "stem" : "stems"} exported.`,
-          ),
-        });
+        const done = `${exports.length} ${exports.length === 1 ? "stem" : "stems"} exported.`;
+        setExportNotice(exportedNotice(exportedMessage(done)));
       }
     });
 

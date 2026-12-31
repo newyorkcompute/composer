@@ -76,7 +76,7 @@ beforeEach(() => {
 });
 
 it("signs in with the browser and stays signed in after a restart", async () => {
-  expect(await signIn()).toBe(true);
+  expect(await signIn()).toBe("signed-in");
   expect(opened.origin + opened.pathname).toBe(SETTINGS.authorizeUrl);
   expect(opened.searchParams.get("code_challenge")).toBe(
     createHash("sha256").update(asked[0].code_verifier).digest("base64url"),
@@ -116,7 +116,7 @@ it("accepts either window after two clicks", async () => {
   expect(opened.searchParams.get("code_challenge")).toBe(first.get("code_challenge"));
   answers.push(tokens("first"));
   const link = `composer://auth/callback?code=abc&state=${first.get("state")}`;
-  expect(await account.finishSignIn(link)).toBe(true);
+  expect(await account.finishSignIn(link)).toBe("signed-in");
 });
 
 it("can try again after the server couldn't be reached", async () => {
@@ -124,14 +124,25 @@ it("can try again after the server couldn't be reached", async () => {
   vi.stubGlobal("fetch", async () => Promise.reject(new TypeError("fetch failed")));
   await expect(account.signIn()).rejects.toThrow("fetch failed");
   vi.stubGlobal("fetch", online);
-  expect(await signIn()).toBe(true);
+  expect(await signIn()).toBe("signed-in");
 });
 
 it("ignores a link that it didn't ask for", async () => {
   await account.signIn();
-  expect(await account.finishSignIn("composer://auth/callback?code=abc&state=other")).toBe(false);
+  expect(await account.finishSignIn("composer://auth/callback?code=abc&state=other")).toBe("ignored");
   expect(asked).toEqual([]);
   expect((await account.getStatus()).email).toBeNull();
+});
+
+it("tells a declined sign-in from one that went wrong", async () => {
+  const answer = async (error: string) => {
+    await account.signIn();
+    const state = opened.searchParams.get("state");
+    return account.finishSignIn(`composer://auth/callback?error=${error}&state=${state}`);
+  };
+  expect(await answer("access_denied")).toBe("declined");
+  await expect(answer("server_error")).rejects.toThrow("server_error");
+  expect(await signIn()).toBe("signed-in");
 });
 
 it("reuses a token until it is about to run out", async () => {
