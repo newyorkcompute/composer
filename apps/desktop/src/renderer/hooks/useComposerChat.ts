@@ -9,8 +9,7 @@ import {
 
 import type { ChatPicture } from "@composer/assistant/chat-pictures";
 import type { AgentContextRef } from "@composer/assistant/chat-request";
-import type { StoredChat } from "../../shared/chat-file";
-import { hasCost, NO_COST, type SessionCost } from "../../shared/session-cost";
+import { NO_COST, type SessionCost } from "../../shared/session-cost";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import { dispatchAndRender } from "@/hooks/dispatch-and-render";
 import type { MoveCycleWithBars } from "@/hooks/useCycleWithSong";
@@ -27,14 +26,14 @@ import {
   requestClipId,
   withoutCutOffStep,
   withoutHalfCalls,
-  withoutUnfinishedTools,
   type RequestMetadata,
 } from "@/lib/agent/chat-retry";
 import { cancelTrackedMusicRequests } from "@/lib/music/music-request-tracker";
 import { clearPreviewRegistryOnProjectLoad } from "@/lib/preview/preview-actions";
 import { setComposerChatBusy } from "@/lib/preview/composer-chat-activity";
-import { useProjectStore } from "@/hooks/useProjectStore";
+import { useProjectStore, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { resolveProject } from "@composer/song";
+import { useChatAutosave } from "@/hooks/useChatAutosave";
 import { useConnectionRetry, useRetryCount, type ChatConnection } from "@/hooks/useConnectionRetry";
 import { useSessionCost } from "@/hooks/useSessionCost";
 import { useSongCheckpoints, type UndoneRequests } from "@/hooks/useSongCheckpoints";
@@ -73,6 +72,8 @@ export interface ComposerChatHelpers {
   clearError(): void;
 }
 
+const CUT_OFF_ERROR = new Error("This reply was cut off before it was finished.");
+
 export interface UseComposerChatOptions {
   getAudioReferenceConditioningTarget?: () => AudioReferenceConditioningTarget | null;
   /** Always the same function. */
@@ -89,6 +90,7 @@ export function useComposerChat(
   options: UseComposerChatOptions = {},
 ): ComposerChatHelpers {
   const { store, dispatch, projectGeneration } = useProjectStore();
+  const { isStored } = useProjectStoreMeta();
   const getAudioReferenceConditioningTargetRef = useRef(
     options.getAudioReferenceConditioningTarget,
   );
@@ -212,8 +214,10 @@ export function useComposerChat(
   const { reset: resetCheckpoints, save: saveCheckpoint, forgetUndone, undone } = checkpoints;
 
   const [cost, setCost] = useSessionCost();
+  /** Whether the last reply was still coming in when the song was last open. */
+  const [isCutOff, setIsCutOff] = useState(false);
 
-  // Persist chat history as a chat.json sidecar in the project directory.
+  // The chat is in chat.json, in the project directory.
   // Reload whenever the project session changes (open/new project).
   const projectId = store.committed.id;
   const persistenceKey = `${projectGeneration}:${projectId}`;
@@ -226,6 +230,7 @@ export function useComposerChat(
     setMessages([]);
     resetCheckpoints(null);
     setCost(NO_COST);
+    setIsCutOff(false);
     let cancelled = false;
     void window.composer.chat
       .load()
@@ -235,6 +240,7 @@ export function useComposerChat(
         setMessages((loaded?.messages ?? []) as UIMessage[]);
         resetCheckpoints(loaded);
         setCost(loaded?.cost ?? NO_COST);
+        setIsCutOff(loaded?.isReplyUnfinished ?? false);
       })
       .catch(() => {
         if (cancelled) return;
@@ -248,27 +254,20 @@ export function useComposerChat(
     };
   }, [persistenceKey, projectId, resetCheckpoints, setCost, setMessages]);
 
-  useEffect(() => {
-    if ((status !== "ready" && status !== "error") || (messages.length === 0 && !undone && !hasCost(cost))) return;
-    if (loadedKeyRef.current !== persistenceKey) return;
-    const timeout = window.setTimeout(() => {
-      void window.composer.chat
-        .save({
-          version: 1,
-          chatId: projectId,
-          updatedAt: new Date().toISOString(),
-          messages: withoutUnfinishedTools(messages) as StoredChat["messages"],
-          ...(undone && { undone: undone as StoredChat["undone"] }),
-          ...(hasCost(cost) && { cost }),
-        })
-        .catch(console.error);
-    }, 1000);
-    return () => window.clearTimeout(timeout);
-  }, [cost, messages, persistenceKey, projectId, status, undone]);
-
   // The SDK can briefly report ready between automatic tool continuations.
   const [turnPending, setTurnPending] = useState(false);
+  const isBusy = turnPending || status === "submitted" || status === "streaming";
   const [turnContextRefs, setTurnContextRefs] = useState<AgentContextRef[] | undefined>();
+  useChatAutosave({
+    songKey: persistenceKey,
+    projectGeneration,
+    isSongStored: isStored && store.preview === null,
+    chatId: projectId,
+    messages,
+    undone,
+    cost,
+    isReplyUnfinished: isBusy || isCutOff,
+  });
   const runTurn = useCallback(
     (
       start: (options: { body: AgentSendBody }) => Promise<void>,
@@ -277,6 +276,7 @@ export function useComposerChat(
       turnGenerationRef.current = generationRef.current;
       setTurnContextRefs(contextRefs);
       setTurnPending(true);
+      setIsCutOff(false);
       forgetUndone();
       const body = contextRefs ? { contextRefs } : {};
       void start({ body }).finally(() => setTurnPending(false));
@@ -313,8 +313,6 @@ export function useComposerChat(
       return sendMessage(undefined, options);
     }, contextRefs);
 
-  const isBusy = turnPending || status === "submitted" || status === "streaming";
-
   const connection = useConnectionRetry({
     error,
     messages,
@@ -337,7 +335,7 @@ export function useComposerChat(
   return {
     messages,
     status,
-    error,
+    error: error ?? (isCutOff && !isBusy ? CUT_OFF_ERROR : undefined),
     isBusy,
     sendChatMessage,
     retryLastTurn: () => runTurn(regenerate, requestRefs),
@@ -349,7 +347,10 @@ export function useComposerChat(
     canGoBackTo: (messageId) => checkpoints.ids.has(messageId),
     goBackTo: async (messageId) => {
       const isBack = await checkpoints.goBack(messageId);
-      if (isBack) clearError();
+      if (isBack) {
+        clearError();
+        setIsCutOff(false);
+      }
       return isBack;
     },
     undone,
@@ -364,6 +365,7 @@ export function useComposerChat(
     clearError: () => {
       setMessages(withoutHalfCalls(messages));
       clearError();
+      setIsCutOff(false);
     },
   };
 }

@@ -26,6 +26,9 @@ export default defineConfig((env) => {
       outDir: path.join(desktopRoot, ".vite/renderer", name),
       emptyOutDir: true,
     },
+    // Vite prepares packages when the dev app starts. One that it finds later, because only a worker
+    // uses it, makes it reload the window in the middle of what the person is doing.
+    optimizeDeps: { entries: ["index.html", "**/*.worker.ts", "**/*.worklet.ts"] },
     plugins: reactPlugins,
     resolve: {
       // Forge turns this on. Our own packages would then load from node_modules,

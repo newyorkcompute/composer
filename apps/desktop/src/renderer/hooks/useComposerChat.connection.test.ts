@@ -16,7 +16,10 @@ vi.mock("@/lib/agent/chat-tools", () => ({ executeChatTool }));
 vi.mock("@/hooks/useProjectStore", () => {
   const store = createInitialStore(DEMO_PROJECT);
   const dispatch = vi.fn();
-  return { useProjectStore: () => ({ store, dispatch, ...session }) };
+  return {
+    useProjectStore: () => ({ store, dispatch, ...session }),
+    useProjectStoreMeta: () => ({ isStored: true }),
+  };
 });
 
 import { clipContextRefs } from "@/lib/agent/chat-context-refs";
@@ -259,5 +262,27 @@ describe("useComposerChat without a connection", () => {
     act(() => result.current.clearError());
     await wait(60_000);
     expect(requests).toHaveLength(2);
+  });
+
+  it("says that a restart cut off the last reply, and goes on with it when asked", async () => {
+    vi.spyOn(window.composer.chat, "load").mockResolvedValue({
+      version: 1,
+      chatId: DEMO_PROJECT.id,
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      messages: [{ id: "m1", role: "user", parts: [{ type: "text", text: "New drums" }] }],
+      isReplyUnfinished: true,
+      checkpointIds: [],
+    });
+    replies = [answered];
+    const { result } = renderHook(() => useComposerChat());
+    await wait(60_000);
+    expect(result.current.error?.message).toContain("cut off");
+    expect(requests).toHaveLength(0);
+
+    act(() => result.current.resumeReply());
+    await wait(0);
+    expect(requests).toHaveLength(1);
+    expect(result.current.error).toBeUndefined();
+    expect(result.current.messages.map(({ role }) => role)).toEqual(["user", "assistant"]);
   });
 });

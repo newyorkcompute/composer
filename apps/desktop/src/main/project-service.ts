@@ -260,9 +260,15 @@ export class ProjectService {
     });
   }
 
-  /** Runs between other file operations, in the folder the open project works from, saved or not. */
-  withProjectFolder<T>(task: (directory: string) => Promise<T>): Promise<T> {
-    return this.enqueueOperation(() => task(this.assetRoot));
+  /**
+   * Runs between other file operations, in the folder the open project works from, saved or not.
+   * With a generation, it fails if another project has opened by the time it runs.
+   */
+  withProjectFolder<T>(task: (directory: string) => Promise<T>, projectGeneration?: number): Promise<T> {
+    return this.enqueueOperation(async () => {
+      if (projectGeneration !== undefined) this.assertCurrentGeneration(projectGeneration);
+      return task(this.assetRoot);
+    });
   }
 
   getCurrentProjectDirectory(): string | null {

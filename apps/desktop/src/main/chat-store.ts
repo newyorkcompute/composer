@@ -24,7 +24,10 @@ const CHAT_FILENAME = "chat.json";
 /** How many requests the song can go back to. Each keeps a copy of the song, without its audio. */
 const MAX_CHECKPOINTS = 50;
 
-type InProjectFolder = <T>(task: (directory: string) => Promise<T>) => Promise<T>;
+type InProjectFolder = <T>(
+  task: (directory: string) => Promise<T>,
+  projectGeneration?: number,
+) => Promise<T>;
 
 /** Copies the chat along with its project, over that of a project it replaces. */
 export async function copyChatFiles(from: string, to: string): Promise<void> {
@@ -50,7 +53,8 @@ export class ChatStore {
     });
   }
 
-  save(chat: StoredChat): Promise<void> {
+  /** Fails if the project from `projectGeneration` is no longer the open one. */
+  save(chat: StoredChat, projectGeneration: number): Promise<void> {
     return this.inProjectFolder(async (directory) => {
       await this.write(directory, chat);
       const requests = [...chat.messages, ...(chat.undone?.messages ?? [])].filter(
@@ -60,7 +64,7 @@ export class ChatStore {
         directory,
         requests.slice(-MAX_CHECKPOINTS).map(({ id }) => id),
       );
-    });
+    }, projectGeneration);
   }
 
   saveCheckpoint(id: string, project: Project): Promise<void> {

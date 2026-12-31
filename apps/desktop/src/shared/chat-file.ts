@@ -33,6 +33,8 @@ export const storedChatSchema = z.object({
     .optional(),
   /** Missing in chats saved before costs were counted. */
   cost: sessionCostSchema.optional(),
+  /** Set while a reply comes in. Still there after a restart that cut it off. */
+  isReplyUnfinished: z.boolean().optional(),
 });
 
 export type StoredChat = z.infer<typeof storedChatSchema>;
