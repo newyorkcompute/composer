@@ -2,10 +2,14 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SongFilm } from "./SongFilm";
+import { SongFilm, useFilmPlayback } from "./SongFilm";
 
 const PROMPT = "Ask Composer anything…";
 const FINISHED = "Done. Everything else is the same.";
+
+function Film({ opensOnSong }: { opensOnSong?: boolean }) {
+  return <SongFilm playback={useFilmPlayback()} opensOnSong={opensOnSong} />;
+}
 
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const currentStep = () => screen.getByRole("button", { current: "step" }).textContent;
@@ -32,7 +36,7 @@ describe("SongFilm", () => {
   });
 
   it("makes the song step by step, and starts over", async () => {
-    render(<SongFilm />);
+    render(<Film />);
     expect(screen.getByText(PROMPT)).toBeVisible();
     expect(currentStep()).toBe("Drop in a recording");
     expect(screen.queryByText("AI")).toBeNull();
@@ -55,7 +59,7 @@ describe("SongFilm", () => {
   });
 
   it("holds the picture while it is paused, and goes on from there", async () => {
-    render(<SongFilm />);
+    render(<Film />);
     await runFor(3.5);
     press("Pause the animation");
     await runFor(5);
@@ -67,7 +71,7 @@ describe("SongFilm", () => {
   });
 
   it("goes to the step that someone picks", async () => {
-    render(<SongFilm />);
+    render(<Film />);
     press("Change only some bars");
     await runFor(0.1);
     expect(currentStep()).toBe("Change only some bars");
@@ -76,13 +80,13 @@ describe("SongFilm", () => {
   });
 
   it("can open on the finished song", () => {
-    render(<SongFilm opensOnSong />);
+    render(<Film opensOnSong />);
     expect(screen.getByText(FINISHED)).toBeVisible();
   });
 
   it("stays still for people who prefer less motion, until they press play", async () => {
     preferReducedMotion();
-    render(<SongFilm />);
+    render(<Film />);
     await runFor(5);
     expect(screen.getByText(FINISHED)).toBeVisible();
 
