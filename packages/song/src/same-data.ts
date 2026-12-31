@@ -1,6 +1,6 @@
-/** Compares plain data, such as a song. A field that is undefined counts as missing, as in a saved file. */
+/** Compares plain data, such as a song. A field that is undefined counts as missing and -0 as 0, as in a saved file. */
 export function isSameData(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
+  if (a === b || Object.is(a, b)) return true;
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
   if (Array.isArray(a) || Array.isArray(b)) {
     return (

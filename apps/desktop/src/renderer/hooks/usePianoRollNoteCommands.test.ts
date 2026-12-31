@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import "../../test/setup-react";
-import { act, renderHook } from "@testing-library/react";
-import { useReducer, type MouseEvent } from "react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { createElement, useReducer } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MidiClip, Project, StoreAction } from "@composer/song";
+import type { MidiClip, Project } from "@composer/song";
 import { createInitialStore, DEMO_PROJECT, projectReducer } from "@composer/song";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { usePianoRollNoteCommands } from "./usePianoRollNoteCommands";
@@ -354,29 +354,6 @@ describe("usePianoRollNoteCommands", () => {
     expect(patches[0].notes[0].startBeat).toBeCloseTo(1 / 3);
   });
 
-  it("adds one note for a double-click, even when the note snapped away from the pointer", () => {
-    let clip = { ...testClip, notes: [] as typeof testClip.notes };
-    const dispatch = vi.fn((action: StoreAction) => {
-      if (action.type !== "COMMIT_PATCHES") return;
-      const [patch] = action.patches;
-      if (patch?.type === "setMidiClipNotes") clip = { ...clip, notes: [...patch.notes] };
-    });
-    const { result, rerender } = renderHook(() =>
-      usePianoRollNoteCommands(baseOptions({ dispatch, selectedClip: clip })),
-    );
-    const click = {
-      currentTarget: mountGrid({ current: null }),
-      clientX: 22,
-      clientY: 65,
-    } as unknown as MouseEvent<HTMLDivElement>;
-
-    act(() => result.current.handleGridClick(click));
-    rerender();
-    act(() => result.current.handleGridClick(click));
-
-    expect(clip.notes).toHaveLength(1);
-  });
-
   it("ignores copy shortcut when the key event was already default-prevented", () => {
     const dispatch = vi.fn();
     const gridContentRef: { current: HTMLDivElement | null } = { current: null };
@@ -447,7 +424,7 @@ describe("usePianoRollNoteCommands", () => {
         const track = committed.tracks.find(({ id }) => id === "trk-lead");
         const selectedClip = track?.kind === "midi" ? track.clips[0]! : null;
         const { noteIds } = committed.selection;
-        usePianoRollNoteCommands(
+        const { handleGridClick } = usePianoRollNoteCommands(
           baseOptions({
             project: committed,
             dispatch,
@@ -456,7 +433,7 @@ describe("usePianoRollNoteCommands", () => {
             selectedClipNoteIds: [...noteIds],
           }),
         );
-        return { store, dispatch, notes: selectedClip?.notes ?? [], noteIds };
+        return { store, dispatch, notes: selectedClip?.notes ?? [], noteIds, handleGridClick };
       });
       const press = (key: string, init: KeyboardEventInit = {}) => {
         const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
@@ -465,6 +442,29 @@ describe("usePianoRollNoteCommands", () => {
       };
       return { ...rendered, press };
     }
+
+    it("adds one note for a double-click, even when the note snapped away from the pointer", () => {
+      const { result } = renderInProject([], { ...testClip, notes: [] });
+      const grid = () =>
+        createElement("div", { "data-testid": "grid", onClick: result.current.handleGridClick });
+      const { rerender } = render(grid());
+      const click = () =>
+        fireEvent.click(screen.getByTestId("grid"), { clientX: 22, clientY: 65 });
+
+      click();
+      expect(result.current.notes).toHaveLength(1);
+      act(() =>
+        result.current.dispatch({
+          type: "SET_SELECTION",
+          selection: { ...result.current.store.committed.selection, noteIds: [] },
+        }),
+      );
+      rerender(grid());
+      click();
+
+      expect(result.current.notes).toHaveLength(1);
+      expect(result.current.noteIds).toEqual([result.current.notes[0]!.id]);
+    });
 
     it("selects every note without adding an undo step", () => {
       const { result, press } = renderInProject([]);
