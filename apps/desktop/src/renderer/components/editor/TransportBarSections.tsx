@@ -337,7 +337,7 @@ export function TransportExportMenu({
   );
 }
 
-/** The most prominent button of the bar until the chat is open. */
+/** The only filled button on its side of the bar, until the chat is open. */
 export function TransportChatButton({
   chatOpen,
   onChatToggle,
@@ -346,27 +346,15 @@ export function TransportChatButton({
   onChatToggle: () => void;
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <ToolbarButton
-            render={
-              <Button
-                variant={chatOpen ? "secondary" : "default"}
-                size="sm"
-                aria-pressed={chatOpen}
-                onClick={onChatToggle}
-              />
-            }
-          />
-        }
-      >
-        <MessageSquare aria-hidden />
-        AI Chat
-      </TooltipTrigger>
-      <TooltipContent>
-        {`${chatOpen ? "Hide chat" : "Ask Composer"} (${shortcutLabel(CHAT_SHORTCUT, IS_MAC)})`}
-      </TooltipContent>
-    </Tooltip>
+    <TransportButton
+      discClassName={chatOpen ? "editor-transport-disc" : "editor-transport-disc-play"}
+      variant={chatOpen ? "ghost" : "default"}
+      label="AI Chat"
+      tooltip={`${chatOpen ? "Hide chat" : "AI Chat"} (${shortcutLabel(CHAT_SHORTCUT, IS_MAC)})`}
+      icon={<MessageSquare size={16} />}
+      className="shrink-0"
+      aria-pressed={chatOpen}
+      onClick={onChatToggle}
+    />
   );
 }
