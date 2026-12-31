@@ -4,7 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
-import { colorTokens, interfaceMistakes, rawColor, unusedVars } from "../../eslint.shared.mjs";
+import { colorTokens, handledPromises, interfaceMistakes, rawColor, unusedVars } from "../../eslint.shared.mjs";
 
 export default defineConfig([
   globalIgnores(["**/coverage/**"]),
@@ -46,5 +46,6 @@ export default defineConfig([
       "shadcn/no-unknown-classes": "error",
     },
   },
+  handledPromises(import.meta.dirname),
   colorTokens,
 ]);

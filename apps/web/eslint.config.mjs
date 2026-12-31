@@ -5,7 +5,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
-import { colorTokens, interfaceMistakes, rawColor, rawControl, unusedVars } from "../../eslint.shared.mjs";
+import { colorTokens, handledPromises, interfaceMistakes, rawColor, rawControl, unusedVars } from "../../eslint.shared.mjs";
 
 export default defineConfig([
   globalIgnores(["**/.next/**", "**/coverage/**", "**/next-env.d.ts"]),
@@ -37,14 +37,6 @@ export default defineConfig([
       "shadcn/no-raw-colors": "error",
     },
   },
-  {
-    // A promise nobody waits for hides its error. Await it or catch it.
-    files: ["**/*.{ts,tsx}"],
-    ignores: ["**/*.test.{ts,tsx}"],
-    rules: {
-      "@typescript-eslint/no-floating-promises": "error",
-      "@typescript-eslint/no-misused-promises": "error",
-    },
-  },
+  handledPromises(import.meta.dirname),
   colorTokens,
 ]);

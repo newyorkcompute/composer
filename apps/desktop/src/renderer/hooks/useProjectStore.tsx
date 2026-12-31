@@ -14,7 +14,10 @@ import {
   type ReactNode,
 } from "react";
 import { useNoticeToast, type Notice } from "@/hooks/useNoticeToast";
-import { bootstrapProjectSession } from "@/lib/project/bootstrap-project-session";
+import {
+  bootstrapProjectSession,
+  type ProjectSessionBootstrap,
+} from "@/lib/project/bootstrap-project-session";
 import {
   createInitialStore,
   EMPTY_PROJECT,
@@ -94,8 +97,8 @@ interface ProjectStoreMetaContextValue {
 const ProjectStoreRuntimeContext = createContext<ProjectStoreRuntimeContextValue | null>(null);
 const ProjectStoreMetaContext = createContext<ProjectStoreMetaContextValue | null>(null);
 
-/** Process-wide: Strict Mode remount must not apply bootstrap twice. */
-let startupBootstrapApplied = false;
+/** Process-wide: a Strict Mode remount gets the same bootstrap, and must not apply it twice. */
+let appliedBootstrap: ProjectSessionBootstrap | null = null;
 
 function stalePreviewNoticeMessage(removedCount?: number): string {
   if (removedCount != null && removedCount > 0) {
@@ -373,8 +376,8 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     // Shared module promise: Strict Mode remounts must not call recovery twice.
     void bootstrapProjectSession(window.composer.projects)
       .then((bootstrap) => {
-        if (cancelled || startupBootstrapApplied) return;
-        startupBootstrapApplied = true;
+        if (cancelled || appliedBootstrap === bootstrap) return;
+        appliedBootstrap = bootstrap;
         if (bootstrap.kind === "opened") {
           loadProject(bootstrap.opened);
           setSavedRevision(bootstrap.opened.isUnsaved ? -1 : 0);
@@ -384,8 +387,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
         setProjectSessionReady(true);
       })
       .catch((error) => {
-        if (cancelled || startupBootstrapApplied) return;
-        startupBootstrapApplied = true;
+        if (cancelled) return;
         console.error("Could not bootstrap Composer project session:", error);
         setProjectSessionReady(true);
       });

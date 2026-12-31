@@ -1,0 +1,52 @@
+import { beforeEach, expect, it, vi } from "vitest";
+
+import type { AppUpdateStatus } from "../shared/app-update";
+import type { AppUpdates } from "./app-updates";
+import { showUpdateStatus } from "./show-update-status";
+
+const { showMessageBox } = vi.hoisted(() => ({ showMessageBox: vi.fn() }));
+vi.mock("electron", () => ({ dialog: { showMessageBox } }));
+
+const check = vi.fn<() => Promise<AppUpdateStatus>>();
+const install = vi.fn(async () => undefined);
+const show = () => showUpdateStatus({ check, install } as unknown as AppUpdates, "0.9.0");
+
+/** What the person clicks: the first button, or the one that closes the message. */
+const answer = (response: 0 | 1) => showMessageBox.mockResolvedValue({ response });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  answer(0);
+});
+
+it.each([
+  { kind: "ready", version: "0.10.0" },
+  { kind: "manual", version: "0.10.0" },
+] as const)("installs an update that is $kind only when asked to", async (status) => {
+  check.mockResolvedValue(status);
+  answer(1);
+  await show();
+  expect(install).not.toHaveBeenCalled();
+  answer(0);
+  await show();
+  expect(install).toHaveBeenCalledOnce();
+});
+
+it.each([
+  [{ kind: "none" }, "0.9.0"],
+  [{ kind: "downloading", version: "0.10.0" }, "0.10.0"],
+] as const)("has nothing to install while the update is %o", async (status, version) => {
+  check.mockResolvedValue(status);
+  await show();
+  expect(JSON.stringify(showMessageBox.mock.lastCall)).toContain(version);
+  expect(install).not.toHaveBeenCalled();
+});
+
+it("says so when it can't look for updates", async () => {
+  const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  check.mockRejectedValue(new Error("offline"));
+  await show();
+  expect(showMessageBox).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: "error" }));
+  expect(install).not.toHaveBeenCalled();
+  logged.mockRestore();
+});

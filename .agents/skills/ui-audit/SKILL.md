@@ -9,7 +9,7 @@ description: "Score Composer's accessibility, best practices and load speed with
 npm run audit:ui
 ```
 
-This packages the app, opens it on an empty profile, and walks it through the scenes in `apps/desktop/scripts/ui-audit/scenes.mjs`. It goes through them in dark and in light mode, split between one app per processor core, which takes a bit over a minute on four cores. CI runs it nightly. On Linux without a display it starts `xvfb-run` itself. It sends no paid requests: the app’s own requests reach a stand-in that never answers, so a chat reply stays open until a scene stops it.
+This packages the app, opens it on an empty profile, and walks it through the scenes in `apps/desktop/scripts/ui-audit/scenes.mjs`. It goes through them in dark and in light mode, split between one app per processor core, which takes a bit over a minute on four cores. CI runs it in dark mode on pull requests, and in both at night. On Linux without a display it starts `xvfb-run` itself. It sends no paid requests: the app’s own requests reach a stand-in that never answers, so a chat reply stays open until a scene stops it.
 
 Each scene gets a contrast check of its text as drawn, a check of what else has to be visible (below), every axe rule and a Lighthouse snapshot of the window as it stands, so an open menu counts. The last row, `app-load`, times a real load in the app's own window. Reports and a screenshot per scene land in `apps/desktop/ui-audit-report`.
 

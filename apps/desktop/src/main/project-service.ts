@@ -964,7 +964,9 @@ export class ProjectService {
     await this.writeSong(directory, project);
     // The song itself is saved by now.
     await keepProjectVersion(directory).catch(console.error);
-    await this.recentProjects.add(project.name, path.join(directory, PROJECT_FILENAME));
+    await this.recentProjects
+      .add(project.name, path.join(directory, PROJECT_FILENAME))
+      .catch(console.error);
     await this.clearRecovery();
     return { saved: true, name: project.name };
   }

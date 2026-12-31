@@ -152,7 +152,7 @@ The packages are meant to be used in other music apps too, but are not on npm ye
 
 ```bash
 npm test
-npm run test:coverage   # runs nightly; fails if coverage drops
+npm run test:coverage   # fails if coverage drops
 npm run typecheck
 npm run lint
 npm run knip            # unused files, dependencies and exports

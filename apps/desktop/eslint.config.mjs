@@ -4,7 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
-import { barLengthFromField, colorTokens, interfaceMistakes, rawColor, rawControl, unusedVars } from "../../eslint.shared.mjs";
+import { barLengthFromField, colorTokens, handledPromises, interfaceMistakes, rawColor, rawControl, unusedVars } from "../../eslint.shared.mjs";
 
 const importsMain = {
   regex: "^((\\.\\./)+|@composer/desktop/)main(/|$)",
@@ -54,16 +54,7 @@ export default defineConfig([
       "shadcn/no-unknown-classes": "error",
     },
   },
-  {
-    // A promise nobody waits for hides its error. Await it or catch it. Where
-    // the error is handled elsewhere, mark it with `void`.
-    files: ["**/*.{ts,tsx}"],
-    ignores: ["**/*.test.{ts,tsx}"],
-    rules: {
-      "@typescript-eslint/no-floating-promises": "error",
-      "@typescript-eslint/no-misused-promises": "error",
-    },
-  },
+  handledPromises(import.meta.dirname),
   {
     // The window and Electron's main process are separate programs. Code that
     // slips from one into the other can freeze the window.

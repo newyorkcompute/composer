@@ -24,7 +24,6 @@ describe("useProjectStore", () => {
     window.composer = mockComposerApi();
   });
 
-  // Startup runs once per module load, so the test that waits for it goes first.
   it("restores each project's sidebar and saves changes without marking an edit", async () => {
     let openFromMenu: ((opened: OpenProjectResult) => void) | undefined;
     window.composer.app.onProjectOpened = (listener) => {
@@ -70,6 +69,64 @@ describe("useProjectStore", () => {
     await act(() => result.current.newProject());
     expect(engine.stop).toHaveBeenCalledTimes(2);
   });
+
+  /** Calls what the page registered for something that Electron's main process sends. */
+  const fromMain = <Name extends keyof Window["composer"]["app"]>(name: Name) =>
+    vi.mocked(window.composer.app[name] as (listener: (...args: unknown[]) => void) => void).mock.lastCall![0];
+
+  it("undoes and redoes the song from the Edit menu, and leaves it alone while someone types", async () => {
+    const typed = vi.fn();
+    document.execCommand = typed;
+    const { result } = renderHook(() => useProjectStore(), { wrapper });
+    const before = result.current.project.tempo;
+    act(() => result.current.dispatch({ type: "SET_TEMPO", tempo: before + 8 }));
+
+    act(() => fromMain("onMenuCommand")("undo"));
+    expect(result.current.project.tempo).toBe(before);
+    act(() => fromMain("onMenuCommand")("redo"));
+    expect(result.current.project.tempo).toBe(before + 8);
+
+    const field = document.body.appendChild(document.createElement("input"));
+    act(() => field.focus());
+    act(() => fromMain("onMenuCommand")("undo"));
+    expect(typed).toHaveBeenCalledExactlyOnceWith("undo");
+    expect(result.current.project.tempo).toBe(before + 8);
+    field.remove();
+    Reflect.deleteProperty(document, "execCommand");
+  });
+
+  it("puts an older version in as an edit that Undo takes back, but not into another song", async () => {
+    const { result } = renderHook(() => ({ ...useProjectStore(), ...useProjectStoreMeta() }), { wrapper });
+    await waitFor(() => expect(result.current.projectSessionReady).toBe(true));
+    const { tempo } = result.current.project;
+    const project = { ...DEMO_PROJECT, tempo: 77 };
+
+    act(() => fromMain("onVersionRestored")({ project, projectGeneration: 2 }));
+    expect(result.current.project.tempo).toBe(tempo);
+    act(() => fromMain("onVersionRestored")({ project, projectGeneration: 1 }));
+    expect(result.current.project.tempo).toBe(77);
+    expect(result.current.isDirty).toBe(true);
+    act(() => result.current.dispatch({ type: "UNDO" }));
+    expect(result.current.project.tempo).toBe(tempo);
+  });
+
+  it.each(["newProject", "openProject", "openLastProject"] as const)(
+    "%s keeps the song when someone would rather save it first",
+    async (replace) => {
+      vi.mocked(window.composer.projects.confirmDiscard).mockResolvedValue(false);
+      const { result } = renderHook(() => ({ ...useProjectStore(), ...useProjectStoreMeta() }), { wrapper });
+      await waitFor(() => expect(result.current.projectSessionReady).toBe(true));
+      act(() => result.current.dispatch({ type: "SET_TEMPO", tempo: 77 }));
+
+      await act(() => result.current[replace]());
+      expect(window.composer.projects.confirmDiscard).toHaveBeenCalledOnce();
+      for (const open of ["startNew", "open", "openLast"] as const) {
+        expect(window.composer.projects[open]).not.toHaveBeenCalled();
+      }
+      expect(result.current.project.tempo).toBe(77);
+      expect(result.current.canUndo).toBe(true);
+    },
+  );
 
   it("subscribes to content updates when dispatch changes tempo", async () => {
     const { result } = renderHook(() => useProjectStore(), { wrapper });

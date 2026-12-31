@@ -28,8 +28,6 @@ export const musicFinetuneStatusSchema = z.enum([
   "blocked",
 ]);
 
-export type MusicFinetuneStatus = z.infer<typeof musicFinetuneStatusSchema>;
-
 export const musicFinetuneFailureReasonSchema = z.enum([
   "audio_processing_failed",
   "copyright_violation",
@@ -46,26 +44,16 @@ export const musicFinetuneVisibilitySchema = z.enum([
   "public",
 ]);
 
-export type MusicFinetuneVisibility = z.infer<
-  typeof musicFinetuneVisibilitySchema
->;
-
 export const musicFinetuneCreateVisibilitySchema = z.enum([
   "private",
   "workspace",
 ]);
-
-export type MusicFinetuneCreateVisibility = z.infer<
-  typeof musicFinetuneCreateVisibilitySchema
->;
 
 export const musicFinetuneCreatedBySchema = z.enum([
   "self",
   "workspace",
   "elevenlabs",
 ]);
-
-export type MusicFinetuneCreatedBy = z.infer<typeof musicFinetuneCreatedBySchema>;
 
 export const musicFinetuneListCreatedByFilterSchema = z.enum([
   "self",
