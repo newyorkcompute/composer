@@ -18,7 +18,7 @@ For collaborators:
 
 Tests never call paid AI services. If you try a change with your own API keys, the requests cost you money.
 
-[`AGENTS.md`](AGENTS.md) explains how the code is organized. Each app and package has an `AGENTS.md` of its own with its rules, such as what it may depend on. They are written for AI coding agents, but the rules are the same for people. You may use such agents. Please read and test what they write before you open the pull request.
+[How Composer works](docs/how-composer-works.md) shows the parts of the app and how they fit together. [`AGENTS.md`](AGENTS.md) explains how the code is organized. Each app and package has an `AGENTS.md` of its own with its rules, such as what it may depend on. They are written for AI coding agents, but the rules are the same for people. You may use such agents. Please read and test what they write before you open the pull request.
 
 ## License
 

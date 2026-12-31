@@ -135,6 +135,8 @@ npm run dev
 
 ### Find your way around
 
+**[How Composer works](docs/how-composer-works.md)** shows the parts and how they fit together. Three more guides go into detail: [the audio engine](docs/audio-engine.md), [effects and plugins](docs/plugins.md) such as Serum, and [how the AI edits a song](docs/ai-editing.md).
+
 | Folder | What it holds |
 | --- | --- |
 | [`apps/desktop`](apps/desktop) | The app |
