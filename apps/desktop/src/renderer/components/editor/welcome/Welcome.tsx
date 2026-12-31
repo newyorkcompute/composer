@@ -85,7 +85,7 @@ export function Welcome({
             <div>
               <DialogTitle size="lg">Welcome to Composer</DialogTitle>
               <DialogDescription size="lg" role="status">
-                {isWaiting ? FINISH_SIGN_IN : "Make songs with AI. Edit every part."}
+                {isWaiting ? FINISH_SIGN_IN : "Make anything you can hear."}
               </DialogDescription>
               {error && (
                 <p className="text-sm text-danger" role="alert">
