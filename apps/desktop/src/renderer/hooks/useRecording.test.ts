@@ -143,7 +143,7 @@ describe("useRecording", () => {
 
     expect(importAudioData).toHaveBeenCalledOnce();
     expect(importAudioData).toHaveBeenCalledWith(
-      expect.stringMatching(/^recording-\d+\.wav$/),
+      "Recording 1.wav",
       expect.any(Uint8Array),
       { projectGeneration: 1 },
     );

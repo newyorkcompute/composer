@@ -81,7 +81,7 @@ export function useAudioClipEdits() {
     [],
   );
   const { turnIntoNotes, isFindingNotes } = useTurnIntoNotes(reportProblem);
-  const separateStems = useSplitStems(reportProblem);
+  const separateStems = useSplitStems();
   const { playOnKeys, playOnPads } = useSamplerTracks(reportProblem);
 
   const updateClips = useCallback(

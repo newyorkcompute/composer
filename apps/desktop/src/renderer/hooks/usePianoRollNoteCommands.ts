@@ -433,11 +433,17 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
         Math.max(selectedClip.startBeat, snappedRawBeat),
       );
 
+      // The second click of a double-click lands beside the new note when it snapped away.
+      const existing = selectedClip.notes.find(
+        (note) => note.pitch === pitch && note.startBeat === snappedBeat,
+      );
+      if (existing) return selectNotes([existing.id]);
       addNotes([{ pitch, startBeat: snappedBeat, durationBeats, velocity: 90 }]);
     },
     [
       addNotes,
       isNotesEditable,
+      selectNotes,
       selectedClip,
       selectedSourceDuration,
       pixelsPerBeat,

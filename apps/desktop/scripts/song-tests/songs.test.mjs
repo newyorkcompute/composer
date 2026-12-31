@@ -528,7 +528,7 @@ for (const usesNativeEngine of [false, true]) {
       { usesNativeEngine },
     );
 
-    const clip = project.tracks[0].clips.find(({ name }) => name.startsWith("recording-"));
+    const clip = project.tracks[0].clips.find(({ name }) => name.startsWith("Recording "));
     assert.equal(clip.startBeat, 0);
     // Without the bar to get ready. The position is shown a little before it is heard, and how soon
     // the recording stops after that depends on the computer.
