@@ -61,7 +61,7 @@ export function CreditCalculator() {
           <Amount value={chatMessages} label="chat messages" />
         </div>
         <p className="text-sm text-muted-foreground">
-          Estimates for Lyria 4 and GPT-6.2 Sol. Bigger chat models use more credits.
+          Estimates for Lyria 4 and Claude Opus 5.6. Smaller chat models use fewer credits.
         </p>
       </div>
     </section>

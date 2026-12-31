@@ -47,7 +47,7 @@ function aboutFreeCredits({ credits, places }: FreeOffer) {
         ]),
     {
       question: `What do ${amount} credits buy?`,
-      answer: `About ${songs} songs or edits with Lyria 4, or about ${messages} chat messages with GPT-6.2 Sol. Bigger chat models use more.`,
+      answer: `About ${songs} songs or edits with Lyria 4, or about ${messages} chat messages with Claude Opus 5.6. Smaller chat models use fewer credits.`,
     },
     {
       question: "What happens when I run out of credits?",
