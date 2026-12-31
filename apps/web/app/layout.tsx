@@ -15,6 +15,9 @@ const geist = localFont({
 export const metadata: Metadata = {
   title: { default: "Composer: the AI-native DAW for Mac", template: "%s · Composer" },
   description: "Make songs with AI and edit every part. Composer is an AI-native DAW for Mac, with audio, MIDI, Splice sounds and VST3 plugins.",
+  // No title or description here, so a shared link shows those of its page. The picture is opengraph-image.png.
+  openGraph: { type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
