@@ -13,6 +13,10 @@ import { createInitialStore } from "@composer/song/store";
 
 const chat = vi.hoisted(() => ({
   messages: [] as unknown[],
+  earlierMessages: [] as unknown[],
+  chatEndIds: new Set<string>(),
+  startNewChat: vi.fn(),
+  returnToEarlierChat: vi.fn(),
   error: undefined as Error | undefined,
   isBusy: false,
   isSongBusy: false,
@@ -40,8 +44,9 @@ vi.mock("@/hooks/useProjectStore", () => ({
     projectGeneration: 0,
   }),
 }));
+const agent = vi.hoisted(() => ({ availability: { status: "configured" } }));
 vi.mock("@/hooks/useAgentAvailability", () => ({
-  useAgentAvailability: () => ({ availability: { status: "configured" }, refresh: vi.fn() }),
+  useAgentAvailability: () => ({ ...agent, refresh: vi.fn() }),
 }));
 vi.mock("@/hooks/useComposerBusy", () => ({ useComposerBusy: () => chat.isSongBusy }));
 
@@ -88,6 +93,11 @@ describe("chat message actions", () => {
   beforeEach(() => {
     window.composer = mockComposerApi();
     chat.messages = [words("1", "user", "Add drums"), words("2", "assistant", "Which **kind**?")];
+    agent.availability = { status: "configured" };
+    chat.earlierMessages = [];
+    chat.chatEndIds = new Set();
+    chat.startNewChat.mockReset();
+    chat.returnToEarlierChat.mockReset();
     chat.error = undefined;
     chat.isBusy = false;
     chat.isSongBusy = false;
@@ -106,6 +116,77 @@ describe("chat message actions", () => {
     expect(button("Retry")).toBeNull();
     await user.click(button("Let It Read Them")!);
     expect(chat.trustOutsideMessages).toHaveBeenCalledOnce();
+  });
+
+  it("starts a new chat and keeps what is typed", async () => {
+    const user = renderPanel();
+    const box = screen.getByLabelText("Composer prompt");
+    await user.type(box, "Hey");
+    await user.click(button("New chat")!);
+    expect(chat.startNewChat).toHaveBeenCalledOnce();
+    expect(box).toHaveValue("Hey");
+    expect(box).toHaveFocus();
+  });
+
+  it("offers no new chat while a reply comes in, or while the chat is empty", async () => {
+    chat.isBusy = true;
+    const { rerender } = render(panel());
+    await userEvent.click(button("New chat")!);
+    expect(chat.startNewChat).not.toHaveBeenCalled();
+    Object.assign(chat, { isBusy: false, messages: [] });
+    rerender(panel());
+    expect(button("New chat")).toBeNull();
+  });
+
+  it("goes back to the earlier chat while the new one is empty", async () => {
+    chat.earlierMessages = chat.messages;
+    chat.messages = [];
+    const user = renderPanel();
+    expect(screen.queryByText("Add drums")).toBeNull();
+    await user.click(button("Show earlier messages")!);
+    expect(chat.returnToEarlierChat).toHaveBeenCalledOnce();
+  });
+
+  it("still offers earlier messages beside what going back took out", () => {
+    chat.earlierMessages = chat.messages;
+    chat.messages = [];
+    chat.undone = { messages: [words("3", "user", "Add bass")], changes: [] };
+    renderPanel();
+    expect(button("Bring it all back")).toBeVisible();
+    expect(button("Show earlier messages")).toBeVisible();
+  });
+
+  it("shows earlier messages above a new chat that has some", async () => {
+    chat.earlierMessages = chat.messages;
+    chat.chatEndIds = new Set(["2"]);
+    chat.messages = [words("3", "user", "Add bass")];
+    const user = renderPanel();
+    expect(screen.queryByText("Add drums")).toBeNull();
+    await user.click(button("Show earlier messages")!);
+    expect(screen.getByRole("log")).toHaveTextContent(/Add drums.*New chat.*Add bass/);
+    expect(button("Show earlier messages")).toBeNull();
+    expect(chat.returnToEarlierChat).not.toHaveBeenCalled();
+  });
+
+  it("hides them again, with a way back, once going back empties the new chat", async () => {
+    chat.earlierMessages = chat.messages;
+    chat.messages = [words("3", "user", "Add bass")];
+    const { rerender } = render(panel());
+    await userEvent.click(button("Show earlier messages")!);
+    chat.messages = [];
+    rerender(panel());
+    expect(screen.queryByText("Add drums")).toBeNull();
+    await userEvent.click(button("Show earlier messages")!);
+    expect(chat.returnToEarlierChat).toHaveBeenCalledOnce();
+  });
+
+  it("still offers earlier messages when the user has to sign in first", () => {
+    agent.availability = { status: "not-set-up" };
+    chat.earlierMessages = chat.messages;
+    chat.messages = [];
+    renderPanel();
+    expect(button("Show earlier messages")).toBeVisible();
+    expect(screen.queryByText(/then describe what you want/)).toBeNull();
   });
 
   it("copies a message as it was written", async () => {

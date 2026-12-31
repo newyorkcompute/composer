@@ -65,6 +65,8 @@ export interface IpcChatTransportOptions {
   getContext(): ComposerProjectContext;
   /** Messages from someone else, which the model must not take for the user's. */
   isOutside?(messageId: string): boolean;
+  /** Where the current chat starts. What came before it stays with the user. */
+  getChatStart?(messages: readonly UIMessage[]): number;
   /** Called when a step of a reply is complete. */
   onStepDone?(): void;
 }
@@ -84,7 +86,9 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
     options: Parameters<ChatTransport<UIMessage>["sendMessages"]>[0],
   ): Promise<ReadableStream<UIMessageChunk>> {
     const { chatId, abortSignal, body } = options;
-    const messages = options.messages.filter(({ id }) => !this.options.isOutside?.(id));
+    const messages = options.messages
+      .slice(this.options.getChatStart?.(options.messages))
+      .filter(({ id }) => !this.options.isOutside?.(id));
     const sendBody = (body ?? {}) as AgentSendBody;
     // Composer's server answers the same request again without charging twice.
     const asked = JSON.stringify([chatId, messages, sendBody.contextRefs]);

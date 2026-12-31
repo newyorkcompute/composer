@@ -146,6 +146,8 @@ describe("ChatPanel plan editor lifecycle", () => {
     });
     mockUseComposerChat.mockReturnValue({
       messages: [],
+      earlierMessages: [],
+      chatEndIds: new Set(),
       error: undefined,
       isBusy: false,
       cost: NO_COST,
@@ -240,6 +242,8 @@ describe("ChatPanel plan editor lifecycle", () => {
     const user = userEvent.setup();
     mockUseComposerChat.mockReturnValue({
       messages: [unsupportedDraftMessage("call-1")],
+      earlierMessages: [],
+      chatEndIds: new Set(),
       error: undefined,
       isBusy: false,
       cost: NO_COST,
@@ -277,6 +281,8 @@ describe("ChatPanel plan editor lifecycle", () => {
 
     mockUseComposerChat.mockReturnValue({
       messages: [unsupportedDraftMessage("call-2")],
+      earlierMessages: [],
+      chatEndIds: new Set(),
       error: undefined,
       isBusy: false,
       cost: NO_COST,
@@ -307,6 +313,8 @@ describe("ChatPanel plan editor lifecycle", () => {
 
     mockUseComposerChat.mockReturnValue({
       messages: [validDraftMessage("call-1")],
+      earlierMessages: [],
+      chatEndIds: new Set(),
       error: undefined,
       isBusy: false,
       cost: NO_COST,
@@ -376,6 +384,8 @@ describe("ChatPanel plan editor lifecycle", () => {
     const user = userEvent.setup();
     mockUseComposerChat.mockReturnValue({
       messages: [unsupportedDraftMessage("call-1")],
+      earlierMessages: [],
+      chatEndIds: new Set(),
       error: undefined,
       isBusy: false,
       cost: NO_COST,
@@ -394,6 +404,8 @@ describe("ChatPanel plan editor lifecycle", () => {
     expect(screen.getByText(/audio-reference section/i)).toBeInTheDocument();
 
     mockUseComposerChat.mockReturnValue({
+      earlierMessages: [],
+      chatEndIds: new Set(),
       messages: [
         unsupportedDraftMessage("call-1"),
         validDraftMessage("call-2"),

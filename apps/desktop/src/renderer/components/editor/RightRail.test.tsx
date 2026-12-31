@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RightRail, type RightRailProps } from "./RightRail";
 
 vi.mock("./ChatPanel", () => ({
-  ChatPanel: () => <div>Composer content</div>,
+  ChatPanel: ({ onClose }: { onClose?: () => void }) => <button onClick={onClose}>Close the chat</button>,
 }));
 vi.mock("./PanelResizeSeparator", () => ({
   PanelResizeSeparator: () => null,
@@ -53,14 +53,12 @@ describe("RightRail", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows the composer chat and closes from the header", async () => {
+  it("shows the composer chat, which can close it", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     render(<Harness onClose={onClose} />);
 
-    expect(screen.getByText("Composer content")).toBeVisible();
-
-    await user.click(screen.getByRole("button", { name: "Hide Composer" }));
+    await user.click(screen.getByRole("button", { name: "Close the chat" }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

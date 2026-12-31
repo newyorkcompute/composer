@@ -76,9 +76,6 @@ export function flyToBubble(item: HTMLElement, from: TypedText | null): void {
   const words = textStart(content);
   const flying = travel(copy);
   bubble.animate({ opacity: [0, 0] }, flying);
-  item
-    .querySelector('[data-slot="message-footer"]')
-    ?.animate({ opacity: [0, 0, 1] }, flying);
   content.animate({ backgroundColor: ["transparent", getComputedStyle(content).backgroundColor] }, flying);
   const flight = copy.animate(
     { translate: [`${from.left - words.left}px ${from.top - words.top}px`, "0 0"] },

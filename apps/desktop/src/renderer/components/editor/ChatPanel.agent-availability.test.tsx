@@ -59,6 +59,8 @@ const promptBox = () => screen.queryByRole("textbox", { name: "Composer prompt" 
 function mockChat(messages: UIMessage[] = [], isBusy = false) {
   mockUseComposerChat.mockReturnValue({
     messages,
+    earlierMessages: [],
+    chatEndIds: new Set(),
     error: undefined,
     isBusy,
     cost: NO_COST,

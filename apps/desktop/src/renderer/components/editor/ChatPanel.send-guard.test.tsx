@@ -47,6 +47,8 @@ describe("ChatPanel send guard", () => {
     });
     mockUseComposerChat.mockReturnValue({
       messages: [],
+      earlierMessages: [],
+      chatEndIds: new Set(),
       error: undefined,
       isBusy: false,
       cost: NO_COST,
@@ -84,6 +86,8 @@ describe("ChatPanel send guard", () => {
     const sendChatMessage = vi.fn();
     mockUseComposerChat.mockReturnValue({
       messages: [],
+      earlierMessages: [],
+      chatEndIds: new Set(),
       error: undefined,
       isBusy: false,
       cost: NO_COST,

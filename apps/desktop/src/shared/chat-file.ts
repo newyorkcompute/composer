@@ -29,6 +29,8 @@ export const storedChatSchema = z.object({
     .object({
       messages: messagesSchema.min(1),
       changes: z.array(z.string()).max(MAX_UNDONE_CHANGES + 1),
+      /** `chatEndIds` from before going back. */
+      chatEndIds: z.array(z.string()).optional(),
     })
     .optional(),
   /** Missing in chats saved before costs were counted. */
@@ -37,6 +39,8 @@ export const storedChatSchema = z.object({
   isReplyUnfinished: z.boolean().optional(),
   /** The messages that came with the song from somewhere else. The model doesn't get them. */
   outsideIds: z.array(z.string()).optional(),
+  /** The last message of each chat that the user left for a new one. The model gets only what follows. */
+  chatEndIds: z.array(z.string()).optional(),
 });
 
 export type StoredChat = z.infer<typeof storedChatSchema>;

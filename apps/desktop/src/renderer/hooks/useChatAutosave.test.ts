@@ -27,6 +27,7 @@ function open(first: Partial<Parameters<typeof useChatAutosave>[0]> = {}) {
     cost: NO_COST,
     isReplyUnfinished: true,
     outsideIds: new Set<string>(),
+    chatEndIds: new Set<string>(),
     ...first,
   };
   const hook = renderHook(useChatAutosave, { initialProps: props });
@@ -114,6 +115,22 @@ it("keeps every request sent while the song has changes that aren't on disk", as
   await wait(CHAT_AUTOSAVE_WAIT_MS);
   expect(saved()?.messages.map(({ id }) => id)).toEqual(["user-1", "reply", "user-2", "reply-2", "user-3"]);
   expect(saved()?.messages[1]?.parts).toEqual([]);
+});
+
+it("saves where chats end only together with their messages", async () => {
+  const messages = [message("user-0"), message("reply-0"), request, message("reply")];
+  const update = open({ messages, isReplyUnfinished: false });
+  const undone = { messages: messages.slice(2), changes: [] };
+  // Went back and started a new chat before the song was saved.
+  const chatEndIds = new Set(["reply-0"]);
+  update({ messages: messages.slice(0, 2), undone, chatEndIds, isSongStored: false });
+  await wait(CHAT_AUTOSAVE_WAIT_MS);
+  expect(saved()?.messages).toEqual(messages);
+  expect(saved()).not.toHaveProperty("chatEndIds");
+
+  update({ isSongStored: true });
+  await wait(0);
+  expect(saved()).toMatchObject({ chatEndIds: ["reply-0"], messages: messages.slice(0, 2) });
 });
 
 it("saves going back only together with the song from then", async () => {

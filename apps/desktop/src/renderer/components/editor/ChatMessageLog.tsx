@@ -5,6 +5,7 @@ import type { UIMessage } from "ai";
 
 import { Button } from "@composer/ui/components/button";
 import { cn } from "@composer/ui/lib/utils";
+import { Marker, MarkerContent } from "@/components/ui/marker";
 import {
   MessageScrollerButton,
   MessageScrollerContent,
@@ -37,6 +38,12 @@ const NEXT_STEPS = {
 
 interface ChatMessageLogProps {
   messages: UIMessage[];
+  /** The last message of each chat before the current one. */
+  chatEndIds?: ReadonlySet<string>;
+  /** Set while messages from before this chat are hidden. */
+  onShowEarlier?: () => void;
+  /** Without a message box, the log suggests nothing to ask for. */
+  canAsk?: boolean;
   isSongEmpty: boolean;
   isBusy: boolean;
   showThinking: boolean;
@@ -51,6 +58,9 @@ interface ChatMessageLogProps {
 
 export function ChatMessageLog({
   messages,
+  chatEndIds,
+  onShowEarlier,
+  canAsk = true,
   isSongEmpty,
   isBusy,
   showThinking,
@@ -85,6 +95,19 @@ export function ChatMessageLog({
     });
   }, [lastRequestId, sentRequestId, scrollToEnd, typedText]);
 
+  const showEarlierButton = onShowEarlier && (
+    <Button
+      type="button"
+      variant="quiet"
+      size="xs"
+      className="justify-self-center"
+      disabled={isBusy}
+      onClick={onShowEarlier}
+    >
+      Show earlier messages
+    </Button>
+  );
+
   /** Below the last message and part of its row, so that only messages are rows of the log. */
   const ending = (
     <>
@@ -112,7 +135,7 @@ export function ChatMessageLog({
           role="log"
           aria-live="polite"
         >
-          {messages.length === 0 && !footer ? (
+          {messages.length === 0 && !footer && canAsk ? (
             <div className="flex min-h-full flex-col items-center justify-center gap-4 py-8 text-center">
               <div className="grid max-w-sm gap-1">
                 <p className="text-sm font-medium">Composer</p>
@@ -134,6 +157,7 @@ export function ChatMessageLog({
                   </Button>
                 ))}
               </div>
+              {showEarlierButton}
             </div>
           ) : (
             <>
@@ -145,6 +169,12 @@ export function ChatMessageLog({
                   isDrawn={index >= lastRequestIndex}
                 >
                   <div className="grid gap-4">
+                    {index === 0 && showEarlierButton}
+                    {index > 0 && chatEndIds?.has(messages[index - 1].id) && (
+                      <Marker variant="separator" caption>
+                        <MarkerContent>New chat</MarkerContent>
+                      </Marker>
+                    )}
                     {message.role === "user"
                       ? renderUserMessage(message)
                       : renderAssistantMessage(message)}
@@ -152,7 +182,14 @@ export function ChatMessageLog({
                   </div>
                 </MessageScrollerItem>
               ))}
-              {messages.length === 0 && <MessageScrollerItem>{ending}</MessageScrollerItem>}
+              {messages.length === 0 && (
+                <MessageScrollerItem>
+                  <div className="grid gap-4">
+                    {showEarlierButton}
+                    {ending}
+                  </div>
+                </MessageScrollerItem>
+              )}
             </>
           )}
         </MessageScrollerContent>
