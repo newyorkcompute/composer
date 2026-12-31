@@ -17,6 +17,8 @@ license. npm packages carry theirs in `node_modules`. Agent skills are in
   [License](packages/listen/src/swift-f0/CREDITS.md).
 - **The six songs on the website's home page and their covers**, made with ACE Music, ElevenLabs and
   Google's models. Not under the MIT license. [Terms](apps/web/components/demo-songs/CREDITS.md).
+- **The picture at the top of the website's home page**, a person with a laptop at a sunlit wall, made
+  by the maintainer with ChatGPT.
 
 ## Company logos
 

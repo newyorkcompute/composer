@@ -1,0 +1,94 @@
+import { playWhileVisible } from "@/lib/play-while-visible";
+import { ditherPicture } from "./dither";
+import { drawNotes, moveNotes, startNotes, type Notes } from "./rising-notes";
+
+const NOTE_COLORS = ["--track-0", "--track-2", "--track-1", "--track-3"];
+/** Where the laptop's screen is in the picture. The notes start there. */
+const LAPTOP = { x: 0.6, y: 0.69 };
+/** Slow enough that more frames would look the same. */
+const FRAMES_PER_SECOND = 15;
+/** From here on the picture is beside the words, not under them, and has larger dots. */
+const WIDE = 640;
+
+export interface Sunlight {
+  setMoving: (isMoving: boolean) => void;
+  stop: () => void;
+}
+
+/** Draws the picture as dots at the bottom of the canvas, with notes that rise from the laptop. */
+export function drawSunlight(canvas: HTMLCanvasElement, picture: HTMLImageElement): Sunlight {
+  const context = canvas.getContext("2d")!;
+  const lightMode = window.matchMedia("(prefers-color-scheme: light)");
+  let dots: HTMLCanvasElement | undefined;
+  let notes: Notes | undefined;
+  let noteColors: string[] = [];
+  let dotSize = 1;
+
+  const draw = () => {
+    if (!dots || !notes) return;
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.imageSmoothingEnabled = false;
+    context.drawImage(dots, 0, 0, dots.width * dotSize, dots.height * dotSize);
+    drawNotes(context, notes, noteColors, dotSize);
+  };
+
+  const layOut = () => {
+    const { clientWidth: width, clientHeight: height } = canvas;
+    if (!width || !height) return;
+    const isWide = window.innerWidth >= WIDE;
+    const density = window.devicePixelRatio;
+    dotSize = Math.max(1, Math.round((isWide ? 2 : 1.3) * density));
+    canvas.width = Math.round(width * density);
+    canvas.height = Math.round(height * density);
+
+    const styles = getComputedStyle(canvas);
+    const edges = canvas.getBoundingClientRect();
+    noteColors = NOTE_COLORS.map((name) => styles.getPropertyValue(name));
+    const columns = Math.ceil(canvas.width / dotSize);
+    const rows = Math.ceil(canvas.height / dotSize);
+    const pictureRows = Math.round((columns * picture.naturalHeight) / picture.naturalWidth);
+    const top = rows - pictureRows;
+    dots = ditherPicture(picture, {
+      columns,
+      rows,
+      top,
+      pictureRows,
+      isWide,
+      isLight: lightMode.matches,
+      ink: styles.getPropertyValue("--foreground"),
+      fadesLeft: isWide || edges.left > 1,
+      fadesRight: edges.right < document.documentElement.clientWidth - 1,
+    });
+    notes = startNotes({
+      x: columns * LAPTOP.x,
+      y: top + pictureRows * LAPTOP.y,
+      dotsPerPixel: density / dotSize,
+      scale: isWide ? Math.min(1, width / 590) : 0.5,
+      seconds: isWide ? 11 : 6,
+    });
+    draw();
+  };
+
+  const resize = new ResizeObserver(layOut);
+  resize.observe(canvas);
+  lightMode.addEventListener("change", layOut);
+
+  let pause: (() => void) | undefined;
+
+  return {
+    setMoving(isMoving) {
+      pause?.();
+      pause = isMoving
+        ? playWhileVisible(canvas, FRAMES_PER_SECOND, (seconds) => {
+            if (notes) moveNotes(notes, seconds);
+            draw();
+          })
+        : undefined;
+    },
+    stop() {
+      pause?.();
+      resize.disconnect();
+      lightMode.removeEventListener("change", layOut);
+    },
+  };
+}

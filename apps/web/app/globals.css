@@ -1,5 +1,6 @@
 @import "@composer/ui/tailwind.css";
 @import "../components/demo-songs/demo-songs.css";
+@import "../components/sunlight/sunlight.css";
 
 /* The website's own grounds. Everything else looks as it does in the app. */
 :root {
@@ -31,7 +32,9 @@
     --header-height: 56px;
   }
 
-  .site-width {
+  /* The first screen is as wide as the window, for the picture in it. */
+  .site-width,
+  .home-page > :not(.hero) {
     width: 100%;
     padding-inline: var(--page-margin);
   }

@@ -1,0 +1,53 @@
+/* The words with the picture beside them, or under them on a phone. As wide as the screen. */
+.hero-words {
+  /* Between the words and the film. */
+  --film-gap: clamp(40px, 5vw, 72px);
+
+  position: relative;
+  padding-block-end: 245px;
+}
+
+/* The notes rise in the part above the picture. */
+.sunlight {
+  position: absolute;
+  inset-block: 0 28px;
+  inset-inline: 0;
+  width: min(100%, 430px);
+  height: calc(100% - 28px);
+  margin-inline: auto;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 600ms var(--ease-out);
+}
+
+.sunlight[data-ready] {
+  opacity: 1;
+}
+
+.hero-words > :not(.sunlight) {
+  position: relative;
+}
+
+@media (width >= 40rem) {
+  .hero-words {
+    padding-block-end: var(--film-gap);
+  }
+
+  .sunlight {
+    inset-block-end: 36px;
+    inset-inline: auto 0;
+    width: 296px;
+    height: calc(100% - 36px);
+    margin-inline: 0;
+  }
+}
+
+@media (width >= 64rem) {
+  .sunlight {
+    inset-block-end: 48px;
+    /* On a wide screen it ends 190px outside the page's column. */
+    inset-inline-end: max(0px, calc((100% - 1136px) / 2 - 190px));
+    width: 592px;
+    height: calc(100% - 48px);
+  }
+}

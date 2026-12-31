@@ -21,8 +21,8 @@ import { ComputerChoice } from "@/components/site/ComputerChoice";
 import { DownloadForMac } from "@/components/site/DownloadForMac";
 import { EmailForm } from "@/components/site/EmailForm";
 import { FeaturePicker } from "@/components/site/FeaturePicker";
-import { FilmPanel } from "@/components/site/FilmPanel";
 import { FreeOfferLine } from "@/components/site/FreeOfferLine";
+import { Hero } from "@/components/site/Hero";
 import { LatestUpdates } from "@/components/site/LatestUpdates";
 import { ModelCompanies } from "@/components/site/ModelCompanies";
 import { downloadForNewUsers } from "@/lib/mac-download";
@@ -34,8 +34,8 @@ const FRAME_RATIO = 28 / 15;
 export default async function HomePage() {
   const download = await downloadForNewUsers();
   return (
-    <main id="content" className="home-page site-width flex flex-col gap-[clamp(80px,10vw,144px)]">
-      <div className="flex flex-col gap-[clamp(40px,5vw,72px)] pt-[clamp(40px,6vw,88px)]">
+    <main id="content" className="home-page flex flex-col gap-[clamp(80px,10vw,144px)]">
+      <Hero>
         <div id="download" className="flex flex-col gap-8">
           <div className="flex flex-col gap-5">
             <h1 className="hero-title">
@@ -55,8 +55,7 @@ export default async function HomePage() {
             <EmailForm list="waitlist" />
           )}
         </div>
-        <FilmPanel />
-      </div>
+      </Hero>
 
       <DemoSongs />
 

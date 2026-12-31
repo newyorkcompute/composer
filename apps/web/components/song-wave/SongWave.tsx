@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { playWhileVisible } from "@/lib/play-while-visible";
 import { LONG_WAY_HOME } from "./long-way-home";
 
 const COLORS = ["--track-0", "--track-1", "--track-2", "--track-3"];
@@ -11,7 +12,7 @@ const SPEED = 1.6;
 /** How far apart the layers are in the song, so that they don't rise together. */
 const LAYER_OFFSET = 113;
 /** Slow enough that 30 frames a second look the same as 60. */
-const FRAME_MS = 1000 / 30;
+const FRAMES_PER_SECOND = 30;
 /** Where the layers spread over the whole panel. */
 const START_SECONDS = 20;
 
@@ -40,28 +41,17 @@ export function SongWave({ isMoving }: { isMoving: boolean }) {
     resize.observe(element);
     lightMode.addEventListener("change", draw);
 
-    let frame = 0;
-    let last = 0;
-    const tick = (now: number) => {
-      frame = requestAnimationFrame(tick);
-      if (now - last < FRAME_MS - 1) return;
-      seconds.current += Math.min(100, now - last) / 1000;
-      last = now;
-      draw();
-    };
-    const visibility = new IntersectionObserver((entries) => {
-      cancelAnimationFrame(frame);
-      if (!entries.at(-1)?.isIntersecting) return;
-      last = performance.now();
-      frame = requestAnimationFrame(tick);
-    });
-    if (isMoving) visibility.observe(element);
+    const stop = isMoving
+      ? playWhileVisible(element, FRAMES_PER_SECOND, (elapsed) => {
+          seconds.current += elapsed;
+          draw();
+        })
+      : undefined;
 
     return () => {
       resize.disconnect();
-      visibility.disconnect();
       lightMode.removeEventListener("change", draw);
-      cancelAnimationFrame(frame);
+      stop?.();
     };
   }, [isMoving]);
 
