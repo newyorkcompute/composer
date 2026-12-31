@@ -1,9 +1,12 @@
 <p align="center">
-  <img src="docs/assets/social.png" alt="Composer, an AI-native desktop music workstation" width="100%" />
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.png" />
+    <img src="docs/assets/banner-dark.png" alt="Composer, the AI-native DAW for Mac. Someone with a laptop at a sunlit wall, drawn in dots, with colored notes rising from it." width="838" />
+  </picture>
 </p>
 
 <p align="center">
-  <strong>AI-native desktop music workstation</strong><br />
+  <strong>Make songs with AI. Edit every part.</strong><br />
   Drag in loops, generate parts that fit, edit any section with AI, and mix it all on one timeline.
 </p>
 
