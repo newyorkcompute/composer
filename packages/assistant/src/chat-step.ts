@@ -111,9 +111,10 @@ function buildAgentTools(request: ChatStepRequest): ToolSet {
 }
 
 /**
- * Leaves out what a stopped answer can end on. Claude and OpenAI refuse thinking with nothing after it,
- * which is what is left once a half-written tool call is gone, and Claude refuses text without a word in
- * it. Every later message in the chat would fail too, because each request has the whole chat.
+ * Leaves out what a stopped answer can end on: thinking, once a half-written tool call is gone, and text
+ * without a word in it, which Claude's documentation says it refuses. One refused message would break the
+ * whole chat, because each request has all of it. As our server sends it, Claude and GPT took such thinking
+ * when tried on 2026-12-31. With a person's own key, OpenAI looks its thinking up instead, which wasn't tried.
  */
 function withoutLooseEnds(messages: ModelMessage[]): ModelMessage[] {
   return messages.flatMap((message) => {
