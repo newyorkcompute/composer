@@ -244,16 +244,16 @@ describe("chat", () => {
     expect(await ledger.requests()).toMatchObject([{ status: "failed", cost_micros: 0 }]);
   });
 
-  it("says what is wrong with a tool call, not that the model failed", async () => {
+  it("says what is wrong with a tool call, not that the model failed, and tells the model too", async () => {
     const call = { toolCallId: "call-1", toolName: "trimClip", input: '{"clipId":"clip-1"}' };
     model = replyWith({ type: "tool-call", ...call }, finish(10_000, 1_000));
-    expect(await read(await chat())).toContainEqual(
-      expect.objectContaining({
-        type: "tool-input-error",
-        errorText: expect.stringContaining("Give a new start"),
-      }),
-    );
+    let reply: UIMessage | undefined;
+    for await (const soFar of readUIMessageStream({ stream: await chat() })) reply = soFar;
+    expect(reply?.parts.at(-1)).toMatchObject({ type: "dynamic-tool", state: "output-error" });
     expect(await credits()).toBe(97);
+    model = replyWith(...text("Done."), finish(10_000, 1_000));
+    await read(await chat({}, [message("user", { type: "text", text: "Trim it" }), message("assistant", ...reply!.parts)]));
+    expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain("Give a new start");
   });
 
   it("logs why the model failed without the chat it was about", async () => {
