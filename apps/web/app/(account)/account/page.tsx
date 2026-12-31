@@ -7,6 +7,7 @@ import { Avatar } from "@composer/ui/components/avatar";
 import { toCredits } from "@composer/cloud/credits";
 
 import { AccountHeading } from "@/components/AccountPage";
+import { AccountSkeleton } from "@/components/AccountSkeleton";
 import { DownloadLink } from "@/components/DownloadLink";
 import { InstallSteps, MAC_NEEDED } from "@/components/InstallSteps";
 import { FormButton, PrimaryLink } from "@/components/form-controls";
@@ -22,15 +23,30 @@ import { buyCredits, openPortal, signOut } from "./actions";
 
 export const metadata: Metadata = { title: "Your account" };
 
-export default function AccountPage({ searchParams }: PageProps<"/account">) {
+export default async function AccountPage({ searchParams }: PageProps<"/account">) {
+  // The same for everyone, so it is there at once. Only what is about this person has to load.
+  const download = await macDownload();
   return (
     <>
       <AccountHeading title="Your account" />
-      <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
-        <AccountDetails searchParams={searchParams} />
+      <Suspense>
+        <PaymentThanks searchParams={searchParams} />
+      </Suspense>
+      <MacApp download={download} />
+      <Suspense fallback={<AccountSkeleton />}>
+        <AccountDetails />
       </Suspense>
     </>
   );
+}
+
+async function PaymentThanks({ searchParams }: Pick<PageProps<"/account">, "searchParams">) {
+  const { paid } = await searchParams;
+  return paid ? (
+    <p role="status" className="rounded-xl border border-border px-5 py-4">
+      Thank you for your payment. New credits can take a minute to appear.
+    </p>
+  ) : null;
 }
 
 const day = (date: Date) =>
@@ -53,26 +69,16 @@ function planStatus(subscription: Subscription | null, canPay: boolean) {
   return `Renews on ${day(subscription.renewsAt)}.`;
 }
 
-async function AccountDetails({ searchParams }: Pick<PageProps<"/account">, "searchParams">) {
+async function AccountDetails() {
   const account = await currentAccount();
   if (!account) redirect(signInPath("/account"));
-  const [{ paid }, subscription, balance, download] = await Promise.all([
-    searchParams,
+  const [subscription, balance] = await Promise.all([
     liveSubscription(account.id),
     creditBalance(account.id),
-    macDownload(),
   ]);
   const canPay = stripeSettings() !== null;
   return (
     <>
-      {paid ? (
-        <p role="status" className="rounded-xl border border-border px-5 py-4">
-          Thank you for your payment. New credits can take a minute to appear.
-        </p>
-      ) : null}
-
-      <MacApp download={download} />
-
       <section className="flex flex-col gap-4 rounded-xl bg-card p-6">
         <div>
           <h2 className="text-4xl font-semibold tabular-nums">
