@@ -42,9 +42,10 @@
 
   /*
    * As on cursor.com, the home page starts black or white, and turns into the page's
-   * color over the last third of the first screen.
+   * color over the last third of the first screen. After a click to another page, Next.js
+   * keeps the home page in the document and hides it with an inline style.
    */
-  body:has(.home-page) {
+  body:has(.home-page:not([style*="display: none"])) {
     --fade-start: color-mix(in srgb, var(--background) 20%, var(--color-web-top));
     --fade-end: color-mix(in srgb, var(--background) 80%, var(--color-web-top));
 
@@ -55,18 +56,16 @@
         var(--background)
       )
       top / 100% 100svh no-repeat var(--background);
-  }
 
-  body:has(.home-page) .site-header {
-    background: var(--color-web-top);
-  }
+    .site-header {
+      background: var(--color-web-top);
 
-  /* The header takes the color of the part of the page that is under it. */
-  @supports (animation-timeline: scroll()) {
-    body:has(.home-page) .site-header {
-      animation: match-page linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0 100svh;
+      /* The header takes the color of the part of the page that is under it. */
+      @supports (animation-timeline: scroll()) {
+        animation: match-page linear both;
+        animation-timeline: scroll(root);
+        animation-range: 0 100svh;
+      }
     }
   }
 
