@@ -86,6 +86,24 @@ it("saves a request at once, also while the song has changes that aren't on disk
   expect(saved()?.messages.map(({ id }) => id)).toEqual(["user-0", "reply-0", "user-1"]);
 });
 
+it("offers to go on with a reply that finished before the song with it was on disk", async () => {
+  const update = open({ messages: [request] });
+  const messages = [request, message("reply", tool("a", "output-available"))];
+  update({ messages, isSongStored: false, isReplyUnfinished: false });
+  await wait(CHAT_AUTOSAVE_WAIT_MS);
+  expect(saved()).toMatchObject({ isReplyUnfinished: true, messages: [{ id: "user-1" }] });
+
+  update({ isSongStored: true });
+  await wait(CHAT_AUTOSAVE_WAIT_MS);
+  expect(saved()?.messages).toHaveLength(2);
+  expect(saved()).not.toHaveProperty("isReplyUnfinished");
+
+  // The user's own edits change the song too, but the reply is on disk.
+  update({ isSongStored: false, cost: { ...NO_COST } });
+  await wait(CHAT_AUTOSAVE_WAIT_MS);
+  expect(saved()).not.toHaveProperty("isReplyUnfinished");
+});
+
 it("never saves a chat into the next song", async () => {
   const update = open({ messages: [request] });
   update({ songKey: "2:song" });

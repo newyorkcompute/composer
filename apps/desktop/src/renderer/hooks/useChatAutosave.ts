@@ -32,6 +32,12 @@ function withNewRequest(stored: UIMessage[], messages: UIMessage[]): UIMessage[]
   return !request || stored.some(({ id }) => id === request.id) ? stored : [...stored, request];
 }
 
+/** Whether the saved chat lacks some of the latest reply, which a restart then cuts off. */
+function isReplyHeldBack(stored: UIMessage[], messages: UIMessage[]): boolean {
+  const latest = messages.at(-1);
+  return latest?.role === "assistant" && !stored.includes(latest);
+}
+
 /**
  * Saves the chat in the project's folder within a second of a change, also while a reply comes in,
  * so that a restart doesn't lose it.
@@ -76,7 +82,13 @@ export function useChatAutosave({
     }
     const stored = isSongStored ? messages : (storedMessagesRef.current ?? messages);
     storedMessagesRef.current = stored;
-    const chat = { chatId, messages: withNewRequest(stored, messages), undone, cost, isReplyUnfinished };
+    const chat = {
+      chatId,
+      messages: withNewRequest(stored, messages),
+      undone,
+      cost,
+      isReplyUnfinished: isReplyUnfinished || isReplyHeldBack(stored, messages),
+    };
     // A reply changes the chat all the time, so a change must not put off the save.
     if (waitingRef.current) {
       waitingRef.current.chat = chat;
