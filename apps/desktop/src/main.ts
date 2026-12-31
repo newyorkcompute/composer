@@ -1,4 +1,3 @@
-import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
   app,
@@ -25,6 +24,7 @@ import { ChatStore } from "./main/chat-store";
 import { Closing } from "./main/closing";
 import { ComposerAccount, parseServerUrl } from "./main/composer-account";
 import { ComposerCredits } from "./main/composer-credits";
+import { developmentPayment, developmentServer, loadEnvironmentFiles } from "./main/development";
 import { createBrowserWindow, loadEditor } from "./main/create-browser-window";
 import { AceMusicSettingsService } from "./main/ace-music-settings-service";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
@@ -108,19 +108,6 @@ const closing = new Closing(
   () => app.quit(),
 );
 
-function loadDevelopmentEnvironment(): void {
-  if (app.isPackaged) return;
-  const envPath = path.resolve(app.getAppPath(), "../../.env");
-  if (!existsSync(envPath)) return;
-
-  for (const line of readFileSync(envPath, "utf8").split(/\r?\n/)) {
-    const match = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/);
-    if (!match || process.env[match[1]]) continue;
-    const value = match[2].replace(/^(['"])(.*)\1$/, "$2");
-    process.env[match[1]] = value;
-  }
-}
-
 function setDevelopmentDockIcon(): void {
   if (process.platform !== "darwin" || app.isPackaged) return;
   const icon = nativeImage.createFromPath(
@@ -202,7 +189,7 @@ function shouldReport(): boolean {
 }
 
 async function start(): Promise<void> {
-  loadDevelopmentEnvironment();
+  if (!app.isPackaged) loadEnvironmentFiles(path.resolve(app.getAppPath(), "../.."));
   const postHog = new PostHog({
     appVersion: app.getVersion(),
     system: {
@@ -283,7 +270,11 @@ async function start(): Promise<void> {
     ),
   );
   account = new ComposerAccount({
-    serverUrl: parseServerUrl(process.env.COMPOSER_SERVER_URL),
+    serverUrl: parseServerUrl(
+      app.isPackaged
+        ? process.env.COMPOSER_SERVER_URL
+        : developmentServer(process.env.COMPOSER_SERVER_URL),
+    ),
     store: new ApiKeyCredentialStore(
       app.getPath("userData"),
       keyStorage,
@@ -311,6 +302,7 @@ async function start(): Promise<void> {
       path.join(app.getPath("userData"), "ai-payment.json"),
       aiPaymentSchema,
     ),
+    defaultPayment: app.isPackaged ? "credits" : developmentPayment(),
     onChange: (status) => windows.broadcast(IPC_CHANNELS.creditsChanged, status),
     onRanOut: () => count("credits ran out", {}),
   });

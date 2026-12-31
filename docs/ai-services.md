@@ -1,6 +1,6 @@
 # AI services
 
-Add keys under **Settings → API keys**. They are encrypted with a key that your operating system keeps, and saved keys are never sent back to the editor window. In development, you can copy `.env.example` to `.env` instead.
+Add keys under **Settings → API keys**. They are encrypted with a key that your operating system keeps, and saved keys are never sent back to the editor window. In development, you can copy `.env.example` to `.env.local` or `.env` instead.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/api-keys-light.png" />

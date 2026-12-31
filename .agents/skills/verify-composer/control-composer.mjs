@@ -540,6 +540,8 @@ async function commandLaunch(flags) {
   const logFd = fs.openSync(logPath, "a");
   const env = { ...process.env };
   delete env.COMPOSER_DESKTOP_SMOKE;
+  // Development uses the live accounts otherwise.
+  env.COMPOSER_SERVER_URL ||= "off";
   const display = await startDisplay(logFd);
   if (display) env.DISPLAY = display.name;
   // Electron refuses to run as root with its sandbox on.
