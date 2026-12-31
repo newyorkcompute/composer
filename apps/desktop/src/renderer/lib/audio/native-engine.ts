@@ -5,6 +5,7 @@ import {
   type PluginReport,
 } from "@composer/engine";
 import { barsToBeats, findDeviceChannel, type Project } from "@composer/song";
+import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { insertLabel } from "@composer/song/track-inserts";
 import { trackSampleAssetPaths } from "@composer/song/track-samples";
 import * as Tone from "tone";
@@ -521,7 +522,10 @@ export class NativeEngine {
       secondsPerBeat,
       endBeat: this.endBeat,
       cycle: cycleRange,
-      channelIds: [...project.tracks, ...project.groups, ...project.sharedEffects].map(({ id }) => id),
+      channelIds: [
+        ...[...project.tracks, ...project.groups, ...project.sharedEffects].map(({ id }) => id),
+        MASTER_CHANNEL_ID,
+      ],
     });
     this.send(
       session.commands.setScore({

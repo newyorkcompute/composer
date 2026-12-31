@@ -46,12 +46,13 @@ describe("transport keys", () => {
     expect(transportActionForLetter(key("r"))).toBe("record");
     expect(transportActionForLetter(key("C"))).toBe("toggle-cycle");
     expect(transportActionForLetter(key("k"))).toBe("toggle-metronome");
+    expect(transportActionForLetter(key("x"))).toBe("toggle-mixer");
     expect(transportActionForLetter(key("K", { shiftKey: true }))).toBeNull();
   });
 
-  it("leaves Command+C, Command+K and Command+R to others", () => {
+  it("leaves Command+C, Command+K, Command+R and Command+X to others", () => {
     expect(transportActionForLetter(key("l", { metaKey: true }))).toBe("cycle-selection");
-    for (const letter of ["c", "k", "r"]) {
+    for (const letter of ["c", "k", "r", "x"]) {
       expect(transportActionForLetter(key(letter, { metaKey: true }))).toBeNull();
     }
   });

@@ -38,7 +38,7 @@ vi.mock("@/hooks/useArrangementZoom", () => ({
 const defaultParams = {
   composerOpen: false,
   browserOpen: true,
-  bottomEditorCollapsed: false,
+  bottomPanel: "clip" as const,
   arrangementReady: false,
 };
 

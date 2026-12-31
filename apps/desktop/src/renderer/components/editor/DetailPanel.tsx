@@ -6,6 +6,7 @@ import type { DeviceChannel, Project, StoreAction, Track } from "@composer/song"
 import { AudioEditor } from "./AudioEditor";
 import { DetailViewTabs } from "./devices/DetailViewTabs";
 import { DevicesPanel } from "./devices/DevicesPanel";
+import { MixerPanel } from "./mixer/MixerPanel";
 import { PianoRoll } from "./PianoRoll";
 
 type DetailPanelProps = Omit<ComponentProps<typeof AudioEditor>, "viewTabs"> & {
@@ -16,10 +17,12 @@ type DetailPanelProps = Omit<ComponentProps<typeof AudioEditor>, "viewTabs"> & {
   view: DetailView;
   onViewChange: (view: DetailView) => void;
   onEditGroup: (groupId: string) => void;
+  onSelectChannel: (channelId: string) => void;
+  onOpenChannel: (channelId: string) => void;
   dispatch: (action: StoreAction) => void;
 };
 
-/** The bottom panel: the devices of the selected track, group or mix, or the editor for its kind of clip. */
+/** The bottom panel: the mixer, the devices of the selected track, group or mix, or the editor for its kind of clip. */
 export function DetailPanel({
   project,
   track,
@@ -27,6 +30,8 @@ export function DetailPanel({
   view,
   onViewChange,
   onEditGroup,
+  onSelectChannel,
+  onOpenChannel,
   dispatch,
   onCollapsedChange,
   panelHeight,
@@ -37,8 +42,13 @@ export function DetailPanel({
 }: DetailPanelProps) {
   const tabsTakeFocusRef = useRef(false);
   const panelProps = {
-    viewTabs: mixChannel ? null : (
-      <DetailViewTabs view={view} onViewChange={onViewChange} takesFocusRef={tabsTakeFocusRef} />
+    viewTabs: (
+      <DetailViewTabs
+        view={view}
+        hasClips={!mixChannel}
+        onViewChange={onViewChange}
+        takesFocusRef={tabsTakeFocusRef}
+      />
     ),
     onCollapsedChange,
     panelHeight,
@@ -46,7 +56,19 @@ export function DetailPanel({
     onPanelHeightChange,
     panelHeightBounds,
   };
-  if (mixChannel || view === "devices") {
+  if (view === "mixer") {
+    return (
+      <MixerPanel
+        {...panelProps}
+        project={project}
+        selectedId={(mixChannel ?? track)?.id ?? null}
+        onSelectChannel={onSelectChannel}
+        onOpenChannel={onOpenChannel}
+        dispatch={dispatch}
+      />
+    );
+  }
+  if (view === "devices") {
     return (
       <DevicesPanel
         {...panelProps}

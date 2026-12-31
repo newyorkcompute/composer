@@ -1,74 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { useDraftValue } from "@/hooks/useDraftValue";
-import { audioEngine } from "@/lib/audio/audio-engine";
 import type { Project, StoreAction } from "@composer/song";
-import {
-  faderDb,
-  formatTrackVolumeDb,
-  TRACK_VOLUME_DB_STEP,
-  TRACK_VOLUME_MAX_DB,
-  TRACK_VOLUME_MIN_DB,
-  volumeFromFader,
-} from "@composer/song/track-volume";
-import { createMeterReader, Fader, LevelMeter, normalizeMeterSamples } from "@composer/ui";
+import { ChannelFader, useChannelFader } from "./ChannelFader";
 
-/** The bottom of the fader, level with the bottom of the meter. Down there it is silent. */
-const FADER_MIN_DB = -60;
 const MARKS_DB = [6, 0, -12, -24, -36, -48];
-
-type Output = { volume: number; setVolume: (volume: number) => StoreAction };
-
-/** Null for the whole mix, whose volume is always in view below the arrangement. */
-function findOutput(project: Project, channelId: string): Output | null {
-  const track = project.tracks.find(({ id }) => id === channelId);
-  if (track) {
-    return {
-      volume: track.volume,
-      setVolume: (volume) => ({ type: "SET_TRACK_VOLUME", trackId: channelId, volume }),
-    };
-  }
-  const group = project.groups.find(({ id }) => id === channelId);
-  if (group) {
-    return {
-      volume: group.volume,
-      setVolume: (volume) => ({
-        type: "UPDATE_TRACK_GROUP",
-        groupId: channelId,
-        changes: { volume },
-      }),
-    };
-  }
-  const effect = project.sharedEffects.find(({ id }) => id === channelId);
-  if (!effect) return null;
-  return {
-    volume: effect.volume,
-    setVolume: (volume) => ({
-      type: "UPDATE_SHARED_EFFECT",
-      effectId: channelId,
-      changes: { volume },
-    }),
-  };
-}
-
-/** Its own reading of the sound, because the meter in the track list may be out of view. */
-function OutputMeter({ channelId }: { channelId: string }) {
-  const [readFrame] = useState(() =>
-    createMeterReader(
-      () => normalizeMeterSamples(audioEngine.readTrackWaveform(channelId)),
-      () => audioEngine.isPlaying(),
-    ),
-  );
-  return (
-    <LevelMeter
-      meterId={`output:${channelId}`}
-      readFrame={readFrame}
-      title="Level after the fader"
-      orientation="vertical"
-    />
-  );
-}
 
 /** The end of a channel's devices: how loud it leaves. The same volume as in the track list. */
 export function OutputCard({
@@ -82,36 +17,20 @@ export function OutputCard({
   channelName: string;
   dispatch: (action: StoreAction) => void;
 }) {
-  const output = findOutput(project, channelId);
-  const { value: db, setDraft, clearDraft } = useDraftValue(faderDb(output?.volume ?? 1));
-  if (!output) return null;
-  const text = formatTrackVolumeDb(db);
-
+  const { fader } = useChannelFader(project, channelId, dispatch);
   return (
     <section className="editor-device" aria-label="Output" data-device-type="output">
       <header className="editor-device-header">
         <h2>Output</h2>
         <span className="editor-device-value" aria-hidden>
-          {text}
+          {fader.text}
         </span>
       </header>
-      <Fader
+      <ChannelFader
+        channelId={channelId}
         label={`${channelName} output volume`}
-        value={db}
-        text={text}
-        min={FADER_MIN_DB}
-        max={TRACK_VOLUME_MAX_DB}
-        step={TRACK_VOLUME_DB_STEP}
+        fader={fader}
         marks={MARKS_DB}
-        meter={<OutputMeter channelId={channelId} />}
-        onPreview={setDraft}
-        onCommit={(next) => {
-          clearDraft();
-          const volumeDb = next === FADER_MIN_DB ? TRACK_VOLUME_MIN_DB : next;
-          dispatch(output.setVolume(volumeFromFader(volumeDb, output.volume)));
-        }}
-        onReset={() => dispatch(output.setVolume(1))}
-        onCancel={clearDraft}
       />
     </section>
   );

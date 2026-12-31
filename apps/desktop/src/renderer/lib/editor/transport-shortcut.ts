@@ -65,7 +65,8 @@ export type TransportAction =
   | "record"
   | "toggle-cycle"
   | "cycle-selection"
-  | "toggle-metronome";
+  | "toggle-metronome"
+  | "toggle-mixer";
 
 type TransportKey = Pick<
   KeyboardEvent,
@@ -84,6 +85,7 @@ const LETTER_ACTIONS = new Map<string, TransportAction>([
   ["r", "record"],
   ["c", "toggle-cycle"],
   ["k", "toggle-metronome"],
+  ["x", "toggle-mixer"],
 ]);
 
 /** The letters that Logic uses, and Ableton's Command+L. */

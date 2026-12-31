@@ -29,7 +29,7 @@ export interface AudioEngine {
   // The song
   /** Take a new version of the song. Opening a different song stops playback. */
   loadProject(project: Project): void;
-  /** Take a new version in which only the mix changed. */
+  /** Take a new version in which only the mix changed, also while a fader is still being dragged. */
   applyMix(project: Project): void;
   /** Get takes ready to be switched to while the song plays. */
   preloadTakes(takes: readonly ClipAudioFields[]): void;

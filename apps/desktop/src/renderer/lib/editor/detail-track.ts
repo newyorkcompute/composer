@@ -6,8 +6,8 @@ import {
   type Track,
 } from "@composer/song";
 
-/** What the bottom panel shows for its track: the clip editor, or the track's devices. */
-export type DetailView = "clip" | "devices";
+/** What the bottom panel shows for its track: the clip editor or the track's devices. Or the mixer, for all of them. */
+export type DetailView = "clip" | "devices" | "mixer";
 
 /** The track the bottom panel is about: the selected clip's, or else the selected one. */
 export function resolveDetailTrack(project: Project): Track | null {

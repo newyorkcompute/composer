@@ -1,5 +1,6 @@
 import { MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME } from "./mix-channels";
-import { withoutOrphanedLanes, type TrackAutomation } from "./track-automation";
+import { volumeTargetOf } from "./automation-targets";
+import { followFader, withoutOrphanedLanes, type TrackAutomation } from "./track-automation";
 import type { PluginSound, TrackInserts } from "./track-inserts";
 import { withoutDrySound } from "./shared-effects";
 import type { ChannelMix, Project, Selection, TrackGroup } from "./types";
@@ -82,6 +83,24 @@ export const withoutOrphanedCurves = <
 >(
   channel: T,
 ): T => ({ ...channel, automation: withoutOrphanedLanes(channel.automation, channel) });
+
+/** The song with a fader or a pan knob somewhere else. The curve of the whole mix moves along with its fader. */
+export function withFaderMoved(
+  project: Project,
+  channelId: string,
+  mix: Pick<ChannelMix, "volume" | "pan">,
+): Project {
+  if (channelId !== MASTER_CHANNEL_ID || mix.volume === undefined) {
+    return withChannelMix(project, channelId, mix);
+  }
+  const volume = Math.min(1, Math.max(0, mix.volume));
+  const target = volumeTargetOf({ id: MASTER_CHANNEL_ID });
+  return {
+    ...project,
+    masterVolume: volume,
+    masterAutomation: followFader(project.masterAutomation, target, project.masterVolume, volume),
+  };
+}
 
 /** Leaves out what the channel doesn't have, such as a pan on a group. */
 export function withChannelMix(project: Project, channelId: string, mix: ChannelMix): Project {

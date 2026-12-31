@@ -24,7 +24,7 @@ export const engineStatusSchema = z.object({
     .object({
       /** Of the newest score, which may not be heard yet. */
       revision: z.number(),
-      /** The loudest sample, left and right, since the last report: tracks first, then groups. */
+      /** The loudest sample, left and right, since the last report: tracks, groups, shared effects, then the whole mix. */
       peaks: z.array(z.tuple([z.number(), z.number()])),
     })
     .optional(),

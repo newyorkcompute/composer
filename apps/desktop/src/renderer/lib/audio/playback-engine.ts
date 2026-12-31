@@ -295,11 +295,14 @@ class PlaybackEngine implements AudioEngine {
   }
 
   private getMaster(): PlaybackMaster {
-    this.master ??= new PlaybackMaster(
-      this.project?.masterInserts ?? [],
-      this.secondsPerBeat,
-      this.insertChainOptions(MASTER_CHANNEL_ID),
-    );
+    if (!this.master) {
+      this.master = new PlaybackMaster(
+        this.project?.masterInserts ?? [],
+        this.secondsPerBeat,
+        this.insertChainOptions(MASTER_CHANNEL_ID),
+      );
+      this.meters.attach(MASTER_CHANNEL_ID, this.master.output);
+    }
     return this.master;
   }
 
@@ -1636,6 +1639,7 @@ class PlaybackEngine implements AudioEngine {
     this.disposeUnusedBuses(this.effectBuses, []);
     this.resources.disposeAll();
     clearAllTrackInsertWarnings();
+    this.meters.dispose(MASTER_CHANNEL_ID);
     this.master?.dispose();
     this.master = null;
   }

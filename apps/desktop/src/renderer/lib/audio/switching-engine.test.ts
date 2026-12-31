@@ -288,6 +288,13 @@ describe("SwitchingEngine", () => {
     expect(native.loadProject).toHaveBeenCalledExactlyOnceWith(audioSong({ inserts: turned }));
   });
 
+  it("lets a device change a note that is held while nothing plays", () => {
+    const inserts = [createTrackInsert("chorus")];
+    engine.loadProject(song);
+    engine.previewInserts("track", inserts);
+    expect(native.prepare).toHaveBeenLastCalledWith(audioSong({ inserts }));
+  });
+
   it("lets a send be heard while it is dragged", async () => {
     await engine.play(song);
     engine.previewSend("track", "reverb", 0.5);

@@ -13,6 +13,7 @@ Track mix mutes or solos a track from its header. Undo returns the track to the 
 - Add a track, then click M on that track header. The button is named Mute track, and it is pressed while the track is muted.
 - Click S on that header. The button is named Solo track, and it is pressed while the track is soloed.
 - Click Undo in the transport after a mute.
+- Click Mixer below the arrangement, or press X, for all channels side by side. Each strip is a group such as `Bass channel`, and the last is `Master channel`.
 
 ## Driving it with control-composer
 
@@ -31,5 +32,6 @@ Preconditions:
 
 - Mute track is not on screen until a track exists. On the blank project the click fails closed. Add the track first and record that precondition.
 - Several tracks each expose Mute track. With more than one track, click fails and lists the matches. Use a project with a single track, or mute before adding the second.
+- While the mixer is open, each track has a second Mute track and Solo track there. Close the mixer first, or click fails and lists both.
 - Undo also reverts Add track when that is the latest action. Mute after the track exists, then undo the mute, or the track disappears before the mix proof.
 - Solo changes which tracks are audible. Mute proof is `aria-pressed`, not the absence of sound.
