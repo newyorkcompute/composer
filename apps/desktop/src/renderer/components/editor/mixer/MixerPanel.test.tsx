@@ -18,10 +18,10 @@ import { createMidiTrackFixture } from "../track-list/track-insert-test-fixtures
 import { MixerPanel } from "./MixerPanel";
 
 const engine = vi.hoisted(() => ({
-  previewMix: vi.fn(),
+  applyMix: vi.fn<(project: Project) => void>(),
   previewSend: vi.fn(),
   previewInserts: vi.fn(),
-  readTrackWaveform: vi.fn(() => []),
+  readTrackWaveform: vi.fn((): Float32Array[] => []),
   isPlaying: vi.fn(() => false),
 }));
 vi.mock("@/lib/audio/audio-engine", () => ({
@@ -29,9 +29,11 @@ vi.mock("@/lib/audio/audio-engine", () => ({
   openPlugin: vi.fn(),
   onPluginChange: vi.fn(),
 }));
-vi.mock("@composer/ui/meter-animation-runner", () => ({
-  meterAnimationRunner: { register: vi.fn(), unregister: vi.fn() },
+const meters = vi.hoisted(() => ({
+  register: vi.fn<(id: string, drawFrame: (deltaMs: number) => void) => void>(),
+  unregister: vi.fn(),
 }));
+vi.mock("@composer/ui/meter-animation-runner", () => ({ meterAnimationRunner: meters }));
 vi.mock("@/lib/count-feature", () => ({ countFeature: vi.fn() }));
 
 const track = (id: string, name: string, overrides = {}) => ({
@@ -71,8 +73,8 @@ function show(changes: Partial<Project> = {}) {
       />
     );
   }
-  render(<Harness />);
-  return { project: () => store.committed, onSelectChannel, onOpenChannel };
+  const { unmount } = render(<Harness />);
+  return { unmount, project: () => store.committed, onSelectChannel, onOpenChannel };
 }
 
 const strip = (name: string) => within(screen.getByRole("group", { name: `${name} channel` }));
@@ -110,6 +112,28 @@ describe("MixerPanel", () => {
     expect(linearTrackVolumeToDb(project().sharedEffects[0]!.volume)).toBeCloseTo(6);
     expect(project().masterVolume).toBe(1);
     expect(project().tracks[0]!.volume).toBe(track("bass", "Bass").volume);
+  });
+
+  it("plays a pan knob while it is dragged, and goes back if the mixer closes first", () => {
+    const { project, unmount } = show();
+    const heard = () => engine.applyMix.mock.lastCall![0];
+    const knob = strip("Keys").getByRole("slider", { name: "Keys pan" });
+    knob.setPointerCapture = vi.fn();
+    fireEvent.pointerDown(knob, { button: 0, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(knob, { clientX: 60, clientY: 100 });
+    expect(heard().tracks[1]!.pan).toBeLessThan(0);
+    expect(project().tracks[1]!.pan).toBe(0);
+
+    unmount();
+    expect(heard()).toEqual(project());
+  });
+
+  it("shows a peak past the top of the faders", () => {
+    engine.isPlaying.mockReturnValue(true);
+    engine.readTrackWaveform.mockReturnValue([Float32Array.of(4), Float32Array.of(4)]);
+    show();
+    act(() => meters.register.mock.calls.forEach(([, drawFrame]) => drawFrame(16)));
+    expect(strip("Bass").getByRole("button", { name: "Bass peak +12.0 dB, reset" })).toBeVisible();
   });
 
   it("opens the EQ a channel has, and adds one where there is none", async () => {

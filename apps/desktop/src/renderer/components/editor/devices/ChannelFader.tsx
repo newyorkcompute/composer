@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useDraftValue } from "@/hooks/useDraftValue";
+import { useMixPreview } from "@/hooks/useMixPreview";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { channelOutput } from "@/lib/editor/channel-output";
 import type { Project, StoreAction } from "@composer/song";
@@ -25,6 +26,7 @@ export function useChannelFader(
 ) {
   const { volume, maxDb, setVolume } = channelOutput(project, channelId);
   const { value: db, setDraft, clearDraft } = useDraftValue(faderDb(volume));
+  const preview = useMixPreview(project, channelId);
   const volumeAt = (next: number) =>
     volumeFromFader(next === FADER_MIN_DB ? TRACK_VOLUME_MIN_DB : next, volume);
   return {
@@ -37,16 +39,16 @@ export function useChannelFader(
       step: TRACK_VOLUME_DB_STEP,
       onPreview: (next: number) => {
         setDraft(next);
-        audioEngine.previewMix(channelId, { volume: volumeAt(next) });
+        preview.play({ volume: volumeAt(next) });
       },
       onCommit: (next: number) => {
         clearDraft();
+        preview.keep();
         dispatch(setVolume(volumeAt(next)));
       },
       onReset: () => dispatch(setVolume(1)),
       onCancel: () => {
-        // Also when the fader only loses the focus.
-        if (db !== faderDb(volume)) audioEngine.previewMix(channelId, { volume });
+        preview.undo();
         clearDraft();
       },
     },

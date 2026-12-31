@@ -234,7 +234,6 @@ import {
   createEmptyAudioTrack,
   DEFAULT_AUDIO_CLIP_FIELDS,
 } from "@composer/song";
-import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import {
   getTrackInsertWarnings,
@@ -620,17 +619,6 @@ describe("playbackEngine insert chain wiring", () => {
     // Delays keep time with the song.
     playbackEngine.loadProject({ ...project, tempo: 60 });
     expect(sync).toHaveBeenLastCalledWith(track.inserts, 1);
-  });
-
-  it("plays a dragged fader at once, on a track and on the whole mix", () => {
-    const project = cloneProject(DEMO_PROJECT);
-    playbackEngine.loadProject(project);
-    const applied = vi.spyOn(playbackEngine, "applyMix");
-    playbackEngine.previewMix(project.tracks[0]!.id, { volume: 0.25, pan: 0.5 });
-    expect(applied.mock.lastCall![0].tracks[0]).toMatchObject({ volume: 0.25, pan: 0.5 });
-    playbackEngine.previewMix(MASTER_CHANNEL_ID, { volume: 0.1 });
-    expect(applied.mock.lastCall![0].masterVolume).toBe(0.1);
-    applied.mockRestore();
   });
 
   it("publishes insert warnings independently per track", () => {

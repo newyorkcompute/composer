@@ -16,6 +16,9 @@ describe("strip pan text", () => {
     expect(parseStripPan("center")).toBe(0);
     expect(parseStripPan("38 right")).toBe(0.38);
     expect(parseStripPan("-22")).toBe(-0.22);
-    expect(parseStripPan("loud")).toBeNull();
+  });
+
+  it.each(["loud", "cancel", "38 rabbits", "22x"])("leaves the pan alone for %s", (text) => {
+    expect(parseStripPan(text)).toBeNull();
   });
 });

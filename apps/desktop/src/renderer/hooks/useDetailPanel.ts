@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { useActiveEditingSurface } from "@/hooks/useActiveEditingSurface";
+import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import {
   resolveDetailTrack,
   resolveMixChannel,
@@ -29,7 +30,11 @@ export function useDetailPanel(project: Project, dispatch: (action: StoreAction)
   const openDevices = useCallback(() => open("devices"), [open]);
   const toggleMixer = useCallback(() => {
     if (!collapsed && view === "mixer") setCollapsed(true);
-    else open("mixer");
+    else {
+      // The keys of the notes would otherwise still be on, such as M and S.
+      setActiveEditingSurface("arrangement");
+      open("mixer");
+    }
   }, [collapsed, open, view]);
   const { tracks, selection } = project;
   const { barRange } = selection;

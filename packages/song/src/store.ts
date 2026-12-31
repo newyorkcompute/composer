@@ -50,6 +50,7 @@ import {
   findAutomationChannel,
   findDeviceChannel,
   withChannelMix,
+  withFaderMoved,
   withoutHiddenChannel,
   withoutOrphanedCurves,
 } from "./device-channel";
@@ -74,13 +75,12 @@ import {
 import {
   clearAutomationLane,
   deleteAutomationPoints,
-  followFader,
   moveAutomationPoints,
   setAutomationEnabled,
   upsertAutomationPoint,
   type AutomationMutationResult,
 } from "./track-automation";
-import { hasAutomationTarget, volumeTargetOf } from "./automation-targets";
+import { hasAutomationTarget } from "./automation-targets";
 import type {
   Beat,
   HistoryEntry,
@@ -240,20 +240,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       return withTrack(state, action.trackId, { pan: clamp(action.pan, -1, 1) });
 
     case "SET_MASTER_VOLUME":
-      return withCommitted(state, (project) => {
-        const masterVolume = clamp(action.volume, 0, 1);
-        const target = volumeTargetOf({ id: MASTER_CHANNEL_ID });
-        return {
-          ...project,
-          masterVolume,
-          masterAutomation: followFader(
-            project.masterAutomation,
-            target,
-            project.masterVolume,
-            masterVolume,
-          ),
-        };
-      });
+      return withCommitted(state, (project) => withFaderMoved(project, MASTER_CHANNEL_ID, { volume: action.volume }));
 
     case "SET_TRACK_INSTRUMENT": {
       if (!isInstrumentId(action.instrumentId)) return state;

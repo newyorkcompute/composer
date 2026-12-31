@@ -7,7 +7,7 @@ import type { MixerStrip } from "@/lib/editor/mixer-strips";
 import { createPeakHold } from "@/lib/editor/peak-hold";
 import { cn } from "@composer/ui/lib/utils";
 import { sendersOf, type Project, type StoreAction } from "@composer/song";
-import { formatTrackVolumeValue } from "@composer/song/track-volume";
+import { formatLevelValue, formatTrackVolumeValue } from "@composer/song/track-volume";
 import { ChannelFader, useChannelFader } from "../devices/ChannelFader";
 import { SendKnob } from "../devices/SendsCard";
 import { useInsertEditing } from "../devices/useInsertEditing";
@@ -20,7 +20,7 @@ import { StripPan } from "./StripPan";
 /** The loudest the channel has been. Click to start over. */
 function PeakValue({ name, hold }: { name: string; hold: ReturnType<typeof createPeakHold> }) {
   const db = useSyncExternalStore(hold.subscribe, hold.getDb);
-  const text = db === null ? "−∞" : formatTrackVolumeValue(db);
+  const text = db === null ? "−∞" : formatLevelValue(db);
   return (
     <EditorButton
       editor="mixer-peak"
@@ -99,7 +99,7 @@ export function ChannelStrip({
           : null}
       </div>
       <div className="editor-mixer-pan">
-        {kind === "track" ? <StripPan track={strip.track} dispatch={dispatch} /> : null}
+        {kind === "track" ? <StripPan project={project} track={strip.track} dispatch={dispatch} /> : null}
       </div>
       <div className="editor-mixer-levels">
         <span aria-hidden>{formatTrackVolumeValue(db)}</span>

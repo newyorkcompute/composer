@@ -31,10 +31,14 @@ export function volumeFromFader(decibels: number, current: number): number {
   return isUnmoved ? current : trackVolumeDbToLinear(decibels);
 }
 
-/** The level without its unit, for narrow readouts. */
+/** A volume without its unit, for narrow readouts. */
 export function formatTrackVolumeValue(decibels: number): string {
-  const clamped = clampTrackVolumeDb(decibels);
-  const rounded = Math.abs(clamped) < 0.05 ? 0 : clamped;
+  return formatLevelValue(clampTrackVolumeDb(decibels));
+}
+
+/** A measured level, which can be past what a fader reaches. */
+export function formatLevelValue(decibels: number): string {
+  const rounded = Math.abs(decibels) < 0.05 ? 0 : decibels;
   const sign = rounded > 0 ? "+" : rounded < 0 ? "−" : "";
   return `${sign}${Math.abs(rounded).toFixed(1)}`;
 }

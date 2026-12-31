@@ -3,7 +3,7 @@ import type { MeterWaveformValue, TrackMeterDisplay } from "@composer/ui/meter-l
 import type { ClipAudioFields } from "./playback-resources";
 import type { BounceResult, RenderedMixes, SongExportOptions, StemBounceResult } from "./song-export";
 import type { Spectrum } from "./spectrum-path";
-import type { ChannelMix, Project } from "@composer/song";
+import type { Project } from "@composer/song";
 import type { TrackInserts } from "@composer/song/track-inserts";
 
 export type PlaybackState = "stopped" | "playing";
@@ -29,7 +29,7 @@ export interface AudioEngine {
   // The song
   /** Take a new version of the song. Opening a different song stops playback. */
   loadProject(project: Project): void;
-  /** Take a new version in which only the mix changed. */
+  /** Take a new version in which only the mix changed, also while a fader is still being dragged. */
   applyMix(project: Project): void;
   /** Get takes ready to be switched to while the song plays. */
   preloadTakes(takes: readonly ClipAudioFields[]): void;
@@ -64,8 +64,6 @@ export interface AudioEngine {
   auditionMidiNoteOff(trackId: string, pitch: number): void;
   /** Play a send that is still being dragged. The next project version replaces it. */
   previewSend(channelId: string, effectId: string, amount: number): void;
-  /** Play a volume or pan that is still being dragged. The next project version replaces it. */
-  previewMix(channelId: string, mix: Pick<ChannelMix, "volume" | "pan">): void;
   /** Play device settings that are still being dragged. The next project version replaces them. */
   previewInserts(channelId: string, inserts: TrackInserts): void;
 

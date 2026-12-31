@@ -17,8 +17,6 @@ import {
   type MidiTrack,
   type Project,
   type Track,
-  withChannelMix,
-  type ChannelMix,
 } from "@composer/song";
 import { type MeterWaveformValue, type TrackMeterDisplay } from "@composer/ui/meter-levels";
 import { PlaybackMeters } from "./playback-meters";
@@ -431,11 +429,6 @@ class PlaybackEngine implements AudioEngine {
       this.effectBuses.get(channelId) ??
       null
     );
-  }
-
-  /** Play a volume or pan that is still being dragged. The next project version replaces it. */
-  previewMix(channelId: string, mix: Pick<ChannelMix, "volume" | "pan">): void {
-    if (this.project) this.applyMix(withChannelMix(this.project, channelId, mix));
   }
 
   /** Play device settings that are still being dragged. The next project version replaces them. */
