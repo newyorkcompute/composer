@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <strong>Make songs with AI. Edit every part.</strong><br />
+  <strong>Make anything you can hear.</strong><br />
   Drag in loops, generate parts that fit, edit any section with AI, and mix it all on one timeline.
 </p>
 
