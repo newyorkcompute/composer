@@ -5356,12 +5356,26 @@ body {
 }
 
 .editor-browser-preview-track,
-.editor-browser-preview > .editor-browser-preview-meta {
+.editor-browser-preview-details {
   grid-column: 1 / -1;
 }
 
-.editor-browser-preview > .editor-browser-preview-meta {
-  min-height: 1lh;
+.editor-browser-preview-details {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.3rem;
+  color: var(--muted-foreground);
+
+  .editor-browser-preview-meta {
+    flex: 1;
+    min-height: 1lh;
+    margin: 0;
+  }
+
+  svg {
+    flex-shrink: 0;
+  }
 }
 
 .editor-browser-preview-track {
@@ -5392,9 +5406,21 @@ body {
     grid-column: auto;
     margin-top: 0;
   }
+}
 
-  .editor-browser-preview > .editor-browser-preview-meta {
-    display: none;
+/* With the browser on top of the arrangement, the volume fits on the same line. */
+@container browser (height < 24rem) and (width >= 24rem) {
+  .editor-browser-preview {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  .editor-browser-preview-details {
+    grid-column: auto;
+    margin-top: 0;
+
+    .editor-browser-preview-meta {
+      display: none;
+    }
   }
 }
 
@@ -5496,7 +5522,7 @@ body {
 }
 
 .editor-browser-volume {
-  width: 4.5rem;
+  width: 3.5rem;
   flex-shrink: 0;
 }
 
