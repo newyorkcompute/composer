@@ -16,12 +16,16 @@ const userMessage = (text) => ({ id: "ask", role: "user", parts: [{ type: "text"
 async function reopenWithChat(page, chat) {
   await page.evaluate(
     (saved) =>
-      window.composer.chat.save({
-        version: 1,
-        chatId: "proj-new",
-        updatedAt: new Date().toISOString(),
-        ...saved,
-      }),
+      window.composer.chat.save(
+        {
+          version: 1,
+          chatId: "proj-new",
+          updatedAt: new Date().toISOString(),
+          ...saved,
+        },
+        // The project that the app started with.
+        1,
+      ),
     chat,
   );
   await page.reload();
