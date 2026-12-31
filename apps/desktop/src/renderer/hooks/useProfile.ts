@@ -33,6 +33,7 @@ export function useProfile() {
   return {
     ...account,
     email,
+    name: account.status?.name ?? email,
     // Someone else's picture must not stay while theirs loads.
     picture: loaded?.email === email ? loaded.picture : null,
   };

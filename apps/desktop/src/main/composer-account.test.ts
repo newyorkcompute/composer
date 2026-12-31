@@ -91,6 +91,24 @@ it("signs in with the browser and stays signed in after a restart", async () => 
   expect(saved).toContain("refresh second");
 });
 
+it("learns the name of someone who signed in before Composer kept it", async () => {
+  saved = JSON.stringify({ refreshToken: "old", email: "ana@example.com" });
+  const claims = { email: "ana@example.com", user_metadata: { full_name: " Ana Lima ", avatar_url: "x" } };
+  answers.push(
+    Response.json({
+      access_token: `x.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.x`,
+      refresh_token: "refresh second",
+      expires_in: 3600,
+    }),
+  );
+  expect((await account.getStatus()).name).toBeUndefined();
+  await account.getAccessToken();
+  expect(changed).toHaveBeenCalledOnce();
+  expect((await account.getStatus()).name).toBe("Ana Lima");
+  account = start();
+  expect((await account.getStatus()).name).toBe("Ana Lima");
+});
+
 it("accepts either window after two clicks", async () => {
   await account.signIn();
   const first = opened.searchParams;

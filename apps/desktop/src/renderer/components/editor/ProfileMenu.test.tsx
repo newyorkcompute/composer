@@ -44,7 +44,8 @@ function renderMenu(
   const { container } = render(<Harness />);
   return {
     container,
-    signInAs: (email: string | null) => act(async () => report({ isAvailable: true, email })),
+    signInAs: (email: string | null, name?: string) =>
+      act(async () => report({ isAvailable: true, email, name })),
   };
 }
 
@@ -81,6 +82,15 @@ it("shows whoever is signed in, and leads to their settings, usage, feedback and
   getPicture.mockResolvedValue(null);
   await signInAs("bo@example.com");
   expect(container.querySelector("img")).toBeNull();
+});
+
+it("shows the name, and the email address only in the menu", async () => {
+  const { signInAs } = renderMenu({ getPicture: vi.fn().mockResolvedValue(null) });
+  await signInAs("ana@example.com", "Ana Lima");
+  const button = screen.getByRole("button", { name: "Profile menu: Ana Lima" });
+  expect(button).not.toHaveTextContent("ana@example.com");
+  await userEvent.click(button);
+  expect(await screen.findByText("ana@example.com")).toBeVisible();
 });
 
 it("shows a sign-in button while signed out, and keeps settings and feedback", async () => {

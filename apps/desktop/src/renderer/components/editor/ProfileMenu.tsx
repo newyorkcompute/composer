@@ -16,6 +16,8 @@ import { Button } from "@composer/ui/components/button";
 import {
   Menu,
   MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
   MenuItem,
   MenuItemIcon,
   MenuSeparator,
@@ -31,16 +33,16 @@ interface ProfileMenuProps {
   profile: Profile;
   onOpenSettings: () => void;
   onSendFeedback: () => void;
-  /** Only the picture, for where there is no room for the email address. */
+  /** Only the picture, for where there is no room for the name. */
   compact?: boolean;
 }
 
 /** The way to everything about the app and the person, in the window's bottom left corner. */
 export function ProfileMenu({ compact = false, ...props }: ProfileMenuProps) {
-  const { email, status, isWaiting, signIn } = props.profile;
+  const { email, name, status, isWaiting, signIn } = props.profile;
 
   if (email || !status?.isAvailable) {
-    return <PersonMenu {...props} label={email ?? "Settings"} compact={compact} />;
+    return <PersonMenu {...props} label={name ?? "Settings"} compact={compact} />;
   }
 
   return (
@@ -94,7 +96,7 @@ function PersonMenu({
         title={compact ? label : undefined}
       >
         {email ? (
-          <Avatar name={email} picture={picture} className="size-6" />
+          <Avatar name={label} picture={picture} className="size-6" />
         ) : (
           <CircleUser className="size-5" aria-hidden />
         )}
@@ -106,6 +108,13 @@ function PersonMenu({
         )}
       </MenuTrigger>
       <MenuContent side="top" align="start" className="w-60">
+        {email && (
+          <MenuGroup>
+            <MenuGroupLabel variant="caption">
+              <span className="truncate" title={email}>{email}</span>
+            </MenuGroupLabel>
+          </MenuGroup>
+        )}
         <MenuItem value="settings" label="Settings" compact>
           <MenuItemIcon><Settings /></MenuItemIcon>
           Settings
