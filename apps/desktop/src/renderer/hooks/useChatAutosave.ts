@@ -18,9 +18,11 @@ interface ChatToSave {
   isReplyUnfinished: boolean;
   /** The messages that came with the song from somewhere else. */
   outsideIds: ReadonlySet<string>;
+  /** The last message of each chat before the current one. */
+  chatEndIds: ReadonlySet<string>;
 }
 
-const toStoredChat = ({ chatId, messages, undone, cost, isReplyUnfinished, outsideIds }: ChatToSave): StoredChat => ({
+const toStoredChat = ({ chatId, messages, undone, cost, isReplyUnfinished, outsideIds, chatEndIds }: ChatToSave): StoredChat => ({
   version: 1,
   chatId,
   updatedAt: new Date().toISOString(),
@@ -29,6 +31,7 @@ const toStoredChat = ({ chatId, messages, undone, cost, isReplyUnfinished, outsi
   ...(hasCost(cost) && { cost }),
   ...(isReplyUnfinished && { isReplyUnfinished }),
   ...(outsideIds.size > 0 && { outsideIds: [...outsideIds] }),
+  ...(chatEndIds.size > 0 && { chatEndIds: [...chatEndIds] }),
 });
 
 type StoredMessages = Pick<ChatToSave, "messages" | "undone"> & {
@@ -63,6 +66,7 @@ export function useChatAutosave({
   cost,
   isReplyUnfinished,
   outsideIds,
+  chatEndIds,
 }: ChatToSave & {
   /** Changes when another song opens. */
   songKey: string;
@@ -134,7 +138,7 @@ export function useChatAutosave({
       forget();
       return;
     }
-    latestRef.current = { projectGeneration, chatId, messages, undone, cost, isReplyUnfinished, outsideIds };
+    latestRef.current = { projectGeneration, chatId, messages, undone, cost, isReplyUnfinished, outsideIds, chatEndIds };
     const chat = readChat(isSongStored);
     if (!chat?.isReplyUnfinished) {
       void save(chat);
@@ -144,5 +148,5 @@ export function useChatAutosave({
     if (timerRef.current === undefined) {
       timerRef.current = window.setTimeout(() => void save(readChat(false)), CHAT_AUTOSAVE_WAIT_MS);
     }
-  }, [chatId, cost, forget, isReplyUnfinished, isSongStored, messages, outsideIds, projectGeneration, readChat, save, songKey, undone]);
+  }, [chatEndIds, chatId, cost, forget, isReplyUnfinished, isSongStored, messages, outsideIds, projectGeneration, readChat, save, songKey, undone]);
 }

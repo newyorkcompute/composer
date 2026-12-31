@@ -37,6 +37,8 @@ export const storedChatSchema = z.object({
   isReplyUnfinished: z.boolean().optional(),
   /** The messages that came with the song from somewhere else. The model doesn't get them. */
   outsideIds: z.array(z.string()).optional(),
+  /** The last message of each chat that the user left for a new one. The model gets only what follows. */
+  chatEndIds: z.array(z.string()).optional(),
 });
 
 export type StoredChat = z.infer<typeof storedChatSchema>;

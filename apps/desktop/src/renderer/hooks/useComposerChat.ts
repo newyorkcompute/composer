@@ -23,6 +23,7 @@ import { recordToolChanges } from "@/lib/agent/record-tool-changes";
 import { withEditorToolLock } from "@/lib/agent/editor-tool-lock";
 import { ChatStepLimitError, IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
 import { clipContextRefs } from "@/lib/agent/chat-context-refs";
+import { chatStartIndex } from "@/lib/agent/new-chat";
 import {
   countSteps,
   requestClipId,
@@ -41,7 +42,16 @@ import { useSessionCost } from "@/hooks/useSessionCost";
 import { useSongCheckpoints, type UndoneRequests } from "@/hooks/useSongCheckpoints";
 
 export interface ComposerChatHelpers {
+  /** The current chat. */
   messages: UIMessage[];
+  /** What the user wrote and got before they started this chat. */
+  earlierMessages: UIMessage[];
+  /** The last message of each earlier chat. */
+  chatEndIds: ReadonlySet<string>;
+  /** Leaves this chat for an empty one. The song stays as it is. */
+  startNewChat(): void;
+  /** Goes on with the chat before this one, which is still empty. */
+  returnToEarlierChat(): void;
   status: ReturnType<typeof useChat>["status"];
   error: Error | undefined;
   isBusy: boolean;
@@ -137,12 +147,19 @@ export function useComposerChat(
     outsideIdsRef.current = outsideIds;
   });
 
+  const [chatEndIds, setChatEndIds] = useState(NO_IDS);
+  const chatEndIdsRef = useRef(chatEndIds);
+  useLayoutEffect(() => {
+    chatEndIdsRef.current = chatEndIds;
+  });
+
   const { tries, setTries, resetTries } = useRetryCount();
   const transport = useMemo(
     () =>
       new IpcChatTransport({
         onStepDone: resetTries,
         isOutside: (id) => outsideIdsRef.current.has(id),
+        getChatStart: (messages) => chatStartIndex(messages, chatEndIdsRef.current),
         getContext: () =>
           buildCompactProjectContext(resolveProject(storeRef.current), {
             instruments: plugins.names("instrument"),
@@ -272,6 +289,7 @@ export function useComposerChat(
     setCost(NO_COST);
     setPause(null);
     setOutsideIds(NO_IDS);
+    setChatEndIds(NO_IDS);
     let cancelled = false;
     void window.composer.chat
       .load()
@@ -279,10 +297,13 @@ export function useComposerChat(
         if (cancelled || loadedKeyRef.current !== persistenceKey) return;
         const loaded = stored?.chatId === projectId ? stored : null;
         setOutsideIds(new Set(loaded?.outsideIds));
+        const endIds = new Set(loaded?.chatEndIds);
+        setChatEndIds(endIds);
         setMessages((loaded?.messages ?? []) as UIMessage[]);
         resetCheckpoints(loaded);
         setCost(loaded?.cost ?? NO_COST);
-        setPause(loaded?.isReplyUnfinished ? "cut-off" : null);
+        const isLastEarlier = endIds.has(loaded?.messages.at(-1)?.id ?? "");
+        setPause(loaded?.isReplyUnfinished && !isLastEarlier ? "cut-off" : null);
       })
       .catch(() => {
         if (cancelled) return;
@@ -310,6 +331,7 @@ export function useComposerChat(
     cost,
     isReplyUnfinished: isBusy || pause !== null,
     outsideIds,
+    chatEndIds,
   });
   const runTurn = useCallback(
     (
@@ -388,8 +410,29 @@ export function useComposerChat(
     return () => setComposerChatBusy(false);
   }, [isBusy]);
 
+  const chatStart = chatStartIndex(messages, chatEndIds);
+  const currentMessages = useMemo(() => messages.slice(chatStart), [messages, chatStart]);
+  const earlierMessages = useMemo(() => messages.slice(0, chatStart), [messages, chatStart]);
+  const dismissError = () => {
+    setMessages(withoutHalfCalls(messages));
+    clearError();
+    setPause(null);
+  };
+
   return {
-    messages,
+    messages: currentMessages,
+    earlierMessages,
+    chatEndIds,
+    startNewChat: () => {
+      const last = messages.at(-1);
+      if (isBusy || !last) return;
+      dismissError();
+      setChatEndIds(new Set([...chatEndIds, last.id]));
+    },
+    returnToEarlierChat: () => {
+      const endId = earlierMessages.at(-1)?.id;
+      setChatEndIds(new Set([...chatEndIds].filter((id) => id !== endId)));
+    },
     status,
     error: error ?? (pause && !isBusy ? PAUSES[pause] : undefined),
     isBusy,
@@ -413,8 +456,8 @@ export function useComposerChat(
       return isBack;
     },
     undone,
-    isLastOutside: outsideIds.has(messages.at(-1)?.id ?? ""),
-    hasOutsideMessages: messages.some(({ id }) => outsideIds.has(id)),
+    isLastOutside: outsideIds.has(currentMessages.at(-1)?.id ?? ""),
+    hasOutsideMessages: currentMessages.some(({ id }) => outsideIds.has(id)),
     trustOutsideMessages: () => setOutsideIds(NO_IDS),
     cost,
     bringBackUndone: checkpoints.bringBack,
@@ -424,10 +467,6 @@ export function useComposerChat(
       cancelTrackedMusicRequests();
       void stop();
     },
-    clearError: () => {
-      setMessages(withoutHalfCalls(messages));
-      clearError();
-      setPause(null);
-    },
+    clearError: dismissError,
   };
 }

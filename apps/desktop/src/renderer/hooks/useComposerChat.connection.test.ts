@@ -165,6 +165,78 @@ describe("useComposerChat without a connection", () => {
     expect(save.mock.lastCall![0].outsideIds).toBeUndefined();
   });
 
+  describe("after New chat", () => {
+    const ids = (messages: readonly { id: string }[]) => messages.map(({ id }) => id);
+    let save: ReturnType<typeof vi.fn<(chat: StoredChat) => Promise<void>>>;
+    beforeEach(() => {
+      save = vi.fn(async () => undefined);
+      window.composer.chat.save = save;
+    });
+
+    it("sends only what follows, clears the error, and keeps the rest", async () => {
+      replies = [answered, (id) => [{ requestId: id, type: "error", message: "Refused", isConnectionLost: false }], answered];
+      const { result } = await send();
+      act(() => result.current.sendChatMessage("Split it up"));
+      await wait(0);
+      expect(result.current.error?.message).toBe("Refused");
+      const earlier = ids(result.current.messages);
+
+      act(() => result.current.startNewChat());
+      await wait(0);
+      expect(result.current).toMatchObject({ messages: [], error: undefined });
+      expect(ids(result.current.earlierMessages)).toEqual(earlier);
+
+      act(() => result.current.sendChatMessage("Hello"));
+      await wait(0);
+      expect(requests[2]!.messages.map(({ parts }) => parts)).toEqual([[{ type: "text", text: "Hello" }]]);
+      const saved = save.mock.lastCall![0];
+      expect(ids(saved.messages)).toEqual([...earlier, ...ids(result.current.messages)]);
+      expect(saved.chatEndIds).toEqual([earlier.at(-1)]);
+    });
+
+    it("returns to the chat before it, and only to that one", async () => {
+      replies = [answered, answered, answered];
+      const { result } = await send();
+      const first = ids(result.current.messages);
+      act(() => result.current.startNewChat());
+      act(() => result.current.sendChatMessage("Second"));
+      await wait(0);
+      const second = ids(result.current.messages);
+      act(() => result.current.startNewChat());
+      act(() => result.current.returnToEarlierChat());
+      expect(ids(result.current.messages)).toEqual(second);
+      expect(ids(result.current.earlierMessages)).toEqual(first);
+
+      act(() => result.current.sendChatMessage("Go on"));
+      await wait(0);
+      expect(requests[2]!.messages).toHaveLength(3);
+    });
+
+    it("can't start while a reply comes in", async () => {
+      const { result } = await send();
+      act(() => result.current.startNewChat());
+      expect(result.current.messages).toHaveLength(1);
+      expect(result.current.earlierMessages).toEqual([]);
+    });
+
+    it("doesn't offer to finish a reply of an earlier chat after a restart", async () => {
+      const parts = [{ type: "text", text: "Hi" }];
+      window.composer.chat.load = async () => ({
+        version: 1,
+        chatId: DEMO_PROJECT.id,
+        updatedAt: "",
+        messages: [{ id: "ask", role: "user", parts }, { id: "reply", role: "assistant", parts }],
+        chatEndIds: ["reply"],
+        isReplyUnfinished: true,
+        checkpointIds: [],
+      });
+      const { result } = renderHook(() => useComposerChat({}));
+      await wait(0);
+      expect(result.current).toMatchObject({ messages: [], error: undefined });
+      expect(ids(result.current.earlierMessages)).toEqual(["ask", "reply"]);
+    });
+  });
+
   it("keeps to where the playhead was when the user wrote, while the song plays on", async () => {
     const playhead = vi.spyOn(audioEngine, "getCurrentBeat").mockReturnValue(18);
     replies = [cutOffAfterTool("setTempo"), answered, answered];
