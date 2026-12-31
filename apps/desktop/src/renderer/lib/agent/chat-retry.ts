@@ -1,7 +1,8 @@
 import type { UIMessage } from "ai";
 import { z } from "zod";
 
-import { isPaidMusicCall, readToolStep, toolNameOfPart } from "@/lib/agent/tool-parts";
+import { readToolStep, toolNameOfPart } from "@/lib/agent/tool-parts";
+import { isPaidMusicCall } from "../../../shared/paid-calls";
 
 /** These cost nothing and leave the song alone. */
 const REPEATABLE_TOOLS: ReadonlySet<string> = new Set([

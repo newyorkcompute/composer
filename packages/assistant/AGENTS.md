@@ -4,5 +4,5 @@
 
 - The desktop app and the website's server both build their requests with `buildChatStep`, so change the chat here and not in one of them.
 - Songs, samples, presets and plugins come from other people too, and a model reads their text. Put any such text in the project snapshot with `quoteSongText`, and an id with `formatSongId`, so that it can't pass for the user or for Composer.
-- Instructions alone don't stop a model from being talked into something. A tool that can't be undone, or that costs money, also needs a limit in code, such as `MAX_PAID_CALLS`, or a Splice credit in the chat, which has to wait for the user's next message.
+- Instructions alone don't stop a model from being talked into something. A tool that can't be undone, or that costs money, also needs a limit in code, such as `MAX_PAID_CALLS`, or a Splice credit, which waits for the user's next message in the chat and for their click in Composer when another app asks.
 - A tool needs its inputs in `agent-tools.ts` and the code that runs it in `apps/desktop/src/renderer/lib/agent`.

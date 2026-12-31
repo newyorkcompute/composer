@@ -29,7 +29,7 @@ const loop = {
 describe("Splice chat tools", () => {
   const splice = { status: vi.fn(), search: vi.fn(), importSound: vi.fn() };
   let store = createInitialStore(project);
-  let userTurn = 1;
+  let userTurn: number | undefined = 1;
 
   const run = (tool: string, input: object) =>
     executeChatTool(tool, input, {
@@ -38,14 +38,16 @@ describe("Splice chat tools", () => {
         store = projectReducer(store, action);
       },
       getProjectGeneration: () => 3,
-      getUserTurn: () => userTurn,
+      // Other apps have no turns.
+      ...(userTurn !== undefined && { getUserTurn: () => userTurn! }),
     });
   const add = (input: object = {}) => run("addSpliceSound", { soundId: loop.id, ...input });
 
   beforeEach(async () => {
     vi.resetAllMocks();
     store = createInitialStore(project);
-    userTurn += 1;
+    // Two on, so that an offer from the test before is not answered.
+    userTurn = (userTurn ?? 0) + 2;
     splice.status.mockResolvedValue({ connected: true });
     splice.search.mockResolvedValue({ sounds: [loop], total: 40, hasMore: true });
     splice.importSound.mockResolvedValue({
@@ -108,7 +110,7 @@ describe("Splice chat tools", () => {
     expect(await add({ confirmCredit: true })).toMatchObject(asks);
     expect(splice.importSound).not.toHaveBeenCalled();
 
-    userTurn += 1;
+    userTurn = (userTurn ?? 0) + 1;
     expect(await add({ confirmCredit: true })).toMatchObject({ status: "sound-added" });
     expect(splice.importSound).toHaveBeenCalledExactlyOnceWith(
       { id: loop.id, name: loop.name },
@@ -117,17 +119,39 @@ describe("Splice chat tools", () => {
     expect(await add({ confirmCredit: true })).toMatchObject(asks);
   });
 
+  it("takes no offer to another app, which has no turns, as one in the chat", async () => {
+    await run("searchSplice", { query: "drums" });
+    const turn = userTurn;
+    userTurn = undefined;
+    await add();
+    userTurn = turn;
+    expect(await add({ confirmCredit: true })).toMatchObject({ status: "confirmation-required" });
+    expect(splice.importSound).not.toHaveBeenCalled();
+  });
+
+  it("keeps the offers of the chat and of another app apart", async () => {
+    await run("searchSplice", { query: "drums" });
+    await add();
+    const turn = userTurn!;
+    userTurn = undefined;
+    await add();
+    userTurn = turn + 1;
+    expect(await add({ confirmCredit: true })).toMatchObject({ status: "sound-added" });
+    userTurn = undefined;
+    expect(await add({ confirmCredit: true })).toMatchObject({ status: "sound-added" });
+  });
+
   it("takes a yes only for the last sound asked about, in the next message", async () => {
     const kick = { ...loop, id: "39d355ef-0afd-46e2-80fd-6739129764da", name: "Kick.wav" };
     splice.search.mockResolvedValue({ sounds: [loop, kick], total: 2, hasMore: false });
     await run("searchSplice", { query: "drums" });
     await add();
     await add({ soundId: kick.id });
-    userTurn += 1;
+    userTurn = (userTurn ?? 0) + 1;
     expect(await add({ soundId: kick.id, confirmCredit: true })).toMatchObject({ ok: true });
     expect(await add({ confirmCredit: true })).toMatchObject({ status: "confirmation-required" });
 
-    userTurn += 2;
+    userTurn = (userTurn ?? 0) + 2;
     expect(await add({ confirmCredit: true })).toMatchObject({ status: "confirmation-required" });
     expect(splice.importSound).toHaveBeenCalledOnce();
   });
@@ -138,7 +162,7 @@ describe("Splice chat tools", () => {
   ])("puts the sound on %s at the given bar", async (_name, input, trackCount) => {
     await run("searchSplice", { query: "drums" });
     await add(input);
-    userTurn += 1;
+    userTurn = (userTurn ?? 0) + 1;
     const added = await add({ ...input, startBar: 4, confirmCredit: true });
     const { tracks } = store.committed;
     expect(tracks).toHaveLength(trackCount);
@@ -157,7 +181,7 @@ describe("Splice chat tools", () => {
   it("says so when Splice needs a plan", async () => {
     await run("searchSplice", { query: "drums" });
     await add();
-    userTurn += 1;
+    userTurn = (userTurn ?? 0) + 1;
     splice.importSound.mockResolvedValue({ needsPlan: true });
     expect(await add({ confirmCredit: true })).toEqual({
       ok: false,

@@ -27,6 +27,11 @@ export class RecentProjects {
     return projects.filter((_, index) => availability[index]).slice(0, MAX_RECENT_PROJECTS);
   }
 
+  /** The folders of all songs that were opened or saved lately, also those that can't be reached now. */
+  async folders(): Promise<string[]> {
+    return (await this.stored()).map(({ filePath }) => path.dirname(filePath));
+  }
+
   /** One at a time, so that two windows can't drop each other's. */
   add(name: string, filePath: string): Promise<void> {
     const added = this.writes.then(() => this.write(name, filePath));

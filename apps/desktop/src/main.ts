@@ -20,6 +20,7 @@ import { AnthropicSettingsService } from "./main/anthropic-settings-service";
 import { ApiKeyCredentialStore } from "./main/api-key-credential-store";
 import { ChatModelSelectionStore } from "./main/chat-model-selection-store";
 import { ChatProviderService } from "./main/chat-provider-service";
+import { ChatSeal } from "./main/chat-seal";
 import { ChatStore } from "./main/chat-store";
 import { Closing } from "./main/closing";
 import { ComposerAccount, parseServerUrl } from "./main/composer-account";
@@ -46,6 +47,7 @@ import { musicProviderIdSchema } from "./shared/music-provider-settings";
 import type { ReportSpend } from "./shared/session-cost";
 import { registerIpcHandlers } from "./main/ipc";
 import { EditorMcpServer } from "./main/mcp/editor-mcp-server";
+import { OtherAppCalls } from "./main/mcp/user-approval";
 import { callToolInOnlyWindow, createWindowToolCaller } from "./main/mcp/window-tool-caller";
 import { NativeEngineService } from "./main/native-engine-service";
 import { GeneratedLibrary } from "./main/generated-library";
@@ -225,6 +227,8 @@ async function start(): Promise<void> {
     path.join(app.getPath("music"), "Composer"),
   );
   const recentProjects = new RecentProjects(app.getPath("userData"));
+  const chatSeal = new ChatSeal(app.getPath("userData"), () => recentProjects.folders());
+  await chatSeal.load();
   const openProjectFolders = new OpenProjectFolders();
   const sampleLibrary = new SampleLibraryService(app.getPath("userData"));
   const keyStorage =
@@ -350,7 +354,10 @@ async function start(): Promise<void> {
     return {
       projectService,
       musicProviders,
-      chatStore: new ChatStore((task, generation) => projectService.withProjectFolder(task, generation)),
+      chatStore: new ChatStore(
+        (task, generation) => projectService.withProjectFolder(task, generation),
+        chatSeal,
+      ),
       nativeEngine: new NativeEngineService({
         userDataDirectory,
         enginePath: app.isPackaged
@@ -412,9 +419,26 @@ async function start(): Promise<void> {
     });
   };
 
+  // One for all apps, so that connecting again doesn't start the limit on paid calls over.
+  const otherAppCalls = new OtherAppCalls(async ({ message, detail, yes }) => {
+    const browserWindow = windows.current?.browserWindow;
+    if (!browserWindow || browserWindow.isDestroyed()) return false;
+    // The user is likely in the other app. Taking the keyboard from it could answer by accident.
+    if (process.platform === "darwin") app.dock?.bounce("critical");
+    else browserWindow.flashFrame(true);
+    const { response } = await dialog.showMessageBox(browserWindow, {
+      type: "question",
+      message,
+      detail,
+      buttons: ["Don’t Allow", yes],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    return response === 1;
+  });
   const mcpServer = new EditorMcpServer({
-    connect: () => createWindowToolCaller(windows),
-    callTool: callToolInOnlyWindow(windows),
+    connect: () => otherAppCalls.guard(createWindowToolCaller(windows)),
+    callTool: otherAppCalls.guard({ callTool: callToolInOnlyWindow(windows) }).callTool,
   });
   await mcpServer.start();
   protocol.handle("composer-asset", (request) => {

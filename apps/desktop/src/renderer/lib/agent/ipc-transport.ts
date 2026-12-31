@@ -63,6 +63,8 @@ export interface AgentSendBody {
 export interface IpcChatTransportOptions {
   /** Rebuilt each turn so the model always sees fresh project state. */
   getContext(): ComposerProjectContext;
+  /** Messages from someone else, which the model must not take for the user's. */
+  isOutside?(messageId: string): boolean;
   /** Called when a step of a reply is complete. */
   onStepDone?(): void;
 }
@@ -81,7 +83,8 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
   sendMessages(
     options: Parameters<ChatTransport<UIMessage>["sendMessages"]>[0],
   ): Promise<ReadableStream<UIMessageChunk>> {
-    const { chatId, messages, abortSignal, body } = options;
+    const { chatId, abortSignal, body } = options;
+    const messages = options.messages.filter(({ id }) => !this.options.isOutside?.(id));
     const sendBody = (body ?? {}) as AgentSendBody;
     // Composer's server answers the same request again without charging twice.
     const asked = JSON.stringify([chatId, messages, sendBody.contextRefs]);

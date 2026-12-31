@@ -59,6 +59,7 @@ The first time, Composer downloads the model, [HTDemucs](https://huggingface.co/
 - Asking the chat to add to, change or listen to your song can send that audio to Google or ElevenLabs. It starts right away, without asking first. Dictation uploads your speech when you finish it.
 - Generating from a prompt costs money too. Google charges $0.10 for each Lyria request, however short the part, and a layer takes two.
 - After 20 paid calls for one message, the chat stops and asks whether to go on.
+- A chat that came with someone else’s song is shown, but the model doesn’t read it unless you let it. Composer can’t tell for chats from before it had this check, so it takes those in the songs that you had opened last as yours.
 - Tracks named as vocals are left out of layer uploads, because Lyria rejects vocals.
 - A Lyria song with vocals can be edited again and again, as long as Google keeps its editing session: 55 days at most, 1 day on the free plan. Parts of 30 seconds or less from before Composer used Lyria 4 for them have no session, so with vocals they can only be made again as a new take.
 
@@ -71,5 +72,7 @@ You can set a different base URL and model for OpenAI in Settings. The model men
 While Composer is open, other AI apps on your computer can control the project with the same tools as chat. This needs no API key. Copy the client configuration from **Settings → MCP server**, and copy it again if the port changes.
 
 With several windows open, an app stays with the project of the window that was in front when it first used a tool. To move it to another window, connect it again. If its window closes, it can go on with the one in front, after it has looked at that project.
+
+Composer asks you in its own window before another app uses a Splice credit, or makes more than 20 paid calls in an hour. After a no, it refuses more paid calls for 10 minutes.
 
 There is no password, so any program on your computer can connect, including to the paid tools.

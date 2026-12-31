@@ -2,25 +2,6 @@ import type { UIMessage } from "ai";
 
 type MessagePart = UIMessage["parts"][number];
 
-/** The tools that wait for a music service to make new sound, which is paid for. */
-export const COMPOSING_TOOLS: ReadonlySet<string> = new Set([
-  "generateAudio",
-  "generateAudioFromPlan",
-  "generateAudioWithReference",
-  "inpaintAudioSelection",
-  "extendAudioClip",
-  "addLayer",
-]);
-
-/** Whether a call makes music that someone pays for. Separating stems is free, unless ElevenLabs does it. */
-export function isPaidMusicCall(toolName: string, input: unknown): boolean {
-  return (
-    COMPOSING_TOOLS.has(toolName) ||
-    (toolName === "separateAudioStems" &&
-      (input as { useElevenLabs?: unknown } | undefined)?.useElevenLabs === true)
-  );
-}
-
 /** Null for a part that is not a tool call. */
 export function toolNameOfPart(part: MessagePart): string | null {
   if (part.type === "dynamic-tool") return part.toolName;
