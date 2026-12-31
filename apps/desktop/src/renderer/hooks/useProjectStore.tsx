@@ -46,7 +46,10 @@ import {
   clearPreviewRegistryOnProjectLoad,
 } from "@/lib/preview/preview-actions";
 import { handlePreviewDiscardedByMain } from "@/lib/preview/preview-lifecycle";
-import { DEFAULT_PROJECT_VIEW_STATE } from "@composer/desktop/shared/project-view-state";
+import {
+  DEFAULT_PROJECT_VIEW_STATE,
+  type ProjectViewState,
+} from "@composer/desktop/shared/project-view-state";
 import type {
   OpenProjectResult,
   ProjectSessionResult,
@@ -79,8 +82,8 @@ interface ProjectStoreRuntimeContextValue {
 interface ProjectStoreMetaContextValue {
   projectGeneration: number;
   projectSessionReady: boolean;
-  browserOpen: boolean;
-  setBrowserOpen: (open: boolean) => void;
+  viewState: ProjectViewState;
+  updateViewState: (change: Partial<ProjectViewState>) => void;
   isDirty: boolean;
   isContentDirty: boolean;
   isPreviewActive: boolean;
@@ -173,21 +176,25 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
 
   const [stalePreviewNotice, setStalePreviewNotice] = useState<Notice | null>(null);
   useNoticeToast("unfinished-files", stalePreviewNotice, setStalePreviewNotice);
-  const [browserOpen, setBrowserOpenState] = useState(
-    DEFAULT_PROJECT_VIEW_STATE.browserOpen,
-  );
-  const setBrowserOpen = useCallback((open: boolean) => {
-    setBrowserOpenState(open);
-    void window.composer.projects
-      .setViewState({ browserOpen: open }, projectGenerationRef.current)
-      .catch(console.error);
+  const [viewState, setViewState] = useState(DEFAULT_PROJECT_VIEW_STATE);
+  const viewStateRef = useRef(viewState);
+  const applyViewState = useCallback((next: ProjectViewState) => {
+    viewStateRef.current = next;
+    setViewState(next);
   }, []);
+  const updateViewState = useCallback((change: Partial<ProjectViewState>) => {
+    const next = { ...viewStateRef.current, ...change };
+    applyViewState(next);
+    void window.composer.projects
+      .setViewState(next, projectGenerationRef.current)
+      .catch(console.error);
+  }, [applyViewState]);
 
   const startSession = useCallback(
     (projectId: string, session: ProjectSessionResult) => {
       activateWaveformSession(projectId, session.projectGeneration);
       setProjectGeneration(session.projectGeneration);
-      setBrowserOpenState(session.viewState.browserOpen);
+      applyViewState(session.viewState);
       if (session.discardedStalePreview) {
         setStalePreviewNotice({
           kind: "info",
@@ -195,7 +202,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
         });
       }
     },
-    [],
+    [applyViewState],
   );
 
   const loadProject = useCallback(
@@ -412,8 +419,8 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     () => ({
       projectGeneration,
       projectSessionReady,
-      browserOpen,
-      setBrowserOpen,
+      viewState,
+      updateViewState,
       isDirty,
       isContentDirty,
       isPreviewActive,
@@ -430,7 +437,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       autosaveError,
       isStored,
       needsSaving,
-      browserOpen,
+      viewState,
       isContentDirty,
       isDirty,
       isPreviewActive,
@@ -441,7 +448,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       projectSessionReady,
       saveProject,
       saveProjectAs,
-      setBrowserOpen,
+      updateViewState,
     ],
   );
 

@@ -336,15 +336,15 @@ describe("registerProjectIpcHandlers", () => {
   });
 
   it("saves view state only with a valid shape and generation", async () => {
-    await invoke(IPC_CHANNELS.projectSetViewState, { browserOpen: false }, 3);
-    expect(setViewState).toHaveBeenCalledExactlyOnceWith({ browserOpen: false }, 3);
+    await invoke(IPC_CHANNELS.projectSetViewState, { browserOpen: false, snapMode: "1/16" }, 3);
+    expect(setViewState).toHaveBeenCalledExactlyOnceWith({ browserOpen: false, snapMode: "1/16" }, 3);
 
     setViewState.mockClear();
     await expect(
       invoke(IPC_CHANNELS.projectSetViewState, { browserOpen: "no" }, 3),
     ).rejects.toThrow(ZodError);
     await expect(
-      invoke(IPC_CHANNELS.projectSetViewState, { browserOpen: false }, 0),
+      invoke(IPC_CHANNELS.projectSetViewState, { browserOpen: false, snapMode: "1/16" }, 0),
     ).rejects.toThrow(/invalid project generation/i);
     expect(setViewState).not.toHaveBeenCalled();
     expect(appState.projectContentDirty).toBe(false);
@@ -467,7 +467,7 @@ describe("registerProjectIpcHandlers", () => {
       [IPC_CHANNELS.projectAutosave, [PROJECT]],
       [IPC_CHANNELS.projectRecovery, []],
       [IPC_CHANNELS.projectSetDirty, [DIRTY]],
-      [IPC_CHANNELS.projectSetViewState, [{ browserOpen: false }, 1]],
+      [IPC_CHANNELS.projectSetViewState, [{ browserOpen: false, snapMode: "1/16" }, 1]],
       [IPC_CHANNELS.projectSyncPreviewManifest, [{}, 1]],
       [IPC_CHANNELS.projectClearPreviewManifest, [1]],
       [IPC_CHANNELS.projectRejectPreviewManifest, [1]],

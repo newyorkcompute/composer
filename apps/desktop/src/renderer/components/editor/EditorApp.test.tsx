@@ -202,7 +202,7 @@ describe("EditorApp", () => {
     recover?.({
       project: DEMO_PROJECT,
       projectGeneration: 2,
-      viewState: { browserOpen: false },
+      viewState: { browserOpen: false, snapMode: "1/16" },
     });
 
     expect(await screen.findByText("Arrangement grid")).toBeInTheDocument();

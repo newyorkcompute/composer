@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import "../../test/setup-react";
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { DEFAULT_PROJECT_VIEW_STATE } from "@composer/desktop/shared/project-view-state";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenProjectResult } from "../../shared/ipc";
@@ -24,7 +25,7 @@ describe("useProjectStore", () => {
     window.composer = mockComposerApi();
   });
 
-  it("restores each project's sidebar and saves changes without marking an edit", async () => {
+  it("restores each project's sidebar and Snap and saves changes without marking an edit", async () => {
     let openFromMenu: ((opened: OpenProjectResult) => void) | undefined;
     window.composer.app.onProjectOpened = (listener) => {
       openFromMenu = listener;
@@ -35,22 +36,22 @@ describe("useProjectStore", () => {
       { wrapper },
     );
     await waitFor(() => expect(result.current.projectSessionReady).toBe(true));
-    expect(result.current.browserOpen).toBe(true);
+    expect(result.current.viewState.browserOpen).toBe(true);
 
     act(() =>
       openFromMenu?.({
         project: DEMO_PROJECT,
         projectGeneration: 4,
-        viewState: { browserOpen: false },
+        viewState: { browserOpen: false, snapMode: "1/8" },
       }),
     );
-    expect(result.current.browserOpen).toBe(false);
+    expect(result.current.viewState.browserOpen).toBe(false);
 
-    act(() => result.current.setBrowserOpen(true));
+    act(() => result.current.updateViewState({ browserOpen: true }));
 
-    expect(result.current.browserOpen).toBe(true);
+    expect(result.current.viewState.browserOpen).toBe(true);
     expect(window.composer.projects.setViewState).toHaveBeenCalledExactlyOnceWith(
-      { browserOpen: true },
+      { browserOpen: true, snapMode: "1/8" },
       4,
     );
     expect(result.current.isDirty).toBe(false);
@@ -58,7 +59,7 @@ describe("useProjectStore", () => {
   });
 
   it("stops the song that plays when another one replaces it, even with the same id", async () => {
-    const session = { projectGeneration: 5, viewState: { browserOpen: true } };
+    const session = { projectGeneration: 5, viewState: DEFAULT_PROJECT_VIEW_STATE };
     vi.mocked(window.composer.projects.open).mockResolvedValue({ ...session, project: EMPTY_PROJECT });
     vi.mocked(window.composer.projects.startNew).mockResolvedValue(session);
     const { result } = renderHook(() => useProjectStore(), { wrapper });

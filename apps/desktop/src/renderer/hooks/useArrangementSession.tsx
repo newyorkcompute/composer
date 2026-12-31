@@ -20,7 +20,7 @@ import { resolveSnapMode } from "@composer/song/snap-grid";
 import type { HeardPart } from "@/lib/audio/heard-project";
 import { useCycleWithSong, type MoveCycleWithBars } from "./useCycleWithSong";
 import { useHeardPart } from "./useHeardPart";
-import { useProjectContent, useProjectStore } from "./useProjectStore";
+import { useProjectContent, useProjectStore, useProjectStoreMeta } from "./useProjectStore";
 
 export type { SnapMode } from "@composer/song/clip-edit";
 
@@ -64,7 +64,6 @@ type ArrangementSessionContextValue = {
   seek: (beat: Beat) => void;
 };
 
-const DEFAULT_SNAP_MODE: SnapMode = "1/16";
 const DEFAULT_QUANTIZE_FEEL: QuantizeFeel = { strength: 1, swing: 0 };
 
 /** The settings that Arpeggiate and Strum start with. */
@@ -92,8 +91,8 @@ function rangeContext(
 
 export function ArrangementSessionProvider({ children }: { children: ReactNode }) {
   const { project, store } = useProjectContent();
-  const [chosenSnapMode, setSnapModeState] = useState<SnapMode>(DEFAULT_SNAP_MODE);
-  const snapMode = resolveSnapMode(chosenSnapMode, project.timeSignature);
+  const { viewState, updateViewState } = useProjectStoreMeta();
+  const snapMode = resolveSnapMode(viewState.snapMode, project.timeSignature);
   const [quantizeFeel, setQuantizeFeel] = useState(DEFAULT_QUANTIZE_FEEL);
   const [chordEdits, setChordEdits] = useState(DEFAULT_CHORD_EDITS);
   const [cycleEnabled, setCycleEnabledState] = useState(false);
@@ -107,8 +106,8 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
   const { heardPart, hearPart, forgetHeardPart, seek } = useHeardPart(project, clipHeardAsRecorded);
 
   const setSnapMode = useCallback((mode: SnapMode) => {
-    setSnapModeState(mode);
-  }, []);
+    updateViewState({ snapMode: mode });
+  }, [updateViewState]);
 
   const setCycleRange = useCallback((range: CycleRangeUpdater) => {
     if (typeof range === "function") {

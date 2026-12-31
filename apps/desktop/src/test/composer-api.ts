@@ -149,7 +149,7 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       startNew: vi.fn(),
       getGeneration: vi.fn().mockResolvedValue({
         projectGeneration: 1,
-        viewState: { browserOpen: true },
+        viewState: { browserOpen: true, snapMode: "1/16" },
       }),
       autosave: vi.fn().mockResolvedValue({ isInProject: false }),
       loadRecovery: vi.fn().mockResolvedValue(null),

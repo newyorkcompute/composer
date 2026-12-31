@@ -62,7 +62,7 @@ export const SNAP_GRIDS: Record<SnapMode, SnapGrid> = {
   },
 };
 
-const SNAP_MODES = Object.keys(SNAP_GRIDS) as SnapMode[];
+export const SNAP_MODES = Object.keys(SNAP_GRIDS) as SnapMode[];
 
 /** The grid that a beat falls on when it is shorter than a quarter note. */
 const SHORT_BEAT_GRIDS: Record<number, SnapMode> = { 8: "1/8", 16: "1/16", 32: "1/32" };

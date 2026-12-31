@@ -16,12 +16,13 @@ vi.mock("electron", () => ({
 
 import { DEMO_PROJECT } from "@composer/song";
 import { createTestProjectService } from "../test/project-service";
+import type { ProjectViewState } from "../shared/project-view-state";
 import type { ProjectService } from "./project-service";
 import { VIEW_STATE_FILENAME } from "./project-view-state";
 import { PROJECT_FILENAME } from "./recovery-autosave";
 
-const OPEN = { browserOpen: true };
-const CLOSED = { browserOpen: false };
+const OPEN: ProjectViewState = { browserOpen: true, snapMode: "1/16" };
+const CLOSED: ProjectViewState = { browserOpen: false, snapMode: "1/8" };
 
 let root: string;
 
@@ -53,7 +54,7 @@ afterEach(async () => {
 });
 
 describe("ProjectService view state", () => {
-  it("restores the sidebar after a relaunch without changing the project file", async () => {
+  it("restores the sidebar and Snap after a relaunch without changing the project file", async () => {
     const service = await launch();
     const filePath = await saveAs(service, "song");
     const before = await readFile(filePath, "utf8");
@@ -121,6 +122,14 @@ describe("ProjectService view state", () => {
     await service.setViewState(CLOSED, staleGeneration);
 
     expect((await service.openPath(filePath))?.viewState).toEqual(OPEN);
+  });
+
+  it("opens a song that was saved before Snap was", async () => {
+    const service = await launch();
+    const filePath = await saveAs(service, "song");
+    await writeFile(path.join(root, "song", VIEW_STATE_FILENAME), '{"browserOpen":false}');
+
+    expect((await service.openPath(filePath))?.viewState).toEqual({ ...OPEN, browserOpen: false });
   });
 
   it.each(["{ not json", '{"browserOpen":"no"}'])(
