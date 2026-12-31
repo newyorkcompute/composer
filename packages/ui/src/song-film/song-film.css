@@ -1,0 +1,147 @@
+/*
+ * The song film: a small picture of the timeline. It is drawn 560 to 780px wide and 352px high,
+ * and then scaled to the room it has. The scale is a length divided by a length, which CSS
+ * can only do everywhere as the tangent of their angle.
+ */
+.song-film-room {
+  container-type: inline-size;
+}
+
+.song-film {
+  --film-width: clamp(560px, 100cqw, 780px);
+  --film-scale: tan(atan2(100cqw, var(--film-width)));
+
+  position: relative;
+  height: calc(352px * var(--film-scale));
+  overflow: hidden;
+  background: var(--color-bg-lane);
+}
+
+.song-film-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--film-width);
+  height: 352px;
+  perspective: 1400px;
+  scale: var(--film-scale);
+  transform-origin: 0 0;
+}
+
+/* On a phone, a step's name takes two lines, and is large enough for a finger. */
+@container (width < 480px) {
+  .song-film-step {
+    height: auto;
+    min-height: 44px;
+    padding-inline: 4px;
+    font-size: 0.75rem;
+    line-height: 1.25;
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
+
+/* A line at every bar. */
+.song-film-lane {
+  background: repeating-linear-gradient(
+      90deg,
+      var(--color-border) 0 1px,
+      transparent 1px 12.5%
+    )
+    var(--color-bg-lane);
+}
+
+.song-film-clip {
+  position: absolute;
+  inset-block: 2px;
+  left: calc(var(--from-bar) * 12.5%);
+  width: calc(var(--bars) * 12.5% - 1px);
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--film-track);
+  color: var(--color-text-on-bright);
+}
+
+.song-film-clip.is-new {
+  animation: song-film-lay 600ms var(--ease-out);
+}
+
+.song-film-clip.is-marked {
+  box-shadow: inset 0 0 0 2px var(--color-text-primary);
+}
+
+.song-film-ai {
+  padding: 0 3px;
+  border: 1px solid;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 12px;
+}
+
+.song-film-composing {
+  position: absolute;
+  inset: 2px 1px;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--film-track) 26%, transparent);
+  animation: song-film-fade 1.1s ease-in-out infinite;
+}
+
+.song-film-composing.is-over-bars {
+  left: 50%;
+  background: color-mix(in oklab, var(--color-bg-lane) 72%, transparent);
+}
+
+.song-film-caret {
+  animation: song-film-fade 900ms steps(2) infinite;
+}
+
+.song-film-wave {
+  width: 3px;
+  height: var(--height);
+  border-radius: 3px;
+  background: var(--color);
+  animation: song-film-wave 1.1s ease-in-out infinite;
+  animation-delay: calc(var(--bar) * -140ms);
+}
+
+.song-film-answer {
+  animation: song-film-rise 300ms var(--ease-out);
+}
+
+.song-film.is-paused * {
+  animation-play-state: paused;
+}
+
+@keyframes song-film-lay {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+@keyframes song-film-fade {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@keyframes song-film-wave {
+  50% {
+    transform: scaleY(0.35);
+  }
+}
+
+@keyframes song-film-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .song-film-clip.is-new,
+  .song-film-wave,
+  .song-film-answer {
+    animation: none;
+  }
+}

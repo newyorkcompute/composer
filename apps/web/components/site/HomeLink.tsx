@@ -6,9 +6,9 @@ export function HomeLink() {
   return (
     <Link
       href="/"
-      className="flex min-h-11 items-center gap-2.5 text-lg font-semibold tracking-tight transition-[scale] duration-150 active:scale-[0.96]"
+      className="flex min-h-11 items-center gap-2.5 font-semibold tracking-tight transition-[scale] duration-150 active:scale-[0.96]"
     >
-      <ComposerLogo className="size-7" />
+      <ComposerLogo className="size-6" />
       Composer
     </Link>
   );

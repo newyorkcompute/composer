@@ -43,7 +43,7 @@ function AnsweredAccountLink({ answer }: { answer: ReturnType<typeof loadAccount
 
 function SignInLink() {
   return (
-    <Button variant="ghost" size="xl" className="h-11 px-4 max-sm:px-2" render={<Link href="/sign-in" />}>
+    <Button variant="ghost" size="xl" className="px-3.5 sm:h-8 max-sm:px-2" render={<Link href="/sign-in" />}>
       Sign in
     </Button>
   );

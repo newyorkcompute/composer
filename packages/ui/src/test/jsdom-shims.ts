@@ -49,6 +49,17 @@ globalThis.ResizeObserver = class ResizeObserver {
   disconnect() {}
 } as typeof ResizeObserver;
 
+/** Everything is in view, as nothing has a place on the page. */
+globalThis.IntersectionObserver = class IntersectionObserver {
+  constructor(private onChange: IntersectionObserverCallback) {}
+  observe(target: Element) {
+    const entry = { target, isIntersecting: true } as unknown as IntersectionObserverEntry;
+    queueMicrotask(() => this.onChange([entry], this as unknown as globalThis.IntersectionObserver));
+  }
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof IntersectionObserver;
+
 if (typeof globalThis.CSS === "undefined") {
   globalThis.CSS = { supports: () => false } as unknown as typeof CSS;
 } else if (typeof globalThis.CSS.supports !== "function") {

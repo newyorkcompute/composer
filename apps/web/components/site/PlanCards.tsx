@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Button } from "@composer/ui/components/button";
+import { HomeDownloadLink } from "@/components/site/HomeDownloadLink";
 import { downloadForNewUsers } from "@/lib/mac-download";
 import { PLANS, type Plan } from "@/lib/plans";
 
@@ -45,12 +46,12 @@ function PlanCard({ plan, next }: { plan: Plan; next: ReturnType<typeof nextStep
         <Button
           variant={isMain ? "default" : "outline"}
           size="xl"
-          render={<Link href={next.href} />}
+          render={next.href === "/#download" ? <HomeDownloadLink /> : <Link href={next.href} />}
         >
           {next.label}
         </Button>
       ) : (
-        <p className="flex min-h-12 items-center text-muted-foreground">Coming soon</p>
+        <p className="flex min-h-11 items-center sm:min-h-9 text-muted-foreground">Coming soon</p>
       )}
       <ul className="flex flex-col gap-2.5">
         {plan.features.map((feature) => (

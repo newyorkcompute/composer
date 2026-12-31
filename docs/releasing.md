@@ -8,7 +8,7 @@ Composer looks for a newer version when it starts and every 4 hours. It download
 2. Tag that commit on `main` with the same number and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
 3. The **Desktop** workflow tests it, builds and signs it, and makes a draft release with [these notes](release-notes.md). Only collaborators see a draft.
 4. Write what is new at the top of the notes. Their download link works once the release is published, so take the `.dmg` from the draft's files and go through the [release checklist](release-checklist.md).
-5. Publish it. From then on, every copy of Composer updates to it, and the website offers its `.dmg`, on the home page and the account page.
+5. Publish it. From then on, every copy of Composer updates to it, and the website offers its `.dmg`, on the home page and the account page. Add a line about it to `apps/web/lib/latest-updates.ts` in a pull request: the home page lists the last few versions.
 6. Open the version before it, press **Update**, and check that the new one starts and still has your API keys. A draft can't be tested this way, because Composer only sees published releases.
 
 To take a release back, delete it or mark it as a prerelease. Copies that already have it stay on it, and those that downloaded it still install it when they quit. So fix the problem in a higher version.

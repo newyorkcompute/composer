@@ -63,7 +63,7 @@ export function SongPlayer() {
         onPause={() => setIsPlaying(false)}
         onEnded={() => moveTo(0)}
       />
-      <Button size="xl" className="min-w-28 ps-4" onClick={togglePlaying}>
+      <Button size="xl" className="min-w-24 ps-3.5" onClick={togglePlaying}>
         <span aria-hidden className="grid">
           <ButtonIcon path="M4 2.5v11l9.5-5.5z" isShown={!isPlaying} />
           <ButtonIcon path="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z" isShown={isPlaying} />

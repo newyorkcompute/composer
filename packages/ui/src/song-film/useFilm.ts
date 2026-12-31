@@ -15,10 +15,11 @@ import {
   FILM_SECONDS,
   FILM_STEPS,
   pictureAt,
+  playheadAt,
   pointerAt,
   rangeAt,
   STILL,
-} from "./welcome-film";
+} from "./film";
 
 /** A window that was hidden goes on where it stopped. */
 const LONGEST_FRAME_SECONDS = 0.1;
@@ -36,6 +37,11 @@ interface FilmParts {
   range: RefObject<HTMLDivElement | null>;
 }
 
+interface FilmOptions extends FilmParts {
+  /** Whether it opens on the finished song. */
+  opensOnSong: boolean;
+}
+
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 function subscribeReducedMotion(onChange: () => void) {
@@ -51,8 +57,8 @@ const prefersReducedMotion = () => Boolean(window.matchMedia(REDUCED_MOTION).mat
  * and React only draws again when something happened. With reduced motion it is
  * a still picture until someone presses play.
  */
-export function useFilm({ world, timeline, playhead, pointer, recording, range }: FilmParts) {
-  const isReduced = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion);
+export function useFilm({ world, timeline, playhead, pointer, recording, range, opensOnSong }: FilmOptions) {
+  const isReduced = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion, () => false);
   /** Null until someone pressed play or pause. */
   const [choice, setChoice] = useState<boolean | null>(null);
   const isPlaying = choice ?? !isReduced;
@@ -60,7 +66,7 @@ export function useFilm({ world, timeline, playhead, pointer, recording, range }
 
   const [stillAt, setStillAt] = useState<number>(STILL);
 
-  const start = isStill ? STILL : 0;
+  const start = isStill || opensOnSong ? STILL : 0;
   const time = useRef(start);
   const [picture, setPicture] = useState(() => pictureAt(start));
 
@@ -99,7 +105,7 @@ export function useFilm({ world, timeline, playhead, pointer, recording, range }
       ? `translate(${drag.x * width}px, ${drag.y}px) rotate(${drag.tilt}deg)`
       : "";
     range.current.style.transform = `scaleX(${rangeAt(now)})`;
-    playhead.current.style.transform = `translateX(${(now / FILM_SECONDS) * 100}%)`;
+    playhead.current.style.transform = playheadAt(now);
   });
 
   useEffect(() => {
@@ -111,15 +117,27 @@ export function useFilm({ world, timeline, playhead, pointer, recording, range }
       resize.observe(world.current);
       return () => resize.disconnect();
     }
-    let last = performance.now();
-    let frame = requestAnimationFrame(function tick(now) {
+    let last = 0;
+    let frame = 0;
+    const tick = (now: number) => {
       const elapsed = Math.min(LONGEST_FRAME_SECONDS, Math.max(0, (now - last) / 1000));
       last = now;
       time.current = (time.current + elapsed) % FILM_SECONDS;
       draw(elapsed);
       frame = requestAnimationFrame(tick);
+    };
+    // Someone who scrolled past it shouldn't pay for frames nobody sees.
+    const visibility = new IntersectionObserver((entries) => {
+      cancelAnimationFrame(frame);
+      if (!entries.at(-1)?.isIntersecting) return;
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
     });
-    return () => cancelAnimationFrame(frame);
+    if (world.current) visibility.observe(world.current);
+    return () => {
+      visibility.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, [isPlaying, isStill, stillAt, world]);
 
   return {

@@ -1,4 +1,4 @@
-/** The song that the welcome film builds: eight bars of A minor, F, C and G, drawn as clips. */
+/** The song that the film builds: eight bars of A minor, F, C and G, drawn as clips. */
 
 const BARS = 8;
 /** Notes are placed in eighths of a bar. */
