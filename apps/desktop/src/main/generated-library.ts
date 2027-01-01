@@ -17,9 +17,11 @@ import { extensionOf, isAudioFileName } from "../shared/import-file-types";
 import { MUSIC_PROVIDER_IDS, type MusicProviderId } from "@composer/ai-music/music-provider";
 import {
   inferSampleTags,
+  nameGeneratedSamples,
   type GeneratedSampleDetails,
   type SampleLibraryEntry,
 } from "../shared/sample-library";
+import { readAudioDurationMs } from "./audio-duration";
 import { pathExists } from "./path-exists";
 import { placeFile } from "./place-file";
 import type { ProjectsFolder } from "./projects-folder";
@@ -81,9 +83,19 @@ async function freeFileName(folder: string, stem: string, extension: string): Pr
   return name;
 }
 
-async function readEntry(root: string, fileName: string): Promise<SampleLibraryEntry> {
+type DurationLookup = (audioPath: string) => Promise<number | null>;
+
+async function readEntry(
+  root: string,
+  fileName: string,
+  durationOf: DurationLookup,
+): Promise<SampleLibraryEntry> {
   const absolutePath = path.join(root, fileName);
-  const generated = await readDetails(absolutePath);
+  const details = await readDetails(absolutePath);
+  const generated = {
+    ...details,
+    durationMs: details.durationMs ?? (await durationOf(absolutePath)),
+  };
   return {
     id: sampleLibraryEntryId(absolutePath),
     name: generated.prompt,
@@ -97,14 +109,14 @@ async function readEntry(root: string, fileName: string): Promise<SampleLibraryE
 }
 
 /** Leaves out what can't be read, so that it can't get in the way of other samples. */
-async function listFolder(folder: string): Promise<SampleLibraryEntry[]> {
+async function listFolder(folder: string, durationOf: DurationLookup): Promise<SampleLibraryEntry[]> {
   try {
     const root = await realpath(folder);
     const files = await readdir(root, { withFileTypes: true });
     const entries = await Promise.allSettled(
       files
         .filter((file) => file.isFile() && !file.name.startsWith(".") && isAudioFileName(file.name))
-        .map((file) => readEntry(root, file.name)),
+        .map((file) => readEntry(root, file.name, durationOf)),
     );
     return entries.flatMap((entry) => (entry.status === "fulfilled" ? [entry.value] : []));
   } catch {
@@ -115,6 +127,8 @@ async function listFolder(folder: string): Promise<SampleLibraryEntry[]> {
 /** Audio generated in any project, kept in one folder that outlives the projects. */
 export class GeneratedLibrary {
   private writes: Promise<void> = Promise.resolve();
+  /** For files whose details have no length, so that each is read only once. */
+  private readonly durations = new Map<string, Promise<number | null>>();
 
   constructor(
     private readonly projectsFolder: Pick<ProjectsFolder, "prepare" | "locations">,
@@ -128,14 +142,20 @@ export class GeneratedLibrary {
     return kept;
   }
 
+  private readonly durationOf: DurationLookup = (audioPath) => {
+    const known = this.durations.get(audioPath) ?? readAudioDurationMs(audioPath);
+    this.durations.set(audioPath, known);
+    return known;
+  };
+
   /** Newest first. */
   async list(): Promise<SampleLibraryEntry[]> {
     const locations = await this.projectsFolder.locations();
     const entries = await Promise.all(
-      locations.map((location) => listFolder(path.join(location, FOLDER_NAME))),
+      locations.map((location) => listFolder(path.join(location, FOLDER_NAME), this.durationOf)),
     );
     const createdAt = ({ generated }: SampleLibraryEntry) => Date.parse(generated!.createdAt);
-    return entries.flat().sort((a, b) => createdAt(b) - createdAt(a));
+    return nameGeneratedSamples(entries.flat().sort((a, b) => createdAt(b) - createdAt(a)));
   }
 
   /** Null if the entry is not one of these. */

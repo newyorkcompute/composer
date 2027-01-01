@@ -38,7 +38,7 @@ describe("GeneratedLibrary", () => {
 
     const [entry] = await library.list();
     expect(entry).toMatchObject({
-      name: bass.prompt,
+      name: "Deep house bass",
       relativePath: "Deep house bass, 122 BPM.mp3",
       tags: ["Bass"],
       generated: { prompt: bass.prompt, providerId: "lyria", durationMs: 2612 },
@@ -67,7 +67,7 @@ describe("GeneratedLibrary", () => {
     }
 
     const entries = await library.list();
-    expect(entries.map(({ name }) => name)).toEqual([bass.prompt, bass.prompt, "Older"]);
+    expect(entries.map(({ name }) => name)).toEqual(["Deep house bass 2", "Deep house bass", "Older"]);
     expect(entries.map(({ relativePath }) => relativePath)).toContain(
       "Deep house bass, 122 BPM 2.mp3",
     );
@@ -115,7 +115,28 @@ describe("GeneratedLibrary", () => {
 
     const entries = await library.list();
     expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({ name: bass.prompt, generated: { providerId: null } });
+    expect(entries[0]).toMatchObject({ name: "Deep house bass", generated: { providerId: null } });
+  });
+
+  it("finds the length of audio that was kept without one", async () => {
+    const { folder, library } = await makeLibrary();
+    const wav = Buffer.alloc(44 + 16_000);
+    wav.write("RIFF", 0);
+    wav.writeUInt32LE(36 + 16_000, 4);
+    wav.write("WAVEfmt ", 8);
+    wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(1, 20);
+    wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(8_000, 24);
+    wav.writeUInt32LE(16_000, 28);
+    wav.writeUInt16LE(2, 32);
+    wav.writeUInt16LE(16, 34);
+    wav.write("data", 36);
+    wav.writeUInt32LE(16_000, 40);
+    await library.keep({ ...bass, audio: wav });
+    await writeFile(path.join(folder, "Generated", "broken.wav"), "not audio");
+    const lengths = (await library.list()).map(({ name, generated }) => [name, generated?.durationMs]);
+    expect(Object.fromEntries(lengths)).toEqual({ "Deep house bass": 1000, Broken: null });
   });
 
   it("lists both the chosen folder and the default one", async () => {

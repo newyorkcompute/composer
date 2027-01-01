@@ -190,6 +190,7 @@ body {
 .editor-browser {
   display: flex;
   flex-direction: column;
+  position: relative;
   flex-shrink: 0;
   width: var(--browser-panel-width);
   min-width: 0;
@@ -5060,8 +5061,16 @@ body {
 .editor-browser-sources {
   display: flex;
   flex-shrink: 0;
-  gap: 0.25rem;
+  gap: 0.125rem;
   padding: 0.5rem 0.5rem 0;
+}
+
+/* Beside the tabs, as what they do is only for the page that is open. */
+.editor-browser-actions {
+  position: absolute;
+  top: 0.4375rem;
+  right: 0.375rem;
+  display: flex;
 }
 
 .editor-browser-source {
@@ -5102,7 +5111,7 @@ body {
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  padding: 0.5rem 0.25rem 0.5rem 0.5rem;
+  padding: 0.5rem;
 }
 
 .editor-browser-search {
@@ -5126,6 +5135,26 @@ body {
   border-radius: 0.375rem;
   background: var(--surface-2);
   font-size: var(--type-label-size);
+}
+
+.editor-browser-search:has(.editor-browser-filter) input {
+  padding-right: 2rem;
+}
+
+.editor-browser-filter {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.editor-browser-filters {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  /* The count lines up with those of the folders. */
+  padding: 0 0.875rem 0.375rem 0.5rem;
 }
 
 .editor-browser-error {
@@ -5162,10 +5191,10 @@ body {
 
 .editor-browser-chip {
   padding: 0.25rem 0.5rem;
-  border-radius: 0.4375rem;
-  background: var(--surface-chrome-elevated);
+  border-radius: 0.375rem;
   color: var(--text-muted);
   font-size: var(--type-label-size);
+  font-weight: 500;
   line-height: 1.125rem;
 }
 
@@ -5174,8 +5203,8 @@ body {
 }
 
 .editor-browser-chip:is([data-checked], [data-selected]) {
-  background: var(--foreground);
-  color: var(--color-text-on-accent);
+  background: var(--surface-3);
+  color: var(--foreground);
 }
 
 .editor-browser-location-select {
@@ -5190,8 +5219,10 @@ body {
   color: var(--foreground);
   text-align: left;
   font-size: var(--type-label-size);
+  font-weight: 500;
   line-height: 1.2;
-  padding: 0.3125rem 0.5rem 0.3125rem 0.25rem;
+  min-height: 1.625rem;
+  padding: 0.25rem 0.5rem 0.25rem 0.25rem;
   cursor: pointer;
 }
 
@@ -5200,7 +5231,8 @@ body {
   color: var(--muted-foreground);
 }
 
-.editor-browser-location-select > span:last-child {
+.editor-browser-location-name {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5230,7 +5262,8 @@ body {
   padding-bottom: 0.5rem;
 }
 
-.editor-browser-locations {
+.editor-browser-locations,
+.editor-browser-samples {
   margin-inline: 0.5rem;
 }
 
@@ -5242,14 +5275,6 @@ body {
   padding-left: calc(var(--folder-depth) * var(--folder-indent));
 }
 
-/* The line runs down from the middle of the folder's arrow, past all that is inside it. */
-.editor-browser-folder-line {
-  position: absolute;
-  inset-block: 0;
-  left: calc(var(--folder-depth) * var(--folder-indent) + 0.625rem);
-  border-left: 1px solid var(--border);
-}
-
 .editor-browser-location-arrow {
   display: flex;
 }
@@ -5258,23 +5283,23 @@ body {
   transform: rotate(90deg);
 }
 
-/* A sample's icon lines up with the icons of the folders beside it. */
-.editor-browser-locations .editor-browser-row {
+/* A sample's name lines up with the names of the folders beside it. */
+:is(.editor-browser-locations, .editor-browser-samples) .editor-browser-row {
   gap: 0.375rem;
   border-radius: 0.375rem;
-  padding: 0.3125rem 0.5rem 0.3125rem 1.375rem;
+  min-height: 1.625rem;
+  padding: 0.25rem 0.5rem 0.25rem 0.3125rem;
   line-height: 1.2;
 }
 
 .editor-browser-folder-empty {
-  margin-left: 0.625rem;
-  border-left: 1px solid var(--border);
-  padding: 0.3125rem 0.5rem 0.3125rem 1.5625rem;
+  padding: 0.3125rem 0.5rem 0.3125rem 2rem;
   color: var(--muted-foreground);
   font-size: var(--type-label-size);
 }
 
 .editor-browser-location {
+  position: relative;
   display: flex;
   align-items: center;
   border-radius: 0.375rem;
@@ -5285,15 +5310,22 @@ body {
   border-radius: inherit;
 }
 
+/* In the place of the count. */
 .editor-browser-location-remove {
+  position: absolute;
+  right: 0.125rem;
   display: flex;
   opacity: 0;
-  margin-right: 0.125rem;
 }
 
 .editor-browser-location:hover .editor-browser-location-remove,
 .editor-browser-location:focus-within .editor-browser-location-remove {
   opacity: 1;
+}
+
+.editor-browser-location:has(.editor-browser-location-remove):is(:hover, :focus-within)
+  .editor-browser-row-detail {
+  visibility: hidden;
 }
 
 .editor-browser-index {
@@ -5420,10 +5452,28 @@ body {
 }
 
 .editor-browser-row-detail {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex-shrink: 0;
+  margin-left: auto;
   color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.editor-browser-row-play {
+  flex-shrink: 0;
+  margin-inline: 1px;
+  fill: currentColor;
+  opacity: 0;
+}
+
+:is(
+    .editor-browser-row:hover,
+    .editor-browser-row[data-selected],
+    [data-slot="tree-item"]:focus-visible > .editor-browser-row
+  )
+  > .editor-browser-row-play {
+  opacity: 1;
 }
 
 .editor-browser-preview {
@@ -5468,6 +5518,18 @@ body {
   margin: 0;
 }
 
+.editor-browser-preview-prompt {
+  grid-column: 1 / -1;
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0.25rem 0 0;
+  color: var(--muted-foreground);
+  font-size: var(--type-caption-size);
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .editor-browser-preview-track,
 .editor-browser-preview-details {
   grid-column: 1 / -1;
@@ -5508,6 +5570,10 @@ body {
 
   .editor-browser-chip {
     flex-shrink: 0;
+  }
+
+  .editor-browser-preview-prompt {
+    display: none;
   }
 
   .editor-browser-preview {

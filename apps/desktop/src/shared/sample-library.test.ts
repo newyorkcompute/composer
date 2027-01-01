@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildSampleTree,
+  describeSampleBriefly,
   describeSamplePreview,
   entryMatchesInstrumentFilter,
   entryMatchesSearch,
   filterSampleLibraryEntries,
   inferSampleKind,
   inferSampleTags,
+  nameGeneratedSamples,
   parseSampleLibraryScanProgress,
+  shortPromptName,
   type SampleLibraryEntry,
 } from "./sample-library";
 
@@ -60,6 +63,39 @@ describe("describeSamplePreview", () => {
   it("uses duration for samples without a tempo", () => {
     expect(describeSamplePreview("Drums/Kick_01.wav", 1.2)).toBe("0:01");
     expect(describeSamplePreview("Bass/sub_loop.wav", 2)).toBe("0:02");
+  });
+});
+
+describe("names of generated samples", () => {
+  it.each([
+    ["Synth Arp: a shimmering arpeggio, 110 BPM", "Synth Arp"],
+    ["lead vocal: A very sparse vocal", "Lead vocal"],
+    ["Psychedelic surf-rock with spring reverb", "Psychedelic surf-rock"],
+    ["A short calm instrumental, soft piano", "Short calm instrumental"],
+    ["Drums at 92.5 BPM. No cymbals", "Drums at 92.5 BPM"],
+    ["A long sentence that only has a colon here: piano", "Long sentence"],
+    ["Rain", "Rain"],
+    [": ", ": "],
+  ])("shortens %j to %j", (prompt, name) => {
+    expect(shortPromptName(prompt)).toBe(name);
+  });
+
+  it("numbers those that share a name, from the oldest on", () => {
+    const named = nameGeneratedSamples(
+      ["Bells: brighter", "Kick", "Bells: glassy"].map((prompt) => ({
+        ...entry({ name: prompt, relativePath: "a.wav", tags: ["Other"] }),
+        generated: { prompt, providerId: null, durationMs: null, createdAt: "2026-12-25T12:00:00Z" },
+      })),
+    );
+    expect(named.map(({ name }) => name)).toEqual(["Bells 2", "Kick", "Bells"]);
+  });
+
+  it.each([
+    [{ relativePath: "Break 92.4bpm Am.wav" }, "92 bpm"],
+    [{ relativePath: "Pad_F#m.wav" }, "F#m"],
+    [{ relativePath: "Rim.wav" }, null],
+  ])("describes %j briefly as %j", (sample, brief) => {
+    expect(describeSampleBriefly(sample)).toBe(brief);
   });
 });
 
