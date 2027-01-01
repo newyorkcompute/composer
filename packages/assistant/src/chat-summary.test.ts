@@ -3,7 +3,7 @@ import { validateModelMessages } from "ai";
 import { describe, expect, it, vi } from "vitest";
 
 import { buildChatStep } from "./chat-step";
-import { splitAtSummary, summarizeLongChat, withSummary, type ChatSummaryPrompt } from "./chat-summary";
+import { newestWithSummary, splitAtSummary, summarizeLongChat, withSummary, type ChatSummaryPrompt } from "./chat-summary";
 import { SAMPLE_CONTEXT } from "./sample-context.test-helpers";
 
 const words = (tokens: number) => "word ".repeat((tokens * 4) / 5);
@@ -63,6 +63,25 @@ describe("summarizeLongChat", () => {
     expect(await summarize(messages)).toMatchObject({ keepFromId: "u57" });
   });
 
+  it("only covers what it has read, and leaves the rest to the next summary", async () => {
+    const messages = [
+      ...Array.from({ length: 76 }, (_, turn) => [user(`u${turn}`, `Request ${turn}. ${words(1_000)}`), reply(`a${turn}`, words(500))]).flat(),
+      user("last", "Softer"),
+    ];
+    const answer = ask();
+    const summary = await summarize(messages, answer);
+    const { prompt } = answer.mock.calls[0]![0];
+    const next = Number(summary!.keepFromId.slice(1));
+    expect(next).toBeLessThan(57);
+    expect(prompt).toContain("Request 0.");
+    expect(prompt).toContain(`Request ${next - 1}.`);
+    expect(prompt).not.toContain(`Request ${next}.`);
+
+    const holder: UIMessage = { id: "holder", role: "assistant", metadata: { inputTokens: 95_000 }, parts: [{ type: "data-summary", data: summary! }] };
+    await summarize([...messages, holder, user("newest", "Go")], answer);
+    expect(answer.mock.calls[1]![0].prompt).toContain(`Request ${next}.`);
+  });
+
   it("goes on without a summary if there is no good answer", async () => {
     for (const nothing of [null, " \n"]) expect(await summarize(chat(95_000), vi.fn(async () => nothing))).toBeNull();
   });
@@ -117,6 +136,15 @@ describe("a summarized chat", () => {
     expect((await build(withSummary(messages, await summarize(messages)))).tools.writeMidi).toBeDefined();
     const without = chat(95_000);
     expect((await build(withSummary(without, await summarize(without)))).tools.writeMidi).toBeUndefined();
+  });
+
+  it("is still sent once the reply that holds it is too old", () => {
+    const summary = { text: "Wants no vocals.", keepFromId: "u0", hasMidi: false };
+    const holder: UIMessage = { id: "holder", role: "assistant", parts: [{ type: "data-summary", data: summary }] };
+    const messages = [user("u0", "Hi"), holder, ...Array.from({ length: 220 }, (_, index) => user(`m${index}`, "Louder"))];
+    const sent = newestWithSummary(messages);
+    expect(sent.length).toBeLessThanOrEqual(200);
+    expect(splitAtSummary(sent)).toEqual({ summary, messages: sent });
   });
 
   it("keeps every message if the one that the summary ends at is gone", () => {

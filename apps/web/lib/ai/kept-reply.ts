@@ -20,7 +20,7 @@ export class KeptReply {
   private readonly key: string;
 
   /** The account is part of the name, so nobody can fetch another account's reply. */
-  constructor(kind: "chat" | "music", accountId: string, requestId: string) {
+  constructor(kind: "chat" | "music" | "summary", accountId: string, requestId: string) {
     this.key = `reply:${kind}:${accountId}:${requestId}`;
   }
 
@@ -48,6 +48,14 @@ export class KeptReply {
       ),
     );
     await this.write("", { pieces });
+  }
+
+  keepText(text: string): Promise<void> {
+    return this.write(":text", text);
+  }
+
+  async readText(): Promise<string | null> {
+    return z.string().safeParse(await this.read(":text")).data ?? null;
   }
 
   /**

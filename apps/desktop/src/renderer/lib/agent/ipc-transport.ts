@@ -1,8 +1,8 @@
 import type { ChatTransport, UIMessage, UIMessageChunk } from "ai";
 
 import { withNewestPictures } from "@composer/assistant/chat-pictures";
-import { newestAgentMessages, type AgentContextRef, type AgentStreamRequest } from "@composer/assistant/chat-request";
-import { splitAtSummary } from "@composer/assistant/chat-summary";
+import type { AgentContextRef, AgentStreamRequest } from "@composer/assistant/chat-request";
+import { newestWithSummary } from "@composer/assistant/chat-summary";
 import type { ComposerProjectContext } from "@composer/assistant/project-context-schema";
 import type { AgentChunkEnvelope } from "../../../shared/agent-chat";
 
@@ -103,7 +103,7 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
     const request: AgentStreamRequest = {
       requestId,
       chatId,
-      messages: withNewestPictures(newestAgentMessages(splitAtSummary(messages).messages)),
+      messages: withNewestPictures(newestWithSummary(messages)),
       context: this.options.getContext(),
       ...(sendBody.contextRefs && { contextRefs: sendBody.contextRefs }),
     };

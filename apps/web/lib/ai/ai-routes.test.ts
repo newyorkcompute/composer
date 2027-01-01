@@ -500,6 +500,7 @@ describe("chat", () => {
     it.each<[string, MockLanguageModelV4["doGenerate"], number]>([
       ["fails", async () => Promise.reject(new APICallError({ message: "Down", url: "", requestBodyValues: {}, statusCode: 400 })), 0],
       ["is cut off", async () => ({ ...(await summarized()), finishReason: { unified: "length", raw: undefined } }), 2_250],
+      ["is blank", async () => ({ ...(await summarized()), content: [{ type: "text", text: " \n" }] }), 2_250],
     ])("goes on as it is if the summary %s, which is free", async (_what, doGenerate, cost) => {
       summarizeWith(doGenerate);
       const chunks = await read(await chat({}, longChat()));
@@ -509,11 +510,13 @@ describe("chat", () => {
       expect(await ledger.requests()).toMatchObject([{ status: "failed", cost_micros: cost, charged_micros: 0 }, { status: "done" }]);
     });
 
-    it("can be asked again after it was refused", async () => {
+    it("can be asked again after it was refused, without paying for the summary twice", async () => {
       summarizeWith(summarized);
       signedInAs = await ledger.reset({ credits: 2 });
       await expect(chat({}, longChat(), "long-2")).rejects.toMatchObject({ reason: "no_credits" });
-      await expect(chat({}, longChat(), "long-2")).rejects.toMatchObject({ reason: "no_credits" });
+      await expect(chat({}, longChat(), "long-3")).rejects.toMatchObject({ reason: "no_credits" });
+      expect(askedModels).toEqual(["openai/gpt-6-luna"]);
+      expect(await ledger.requests()).toMatchObject([{ model: "gpt-6-luna", status: "done" }]);
     });
   });
 

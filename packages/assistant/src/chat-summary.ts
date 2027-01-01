@@ -13,7 +13,7 @@ import { z } from "zod";
 import { chatModelOptions } from "./chat-model-options";
 import type { ChatProviderId } from "./chat-models";
 import { messagePictures, MOST_PICTURE_TOKENS } from "./chat-pictures";
-import type { AgentStreamRequest } from "./chat-request";
+import { newestAgentMessages, type AgentStreamRequest } from "./chat-request";
 import { hasAskedForMidi, messageText } from "./midi-request";
 
 /** The model that shortens a chat: the cheapest of each company, because it reads many messages that nobody has stored. */
@@ -56,6 +56,19 @@ export function splitAtSummary(messages: readonly UIMessage[]): { summary: ChatS
   const start = summary ? messages.findIndex(({ id }) => id === summary.keepFromId) : 0;
   return { summary, messages: messages.slice(Math.max(0, start)) };
 }
+
+/** What the app sends of a chat. The summary stays even if the reply that holds it is too old to be sent. */
+export function newestWithSummary(all: readonly UIMessage[]): UIMessage[] {
+  const { summary, messages } = splitAtSummary(all);
+  const newest = newestAgentMessages(messages);
+  if (!summary || newest.some((message) => readSummary(message) !== null)) return newest;
+  return newest.map((message, index) => (index === 0 ? holdSummary(message, summary) : message));
+}
+
+const holdSummary = (message: UIMessage, summary: ChatSummary): UIMessage => ({
+  ...message,
+  parts: [...message.parts, { type: SUMMARY_PART, data: summary }],
+});
 
 /** What the model reads in place of the older messages. */
 export const summaryMessage = ({ text }: ChatSummary): UserModelMessage =>
@@ -145,7 +158,22 @@ function transcribe(messages: readonly UIMessage[]): string {
       return [{ tool: getToolName(part), input, ...(hasFailed(part) && { failed: true }) }];
     });
   });
-  return lines.map((line) => JSON.stringify(line)).join("\n").slice(-MAX_TRANSCRIPT_CHARS);
+  return lines.map((line) => JSON.stringify(line)).join("\n");
+}
+
+/**
+ * Where the oldest messages end that fit in one summary, so that none is left out unseen. The next
+ * summary goes on from there.
+ */
+function summarizedEnd(older: readonly UIMessage[]): number {
+  let chars = 0;
+  let end = 0;
+  for (const [index, message] of older.entries()) {
+    if (message.role === "user") end = index;
+    chars += transcribe([message]).length + 1;
+    if (chars > MAX_TRANSCRIPT_CHARS && end > 0) return end;
+  }
+  return older.length;
 }
 
 const hasFailed = (part: { state: string; output?: unknown }) =>
@@ -176,16 +204,17 @@ export async function summarizeLongChat(
     (latestInputTokens(messages) ?? 0) > LONG_CHAT_TOKENS && estimateTokens(older) >= LEAST_SUMMARIZED_TOKENS;
   if (older.length === 0 || !(isTooLarge || messages.length > LONG_CHAT_MESSAGES)) return null;
 
+  const end = summarizedEnd(older);
   const answer = await ask({
     instructions: SUMMARY_INSTRUCTIONS,
-    prompt: `${earlier ? `Earlier summary:\n${earlier.text}\n\n` : ""}Chat:\n${transcribe(older)}`,
+    prompt: `${earlier ? `Earlier summary:\n${earlier.text}\n\n` : ""}Chat:\n${transcribe(older.slice(0, end)).slice(0, MAX_TRANSCRIPT_CHARS)}`,
     maxOutputTokens: 4_000,
   });
   const text = answer?.trim().slice(0, MAX_SUMMARY_CHARS);
   if (!text) return null;
   return {
     text,
-    keepFromId: messages[start]!.id,
+    keepFromId: messages[end]!.id,
     hasMidi: earlier?.hasMidi || hasAskedForMidi(messages, context.plugins),
   };
 }
@@ -203,7 +232,5 @@ export function withSummaryChunk(summary: ChatSummary | null) {
 /** The chat as `buildChatStep` takes it, with a summary that no reply holds yet. */
 export const withSummary = (messages: readonly UIMessage[], summary: ChatSummary | null): UIMessage[] =>
   messages.map((message, index) =>
-    summary && index === messages.length - 1
-      ? { ...message, parts: [...message.parts, { type: SUMMARY_PART, data: summary }] }
-      : message,
+    summary && index === messages.length - 1 ? holdSummary(message, summary) : message,
   );

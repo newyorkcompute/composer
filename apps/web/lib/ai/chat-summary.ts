@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { generateText, type LanguageModel } from "ai";
 
 import type { ChatProviderId } from "@composer/assistant/chat-models";
@@ -7,6 +8,7 @@ import { CHAT_SUMMARY_MODELS, chatSummaryOptions, type ChatSummaryPrompt } from 
 
 import { GATEWAY_PROVIDERS, gatewayModelId, highestUsd } from "./chat-gateway";
 import { mostTokens } from "./chat-input";
+import { KeptReply } from "./kept-reply";
 import { meter } from "./metering";
 import { logAiFailure, Refusal } from "./refusal";
 
@@ -28,6 +30,12 @@ export async function summarizeOnCredits(
   },
 ): Promise<string | null> {
   const modelId = CHAT_SUMMARY_MODELS[providerId];
+  // The balance can reach for the summary and not for the answer. Asking again then doesn't pay for it twice.
+  const asked = createHash("sha256").update(JSON.stringify([modelId, prompt])).digest("hex");
+  const kept = new KeptReply("summary", accountId, asked);
+  const sameSummary = await kept.readText();
+  if (sameSummary) return sameSummary;
+
   const mostUsd = highestUsd(modelId, mostTokens(prompt.instructions + prompt.prompt), prompt.maxOutputTokens);
   const metered = await meter(request, accountId, {
     kind: "chat",
@@ -53,14 +61,16 @@ export async function summarizeOnCredits(
       },
       abortSignal,
     });
-    const succeeded = finishReason === "stop";
+    const succeeded = finishReason === "stop" && text.trim() !== "";
     const { inputTokens, outputTokens, inputTokenDetails } = usage;
     await metered.settle({
       succeeded,
       usd: chatUsd(modelId, usage) ?? mostUsd,
       usage: { inputTokens, outputTokens, cachedTokens: inputTokenDetails.cacheReadTokens },
     });
-    return succeeded ? text : null;
+    if (!succeeded) return null;
+    await kept.keepText(text);
+    return text;
   } catch (error) {
     await logAiFailure(`Shortening a chat with ${modelId} failed`, error);
     // Nobody says what one cost that we cut off.

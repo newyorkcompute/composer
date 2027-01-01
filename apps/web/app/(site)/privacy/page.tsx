@@ -53,8 +53,9 @@ export default function PrivacyPage() {
             If you use AI in the Composer app with your credits, we store a record of each request:
             the time, the AI model, how much it used and what it cost. With it goes a scrambled form
             of your IP address, which we use to stop abuse. Your chats, songs, audio and what you
-            dictate pass through our server. It keeps a copy of each chat answer and each piece of music for
-            up to 15 minutes, so that the app can get it again if your connection drops. Only your
+            dictate pass through our server. It keeps a copy of each chat answer, each summary of a long chat and each
+            piece of music for up to 15 minutes, so that the app can get it again if your connection drops
+            or you try again. Only your
             account can get that copy. We keep nothing else of them.
           </p>
           <p>
