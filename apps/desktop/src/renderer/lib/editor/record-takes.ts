@@ -106,8 +106,11 @@ export function buildRecordedAudioTakes({
         }),
       clip,
     );
+  // A clip that combines takes keeps the parts that were chosen so far.
   const playNewTake = (clip: AudioClip) =>
-    selectClipTake(clip, newTakeNumber(clip, imported.length, input.playIndex));
+    clip.takeParts
+      ? clip
+      : selectClipTake(clip, newTakeNumber(clip, imported.length, input.playIndex));
 
   const retaken = findClip(input);
   if (retaken && !("notes" in retaken)) {

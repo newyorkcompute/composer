@@ -473,7 +473,11 @@ export function useClipDrag({
                     type: "replaceAudioClip",
                     trackId: drag.trackId,
                     clipId: drag.clipId,
-                    clip: { ...preview, otherTakes: current.otherTakes },
+                    clip: {
+                      ...preview,
+                      otherTakes: current.otherTakes,
+                      takeParts: current.takeParts,
+                    },
                   },
                 ],
               });

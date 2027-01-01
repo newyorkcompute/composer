@@ -15,7 +15,7 @@ import {
   audioFadeOutHandleRightPx,
 } from "@/lib/editor/audio-clip-control-layout";
 import { HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
-import { AudioClipWaveform } from "./AudioClipWaveform";
+import { ClipWaveform } from "./ClipWaveform";
 import { ClipBlockRightEdgeHandles } from "./ClipBlockRightEdgeHandles";
 import { ClipLoopSeparators } from "./ClipLoopSeparators";
 
@@ -68,21 +68,12 @@ export function ClipBlockAudioLayer({
 
   return (
     <>
-      <AudioClipWaveform
+      <ClipWaveform
+        clip={audioClip}
         clipId={clipId}
         accentColor={clipColor}
-        assetPath={audioClip.assetPath}
         cacheNamespace={cacheNamespace}
-        sourceOffsetBeats={audioClip.sourceOffsetBeats ?? 0}
-        reversedFromBeats={audioClip.reversedFromBeats}
-        timing={audioClip.timing}
-        durationBeats={durationBeats}
-        loopLengthBeats={audioClip.loopLengthBeats}
         tempoBpm={tempoBpm}
-        gain={audioClip.gain}
-        fadeInBeats={audioClip.fadeInBeats}
-        fadeOutBeats={audioClip.fadeOutBeats}
-        alignment={audioClip.alignment}
         className="editor-clip-waveform"
       />
       <ClipLoopSeparators

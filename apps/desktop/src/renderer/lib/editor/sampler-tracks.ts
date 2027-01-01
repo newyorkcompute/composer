@@ -1,3 +1,4 @@
+import { playedClips } from "@composer/song/take-pieces";
 import { mapFileBeatsToSeconds } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { MAX_NOTES_PER_CLIP } from "@composer/song/project-file";
 import { PITCH_SAMPLE_RATE } from "@composer/listen/pitch-track";
@@ -52,7 +53,11 @@ export async function findSamplePitch({
 }
 
 /** What a clip plays of its file, once if it loops. Leaves out stretching and moved hits. */
-function clipSample(clip: AudioClip, tempoBpm: number): Omit<TrackSample, "pitch"> {
+function clipSample(whole: AudioClip, tempoBpm: number): Omit<TrackSample, "pitch"> {
+  // A sample is one file, so of a clip that combines takes it is the longest part.
+  const clip = playedClips([whole]).reduce(
+    (longest, piece) => (piece.durationBeats > longest.durationBeats ? piece : longest),
+  );
   const toSeconds = (beats: number) => mapFileBeatsToSeconds(beats, tempoBpm, clip.alignment);
   const start = forwardSourceOffsetBeats(clip);
   return {

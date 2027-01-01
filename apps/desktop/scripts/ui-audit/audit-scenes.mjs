@@ -13,7 +13,7 @@ import { withComposer } from "../composer-app/app.mjs";
 import { ACCEPTED } from "./accepted.mjs";
 import { runAxe, runLighthouseLoad, runLighthouseSnapshot } from "./checks.mjs";
 import { runDrawnContrast } from "./contrast.mjs";
-import { LOOP_FILE } from "./fixtures.mjs";
+import { LOOP_FILE, TAKES_PROJECT_FILE } from "./fixtures.mjs";
 import { SCENES } from "./scenes.mjs";
 import { startSilentProxy } from "./silent-proxy.mjs";
 import { runVisibleControls } from "./visible-controls.mjs";
@@ -55,7 +55,23 @@ function seedGeneratedAudio(userDataDir) {
   );
 }
 
+/** A song that was open before, with a clip that combines two takes. */
+function seedTakesSong(userDataDir) {
+  const folder = path.join(userDataDir, "Takes.composer-project");
+  const filePath = path.join(folder, "project.composer");
+  fs.mkdirSync(path.join(folder, "assets"), { recursive: true });
+  fs.writeFileSync(filePath, JSON.stringify(TAKES_PROJECT_FILE));
+  for (const take of [1, 2]) {
+    fs.writeFileSync(path.join(folder, "assets", `take-${take}.wav`), LOOP_FILE.bytes);
+  }
+  fs.writeFileSync(
+    path.join(userDataDir, "recent-projects.json"),
+    JSON.stringify([{ name: "Takes", filePath, openedAt: new Date().toISOString() }]),
+  );
+}
+
 function seedProfile(userDataDir) {
+  if (ownScene?.hasTakesSong) seedTakesSong(userDataDir);
   seedSampleLibrary(userDataDir);
   seedGeneratedAudio(userDataDir);
   fs.writeFileSync(path.join(userDataDir, "appearance.json"), JSON.stringify({ appearance }));

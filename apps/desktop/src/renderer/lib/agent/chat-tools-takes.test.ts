@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UNAVAILABLE_BEAT_DETECTION_EVIDENCE } from "@composer/song/audio-clip-alignment";
 import {
   clipTakes,
+  playTakeBetween,
+  takeSpans,
   createEmptyAudioTrack,
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
@@ -136,6 +138,22 @@ describe("generateAudio with newTakeOfClipId", () => {
     // One undo step brings the clip back.
     editor.dispatch({ type: "UNDO" });
     expect(editor.clips()).toEqual([clip]);
+  });
+
+  it("keeps the parts that were chosen of several takes, and says that the new one isn't heard", async () => {
+    const editor = setup();
+    await editor.run("generateAudio", tryAgain);
+    const combined = playTakeBetween(editor.clips()[0]!, { number: 1, startBeat: 0, endBeat: 4 });
+    editor.dispatch({
+      type: "COMMIT_PATCHES",
+      patches: [
+        { type: "replaceAudioClip", trackId: track.id, clipId: clip.id, clip: combined },
+      ],
+    });
+    const result = await editor.run("generateAudio", tryAgain);
+    expect(result).toMatchObject({ takeNumber: 3, takeCount: 3 });
+    expect(result).toHaveProperty("note", expect.stringContaining("not heard yet"));
+    expect(takeSpans(editor.clips()[0]!)).toEqual(takeSpans(combined));
   });
 
   it("lines up a clip that starts in the middle of a bar", async () => {

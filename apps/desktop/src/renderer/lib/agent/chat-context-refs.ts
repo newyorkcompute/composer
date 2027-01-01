@@ -7,6 +7,7 @@ import {
   activeTakeFit,
   clipLyrics,
   clipTakes,
+  heardTakeNumbers,
   type AudioClip,
   type BarRange,
   type Beat,
@@ -24,11 +25,12 @@ import {
 /** What a clip was generated from, and its takes when there is a choice. */
 function describeClipTakes(clip: AudioClip) {
   const takes = clipTakes(clip);
-  const playingTake = activeTakeFit(clip).number;
+  const mainTake = activeTakeFit(clip).number;
+  const heardTakes = heardTakeNumbers(clip);
   // The prompt of an edit, like "less busy", does not describe the music.
   const described = takes.findLast(
     ({ number, generationMetadata }) =>
-      number <= playingTake &&
+      number <= mainTake &&
       generationMetadata?.prompt &&
       generationMetadata.generationMode !== "inpaint",
   );
@@ -39,7 +41,12 @@ function describeClipTakes(clip: AudioClip) {
     ...(generationPrompt ? { generationPrompt } : {}),
     ...(lyrics ? { lyrics } : {}),
     ...(takes.length > 1
-      ? { playingTake, takeNumbers: takes.map(({ number }) => number) }
+      ? {
+          ...(heardTakes.length === 1
+            ? { playingTake: heardTakes[0]! }
+            : { combinedTakes: heardTakes }),
+          takeNumbers: takes.map(({ number }) => number),
+        }
       : {}),
   };
 }

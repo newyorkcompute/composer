@@ -1,5 +1,6 @@
 import * as Tone from "tone";
 import type { AudioClip, Track } from "@composer/song";
+import { playedClips } from "@composer/song/take-pieces";
 import { assetByteCache } from "./asset-byte-cache";
 import {
   clipAudioRenderKey,
@@ -432,7 +433,7 @@ export function activeAudioClipResources(
   const active = new Map<string, ActiveAudioClipResource>();
   for (const track of tracks) {
     if (track.kind !== "audio") continue;
-    for (const clip of track.clips as readonly AudioClip[]) {
+    for (const clip of playedClips(track.clips)) {
       active.set(clip.id, clipResource(clip, tempoBpm));
     }
   }

@@ -45,5 +45,5 @@ export function isReversedOrRepitched(clip: AudioClip): boolean {
 
 /** Whether a clip sounds different from its file, so AI edits of the file would not fit it. */
 export function soundsUnlikeItsFile(clip: AudioClip): boolean {
-  return isReversedOrRepitched(clip) || isRetimed(clip.timing);
+  return isReversedOrRepitched(clip) || isRetimed(clip.timing) || clip.takeParts !== undefined;
 }

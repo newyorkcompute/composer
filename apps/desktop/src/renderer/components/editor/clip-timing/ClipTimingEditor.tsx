@@ -30,7 +30,7 @@ export function ClipTimingEditor({
   accentColor,
   onTimingChange,
 }: ClipTimingEditorProps) {
-  const { snapMode, clipHeardAsRecorded, setClipHeardAsRecorded } =
+  const { snapMode, comparedClip, setComparedClip } =
     useArrangementSession();
   const timeline = useMemo(
     () => clipTimeline(clip, tempoBpm, snapMode, timeSignature),
@@ -38,15 +38,15 @@ export function ClipTimingEditor({
   );
   const edits = useClipTiming(clip, timeline, (timing) => {
     // Whoever edits wants to hear the edit.
-    setClipHeardAsRecorded(null);
+    setComparedClip(null);
     onTimingChange(timing);
   });
   const scrollRef = useRef<HTMLDivElement>(null);
   const zoom = useClipTimingZoom(scrollRef, clip.durationBeats);
-  const isHeardAsRecorded = clipHeardAsRecorded === clip.id;
+  const isHeardAsRecorded = comparedClip?.clipId === clip.id;
 
   // Comparing ends with the editor, or the clip would keep playing without its edits.
-  useEffect(() => () => setClipHeardAsRecorded(null), [setClipHeardAsRecorded]);
+  useEffect(() => () => setComparedClip(null), [setComparedClip]);
 
   return (
     <div className="editor-clip-timing">
@@ -56,7 +56,7 @@ export function ClipTimingEditor({
         timeSignature={timeSignature}
         zoom={zoom}
         isHeardAsRecorded={isHeardAsRecorded}
-        onHearAsRecordedChange={(isOn) => setClipHeardAsRecorded(isOn ? clip.id : null)}
+        onHearAsRecordedChange={(isOn) => setComparedClip(isOn ? { clipId: clip.id, hears: "recorded-timing" } : null)}
       />
       <ClipTimingView
         clip={clip}

@@ -104,6 +104,15 @@ export interface ClipTake extends ClipTakeFit {
   timing?: ClipTiming;
 }
 
+/** A stretch of a clip that plays another take than the rest of it. */
+export interface TakePart {
+  /** The take that plays here. */
+  number: number;
+  /** Beats of the first take's file, so that moving or trimming the clip leaves them alone. */
+  startBeat: Beat;
+  endBeat: Beat;
+}
+
 export interface AudioClip {
   id: ClipId;
   trackId: TrackId;
@@ -152,6 +161,8 @@ export interface AudioClip {
   /** The take now playing, when the clip has or had more than one. */
   take?: ClipTakeFit;
   otherTakes?: readonly ClipTake[];
+  /** In order and apart from each other. Change them with `playTakeBetween`. */
+  takeParts?: readonly TakePart[];
 }
 
 /** Defaults for v4 audio clip envelope fields. */

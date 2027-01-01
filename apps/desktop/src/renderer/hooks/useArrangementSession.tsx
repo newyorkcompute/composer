@@ -2,7 +2,7 @@
 
 import { barBeats } from "@composer/song/time-signature";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, useLayoutEffect } from "react";
-import type { BarRange, Beat, ClipId, Selection } from "@composer/song";
+import type { BarRange, Beat, Selection } from "@composer/song";
 import type { SnapMode } from "@composer/song/clip-edit";
 import type { Arpeggio, Strum } from "@composer/song/chord-edit";
 import type { QuantizeFeel } from "@/lib/editor/piano-roll-note-edit";
@@ -17,7 +17,7 @@ import {
 } from "@/lib/editor/cycle-range-edit";
 import { barRangesEqual } from "@composer/song/section-edit";
 import { resolveSnapMode } from "@composer/song/snap-grid";
-import type { HeardPart } from "@/lib/audio/heard-project";
+import type { ComparedClip, HeardPart } from "@/lib/audio/heard-project";
 import { useCycleWithSong, type MoveCycleWithBars } from "./useCycleWithSong";
 import { useHeardPart } from "./useHeardPart";
 import { useProjectContent, useProjectStore, useProjectStoreMeta } from "./useProjectStore";
@@ -53,9 +53,9 @@ type ArrangementSessionContextValue = {
   moveCycleWithBars: MoveCycleWithBars;
   /** Whether the song put the cycle here, and not the user. */
   wasMovedWithSong: (range: CycleBeatRange) => boolean;
-  /** The clip that plays with its recorded timing for now, to compare. Never saved. */
-  clipHeardAsRecorded: ClipId | null;
-  setClipHeardAsRecorded: (clipId: ClipId | null) => void;
+  /** The clip that plays another version of itself for now. Never saved. */
+  comparedClip: ComparedClip | null;
+  setComparedClip: (clip: ComparedClip | null) => void;
   /** The bars that play once for now, to listen to them. Never saved. */
   heardPart: HeardPart | null;
   hearPart: (part: HeardPart) => Promise<void>;
@@ -102,8 +102,8 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
     cycleRange,
     setCycleRangeState,
   );
-  const [clipHeardAsRecorded, setClipHeardAsRecorded] = useState<ClipId | null>(null);
-  const { heardPart, hearPart, forgetHeardPart, seek } = useHeardPart(project, clipHeardAsRecorded);
+  const [comparedClip, setComparedClip] = useState<ComparedClip | null>(null);
+  const { heardPart, hearPart, forgetHeardPart, seek } = useHeardPart(project, comparedClip);
 
   const setSnapMode = useCallback((mode: SnapMode) => {
     updateViewState({ snapMode: mode });
@@ -168,8 +168,8 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
       toggleCycle,
       moveCycleWithBars,
       wasMovedWithSong,
-      clipHeardAsRecorded,
-      setClipHeardAsRecorded,
+      comparedClip,
+      setComparedClip,
       heardPart,
       hearPart,
       forgetHeardPart,
@@ -187,7 +187,7 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
       toggleCycle,
       moveCycleWithBars,
       wasMovedWithSong,
-      clipHeardAsRecorded,
+      comparedClip,
       heardPart,
       hearPart,
       forgetHeardPart,

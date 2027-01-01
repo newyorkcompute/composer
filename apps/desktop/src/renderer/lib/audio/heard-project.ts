@@ -1,4 +1,19 @@
-import { beatsToBars, withRecordedTiming, type Beat, type ClipId, type Project, type TrackId } from "@composer/song";
+import {
+  beatsToBars,
+  selectTakeInProject,
+  withRecordedTiming,
+  type Beat,
+  type ClipId,
+  type Project,
+  type TrackId,
+} from "@composer/song";
+
+/** Another version of a clip that plays for now, to compare it with the song's. */
+export interface ComparedClip {
+  clipId: ClipId;
+  /** One whole take by its number, or the clip without its timing edits. */
+  hears: number | "recorded-timing";
+}
 
 /** Some bars that play once, to listen to them. */
 export interface HeardPart {
@@ -23,17 +38,19 @@ function endingAt(project: Project, endBeat: Beat): Project {
   return { ...project, lengthBars };
 }
 
+function withComparedClip(project: Project, { clipId, hears }: ComparedClip): Project {
+  return hears === "recorded-timing"
+    ? withRecordedTiming(project, clipId)
+    : selectTakeInProject(project, clipId, hears);
+}
+
 /** The song as it plays while the user compares or listens to a part. Never saved. */
 export function heardProject(
   project: Project,
-  {
-    clipHeardAsRecorded,
-    heardPart,
-  }: { clipHeardAsRecorded: ClipId | null; heardPart: HeardPart | null },
+  { comparedClip, heardPart }: { comparedClip: ComparedClip | null; heardPart: HeardPart | null },
 ): Project {
-  const timed =
-    clipHeardAsRecorded === null ? project : withRecordedTiming(project, clipHeardAsRecorded);
-  if (!heardPart) return timed;
+  const compared = comparedClip ? withComparedClip(project, comparedClip) : project;
+  if (!heardPart) return compared;
   const { aloneTrackIds, endBeat } = heardPart;
-  return endingAt(aloneTrackIds ? withTracksAlone(timed, aloneTrackIds) : timed, endBeat);
+  return endingAt(aloneTrackIds ? withTracksAlone(compared, aloneTrackIds) : compared, endBeat);
 }

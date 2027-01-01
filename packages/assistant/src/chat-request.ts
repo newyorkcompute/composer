@@ -78,6 +78,8 @@ const audioClipRefSchema = z
     generationPrompt: boundedPromptSchema.optional(),
     lyrics: z.string().min(1).max(MAX_LYRICS_LENGTH).optional(),
     playingTake: z.number().int().positive().optional(),
+    /** Instead of `playingTake`, for a clip that plays parts of several takes. */
+    combinedTakes: z.array(z.number().int().positive()).max(MAX_CLIP_TAKES).optional(),
     takeNumbers: z.array(z.number().int().positive()).max(MAX_CLIP_TAKES).optional(),
   })
   .strict()

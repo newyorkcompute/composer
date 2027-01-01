@@ -116,6 +116,13 @@ export function scaleClipAudio(clip: AudioClip, scale: number, maxDurationBeats:
     fadeOutAnchorBeats: scaled(clip.fadeOutAnchorBeats),
     ...(clip.take && { take: scaledFit(clip.take) }),
     ...(clip.otherTakes && { otherTakes: clip.otherTakes.map(scaledFit) }),
+    ...(clip.takeParts && {
+      takeParts: clip.takeParts.map(({ number, startBeat, endBeat }) => ({
+        number,
+        startBeat: scaled(startBeat),
+        endBeat: scaled(endBeat),
+      })),
+    }),
   };
   if (whole.durationBeats <= maxDurationBeats) return whole;
   const { loopLengthBeats } = whole;

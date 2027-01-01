@@ -557,9 +557,12 @@ export class NativeEngine {
       if (!eventsByClip.has(clipId)) session.regions.delete(clipId);
     }
     for (const [clipId, events] of eventsByClip) {
-      const audioId = session.library.idOf(events[0]!);
-      if (audioId !== undefined) {
-        const regions = events.map((event) => nativeRegion(event, audioId));
+      // A clip that combines takes plays several files.
+      const regions = events.flatMap((event) => {
+        const audioId = session.library.idOf(event);
+        return audioId === undefined ? [] : [nativeRegion(event, audioId)];
+      });
+      if (regions.length === events.length) {
         session.regions.set(clipId, { secondsPerBeat, regions });
       } else if (session.regions.get(clipId)?.secondsPerBeat !== secondsPerBeat) {
         session.regions.delete(clipId);

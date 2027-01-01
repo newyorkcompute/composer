@@ -48,6 +48,7 @@ import {
 } from "@/lib/music/music-ipc";
 import {
   resolveTakeClip,
+  COMBINED_TAKES_ERROR,
   UNLIKE_ITS_FILE_ERROR,
   takeBarRange,
   TakeClipChangedError,
@@ -996,6 +997,7 @@ async function runSeparateAudioStems(
   if (!sourceClip) {
     return { ok: false, error: "The selected audio clip is no longer available." };
   }
+  if (sourceClip.takeParts) return { ok: false, error: COMBINED_TAKES_ERROR };
 
   const generationAtStart = deps.getProjectGeneration();
   let separation;

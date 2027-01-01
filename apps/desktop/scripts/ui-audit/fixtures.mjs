@@ -39,3 +39,59 @@ function wavLoop() {
 
 export const SONG_FILE = { name: "Keys.mid", type: "audio/midi", bytes: midiSong() };
 export const LOOP_FILE = { name: "Loop.wav", type: "audio/wav", bytes: wavLoop() };
+
+/** A saved song with one clip, the loop, that plays parts of two takes of it. */
+export const TAKES_PROJECT_FILE = {
+  formatVersion: 19,
+  project: {
+    id: "takes",
+    name: "Takes",
+    tempo: 120,
+    key: "C",
+    scale: "major",
+    timeSignature: { beatsPerBar: 4, beatUnit: 4 },
+    lengthBars: 8,
+    masterVolume: 1,
+    masterInserts: [],
+    masterAutomation: [],
+    groups: [],
+    sharedEffects: [],
+    sections: [],
+    selection: { trackIds: [], clipIds: [], noteIds: [], barRange: null },
+    tracks: [
+      {
+        id: "voice",
+        name: "Voice",
+        kind: "audio",
+        mute: false,
+        solo: false,
+        volume: 1,
+        pan: 0,
+        inserts: [],
+        automation: [],
+        locked: false,
+        clips: [
+          {
+            id: "loop",
+            trackId: "voice",
+            name: "Loop",
+            startBeat: 0,
+            durationBeats: 8,
+            sourceOffsetBeats: 0,
+            gain: 1,
+            fadeInBeats: 0,
+            fadeOutBeats: 0,
+            fadeInOffsetBeats: 0,
+            fadeOutOffsetBeats: 0,
+            fadeOutAnchorBeats: 0,
+            locked: false,
+            assetPath: "assets/take-1.wav",
+            take: { number: 1, gain: 1, shiftBeats: 0 },
+            otherTakes: [{ number: 2, gain: 1, shiftBeats: 0, assetPath: "assets/take-2.wav" }],
+            takeParts: [{ number: 2, startBeat: 4, endBeat: 8 }],
+          },
+        ],
+      },
+    ],
+  },
+};

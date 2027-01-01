@@ -32,8 +32,11 @@ export class TakeClipChangedError extends Error {
   }
 }
 
+export const COMBINED_TAKES_ERROR =
+  "That clip combines parts of several takes, and this works on one file. Choose one whole take for it first.";
+
 export const UNLIKE_ITS_FILE_ERROR =
-  "That clip is reversed, repitched or has its timing changed, and AI edits work on its original audio. Ask the user to undo that on the clip first, or make a new clip.";
+  "That clip is reversed, repitched, has its timing changed or combines parts of several takes, and AI edits work on one original file. Ask the user to undo that on the clip first, by choosing one whole take if it combines them, or make a new clip.";
 
 /** The clip an AI edit is for, or why it cannot have one. */
 export function resolveEditableClip(
@@ -167,7 +170,7 @@ export function commitGeneratedTake(
     deps.dispatch({ type: "COMMIT_PATCHES", patches });
   } else {
     // The clip was made earlier in this turn and is still staged.
-    const id = `take-${clip.id}-${clip.take!.number}`;
+    const id = `take-${clip.id}-${clipTakes(clip).at(-1)!.number}`;
     const transaction = mergeIntoPreview(store, {
       takes: [{ id, name: clip.name, patches }],
       activeTakeId: id,
@@ -180,10 +183,13 @@ export function commitGeneratedTake(
   }
   return {
     clip,
-    takeNumber: clip.take!.number,
+    takeNumber: clipTakes(clip).at(-1)!.number,
     takeCount: clipTakes(clip).length,
   };
 }
+
+export const UNHEARD_TAKE_NOTE =
+  "The clip combines parts of several takes, which were kept as they are, so the new take is not heard yet. The user can listen to it and choose parts of it in the clip panel below the song. Takes are matched in loudness.";
 
 export const TAKE_NOTE =
   "The new version is now playing as another take of the same clip. Earlier takes are kept. The user can switch between them, or keep only one, beside the clip when it is selected, also while the song plays. Takes are matched in loudness.";

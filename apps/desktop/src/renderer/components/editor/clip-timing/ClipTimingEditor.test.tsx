@@ -11,8 +11,8 @@ import { ClipTimingEditor } from "./ClipTimingEditor";
 const { session, findFileHits } = vi.hoisted(() => ({
   session: {
     snapMode: "beat",
-    clipHeardAsRecorded: null,
-    setClipHeardAsRecorded: vi.fn(),
+    comparedClip: null,
+    setComparedClip: vi.fn(),
   },
   findFileHits: vi.fn(),
 }));
@@ -131,8 +131,11 @@ describe("ClipTimingEditor", () => {
     expect(hear).toHaveAttribute("aria-disabled", "true");
     fireEvent.pointerDown(screen.getAllByRole("option")[1]!, { button: 0 });
     await userEvent.click(screen.getByRole("button", { name: "Put on the grid" }));
-    expect(session.setClipHeardAsRecorded).toHaveBeenLastCalledWith(null);
+    expect(session.setComparedClip).toHaveBeenLastCalledWith(null);
     await userEvent.click(hear);
-    expect(session.setClipHeardAsRecorded).toHaveBeenLastCalledWith("clip");
+    expect(session.setComparedClip).toHaveBeenLastCalledWith({
+      clipId: "clip",
+      hears: "recorded-timing",
+    });
   });
 });

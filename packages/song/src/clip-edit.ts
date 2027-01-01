@@ -592,7 +592,7 @@ export function buildMidiSplitPatches(
   ];
 }
 
-function envelopeFades({
+export function envelopeFades({
   fadeInBeats,
   fadeOutBeats,
   fadeInOffsetBeats,

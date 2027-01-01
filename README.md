@@ -53,6 +53,7 @@ Composer is in early development. It also runs on Linux, but only from the code.
 - **Add a layer:** select some bars, ask for "a warm bassline", and Google Lyria writes it to fit, on its own track.
 - **Add a voice:** have your own instrumental sung over, with your lyrics or new ones. The words show in the audio editor.
 - **Keep every take:** say "try again" or "less busy" and switch between versions while the song plays, at matched loudness.
+- **Combine the best parts:** see the takes of a clip below each other, and click the best line of each.
 - **Change only some bars:** regenerate the bars you select and leave the rest of the clip alone.
 - **Ask what it hears:** Gemini listens to the bars you select and tells you the chords, or what is missing.
 - **Understand a sample:** Composer works out its tempo, key, chords, bass notes and drum pattern on your computer, for free. Correct what is wrong, and the chat writes parts that fit.

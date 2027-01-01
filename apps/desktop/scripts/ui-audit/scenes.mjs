@@ -39,6 +39,7 @@ async function reopenWithChat(page, chat) {
  * and `close` puts the window back when the surface would cover the next scene.
  * A scene with `ownAppEnv` has an app to itself, started with those environment variables.
  * With `needsPlugin` too, `PLUGIN_HOME` has a plugin that the app can play.
+ * With `hasTakesSong` too, `TAKES_PROJECT_FILE` is the song that was open before.
  * With `isFirstLaunch` too, that app starts with the welcome screen, and with `isAfterUpdate` as it
  * does right after an update.
  */
@@ -678,6 +679,19 @@ export const SCENES = [
       await press(page, "button", "Choose a knob…");
     },
     shows: find("button", "Color"),
+  },
+  {
+    id: "takes",
+    ownAppEnv: {},
+    hasTakesSong: true,
+    open: async (page) => {
+      await press(page, "button", "Open “Takes”");
+      await pointAt(page, '[aria-label^="Loop on Voice"]');
+      await press(page, "button", "More in the audio editor");
+      await press(page, "button", "Hear take 1");
+      await press(page, "button", "Stop");
+    },
+    shows: find("slider", "Change from take 1 to take 2"),
   },
   {
     id: "chat-sign-in",

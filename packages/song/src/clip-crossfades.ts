@@ -1,5 +1,6 @@
 import { isAudioClipLooping, type AudioClip, type ClipId } from "./index";
 import { clipTimingKey } from "./clip-timing";
+import { isSameData } from "./same-data";
 
 /** Overlaps shorter than this are rounding, not something the user made. */
 const MIN_OVERLAP_BEATS = 1e-6;
@@ -25,6 +26,8 @@ export interface ClipCrossfade {
 export interface CrossfadeRamp {
   beats: number;
   curve: CrossfadeCurve;
+  /** How much of the ramp falls outside the clip, when it plays only a piece of another. */
+  beyondBeats?: number;
 }
 
 /** Worked out from where clips overlap, never saved with the song. */
@@ -46,6 +49,7 @@ function playSameSound(a: AudioClip, b: AudioClip): boolean {
     a.alignment?.sourceSecondsPerBeat === b.alignment?.sourceSecondsPerBeat &&
     (a.pitchSemitones ?? 0) === (b.pitchSemitones ?? 0) &&
     clipTimingKey(a.timing) === clipTimingKey(b.timing) &&
+    isSameData(a.takeParts, b.takeParts) &&
     !isAudioClipLooping(a) &&
     !isAudioClipLooping(b) &&
     Math.abs(filePositionAtSongStart(a) - filePositionAtSongStart(b)) < SAME_POSITION_BEATS

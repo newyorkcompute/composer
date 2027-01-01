@@ -7,6 +7,8 @@ export * from "./clip-loop";
 export * from "./clip-recorded-timing";
 export * from "./clip-reverse";
 export * from "./clip-takes";
+export * from "./take-parts";
+export * from "./combine-takes";
 export * from "./midi-clip-takes";
 export * from "./demo";
 export * from "./join-clips";

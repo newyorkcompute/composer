@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createDefaultTrackInserts } from "@composer/song/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/song/track-automation";
 
-import { createEmptyAudioTrack } from "@composer/song";
+import { createEmptyAudioTrack, playTakeBetween } from "@composer/song";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { DEFAULT_AUDIO_CLIP_FIELDS, type Project } from "@composer/song/types";
 import {
@@ -238,6 +238,14 @@ describe("buildChatContextRefs", () => {
       playingTake: 2,
       takeNumbers: [1, 2],
     });
+
+    const combined = playTakeBetween(edited, { number: 1, startBeat: 0, endBeat: 8 });
+    const combinedRef = buildChatContextRefs({
+      ...project,
+      tracks: [{ ...project.tracks[0]!, clips: [combined] }],
+    }).find((ref) => ref.kind === "audioClip");
+    expect(combinedRef).toMatchObject({ combinedTakes: [1, 2], takeNumbers: [1, 2] });
+    expect(combinedRef).not.toHaveProperty("playingTake");
   });
 
   it("includes midi clip refs with note stats for selected clips", () => {

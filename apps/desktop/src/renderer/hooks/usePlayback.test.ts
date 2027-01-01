@@ -4,7 +4,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { barsToBeats, createInitialStore, DEMO_PROJECT } from "@composer/song";
 import { songEndBeat } from "@composer/song/song-end";
-import type { HeardPart } from "@/lib/audio/heard-project";
+import type { ComparedClip, HeardPart } from "@/lib/audio/heard-project";
 import { usePlayback } from "./usePlayback";
 
 const {
@@ -56,7 +56,7 @@ const {
 const mockSession = {
   cycleEnabled: false,
   cycleRange: null,
-  clipHeardAsRecorded: null as string | null,
+  comparedClip: null as ComparedClip | null,
   heardPart: null as HeardPart | null,
   forgetHeardPart: vi.fn(),
   seek,
@@ -134,9 +134,9 @@ describe("usePlayback", () => {
   it("plays a clip with its recorded timing while comparing", () => {
     const { rerender } = renderHook(() => usePlayback());
     expect(loadProject).toHaveBeenCalledTimes(1);
-    mockSession.clipHeardAsRecorded = "any";
+    mockSession.comparedClip = { clipId: "any", hears: "recorded-timing" };
     rerender();
-    mockSession.clipHeardAsRecorded = null;
+    mockSession.comparedClip = null;
     rerender();
     expect(loadProject).toHaveBeenCalledTimes(3);
   });

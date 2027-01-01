@@ -20,6 +20,7 @@ import {
 } from "./helpers";
 import {
   removeTakesFromProject,
+  hasTakeParts,
   selectTakeInProject,
 } from "./clip-takes";
 import { selectionAfterReplacingClips } from "./apply-midi-selection";
@@ -337,10 +338,13 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     case "SELECT_CLIP_TAKE": {
       const next = selectTakeInProject(state.committed, action.clipId, action.takeNumber);
       if (next === state.committed) return state;
+      // This replaces choices that took some work.
+      if (hasTakeParts(state.committed, action.clipId)) return withCommitted(state, () => next);
       // Comparing takes is listening, not editing, so it does not fill up undo.
       // It holds for the whole history, or undoing an edit would switch back.
       let revision = nextRevision(state);
       const switched = (entry: HistoryEntry): HistoryEntry => {
+        if (hasTakeParts(entry.project, action.clipId)) return entry;
         const project = selectTakeInProject(entry.project, action.clipId, action.takeNumber);
         return project === entry.project
           ? entry
