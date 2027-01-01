@@ -14,6 +14,10 @@ const BURST_SECONDS = 0.05;
 /** What is this much quieter than the sound that caused it is no longer heard. */
 const QUIET = 0.001;
 const MAX_TAIL_SECONDS = 60;
+/** For all effects of a song together. It takes a few seconds. */
+const MAX_WORK = 12_000;
+/** Listening takes some time of its own, about as much as this many blocks. */
+const BLOCKS_OF_OVERHEAD = 10;
 
 let voices: EffectVoices | undefined;
 
@@ -37,7 +41,8 @@ function listen(insert: RecipeInsert, secondsPerBeat: number, stretchSeconds: nu
   }));
   const peaks = Array.from({ length: STRETCHES }, () => 0);
   let lastHeard = 0;
-  for (let frame = 0; frame < STRETCHES * stretchSeconds * SAMPLE_RATE; frame += BLOCK_FRAMES) {
+  let frame = 0;
+  for (; frame < STRETCHES * stretchSeconds * SAMPLE_RATE; frame += BLOCK_FRAMES) {
     for (const { level, voice, output } of runs) {
       const bursts = BURST_PERIODS.map((period) =>
         frame < BURST_SECONDS * SAMPLE_RATE
@@ -61,29 +66,57 @@ function listen(insert: RecipeInsert, secondsPerBeat: number, stretchSeconds: nu
     if (peak > QUIET) lastHeard = seconds + BLOCK_FRAMES / SAMPLE_RATE;
   }
   for (const { voice } of runs) voice.release();
-  return { peaks, lastHeard };
+  return { peaks, lastHeard, listenedSeconds: frame / SAMPLE_RATE };
 }
 
-function measure(insert: RecipeInsert, secondsPerBeat: number): number {
+interface Tail {
+  seconds: number;
+  /** How much was listened to: the seconds, times the blocks that play. */
+  work: number;
+}
+
+function measure(insert: RecipeInsert, secondsPerBeat: number): Tail {
   const stretchSeconds = secondsForEveryEcho(insert.recipe, LINE_SECONDS);
-  const { peaks, lastHeard } = listen(insert, secondsPerBeat, stretchSeconds);
+  const { peaks, lastHeard, listenedSeconds } = listen(insert, secondsPerBeat, stretchSeconds);
+  const work = listenedSeconds * (BLOCKS_OF_OVERHEAD + insert.recipe.blocks.length);
   const [before, last] = [peaks.at(-2)!, peaks.at(-1)!];
-  if (last <= QUIET) return Math.max(0, lastHeard - BURST_SECONDS);
+  if (last <= QUIET) return { work, seconds: Math.max(0, lastHeard - BURST_SECONDS) };
   // It still rings, so it goes on getting quieter as fast as it did. The last peak is from early in its stretch.
   const fade = Math.log(before / last) / stretchSeconds;
   const rest = fade > 0 ? Math.log(last / QUIET) / fade : Infinity;
-  return Math.min(MAX_TAIL_SECONDS, (STRETCHES - 1) * stretchSeconds + rest);
+  return { work, seconds: Math.min(MAX_TAIL_SECONDS, (STRETCHES - 1) * stretchSeconds + rest) };
 }
 
-const measured = new WeakMap<RecipeInsert["recipe"], Map<string, number>>();
+const measured = new WeakMap<RecipeInsert["recipe"], Map<string, Tail>>();
 
-/** How long a described effect rings on after its input stops, found by listening to it. */
+let workLeft = MAX_WORK;
+let counted = new Set<Tail>();
+
+/**
+ * Call it before measuring the effects of a song. A song can come from someone else, and have so many
+ * heavy effects that listening to them all would take minutes. Known tails count as well, so that
+ * every export of a song is as long as the first.
+ */
+export function startMeasuringTails(): void {
+  workLeft = MAX_WORK;
+  counted = new Set();
+}
+
+/**
+ * How long a described effect rings on after its input stops, found by listening to it. Past the most
+ * work for one song, it is the longest that it can be, so that no echo is cut off.
+ */
 export function recipeTailSeconds(insert: RecipeInsert, secondsPerBeat: number): number {
   const { recipe, values } = insert;
-  const known = measured.get(recipe) ?? new Map<string, number>();
+  const known = measured.get(recipe) ?? new Map<string, Tail>();
   measured.set(recipe, known);
   const key = JSON.stringify([secondsPerBeat, values]);
-  const seconds = known.get(key) ?? measure(insert, secondsPerBeat);
-  known.set(key, seconds);
-  return seconds;
+  const before = known.get(key);
+  if (before && counted.has(before)) return before.seconds;
+  if (workLeft <= 0) return MAX_TAIL_SECONDS;
+  const tail = before ?? measure(insert, secondsPerBeat);
+  known.set(key, tail);
+  counted.add(tail);
+  workLeft -= tail.work;
+  return tail.seconds;
 }
