@@ -56,11 +56,18 @@ export const SCENES = [
   {
     id: "generated-audio",
     open: async (page) => {
-      await press(page, "radio", "Generated");
+      await press(page, "button", "Filter samples");
+      await press(page, "menuitemradio", "Generated");
       await pointAt(page, "::-p-text(Warm pads)");
     },
     shows: "::-p-text(Warm pads)",
-    close: (page) => press(page, "radio", "All"),
+    close: (page) => press(page, "button", "Generated, remove filter"),
+  },
+  {
+    id: "sample-filter",
+    open: (page) => press(page, "button", "Filter samples"),
+    shows: find("menuitemradio", "One-shots"),
+    close: escape,
   },
   {
     id: "no-matching-samples",
@@ -71,7 +78,7 @@ export const SCENES = [
   {
     id: "sample-folder",
     open: async (page) => {
-      await press(page, "treeitem", "Drums");
+      await press(page, "treeitem", "Drums 1");
       await pointAt(page, "::-p-text(Kick Loop)");
     },
     shows: "::-p-text(Kick Loop)",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import {
   ChevronsUpDown,
   CircleUser,
@@ -45,37 +45,49 @@ export function ProfileMenu({ compact = false, ...props }: ProfileMenuProps) {
 
   return (
     <div className={compact ? "flex items-center gap-1" : "flex w-full items-center gap-1"}>
-      <PersonMenu
-        {...props}
-        label={canSignIn ? "Not signed in" : (name ?? "Settings")}
-        compact={compact || canSignIn}
-      />
-      {canSignIn && (
-        <Button
-          variant="secondary"
-          size="sm"
-          className={compact ? undefined : "flex-1"}
-          onClick={() => void signIn()}
-        >
-          {isWaiting ? "Open browser again" : "Sign in"}
-        </Button>
+      {canSignIn ? (
+        <>
+          <Button
+            variant="ghost"
+            size="sm"
+            className={compact ? undefined : "mr-auto"}
+            onClick={() => void signIn()}
+          >
+            <CircleUser className="size-5" aria-hidden />
+            {isWaiting ? "Open browser again" : "Sign in"}
+          </Button>
+          <IconAction label="Settings" onClick={props.onOpenSettings}>
+            <Settings aria-hidden />
+          </IconAction>
+        </>
+      ) : (
+        <PersonMenu {...props} label={name ?? "Settings"} compact={compact} />
       )}
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant="quiet"
-              size="icon-sm"
-              aria-label="Send feedback"
-              onClick={props.onSendFeedback}
-            />
-          }
-        >
-          <Megaphone aria-hidden />
-        </TooltipTrigger>
-        <TooltipContent side="top">Send feedback</TooltipContent>
-      </Tooltip>
+      <IconAction label="Send feedback" onClick={props.onSendFeedback}>
+        <Megaphone aria-hidden />
+      </IconAction>
     </div>
+  );
+}
+
+function IconAction({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={<Button variant="quiet" size="icon-sm" aria-label={label} onClick={onClick} />}
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent side="top">{label}</TooltipContent>
+    </Tooltip>
   );
 }
 
