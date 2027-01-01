@@ -117,8 +117,7 @@ export const SCENES = [
   {
     id: "feedback",
     open: async (page) => {
-      await press(page, "button", "Profile menu: Settings");
-      await press(page, "menuitem", "Send feedback");
+      await press(page, "button", "Send feedback");
       await page.waitForSelector(find("dialog", "Send feedback"));
       await press(page, "radio", "An idea");
       await press(page, "button", "Send");

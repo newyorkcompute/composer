@@ -66,7 +66,7 @@ it("shows whoever is signed in, and leads to their settings, usage, feedback and
   await waitFor(() =>
     expect(container.querySelector("img")).toHaveAttribute("src", "data:image/png;base64,ana"),
   );
-  expect(screen.getByRole("button")).toHaveTextContent("ana@example.com");
+  expect(screen.getByRole("button", { name: /^Profile menu/ })).toHaveTextContent("ana@example.com");
 
   await choose(/^Settings/);
   expect(onOpenSettings).toHaveBeenCalledOnce();
@@ -110,4 +110,14 @@ it("shows a sign-in button while signed out, and keeps settings and feedback", a
 
   await signInAs("ana@example.com");
   expect(screen.queryByRole("button", { name: "Open browser again" })).toBeNull();
+});
+
+it("sends feedback with one click, signed in or not", async () => {
+  onSendFeedback.mockClear();
+  const { signInAs } = renderMenu({ getPicture: vi.fn().mockResolvedValue(null) });
+  await signInAs(null);
+  await userEvent.click(screen.getByRole("button", { name: "Send feedback" }));
+  await signInAs("ana@example.com");
+  await userEvent.click(screen.getByRole("button", { name: "Send feedback" }));
+  expect(onSendFeedback).toHaveBeenCalledTimes(2);
 });

@@ -585,6 +585,19 @@ body {
   }
 }
 
+/* With the browser closed, the footer also holds the profile, "Sign in" and the feedback button. */
+@container arrangement-footer (width < 46rem) {
+  .editor-browser[data-state="closed"] ~ .editor-arrangement-content .editor-zoom-row-height {
+    display: none;
+  }
+}
+
+@container arrangement-footer (width < 38rem) {
+  .editor-browser[data-state="closed"] ~ .editor-arrangement-content .editor-mixer-button-label {
+    display: none;
+  }
+}
+
 .editor-zoom-slider {
   width: 5.75rem;
 }
