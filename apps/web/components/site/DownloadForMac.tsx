@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, buttonVariants } from "@composer/ui/components/button";
+import { cn } from "@composer/ui/lib/utils";
 import { InstallDialog } from "@/components/install/InstallDialog";
 import { onDownloadRequest } from "@/lib/download-request";
 import { watchMainDownloadButton } from "@/lib/main-download-button";
@@ -19,7 +20,11 @@ export function DownloadForMac({ url, children }: { url: string; children?: Reac
       <a
         ref={linkRef}
         href={url}
-        className={buttonVariants({ size: "xl" })}
+        // On two lines where one doesn't fit, as in the account page's card on a small phone.
+        className={cn(
+          buttonVariants({ size: "xl" }),
+          "h-auto min-h-11 max-w-full flex-wrap gap-y-0 py-1.5 pointer-fine:h-auto pointer-fine:min-h-9",
+        )}
         onClick={() => {
           // Tells our own server that someone downloaded it.
           navigator.sendBeacon("/download-click");
