@@ -18,9 +18,15 @@ import {
 import { resolveProject } from "@composer/song/helpers";
 import { createInitialStore, projectReducer } from "@composer/song/store";
 
-const { exportSong } = vi.hoisted(() => ({
+const { exportSong, splitSamples } = vi.hoisted(() => ({
   exportSong: vi.fn(),
+  splitSamples: vi.fn(),
 }));
+vi.mock("@/lib/editor/drop-import-audio", () => ({ loadAudioDurationBeats: async () => 8 }));
+vi.mock("@/lib/music/generated-audio-beat-detection", () => ({
+  detectGeneratedAudioBeatEvidence: async () => ({ status: "unavailable" }),
+}));
+vi.mock("@/lib/stems/split-on-computer", () => ({ splitSamples, splitOnComputer: vi.fn() }));
 vi.mock("@/lib/audio/audio-engine", () => ({
   audioEngine: { exportSong },
 }));
@@ -157,7 +163,11 @@ describe("addLayer chat tool", () => {
       "OfflineAudioContext",
       class {
         async decodeAudioData(bytes: ArrayBuffer) {
-          const samples = new Float32Array(bytes);
+          // Composer's own files are real ones, with a header of 44 bytes.
+          const isWav = new TextDecoder().decode(bytes.slice(0, 4)) === "RIFF";
+          const samples = isWav
+            ? Float32Array.from(new Int16Array(bytes, 44), (sample) => sample / 32_768)
+            : new Float32Array(bytes);
           return { numberOfChannels: 1, getChannelData: () => samples };
         }
       },
@@ -416,6 +426,139 @@ describe("addLayer chat tool", () => {
     expect(await editor.run()).toMatchObject({ status: "cancelled" });
     expect(importAudioData).not.toHaveBeenCalled();
     expect(editor.current().tracks).toHaveLength(2);
+  });
+
+  describe("when Google blocks it", () => {
+    const drums = { prompt: "a tight rock beat", part: "Drums", otherParts: "the tune" };
+    /** How loud each stem is, first in Lyria's version of the song and then in the song itself. */
+    const stemsAre = (...levels: number[]) => {
+      for (const level of levels) {
+        splitSamples.mockImplementationOnce(async ([left]: [Float32Array]) =>
+          ["Drums", "Bass", "Vocals"].map((label) => ({ label, wav: encoded(left.map((sample) => sample * level)) })),
+        );
+      }
+    };
+    const generate = vi.fn();
+
+    beforeEach(() => {
+      splitSamples.mockReset();
+      generate.mockReset();
+      generate.mockResolvedValue({
+        name: "drums.mp3",
+        assetPath: "assets/drums.mp3",
+        url: "composer-asset://drums.mp3",
+        generationSuccess: { clientRequestId: "00000000-0000-4000-8000-000000000001", generationMode: "prompt", provider: "elevenlabs", modelId: "music_v2_5" },
+      });
+      Object.assign(window.composer.music, { generate, onProgress: () => () => undefined });
+    });
+
+    const blockSolo = () => {
+      const respond = addLayer.getMockImplementation()!;
+      addLayer.mockImplementation(async (request) => ({ ...(await respond(request)), layer: undefined }));
+    };
+    const block = () =>
+      addLayer.mockRejectedValue(new MusicGenerationError("Blocked.", { refused: true }));
+    const hasElevenLabs = () =>
+      getMusicProvider.mockResolvedValue({
+        activeProviderId: "lyria",
+        configuredProviderIds: ["lyria", "elevenlabs"],
+      });
+
+    it("takes the drums out of Lyria's version, for the price of one request", async () => {
+      blockSolo();
+      stemsAre(0.7, 0.05);
+      const editor = setup();
+      const result = await editor.run(drums);
+      expect(addLayer.mock.calls[0]![0]).toMatchObject({ canSplit: true });
+      expect(result).toMatchObject({
+        status: "audio-generated",
+        targetTrack: "Drums",
+        madeWith: "Google Lyria · about $0.10",
+        note: expect.stringContaining("took it out of Lyria's version"),
+      });
+      expect(editor.current().tracks).toHaveLength(3);
+      expect(generate).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["a part that the splitter can't tell apart", { part: "guitar" }, project],
+      ["drums over drums", drums, { ...project, tracks: [audioTrack("Loop"), audioTrack("Snare")] }],
+      ["drums over drums that only the chat knows of", { ...drums, otherParts: "the piano and drum loop" }, project],
+    ])("doesn't settle for Lyria's version for %s", async (_, overrides, start) => {
+      await setup(start).run(overrides);
+      expect(addLayer.mock.calls[0]![0]).not.toHaveProperty("canSplit");
+    });
+
+    it("doesn't pass off drums that the song had as new ones", async () => {
+      blockSolo();
+      stemsAre(0.7, 0.6);
+      const editor = setup();
+      expect(await editor.run(drums)).toMatchObject({
+        status: "music-provider-error",
+        message: expect.stringMatching(/already has drums.*paid for/),
+      });
+      expect(editor.current().tracks).toHaveLength(2);
+    });
+
+    it("has ElevenLabs write drums on a track of their own when Lyria makes nothing", async () => {
+      block();
+      hasElevenLabs();
+      const selected = project.tracks[0]!;
+      const editor = setup({ ...project, selection: { ...project.selection, trackIds: [selected.id] } });
+      const result = await editor.run(drums);
+      expect(generate).toHaveBeenCalledOnce();
+      expect(generate.mock.calls[0]![0]).toMatchObject({
+        providerId: "elevenlabs",
+        prompt: expect.stringMatching(/^Solo Drums.*a tight rock beat.*120 BPM/),
+        musicLengthMs: 4_000,
+      });
+      expect(result).toMatchObject({
+        status: "audio-generated",
+        tool: "addLayer",
+        madeWith: "ElevenLabs · about $0.01",
+        note: expect.stringMatching(/Blocked\..*did not hear the song/),
+      });
+      const tracks = editor.current().tracks;
+      expect(tracks).toHaveLength(3);
+      expect(tracks[0]!.clips).toEqual(selected.clips);
+    });
+
+    it("says why both services failed", async () => {
+      block();
+      hasElevenLabs();
+      generate.mockRejectedValue(new MusicGenerationError("Out of quota."));
+      expect(await setup().run(drums)).toMatchObject({
+        status: "music-provider-error",
+        message: "Blocked. ElevenLabs could not make it either. Out of quota.",
+      });
+    });
+
+    it.each([
+      ["a bass, which has to follow the chords", {}, hasElevenLabs, block],
+      ["someone without ElevenLabs", drums, () => undefined, block],
+      ["a failure that is no refusal", drums, hasElevenLabs, () => addLayer.mockRejectedValue(new MusicGenerationError("Timed out."))],
+      ["someone who pressed Stop", drums, hasElevenLabs, () =>
+        addLayer.mockImplementation(async () => {
+          cancelTrackedMusicRequests();
+          return { kind: "music-provider-failure", message: "Blocked.", refused: true };
+        })],
+    ])("doesn't pay ElevenLabs for %s", async (_, overrides, providers, fail) => {
+      providers();
+      fail();
+      await setup().run(overrides);
+      expect(generate).not.toHaveBeenCalled();
+    });
+
+    it("doesn't pay ElevenLabs once another song is open", async () => {
+      hasElevenLabs();
+      const editor = setup();
+      addLayer.mockImplementation(async () => {
+        editor.switchProject();
+        throw new MusicGenerationError("Blocked.", { refused: true });
+      });
+      expect(await editor.run(drums)).toMatchObject({ status: "cancelled" });
+      expect(generate).not.toHaveBeenCalled();
+    });
   });
 
   it("adds nothing when Lyria refuses", async () => {

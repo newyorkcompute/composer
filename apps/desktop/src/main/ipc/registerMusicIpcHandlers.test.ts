@@ -80,22 +80,23 @@ const INPAINT_INPUT = {
   providerSongId: "stored-song",
 };
 
-async function registerHandlers(registry: MusicRequestRegistry) {
+async function registerHandlers(registry: MusicRequestRegistry, activeProviderId: "elevenlabs" | "lyria" = "elevenlabs") {
   keep.mockReset();
   keep.mockResolvedValue(undefined);
   const { registerMusicIpcHandlers } = await import("./registerMusicIpcHandlers");
   const { MusicProviderRegistry } = await import("../music-providers");
   const noKey = { getStatus: async () => ({ configured: false }) };
+  const hasKey = { getStatus: async () => ({ configured: true }), resolveApiKey };
   const { window } = fakeProjectWindow(
     {
       projectService: { importAudioFromBytes, deleteStagedAsset, withProjectFolder },
       musicProviders: new MusicProviderRegistry({
-        elevenLabsSettings: { ...noKey, resolveApiKey } as never,
-        geminiSettings: noKey as never,
+        elevenLabsSettings: hasKey as never,
+        geminiSettings: (activeProviderId === "lyria" ? hasKey : noKey) as never,
         aceMusicSettings: noKey as never,
         murekaSettings: noKey as never,
         finetuneSelection: { resolveForGeneration } as never,
-        selection: { get: async () => "elevenlabs", set: vi.fn() },
+        selection: { get: async () => activeProviderId, set: vi.fn() },
       }),
       audioListening: { listen },
     },
@@ -194,6 +195,12 @@ describe("registerMusicIpcHandlers", () => {
     });
 
     await registerHandlers(registry);
+  });
+
+  it("lets a request name another service than the active one", async () => {
+    await registerHandlers(registry, "lyria");
+    await handlers.get(IPC_CHANNELS.musicGenerate)!({}, { ...GENERATE_INPUT, providerId: "elevenlabs" });
+    expect(generateElevenLabsMusic).toHaveBeenCalledOnce();
   });
 
   it("tells the window that music is being made until it is here or has failed", async () => {

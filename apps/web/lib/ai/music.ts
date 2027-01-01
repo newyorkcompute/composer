@@ -98,7 +98,7 @@ async function runLyriaJob(
       return single(await lyria.followReference({ ...job, reference: audio! }));
     case "addPart": {
       const { arrangement, part, metadata } = await lyria.addPart({ ...job, mix: audio!.bytes });
-      return { audio: [arrangement, part], metadata };
+      return { audio: part ? [arrangement, part] : [arrangement], metadata };
     }
   }
 }

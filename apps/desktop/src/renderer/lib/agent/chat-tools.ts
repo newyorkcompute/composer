@@ -35,7 +35,7 @@ import {
   DEFAULT_MUSIC_BAR_COUNT,
 } from "@/lib/music/elevenlabs-generation";
 import { cutReferenceUpload } from "@/lib/music/cut-reference-upload";
-import { maxPromptMusicMs, MUSIC_PROVIDER_CAPABILITIES, musicProviderFor } from "@composer/ai-music/music-provider";
+import { maxPromptMusicMs, MUSIC_PROVIDER_CAPABILITIES, musicProviderFor, type MusicProviderId } from "@composer/ai-music/music-provider";
 import { writeSongScore, type FollowInput } from "@/lib/music/song-score";
 import { madeWith, musicPrice } from "@/lib/music/music-prices";
 import type { CompositionPlan } from "@composer/song/composition-plan";
@@ -289,12 +289,16 @@ async function runGenerateAudio(
     songLengthSeconds?: number;
     newTakeOfClipId?: string;
     follow?: FollowInput;
+    onNewTrack?: boolean;
+    /** Defaults to the active one. */
+    providerId?: MusicProviderId;
   },
   deps: ChatToolDeps,
 ): Promise<ToolResult> {
   const generationAtStart = deps.getProjectGeneration();
-  const providers = await window.composer.settings.getMusicProvider();
-  const { activeProviderId } = providers;
+  const status = await window.composer.settings.getMusicProvider();
+  const activeProviderId = input.providerId ?? status.activeProviderId;
+  const providers = { ...status, activeProviderId };
   if (deps.getProjectGeneration() !== generationAtStart) {
     return MUSIC_CANCELLED_RESULT;
   }
@@ -403,6 +407,7 @@ async function runGenerateAudio(
       musicLengthMs: timing.musicLengthMs,
       forceInstrumental: instrumental,
       lyrics,
+      providerId: input.providerId,
       projectGeneration: generationAtStart,
     });
   } catch (error) {
@@ -450,6 +455,7 @@ async function runGenerateAudio(
         barRange,
         maxDurationBeats: targetDurationBeats,
         trackId: input.trackId,
+        onNewTrack: input.onNewTrack,
         fullSong: songLengthSeconds != null,
         description: songLengthSeconds ? "Generated song" : "Generated audio",
       },
@@ -1417,6 +1423,7 @@ export async function executeChatTool(
         return await runAddLayer(
           input as Parameters<typeof runAddLayer>[0],
           deps,
+          runGenerateAudio,
         );
       } catch (error) {
         if (

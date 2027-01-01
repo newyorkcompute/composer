@@ -174,15 +174,15 @@ export async function invokeMusicAddLayer<
     const mix = await prepareMix();
     // Stop can land while the mix is being made, before main knows the request.
     assertActive();
-    const result = unwrapMusicIpcResult<MusicLayerResult>(
-      await window.composer.music.addLayer({
-        ...request,
-        wav: mix.wav,
-        durationMs: mix.durationMs,
-        requestId,
-      }),
-    );
+    const reply = await window.composer.music.addLayer({
+      ...request,
+      wav: mix.wav,
+      durationMs: mix.durationMs,
+      requestId,
+    });
+    // Before a failure is read, because another service may be asked after one.
     assertActive();
+    const result = unwrapMusicIpcResult<MusicLayerResult>(reply);
     return await place({ mix, result }, assertActive);
   });
 }

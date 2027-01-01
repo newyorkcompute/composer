@@ -23,7 +23,7 @@ const headSchema = z.discriminatedUnion("outcome", [
     sections: timedSectionsSchema.optional().catch(undefined),
     audioBytes: z.array(z.number().int().positive()).min(1),
   }),
-  z.object({ outcome: z.literal("failed"), message: z.string() }),
+  z.object({ outcome: z.literal("failed"), message: z.string(), refused: z.boolean().optional() }),
   z.object({ outcome: z.literal("cancelled") }),
   z.object({ outcome: z.literal("uploadNeeded"), sessionExpired: z.boolean() }),
 ]);
@@ -56,6 +56,7 @@ function failureHead(error: unknown): Head {
   return {
     outcome: "failed",
     message: error instanceof MusicGenerationError ? error.message : UNKNOWN_FAILURE,
+    ...(error instanceof MusicGenerationError && error.refused && { refused: true }),
   };
 }
 
@@ -105,7 +106,7 @@ export async function decodeMusicReply(body: ArrayBuffer): Promise<MusicReply> {
     case "cancelled":
       throw new MusicCancelledError();
     case "failed":
-      throw new MusicGenerationError(head.message);
+      throw new MusicGenerationError(head.message, { refused: head.refused });
     case "done": {
       let offset = end + 1;
       const audio = head.audioBytes.map((length) => bytes.slice(offset, (offset += length)));
