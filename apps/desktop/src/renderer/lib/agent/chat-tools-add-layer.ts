@@ -418,7 +418,7 @@ function describeSilentEnd(
 ): string | undefined {
   const silentBars = Math.floor((silentEndSeconds * (endBar - startBar)) / seconds + 0.01);
   if (silentBars >= 1) {
-    return `The layer goes silent early: nothing plays in ${formatBars({ startBar: endBar - silentBars, endBar })}. Tell the user which bars, unless they asked for that, and offer to fill them.`;
+    return `The layer ends early: almost nothing can be heard in ${formatBars({ startBar: endBar - silentBars, endBar })}. Tell the user which bars, unless they asked for that, and offer to fill them.`;
   }
   return missingSeconds > MAX_UNREPORTED_GAP_SECONDS
     ? `Lyria stopped early, so the last ${missingSeconds.toFixed(1)} seconds of the layer are silent. Tell the user.`

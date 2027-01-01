@@ -249,7 +249,7 @@ describe("addLayer chat tool", () => {
   });
 
   it.each([
-    ["names the bars at the end where nothing can be heard", 1.9, /nothing plays in bar 4\./],
+    ["names the bars at the end where nothing can be heard", 1.9, /almost nothing can be heard in bar 4\./],
     ["leaves out a rest of less than a bar", 2.5, null],
   ])("%s", async (_, soundSeconds, warning) => {
     const respond = addLayer.getMockImplementation()!;
@@ -258,7 +258,7 @@ describe("addLayer chat tool", () => {
     addLayer.mockImplementation(async (request) => ({ ...(await respond(request)), layer: encoded(fading) }));
     const { note } = await setup().run();
     if (warning) expect(note).toMatch(warning);
-    else expect(note).not.toMatch(/silent/);
+    else expect(note).not.toMatch(/silent|heard in/);
   });
 
   it("warns about billing when a paid layer cannot be saved", async () => {
