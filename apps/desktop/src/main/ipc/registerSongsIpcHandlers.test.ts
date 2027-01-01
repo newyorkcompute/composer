@@ -32,14 +32,20 @@ beforeEach(() => {
   handlers.clear();
   vi.resetAllMocks();
   songsClient.mockResolvedValue({ publishSong });
+  vi.mocked(openInBrowser).mockResolvedValue(undefined);
   publishSong.mockResolvedValue({ url: "https://composer.test/songs/abc" });
   registerSongsIpcHandlers(trustedWindow, { songsClient });
 });
 
 it("publishes a song and opens its page", async () => {
-  await publish(SONG, MP3);
+  expect(await publish(SONG, MP3)).toEqual({ url: "https://composer.test/songs/abc", isPageOpen: true });
   expect(publishSong).toHaveBeenCalledExactlyOnceWith(SONG, MP3, expect.any(AbortSignal));
   expect(openInBrowser).toHaveBeenCalledExactlyOnceWith("https://composer.test/songs/abc");
+});
+
+it("still says that the song is up when no browser opens", async () => {
+  vi.mocked(openInBrowser).mockRejectedValue(new Error("No browser"));
+  expect(await publish(SONG, MP3)).toEqual({ url: "https://composer.test/songs/abc", isPageOpen: false });
 });
 
 it("sends nothing without the right to publish, without audio, or when signed out", async () => {

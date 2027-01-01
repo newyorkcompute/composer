@@ -64,6 +64,8 @@ test.each([
   vi.stubEnv("SONG_PUBLISHERS", publishers);
   vi.mocked(startSong).mockResolvedValue({ id: "abc", uploadUrl: "https://project.supabase.test/upload" });
   expect((await start(ask())).status).toBe(status);
+  vi.mocked(finishSong).mockResolvedValue(true);
+  expect((await finish(ask(), params)).status).toBe(status === 201 ? 200 : status);
 });
 
 test.each([

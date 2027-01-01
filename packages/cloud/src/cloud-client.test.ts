@@ -75,6 +75,24 @@ describe("CloudClient", () => {
     expect(new Headers(send.mock.calls[1]![1]?.headers).has("authorization")).toBe(false);
   });
 
+  it("asks for the same song again when the last answer is lost", async () => {
+    vi.useFakeTimers();
+    const answers = [
+      async () => Response.json({ id: "abc", uploadUrl: "https://files.test/upload" }, { status: 201 }),
+      async () => new Response(),
+      async () => Promise.reject(new TypeError("fetch failed")),
+      async () => Response.json({ url: "https://composer.test/songs/abc" }),
+    ];
+    const { client, send } = clientFor(async () => answers.shift()!());
+    const published = client.publishSong(publishable, new Uint8Array([1]));
+    await vi.runAllTimersAsync();
+    vi.useRealTimers();
+    expect(await published).toEqual({ url: "https://composer.test/songs/abc" });
+    expect(send.mock.calls.slice(2).map(([url]) => String(url))).toEqual(
+      Array(2).fill("https://composer.test/api/songs/abc"),
+    );
+  });
+
   it("doesn't publish a song whose file didn't arrive", async () => {
     const answers = [
       Response.json({ id: "abc", uploadUrl: "https://files.test/upload" }, { status: 201 }),

@@ -263,7 +263,7 @@ export function useProjectExport(): {
       }
 
       options.onProgress({ phase: "publishing" });
-      await window.composer.songs.publish(
+      const { url, isPageOpen } = await window.composer.songs.publish(
         {
           ...details,
           seconds: result.durationSeconds,
@@ -273,7 +273,7 @@ export function useProjectExport(): {
         mp3,
       );
       isPublished = true;
-      setExportNotice({ kind: "success", message: exportedMessage("Song published. Its page opened in your browser.") });
+      setExportNotice({ kind: "success", message: exportedMessage(isPageOpen ? "Song published. Its page opened in your browser." : `Song published at ${url}.`) });
     });
     return isPublished;
   };

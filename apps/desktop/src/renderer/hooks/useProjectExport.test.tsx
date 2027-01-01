@@ -101,7 +101,7 @@ describe("useProjectExport", () => {
         exportMidi: vi.fn().mockResolvedValue(true),
         showLastExport: vi.fn().mockResolvedValue(undefined),
       },
-      songs: { publish: vi.fn().mockResolvedValue(undefined) },
+      songs: { publish: vi.fn().mockResolvedValue({ url: "https://composer.test/songs/abc", isPageOpen: true }) },
     } as unknown as typeof window.composer;
   });
 

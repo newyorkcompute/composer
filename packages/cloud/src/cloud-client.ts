@@ -143,8 +143,22 @@ export class CloudClient {
     if (!uploaded?.ok) {
       throw new CloudError("unreachable", "The upload didn't finish. Check your internet connection and try again.");
     }
-    const finished = await this.send(`/api/songs/${id}`, { method: "POST", signal });
-    return publishedSongSchema.parse(await finished.json());
+    return this.finishSong(id, signal);
+  }
+
+  /** Asks again after a lost answer: the song may be up already, and starting over would publish it twice. */
+  private async finishSong(id: string, signal: AbortSignal | undefined): Promise<PublishedSong> {
+    for (const delay of FETCH_AGAIN_DELAYS_MS) {
+      try {
+        const finished = await this.send(`/api/songs/${id}`, { method: "POST", signal });
+        return publishedSongSchema.parse(await finished.json());
+      } catch (error) {
+        const isLost = isCutOff(error) || (error instanceof CloudError && error.reason === "unreachable");
+        if (!isLost || signal?.aborted) throw error;
+        await pause(delay, signal);
+      }
+    }
+    throw new CloudError("unreachable", "The connection was lost. Look at your page on the website before you try again.");
   }
 
   /** Turns speech into text. Empty if no words were heard. */

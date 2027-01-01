@@ -22,6 +22,11 @@ export function registerSongsIpcHandlers(
     const client = await credits.songsClient();
     if (!client) throw new Error("Sign in to Composer to publish a song.");
     const { url } = await client.publishSong(details, mp3Schema.parse(mp3), AbortSignal.timeout(PUBLISH_TIMEOUT_MS));
-    await openInBrowser(url);
+    // The song is up either way, so this must not look like a failure.
+    const isPageOpen = await openInBrowser(url).then(
+      () => true,
+      () => false,
+    );
+    return { url, isPageOpen };
   });
 }

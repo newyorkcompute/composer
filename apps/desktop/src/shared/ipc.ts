@@ -358,7 +358,7 @@ export interface ComposerDesktopApi {
   };
   songs: {
     /** Puts an MP3 on Composer's website, and opens its page in the browser. */
-    publish(song: PublishSongRequest, mp3: Uint8Array): Promise<void>;
+    publish(song: PublishSongRequest, mp3: Uint8Array): Promise<{ url: string; isPageOpen: boolean }>;
   };
   music: {
     generate(

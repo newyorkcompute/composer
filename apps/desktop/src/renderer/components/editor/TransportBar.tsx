@@ -150,7 +150,7 @@ export function TransportBar({
   onMixerToggle,
 }: TransportBarProps) {
   const { project, dispatch, canUndo, canRedo } = useProjectContent();
-  const { needsSaving, autosaveError } = useProjectStoreMeta();
+  const { needsSaving, autosaveError, projectGeneration } = useProjectStoreMeta();
   const { isPlaying, toggle, seek } = usePlayback();
   const {
     isRecording,
@@ -311,6 +311,8 @@ export function TransportBar({
         <ConfirmAlertDialog controller={exportConfirmController} />
         {canPublish && (
           <PublishSongDialog
+            // Another song starts with an empty form.
+            key={projectGeneration}
             project={project}
             open={publishOpen}
             onOpenChange={setPublishOpen}
