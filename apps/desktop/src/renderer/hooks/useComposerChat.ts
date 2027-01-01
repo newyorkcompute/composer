@@ -21,6 +21,8 @@ import { plugins } from "@/lib/audio/plugins";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { executeChatTool } from "@/lib/agent/chat-tools";
 import { recordToolChanges } from "@/lib/agent/record-tool-changes";
+import { serviceReason } from "@/lib/agent/service-reason";
+import { getMusicProviderSelectionSnapshot } from "@/hooks/music-provider-selection";
 import { withEditorToolLock } from "@/lib/agent/editor-tool-lock";
 import { ChatPausedError, IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
 import { clipContextRefs } from "@/lib/agent/chat-context-refs";
@@ -94,7 +96,7 @@ export interface ComposerChatHelpers {
 /** Far more than a whole song with many layers takes. It stops a model that goes in circles. */
 export const MAX_REPLY_STEPS = 50;
 
-const PAID_LIMIT_RESULT = {
+const PAID_LIMIT_RESULT: Record<string, unknown> = {
   ok: false,
   error: `Composer stopped this before it cost anything, because one request can make at most ${MAX_PAID_CALLS} paid calls. Say what is done and what is left, and ask the user whether to go on. Don't call a paid tool again before they answer.`,
 };
@@ -241,18 +243,21 @@ export function useComposerChat(
         const { toolName, input } = toolCall;
         const isPaid = isPaidCall(toolName, input);
         if (isPaid) paidCallsRef.current += 1;
+        // Picking another model while the tool works doesn't change which one it had.
+        const pickedService = getMusicProviderSelectionSnapshot();
         try {
-          const output =
+          const result =
             isPaid && paidCallsRef.current > MAX_PAID_CALLS
               ? PAID_LIMIT_RESULT
               : await recordToolChanges(deps, (recordingDeps) =>
                   executeChatTool(toolName, input, recordingDeps),
                 );
           if (isStale()) return;
+          const reason = serviceReason(toolName, pickedService, result.madeWith);
           void addToolResult({
             tool: toolCall.toolName,
             toolCallId: toolCall.toolCallId,
-            output,
+            output: reason ? { ...result, serviceReason: reason } : result,
           });
         } catch (error) {
           if (isStale()) return;
