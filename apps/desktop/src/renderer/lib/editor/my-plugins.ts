@@ -53,12 +53,15 @@ export function howKept(plugins: readonly Recipe[], recipe: Recipe): PluginKept 
   return isSameData(kept, recipe) ? "yes" : "differently";
 }
 
-/** Takes the place of one with the same name. Songs keep their own copies. */
+/**
+ * Takes the place of one with the same name. Songs keep their own copies. It starts from what is
+ * stored, because another window can have kept one that this window hasn't heard of yet.
+ */
 export const keepPlugin = (recipe: Recipe): void =>
   write(
-    [...getMyPlugins().filter(({ name }) => name !== recipe.name), recipe].sort((one, other) =>
+    [...read().filter(({ name }) => name !== recipe.name), recipe].sort((one, other) =>
       one.name.localeCompare(other.name),
     ),
   );
 
-export const forgetPlugin = (name: string): void => write(getMyPlugins().filter((plugin) => plugin.name !== name));
+export const forgetPlugin = (name: string): void => write(read().filter((plugin) => plugin.name !== name));

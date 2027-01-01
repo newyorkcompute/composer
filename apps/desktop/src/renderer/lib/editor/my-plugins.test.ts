@@ -30,6 +30,10 @@ it("doesn't lose what another window kept", () => {
   storeElsewhere([dirt]);
   keepPlugin(tape);
   expect(names()).toEqual(["Drum Dirt", "Dusty Tape"]);
+  // This window hasn't heard of it yet.
+  localStorage.setItem("composer.myPlugins", JSON.stringify([dirt, TEST_RECIPES.tide]));
+  forgetPlugin(dirt.name);
+  expect(names()).toEqual([TEST_RECIPES.tide.name]);
 });
 
 it("leaves out what it can't play", () => {

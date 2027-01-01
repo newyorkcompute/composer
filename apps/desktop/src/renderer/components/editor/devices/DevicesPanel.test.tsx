@@ -21,6 +21,7 @@ import {
   getAutomationLaneUiSnapshot,
   resetAutomationLaneUiStoreForTests,
 } from "@/lib/editor/automation-lane-ui-store";
+import { Toaster } from "@composer/ui/components/toast";
 import { TEST_RECIPES } from "@composer/song/recipe-fixtures";
 import { createRecipeInsert } from "@composer/song/recipe-knobs";
 import { withNewRecipe } from "@composer/song/recipe-versions";
@@ -625,11 +626,26 @@ describe("described effects", () => {
     expect(wobble).toMatchObject({ value: 0.9 });
   });
 
+  it("says so when it can't be kept", async () => {
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<Toaster />);
+    show([first]);
+    await userEvent.setup().click(button("Save Dusty Tape in My plugins"));
+    expect(await screen.findByText(/^Couldn’t change My plugins/)).toBeInTheDocument();
+    expect(button("Save Dusty Tape in My plugins")).toBeInTheDocument();
+    full.mockRestore();
+    logged.mockRestore();
+  });
+
   it("shows what is inside", async () => {
     const user = userEvent.setup();
     show([first]);
     await user.click(button("Inside"));
     expect(await screen.findByText("Low-pass filter")).toBeInTheDocument();
     expect(screen.getByText("dull, from echo and the Dust knob")).toBeInTheDocument();
+    expect(screen.getByText(/^echo, from the .* line/)).toBeInTheDocument();
   });
 });
