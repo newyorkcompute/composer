@@ -68,7 +68,9 @@ function exportName(name: string, bars: BarRange | undefined): string {
 }
 
 function onlyBars(project: Project, bars: BarRange): Project {
-  return arrangeBars(project, { type: "arrangeBars", pieces: [bars], idSeed: "export" });
+  // The song's last bar would bring along the clips hidden after it, so there is one more here.
+  const withBarAfter = { ...project, lengthBars: project.lengthBars + 1 };
+  return arrangeBars(withBarAfter, { type: "arrangeBars", pieces: [bars], idSeed: "export" });
 }
 
 /** Saving fails with advice from the main process. A failed render has none to give. */

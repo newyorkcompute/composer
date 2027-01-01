@@ -127,6 +127,14 @@ describe("buildBounceSchedule", () => {
     expect(schedule.midiEvents[0]?.instrumentId).toBe("sub-bass");
   });
 
+  it("needs no audio of clips after the end", () => {
+    const [clip] = projectWithAudio().tracks.find(({ id }) => id === "trk-audio")!.clips;
+    const schedule = buildBounceSchedule(
+      withTrack("trk-audio", { clips: [{ ...clip, startBeat: 8 }] }),
+    );
+    expect(schedule.requiredAssetPaths).toEqual([]);
+  });
+
   it("respects mute", () => {
     const schedule = buildBounceSchedule(withTrack("trk-audio", { mute: true }));
     expect(schedule.channels.map((c) => c.trackId)).toEqual(["trk-midi"]);

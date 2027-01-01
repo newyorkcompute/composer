@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfirmAlertDialog } from "@composer/ui/components/alert-dialog";
 import { Toaster } from "@composer/ui/components/toast";
 import { BounceCancelledError, type SongExportOptions } from "@/lib/audio/song-export";
+import { barsToBeats, type Project } from "@composer/song";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { useProjectExport, type PublishDetails } from "./useProjectExport";
 
@@ -43,7 +44,7 @@ vi.mock("@/hooks/usePlayback", () => ({
 vi.mock("@/hooks/useProjectStore", () => ({
   useProjectContent: () => ({
     store: {
-      committed: DEMO_PROJECT,
+      committed: SONG,
     },
   }),
 }));
@@ -57,6 +58,17 @@ const DETAILS: PublishDetails = {
   cover: "easy-now",
   isListed: true,
   hasRights: true,
+};
+
+/** A clip that making the song shorter has hidden after its last bar. */
+const SONG: Project = {
+  ...DEMO_PROJECT,
+  tracks: DEMO_PROJECT.tracks.map((track) => {
+    if (track.kind !== "midi") return track;
+    const startBeat = barsToBeats(DEMO_PROJECT.lengthBars, DEMO_PROJECT.timeSignature);
+    const hidden = track.clips.slice(0, 1).map((clip) => ({ ...clip, id: `hidden-${track.id}`, startBeat }));
+    return { ...track, clips: [...track.clips, ...hidden] };
+  }),
 };
 
 const BARS = { startBar: 4, endBar: 8 };
@@ -79,7 +91,7 @@ function ExportHarness() {
       <button type="button" onClick={() => void exportStems(BARS)}>
         Export stems of bars
       </button>
-      <button type="button" onClick={() => void exportMidi({ startBar: 30, endBar: 32 })}>
+      <button type="button" onClick={() => void exportMidi({ startBar: 46, endBar: 48 })}>
         Export MIDI of silent bars
       </button>
       <button type="button" onClick={() => void exportStems()}>
@@ -150,7 +162,7 @@ describe("useProjectExport", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Export MIDI of silent bars" }));
-    expect(await screen.findByText("There are no MIDI notes in bars 31–32.")).toBeInTheDocument();
+    expect(await screen.findByText("There are no MIDI notes in bars 47–48.")).toBeInTheDocument();
     expect(window.composer.files.exportMidi).not.toHaveBeenCalled();
   });
 

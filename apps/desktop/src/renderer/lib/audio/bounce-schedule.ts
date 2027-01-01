@@ -237,13 +237,15 @@ export function buildBounceSchedule(
       for (const clip of track.clips) {
         scheduleMidiClip(track, clip, secondsPerBeat, endBeat, midiEvents);
       }
-      if (track.clips.length > 0) {
+      if (track.clips.some(({ startBeat }) => startBeat < endBeat)) {
         for (const assetPath of trackSampleAssetPaths(track)) assetPaths.add(assetPath);
       }
     } else {
       for (const clip of withCrossfades(track.clips)) {
         scheduleAudioClip(track, clip, secondsPerBeat, endBeat, audioEvents);
-        if (clip.assetPath.trim().length > 0) assetPaths.add(clip.assetPath);
+        if (clip.startBeat < endBeat && clip.assetPath.trim().length > 0) {
+          assetPaths.add(clip.assetPath);
+        }
       }
     }
   }
