@@ -130,6 +130,8 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       getStatus: vi.fn().mockResolvedValue({ kind: "none" }),
       install: vi.fn(),
       onChange: vi.fn(() => () => undefined),
+      takeNews: vi.fn().mockResolvedValue(false),
+      openReleaseNotes: vi.fn(),
     },
     nativeEngine: {
       getSetting: vi.fn().mockResolvedValue({ isAvailable: false, isEnabled: false }),

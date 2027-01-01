@@ -21,6 +21,7 @@ import { ZoomControls } from "./ZoomControls";
 import { ArrangementGrid } from "./ArrangementGrid";
 import { ArrangementZoomProvider } from "@/hooks/useArrangementZoom";
 import { useProfile } from "@/hooks/useProfile";
+import { useUpdateNews } from "@/hooks/useUpdateNews";
 import { useProjectStore, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { useAudioClipEdits } from "@/hooks/useAudioClipEdits";
 import { TrackSampleLoaderContext } from "@/hooks/useTrackSampleLoader";
@@ -82,6 +83,7 @@ function EditorAppInner() {
     viewState,
     updateViewState,
   } = useProjectStoreMeta();
+  useUpdateNews();
   useArrangementSessionProjectSync();
   useCommitStagedEdits();
   useClearTrackSelectionOnOutsideClick();

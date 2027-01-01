@@ -24,6 +24,8 @@ export class Closing {
   constructor(
     private readonly allWindows: () => readonly ProjectWindow[],
     private readonly quit: () => void,
+    /** Someone cancelled a quit, so Composer stays open. */
+    private readonly onStay: () => void,
   ) {}
 
   handleClose(event: PreventableEvent, window: ProjectWindow): void {
@@ -57,7 +59,9 @@ export class Closing {
   private askBeforeQuit(): void {
     this.quitQuestions = this.close(this.allWindows, this.quit).then((isClosing) => {
       this.quitQuestions = null;
-      if (!isClosing) this.quitting = false;
+      if (isClosing) return;
+      this.quitting = false;
+      this.onStay();
     });
   }
 

@@ -3,6 +3,7 @@ import type { MurekaSettingsService } from "../mureka-settings-service";
 import type { AnthropicSettingsService } from "../anthropic-settings-service";
 import type { AppearanceSetting } from "../appearance-setting";
 import type { AppUpdates } from "../app-updates";
+import type { UpdateNews } from "../update-news";
 import type { ChatProviderService } from "../chat-provider-service";
 import type { ComposerAccount } from "../composer-account";
 import type { FeedbackService } from "../feedback-service";
@@ -27,6 +28,7 @@ export interface RegisterIpcHandlersDeps {
   windows: ProjectWindows;
   account: ComposerAccount;
   updates: AppUpdates;
+  updateNews: UpdateNews;
   projectsFolder: ProjectsFolder;
   appearance: AppearanceSetting;
   welcome: Welcome;

@@ -65,6 +65,6 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
   registerSpliceIpcHandlers(trustedWindow, deps.splice, deps.reports.count);
   registerCloseIpcHandlers(trustedWindow);
   registerChatIpcHandlers(trustedWindow);
-  registerUpdateIpcHandlers(trustedWindow, deps.updates);
+  registerUpdateIpcHandlers(trustedWindow, deps.updates, deps.updateNews);
   registerMcpIpcHandlers(trustedWindow, deps.otherApps);
 }

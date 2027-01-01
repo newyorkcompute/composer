@@ -22,9 +22,10 @@ function unsavedWindow(choice: Choice, { isInProject = false } = {}) {
 
 function setUp(...windows: ProjectWindow[]) {
   const quit = vi.fn();
-  const closing = new Closing(() => windows, quit);
+  const onStay = vi.fn();
+  const closing = new Closing(() => windows, quit, onStay);
   const event = { preventDefault: vi.fn() };
-  return { closing, quit, event };
+  return { closing, quit, onStay, event };
 }
 
 const pageAsked = (send: ReturnType<typeof vi.fn>) =>
@@ -163,9 +164,10 @@ describe("closing while music is being made", () => {
       return "discard";
     });
     making.promptMusicClose.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
-    const { closing, quit, event } = setUp(making.window, other.window);
+    const { closing, quit, onStay, event } = setUp(making.window, other.window);
     closing.handleBeforeQuit(event);
     await vi.waitFor(() => expect(closing.quitting).toBe(false));
+    expect(onStay).toHaveBeenCalledOnce();
     expect(making.promptMusicClose).toHaveBeenCalledTimes(2);
     expect(quit).not.toHaveBeenCalled();
     expect(making.window.state.projectContentDirty).toBe(false);

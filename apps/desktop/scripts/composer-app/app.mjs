@@ -5,6 +5,7 @@ import path from "node:path";
 import { buildEngine } from "@composer/engine/build";
 import puppeteer from "puppeteer-core";
 
+import desktopPackage from "../../package.json" with { type: "json" };
 import { appMetadata } from "../../src/app-metadata.ts";
 
 export const desktopRoot = path.resolve(import.meta.dirname, "../..");
@@ -80,14 +81,18 @@ function stop(child) {
 /**
  * Runs `use` with the app's window, on a fresh profile, then stops the app.
  * `seedProfile` can write settings into the profile before the app reads them.
- * The welcome screen would cover the window, so it only shows with `isFirstLaunch`.
+ * The welcome screen would cover the window, so it only shows with `isFirstLaunch`, and the card
+ * about a new version only with `isAfterUpdate`.
  */
 export async function withComposer(
   use,
-  { executable = packagedExecutable(), extraArgs = [], extraEnv, seedProfile, isFirstLaunch = false } = {},
+  { executable = packagedExecutable(), extraArgs = [], extraEnv, seedProfile, isFirstLaunch = false, isAfterUpdate = false } = {},
 ) {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "composer-profile-"));
   if (!isFirstLaunch) fs.writeFileSync(path.join(userDataDir, "welcome.json"), "{}");
+  if (!isAfterUpdate) {
+    fs.writeFileSync(path.join(userDataDir, "last-version.json"), JSON.stringify({ version: desktopPackage.version }));
+  }
   seedProfile?.(userDataDir);
   const args = [...extraArgs, "--remote-debugging-port=0", `--user-data-dir=${userDataDir}`];
   // Linux CI images block the sandbox helper, and macOS would ask for the keychain.

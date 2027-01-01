@@ -538,6 +538,9 @@ async function commandLaunch(flags) {
   fs.mkdirSync(userDataDir, { recursive: true });
   // The welcome screen would cover the window. Help > Welcome to Composer still opens it.
   fs.writeFileSync(path.join(userDataDir, "welcome.json"), "{}");
+  // So would the card about what is new, which shows when this names another version.
+  const { version } = JSON.parse(fs.readFileSync(path.join(desktopRoot, "package.json"), "utf8"));
+  fs.writeFileSync(path.join(userDataDir, "last-version.json"), JSON.stringify({ version }));
   fs.mkdirSync(evidenceDir, { recursive: true });
   const logFd = fs.openSync(logPath, "a");
   const env = { ...process.env };

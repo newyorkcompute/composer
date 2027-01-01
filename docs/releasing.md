@@ -1,10 +1,10 @@
 # Releasing Composer
 
-Composer looks for a newer version when it starts and every 4 hours. It downloads one in the background, then shows an **Update** button at the top right. If macOS runs Composer from Downloads or the .dmg, where an app can't update itself, the button offers to move it to Applications first. **Composer → Check for Updates…** looks right away.
+Composer looks for a newer version when it starts, every 4 hours, and when the Mac wakes. It downloads one in the background, then shows an **Update** button at the top right. If a still newer version comes out before someone presses it, Composer downloads that one too, so they update only once. After an update, a small card says what is new. If macOS runs Composer from Downloads or the .dmg, where an app can't update itself, the button offers to move it to Applications first. **Composer → Check for Updates…** looks right away.
 
 ## Make a release
 
-1. Raise `version` in `apps/desktop/package.json`, run `RECORD_APP_REQUESTS=1 npx vitest run --config packages/credits-tests/vitest.config.ts released`, and merge both in a pull request. The new file holds what this version sends to our server, so that a test can check that later servers still accept it.
+1. Raise `version` in `apps/desktop/package.json`, write what that card says in `apps/desktop/src/renderer/lib/whats-new.ts`, run `RECORD_APP_REQUESTS=1 npx vitest run --config packages/credits-tests/vitest.config.ts released`, and merge it all in a pull request. The new file holds what this version sends to our server, so that a test can check that later servers still accept it.
 2. Tag that commit on `main` with the same number and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
 3. The **Desktop** workflow tests it, builds and signs it, and makes a draft release with [these notes](release-notes.md). Only collaborators see a draft.
 4. Write what is new at the top of the notes. Their download link works once the release is published, so take the `.dmg` from the draft's files and go through the [release checklist](release-checklist.md).

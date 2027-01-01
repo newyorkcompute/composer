@@ -13,9 +13,13 @@ app.whenReady().then(() => {
     return;
   }
   autoUpdater.on("update-available", () => log("update found"));
+  let downloads = 0;
   autoUpdater.on("update-downloaded", () => {
+    downloads += 1;
     log("update ready");
-    autoUpdater.quitAndInstall();
+    // The check that led here only ends after this event.
+    if (downloads < config.downloads) setTimeout(() => autoUpdater.checkForUpdates(), 1000);
+    else autoUpdater.quitAndInstall();
   });
   autoUpdater.on("error", (error) => {
     log(`error: ${error.message}`);
