@@ -24,6 +24,7 @@ import { cn } from "@composer/ui/lib/utils";
 import { isMusicProviderId } from "@/hooks/music-provider-selection";
 import { useMusicProviderSelection } from "@/hooks/useMusicProviderSelection";
 import { CHAT_COST_LEVELS, chatCostLevel, chatCostText } from "@/lib/agent/chat-cost";
+import { addPartsHint } from "@/lib/agent/service-reason";
 import { musicRate } from "@/lib/music/music-prices";
 import { setAiPayment } from "@/hooks/credits";
 import type { AgentStatus } from "../../../shared/agent-chat";
@@ -113,7 +114,7 @@ interface ModelOption {
   provider?: ModelProvider;
   /** What it costs, on the right of its row. */
   price?: ReactNode;
-  /** More about the price, while the row is pointed at or has focus. */
+  /** More about it, while the row is pointed at or has focus. */
   hint?: string | null;
 }
 
@@ -308,6 +309,7 @@ export function ModelPicker({
     value: id,
     provider: id,
     price: musicRate(id, payment, music.newSongsOnlyIds),
+    hint: addPartsHint({ ...music, activeProviderId: id }),
     ...MUSIC_MODELS[id],
   }));
 
@@ -372,6 +374,7 @@ export function ModelPicker({
           </ModelSection>
           <ModelSection
             title="Music"
+            hintContainer={picker}
             options={musicOptions}
             value={music.activeProviderId}
             disabled={music.isBusy}
