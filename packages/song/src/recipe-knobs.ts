@@ -19,9 +19,9 @@ function nearestOn({ min, max, choices }: RecipeKnob, value: number): number {
     : inside;
 }
 
-/** Where a knob is now. */
+/** Where a knob is now. Its id can be a word that every object knows, such as "constructor". */
 export const recipeKnobValue = ({ values }: Pick<RecipeInsert, "values">, knob: RecipeKnob): number =>
-  nearestOn(knob, values[knob.id] ?? knob.value);
+  nearestOn(knob, Object.hasOwn(values, knob.id) ? values[knob.id]! : knob.value);
 
 /** Every knob is somewhere else once it is turned, except those that the recipe doesn't have. */
 export function withRecipeValues(
@@ -32,8 +32,8 @@ export function withRecipeValues(
   return inserts.map((insert) => {
     if (insert.id !== insertId || insert.type !== "recipe") return insert;
     const turned = insert.recipe.knobs.flatMap((knob) => {
-      const value = values[knob.id];
-      return value === undefined || !Number.isFinite(value) ? [] : [[knob.id, nearestOn(knob, value)]];
+      const value = Object.hasOwn(values, knob.id) ? values[knob.id]! : NaN;
+      return Number.isFinite(value) ? [[knob.id, nearestOn(knob, value)]] : [];
     });
     return { ...insert, values: { ...insert.values, ...Object.fromEntries(turned) } };
   });

@@ -38,6 +38,7 @@ describe("describeProjectChanges", () => {
     expect(changes([tide], turned)).toEqual(["Master: Tide pull 80% → 50%"]);
     const louder = { ...tide, recipe: { ...tide.recipe, level: 2 } };
     expect(changes([tide], [louder])).toEqual(["Master: Tide works differently now"]);
+    expect(changes([tide], [{ ...louder, bypass: true }])).toEqual(["Master: Tide works differently now", "Master: Tide off"]);
     const renamed = { ...tide, recipe: { ...tide.recipe, name: "Undertow" } };
     expect(changes([tide], [renamed])).toEqual(["Master: Tide is now Undertow"]);
   });

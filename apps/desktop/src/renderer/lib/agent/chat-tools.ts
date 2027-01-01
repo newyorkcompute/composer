@@ -115,6 +115,11 @@ import {
   runAddLayer,
 } from "@/lib/agent/chat-tools-add-layer";
 import { runAutomateTracks } from "@/lib/agent/chat-tools-automation";
+import {
+  runBuildEffect,
+  runChangeBuiltEffect,
+  runGetBuiltEffect,
+} from "@/lib/agent/chat-tools-built-effects";
 import { runMixTracks } from "@/lib/agent/chat-tools-mix";
 import {
   muteAction,
@@ -1465,6 +1470,15 @@ export async function executeChatTool(
       const trackId = resolveTrackIdOrDefault(deps.getStore().committed, change.trackId);
       return runSetTrackInstrument({ ...change, trackId }, deps);
     }
+
+    case "buildEffect":
+      return runBuildEffect(input as AgentToolInput<"buildEffect">, deps);
+
+    case "getBuiltEffect":
+      return runGetBuiltEffect(input as AgentToolInput<"getBuiltEffect">, deps);
+
+    case "changeBuiltEffect":
+      return runChangeBuiltEffect(input as AgentToolInput<"changeBuiltEffect">, deps);
 
     case "getPluginSettings": {
       const request = input as AgentToolInput<"getPluginSettings">;

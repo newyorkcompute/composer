@@ -227,6 +227,20 @@ describe("MIDI tools", () => {
     expect(await toolsWith()).not.toHaveProperty("setPluginSettings");
   });
 
+  it("come with the ones to change a built effect only once there is one", async () => {
+    const built = {
+      type: "tool-buildEffect" as const, toolCallId: "call-1", state: "output-available" as const, input: {}, output: {},
+    };
+    const toolsWith = async (hasBuiltEffects: true | undefined, parts: UIMessage["parts"] = []) => {
+      const messages: UIMessage[] = [says("user", "Build a dusty echo"), { id: "a", role: "assistant", parts }];
+      return (await buildChatStep({ context: { ...SAMPLE_CONTEXT, hasBuiltEffects }, messages }, {})).tools;
+    };
+    expect(await toolsWith(undefined)).toHaveProperty("buildEffect");
+    expect(await toolsWith(undefined)).not.toHaveProperty("changeBuiltEffect");
+    expect(await toolsWith(true)).toHaveProperty("changeBuiltEffect");
+    expect(await toolsWith(undefined, [built])).toHaveProperty("changeBuiltEffect");
+  });
+
   it("are held back for a plugin that can't play", async () => {
     expect(await offersMidi([user("Make a bassline with Serum")])).toBe(false);
   });

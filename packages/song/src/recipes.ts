@@ -40,30 +40,30 @@ const knobReachSchema = z
   .strict();
 
 /** A number, the name of an earlier block (or "in", the sound that comes in), or a knob. */
-const signalSchema = z.union([numberSchema, nameSchema, knobReachSchema]);
+export const recipeSignalSchema = z.union([numberSchema, nameSchema, knobReachSchema]);
 
 const block = <Kind extends string, Shape extends z.ZodRawShape>(kind: Kind, shape: Shape) =>
   z.object({ id: nameSchema, block: z.literal(kind), ...shape }).strict();
 
-const sound = { in: signalSchema };
-const pair = { a: signalSchema, b: signalSchema };
-const filter = { ...sound, hz: signalSchema, peak: z.number().min(0).max(1).optional() };
+const sound = { in: recipeSignalSchema };
+const pair = { a: recipeSignalSchema, b: recipeSignalSchema };
+const filter = { ...sound, hz: recipeSignalSchema, peak: z.number().min(0).max(1).optional() };
 const seconds = z.number().min(0.0001).max(5);
 
 const blockSchema = z.discriminatedUnion("block", [
   block("add", pair),
   block("multiply", pair),
   /** From `a`, at an amount of 0, to `b`, at 1. */
-  block("mix", { ...pair, amount: signalSchema }),
+  block("mix", { ...pair, amount: recipeSignalSchema }),
   /** `in` times `times`, plus `plus`, kept from `low` to `high`. */
   block("range", { ...sound, times: numberSchema, plus: numberSchema, low: numberSchema, high: numberSchema }),
   /** Turns a number of beats into seconds. */
   block("beats", sound),
   /** Louder or quieter by this many dB. */
-  block("gain", { ...sound, db: signalSchema }),
+  block("gain", { ...sound, db: recipeSignalSchema }),
   /** Moves from -1 to 1 and back `rate` times a second, or a beat. */
   block("lfo", {
-    rate: signalSchema,
+    rate: recipeSignalSchema,
     shape: z.enum(["sine", "triangle", "ramp", "square", "drift"]),
     per: z.enum(["second", "beat"]).optional(),
     /** How far the right side is ahead, in turns. */
@@ -74,19 +74,19 @@ const blockSchema = z.discriminatedUnion("block", [
   block("highpass", filter),
   block("bandpass", filter),
   /** Drive from 1 to 250. Leaning to one side adds even overtones. */
-  block("saturate", { ...sound, drive: signalSchema, lean: z.number().min(0).max(1).optional() }),
-  block("crush", { ...sound, bits: signalSchema }),
+  block("saturate", { ...sound, drive: recipeSignalSchema, lean: z.number().min(0).max(1).optional() }),
+  block("crush", { ...sound, bits: recipeSignalSchema }),
   /** Holds each sample until the next is due, `hz` times a second. */
-  block("hold", { ...sound, hz: signalSchema }),
+  block("hold", { ...sound, hz: recipeSignalSchema }),
   /** How loud a sound is, from 0. */
   block("follow", { ...sound, attack: seconds, release: seconds }),
   /** What went into an echo line this many seconds ago, from 0.0008 to 2.5. */
-  block("read", { line: nameSchema, seconds: signalSchema }),
+  block("read", { line: nameSchema, seconds: recipeSignalSchema }),
   block("write", { line: nameSchema, ...sound }),
   /** `keep` is how much is left after each round, up to 0.985. */
   block("reverb", {
     ...sound,
-    keep: signalSchema,
+    keep: recipeSignalSchema,
     size: z.number().min(0.1).max(2),
     bright: z.number().min(0).max(1),
   }),
@@ -94,9 +94,9 @@ const blockSchema = z.discriminatedUnion("block", [
   block("pitch", { ...sound, times: z.number().min(0.25).max(4) }),
   block("swap", sound),
   /** An amount of 0 is mono, and 2 twice as wide. */
-  block("width", { ...sound, amount: signalSchema }),
+  block("width", { ...sound, amount: recipeSignalSchema }),
   /** From -1, left, to 1, right. */
-  block("pan", { ...sound, place: signalSchema }),
+  block("pan", { ...sound, place: recipeSignalSchema }),
 ]);
 
 export const recipeShapeSchema = z
@@ -117,4 +117,4 @@ export const recipeValuesSchema = z.record(nameSchema, numberSchema).readonly();
 export type Recipe = z.infer<typeof recipeShapeSchema>;
 export type RecipeBlock = Recipe["blocks"][number];
 export type RecipeKnob = Recipe["knobs"][number];
-export type RecipeSignal = z.infer<typeof signalSchema>;
+export type RecipeSignal = z.infer<typeof recipeSignalSchema>;

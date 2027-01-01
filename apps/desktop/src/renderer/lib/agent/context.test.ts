@@ -1,5 +1,7 @@
+import { TEST_RECIPES } from "@composer/song/recipe-fixtures";
+import { createRecipeInsert } from "@composer/song/recipe-knobs";
 import { describe, expect, it } from "vitest";
-import { EMPTY_PROJECT } from "@composer/song";
+import { DEMO_PROJECT, EMPTY_PROJECT } from "@composer/song";
 import { formatProjectContext } from "@composer/assistant/format-project-context";
 import { buildCompactProjectContext } from "./context";
 
@@ -39,5 +41,12 @@ describe("buildCompactProjectContext", () => {
     expect(at(15.99999)).toContain("in bar 5 as the user sees it, 0 beats");
     expect(at(4, 6, 8)).toContain("in bar 2 as the user sees it, 1 beats");
     expect(formatProjectContext(buildCompactProjectContext(EMPTY_PROJECT), undefined)).not.toContain("Playhead");
+  });
+
+  it("says when the song has an effect that the chat built", () => {
+    const [drums, ...others] = DEMO_PROJECT.tracks;
+    const built = { ...drums!, inserts: [createRecipeInsert(TEST_RECIPES.tape, "tape")] };
+    expect(buildCompactProjectContext(DEMO_PROJECT)).not.toHaveProperty("hasBuiltEffects");
+    expect(buildCompactProjectContext({ ...DEMO_PROJECT, tracks: [built, ...others] })).toMatchObject({ hasBuiltEffects: true });
   });
 });

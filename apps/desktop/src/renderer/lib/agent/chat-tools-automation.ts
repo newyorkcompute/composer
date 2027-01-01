@@ -26,6 +26,8 @@ import {
   MAX_AUTOMATION_POINTS_PER_LANE,
   type TrackAutomation,
 } from "@composer/song/track-automation";
+import { recipeKnobPosition } from "@composer/song/recipe-knobs";
+import type { RecipeKnob } from "@composer/song/recipes";
 import type { TrackInsertType } from "@composer/song/track-inserts";
 import {
   linearTrackVolumeToDb,
@@ -37,10 +39,29 @@ type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const fail = (error: string) => ({ ok: false, error }) as const;
 
+/** A knob of an effect from buildEffect. */
+function findBuiltKnob(
+  channel: AutomationChannel,
+  { effectId, knobId }: AutomationCurve,
+): Result<{ target: TrackAutomationTarget; knob: RecipeKnob }> {
+  const insert = channel.inserts.find(({ id }) => id === effectId);
+  if (insert?.type !== "recipe") return fail(`"${channel.name}" has no built effect with that effectId.`);
+  const knob = insert.recipe.knobs.find(({ id }) => id === knobId);
+  const target = knob && insertAutomationTarget(insert, knob.id);
+  if (!target) return fail(`${insert.recipe.name} has no knob “${knobId}” that a curve can move. One with choices can't.`);
+  if (insert.bypass) return fail(`${insert.recipe.name} on "${channel.name}" is off. Turn it on first.`);
+  return { ok: true, value: { target, knob } };
+}
+
 function findTarget(
   channel: AutomationChannel,
-  { setting, effectId }: AutomationCurve,
+  curve: AutomationCurve,
 ): Result<TrackAutomationTarget> {
+  const { setting, effectId } = curve;
+  if (setting === "knob") {
+    const found = findBuiltKnob(channel, curve);
+    return found.ok ? { ok: true, value: found.value.target } : found;
+  }
   if (setting === "volume") return { ok: true, value: volumeTargetOf(channel) };
   if (setting === "pan") {
     return hasAutomationTarget(channel, "track.pan")
@@ -80,16 +101,18 @@ function changeAutomation(
   }
   const isVolume = target === volumeTargetOf(channel);
   const spec = getAutomationTargetSpec(target);
-  const [min, max] = isVolume ? [TRACK_VOLUME_MIN_DB, Math.floor(linearTrackVolumeToDb(spec.max))] : [spec.min, spec.max];
+  const built = curve.setting === "knob" ? findBuiltKnob(channel, curve) : undefined;
+  const knob = built?.ok ? built.value.knob : undefined;
+  const [min, max] = knob ? [knob.min, knob.max] : isVolume ? [TRACK_VOLUME_MIN_DB, Math.floor(linearTrackVolumeToDb(spec.max))] : [spec.min, spec.max];
   if (curve.points.some(({ value }) => value < min || value > max)) {
-    return fail(`${curve.setting} goes from ${min} to ${max}.`);
+    return fail(`${knob?.name ?? curve.setting} goes from ${min} to ${max}.`);
   }
   const drawn = drawAutomationPoints(
     automation,
     target,
     curve.points.map(({ bar, value }) => ({
       beat: barsToBeats(bar, project.timeSignature),
-      value: isVolume ? trackVolumeDbToLinear(value) : value,
+      value: knob ? recipeKnobPosition(knob, value) : isVolume ? trackVolumeDbToLinear(value) : value,
     })),
   );
   return drawn.changed

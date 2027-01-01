@@ -255,14 +255,14 @@ export function buildBounceSchedule(
   const groupTails = new Map(
     groups.map(({ id, inserts, automation }) => [
       id,
-      insertTailSeconds(id, insertsAtTheirPeak(inserts, automation), secondsPerBeat),
+      insertTailSeconds(id, insertsAtTheirPeak(inserts, automation, secondsPerBeat), secondsPerBeat),
     ]),
   );
   const trackTailSeconds = Math.max(
     0,
     ...channels.map(
       ({ trackId, inserts, automation, groupId = "" }) =>
-        insertTailSeconds(trackId, insertsAtTheirPeak(inserts, automation), secondsPerBeat) +
+        insertTailSeconds(trackId, insertsAtTheirPeak(inserts, automation, secondsPerBeat), secondsPerBeat) +
         (groupTails.get(groupId) ?? 0),
     ),
   );
@@ -278,7 +278,7 @@ export function buildBounceSchedule(
     sharedTailSeconds +
     insertTailSeconds(
       MASTER_CHANNEL_ID,
-      insertsAtTheirPeak(masterInserts, project.masterAutomation),
+      insertsAtTheirPeak(masterInserts, project.masterAutomation, secondsPerBeat),
       secondsPerBeat,
     );
 

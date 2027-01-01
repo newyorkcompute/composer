@@ -119,15 +119,18 @@ const isNewVersion = (before: TrackInsert, after: TrackInsert) =>
   before.type === "recipe" && after.type === "recipe" && !isSameData(before.recipe, after.recipe);
 
 function insertChanges(before: TrackInsert, after: TrackInsert): string[] {
+  const switched =
+    before.bypass === after.bypass ? [] : [`${insertLabel(after)} ${after.bypass ? "off" : "on"}`];
   if (isNewVersion(before, after)) {
     const isRenamed = insertLabel(before) !== insertLabel(after);
-    return [`${insertLabel(before)} ${isRenamed ? `is now ${insertLabel(after)}` : "works differently now"}`];
+    return [
+      `${insertLabel(before)} ${isRenamed ? `is now ${insertLabel(after)}` : "works differently now"}`,
+      ...switched,
+    ];
   }
   const old = insertParamValues(before);
   return [
-    ...(before.bypass === after.bypass
-      ? []
-      : [`${insertLabel(after)} ${after.bypass ? "off" : "on"}`]),
+    ...switched,
     ...insertParamValues(after).flatMap(({ label, value }, index) =>
       value === old[index].value ? [] : [`${label} ${fromTo(old[index].value, value)}`],
     ),

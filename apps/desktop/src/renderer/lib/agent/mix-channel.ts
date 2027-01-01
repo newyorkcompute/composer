@@ -16,7 +16,7 @@ import {
   type TrackAutomation,
   type TrackAutomationLane,
 } from "@composer/song/track-automation";
-import { recipeKnobValue } from "@composer/song/recipe-knobs";
+import { recipeKnobAt, recipeKnobValue } from "@composer/song/recipe-knobs";
 import type { RecipeKnob } from "@composer/song/recipes";
 import type { PluginInsert, PluginSound, RecipeInsert, StockInsert, TrackInsert, TrackInserts } from "@composer/song/track-inserts";
 
@@ -65,11 +65,13 @@ function summarizeEffect(insert: TrackInsert): EffectSummary {
 
 interface CurveSummary {
   /**
-   * As automateTracks names it, such as "volume" or "filter.highCutHz". For a knob of a plugin, which
+   * As automateTracks names it, such as "volume", "filter.highCutHz" or "knob". For a knob of a plugin, which
    * that can't change, the names of both, such as "Serum: Cutoff".
    */
   setting: string;
   effectId?: string;
+  /** Of an effect that was built here. */
+  knobId?: string;
   enabled: boolean;
   /** Bars count from 0, and values are in the units mixTracks uses. */
   points: { bar: number; value: number }[];
@@ -134,14 +136,26 @@ export function isAutomated(
 
 const roundTo = (value: number, digits: number) => Number(value.toFixed(digits));
 
+/** Close to what it is, and never past an end of the knob, so that the chat can send it back. */
+const knobValueAt = (knob: RecipeKnob, position: number) =>
+  Math.min(knob.max, Math.max(knob.min, Number(recipeKnobAt(knob, position).toPrecision(5))));
+
 const volumeInDb = (volume: number) => roundTo(linearTrackVolumeToDb(volume), 1);
 
-function curveSetting(channel: MixChannel, target: TrackAutomationTarget): Pick<CurveSummary, "setting" | "effectId"> {
+function curveSetting(channel: MixChannel, target: TrackAutomationTarget): Pick<CurveSummary, "setting" | "effectId" | "knobId"> {
   const insert = parseInsertTarget(target);
   if (insert) return { setting: `${insert.type}.${insert.param.name}`, effectId: insert.insertId };
   if (isMixTarget(target)) return { setting: isVolumeTarget(target) ? "volume" : "pan" };
-  const insertId = (parseKnobTarget(target) ?? parseRecipeTarget(target))?.insertId;
+  const built = parseRecipeTarget(target);
+  if (built) return { setting: "knob", effectId: built.insertId, knobId: built.knobId };
+  const insertId = parseKnobTarget(target)?.insertId;
   return { setting: automationLabel(channel, target), ...(insertId && { effectId: insertId }) };
+}
+
+function findBuiltKnob({ inserts }: MixChannel, target: TrackAutomationTarget): RecipeKnob | undefined {
+  const built = parseRecipeTarget(target);
+  const insert = inserts.find(({ id }) => id === built?.insertId);
+  return insert?.type === "recipe" ? insert.recipe.knobs.find(({ id }) => id === built?.knobId) : undefined;
 }
 
 function summarizeCurve(
@@ -150,12 +164,13 @@ function summarizeCurve(
   timeSignature: TimeSignature,
 ): CurveSummary {
   const isVolume = isVolumeTarget(target);
+  const knob = findBuiltKnob(channel, target);
   return {
     ...curveSetting(channel, target),
     enabled,
     points: points.slice(0, MAX_LISTED_POINTS).map(({ beat, value }) => ({
       bar: roundTo(beatsToBars(beat, timeSignature), 3),
-      value: isVolume ? volumeInDb(value) : roundTo(value, 3),
+      value: isVolume ? volumeInDb(value) : knob ? knobValueAt(knob, value) : roundTo(value, 3),
     })),
     ...(points.length > MAX_LISTED_POINTS && { pointCount: points.length }),
   };

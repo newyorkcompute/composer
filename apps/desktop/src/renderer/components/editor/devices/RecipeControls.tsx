@@ -6,9 +6,11 @@ import { parseTrackInsertParamValue } from "@composer/song/track-insert-format";
 import type { RecipeInsert } from "@composer/song/track-inserts";
 import type { InsertEditing } from "./useInsertEditing";
 
-/** About a hundred steps from one end to the other. */
-const stepOf = ({ min, max, unit }: RecipeKnob) =>
-  unit === "Hz" ? 1 : 10 ** Math.floor(Math.log10((max - min) / 100));
+/** About a hundred steps from one end to the other, or a step for each whole Hz. */
+function stepOf({ min, max, unit }: RecipeKnob): number {
+  const step = 10 ** Math.floor(Math.log10((max - min) / 100));
+  return unit === "Hz" ? Math.min(1, step) : step;
+}
 
 /** The dial of a knob with choices goes from one to the next. */
 function dialOf(knob: RecipeKnob) {

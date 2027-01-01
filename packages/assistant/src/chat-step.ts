@@ -33,6 +33,9 @@ const ACCEPTANCE =
 const PLUGIN_TOOLS: ReadonlySet<string> = new Set<AgentToolCallName>(["getPluginSettings", "setPluginSettings"]);
 const PRESET_TOOLS: ReadonlySet<string> = new Set<AgentToolCallName>(["searchSerumPresets", "loadSerumPreset"]);
 
+/** Long ones, so only a chat that can use them pays for them. */
+const BUILT_EFFECT_TOOLS: ReadonlySet<string> = new Set<AgentToolCallName>(["getBuiltEffect", "changeBuiltEffect"]);
+
 /** People leave out the version: "Serum2" is also "serum" and "Serum 2", and "Surge XT" is "Surge". */
 function pluginRequest(plugins: readonly string[]): RegExp {
   const names = plugins.map((plugin) =>
@@ -93,10 +96,15 @@ function isMidiWanted({ messages, context }: ChatStepRequest): boolean {
 function buildAgentTools(request: ChatStepRequest): ToolSet {
   const withMidi = isMidiWanted(request);
   const hasPlugins = request.context.plugins || request.context.effectPlugins;
+  const hasBuiltEffects =
+    request.context.hasBuiltEffects ||
+    // The snapshot is from before this answer, which may just have built one.
+    request.messages.some(({ parts }) => parts.some(({ type }) => type === "tool-buildEffect"));
   const tools: ToolSet = {};
   for (const [name, definition] of Object.entries(AGENT_TOOL_DEFINITIONS)) {
     if (name === "writeMidi" && !withMidi) continue;
     if (PLUGIN_TOOLS.has(name) && !hasPlugins) continue;
+    if (BUILT_EFFECT_TOOLS.has(name) && !hasBuiltEffects) continue;
     if (PRESET_TOOLS.has(name) && !request.context.plugins?.includes(PLUGIN_WITH_PRESETS)) continue;
     // No `execute`: every tool runs client-side in the renderer.
     tools[name] = tool({

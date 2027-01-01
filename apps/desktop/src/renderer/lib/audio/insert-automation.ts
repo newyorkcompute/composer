@@ -13,8 +13,9 @@ import {
   insertAutomationTarget,
 } from "@composer/song/automation-targets";
 import { recipeKnobAt, recipeKnobPosition, recipeKnobValue } from "@composer/song/recipe-knobs";
-import type { OwnInsert, OwnInsertType, TrackInsert, TrackInserts } from "@composer/song/track-inserts";
+import type { OwnInsert, OwnInsertType, RecipeInsert, TrackInsert, TrackInserts } from "@composer/song/track-inserts";
 import type { ControlRule } from "./device-controls";
+import { recipeTailSeconds } from "./recipe-tail";
 
 /** The stretch of the song that a set of curves is scheduled for. */
 export interface AutomationWindow {
@@ -45,7 +46,7 @@ function settingOf(insert: TrackInsert, name: string): number {
 function withSettings<T extends TrackInsert>(insert: T, settings: Record<string, number>): T {
   if (insert.type !== "recipe") return { ...insert, ...settings };
   const turned = insert.recipe.knobs.flatMap((knob) =>
-    knob.id in settings ? [[knob.id, recipeKnobAt(knob, settings[knob.id]!)]] : [],
+    Object.hasOwn(settings, knob.id) ? [[knob.id, recipeKnobAt(knob, settings[knob.id]!)]] : [],
   );
   return { ...insert, values: { ...insert.values, ...Object.fromEntries(turned) } };
 }
@@ -158,13 +159,37 @@ export function windowFrom(window: AutomationWindow, audioTime: number): Automat
   return { ...window, audioStartTime, windowStartBeat: window.windowStartBeat + passedBeats };
 }
 
-/** Each device at the highest its settings get, for working out how long it can ring on. */
+/**
+ * A described effect with each knob at the end of its curve where it rings the longest. A knob can
+ * also make it ring shorter, and one can keep another from being heard. So this starts with all of
+ * them up or down, and then tries the other end of each.
+ */
+function atItsLongest(insert: RecipeInsert, curves: readonly InsertCurve[], secondsPerBeat: number): RecipeInsert {
+  const tailOf = (one: RecipeInsert) => recipeTailSeconds(one, secondsPerBeat);
+  const longestOf = (first: RecipeInsert, others: readonly RecipeInsert[]) =>
+    others.reduce((longest, other) => (tailOf(other) > tailOf(longest) ? other : longest), first);
+  const ends = curves.map(({ name, lane }) => {
+    const heights = lane.points.map(({ value }) => value);
+    return { name, low: Math.min(...heights), high: Math.max(...heights) };
+  });
+  const allAt = (end: "low" | "high") =>
+    withSettings(insert, Object.fromEntries(ends.map((curve) => [curve.name, curve[end]])));
+  return ends.reduce(
+    (known, { name, low, high }) =>
+      longestOf(known, [low, high].map((height) => withSettings(known, { [name]: height }))),
+    longestOf(insert, [allAt("high"), allAt("low")]),
+  );
+}
+
+/** Each device with its settings where its curves make it ring on the longest. */
 export function insertsAtTheirPeak(
   inserts: TrackInserts,
   automation: TrackAutomation,
+  secondsPerBeat: number,
 ): TrackInserts {
   return inserts.map((insert) => {
     const curves = insertCurves(insert, settingNames(insert), automation);
+    if (insert.type === "recipe") return atItsLongest(insert, curves, secondsPerBeat);
     return withSettings(
       insert,
       Object.fromEntries(
