@@ -4,6 +4,8 @@ import { render, screen } from "@testing-library/react";
 import type { UIMessage } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DEMO_PROJECT } from "@composer/song/demo";
+import { EMPTY_PROJECT } from "@composer/song/empty";
 import { MessageScroller, MessageScrollerProvider } from "@/components/ui/message-scroller";
 import { ChatMessageLog } from "./ChatMessageLog";
 
@@ -13,11 +15,11 @@ const message = (id: string, role: "user" | "assistant"): UIMessage => ({
   parts: [{ type: "text", text: id }],
 });
 
-const log = (messages: UIMessage[], { isSongEmpty = false, isBusy = false } = {}) => (
+const log = (messages: UIMessage[], { song = DEMO_PROJECT, isBusy = false } = {}) => (
   <MessageScrollerProvider autoScroll>
     <MessageScroller>
       <ChatMessageLog
-        isSongEmpty={isSongEmpty}
+        song={song}
         messages={messages}
         isBusy={isBusy}
         showThinking={false}
@@ -30,11 +32,11 @@ const log = (messages: UIMessage[], { isSongEmpty = false, isBusy = false } = {}
 );
 
 describe("ChatMessageLog without messages", () => {
-  it("suggests a first song until there is something to select", () => {
-    const { rerender } = render(log([], { isSongEmpty: true }));
-    expect(screen.getByText(/^Describe a song/)).toBeTruthy();
+  it("asks for a first idea until the song has a track", () => {
+    const { rerender } = render(log([], { song: EMPTY_PROJECT }));
+    expect(screen.getByText("What do you hear?")).toBeTruthy();
     rerender(log([]));
-    expect(screen.getByText(/^Select bars/)).toBeTruthy();
+    expect(screen.getByText("What’s next?")).toBeTruthy();
   });
 });
 

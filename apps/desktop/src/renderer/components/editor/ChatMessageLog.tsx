@@ -1,8 +1,9 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
 import type { UIMessage } from "ai";
 
+import type { Project } from "@composer/song";
 import { Button } from "@composer/ui/components/button";
 import { cn } from "@composer/ui/lib/utils";
 import { Marker, MarkerContent } from "@/components/ui/marker";
@@ -14,27 +15,9 @@ import {
   useMessageScroller,
 } from "@/components/ui/message-scroller";
 import { useSentRequestId } from "@/hooks/useSentRequestId";
+import { chatSuggestions, isSongEmpty } from "@/lib/agent/chat-suggestions";
+import { resolveTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
 import { flyToBubble, glideFrom, type TypedText } from "@/lib/ui/send-motion";
-
-/** Before there is anything to select or to add to. */
-const FIRST_STEPS = {
-  description: "Describe a song or a sound, and Composer makes it.",
-  suggestions: [
-    "Make a chill lo-fi song about rainy nights",
-    "Make a funky drum loop",
-    "Make a dreamy synth pad",
-  ],
-};
-
-const NEXT_STEPS = {
-  description: "Select bars, tracks, or clips, then describe what you want.",
-  suggestions: [
-    "Make a dreamy synth pad",
-    "Add four-on-the-floor drums",
-    "Add a bassline",
-    "Create an Intro and Drop section structure",
-  ],
-};
 
 interface ChatMessageLogProps {
   messages: UIMessage[];
@@ -44,13 +27,14 @@ interface ChatMessageLogProps {
   onShowEarlier?: () => void;
   /** Without a message box, the log suggests nothing to ask for. */
   canAsk?: boolean;
-  isSongEmpty: boolean;
+  song: Pick<Project, "tracks" | "sections" | "timeSignature">;
   isBusy: boolean;
   showThinking: boolean;
   /** Shown after the last message. */
   footer?: ReactNode;
   /** Where the words of the message being sent were typed. */
   typedText?: RefObject<TypedText | null>;
+  /** Puts it in the message box, to be changed or sent. */
   onSuggestionSelect: (suggestion: string) => void;
   renderUserMessage: (message: UIMessage) => ReactNode;
   renderAssistantMessage: (message: UIMessage) => ReactNode;
@@ -61,7 +45,7 @@ export function ChatMessageLog({
   chatEndIds,
   onShowEarlier,
   canAsk = true,
-  isSongEmpty,
+  song,
   isBusy,
   showThinking,
   footer,
@@ -71,7 +55,6 @@ export function ChatMessageLog({
   renderAssistantMessage,
 }: ChatMessageLogProps) {
   const { scrollToEnd } = useMessageScroller();
-  const { description, suggestions } = isSongEmpty ? FIRST_STEPS : NEXT_STEPS;
   const lastRequestIndex = messages.findLastIndex(({ role }) => role === "user");
   const lastRequestId = messages[lastRequestIndex]?.id;
   const sentRequestId = useSentRequestId(messages, isBusy);
@@ -136,27 +119,37 @@ export function ChatMessageLog({
           aria-live="polite"
         >
           {messages.length === 0 && !footer && canAsk ? (
-            <div className="flex min-h-full flex-col items-center justify-center gap-4 py-8 text-center">
-              <div className="grid max-w-sm gap-1">
-                <p className="text-sm font-medium">Composer</p>
+            <div className="flex min-h-full flex-col justify-center gap-4 py-8">
+              <div className="grid gap-1">
+                <p className="text-base font-medium">
+                  {isSongEmpty(song) ? "What do you hear?" : "What’s next?"}
+                </p>
                 <p className="text-sm text-pretty text-muted-foreground">
-                  {description}
+                  Pick one and change it, or write your own.
                 </p>
               </div>
-              <div className="flex max-w-full flex-wrap justify-center gap-2">
-                {suggestions.map((suggestion) => (
-                  <Button
-                    key={suggestion}
-                    type="button"
-                    variant="suggestion"
-                    size="chip"
-                    disabled={isBusy}
-                    onClick={() => onSuggestionSelect(suggestion)}
-                  >
-                    {suggestion}
-                  </Button>
+              <ul className="grid gap-1.5">
+                {chatSuggestions(song).map(({ text, track }) => (
+                  <li key={text}>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="row"
+                      disabled={isBusy}
+                      onClick={() => onSuggestionSelect(text)}
+                    >
+                      {track && (
+                        <span
+                          aria-hidden
+                          className="h-4 w-1 shrink-0 rounded-full bg-(--suggestion-track)"
+                          style={{ "--suggestion-track": resolveTrackHeaderAccentColor(track) } as CSSProperties}
+                        />
+                      )}
+                      {text}
+                    </Button>
+                  </li>
                 ))}
-              </div>
+              </ul>
               {showEarlierButton}
             </div>
           ) : (

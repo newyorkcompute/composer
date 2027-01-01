@@ -99,8 +99,9 @@ export async function runChat(
   { turns }: Pick<ChatRequestCase, "turns">,
   budget: Budget,
   { steps, log }: Report,
+  start: Project = SONG,
 ): Promise<Outcome> {
-  let store = createInitialStore(SONG);
+  let store = createInitialStore(start);
   const deps: ChatToolDeps = {
     getStore: () => store,
     dispatch: (action: StoreAction) => {
@@ -110,7 +111,7 @@ export async function runChat(
     getUserTurn: () => 1,
   };
   const messages: UIMessage[] = [];
-  let before: Project = SONG;
+  let before: Project = start;
   let calls: ToolCall[] = [];
 
   for (const [turn, { text, trackId, clipId, bars = null, playheadBar = 0 }] of turns.entries()) {
