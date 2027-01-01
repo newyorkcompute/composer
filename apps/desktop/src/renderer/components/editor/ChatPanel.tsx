@@ -27,7 +27,7 @@ import { useAgentAvailability } from "@/hooks/useAgentAvailability";
 import type { QueuedMessage } from "@/hooks/useMessageQueue";
 import { useClipAttachment } from "@/hooks/useClipAttachment";
 import { useDictation } from "@/hooks/useDictation";
-import { usePictureDrop } from "@/hooks/usePictureDrop";
+import { useChatFileDrop } from "@/hooks/useChatFileDrop";
 import { measureTypedText, type TypedText } from "@/lib/ui/send-motion";
 import { canDictate } from "../../../shared/dictation";
 import { AgentAvailabilityBanner } from "./AgentAvailabilityBanner";
@@ -132,11 +132,6 @@ export const ChatPanel = memo(function ChatPanel({
     viewModel.handleSend(viewModel.prompt, draftPictures.pictures, viewModel.draftClipId);
   };
 
-  const { isPictureDrag, dropHandlers } = usePictureDrop((files) => {
-    void draftPictures.addFiles(files);
-    promptRef.current?.focus();
-  });
-
   const handleChatRequest = useEffectEvent(({ text, isDraft, clipId }: ChatRequest) => {
     const typed = viewModel.prompt;
     const canSend = !agentSendBlocked && !isDraft;
@@ -190,6 +185,12 @@ export const ChatPanel = memo(function ChatPanel({
     draftClipId: viewModel.draftClipId,
     draftClipNewTrackId: viewModel.draftClipNewTrackId,
     setDraftClipId: viewModel.setDraftClipId,
+    isSongBusy: viewModel.isWorking,
+    promptRef,
+  });
+  const { draggedFiles, dropHandlers, takeFiles } = useChatFileDrop({
+    onPictures: (files) => void draftPictures.addFiles(files),
+    onAudioFile: attachment.attachFile,
     promptRef,
   });
   const { undone } = viewModel;
@@ -356,7 +357,8 @@ export const ChatPanel = memo(function ChatPanel({
           draftPictures={draftPictures}
           attachment={attachment}
           isSongBusy={viewModel.controlsDisabled}
-          isPictureDrag={isPictureDrag}
+          draggedFiles={draggedFiles}
+          onPasteFiles={takeFiles}
           agentSendBlocked={agentSendBlocked}
           isBusy={viewModel.isBusy}
           queue={
