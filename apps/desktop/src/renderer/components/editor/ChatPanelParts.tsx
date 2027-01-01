@@ -363,7 +363,7 @@ export function ChatPanelComposerForm({
           <ChatHumBar attachment={attachment}>{stopButton}</ChatHumBar>
         ) : (
           <div className="editor-composer-bar">
-            <div className="flex min-w-0 items-end gap-1">
+            <div className="flex min-w-0 flex-1 items-end gap-1">
               <ChatAttachMenu
                 disabled={agentSendBlocked}
                 audioDisabled={isBusy || isSongBusy || dictation.status === "starting"}
@@ -373,7 +373,7 @@ export function ChatPanelComposerForm({
               />
               {modelPicker}
             </div>
-            <div className="ms-auto flex shrink-0 items-end gap-1">
+            <div className="flex shrink-0 items-end gap-1">
               {credits === undefined ? (
                 <SessionCostButton cost={cost} />
               ) : (

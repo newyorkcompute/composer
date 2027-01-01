@@ -77,6 +77,56 @@ function LogoSlot({ provider }: { provider?: ModelProvider }) {
   );
 }
 
+/** The closed button. Where a chat model's name would be cut off, it shows the companies' logos instead. */
+function PickerButton({
+  label,
+  providers,
+  tooltipContainer,
+}: {
+  label: string;
+  providers: ModelProvider[];
+  /** Has to be the picker, whose width decides whether the tooltip is needed. */
+  tooltipContainer: Element | null;
+}) {
+  const companies = [...new Set(providers.map((id) => MODEL_COMPANIES[id]))];
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <MenuTrigger
+            variant="quiet"
+            size="xs"
+            className="max-w-full"
+            aria-label={`Models: ${label}`}
+          />
+        }
+      >
+        <span className={cn("truncate", companies.length > 0 && "@max-[9rem]/model-picker:hidden")}>
+          {label}
+        </span>
+        <span className="hidden shrink-0 items-center gap-1.5 @max-[9rem]/model-picker:flex @max-[4.5rem]/model-picker:gap-1">
+          {companies.map((company) => (
+            <CompanyLogo
+              key={company}
+              company={company}
+              googleLogo={googleLogo}
+              className="size-3.5"
+            />
+          ))}
+        </span>
+        <ChevronDown className="opacity-60 @max-[4.5rem]/model-picker:hidden" aria-hidden />
+      </TooltipTrigger>
+      <TooltipContent
+        side="top"
+        container={tooltipContainer}
+        className="hidden @max-[9rem]/model-picker:inline-flex"
+      >
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 /** Filled dots for a chat model's cost. Screen readers get the tooltip's words. */
 function CostDots({ level }: { level: number }) {
   return (
@@ -266,9 +316,6 @@ function AddKeyItem({
   );
 }
 
-const nameOf = (options: ModelOption[], value: string) =>
-  options.find((option) => option.value === value)?.name;
-
 function chatChoices({ providers, paysWithCredits }: AgentStatus) {
   return providers
     .filter((provider) => provider.configured || paysWithCredits)
@@ -303,7 +350,8 @@ export function ModelPicker({
 
   const chatOptions = chatChoices(chat);
   const chatValue = `${chat.providerId}/${chat.modelId}`;
-  const chatChoice = chatOptions.find(({ value }) => value === chatValue)?.choice;
+  const chatOption = chatOptions.find(({ value }) => value === chatValue);
+  const chatChoice = chatOption?.choice;
   const musicWithKey = new Set(music.configuredProviderIds);
   const musicOptions = MUSIC_PROVIDER_IDS.filter((id) => musicWithKey.has(id)).map((id) => ({
     value: id,
@@ -321,24 +369,15 @@ export function ModelPicker({
     if (!musicWithKey.has(id)) missingKeys.push(id);
   }
 
-  const chatName = nameOf(chatOptions, chatValue) ?? "No chat model";
-  const musicName =
-    musicOptions.find(({ value }) => value === music.activeProviderId)?.shortName ?? "No music";
-  const label = `${chatName} · ${musicName}`;
+  const musicOption = musicOptions.find(({ value }) => value === music.activeProviderId);
+  const label = `${chatOption?.name ?? "No chat model"} · ${musicOption?.shortName ?? "No music"}`;
+  const inUse = [chatOption, musicOption].flatMap((option) => option?.provider ?? []);
   const error = chatError ?? music.error;
 
   return (
-    <div ref={setPicker} className="editor-model-picker">
+    <div ref={setPicker} className="editor-model-picker @container/model-picker">
       <Menu>
-        <MenuTrigger
-          variant="quiet"
-          size="xs"
-          className="max-w-full"
-          aria-label={`Models: ${label}`}
-        >
-          <span className="truncate">{label}</span>
-          <ChevronDown className="opacity-60" aria-hidden />
-        </MenuTrigger>
+        <PickerButton label={label} providers={inUse} tooltipContainer={picker} />
         <MenuContent
           side="top"
           align="start"
