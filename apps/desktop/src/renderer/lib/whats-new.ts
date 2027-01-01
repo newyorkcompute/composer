@@ -3,10 +3,10 @@
  * with at most three points. docs/releasing.md says when.
  */
 export const WHATS_NEW = {
-  version: "0.1.9",
+  version: "0.1.10",
   points: [
-    "Six recorded drum kits, in the Kit menu above a track’s drum pads",
-    "Drums, bass, guitar and keys from Mureka that fit your song, with your own API key",
-    "Correct the chat while it works, and it takes that into account",
+    "Make beats with a step sequencer and drum pads, on your letter keys too",
+    "Export only some bars, from the Export menu",
+    "Choose where you hear the sound, in Settings",
   ],
 };
