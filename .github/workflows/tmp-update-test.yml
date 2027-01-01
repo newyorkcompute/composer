@@ -13,4 +13,4 @@ jobs:
       - uses: ./.github/actions/install
       - uses: ./.github/actions/cache-electron
       - run: node node_modules/electron/install.js
-      - run: node apps/desktop/scripts/update-test/run.mjs "$RUNNER_TEMP/update-test" two-in-a-row
+      - run: node apps/desktop/scripts/update-test/run.mjs "$RUNNER_TEMP/update-test"

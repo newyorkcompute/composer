@@ -23,6 +23,9 @@ const run = (command, ...args) => execFileSync(command, args, { encoding: "utf8"
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const userKeychains = run("security", "list-keychains", "-d", "user").split("\n").map((line) => line.trim().replaceAll('"', "")).filter(Boolean);
+const searchKeychains = (...keychains) => run("security", "list-keychains", "-d", "user", "-s", ...keychains);
+// Making a keychain can add it to the ones macOS searches.
+process.on("exit", () => searchKeychains(...userKeychains));
 
 /** Makes a certificate in a keychain of its own, and gives what codesign needs to use it. */
 function makeIdentity(name) {
@@ -114,14 +117,8 @@ async function runCase({ name, from, to, requirement, updates, versions = ["2.0.
   return passed;
 }
 
-let ours, other;
-try {
-  ours = makeIdentity("ours");
-  other = makeIdentity("other");
-} finally {
-  // Making a keychain can add it to the ones macOS searches.
-  run("security", "list-keychains", "-d", "user", "-s", ...userKeychains);
-}
+const ours = makeIdentity("ours");
+const other = makeIdentity("other");
 
 const cases = [
   { name: "same-certificate", from: ours, to: ours, updates: true },
@@ -140,6 +137,8 @@ const cases = [
 ].filter(({ name }) => !only || name === only);
 if (cases.length === 0) throw new Error(`There is no case called ${only}.`);
 
+// Before macOS 27, codesign only finds a certificate in a keychain that macOS searches.
+searchKeychains(ours.keychain, other.keychain, ...userKeychains);
 for (const item of cases) {
   if (!(await runCase(item))) process.exitCode = 1;
 }
