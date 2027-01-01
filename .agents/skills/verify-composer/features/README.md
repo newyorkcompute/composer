@@ -43,6 +43,7 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Add a track](./add-track.md) covers new MIDI and new audio tracks from the Add menu.
 - [Clips and devices](./clips-and-devices.md) covers dropping a file, moving its clip, and adding and ordering a track's effects.
 - [On-screen keyboard](./on-screen-keyboard.md) covers playing and recording notes with letter keys or the mouse.
+- [Drum pads](./drum-pads.md) covers playing a drum track with letter keys or the mouse, and recording onto steps.
 - [Project settings](./project-settings.md) covers tempo, key, scale, and length from the transport readout.
 - [Step sequencer](./step-sequencer.md) covers making a beat on the grid of a drum clip.
 - [Snap grid](./snap-grid.md) covers the arrangement snap menu.

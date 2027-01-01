@@ -16,6 +16,7 @@ import { STARTER_BEATS, type StarterBeat } from "@/lib/editor/starter-beats";
 
 /** Lengths of a beat to pick from, in bars. */
 const BAR_CHOICES = [1, 2, 4];
+const NO_ROOM = "The next clip is in the way";
 
 export function StepSequencerHeader({
   viewTabs,
@@ -23,6 +24,7 @@ export function StepSequencerHeader({
   status,
   isEditable,
   bars,
+  fitsBars,
   swing,
   onCollapse,
   onStarterBeat,
@@ -37,6 +39,8 @@ export function StepSequencerHeader({
   isEditable: boolean;
   /** Length of the beat. A clip can be cut to any length, so this isn't always whole. */
   bars: number;
+  /** Whether the track has room for a beat of this length. */
+  fitsBars: (bars: number) => boolean;
   swing: number;
   onCollapse: () => void;
   onStarterBeat: (beat: StarterBeat) => void;
@@ -97,6 +101,8 @@ export function StepSequencerHeader({
                   key={beat.name}
                   value={beat.name}
                   compact
+                  disabled={!fitsBars(beat.bars)}
+                  title={fitsBars(beat.bars) ? undefined : NO_ROOM}
                   onSelect={() => onStarterBeat(beat)}
                 >
                   {beat.name}
@@ -118,6 +124,7 @@ export function StepSequencerHeader({
               choices={choices.map((choice) => ({
                 value: String(choice),
                 label: String(Math.round(choice * 100) / 100),
+                disabledReason: fitsBars(choice) ? undefined : NO_ROOM,
               }))}
               value={String(bars)}
               onValueChange={(next) => onBarsChange(Number(next))}

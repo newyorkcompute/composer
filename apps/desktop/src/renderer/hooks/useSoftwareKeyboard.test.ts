@@ -93,4 +93,29 @@ describe("useSoftwareKeyboard", () => {
     up("MetaLeft", { key: "Meta" });
     expect(played()).toEqual(["down 60", "up 60", "down 62", "up 62"]);
   });
+
+  it("hits the pads of a drum track, softer with Shift, and leaves other letters alone", () => {
+    const pads = [
+      { letter: "A", code: "KeyA", sound: { pitch: 36, pitches: [36], name: "Kick" } },
+      { letter: "S", code: "KeyS", sound: null },
+    ];
+    const { result } = renderHook(() => useSoftwareKeyboard(pads));
+    act(() => result.current.toggle());
+    const shortcut = vi.fn();
+    window.addEventListener("keydown", shortcut);
+    down("KeyA");
+    up("KeyA");
+    down("KeyA", { shiftKey: true });
+    down("KeyS");
+    expect(shortcut).not.toHaveBeenCalled();
+    down("KeyG");
+    window.removeEventListener("keydown", shortcut);
+
+    expect(shortcut).toHaveBeenCalledOnce();
+    expect(events.map(({ type, pitch, velocity }) => `${type} ${pitch} ${velocity}`)).toEqual([
+      "down 36 95",
+      "up 36 0",
+      "down 36 51",
+    ]);
+  });
 });

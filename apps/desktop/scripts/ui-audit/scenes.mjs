@@ -412,9 +412,11 @@ export const SCENES = [
       await press(page, "radio", "Clip");
       await press(page, "button", "Start from a beat");
       await press(page, "menuitem", "Boom bap");
+      await press(page, "button", "Drum pads");
     },
     shows: '[data-step="0"][aria-pressed="true"]',
     close: async (page) => {
+      await press(page, "button", "Drum pads");
       await press(page, "radio", "Devices");
       for (let edit = 0; edit < 2; edit += 1) await press(page, "button", "Undo");
     },

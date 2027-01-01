@@ -53,8 +53,16 @@ import { midiKeyboards, MidiKeyboardMissingError } from "@/lib/midi/midi-keyboar
 import { countFeature } from "@/lib/count-feature";
 import { usePlayback } from "./usePlayback";
 import { useProjectStore } from "./useProjectStore";
+import type { StepRecording } from "./useStepRecording";
 
 const LAST_MOMENT_MS = 500;
+
+const NO_STEPS: StepRecording = {
+  begin: () => false,
+  covers: () => false,
+  end: () => 0,
+  cancel: () => undefined,
+};
 
 /**
  * Playback stops a little before its last moment is heard, so this waits a bit longer. What is
@@ -123,8 +131,14 @@ function takesNotice(count: number): Notice | null {
   };
 }
 
-/** `prefersMidi` records the MIDI track the on-screen keyboard plays when no track is selected. */
-export function useRecording({ prefersMidi = false } = {}): {
+/**
+ * `prefersMidi` records the MIDI track the on-screen keyboard plays when no track is selected.
+ * `stepRecording` takes the drums that go on the steps of the open step sequencer.
+ */
+export function useRecording({
+  prefersMidi = false,
+  stepRecording = NO_STEPS,
+}: { prefersMidi?: boolean; stepRecording?: StepRecording } = {}): {
   isRecording: boolean;
   /** What is being recorded, or null. */
   recordingKind: RecordingKind | null;
@@ -184,9 +198,14 @@ export function useRecording({ prefersMidi = false } = {}): {
     stopInFlightRef.current = true;
 
     const start = startRef.current;
+    // Stopped during the count-in, so there is nothing to keep.
+    const isCountIn = performance.now() < start.heardAtMs;
     const end = audioEngine.getHeardPosition();
     // At once, as saving many takes can take a moment.
     if (audioEngine.isPlaying()) stopPlayback();
+    const activeCycle = audioEngine.getActiveCycle();
+    if (isCountIn) stepRecording.cancel();
+    const stepHitCount = stepRecording.end();
     const cycle = cycleRef.current;
     const retakenClipId = retakenClipIdRef.current;
     const kind = recordingKindRef.current;
@@ -203,7 +222,7 @@ export function useRecording({ prefersMidi = false } = {}): {
 
     /** One for each time round the cycle, or null for a recording that is one piece. */
     const findPasses = () => {
-      if (!cycle || !end || !isSameCycle(cycle, audioEngine.getActiveCycle())) return null;
+      if (!cycle || !end || !isSameCycle(cycle, activeCycle)) return null;
       const { tempo, timeSignature } = committed;
       const span = { start, end, cycle, tempo, beatsPerBar: barBeats(timeSignature) };
       if (!cameRound(span) && !retakenClipId) return null;
@@ -282,7 +301,7 @@ export function useRecording({ prefersMidi = false } = {}): {
         return {
           ...buildRecordedMidiApply({
             ...target,
-            notes: mergePasses(notes, cycle ?? audioEngine.getActiveCycle()),
+            notes: mergePasses(notes, cycle ?? activeCycle),
             startBeat: start.beat,
           }),
           takeCount: 1,
@@ -305,8 +324,7 @@ export function useRecording({ prefersMidi = false } = {}): {
     };
 
     try {
-      if (performance.now() < start.heardAtMs) {
-        // Stopped during the count-in, so there is nothing to keep.
+      if (isCountIn) {
         getAudioRecorder().cancel();
         midiRecorderRef.current?.cancel();
         if (microphoneLostRef.current) setRecordingNotice(MICROPHONE_LOST_NOTICE);
@@ -317,7 +335,10 @@ export function useRecording({ prefersMidi = false } = {}): {
         await cleanupStagedAssets(stagedAssetPaths, token);
         return;
       }
-      if (!finished) return;
+      if (!finished) {
+        if (stepHitCount > 0) countFeature("midi recording");
+        return;
+      }
       // The song can have changed while the take was saved.
       const extend = makeRoomPatches(committedRef.current, recordedEndBeat(finished.patches));
       dispatch({ type: "COMMIT_PATCHES", patches: [...extend, ...finished.patches] });
@@ -340,7 +361,7 @@ export function useRecording({ prefersMidi = false } = {}): {
       stopInFlightRef.current = false;
       audioEngine.silenceClip(null);
     }
-  }, [dispatch, getAudioRecorder, getImportGuard, stopPlayback, store]);
+  }, [dispatch, getAudioRecorder, getImportGuard, stepRecording, stopPlayback, store]);
 
   const startRecording = useCallback(async () => {
     if (
@@ -376,7 +397,12 @@ export function useRecording({ prefersMidi = false } = {}): {
     importTokenRef.current = batch.token;
 
     midiRecorderRef.current = new MidiInputRecorder(
-      (atMs) => audioEngine.getHeardPosition(atMs)?.unwrappedBeat ?? null,
+      (atMs, type) => {
+        const position = audioEngine.getHeardPosition(atMs);
+        // A note that began before the steps can still end there.
+        const isOnStep = type === "down" && position && stepRecording.covers(position.beat);
+        return position && !isOnStep ? position.unwrappedBeat : null;
+      },
     );
 
     try {
@@ -389,12 +415,11 @@ export function useRecording({ prefersMidi = false } = {}): {
           requestRecordStop();
         });
       }
+      const recordsSteps = kind === "midi" && stepRecording.begin(targetTrackIdRef.current);
       // Its old take would play over the new ones.
-      const retaken = findClipToRetake(
-        project,
-        targetTrackIdRef.current,
-        audioEngine.getActiveCycle(),
-      );
+      const retaken = recordsSteps
+        ? null
+        : findClipToRetake(project, targetTrackIdRef.current, audioEngine.getActiveCycle());
       retakenClipIdRef.current = retaken?.id ?? null;
       audioEngine.silenceClip(retakenClipIdRef.current);
       if (!audioEngine.isPlaying()) {
@@ -412,6 +437,7 @@ export function useRecording({ prefersMidi = false } = {}): {
     } catch (error) {
       getAudioRecorder().cancel();
       midiRecorderRef.current.cancel();
+      stepRecording.cancel();
       audioEngine.silenceClip(null);
       importTokenRef.current = null;
       startInFlightRef.current = false;
@@ -433,6 +459,7 @@ export function useRecording({ prefersMidi = false } = {}): {
     play,
     prefersMidi,
     project,
+    stepRecording,
   ]);
 
   const toggleRecording = useCallback(async () => {

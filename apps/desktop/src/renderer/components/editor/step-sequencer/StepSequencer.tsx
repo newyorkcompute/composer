@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ComponentProps } from "react";
+import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { MidiNote } from "@composer/song";
 import { useDrumClip } from "@/hooks/useDrumClip";
 import { useSampleDrop } from "@/hooks/useSampleDrop";
@@ -11,6 +11,7 @@ import { takeLettersBack } from "@/hooks/useSoftwareKeyboard";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import {
+  beatFits,
   beatLengthPatches,
   drumRows,
   editSteps,
@@ -18,10 +19,10 @@ import {
   loudnessPercent,
   NEW_HIT_VELOCITY,
   rowVelocities,
-  stepGrid,
   stepsPerBarAndBeat,
-  swingOfNotes,
+  swungStepGrid,
   withSwing,
+  type ChosenSwing,
   type DrumRow,
   type StepEdit,
 } from "@/lib/editor/drum-steps";
@@ -64,20 +65,23 @@ export function StepSequencer({
   onPanelHeightPreview,
   onPanelHeightChange,
   panelHeightBounds,
-}: ComponentProps<typeof PianoRoll>) {
+  chosenSwing,
+  onSwingChosen,
+  pads,
+}: ComponentProps<typeof PianoRoll> & {
+  chosenSwing: ChosenSwing | null;
+  onSwingChosen: (chosen: ChosenSwing) => void;
+  pads?: ReactNode;
+}) {
   const drumClip = useDrumClip();
   const { project, dispatch, track, kit, clip, shownClip, isEditable, beatsPerBar } = drumClip;
   const scrollRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const [showsAllRows, setShowsAllRows] = useState(false);
-  /** Used while the beat has no off-beat hits to tell it from. */
-  const [chosenSwing, setChosenSwing] = useState(0);
   const [draggedSwing, setDraggedSwing] = useState<number | null>(null);
 
   const steps = stepsPerBarAndBeat(project.timeSignature);
-  const straightGrid = stepGrid(shownClip, 0);
-  const swing = swingOfNotes(shownClip.notes, straightGrid) ?? chosenSwing;
-  const grid = { ...straightGrid, swing };
+  const grid = swungStepGrid(shownClip, chosenSwing);
 
   const allRows = track && kit ? drumRows(track, kit, shownClip.notes) : [];
   const rows = allRows.filter(
@@ -154,8 +158,8 @@ export function StepSequencer({
 
   const applyStarterBeat = (beat: StarterBeat) => {
     if (!clip || !kit) return;
-    const { notes, lengthBeats } = starterBeatNotes(beat, kit, clip.startBeat, steps.bar);
-    setChosenSwing(beat.swing);
+    const { notes, lengthBeats } = starterBeatNotes(beat, kit, grid.startBeat, steps.bar);
+    onSwingChosen({ clipId: clip.id, swing: beat.swing });
     dispatch({
       type: "COMMIT_PATCHES",
       patches: beatLengthPatches(project, clip, lengthBeats, notes),
@@ -172,8 +176,9 @@ export function StepSequencer({
 
   const commitSwing = (next: number) => {
     setDraggedSwing(null);
-    setChosenSwing(next);
-    if (clip) commitNotes(withSwing(clip.notes, grid, next));
+    if (!clip) return;
+    onSwingChosen({ clipId: clip.id, swing: next });
+    commitNotes(withSwing(clip.notes, grid, next));
   };
 
   const fills: RowFill[] = [
@@ -208,7 +213,8 @@ export function StepSequencer({
         status={isEditable ? stepStatus(pendingEdit, rows) : ""}
         isEditable={isEditable}
         bars={grid.lengthBeats / beatsPerBar}
-        swing={draggedSwing ?? swing}
+        fitsBars={(bars) => beatFits(track?.clips ?? [], shownClip, bars * beatsPerBar)}
+        swing={draggedSwing ?? grid.swing}
         onCollapse={() => onCollapsedChange(true)}
         onStarterBeat={applyStarterBeat}
         onClear={() => commitNotes([])}
@@ -270,8 +276,9 @@ export function StepSequencer({
             {clip && (
               <PlayingStep
                 scrollRef={scrollRef}
-                clip={clip}
+                startBeat={grid.startBeat}
                 lengthBeats={grid.lengthBeats}
+                clipEndBeat={clip.startBeat + clip.durationBeats}
                 stepWidth={stepWidth}
                 namesWidth={NAMES_WIDTH}
               />
@@ -285,6 +292,7 @@ export function StepSequencer({
             />
           )}
         </div>
+        {pads}
         {!clip && <NoDrumClip onNewBeat={drumClip.startNewBeat} />}
       </div>
     </div>

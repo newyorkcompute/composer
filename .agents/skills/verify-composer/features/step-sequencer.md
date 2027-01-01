@@ -16,7 +16,7 @@ A grid in the bottom panel for clips of drum tracks, with a row for each sound a
 
 ## Driving it with control-composer
 
-Preconditions: a MIDI file with a track named `Drums` is on the timeline (`drop --path drums.mid --at start`), and its clip is open.
+Preconditions: a 4/4 MIDI file with a track named `Drums` on the percussion channel (10), and no clap on step 5, is on the timeline (`drop --path drums.mid --at start`), and its clip is open.
 
 - Add a hit: `drag --role button --name "Clap, bar 1, step 5" --by 0,0`. The step's name gains `75% loud`.
 - Start from a beat: `click --role button --name "Start from a beat"`, then `click --role menuitem --name "House"`. The grid has 16 steps and **Bars** shows 1.

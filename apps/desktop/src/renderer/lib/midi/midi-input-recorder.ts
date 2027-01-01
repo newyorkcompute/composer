@@ -15,7 +15,9 @@ export class MidiInputRecorder {
   private unsubscribe: (() => void) | null = null;
 
   /** `getBeatAt` gives null while the song is not being heard. Keys moved then are ignored. */
-  constructor(private readonly getBeatAt: (atMs: number) => Beat | null) {}
+  constructor(
+    private readonly getBeatAt: (atMs: number, type: MidiKeyEvent["type"]) => Beat | null,
+  ) {}
 
   start(keyboards: Pick<MidiKeyboards, "subscribe">): void {
     this.unsubscribe ??= keyboards.subscribe((event) => this.handleKey(event));
@@ -37,7 +39,7 @@ export class MidiInputRecorder {
   }
 
   private handleKey({ type, pitch, velocity, atMs }: MidiKeyEvent): void {
-    const beat = this.getBeatAt(atMs);
+    const beat = this.getBeatAt(atMs, type);
     if (beat === null) return;
     this.endNote(pitch, beat);
     if (type === "down") this.activeNotes.set(pitch, { startBeat: beat, velocity });

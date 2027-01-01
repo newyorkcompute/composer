@@ -73,16 +73,22 @@ function EditorChoices<Value extends string>({
   ref?: React.Ref<HTMLDivElement>;
   editor: keyof typeof EDITOR_CHOICE_CLASS;
   label: string;
-  choices: readonly { value: Value; label: string }[];
+  choices: readonly { value: Value; label: string; disabledReason?: string | undefined }[];
   value: Value;
   onValueChange: (value: Value) => void;
 }) {
   const look = EDITOR_CHOICE_CLASS[editor];
+  // A choice that is off takes no focus, so the group says why.
+  const reasonsId = React.useId();
+  const reasons = choices.flatMap((choice) =>
+    choice.disabledReason ? [`${choice.label}: ${choice.disabledReason}.`] : [],
+  );
   return (
     <RadioGroup
       ref={ref}
       className={look.group}
       aria-label={label}
+      aria-describedby={reasons.length > 0 ? reasonsId : undefined}
       value={value}
       onValueChange={(next) => {
         if (next !== null) onValueChange(next);
@@ -92,11 +98,18 @@ function EditorChoices<Value extends string>({
         <Radio
           key={choice.value}
           value={choice.value}
+          disabled={choice.disabledReason !== undefined}
+          title={choice.disabledReason}
           className={cn(look.choice, "editor-pressable")}
         >
           {choice.label}
         </Radio>
       ))}
+      {reasons.length > 0 && (
+        <span id={reasonsId} hidden>
+          {reasons.join(" ")}
+        </span>
+      )}
     </RadioGroup>
   );
 }

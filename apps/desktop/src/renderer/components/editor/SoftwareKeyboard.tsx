@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Minus, Plus } from "lucide-react";
 import { Button } from "@composer/ui/components/button";
 import {
@@ -8,34 +8,16 @@ import {
   takeLettersBack,
   type SoftwareKeyboardState,
 } from "@/hooks/useSoftwareKeyboard";
+import { usePressedPitches } from "@/hooks/usePressedPitches";
 import { useProjectContent } from "@/hooks/useProjectStore";
 import { cNoteLabel, isBlackKey, midiPitchLabel } from "@/lib/editor/piano-roll";
 import { resolvePianoRollAuditionTrackId } from "@/lib/editor/piano-roll-audition";
 import { findTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
-import { midiKeyboards } from "@/lib/midi/midi-keyboards";
 import { letterForSemitone } from "@/lib/midi/typing-keys";
 import { cn } from "@composer/ui/lib/utils";
 
 /** Three octaves and the C above them. */
 const KEY_COUNT = 37;
-
-/** Keys down on any keyboard, so playing a MIDI keyboard lights them up too. */
-function usePressedPitches(): ReadonlySet<number> {
-  const [pressed, setPressed] = useState<ReadonlySet<number>>(new Set());
-  useEffect(
-    () =>
-      midiKeyboards.subscribe(({ type, pitch }) =>
-        setPressed((current) => {
-          const next = new Set(current);
-          if (type === "down") next.add(pitch);
-          else next.delete(pitch);
-          return next;
-        }),
-      ),
-    [],
-  );
-  return pressed;
-}
 
 function Stepper({
   label,

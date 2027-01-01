@@ -2,8 +2,12 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { midiKeyboards } from "@/lib/midi/midi-keyboards";
+import { NEW_HIT_VELOCITY } from "@/lib/editor/drum-steps";
+import type { DrumPad } from "@/lib/editor/drum-pads";
 import { takesLetters, typingActionForCode } from "@/lib/midi/typing-keys";
 
+/** What Shift does to a drum pad. */
+const SOFT_HIT_VELOCITY = 51;
 const KEYBOARD_ID = "on-screen";
 const SEMITONES_PER_OCTAVE = 12;
 const VELOCITY_STEP = 16;
@@ -11,6 +15,8 @@ export const MAX_PITCH = 127;
 /** C1 to C7, with C4 in the middle. */
 const BASE_PITCHES = { min: 24, max: 96, default: 60 };
 const VELOCITIES = { min: 15, max: MAX_PITCH, default: 95 };
+
+type PadHit = { pitch: number; atMs: number; isSoft: boolean };
 
 export interface SoftwareKeyboardState {
   open: boolean;
@@ -21,6 +27,7 @@ export interface SoftwareKeyboardState {
   shiftOctave: (steps: 1 | -1) => void;
   shiftVelocity: (steps: 1 | -1) => void;
   press: (pitch: number, atMs: number) => void;
+  hitPad: (hit: PadHit) => void;
   release: (pitch: number, atMs: number) => void;
 }
 
@@ -35,9 +42,9 @@ export function takeLettersBack(): void {
 
 /**
  * A keyboard played with letter keys or the mouse. It sends notes the way a MIDI
- * keyboard does, so they sound and record the same.
+ * keyboard does, so they sound and record the same. On a drum track the letters hit `pads`.
  */
-export function useSoftwareKeyboard(): SoftwareKeyboardState {
+export function useSoftwareKeyboard(pads: readonly DrumPad[] | null = null): SoftwareKeyboardState {
   const [open, setOpen] = useState(false);
   const [basePitch, setBasePitch] = useState(BASE_PITCHES.default);
   const [velocity, setVelocity] = useState(VELOCITIES.default);
@@ -57,15 +64,25 @@ export function useSoftwareKeyboard(): SoftwareKeyboardState {
       midiKeyboards.handleKey(KEYBOARD_ID, { type: "down", pitch, velocity, atMs }),
     [velocity],
   );
+  const hitPad = useCallback(
+    ({ pitch, atMs, isSoft }: PadHit) =>
+      midiKeyboards.handleKey(KEYBOARD_ID, {
+        type: "down",
+        pitch,
+        velocity: isSoft ? SOFT_HIT_VELOCITY : NEW_HIT_VELOCITY,
+        atMs,
+      }),
+    [],
+  );
   const release = useCallback(
     (pitch: number, atMs: number) =>
       midiKeyboards.handleKey(KEYBOARD_ID, { type: "up", pitch, velocity: 0, atMs }),
     [],
   );
 
-  const latest = useRef({ basePitch, press });
+  const latest = useRef({ basePitch, press, pads });
   useLayoutEffect(() => {
-    latest.current = { basePitch, press };
+    latest.current = { basePitch, press, pads };
   });
 
   useEffect(() => {
@@ -98,12 +115,26 @@ export function useSoftwareKeyboard(): SoftwareKeyboardState {
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const action = typingActionForCode(event.code);
-      if (!action || takesLetters(event.target)) return;
+      const drums = latest.current.pads;
+      const pad = drums?.find(({ code }) => code === event.code);
+      const action = drums ? null : typingActionForCode(event.code);
+      if ((!pad && !action) || takesLetters(event.target)) return;
       // Runs before the app's shortcuts, which use some of the same letters.
       event.preventDefault();
       event.stopImmediatePropagation();
       if (event.repeat) return;
+      if (pad) {
+        releaseCode(event.code, event.timeStamp);
+        if (!pad.sound) return;
+        pitches.set(event.code, pad.sound.pitch);
+        hitPad({
+          pitch: pad.sound.pitch,
+          atMs: event.timeStamp,
+          isSoft: event.shiftKey,
+        });
+        return;
+      }
+      if (!action) return;
       if (action.type !== "note") {
         const shift = action.type === "octave" ? shiftOctave : shiftVelocity;
         shift(action.steps);
@@ -130,10 +161,20 @@ export function useSoftwareKeyboard(): SoftwareKeyboardState {
       window.removeEventListener("blur", releaseAll);
       midiKeyboards.detach(KEYBOARD_ID);
     };
-  }, [open, release, shiftOctave, shiftVelocity]);
+  }, [open, hitPad, release, shiftOctave, shiftVelocity]);
 
   return useMemo(
-    () => ({ open, toggle, basePitch, velocity, shiftOctave, shiftVelocity, press, release }),
-    [open, toggle, basePitch, velocity, shiftOctave, shiftVelocity, press, release],
+    () => ({
+      open,
+      toggle,
+      basePitch,
+      velocity,
+      shiftOctave,
+      shiftVelocity,
+      press,
+      hitPad,
+      release,
+    }),
+    [open, toggle, basePitch, velocity, shiftOctave, shiftVelocity, press, hitPad, release],
   );
 }

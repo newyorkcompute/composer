@@ -45,6 +45,7 @@ describe("track-selection-outside-click", () => {
     ["the bottom editor", "editor-piano-roll"],
     ["the Composer chat panel", "editor-composer"],
     ["the transport bar", "editor-transport"],
+    ["the drum pads", "editor-drum-pads"],
     ["the arrangement toolbar", "editor-ruler-gutter"],
     ["the arrangement footer", "editor-arrangement-footer"],
   ])("keeps the selection for presses inside %s", (_label, className) => {

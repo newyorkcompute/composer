@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../../../test/setup-react";
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useState, type ComponentProps } from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createEmptyMidiTrack, type MidiClip, type MidiTrack } from "@composer/song";
@@ -10,6 +10,7 @@ import {
   getActiveEditingSurface,
   setActiveEditingSurface,
 } from "@/lib/editor/active-editing-surface";
+import type { ChosenSwing } from "@/lib/editor/drum-steps";
 import { mockComposerApi } from "../../../../test/composer-api";
 import { StepSequencer } from "./StepSequencer";
 
@@ -41,6 +42,13 @@ const track: MidiTrack = {
 const xOf = (step: number) => 128 + step * 24 + 12;
 
 let notes: () => string[];
+
+function Sequencer(
+  props: Omit<ComponentProps<typeof StepSequencer>, "chosenSwing" | "onSwingChosen">,
+) {
+  const [chosenSwing, setChosenSwing] = useState<ChosenSwing | null>(null);
+  return <StepSequencer {...props} chosenSwing={chosenSwing} onSwingChosen={setChosenSwing} />;
+}
 
 function Song({ seed, selectsClip }: { seed: MidiTrack; selectsClip: boolean }) {
   const { dispatch, project } = useProjectStore();
@@ -74,7 +82,7 @@ function show(seed: MidiTrack = track, selectsClip = true) {
   render(
     <ProjectStoreProvider>
       <Song seed={seed} selectsClip={selectsClip} />
-      <StepSequencer
+      <Sequencer
         viewTabs={null}
         onCollapsedChange={vi.fn()}
         panelHeight={240}
@@ -115,6 +123,20 @@ describe("StepSequencer", () => {
     expect(step("Snare", 5)).toHaveAttribute("aria-pressed", "true");
     drag("Snare", 4, 4);
     expect(notes()).toEqual(["36@0:127"]);
+  });
+
+  it("doesn't let a beat grow into the next clip", async () => {
+    const user = show({ ...track, clips: [clip, { ...clip, id: "next", startBeat: 8 }] });
+    expect(screen.getByRole("radio", { name: "2" })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: "4" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "4" })).toHaveAttribute(
+      "title",
+      "The next clip is in the way",
+    );
+    expect(screen.getByRole("radiogroup", { name: "Length of the beat in bars" }))
+      .toHaveAccessibleDescription("4: The next clip is in the way.");
+    await user.click(screen.getByRole("radio", { name: "2" }));
+    expect(screen.getByRole("radio", { name: "2" })).toBeChecked();
   });
 
   it("draws along a row with one drag, which one undo takes back", async () => {

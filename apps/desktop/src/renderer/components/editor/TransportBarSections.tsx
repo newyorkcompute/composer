@@ -178,6 +178,8 @@ interface TransportToolsClusterProps {
   onToggleMetronome: () => void;
   keyboardOpen: boolean;
   onKeyboardToggle: () => void;
+  /** The letters play the pads of a drum track, and not piano keys. */
+  keyboardHasPads: boolean;
 }
 
 /** What helps while playing or recording, after the readout. */
@@ -187,7 +189,11 @@ export function TransportToolsCluster({
   onToggleMetronome,
   keyboardOpen,
   onKeyboardToggle,
+  keyboardHasPads,
 }: TransportToolsClusterProps) {
+  const names = keyboardHasPads
+    ? { label: "Drum pads", hide: "Hide drum pads", show: "Play drums with your keyboard" }
+    : { label: "On-screen keyboard", hide: "Hide keyboard", show: "Play notes with your keyboard" };
   return (
     <div className="flex shrink-0 items-center gap-1">
       <TransportButton
@@ -201,8 +207,8 @@ export function TransportToolsCluster({
       />
       <TransportButton
         discClassName={TOGGLE_DISC}
-        label="On-screen keyboard"
-        tooltip={`${keyboardOpen ? "Hide keyboard" : "Play notes with your keyboard"} (${KEYBOARD_SHORTCUT_LABEL})`}
+        label={names.label}
+        tooltip={`${keyboardOpen ? names.hide : names.show} (${KEYBOARD_SHORTCUT_LABEL})`}
         icon={<KeyboardMusic size={16} />}
         aria-pressed={keyboardOpen}
         onClick={onKeyboardToggle}
