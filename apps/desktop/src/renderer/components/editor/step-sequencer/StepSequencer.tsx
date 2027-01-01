@@ -19,10 +19,10 @@ import {
   loudnessPercent,
   NEW_HIT_VELOCITY,
   rowVelocities,
-  stepGrid,
   stepsPerBarAndBeat,
-  swingOfNotes,
+  swungStepGrid,
   withSwing,
+  type ChosenSwing,
   type DrumRow,
   type StepEdit,
 } from "@/lib/editor/drum-steps";
@@ -65,21 +65,23 @@ export function StepSequencer({
   onPanelHeightPreview,
   onPanelHeightChange,
   panelHeightBounds,
+  chosenSwing,
+  onSwingChosen,
   pads,
-}: ComponentProps<typeof PianoRoll> & { pads?: ReactNode }) {
+}: ComponentProps<typeof PianoRoll> & {
+  chosenSwing: ChosenSwing | null;
+  onSwingChosen: (chosen: ChosenSwing) => void;
+  pads?: ReactNode;
+}) {
   const drumClip = useDrumClip();
   const { project, dispatch, track, kit, clip, shownClip, isEditable, beatsPerBar } = drumClip;
   const scrollRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const [showsAllRows, setShowsAllRows] = useState(false);
-  /** Used while the beat has no off-beat hits to tell it from. */
-  const [chosenSwing, setChosenSwing] = useState(0);
   const [draggedSwing, setDraggedSwing] = useState<number | null>(null);
 
   const steps = stepsPerBarAndBeat(project.timeSignature);
-  const straightGrid = stepGrid(shownClip, 0);
-  const swing = swingOfNotes(shownClip.notes, straightGrid) ?? chosenSwing;
-  const grid = { ...straightGrid, swing };
+  const grid = swungStepGrid(shownClip, chosenSwing);
 
   const allRows = track && kit ? drumRows(track, kit, shownClip.notes) : [];
   const rows = allRows.filter(
@@ -157,7 +159,7 @@ export function StepSequencer({
   const applyStarterBeat = (beat: StarterBeat) => {
     if (!clip || !kit) return;
     const { notes, lengthBeats } = starterBeatNotes(beat, kit, grid.startBeat, steps.bar);
-    setChosenSwing(beat.swing);
+    onSwingChosen({ clipId: clip.id, swing: beat.swing });
     dispatch({
       type: "COMMIT_PATCHES",
       patches: beatLengthPatches(project, clip, lengthBeats, notes),
@@ -174,8 +176,9 @@ export function StepSequencer({
 
   const commitSwing = (next: number) => {
     setDraggedSwing(null);
-    setChosenSwing(next);
-    if (clip) commitNotes(withSwing(clip.notes, grid, next));
+    if (!clip) return;
+    onSwingChosen({ clipId: clip.id, swing: next });
+    commitNotes(withSwing(clip.notes, grid, next));
   };
 
   const fills: RowFill[] = [
@@ -211,7 +214,7 @@ export function StepSequencer({
         isEditable={isEditable}
         bars={grid.lengthBeats / beatsPerBar}
         fitsBars={(bars) => beatFits(track?.clips ?? [], shownClip, bars * beatsPerBar)}
-        swing={draggedSwing ?? swing}
+        swing={draggedSwing ?? grid.swing}
         onCollapse={() => onCollapsedChange(true)}
         onStarterBeat={applyStarterBeat}
         onClear={() => commitNotes([])}

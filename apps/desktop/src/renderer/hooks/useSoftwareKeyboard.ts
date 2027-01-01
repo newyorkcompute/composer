@@ -16,6 +16,8 @@ export const MAX_PITCH = 127;
 const BASE_PITCHES = { min: 24, max: 96, default: 60 };
 const VELOCITIES = { min: 15, max: MAX_PITCH, default: 95 };
 
+type PadHit = { pitch: number; atMs: number; isSoft: boolean };
+
 export interface SoftwareKeyboardState {
   open: boolean;
   toggle: () => void;
@@ -25,7 +27,7 @@ export interface SoftwareKeyboardState {
   shiftOctave: (steps: 1 | -1) => void;
   shiftVelocity: (steps: 1 | -1) => void;
   press: (pitch: number, atMs: number) => void;
-  hitPad: (pitch: number, atMs: number, isSoft: boolean) => void;
+  hitPad: (hit: PadHit) => void;
   release: (pitch: number, atMs: number) => void;
 }
 
@@ -63,7 +65,7 @@ export function useSoftwareKeyboard(pads: readonly DrumPad[] | null = null): Sof
     [velocity],
   );
   const hitPad = useCallback(
-    (pitch: number, atMs: number, isSoft: boolean) =>
+    ({ pitch, atMs, isSoft }: PadHit) =>
       midiKeyboards.handleKey(KEYBOARD_ID, {
         type: "down",
         pitch,
@@ -125,7 +127,11 @@ export function useSoftwareKeyboard(pads: readonly DrumPad[] | null = null): Sof
         releaseCode(event.code, event.timeStamp);
         if (!pad.sound) return;
         pitches.set(event.code, pad.sound.pitch);
-        hitPad(pad.sound.pitch, event.timeStamp, event.shiftKey);
+        hitPad({
+          pitch: pad.sound.pitch,
+          atMs: event.timeStamp,
+          isSoft: event.shiftKey,
+        });
         return;
       }
       if (!action) return;

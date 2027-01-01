@@ -376,6 +376,7 @@ describe("useRecording", () => {
       begin: vi.fn(() => true),
       covers: vi.fn(() => true),
       end: vi.fn(() => 2),
+      cancel: vi.fn(),
     };
 
     const { result } = renderHook(() => useRecording({ prefersMidi: true, stepRecording }));
@@ -390,6 +391,52 @@ describe("useRecording", () => {
     expect(dispatch).not.toHaveBeenCalled();
     expect(countFeature).toHaveBeenCalledWith("midi recording");
     expect(shownNotice()).toBeNull();
+  });
+
+  it("ends a note that began before the steps where its key comes up", async () => {
+    trackIds = [];
+    connectKeyboard.mockResolvedValue(true);
+    const stepRecording = {
+      begin: () => true,
+      covers: (beat: number) => beat >= 10,
+      end: () => 0,
+      cancel: vi.fn(),
+    };
+
+    const { result } = renderHook(() => useRecording({ prefersMidi: true, stepRecording }));
+    await act(() => result.current.toggleRecording());
+    const key = (type: "down" | "up", beat: number) => {
+      engine.getHeardPosition.mockReturnValue(heardAt(beat, 0));
+      for (const listener of keyListeners) listener({ type, pitch: 36, velocity: 90, atMs: 0 });
+    };
+    key("down", 9);
+    key("up", 10.5);
+    engine.getHeardPosition.mockReturnValue(heardAt(12, 0));
+    await act(() => result.current.toggleRecording());
+
+    const patches = dispatch.mock.calls.flatMap(([action]) => action.patches ?? []);
+    const notes = patches.flatMap((patch) => patch.clip?.notes ?? []);
+    expect(notes).toEqual([expect.objectContaining({ startBeat: 9, durationBeats: 1.5 })]);
+    expect(stepRecording.cancel).not.toHaveBeenCalled();
+  });
+
+  it("drops the drums of a recording that stops during the count-in", async () => {
+    trackIds = [];
+    connectKeyboard.mockResolvedValue(true);
+    const stepRecording = {
+      begin: () => true,
+      covers: () => true,
+      end: vi.fn(() => 0),
+      cancel: vi.fn(),
+    };
+    engine.getHeardPosition.mockReturnValue(heardAt(8, performance.now() + 60_000));
+
+    const { result } = renderHook(() => useRecording({ prefersMidi: true, stepRecording }));
+    await act(() => result.current.toggleRecording());
+    await act(() => result.current.toggleRecording());
+
+    expect(stepRecording.cancel).toHaveBeenCalledOnce();
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it("keeps a take when a new time signature moves the end of the song before it", async () => {

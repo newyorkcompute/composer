@@ -78,11 +78,17 @@ function EditorChoices<Value extends string>({
   onValueChange: (value: Value) => void;
 }) {
   const look = EDITOR_CHOICE_CLASS[editor];
+  // A choice that is off takes no focus, so the group says why.
+  const reasonsId = React.useId();
+  const reasons = choices.flatMap((choice) =>
+    choice.disabledReason ? [`${choice.label}: ${choice.disabledReason}.`] : [],
+  );
   return (
     <RadioGroup
       ref={ref}
       className={look.group}
       aria-label={label}
+      aria-describedby={reasons.length > 0 ? reasonsId : undefined}
       value={value}
       onValueChange={(next) => {
         if (next !== null) onValueChange(next);
@@ -99,6 +105,11 @@ function EditorChoices<Value extends string>({
           {choice.label}
         </Radio>
       ))}
+      {reasons.length > 0 && (
+        <span id={reasonsId} hidden>
+          {reasons.join(" ")}
+        </span>
+      )}
     </RadioGroup>
   );
 }

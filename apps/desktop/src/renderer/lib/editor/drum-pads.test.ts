@@ -24,11 +24,16 @@ describe("drumPads", () => {
     ]);
   });
 
+  it("knows every pitch of a drum, as another keyboard can play its other kick", () => {
+    const kick = drumPads(drums, "studio-kit").find(({ letter }) => letter === "A");
+    expect(kick?.sound).toMatchObject({ pitch: 36, pitches: expect.arrayContaining([35, 36]) });
+  });
+
   it("puts samples without a pad of their own where the kit has no sound", () => {
     const track: MidiTrack = {
       ...drums,
       instrumentId: "drum-kit",
-      samples: [{ pitch: 70, name: "Vinyl", assetPath: "assets/vinyl.wav" } as never],
+      samples: [{ pitch: 70, name: "Vinyl", assetPath: "assets/vinyl.wav" }],
     };
     const empty = names({ ...track, samples: [] }, "drum-kit").filter((name) => name.endsWith("-"));
     expect(empty.length).toBeGreaterThan(0);
@@ -55,5 +60,10 @@ describe("pitchesHitAt", () => {
     const later = { ...clip, durationBeats: 9, loopOffsetBeats: 1 };
     const atLater = (beat: number) => pitchesHitAt({ ...drums, clips: [later] }, beat);
     expect([4, 5, 8, 9].map((beat) => atLater(beat).length)).toEqual([0, 1, 0, 1]);
+    // It doesn't repeat, so hits before the offset play too.
+    const once = { ...clip, durationBeats: 4, loopOffsetBeats: 2 };
+    expect(pitchesHitAt({ ...drums, clips: [once] }, 5)).toEqual([38]);
+    const late = { ...clip, notes: [{ ...clip.notes[0]!, startBeat: 7.9 }] };
+    expect(pitchesHitAt({ ...drums, clips: [late] }, 8.05)).toEqual([38]);
   });
 });

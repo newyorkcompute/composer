@@ -1,13 +1,13 @@
-import { normalizeMidiClipLoop, type Beat, type MidiTrack } from "@composer/song";
+import { expandedMidiClipNotesInRange, type Beat, type MidiTrack } from "@composer/song";
 import type { DrumKitId } from "@composer/song/instruments";
-import { drumRows } from "./drum-steps";
+import { drumRows, type DrumRow } from "./drum-steps";
 
 export type DrumPad = {
   letter: string;
   /** The physical key, so the pads keep their shape on other keyboard layouts. */
   code: string;
   /** Null for a pad that the kit has no sound for. */
-  sound: { pitch: number; name: string } | null;
+  sound: Pick<DrumRow, "pitch" | "pitches" | "name"> | null;
 };
 
 /** Four pads a row, where the left hand rests: kick, snare and hats on the home keys. */
@@ -27,6 +27,8 @@ const PADS: readonly (readonly [letter: string, pitch: number])[] = [
 ];
 /** How long a pad stays lit after the song plays its drum. */
 const LIT_BEATS = 0.2;
+/** Counts a hit from the very moment it plays, also where beats are rounded. */
+const ROUNDING_BEATS = 1e-5;
 
 /** The pads of a drum track. Sounds without a pad of their own go where the kit has none. */
 export function drumPads(track: MidiTrack, kit: DrumKitId): DrumPad[] {
@@ -36,24 +38,19 @@ export function drumPads(track: MidiTrack, kit: DrumKitId): DrumPad[] {
   const spare = rows.filter((row) => !placed.has(row));
   return PADS.map(([letter, pitch]) => {
     const own = rowOf(pitch);
-    const sound = own ? { pitch, name: own.name } : (spare.shift() ?? null);
+    const sound = own ? { ...own, pitch } : (spare.shift() ?? null);
     return {
       letter,
       code: `Key${letter}`,
-      sound: sound && { pitch: sound.pitch, name: sound.name },
+      sound: sound && { pitch: sound.pitch, pitches: sound.pitches, name: sound.name },
     };
   });
 }
 
 /** The pitches that the track's clips have just hit at a place in the song. */
 export function pitchesHitAt(track: MidiTrack, beat: Beat): number[] {
-  return track.clips.flatMap((clip) => {
-    const { sourceStartBeat, loopLengthBeats, clipEndBeat } = normalizeMidiClipLoop(clip);
-    const local = beat - sourceStartBeat;
-    if (local < 0 || beat >= clipEndBeat) return [];
-    const sourceBeat = sourceStartBeat + (local % loopLengthBeats);
-    return clip.notes
-      .filter(({ startBeat }) => sourceBeat >= startBeat && sourceBeat < startBeat + LIT_BEATS)
-      .map(({ pitch }) => pitch);
-  });
+  const until = beat + ROUNDING_BEATS;
+  return track.clips.flatMap((clip) =>
+    expandedMidiClipNotesInRange(clip, until - LIT_BEATS, until).map(({ pitch }) => pitch),
+  );
 }

@@ -12,6 +12,7 @@ import {
   playingStep,
   rowVelocities,
   stepGrid,
+  stepOfHit,
   stepsPerBarAndBeat,
   swingOfNotes,
   withSwing,
@@ -254,4 +255,14 @@ it("puts a new beat on the first free bars from the playhead", () => {
   expect(freeBarFrom([], 6, 8, 4)).toBe(4);
   expect(freeBarFrom(clips, 1, 8, 4)).toBe(16);
   expect(freeBarFrom(clips, 1, 4, 4)).toBe(4);
+});
+
+describe("stepOfHit", () => {
+  it("takes a hit right before an odd-length beat starts over as its first step", () => {
+    const clip = clipOf([], { durationBeats: 12.125, loopLengthBeats: 6.0625 });
+    const hit = stepOfHit(4 + 6.05, clip, stepGrid(clip, 0));
+    expect(hit?.step).toBe(0);
+    expect(hit?.beatsUntil).toBeCloseTo(0.0125);
+    expect(stepOfHit(4 + 6.01, clip, stepGrid(clip, 0))?.step).toBe(24);
+  });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, type PointerEvent } from "react";
 import type { MidiTrack, Project, StoreAction } from "@composer/song";
 import type { DrumKitId } from "@composer/song/instruments";
 import { usePlayedPitches } from "@/hooks/useDrumPads";
@@ -31,6 +32,25 @@ export function DrumPads({
 }) {
   const pressed = usePressedPitches();
   const played = usePlayedPitches(track);
+  const isLit = (pitch: number) => pressed.has(pitch) || played.has(pitch);
+
+  const { hitPad, release } = keyboard;
+  /** The pitch under each pointer that is down. */
+  const heldRef = useRef(new Map<number, number>());
+  const letGo = (event: PointerEvent) => {
+    const pitch = heldRef.current.get(event.pointerId);
+    if (pitch === undefined) return;
+    heldRef.current.delete(event.pointerId);
+    release(pitch, event.timeStamp);
+  };
+  useEffect(() => {
+    const held = heldRef.current;
+    // Pads that close while one is pressed never see the pointer come up.
+    return () => {
+      for (const pitch of held.values()) release(pitch, performance.now());
+      held.clear();
+    };
+  }, [release]);
 
   return (
     <div
@@ -67,15 +87,16 @@ export function DrumPads({
             aria-label={sound ? undefined : `Empty pad ${letter}`}
             className={cn(
               "editor-drum-pad",
-              sound && (pressed.has(sound.pitch) || played.has(sound.pitch)) && "is-lit",
+              sound?.pitches.some(isLit) && "is-lit",
             )}
             onPointerDown={(event) => {
               if (event.button !== 0 || !sound) return;
               event.currentTarget.setPointerCapture?.(event.pointerId);
-              keyboard.hitPad(sound.pitch, event.timeStamp, event.shiftKey);
+              heldRef.current.set(event.pointerId, sound.pitch);
+              hitPad({ pitch: sound.pitch, atMs: event.timeStamp, isSoft: event.shiftKey });
             }}
-            onPointerUp={(event) => sound && keyboard.release(sound.pitch, event.timeStamp)}
-            onPointerCancel={(event) => sound && keyboard.release(sound.pitch, event.timeStamp)}
+            onPointerUp={letGo}
+            onPointerCancel={letGo}
           >
             <span className="editor-drum-pad-name">{sound?.name}</span>{" "}
             <kbd className="editor-drum-pad-letter">{letter}</kbd>

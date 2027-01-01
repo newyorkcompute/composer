@@ -1,7 +1,7 @@
 import type { Beat, MidiClip } from "@composer/song";
 import type { SongPosition } from "@/lib/audio/audio-engine-types";
 import type { MidiKeyboards, MidiKeyEvent } from "@/lib/midi/midi-keyboards";
-import { STEP_BEATS, stepGrid, stepOfHit, swingOfNotes } from "./drum-steps";
+import { STEP_BEATS, stepOfHit, type StepGrid } from "./drum-steps";
 
 export type StepHit = { pitch: number; step: number; velocity: number };
 
@@ -19,6 +19,7 @@ export class StepRecorder {
     private readonly options: {
       /** The clip as it is now, or null once it is gone. */
       getClip: () => MidiClip | null;
+      getGrid: (clip: MidiClip) => StepGrid;
       getTempo: () => number;
       getPosition: (atMs: number) => SongPosition | null;
       onHits: (hits: readonly StepHit[]) => void;
@@ -31,13 +32,18 @@ export class StepRecorder {
 
   /** Stop, placing the hits that still wait. Returns how many there were in all. */
   finish(): number {
+    const hits = [...this.waiting.keys()];
+    this.cancel();
+    this.place(hits);
+    return this.count;
+  }
+
+  /** Stop without the hits that still wait. */
+  cancel(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;
     for (const timeout of this.waiting.values()) window.clearTimeout(timeout);
-    const hits = [...this.waiting.keys()];
     this.waiting.clear();
-    this.place(hits);
-    return this.count;
   }
 
   /** Whether a hit at this place in the song goes on a step. */
@@ -47,10 +53,7 @@ export class StepRecorder {
 
   private find(songBeat: Beat) {
     const clip = this.options.getClip();
-    if (!clip) return null;
-    const straight = stepGrid(clip, 0);
-    const grid = { ...straight, swing: swingOfNotes(clip.notes, straight) ?? 0 };
-    return stepOfHit(songBeat, clip, grid);
+    return clip && stepOfHit(songBeat, clip, this.options.getGrid(clip));
   }
 
   private handleKey({ type, pitch, velocity, atMs }: MidiKeyEvent): void {

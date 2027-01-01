@@ -57,7 +57,12 @@ import type { StepRecording } from "./useStepRecording";
 
 const LAST_MOMENT_MS = 500;
 
-const NO_STEPS: StepRecording = { begin: () => false, covers: () => false, end: () => 0 };
+const NO_STEPS: StepRecording = {
+  begin: () => false,
+  covers: () => false,
+  end: () => 0,
+  cancel: () => undefined,
+};
 
 /**
  * Playback stops a little before its last moment is heard, so this waits a bit longer. What is
@@ -193,10 +198,13 @@ export function useRecording({
     stopInFlightRef.current = true;
 
     const start = startRef.current;
+    // Stopped during the count-in, so there is nothing to keep.
+    const isCountIn = performance.now() < start.heardAtMs;
     const end = audioEngine.getHeardPosition();
     // At once, as saving many takes can take a moment.
     if (audioEngine.isPlaying()) stopPlayback();
     const activeCycle = audioEngine.getActiveCycle();
+    if (isCountIn) stepRecording.cancel();
     const stepHitCount = stepRecording.end();
     const cycle = cycleRef.current;
     const retakenClipId = retakenClipIdRef.current;
@@ -316,8 +324,7 @@ export function useRecording({
     };
 
     try {
-      if (performance.now() < start.heardAtMs) {
-        // Stopped during the count-in, so there is nothing to keep.
+      if (isCountIn) {
         getAudioRecorder().cancel();
         midiRecorderRef.current?.cancel();
         if (microphoneLostRef.current) setRecordingNotice(MICROPHONE_LOST_NOTICE);
@@ -390,9 +397,11 @@ export function useRecording({
     importTokenRef.current = batch.token;
 
     midiRecorderRef.current = new MidiInputRecorder(
-      (atMs) => {
+      (atMs, type) => {
         const position = audioEngine.getHeardPosition(atMs);
-        return position && !stepRecording.covers(position.beat) ? position.unwrappedBeat : null;
+        // A note that began before the steps can still end there.
+        const isOnStep = type === "down" && position && stepRecording.covers(position.beat);
+        return position && !isOnStep ? position.unwrappedBeat : null;
       },
     );
 
@@ -428,7 +437,7 @@ export function useRecording({
     } catch (error) {
       getAudioRecorder().cancel();
       midiRecorderRef.current.cancel();
-      stepRecording.end();
+      stepRecording.cancel();
       audioEngine.silenceClip(null);
       importTokenRef.current = null;
       startInFlightRef.current = false;

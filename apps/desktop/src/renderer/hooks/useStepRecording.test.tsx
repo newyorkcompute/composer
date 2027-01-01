@@ -3,6 +3,7 @@ import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { createEmptyMidiTrack, type MidiClip, type MidiTrack } from "@composer/song";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ChosenSwing } from "@/lib/editor/drum-steps";
 import { midiKeyboards } from "@/lib/midi/midi-keyboards";
 import { mockComposerApi } from "../../test/composer-api";
 import { ProjectStoreProvider, useProjectStore } from "./useProjectStore";
@@ -40,9 +41,9 @@ const track: MidiTrack = {
   clips: [clip],
 };
 
-function setup(seed: MidiTrack = track) {
+function setup(seed: MidiTrack = track, chosenSwing: ChosenSwing | null = null) {
   const { result } = renderHook(
-    () => ({ song: useProjectStore(), steps: useStepRecording("beat") }),
+    () => ({ song: useProjectStore(), steps: useStepRecording("beat", chosenSwing) }),
     { wrapper: ProjectStoreProvider },
   );
   act(() => result.current.song.dispatch({ type: "ADD_MIDI_TRACK", track: seed }));
@@ -103,6 +104,38 @@ describe("useStepRecording", () => {
     hit(36, 4);
     hit(38, 5);
     act(() => result.current.song.dispatch({ type: "UNDO" }));
+    expect(hits()).toEqual(["36@0:127"]);
+  });
+
+  it("does not share an Undo with an edit made meanwhile, or bring undone hits back", () => {
+    const { result, hit, hits, begin } = setup();
+    const { dispatch } = result.current.song;
+    begin();
+    hit(38, 5);
+    act(() => dispatch({ type: "UNDO" }));
+    hit(39, 6);
+    expect(hits()).toEqual(["36@0:127", "39@8:95"]);
+    act(() => dispatch({ type: "ADD_MIDI_TRACK", track: createEmptyMidiTrack("Keys") }));
+    hit(42, 5);
+    act(() => dispatch({ type: "UNDO" }));
+    expect(hits()).toEqual(["36@0:127", "39@8:95"]);
+    expect(result.current.song.project.tracks).toHaveLength(2);
+  });
+
+  it("uses the swing picked for a beat without off-beat hits", () => {
+    const { result, hit, begin } = setup(track, { clipId: "beat", swing: 1 });
+    begin();
+    hit(38, 4.34);
+    const drums = result.current.song.project.tracks[0] as MidiTrack;
+    expect(drums.clips[0]!.notes[1]!.startBeat).toBeCloseTo(4 + 1 / 3);
+  });
+
+  it("drops waiting hits when the recording is canceled", () => {
+    const { result, hit, hits, begin } = setup();
+    begin();
+    hit(38, 4, { earlyMs: 40 });
+    act(() => result.current.steps.cancel());
+    act(() => vi.advanceTimersByTime(600));
     expect(hits()).toEqual(["36@0:127"]);
   });
 

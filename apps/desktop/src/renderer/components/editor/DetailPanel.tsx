@@ -2,7 +2,7 @@
 
 import { useRef, type ComponentProps, type ReactNode } from "react";
 import { findSelectedMidiClip } from "@/hooks/usePianoRollClipContext";
-import { drumKitOfTrack } from "@/lib/editor/drum-steps";
+import { drumKitOfTrack, type ChosenSwing } from "@/lib/editor/drum-steps";
 import type { DetailView, DrumView } from "@/lib/editor/detail-track";
 import type { DeviceChannel, Project, StoreAction, Track } from "@composer/song";
 import { AudioEditor } from "./AudioEditor";
@@ -22,6 +22,8 @@ type DetailPanelProps = Omit<ComponentProps<typeof AudioEditor>, "viewTabs"> & {
   onViewChange: (view: DetailView) => void;
   drumView: DrumView;
   onDrumViewChange: (view: DrumView) => void;
+  chosenSwing: ChosenSwing | null;
+  onSwingChosen: (chosen: ChosenSwing) => void;
   /** Shown next to the steps of a drum clip. */
   drumPads: ReactNode;
   onEditGroup: (groupId: string) => void;
@@ -39,6 +41,8 @@ export function DetailPanel({
   onViewChange,
   drumView,
   onDrumViewChange,
+  chosenSwing,
+  onSwingChosen,
   drumPads,
   onEditGroup,
   onSelectChannel,
@@ -113,6 +117,8 @@ export function DetailPanel({
     <StepSequencer
       key={findSelectedMidiClip(project)?.clip.id}
       {...drumPanelProps}
+      chosenSwing={chosenSwing}
+      onSwingChosen={onSwingChosen}
       pads={drumPads}
     />
   ) : (

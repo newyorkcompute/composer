@@ -9,6 +9,7 @@ import {
   type DetailView,
   type DrumView,
 } from "@/lib/editor/detail-track";
+import type { ChosenSwing } from "@/lib/editor/drum-steps";
 import { createSelectChannelSelection, createSelectTrackSelection } from "@/lib/editor/track-list";
 import type { Project, StoreAction } from "@composer/song";
 
@@ -17,6 +18,7 @@ export function useDetailPanel(project: Project, dispatch: (action: StoreAction)
   const [collapsed, setCollapsed] = useState(true);
   const [chosenView, setView] = useState<DetailView>("clip");
   const [drumView, setDrumView] = useState<DrumView>("steps");
+  const [chosenSwing, setChosenSwing] = useState<ChosenSwing | null>(null);
   const track = useMemo(() => resolveDetailTrack(project), [project]);
   const mixChannel = useMemo(() => resolveMixChannel(project), [project]);
   /** A group and the whole mix have no clips. */
@@ -65,6 +67,8 @@ export function useDetailPanel(project: Project, dispatch: (action: StoreAction)
     setView,
     drumView,
     setDrumView,
+    chosenSwing,
+    setChosenSwing,
     track,
     mixChannel,
     /** Only the piano roll and the step sequencer can take over from the arrangement. */

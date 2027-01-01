@@ -121,7 +121,7 @@ function EditorAppInner() {
   const detail = useDetailPanel(project, dispatch);
   const { drums, showsSteps, stepClipId } = useDrumPads(project, detail);
   const softwareKeyboard = useSoftwareKeyboard(drums?.pads);
-  const stepRecording = useStepRecording(stepClipId);
+  const stepRecording = useStepRecording(stepClipId, detail.chosenSwing);
   const recording = useRecording({ prefersMidi: softwareKeyboard.open, stepRecording });
   useMidiKeyboard(project);
   usePluginChanges(dispatch);
@@ -513,6 +513,8 @@ function EditorAppInner() {
                 onViewChange={detail.setView}
                 drumView={detail.drumView}
                 onDrumViewChange={detail.setDrumView}
+                chosenSwing={detail.chosenSwing}
+                onSwingChosen={detail.setChosenSwing}
                 drumPads={<PlayingPanel {...playingPanel} place="beside-steps" />}
                 onEditGroup={groupDialog.editGroup}
                 onSelectChannel={detail.selectChannel}

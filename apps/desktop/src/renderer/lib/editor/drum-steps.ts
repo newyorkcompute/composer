@@ -4,6 +4,7 @@ import {
   samplesOnPads,
   normalizeMidiClipLoop,
   type Beat,
+  type ClipId,
   type MidiClip,
   type MidiNote,
   type MidiTrack,
@@ -112,6 +113,16 @@ export function stepGrid(clip: MidiClip, swing: number): StepGrid {
   };
 }
 
+/** A swing picked for a clip, used while its beat has no off-beat hits to tell it from. */
+export type ChosenSwing = { clipId: ClipId; swing: number };
+
+/** The grid of a clip with the swing that its step sequencer shows. */
+export function swungStepGrid(clip: MidiClip, chosen: ChosenSwing | null): StepGrid {
+  const straight = stepGrid(clip, 0);
+  const chosenSwing = chosen?.clipId === clip.id ? chosen.swing : 0;
+  return { ...straight, swing: swingOfNotes(clip.notes, straight) ?? chosenSwing };
+}
+
 /** Steps in a bar and in a beat, at least one. A time signature can have shorter beats. */
 export function stepsPerBarAndBeat(timeSignature: Project["timeSignature"]) {
   return {
@@ -159,13 +170,14 @@ export function stepOfHit(
   const sourceBeat = Math.max(0, local) % grid.lengthBeats;
   const below = Math.floor(sourceBeat / STEP_BEATS + EPSILON);
   const [nearest] = [below, below + 1]
-    .map((step) => ({
-      step,
-      beatsUntil: step * STEP_BEATS + swingDelay(step, grid.swing) - sourceBeat,
-    }))
+    .map((step) =>
+      // Right before the beat starts over, a hit is an early first step.
+      step >= grid.stepCount
+        ? { step: 0, beatsUntil: grid.lengthBeats - sourceBeat }
+        : { step, beatsUntil: step * STEP_BEATS + swingDelay(step, grid.swing) - sourceBeat },
+    )
     .sort((a, b) => Math.abs(a.beatsUntil) - Math.abs(b.beatsUntil));
-  // Right before the beat starts over, a hit is an early first step.
-  return nearest && { ...nearest, step: nearest.step % grid.stepCount };
+  return nearest ?? null;
 }
 
 /** How late the clip's off-beat sixteenths are, as swing. Null when it has none. */

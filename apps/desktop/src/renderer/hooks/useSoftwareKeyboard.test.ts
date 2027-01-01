@@ -96,7 +96,7 @@ describe("useSoftwareKeyboard", () => {
 
   it("hits the pads of a drum track, softer with Shift, and leaves other letters alone", () => {
     const pads = [
-      { letter: "A", code: "KeyA", sound: { pitch: 36, name: "Kick" } },
+      { letter: "A", code: "KeyA", sound: { pitch: 36, pitches: [36], name: "Kick" } },
       { letter: "S", code: "KeyS", sound: null },
     ];
     const { result } = renderHook(() => useSoftwareKeyboard(pads));
