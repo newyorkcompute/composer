@@ -4,6 +4,15 @@
   "sourceRoot": "apps/web",
   "projectType": "application",
   "tags": ["type:app", "platform:web"],
+  "namedInputs": {
+    "default": [
+      "{projectRoot}/**/*",
+      "!{projectRoot}/AGENTS.md",
+      "!{projectRoot}/README.md",
+      "{workspaceRoot}/docs/assets/screenshots/**/*",
+      "sharedGlobals"
+    ]
+  },
   "targets": {
     "dev": {
       "executor": "nx:run-commands",

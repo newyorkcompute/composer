@@ -196,7 +196,7 @@ function summarize(log) {
 fs.rmSync(outputDir, { recursive: true, force: true });
 fs.mkdirSync(outputDir, { recursive: true });
 await bundleSpecification();
-addNativeEngine(packagedExecutable());
+await addNativeEngine(packagedExecutable());
 
 const runs = recording
   ? [explore("repeat", ["--reproduce", path.resolve(recording)])]

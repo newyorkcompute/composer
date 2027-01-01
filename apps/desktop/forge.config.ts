@@ -51,7 +51,7 @@ const config: ForgeConfig = {
   rebuildConfig: {},
   hooks: {
     generateAssets: async (_config, _platform, arch) => {
-      if (hasNativeEngine) buildEngine({ arch });
+      if (hasNativeEngine) await buildEngine({ arch });
     },
   },
   makers: [

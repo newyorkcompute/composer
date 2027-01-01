@@ -3,6 +3,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { navigation, snapshot } from "lighthouse";
+import { pageFunctions } from "lighthouse/core/lib/page-functions.js";
 
 import { desktopRoot } from "../composer-app/app.mjs";
 import { ACCEPTED_AUDITS, ACCEPTED_ELEMENTS } from "./accepted.mjs";
@@ -90,6 +91,8 @@ function readLighthouse({ lhr, report }, categories) {
 
 /** Scores the window as it stands, so an open menu or dialog is part of the page. */
 export async function runLighthouseSnapshot(page) {
+  // It keeps the processor busy for a second to rate the computer, which only matters for timings.
+  pageFunctions.computeBenchmarkIndex = () => 0;
   const result = await snapshot(page, {
     flags: {
       ...LIGHTHOUSE_FLAGS,

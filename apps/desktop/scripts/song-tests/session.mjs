@@ -330,11 +330,12 @@ export async function withSongSession({ executable, workDir, usesNativeEngine },
     executable,
     // The made-up microphone beeps about twice a second.
     extraArgs: [`--inspect=127.0.0.1:${port}`, "--use-fake-device-for-media-stream"],
-    // Keeps Composer from making its folder in the real Music folder.
+    // Keeps Composer from making its folder in the real Music folder. Sessions run side by side,
+    // so each has its own.
     seedProfile: (profile) => {
       const write = (name, setting) =>
         fs.writeFileSync(path.join(profile, name), JSON.stringify({ version: 1, ...setting }));
-      write("projects-folder.json", { path: workDir });
+      write("projects-folder.json", { path: fs.mkdtempSync(path.join(workDir, "Projects-")) });
       if (usesNativeEngine !== undefined) write("native-engine.json", { enabled: usesNativeEngine });
     },
   });

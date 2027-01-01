@@ -31,10 +31,10 @@ export function packagedExecutable() {
 }
 
 /** Only the Mac app comes with the native engine, but it can keep time and export on any system. */
-export function addNativeEngine(executable) {
+export async function addNativeEngine(executable) {
   if (process.platform === "darwin") return;
   const resources = path.join(path.dirname(executable), "resources");
-  fs.copyFileSync(buildEngine(), path.join(resources, "composer-engine"));
+  fs.copyFileSync(await buildEngine(), path.join(resources, "composer-engine"));
 }
 
 /** The placeholder unlocks the chat box. Nothing here sends a request with it. */

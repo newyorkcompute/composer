@@ -19,13 +19,24 @@ import { SCENES } from "./scenes.mjs";
 const ALL_APPEARANCES = ["dark", "light"];
 const ALL_SCENE_IDS = SCENES.map(({ id }) => id);
 
-/** Appearances and scenes named on the command line. Naming none of a kind means all of it. */
-const names = process.argv.slice(2);
+/**
+ * Appearances and scenes named on the command line. Naming none of a kind means all of it.
+ * `1/2` is the first half of the scenes, for splitting them between computers.
+ */
+const isShare = (name) => /^\d+\/\d+$/.test(name);
+const names = process.argv.slice(2).filter((name) => !isShare(name));
+const [part, parts] = (process.argv.slice(2).find(isShare) ?? "1/1").split("/").map(Number);
+if (part < 1 || part > parts) throw new Error(`There is no part ${part} of ${parts}.`);
 const unknown = names.filter((name) => ![...ALL_APPEARANCES, ...ALL_SCENE_IDS].includes(name));
 if (unknown.length > 0) throw new Error(`No appearance or scene is named ${unknown.join(", ")}.`);
 
-const isPartial = names.some((name) => ALL_SCENE_IDS.includes(name));
-const sceneIds = isPartial ? ALL_SCENE_IDS.filter((id) => names.includes(id)) : ALL_SCENE_IDS;
+const namesScenes = names.some((name) => ALL_SCENE_IDS.includes(name));
+const askedIds = namesScenes ? ALL_SCENE_IDS.filter((id) => names.includes(id)) : ALL_SCENE_IDS;
+const sceneIds = askedIds.slice(
+  Math.floor(((part - 1) * askedIds.length) / parts),
+  Math.floor((part * askedIds.length) / parts),
+);
+const isPartial = namesScenes || parts > 1;
 const namedAppearances = ALL_APPEARANCES.filter((appearance) => names.includes(appearance));
 const appearances = namedAppearances.length > 0 ? namedAppearances : ALL_APPEARANCES;
 
@@ -115,12 +126,12 @@ fs.mkdirSync(outputDir, { recursive: true });
 
 if (SCENES.some(({ id, needsPlugin }) => needsPlugin && sceneIds.includes(id))) {
   await installPlugin();
-  addNativeEngine(packagedExecutable());
+  await addNativeEngine(packagedExecutable());
 }
 
 const results = await auditScenes();
 // Timed on its own, so nothing slows it down. Colors do not affect it, so once is enough.
-if (!isPartial) results.push(...(await audit(appearances[0])));
+if (!namesScenes && part === 1) results.push(...(await audit(appearances[0])));
 
 const problems = listProblems(results);
 const summary = [

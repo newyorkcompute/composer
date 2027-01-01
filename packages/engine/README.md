@@ -47,7 +47,7 @@ const score: EngineScore = {
   accentAudioId: CLICK,
 };
 
-const engine = spawn(buildEngine(), ["--offline"], { stdio: ["pipe", "pipe", "inherit"] });
+const engine = spawn(await buildEngine(), ["--offline"], { stdio: ["pipe", "pipe", "inherit"] });
 const commands = new EngineCommands(48_000);
 for (const message of [
   commands.configure(),
