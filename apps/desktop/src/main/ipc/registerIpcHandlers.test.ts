@@ -62,6 +62,7 @@ describe("registerIpcHandlers", () => {
       settings: {} as never,
       geminiSettings: {} as never,
     aceMusicSettings: {} as never,
+    murekaSettings: {} as never,
       anthropicSettings: {} as never,
       chatProvider: {} as never,
       openAiSettings: {} as never,

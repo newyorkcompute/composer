@@ -43,6 +43,6 @@ const { audio, metadata } = await module.generateAceMusic(
   },
   { apiKey, onCharge: () => console.log("ACE Music charged for one song.") },
 );
-const file = `${song}.${metadata.aceMusicOutputFormat === "audio/flac" ? "flac" : "mp3"}`;
+const file = `${song}.${metadata.outputFormat === "audio/flac" ? "flac" : "mp3"}`;
 await writeFile(file, audio, { flag: "wx" });
 console.log(`Saved ${file} (task ${metadata.providerRequestId})`);

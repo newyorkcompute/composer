@@ -24,7 +24,9 @@ const removeGeminiApiKey = vi.fn();
 const testGeminiConnection = vi.fn();
 const getAnthropicStatus = vi.fn();
 const getAceMusicStatus = vi.fn();
+const getMurekaStatus = vi.fn();
 const setAceMusicApiKey = vi.fn();
+const setMurekaApiKey = vi.fn();
 const setAnthropicApiKey = vi.fn();
 const getMusicProviders = vi.fn();
 const MUSIC_PROVIDERS = {
@@ -143,6 +145,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
         testConnection: testGeminiConnection,
       } as never,
       { getStatus: getAceMusicStatus, setApiKey: setAceMusicApiKey } as never,
+      { getStatus: getMurekaStatus, setApiKey: setMurekaApiKey } as never,
       { getStatus: getAnthropicStatus, setApiKey: setAnthropicApiKey } as never,
       { select: selectChatProvider } as never,
       {
@@ -218,6 +221,18 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
     );
     await handlers.get(IPC_CHANNELS.settingsSetAceMusic)?.({}, "ace-test");
     expect(setAceMusicApiKey).toHaveBeenCalledExactlyOnceWith("ace-test");
+  });
+
+  it("reads and saves the Mureka key", async () => {
+    trustedWindow.mockReturnValue(projectWindow());
+    getMurekaStatus.mockResolvedValue(ELEVENLABS_STATUS);
+    setMurekaApiKey.mockResolvedValue(ELEVENLABS_STATUS);
+
+    await expect(handlers.get(IPC_CHANNELS.settingsGetMureka)?.({})).resolves.toEqual(
+      ELEVENLABS_STATUS,
+    );
+    await handlers.get(IPC_CHANNELS.settingsSetMureka)?.({}, "mureka-test");
+    expect(setMurekaApiKey).toHaveBeenCalledExactlyOnceWith("mureka-test");
   });
 
   it("forwards ElevenLabs key changes and connection tests", async () => {

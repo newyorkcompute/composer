@@ -21,20 +21,20 @@ The recording is uploaded when you press the check mark, along with the names of
 
 ## Music
 
-Until you pick one, Composer uses the first of Lyria, ElevenLabs and ACE Music that has a key. If the one you picked can't do a job, such as adding a layer with ElevenLabs, Composer uses another one that has a key. Each finished step in chat says which service made it, with the price where it is published.
+Until you pick one, Composer uses the first of Lyria, ElevenLabs, ACE Music and Mureka that has a key. If the one you picked can't do a job, such as adding a layer with ElevenLabs, Composer uses another one that has a key. Each finished step in chat says which service made it, with the price where it is published.
 
-| | Google Lyria | ElevenLabs | ACE Music |
-| --- | --- | --- | --- |
-| Songs, with your own lyrics if you like | Up to 5 minutes | Up to 10 minutes | Up to 6 minutes |
-| Add a layer that fits | Yes | No | No |
-| Sing over your track | Yes | No | No |
-| Edit selected bars | Yes | Yes, 3 seconds or more | No |
-| Make a song longer, or add an intro or section | Yes, up to 5 minutes in all | Yes, 3 seconds or more | No |
-| Use a clip as a reference | Yes | Yes | No |
-| Separate guitar and piano stems | No | Yes | No |
-| Composition plans, up to 10 minutes | No | Yes | No |
-| Sound Profiles | No | Yes | No |
-| List price | $0.10 per request | $0.15 per minute of music | $0.15 per song |
+| | Google Lyria | ElevenLabs | ACE Music | Mureka |
+| --- | --- | --- | --- | --- |
+| Songs, with your own lyrics if you like | Up to 5 minutes | Up to 10 minutes | Up to 6 minutes | 2 to 5 minutes |
+| Add a layer that fits | Yes | No | No | No |
+| Sing over your track | Yes | No | No | No |
+| Edit selected bars | Yes | Yes, 3 seconds or more | No | No |
+| Make a song longer, or add an intro or section | Yes, up to 5 minutes in all | Yes, 3 seconds or more | No | No |
+| Use a clip as a reference | Yes | Yes | No | No |
+| Separate guitar and piano stems | No | Yes | No | No |
+| Composition plans, up to 10 minutes | No | Yes | No | No |
+| Sound Profiles | No | Yes | No | No |
+| List price | $0.10 per request | $0.15 per minute of music | $0.15 per song | $0.15 per song |
 
 Everything the chat makes or changes lands right on the timeline, with undo. A new intro or section moves everything after it later, on every track, unless there are enough empty bars for it. Stems get their own tracks, and the original clip is muted.
 
@@ -47,6 +47,16 @@ Composer uses ACE Music v1.1 Preview. Get a key and prepaid credit from the [ACE
 - It makes one song at a time on most accounts, so a second one waits for the first.
 - It can build music around your song's chords and the tune on a MIDI track. Ask for that in the chat. It follows them loosely, not note for note.
 - A song that you stop is still charged, because ACE Music can't cancel one. A song that fails is free.
+
+### Mureka
+
+Composer uses Mureka V9.6. Get a key and prepaid credit from the [Mureka API platform](https://platform.mureka.ai); a membership on Mureka's website doesn't count. Composer credits don't cover it.
+
+- Songs are 2 to 5 minutes long. A shorter part is cut out of a longer piece, for the same price.
+- The chat writes lyrics when you have none.
+- It follows the tempo and key loosely, and can't hear your song.
+- It makes one song at a time on most accounts, so a second one waits for the first.
+- A song that you stop is still charged, because Mureka can't cancel one.
 
 ### Splitting stems
 

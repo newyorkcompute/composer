@@ -71,6 +71,7 @@ export class TestApp {
       elevenLabsSettings: noKey,
       geminiSettings: noKey,
       aceMusicSettings: noKey,
+      murekaSettings: noKey,
       finetuneSelection: {},
       selection: this.musicChoice,
       credits,

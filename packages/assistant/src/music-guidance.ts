@@ -4,6 +4,7 @@ import {
   type MusicProviderId,
   type MusicProviderStatus,
 } from "@composer/ai-music/music-provider";
+import { MUREKA_MAX_PROMPT_LENGTH } from "@composer/ai-music/mureka-limits";
 
 const ELEVENLABS_GUIDANCE = `- The active music provider is ElevenLabs. Use generateAudio for single parts and for full songs up to 10 minutes, with or without vocals. For a full song, set songLengthSeconds (about 180 unless the user gives a length), and pass lyrics when the user has some. Otherwise, use the bar range. ElevenLabs charges about $0.15 per minute of music. Its songs can be edited with inpaintAudioSelection as many times as the user likes, vocals included, on at least 3 seconds at a time.`;
 
@@ -67,6 +68,17 @@ const ACE_MUSIC_PROMPT_GUIDANCE = `
   - Leave tempo and key out of generateAudio prompts, because Composer adds them.
   - Fill in detail the user left open, but never against what they asked for.`;
 
+const MUREKA_GUIDANCE = `- The active music provider is Mureka. Use generateAudio for full songs, with or without vocals. For a full song, set songLengthSeconds (about 180 unless the user gives a length). Mureka writes 2 to 5 minutes: a shorter song still comes back about 2 minutes long, so say that before you make one. Otherwise, use the bar range, and the part is cut out of a longer piece. Mureka charges about $0.15 per song, however short the part, and most accounts make one at a time, so several take a few minutes. A song that the user stops is still charged. Composer can't change a song with Mureka: inpaintAudioSelection and extendAudioClip use another service, and Google Lyria rejects songs with vocals. Mureka can't hear the user's song, and follows the tempo and the key only loosely, so ask the user to listen to how it fits.`;
+
+/** From https://platform.mureka.ai/docs/api/operations/post-v1-song-generate.html, cut to what the chat can act on. */
+const MUREKA_PROMPT_GUIDANCE = `
+- How to write prompts for Mureka:
+  - Keep the prompt under 700 characters, because Composer adds to it and Mureka takes ${MUREKA_MAX_PROMPT_LENGTH} in all. Give the genre, the mood, the main instruments and, for singing, the voice: r&b, slow, passionate, male vocal.
+  - For a song with vocals, always pass lyrics: write them yourself when the user has none, and tell the user that you did. They can be in English, Chinese, Japanese, Korean, Portuguese, Spanish, German, French, Italian or Russian.
+  - Put words to sing in lyrics, never in prompt: [Verse] and [Chorus] on their own lines. Write enough of them for songLengthSeconds, because few words make a shorter song.
+  - Leave tempo and key out of generateAudio prompts, because Composer adds them.
+  - Fill in detail the user left open, but never against what they asked for.`;
+
 /** Jobs that work the same whichever provider is active. */
 const SHARED_JOBS = [
   { capability: "inpaint", tools: "inpaintAudioSelection, extendAudioClip or generateAudioWithReference", guidance: EXTEND_GUIDANCE },
@@ -93,6 +105,7 @@ const PROVIDER_GUIDANCE: Record<MusicProviderId, string> = {
   elevenlabs: ELEVENLABS_GUIDANCE + ELEVENLABS_PROMPT_GUIDANCE,
   lyria: LYRIA_GUIDANCE + LYRIA_PROMPT_GUIDANCE,
   acemusic: ACE_MUSIC_GUIDANCE + ACE_MUSIC_PROMPT_GUIDANCE,
+  mureka: MUREKA_GUIDANCE + MUREKA_PROMPT_GUIDANCE,
 };
 
 /** What the chat needs to know to make music with the keys that are saved. */

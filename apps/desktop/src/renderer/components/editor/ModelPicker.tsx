@@ -59,6 +59,7 @@ const MODEL_COMPANIES: Record<ModelProvider, LogoCompany> = {
   lyria: "google",
   elevenlabs: "elevenlabs",
   acemusic: "acemusic",
+  mureka: "mureka",
 };
 
 /** Empty in a row without a company, so that the names line up. */
@@ -239,7 +240,7 @@ export function ModelPicker({
   const missingKeys: ModelProvider[] = chat.providers
     .filter((provider) => !provider.configured && !chat.paysWithCredits)
     .map(({ id }) => id);
-  for (const id of ["elevenlabs", "acemusic"] as const) {
+  for (const id of ["elevenlabs", "acemusic", "mureka"] as const) {
     if (!musicWithKey.has(id)) missingKeys.push(id);
   }
 

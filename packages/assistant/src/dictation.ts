@@ -47,6 +47,7 @@ const MUSIC_WORDS = [
   "Lyria",
   "ElevenLabs",
   "ACE Music",
+  "Mureka",
 ];
 
 /**

@@ -17,6 +17,7 @@ describe("what the user sees about a paid job", () => {
     ["elevenlabs", { lengthMs: 61_000, inCredits: true }, "ElevenLabs · 15.3 credits"],
     ["elevenlabs", undefined, "ElevenLabs"],
     ["acemusic", { lengthMs: 180_000 }, "ACE Music · about $0.15"],
+    ["mureka", { lengthMs: 180_000 }, "Mureka · about $0.15"],
   ] as const)("%s, %o", (providerId, job, text) => {
     expect(madeWith(providerId, job)).toBe(text);
   });

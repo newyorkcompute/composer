@@ -6,6 +6,7 @@ import { interfaceSizeSchema } from "../../shared/interface-size";
 import { musicProviderIdSchema } from "../../shared/music-provider-settings";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { AceMusicSettingsService } from "../ace-music-settings-service";
+import type { MurekaSettingsService } from "../mureka-settings-service";
 import type { AnthropicSettingsService } from "../anthropic-settings-service";
 import type { AppearanceSetting } from "../appearance-setting";
 import type { ChatProviderService } from "../chat-provider-service";
@@ -23,6 +24,7 @@ export function registerSettingsIpcHandlers(
   openAiSettings: OpenAiSettingsService,
   geminiSettings: GeminiSettingsService,
   aceMusicSettings: AceMusicSettingsService,
+  murekaSettings: MurekaSettingsService,
   anthropicSettings: AnthropicSettingsService,
   chatProvider: ChatProviderService,
   projectsFolder: ProjectsFolder,
@@ -115,6 +117,22 @@ export function registerSettingsIpcHandlers(
   ipcMain.handle(IPC_CHANNELS.settingsTestAceMusic, (event) => {
     trustedWindow(event);
     return aceMusicSettings.testConnection();
+  });
+  ipcMain.handle(IPC_CHANNELS.settingsGetMureka, (event) => {
+    trustedWindow(event);
+    return murekaSettings.getStatus();
+  });
+  ipcMain.handle(IPC_CHANNELS.settingsSetMureka, (event, apiKey: unknown) => {
+    trustedWindow(event);
+    return murekaSettings.setApiKey(apiKey);
+  });
+  ipcMain.handle(IPC_CHANNELS.settingsRemoveMureka, (event) => {
+    trustedWindow(event);
+    return murekaSettings.removeApiKey();
+  });
+  ipcMain.handle(IPC_CHANNELS.settingsTestMureka, (event) => {
+    trustedWindow(event);
+    return murekaSettings.testConnection();
   });
 
   ipcMain.handle(IPC_CHANNELS.settingsGetMusicProvider, (event) => {

@@ -13,6 +13,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab, TabsTabIcon } from "@composer/ui/co
 import { useMusicProviderSelection } from "@/hooks/useMusicProviderSelection";
 import { AccountSettingsSection } from "./AccountSettingsSection";
 import { AceMusicSettingsSection } from "./AceMusicSettingsSection";
+import { MurekaSettingsSection } from "./MurekaSettingsSection";
 import { AnthropicSettingsSection } from "./AnthropicSettingsSection";
 import { AppearanceSettingsSection } from "./AppearanceSettingsSection";
 import { ElevenLabsSettingsSection } from "./ElevenLabsSettingsSection";
@@ -121,6 +122,7 @@ function SettingsPages({ initialPage, onChatSettingsChange }: SettingsPagesProps
             <GeminiSettingsSection onKeyChange={onChatSettingsChange} />
             <ElevenLabsSettingsSection />
             <AceMusicSettingsSection />
+            <MurekaSettingsSection />
           </SettingsGroup>
         </SettingsPage>
         <SettingsPage id="music">

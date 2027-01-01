@@ -23,10 +23,10 @@ license. npm packages carry theirs in `node_modules`. Agent skills are in
 ## Company logos
 
 The logos in the chat's model menu and on the website's home page belong to OpenAI, Anthropic,
-Google, ElevenLabs and ACE Music. They only show which company makes each model, are not under the MIT license, and don't mean that
+Google, ElevenLabs, ACE Music and Mureka. They only show which company makes each model, are not under the MIT license, and don't mean that
 these companies endorse Composer. The drawings of the OpenAI and ACE Music logos come from
 [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT, LobeHub), and the Google one from
-[theSVG](https://github.com/glincker/thesvg) (MIT, copyright 2025 thesvg.org). The other two are the companies' own files.
+[theSVG](https://github.com/glincker/thesvg) (MIT, copyright 2025 thesvg.org). The other three are the companies' own files.
 
 ## Chromium
 

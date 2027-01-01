@@ -44,6 +44,7 @@ function testEnvironment() {
   env.COMPOSER_ENGINE_OUTPUT = "clock";
   delete env.ELEVENLABS_API_KEY;
   delete env.ACE_MUSIC_API_KEY;
+  delete env.MUREKA_API_KEY;
   delete env.OPENAI_API_KEY;
   delete env.ANTHROPIC_API_KEY;
   delete env.COMPOSER_DESKTOP_SMOKE;
