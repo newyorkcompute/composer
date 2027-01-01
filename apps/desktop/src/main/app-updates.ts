@@ -60,7 +60,7 @@ export class AppUpdates {
    * A still newer version, asked for while another one was ready. It stays set if its download
    * fails: one more check would make Electron delete the version that is ready.
    */
-  private replacement: string | null = null;
+  private replacement: { version: string; isDownloading: boolean } | null = null;
 
   constructor(private readonly options: AppUpdatesOptions) {}
 
@@ -74,7 +74,10 @@ export class AppUpdates {
     updater.on("update-downloaded", () => this.handleDownloaded());
     updater.on("error", (error) => this.handleError(error));
     // The release was taken back between our look at it and the updater's.
-    updater.on("update-not-available", () => this.setStatus({ kind: "none" }));
+    updater.on("update-not-available", () => {
+      this.replacement = null;
+      this.setStatus({ kind: "none" });
+    });
 
     const check = () =>
       void this.check().catch((error: unknown) => console.error("Checking for updates failed:", error));
@@ -97,16 +100,22 @@ export class AppUpdates {
     const { kind } = this.status;
     if (kind === "downloading" || kind === "restarting" || kind === "misplaced") return this.status;
     if (this.replacement) return this.status;
-    const response = await fetch(MANIFEST_URL, { cache: "no-store" });
-    if (!response.ok) throw new Error(`GitHub answered ${response.status}.`);
-    const { currentRelease } = manifestSchema.parse(await response.json());
+    let currentRelease: string;
+    try {
+      currentRelease = await fetchLatestVersion();
+    } catch (error) {
+      // A restart needs no connection, so the menu can still offer the one that is ready.
+      if (this.status.kind !== "ready" && this.status.kind !== "restarting") throw error;
+      console.error("Looking for a still newer version failed:", error);
+      return this.status;
+    }
     // The person may have pressed Update in the meantime.
     if (this.status.kind === "restarting") return this.status;
     if (this.status.kind === "ready") {
       // The one that is ready can be installed all the while. Asking for the same one again would
       // make Electron forget that it has it.
       if (isNewer(currentRelease, this.status.version)) {
-        this.replacement = currentRelease;
+        this.replacement = { version: currentRelease, isDownloading: true };
         this.options.updater.checkForUpdates();
       }
       return this.status;
@@ -145,14 +154,18 @@ export class AppUpdates {
     const { kind, version } = this.status;
     this.setStatus({
       kind: kind === "restarting" ? kind : "ready",
-      version: this.replacement ?? version,
+      version: this.replacement?.version ?? version,
     });
     this.replacement = null;
   }
 
   private handleError(error: UpdaterError): void {
     console.error("Composer could not update itself:", error);
-    if (this.status.kind === "ready" && this.replacement) return;
+    if (this.replacement?.isDownloading) {
+      // The version that is ready is still there, also while Composer prepares to restart into it.
+      this.replacement.isDownloading = false;
+      return;
+    }
     if (isReadOnly(error)) return this.settle("misplaced");
     const delay = this.status.kind === "downloading" ? this.retryDelays.shift() : undefined;
     if (delay !== undefined) {
@@ -160,6 +173,7 @@ export class AppUpdates {
       return;
     }
     this.options.onFailure(error);
+    this.replacement = null;
     this.settle("manual");
   }
 
@@ -172,6 +186,12 @@ export class AppUpdates {
     this.status = status;
     this.options.onChange(status);
   }
+}
+
+async function fetchLatestVersion(): Promise<string> {
+  const response = await fetch(MANIFEST_URL, { cache: "no-store" });
+  if (!response.ok) throw new Error(`GitHub answered ${response.status}.`);
+  return manifestSchema.parse(await response.json()).currentRelease;
 }
 
 function isNewer(version: string, than: string): boolean {

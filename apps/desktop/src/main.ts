@@ -536,6 +536,7 @@ async function start(): Promise<void> {
       closing.quitting = "quit";
       autoUpdater.once("error", () => {
         closing.quitting = false;
+        appUpdates.cancelRestart();
         openAnotherWindow();
       });
       autoUpdater.quitAndInstall();

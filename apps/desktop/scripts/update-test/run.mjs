@@ -26,6 +26,8 @@ const userKeychains = run("security", "list-keychains", "-d", "user").split("\n"
 const searchKeychains = (...keychains) => run("security", "list-keychains", "-d", "user", "-s", ...keychains);
 // Making a keychain can add it to the ones macOS searches.
 process.on("exit", () => searchKeychains(...userKeychains));
+// Ctrl+C ends Node without that event.
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(1));
 
 /** Makes a certificate in a keychain of its own, and gives what codesign needs to use it. */
 function makeIdentity(name) {

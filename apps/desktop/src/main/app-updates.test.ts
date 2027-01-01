@@ -204,3 +204,38 @@ it("offers the update again when the person cancels the restart", async () => {
   updates.cancelRestart();
   expect(updates.getStatus()).toEqual({ kind: "ready", version: "0.10.0" });
 });
+
+it("still offers the version that is ready when GitHub can't be reached", async () => {
+  publish("0.10.0");
+  const updates = startUpdates();
+  await updates.check();
+  updater.emit("update-downloaded");
+  fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+  expect(await updates.check()).toEqual({ kind: "ready", version: "0.10.0" });
+});
+
+it("keeps looking for updates after a newer release was taken back", async () => {
+  const updates = await startWithNewerThanReady();
+  updater.emit("update-not-available");
+  expect(updates.getStatus()).toEqual({ kind: "none" });
+  publish("0.12.0");
+  await updates.check();
+  expect(updates.getStatus()).toEqual({ kind: "downloading", version: "0.12.0" });
+  expect(updater.checkForUpdates).toHaveBeenCalledTimes(3);
+});
+
+it("offers the update again when a newer one fails to download during a cancelled restart", async () => {
+  const updates = await startWithNewerThanReady();
+  await updates.install();
+  updater.emit("error", new Error("The network connection was lost."));
+  expect(updates.getStatus().kind).toBe("restarting");
+  updates.cancelRestart();
+  expect(updates.getStatus()).toEqual({ kind: "ready", version: "0.10.0" });
+
+  // Nothing downloads anymore, so this one comes from the install.
+  await updates.install();
+  updater.emit("error", new Error("The disk is full."));
+  expect(updates.getStatus()).toEqual({ kind: "manual", version: "0.10.0" });
+  await updates.check();
+  expect(updater.checkForUpdates).toHaveBeenCalledTimes(3);
+});
