@@ -109,7 +109,7 @@ function PersonMenu({
             onOpenSettings();
             break;
           case "usage":
-            void window.composer.account.openPage();
+            void window.composer.account.openPage("account");
             break;
           case "feedback":
             onSendFeedback();

@@ -1,5 +1,7 @@
 import { ipcMain } from "electron";
+import { z } from "zod";
 
+import { WEBSITE_PAGES } from "../../shared/composer-account";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { ComposerAccount } from "../composer-account";
 import type { ProjectWindows } from "../project-windows";
@@ -29,9 +31,9 @@ export function registerAccountIpcHandlers(
     trustedWindow(event);
     return account.signOut();
   });
-  ipcMain.handle(IPC_CHANNELS.accountOpenPage, (event) => {
+  ipcMain.handle(IPC_CHANNELS.accountOpenPage, (event, page: unknown) => {
     trustedWindow(event);
-    return account.openPage();
+    return account.openPage(z.enum(WEBSITE_PAGES).parse(page));
   });
   account.onChange(() => {
     void account.getStatus().then((status) => windows.broadcast(IPC_CHANNELS.accountChanged, status));

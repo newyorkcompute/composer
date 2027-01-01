@@ -245,6 +245,19 @@ function PublishForm({
         />
         <label htmlFor={rightsId}>I made this song, or I’m allowed to publish everything in it.</label>
       </div>
+      <p className="text-xs text-muted-foreground">
+        By publishing, you agree to the{" "}
+        <Button
+          type="button"
+          variant="link"
+          size="readout"
+          className="-mx-1.5 inline"
+          onClick={() => void window.composer.account.openPage("terms")}
+        >
+          Terms
+        </Button>
+        .
+      </p>
       <div className="flex justify-end gap-2">
         <DialogClose variant="ghost" size="sm">
           Cancel

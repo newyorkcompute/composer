@@ -170,7 +170,7 @@ export default function TermsPage() {
 
             <Topic title="Reports and removals">
               <p>
-                If a song or comment breaks these terms, use the Report button next to it. You don’t need an account.
+                If a song, comment or profile breaks these terms, use the Report button there. You don’t need an account.
               </p>
               <p>
                 If someone uses your music without permission, report the song or write to us with the link, what is
@@ -192,7 +192,7 @@ export default function TermsPage() {
             <li>threaten, harass or spread hate</li>
             <li>show or imitate a real person in an intimate or misleading way without their consent</li>
             <li>sexualize anyone under 18</li>
-            <li>send spam, or fake likes, comments or reports</li>
+            <li>send spam, or fake likes, follows, comments or reports</li>
             <li>break in, overload our servers, get around limits, or resell our AI</li>
           </ul>
           <p>

@@ -55,6 +55,14 @@ it("publishes with the song's name and theirs, once they say that they may", asy
   });
 });
 
+it("opens the terms in the browser without publishing", async () => {
+  render(<Editor />);
+  await click("Open");
+  await click("Terms");
+  expect(window.composer.account.openPage).toHaveBeenCalledExactlyOnceWith("terms");
+  expect(onPublish).not.toHaveBeenCalled();
+});
+
 it("keeps what they typed when publishing fails", async () => {
   onPublish.mockResolvedValue(false);
   render(<Editor />);
