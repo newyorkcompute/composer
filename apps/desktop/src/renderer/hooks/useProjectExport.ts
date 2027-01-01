@@ -273,7 +273,15 @@ export function useProjectExport(): {
         mp3,
       );
       isPublished = true;
-      setExportNotice({ kind: "success", message: exportedMessage(isPageOpen ? "Song published. Its page opened in your browser." : `Song published at ${url}.`) });
+      setExportNotice(
+        isPageOpen
+          ? { kind: "success", message: exportedMessage("Song published. Its page opened in your browser.") }
+          : {
+              kind: "success",
+              message: exportedMessage(`Song published at ${url}.`),
+              action: { label: "Copy link", onAction: () => void navigator.clipboard.writeText(url) },
+            },
+      );
     });
     return isPublished;
   };

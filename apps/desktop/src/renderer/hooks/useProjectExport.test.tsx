@@ -125,6 +125,26 @@ describe("useProjectExport", () => {
     );
   });
 
+  it("offers the song's link when no browser opened", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    const url = "https://composer.test/songs/abc";
+    vi.mocked(window.composer.songs.publish).mockResolvedValue({ url, isPageOpen: false });
+    exportSong.mockResolvedValue({
+      wav: new Uint8Array(1044),
+      durationSeconds: 61,
+      missingAssets: [],
+      sampleRate: 44100,
+      effectWarnings: [],
+    });
+    encodeSong.mockResolvedValue(new Uint8Array(1));
+    render(<ExportHarness />);
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await user.click(await screen.findByRole("button", { name: "Copy link" }));
+
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(url);
+  });
+
   it("sends nothing when the song is too long for the website", async () => {
     exportSong.mockResolvedValue({
       wav: new Uint8Array(1044),
