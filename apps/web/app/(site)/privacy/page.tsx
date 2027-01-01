@@ -65,8 +65,8 @@ export default function PrivacyPage() {
           {songsAreOn() && (
             <p>
               If you publish a song, everyone can see its page, or only people with the link if you choose
-              that: the song, its title, cover, text and lyrics, and the name you picked. Your profile is public
-              too: your picture, cover, city, text and links, whom you follow and who follows you. So are your
+              that: the song, its title, cover, text and lyrics, and the name you picked. If you make a profile, with
+              or without a song, it is public too: your name, picture, cover, city, text and links, whom you follow and who follows you. So are your
               comments and how many likes a song has. We store who liked a song, but don’t show
               it. If you report something, we store what you write, your email address if you add it, and a
               scrambled form of your IP address.

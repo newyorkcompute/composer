@@ -107,7 +107,7 @@ Music and long answers take minutes, so those routes run for up to 800 seconds. 
 
 ## Song pages
 
-People can publish a finished song from the app. It gets a page at `/songs/<id>` with likes and comments, and its artist a page at `/people/<handle>`. Until `SONGS` is `on` during the build, none of these pages exist. `SONG_PUBLISHERS` says who can publish: account ids with commas between them, or `everyone`. Without it, nobody can, and the app shows “Publish song” only to those who can.
+People can publish a finished song from the app. It gets a page at `/songs/<id>` with likes and comments, and its artist a page at `/people/<handle>`. Anyone signed in can also make that page at `/profile`, without a song. Until `SONGS` is `on` during the build, none of these pages exist. `SONG_PUBLISHERS` says who can publish: account ids with commas between them, or `everyone`. Without it, nobody can, and the app shows “Publish song” only to those who can.
 
 Before you turn it on:
 
