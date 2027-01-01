@@ -221,7 +221,7 @@ const offerMidi: ModelMessage = {
 /** What one step sends to the model: the settings, the instructions, the tools, and the chat with the project. */
 export async function buildChatStep(
   request: ChatStepRequest,
-  { cachePoint, holdBackTool, providerOptions }: ChatModelOptions,
+  { cachePoint, instructionsCachePoint = cachePoint, holdBackTool, providerOptions }: ChatModelOptions,
   musicProviders?: MusicProviderStatus,
 ) {
   const withMidi = isMidiWanted(request);
@@ -238,7 +238,7 @@ export async function buildChatStep(
     instructions: {
       role: "system" as const,
       content: buildAgentSystemPrompt(musicProviders),
-      providerOptions: cachePoint,
+      providerOptions: instructionsCachePoint,
     },
     messages: addsMidi ? [...messages, offerMidi] : messages,
     allowSystemInMessages: addsMidi,

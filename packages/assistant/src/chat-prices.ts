@@ -1,4 +1,5 @@
 import type { LanguageModelUsage } from "ai";
+import { z } from "zod";
 
 /** List prices in US dollars per million tokens. */
 interface ChatPrice {
@@ -54,6 +55,16 @@ export const typicalMessageUsd = (modelId: string): number | null =>
 
 /** OpenAI and Claude charge this much more to store input for later requests. */
 const CACHE_WRITE_RATE = 1.25;
+/** And Claude this much to store it for an hour. */
+const HOUR_CACHE_WRITE_RATE = 2;
+
+const claudeUsageSchema = z.object({ cache_creation: z.object({ ephemeral_1h_input_tokens: z.number() }) });
+
+/** How much of the stored input Claude keeps for an hour, which the AI SDK only hands on as Claude wrote it. */
+function hourCacheWriteTokens(raw: unknown): number {
+  const { data } = claudeUsageSchema.safeParse(raw);
+  return data?.cache_creation.ephemeral_1h_input_tokens ?? 0;
+}
 
 /** What a request cost, or null if the service didn't say or the model has no known price. */
 export function chatUsd(
@@ -62,14 +73,17 @@ export function chatUsd(
     inputTokens,
     outputTokens,
     inputTokenDetails: { cacheReadTokens = 0, cacheWriteTokens = 0 },
-  }: Pick<LanguageModelUsage, "inputTokens" | "outputTokens" | "inputTokenDetails">,
+    raw,
+  }: Pick<LanguageModelUsage, "inputTokens" | "outputTokens" | "inputTokenDetails" | "raw">,
 ): number | null {
   const price = CHAT_PRICES[modelId];
   if (!price || inputTokens === undefined || outputTokens === undefined) return null;
   const long = price.long && inputTokens > price.long.overTokens ? price.long : undefined;
   const newTokens = inputTokens - cacheReadTokens - cacheWriteTokens;
+  const hourTokens = hourCacheWriteTokens(raw);
+  const storedTokens = (cacheWriteTokens - hourTokens) * CACHE_WRITE_RATE + hourTokens * HOUR_CACHE_WRITE_RATE;
   const input =
-    (newTokens + cacheWriteTokens * CACHE_WRITE_RATE) * price.input +
+    (newTokens + storedTokens) * price.input +
     cacheReadTokens * price.cachedInput;
   const output = outputTokens * price.output;
   return (input * (long?.input ?? 1) + output * (long?.output ?? 1)) / 1_000_000;

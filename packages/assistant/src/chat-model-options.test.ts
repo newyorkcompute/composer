@@ -5,7 +5,12 @@ import { chatModelOptions } from "./chat-model-options";
 describe("chatModelOptions", () => {
   it("sets the effort where each provider reads it", () => {
     expect(chatModelOptions("openai", "high").providerOptions).toEqual({
-      openai: { store: false, reasoningEffort: "high", reasoningSummary: null },
+      openai: {
+        store: false,
+        reasoningEffort: "high",
+        reasoningSummary: null,
+        promptCacheOptions: { mode: "explicit" },
+      },
     });
     expect(chatModelOptions("anthropic", "high").providerOptions).toMatchObject({
       anthropic: { effort: "high", thinking: { type: "adaptive" } },
