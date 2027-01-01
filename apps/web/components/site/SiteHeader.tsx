@@ -3,8 +3,10 @@ import { Button } from "@composer/ui/components/button";
 import { AccountLink } from "@/components/site/AccountLink";
 import { HeaderDownloadButton } from "@/components/site/HeaderDownloadButton";
 import { HomeLink } from "@/components/site/HomeLink";
+import { XLogo } from "@/components/site/XLogo";
 import { downloadForNewUsers } from "@/lib/mac-download";
 import { REPOSITORY_URL } from "@/lib/repository";
+import { COMPOSER_ON_X } from "@/lib/site";
 
 export async function SiteHeader() {
   const isOpen = (await downloadForNewUsers()) !== null;
@@ -23,6 +25,15 @@ export async function SiteHeader() {
           render={<a href={REPOSITORY_URL} aria-label="Star Composer on GitHub" />}
         >
           <GitHubMark />
+        </Button>
+        {/* The narrowest phones have no room for it. The footer has the same link. */}
+        <Button
+          variant="ghost"
+          size="xl"
+          className="w-11 px-0 pointer-fine:h-8 pointer-fine:w-10 max-[374px]:hidden"
+          render={<a href={COMPOSER_ON_X} aria-label="Follow Composer on X" />}
+        >
+          <XLogo className="size-4" />
         </Button>
         <AccountLink>
           {/* On a phone there is no room for it, and the home page starts with the same thing. */}
