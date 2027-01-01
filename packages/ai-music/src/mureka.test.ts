@@ -114,6 +114,28 @@ describe("a song from Mureka", () => {
     expect(sent(fetch).duration).toBe(seconds);
   });
 
+  const redirect = (location: string) => new Response(null, { status: 302, headers: { location } });
+
+  it("follows the download link to another https address", async () => {
+    const { song, fetch } = makeSong([json(TASK), json(done()), redirect("/2.flac"), new Response("fLaC")]);
+    expect(new TextDecoder().decode((await song).audio)).toBe("fLaC");
+    expect(urls(fetch).slice(2)).toEqual([FLAC_URL, "https://cdn.mureka.ai/2.flac"]);
+    // Otherwise fetch follows redirects by itself, before anyone can check them.
+    expect(fetch.mock.calls.slice(2).map(([, { redirect: mode }]) => mode)).toEqual(["manual", "manual"]);
+  });
+
+  it.each(["http://192.168.1.1/reboot", "file:///etc/passwd", "http://"])("is not downloaded from %s", async (location) => {
+    const { song, fetch } = makeSong([json(TASK), json(done()), redirect(location)]);
+    await expect(song).rejects.toThrow("not secure");
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("is given up when the download only leads elsewhere", async () => {
+    const { song, fetch } = makeSong([json(TASK), json(done()), ...Array.from({ length: 9 }, () => redirect("/again"))]);
+    await expect(song).rejects.toThrow("too often");
+    expect(fetch).toHaveBeenCalledTimes(8);
+  });
+
   it("is given up when the audio is far too large", async () => {
     let sentMegabytes = 0;
     const endless = new ReadableStream<Uint8Array>({

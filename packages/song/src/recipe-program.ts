@@ -42,6 +42,9 @@ const LFO_SHAPES = ["sine", "triangle", "ramp", "square", "drift"] as const;
 const MAX_ROWS = 128;
 const MAX_LINES = 4;
 const MAX_NUMBER = 1e6;
+/** A knob that turns less than this far, or a frequency below this, is zero to some of what plays it. */
+const SMALLEST_TURN = 1e-6;
+const LOWEST_HZ = 0.001;
 /** The blocks that are the most work. */
 const MOST_OF: Partial<Record<RecipeBlock["block"], number>> = { saturate: 4, reverb: 3, pitch: 3 };
 
@@ -103,7 +106,10 @@ function partsOf(
 function checkKnob({ name, min, max, value, unit, choices }: RecipeKnob): void {
   const isInside = (number: number) => number >= min && number <= max;
   if (min >= max) throw new Error(`The knob “${name}” needs a max above its min`);
-  if (unit === "Hz" && min <= 0) throw new Error(`The knob “${name}” has to start above 0 Hz`);
+  if (max - min < SMALLEST_TURN) throw new Error(`The min and max of “${name}” are too close together`);
+  if (unit === "Hz" && min < LOWEST_HZ) {
+    throw new Error(`The knob “${name}” has to start above 0 Hz, at ${LOWEST_HZ} or more`);
+  }
   if (!isInside(value)) throw new Error(`The knob “${name}” starts outside its range`);
   if (!choices) return;
   const isRising = choices.every((choice, index) => index === 0 || choice > choices[index - 1]!);
