@@ -34,8 +34,6 @@ The `emil-design-eng` skill decides what moves and how, and `improve-animations`
 - Small editor buttons get their press from `.editor-pressable`. `Button` has its own.
 - Something that closes takes less time than it took to open.
 - With reduced motion, `tailwind.css` keeps fades and color changes and drops movement everywhere, so a component needs no `motion-reduce:` class.
-- Emil's skills also name some of Emil's that aren't here. Instead of `choreograph` use `better-motion`, of `gestures` `apple-design`, of `prototype` `variant`, of `break-ui` `break`, and of `pick-ui-library` the sections below.
-- `fix-layout-shift` says to install Playwright and keep its script in the project. Keep both, and its videos, outside the repo.
 
 # UI SDK
 

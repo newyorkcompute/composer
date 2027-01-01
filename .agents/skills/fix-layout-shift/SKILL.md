@@ -54,7 +54,7 @@ Note which pages need auth or seed data, and how to get it: an existing `storage
 
 ### Phase 2 — Record the shifts
 
-Measure every route at both widths on the throttled connection. With a browser available, write a small Playwright harness in the project: run `npm i -D playwright-core` and `npx playwright-core install ffmpeg` (Playwright's own build, for recording video), and launch Google Chrome with `chromium.launch({ channel: "chrome" })`. For each route at each width, the harness:
+Measure every route at both widths on the throttled connection. With a browser available, write a small Playwright harness in a temporary folder outside the repo, and keep its report and videos there too: run `npm i playwright-core` and `npx playwright-core install ffmpeg` (Playwright's own build, for recording video), and launch Google Chrome with `chromium.launch({ channel: "chrome" })`. For each route at each width, the harness:
 
 1. **Opens a fresh context.** 390×844 with `isMobile` and `hasTouch`, or 1440×900. Turn on `recordVideo`, and pass the saved `storageState` if there is one.
 2. **Installs the observer before any page script runs**, with `page.addInitScript` (below).
@@ -75,7 +75,7 @@ The observer records each shift and outlines what moved, so the video shows it:
         afterInput: e.hadRecentInput,
         sources: e.sources.map((s) => ({
           node: selectorPath(s.node),
-          interactive: !!s.node?.parentElement?.closest("a, button, input, select, textarea, [role=button], [role=tab]"),
+          interactive: !!(s.node instanceof Element ? s.node : s.node?.parentElement)?.closest("a, button, input, select, textarea, [role=button], [role=tab]"),
           from: s.previousRect,
           to: s.currentRect,
         })),
@@ -90,7 +90,7 @@ The observer records each shift and outlines what moved, so the video shows it:
 
 Then write `out/layout-shift/<label>/report.md`: a table with each page, width, CLS on load, the number of shifts, how many moved an interactive element, and how many came after input, followed by every shift with its time, score, and each element's selector and its rect before → after. Compute CLS the way Chrome does: the largest session window of shifts without recent input, where shifts are less than 1s apart and the window is at most 5s long.
 
-Write the harness once, before any fix, and run it with the label `before`. Phase 6 runs the same file unchanged. If the harness changes between runs, the comparison measures the harness.
+Write the harness once, with the flows from Phase 3, before any fix, and run it with the label `before`. Phase 6 runs the same file unchanged. If the harness changes between runs, the comparison measures the harness.
 
 Without a browser, use the DevTools Performance panel (Layout Shifts track) and the "Layout Shift Regions" rendering option, or reason from the code using [CATALOG.md](CATALOG.md), and say which findings you measured and which you inferred.
 
@@ -99,6 +99,8 @@ Without a browser, use the DevTools Performance panel (Layout Shifts track) and 
 ### Phase 3 — Record the shifts after interaction
 
 Add every main flow from Phase 1 to the harness: after the load settles, mark the phase as `flow` so the report separates these shifts from load shifts, drive the steps with Playwright locators (`getByRole`, `getByLabel`), then wait for `networkidle` and 3 more seconds. Shifts during a flow are flagged `afterInput` when they land within 500ms of an input; those are often expected (Hard Rule 3), so judge each one: did the user ask for this movement, right now?
+
+Some steps save something, such as a follow or a comment. Run those against a local database or a test account, never the user's own account.
 
 Then check the cases a harness can't drive for you. Each one is a shift users hit after the page has loaded:
 
