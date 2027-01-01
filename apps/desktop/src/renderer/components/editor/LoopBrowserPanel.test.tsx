@@ -83,7 +83,7 @@ const subLoop = {
 
 const generatedBass = {
   id: "generated",
-  name: "Deep house bass, 122 BPM",
+  name: "Deep house bass",
   absolutePath: "/music/Generated/Deep house bass, 122 BPM.mp3",
   relativePath: "Deep house bass, 122 BPM.mp3",
   rootPath: "/music/Generated",
@@ -99,11 +99,17 @@ const generatedBass = {
 
 /** Opens a folder in the tree once it is listed. */
 async function openFolder(name: string) {
-  const folder = await screen.findByRole("treeitem", { name });
+  const folder = await screen.findByRole("treeitem", { name: new RegExp(`^${name}`) });
   fireEvent.click(within(folder).getByText(name));
 }
 
-const ROW_HEIGHT = 24.4;
+/** Picks something from the filter menu. */
+async function chooseFilter(name: string) {
+  await userEvent.click(screen.getByRole("button", { name: /^Filter samples/ }));
+  await userEvent.click(await screen.findByRole("menuitemradio", { name }));
+}
+
+const ROW_HEIGHT = 26;
 
 /** Gives the list a height, which jsdom doesn't, and lets it scroll. */
 function giveListHeight(height: () => number) {
@@ -226,7 +232,7 @@ describe("LoopBrowserPanel", () => {
     const loopRow = () => screen.queryByRole("treeitem", { name: "Sub Loop" });
 
     // Each sample is inside its own folder, and only while that folder is open.
-    const drums = await screen.findByRole("treeitem", { name: "Drums" });
+    const drums = await screen.findByRole("treeitem", { name: /^Drums/ });
     expect(kickRow()).not.toBeInTheDocument();
     await user.click(drums);
     expect(drums).toHaveAttribute("aria-level", "2");
@@ -237,14 +243,14 @@ describe("LoopBrowserPanel", () => {
     expect(loopRow()).not.toBeInTheDocument();
 
     // A filter opens the folders that have a match and leaves out the others.
-    await user.click(screen.getByRole("radio", { name: "Loops" }));
+    await chooseFilter("Loops");
     expect(loopRow()).toBeInTheDocument();
-    expect(screen.queryByRole("treeitem", { name: "Kit Folder" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("treeitem", { name: "Bass" }));
+    expect(screen.queryByRole("treeitem", { name: /^Kit Folder/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("treeitem", { name: /^Bass ?\d/ }));
     expect(loopRow()).not.toBeInTheDocument();
 
     // Without the filter, the folders are as they were.
-    await user.click(screen.getByRole("radio", { name: "All" }));
+    await user.click(screen.getByRole("button", { name: "Loops, remove filter" }));
     expect(kickRow()).toBeInTheDocument();
     expect(loopRow()).not.toBeInTheDocument();
     const search = screen.getByRole("textbox", { name: "Search samples" });
@@ -252,7 +258,7 @@ describe("LoopBrowserPanel", () => {
     expect(screen.getByText(/No samples match/)).toBeInTheDocument();
     await user.clear(search);
     expect(kickRow()).toBeInTheDocument();
-    await user.click(screen.getByRole("treeitem", { name: "Kit Folder" }));
+    await user.click(screen.getByRole("treeitem", { name: /^Kit Folder/ }));
     expect(kickRow()).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Refresh library" }));
@@ -276,20 +282,19 @@ describe("LoopBrowserPanel", () => {
   });
 
   it("lists audio generated in any project, and adds new audio as it arrives", async () => {
-    const user = userEvent.setup();
     listRoots.mockResolvedValue([{ path: "/samples/kits", name: "kits" }]);
     listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
     render(<LoopBrowserPanel active />);
     await openFolder("Drums");
 
-    await user.click(screen.getByRole("radio", { name: "Generated" }));
+    await chooseFilter("Generated");
     expect(screen.queryByText("Kick 01")).not.toBeInTheDocument();
     expect(screen.getByText(/kept here/)).toBeInTheDocument();
 
     listGenerated.mockResolvedValue([generatedBass]);
     act(() => onGeneratedChanged.mock.calls[0]![0]());
     expect(await screen.findByText(/Deep house bass/)).toBeInTheDocument();
-    expect(screen.getByText(/Google Lyria · 0:32/)).toBeInTheDocument();
+    expect(screen.getByText("0:32")).toBeInTheDocument();
   });
 
   it("offers to add a folder until there is one, also below generated audio", async () => {
@@ -298,26 +303,26 @@ describe("LoopBrowserPanel", () => {
     const invitation = () => screen.queryByText("Add your own samples");
     listGenerated.mockResolvedValue([generatedBass]);
     render(<LoopBrowserPanel active />);
-    expect(await screen.findByRole("treeitem", { name: "Generated" })).toBeVisible();
+    expect(await screen.findByRole("treeitem", { name: /^Generated/ })).toBeVisible();
     await waitFor(() => expect(invitation()).toBeVisible());
 
     // Nothing was found, so the way out is to show all again.
-    await user.click(screen.getByRole("radio", { name: "Vocals" }));
-    expect(screen.getByText("No samples in this category")).toBeVisible();
+    await chooseFilter("Vocals");
+    expect(screen.getByText("No samples match this filter")).toBeVisible();
     expect(invitation()).toBeNull();
     const search = screen.getByRole("textbox", { name: "Search samples" });
     await user.type(search, "kazoo");
     await user.click(screen.getByRole("button", { name: "Show all samples" }));
     expect(search).toHaveValue("");
     expect(search).toHaveFocus();
-    expect(screen.getByRole("radio", { name: "All" })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Filter samples" })).toBeVisible();
 
     addRoot.mockResolvedValue(added);
     listRoots.mockResolvedValue([added]);
     listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
     // The first is the button beside the search box.
     await user.click(screen.getAllByRole("button", { name: "Add sample folder" })[1]!);
-    expect(await screen.findByRole("treeitem", { name: "kits" })).toBeVisible();
+    expect(await screen.findByRole("treeitem", { name: /^kits/ })).toBeVisible();
     expect(invitation()).toBeNull();
   });
 
@@ -334,7 +339,7 @@ describe("LoopBrowserPanel", () => {
     render(<LoopBrowserPanel active />);
 
     await openFolder("Generated");
-    expect(screen.getByText(/Google Lyria/)).toBeInTheDocument();
+    expect(screen.getByText("0:32")).toBeInTheDocument();
     expect(screen.getAllByText(/Deep house bass/)).toHaveLength(1);
   });
 
@@ -343,7 +348,7 @@ describe("LoopBrowserPanel", () => {
     listRoots.mockResolvedValue([{ path: "/samples/kits", name: "kits" }]);
     listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
     render(<LoopBrowserPanel active />);
-    const root = await screen.findByRole("treeitem", { name: "kits" });
+    const root = await screen.findByRole("treeitem", { name: /^kits/ });
     act(() => root.focus());
 
     await user.keyboard("{ArrowDown}{ArrowRight}{ArrowRight}");
@@ -371,7 +376,7 @@ describe("LoopBrowserPanel", () => {
     listEntries.mockResolvedValue({ entries: [kick, subLoop], truncated: false, rootCount: 2 });
     await user.click(screen.getByRole("button", { name: "Add sample folder" }));
 
-    const root = await screen.findByRole("treeitem", { name: "bass" });
+    const root = await screen.findByRole("treeitem", { name: /^bass/ });
     expect(root).toHaveAttribute("aria-expanded", "true");
     // Below the other folder, its inner folder and the sample in that.
     expect(list.scrollTop).toBeCloseTo(3 * ROW_HEIGHT);
@@ -406,15 +411,15 @@ describe("LoopBrowserPanel", () => {
     listRoots.mockResolvedValue([{ path: "/samples/kits", name: "kits" }]);
     listEntries.mockResolvedValue({ entries: samples, truncated: false, rootCount: 1 });
     render(<LoopBrowserPanel active />);
-    await screen.findByRole("treeitem", { name: "Drums" });
+    await screen.findByRole("treeitem", { name: /^Drums/ });
     const list = giveListHeight(() => 20 * ROW_HEIGHT);
     fireEvent.change(screen.getByRole("textbox", { name: "Search samples" }), {
       target: { value: "kick" },
     });
-    expect(screen.getByText("5,000 items")).toBeInTheDocument();
+    expect(screen.getAllByText("5,000")).toHaveLength(2);
     expect(screen.getAllByRole("treeitem").length).toBeLessThan(50);
 
-    act(() => screen.getByRole("treeitem", { name: "kits" }).focus());
+    act(() => screen.getByRole("treeitem", { name: /^kits/ }).focus());
     await user.keyboard("{End}");
     const last = screen.getByRole("treeitem", { name: "Kick 4999" });
     expect(last).toHaveFocus();
@@ -431,7 +436,7 @@ describe("LoopBrowserPanel", () => {
 
     // Right goes into an open folder at its first sample, also when that is out of view.
     act(() => list.scrollTo({ top: 0 }));
-    const folder = screen.getByRole("treeitem", { name: "Drums" });
+    const folder = screen.getByRole("treeitem", { name: /^Drums/ });
     act(() => folder.focus());
     act(() => list.scrollTo({ top: 1_000 * ROW_HEIGHT }));
     expect(folder).toHaveFocus();
@@ -439,14 +444,42 @@ describe("LoopBrowserPanel", () => {
     expect(screen.getByRole("treeitem", { name: "Kick 0" })).toHaveFocus();
   });
 
-  it("shows where a generated sample came from beside the volume, and its length above", async () => {
+  it("combines a kind with an instrument, and removes either one", async () => {
+    const user = userEvent.setup();
+    listRoots.mockResolvedValue([{ path: "/samples/bass", name: "bass" }]);
+    const hit = { ...subLoop, id: "hit", name: "Sub Hit", relativePath: "sub_hit.wav" };
+    listEntries.mockResolvedValue({ entries: [subLoop, hit], truncated: false, rootCount: 1 });
+    listGenerated.mockResolvedValue([generatedBass]);
+    render(<LoopBrowserPanel active />);
+    await screen.findByRole("treeitem", { name: /^bass/ });
+
+    await chooseFilter("Bass");
+    expect(screen.getByRole("status")).toHaveTextContent("3 of 3");
+    await chooseFilter("Loops");
+    expect(screen.getByRole("status")).toHaveTextContent("2 of 3");
+    expect(screen.getByRole("button", { name: "Filter samples, Loops, Bass" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Bass, remove filter" }));
+    expect(screen.getByRole("textbox", { name: "Search samples" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Loops, remove filter" }));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("treeitem", { name: "Sub Hit" })).toBeVisible();
+  });
+
+  it("says so when the folders hold more samples than are listed", async () => {
+    listRoots.mockResolvedValue([{ path: "/samples/kits", name: "kits" }]);
+    listEntries.mockResolvedValue({ entries: [kick], truncated: true, rootCount: 1 });
+    render(<LoopBrowserPanel active />);
+    expect(await screen.findByText(/^Only the first 5,000 samples/)).toBeVisible();
+  });
+
+  it("shows where a generated sample came from and its whole prompt in the player", async () => {
     const user = userEvent.setup();
     listGenerated.mockResolvedValue([generatedBass]);
     render(<LoopBrowserPanel active />);
-    await user.click(await screen.findByRole("radio", { name: "Generated" }));
-    await user.click(screen.getByText("Deep house bass, 122 BPM"));
+    await user.click(await screen.findByText("Deep house bass"));
     const player = within(screen.getByRole("group", { name: "Sample preview" }));
-    expect(player.getByText("Generated · 0:32")).toBeInTheDocument();
+    expect(player.getByText("Deep house bass, 122 BPM")).toBeInTheDocument();
+    expect(player.getByText("0:32")).toBeInTheDocument();
     expect(player.getByText("Google Lyria · Dec 25")).toBeInTheDocument();
   });
 
@@ -626,7 +659,7 @@ describe("LoopBrowserPanel", () => {
     expect(bar).toHaveAttribute("value", "2");
 
     resolveEntries({ entries: [kick], truncated: false, rootCount: 1 });
-    expect(await screen.findByRole("treeitem", { name: "Drums" })).toBeInTheDocument();
+    expect(await screen.findByRole("treeitem", { name: /^Drums/ })).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
 
     emit({ indexed: 1, found: 1, total: 1 });

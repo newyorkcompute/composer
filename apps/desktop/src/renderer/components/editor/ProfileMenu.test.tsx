@@ -102,11 +102,11 @@ it("shows a sign-in button while signed out, and keeps settings and feedback", a
   expect(signIn).toHaveBeenCalledOnce();
   expect(await screen.findByRole("button", { name: "Open browser again" })).toBeVisible();
 
-  await userEvent.click(screen.getByRole("button", { name: "Profile menu: Not signed in" }));
-  expect(await screen.findByRole("menuitem", { name: /^Settings/ })).toBeVisible();
-  expect(screen.getByRole("menuitem", { name: "Send feedback" })).toBeVisible();
-  expect(screen.queryByRole("menuitem", { name: /^Usage/ })).toBeNull();
-  expect(screen.queryByRole("menuitem", { name: "Sign out" })).toBeNull();
+  onOpenSettings.mockClear();
+  await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+  expect(onOpenSettings).toHaveBeenCalledOnce();
+  expect(screen.getByRole("button", { name: "Send feedback" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: /^Profile menu/ })).toBeNull();
 
   await signInAs("ana@example.com");
   expect(screen.queryByRole("button", { name: "Open browser again" })).toBeNull();

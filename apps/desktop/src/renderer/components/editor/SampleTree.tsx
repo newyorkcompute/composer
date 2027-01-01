@@ -18,20 +18,15 @@ import {
 } from "@ui-sdk/react/tree";
 import { flushSync } from "react-dom";
 import {
-  AudioWaveform,
   ChevronRight,
-  Folder as FolderClosed,
-  FolderOpen,
-  Repeat,
-  Sparkles,
+  Play,
   X,
 } from "lucide-react";
 
 import { Button } from "@composer/ui/components/button";
 import { createTreeWindow, type TreeWindow } from "@/lib/ui/tree-window";
 import {
-  describeGeneratedSample,
-  inferSampleKind,
+  describeSampleBriefly,
   type SampleLibraryEntry,
 } from "../../../shared/sample-library";
 
@@ -45,6 +40,8 @@ interface FolderNode extends TreeItemData {
   title: string;
   /** Only the folders a person added can be removed. */
   removable: boolean;
+  /** How many samples are in it and its folders. */
+  count: string;
   children: SampleTreeNode[];
 }
 
@@ -88,30 +85,23 @@ function visibleRows(
 }
 
 /** Most rows have this height. The others are measured once they are drawn. */
-const ROW_HEIGHT = 24.4;
+const ROW_HEIGHT = 26;
 
 function SampleLabel({
   entry,
   onDragStart,
 }: Pick<SampleRowActions, "onDragStart"> & { entry: SampleLibraryEntry }) {
-  const kind = inferSampleKind(entry.relativePath);
-  const Icon = entry.generated ? Sparkles : kind === "loop" ? Repeat : AudioWaveform;
+  const about = entry.generated?.prompt ?? entry.relativePath;
   return (
     <TreeItemLabel
       className="editor-browser-row"
       draggable
       onDragStart={(event) => onDragStart(event, entry)}
-      title={`${entry.name}\n${entry.relativePath}\nClick to preview. Drag onto the grid.`}
+      title={`${entry.name}\n${about}\nClick to preview. Drag onto the grid.`}
     >
-      <Icon size={14} className="editor-browser-file-icon" aria-hidden />
-      <span className="editor-browser-row-name">
-        {entry.name}
-        {entry.generated && (
-          <span className="editor-browser-row-detail">
-            {describeGeneratedSample(entry.generated)}
-          </span>
-        )}
-      </span>
+      <Play size={10} className="editor-browser-row-play" aria-hidden />
+      <span className="editor-browser-row-name">{entry.name}</span>
+      <span className="editor-browser-row-detail">{describeSampleBriefly(entry)}</span>
     </TreeItemLabel>
   );
 }
@@ -120,18 +110,11 @@ function FolderLabel({ folder, onRemove }: { folder: FolderNode; onRemove: () =>
   return (
     <div className="editor-browser-location">
       <TreeItemLabel className="editor-browser-location-select" title={folder.title}>
-        {({ expanded }) => {
-          const FolderIcon = expanded ? FolderOpen : FolderClosed;
-          return (
-            <>
-              <TreeItemIndicator className="editor-browser-location-arrow">
-                <ChevronRight size={12} aria-hidden />
-              </TreeItemIndicator>
-              <FolderIcon size={14} aria-hidden />
-              <span>{folder.label}</span>
-            </>
-          );
-        }}
+        <TreeItemIndicator className="editor-browser-location-arrow">
+          <ChevronRight size={12} aria-hidden />
+        </TreeItemIndicator>
+        <span className="editor-browser-location-name">{folder.label}</span>
+        <span className="editor-browser-row-detail">{folder.count}</span>
       </TreeItemLabel>
       {folder.removable && (
         // The tree would take Return and Space from the button.
@@ -176,14 +159,6 @@ function SampleTreeRow({
       className="editor-browser-item"
       style={{ "--row-top": `${top}px`, "--folder-depth": level - 1 }}
     >
-      {Array.from({ length: level - 1 }, (_, depth) => (
-        <span
-          key={depth}
-          className="editor-browser-folder-line"
-          style={{ "--folder-depth": depth }}
-          aria-hidden
-        />
-      ))}
       <TreeItem
         value={node.value}
         label={node.label}

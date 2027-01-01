@@ -49,6 +49,10 @@ export function useFolderDisclosure(filterKey: string): FolderDisclosure {
   };
 }
 
+function countSamples({ folders, files }: SampleFolderContents): number {
+  return folders.reduce((count, folder) => count + countSamples(folder), files.length);
+}
+
 function nodesInside(key: string, { folders, files }: SampleFolderContents): SampleTreeNode[] {
   return [
     ...folders.map((folder): SampleTreeNode => {
@@ -59,6 +63,7 @@ function nodesInside(key: string, { folders, files }: SampleFolderContents): Sam
         label: folder.name,
         title: folder.name,
         removable: false,
+        count: countSamples(folder).toLocaleString(),
         children: nodesInside(innerKey, folder),
       };
     }),
@@ -100,6 +105,7 @@ export function SampleFolderTree({
         label: name,
         title: removable ? path : name,
         removable,
+        count: countSamples(contents).toLocaleString(),
         children: nodesInside(path, contents),
       })),
     [roots],
