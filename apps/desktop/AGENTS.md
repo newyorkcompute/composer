@@ -14,6 +14,10 @@ The window is in `src/renderer`, Electron's main process in `src/main`, and what
 
 `npm run dev` and `npm run build` make Composer Dev, with an amber icon. Only `npm run package:mac` makes the real Composer. Each has its own settings and API keys, but both save songs in `Music/Composer` unless someone picks another folder. `src/app-metadata.ts` sets the names. Never change the real one's, because its settings and keys are stored under it.
 
+# Test copies on someone's Mac
+
+Every copy that starts takes the keyboard from the person using the Mac. Start one with the `verify-composer` skill or `withComposer` in `scripts/composer-app/app.mjs`, keep it open for all your checks instead of starting it again, and close it at the end. If you have to start one yourself, such as a release build, give it its own `--user-data-dir` and never its own `HOME`: without the person's keychain, macOS shows “Keychain Not Found” over their work again and again. Before a release build starts, save `{"enabled":false,"done":[],"lastOpened":""}` as `reports.json` in that folder, or the test counts as a new user.
+
 # Crash reports and usage counts
 
 `src/main/reports.ts` sends both to PostHog, unless the person turned them off in Settings. Only builds from `npm run package:mac` report, so that tests and development don't count.
