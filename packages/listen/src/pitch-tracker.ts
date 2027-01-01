@@ -1,8 +1,10 @@
 import model from "./swift-f0/model.json";
 import { computeMagnitudeSpectrum } from "./audio-spectrum";
 import {
+  clearGrids,
   createGrid,
   decodeFloats,
+  gridValues,
   PITCH_STEPS,
   rowStart,
   runPitchNetwork,
@@ -39,8 +41,8 @@ const BANDS = FILTER_BANKS[0]!.bands.length;
 
 /**
  * Follow the pitch of one voice or instrument, from audio at `PITCH_SAMPLE_RATE`.
- * This runs the SwiftF0 model, credited in `swift-f0`. It is small enough that
- * plain code beats shipping a general runtime a hundred times its size.
+ * This runs the SwiftF0 model, credited in `swift-f0`. It is small enough that one
+ * function in WebAssembly beats shipping a general runtime a hundred times its size.
  */
 export function trackPitch(samples: Float32Array, pieceFrames = PIECE_FRAMES): PitchTrack {
   const frameCount = Math.floor(samples.length / HOP);
@@ -53,6 +55,7 @@ export function trackPitch(samples: Float32Array, pieceFrames = PIECE_FRAMES): P
     const end = Math.min(frameCount, start + pieceFrames);
     const from = Math.max(0, start - CONTEXT_FRAMES);
     const to = Math.min(frameCount, end + CONTEXT_FRAMES);
+    clearGrids();
     const { salience, confidence } = runPitchNetwork(
       logSpectrograms(samples, from, to - from),
     );
@@ -67,6 +70,7 @@ export function trackPitch(samples: Float32Array, pieceFrames = PIECE_FRAMES): P
 /** One channel for each window length, centered on the same moments. */
 function logSpectrograms(samples: Float32Array, firstFrame: number, frames: number): Grid {
   const grid = createGrid(FILTER_BANKS.length, BANDS, frames);
+  const values = gridValues();
   FILTER_BANKS.forEach(({ frameSize, bands, weights, window }, channel) => {
     const windowed = new Float32Array(frameSize);
     for (let frame = 0; frame < frames; frame += 1) {
@@ -81,7 +85,7 @@ function logSpectrograms(samples: Float32Array, firstFrame: number, frames: numb
         for (let bin = firstBin; bin < firstBin + binCount; bin += 1) {
           sum += (magnitudes[bin] ?? 0) * weights[weight++]!;
         }
-        grid.data[rowStart(grid, channel, band) + frame] = Math.log(sum + LOG_FLOOR);
+        values[rowStart(grid, channel, band) + frame] = Math.log(sum + LOG_FLOOR);
       });
     }
   });
@@ -90,7 +94,7 @@ function logSpectrograms(samples: Float32Array, firstFrame: number, frames: numb
 
 /** The strongest step, moved toward its neighbors by how strong they are. */
 function strongestPitch(salience: Grid, frame: number): number {
-  const at = (step: number) => salience.data[rowStart(salience, 0, step) + frame]!;
+  const at = (step: number) => gridValues()[rowStart(salience, 0, step) + frame]!;
   let best = 0;
   for (let step = 1; step < PITCH_STEPS; step += 1) {
     if (at(step) > at(best)) best = step;
