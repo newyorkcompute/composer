@@ -116,9 +116,10 @@ Before you turn it on:
 3. Register a contact for copyright claims with the [U.S. Copyright Office](https://www.copyright.gov/dmca-directory/), before you set `SONG_PUBLISHERS` to `everyone`.
 4. Set `RESEND_API_KEY` and `SPENDING_ALERTS_TO`, as [above](#set-up-ai), to get an email about each report.
 
+- **Demo songs:** the home page links its six songs to their pages on heycomposer.com. On a site with its own database, change the ids and the artist in `components/demo-songs/songs.ts`.
 - **Spam:** a decision model at the AI Gateway reads each comment, in `lib/songs/comment-check.ts`. It is not among the Gateway's free models. What looks like spam or abuse waits for the song's owner, and so does everything while the model can't be reached.
 - **Reports** are in the `song_reports` table. To take a song down, set `hidden_at` on its row in `songs`. A page that is open can still play it for up to an hour. To take a comment down, delete its row in `song_comments`.
-- **Deleting an account** deletes its songs, comments and likes, but not the files. First delete `<id>.mp3` in the bucket for each of its songs.
+- **Deleting an account** in Supabase leaves the files of its songs and its plan at Stripe. So let people do it on their account page, which calls `deleteAccount()` in `lib/delete-account.ts` and removes those first.
 - **ElevenLabs:** the site refuses songs made with it, because its terms allow no library of songs without a written agreement.
 
 ## Search engines

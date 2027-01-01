@@ -142,12 +142,24 @@ export async function finishSong(accountId: string, songId: string): Promise<boo
   return (await songById(songId))?.account_id === accountId;
 }
 
-/** The file goes first: if that fails, the song is still there to try again. */
-export async function deleteSong(songId: string): Promise<void> {
-  const { error: fileError } = await songFiles().remove([fileOf(songId)]);
+/** The files go first: if that fails, the songs are still there to try again. */
+async function deleteSongs(songIds: string[]): Promise<void> {
+  const { error: fileError } = await songFiles().remove(songIds.map(fileOf));
   if (fileError) throw fileError;
-  const { error } = await serverClient().from("songs").delete().eq("id", songId);
+  const { error } = await serverClient().from("songs").delete().in("id", songIds);
   if (error) throw error;
+}
+
+export const deleteSong = (songId: string) => deleteSongs([songId]);
+
+/** Also those that wait for their file or were taken down. */
+export async function deleteSongsOf(accountId: string): Promise<void> {
+  for (;;) {
+    const { data, error } = await serverClient().from("songs").select("id").eq("account_id", accountId).limit(100);
+    if (error) throw error;
+    if (data.length === 0) return;
+    await deleteSongs(data.map(({ id }) => id));
+  }
 }
 
 /** An address that plays the song for a while. */

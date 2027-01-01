@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { buyCredits, choosePlan, openPortal, signOut } from "./actions";
+import { buyCredits, choosePlan, deleteMyAccount, openPortal, signOut } from "./actions";
 
-const { count, currentAccount, checkout, sent, supabaseSignOut } = vi.hoisted(() => ({
+const { count, currentAccount, checkout, deleteAccount, sent, supabaseSignOut } = vi.hoisted(() => ({
   count: vi.fn(),
   currentAccount: vi.fn(),
+  deleteAccount: vi.fn(),
   checkout: { creditsCheckout: vi.fn(), planCheckout: vi.fn(), portal: vi.fn() },
   sent: { headers: new Headers() },
   supabaseSignOut: vi.fn(),
@@ -12,6 +13,7 @@ const { count, currentAccount, checkout, sent, supabaseSignOut } = vi.hoisted(()
 
 vi.mock("@/lib/account", () => ({ currentAccount }));
 vi.mock("@/lib/analytics", () => ({ count }));
+vi.mock("@/lib/delete-account", () => ({ deleteAccount }));
 vi.mock("@/lib/stripe/checkout", () => checkout);
 vi.mock("@/lib/supabase/clients", () => ({ personClient: async () => ({ auth: { signOut: supabaseSignOut } }) }));
 vi.mock("next/headers", () => ({ headers: async () => sent.headers }));
@@ -90,4 +92,24 @@ describe("paying from the account page", () => {
 it("signs out of this browser only", async () => {
   await expect(signOut()).rejects.toThrow(/^redirect \/$/);
   expect(supabaseSignOut).toHaveBeenCalledExactlyOnceWith({ scope: "local" });
+});
+
+describe("deleting the account", () => {
+  it("deletes their own, and then signs out", async () => {
+    await expect(deleteMyAccount()).rejects.toThrow("redirect /account/deleted");
+    expect(deleteAccount).toHaveBeenCalledExactlyOnceWith("ana");
+    expect(supabaseSignOut).toHaveBeenCalledExactlyOnceWith({ scope: "local" });
+  });
+
+  it("stays signed in when it fails, to try again", async () => {
+    deleteAccount.mockRejectedValueOnce(new Error("Stripe is down"));
+    await expect(deleteMyAccount()).rejects.toThrow("Stripe is down");
+    expect(supabaseSignOut).not.toHaveBeenCalled();
+  });
+
+  it("needs someone who is signed in", async () => {
+    currentAccount.mockResolvedValue(null);
+    await expect(deleteMyAccount()).rejects.toThrow("redirect /sign-in?next=%2Faccount");
+    expect(deleteAccount).not.toHaveBeenCalled();
+  });
 });

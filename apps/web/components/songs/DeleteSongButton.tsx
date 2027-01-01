@@ -12,8 +12,7 @@ import {
 import { Button } from "@composer/ui/components/button";
 
 import { removeSong } from "@/app/(site)/songs/[id]/actions";
-
-import { ActionButton } from "./ActionButton";
+import { ActionButton } from "@/components/ActionButton";
 
 export function DeleteSongButton({ songId }: { songId: string }) {
   return (

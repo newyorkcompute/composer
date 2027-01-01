@@ -32,12 +32,16 @@ const [post] = fs
 const BLOG_PAGES = post ? ["/blog", `/blog/${path.parse(post).name}`] : [];
 /** Answers with the "Page not found" page. */
 const MISSING_PAGE = "/no-such-page";
-const PAGES = ["/", "/pricing", "/privacy", "/sign-in", ...BLOG_PAGES, MISSING_PAGE];
+const ACCOUNT_DELETED_PAGE = "/account/deleted";
+const PAGES = ["/", "/pricing", "/privacy", "/sign-in", ACCOUNT_DELETED_PAGE, ...BLOG_PAGES, MISSING_PAGE];
 
-/** Checks that a missing page fails by being missing: its status, and staying out of search. */
-const MISSING_PAGE_FLAGS = {
-  ignoreStatusCode: true,
-  skipAudits: ["http-status-code", "is-crawlable", "errors-in-console"],
+/** What these pages fail on purpose: both stay out of search, and a missing page also by its status. */
+const PAGE_FLAGS = {
+  [ACCOUNT_DELETED_PAGE]: { skipAudits: ["is-crawlable"] },
+  [MISSING_PAGE]: {
+    ignoreStatusCode: true,
+    skipAudits: ["http-status-code", "is-crawlable", "errors-in-console"],
+  },
 };
 
 const outputDir = path.join(webRoot, "lighthouse-report");
@@ -65,7 +69,7 @@ async function warmUp(browser) {
 }
 
 async function audit(browser, pagePath, { name, appearance, config }) {
-  const flags = { output: "html", ...(pagePath === MISSING_PAGE && MISSING_PAGE_FLAGS) };
+  const flags = { output: "html", ...PAGE_FLAGS[pagePath] };
   const runs = [];
   while (runs.length < RUNS) {
     const page = await browser.newPage();

@@ -30,6 +30,7 @@ import { ModelCompanies } from "@/components/site/ModelCompanies";
 import { downloadForNewUsers } from "@/lib/mac-download";
 import { REPOSITORY_URL } from "@/lib/repository";
 import { SITE_URL } from "@/lib/site";
+import { songsAreOn } from "@/lib/songs/settings";
 
 /** As in .feature-pictures. */
 const FRAME_RATIO = 28 / 15;
@@ -94,7 +95,7 @@ export default async function HomePage() {
         </div>
       </Hero>
 
-      <DemoSongs />
+      <DemoSongs hasSongPages={songsAreOn()} />
 
       <section className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
         <h2 className="section-title">What is Composer?</h2>

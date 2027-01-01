@@ -170,7 +170,9 @@ export default function PrivacyPage() {
           <p>
             We delete the waitlist 12 months after Composer opens to everyone,
             or your address sooner if you ask. We keep an address on the updates and credits lists
-            until you ask us to take it off. We keep an account until you ask us to delete it. The records of what AI requests cost
+            until you ask us to take it off. We keep an account until you delete it on your account page, or ask us to.
+            That also ends your plan and removes your card from Stripe, which keeps a record of past payments. It doesn’t
+            take you off the email lists. The records of what AI requests cost
             stay after that, without a link to your account. We erase the scrambled form of your IP address
             from them after 30 days, as soon as anyone next uses AI with credits.
           </p>
@@ -201,13 +203,13 @@ export default function PrivacyPage() {
             In the app, turn off “Share crash reports and usage counts” in Settings, under General. It
             then sends neither.
           </p>
+          <p>You can delete your account at the bottom of your account page.</p>
           <p>
             Write to{" "}
             <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-4">
               {CONTACT_EMAIL}
             </a>{" "}
-            to see what we store about you, correct it, have it deleted, close your account or leave
-            an email list. Depending on where you live, you may also have the right to complain to
+            to see what we store about you, correct it, have it deleted or leave an email list. Depending on where you live, you may also have the right to complain to
             your data protection authority.
           </p>
         </Topic>
