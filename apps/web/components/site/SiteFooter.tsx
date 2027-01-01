@@ -2,9 +2,12 @@ import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
 import { HomeDownloadLink } from "@/components/site/HomeDownloadLink";
 import { HomeLink } from "@/components/site/HomeLink";
+import { ProfileLink } from "@/components/songs/links";
+import { LinkSiteLogo } from "@/components/songs/LinkSiteLogo";
 import { downloadForNewUsers } from "@/lib/mac-download";
 import { allPosts } from "@/lib/posts";
 import { REPOSITORY_URL } from "@/lib/repository";
+import { songsAreOn } from "@/lib/songs/settings";
 
 const LINK_STYLE =
   "py-2.5 text-muted-foreground transition-colors hover:text-foreground md:py-1.5";
@@ -19,6 +22,7 @@ export async function SiteFooter() {
             <HomeLink />
           </div>
           <p>The AI-native DAW for Mac.</p>
+          <MadeBy />
           <p>© 2026 New York Compute</p>
         </div>
         <LinkGroup name="Product">
@@ -39,6 +43,31 @@ export async function SiteFooter() {
         </LinkGroup>
       </div>
     </footer>
+  );
+}
+
+function MadeBy() {
+  const name = "Siddharth Kulkarni";
+  return (
+    <div className="flex items-center">
+      <p>
+        Made by{" "}
+        {songsAreOn() ? (
+          <ProfileLink handle="sid" className="py-2.5 text-foreground underline-offset-4 hover:underline md:py-1.5">
+            {name}
+          </ProfileLink>
+        ) : (
+          name
+        )}
+      </p>
+      <a
+        href="https://x.com/siddharthkul"
+        aria-label={`${name} on X`}
+        className="-my-3 grid size-11 place-items-center transition-colors hover:text-foreground md:-my-1 md:size-7"
+      >
+        <LinkSiteLogo site="x" className="size-3.5" />
+      </a>
+    </div>
   );
 }
 
