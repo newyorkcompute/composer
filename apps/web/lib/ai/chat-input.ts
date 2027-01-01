@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { isPicture, MAX_PICTURE_CHARS, MOST_PICTURE_TOKENS } from "@composer/assistant/chat-pictures";
 import type { buildChatStep } from "@composer/assistant/chat-step";
+import { chatSummaryPartSchema } from "@composer/assistant/chat-summary";
 
 /**
  * What a model needs to get back about its own earlier answer. Everything else that a provider
@@ -40,6 +41,7 @@ const partSchema = z.union([
   z
     .object({ type: z.literal("file"), mediaType: z.string(), url: z.string().max(MAX_PICTURE_CHARS) })
     .refine(isPicture),
+  chatSummaryPartSchema,
 ]);
 
 /**
@@ -49,7 +51,7 @@ const partSchema = z.union([
  */
 const isUsedPart = (part: unknown) => {
   const { type } = (part ?? {}) as { type?: unknown };
-  return typeof type === "string" && /^(?:step-start|text|reasoning|file|dynamic-tool|tool-.*)$/s.test(type);
+  return typeof type === "string" && /^(?:step-start|text|reasoning|file|data-summary|dynamic-tool|tool-.*)$/s.test(type);
 };
 
 const messagesSchema = z.array(
@@ -60,6 +62,8 @@ const messagesSchema = z.array(
       .array(z.unknown())
       .transform((parts) => parts.filter(isUsedPart))
       .pipe(z.array(partSchema)),
+    /** What `replyMetadata` saved. The app keeps notes of its own here too. */
+    metadata: z.object({ inputTokens: z.number() }).optional().catch(undefined),
   }),
 );
 

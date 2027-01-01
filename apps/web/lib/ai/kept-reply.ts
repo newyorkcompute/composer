@@ -20,13 +20,22 @@ export class KeptReply {
   private readonly key: string;
 
   /** The account is part of the name, so nobody can fetch another account's reply. */
-  constructor(kind: "chat" | "music", accountId: string, requestId: string) {
+  constructor(kind: "chat" | "music" | "summary", accountId: string, requestId: string) {
     this.key = `reply:${kind}:${accountId}:${requestId}`;
   }
 
   /** Call it before the request starts to cost something. */
   start(): Promise<void> {
     return this.write("", "running");
+  }
+
+  /** Call it if the request was turned away after all. */
+  async forget(): Promise<void> {
+    try {
+      await this.cache.delete(this.key);
+    } catch (error) {
+      console.error("A note about a request could not be removed:", error);
+    }
   }
 
   /** Keeps the whole reply once it has ended. */
@@ -39,6 +48,14 @@ export class KeptReply {
       ),
     );
     await this.write("", { pieces });
+  }
+
+  keepText(text: string): Promise<void> {
+    return this.write(":text", text);
+  }
+
+  async readText(): Promise<string | null> {
+    return z.string().safeParse(await this.read(":text")).data ?? null;
   }
 
   /**

@@ -2,6 +2,7 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogle } from "@ai-sdk/google";
 import type { LanguageModel } from "ai";
 
+import { CHAT_SUMMARY_MODELS, chatSummaryOptions } from "@composer/assistant/chat-summary";
 import { chatModelOptions, type ChatModelOptions } from "@composer/assistant/chat-model-options";
 
 import type {
@@ -36,6 +37,8 @@ export interface ChatModel extends ChatModelOptions {
   /** The company that answers, such as "OpenAI". */
   providerName: string;
   model: LanguageModel;
+  /** Shortens a long chat, with the same key. */
+  summarizer: { model: LanguageModel } & Pick<ChatModelOptions, "providerOptions">;
   /** Removes the API key from text that is logged or shown. */
   redact(text: string): string;
 }
@@ -134,9 +137,11 @@ export class ChatProviderService {
 
   private async geminiModel(modelId: string, effort: ChatEffort | null): Promise<ChatModel> {
     const apiKey = await this.deps.gemini.resolveApiKey();
+    const google = createGoogle({ apiKey });
     return {
       providerName: CHAT_PROVIDER_NAMES.gemini,
-      model: createGoogle({ apiKey })(modelId),
+      model: google(modelId),
+      summarizer: { model: google(CHAT_SUMMARY_MODELS.gemini), ...chatSummaryOptions("gemini") },
       ...chatModelOptions("gemini", effort),
       redact: (text) => redactSensitiveText(text, apiKey),
     };
@@ -144,9 +149,11 @@ export class ChatProviderService {
 
   private async claudeModel(modelId: string, effort: ChatEffort | null): Promise<ChatModel> {
     const apiKey = await this.deps.anthropic.resolveApiKey();
+    const anthropic = createAnthropic({ apiKey, baseURL: ANTHROPIC_BASE_URL });
     return {
       providerName: CHAT_PROVIDER_NAMES.anthropic,
-      model: createAnthropic({ apiKey, baseURL: ANTHROPIC_BASE_URL })(modelId),
+      model: anthropic(modelId),
+      summarizer: { model: anthropic(CHAT_SUMMARY_MODELS.anthropic), ...chatSummaryOptions("anthropic") },
       ...chatModelOptions("anthropic", effort),
       redact: (text) => redactSensitiveText(text, apiKey),
     };
@@ -154,12 +161,17 @@ export class ChatProviderService {
 
   private async openAiModel(modelId: string, effort: ChatEffort | null): Promise<ChatModel> {
     const config = await this.deps.openAi.resolveConfig();
+    const openai = createOpenAiProviderFromConfig(config);
+    const isCustomEndpoint = config.baseURL !== DEFAULT_OPENAI_BASE_URL;
     return {
       providerName: CHAT_PROVIDER_NAMES.openai,
-      model: createOpenAiProviderFromConfig(config)(modelId),
+      model: openai(modelId),
+      // Another endpoint may have no other model, and may reject a request with a mark it does not know.
+      summarizer: isCustomEndpoint
+        ? { model: openai(modelId), providerOptions: chatModelOptions("openai", null).providerOptions }
+        : { model: openai(CHAT_SUMMARY_MODELS.openai), ...chatSummaryOptions("openai") },
       ...chatModelOptions("openai", effort),
-      // Another endpoint may reject a request with a mark it does not know.
-      ...(config.baseURL !== DEFAULT_OPENAI_BASE_URL && { cachePoint: undefined }),
+      ...(isCustomEndpoint && { cachePoint: undefined }),
       redact: (text) => redactSensitiveText(text, config.apiKey, config.baseURL),
     };
   }

@@ -5,6 +5,7 @@ import {
   type TextStreamPart,
   type ToolSet,
 } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AGENT_TOOL_DEFINITIONS } from "@composer/assistant/agent-tools";
@@ -39,6 +40,7 @@ function streamResult(parts: TextStreamPart<ToolSet>[]) {
 const chatModel = {
   providerName: "OpenAI",
   model: "test-model",
+  summarizer: { model: "test-small-model" },
   redact: (text: string) => text.replaceAll("sk-super-secret", "[REDACTED]"),
 };
 const chatProvider = {
@@ -75,6 +77,56 @@ describe("AgentService", () => {
     expect(instructions.content).toContain("Google Lyria");
     expect(messages.at(-1).content).toContain(DEMO_PROJECT.name);
     expect(tools.generateAudio).toBeDefined();
+  });
+
+  describe("a long chat", () => {
+    const messages: AgentStreamRequest["messages"] = [
+      { id: "u0", role: "user", parts: [{ type: "text", text: "No vocals" }] },
+      { id: "a0", role: "assistant", parts: [{ type: "text", text: "word ".repeat(40_000) }], metadata: { inputTokens: 95_000 } },
+      { id: "u1", role: "user", parts: [{ type: "text", text: "Add drums" }] },
+    ];
+    const usage = {
+      inputTokens: { total: 20_000, noCache: 20_000, cacheRead: 0, cacheWrite: 0 },
+      outputTokens: { total: 500, text: 500, reasoning: 0 },
+    };
+
+    async function answerWith(doGenerate: MockLanguageModelV4["doGenerate"]) {
+      const summarizer = { model: new MockLanguageModelV4({ modelId: "gpt-6-luna", doGenerate }) };
+      const streamText = vi.fn().mockReturnValue(streamResult([{ type: "start" }, textDelta] as TextStreamPart<ToolSet>[]));
+      const onSpend = vi.fn();
+      const send = vi.fn();
+      const service = new AgentService({
+        chatProvider: { ...chatProvider, resolveModel: async () => ({ ...chatModel, summarizer }) },
+        streamText,
+        onSpend,
+      });
+      await service.stream({ ...baseRequest, messages }, { send });
+      const chunks = send.mock.calls.flatMap(([{ chunk }]) => (chunk ? [chunk] : []));
+      return { asked: JSON.stringify(streamText.mock.calls[0]![0].messages), chunks, onSpend };
+    }
+
+    it("is summarized first, and the cost is counted", async () => {
+      const { asked, chunks, onSpend } = await answerWith(async () => ({
+        content: [{ type: "text", text: "Wants no vocals." }],
+        finishReason: { unified: "stop", raw: undefined },
+        usage,
+        warnings: [],
+      }));
+      expect(chunks[1]).toMatchObject({ type: "data-summary", data: { text: "Wants no vocals.", keepFromId: "u1" } });
+      expect(asked).toContain("Wants no vocals.");
+      expect(asked).not.toContain("word word");
+      expect(onSpend).toHaveBeenCalledExactlyOnceWith({ kind: "chat", usd: 0.00225 });
+    });
+
+    it("goes on as it is if that fails", async () => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const { asked, chunks } = await answerWith(async () => {
+        throw new Error("No such model for sk-super-secret");
+      });
+      expect(asked).toContain("word word");
+      expect(chunks).toContainEqual(expect.objectContaining({ type: "text-delta" }));
+      expect(log.mock.calls.flat().join(" ")).not.toContain("sk-super-secret");
+    });
   });
 
   describe("counting answers", () => {

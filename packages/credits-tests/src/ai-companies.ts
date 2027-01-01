@@ -117,6 +117,19 @@ function events(parts: AsyncIterable<Json>): Response {
   });
 }
 
+/** The Gateway's answer to a request that doesn't ask for a stream, for an answer of only text. */
+async function inOnePiece(parts: AsyncIterable<Json>): Promise<Response> {
+  let text = "";
+  for await (const part of parts) {
+    if (part.type === "text-delta") text += String(part.delta);
+    if (part.type === "finish") {
+      const { finishReason, usage } = part;
+      return Response.json({ content: [{ type: "text", text }], finishReason, usage, warnings: [] });
+    }
+  }
+  throw new Error("The stand-in's answer has no end.");
+}
+
 let callCount = 0;
 const newCallId = (start: string) => `${start}_${(callCount += 1)}`;
 
@@ -250,7 +263,8 @@ export class StandInGateway {
     if (typeof model === "string" || model.specificationVersion !== "v4") throw new Error("Unexpected model");
     try {
       const { stream } = await model.doStream(JSON.parse(await request.text(), reviveUrls));
-      return events(stream as unknown as AsyncIterable<Json>);
+      const parts = stream as unknown as AsyncIterable<Json>;
+      return request.headers.get("ai-language-model-streaming") === "false" ? inOnePiece(parts) : events(parts);
     } catch (error) {
       const status = APICallError.isInstance(error) ? (error.statusCode ?? 500) : 500;
       return Response.json({ error: { message: (error as Error).message, type: "invalid_request_error" } }, { status });

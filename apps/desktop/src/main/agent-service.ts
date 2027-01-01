@@ -1,7 +1,9 @@
 import {
+  generateText,
   isToolUIPart,
   streamText,
   toUIMessageStream,
+  type LanguageModel,
   type TextStreamPart,
   type ToolSet,
   type UIMessage,
@@ -12,6 +14,13 @@ import { CHAT_MODELS } from "@composer/assistant/chat-models";
 import type { AgentStreamRequest } from "@composer/assistant/chat-request";
 import { chatUsd } from "@composer/assistant/chat-prices";
 import { buildChatStep } from "@composer/assistant/chat-step";
+import {
+  replyMetadata,
+  summarizeLongChat,
+  withSummary,
+  withSummaryChunk,
+  type ChatSummaryPrompt,
+} from "@composer/assistant/chat-summary";
 import type { MusicProviderStatus } from "@composer/ai-music/music-provider";
 import type { CloudClient } from "@composer/cloud/cloud-client";
 import { isEarlyEnd, type AgentChunkEnvelope, type AgentStatus } from "@composer/desktop/shared/agent-chat";
@@ -66,6 +75,11 @@ function throwingErrors() {
     },
   });
 }
+
+const idOf = (model: LanguageModel) => (typeof model === "string" ? model : model.modelId);
+
+/** A chat goes on without a summary that takes longer. */
+const SUMMARY_TIMEOUT_MS = 60_000;
 
 /** People can type in the name of a model of their own, which is not ours to send. */
 function countableModel({ providerId, modelId }: AgentStatus) {
@@ -208,23 +222,46 @@ export class AgentService {
     return {
       ...service,
       answer: async (request, signal) => {
+        const summary = await summarizeLongChat(request, (prompt) => this.summarize(prompt, chatModel, service, signal));
+        const step = { ...request, messages: withSummary(request.messages, summary) };
         const { stream } = this.runStreamText({
           model,
-          ...(await buildChatStep(request, chatModel, await this.getMusicProviders?.())),
+          ...(await buildChatStep(step, chatModel, await this.getMusicProviders?.())),
           abortSignal: signal,
           // The default logs the raw error. `reportFailure` logs it without the key.
           onError: () => undefined,
           onEnd: ({ usage }) => {
-            const modelId = typeof model === "string" ? model : model.modelId;
-            this.onSpend?.({ kind: "chat", usd: chatUsd(modelId, usage) });
+            this.onSpend?.({ kind: "chat", usd: chatUsd(idOf(model), usage) });
           },
         });
         return toUIMessageStream({
           stream: stream.pipeThrough(throwingErrors()),
           sendReasoning: true,
+          messageMetadata: replyMetadata,
           onError: (error) => reportFailure(error, service).message,
-        });
+        }).pipeThrough(withSummaryChunk(summary));
       },
     };
+  }
+
+  /** Null if that fails, because the chat can go on without it. */
+  private async summarize(
+    prompt: ChatSummaryPrompt,
+    { summarizer }: ChatModel,
+    service: ChatService,
+    signal: AbortSignal,
+  ): Promise<string | null> {
+    try {
+      const { text, finishReason, usage } = await generateText({
+        ...prompt,
+        ...summarizer,
+        abortSignal: AbortSignal.any([signal, AbortSignal.timeout(SUMMARY_TIMEOUT_MS)]),
+      });
+      this.onSpend?.({ kind: "chat", usd: chatUsd(idOf(summarizer.model), usage) });
+      return finishReason === "stop" ? text : null;
+    } catch (error) {
+      if (!signal.aborted) console.error("A long chat could not be shortened:", describeChatFailure(error, service).message);
+      return null;
+    }
   }
 }
