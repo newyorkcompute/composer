@@ -598,7 +598,7 @@ body {
 }
 
 /* Beside the chat in a small window. Cmd and the wheel still zoom. */
-@container arrangement-footer (width < 26rem) {
+@container arrangement-footer (width < 28rem) {
   .editor-zoom-controls > [aria-label] {
     display: none;
   }
