@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [checks, app tests, package tests, song tests, interface]
+        part: [checks, app tests, package tests, song tests, interface 1/2, interface 2/2]
     # Faster than ubuntu-latest for these checks. The nightly run stays on x64, so both kinds of
     # machine are covered.
     runs-on: ubuntu-24.04-arm
@@ -76,18 +76,21 @@ jobs:
 
       # These need the packaged app, which Nx builds first.
       - uses: ./.github/actions/cache-electron
-        if: matrix.part == 'song tests' || matrix.part == 'interface'
+        if: matrix.part == 'song tests' || startsWith(matrix.part, 'interface')
       - name: Song tests in the real app
         if: matrix.part == 'song tests'
         run: npx nx affected -t test-songs --outputStyle=stream
-      # In dark mode only, which takes half as long. The nightly run also checks light mode.
+      # In dark mode only, which takes half as long, and half of the scenes on each machine. The
+      # nightly run also checks light mode, and that every accepted finding still exists.
       - name: UI audit
-        if: matrix.part == 'interface'
-        run: npx nx affected -t audit-ui --outputStyle=stream -- dark
+        if: startsWith(matrix.part, 'interface')
+        env:
+          PART: ${{ matrix.part }}
+        run: npx nx affected -t audit-ui --outputStyle=stream -- dark "${PART#interface }"
       - uses: actions/upload-artifact@v7
-        if: failure() && matrix.part == 'interface'
+        if: failure() && startsWith(matrix.part, 'interface')
         with:
-          name: ui-audit-report
+          name: ui-audit-report-${{ strategy.job-index }}
           path: apps/desktop/ui-audit-report
           retention-days: 7
           if-no-files-found: ignore

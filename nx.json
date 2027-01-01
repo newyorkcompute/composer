@@ -4,14 +4,18 @@
   "namedInputs": {
     "default": [
       "{projectRoot}/**/*",
+      "!{projectRoot}/AGENTS.md",
+      "!{projectRoot}/README.md",
       "sharedGlobals"
     ],
     "production": [
       "default",
-      "!{projectRoot}/**/*.test.ts",
-      "!{projectRoot}/scripts/**"
+      "!{projectRoot}/**/*.test.{ts,tsx}"
     ],
     "sharedGlobals": [
+      {
+        "runtime": "node --version"
+      },
       "{workspaceRoot}/package.json",
       "{workspaceRoot}/package-lock.json",
       "{workspaceRoot}/tsconfig.base.json",
@@ -32,7 +36,8 @@
     },
     "lint": {
       "inputs": [
-        "default"
+        "default",
+        "^production"
       ],
       "cache": true
     },
@@ -65,14 +70,14 @@
     },
     "test-songs": {
       "inputs": [
-        "default",
+        "production",
         "^production"
       ],
       "cache": true
     },
     "audit-ui": {
       "inputs": [
-        "default",
+        "production",
         "^production"
       ],
       "outputs": [

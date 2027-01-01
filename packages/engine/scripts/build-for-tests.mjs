@@ -46,7 +46,7 @@ function buildTestPlugin() {
   if (status !== 0) throw new Error("Could not compile the test plugin.");
 }
 
-export default function setup() {
-  buildEngine();
+export default async function setup() {
+  await buildEngine();
   buildTestPlugin();
 }
