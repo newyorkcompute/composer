@@ -20,10 +20,13 @@ vi.mock("./supabase/clients", () => ({
   serverClient: () => ({
     from: (table: string) => ({
       select: () => ({
-        eq: () =>
-          table === "accounts"
+        eq: (column: string, value: string) => {
+          // Anything wider would delete what belongs to someone else.
+          expect([column, value]).toEqual([table === "accounts" ? "id" : "account_id", "ana"]);
+          return table === "accounts"
             ? { maybeSingle: async () => ({ data: { stripe_customer_id: customer?.id ?? null }, error: null }) }
-            : { limit: async (most: number) => ({ data: songs.slice(0, most).map((id) => ({ id })), error: null }) },
+            : { limit: async (most: number) => ({ data: songs.slice(0, most).map((id) => ({ id })), error: null }) };
+        },
       }),
       delete: () => ({
         in: async (_: string, ids: string[]) => {
