@@ -217,24 +217,35 @@ describe("useComposerChat without a connection", () => {
       expect(result.current.error).toBeUndefined();
     });
 
-    it("says nothing when the reply goes on after a tool", async () => {
-      replies = [
-        (id) => [
-          ...chunks(
-            id,
-            { type: "start-step" },
-            { type: "tool-input-available", toolCallId: "call-1", toolName: "setTempo", input: {} },
-            { type: "finish-step" },
-            { type: "finish", finishReason: "length" },
-          ),
-          { requestId: id, type: "done" },
-        ],
-        endsWith("stop", "Done."),
+    describe("after a tool in a step that reached the limit", () => {
+      const toolAtLimit: Reply = (id) => [
+        ...chunks(
+          id,
+          { type: "start-step" },
+          { type: "tool-input-available", toolCallId: "call-1", toolName: "setTempo", input: {} },
+          { type: "finish-step" },
+          { type: "finish", finishReason: "length" },
+        ),
+        { requestId: id, type: "done" },
       ];
-      const { result } = await send();
-      await wait(0);
-      expect(requests).toHaveLength(2);
-      expect(result.current.error).toBeUndefined();
+
+      it("says nothing when the reply goes on", async () => {
+        replies = [toolAtLimit, endsWith("stop", "Done.")];
+        const { result } = await send();
+        await wait(0);
+        expect(requests).toHaveLength(2);
+        expect(result.current.error).toBeUndefined();
+      });
+
+      it("says nothing when Continue led to the tool and nothing was left to add", async () => {
+        replies = [endsWith("length", "I’ll make the cho"), toolAtLimit, endsWith("stop", "")];
+        const { result } = await send();
+        act(() => result.current.resumeReply());
+        await wait(0);
+        await wait(0);
+        expect(requests).toHaveLength(3);
+        expect(result.current.error).toBeUndefined();
+      });
     });
   });
 

@@ -188,6 +188,8 @@ export function useComposerChat(
   const stepsBeforeTurnRef = useRef(0);
   const paidCallsRef = useRef(0);
   const goesOnFromLengthRef = useRef(false);
+  // useChat leaves a step without any content out of its messages, so they still end in the tools before it.
+  const wasLatestStepEmptyRef = useRef(false);
   const [pause, setPause] = useState<keyof typeof PAUSES | null>(null);
   const isTurnStale = () => turnGenerationRef.current !== generationRef.current;
 
@@ -198,7 +200,8 @@ export function useComposerChat(
   const chat = useChat({
     transport,
     sendAutomaticallyWhen: (options) => {
-      if (isTurnStale() || !lastAssistantMessageIsCompleteWithToolCalls(options)) return false;
+      if (isTurnStale() || wasLatestStepEmptyRef.current) return false;
+      if (!lastAssistantMessageIsCompleteWithToolCalls(options)) return false;
       const isAtLimit = countSteps(options.messages) - stepsBeforeTurnRef.current >= MAX_REPLY_STEPS;
       if (isAtLimit) setPause("step-limit");
       return !isAtLimit;
@@ -206,12 +209,12 @@ export function useComposerChat(
     // Runs before `sendAutomaticallyWhen`, so a reply that goes on after a tool clears this again.
     onFinish: ({ message, finishReason, isAbort, isError }) => {
       if (isTurnStale()) return;
+      const saidMore = hasAnswer(latestStep(message));
+      wasLatestStepEmptyRef.current = latestStep(message).length === 0;
+      if (saidMore) goesOnFromLengthRef.current = false;
       if (isAbort || isError) setPause(null);
       else if (isEarlyEnd(finishReason)) setPause(finishReason);
-      else if (hasAnswer(latestStep(message))) {
-        goesOnFromLengthRef.current = false;
-        setPause(null);
-      }
+      else if (saidMore) setPause(null);
       // What it says still breaks off in the middle.
       else if (goesOnFromLengthRef.current) setPause("length");
       else setPause(hasAnswer(message.parts) ? null : "empty");

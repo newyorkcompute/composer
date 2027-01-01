@@ -1,8 +1,10 @@
 import {
+  isToolUIPart,
   streamText,
   toUIMessageStream,
   type TextStreamPart,
   type ToolSet,
+  type UIMessage,
   type UIMessageChunk,
 } from "ai";
 
@@ -72,6 +74,9 @@ function countableModel({ providerId, modelId }: AgentStatus) {
   return { provider: providerId, model: known?.id ?? "other" };
 }
 
+const justUsedTool = ({ parts }: UIMessage) =>
+  parts.slice(parts.findLastIndex(({ type }) => type === "step-start") + 1).some(isToolUIPart);
+
 export class AgentService {
   private readonly activeRequests = new Map<string, AbortController>();
   private readonly chatProvider: AgentServiceDeps["chatProvider"];
@@ -134,7 +139,7 @@ export class AgentService {
     let worked = true;
     let usedTool = false;
     // After its tools, a model may have nothing to add.
-    let hasAnswer = request.messages.at(-1)?.role === "assistant";
+    let hasAnswer = request.messages.slice(-1).some(justUsedTool);
     try {
       for await (const chunk of await answerer.answer(request, signal)) {
         if (signal.aborted) break;

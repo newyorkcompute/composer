@@ -131,6 +131,23 @@ describe("AgentService", () => {
       );
     });
 
+    it.each([
+      ["text that was cut off", { type: "text", text: "I’ll make the cho" }, false],
+      ["a tool", { type: "tool-setTempo", toolCallId: "call-1", state: "output-available", input: {}, output: {} }, true],
+    ] as const)("knows whether nothing more is fine: after %s", async (_, part, worked) => {
+      const silent = simulateReadableStream({ chunks: [{ type: "finish" as const, finishReason: "stop" as const }] });
+      const { count, service } = countingService({
+        credits: { activeClient: async () => ({ streamChat: async () => silent }) as unknown as CloudClient },
+      });
+      const reply = { id: "m2", role: "assistant" as const, parts: [{ type: "step-start" as const }, part] };
+
+      await service.stream({ ...baseRequest, messages: [...baseRequest.messages, reply] }, { send: vi.fn() });
+
+      await vi.waitFor(() =>
+        expect(count.mock.calls).toEqual([["chat answered", expect.objectContaining({ worked })]]),
+      );
+    });
+
     it("counts a failure that Composer's server sends inside the answer", async () => {
       const failing = simulateReadableStream({ chunks: [{ type: "error" as const, errorText: "Cut off" }] });
       const { count, service } = countingService({
