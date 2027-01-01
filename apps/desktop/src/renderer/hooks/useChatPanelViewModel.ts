@@ -107,6 +107,12 @@ function useEarlierMessages({
 const newestOwnMessage = (messages: readonly UIMessage[], isLastOutside: boolean) =>
   isLastOutside ? undefined : messages.at(-1);
 
+/** A message can be taken back before it goes out. The reply that stopped for it then waits for the user. */
+const errorToShow = (
+  { error, stoppedForMessage }: Pick<ComposerChatHelpers, "error" | "stoppedForMessage">,
+  isMessageWaiting: boolean,
+) => error ?? (isMessageWaiting ? undefined : stoppedForMessage);
+
 export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
   const {
     isSendBlocked,
@@ -315,7 +321,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     chatEndIds,
     startNewChat,
     showEarlierMessages,
-    error,
+    error: errorToShow(chat, queue.isNextWaiting),
     isBusy,
     stop: () => {
       queue.hold();
