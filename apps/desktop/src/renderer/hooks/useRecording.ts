@@ -1,8 +1,8 @@
 "use client";
 
 import { beatsToDurationSeconds } from "@composer/song/audio-clip-alignment";
-import { extendProjectPatches, projectEndBeat } from "@composer/song/clip-edit";
-import { applyPatches, MAX_PROJECT_BARS, type Project, type ProjectPatch } from "@composer/song";
+import { projectEndBeat } from "@composer/song/clip-edit";
+import { applyPatches, type ProjectPatch } from "@composer/song";
 import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNoticeToast, type Notice } from "@/hooks/useNoticeToast";
@@ -34,6 +34,8 @@ import {
 import {
   buildRecordedAudioApply,
   buildRecordedMidiApply,
+  makeRoomPatches,
+  recordingFileName,
   resolveRecordingTargetKind,
   resolveRecordingTargetTrackId,
   type RecordingKind,
@@ -74,14 +76,6 @@ const MICROPHONE_LOST_NOTICE: Notice = {
   message: "The microphone was disconnected, so recording stopped.",
 };
 
-/** The clip and a new track take this name, so it counts up like the names of tracks. */
-function recordingFileName({ tracks }: Project): string {
-  const taken = new Set(tracks.flatMap(({ name, clips }) => [name, ...clips.map((clip) => clip.name)]));
-  let number = 1;
-  while (taken.has(`Recording ${number}`)) number += 1;
-  return `Recording ${number}.wav`;
-}
-
 function recordingErrorMessage(error: unknown, kind: RecordingKind): string {
   if (error instanceof AudioRecorderPermissionDeniedError) {
     return "Microphone permission was denied.";
@@ -111,12 +105,6 @@ function recordedEndBeat(patches: readonly ProjectPatch[]): number {
     "clip" in patch ? patch.clip.startBeat + patch.clip.durationBeats : 0,
   );
   return Math.max(0, ...ends);
-}
-
-/** Makes the song reach `endBeat`, or as near as the longest song allows. */
-function makeRoomPatches(project: Project, endBeat: number): ProjectPatch[] {
-  const longestSong = projectEndBeat(MAX_PROJECT_BARS, barBeats(project.timeSignature));
-  return extendProjectPatches(project, Math.min(endBeat, longestSong));
 }
 
 type FinishedRecording = RecordedTakesApply & { takeCount: number };
@@ -239,7 +227,7 @@ export function useRecording({ prefersMidi = false } = {}): {
       }
 
       const { projectGeneration: generation } = token;
-      const fileName = recordingFileName(committed);
+      const fileName = recordingFileName("Recording", committed);
       const results = await Promise.allSettled(
         wavs.map((wav) =>
           window.composer.files.importAudioData(fileName, wav, {

@@ -1,12 +1,9 @@
 "use client";
 
-import { useRef } from "react";
-import { Plus, X } from "lucide-react";
+import { X } from "lucide-react";
 
 import type { ChatPicture } from "@composer/assistant/chat-pictures";
 import { Button } from "@composer/ui/components/button";
-import { Input } from "@composer/ui/components/input";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@composer/ui/components/tooltip";
 
 /** The pictures of a message that was sent. */
 export function SentPictures({ pictures }: { pictures: readonly ChatPicture[] }) {
@@ -56,50 +53,5 @@ export function DraftPictureList({
         </li>
       ))}
     </ul>
-  );
-}
-
-export function AddPictureButton({
-  disabled,
-  onFiles,
-}: {
-  disabled: boolean;
-  onFiles: (files: File[]) => void;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  return (
-    <>
-      <Input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        multiple
-        hidden
-        aria-label="Pictures"
-        onChange={({ currentTarget }) => {
-          onFiles([...(currentTarget.files ?? [])]);
-          // Otherwise picking the same file again does nothing.
-          currentTarget.value = "";
-        }}
-      />
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              type="button"
-              variant="quiet"
-              size="icon-sm"
-              aria-label="Add a picture"
-              focusableWhenDisabled
-              disabled={disabled}
-              onClick={() => inputRef.current?.click()}
-            />
-          }
-        >
-          <Plus />
-        </TooltipTrigger>
-        <TooltipContent>Add a picture</TooltipContent>
-      </Tooltip>
-    </>
   );
 }

@@ -24,6 +24,7 @@ import {
   toolNameOfPart,
 } from "@/lib/agent/tool-parts";
 import { canResumeReply, canRetryLastTurn } from "@/lib/agent/chat-retry";
+import { findAttachedAudio } from "@/lib/agent/attached-audio";
 import { buildChatContextRefs, clipContextRefs, contextRefsInSong } from "@/lib/agent/chat-context-refs";
 import { dismissChatContextRef } from "@/lib/agent/chat-context-dismiss";
 import type { ChatPicture } from "@composer/assistant/chat-pictures";
@@ -122,7 +123,10 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
   } = options;
 
   const { store, dispatch, projectGeneration } = useProjectStore();
-  const { prompt, setPrompt, draftClipId, setDraftClipId } = useDraftPrompt(projectGeneration);
+  const { prompt, setPrompt, draftClipId, isDraftClipNew, setDraftClipId } = useDraftPrompt(
+    projectGeneration,
+    (clipId) => findAttachedAudio(store.committed, clipId) !== null,
+  );
   const draftPictures = useDraftPictures();
   const audioReferenceConditioningTargetRef = useRef(
     audioReferenceConditioningTarget,
@@ -235,6 +239,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     if (isWorking || isBehindOthers) queue.add(message);
     else sendNow({ ...message, contextRefs: refs.length > 0 ? refs : undefined });
     setPrompt("");
+    if (clipId === draftClipId) setDraftClipId(undefined);
     removeDraftPictures(pictures);
   };
 
@@ -298,6 +303,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     setPrompt,
     draftClipId,
     setDraftClipId,
+    isDraftClipNew,
     draftPictures,
     messages: shownMessages,
     hasMessages,

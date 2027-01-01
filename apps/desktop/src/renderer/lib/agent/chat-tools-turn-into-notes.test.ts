@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import {
+  createEmptyAudioTrack,
+  createEmptyMidiTrack,
+  createInitialStore,
+  DEFAULT_AUDIO_CLIP_FIELDS,
+  DEMO_PROJECT,
+  projectReducer,
+  type StoreAction,
+} from "@composer/song";
+import { runTurnIntoNotes } from "./chat-tools-turn-into-notes";
+
+function setUp({ clipCount = 1 } = {}) {
+  const hum = createEmptyAudioTrack("Hum 1");
+  const clips = Array.from({ length: clipCount }, (_, index) => ({
+    id: `hum-${index}`,
+    trackId: hum.id,
+    name: "Hum 1",
+    startBeat: index * 8,
+    durationBeats: 8,
+    assetPath: "assets/hum.wav",
+    locked: false,
+    ...DEFAULT_AUDIO_CLIP_FIELDS,
+  }));
+  let store = createInitialStore({ ...DEMO_PROJECT, tracks: [{ ...hum, clips }] });
+  const dispatch = (action: StoreAction) => {
+    store = projectReducer(store, action);
+  };
+  const empty = createEmptyMidiTrack("Hum 1 notes");
+  const notes = [{ id: "n1", pitch: 60, startBeat: 0, durationBeats: 1, velocity: 90 }];
+  const heard = {
+    ...empty,
+    clips: [{ id: "notes", trackId: empty.id, name: empty.name, startBeat: 0, durationBeats: 8, locked: false, notes }],
+  };
+  return {
+    dispatch,
+    heard,
+    tracks: () => store.committed.tracks,
+    run: (
+      input: Parameters<typeof runTurnIntoNotes>[0],
+      findNotes: Parameters<typeof runTurnIntoNotes>[2] = async () => heard,
+    ) =>
+      runTurnIntoNotes(
+        { clipId: "hum-0", ...input },
+        { getStore: () => store, dispatch, getProjectGeneration: () => 1 },
+        findNotes,
+      ),
+  };
+}
+
+describe("runTurnIntoNotes", () => {
+  it("plays the tune on the instrument and mutes the hum, in one undo step", async () => {
+    const { run, tracks, dispatch } = setUp();
+    const result = await run({ name: "Piano melody", instrument: "piano" });
+    expect(result).toMatchObject({ ok: true, noteCount: 1, original: { isMuted: true } });
+    expect(tracks()).toMatchObject([
+      { name: "Hum 1", mute: true },
+      { name: "Piano melody", instrumentId: "piano", clips: [{ name: "Piano melody" }] },
+    ]);
+    dispatch({ type: "UNDO" });
+    expect(tracks()).toMatchObject([{ name: "Hum 1", mute: false }]);
+  });
+
+  it("leaves the voice on when the user wants to keep it", async () => {
+    const { run, tracks } = setUp();
+    await run({ keepOriginal: true });
+    expect(tracks()[0]).toMatchObject({ mute: false });
+  });
+
+  it("does not silence other clips on the same track", async () => {
+    const { run, tracks } = setUp({ clipCount: 2 });
+    expect(await run({})).toMatchObject({ original: { isMuted: false } });
+    expect(tracks()[0]).toMatchObject({ mute: false });
+  });
+
+  it("adds nothing when no melody is heard", async () => {
+    const { run, tracks } = setUp();
+    expect(await run({}, async () => null)).toMatchObject({ ok: false });
+    expect(tracks()).toHaveLength(1);
+  });
+
+  it("adds nothing when the tempo changed in the meantime", async () => {
+    const { run, tracks, dispatch, heard } = setUp();
+    const result = await run({}, async () => {
+      dispatch({ type: "SET_TEMPO", tempo: 77 });
+      return heard;
+    });
+    expect(result).toMatchObject({ status: "cancelled" });
+    expect(tracks()).toHaveLength(1);
+  });
+});

@@ -26,6 +26,7 @@ import {
   barsToBeats,
   MAX_PROJECT_BARS,
   type Beat,
+  type ClipId,
   type Project,
   type ProjectPatch,
   type StoreAction,
@@ -203,7 +204,7 @@ export async function applyImportedAudio(
   options: DropImportOptions,
   token: ImportGuardSnapshot,
   deps: EditorFileImportDeps,
-): Promise<{ trackId: TrackId; startBeat: Beat; durationBeats: Beat }> {
+): Promise<{ clipId: ClipId; trackId: TrackId; startBeat: Beat; durationBeats: Beat }> {
   try {
     const { durationSeconds, loop } = await measureImportedAudio(imported, deps.getProject());
     assertNotStale(token, deps);
@@ -233,7 +234,7 @@ export async function applyImportedAudio(
     });
     deps.dispatch({ type: "COMMIT_PATCHES", patches: [...startSong, ...extend, ...result.patches] });
     deps.dispatch({ type: "SET_SELECTION", selection: result.selection });
-    return result.placement;
+    return { ...result.placement, clipId: result.clip.id };
   } catch (error) {
     await deps.cleanupStagedAsset(imported.assetPath, token.projectGeneration);
     throw error;

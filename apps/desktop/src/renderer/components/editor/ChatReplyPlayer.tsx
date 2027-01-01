@@ -1,14 +1,14 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Play, Square } from "lucide-react";
 
 import { Button } from "@composer/ui/components/button";
 import { formatBars } from "@composer/song/format-bars";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
+import { usePartPlayer } from "@/hooks/usePartPlayer";
 import { useProjectContent } from "@/hooks/useProjectStore";
 import { findWrittenPart } from "@/lib/agent/written-part";
-import { audioEngine } from "@/lib/audio/audio-engine";
 import type { HeardPart } from "@/lib/audio/heard-project";
 
 /** Plays what a reply wrote, with the song or alone, and jumps to its bars. */
@@ -20,24 +20,15 @@ export function ChatReplyPlayer({
   children?: ReactNode;
 }) {
   const { project } = useProjectContent();
-  const { heardPart, hearPart, seek } = useArrangementSession();
-  const [ownPart, setOwnPart] = useState<HeardPart | null>(null);
+  const { seek } = useArrangementSession();
+  const { playing, play, stop } = usePartPlayer();
   const written = findWrittenPart(project, clipIds);
   if (!written) return null;
 
   const { trackIds, bars, startBeat, endBeat } = written;
-  const playing = heardPart !== null && heardPart === ownPart ? heardPart : null;
   const playButton = (label: string, aloneTrackIds: HeardPart["aloneTrackIds"]) => {
     const isPlaying = playing !== null && (playing.aloneTrackIds === null) === (aloneTrackIds === null);
-    const toggle = () => {
-      if (isPlaying) {
-        audioEngine.stop();
-        return;
-      }
-      const part = { startBeat, endBeat, aloneTrackIds };
-      setOwnPart(part);
-      void hearPart(part);
-    };
+    const toggle = () => (isPlaying ? stop() : play({ startBeat, endBeat, aloneTrackIds }));
     return (
       <Button type="button" variant="outline" size="xs" onClick={toggle}>
         {isPlaying ? <Square data-icon="inline-start" /> : <Play data-icon="inline-start" />}

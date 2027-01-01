@@ -30,6 +30,7 @@ const TOOL_LABELS: Record<string, ToolLabel> = {
   generateAudioWithReference: ["Generating audio with reference conditioning", "Generated audio from a reference", "Made"],
   analyzeAudio: ["Analyzing audio", "Analyzed audio"],
   understandSample: ["Understanding the sample", "Studied the sample"],
+  turnIntoNotes: ["Finding the notes", "Found the notes", "Wrote"],
   listenToAudio: ["Listening", "Listened"],
   addLayer: ["Writing a layer that fits", "Wrote a layer that fits", "Added"],
   switchTake: ["Switching takes", "Switched takes"],

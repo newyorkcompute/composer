@@ -16,7 +16,7 @@ import { LYRIA_SAMPLE_RATE } from "./decode-asset-channels";
 /** Lyria follows a recording this long well. Shorter selections are repeated. */
 export const MIN_MIX_SECONDS = 15;
 const VOCAL_NAME =
-  /\b(vocals?|vox|voices?|a ?capp?ella|lyrics|sing(er|ing)|rap)\b/i;
+  /\b(vocals?|vox|voices?|a ?capp?ella|lyrics|sing(er|ing)|hum(ming)?|rap)\b/i;
 
 export interface LayerMix {
   wav: Uint8Array;

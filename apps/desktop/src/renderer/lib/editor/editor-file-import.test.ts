@@ -205,6 +205,7 @@ describe("applyImportedAudio", () => {
     const { deps, dispatch } = createDeps();
 
     expect(await importStem(deps, 16)).toEqual({
+      clipId: expect.any(String),
       trackId: expect.any(String),
       startBeat: 16,
       durationBeats: 8,

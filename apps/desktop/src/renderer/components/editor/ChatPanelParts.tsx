@@ -15,7 +15,7 @@ import { messagePictures } from "@composer/assistant/chat-pictures";
 import type { AgentContextRef } from "@composer/assistant/chat-request";
 import type { SessionCost } from "../../../shared/session-cost";
 import type { ChatRequest } from "@/lib/agent/chat-request";
-import { messageText } from "@/lib/agent/chat-retry";
+import { messageText, requestClipId } from "@/lib/agent/chat-retry";
 import { pastedPictures } from "@/lib/agent/read-picture";
 import { needsApproval, needsSplice, readToolStep } from "@/lib/agent/tool-parts";
 import { writtenClipIds } from "@/lib/agent/written-part";
@@ -28,9 +28,13 @@ import { ChatReplyPlayer } from "./ChatReplyPlayer";
 import { ChatReplyVersions } from "./ChatReplyVersions";
 import { ChatToolStep } from "./ChatToolStep";
 import { ChatContextChips } from "./ChatContextChips";
-import { AddPictureButton, DraftPictureList, SentPictures } from "./ChatPictures";
+import { ChatAttachedAudio } from "./ChatAttachedAudio";
+import { ChatAttachMenu } from "./ChatAttachMenu";
+import { ChatHumBar } from "./ChatHumBar";
+import { DraftPictureList, SentPictures } from "./ChatPictures";
 import { DictateButton, DictationBar } from "./ChatDictation";
 import type { Dictation } from "@/hooks/useDictation";
+import type { ClipAttachment } from "@/hooks/useClipAttachment";
 import type { DraftPictures } from "@/hooks/useDraftPictures";
 import { CreditsButton } from "./CreditsButton";
 import { SessionCostButton } from "./SessionCostButton";
@@ -128,6 +132,7 @@ export function UserMessageBubble({
 }) {
   const text = messageText(message);
   const pictures = messagePictures(message);
+  const clipId = requestClipId(message);
   if (!text && pictures.length === 0) return null;
   const actions = <ChatMessageActions text={text} disabled={disabled} onEdit={onEdit} />;
 
@@ -135,6 +140,7 @@ export function UserMessageBubble({
     <Message align="end">
       <MessageContent>
         <SentPictures pictures={pictures} />
+        {clipId && <ChatAttachedAudio clipId={clipId} />}
         {text ? (
           // Beside the bubble, where hidden buttons leave no gap below it.
           <div className="flex w-full flex-row-reverse items-end gap-2">
@@ -170,6 +176,9 @@ interface ChatPanelComposerFormProps {
   dictation: Dictation;
   prompt: string;
   draftPictures: DraftPictures;
+  attachment: ClipAttachment;
+  /** Whether something works on the song. */
+  isSongBusy: boolean;
   /** Whether pictures are being dragged over the chat. */
   isPictureDrag: boolean;
   /** The messages that wait for the reply being written. */
@@ -196,11 +205,40 @@ interface ChatPanelComposerFormProps {
   credits?: number | null;
 }
 
+function promptPlaceholder(isPictureDrag: boolean, attachedClipId: string | undefined): string {
+  if (isPictureDrag) return "Drop the picture here…";
+  return attachedClipId ? "Say what to do with it…" : "Ask Composer anything…";
+}
+
+function SendButton({
+  isBusy,
+  hasDraft,
+  disabled,
+}: {
+  isBusy: boolean;
+  hasDraft: boolean;
+  disabled: boolean;
+}) {
+  if (isBusy && !hasDraft) return null;
+  return (
+    <Button
+      type="submit"
+      size="icon-sm"
+      disabled={!hasDraft || disabled}
+      aria-label={isBusy ? "Send after this reply" : "Send message"}
+    >
+      <ArrowUp size={14} />
+    </Button>
+  );
+}
+
 export function ChatPanelComposerForm({
   promptRef,
   dictation,
   prompt,
   draftPictures,
+  attachment,
+  isSongBusy,
   isPictureDrag,
   queue,
   agentSendBlocked,
@@ -225,8 +263,13 @@ export function ChatPanelComposerForm({
 }: ChatPanelComposerFormProps) {
   const isDictating =
     dictation.status === "listening" || dictation.status === "transcribing";
-  // While dictating, the words still to come belong to this message.
-  const submit = () => (isDictating ? dictation.finish() : onSend());
+  const isAttaching = attachment.status !== "idle";
+  // While dictating or humming, what is still to come belongs to this message.
+  const submit = () => {
+    if (isDictating) dictation.finish();
+    else if (isAttaching) attachment.finish();
+    else onSend();
+  };
   const stopButton = isBusy && (
     <Button
       type="button"
@@ -250,32 +293,40 @@ export function ChatPanelComposerForm({
       }}
     >
       {queue}
-      <ChatContextChips
-        contextRefs={contextRefs}
-        audioTarget={audioTarget}
-        audioInpaintTarget={audioInpaintTarget}
-        audioReferenceConditioningTarget={audioReferenceConditioningTarget}
-        audioTrack={audioTrack}
-        tracks={tracks}
-        referenceConditioningClipName={referenceConditioningClipName}
-        onDismissContextRef={onDismissContextRef}
-        onAudioTargetClear={onAudioTargetClear}
-        onAudioInpaintTargetClear={onAudioInpaintTargetClear}
-        onAudioReferenceConditioningTargetClear={
-          onAudioReferenceConditioningTargetClear
-        }
-      />
+      {/* Attached audio says by itself what the message is about. */}
+      {!attachment.clipId && (
+        <ChatContextChips
+          contextRefs={contextRefs}
+          audioTarget={audioTarget}
+          audioInpaintTarget={audioInpaintTarget}
+          audioReferenceConditioningTarget={audioReferenceConditioningTarget}
+          audioTrack={audioTrack}
+          tracks={tracks}
+          referenceConditioningClipName={referenceConditioningClipName}
+          onDismissContextRef={onDismissContextRef}
+          onAudioTargetClear={onAudioTargetClear}
+          onAudioInpaintTargetClear={onAudioInpaintTargetClear}
+          onAudioReferenceConditioningTargetClear={
+            onAudioReferenceConditioningTargetClear
+          }
+        />
+      )}
 
       <div className="editor-composer-box" data-drop-target={isPictureDrag || undefined}>
         <DraftPictureList
           pictures={draftPictures.pictures}
           onRemove={(picture) => draftPictures.remove([picture])}
         />
+        {attachment.clipId && (
+          <div className="px-2.5 pt-2.5">
+            <ChatAttachedAudio clipId={attachment.clipId} onRemove={attachment.remove} />
+          </div>
+        )}
         <Textarea
           ref={promptRef}
           value={prompt}
           onChange={(event) => onPromptChange(event.target.value)}
-          placeholder={isPictureDrag ? "Drop the picture here…" : "Ask Composer anything…"}
+          placeholder={promptPlaceholder(isPictureDrag, attachment.clipId)}
           bare
           className="min-h-10 max-h-40 resize-none"
           rows={1}
@@ -300,12 +351,17 @@ export function ChatPanelComposerForm({
         />
         {isDictating ? (
           <DictationBar dictation={dictation}>{stopButton}</DictationBar>
+        ) : isAttaching ? (
+          <ChatHumBar attachment={attachment}>{stopButton}</ChatHumBar>
         ) : (
           <div className="editor-composer-bar">
             <div className="flex min-w-0 items-end gap-1">
-              <AddPictureButton
+              <ChatAttachMenu
                 disabled={agentSendBlocked}
-                onFiles={(files) => void draftPictures.addFiles(files)}
+                audioDisabled={isBusy || isSongBusy || dictation.status === "starting"}
+                onPictures={(files) => void draftPictures.addFiles(files)}
+                onHum={attachment.record}
+                onAudioFile={attachment.attachFile}
               />
               {modelPicker}
             </div>
@@ -317,16 +373,11 @@ export function ChatPanelComposerForm({
               )}
               <DictateButton dictation={dictation} disabled={agentSendBlocked} />
               {stopButton}
-              {(!isBusy || hasDraft) && (
-                <Button
-                  type="submit"
-                  size="icon-sm"
-                  disabled={!hasDraft || draftPictures.isReading || agentSendBlocked}
-                  aria-label={isBusy ? "Send after this reply" : "Send message"}
-                >
-                  <ArrowUp size={14} />
-                </Button>
-              )}
+              <SendButton
+                isBusy={isBusy}
+                hasDraft={hasDraft}
+                disabled={draftPictures.isReading || agentSendBlocked}
+              />
             </div>
           </div>
         )}
