@@ -6,7 +6,7 @@ const ana = { id: "ana", email: "ana@example.com", picture: "https://lh3.googleu
 
 afterEach(() => vi.unstubAllGlobals());
 
-test.each(["=s96-c", "=s0", ""])("gets a picture of our size from an address ending in %j, and follows it nowhere else", async (size) => {
+test.each(["=s96-c", "=s0", "=s0#/", "=s0?/", ""])("gets a picture of our size from an address ending in %j, and follows it nowhere else", async (size) => {
   const fetch = vi.fn(async (_address: string, _request: RequestInit) => new Response("face"));
   vi.stubGlobal("fetch", fetch);
   expect(await (await googlePicture({ ...ana, picture: `https://lh3.googleusercontent.com/a/ana${size}` })).text()).toBe("face");

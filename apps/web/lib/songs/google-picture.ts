@@ -13,9 +13,10 @@ const TIMEOUT_MS = 10_000;
 export async function googlePicture({ picture }: Account): Promise<File> {
   const problem = () => new PictureProblem("We couldn’t get your picture from Google. Try again, or upload one.");
   if (!picture) throw problem();
-  // It ends in the size, usually 96 pixels. People can change their own address, so this also keeps out a huge one.
-  const address = picture.replace(/(=[^=/]*)?$/, `=s${PICTURE_SIZES.picture.width}-c`);
   try {
+    const { origin, pathname } = new URL(picture);
+    // It ends in the size, usually 96 pixels. People can change their own address, so this also keeps out a huge one.
+    const address = `${origin}${pathname.replace(/(=[^=/]*)?$/, `=s${PICTURE_SIZES.picture.width}-c`)}`;
     // `currentAccount` only lets addresses at Google through, and this may not lead elsewhere.
     const response = await fetch(address, { redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!response.ok) throw new Error(`Google answered ${response.status}`);
