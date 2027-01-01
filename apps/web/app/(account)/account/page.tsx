@@ -6,7 +6,8 @@ import { Suspense } from "react";
 import { Avatar } from "@composer/ui/components/avatar";
 import { toCredits } from "@composer/cloud/credits";
 
-import { AccountHeading } from "@/components/AccountPage";
+import { AccountHeading, AccountMain } from "@/components/AccountPage";
+import { Loading } from "@/components/Page";
 import { AccountSkeleton } from "@/components/AccountSkeleton";
 import { DeleteAccountButton } from "@/components/DeleteAccountButton";
 import { DownloadForMac } from "@/components/site/DownloadForMac";
@@ -30,16 +31,16 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
   // The same for everyone, so it is there at once. Only what is about this person has to load.
   const download = await macDownload();
   return (
-    <>
+    <AccountMain>
       <AccountHeading title="Your account" />
       <Suspense>
         <PaymentThanks searchParams={searchParams} />
       </Suspense>
       <MacApp download={download} />
-      <Suspense fallback={<AccountSkeleton />}>
+      <Loading shapes={<AccountSkeleton />}>
         <AccountDetails />
-      </Suspense>
-    </>
+      </Loading>
+    </AccountMain>
   );
 }
 

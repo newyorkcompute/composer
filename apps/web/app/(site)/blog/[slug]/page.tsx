@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Page } from "@/components/Page";
 import { PostDate } from "@/components/blog/PostDate";
 import { PostPicture } from "@/components/blog/PostPicture";
 import { POST_SIZES, PostText } from "@/components/blog/PostText";
@@ -47,7 +48,7 @@ export default async function PostPage(props: PageProps<"/blog/[slug]">) {
   const { title, description, date, picture, pictureText, text } = await postAt(props);
   const { src } = await screenshot(picture, "dark");
   return (
-    <main id="content" className="site-width pt-[clamp(40px,6vw,88px)]">
+    <Page className="site-width pt-[clamp(40px,6vw,88px)]">
       <StructuredData
         data={{
           "@type": "BlogPosting",
@@ -80,6 +81,6 @@ export default async function PostPage(props: PageProps<"/blog/[slug]">) {
         />
         <PostText>{text}</PostText>
       </article>
-    </main>
+    </Page>
   );
 }

@@ -16,6 +16,7 @@ import spliceLight from "../../../../docs/assets/screenshots/splice-light.png";
 import vocalsDark from "../../../../docs/assets/screenshots/vocals-dark.png";
 import vocalsLight from "../../../../docs/assets/screenshots/vocals-light.png";
 import { Button } from "@composer/ui/components/button";
+import { Page } from "@/components/Page";
 import { DemoSongs } from "@/components/demo-songs/DemoSongs";
 import { AppPicture } from "@/components/site/AppPicture";
 import { ComputerChoice } from "@/components/site/ComputerChoice";
@@ -71,7 +72,7 @@ export async function generateMetadata(_: PageProps<"/">, parent: ResolvingMetad
 export default async function HomePage() {
   const download = await downloadForNewUsers();
   return (
-    <main id="content" className="home-page flex flex-col gap-[clamp(80px,10vw,144px)]">
+    <Page className="home-page flex flex-col gap-[clamp(80px,10vw,144px)]">
       <StructuredData data={ABOUT_COMPOSER} />
       <Hero>
         <div id="download" className="flex flex-col gap-8">
@@ -235,7 +236,7 @@ export default async function HomePage() {
           <EmailForm list="waitlist" />
         </section>
       )}
-    </main>
+    </Page>
   );
 }
 

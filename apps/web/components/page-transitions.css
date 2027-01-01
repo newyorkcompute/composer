@@ -1,0 +1,82 @@
+/* How one page turns into the next. The browser draws it from a picture of each page. */
+
+/* On a layer of its own, so that the pages change under it. */
+.site-header {
+  view-transition-name: site-header;
+}
+
+::view-transition-group(site-header) {
+  z-index: 2;
+}
+
+/* People can already use the new page. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--motion-slow);
+  animation-timing-function: var(--ease-out);
+}
+
+/* The old page is almost gone before the new one shows, so that their texts don't mix. */
+::view-transition-old(.page) {
+  animation: page-leaves var(--motion-fast) ease-out both;
+}
+
+::view-transition-new(.page) {
+  animation: page-arrives 280ms var(--ease-out) 60ms both;
+}
+
+/* A song's cover, or someone's picture, that both pages show. It moves from one place to the other. */
+::view-transition-group(.shared-picture) {
+  z-index: 1;
+  animation-duration: var(--motion-travel);
+  animation-timing-function: var(--ease-drawer);
+}
+
+::view-transition-old(.loaded) {
+  animation: page-leaves var(--motion-ui) ease-out both;
+}
+
+::view-transition-new(.loaded) {
+  animation: page-leaves var(--motion-slow) ease-out reverse both;
+}
+
+@keyframes page-leaves {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes page-arrives {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+/* Over the old page, from a moment after the click. Most pages are there before that. */
+.next-page-shapes {
+  position: fixed;
+  inset: var(--header-height) 0 0;
+  z-index: 9;
+  overflow: clip;
+  background: var(--background);
+  animation: page-leaves var(--motion-ui) ease-out 150ms reverse backwards;
+}
+
+/* Less motion: pages still fade, but nothing moves. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-group(.shared-picture) {
+    animation-duration: 0s;
+  }
+
+  ::view-transition-new(.page) {
+    animation-name: page-leaves;
+    animation-direction: reverse;
+  }
+}

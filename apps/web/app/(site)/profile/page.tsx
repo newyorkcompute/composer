@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
-import { Suspense } from "react";
 import { Skeleton } from "@composer/ui/components/skeleton";
 
+import { Loading, Page } from "@/components/Page";
 import { CreateProfile } from "@/components/songs/CreateProfile";
 import { currentAccount } from "@/lib/account";
 import { signInPath } from "@/lib/next-path";
@@ -16,10 +16,10 @@ export const metadata: Metadata = { title: "Your profile", robots: { index: fals
 /** Leads everyone to their own page, and lets people who have none make one. */
 export default function ProfilePage() {
   return (
-    <main id="content" className="site-width pt-[clamp(28px,4vw,56px)]">
+    <Page className="site-width pt-[clamp(28px,4vw,56px)]">
       <div className="max-w-md">
-        <Suspense
-          fallback={
+        <Loading
+          shapes={
             <div role="status" aria-label="Loading your profile">
               <Skeleton className="h-11 w-72 max-w-full" />
               <Skeleton className="mt-3.5 h-4 w-full" />
@@ -27,9 +27,9 @@ export default function ProfilePage() {
           }
         >
           <NewProfile />
-        </Suspense>
+        </Loading>
       </div>
-    </main>
+    </Page>
   );
 }
 

@@ -12,6 +12,7 @@
 - The pages of songs and people show what `lib/songs/public-pages.ts` has cached. After a change to a profile, song, comment, like or follower, renew `accountTag()`, or others keep seeing the old page. Put what depends on the viewer in its own `<Suspense>`, and never in the cache.
 - People's pages are at the top of the site, as `/sid`. Before you add a page or folder there, add its name to `RESERVED_HANDLES` in `lib/songs/handles.ts`, and check that no profile in the live database has it.
 - Keep public pages static. Read the address with `useSearchParams` in a small `<Suspense>`, as the sign-in form does, and not with `searchParams` in the page.
+- Put a page's content in `<Page>`, or `<AccountMain>` in the account pages, so that it fades in and out. Link to a song or a person with `<SongLink>` or `<ProfileLink>`: they load the page ahead, move the picture to its new place, and show shimmering shapes if the page isn't there yet. For content that waits inside a page, use `<Loading>`.
 - The tab icon is only `app/favicon.ico`: 7 slices at 16 px, where the logo's 13 would blur, and the logo itself from 32 px. Don't add an `icon.svg`, because Chrome would then show that one drawing on every screen.
 - Load fonts with `next/font`, which keeps text from moving when the font arrives.
 - `apps/web/README.md` says how accounts are set up, and how to know who is signed in.

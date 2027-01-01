@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { Suspense, use, useState } from "react";
 import { Avatar } from "@composer/ui/components/avatar";
 import { Button } from "@composer/ui/components/button";
@@ -16,9 +15,9 @@ import { Skeleton } from "@composer/ui/components/skeleton";
 
 import { listPeople } from "@/app/(site)/[handle]/actions";
 import type { FollowCounts, ListedPerson } from "@/lib/songs/follows";
-import { personPath } from "@/lib/songs/handles";
 
 import { FollowButton } from "./FollowButton";
+import { ProfileLink } from "./links";
 
 const TITLES = { followers: "Followers", following: "Following" } as const;
 
@@ -63,9 +62,9 @@ function PeopleList({ people, count }: { people: Promise<ListedPerson[] | null>;
           <li key={person.handle} className="flex min-h-16 items-center gap-3 py-2">
             <Avatar name={person.name} picture={person.picture} className="size-10" />
             <span className="min-w-0 flex-1 leading-snug">
-              <Link href={personPath(person.handle)} className="font-medium wrap-break-word underline-offset-4 hover:underline">
+              <ProfileLink handle={person.handle} className="font-medium wrap-break-word underline-offset-4 hover:underline">
                 {person.name}
-              </Link>
+              </ProfileLink>
               {person.city && <span className="block text-sm text-muted-foreground">{person.city}</span>}
             </span>
             {!person.isViewer && (

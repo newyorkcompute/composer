@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
-import { Suspense } from "react";
 import { Skeleton } from "@composer/ui/components/skeleton";
 
+import { Loading, Page } from "@/components/Page";
 import { SongList } from "@/components/songs/SongList";
 import { SongListSkeleton } from "@/components/songs/SongListSkeleton";
 import { currentAccount } from "@/lib/account";
@@ -19,21 +19,21 @@ export const metadata: Metadata = {
 
 export default function FollowingPage() {
   return (
-    <main id="content" className="site-width pt-[clamp(28px,4vw,56px)]">
+    <Page className="site-width pt-[clamp(28px,4vw,56px)]">
       <div className="max-w-195">
         <h1 className="page-title">Following</h1>
-        <Suspense
-          fallback={
+        <Loading
+          shapes={
             <div role="status" aria-label="Loading songs">
               <Skeleton className="mt-3.5 mb-9.5 h-4 w-72 max-w-full" />
-              <SongListSkeleton />
+              <SongListSkeleton showsArtists />
             </div>
           }
         >
           <NewSongs />
-        </Suspense>
+        </Loading>
       </div>
-    </main>
+    </Page>
   );
 }
 

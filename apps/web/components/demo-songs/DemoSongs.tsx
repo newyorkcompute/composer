@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import googleLogo from "@composer/ui/company-logos/google.svg";
 import { CompanyLogo } from "@composer/ui/components/company-logo";
 import {
@@ -11,8 +10,9 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@composer/ui/components/popover";
+import { ProfileLink, SongLink } from "@/components/songs/links";
+import { SharedPicture } from "@/components/songs/SharedPicture";
 import { songTime } from "@/components/songs/song-time";
-import { personPath } from "@/lib/songs/handles";
 import { DEMO_ARTIST, DEMO_SONGS, type DemoSong } from "./songs";
 
 /**
@@ -114,11 +114,13 @@ function SongCard({
   return (
     <li className="flex min-w-0 flex-col gap-3">
       <div className="demo-song-cover">
-        <Image
-          src={song.cover}
-          alt=""
-          sizes="(min-width: 1176px) 176px, (min-width: 1024px) 15vw, (min-width: 640px) 30vw, 45vw"
-        />
+        <SharedPicture of={`song-${song.id}`}>
+          <Image
+            src={song.cover}
+            alt=""
+            sizes="(min-width: 1176px) 176px, (min-width: 1024px) 15vw, (min-width: 640px) 30vw, 45vw"
+          />
+        </SharedPicture>
         {/* eslint-disable-next-line no-restricted-syntax -- the whole cover, with no look of its own */}
         <button
           type="button"
@@ -153,12 +155,12 @@ function SongCard({
       <div className="flex flex-col items-start">
         <h3 className="font-medium">
           {hasPage ? (
-            <Link
-              href={`/songs/${song.id}`}
+            <SongLink
+              id={song.id}
               className="-mt-3 inline-block pt-3 underline-offset-4 hover:underline"
             >
               {song.title}
-            </Link>
+            </SongLink>
           ) : (
             song.title
           )}
@@ -168,12 +170,12 @@ function SongCard({
           {hasPage && (
             <>
               {" by "}
-              <Link
-                href={personPath(DEMO_ARTIST.handle)}
+              <ProfileLink
+                handle={DEMO_ARTIST.handle}
                 className="-me-3 -mb-3 inline-block pe-3 pb-3 text-foreground underline-offset-4 hover:underline"
               >
                 {DEMO_ARTIST.name}
-              </Link>
+              </ProfileLink>
             </>
           )}
         </p>

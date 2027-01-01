@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { Page } from "@/components/Page";
 import { ContactLink, Topic } from "@/components/site/LegalText";
 import { songsAreOn } from "@/lib/songs/settings";
 
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <main id="content" className="site-width pt-[clamp(36px,6vw,80px)]">
+    <Page className="site-width pt-[clamp(36px,6vw,80px)]">
       <div className="flex max-w-[65ch] flex-col gap-10">
         <div className="flex flex-col gap-3">
           <h1 className="page-title">
@@ -221,6 +222,6 @@ export default function PrivacyPage() {
           </p>
         </Topic>
       </div>
-    </main>
+    </Page>
   );
 }
