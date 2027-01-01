@@ -6,14 +6,17 @@ import { redirect } from "next/navigation";
 
 import { currentAccount } from "@/lib/account";
 import { count } from "@/lib/analytics";
+import { deleteAccount } from "@/lib/delete-account";
 import { signInPath } from "@/lib/next-path";
 import { isPaidPlan } from "@/lib/stripe/catalog";
 import { creditsCheckout, planCheckout, portal } from "@/lib/stripe/checkout";
 import { personClient } from "@/lib/supabase/clients";
 
+const signOutHere = async () => (await personClient()).auth.signOut({ scope: "local" });
+
 /** Signs out this browser only. Composer on the Mac stays signed in. */
 export async function signOut() {
-  await (await personClient()).auth.signOut({ scope: "local" });
+  await signOutHere();
   redirect("/");
 }
 
@@ -46,4 +49,11 @@ export async function openPortal(form: FormData) {
   const { account, site } = await signedIn();
   const page = form.get("page");
   redirect((await portal(account, page === "change" || page === "cancel" ? page : "home", site)) as Route);
+}
+
+export async function deleteMyAccount() {
+  const { account } = await signedIn();
+  await deleteAccount(account.id);
+  await signOutHere();
+  redirect("/account/deleted");
 }
