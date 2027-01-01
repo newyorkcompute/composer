@@ -21,7 +21,13 @@ export default function FollowingPage() {
     <main id="content" className="site-width pt-[clamp(28px,4vw,56px)]">
       <div className="max-w-195">
         <h1 className="page-title">Following</h1>
-        <Suspense fallback={<Skeleton role="status" aria-label="Loading songs" className="mt-8 h-96 w-full" />}>
+        <Suspense
+          fallback={
+            <div role="status" aria-label="Loading songs">
+              <Skeleton className="mt-8 h-96 w-full" />
+            </div>
+          }
+        >
           <NewSongs />
         </Suspense>
       </div>

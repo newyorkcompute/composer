@@ -3,7 +3,7 @@
 import { MessageSquareIcon, PauseIcon, PinIcon, PlayIcon, SkipForwardIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "@composer/ui/components/avatar";
 import { Button } from "@composer/ui/components/button";
 
@@ -200,10 +200,16 @@ function PlayerBar({
   onNext,
   onMove,
 }: PlayControls & { playback: WaveformPlayback; onNext?: () => void }) {
+  // Next.js keeps a page that you leave, but hidden, so a `:has()` in the styles would still find the bar there.
+  useLayoutEffect(() => {
+    document.body.classList.add("has-song-player");
+    return () => document.body.classList.remove("has-song-player");
+  }, []);
+
   return (
     <section
       aria-label="Player"
-      className="song-player-bar site-width fixed inset-x-0 bottom-0 z-10 flex h-17 items-center gap-3 border-t bg-(--color-web-raised) sm:gap-4"
+      className="site-width fixed inset-x-0 bottom-0 z-10 flex h-17 items-center gap-3 border-t bg-(--color-web-raised) sm:gap-4"
     >
       <Image src={COVER_PICTURES[song.cover]} alt="" sizes="44px" className="size-11 rounded-md object-cover" />
       <div className="min-w-0 flex-1 leading-tight sm:max-w-52">

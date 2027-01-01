@@ -135,11 +135,19 @@ export async function changeProfile(
   };
   try {
     for (const upload of uploads) if (upload.status === "rejected") throw upload.reason;
-    const { error } = await serverClient()
+    const { data, error } = await serverClient()
       .from("profiles")
-      .update({ ...texts, ...after, pinned_song: await ownSong(accountId, pinnedSong) })
-      .eq("account_id", accountId);
+      .update({
+        ...texts,
+        // Only what changes, so that a save in another tab at the same time keeps its picture.
+        ...(after.picture !== before.picture && { picture: after.picture }),
+        ...(after.cover_picture !== before.cover_picture && { cover_picture: after.cover_picture }),
+        pinned_song: await ownSong(accountId, pinnedSong),
+      })
+      .eq("account_id", accountId)
+      .select("account_id");
     if (error) throw error;
+    if (data.length === 0) throw new Error("The profile was deleted during the save");
   } catch (error) {
     await deletePictures(saved.filter((file) => file !== undefined));
     throw error;
