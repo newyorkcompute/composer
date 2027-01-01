@@ -16,7 +16,7 @@ The window is in `src/renderer`, Electron's main process in `src/main`, and what
 
 # Test copies on someone's Mac
 
-Every copy that starts takes the keyboard from the person using the Mac. Start one with the `verify-composer` skill or `withComposer` in `scripts/composer-app/app.mjs`, keep it open for all your checks instead of starting it again, and close it at the end. If you have to start one yourself, such as a release build, give it its own `--user-data-dir` and never its own `HOME`: without the person's keychain, macOS shows “Keychain Not Found” over their work again and again.
+Every copy that starts takes the keyboard from the person using the Mac. Start one with the `verify-composer` skill or `withComposer` in `scripts/composer-app/app.mjs`, keep it open for all your checks instead of starting it again, and close it at the end. If you have to start one yourself, such as a release build, give it its own `--user-data-dir` and never its own `HOME`: without the person's keychain, macOS shows “Keychain Not Found” over their work again and again. Before a release build starts, save `{"enabled":false,"done":[],"lastOpened":""}` as `reports.json` in that folder, or the test counts as a new user.
 
 # Crash reports and usage counts
 
