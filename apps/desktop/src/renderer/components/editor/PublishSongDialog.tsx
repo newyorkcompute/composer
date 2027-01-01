@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { SONG_COVERS, type SongCover } from "@composer/cloud/songs-contract";
+import { SONG_COVERS, SONG_TEXT_LIMITS, type SongCover } from "@composer/cloud/songs-contract";
 import type { Project } from "@composer/song";
 import { Button } from "@composer/ui/components/button";
 import { Checkbox } from "@composer/ui/components/checkbox";
@@ -35,6 +35,9 @@ const COVERS: Record<SongCover, { picture: string; name: string }> = {
   "easy-now": { picture: easyNow, name: "Palm shadow on orange" },
   "stay-till-six": { picture: stayTillSix, name: "Chair on red" },
 };
+
+/** For `pattern`: `required` alone takes spaces for a name. */
+const NOT_BLANK = ".*\\S.*";
 
 type Draft = Omit<PublishDetails, "hasRights"> & { hasRights: boolean };
 
@@ -72,10 +75,10 @@ export function PublishSongDialog({ project, open, onOpenChange, onPublish }: Pu
         ) : (
           <PublishForm
             draft={{
-              artistName: accountName,
-              title: project.name,
+              artistName: accountName.slice(0, SONG_TEXT_LIMITS.artistName),
+              title: project.name.slice(0, SONG_TEXT_LIMITS.title),
               description: "",
-              lyrics: lyricsIn(project),
+              lyrics: lyricsIn(project).slice(0, SONG_TEXT_LIMITS.lyrics),
               cover: "long-way-home",
               isListed: true,
               hasRights: false,
@@ -152,13 +155,20 @@ function PublishForm({
       </div>
       <Field>
         <FieldLabel>Title</FieldLabel>
-        <Input required maxLength={120} value={draft.title} onChange={(event) => onChange({ title: event.target.value })} />
+        <Input
+          required
+          pattern={NOT_BLANK}
+          maxLength={SONG_TEXT_LIMITS.title}
+          value={draft.title}
+          onChange={(event) => onChange({ title: event.target.value })}
+        />
       </Field>
       <Field>
         <FieldLabel>Your name, as others will see it</FieldLabel>
         <Input
           required
-          maxLength={60}
+          pattern={NOT_BLANK}
+          maxLength={SONG_TEXT_LIMITS.artistName}
           value={draft.artistName}
           onChange={(event) => onChange({ artistName: event.target.value })}
         />
@@ -190,7 +200,7 @@ function PublishForm({
         </FieldLabel>
         <Textarea
           className="min-h-14 resize-none"
-          maxLength={1000}
+          maxLength={SONG_TEXT_LIMITS.description}
           value={draft.description}
           onChange={(event) => onChange({ description: event.target.value })}
         />
@@ -201,7 +211,7 @@ function PublishForm({
         </FieldLabel>
         <Textarea
           className="max-h-40 min-h-14 resize-none"
-          maxLength={5000}
+          maxLength={SONG_TEXT_LIMITS.lyrics}
           value={draft.lyrics}
           onChange={(event) => onChange({ lyrics: event.target.value })}
         />

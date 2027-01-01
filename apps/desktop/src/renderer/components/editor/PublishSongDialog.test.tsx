@@ -84,3 +84,16 @@ it("has nothing to publish while the song has no clips", async () => {
   expect(await screen.findByText("There is nothing to publish yet")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
 });
+
+it("starts within the limits for a long name, and doesn't take spaces for a title", async () => {
+  render(<Editor project={{ ...DEMO_PROJECT, name: "a".repeat(200) }} />);
+  await click("Open");
+  await userEvent.click(screen.getByRole("checkbox"));
+  expect(await titleField()).toHaveValue("a".repeat(120));
+
+  await waitFor(() => expect(screen.getByRole("textbox", { name: /^Your name/ })).toHaveValue("Mara Voss"));
+  await userEvent.clear(await titleField());
+  await userEvent.type(await titleField(), "   ");
+  await click("Publish");
+  expect(onPublish).not.toHaveBeenCalled();
+});

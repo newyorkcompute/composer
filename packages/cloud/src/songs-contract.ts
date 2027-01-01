@@ -20,16 +20,19 @@ export const MAX_SONG_BYTES = 31_457_280;
 export const MAX_SONG_SECONDS = 1200;
 export const MAX_LOUDNESS_STEPS = 400;
 
+/** How many characters someone can type about a song. */
+export const SONG_TEXT_LIMITS = { artistName: 60, title: 120, description: 1000, lyrics: 5000 } as const;
+
 /** The name that others see, on someone's page and beside their comments. */
-export const profileNameSchema = z.string().trim().min(1).max(60);
+export const profileNameSchema = z.string().trim().min(1).max(SONG_TEXT_LIMITS.artistName);
 
 /** What the app sends to publish a song, before the file. */
 export const publishSongSchema = z.object({
   /** Used for people who haven't published or commented before. */
   artistName: profileNameSchema,
-  title: z.string().trim().min(1).max(120),
-  description: z.string().trim().max(1000),
-  lyrics: z.string().trim().max(5000),
+  title: z.string().trim().min(1).max(SONG_TEXT_LIMITS.title),
+  description: z.string().trim().max(SONG_TEXT_LIMITS.description),
+  lyrics: z.string().trim().max(SONG_TEXT_LIMITS.lyrics),
   cover: z.enum(SONG_COVERS),
   seconds: z.number().positive().max(MAX_SONG_SECONDS),
   /** From start to end, 0 to 100, to draw the song's wave. */
