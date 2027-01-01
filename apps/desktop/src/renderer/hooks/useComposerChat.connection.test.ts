@@ -205,6 +205,18 @@ describe("useComposerChat without a connection", () => {
       expect(result.current.error).toBeUndefined();
     });
 
+    it("still says so when nothing more comes", async () => {
+      replies = [endsWith("length", "I’ll make the cho"), endsWith("stop", ""), endsWith("stop", "rus bigger.")];
+      const { result } = await send();
+      act(() => result.current.resumeReply());
+      await wait(0);
+      expect(result.current.error?.message).toMatch(/length limit/);
+      act(() => result.current.resumeReply());
+      await wait(0);
+      expect(JSON.stringify(requests[2]!.messages)).toContain("I’ll make the cho");
+      expect(result.current.error).toBeUndefined();
+    });
+
     it("says nothing when the reply goes on after a tool", async () => {
       replies = [
         (id) => [

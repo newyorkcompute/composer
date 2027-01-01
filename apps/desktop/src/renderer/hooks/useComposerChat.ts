@@ -111,8 +111,10 @@ const PAUSES = {
   empty: new Error("The model didn’t answer."),
 };
 
-const hasAnswer = ({ parts }: UIMessage) =>
+const hasAnswer = (parts: UIMessage["parts"]) =>
   parts.some((part) => (part.type === "text" ? part.text.trim() !== "" : toolNameOfPart(part) !== null));
+
+const latestStep = ({ parts }: UIMessage) => parts.slice(parts.findLastIndex(({ type }) => type === "step-start") + 1);
 
 export interface UseComposerChatOptions {
   getAudioReferenceConditioningTarget?: () => AudioReferenceConditioningTarget | null;
@@ -185,6 +187,7 @@ export function useComposerChat(
   /** The steps that the reply already had when the user last let it go on. */
   const stepsBeforeTurnRef = useRef(0);
   const paidCallsRef = useRef(0);
+  const goesOnFromLengthRef = useRef(false);
   const [pause, setPause] = useState<keyof typeof PAUSES | null>(null);
   const isTurnStale = () => turnGenerationRef.current !== generationRef.current;
 
@@ -205,7 +208,13 @@ export function useComposerChat(
       if (isTurnStale()) return;
       if (isAbort || isError) setPause(null);
       else if (isEarlyEnd(finishReason)) setPause(finishReason);
-      else setPause(hasAnswer(message) ? null : "empty");
+      else if (hasAnswer(latestStep(message))) {
+        goesOnFromLengthRef.current = false;
+        setPause(null);
+      }
+      // What it says still breaks off in the middle.
+      else if (goesOnFromLengthRef.current) setPause("length");
+      else setPause(hasAnswer(message.parts) ? null : "empty");
     },
     onToolCall: async ({ toolCall }) => {
       const turnGeneration = turnGenerationRef.current;
@@ -358,6 +367,7 @@ export function useComposerChat(
       stepsBefore = 0,
     ) => {
       stepsBeforeTurnRef.current = stepsBefore;
+      goesOnFromLengthRef.current = false;
       turnGenerationRef.current = generationRef.current;
       setTurnContextRefs(contextRefs);
       setTurnPending(true);
@@ -402,6 +412,7 @@ export function useComposerChat(
     if (!isAutomatic) paidCallsRef.current = 0;
     runTurn(
       (options) => {
+        goesOnFromLengthRef.current = pause === "length";
         setMessages(kept);
         return sendMessage(undefined, options);
       },

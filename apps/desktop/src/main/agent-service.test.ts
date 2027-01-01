@@ -118,6 +118,19 @@ describe("AgentService", () => {
       );
     });
 
+    it.each(["stop", "length"] as const)("counts a failure when nothing came before the end: %s", async (finishReason) => {
+      const silent = simulateReadableStream({ chunks: [{ type: "finish" as const, finishReason }] });
+      const { count, service } = countingService({
+        credits: { activeClient: async () => ({ streamChat: async () => silent }) as unknown as CloudClient },
+      });
+
+      await service.stream(baseRequest, { send: vi.fn() });
+
+      await vi.waitFor(() =>
+        expect(count.mock.calls).toEqual([["chat answered", expect.objectContaining({ worked: false })]]),
+      );
+    });
+
     it("counts a failure that Composer's server sends inside the answer", async () => {
       const failing = simulateReadableStream({ chunks: [{ type: "error" as const, errorText: "Cut off" }] });
       const { count, service } = countingService({

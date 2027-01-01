@@ -133,13 +133,16 @@ export class AgentService {
     const countAnswer = this.answerCounter();
     let worked = true;
     let usedTool = false;
+    // After its tools, a model may have nothing to add.
+    let hasAnswer = request.messages.at(-1)?.role === "assistant";
     try {
       for await (const chunk of await answerer.answer(request, signal)) {
         if (signal.aborted) break;
         // Composer's server sends a failure as a part of the answer.
         if (chunk.type === "error") worked = false;
+        if (chunk.type === "text-delta" && chunk.delta.trim() !== "") hasAnswer = true;
         // After a tool the chat goes on anyway.
-        if (chunk.type === "finish" && isEarlyEnd(chunk.finishReason) && !usedTool) worked = false;
+        if (chunk.type === "finish" && !usedTool && (isEarlyEnd(chunk.finishReason) || !hasAnswer)) worked = false;
         if (chunk.type === "tool-input-available" || chunk.type === "tool-input-error") usedTool = true;
         sender.send({ requestId: request.requestId, type: "chunk", chunk });
       }
