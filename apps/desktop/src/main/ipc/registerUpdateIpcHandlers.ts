@@ -1,7 +1,8 @@
-import { ipcMain } from "electron";
+import { app, ipcMain } from "electron";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { AppUpdates } from "../app-updates";
+import { installUpdate } from "../show-update-status";
 import type { TrustedWindow } from "./trusted-window";
 
 export function registerUpdateIpcHandlers(trustedWindow: TrustedWindow, updates: AppUpdates): void {
@@ -11,6 +12,6 @@ export function registerUpdateIpcHandlers(trustedWindow: TrustedWindow, updates:
   });
   ipcMain.handle(IPC_CHANNELS.updatesInstall, (event) => {
     trustedWindow(event);
-    return updates.install();
+    return installUpdate(updates, app.getVersion());
   });
 }

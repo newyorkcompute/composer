@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@composer/ui/components
 
 import type { AppUpdateStatus } from "../../../shared/app-update";
 
-/** Appears once a newer version of Composer waits for a restart, or for a download by hand. */
+/** Appears once a newer version of Composer waits for a restart, or can't install by itself. */
 export function UpdateButton() {
   const [status, setStatus] = useState<AppUpdateStatus>({ kind: "none" });
 
@@ -18,7 +18,7 @@ export function UpdateButton() {
     return onChange(setStatus);
   }, []);
 
-  if (status.kind !== "ready" && status.kind !== "manual") return null;
+  if (status.kind === "none" || status.kind === "downloading") return null;
   return (
     <Tooltip>
       <TooltipTrigger
@@ -39,7 +39,7 @@ export function UpdateButton() {
       <TooltipContent>
         {status.kind === "ready"
           ? `Restart to use Composer ${status.version}`
-          : `Download Composer ${status.version}`}
+          : `Get Composer ${status.version}`}
       </TooltipContent>
     </Tooltip>
   );

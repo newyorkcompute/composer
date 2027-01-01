@@ -21,11 +21,17 @@ function describe(status: AppUpdateStatus, currentVersion: string): MessageBoxOp
         detail: `Restart ${NAME} to use it.`,
         buttons: ["Restart", "Later"],
       };
+    case "misplaced":
+      return {
+        message: `Move ${NAME} so it can update?`,
+        detail: `macOS doesn’t let a downloaded app change until it has been moved. ${NAME} moves to your Applications folder and opens again, then downloads version ${status.version}.`,
+        buttons: ["Move and Reopen", "Later"],
+      };
     case "manual":
       return {
         message: `${NAME} ${status.version} is out`,
-        detail: "This copy couldn’t update itself. Download the new version and move it to your Applications folder.",
-        buttons: ["Open Download Page", "Later"],
+        detail: "This copy couldn’t update itself. Download the new version, then drag it to your Applications folder.",
+        buttons: ["Download", "Later"],
       };
   }
 }
@@ -44,16 +50,27 @@ export async function showUpdateStatus(updates: AppUpdates, currentVersion: stri
     });
     return;
   }
+  await offer(updates, status, currentVersion);
+}
+
+/** What the Update button does. Anything but a restart needs an explanation first. */
+export async function installUpdate(updates: AppUpdates, currentVersion: string): Promise<void> {
+  const status = updates.getStatus();
+  if (status.kind === "ready") await updates.install();
+  else await offer(updates, status, currentVersion);
+}
+
+async function offer(updates: AppUpdates, status: AppUpdateStatus, currentVersion: string): Promise<void> {
   const options = describe(status, currentVersion);
   const { response } = await dialog.showMessageBox({ type: "info", cancelId: 1, ...options });
   if (!options.buttons || response !== 0) return;
   try {
     await updates.install();
   } catch (error) {
-    console.error("Opening the download page failed:", error);
+    console.error("Starting the download failed:", error);
     await dialog.showMessageBox({
       type: "error",
-      message: `${NAME} couldn’t open the download page`,
+      message: `${NAME} couldn’t start the download`,
       detail: "Open github.com/newyorkcompute/composer/releases in your browser.",
     });
   }

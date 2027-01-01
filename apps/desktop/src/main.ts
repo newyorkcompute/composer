@@ -466,8 +466,13 @@ async function start(): Promise<void> {
       closing.quitting = "update";
       app.quit();
     },
+    moveToApplications: () => {
+      closing.quitting = "move";
+      app.quit();
+    },
     openInBrowser,
     onChange: (status) => windows.broadcast(IPC_CHANNELS.updatesChanged, status),
+    onFailure: (error) => void reports?.reportError(error, "update", "node", true),
   });
   menu = new ApplicationMenu({
     windows,
@@ -526,11 +531,34 @@ async function start(): Promise<void> {
       autoUpdater.quitAndInstall();
       return;
     }
+    if (closing.quitting === "move") {
+      event.preventDefault();
+      closing.quitting = "quit";
+      // Electron ignores the quit that the move ends with while this one is still going on.
+      setImmediate(() => void moveToApplications());
+      return;
+    }
     void mcpServer.stop().catch((error: unknown) => {
       const message = error instanceof Error ? error.message : "unknown error";
       console.error(`Composer MCP server failed to stop: ${message}`);
     });
   });
+
+  /** The songs are saved and the windows closed. If it works, Composer quits and opens again there. */
+  async function moveToApplications(): Promise<void> {
+    try {
+      if (app.moveToApplicationsFolder()) return;
+      throw new Error("The move was cancelled.");
+    } catch (error) {
+      console.error("Composer could not move itself:", error);
+      closing.quitting = false;
+      await openWindow();
+      await windows.current?.showError(
+        "Composer couldn’t move",
+        "Quit Composer, then drag it to your Applications folder in Finder and open it there.",
+      );
+    }
+  }
 
   app.on("activate", () => {
     if (windows.all.length === 0) openAnotherWindow();

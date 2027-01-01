@@ -1,6 +1,6 @@
 # Releasing Composer
 
-Composer looks for a newer version when it starts and every 4 hours. It downloads one in the background, then shows an **Update** button at the top right. **Composer → Check for Updates…** looks right away.
+Composer looks for a newer version when it starts and every 4 hours. It downloads one in the background, then shows an **Update** button at the top right. If macOS runs Composer from Downloads or the .dmg, where an app can't update itself, the button offers to move it to Applications first. **Composer → Check for Updates…** looks right away.
 
 ## Make a release
 
@@ -31,4 +31,4 @@ Then put both files in a password manager and delete the folder. If they are los
 
 ## Moving to an Apple certificate
 
-With an Apple Developer account, Composer can be notarized and opens without the detour through System Settings. Copies signed with our own certificate would refuse the first version signed with Apple's, so one more version has to come before it, signed with ours, whose designated requirement names both certificates. A copy that never opened while that version was the latest can't update itself any more, so its **Update** button opens the download page instead. The `named-certificate` case of the update test does this. API keys can then move back to Electron's `safeStorage`, as `apps/desktop/src/main/mac-key-storage.ts` explains.
+With an Apple Developer account, Composer can be notarized and opens without the detour through System Settings. Copies signed with our own certificate would refuse the first version signed with Apple's, so one more version has to come before it, signed with ours, whose designated requirement names both certificates. A copy that never opened while that version was the latest can't update itself any more, so its **Update** button downloads the new `.dmg` instead. The `named-certificate` case of the update test does this. API keys can then move back to Electron's `safeStorage`, as `apps/desktop/src/main/mac-key-storage.ts` explains.
