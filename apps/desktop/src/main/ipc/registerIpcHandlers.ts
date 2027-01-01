@@ -15,6 +15,7 @@ import { registerProjectIpcHandlers } from "./registerProjectIpcHandlers";
 import { registerReportsIpcHandlers } from "./registerReportsIpcHandlers";
 import { registerSampleLibraryIpcHandlers } from "./registerSampleLibraryIpcHandlers";
 import { registerSettingsIpcHandlers } from "./registerSettingsIpcHandlers";
+import { registerSongsIpcHandlers } from "./registerSongsIpcHandlers";
 import { registerSpliceIpcHandlers } from "./registerSpliceIpcHandlers";
 import { registerUpdateIpcHandlers } from "./registerUpdateIpcHandlers";
 import type { RegisterIpcHandlersDeps } from "./types";
@@ -46,6 +47,7 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.welcome,
   );
   registerCreditsIpcHandlers(trustedWindow, deps.credits);
+  registerSongsIpcHandlers(trustedWindow, deps.credits);
   registerNativeEngineIpcHandlers(trustedWindow, deps.reports);
   registerReportsIpcHandlers(trustedWindow, deps.reports);
   registerProjectIpcHandlers(

@@ -34,6 +34,7 @@ const ask = (body: unknown = SONG, headers: HeadersInit = { authorization: "Bear
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("SONGS", "on");
+  vi.stubEnv("SONG_PUBLISHERS", "everyone");
   vi.stubEnv("SUPABASE_URL", "https://project.supabase.test");
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "publishable");
   vi.stubEnv("SUPABASE_SECRET_KEY", "secret");
@@ -53,6 +54,18 @@ test("takes no songs until they are switched on", async () => {
   expect((await start(ask())).status).toBe(404);
   expect((await finish(ask(), params)).status).toBe(404);
   expect((await getAudio(ask(), params)).status).toBe(404);
+});
+
+test.each([
+  ["theirs is not on the list", "ines,tom", 403],
+  ["there is no list", "", 403],
+  ["theirs is on the list", "ines,mara", 201],
+])("takes songs by account: %s", async (_, publishers, status) => {
+  vi.stubEnv("SONG_PUBLISHERS", publishers);
+  vi.mocked(startSong).mockResolvedValue({ id: "abc", uploadUrl: "https://project.supabase.test/upload" });
+  expect((await start(ask())).status).toBe(status);
+  vi.mocked(finishSong).mockResolvedValue(true);
+  expect((await finish(ask(), params)).status).toBe(status === 201 ? 200 : status);
 });
 
 test.each([

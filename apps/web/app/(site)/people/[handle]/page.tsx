@@ -12,7 +12,7 @@ import { EditProfile } from "@/components/songs/EditProfile";
 import { ShareButton } from "@/components/songs/ShareButton";
 import { songTime } from "@/components/songs/song-time";
 import { currentAccount } from "@/lib/account";
-import { songsAreOn } from "@/lib/songs/settings";
+import { canPublishSongs, songsAreOn } from "@/lib/songs/settings";
 import { artistPage, type SongSummary } from "@/lib/songs/songs";
 
 /** The page and its title both need it. */
@@ -40,7 +40,7 @@ export default function PersonPage({ params }: PageProps<"/people/[handle]">) {
 }
 
 async function Person({ params }: Pick<PageProps<"/people/[handle]">, "params">) {
-  const { profile, songs, isMine } = await openPage((await params).handle);
+  const { accountId, profile, songs, isMine } = await openPage((await params).handle);
   const likes = songs.reduce((total, song) => total + song.song_likes, 0);
   return (
     <div className="flex flex-col gap-10">
@@ -60,7 +60,7 @@ async function Person({ params }: Pick<PageProps<"/people/[handle]">, "params">)
       </header>
       {songs.length === 0 ? (
         <p className="text-muted-foreground">
-          {isMine ? "No songs yet. In Composer, open Export and choose Publish song." : "No songs yet."}
+          {isMine && canPublishSongs(accountId) ? "No songs yet. In Composer, open Export and choose Publish song." : "No songs yet."}
         </p>
       ) : (
         <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-5">

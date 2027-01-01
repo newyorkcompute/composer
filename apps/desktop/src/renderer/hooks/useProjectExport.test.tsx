@@ -7,7 +7,7 @@ import { ConfirmAlertDialog } from "@composer/ui/components/alert-dialog";
 import { Toaster } from "@composer/ui/components/toast";
 import { BounceCancelledError, type SongExportOptions } from "@/lib/audio/song-export";
 import { DEMO_PROJECT } from "@composer/song/demo";
-import { useProjectExport } from "./useProjectExport";
+import { useProjectExport, type PublishDetails } from "./useProjectExport";
 
 const { encodeSong, exportSong, exportStems, recording, setBounceActive } = vi.hoisted(() => ({
   encodeSong: vi.fn(),
@@ -48,8 +48,18 @@ vi.mock("@/hooks/useProjectStore", () => ({
   }),
 }));
 
+const DETAILS: PublishDetails = {
+  artistName: "Mara Voss",
+  title: "Easy Now",
+  description: "",
+  lyrics: "",
+  cover: "easy-now",
+  isListed: true,
+  hasRights: true,
+};
+
 function ExportHarness() {
-  const { exportSong, exportStems, exportMidi, cancelBounce, exportConfirmController } =
+  const { exportSong, exportStems, exportMidi, publishSong, cancelBounce, exportConfirmController } =
     useProjectExport();
 
   return (
@@ -65,6 +75,9 @@ function ExportHarness() {
       </button>
       <button type="button" onClick={() => void exportMidi()}>
         Export MIDI
+      </button>
+      <button type="button" onClick={() => void publishSong(DETAILS)}>
+        Publish
       </button>
       <button type="button" onClick={cancelBounce}>
         Cancel Bounce
@@ -88,7 +101,65 @@ describe("useProjectExport", () => {
         exportMidi: vi.fn().mockResolvedValue(true),
         showLastExport: vi.fn().mockResolvedValue(undefined),
       },
+      songs: { publish: vi.fn().mockResolvedValue({ url: "https://composer.test/songs/abc", isPageOpen: true }) },
     } as unknown as typeof window.composer;
+  });
+
+  it("publishes the finished mix as an MP3, with its length and loudness", async () => {
+    const mp3 = new Uint8Array([1, 2, 3]);
+    exportSong.mockResolvedValue({
+      wav: new Uint8Array(1044),
+      durationSeconds: 61,
+      missingAssets: [],
+      sampleRate: 44100,
+      effectWarnings: [],
+    });
+    encodeSong.mockResolvedValue(mp3);
+    render(<ExportHarness />);
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+
+    expect(await screen.findByText(/^Song published\./)).toBeInTheDocument();
+    expect(window.composer.songs.publish).toHaveBeenCalledExactlyOnceWith(
+      { ...DETAILS, seconds: 61, loudness: expect.any(Array), aiCompanies: [] },
+      mp3,
+    );
+  });
+
+  it("offers the song's link when no browser opened", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    const url = "https://composer.test/songs/abc";
+    vi.mocked(window.composer.songs.publish).mockResolvedValue({ url, isPageOpen: false });
+    exportSong.mockResolvedValue({
+      wav: new Uint8Array(1044),
+      durationSeconds: 61,
+      missingAssets: [],
+      sampleRate: 44100,
+      effectWarnings: [],
+    });
+    encodeSong.mockResolvedValue(new Uint8Array(1));
+    render(<ExportHarness />);
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await user.click(await screen.findByRole("button", { name: "Copy link" }));
+
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(url);
+  });
+
+  it("sends nothing when the song is too long for the website", async () => {
+    exportSong.mockResolvedValue({
+      wav: new Uint8Array(1044),
+      durationSeconds: 1201,
+      missingAssets: [],
+      sampleRate: 44100,
+      effectWarnings: [],
+    });
+    encodeSong.mockClear();
+    render(<ExportHarness />);
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+
+    expect(await screen.findByText(/up to 20 minutes/)).toBeInTheDocument();
+    expect(encodeSong).not.toHaveBeenCalled();
+    expect(window.composer.songs.publish).not.toHaveBeenCalled();
   });
 
   it("confirms via AlertDialog before saving WAV when bounce reports effect warnings", async () => {
@@ -210,7 +281,7 @@ describe("useProjectExport", () => {
       name: "Save WAV with missing audio assets?",
     });
     expect(missingDialog).toHaveAccessibleDescription(
-      "1 audio asset was missing and skipped in this bounce. Save the WAV anyway?",
+      "1 audio asset was missing and skipped in this bounce. Save WAV anyway?",
     );
     await user.click(screen.getByRole("button", { name: "Save WAV anyway" }));
 

@@ -1,11 +1,11 @@
 import type { StaticImageData } from "next/image";
 import type { LogoCompany } from "@composer/ui/components/company-logo";
-import easyNow from "./easy-now.jpg";
-import lastLightOn from "./last-light-on.jpg";
-import longWayHome from "./long-way-home.jpg";
-import onlyLoud from "./only-loud.jpg";
-import rainCheck from "./rain-check.jpg";
-import stayTillSix from "./stay-till-six.jpg";
+import easyNow from "@composer/ui/song-covers/easy-now.jpg";
+import lastLightOn from "@composer/ui/song-covers/last-light-on.jpg";
+import longWayHome from "@composer/ui/song-covers/long-way-home.jpg";
+import onlyLoud from "@composer/ui/song-covers/only-loud.jpg";
+import rainCheck from "@composer/ui/song-covers/rain-check.jpg";
+import stayTillSix from "@composer/ui/song-covers/stay-till-six.jpg";
 
 export interface DemoSong {
   title: string;

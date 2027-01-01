@@ -9,7 +9,7 @@ loudness, and added a fade at the end of "Long Way Home" and "Only Loud".
 | Easy Now, Stay Till Six | ElevenLabs (music_v2_5) | [Eleven Music terms](https://elevenlabs.io/music-terms) |
 | Last Light On, Rain Check | Google Lyria (lyria-4) | [Gemini API terms](https://ai.google.dev/gemini-api/terms) |
 
-The covers were made with Google's Nano Banana 3, on the same Gemini API terms.
+The covers are in `packages/ui/src/song-covers`, with their own note.
 
 None of these files are under this repository's MIT license. They are here for this website only, so
 don't reuse them in other work. Nobody may use the ACE Music songs to train, fine-tune, distill or

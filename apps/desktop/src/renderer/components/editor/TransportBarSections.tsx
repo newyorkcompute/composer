@@ -22,6 +22,7 @@ import {
   Menu,
   MenuContent,
   MenuItem,
+  MenuSeparator,
   MenuTrigger,
 } from "@composer/ui/components/menu";
 import {
@@ -247,7 +248,7 @@ export function TransportProjectStatus({
 
 interface TransportBounceProgressProps {
   bounceProgressText: string;
-  onCancel: () => void;
+  onCancel: (() => void) | undefined;
 }
 
 export function TransportBounceProgress({
@@ -260,11 +261,13 @@ export function TransportBounceProgress({
       <span className="min-w-0 truncate text-xs text-muted-foreground tabular-nums" title={bounceProgressText}>
         {bounceProgressText}
       </span>
-      <ToolbarButton
-        render={<Button variant="outline" size="sm" className="shrink-0" onClick={onCancel} />}
-      >
-        Cancel
-      </ToolbarButton>
+      {onCancel && (
+        <ToolbarButton
+          render={<Button variant="outline" size="sm" className="shrink-0" onClick={onCancel} />}
+        >
+          Cancel
+        </ToolbarButton>
+      )}
     </div>
   );
 }
@@ -275,6 +278,8 @@ interface TransportExportMenuProps {
   onExportSong: (format: SongFormat) => void;
   onExportMidi: () => void;
   onExportStems: () => void;
+  /** Undefined where songs can't go on the website. */
+  onPublishSong: (() => void) | undefined;
 }
 
 export function TransportExportMenu({
@@ -283,11 +288,15 @@ export function TransportExportMenu({
   onExportSong,
   onExportMidi,
   onExportStems,
+  onPublishSong,
 }: TransportExportMenuProps) {
   return (
     <Menu
       onAction={(value) => {
         switch (value) {
+          case "publish":
+            onPublishSong?.();
+            break;
           case "midi":
             onExportMidi();
             break;
@@ -318,6 +327,15 @@ export function TransportExportMenu({
       </span>
       <MenuContent align="end" className="w-60">
         <div className="flex flex-col gap-0.5">
+          {onPublishSong && (
+            <>
+              <MenuItem value="publish" label="Publish song" stack>
+                <span>Publish song…</span>{" "}
+                <span className="text-xs font-normal text-muted-foreground">A page on heycomposer.com to share</span>
+              </MenuItem>
+              <MenuSeparator />
+            </>
+          )}
           {SONG_FORMAT_IDS.map((format) => {
             const { label, hint } = SONG_FORMATS[format];
             return (

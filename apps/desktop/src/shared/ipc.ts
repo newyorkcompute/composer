@@ -26,6 +26,7 @@ import { AGENT_IPC_CHANNELS } from "./agent-chat";
 import type { AiSpend } from "./session-cost";
 import type { LoadedChat, StoredChat } from "./chat-file";
 import type { DictationRequest } from "./dictation";
+import type { PublishSongRequest } from "@composer/cloud/songs-contract";
 import type { AiPayment, CreditsStatus } from "./credits";
 import type { Feature } from "./features";
 import type { Feedback } from "./feedback";
@@ -86,6 +87,7 @@ export const IPC_CHANNELS = {
   ...AGENT_IPC_CHANNELS,
   dictationTranscribe: "dictation:transcribe",
   feedbackSend: "feedback:send",
+  songsPublish: "songs:publish",
   musicGenerate: "music:generate",
   musicInpaint: "music:inpaint",
   musicExtend: "music:extend",
@@ -353,6 +355,10 @@ export interface ComposerDesktopApi {
   feedback: {
     /** Rejects if it could not be sent. */
     send(feedback: Feedback): Promise<void>;
+  };
+  songs: {
+    /** Puts an MP3 on Composer's website, and opens its page in the browser. */
+    publish(song: PublishSongRequest, mp3: Uint8Array): Promise<{ url: string; isPageOpen: boolean }>;
   };
   music: {
     generate(

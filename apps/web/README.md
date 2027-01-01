@@ -107,13 +107,13 @@ Music and long answers take minutes, so those routes run for up to 800 seconds. 
 
 ## Song pages
 
-People can publish a finished song from the app. It gets a page at `/songs/<id>` with likes and comments, and its artist a page at `/people/<handle>`. Until `SONGS` is `on` during the build, none of these pages exist.
+People can publish a finished song from the app. It gets a page at `/songs/<id>` with likes and comments, and its artist a page at `/people/<handle>`. Until `SONGS` is `on` during the build, none of these pages exist. `SONG_PUBLISHERS` says who can publish: account ids with commas between them, or `everyone`. Without it, nobody can, and the app shows “Publish song” only to those who can.
 
 Before you turn it on:
 
 1. Run the migrations. They also make the private bucket `songs` in Supabase Storage, which takes MP3 files of up to 30 MB.
 2. Put the date in the privacy page. Its text about songs shows by itself.
-3. Register a contact for copyright claims with the [U.S. Copyright Office](https://www.copyright.gov/dmca-directory/), if strangers can publish.
+3. Register a contact for copyright claims with the [U.S. Copyright Office](https://www.copyright.gov/dmca-directory/), before you set `SONG_PUBLISHERS` to `everyone`.
 4. Set `RESEND_API_KEY` and `SPENDING_ALERTS_TO`, as [above](#set-up-ai), to get an email about each report.
 
 - **Spam:** a decision model at the AI Gateway reads each comment, in `lib/songs/comment-check.ts`. It is not among the Gateway's free models. What looks like spam or abuse waits for the song's owner, and so does everything while the model can't be reached.

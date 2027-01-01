@@ -27,6 +27,12 @@ import {
   type ElevenLabsSongJob,
   type MusicJob,
 } from "./music-contract";
+import {
+  publishedSongSchema,
+  songUploadSchema,
+  type PublishedSong,
+  type PublishSongRequest,
+} from "./songs-contract";
 import { decodeMusicReply, MusicReplyCutOffError, type MusicReply } from "./music-reply";
 
 export interface CloudClientDeps {
@@ -116,6 +122,43 @@ export class CloudClient {
         flush: () => this.deps.onPaid?.(),
       }),
     );
+  }
+
+  /** Puts a finished song on the website. The MP3 goes straight to where songs are kept, not through our server. */
+  async publishSong(song: PublishSongRequest, mp3: Uint8Array, signal?: AbortSignal): Promise<PublishedSong> {
+    const started = await this.send("/api/songs", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(song),
+      signal,
+    });
+    const { id, uploadUrl } = songUploadSchema.parse(await started.json());
+    const sendFile = this.deps.fetch ?? fetch;
+    const uploaded = await sendFile(uploadUrl, {
+      method: "PUT",
+      headers: { "content-type": "audio/mpeg" },
+      body: Buffer.from(mp3),
+      signal,
+    }).catch(() => null);
+    if (!uploaded?.ok) {
+      throw new CloudError("unreachable", "The upload didn't finish. Check your internet connection and try again.");
+    }
+    return this.finishSong(id, signal);
+  }
+
+  /** Asks again after a lost answer: the song may be up already, and starting over would publish it twice. */
+  private async finishSong(id: string, signal: AbortSignal | undefined): Promise<PublishedSong> {
+    for (const delay of FETCH_AGAIN_DELAYS_MS) {
+      try {
+        const finished = await this.send(`/api/songs/${id}`, { method: "POST", signal });
+        return publishedSongSchema.parse(await finished.json());
+      } catch (error) {
+        const isLost = isCutOff(error) || (error instanceof CloudError && error.reason === "unreachable");
+        if (!isLost || signal?.aborted) throw error;
+        await pause(delay, signal);
+      }
+    }
+    throw new CloudError("unreachable", "The connection was lost. Look at your page on the website before you try again.");
   }
 
   /** Turns speech into text. Empty if no words were heard. */
