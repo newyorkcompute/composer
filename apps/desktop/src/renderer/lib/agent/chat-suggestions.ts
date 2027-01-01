@@ -62,8 +62,8 @@ export function chatSuggestions({
     },
     drums ? drumFill(drums, barBeats(timeSignature)) : { text: "Add drums that fit this song" },
     vocals && { text: "Bring the vocals forward", track: vocals },
-    vocals && secondVerse && { text: "Write a sadder second verse", track: vocals },
-    { text: "Add a warm pad that slowly opens up" },
+    vocals && secondVerse && { text: "Sing a sadder second verse", track: vocals },
+    !tracks.some(({ name }) => /\bpad\b/i.test(name)) && { text: "Add a warm pad that slowly opens up" },
     { text: "What could make this song feel bigger?" },
   ];
   return suggestions.filter((suggestion) => !!suggestion).slice(0, MOST);

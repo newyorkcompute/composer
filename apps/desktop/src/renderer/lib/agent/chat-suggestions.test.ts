@@ -35,13 +35,13 @@ describe("chatSuggestions", () => {
       "Add a bass line that follows the guitar",
       "Give bars 17–20 a new drum fill",
       "Bring the vocals forward",
-      "Write a sadder second verse",
+      "Sing a sadder second verse",
     ]);
   });
 
   it("does not ask for a part that is there, or a fill where there is no room", () => {
-    const suggested = texts([track("Bass"), track("Drum loop", 0, 4)]).join();
-    expect(suggested).not.toMatch(/bass line|fill|Add drums|verse/);
+    const suggested = texts([track("Bass"), track("Drum loop", 0, 4), track("Warm Pad")]).join();
+    expect(suggested).not.toMatch(/bass line|fill|Add drums|verse|pad/);
     // Eight bars long, but only seven of them are whole.
     expect(texts([track("Drums", 0.25, 8)]).join()).not.toMatch(/fill/);
   });
