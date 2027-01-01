@@ -18,6 +18,8 @@ constexpr float LOWEST_SAMPLE_RATE = 8000;
 constexpr float HIGHEST_SAMPLE_RATE = 384000;
 constexpr float LONGEST_ECHO_SECONDS = 2.5f;
 constexpr float KNOB_SECONDS = 0.01f;
+/// Of a knob, and of a number in a program.
+constexpr float MAX_NUMBER = 1e6f;
 /// About +12 dB. More than that in a loop is a loop that grows.
 constexpr float LINE_CEILING = 4;
 /// About +6 dB.
@@ -133,7 +135,7 @@ Needs needsOf(const float* program, int values, float sampleRate) {
       if (!isWithin(given[i], 0, static_cast<float>(index > 0 ? index - 1 : 0))) return needs;
     }
     for (int i = 4; i < ROW_VALUES; i++) {
-      if (!isWithin(given[i], -1e6f, 1e6f)) return needs;
+      if (!isWithin(given[i], -MAX_NUMBER, MAX_NUMBER)) return needs;
     }
     const Row row = readRow(program, index);
     if ((row.block == INPUT) != (index == 0) || !isGood(row)) return needs;
@@ -637,7 +639,7 @@ void composer_recipe_process(
   }
   voice.noiseTarget = isMoving ? 1 : 0;
   for (int knob = 0; knob < MAX_KNOBS; knob++) {
-    voice.knobTargets[knob] = keepSound(knobs[knob]);
+    voice.knobTargets[knob] = isWithin(knobs[knob], -MAX_NUMBER, MAX_NUMBER) ? knobs[knob] : 0;
     if (!voice.hasStarted) voice.knobs[knob] = voice.knobTargets[knob];
   }
   if (!voice.hasStarted) voice.noise = voice.noiseTarget;

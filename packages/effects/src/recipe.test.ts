@@ -145,6 +145,12 @@ it("lets the sound through while a number is too large, and still has its echoes
   expect(Math.max(...after)).toBeGreaterThan(0.9);
 });
 
+it("has a knob go as far as a recipe allows", () => {
+  const voice = new EffectVoices(module).startRecipe(programOf([KNOB, [], [0, 0, 1e-6]]), RATE);
+  expect(play(voice, 0, 0, 1e6)[0]).toBeCloseTo(1);
+  expect(play(new EffectVoices(module).startRecipe(programOf([KNOB, [], [0, 0, 1]]), RATE), 0, 0, NaN)[0]).toBe(0);
+});
+
 it("has a filter below its lowest frequency stay at that frequency", () => {
   const settled = (hz: number) => {
     const voice = new EffectVoices(module).startRecipe(programOf([NUMBER, [], [hz]], [LOWPASS, [0, 1]]), RATE);
