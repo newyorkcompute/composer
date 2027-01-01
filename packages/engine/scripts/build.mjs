@@ -34,7 +34,15 @@ async function compile(sources, flags, folder) {
       await run("c++", [...flags, "-c", next.source, "-o", next.compiled]);
     }
   };
-  await Promise.all(Array.from({ length: os.availableParallelism() }, compileWaiting));
+  const workers = Array.from({ length: os.availableParallelism() }, compileWaiting);
+  try {
+    await Promise.all(workers);
+  } catch (error) {
+    // The folder is deleted next, so nothing may still write to it.
+    waiting.length = 0;
+    await Promise.allSettled(workers);
+    throw error;
+  }
   return compiled;
 }
 
