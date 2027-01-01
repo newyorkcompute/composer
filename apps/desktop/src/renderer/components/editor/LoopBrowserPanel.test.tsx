@@ -103,6 +103,25 @@ async function openFolder(name: string) {
   fireEvent.click(within(folder).getByText(name));
 }
 
+const ROW_HEIGHT = 24.4;
+
+/** Gives the list a height, which jsdom doesn't, and lets it scroll. */
+function giveListHeight(height: () => number) {
+  const list = screen.getByRole("tree").closest("[data-slot=scroll-area-viewport]")!;
+  Object.defineProperties(list, {
+    clientHeight: { get: height },
+    scrollHeight: { value: 1_000_000 },
+    scrollTo: {
+      value: ({ top }: { top: number }) => {
+        list.scrollTop = top;
+        fireEvent.scroll(list);
+      },
+    },
+  });
+  fireEvent.scroll(list);
+  return list;
+}
+
 describe("LoopBrowserPanel", () => {
   const listGenerated = vi.fn();
   const onGeneratedChanged = vi.fn((_listener: () => void) => () => {});
@@ -210,9 +229,9 @@ describe("LoopBrowserPanel", () => {
     const drums = await screen.findByRole("treeitem", { name: "Drums" });
     expect(kickRow()).not.toBeInTheDocument();
     await user.click(drums);
-    expect(
-      within(drums).getByRole("treeitem", { name: "Kick 01" }),
-    ).toBeInTheDocument();
+    expect(drums).toHaveAttribute("aria-level", "2");
+    expect(drums.nextElementSibling).toBe(kickRow());
+    expect(kickRow()).toHaveAttribute("aria-level", "3");
     expect(loopRow()).not.toBeInTheDocument();
 
     // A filter opens the folders that have a match and leaves out the others.
@@ -337,14 +356,11 @@ describe("LoopBrowserPanel", () => {
 
   it("shows a folder once it is added", async () => {
     const user = userEvent.setup();
-    const scrolledTo: Element[] = [];
-    Element.prototype.scrollIntoView = function () {
-      scrolledTo.push(this);
-    };
     listRoots.mockResolvedValue([{ path: "/samples/kits", name: "kits" }]);
     listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
     render(<LoopBrowserPanel active />);
     await openFolder("Drums");
+    const list = giveListHeight(() => 2 * ROW_HEIGHT);
     await user.type(screen.getByRole("textbox", { name: "Search samples" }), "kick");
 
     const added = { path: "/samples/bass", name: "bass" };
@@ -355,30 +371,61 @@ describe("LoopBrowserPanel", () => {
 
     const root = await screen.findByRole("treeitem", { name: "bass" });
     expect(root).toHaveAttribute("aria-expanded", "true");
-    expect(scrolledTo).toEqual([root]);
+    // Below the other folder, its inner folder and the sample in that.
+    expect(list.scrollTop).toBeCloseTo(3 * ROW_HEIGHT);
     expect(screen.getByRole("textbox", { name: "Search samples" })).toHaveValue("");
   });
 
   it("shows the player once a sample is previewed, without covering its row", async () => {
     const user = userEvent.setup();
-    let playerWasThere = false;
-    const scrollIntoView = vi.fn(function (this: Element) {
-      playerWasThere = screen.queryByRole("group", { name: "Sample preview" }) !== null;
-    });
-    Element.prototype.scrollIntoView = scrollIntoView;
+    const playerShown = () => screen.queryByRole("group", { name: "Sample preview" }) !== null;
     listRoots.mockResolvedValue([{ path: "/samples/kits", name: "kits" }]);
     listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
     render(<LoopBrowserPanel active />);
     await openFolder("Drums");
-    expect(screen.queryByRole("group", { name: "Sample preview" })).not.toBeInTheDocument();
+    expect(playerShown()).toBe(false);
     expect(screen.queryByRole("slider", { name: "Preview volume" })).not.toBeInTheDocument();
 
-    const row = screen.getByRole("treeitem", { name: "Kick 01" });
-    await user.click(row);
-    expect(scrollIntoView.mock.contexts.map((label) => row.contains(label as Node))).toEqual([true]);
-    expect(playerWasThere).toBe(true);
+    const list = giveListHeight(() => (playerShown() ? 2 : 3) * ROW_HEIGHT);
+    await user.click(screen.getByRole("treeitem", { name: "Kick 01" }));
+    expect(list.scrollTop).toBeCloseTo(ROW_HEIGHT);
     const player = within(screen.getByRole("group", { name: "Sample preview" }));
     expect(player.getByRole("slider", { name: "Preview volume" })).toBeInTheDocument();
+  });
+
+  it("draws only the samples in view of a large library, and reaches the others", async () => {
+    const user = userEvent.setup();
+    const samples = Array.from({ length: 5_000 }, (_, index) => ({
+      ...kick,
+      id: `kick-${index}`,
+      name: `Kick ${index}`,
+      relativePath: `Drums/Kick_${index}.wav`,
+    }));
+    listRoots.mockResolvedValue([{ path: "/samples/kits", name: "kits" }]);
+    listEntries.mockResolvedValue({ entries: samples, truncated: false, rootCount: 1 });
+    render(<LoopBrowserPanel active />);
+    await screen.findByRole("treeitem", { name: "Drums" });
+    const list = giveListHeight(() => 20 * ROW_HEIGHT);
+    fireEvent.change(screen.getByRole("textbox", { name: "Search samples" }), {
+      target: { value: "kick" },
+    });
+    expect(screen.getByText("5,000 items")).toBeInTheDocument();
+    expect(screen.getAllByRole("treeitem").length).toBeLessThan(50);
+
+    act(() => screen.getByRole("treeitem", { name: "kits" }).focus());
+    await user.keyboard("{End}");
+    const last = screen.getByRole("treeitem", { name: "Kick 4999" });
+    expect(last).toHaveFocus();
+    expect(last).toHaveAttribute("aria-posinset", "5000");
+    expect(last).toHaveAttribute("aria-setsize", "5000");
+
+    // The row with the focus stays, so the arrow keys go on from it.
+    act(() => list.scrollTo({ top: 0 }));
+    expect(screen.getByRole("treeitem", { name: "Kick 0" })).toBeInTheDocument();
+    expect(last).toHaveFocus();
+    await user.keyboard("{ArrowUp}{Enter}");
+    expect(screen.getByRole("treeitem", { name: "Kick 4998" })).toHaveFocus();
+    await waitFor(() => expect(readFile).toHaveBeenCalledWith("kick-4998"));
   });
 
   it("shows where a generated sample came from beside the volume, and its length above", async () => {

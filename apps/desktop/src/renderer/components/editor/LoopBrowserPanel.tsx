@@ -39,9 +39,9 @@ import {
   SampleFolderTree,
   SampleRows,
   useFolderDisclosure,
-  type SampleRowActions,
   type SampleTreeRoot,
 } from "./SampleFolderTree";
+import type { SampleRowActions } from "./SampleTree";
 import { BrowserEmptyState } from "./BrowserEmptyState";
 import { SamplePreviewWaveform } from "./SamplePreviewWaveform";
 

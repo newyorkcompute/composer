@@ -12,12 +12,6 @@ export const ACCEPTED_ELEMENTS = [
     reason:
       "Clip handles sit on the exact beat they edit. WCAG 2.5.8 allows a smaller target when the size is essential. At 24px they would cover each other and the part of a short clip you grab to move it. Each one also takes arrow keys.",
   },
-  {
-    rule: "label-content-name-mismatch",
-    within: '[role="treeitem"][aria-expanded="true"]',
-    reason:
-      "An open folder holds its samples, as ARIA describes for a tree. axe reads their names as part of the folder's own text, but the folder is named only after itself.",
-  },
 ];
 
 /** Matched by Lighthouse audit, when every item it lists contains the text. */
