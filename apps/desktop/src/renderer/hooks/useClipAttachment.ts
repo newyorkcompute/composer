@@ -40,10 +40,10 @@ export type ClipAttachmentStatus = "idle" | "starting" | "counting" | "recording
 export interface UseClipAttachmentOptions {
   /** The microphone is let go once the message box is hidden. */
   isBoxShown: boolean;
-  /** The clip that the message in the box is about, and whether it was only added for it. */
+  /** The clip that the message in the box is about, and the track that was made for it, if any. */
   draftClipId: string | undefined;
-  isDraftClipNew: boolean;
-  setDraftClipId: (clipId: string | undefined, isNew?: boolean) => void;
+  draftClipNewTrackId: string | undefined;
+  setDraftClipId: (clipId: string | undefined, newTrackId?: string) => void;
   promptRef: RefObject<HTMLTextAreaElement | null>;
 }
 
@@ -54,7 +54,7 @@ export interface UseClipAttachmentOptions {
 export function useClipAttachment({
   isBoxShown,
   draftClipId,
-  isDraftClipNew,
+  draftClipNewTrackId,
   setDraftClipId,
   promptRef,
 }: UseClipAttachmentOptions) {
@@ -101,9 +101,9 @@ export function useClipAttachment({
     }
   };
 
-  const attach = (clipId: string) => {
+  const attach = (clipId: string, trackId: string) => {
     end();
-    setDraftClipId(clipId, true);
+    setDraftClipId(clipId, trackId);
     promptRef.current?.focus();
   };
 
@@ -111,11 +111,14 @@ export function useClipAttachment({
   /** Audio that was only added for this message also leaves the song. Undo brings it back. */
   const remove = () => {
     setDraftClipId(undefined);
-    if (!isDraftClipNew || !attached) return;
+    if (!draftClipNewTrackId || !attached) return;
     const { track, clip } = attached;
-    if (track.clips.length === 1) dispatch({ type: "REMOVE_TRACKS", trackIds: [track.id] });
-    // Other clips were moved next to it.
-    else dispatch({ type: "COMMIT_PATCHES", patches: [{ type: "removeAudioClip", trackId: track.id, clipId: clip.id }] });
+    if (track.id === draftClipNewTrackId && track.clips.length === 1) {
+      dispatch({ type: "REMOVE_TRACKS", trackIds: [track.id] });
+      return;
+    }
+    // It was moved to another track, or other clips were moved next to it.
+    dispatch({ type: "COMMIT_PATCHES", patches: [{ type: "removeAudioClip", trackId: track.id, clipId: clip.id }] });
   };
 
   const finish = () => {
@@ -130,16 +133,16 @@ export function useClipAttachment({
     setStatus("saving");
     void attempt(
       session,
-      async () =>
-        attach(
-          await addHum(session.recorder.stop(startMs), {
-            startBeat: session.startBeat,
-            projectGeneration: session.projectGeneration,
-            getProject: () => songRef.current.project,
-            isCancelled: () => sessionRef.current !== session,
-            dispatch,
-          }),
-        ),
+      async () => {
+        const clip = await addHum(session.recorder.stop(startMs), {
+          startBeat: session.startBeat,
+          projectGeneration: session.projectGeneration,
+          getProject: () => songRef.current.project,
+          isCancelled: () => sessionRef.current !== session,
+          dispatch,
+        });
+        attach(clip.id, clip.trackId);
+      },
       "Could not save the recording.",
     );
   };
@@ -177,7 +180,7 @@ export function useClipAttachment({
     const importFile = async () => {
       const context = { projectGeneration: session.projectGeneration };
       const imported = await stageAudioFile(file, context, window.composer.files.importAudioData);
-      const { clipId } = await applyImportedAudio(
+      const { clipId, trackId } = await applyImportedAudio(
         imported,
         { startBeat: session.startBeat, forceNewTrack: true },
         { ...context, importGeneration: 0 },
@@ -193,7 +196,7 @@ export function useClipAttachment({
           importContext: () => context,
         },
       );
-      attach(clipId);
+      attach(clipId, trackId);
     };
     void attempt(session, importFile, `“${file.name}” could not be added.`);
   };

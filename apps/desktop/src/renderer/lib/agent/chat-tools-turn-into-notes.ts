@@ -4,6 +4,7 @@ import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { resolveAudioClipId } from "@/lib/agent/resolve-audio-clip";
 import { turnClipIntoNotes } from "@/lib/editor/clip-to-notes";
 import { notesStillFit } from "@/lib/editor/notes-still-fit";
+import { hasRoomForTrack, TRACK_LIMIT_MESSAGE } from "@/lib/editor/track-limit";
 import { findAudioClipById } from "@/lib/music/find-audio-clip";
 import { shortName } from "@/lib/music/short-name";
 
@@ -38,6 +39,7 @@ export async function runTurnIntoNotes(
   if (deps.getProjectGeneration() !== generation || !notesStillFit(clip, before.tempo, committed)) {
     return { status: "cancelled", reason: "The clip or the tempo changed while Composer was listening." };
   }
+  if (!hasRoomForTrack(committed)) return { ok: false, error: TRACK_LIMIT_MESSAGE };
 
   const original = committed.tracks.find(({ id }) => id === clip.trackId)!;
   // Solo wins over mute, so the notes take it over to be heard.
@@ -55,12 +57,14 @@ export async function runTurnIntoNotes(
   const mutesOriginal = !keepOriginal && original.clips.length === 1;
   const patches: ProjectPatch[] = [
     { type: "addMidiTrack", track },
-    ...(mutesOriginal ? [{ type: "setTrackMute" as const, trackId: original.id, mute: true }] : []),
   ];
-  deps.dispatch({ type: "COMMIT_PATCHES", patches });
-  if (mutesOriginal && original.solo) {
-    deps.dispatch({ type: "SET_CHANNEL_SOLO", channelIds: [original.id], solo: false });
+  if (mutesOriginal) {
+    patches.push(
+      { type: "setTrackMute", trackId: original.id, mute: true },
+      { type: "setTrackSolo", trackId: original.id, solo: false },
+    );
   }
+  deps.dispatch({ type: "COMMIT_PATCHES", patches });
   return {
     ok: true,
     track: { id: track.id, name: title, instrument: track.instrumentId },

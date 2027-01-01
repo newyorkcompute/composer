@@ -89,7 +89,7 @@ export function ChatContextChips({
   onAudioReferenceConditioningTargetClear,
 }: ChatContextChipsProps) {
   return (
-    <div className="editor-composer-scope-chips empty:hidden">
+    <div className="editor-composer-scope-chips">
       {contextRefs.length === 0 &&
         !hasAttachedAudio &&
         !audioTarget &&

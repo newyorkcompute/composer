@@ -3,8 +3,8 @@ import { useState } from "react";
 interface DraftClip {
   id: string;
   projectGeneration: number;
-  /** Whether it was made for this message, which wasn't sent yet. */
-  isNew: boolean;
+  /** The track that was made for it, if it was added for this message, which wasn't sent yet. */
+  newTrackId: string | undefined;
 }
 
 /** The words in the chat box, and what they are about. */
@@ -26,8 +26,8 @@ export function useDraftPrompt(
     setPrompt,
     /** The one clip that a message put in the box is about. */
     draftClipId: draftClip?.id,
-    isDraftClipNew: draftClip?.isNew ?? false,
-    setDraftClipId: (id: string | undefined, isNew = false) =>
-      setDraftClip(id === undefined ? undefined : { id, projectGeneration, isNew }),
+    draftClipNewTrackId: draftClip?.newTrackId,
+    setDraftClipId: (id: string | undefined, newTrackId?: string) =>
+      setDraftClip(id === undefined ? undefined : { id, projectGeneration, newTrackId }),
   };
 }

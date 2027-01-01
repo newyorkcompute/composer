@@ -188,7 +188,7 @@ export const ChatPanel = memo(function ChatPanel({
   const attachment = useClipAttachment({
     isBoxShown,
     draftClipId: viewModel.draftClipId,
-    isDraftClipNew: viewModel.isDraftClipNew,
+    draftClipNewTrackId: viewModel.draftClipNewTrackId,
     setDraftClipId: viewModel.setDraftClipId,
     promptRef,
   });

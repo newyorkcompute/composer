@@ -7,7 +7,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { createInitialStore, projectReducer } from "@composer/song/store";
-import type { ProjectStore, StoreAction } from "@composer/song";
+import { createEmptyAudioTrack, type AudioTrack, type ProjectStore, type StoreAction } from "@composer/song";
+import { MAX_PROJECT_TRACKS } from "@composer/song/project-file";
 import { CHAT_MODELS } from "@composer/assistant/chat-models";
 import { endDictation } from "@/lib/audio/dictation-lock";
 import { setRecordActive } from "@/lib/audio/record-lock";
@@ -131,6 +132,13 @@ async function recordHum(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole("button", { name: "Remove Hum 1" });
 }
 
+function voiceMemo(): File {
+  const wav = new Uint8Array(64);
+  wav.set(new TextEncoder().encode("RIFF"), 0);
+  wav.set(new TextEncoder().encode("WAVE"), 8);
+  return new File([wav], "voice memo.wav");
+}
+
 describe("humming in the chat", () => {
   beforeEach(() => {
     song.store = createInitialStore(DEMO_PROJECT);
@@ -178,6 +186,27 @@ describe("humming in the chat", () => {
     await user.click(button("Remove Hum 1"));
     expect(trackNames()).toEqual(demoNames);
     expect(screen.queryByRole("button", { name: "Play Hum 1" })).toBeNull();
+  });
+
+  it("keeps the user's own track when an unsent hum was moved onto it", async () => {
+    const { user } = await openChat();
+    await recordHum(user);
+    act(() => {
+      const store = song.store as ProjectStore;
+      const from = store.committed.tracks.at(-1) as AudioTrack;
+      const own = createEmptyAudioTrack("My vocals");
+      song.store = projectReducer(store, {
+        type: "COMMIT_PATCHES",
+        patches: [
+          { type: "removeAudioClip", trackId: from.id, clipId: from.clips[0]!.id },
+          { type: "addAudioTrack", track: { ...own, clips: [{ ...from.clips[0]!, trackId: own.id }] } },
+        ],
+      });
+      for (const listener of song.listeners) listener();
+    });
+    await user.click(button("Remove Hum 1"));
+    const { tracks } = (song.store as ProjectStore).committed;
+    expect(tracks.at(-1)).toMatchObject({ name: "My vocals", clips: [] });
   });
 
   it("leaves a hum that was sent in the song when it is taken off an edited message", async () => {
@@ -266,11 +295,22 @@ describe("humming in the chat", () => {
 
   it("attaches an audio file on a track of its own", async () => {
     const { user } = await openChat();
-    const wav = new Uint8Array(64);
-    wav.set(new TextEncoder().encode("RIFF"), 0);
-    wav.set(new TextEncoder().encode("WAVE"), 8);
-    await user.upload(screen.getByLabelText("Audio file"), new File([wav], "voice memo.wav"));
+    await user.upload(screen.getByLabelText("Audio file"), voiceMemo());
     expect(await screen.findByRole("button", { name: "Remove voice memo" })).toBeVisible();
     expect(trackNames()).toEqual([...demoNames, "voice memo"]);
+  });
+
+  it("adds no audio to a song with as many tracks as it can have", async () => {
+    const tracks = Array.from({ length: MAX_PROJECT_TRACKS }, () => createEmptyAudioTrack("Audio"));
+    song.store = createInitialStore({ ...DEMO_PROJECT, tracks });
+    const { user, deleteStagedAsset } = await openChat();
+    await user.upload(screen.getByLabelText("Audio file"), voiceMemo());
+    expect(await screen.findByText(/up to 256 tracks/)).toBeVisible();
+    await startHum(user);
+    await screen.findByText("Recording");
+    await user.click(button("Finish recording"));
+    expect(await screen.findByText(/up to 256 tracks/)).toBeVisible();
+    expect(deleteStagedAsset).toHaveBeenCalledTimes(2);
+    expect(trackNames()).toHaveLength(MAX_PROJECT_TRACKS);
   });
 });

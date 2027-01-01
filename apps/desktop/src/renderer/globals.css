@@ -5656,6 +5656,10 @@ body {
   gap: 0.375rem;
 }
 
+.editor-composer-scope-chips:empty {
+  display: none;
+}
+
 .editor-composer-chip {
   font-size: var(--type-caption-size);
 }

@@ -123,7 +123,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
   } = options;
 
   const { store, dispatch, projectGeneration } = useProjectStore();
-  const { prompt, setPrompt, draftClipId, isDraftClipNew, setDraftClipId } = useDraftPrompt(
+  const { prompt, setPrompt, draftClipId, draftClipNewTrackId, setDraftClipId } = useDraftPrompt(
     projectGeneration,
     (clipId) => findAttachedAudio(store.committed, clipId) !== null,
   );
@@ -303,7 +303,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     setPrompt,
     draftClipId,
     setDraftClipId,
-    isDraftClipNew,
+    draftClipNewTrackId,
     draftPictures,
     messages: shownMessages,
     hasMessages,

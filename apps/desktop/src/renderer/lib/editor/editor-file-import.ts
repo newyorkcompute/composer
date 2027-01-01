@@ -34,6 +34,7 @@ import {
 } from "@composer/song";
 import { classifyImportFileName, type ImportFileKind } from "../../../shared/import-file-types";
 import { MAX_PROJECT_TRACKS } from "@composer/song/project-file";
+import { hasRoomForTrack, TRACK_LIMIT_MESSAGE } from "@/lib/editor/track-limit";
 import {
   assertImportBatchSize,
   sumFileSizes,
@@ -232,6 +233,9 @@ export async function applyImportedAudio(
       selectedTrackIds: project.selection.trackIds,
       selection: project.selection,
     });
+    if (result.patches.some(({ type }) => type === "addAudioTrack") && !hasRoomForTrack(project)) {
+      throw new Error(TRACK_LIMIT_MESSAGE);
+    }
     deps.dispatch({ type: "COMMIT_PATCHES", patches: [...startSong, ...extend, ...result.patches] });
     deps.dispatch({ type: "SET_SELECTION", selection: result.selection });
     return { ...result.placement, clipId: result.clip.id };

@@ -51,7 +51,7 @@ export function layerTracks(project: Project, barRange: BarRange): LayerTracks {
   );
   const isVocal = (track: Track) =>
     track.kind === "audio" &&
-    [track, ...track.clips].some(({ name }) => isVocalName(name));
+    [track, ...track.clips.filter(playsInSection)].some(({ name }) => isVocalName(name));
   return {
     mixed: heard.filter((track) => !isVocal(track)),
     vocals: heard.filter(isVocal),

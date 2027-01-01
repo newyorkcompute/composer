@@ -8,6 +8,7 @@ import {
   projectReducer,
   type StoreAction,
 } from "@composer/song";
+import { MAX_PROJECT_TRACKS } from "@composer/song/project-file";
 import { runTurnIntoNotes } from "./chat-tools-turn-into-notes";
 
 function setUp({ clipCount = 1 } = {}) {
@@ -78,12 +79,24 @@ describe("runTurnIntoNotes", () => {
     dispatch({ type: "SET_CHANNEL_SOLO", channelIds: [tracks()[0]!.id], solo: true });
     await run({});
     expect(tracks()).toMatchObject([{ solo: false, mute: true }, { solo: true, mute: false }]);
+    dispatch({ type: "UNDO" });
+    expect(tracks()).toMatchObject([{ name: "Hum 1", solo: true, mute: false }]);
   });
 
   it("adds nothing when no melody is heard", async () => {
     const { run, tracks } = setUp();
     expect(await run({}, async () => null)).toMatchObject({ ok: false });
     expect(tracks()).toHaveLength(1);
+  });
+
+  it("adds nothing to a song with as many tracks as it can have", async () => {
+    const { run, tracks, dispatch } = setUp();
+    while (tracks().length < MAX_PROJECT_TRACKS) {
+      dispatch({ type: "ADD_AUDIO_TRACK", track: createEmptyAudioTrack("Audio") });
+    }
+    expect(await run({})).toMatchObject({ ok: false });
+    expect(tracks()).toHaveLength(MAX_PROJECT_TRACKS);
+    expect(tracks()[0]).toMatchObject({ mute: false });
   });
 
   it("adds nothing when the tempo changed in the meantime", async () => {
