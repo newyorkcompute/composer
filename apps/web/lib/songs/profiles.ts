@@ -160,13 +160,15 @@ export async function changeProfile(
 /** Gives a new profile its first picture. Throws a `PictureProblem` if it can't be used. */
 export async function addPicture(accountId: string, upload: File): Promise<void> {
   const picture = await savePicture(accountId, upload, "picture");
+  let before: PictureFiles;
   try {
-    const [before] = await replacePictures(accountId, {}, (files) => ({ ...files, picture }));
-    if (before.picture) await deletePictures([before.picture]);
+    [before] = await replacePictures(accountId, {}, (files) => ({ ...files, picture }));
   } catch (error) {
     await deletePictures([picture]);
     throw error;
   }
+  // Another tab can have added one meanwhile. If this fails, the new one is on the page already, and stays.
+  if (before.picture) await deletePictures([before.picture]);
 }
 
 /**

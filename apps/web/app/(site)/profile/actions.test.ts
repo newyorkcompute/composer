@@ -44,7 +44,7 @@ beforeEach(() => {
 });
 
 test("opens the new page, also if someone tried its address before", async () => {
-  await expect(createProfile(undefined, named("  Ben K "))).rejects.toThrow("Went to /ben-k");
+  await expect(createProfile(undefined, named("  Ben K "))).rejects.toThrow(/^Went to \/ben-k$/);
   expect(ensureProfile).toHaveBeenCalledWith("ben", "Ben K");
   expect(updateTag).toHaveBeenCalledWith(NOT_FOUND_TAG);
   expect(addPicture).not.toHaveBeenCalled();
@@ -62,7 +62,7 @@ test("asks people to sign in first", async () => {
 });
 
 test("puts the picture from Google on the page only if they left it chosen", async () => {
-  await expect(createProfile(undefined, named("Ben K", true))).rejects.toThrow("Went to /ben-k");
+  await expect(createProfile(undefined, named("Ben K", true))).rejects.toThrow(/^Went to \/ben-k$/);
   expect(addPicture).toHaveBeenCalledWith("ben", expect.objectContaining({ name: "google" }));
 });
 
@@ -73,6 +73,6 @@ test("says on the new page when its picture can’t be used", async () => {
 
 test("gives no picture to someone who has a page already", async () => {
   vi.mocked(profileOf).mockResolvedValue({ handle: "ben-k", name: "Ben K", picture: null });
-  await expect(createProfile(undefined, named("Ben K", true))).rejects.toThrow("Went to /ben-k");
+  await expect(createProfile(undefined, named("Ben K", true))).rejects.toThrow(/^Went to \/ben-k$/);
   expect(addPicture).not.toHaveBeenCalled();
 });

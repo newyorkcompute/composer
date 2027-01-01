@@ -113,6 +113,13 @@ describe("changing the pictures of a profile", () => {
     expect(profile).toMatchObject({ picture: "google.jpg", cover_picture: "old-cover.jpg" });
   });
 
+  test("keeps the new picture when the old one can't be deleted", async () => {
+    vi.mocked(deletePictures).mockRejectedValueOnce(new Error("storage is down"));
+    await expect(addPicture("ana", new File(["x"], "new.jpg"))).rejects.toThrow("storage is down");
+    expect(profile.picture).toBe("new.jpg");
+    expect(files).toContain("new.jpg");
+  });
+
   test("can't pin someone else's song", async () => {
     await save({ pinnedSong: "by-ben" });
     expect(profile.pinned_song).toBeNull();
