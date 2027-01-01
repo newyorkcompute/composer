@@ -20,3 +20,39 @@ it("works out the rest of a long tail, and ends one that never would", () => {
   expect(Math.abs(long / (0.2 * echoes) - 1)).toBeLessThan(0.1);
   expect(tailOf(TEST_RECIPES.bounce, { repeats: 1 })).toBe(60);
 });
+
+it("hears what an effect plays only of the difference between the sides, and echoes that go through several lines", () => {
+  const echo = { id: "echo", block: "read", line: "one", seconds: 0.2 } as const;
+  const sides: Recipe = {
+    name: "Sides",
+    knobs: [],
+    blocks: [
+      { id: "other", block: "swap", in: "in" },
+      { id: "turned", block: "multiply", a: "other", b: -1 },
+      { id: "apart", block: "add", a: "in", b: "turned" },
+      echo,
+      { id: "back", block: "multiply", a: "echo", b: 0.6 },
+      { id: "fed", block: "add", a: "apart", b: "back" },
+      { id: "kept", block: "write", line: "one", in: "fed" },
+      { id: "out", block: "add", a: "in", b: "echo" },
+    ],
+    output: "out",
+    level: 1,
+  };
+  expect(tailOf(sides)).toBeGreaterThan(2);
+  const round: Recipe = {
+    ...sides,
+    blocks: [
+      { ...echo, seconds: 2 },
+      { id: "second", block: "read", line: "two", seconds: 2 },
+      { id: "third", block: "read", line: "three", seconds: 2 },
+      { id: "back", block: "multiply", a: "third", b: 0.6 },
+      { id: "fed", block: "add", a: "in", b: "back" },
+      { id: "w1", block: "write", line: "one", in: "fed" },
+      { id: "w2", block: "write", line: "two", in: "echo" },
+      { id: "w3", block: "write", line: "three", in: "second" },
+      { id: "out", block: "add", a: "in", b: "third" },
+    ],
+  };
+  expect(tailOf(round)).toBeGreaterThan(18);
+});

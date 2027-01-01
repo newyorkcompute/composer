@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { insertAutomationTarget } from "@composer/song/automation-targets";
 import { TEST_RECIPES } from "@composer/song/recipe-fixtures";
 import { createRecipeInsert } from "@composer/song/recipe-knobs";
+import type { Recipe } from "@composer/song/recipes";
 import type { TrackAutomationLane } from "@composer/song/track-automation";
 import { createTrackInsert, type TrackInsert } from "@composer/song/track-inserts";
 import { buildControlSchedule, insertsAtTheirPeak, turnsBefore, windowFrom } from "./insert-automation";
@@ -101,14 +102,31 @@ it("moves a knob of a described effect in its own unit, and its octaves evenly",
     initial: { timeSeconds: 0, value: 500 },
     points: [{ timeSeconds: 2, value: expect.closeTo(1000), method: "exponential" }],
   });
-  expect(insertsAtTheirPeak([tide], automation)).toEqual([{ ...tide, values: { deep: expect.closeTo(4000) } }]);
 });
 
 it("finds how far curves push a device, for its tail", () => {
   const reverb = { ...createTrackInsert("reverb", "reverb"), wet: 0 };
   const curve = lane(reverb, "wet", [[0, 0], [4, 0.6]]);
-  expect(insertsAtTheirPeak([reverb], [curve])).toEqual([{ ...reverb, wet: 0.6 }]);
-  expect(insertsAtTheirPeak([reverb], [{ ...curve, enabled: false }])).toEqual([reverb]);
+  expect(insertsAtTheirPeak([reverb], [curve], 0.5)).toEqual([{ ...reverb, wet: 0.6 }]);
+  expect(insertsAtTheirPeak([reverb], [{ ...curve, enabled: false }], 0.5)).toEqual([reverb]);
+});
+
+it("finds the end of a knob's curve where an effect rings the longest, also when that is the lowest", () => {
+  const shorter = {
+    ...TEST_RECIPES.bounce,
+    knobs: [{ id: "damp", name: "Damp", min: 0, max: 1, value: 1, unit: "%" as const }],
+    blocks: TEST_RECIPES.bounce.blocks.map((block) =>
+      block.id === "back" ? { ...block, b: { knob: "damp", from: 0.9, to: 0 } } : block,
+    ),
+  } as Recipe;
+  const insert = createRecipeInsert(shorter, "bounce");
+  const curve = {
+    target: insertAutomationTarget(insert, "damp")!,
+    enabled: true,
+    interpolation: "linear" as const,
+    points: [[0, 1], [4, 0]].map(([beat, value]) => ({ id: `ap-${beat}`, beat: beat!, value: value! })),
+  };
+  expect(insertsAtTheirPeak([insert], [curve], 0.5)).toEqual([{ ...insert, values: { damp: 0 } }]);
 });
 
 it("counts how often a device has moved since the song started", () => {
