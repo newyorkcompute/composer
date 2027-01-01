@@ -62,6 +62,8 @@ export const composerProjectContextSchema = z
     plugins: z.array(boundedNameSchema).min(1).max(MAX_CONTEXT_PLUGINS).optional(),
     /** The ones that can go among a channel's effects. Left out when there are none. */
     effectPlugins: z.array(boundedNameSchema).min(1).max(MAX_CONTEXT_PLUGINS).optional(),
+    /** Set when the song has an effect from buildEffect. */
+    hasBuiltEffects: z.literal(true).optional(),
   })
   .strict();
 

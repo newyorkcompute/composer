@@ -15,6 +15,11 @@ import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprin
 import { MAX_AGENT_NAME_LENGTH, MAX_CONTEXT_PLUGINS } from "@composer/assistant/agent-bounds";
 import { assertSerializedContextWithinBound } from "@composer/assistant/format-project-context";
 
+function hasBuiltEffects({ tracks, groups, masterInserts }: Project): boolean {
+  const inserts = [...tracks, ...(groups ?? [])].flatMap((channel) => channel.inserts);
+  return [...inserts, ...masterInserts].some(({ type }) => type === "recipe");
+}
+
 export function buildCompactProjectContext(
   project: Project,
   {
@@ -71,6 +76,7 @@ export function buildCompactProjectContext(
     ...(playheadBeat !== undefined && { playheadBeat }),
     ...(plugins.length > 0 && { plugins }),
     ...(effectPlugins.length > 0 && { effectPlugins }),
+    ...(hasBuiltEffects(project) && { hasBuiltEffects: true }),
   });
 
   assertSerializedContextWithinBound(context);

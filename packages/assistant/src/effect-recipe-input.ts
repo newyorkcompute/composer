@@ -1,7 +1,22 @@
-import { recipeShapeSchema, recipeSignalSchema } from "@composer/song/recipes";
+import { recipeShapeSchema } from "@composer/song/recipes";
 import { z } from "zod";
 
-const signal = recipeSignalSchema.optional();
+/**
+ * Every message to the model carries this for each input, so it is short. `recipeSchema` then checks
+ * how large the numbers are and how the names are written.
+ */
+const signal = z
+  .union([
+    z.number(),
+    z.string(),
+    z.object({
+      knob: z.string(),
+      from: z.number().optional(),
+      to: z.number().optional(),
+      curve: z.enum(["straight", "even"]).optional(),
+    }),
+  ])
+  .optional();
 const number = z.number().optional();
 
 /**
