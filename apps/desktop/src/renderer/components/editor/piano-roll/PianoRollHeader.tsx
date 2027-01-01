@@ -85,7 +85,7 @@ function SelectedNoteControls({
   return (
     <>
       <div className="editor-piano-roll-velocity">
-        <span>Vel</span>
+        <span className="@max-[44rem]/piano-roll:hidden">Vel</span>
         <EditorSlider
           editor="velocity"
           min={1}
@@ -155,7 +155,9 @@ export function PianoRollHeader({
   const statusSuffix = clipReadOnlyStatus(isPreviewClip, isLockedClip);
 
   return (
-    <div className="editor-piano-roll-header">
+    // As tall as the zoom buttons, also while they are hidden. If it shrank when
+    // a note is selected, the grid would move between the clicks of a double-click.
+    <div className="editor-piano-roll-header min-h-10.25">
       <div className="flex min-w-0 items-center gap-2">
         <Tooltip>
           <TooltipTrigger
@@ -179,7 +181,12 @@ export function PianoRollHeader({
           {selectedClip ? selectedClip.name : "No MIDI clip selected"}
         </span>
         {selectedClip && (
-          <span className="editor-detail-meta">
+          <span
+            className={cn(
+              "editor-detail-meta",
+              editableSelectedCount > 0 && "@max-[44rem]/piano-roll:hidden",
+            )}
+          >
             {selectedClip.notes.length} notes{statusSuffix}
           </span>
         )}

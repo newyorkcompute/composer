@@ -3900,6 +3900,13 @@ body {
   width: 4.5rem;
 }
 
+/* Leaves room for the tabs on its left. */
+@container piano-roll (width < 44rem) {
+  .editor-velocity-slider {
+    width: 3.5rem;
+  }
+}
+
 .editor-piano-roll-body {
   position: relative;
   display: grid;
