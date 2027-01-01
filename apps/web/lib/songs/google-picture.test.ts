@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 
 import { googlePicture } from "./google-picture";
+import { PictureProblem } from "./pictures";
 
 const ana = { id: "ana", email: "ana@example.com", picture: "https://lh3.googleusercontent.com/a/ana=s96-c" };
 
@@ -18,6 +19,6 @@ test.each(["=s96-c", "=s0", "=s0#/", "=s0?/", ""])("gets a picture of our size f
 test("says so when there is none or Google doesn’t answer", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 404 })));
-  await expect(googlePicture(ana)).rejects.toThrow("We couldn’t get your picture from Google");
-  await expect(googlePicture({ ...ana, picture: undefined })).rejects.toThrow("We couldn’t get your picture from Google");
+  await expect(googlePicture(ana)).rejects.toThrow(PictureProblem);
+  await expect(googlePicture({ ...ana, picture: undefined })).rejects.toThrow(PictureProblem);
 });
