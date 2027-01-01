@@ -25,15 +25,21 @@ const SETTLE_MS = 400;
 const { appearance, sceneIds, outputDir } = JSON.parse(process.argv[2]);
 const ownScene = SCENES.find(({ id, ownAppEnv }) => ownAppEnv && sceneIds?.includes(id));
 
-/** A sample folder on the profile, so the browser has rows to audit. */
+/** Sample folders on the profile, one of them empty, so the browser has rows to audit. */
 function seedSampleLibrary(userDataDir) {
   const samples = path.join(userDataDir, "Samples");
+  const empty = path.join(userDataDir, "New recordings");
   fs.mkdirSync(path.join(samples, "Drums"), { recursive: true });
+  fs.mkdirSync(empty);
   fs.writeFileSync(path.join(samples, "Drums", "Kick Loop.wav"), LOOP_FILE.bytes);
   fs.writeFileSync(
     path.join(userDataDir, "sample-library.json"),
     JSON.stringify({
-      roots: [{ path: samples, name: "Samples", addedAt: new Date().toISOString() }],
+      roots: [samples, empty].map((folder) => ({
+        path: folder,
+        name: path.basename(folder),
+        addedAt: new Date().toISOString(),
+      })),
     }),
   );
 }
