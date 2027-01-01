@@ -31,6 +31,7 @@ const EDITOR_BUTTON_CLASS = {
   "mixer-peak": "editor-mixer-peak",
   "row-select": "editor-track-select-overlay",
   "section-add": "editor-section-add editor-pressable",
+  "step-row-name": "editor-step-row-name editor-pressable",
   "transport-key":
     "editor-transport-readout-key-label text-muted-foreground transition-colors hover:text-foreground",
   "transport-tempo":

@@ -12,7 +12,14 @@ import type { ImperativePlayheadOptions } from "./useImperativePlayhead";
 /** Scrolls sideways to keep the playhead in view, but never under a pressed pointer. */
 export function useFollowPlayhead(
   scrollRef: RefObject<HTMLElement | null>,
-  { pixelsPerBeat, mapBeat }: Pick<ImperativePlayheadOptions, "pixelsPerBeat" | "mapBeat">,
+  {
+    pixelsPerBeat,
+    mapBeat,
+    coveredPx = 0,
+  }: Pick<ImperativePlayheadOptions, "pixelsPerBeat" | "mapBeat"> & {
+    /** Width of anything that stays in place over the scrolled content. */
+    coveredPx?: number;
+  },
 ): void {
   useEffect(() => {
     let previous: PlayheadSighting | null = null;
@@ -30,7 +37,7 @@ export function useFollowPlayhead(
       if (!scroll || !last || !previous) return;
       const scrollLeft = followPlayheadScrollLeft(last, previous, {
         scrollLeft: scroll.scrollLeft,
-        widthPx: scroll.clientWidth,
+        widthPx: scroll.clientWidth - coveredPx,
       });
       if (scrollLeft !== null) scroll.scrollLeft = scrollLeft;
     });
@@ -45,5 +52,5 @@ export function useFollowPlayhead(
         window.removeEventListener(type, onPointer, { capture: true });
       }
     };
-  }, [mapBeat, pixelsPerBeat, scrollRef]);
+  }, [coveredPx, mapBeat, pixelsPerBeat, scrollRef]);
 }

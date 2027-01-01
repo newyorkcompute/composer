@@ -405,6 +405,21 @@ export const SCENES = [
     close: (page) => press(page, "button", "Undo"),
   },
   {
+    id: "step-sequencer",
+    open: async (page) => {
+      await pointAt(page, LOOP_CLIP, { button: "right" });
+      await pointAt(page, find("menuitem", "Play on drum pads"));
+      await press(page, "radio", "Clip");
+      await press(page, "button", "Start from a beat");
+      await press(page, "menuitem", "Boom bap");
+    },
+    shows: '[data-step="0"][aria-pressed="true"]',
+    close: async (page) => {
+      await press(page, "radio", "Devices");
+      for (let edit = 0; edit < 2; edit += 1) await press(page, "button", "Undo");
+    },
+  },
+  {
     id: "sample-on-keys",
     open: async (page) => {
       await pointAt(page, LOOP_CLIP, { button: "right" });

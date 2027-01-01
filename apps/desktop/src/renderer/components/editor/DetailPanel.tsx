@@ -1,13 +1,17 @@
 "use client";
 
 import { useRef, type ComponentProps } from "react";
-import type { DetailView } from "@/lib/editor/detail-track";
+import { findSelectedMidiClip } from "@/hooks/usePianoRollClipContext";
+import { drumKitOfTrack } from "@/lib/editor/drum-steps";
+import type { DetailView, DrumView } from "@/lib/editor/detail-track";
 import type { DeviceChannel, Project, StoreAction, Track } from "@composer/song";
 import { AudioEditor } from "./AudioEditor";
 import { DetailViewTabs } from "./devices/DetailViewTabs";
 import { DevicesPanel } from "./devices/DevicesPanel";
 import { MixerPanel } from "./mixer/MixerPanel";
 import { PianoRoll } from "./PianoRoll";
+import { DrumViewTabs } from "./step-sequencer/DrumViewTabs";
+import { StepSequencer } from "./step-sequencer/StepSequencer";
 
 type DetailPanelProps = Omit<ComponentProps<typeof AudioEditor>, "viewTabs"> & {
   project: Project;
@@ -16,6 +20,8 @@ type DetailPanelProps = Omit<ComponentProps<typeof AudioEditor>, "viewTabs"> & {
   mixChannel: DeviceChannel | null;
   view: DetailView;
   onViewChange: (view: DetailView) => void;
+  drumView: DrumView;
+  onDrumViewChange: (view: DrumView) => void;
   onEditGroup: (groupId: string) => void;
   onSelectChannel: (channelId: string) => void;
   onOpenChannel: (channelId: string) => void;
@@ -29,6 +35,8 @@ export function DetailPanel({
   mixChannel,
   view,
   onViewChange,
+  drumView,
+  onDrumViewChange,
   onEditGroup,
   onSelectChannel,
   onOpenChannel,
@@ -41,6 +49,7 @@ export function DetailPanel({
   ...audioEditorProps
 }: DetailPanelProps) {
   const tabsTakeFocusRef = useRef(false);
+  const drumTabsTakeFocusRef = useRef(false);
   const panelProps = {
     viewTabs: (
       <DetailViewTabs
@@ -82,5 +91,24 @@ export function DetailPanel({
   if (track?.kind === "audio") {
     return <AudioEditor {...panelProps} {...audioEditorProps} />;
   }
-  return <PianoRoll {...panelProps} />;
+  if (!drumKitOfTrack(track)) return <PianoRoll {...panelProps} />;
+  const drumPanelProps = {
+    ...panelProps,
+    viewTabs: (
+      <>
+        {panelProps.viewTabs}
+        <DrumViewTabs
+          view={drumView}
+          onViewChange={onDrumViewChange}
+          takesFocusRef={drumTabsTakeFocusRef}
+        />
+      </>
+    ),
+  };
+  return drumView === "steps" ? (
+    // A new one for each clip, so that a drag or a swing never ends up in another.
+    <StepSequencer key={findSelectedMidiClip(project)?.clip.id} {...drumPanelProps} />
+  ) : (
+    <PianoRoll {...drumPanelProps} />
+  );
 }

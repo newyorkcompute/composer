@@ -86,7 +86,7 @@ export type PianoRollClipContext = {
   snapBeats: number | null;
 };
 
-function findSelectedMidiClip(
+export function findSelectedMidiClip(
   project: Project,
 ): { clip: MidiClip; trackId: TrackId } | null {
   if (project.selection.clipIds.length !== 1) return null;

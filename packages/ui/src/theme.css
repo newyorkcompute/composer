@@ -161,6 +161,10 @@
   --color-scrollbar-hover: var(--neutral-400);
   --color-cycle-off: var(--neutral-500);
   --color-grid-line: oklch(0.394 0.012 92);
+  /* Empty steps of the step sequencer. Beats take turns. */
+  --color-step: oklch(0.37 0.011 92);
+  --color-step-alternate: oklch(0.31 0.01 92);
+  --color-step-hover: oklch(0.44 0.012 92);
   --color-ruler-mark: var(--neutral-400);
   --color-lane-volume: var(--track-4);
   --color-lane-pan: var(--track-3);
@@ -330,6 +334,9 @@
     --color-clip-dimmed-base: oklch(0.93 0.004 92);
     --color-clip-inaudible: oklch(0.75 0.008 92);
     --color-grid-line: oklch(0.72 0.012 92);
+    --color-step: oklch(0.86 0.009 97);
+    --color-step-alternate: oklch(0.91 0.007 97);
+    --color-step-hover: oklch(0.8 0.01 97);
     --color-ruler-mark: oklch(0.48 0.012 92);
     --color-generating: var(--pink-700);
     --color-waveform-rest: rgb(0 0 0 / 32%);

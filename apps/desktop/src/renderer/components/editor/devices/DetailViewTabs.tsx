@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, type RefObject } from "react";
+import type { RefObject } from "react";
 import { EditorChoices } from "@/components/ui/editor-chrome";
+import { useTabFocus } from "@/hooks/useTabFocus";
 import type { DetailView } from "@/lib/editor/detail-track";
 
 const VIEWS: readonly { value: DetailView; label: string }[] = [
@@ -24,13 +25,7 @@ export function DetailViewTabs({
   /** Each view has its own copy of these tabs. Set when the next copy takes over the focus. */
   takesFocusRef: RefObject<boolean>;
 }) {
-  const groupRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!takesFocusRef.current) return;
-    takesFocusRef.current = false;
-    groupRef.current?.querySelector<HTMLElement>("[aria-checked=true]")?.focus();
-  }, [takesFocusRef]);
+  const { groupRef, handOver } = useTabFocus(takesFocusRef);
 
   return (
     <EditorChoices
@@ -40,8 +35,7 @@ export function DetailViewTabs({
       choices={hasClips ? VIEWS : VIEWS_WITHOUT_CLIP}
       value={view}
       onValueChange={(next) => {
-        // Not after a click, so that Space still plays the song.
-        takesFocusRef.current = groupRef.current?.querySelector(":focus-visible") != null;
+        handOver();
         onViewChange(next);
       }}
     />
