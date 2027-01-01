@@ -19,7 +19,7 @@ import { ShareProfile } from "@/components/songs/ShareProfile";
 import { SongList } from "@/components/songs/SongList";
 import { StructuredData } from "@/components/StructuredData";
 import { currentAccount } from "@/lib/account";
-import { SITE_URL } from "@/lib/site";
+import { SITE_URL, X_PREVIEW } from "@/lib/site";
 import { isFollowing, type FollowCounts } from "@/lib/songs/follows";
 import { personPath } from "@/lib/songs/handles";
 import { LINK_SITES, linkText, siteOf } from "@/lib/songs/link-sites";
@@ -58,7 +58,7 @@ export async function generateMetadata({ params }: PageProps<"/[handle]">): Prom
     title: name,
     description: bio || `Songs by ${name}, made in Composer.`,
     openGraph: { type: "profile", images },
-    twitter: { card: "summary_large_image", images },
+    twitter: { ...X_PREVIEW, images },
   };
 }
 

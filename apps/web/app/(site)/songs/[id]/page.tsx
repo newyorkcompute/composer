@@ -27,6 +27,7 @@ import { dayOf } from "@/lib/songs/day-of";
 import { profileOf, type Person } from "@/lib/songs/profiles";
 import { publicSong } from "@/lib/songs/public-pages";
 import { songsAreOn } from "@/lib/songs/settings";
+import { X_PREVIEW } from "@/lib/site";
 import { isFollowing } from "@/lib/songs/follows";
 import { likes, type Song, type SongSummary } from "@/lib/songs/songs";
 
@@ -62,7 +63,7 @@ export async function generateMetadata({ params }: PageProps<"/songs/[id]">): Pr
     // Someone who picked "only people with the link" doesn't want it in a search.
     robots: is_listed ? undefined : { index: false },
     openGraph: { type: "music.song", title: `${title} by ${artist.name}`, description: text, images },
-    twitter: { card: "summary_large_image", images },
+    twitter: { ...X_PREVIEW, images },
   };
 }
 

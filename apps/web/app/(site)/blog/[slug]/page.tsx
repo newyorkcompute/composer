@@ -9,7 +9,7 @@ import { POST_SIZES, PostText } from "@/components/blog/PostText";
 import { StructuredData } from "@/components/StructuredData";
 import { allPosts } from "@/lib/posts";
 import { screenshot } from "@/lib/screenshot";
-import { SITE_URL } from "@/lib/site";
+import { SITE_URL, X_PREVIEW } from "@/lib/site";
 
 /** Without it, an address that isn't a post says "not found" with the status of a page that exists. */
 export const ensureStatic = "navigation";
@@ -40,7 +40,7 @@ export async function generateMetadata(props: PageProps<"/blog/[slug]">): Promis
       publishedTime: date,
       images: { url: src, width, height, alt: pictureText },
     },
-    twitter: { card: "summary_large_image" },
+    twitter: X_PREVIEW,
   };
 }
 
