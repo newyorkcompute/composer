@@ -81,9 +81,10 @@ describe("changing the pictures of a profile", () => {
 
   test("changes nothing when one of two pictures is refused", async () => {
     vi.mocked(savePicture).mockRejectedValueOnce(new Error("refused"));
+    const before = { ...profile };
     const uploads = { picture: new File(["x"], "bad.jpg"), coverPicture: new File(["x"], "fine.jpg") };
     await expect(save({ ...uploads, city: "Lisbon" })).rejects.toThrow("refused");
-    expect(profile).not.toHaveProperty("city");
+    expect(profile).toEqual(before);
     expect(files).toEqual(new Set(["old.jpg", "old-cover.jpg"]));
   });
 
