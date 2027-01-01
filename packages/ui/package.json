@@ -21,6 +21,7 @@
     "./tailwind.css": "./src/tailwind.css",
     "./song-film": "./src/song-film/SongFilm.tsx",
     "./components/*": "./src/components/*.tsx",
+    "./lib/shrink-picture": "./src/lib/shrink-picture.ts",
     "./lib/utils": "./src/lib/utils.ts",
     "./test/jsdom-shims": "./src/test/jsdom-shims.ts"
   },

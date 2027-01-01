@@ -92,6 +92,16 @@ describe("start_song", () => {
     expect(await genreOf(without)).toEqual([{ genre: "" }]);
   });
 
+  it("keeps their own cover, which older versions of the app don't send", async () => {
+    const mara = await addPerson();
+    const own = { cover_picture: `${"a".repeat(22)}.jpg`, cover_color: "#2b4e7a" };
+    const { id: withOwn } = await startSong(mara, own);
+    const { id: without } = await startSong(mara);
+    const coverOf = (id: string) => asServer("select cover_picture, cover_color from songs where id = $1", [id]);
+    expect(await coverOf(withOwn)).toEqual([own]);
+    expect(await coverOf(without)).toEqual([{ cover_picture: null, cover_color: null }]);
+  });
+
   it("can't publish a song by setting a time of its own", async () => {
     const { id } = await startSong(await addPerson(), { published_at: "2027-01-01T00:00:00Z" });
     expect(await asServer("select published_at from songs where id = $1", [id])).toEqual([{ published_at: null }]);

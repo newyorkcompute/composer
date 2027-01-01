@@ -10,7 +10,7 @@ const MAX_PIXELS = 2_400_000;
 /** Small staves and labels blur below the first. */
 const QUALITIES = [0.9, 0.75, 0.5];
 
-function toDataUrl(blob: Blob): Promise<string> {
+export function toDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);

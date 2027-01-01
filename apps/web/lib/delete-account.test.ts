@@ -7,6 +7,8 @@ import { deleteAccount } from "./delete-account";
 let done: string[];
 let customer: { id: string; deleted?: true } | null;
 let songs: string[];
+/** Their own covers, by song. */
+let covers: Record<string, string>;
 let pictures: { picture: string | null; cover_picture: string | null } | null;
 /** The step that fails, such as "remove files". */
 let broken: string | null;
@@ -28,7 +30,7 @@ vi.mock("./supabase/clients", () => ({
             ? { maybeSingle: async () => ({ data: { stripe_customer_id: customer?.id ?? null }, error: null }) }
             : table === "profiles"
               ? { maybeSingle: async () => ({ data: pictures, error: null }) }
-              : { limit: async (most: number) => ({ data: songs.slice(0, most).map((id) => ({ id })), error: null }) };
+              : { limit: async (most: number) => ({ data: songs.slice(0, most).map((id) => ({ id, cover_picture: covers[id] ?? null })), error: null }) };
         },
       }),
       delete: () => ({
@@ -78,6 +80,7 @@ beforeEach(() => {
   done = [];
   customer = { id: "cus_ana" };
   songs = ["one", "two"];
+  covers = {};
   pictures = null;
   broken = null;
   authError = null;
@@ -92,6 +95,13 @@ it("ends payments, removes the songs' files, and then deletes the account", asyn
     "delete 2 songs",
     "delete ana",
   ]);
+});
+
+it("removes their own covers", async () => {
+  customer = null;
+  covers = { two: "two-cover.jpg" };
+  await deleteAccount("ana");
+  expect(done).toEqual(["remove one.mp3 two.mp3", "remove two-cover.jpg", "delete 2 songs", "delete ana"]);
 });
 
 it("removes the pictures of their page", async () => {

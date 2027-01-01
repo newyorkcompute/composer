@@ -1,7 +1,14 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeTables } from "../supabase/fake-tables.test-helpers";
-import { moreByArtist, songById, songsFromFollowed, songsOf } from "./songs";
+import { deletePictures, saveSongCover } from "./pictures";
+import { changeCover, moreByArtist, songById, songsFromFollowed, songsOf, startSong } from "./songs";
+
+vi.mock("./pictures", () => ({
+  deletePictures: vi.fn(),
+  saveSongCover: vi.fn(),
+  pictureAddress: (file: string) => `https://files.test/${file}`,
+}));
 
 const song = (id: string, day: number, changes: Record<string, unknown> = {}) => ({
   id,
@@ -11,6 +18,8 @@ const song = (id: string, day: number, changes: Record<string, unknown> = {}) =>
   lyrics: "",
   genre: "",
   cover: "rain-check",
+  cover_picture: null,
+  cover_color: null,
   seconds: 120,
   loudness: [0.5],
   ai_companies: [],
@@ -79,4 +88,78 @@ it("gives followers the public songs of the people they follow, with their own l
     ["newer", false],
     ["older", true],
   ]);
+});
+
+describe("a cover of their own", () => {
+  // eslint-disable-next-line no-restricted-syntax -- as saved with a song
+  const COLOR = "#2b4e7a";
+  let row: Record<string, unknown>;
+  /** The files that exist. */
+  let files: Set<string>;
+  const picture = (name: string) => new File(["x"], name);
+
+  beforeEach(() => {
+    row = song("mine", 1, { cover_picture: "old.jpg", cover_color: COLOR });
+    files = new Set(["old.jpg"]);
+    fakeTables({ songs: [row] });
+    vi.mocked(saveSongCover).mockImplementation(async (_account, upload) => {
+      const name = upload instanceof File ? upload.name : "published.jpg";
+      files.add(name);
+      return { cover_picture: name, cover_color: COLOR };
+    });
+    vi.mocked(deletePictures).mockImplementation(async (names) => {
+      for (const name of names) files.delete(name);
+    });
+  });
+
+  it("shows by its address", async () => {
+    expect(await songById("mine")).toMatchObject({ cover_picture: "https://files.test/old.jpg", cover_color: COLOR });
+  });
+
+  it("gives way to one of ours, and its file goes", async () => {
+    await changeCover("ana", "mine", "easy-now");
+    expect(row).toMatchObject({ cover: "easy-now", cover_picture: null, cover_color: null });
+    expect(files).toEqual(new Set());
+  });
+
+  it("leaves no file behind when two tabs save at once", async () => {
+    await Promise.all([
+      changeCover("ana", "mine", picture("one.jpg")),
+      changeCover("ana", "mine", picture("two.jpg")),
+    ]);
+    expect(files).toEqual(new Set([row.cover_picture]));
+    expect(row.cover).toBe("rain-check");
+  });
+
+  it("stays as it was when the new picture is refused, or the song is gone", async () => {
+    vi.mocked(saveSongCover).mockRejectedValueOnce(new Error("refused"));
+    await expect(changeCover("ana", "mine", picture("bad.jpg"))).rejects.toThrow("refused");
+    await expect(changeCover("ana", "gone", picture("late.jpg"))).rejects.toThrow("deleted");
+    expect(row.cover_picture).toBe("old.jpg");
+    expect(files).toEqual(new Set(["old.jpg"]));
+  });
+
+  it("leaves no file behind when they have published too much today", async () => {
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, request?: RequestInit) =>
+      String(input).includes("/rpc/start_song") ? Response.json(false) : answer(input, request),
+    );
+    const details = {
+      artistName: "Ana",
+      title: "Mine",
+      description: "",
+      lyrics: "",
+      genre: "",
+      cover: "rain-check",
+      coverPicture: "/9j/",
+      seconds: 60,
+      loudness: [1],
+      aiCompanies: [],
+      isListed: true,
+      hasRights: true,
+    } as const;
+    expect(await startSong("ana", { ...details, loudness: [1], aiCompanies: [] })).toBeNull();
+    expect(saveSongCover).toHaveBeenCalledOnce();
+    expect(files).toEqual(new Set(["old.jpg"]));
+  });
 });

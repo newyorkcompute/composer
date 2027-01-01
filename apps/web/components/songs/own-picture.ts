@@ -1,8 +1,7 @@
 import { useRef, useState } from "react";
+import { shrinkPicture } from "@composer/ui/lib/shrink-picture";
 
-import type { PictureKind } from "@/lib/songs/profile-settings";
-
-import { shrinkPicture } from "./shrink-picture";
+import { PICTURE_SIZES, type PictureKind } from "@/lib/songs/profile-settings";
 
 /** A picture on the page now, one that was just picked, the one from Google, or none. */
 interface PictureChoice {
@@ -11,7 +10,7 @@ interface PictureChoice {
   isGoogles?: boolean;
 }
 
-/** The picture that someone is choosing for their page. */
+/** The picture that someone is choosing for their page or a song. */
 export function useOwnPicture(kind: PictureKind, start: PictureChoice) {
   const [choice, setChoice] = useState(start);
   const [problem, setProblem] = useState<string>();
@@ -29,9 +28,12 @@ export function useOwnPicture(kind: PictureKind, start: PictureChoice) {
   async function pick(file: File) {
     shrinking.current = file;
     setIsShrinking(true);
-    const upload = await shrinkPicture(file, kind).catch(() => null);
+    const picture = await shrinkPicture(file, PICTURE_SIZES[kind]).catch(() => null);
     if (shrinking.current !== file) return;
-    if (upload) choose({ address: URL.createObjectURL(upload), upload });
+    if (picture) {
+      const upload = new File([picture], `${kind}.jpg`, { type: picture.type });
+      choose({ address: URL.createObjectURL(upload), upload });
+    }
     else choose(null, "We couldn’t open that picture. Try a JPEG or PNG.");
   }
 

@@ -2,12 +2,13 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { SongCover } from "@composer/cloud/songs-contract";
+import type { SongCover } from "@composer/cloud/song-covers";
 import { LOGO_SLICE_PATHS } from "@composer/ui/logo-motion";
 import { ImageResponse } from "next/og";
 
 import type { Song } from "@/lib/songs/songs";
 
+import { inlineOwnPicture, inlinePicture } from "./inline-picture";
 import { songTime } from "./song-time";
 import { titleSize } from "./title-size";
 
@@ -29,16 +30,24 @@ export const COVER_COLORS: Record<SongCover, string> = {
 
 const font = (file: string) => readFile(join(process.cwd(), "components/songs/link-picture-fonts", file));
 
+/** Their own picture, or one of ours when there is none or it can't be reached, each on its color. */
+async function coverOf({ cover, cover_picture, cover_color }: Pick<Song, "cover" | "cover_picture" | "cover_color">) {
+  const own = await inlineOwnPicture(cover_picture);
+  if (own) return { picture: own, color: cover_color ?? COVER_COLORS[cover] };
+  const file = await readFile(join(process.cwd(), "../../packages/ui/src/song-covers", `${cover}.jpg`));
+  return { picture: inlinePicture("image/jpeg", file), color: COVER_COLORS[cover] };
+}
+
 /** A song's title on the color of its cover, with the cover beside it. */
 export async function songPicture({
   title,
-  cover,
   genre,
   seconds,
   profiles: artist,
-}: Pick<Song, "title" | "cover" | "genre" | "seconds" | "profiles">) {
-  const [picture, regular, semiBold, mono] = await Promise.all([
-    readFile(join(process.cwd(), "../../packages/ui/src/song-covers", `${cover}.jpg`), "base64"),
+  ...covers
+}: Pick<Song, "title" | "cover" | "cover_picture" | "cover_color" | "genre" | "seconds" | "profiles">) {
+  const [{ picture, color }, regular, semiBold, mono] = await Promise.all([
+    coverOf(covers),
     font("Geist-Regular.ttf"),
     font("Geist-SemiBold.ttf"),
     font("GeistMono-Medium.ttf"),
@@ -46,7 +55,7 @@ export async function songPicture({
   const size = titleSize(title, TEXT_WIDTH);
   return new ImageResponse(
     (
-      <div style={{ display: "flex", width: "100%", height: "100%", background: COVER_COLORS[cover], color: "white", fontFamily: "Geist" }}>
+      <div style={{ display: "flex", width: "100%", height: "100%", background: color, color: "white", fontFamily: "Geist" }}>
         <div style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "space-between", padding: MARGIN }}>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div
@@ -77,7 +86,7 @@ export async function songPicture({
             <div style={{ flexShrink: 0 }}>{songTime(seconds)}</div>
           </div>
         </div>
-        <img src={`data:image/jpeg;base64,${picture}`} alt="" width={SONG_PICTURE_SIZE.height} height={SONG_PICTURE_SIZE.height} />
+        <img src={picture} alt="" width={SONG_PICTURE_SIZE.height} height={SONG_PICTURE_SIZE.height} />
       </div>
     ),
     {

@@ -15,6 +15,8 @@ const song = (id: string, changes: Record<string, unknown> = {}) => ({
   lyrics: "",
   genre: "",
   cover: "rain-check",
+  cover_picture: null,
+  cover_color: null,
   seconds: 120,
   loudness: [0.5],
   ai_companies: [],

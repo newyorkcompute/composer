@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { SONG_COVERS } from "@composer/cloud/songs-contract";
+import { SONG_COVERS } from "@composer/cloud/song-covers";
 import { describe, expect, it } from "vitest";
 
 import { COVER_COLORS } from "./song-picture";

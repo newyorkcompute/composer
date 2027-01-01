@@ -3,6 +3,7 @@
 import { updateTag } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { SONG_COVERS } from "@composer/cloud/song-covers";
 import { profileNameSchema } from "@composer/cloud/songs-contract";
 import { z } from "zod";
 
@@ -14,11 +15,12 @@ import { signInPath } from "@/lib/next-path";
 import { accountTag, NOT_FOUND_TAG } from "@/lib/songs/account-tag";
 import { addComment, deleteComment, isPosted, postComment } from "@/lib/songs/comments";
 import { personPath } from "@/lib/songs/handles";
+import { PictureProblem } from "@/lib/songs/pictures";
 import { ensureProfile, profileOf } from "@/lib/songs/profiles";
 import { readReport, type ReportState } from "@/lib/songs/read-report";
 import { REPORT_REASONS } from "@/lib/songs/report-reasons";
 import { songsAreOn } from "@/lib/songs/settings";
-import { deleteSong, setLike, songById, type Song } from "@/lib/songs/songs";
+import { changeCover, deleteSong, setLike, songById, type Song } from "@/lib/songs/songs";
 import { callDatabase } from "@/lib/supabase/clients";
 
 /** Anyone can call an action with anything, so each one looks up the song and the account again. */
@@ -111,6 +113,28 @@ export async function report(songId: string, _: ReportState, form: FormData): Pr
       .join("\n"),
   );
   return { status: "sent" };
+}
+
+export type CoverState = { status: "idle" | "saved" } | { status: "error"; message: string };
+
+const coverSchema = z.union([z.instanceof(File).refine(({ size }) => size > 0), z.enum(SONG_COVERS)]);
+
+/** The form's `cover` is the name of one of ours, or a picture. */
+export async function saveCover(songId: string, _: CoverState, form: FormData): Promise<CoverState> {
+  const { song, account } = await signedIn(songId);
+  if (account.id !== song.account_id) throw new Error("Only the song’s owner can change its cover");
+  const cover = coverSchema.safeParse(form.get("cover"));
+  if (!cover.success) return { status: "error", message: "That didn’t work. Reload the page and try again." };
+  try {
+    await changeCover(account.id, song.id, cover.data);
+  } catch (error) {
+    if (error instanceof PictureProblem) return { status: "error", message: error.message };
+    throw error;
+  } finally {
+    // Also after an error, which can come from deleting the old picture, once the new one is saved.
+    updateTag(accountTag(song.account_id));
+  }
+  return { status: "saved" };
 }
 
 export async function removeSong(songId: string) {

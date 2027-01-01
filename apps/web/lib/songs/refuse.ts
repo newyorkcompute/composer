@@ -1,5 +1,7 @@
 import "server-only";
 
+import type { PictureProblem } from "./pictures";
+
 /** Each with a message for the person, as the AI routes do. The app shows it as it is. */
 const REFUSALS = {
   songs_off: { status: 404, message: "Publishing songs isn’t open yet." },
@@ -15,3 +17,7 @@ export function refuse(reason: keyof typeof REFUSALS): Response {
   const { status, message } = REFUSALS[reason];
   return Response.json({ reason, message }, { status });
 }
+
+/** Their own cover can't be used, for the reason in the problem's message. */
+export const refuseCover = ({ message }: PictureProblem) =>
+  Response.json({ reason: "bad_cover", message }, { status: 422 });

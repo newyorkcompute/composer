@@ -1,15 +1,9 @@
 import { z } from "zod";
 
-/** The pictures that a song on the website can have. */
-export const SONG_COVERS = [
-  "long-way-home",
-  "rain-check",
-  "last-light-on",
-  "only-loud",
-  "easy-now",
-  "stay-till-six",
-] as const;
-export type SongCover = (typeof SONG_COVERS)[number];
+import { SONG_COVERS } from "./song-covers";
+
+/** As base64. At this size a picture takes about a tenth of it. */
+const MAX_COVER_PICTURE_CHARS = 2_000_000;
 
 /** Whose models can make music in Composer. */
 export const MUSIC_COMPANIES = ["google", "elevenlabs", "acemusic", "mureka"] as const;
@@ -36,6 +30,8 @@ export const publishSongSchema = z.object({
   /** Versions of the app before 0.1.8 don't send it. */
   genre: z.string().trim().max(SONG_TEXT_LIMITS.genre).default(""),
   cover: z.enum(SONG_COVERS),
+  /** Their own picture, which shows instead of `cover`: a JPEG as base64. Versions of the app before 0.1.11 don't send it. */
+  coverPicture: z.string().min(1).max(MAX_COVER_PICTURE_CHARS).optional(),
   seconds: z.number().positive().max(MAX_SONG_SECONDS),
   /** From start to end, 0 to 100, to draw the song's wave. */
   loudness: z.array(z.int().min(0).max(100)).min(1).max(MAX_LOUDNESS_STEPS),

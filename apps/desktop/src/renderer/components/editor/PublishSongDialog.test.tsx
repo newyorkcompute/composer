@@ -7,7 +7,10 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@composer/song";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { mockComposerApi } from "../../../test/composer-api";
+import { shrinkPicture } from "@composer/ui/lib/shrink-picture";
 import { PublishSongDialog } from "./PublishSongDialog";
+
+vi.mock("@composer/ui/lib/shrink-picture");
 
 const onPublish = vi.fn();
 
@@ -53,6 +56,34 @@ it("publishes with the song's name and theirs, once they say that they may", asy
     isListed: false,
     hasRights: true,
   });
+});
+
+it("publishes with their own picture, unless they go back to one of ours", async () => {
+  vi.mocked(shrinkPicture).mockResolvedValue(new Blob(["small"]));
+  onPublish.mockResolvedValue(false);
+  render(<Editor />);
+  await click("Open");
+  await waitFor(() => expect(screen.getByRole("textbox", { name: /^Your name/ })).toHaveValue("Mara Voss"));
+  await userEvent.upload(screen.getByLabelText("Your own picture"), new File(["x"], "me.png", { type: "image/png" }));
+  expect(await screen.findByRole("radio", { name: "Your own picture" })).toBeChecked();
+  await userEvent.click(screen.getByRole("checkbox"));
+  await click("Publish");
+  expect(onPublish).toHaveBeenLastCalledWith(expect.objectContaining({ coverPicture: btoa("small") }));
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await click("Open");
+  await userEvent.click(await screen.findByRole("radio", { name: "Van by the sea" }));
+  await click("Publish");
+  expect(onPublish).toHaveBeenLastCalledWith(expect.objectContaining({ cover: "only-loud", coverPicture: undefined }));
+});
+
+it("says when a file is no picture, and keeps the cover", async () => {
+  vi.mocked(shrinkPicture).mockResolvedValue(null);
+  render(<Editor />);
+  await click("Open");
+  await userEvent.upload(await screen.findByLabelText("Your own picture"), new File(["x"], "me.png", { type: "image/png" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t open “me.png”");
+  expect(screen.getByRole("radio", { name: "Street lights at dusk" })).toBeChecked();
 });
 
 it("opens the terms in the browser without publishing", async () => {
