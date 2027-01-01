@@ -12,6 +12,7 @@ import {
   PopoverTrigger,
 } from "@composer/ui/components/popover";
 import { songTime } from "@/components/songs/song-time";
+import { personPath } from "@/lib/songs/handles";
 import { DEMO_ARTIST, DEMO_SONGS, type DemoSong } from "./songs";
 
 /**
@@ -168,7 +169,7 @@ function SongCard({
             <>
               {" by "}
               <Link
-                href={`/people/${DEMO_ARTIST.handle}`}
+                href={personPath(DEMO_ARTIST.handle)}
                 className="-me-3 -mb-3 inline-block pe-3 pb-3 text-foreground underline-offset-4 hover:underline"
               >
                 {DEMO_ARTIST.name}

@@ -7,6 +7,7 @@ import { Skeleton } from "@composer/ui/components/skeleton";
 import { CreateProfile } from "@/components/songs/CreateProfile";
 import { currentAccount } from "@/lib/account";
 import { signInPath } from "@/lib/next-path";
+import { personPath } from "@/lib/songs/handles";
 import { profileOf } from "@/lib/songs/profiles";
 import { songsAreOn } from "@/lib/songs/settings";
 
@@ -37,7 +38,7 @@ async function NewProfile() {
   if (!songsAreOn()) notFound();
   const account = (await currentAccount()) ?? redirect(signInPath("/profile"));
   const profile = await profileOf(account.id);
-  if (profile) redirect(`/people/${profile.handle}`);
+  if (profile) redirect(personPath(profile.handle));
   return (
     <>
       <h1 className="page-title">Create your profile</h1>

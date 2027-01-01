@@ -3,6 +3,7 @@ import { connection } from "next/server";
 
 import { allPosts } from "@/lib/posts";
 import { SITE_URL } from "@/lib/site";
+import { personPath } from "@/lib/songs/handles";
 import { songsAreOn } from "@/lib/songs/settings";
 import { songsForSearch } from "@/lib/songs/songs";
 
@@ -17,7 +18,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // There is no blog page before the first post.
     ...(posts.length > 0 ? [{ url: `${SITE_URL}/blog`, lastModified: posts[0].date }] : []),
     ...posts.map(({ slug, date }) => ({ url: `${SITE_URL}/blog/${slug}`, lastModified: date })),
-    ...[...artists].map((handle) => ({ url: `${SITE_URL}/people/${handle}` })),
+    ...[...artists].map((handle) => ({ url: SITE_URL + personPath(handle) })),
     ...songs.map(({ id, publishedAt }) => ({ url: `${SITE_URL}/songs/${id}`, lastModified: publishedAt })),
   ];
 }

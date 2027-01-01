@@ -22,6 +22,7 @@ import { PlayButton, SongWave } from "@/components/songs/SongPlayer";
 import { currentAccount } from "@/lib/account";
 import { commentsOn, type SongComment } from "@/lib/songs/comments";
 import { dayOf } from "@/lib/songs/day-of";
+import { personPath } from "@/lib/songs/handles";
 import { profileOf, type Person } from "@/lib/songs/profiles";
 import { publicSong } from "@/lib/songs/public-pages";
 import { songsAreOn } from "@/lib/songs/settings";
@@ -96,7 +97,7 @@ export default async function SongPage({ params }: PageProps<"/songs/[id]">) {
                 <div className="min-w-0">
                   <h1 className="page-title wrap-break-word">{song.title}</h1>
                   <Link
-                    href={`/people/${artist.handle}`}
+                    href={personPath(artist.handle)}
                     prefetch
                     className="-mb-2 inline-flex min-h-9 items-center text-lg wrap-break-word underline-offset-4 hover:underline"
                   >
@@ -247,7 +248,7 @@ function Artist({ song, followers }: { song: Song; followers: number }) {
       <Avatar name={person.name} picture={person.picture} className="size-14 text-xl" />
       <div className="min-w-0 flex-1 leading-snug">
         <Link
-          href={`/people/${person.handle}`}
+          href={personPath(person.handle)}
           className="text-lg font-medium wrap-break-word underline-offset-4 hover:underline"
         >
           {person.name}

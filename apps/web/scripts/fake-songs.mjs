@@ -1,7 +1,7 @@
 import http from "node:http";
 
 /** Someone with two songs, one of them with a comment. The audit opens these pages. */
-export const SONG_PAGES = ["/people/mara-voss", "/songs/long-way-home"];
+export const SONG_PAGES = ["/mara-voss", "/songs/long-way-home"];
 
 const PERSON = { handle: "mara-voss", name: "Mara Voss", picture: null };
 const PROFILE = {

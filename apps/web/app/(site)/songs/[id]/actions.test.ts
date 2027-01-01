@@ -90,7 +90,7 @@ test("only the song's owner lets a waiting comment through, or deletes the song"
   viewer = { id: "mara", email: "mara@example.com" };
   await allowComment("abc", COMMENT_ID);
   expect(postComment).toHaveBeenCalledWith("abc", COMMENT_ID);
-  await expect(removeSong("abc")).rejects.toThrow("redirect to /people/mara-voss");
+  await expect(removeSong("abc")).rejects.toThrow("redirect to /mara-voss");
 });
 
 test("takes a report from someone without an account", async () => {
@@ -123,6 +123,6 @@ test("renews the pages of the song's artist after a change", async () => {
 
   viewer = { id: "mara", email: "mara@example.com" };
   await allowComment("abc", COMMENT_ID);
-  await expect(removeSong("abc")).rejects.toThrow("redirect to /people/mara-voss");
+  await expect(removeSong("abc")).rejects.toThrow("redirect to /mara-voss");
   expect(vi.mocked(updateTag).mock.calls).toEqual([["account:mara"], ["account:mara"], ["account:mara"]]);
 });

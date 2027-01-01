@@ -14,7 +14,7 @@ import { Button } from "@composer/ui/components/button";
 import { Field, FieldLabel } from "@composer/ui/components/field";
 import { Textarea } from "@composer/ui/components/textarea";
 
-import { reportProfile } from "@/app/(site)/people/[handle]/actions";
+import { reportProfile } from "@/app/(site)/[handle]/actions";
 import { report } from "@/app/(site)/songs/[id]/actions";
 import { FormButton, Problem, TextField } from "@/components/form-controls";
 import { PROFILE_REPORT_REASONS } from "@/lib/songs/profile-settings";

@@ -7,11 +7,8 @@ import { errorText } from "@composer/cloud/error-text";
 if (process.env.ON_VERCEL) {
   initBotId({
     protect: [
-      { path: "/", method: "POST" },
-      { path: "/pricing", method: "POST" },
-      { path: "/sign-in", method: "POST" },
-      { path: "/songs/*", method: "POST" },
-      { path: "/people/*", method: "POST" },
+      // All of them, because someone's page can have any name. This fits every path, with more than one part too.
+      { path: "/*", method: "POST" },
     ],
   });
 }

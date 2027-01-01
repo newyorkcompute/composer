@@ -33,7 +33,7 @@ beforeEach(() => {
 });
 
 test("opens the new page, also if someone tried its address before", async () => {
-  await expect(createProfile(undefined, named("  Ben K "))).rejects.toThrow("Went to /people/ben-k");
+  await expect(createProfile(undefined, named("  Ben K "))).rejects.toThrow("Went to /ben-k");
   expect(ensureProfile).toHaveBeenCalledWith("ben", "Ben K");
   expect(updateTag).toHaveBeenCalledWith(NOT_FOUND_TAG);
 });

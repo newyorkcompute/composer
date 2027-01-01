@@ -17,6 +17,7 @@ import { StructuredData } from "@/components/StructuredData";
 import { currentAccount } from "@/lib/account";
 import { SITE_URL } from "@/lib/site";
 import { isFollowing, type FollowCounts } from "@/lib/songs/follows";
+import { personPath } from "@/lib/songs/handles";
 import { shortAddress } from "@/lib/songs/links";
 import type { Profile } from "@/lib/songs/profiles";
 import { publicProfile } from "@/lib/songs/public-pages";
@@ -32,7 +33,7 @@ export function generateStaticParams() {
 }
 
 /** The page and its title both need it. */
-const openPage = cache(async (params: PageProps<"/people/[handle]">["params"]) => {
+const openPage = cache(async (params: PageProps<"/[handle]">["params"]) => {
   // First, because the build doesn't know it, and so can't keep an answer from before songs were on.
   const { handle } = await params;
   return (songsAreOn() ? await publicProfile(handle) : null) ?? notFound();
@@ -46,9 +47,9 @@ const songsFor = cache(async (profile: Profile, songs: ListedSong[]) => {
 
 const isMine = async (profile: Profile) => (await currentAccount())?.id === profile.accountId;
 
-export async function generateMetadata({ params }: PageProps<"/people/[handle]">): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/[handle]">): Promise<Metadata> {
   const { handle, name, bio } = (await openPage(params)).profile;
-  const images = [{ url: `/people/${handle}/picture`, width: 1200, height: 630 }];
+  const images = [{ url: `${personPath(handle)}/picture`, width: 1200, height: 630 }];
   return {
     title: name,
     description: bio || `Songs by ${name}, made in Composer.`,
@@ -61,9 +62,9 @@ export async function generateMetadata({ params }: PageProps<"/people/[handle]">
  * The same for everyone, so Next.js can keep it. What depends on the viewer has a `<Suspense>` of its own. The rest has
  * none around it: React would then send its skeleton first even when the page is ready, and show the page 0.3 s later.
  */
-export default async function PersonPage({ params }: PageProps<"/people/[handle]">) {
+export default async function PersonPage({ params }: PageProps<"/[handle]">) {
   const { profile, songs, counts } = await openPage(params);
-  const address = `${SITE_URL}/people/${profile.handle}`;
+  const address = SITE_URL + personPath(profile.handle);
 
   return (
     <main id="content" className="site-width pt-3">
@@ -101,7 +102,7 @@ export default async function PersonPage({ params }: PageProps<"/people/[handle]
           <Suspense fallback={<Skeleton className="h-11 w-26 rounded-full pointer-fine:h-9" />}>
             <MainButton profile={profile} songs={songs} />
           </Suspense>
-          <ShareProfile name={profile.name} address={address} preview={`/people/${profile.handle}/picture`} />
+          <ShareProfile name={profile.name} address={address} preview={`${personPath(profile.handle)}/picture`} />
         </div>
       </header>
       <div className="mt-7 grid gap-x-14 gap-y-8 lg:mt-11 lg:grid-cols-[minmax(0,1fr)_18rem]">

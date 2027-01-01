@@ -10,6 +10,7 @@
 - After changing a page, run `npm run audit:web`, and add new public pages to `apps/web/scripts/audit.mjs`. Aim for 100 in every Lighthouse score. The check allows 95 for performance, because that depends on the computer.
 - Blog posts are Markdown files in `posts`, whose README says how to write one. The repository is public, so get the maintainer's OK on a post before you push it to any branch.
 - The pages of songs and people show what `lib/songs/public-pages.ts` has cached. After a change to a profile, song, comment, like or follower, renew `accountTag()`, or others keep seeing the old page. Put what depends on the viewer in its own `<Suspense>`, and never in the cache.
+- People's pages are at the top of the site, as `/sid`. Before you add a page or folder there, add its name to `RESERVED_HANDLES` in `lib/songs/handles.ts`, and check that no profile in the live database has it.
 - Keep public pages static. Read the address with `useSearchParams` in a small `<Suspense>`, as the sign-in form does, and not with `searchParams` in the page.
 - The tab icon is only `app/favicon.ico`: 7 slices at 16 px, where the logo's 13 would blur, and the logo itself from 32 px. Don't add an `icon.svg`, because Chrome would then show that one drawing on every screen.
 - Load fonts with `next/font`, which keeps text from moving when the font arrives.
