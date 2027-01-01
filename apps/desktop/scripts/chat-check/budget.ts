@@ -5,7 +5,10 @@ export class Budget {
   private running = 0;
   private waiting: (() => void)[] = [];
 
-  constructor(private readonly limitUsd: number) {}
+  constructor(private readonly limitUsd: number) {
+    // Nothing is ever over a limit that is no number.
+    if (!Number.isFinite(limitUsd) || limitUsd < 0) throw new Error("The limit has to be an amount in dollars, such as 3.");
+  }
 
   /** Runs a request that can cost up to `mostUsd`, once there is room for it. `run` returns what it really cost. */
   async spend(mostUsd: number, run: () => Promise<number>): Promise<void> {

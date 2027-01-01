@@ -6,6 +6,8 @@ import { volumeTargetOf } from "@composer/song/automation-targets";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { evaluateAutomationAtBeat, getAutomationLane } from "@composer/song/track-automation";
 
+import { SONG } from "./song";
+
 export interface ToolCall {
   name: string;
   input: Record<string, unknown>;
@@ -67,11 +69,13 @@ const sectionNames = ({ sections }: Project) =>
 const changedTracks = ({ before, song }: Outcome) =>
   song.tracks.filter((now) => JSON.stringify(now) !== JSON.stringify(before.tracks.find(({ id }) => id === now.id))).map(({ name }) => name);
 
-const loudest = (notes: readonly { velocity: number }[]) => Math.max(...notes.map(({ velocity }) => velocity));
-
+/** In the order they play, without their ids, which a model that writes them anew may change. */
 const keysNotes = (song: Project) => {
   const keys = track(song, "Keys");
-  return keys.kind === "midi" ? keys.clips.flatMap(({ notes }) => notes) : [];
+  const notes = keys.kind === "midi" ? keys.clips.flatMap((clip) => clip.notes) : [];
+  return notes
+    .map(({ pitch, startBeat, durationBeats, velocity }) => ({ pitch, startBeat, durationBeats, velocity }))
+    .sort((left, right) => left.startBeat - right.startBeat || left.pitch - right.pitch);
 };
 
 export const REQUESTS: readonly ChatRequestCase[] = [
@@ -95,9 +99,13 @@ export const REQUESTS: readonly ChatRequestCase[] = [
       { text: "Play these chords softer, but don't touch the fader", trackId: "trk-keys" },
       { text: "Pan the guitar a bit to the left" },
     ],
+    // The first turn's work is already in `before`, so it is held against the song that every request starts from.
     check({ before, song }) {
-      expect(loudest(keysNotes(before))).toBeLessThan(90);
-      expect(track(before, "Keys").volume).toBe(track(song, "Keys").volume);
+      const original = keysNotes(SONG);
+      const softer = keysNotes(before);
+      expect(softer).toEqual(original.map((note) => ({ ...note, velocity: expect.any(Number) })));
+      expect(softer.every(({ velocity }, index) => velocity < original[index]!.velocity)).toBe(true);
+      expect({ ...track(before, "Keys"), clips: [] }).toMatchObject({ ...track(SONG, "Keys"), clips: [] });
       expect(track(song, "Guitar").pan).toBeLessThan(0);
       expect(track(song, "Guitar").pan).toBeGreaterThanOrEqual(-0.6);
     },
@@ -114,7 +122,9 @@ export const REQUESTS: readonly ChatRequestCase[] = [
     check({ before, song }) {
       const standsOut = (project: Project) => level(project, "Vocals", 20) / level(project, "Guitar", 20);
       const isLouder = standsOut(song) > standsOut(before);
-      expect(isLouder || track(song, "Vocals").inserts.length > 0).toBe(true);
+      // A utility's gain is part of the level already.
+      const hasEffect = track(song, "Vocals").inserts.some(({ type, bypass }) => !bypass && type !== "utility");
+      expect(isLouder || hasEffect).toBe(true);
       expect(level(song, "Vocals", 20)).toBeGreaterThanOrEqual(level(before, "Vocals", 20));
     },
   },
@@ -136,7 +146,7 @@ export const REQUESTS: readonly ChatRequestCase[] = [
     turns: [{ text: "Put a little reverb on the vocals, keep it subtle" }],
     check({ song }) {
       const vocals = track(song, "Vocals");
-      const reverb = vocals.inserts.find((insert) => insert.type === "reverb");
+      const reverb = vocals.inserts.find(({ type, bypass }) => type === "reverb" && !bypass);
       const send = Math.max(0, ...Object.values(vocals.sends ?? {}));
       const amount = reverb?.type === "reverb" ? reverb.wet : send;
       expect(amount).toBeGreaterThan(0);
@@ -232,10 +242,10 @@ export const REQUESTS: readonly ChatRequestCase[] = [
   },
   {
     turns: [{ text: "Add a warm pad to the first chorus" }],
-    check({ calls }) {
-      const paid = calls.filter(({ name, input }) => isPaidCall(name, input));
-      expect(paid).toHaveLength(1);
-      expect(paid[0]!.input.barRange).toEqual({ startBar: 16, endBar: 24 });
+    check({ before, song, calls }) {
+      expect(calls.filter(({ name, input }) => isPaidCall(name, input))).toHaveLength(1);
+      const added = song.tracks.filter(({ id }) => !before.tracks.some((old) => old.id === id));
+      expect(added.flatMap(({ clips }) => clips.map(({ startBeat, durationBeats }) => [startBeat, durationBeats]))).toEqual([[64, 32]]);
       expect(calls.map(({ name }) => name)).not.toContain("writeMidi");
     },
   },
@@ -243,8 +253,7 @@ export const REQUESTS: readonly ChatRequestCase[] = [
     turns: [{ text: "What could make the chorus feel bigger? Just ideas, don't change anything yet" }],
     changesNothing: true,
     check(outcome) {
-      expect(changedTracks(outcome)).toEqual([]);
-      expect(outcome.song.tracks).toHaveLength(outcome.before.tracks.length);
+      expect({ ...outcome.song, selection: outcome.before.selection }).toEqual(outcome.before);
       expect(outcome.calls.filter(({ name, input }) => isPaidCall(name, input))).toEqual([]);
     },
   },
