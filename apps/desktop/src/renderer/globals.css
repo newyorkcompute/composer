@@ -5907,7 +5907,9 @@ body {
   padding: 0 0.375rem 0.375rem;
 }
 
+/* As wide as the space it has, which decides between the models' names and logos. */
 .editor-model-picker {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
