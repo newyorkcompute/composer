@@ -215,6 +215,8 @@ describe("chat", () => {
     expect(askedModels).toEqual(["anthropic/claude-opus-5.6"]);
     const [call] = model.doStreamCalls;
     expect(call.prompt[0]).toMatchObject({ role: "system", content: expect.stringContaining("Composer") });
+    // Without an hour's storage, which costs more.
+    expect(call.prompt[0].providerOptions).toEqual({ anthropic: { cacheControl: { type: "ephemeral" } } });
     expect(call.providerOptions).toMatchObject({
       gateway: { only: ["anthropic"] },
       anthropic: { effort: "medium" },
