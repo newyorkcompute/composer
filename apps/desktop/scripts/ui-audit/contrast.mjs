@@ -68,7 +68,11 @@ function collectTexts(acceptedElements) {
     const element = elements[index];
     const x = (visible.left + visible.right) / 2;
     const y = (visible.top + visible.bottom) / 2;
-    const top = document.elementFromPoint(x, y)?.closest("[data-contrast-text]");
+    const hit = document.elementFromPoint(x, y);
+    // The middle can also be between two lines of a menu, whose boxes still reach into this one.
+    const popup = hit?.closest("[popover], [role=dialog], [role=menu], [role=listbox]");
+    if (popup && !popup.contains(element)) return false;
+    const top = hit?.closest("[data-contrast-text]");
     return !top || top.contains(element) || element.contains(top);
   });
   hittable.remove();
