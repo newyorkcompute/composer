@@ -109,6 +109,18 @@ export class MacKeyStorage implements SafeStorageAdapter {
   }
 }
 
+/** Stands in for the `security` tool and the login keychain in tests. It forgets its key when the app ends. */
+export function memoryKeychain(): RunSecurity {
+  let key: string | undefined;
+  return async (args, input) => {
+    if (args[0] === "-i") {
+      key = input?.match(/-w (\S+)\n$/)?.[1];
+      return { exitCode: 0, output: "" };
+    }
+    return key ? { exitCode: 0, output: `${key}\n` } : { exitCode: NOT_FOUND, output: "" };
+  };
+}
+
 const runSecurityTool: RunSecurity = (args, input = "") =>
   new Promise((resolve, reject) => {
     const tool = spawn("/usr/bin/security", args, { stdio: ["pipe", "pipe", "ignore"] });

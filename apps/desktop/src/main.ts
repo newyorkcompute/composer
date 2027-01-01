@@ -31,7 +31,7 @@ import { MurekaSettingsService } from "./main/mureka-settings-service";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
 import { FeedbackService } from "./main/feedback-service";
 import { fileErrorMessage } from "./main/file-error-message";
-import { MacKeyStorage } from "./main/mac-key-storage";
+import { MacKeyStorage, memoryKeychain } from "./main/mac-key-storage";
 import { PostHog } from "./main/posthog";
 import { GeminiSettingsService } from "./main/gemini-settings-service";
 import { MusicProviderRegistry } from "./main/music-providers";
@@ -222,9 +222,11 @@ async function start(): Promise<void> {
   await chatSeal.load();
   const openProjectFolders = new OpenProjectFolders();
   const sampleLibrary = new SampleLibraryService(app.getPath("userData"));
+  // Chromium's own switch. A test with its own home folder has no keychain, and macOS would ask about that.
+  const isTest = process.env.COMPOSER_RELEASE !== "1" && app.commandLine.hasSwitch("use-mock-keychain");
   const keyStorage =
     process.platform === "darwin"
-      ? new MacKeyStorage(appMetadata.productName, safeStorage)
+      ? new MacKeyStorage(appMetadata.productName, safeStorage, isTest ? memoryKeychain() : undefined)
       : safeStorage;
   const splice = new SpliceService({
     credentials: new SpliceCredentialStore(
