@@ -37,6 +37,7 @@ it("publishes with the song's name and theirs, once they say that they may", asy
   await waitFor(() => expect(screen.getByRole("textbox", { name: /^Your name/ })).toHaveValue("Mara Voss"));
   await userEvent.click(screen.getByRole("radio", { name: "Van by the sea" }));
   await userEvent.click(screen.getByRole("radio", { name: "Only people with the link" }));
+  await userEvent.type(screen.getByRole("textbox", { name: /^Genre/ }), "House");
   await userEvent.type(await titleField(), "{Enter}");
   expect(onPublish).not.toHaveBeenCalled();
 
@@ -47,6 +48,7 @@ it("publishes with the song's name and theirs, once they say that they may", asy
     title: DEMO_PROJECT.name,
     description: "",
     lyrics: "",
+    genre: "House",
     cover: "only-loud",
     isListed: false,
     hasRights: true,

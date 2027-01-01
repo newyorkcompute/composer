@@ -19,6 +19,8 @@ license. npm packages carry theirs in `node_modules`. Agent skills are in
   Google's models. Not under the MIT license. [Terms](apps/web/components/demo-songs/CREDITS.md).
 - **The picture at the top of the website's home page**, a person with a laptop at a sunlit wall, made
   by the maintainer with ChatGPT.
+- **The four dotted covers for profiles**, made from the song covers above and another picture the
+  maintainer made with ChatGPT. Not under the MIT license.
 
 ## Company logos
 

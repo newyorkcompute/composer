@@ -1,5 +1,6 @@
 import "server-only";
 
+import { deletePicturesOf } from "./songs/profiles";
 import { deleteSongsOf } from "./songs/songs";
 import { deleteCustomer } from "./stripe/checkout";
 import { serverClient } from "./supabase/clients";
@@ -12,6 +13,7 @@ export async function deleteAccount(accountId: string): Promise<void> {
   await deleteCustomer(accountId);
   // The database deletes everything else with the account, but doesn't know about the files.
   await deleteSongsOf(accountId);
+  await deletePicturesOf(accountId);
   const { error } = await serverClient().auth.admin.deleteUser(accountId);
   // Another tab may have been faster.
   if (error && error.code !== "user_not_found") throw error;

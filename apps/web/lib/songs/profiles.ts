@@ -4,19 +4,57 @@ import { profileNameSchema } from "@composer/cloud/songs-contract";
 import { z } from "zod";
 
 import { serverClient } from "../supabase/clients";
+import { webAddress } from "./links";
+import { deletePictures, pictureAddress, savePicture } from "./pictures";
+import { MAX_LINKS, PROFILE_COVERS, PROFILE_TEXT_LIMITS } from "./profile-settings";
 
-export const profileSchema = z.object({ handle: z.string(), name: z.string(), bio: z.string() });
+const pictureSchema = z
+  .string()
+  .nullable()
+  .transform((file) => file && pictureAddress(file));
+
+/** Someone beside a song, a comment or in a list. */
+export const personSchema = z.object({ handle: z.string(), name: z.string(), picture: pictureSchema });
+export type Person = z.infer<typeof personSchema>;
+export const PERSON_COLUMNS = "handle, name, picture";
+
+const profileSchema = personSchema
+  .extend({
+    account_id: z.string(),
+    bio: z.string(),
+    city: z.string(),
+    links: z.array(z.string()),
+    cover: z.enum(PROFILE_COVERS).catch(PROFILE_COVERS[0]),
+    cover_picture: pictureSchema,
+    pinned_song: z.string().nullable(),
+  })
+  .transform(({ account_id: accountId, cover_picture: coverPicture, pinned_song: pinnedSong, ...profile }) => ({
+    ...profile,
+    accountId,
+    coverPicture,
+    pinnedSong,
+  }));
+/** Everything on someone's page except their songs and followers. */
 export type Profile = z.infer<typeof profileSchema>;
 
-const PROFILE_COLUMNS = "handle, name, bio";
 /** What Postgres answers when a handle is taken, or the account has a profile already. */
 const ALREADY_THERE = "23505";
 
-export async function profileOf(accountId: string): Promise<Profile | null> {
+export async function profileOf(accountId: string): Promise<Person | null> {
   const { data, error } = await serverClient()
     .from("profiles")
-    .select(PROFILE_COLUMNS)
+    .select(PERSON_COLUMNS)
     .eq("account_id", accountId)
+    .maybeSingle();
+  if (error) throw error;
+  return data && personSchema.parse(data);
+}
+
+export async function profileAt(handle: string): Promise<Profile | null> {
+  const { data, error } = await serverClient()
+    .from("profiles")
+    .select(`account_id, ${PERSON_COLUMNS}, bio, city, links, cover, cover_picture, pinned_song`)
+    .eq("handle", handle)
     .maybeSingle();
   if (error) throw error;
   return data && profileSchema.parse(data);
@@ -30,22 +68,101 @@ export function handleFrom(name: string): string {
 }
 
 /** Their profile, made from `name` if they have none yet. */
-export async function ensureProfile(accountId: string, name: string): Promise<Profile> {
+export async function ensureProfile(accountId: string, name: string): Promise<Person> {
   const wanted = handleFrom(name);
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const existing = await profileOf(accountId);
     if (existing) return existing;
     const handle = attempt === 0 ? wanted : `${wanted}-${randomInt(1000, 10_000)}`;
     const { error } = await serverClient().from("profiles").insert({ account_id: accountId, handle, name });
-    if (!error) return { handle, name, bio: "" };
+    if (!error) return { handle, name, picture: null };
     if (error.code !== ALREADY_THERE) throw error;
   }
   throw new Error("No free handle was found");
 }
 
-export const profileChangesSchema = z.object({ name: profileNameSchema, bio: z.string().trim().max(300) });
+const linksSchema = z
+  .string()
+  .transform((text) => text.split(/\s+/).filter(Boolean))
+  .pipe(z.array(z.string().transform((typed, context) => webAddress(typed) ?? (context.addIssue("No web address"), z.NEVER))).max(MAX_LINKS));
 
-export async function changeProfile(accountId: string, changes: z.infer<typeof profileChangesSchema>) {
-  const { error } = await serverClient().from("profiles").update(changes).eq("account_id", accountId);
+const uploadSchema = z
+  .instanceof(File)
+  .optional()
+  .transform((file) => (file?.size ? file : undefined));
+
+export const profileChangesSchema = z.object({
+  name: profileNameSchema,
+  city: z.string().trim().max(PROFILE_TEXT_LIMITS.city),
+  bio: z.string().trim().max(PROFILE_TEXT_LIMITS.bio),
+  links: linksSchema,
+  cover: z.enum(PROFILE_COVERS),
+  pinnedSong: z.string().transform((id) => id || null),
+  /** What to show in each place: what is there now, a new upload, or none. */
+  keepsPicture: z.stringbool(),
+  keepsCoverPicture: z.stringbool(),
+  picture: uploadSchema,
+  coverPicture: uploadSchema,
+});
+
+const filesSchema = z.object({ picture: z.string().nullable(), cover_picture: z.string().nullable() });
+
+async function pictureFilesOf(accountId: string) {
+  const { data, error } = await serverClient()
+    .from("profiles")
+    .select("picture, cover_picture")
+    .eq("account_id", accountId)
+    .maybeSingle();
   if (error) throw error;
+  return data && filesSchema.parse(data);
+}
+
+/** Saves all changes, or none if a picture can't be used, which throws a `PictureProblem`. */
+export async function changeProfile(
+  accountId: string,
+  { pinnedSong, keepsPicture, keepsCoverPicture, picture, coverPicture, ...texts }: z.infer<typeof profileChangesSchema>,
+): Promise<void> {
+  const before = await pictureFilesOf(accountId);
+  if (!before) return;
+  const uploads = await Promise.allSettled([
+    picture && savePicture(accountId, picture, "picture"),
+    coverPicture && savePicture(accountId, coverPicture, "cover"),
+  ]);
+  const saved = uploads.map((upload) => (upload.status === "fulfilled" ? upload.value : undefined));
+  const after = {
+    picture: saved[0] ?? (keepsPicture ? before.picture : null),
+    cover_picture: saved[1] ?? (keepsCoverPicture ? before.cover_picture : null),
+  };
+  try {
+    for (const upload of uploads) if (upload.status === "rejected") throw upload.reason;
+    const { error } = await serverClient()
+      .from("profiles")
+      .update({ ...texts, ...after, pinned_song: await ownSong(accountId, pinnedSong) })
+      .eq("account_id", accountId);
+    if (error) throw error;
+  } catch (error) {
+    await deletePictures(saved.filter((file) => file !== undefined));
+    throw error;
+  }
+  const kept = Object.values(after);
+  await deletePictures(Object.values(before).filter((file) => file !== null).filter((file) => !kept.includes(file)));
+}
+
+/** The song, if it is theirs to show first. */
+async function ownSong(accountId: string, songId: string | null): Promise<string | null> {
+  if (!songId) return null;
+  const { data, error } = await serverClient()
+    .from("songs")
+    .select("id")
+    .eq("id", songId)
+    .eq("account_id", accountId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? songId : null;
+}
+
+/** For when an account goes. The database deletes the profile itself, but not its files. */
+export async function deletePicturesOf(accountId: string): Promise<void> {
+  const files = await pictureFilesOf(accountId);
+  if (files) await deletePictures(Object.values(files).filter((file) => file !== null));
 }

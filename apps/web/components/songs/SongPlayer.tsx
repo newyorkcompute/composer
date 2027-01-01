@@ -1,11 +1,11 @@
 "use client";
 
 import { PauseIcon, PlayIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
 import { Button } from "@composer/ui/components/button";
 
 import { songTime } from "./song-time";
 import { useSongPlayback } from "./SongPlayback";
+import { Waveform } from "./Waveform";
 
 /** Seconds that a comment shows under the wave after the song reaches it. */
 const COMMENT_SHOWS = 5;
@@ -45,40 +45,18 @@ export function SongWave({
   marks: SongMark[];
 }) {
   const { audioRef, isPlaying, second, moveTo } = useSongPlayback();
-  const playedRef = useRef<HTMLDivElement>(null);
-
-  // The audio element reports its time only four times a second, which looks jerky.
-  useEffect(() => {
-    let frame = 0;
-    function follow() {
-      const now = audioRef.current?.currentTime ?? 0;
-      if (playedRef.current) playedRef.current.style.clipPath = `inset(0 ${100 - (now / seconds) * 100}% 0 0)`;
-      if (isPlaying) frame = requestAnimationFrame(follow);
-    }
-    follow();
-    return () => cancelAnimationFrame(frame);
-  }, [audioRef, isPlaying, second, seconds]);
-
-  const shape = waveShape(loudness);
-  const current = second > 0 ? latestMark(marks, second) : undefined;
+  const current = isPlaying || second > 0 ? latestMark(marks, second) : undefined;
   return (
     <div>
-      <div className="relative h-21 rounded-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--color-on-cover) sm:h-32">
-        <Wave shape={shape} className="text-(--color-on-cover-ahead)" />
-        <div ref={playedRef} className="absolute inset-0" style={{ clipPath: "inset(0 100% 0 0)" }}>
-          <Wave shape={shape} />
-        </div>
-        {/* eslint-disable-next-line no-restricted-syntax -- invisible, over the drawn wave */}
-        <input
-          type="range"
-          aria-label={`Position in ${title}`}
-          aria-valuetext={`${songTime(second)} of ${songTime(seconds)}`}
-          max={Math.floor(seconds)}
-          value={second}
-          onChange={(event) => moveTo(event.target.valueAsNumber)}
-          className="absolute inset-0 m-0 size-full cursor-pointer opacity-0"
-        />
-      </div>
+      <Waveform
+        title={title}
+        seconds={seconds}
+        loudness={loudness}
+        playback={{ audioRef, isPlaying, second }}
+        onMove={moveTo}
+        className="h-21 has-focus-visible:outline-(--color-on-cover) sm:h-32"
+        aheadClassName="text-(--color-on-cover-ahead)"
+      />
       {/* For a mouse or a finger. The list of comments has the same for the keyboard and for screen readers. */}
       <div aria-hidden>
         {marks.length > 0 && (
@@ -124,26 +102,4 @@ function latestMark(marks: SongMark[], second: number): SongMark | undefined {
     if (age >= 0 && age < COMMENT_SHOWS && (!latest || mark.seconds > latest.seconds)) latest = mark;
   }
   return latest;
-}
-
-function Wave({ shape, className }: { shape: string; className?: string }) {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 1000 100"
-      preserveAspectRatio="none"
-      fill="currentColor"
-      className={`absolute inset-0 size-full ${className ?? ""}`}
-    >
-      <path d={shape} />
-    </svg>
-  );
-}
-
-/** One outline, as tall as the song is loud. A silent part keeps a thin line. */
-function waveShape(loudness: number[]): string {
-  const step = 1000 / Math.max(1, loudness.length - 1);
-  const edge = (side: 1 | -1) =>
-    loudness.map((loud, index) => `${(index * step).toFixed(1)} ${50 + side * Math.max(1, loud / 2)}`);
-  return `M${edge(-1).join("L")}L${edge(1).reverse().join("L")}Z`;
 }

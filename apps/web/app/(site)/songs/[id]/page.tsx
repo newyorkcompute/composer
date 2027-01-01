@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import { cache, Suspense, type CSSProperties } from "react";
 import googleLogo from "@composer/ui/company-logos/google.svg";
 import { CompanyLogo } from "@composer/ui/components/company-logo";
+import { Avatar } from "@composer/ui/components/avatar";
 import { Skeleton } from "@composer/ui/components/skeleton";
 import type { MusicCompany } from "@composer/cloud/songs-contract";
 
@@ -13,15 +14,17 @@ import { Comments } from "@/components/songs/Comments";
 import { COVER_PICTURES } from "@/components/songs/covers";
 import { DeleteSongButton } from "@/components/songs/DeleteSongButton";
 import { LikeButton } from "@/components/songs/LikeButton";
-import { ReportDialog } from "@/components/songs/ReportDialog";
+import { ReportSong } from "@/components/songs/ReportDialog";
 import { ShareButton } from "@/components/songs/ShareButton";
-import { songTime } from "@/components/songs/song-time";
+import { dayOf, songTime } from "@/components/songs/song-time";
 import { SongPlayback } from "@/components/songs/SongPlayback";
+import { FollowButton } from "@/components/songs/FollowButton";
 import { PlayButton, SongWave } from "@/components/songs/SongPlayer";
 import { currentAccount } from "@/lib/account";
 import { commentsOn } from "@/lib/songs/comments";
 import { profileOf } from "@/lib/songs/profiles";
 import { songsAreOn } from "@/lib/songs/settings";
+import { followCounts, isFollowing } from "@/lib/songs/follows";
 import { likes, moreByArtist, songById, type SongSummary } from "@/lib/songs/songs";
 
 const COMPANY_NAMES: Record<MusicCompany, string> = {
@@ -30,8 +33,6 @@ const COMPANY_NAMES: Record<MusicCompany, string> = {
   acemusic: "ACE Music",
   mureka: "Mureka",
 };
-
-const DAY = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 
 /** The page and its title both need it. */
 const openSong = cache(async (id: string) => {
@@ -66,11 +67,13 @@ export default function SongPage({ params }: PageProps<"/songs/[id]">) {
 async function SongDetails({ params }: Pick<PageProps<"/songs/[id]">, "params">) {
   const { id } = await params;
   const [song, account] = await Promise.all([openSong(id), currentAccount()]);
-  const [comments, isLiked, profile, more] = await Promise.all([
+  const [comments, isLiked, profile, more, { followers }, isFollowed] = await Promise.all([
     commentsOn(song, account?.id),
     account ? likes(account.id, song.id) : false,
     account ? profileOf(account.id) : null,
     moreByArtist(song),
+    followCounts(song.account_id),
+    account && account.id !== song.account_id ? isFollowing(account.id, song.account_id) : false,
   ]);
   const artist = song.profiles;
   const isOwner = account?.id === song.account_id;
@@ -116,17 +119,18 @@ async function SongDetails({ params }: Pick<PageProps<"/songs/[id]">, "params">)
               <ShareButton />
               {isOwner && <DeleteSongButton songId={song.id} />}
               <time dateTime={song.published_at} className="ms-auto text-sm text-muted-foreground">
-                {DAY.format(new Date(song.published_at))}
+                {dayOf(song.published_at)}
               </time>
             </div>
             {!song.is_listed && (
               <p className="text-sm text-muted-foreground">Only people with the link can find this song.</p>
             )}
-            {(song.description || song.ai_companies.length > 0) && (
+            {(song.description || song.genre || song.ai_companies.length > 0) && (
               <div className="flex flex-col gap-3">
                 {song.description && (
                   <p className="max-w-[60ch] text-pretty wrap-break-word whitespace-pre-line">{song.description}</p>
                 )}
+                {song.genre && <p className="self-start rounded-full bg-muted px-3 py-1 text-sm">{song.genre}</p>}
                 {song.ai_companies.length > 0 && (
                   <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                     Made with AI
@@ -143,6 +147,21 @@ async function SongDetails({ params }: Pick<PageProps<"/songs/[id]">, "params">)
             <Comments song={song} comments={comments} viewer={account && { id: account.id, hasProfile: profile !== null }} />
           </div>
           <div className="flex min-w-0 flex-col gap-9">
+            <section aria-label="Artist" className="flex items-center gap-3.5">
+              <Avatar name={artist.name} picture={artist.picture} className="size-14 text-xl" />
+              <div className="min-w-0 flex-1 leading-snug">
+                <Link
+                  href={`/people/${artist.handle}`}
+                  className="text-lg font-medium wrap-break-word underline-offset-4 hover:underline"
+                >
+                  {artist.name}
+                </Link>
+                <p className="text-sm text-muted-foreground tabular-nums">
+                  {followers} {followers === 1 ? "follower" : "followers"}
+                </p>
+              </div>
+              {!isOwner && <FollowButton person={artist} isFollowed={isFollowed} />}
+            </section>
             {more.length > 0 && (
               <section className="flex flex-col gap-3">
                 <h2 className="text-xl font-medium wrap-break-word">More by {artist.name}</h2>
@@ -161,7 +180,7 @@ async function SongDetails({ params }: Pick<PageProps<"/songs/[id]">, "params">)
             )}
             {!isOwner && (
               <div className="-ms-4">
-                <ReportDialog songId={song.id} />
+                <ReportSong songId={song.id} />
               </div>
             )}
           </div>
@@ -183,7 +202,9 @@ function OtherSong({ song }: { song: SongSummary }) {
         />
         <span className="min-w-0">
           <span className="block font-medium wrap-break-word underline-offset-4 group-hover:underline">{song.title}</span>
-          <span className="text-sm text-muted-foreground tabular-nums">{songTime(song.seconds)}</span>
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {[song.genre, songTime(song.seconds)].filter(Boolean).join(", ")}
+          </span>
         </span>
       </Link>
     </li>

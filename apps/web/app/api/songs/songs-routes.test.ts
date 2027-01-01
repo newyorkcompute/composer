@@ -20,6 +20,7 @@ const SONG: PublishSongRequest = {
   title: "Easy Now",
   description: "",
   lyrics: "",
+  genre: "House",
   cover: "easy-now",
   seconds: 75,
   loudness: [10, 80, 20],

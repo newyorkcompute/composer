@@ -13,6 +13,7 @@ const SONG: Song = {
   id: "abc",
   account_id: "mara",
   title: "Easy Now",
+  genre: "",
   description: "",
   lyrics: "",
   cover: "easy-now",
@@ -22,7 +23,7 @@ const SONG: Song = {
   is_listed: true,
   published_at: "2027-01-01T02:59:00Z",
   song_likes: 0,
-  profiles: { handle: "mara-voss", name: "Mara Voss", bio: "" },
+  profiles: { handle: "mara-voss", name: "Mara Voss", picture: null },
 };
 
 let viewer: { id: string; email: string } | null;
@@ -74,7 +75,7 @@ test("a first comment needs a name", async () => {
 });
 
 test("says when someone comments too much", async () => {
-  vi.mocked(profileOf).mockResolvedValue({ handle: "teo", name: "Teo", bio: "" });
+  vi.mocked(profileOf).mockResolvedValue({ handle: "teo", name: "Teo", picture: null });
   vi.mocked(addComment).mockResolvedValue(null);
   expect(await comment({ text: "Again", seconds: "1" })).toMatchObject({ status: "error" });
 });
