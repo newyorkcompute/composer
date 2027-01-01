@@ -12,6 +12,7 @@ import type { ListedSong } from "@/lib/songs/songs";
 import { COVER_PICTURES } from "./covers";
 import { LikeButton } from "./LikeButton";
 import { dayOf, songTime } from "./song-time";
+import { usePauseOnLeave } from "./use-pause-on-leave";
 import { Waveform, type WaveformPlayback } from "./Waveform";
 
 /** Songs that play right in the list, one after the other. A bar at the bottom has the one that plays. */
@@ -28,6 +29,7 @@ export function SongList({
   const [currentId, setCurrentId] = useState<string>();
   const [isPlaying, setIsPlaying] = useState(false);
   const [second, setSecond] = useState(0);
+  usePauseOnLeave(audioRef);
 
   const currentIndex = songs.findIndex(({ id }) => id === currentId);
   const current = songs[currentIndex];
@@ -64,7 +66,11 @@ export function SongList({
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
         onError={() => setIsPlaying(false)}
-        onEnded={() => (next ? play(next) : setSecond(0))}
+        onEnded={(event) => {
+          if (next) return play(next);
+          event.currentTarget.currentTime = 0;
+          setSecond(0);
+        }}
         onTimeUpdate={(event) => setSecond(Math.floor(event.currentTarget.currentTime))}
       />
       <ul className="flex flex-col divide-y">

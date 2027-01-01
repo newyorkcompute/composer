@@ -106,6 +106,8 @@ test("takes a report from someone without an account", async () => {
 test("refuses a report that is incomplete, wrong or one too many", async () => {
   expect(await send({ reason: "toString" })).toMatchObject({ status: "error" });
   expect(await send({ reason: "spam", email: "teo@" })).toMatchObject({ status: "error" });
+  expect(await send({ reason: "spam", comment: "not an id" })).toMatchObject({ status: "error" });
+  expect(isPosted).not.toHaveBeenCalled();
   vi.mocked(isPosted).mockResolvedValue(false);
   expect(await send({ reason: "spam", comment: COMMENT_ID })).toMatchObject({ message: "That comment is gone." });
   expect(callDatabase).not.toHaveBeenCalled();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useId, useRef, useState } from "react";
 import { Avatar } from "@composer/ui/components/avatar";
 import { Button, buttonVariants } from "@composer/ui/components/button";
 import {
@@ -68,6 +68,9 @@ function ProfileForm({ profile, songs, onSaved }: EditableProfile & { onSaved: (
   const [cover, setCover] = useState<CoverName>(profile.cover);
   const [pinnedSong, setPinnedSong] = useState(profile.pinnedSong ?? "");
   const [pictureProblem, setPictureProblem] = useState<string>();
+  /** Pictures that are still being shrunk. A later choice takes their place. */
+  const shrinking = useRef<Record<PictureKind, File | null>>({ picture: null, cover: null });
+  const [isShrinking, setIsShrinking] = useState(false);
   const problemId = useId();
   const pictureProblemId = useId();
 
@@ -85,10 +88,20 @@ function ProfileForm({ profile, songs, onSaved }: EditableProfile & { onSaved: (
     return next;
   }, { status: "idle" });
 
+  /** Ends the shrinking of a picture, because it is done or no longer wanted. */
+  function choose(kind: PictureKind, choice: PictureChoice | null) {
+    shrinking.current[kind] = null;
+    setIsShrinking(Object.values(shrinking.current).some((file) => file !== null));
+    if (choice) (kind === "picture" ? setPicture : setCoverPicture)(choice);
+  }
+
   async function pick(file: File, kind: PictureKind) {
-    const upload = await shrinkPicture(file, kind);
+    shrinking.current[kind] = file;
+    setIsShrinking(true);
+    const upload = await shrinkPicture(file, kind).catch(() => null);
+    if (shrinking.current[kind] !== file) return;
+    choose(kind, upload && { address: URL.createObjectURL(upload), upload });
     setPictureProblem(upload ? undefined : "We couldn’t open that picture. Try a JPEG or PNG.");
-    if (upload) (kind === "picture" ? setPicture : setCoverPicture)({ address: URL.createObjectURL(upload), upload });
   }
 
   return (
@@ -105,7 +118,7 @@ function ProfileForm({ profile, songs, onSaved }: EditableProfile & { onSaved: (
             <PictureInput label="Upload picture" onPick={(file) => void pick(file, "picture")} />
             <PictureInput label="Upload cover" onPick={(file) => void pick(file, "cover")} />
             {picture.address && (
-              <Button variant="quiet" size="sm" onClick={() => setPicture({ address: null })}>
+              <Button variant="quiet" size="sm" onClick={() => choose("picture", { address: null })}>
                 Remove picture
               </Button>
             )}
@@ -118,7 +131,7 @@ function ProfileForm({ profile, songs, onSaved }: EditableProfile & { onSaved: (
           onValueChange={(next) => {
             if (!next) return;
             setCover(next);
-            setCoverPicture({ address: null });
+            choose("cover", { address: null });
           }}
         >
           {PROFILE_COVERS.map((name) => (
@@ -179,7 +192,7 @@ function ProfileForm({ profile, songs, onSaved }: EditableProfile & { onSaved: (
         <DialogClose variant="ghost" size="xl">
           Cancel
         </DialogClose>
-        <FormButton primary disabled={isPending} focusableWhenDisabled>
+        <FormButton primary disabled={isPending || isShrinking} focusableWhenDisabled>
           {isPending ? (picture.upload || coverPicture.upload ? "Checking picture…" : "Saving…") : "Save"}
         </FormButton>
       </div>

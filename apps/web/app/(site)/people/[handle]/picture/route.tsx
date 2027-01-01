@@ -21,8 +21,12 @@ const inline = (type: string, file: ArrayBuffer | Buffer) =>
 /** One of someone's own pictures, which are always JPEG. Without it the preview still has the name. */
 async function ownPicture(address: string | null) {
   if (!address) return null;
-  const response = await fetch(address, { signal: AbortSignal.timeout(5_000) }).catch(() => null);
-  return response?.ok ? inline("image/jpeg", await response.arrayBuffer()) : null;
+  try {
+    const response = await fetch(address, { signal: AbortSignal.timeout(5_000) });
+    return response.ok ? inline("image/jpeg", await response.arrayBuffer()) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The picture that a shared link to someone's page shows. */

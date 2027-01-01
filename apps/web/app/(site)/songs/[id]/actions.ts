@@ -82,8 +82,8 @@ export async function report(songId: string, _: ReportState, form: FormData): Pr
   const [song, sent] = await Promise.all([openSong(songId), readReport(form, REPORT_REASONS)]);
   if ("problem" in sent) return { status: "error", message: sent.problem };
   const { reason, details, email } = sent;
-  const comment = z.uuid().nullable().parse(form.get("comment") || null);
-  if (comment && !(await isPosted(song.id, comment))) {
+  const comment = form.get("comment") || null;
+  if (comment !== null && !(z.uuid().safeParse(comment).success && (await isPosted(song.id, String(comment))))) {
     return { status: "error", message: "That comment is gone." };
   }
   const isSaved = await callDatabase("report_song", {
