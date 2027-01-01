@@ -6,11 +6,13 @@ import { cache, Suspense } from "react";
 import { Avatar } from "@composer/ui/components/avatar";
 import { Skeleton } from "@composer/ui/components/skeleton";
 
+import { Page } from "@/components/Page";
 import { EditProfile } from "@/components/songs/EditProfile";
 import { FollowButton } from "@/components/songs/FollowButton";
 import { PeopleDialog } from "@/components/songs/PeopleDialog";
 import { ProfileCover } from "@/components/songs/ProfileCover";
 import { ReportProfile } from "@/components/songs/ReportDialog";
+import { SharedPicture } from "@/components/songs/SharedPicture";
 import { ShareProfile } from "@/components/songs/ShareProfile";
 import { SongList } from "@/components/songs/SongList";
 import { StructuredData } from "@/components/StructuredData";
@@ -66,7 +68,7 @@ export default async function PersonPage({ params }: PageProps<"/people/[handle]
   const address = `${SITE_URL}/people/${profile.handle}`;
 
   return (
-    <main id="content" className="site-width pt-3">
+    <Page className="site-width pt-3">
       <StructuredData
         data={{
           "@type": "ProfilePage",
@@ -88,11 +90,13 @@ export default async function PersonPage({ params }: PageProps<"/people/[handle]
         className="h-[clamp(150px,22vw,264px)] rounded-2xl"
       />
       <header className="relative -mt-13 flex flex-wrap items-end gap-x-6 gap-y-4 px-3 sm:-mt-16 sm:px-7">
-        <Avatar
-          name={profile.name}
-          picture={profile.picture}
-          className="size-26 text-4xl ring-6 ring-(--color-web-page) sm:size-37 sm:text-6xl"
-        />
+        <SharedPicture of={`person-${profile.handle}`}>
+          <Avatar
+            name={profile.name}
+            picture={profile.picture}
+            className="size-26 text-4xl ring-6 ring-(--color-web-page) sm:size-37 sm:text-6xl"
+          />
+        </SharedPicture>
         <div className="min-w-0 flex-[1_1_12rem] pb-1">
           <h1 className="page-title wrap-break-word">{profile.name}</h1>
           <p className="min-h-6 wrap-break-word text-muted-foreground">{profile.city}</p>
@@ -117,7 +121,7 @@ export default async function PersonPage({ params }: PageProps<"/people/[handle]
           <Report profile={profile} />
         </Suspense>
       </div>
-    </main>
+    </Page>
   );
 }
 

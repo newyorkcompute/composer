@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { AccountMain } from "@/components/AccountPage";
 import { freeOffer, toDollars, type FreeOffer } from "@/lib/free-offer";
 import { canSignUp } from "@/lib/new-users";
 
@@ -20,12 +21,12 @@ export default async function SignInPage() {
   // The page is the same for everyone. It is made during the build, and again after each minute.
   const [isOpen, offer] = await Promise.all([canSignUp(), freeOffer()]);
   return (
-    <>
+    <AccountMain>
       <SignInForm
         canEmail={process.env.EMAIL_SIGN_IN === "on"}
         offer={isOpen ? describeOffer(offer) : null}
       />
       <SignInPicture />
-    </>
+    </AccountMain>
   );
 }

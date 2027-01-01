@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
+import { Skeleton } from "@composer/ui/components/skeleton";
 
-import { AccountHeading } from "@/components/AccountPage";
+import { AccountHeading, AccountMain } from "@/components/AccountPage";
+import { Loading } from "@/components/Page";
 import { FormButton } from "@/components/form-controls";
 import { currentAccount } from "@/lib/account";
 import { signInPath } from "@/lib/next-path";
@@ -17,12 +18,26 @@ export const metadata: Metadata = { title: "Choose a plan", robots: { index: fal
 
 export default function PlanPage({ searchParams }: PageProps<"/account/plan">) {
   return (
-    <>
+    <AccountMain>
       <AccountHeading title="Choose a plan" />
-      <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+      <Loading shapes={<PlanShapes />}>
         <PlanForm searchParams={searchParams} />
-      </Suspense>
-    </>
+      </Loading>
+    </AccountMain>
+  );
+}
+
+/** The two plans, the button and the text under it. */
+function PlanShapes() {
+  return (
+    <div role="status" aria-label="Loading the plans" className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3">
+        <Skeleton className="h-22.5 w-full rounded-xl" />
+        <Skeleton className="h-22.5 w-full rounded-xl" />
+      </div>
+      <Skeleton className="h-11 w-full rounded-full pointer-fine:h-9" />
+      <Skeleton className="h-4 w-full" />
+    </div>
   );
 }
 

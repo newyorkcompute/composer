@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { Page } from "@/components/Page";
 import { ContactLink, Topic } from "@/components/site/LegalText";
 import { REPOSITORY_URL } from "@/lib/repository";
 import { songsAreOn } from "@/lib/songs/settings";
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   const payments = stripeSettings();
   return (
-    <main id="content" className="site-width pt-[clamp(36px,6vw,80px)]">
+    <Page className="site-width pt-[clamp(36px,6vw,80px)]">
       <div className="flex max-w-[65ch] flex-col gap-10">
         <div className="flex flex-col gap-3">
           <h1 className="page-title">Terms</h1>
@@ -237,7 +238,7 @@ export default function TermsPage() {
           </p>
         </Topic>
       </div>
-    </main>
+    </Page>
   );
 }
 

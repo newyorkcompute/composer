@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Page } from "@/components/Page";
 import { CreditCalculator } from "@/components/site/CreditCalculator";
 import { FreeOfferCards } from "@/components/site/FreeOfferCards";
 import { PlanCards } from "@/components/site/PlanCards";
@@ -15,10 +16,7 @@ export default async function PricingPage() {
   // The page is made again after each minute, so a setting that was missing during the build shows up.
   const offer = stripeSettings() ? null : await freeOffer();
   return (
-    <main
-      id="content"
-      className="site-width flex flex-col gap-[clamp(72px,9vw,128px)] pt-[clamp(40px,6vw,88px)]"
-    >
+    <Page className="site-width flex flex-col gap-[clamp(72px,9vw,128px)] pt-[clamp(40px,6vw,88px)]">
       {offer ? (
         <div className="flex flex-col gap-10">
           <Heading
@@ -40,7 +38,7 @@ export default async function PricingPage() {
         <h2 className="section-title">Questions</h2>
         <Questions offer={offer} />
       </section>
-    </main>
+    </Page>
   );
 }
 

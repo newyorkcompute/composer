@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Page } from "@/components/Page";
 import { PostDate } from "@/components/blog/PostDate";
 import { PostPicture } from "@/components/blog/PostPicture";
 import { allPosts } from "@/lib/posts";
@@ -17,7 +18,7 @@ export default function BlogPage() {
   if (posts.length === 0) notFound();
 
   return (
-    <main id="content" className="site-width flex flex-col gap-10 pt-[clamp(40px,6vw,88px)]">
+    <Page className="site-width flex flex-col gap-10 pt-[clamp(40px,6vw,88px)]">
       <h1 className="page-title">Blog</h1>
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
         {posts.map(({ slug, title, description, date, picture }, index) => (
@@ -45,6 +46,6 @@ export default function BlogPage() {
           </li>
         ))}
       </ul>
-    </main>
+    </Page>
   );
 }

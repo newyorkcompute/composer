@@ -1,7 +1,7 @@
 import { Skeleton } from "@composer/ui/components/skeleton";
 
-/** Songs with their artists in a list before they have loaded, each as tall as the real one. What holds it says that it is loading. */
-export function SongListSkeleton() {
+/** Songs in a list before they have loaded, each as tall as the real one. What holds it says that it is loading. */
+export function SongListSkeleton({ showsArtists = false }: { showsArtists?: boolean }) {
   return (
     <div className="flex flex-col divide-y">
       {["first", "second", "third"].map((key) => (
@@ -11,10 +11,12 @@ export function SongListSkeleton() {
         >
           <Skeleton className="aspect-square w-full rounded-lg sm:rounded-xl" />
           <div className="flex min-w-0 flex-col gap-2.5">
-            <div className="-my-1 flex h-8 items-center gap-2">
-              <Skeleton className="size-6 rounded-full" />
-              <Skeleton className="h-3.5 w-24" />
-            </div>
+            {showsArtists && (
+              <div className="-my-1 flex h-8 items-center gap-2">
+                <Skeleton className="size-6 rounded-full" />
+                <Skeleton className="h-3.5 w-24" />
+              </div>
+            )}
             <div className="flex items-center gap-3">
               <Skeleton className="size-11 rounded-full" />
               <div className="min-w-0 flex-1">

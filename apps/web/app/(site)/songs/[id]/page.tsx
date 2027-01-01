@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense, type CSSProperties } from "react";
 import googleLogo from "@composer/ui/company-logos/google.svg";
@@ -9,12 +8,15 @@ import { Avatar } from "@composer/ui/components/avatar";
 import { Skeleton } from "@composer/ui/components/skeleton";
 import type { MusicCompany } from "@composer/cloud/songs-contract";
 
+import { Page } from "@/components/Page";
 import { Comments } from "@/components/songs/Comments";
 import { COVER_PICTURES } from "@/components/songs/covers";
 import { DeleteSongButton } from "@/components/songs/DeleteSongButton";
 import { LikeButton } from "@/components/songs/LikeButton";
 import { ReportSong } from "@/components/songs/ReportDialog";
 import { ShareButton } from "@/components/songs/ShareButton";
+import { ProfileLink, SongLink } from "@/components/songs/links";
+import { SharedPicture } from "@/components/songs/SharedPicture";
 import { songTime } from "@/components/songs/song-time";
 import { SongPlayback } from "@/components/songs/SongPlayback";
 import { FollowButton } from "@/components/songs/FollowButton";
@@ -74,34 +76,35 @@ export default async function SongPage({ params }: PageProps<"/songs/[id]">) {
   const marks = comments.map(({ id, author, text, seconds }) => ({ id, name: author.name, text, seconds }));
 
   return (
-    <main id="content" className="site-width pt-[clamp(28px,4vw,56px)]">
+    <Page className="site-width pt-[clamp(28px,4vw,56px)]">
       <SongPlayback songId={song.id}>
         <div className="flex flex-col gap-10">
           <header
             className="song-stage grid items-center gap-x-10 gap-y-6 p-4.5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_19.5rem]"
             style={{ "--cover-color": `var(--color-cover-${song.cover})` } as CSSProperties}
           >
-            <Image
-              src={COVER_PICTURES[song.cover]}
-              alt=""
-              preload
-              fetchPriority="high"
-              decoding="sync"
-              sizes="(min-width: 1024px) 312px, 240px"
-              className="aspect-square w-60 max-w-full rounded-xl object-cover lg:order-last lg:w-full"
-            />
+            <SharedPicture of={`song-${song.id}`}>
+              <Image
+                src={COVER_PICTURES[song.cover]}
+                alt=""
+                preload
+                fetchPriority="high"
+                decoding="sync"
+                sizes="(min-width: 1024px) 312px, 240px"
+                className="aspect-square w-60 max-w-full rounded-xl object-cover lg:order-last lg:w-full"
+              />
+            </SharedPicture>
             <div className="flex min-w-0 flex-col gap-8 lg:self-stretch">
               <div className="flex items-center gap-4.5">
                 <PlayButton title={song.title} />
                 <div className="min-w-0">
                   <h1 className="page-title wrap-break-word">{song.title}</h1>
-                  <Link
-                    href={`/people/${artist.handle}`}
-                    prefetch
+                  <ProfileLink
+                    handle={artist.handle}
                     className="-mb-2 inline-flex min-h-9 items-center text-lg wrap-break-word underline-offset-4 hover:underline"
                   >
                     {artist.name}
-                  </Link>
+                  </ProfileLink>
                 </div>
               </div>
               <div className="mt-auto">
@@ -159,7 +162,7 @@ export default async function SongPage({ params }: PageProps<"/songs/[id]">) {
           </div>
         </div>
       </SongPlayback>
-    </main>
+    </Page>
   );
 }
 
@@ -198,20 +201,22 @@ async function ViewerComments({ song, comments }: { song: Song; comments: SongCo
 function OtherSong({ song }: { song: SongSummary }) {
   return (
     <li>
-      <Link href={`/songs/${song.id}`} prefetch className="group flex items-center gap-3 py-2">
-        <Image
-          src={COVER_PICTURES[song.cover]}
-          alt=""
-          sizes="56px"
-          className="size-14 shrink-0 rounded-lg border object-cover"
-        />
+      <SongLink id={song.id} className="group flex items-center gap-3 py-2">
+        <SharedPicture of={`song-${song.id}`}>
+          <Image
+            src={COVER_PICTURES[song.cover]}
+            alt=""
+            sizes="56px"
+            className="size-14 shrink-0 rounded-lg border object-cover"
+          />
+        </SharedPicture>
         <span className="min-w-0">
           <span className="block font-medium wrap-break-word underline-offset-4 group-hover:underline">{song.title}</span>
           <span className="text-sm text-muted-foreground tabular-nums">
             {[song.genre, songTime(song.seconds)].filter(Boolean).join(", ")}
           </span>
         </span>
-      </Link>
+      </SongLink>
     </li>
   );
 }
@@ -244,14 +249,16 @@ function Artist({ song, followers }: { song: Song; followers: number }) {
   const person: Person = song.profiles;
   return (
     <section aria-label="Artist" className="flex items-center gap-3.5">
-      <Avatar name={person.name} picture={person.picture} className="size-14 text-xl" />
+      <SharedPicture of={`person-${person.handle}`}>
+        <Avatar name={person.name} picture={person.picture} className="size-14 text-xl" />
+      </SharedPicture>
       <div className="min-w-0 flex-1 leading-snug">
-        <Link
-          href={`/people/${person.handle}`}
+        <ProfileLink
+          handle={person.handle}
           className="text-lg font-medium wrap-break-word underline-offset-4 hover:underline"
         >
           {person.name}
-        </Link>
+        </ProfileLink>
         <p className="text-sm text-muted-foreground tabular-nums">
           {followers} {followers === 1 ? "follower" : "followers"}
         </p>

@@ -1,5 +1,6 @@
 @import "@composer/ui/tailwind.css";
 @import "../components/demo-songs/demo-songs.css";
+@import "../components/page-transitions.css";
 @import "../components/sunlight/sunlight.css";
 
 /* The website's own grounds. Everything else looks as it does in the app. */

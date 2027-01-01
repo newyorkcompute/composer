@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
+import { Skeleton } from "@composer/ui/components/skeleton";
 
-import { AccountHeading, AccountPage } from "@/components/AccountPage";
+import { AccountHeading, AccountMain, AccountPage } from "@/components/AccountPage";
+import { Loading } from "@/components/Page";
 import { currentAccount } from "@/lib/account";
 import { signInPath } from "@/lib/next-path";
 import { personClient } from "@/lib/supabase/clients";
@@ -15,10 +16,12 @@ export const metadata: Metadata = { title: "Sign in to the app", robots: { index
 export default function ConsentPage({ searchParams }: PageProps<"/oauth/consent">) {
   return (
     <AccountPage>
-      <AccountHeading title="Sign in to the Composer app" />
-      <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
-        <Consent searchParams={searchParams} />
-      </Suspense>
+      <AccountMain>
+        <AccountHeading title="Sign in to the Composer app" />
+        <Loading shapes={<ConsentShapes />}>
+          <Consent searchParams={searchParams} />
+        </Loading>
+      </AccountMain>
     </AccountPage>
   );
 }
@@ -39,6 +42,18 @@ async function Consent({ searchParams }: Pick<PageProps<"/oauth/consent">, "sear
       authorizationId={id}
       link={"redirect_url" in data ? data.redirect_url : undefined}
     />
+  );
+}
+
+/** Two or three lines and a button. */
+function ConsentShapes() {
+  return (
+    <div role="status" aria-label="Loading your account" className="flex flex-col">
+      <Skeleton className="my-1 h-4 w-full" />
+      <Skeleton className="my-1 h-4 w-full" />
+      <Skeleton className="my-1 h-4 w-2/5" />
+      <Skeleton className="mt-4 h-11 w-full rounded-full pointer-fine:h-9" />
+    </div>
   );
 }
 
