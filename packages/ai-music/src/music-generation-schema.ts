@@ -3,7 +3,7 @@ import { z } from "zod";
 import { compositionPlanGenerationChunkSchema, compositionPlanSchema } from "@composer/song/composition-plan";
 import { MAX_LYRICS_LENGTH } from "@composer/song/music-generation-provenance";
 import { ACE_MUSIC_MAX_SCORE_LENGTH } from "./ace-music-limits";
-import { MAX_PROMPT_MUSIC_LENGTH_MS } from "./music-provider";
+import { MAX_PROMPT_MUSIC_LENGTH_MS, MUSIC_PROVIDER_IDS } from "./music-provider";
 
 const musicRequestIdSchema = z.string().uuid();
 
@@ -46,6 +46,8 @@ const promptBasedMusicGenerationRequestSchema = z.object({
   lyrics: musicLyricsSchema.optional(),
   /** Chords and melody to build the music around, for a provider that has the `score` capability. */
   score: z.string().max(ACE_MUSIC_MAX_SCORE_LENGTH).optional(),
+  /** Goes before the active provider, if it can be used. */
+  providerId: z.enum(MUSIC_PROVIDER_IDS).optional(),
   projectGeneration: z.number().int().min(0),
   requestId: musicRequestIdSchema,
 });

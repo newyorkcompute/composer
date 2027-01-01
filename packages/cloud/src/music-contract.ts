@@ -106,6 +106,8 @@ export const musicJobSchema = z.discriminatedUnion("job", [
       voice: musicLayerVoiceSchema.optional(),
       durationMs: z.number().int().min(LYRIA_MIN_UPLOAD_MS).max(LYRIA_MAX_UPLOAD_MS),
       tempoBpm: z.number().positive().max(400),
+      /** The app can do with only the arrangement. Older apps can't. */
+      canSplit: z.boolean().optional(),
     })
     .strict(),
 ]);

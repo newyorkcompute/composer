@@ -60,6 +60,8 @@ export interface PlaceGeneratedAudioPreviewInput {
   /** Keep the whole take and lengthen the project to hold it. */
   fullSong?: boolean;
   trackId?: string;
+  /** Leaves the selected track alone, which otherwise gets the audio. */
+  onNewTrack?: boolean;
   description: string;
   /** Makes the project long enough for all of the audio, not just the bar range. */
   growProject?: boolean;
@@ -219,7 +221,7 @@ function resolvePlacementTarget(
   const selectedAudioTrack = project.selection.trackIds
     .map((id) => project.tracks.find((track) => track.id === id))
     .find((track): track is AudioTrack => track?.kind === "audio");
-  const targetTrack = requestedTrack ?? selectedAudioTrack;
+  const targetTrack = input.onNewTrack ? undefined : (requestedTrack ?? selectedAudioTrack);
   const newTrack = targetTrack ? null : createEmptyAudioTrack(input.clipName);
   const trackId = targetTrack?.id ?? newTrack!.id;
   const trackName = targetTrack

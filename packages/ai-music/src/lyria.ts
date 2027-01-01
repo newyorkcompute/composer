@@ -18,6 +18,8 @@ export type LyriaDeps = {
   signal?: AbortSignal;
   /** Whoever asks pays nothing for a job that fails, even if Google bills part of it. */
   failuresAreFree?: boolean;
+  /** Google sent a block as a normal reply. It bills no blocked request. */
+  onBlockedReply?: () => void;
 };
 
 export type LyriaGenerateInput = {
@@ -259,6 +261,7 @@ async function sendLyriaRequest(
     uploadedAudio: input.audioReference !== undefined,
     chained: input.previousInteractionId !== undefined,
   };
+  let accepted = false;
 
   try {
     const response = await fetchImpl(LYRIA_INTERACTIONS_URL, {
@@ -290,6 +293,7 @@ async function sendLyriaRequest(
       });
     }
 
+    accepted = true;
     const parsed = parseLyriaInteraction(
       await response.json(),
       request,
@@ -329,6 +333,7 @@ async function sendLyriaRequest(
       },
     };
   } catch (error) {
+    if (accepted && error instanceof LyriaRequestError && error.refused) deps.onBlockedReply?.();
     if (deps.signal?.aborted) {
       throw new MusicCancelledError();
     }
