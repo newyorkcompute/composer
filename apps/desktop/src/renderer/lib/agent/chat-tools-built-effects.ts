@@ -123,7 +123,7 @@ export async function runGetBuiltEffect(
 }
 
 export async function runChangeBuiltEffect(
-  { effect, knobs = [], ...request }: AgentToolInput<"changeBuiltEffect">,
+  { effect, knobs = [], enabled, position, ...request }: AgentToolInput<"changeBuiltEffect">,
   deps: ChatToolDeps,
 ): Promise<ToolResult> {
   const made = effect && (await toRecipe(effect, deps));
@@ -140,18 +140,21 @@ export async function runChangeBuiltEffect(
   const missing = knobs.find(({ id }) => !known.has(id));
   if (missing) return fail(`It has no knob with the id “${missing.id}”. It has: ${[...known].join(", ")}.`);
   const kept = Object.fromEntries(Object.entries(insert.values).filter(([id]) => known.has(id)));
-  const changed: RecipeInsert = { ...insert, recipe, values: kept, bypass: false };
+  const isNew = effect !== undefined || knobs.length > 0;
+  const isOn = enabled ?? (isNew || !insert.bypass);
+  const changed: RecipeInsert = { ...insert, recipe, values: kept, bypass: !isOn };
   // A knob that a curve moves would not be heard.
   const automated = knobs
     .flatMap(({ id }) => insertAutomationTarget(changed, id) ?? [])
     .find((target) => isAutomated(channel, target));
   if (automated) return automationError(channel, automated);
 
-  const inserts = withRecipeValues(
+  const turned = withRecipeValues(
     channel.inserts.map((other) => (other.id === insert.id ? changed : other)),
     insert.id,
     Object.fromEntries(knobs.map(({ id, value }) => [id, value])),
   );
+  const inserts = position === undefined ? turned : moveTrackInsert(turned, insert.id, position - 1);
   const isOfEffect = (target: string) => parseRecipeTarget(target)?.insertId === insert.id;
   const automation = channel.automation.filter(
     ({ target }) => !isOfEffect(target) || hasAutomationTarget({ ...channel, inserts }, target),

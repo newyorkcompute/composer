@@ -27,6 +27,43 @@ it("says why an effect is no good", async () => {
   expect(await problemOf(blocks({ id: "out", block: "multiply", a: "in", b: 0 }))).toMatch(/Nothing comes out/);
   expect(await problemOf({ ...blocks({ id: "out", block: "multiply", a: "in", b: 1 }), level: 1 })).toMatch(/stays as it was/);
   expect(await problemOf(blocks({ id: "out", block: "add", a: "in", b: 0.4 }))).toMatch(/above or below zero/);
+  const apart = [{ id: "side", block: "pan", in: 0.4, place: 1 }, { id: "other", block: "pan", in: -0.4, place: -1 }, { id: "both", block: "add", a: "side", b: "other" }, { id: "out", block: "add", a: "in", b: "both" }] as const;
+  expect(await problemOf(blocks(...apart))).toMatch(/above or below zero/);
+});
+
+it("hears that only the loudness is other, which it evens out", async () => {
+  const half: Recipe["blocks"] = [{ id: "out", block: "multiply", a: "in", b: 0.5 }];
+  const check = await checkRecipe({ name: "Half", knobs: [], blocks: half, output: "out" }, AT_120);
+  expect(check).toMatchObject({ ok: false, problem: expect.stringMatching(/stays as it was/) });
+});
+
+it("turns down a knob that does nothing", async () => {
+  const dead = { id: "glue", name: "Glue", min: 0, max: 1, value: 0.5, unit: "%" } as const;
+  expect(await problemOf({ knobs: [...TEST_RECIPES.dirt.knobs, dead] })).toMatch(/“Glue” changes nothing/);
+});
+
+it("follows echoes through several lines in a circle", async () => {
+  const circle = (count: number, back: number) => {
+    const names = ["one", "two", "three", "four"].slice(0, count);
+    const reads = names.map((line) => ({ id: `${line}Echo`, block: "read" as const, line, seconds: 2 }));
+    const writes = names.slice(1).map((line, index) => ({ id: line, block: "write" as const, line, in: reads[index]!.id }));
+    const last = reads.at(-1)!.id;
+    return checkRecipe({
+      name: "Circle",
+      knobs: [],
+      blocks: [
+        ...reads,
+        ...writes,
+        { id: "back", block: "multiply", a: last, b: back },
+        { id: "fed", block: "add", a: "in", b: "back" },
+        { id: "one", block: "write", line: "one", in: "fed" },
+        { id: "out", block: "add", a: "in", b: last },
+      ],
+      output: "out",
+    }, AT_120);
+  };
+  expect(await circle(3, 0.6)).toMatchObject({ ok: true });
+  expect(await circle(4, 1)).toMatchObject({ ok: false, problem: expect.stringMatching(/never fades/) });
 });
 
 it("turns down a loop that never ends, also if only a knob makes it so", async () => {

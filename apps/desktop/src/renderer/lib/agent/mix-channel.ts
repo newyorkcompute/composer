@@ -136,6 +136,10 @@ export function isAutomated(
 
 const roundTo = (value: number, digits: number) => Number(value.toFixed(digits));
 
+/** Close to what it is, and never past an end of the knob, so that the chat can send it back. */
+const knobValueAt = (knob: RecipeKnob, position: number) =>
+  Math.min(knob.max, Math.max(knob.min, Number(recipeKnobAt(knob, position).toPrecision(5))));
+
 const volumeInDb = (volume: number) => roundTo(linearTrackVolumeToDb(volume), 1);
 
 function curveSetting(channel: MixChannel, target: TrackAutomationTarget): Pick<CurveSummary, "setting" | "effectId" | "knobId"> {
@@ -166,7 +170,7 @@ function summarizeCurve(
     enabled,
     points: points.slice(0, MAX_LISTED_POINTS).map(({ beat, value }) => ({
       bar: roundTo(beatsToBars(beat, timeSignature), 3),
-      value: isVolume ? volumeInDb(value) : roundTo(knob ? recipeKnobAt(knob, value) : value, 3),
+      value: isVolume ? volumeInDb(value) : knob ? knobValueAt(knob, value) : roundTo(value, 3),
     })),
     ...(points.length > MAX_LISTED_POINTS && { pointCount: points.length }),
   };

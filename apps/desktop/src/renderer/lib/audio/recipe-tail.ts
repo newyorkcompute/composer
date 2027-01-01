@@ -1,5 +1,6 @@
 import { BLOCK_FRAMES, EffectVoices } from "@composer/effects/effect-voices";
 import { recipeKnobValue } from "@composer/song/recipe-knobs";
+import type { Recipe } from "@composer/song/recipes";
 import type { RecipeInsert } from "@composer/song/track-inserts";
 import { effectsBytes } from "./effect-node";
 import { recipeProgram } from "./recipe-programs";
@@ -16,11 +17,9 @@ const MAX_TAIL_SECONDS = 60;
 
 let voices: EffectVoices | undefined;
 
-/** Echo lines can feed each other in a circle, so each stretch has every echo in it only if it is as long as all of them. */
-function stretchSecondsOf({ recipe }: RecipeInsert): number {
-  const lines = new Set(recipe.blocks.flatMap((block) => ("line" in block ? [block.line] : [])));
-  return LINE_SECONDS * Math.max(1, lines.size);
-}
+/** Echo lines can feed each other in a circle, so a stretch has every echo in it only if it is as long as all of them. */
+export const secondsForEveryEcho = (recipe: Recipe, lineSeconds: number): number =>
+  lineSeconds * Math.max(1, new Set(recipe.blocks.flatMap((block) => ("line" in block ? [block.line] : []))).size);
 
 /** Each side gets another sound, because an effect can play only what differs between them. */
 const BURST_PERIODS = [24, 34];
@@ -64,7 +63,7 @@ function listen(insert: RecipeInsert, secondsPerBeat: number, stretchSeconds: nu
 }
 
 function measure(insert: RecipeInsert, secondsPerBeat: number): number {
-  const stretchSeconds = stretchSecondsOf(insert);
+  const stretchSeconds = secondsForEveryEcho(insert.recipe, LINE_SECONDS);
   const { peaks, lastHeard } = listen(insert, secondsPerBeat, stretchSeconds);
   const [before, last] = [peaks.at(-2)!, peaks.at(-1)!];
   if (last <= QUIET) return Math.max(0, lastHeard - BURST_SECONDS);

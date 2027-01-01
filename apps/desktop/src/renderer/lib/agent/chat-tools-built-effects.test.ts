@@ -106,9 +106,34 @@ it("turns knobs, and keeps those of a rebuilt effect that stay", async () => {
 it("leaves a knob to its curve, and takes away the curve of a knob that is gone", async () => {
   const { run, drums } = setup({ ...withTape(), automation: [curveOn("wobble"), curveOn("mix")] });
   expect(await run("changeBuiltEffect", { ...TAPE, knobs: [{ id: "mix", value: 1 }] })).toMatchObject({ ok: false });
-  const effect = { ...TEST_RECIPES.dirt, knobs: [...TEST_RECIPES.dirt.knobs, tape.knobs.find(({ id }) => id === "mix")!] };
+  const { dirt } = TEST_RECIPES;
+  const effect = {
+    ...dirt,
+    knobs: [...dirt.knobs, tape.knobs.find(({ id }) => id === "mix")!],
+    blocks: [...dirt.blocks, { id: "mixed", block: "mix" as const, a: "in", b: dirt.output, amount: { knob: "mix" } }],
+    output: "mixed",
+  };
   expect(await run("changeBuiltEffect", { ...TAPE, effect })).toMatchObject({ ok: true, note: expect.stringMatching(/1 automation curve/) });
   expect(drums().automation.map(({ target }) => target)).toEqual(["recipe:mix:tape"]);
+});
+
+it("switches an effect off and on, and moves it", async () => {
+  const { run, drums } = setup({ inserts: [...withTape().inserts, createTrackInsert("eq", "eq")] });
+  await run("changeBuiltEffect", { ...TAPE, enabled: false });
+  await run("changeBuiltEffect", { ...TAPE, position: 2 });
+  expect(drums().inserts).toMatchObject([{ id: "eq" }, { id: "tape", bypass: true }]);
+  await run("changeBuiltEffect", { ...TAPE, knobs: [{ id: "mix", value: 0.7 }] });
+  expect(drums().inserts[1]).toMatchObject({ bypass: false });
+  expect(() => run("changeBuiltEffect", TAPE)).toThrow(/Give knobs/);
+});
+
+it("tells the chat values that the knob can have", async () => {
+  const short = { id: "gap", name: "Gap", min: 0.0008, max: 0.0009, value: 0.0008, unit: "s" as const };
+  const recipe = { ...TEST_RECIPES.tide, knobs: [...TEST_RECIPES.tide.knobs, short] };
+  const { run } = setup({ inserts: [createRecipeInsert(recipe, "tape")] });
+  const points = [{ bar: 0, value: 0.0008 }, { bar: 2, value: 0.0009 }];
+  const curve = { trackId: DRUMS, setting: "knob", effectId: "tape", knobId: "gap", points };
+  expect(await run("automateTracks", { curves: [curve] })).toMatchObject({ tracks: [{ automation: [{ points }] }] });
 });
 
 it("moves a knob over time, in the unit of the knob", async () => {

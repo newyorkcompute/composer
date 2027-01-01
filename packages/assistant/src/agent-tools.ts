@@ -1012,7 +1012,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   changeBuiltEffect: {
     description:
-      "Change an effect from buildEffect. knobs turns its knobs. effect rebuilds it, for a new knob or another sound: give the whole effect, written as for buildEffect, and keep the ids of knobs that stay, so that they stay where the user put them. Tested and applied like buildEffect. mixTracks switches it off, moves it or takes it away.",
+      "Change an effect from buildEffect. knobs turns its knobs. effect rebuilds it, for a new knob or another sound: give the whole effect, written as for buildEffect, and keep the ids of knobs that stay, so that they stay where the user put them. Tested and applied like buildEffect. enabled switches it on or off, and position moves it. removeEffects in mixTracks takes it away.",
     inputSchema: z
       .object({
         trackId: builtEffectTrackId,
@@ -1023,9 +1023,11 @@ export const AGENT_TOOL_DEFINITIONS = {
           .min(1)
           .max(MAX_RECIPE_KNOBS)
           .optional(),
+        enabled: effectSwitch.enabled,
+        position: effectSwitch.position,
       })
-      .refine(({ effect, knobs }) => effect !== undefined || knobs !== undefined, {
-        message: "Give knobs, effect or both.",
+      .refine(({ trackId: _, effectId: __, ...changes }) => Object.values(changes).some((change) => change !== undefined), {
+        message: "Give knobs, effect, enabled or position.",
       }),
   },
   setPluginSettings: {

@@ -37,7 +37,7 @@ it("takes a knob with a name that every object knows", () => {
   const odd = { ...speed!, id: "constructor" };
   expect(recipeKnobValue({ values: {} }, odd)).toBe(2);
   const [turned] = withRecipeValues([{ ...insert, recipe: { ...tide, knobs: [odd] } }], "tide", {});
-  expect(turned).toMatchObject({ values: {} });
+  expect(turned).toHaveProperty("values", {});
 });
 
 it("gives every octave of a frequency the same part of its curve", () => {

@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { insertAutomationTarget } from "@composer/song/automation-targets";
 import { TEST_RECIPES } from "@composer/song/recipe-fixtures";
 import { createRecipeInsert } from "@composer/song/recipe-knobs";
-import type { Recipe } from "@composer/song/recipes";
+import type { Recipe, RecipeSignal } from "@composer/song/recipes";
 import type { TrackAutomationLane } from "@composer/song/track-automation";
-import { createTrackInsert, type TrackInsert } from "@composer/song/track-inserts";
+import { createTrackInsert, type RecipeInsert, type TrackInsert } from "@composer/song/track-inserts";
 import { buildControlSchedule, insertsAtTheirPeak, turnsBefore, windowFrom } from "./insert-automation";
 import { nativeControlRules, type ControlRule } from "./device-controls";
 
@@ -111,22 +111,39 @@ it("finds how far curves push a device, for its tail", () => {
   expect(insertsAtTheirPeak([reverb], [{ ...curve, enabled: false }], 0.5)).toEqual([reverb]);
 });
 
-it("finds the end of a knob's curve where an effect rings the longest, also when that is the lowest", () => {
-  const shorter = {
-    ...TEST_RECIPES.bounce,
-    knobs: [{ id: "damp", name: "Damp", min: 0, max: 1, value: 1, unit: "%" as const }],
-    blocks: TEST_RECIPES.bounce.blocks.map((block) =>
-      block.id === "back" ? { ...block, b: { knob: "damp", from: 0.9, to: 0 } } : block,
-    ),
-  } as Recipe;
-  const insert = createRecipeInsert(shorter, "bounce");
-  const curve = {
-    target: insertAutomationTarget(insert, "damp")!,
-    enabled: true,
-    interpolation: "linear" as const,
-    points: [[0, 1], [4, 0]].map(([beat, value]) => ({ id: `ap-${beat}`, beat: beat!, value: value! })),
+it("finds the ends of its knobs' curves where an effect rings the longest", () => {
+  const percent = (id: string) => ({ id, name: id, min: 0, max: 1, value: id === "damp" ? 1 : 0, unit: "%" as const });
+  const echo = (repeats: RecipeSignal, knobs: string[]): RecipeInsert => {
+    const recipe: Recipe = {
+      name: "Echo",
+      knobs: knobs.map(percent),
+      blocks: [
+        { id: "echo", block: "read", line: "tape", seconds: 0.2 },
+        { id: "back", block: "multiply", a: "echo", b: repeats },
+        { id: "fed", block: "add", a: "in", b: "back" },
+        { id: "kept", block: "write", line: "tape", in: "fed" },
+        { id: "out", block: "mix", a: "in", b: "echo", amount: knobs.includes("wet") ? { knob: "wet" } : 0.5 },
+      ],
+      output: "out",
+      level: 1,
+    };
+    return createRecipeInsert(recipe, "echo");
   };
-  expect(insertsAtTheirPeak([insert], [curve], 0.5)).toEqual([{ ...insert, values: { damp: 0 } }]);
+  const longest = (insert: RecipeInsert) => {
+    const curves = insert.recipe.knobs.map(({ id }) => ({
+      target: insertAutomationTarget(insert, id)!,
+      enabled: true,
+      interpolation: "linear" as const,
+      points: [0, 1].map((at) => ({ id: `ap-${at}`, beat: at, value: at })),
+    }));
+    const [found] = insertsAtTheirPeak([insert], curves, 0.5);
+    return found?.type === "recipe" ? found.values : undefined;
+  };
+  // A knob that makes it ring shorter.
+  expect(longest(echo({ knob: "damp", from: 0.9, to: 0 }, ["damp"]))).toEqual({ damp: 0 });
+  // The repeats are heard only while the other knob is up.
+  expect(longest(echo({ knob: "repeats", from: 0, to: 0.9 }, ["repeats", "wet"]))).toEqual({ repeats: 1, wet: 1 });
+  expect(longest(echo({ knob: "damp", from: 0.9, to: 0 }, ["damp", "wet"]))).toEqual({ damp: 0, wet: 1 });
 });
 
 it("counts how often a device has moved since the song started", () => {
