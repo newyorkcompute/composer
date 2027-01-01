@@ -10,7 +10,8 @@ interface TreeWindowView<Row> {
 
 /**
  * Picks the rows of a long tree that are in view, so only those are in the page.
- * The row that last had the focus stays too, as the keyboard starts from it.
+ * The row that last had the focus stays too, as the keyboard starts from it, and so does the
+ * one below: in an open folder that is the first child, where the right arrow key goes.
  */
 export function createTreeWindow<Row extends { value: string }>(estimatedRowHeight: number) {
   let rows: readonly Row[] = [];
@@ -22,7 +23,10 @@ export function createTreeWindow<Row extends { value: string }>(estimatedRowHeig
     count: () => rows.length,
     key: (index) => rows[index]!.value,
     estimate: () => estimatedRowHeight,
-    keep: () => (focused === null ? [] : [indexOf(focused)]),
+    keep: () => {
+      const index = indexOf(focused);
+      return [index, index + 1].filter((kept) => index >= 0 && kept < rows.length);
+    },
     overscan: 8,
   });
 

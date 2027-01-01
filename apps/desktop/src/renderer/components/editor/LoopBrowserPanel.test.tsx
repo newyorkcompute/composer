@@ -428,6 +428,15 @@ describe("LoopBrowserPanel", () => {
     await user.keyboard("{ArrowUp}{Enter}");
     expect(screen.getByRole("treeitem", { name: "Kick 4998" })).toHaveFocus();
     await waitFor(() => expect(readFile).toHaveBeenCalledWith("kick-4998"));
+
+    // Right goes into an open folder at its first sample, also when that is out of view.
+    act(() => list.scrollTo({ top: 0 }));
+    const folder = screen.getByRole("treeitem", { name: "Drums" });
+    act(() => folder.focus());
+    act(() => list.scrollTo({ top: 1_000 * ROW_HEIGHT }));
+    expect(folder).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("treeitem", { name: "Kick 0" })).toHaveFocus();
   });
 
   it("shows where a generated sample came from beside the volume, and its length above", async () => {
