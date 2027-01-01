@@ -4,6 +4,7 @@ import {
   autoUpdater,
   dialog,
   nativeImage,
+  powerMonitor,
   protocol,
   safeStorage,
 } from "electron";
@@ -36,6 +37,7 @@ import { PostHog } from "./main/posthog";
 import { GeminiSettingsService } from "./main/gemini-settings-service";
 import { MusicProviderRegistry } from "./main/music-providers";
 import { showUpdateStatus } from "./main/show-update-status";
+import { UpdateNews } from "./main/update-news";
 import { openInBrowser } from "./main/open-in-browser";
 import { OpenAiCredentialStore } from "./main/openai-credential-store";
 import { OpenAiSettingsService } from "./main/openai-settings-service";
@@ -100,6 +102,7 @@ const SYSTEM_NAMES: Partial<Record<NodeJS.Platform, string>> = {
 let account: ComposerAccount | null = null;
 let reports: Reports | null = null;
 let menu: ApplicationMenu | null = null;
+let updates: AppUpdates | null = null;
 
 const windows = new ProjectWindows(() => {
   menu?.syncHistory();
@@ -108,6 +111,7 @@ const windows = new ProjectWindows(() => {
 const closing = new Closing(
   () => windows.all,
   () => app.quit(),
+  () => updates?.cancelRestart(),
 );
 
 function setDevelopmentDockIcon(): void {
@@ -459,9 +463,10 @@ async function start(): Promise<void> {
     );
   });
   configureMediaPermissions((webContents) => windows.find(webContents) !== null);
-  const updates = new AppUpdates({
+  const appUpdates = new AppUpdates({
     currentVersion: app.getVersion(),
     updater: autoUpdater,
+    powerMonitor,
     restart: () => {
       closing.quitting = "update";
       app.quit();
@@ -474,20 +479,25 @@ async function start(): Promise<void> {
     onChange: (status) => windows.broadcast(IPC_CHANNELS.updatesChanged, status),
     onFailure: (error) => void reports?.reportError(error, "update", "node", true),
   });
+  updates = appUpdates;
+  const welcome = new Welcome(app.getPath("userData"));
+  const updateNews = new UpdateNews(app.getPath("userData"), app.getVersion());
+  await updateNews.restore({ isWelcomeDue: await welcome.isDue() });
   menu = new ApplicationMenu({
     windows,
     recentProjects,
     openWindow: openAnotherWindow,
-    checkForUpdates: CAN_UPDATE ? () => void showUpdateStatus(updates, app.getVersion()) : undefined,
+    checkForUpdates: CAN_UPDATE ? () => void showUpdateStatus(appUpdates, app.getVersion()) : undefined,
   });
   const { rebuild: rebuildApplicationMenu } = menu;
   registerIpcHandlers({
     windows,
     account,
-    updates,
+    updates: appUpdates,
+    updateNews,
     projectsFolder,
     appearance,
-    welcome: new Welcome(app.getPath("userData")),
+    welcome,
     reports,
     sampleLibrary,
     splice,
@@ -516,7 +526,7 @@ async function start(): Promise<void> {
   // Composer can stay open for days. Coming back to it counts for the day too.
   app.on("browser-window-focus", () => reports?.countOpening());
   await rebuildApplicationMenu();
-  if (CAN_UPDATE) updates.start();
+  if (CAN_UPDATE) appUpdates.start();
   app.on("before-quit", (event) => closing.handleBeforeQuit(event));
   // Not before-quit: the person can still cancel then, and Composer keeps running.
   app.on("will-quit", (event) => {
@@ -526,6 +536,7 @@ async function start(): Promise<void> {
       closing.quitting = "quit";
       autoUpdater.once("error", () => {
         closing.quitting = false;
+        appUpdates.cancelRestart();
         openAnotherWindow();
       });
       autoUpdater.quitAndInstall();

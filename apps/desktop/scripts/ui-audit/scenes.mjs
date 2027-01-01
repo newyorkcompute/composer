@@ -39,7 +39,8 @@ async function reopenWithChat(page, chat) {
  * and `close` puts the window back when the surface would cover the next scene.
  * A scene with `ownAppEnv` has an app to itself, started with those environment variables.
  * With `needsPlugin` too, `PLUGIN_HOME` has a plugin that the app can play.
- * With `isFirstLaunch` too, that app starts with the welcome screen.
+ * With `isFirstLaunch` too, that app starts with the welcome screen, and with `isAfterUpdate` as it
+ * does right after an update.
  */
 async function startHum(page) {
   await press(page, "button", "Add to message");
@@ -678,5 +679,12 @@ export const SCENES = [
     open: (page) =>
       page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]),
     shows: find("button", "Look around first"),
+  },
+  {
+    id: "update-news",
+    ownAppEnv: { COMPOSER_SERVER_URL: "http://127.0.0.1:1" },
+    isAfterUpdate: true,
+    open: async () => {},
+    shows: find("button", "See all changes"),
   },
 ];
