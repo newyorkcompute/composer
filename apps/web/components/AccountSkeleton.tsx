@@ -30,6 +30,7 @@ export function AccountSkeleton() {
         <Skeleton className="size-14 rounded-full" />
         <Skeleton className="my-1 h-4 w-64 max-w-full" />
         <Skeleton className="h-11 w-24 rounded-full pointer-fine:h-9" />
+        <Skeleton className="h-11 w-36 rounded-full pointer-fine:h-9" />
       </div>
     </>
   );

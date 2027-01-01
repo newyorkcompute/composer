@@ -8,6 +8,7 @@ import { toCredits } from "@composer/cloud/credits";
 
 import { AccountHeading } from "@/components/AccountPage";
 import { AccountSkeleton } from "@/components/AccountSkeleton";
+import { DeleteAccountButton } from "@/components/DeleteAccountButton";
 import { DownloadForMac } from "@/components/site/DownloadForMac";
 import { FormButton, PrimaryLink } from "@/components/form-controls";
 import { currentAccount } from "@/lib/account";
@@ -121,6 +122,7 @@ async function AccountDetails() {
         <form action={signOut}>
           <FormButton>Sign out</FormButton>
         </form>
+        <DeleteAccountButton plan={subscription ? planName(subscription) : undefined} />
       </div>
     </>
   );

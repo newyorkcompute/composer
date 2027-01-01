@@ -90,3 +90,26 @@ export async function portal(account: Account, page: PortalPage, site: string): 
   });
   return session.url;
 }
+
+/**
+ * Ends what the account pays for, right away, before the account itself is deleted. Stripe then drops their card and
+ * cancels their plan, and keeps the record of past payments.
+ */
+export async function deleteCustomer(accountId: string): Promise<void> {
+  const { data, error } = await serverClient()
+    .from("accounts")
+    .select("stripe_customer_id")
+    .eq("id", accountId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data?.stripe_customer_id) return;
+
+  const { stripe } = requireStripe();
+  // Stripe refuses to delete one twice, and the first try may have stopped after this.
+  const customer = await stripe.customers.retrieve(data.stripe_customer_id);
+  if (customer.deleted) return;
+  // Nobody should pay in another tab for an account that is gone.
+  const open = await stripe.checkout.sessions.list({ customer: customer.id, status: "open", limit: 100 });
+  await Promise.all(open.data.map(({ id }) => stripe.checkout.sessions.expire(id)));
+  await stripe.customers.del(customer.id);
+}

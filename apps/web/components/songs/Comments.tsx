@@ -3,11 +3,11 @@ import { Avatar } from "@composer/ui/components/avatar";
 import { Button } from "@composer/ui/components/button";
 
 import { allowComment, removeComment } from "@/app/(site)/songs/[id]/actions";
+import { ActionButton } from "@/components/ActionButton";
 import { signInPath } from "@/lib/next-path";
 import type { SongComment } from "@/lib/songs/comments";
 import type { Song } from "@/lib/songs/songs";
 
-import { ActionButton } from "./ActionButton";
 import { CommentForm } from "./CommentForm";
 import { CommentTime } from "./CommentTime";
 import { ReportDialog } from "./ReportDialog";
