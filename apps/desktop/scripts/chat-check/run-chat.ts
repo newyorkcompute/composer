@@ -48,6 +48,12 @@ export interface Step {
   usage: LanguageModelUsage;
 }
 
+/** Filled in on the way, so that it also shows how far a request got that failed. */
+export interface Report {
+  steps: Step[];
+  log: string[];
+}
+
 /** These need the song's real audio, or cost money of their own. */
 const NEEDS_AUDIO = new Set(["analyzeAudio", "understandSample", "listenToAudio", "separateAudioStems", "turnIntoNotes"]);
 
@@ -90,7 +96,8 @@ export async function runChat(
   { id: modelId, model, options }: ModelToCheck,
   { turns }: Pick<ChatRequestCase, "turns">,
   budget: Budget,
-) {
+  { steps, log }: Report,
+): Promise<Outcome> {
   let store = createInitialStore(SONG);
   const deps: ChatToolDeps = {
     getStore: () => store,
@@ -101,8 +108,6 @@ export async function runChat(
     getUserTurn: () => 1,
   };
   const messages: UIMessage[] = [];
-  const steps: Step[] = [];
-  const log: string[] = [];
   let before: Project = SONG;
   let calls: ToolCall[] = [];
 
@@ -114,7 +119,7 @@ export async function runChat(
     log.push(`> ${text}`);
     let reply: UIMessage | undefined;
     for (let step = 0; ; step += 1) {
-      if (step === MAX_STEPS) throw new Error(`No answer after ${MAX_STEPS} steps.\n${log.join("\n")}`);
+      if (step === MAX_STEPS) throw new Error(`No answer after ${MAX_STEPS} steps.`);
       const song = resolveProject(store);
       const request = await buildChatStep(
         {
@@ -166,6 +171,5 @@ export async function runChat(
     messages.push(reply!);
     log.push(...reply!.parts.flatMap((part) => (part.type === "text" ? [`  ${part.text.trim()}`] : [])));
   }
-  const outcome: Outcome = { before, song: resolveProject(store), calls };
-  return { outcome, steps, log: log.join("\n") };
+  return { before, song: resolveProject(store), calls };
 }

@@ -75,6 +75,33 @@ const keysNotes = (song: Project) => {
 };
 
 export const REQUESTS: readonly ChatRequestCase[] = [
+  // First, because they show whether the chat is still read for less once MIDI comes up, also when the budget runs out.
+  {
+    turns: [
+      { text: "What key is this song in?" },
+      { text: "Write a simple MIDI bassline for the first chorus, on a new track" },
+      { text: "Now make the guitar quieter too" },
+    ],
+    check({ before, song }) {
+      const added = before.tracks.filter(({ id }) => id !== "trk-keys").find(({ kind }) => kind === "midi");
+      const notes = added?.kind === "midi" ? added.clips.flatMap((clip) => clip.notes) : [];
+      expect(notes.length).toBeGreaterThanOrEqual(8);
+      expect(notes.every(({ startBeat, pitch }) => startBeat >= 64 && startBeat < 96 && pitch < 60)).toBe(true);
+      expect(level(song, "Guitar", 20)).toBeLessThan(level(before, "Guitar", 20));
+    },
+  },
+  {
+    turns: [
+      { text: "Play these chords softer, but don't touch the fader", trackId: "trk-keys" },
+      { text: "Pan the guitar a bit to the left" },
+    ],
+    check({ before, song }) {
+      expect(loudest(keysNotes(before))).toBeLessThan(90);
+      expect(track(before, "Keys").volume).toBe(track(song, "Keys").volume);
+      expect(track(song, "Guitar").pan).toBeLessThan(0);
+      expect(track(song, "Guitar").pan).toBeGreaterThanOrEqual(-0.6);
+    },
+  },
   {
     turns: [{ text: "Make the drums quieter" }],
     check(outcome) {
@@ -210,32 +237,6 @@ export const REQUESTS: readonly ChatRequestCase[] = [
       expect(paid).toHaveLength(1);
       expect(paid[0]!.input.barRange).toEqual({ startBar: 16, endBar: 24 });
       expect(calls.map(({ name }) => name)).not.toContain("writeMidi");
-    },
-  },
-  {
-    turns: [
-      { text: "What key is this song in?" },
-      { text: "Write a simple MIDI bassline for the first chorus, on a new track" },
-      { text: "Now make the guitar quieter too" },
-    ],
-    check({ before, song }) {
-      const added = before.tracks.filter(({ id }) => id !== "trk-keys").find(({ kind }) => kind === "midi");
-      const notes = added?.kind === "midi" ? added.clips.flatMap((clip) => clip.notes) : [];
-      expect(notes.length).toBeGreaterThanOrEqual(8);
-      expect(notes.every(({ startBeat, pitch }) => startBeat >= 64 && startBeat < 96 && pitch < 60)).toBe(true);
-      expect(level(song, "Guitar", 20)).toBeLessThan(level(before, "Guitar", 20));
-    },
-  },
-  {
-    turns: [
-      { text: "Play these chords softer, but don't touch the fader", trackId: "trk-keys" },
-      { text: "Pan the guitar a bit to the left" },
-    ],
-    check({ before, song }) {
-      expect(loudest(keysNotes(before))).toBeLessThan(90);
-      expect(track(before, "Keys").volume).toBe(track(song, "Keys").volume);
-      expect(track(song, "Guitar").pan).toBeLessThan(0);
-      expect(track(song, "Guitar").pan).toBeGreaterThanOrEqual(-0.6);
     },
   },
   {

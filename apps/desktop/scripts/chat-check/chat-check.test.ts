@@ -6,7 +6,7 @@ import { chatModelOptions } from "@composer/assistant/chat-model-options";
 
 import { Budget } from "./budget";
 import { REQUESTS } from "./requests";
-import { runChat, type ModelToCheck, type Step } from "./run-chat";
+import { runChat, type ModelToCheck, type Report, type Step } from "./run-chat";
 import { SONG } from "./song";
 
 // Measuring plays the song, which takes a browser and real audio.
@@ -49,9 +49,12 @@ describe.each(MODELS)("$id", (model) => {
     `${turn + 1}: ${usage.inputTokens} in, ${usage.inputTokenDetails.cacheReadTokens ?? 0} of them cached`;
 
   const ask = async ({ turns, check }: (typeof REQUESTS)[number]) => {
-    const { outcome, steps, log } = await runChat(model, { turns }, budget);
-    reports.push(`${log}\n  [turn ${steps.map(describeStep).join("; ")}]`);
-    check(outcome);
+    const report: Report = { steps: [], log: [] };
+    try {
+      check(await runChat(model, { turns }, budget, report));
+    } finally {
+      reports.push(`${report.log.join("\n")}\n  [turn ${report.steps.map(describeStep).join("; ")}]`);
+    }
   };
 
   // The first one stores the instructions, which the others then read for less.
