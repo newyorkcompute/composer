@@ -24,7 +24,7 @@ import { runWriteMidi, type WriteMidiInput } from "@/lib/agent/chat-tools-write-
 import { buildProjectOverview } from "@/lib/agent/project-overview";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
 import { buildQueryFingerprint } from "@composer/desktop/shared/query-fingerprint";
-import { findMidiClipById, findTrack } from "@composer/song";
+import { findMidiClipById, findTrack, followsTempo } from "@composer/song";
 import { assetUrl } from "@/lib/audio/asset-url";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import {
@@ -1523,8 +1523,21 @@ export async function executeChatTool(
 
     case "setTempo": {
       const { tempo } = input as { tempo: number };
+      const from = deps.getStore().committed.tempo;
       deps.dispatch({ type: "SET_TEMPO", tempo });
-      return { ok: true, tempo: deps.getStore().committed.tempo };
+      const { committed } = deps.getStore();
+      const unchanged = committed.tracks.flatMap((track) =>
+        track.kind === "audio" && track.clips.some((clip) => !followsTempo(clip)) ? [track.name] : [],
+      );
+      return {
+        ok: true,
+        tempo: committed.tempo,
+        ...(committed.tempo !== from &&
+          unchanged.length > 0 && {
+            keepsOldSpeed: unchanged,
+            note: "Imported audio on these tracks still plays at its old speed, so it may now be out of time with the rest. Name the tracks and say so in your reply.",
+          }),
+      };
     }
 
     case "setTimeSignature": {
