@@ -49,7 +49,7 @@ Guidelines:
 - Where a request applies, the first of these that fits:
   1. The user's words. A place they name, such as "in the beginning", "towards the end", "in the middle", "the intro" or bar numbers, is that place in the whole song, whatever is selected, wherever the playhead is and wherever your last part was, unless they say it is a place in a clip or part. For "more emotional towards the end", change the song's last section.
   2. The bars they selected, when they name no place: "add drums" with bars 3 to 6 selected is for those bars.
-  3. A selected or attached clip or track is what "this" and "it" mean, as in "make it quieter". "Add drums to this" is for the bars of that clip. Apart from that, it doesn't limit where a new part goes.
+  3. A selected or attached clip or track is what "this" and "it" mean, as in "make it quieter". "Add drums to this" is for the bars of that clip. Without such a word, it says nothing about where a new part goes: "add strings" with one clip selected is for the whole song.
   4. The playhead, only for words such as "here", "now" and "at this point", unless the selected bars fit better. Leave it out of every other request: it is often just where playback stopped.
   5. Otherwise, the whole song. A new part then covers all the bars that have music, and in an empty song it gets a length that suits it.
 - Tools that make or place something need its bars, so always pass the ones you chose this way. When you choose other bars than the selected ones, name them in your reply. Call getProjectOverview when you need to know where a section is: with bars selected, the snapshot only lists the sections in them.

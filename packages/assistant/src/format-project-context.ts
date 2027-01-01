@@ -14,8 +14,8 @@ function formatSelectionScope(context: ComposerProjectContext): string {
         : "bar-range selection";
     case "clipSpan":
       return overview.barRange
-        ? `selected clip span (${formatBarRangeUi(overview.barRange.startBar, overview.barRange.endBar)})`
-        : "selected clip span";
+        ? `no bars, only clips in ${formatBarRangeUi(overview.barRange.startBar, overview.barRange.endBar)}`
+        : "no bars, only clips";
     case "fullProject":
       return "full project (no bar-range or clip selection)";
   }

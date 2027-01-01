@@ -50,7 +50,7 @@ const optionalBarRange = barRangeSchema
   );
 
 const BARS_RULE =
-  "Go by the user's words first, then by the bars they selected, and otherwise take the whole song.";
+  "Go by the user's words first, then by the bars they selected, and otherwise take the whole song, also when only a clip is selected.";
 /** Required, so that an old selection never decides by itself where something goes. */
 const chosenBarRange = barRangeSchema.describe(
   `The bars it is for (0-based startBar, exclusive endBar). ${BARS_RULE}`,
