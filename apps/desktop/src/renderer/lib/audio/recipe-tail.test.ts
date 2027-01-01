@@ -2,7 +2,7 @@ import { TEST_RECIPES } from "@composer/song/recipe-fixtures";
 import { createRecipeInsert } from "@composer/song/recipe-knobs";
 import type { Recipe } from "@composer/song/recipes";
 import { expect, it } from "vitest";
-import { recipeTailSeconds } from "./recipe-tail";
+import { recipeTailSeconds, startMeasuringTails } from "./recipe-tail";
 
 const tailOf = (recipe: Recipe, values = {}) =>
   recipeTailSeconds({ ...createRecipeInsert(recipe), values }, 0.5);
@@ -55,4 +55,17 @@ it("hears what an effect plays only of the difference between the sides, and ech
     ],
   };
   expect(tailOf(round)).toBeGreaterThan(18);
+});
+
+it("stops listening when a song has too many heavy effects, in the same place each time", () => {
+  const tails = () => {
+    startMeasuringTails();
+    return Array.from({ length: 60 }, (_, index) => tailOf(TEST_RECIPES.bounce, { repeats: 0.9 + index / 1000 }));
+  };
+  const first = tails();
+  expect(first[0]).toBeLessThan(60);
+  expect(first.at(-1)).toBe(60);
+  expect(tails()).toEqual(first);
+  startMeasuringTails();
+  expect(tailOf(TEST_RECIPES.bounce)).toBeLessThan(60);
 });

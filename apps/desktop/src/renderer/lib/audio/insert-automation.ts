@@ -162,7 +162,7 @@ export function windowFrom(window: AutomationWindow, audioTime: number): Automat
 /**
  * A described effect with each knob at the end of its curve where it rings the longest. A knob can
  * also make it ring shorter, and one can keep another from being heard. So this starts with all of
- * them up or down, and then tries the other end of each.
+ * them where they are, up and down, and then tries the other end of each.
  */
 function atItsLongest(insert: RecipeInsert, curves: readonly InsertCurve[], secondsPerBeat: number): RecipeInsert {
   const tailOf = (one: RecipeInsert) => recipeTailSeconds(one, secondsPerBeat);
@@ -174,11 +174,13 @@ function atItsLongest(insert: RecipeInsert, curves: readonly InsertCurve[], seco
   });
   const allAt = (end: "low" | "high") =>
     withSettings(insert, Object.fromEntries(ends.map((curve) => [curve.name, curve[end]])));
-  return ends.reduce(
-    (known, { name, low, high }) =>
-      longestOf(known, [low, high].map((height) => withSettings(known, { [name]: height }))),
-    longestOf(insert, [allAt("high"), allAt("low")]),
-  );
+  const searchFrom = (start: RecipeInsert) =>
+    ends.reduce(
+      (known, { name, low, high }) =>
+        longestOf(known, [low, high].map((height) => withSettings(known, { [name]: height }))),
+      start,
+    );
+  return longestOf(searchFrom(insert), [allAt("high"), allAt("low")].map(searchFrom));
 }
 
 /** Each device with its settings where its curves make it ring on the longest. */

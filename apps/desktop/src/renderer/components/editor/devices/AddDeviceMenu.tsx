@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import {
   Menu,
@@ -15,7 +15,10 @@ import { TrackMenuSubContent } from "@/components/ui/editor-overlays";
 import { useEffectPlugins } from "@/hooks/useTrackPlugins";
 import { openPlugin } from "@/lib/audio/audio-engine";
 import { countFeature } from "@/lib/count-feature";
+import { getMyPlugins, subscribeMyPlugins } from "@/lib/editor/my-plugins";
 import type { DeviceChannel } from "@composer/song";
+import { createRecipeInsert } from "@composer/song/recipe-knobs";
+import type { Recipe } from "@composer/song/recipes";
 import {
   createPluginInsert,
   createTrackInsert,
@@ -25,26 +28,44 @@ import {
 } from "@composer/song/track-inserts";
 import type { InsertEditing } from "./useInsertEditing";
 
-/** The effects that are installed on this computer. */
-function PluginMenu({ onAdd }: { onAdd: (name: string) => void }) {
-  const names = useEffectPlugins();
-  if (names.length === 0) return null;
+/** Effects from elsewhere, in a menu of their own. */
+function MoreEffects<Item extends { name: string }>({
+  label,
+  items,
+  onAdd,
+}: {
+  label: string;
+  items: readonly Item[];
+  onAdd: (item: Item) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <MenuSub>
+      <MenuSubTrigger>
+        <span>{label}</span>
+        <ChevronRight className="editor-track-menu-chevron" aria-hidden />
+      </MenuSubTrigger>
+      <TrackMenuSubContent aria-label={label}>
+        {items.map((item) => (
+          <MenuItem key={item.name} compact onClick={() => onAdd(item)}>
+            {item.name}
+          </MenuItem>
+        ))}
+      </TrackMenuSubContent>
+    </MenuSub>
+  );
+}
+
+/** The effects that someone described and kept, and those that are installed on this computer. */
+function OwnEffects({ onAdd, onAddPlugin }: { onAdd: (recipe: Recipe) => void; onAddPlugin: (name: string) => void }) {
+  const saved = useSyncExternalStore(subscribeMyPlugins, getMyPlugins);
+  const installed = useEffectPlugins().map((name) => ({ name }));
+  if (saved.length + installed.length === 0) return null;
   return (
     <>
       <MenuSeparator />
-      <MenuSub>
-        <MenuSubTrigger>
-          <span>Plugins</span>
-          <ChevronRight className="editor-track-menu-chevron" aria-hidden />
-        </MenuSubTrigger>
-        <TrackMenuSubContent aria-label="Plugins">
-          {names.map((name) => (
-            <MenuItem key={name} compact onClick={() => onAdd(name)}>
-              {name}
-            </MenuItem>
-          ))}
-        </TrackMenuSubContent>
-      </MenuSub>
+      <MoreEffects label="My plugins" items={saved} onAdd={onAdd} />
+      <MoreEffects label="Plugins" items={installed} onAdd={({ name }) => onAddPlugin(name)} />
     </>
   );
 }
@@ -86,7 +107,10 @@ export function AddDeviceMenu({
             {TRACK_INSERT_LABELS[type]}
           </MenuItem>
         ))}
-        <PluginMenu onAdd={addPlugin} />
+        <OwnEffects
+          onAdd={(recipe) => editing.commit([...editing.inserts, createRecipeInsert(recipe)])}
+          onAddPlugin={addPlugin}
+        />
       </MenuContent>
     </Menu>
   );

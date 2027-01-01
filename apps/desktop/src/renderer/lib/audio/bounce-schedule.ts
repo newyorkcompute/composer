@@ -31,6 +31,7 @@ import { trackSampleAssetPaths } from "@composer/song/track-samples";
 import { neededTracks } from "./needed-tracks";
 import { isTrackAudible } from "./track-audible";
 import { insertsAtTheirPeak } from "./insert-automation";
+import { startMeasuringTails } from "./recipe-tail";
 import { insertTailSeconds } from "./track-insert-chain";
 import { trackInstrument, type TrackInstrument } from "./track-instrument";
 
@@ -250,6 +251,7 @@ export function buildBounceSchedule(
   midiEvents.sort((a, b) => a.startSeconds - b.startSeconds);
   audioEvents.sort((a, b) => a.startSeconds - b.startSeconds);
 
+  startMeasuringTails();
   const masterInserts = cloneTrackInserts(project.masterInserts);
   const groups = project.groups.filter(({ id }) => channels.some(({ groupId }) => groupId === id));
   const groupTails = new Map(
