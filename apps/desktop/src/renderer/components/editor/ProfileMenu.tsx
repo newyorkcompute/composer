@@ -24,6 +24,7 @@ import {
   MenuShortcut,
   MenuTrigger,
 } from "@composer/ui/components/menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@composer/ui/components/tooltip";
 import { getCredits, subscribeCredits } from "@/hooks/credits";
 import type { Profile } from "@/hooks/useProfile";
 import { IS_MAC } from "@/lib/editor/is-mac";
@@ -40,22 +41,40 @@ interface ProfileMenuProps {
 /** The way to everything about the app and the person, in the window's bottom left corner. */
 export function ProfileMenu({ compact = false, ...props }: ProfileMenuProps) {
   const { email, name, status, isWaiting, signIn } = props.profile;
-
-  if (email || !status?.isAvailable) {
-    return <PersonMenu {...props} label={name ?? "Settings"} compact={compact} />;
-  }
+  const canSignIn = !email && status?.isAvailable;
 
   return (
-    <div className={compact ? "flex items-center gap-1 pr-2" : "flex w-full items-center gap-1"}>
-      <PersonMenu {...props} label="Not signed in" compact />
-      <Button
-        variant="secondary"
-        size="sm"
-        className={compact ? undefined : "flex-1"}
-        onClick={() => void signIn()}
-      >
-        {isWaiting ? "Open browser again" : "Sign in"}
-      </Button>
+    <div className={compact ? "flex items-center gap-1" : "flex w-full items-center gap-1"}>
+      <PersonMenu
+        {...props}
+        label={canSignIn ? "Not signed in" : (name ?? "Settings")}
+        compact={compact || canSignIn}
+      />
+      {canSignIn && (
+        <Button
+          variant="secondary"
+          size="sm"
+          className={compact ? undefined : "flex-1"}
+          onClick={() => void signIn()}
+        >
+          {isWaiting ? "Open browser again" : "Sign in"}
+        </Button>
+      )}
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="quiet"
+              size="icon-sm"
+              aria-label="Send feedback"
+              onClick={props.onSendFeedback}
+            />
+          }
+        >
+          <Megaphone aria-hidden />
+        </TooltipTrigger>
+        <TooltipContent side="top">Send feedback</TooltipContent>
+      </Tooltip>
     </div>
   );
 }
@@ -91,7 +110,7 @@ function PersonMenu({
       <MenuTrigger
         variant="quiet"
         size={compact ? "icon-sm" : "sm"}
-        className={compact ? "shrink-0" : "h-8 w-full justify-start"}
+        className={compact ? "shrink-0" : "h-8 min-w-0 flex-1 justify-start"}
         aria-label={`Profile menu: ${label}`}
         title={compact ? label : undefined}
       >
