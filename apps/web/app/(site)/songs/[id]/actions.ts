@@ -79,8 +79,7 @@ export async function removeComment(songId: string, commentId: string) {
 
 /** Works without an account, as the law on intimate pictures and recordings asks. */
 export async function report(songId: string, _: ReportState, form: FormData): Promise<ReportState> {
-  const song = await openSong(songId);
-  const sent = await readReport(form, REPORT_REASONS);
+  const [song, sent] = await Promise.all([openSong(songId), readReport(form, REPORT_REASONS)]);
   if ("problem" in sent) return { status: "error", message: sent.problem };
   const { reason, details, email } = sent;
   const comment = z.uuid().nullable().parse(form.get("comment") || null);

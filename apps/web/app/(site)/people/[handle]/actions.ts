@@ -68,8 +68,7 @@ export async function listPeople(handle: string, which: keyof FollowCounts): Pro
 
 /** Works without an account, as the law on intimate pictures asks. */
 export async function reportProfile(handle: string, _: ReportState, form: FormData): Promise<ReportState> {
-  const profile = await openProfile(handle);
-  const sent = await readReport(form, PROFILE_REPORT_REASONS);
+  const [profile, sent] = await Promise.all([openProfile(handle), readReport(form, PROFILE_REPORT_REASONS)]);
   if ("problem" in sent) return { status: "error", message: sent.problem };
   const { reason, details, email } = sent;
   const isSaved = await callDatabase("report_profile", {

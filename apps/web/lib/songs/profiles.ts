@@ -144,8 +144,9 @@ export async function changeProfile(
     await deletePictures(saved.filter((file) => file !== undefined));
     throw error;
   }
-  const kept = Object.values(after);
-  await deletePictures(Object.values(before).filter((file) => file !== null).filter((file) => !kept.includes(file)));
+  const kept = new Set(Object.values(after));
+  const old = Object.values(before).filter((file) => file !== null);
+  await deletePictures(old.filter((file) => !kept.has(file)));
 }
 
 /** The song, if it is theirs to show first. */

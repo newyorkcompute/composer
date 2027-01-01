@@ -2,7 +2,7 @@
 
 import { useActionState, useId, useState } from "react";
 import { Avatar } from "@composer/ui/components/avatar";
-import { Button } from "@composer/ui/components/button";
+import { Button, buttonVariants } from "@composer/ui/components/button";
 import {
   Dialog,
   DialogBackdrop,
@@ -40,13 +40,12 @@ interface EditableProfile {
 export function EditProfile({
   profile,
   songs,
-  label = "Edit profile",
   primary = false,
-}: EditableProfile & { label?: string; primary?: boolean }) {
+}: EditableProfile & { primary?: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger render={<Button variant={primary ? "default" : "outline"} size="xl" />}>{label}</DialogTrigger>
+      <DialogTrigger render={<Button variant={primary ? "default" : "outline"} size="xl" />}>Edit profile</DialogTrigger>
       <DialogBackdrop />
       <DialogContent className="max-h-[calc(100svh-2rem)] w-[min(38rem,calc(100vw-2rem))] overflow-y-auto p-5 sm:p-6">
         <DialogTitle size="lg">Edit profile</DialogTitle>
@@ -65,6 +64,7 @@ interface PictureChoice {
 function ProfileForm({ profile, songs, onSaved }: EditableProfile & { onSaved: () => void }) {
   const [picture, setPicture] = useState<PictureChoice>({ address: profile.picture });
   const [coverPicture, setCoverPicture] = useState<PictureChoice>({ address: profile.coverPicture });
+  // react-doctor-disable-next-line react-doctor/no-derived-useState -- a draft, which starts anew each time the window opens
   const [cover, setCover] = useState<CoverName>(profile.cover);
   const [pinnedSong, setPinnedSong] = useState(profile.pinnedSong ?? "");
   const [pictureProblem, setPictureProblem] = useState<string>();
@@ -126,7 +126,7 @@ function ProfileForm({ profile, songs, onSaved }: EditableProfile & { onSaved: (
               key={name}
               value={name}
               aria-label={PROFILE_COVER_PICTURES[name].name}
-              className="h-11 cursor-pointer overflow-hidden border-0 px-0 outline-2 outline-offset-2 outline-transparent focus-visible:outline-ring data-checked:outline-primary"
+              className="h-11 cursor-pointer overflow-hidden border-0 px-0 outline-2 outline-solid outline-offset-2 outline-transparent focus-visible:outline-ring data-checked:outline-primary"
             >
               <Image src={PROFILE_COVER_PICTURES[name].picture} alt="" sizes="140px" className="size-full object-cover" />
             </RadioChip>
@@ -189,16 +189,16 @@ function ProfileForm({ profile, songs, onSaved }: EditableProfile & { onSaved: (
 
 function PictureInput({ label, onPick }: { label: string; onPick: (file: File) => void }) {
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      className="relative overflow-hidden has-focus-visible:ring-2 has-focus-visible:ring-ring"
-      render={<label />}
+    <span
+      data-slot="button"
+      data-variant="outline"
+      className={`relative overflow-hidden has-focus-visible:ring-2 has-focus-visible:ring-ring ${buttonVariants({ variant: "outline", size: "sm" })}`}
     >
-      {label}
-      {/* eslint-disable-next-line no-restricted-syntax -- invisible, under a label that looks like a button */}
+      <span aria-hidden>{label}</span>
+      {/* eslint-disable-next-line no-restricted-syntax -- invisible, on top of what looks like a button */}
       <input
         type="file"
+        aria-label={label}
         accept="image/*"
         className="absolute inset-0 cursor-pointer opacity-0"
         onChange={(event) => {
@@ -208,6 +208,6 @@ function PictureInput({ label, onPick }: { label: string; onPick: (file: File) =
           event.target.value = "";
         }}
       />
-    </Button>
+    </span>
   );
 }
