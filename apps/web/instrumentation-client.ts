@@ -2,7 +2,7 @@ import { initBotId } from "botid/client/core";
 
 import { errorText } from "@composer/cloud/error-text";
 
-// Joining an email list and starting to sign in are server actions on these pages. lib/bot-check.ts
+// Joining an email list, starting to sign in, and commenting are server actions on these pages. lib/bot-check.ts
 // checks what this sends along.
 if (process.env.ON_VERCEL) {
   initBotId({
@@ -10,6 +10,7 @@ if (process.env.ON_VERCEL) {
       { path: "/", method: "POST" },
       { path: "/pricing", method: "POST" },
       { path: "/sign-in", method: "POST" },
+      { path: "/songs/*", method: "POST" },
     ],
   });
 }

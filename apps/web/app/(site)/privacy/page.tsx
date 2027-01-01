@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { songsAreOn } from "@/lib/songs/settings";
+
 /** Where people write about their data. */
 const CONTACT_EMAIL = "siddharthkul1995@gmail.com";
 
@@ -62,6 +64,15 @@ export default function PrivacyPage() {
             if you add it, and the versions of Composer and your computer’s system. We use the address
             only to reply to you.
           </p>
+          {songsAreOn() && (
+            <p>
+              If you publish a song, everyone can see its page, or only people with the link if you choose
+              that: the song, its title, cover, text and lyrics, and the name you picked. Your profile, your
+              comments and how many likes a song has are public too. We store who liked a song, but don’t show
+              it. If you report something, we store what you write, your email address if you add it, and a
+              scrambled form of your IP address.
+            </p>
+          )}
           <p>
             We don’t sell your details or use them for advertising. The only cookies are the ones
             that sign you in and keep you signed in.
@@ -123,6 +134,13 @@ export default function PrivacyPage() {
             on it. If you pick ElevenLabs for new songs, your description and lyrics go through Vercel to ElevenLabs instead. We don’t tell them who you are. They keep what they get for a time that their own
             terms set. Google keeps songs for up to 55 days, so that you can still change them.
           </p>
+          {songsAreOn() && (
+            <p>
+              Supabase keeps the songs you publish. To catch spam, a comment and the song’s title go through
+              Vercel to Google, without your name. If that finds a problem, the song’s owner decides whether
+              the comment is shown.
+            </p>
+          )}
           <p>
             If you use your own keys in the app instead, your requests go straight to those
             companies and not through us.
@@ -136,6 +154,12 @@ export default function PrivacyPage() {
             until you ask us to take it off. We keep an account until you ask us to delete it. The records of what AI requests cost
             stay after that, without a link to your account.
           </p>
+          {songsAreOn() && (
+            <p>
+              You can delete your songs and comments yourself, at any time. Deleting your account deletes them,
+              your profile and your likes too.
+            </p>
+          )}
           <p>
             Free credits are for one time only. To tell that you had yours, we keep a scrambled code
             made from your email address, also after your account is deleted. If you got the larger

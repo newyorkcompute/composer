@@ -105,6 +105,22 @@ Every request sets credits aside first and is charged its real cost afterwards. 
 
 Music and long answers take minutes, so those routes run for up to 800 seconds. Vercel allows that from its Pro plan on.
 
+## Song pages
+
+People can publish a finished song from the app. It gets a page at `/songs/<id>` with likes and comments, and its artist a page at `/people/<handle>`. Until `SONGS` is `on` during the build, none of these pages exist.
+
+Before you turn it on:
+
+1. Run the migrations. They also make the private bucket `songs` in Supabase Storage, which takes MP3 files of up to 30 MB.
+2. Put the date in the privacy page. Its text about songs shows by itself.
+3. Register a contact for copyright claims with the [U.S. Copyright Office](https://www.copyright.gov/dmca-directory/), if strangers can publish.
+4. Set `RESEND_API_KEY` and `SPENDING_ALERTS_TO`, as [above](#set-up-ai), to get an email about each report.
+
+- **Spam:** a decision model at the AI Gateway reads each comment, in `lib/songs/comment-check.ts`. It is not among the Gateway's free models. What looks like spam or abuse waits for the song's owner, and so does everything while the model can't be reached.
+- **Reports** are in the `song_reports` table. To take a song down, set `hidden_at` on its row in `songs`. A page that is open can still play it for up to an hour. To take a comment down, delete its row in `song_comments`.
+- **Deleting an account** deletes its songs, comments and likes, but not the files. First delete `<id>.mp3` in the bucket for each of its songs.
+- **ElevenLabs:** the site refuses songs made with it, because its terms allow no library of songs without a written agreement.
+
 ## Count visits
 
 [PostHog](https://posthog.com) shows how many people visit, where they come from and where they stop. Without its settings, the site counts nothing.

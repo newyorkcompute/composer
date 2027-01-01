@@ -1,0 +1,157 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { MUSIC_COMPANIES, SONG_COVERS, type PublishSongRequest, type SongUpload } from "@composer/cloud/songs-contract";
+import { z } from "zod";
+
+import { callDatabase, serverClient } from "../supabase/clients";
+import { profileSchema, type Profile } from "./profiles";
+
+/** Long enough to hear a song and pause it for a while. After a takedown, a page that is open can play it until then. */
+const AUDIO_LINK_SECONDS = 3600;
+
+const countSchema = z.tuple([z.object({ count: z.number() })]).transform(([{ count }]) => count);
+
+const summarySchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  cover: z.enum(SONG_COVERS),
+  seconds: z.number(),
+  song_likes: countSchema,
+});
+export type SongSummary = z.infer<typeof summarySchema>;
+
+const songSchema = summarySchema.extend({
+  account_id: z.string(),
+  description: z.string(),
+  lyrics: z.string(),
+  loudness: z.array(z.number()),
+  ai_companies: z.array(z.enum(MUSIC_COMPANIES)),
+  is_listed: z.boolean(),
+  profiles: profileSchema,
+});
+export type Song = z.infer<typeof songSchema>;
+
+const SUMMARY_COLUMNS = "id, title, cover, seconds, song_likes(count)";
+
+const songFiles = () => serverClient().storage.from("songs");
+const fileOf = (songId: string) => `${songId}.mp3`;
+
+/** Songs that wait for their file or were taken down don't exist for anyone. */
+export async function songById(id: string): Promise<Song | null> {
+  const { data, error } = await serverClient()
+    .from("songs")
+    .select(
+      `${SUMMARY_COLUMNS}, account_id, description, lyrics, loudness, ai_companies, is_listed, profiles(handle, name, bio)`,
+    )
+    .eq("id", id)
+    .not("published_at", "is", null)
+    .is("hidden_at", null)
+    .maybeSingle();
+  if (error) throw error;
+  return data && songSchema.parse(data);
+}
+
+export interface ArtistPage {
+  accountId: string;
+  profile: Profile;
+  songs: SongSummary[];
+}
+
+/** Someone's page. Songs that only people with the link can find are on it just for the artist. */
+export async function artistPage(handle: string, viewerId: string | undefined): Promise<ArtistPage | null> {
+  const client = serverClient();
+  const { data: person, error: personError } = await client
+    .from("profiles")
+    .select("account_id, handle, name, bio")
+    .eq("handle", handle)
+    .maybeSingle();
+  if (personError) throw personError;
+  if (!person) return null;
+  const { account_id: accountId, ...profile } = profileSchema.extend({ account_id: z.string() }).parse(person);
+
+  let query = client
+    .from("songs")
+    .select(SUMMARY_COLUMNS)
+    .eq("account_id", accountId)
+    .not("published_at", "is", null)
+    .is("hidden_at", null);
+  if (viewerId !== accountId) query = query.eq("is_listed", true);
+  const { data, error } = await query.order("published_at", { ascending: false }).limit(200);
+  if (error) throw error;
+  return { accountId, profile, songs: z.array(summarySchema).parse(data) };
+}
+
+/** Saves a song that waits for its file, or returns null when they have published too many today. */
+export async function startSong(accountId: string, song: PublishSongRequest): Promise<SongUpload | null> {
+  const id = randomBytes(8).toString("base64url");
+  const isSaved = await callDatabase("start_song", {
+    p_account: accountId,
+    p_song: {
+      id,
+      title: song.title,
+      description: song.description,
+      lyrics: song.lyrics,
+      cover: song.cover,
+      seconds: song.seconds,
+      loudness: song.loudness,
+      ai_companies: song.aiCompanies,
+      is_listed: song.isListed,
+    },
+  });
+  if (!isSaved) return null;
+  const { data, error } = await songFiles().createSignedUploadUrl(fileOf(id));
+  if (error) throw error;
+  return { id, uploadUrl: data.signedUrl };
+}
+
+/** Puts a song on the site once its file is there. False if it isn't, or the song is someone else's. */
+export async function finishSong(accountId: string, songId: string): Promise<boolean> {
+  const { data: hasFile } = await songFiles().exists(fileOf(songId));
+  if (!hasFile) return false;
+  const { data, error } = await serverClient()
+    .from("songs")
+    .update({ published_at: new Date().toISOString() })
+    .eq("id", songId)
+    .eq("account_id", accountId)
+    .is("published_at", null)
+    .select("id");
+  if (error) throw error;
+  if (data.length > 0) return true;
+  // The app asks again when it missed the first answer.
+  return (await songById(songId))?.account_id === accountId;
+}
+
+/** The file goes first: if that fails, the song is still there to try again. */
+export async function deleteSong(songId: string): Promise<void> {
+  const { error: fileError } = await songFiles().remove([fileOf(songId)]);
+  if (fileError) throw fileError;
+  const { error } = await serverClient().from("songs").delete().eq("id", songId);
+  if (error) throw error;
+}
+
+/** An address that plays the song for a while. */
+export async function audioLink(songId: string): Promise<string> {
+  const { data, error } = await songFiles().createSignedUrl(fileOf(songId), AUDIO_LINK_SECONDS);
+  if (error) throw error;
+  return data.signedUrl;
+}
+
+export async function likes(accountId: string, songId: string): Promise<boolean> {
+  const { data, error } = await serverClient()
+    .from("song_likes")
+    .select("song_id")
+    .eq("song_id", songId)
+    .eq("account_id", accountId)
+    .maybeSingle();
+  if (error) throw error;
+  return data !== null;
+}
+
+export async function setLike(accountId: string, songId: string, isLiked: boolean): Promise<void> {
+  const table = serverClient().from("song_likes");
+  const like = { song_id: songId, account_id: accountId };
+  const { error } = isLiked
+    ? await table.upsert(like, { onConflict: "song_id,account_id", ignoreDuplicates: true })
+    : await table.delete().match(like);
+  if (error) throw error;
+}
