@@ -4,6 +4,7 @@ import * as React from "react";
 import {
   createMenuController,
   Menu as UiMenu,
+  MenuCheckboxItem as UiMenuCheckboxItem,
   MenuContent as UiMenuContent,
   MenuContextTrigger as UiMenuContextTrigger,
   MenuGroup as UiMenuGroup,
@@ -191,6 +192,38 @@ function MenuRadioItem({
   );
 }
 
+/** Keeps the menu open, unless `closeOnSelect` says otherwise. */
+function MenuCheckboxItem({
+  className,
+  hint,
+  children,
+  ...props
+}: Omit<React.ComponentProps<typeof UiMenuCheckboxItem>, "children"> & {
+  children?: React.ReactNode;
+  /** In gray under the text. */
+  hint?: React.ReactNode;
+}) {
+  return (
+    <UiMenuCheckboxItem
+      className={mergePartClassName(
+        "flex w-full cursor-default items-center gap-2 rounded-md px-2.5 py-2 text-left text-[0.8125rem] font-medium outline-none select-none data-highlighted:bg-muted data-highlighted:text-foreground data-disabled:opacity-50",
+        className,
+      )}
+      {...props}
+    >
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span>{children}</span>{" "}
+        {hint && <span className="text-xs font-normal text-muted-foreground">{hint}</span>}
+      </span>
+      <span className="ml-auto inline-flex w-3.5 shrink-0 items-center">
+        <UiMenuItemIndicator>
+          <Check size={14} aria-hidden />
+        </UiMenuItemIndicator>
+      </span>
+    </UiMenuCheckboxItem>
+  );
+}
+
 function MenuItemIcon({
   className,
   ...props
@@ -270,6 +303,7 @@ function MenuSubContent({
 export {
   createMenuController,
   Menu,
+  MenuCheckboxItem,
   MenuContent,
   MenuContextTrigger,
   MenuGroup,

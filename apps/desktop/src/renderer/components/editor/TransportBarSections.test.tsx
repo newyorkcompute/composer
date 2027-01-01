@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
+import type { BarRange } from "@composer/song";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
@@ -25,8 +26,10 @@ function Harness({
   onExportMidi = vi.fn(),
   onExportStems = vi.fn(),
   onPublishSong,
+  selectedBars = null,
 }: {
   canExportMidi?: boolean;
+  selectedBars?: BarRange | null;
   onExportSong?: (format: string) => void;
   onExportMidi?: () => void;
   onExportStems?: () => void;
@@ -36,6 +39,7 @@ function Harness({
     <TransportExportMenu
       disabled={false}
       canExportMidi={canExportMidi}
+      selectedBars={selectedBars}
       onExportSong={onExportSong}
       onExportMidi={onExportMidi}
       onExportStems={onExportStems}
@@ -162,7 +166,7 @@ describe("TransportExportMenu", () => {
     await user.click(screen.getByRole("menuitem", { name: /^Song as WAV/ }));
     await user.click(trigger);
     await user.click(screen.getByRole("menuitem", { name: /^Song as MP3/ }));
-    expect(onExportSong.mock.calls).toEqual([["wav"], ["mp3"]]);
+    expect(onExportSong.mock.calls).toEqual([["wav", undefined], ["mp3", undefined]]);
 
     await user.click(trigger);
     await user.click(screen.getByRole("menuitem", { name: /^MIDI tracks/ }));
@@ -173,6 +177,35 @@ describe("TransportExportMenu", () => {
       screen.getByRole("menuitem", { name: /^Track stems as WAV/ }),
     );
     expect(onExportStems).toHaveBeenCalledTimes(1);
+  });
+
+  it("exports only the selected bars when asked to, and the whole song again next time", async () => {
+    const user = userEvent.setup();
+    const bars = { startBar: 4, endBar: 8 };
+    const onExportSong = vi.fn();
+    const onExportStems = vi.fn();
+    render(<Harness selectedBars={bars} onExportSong={onExportSong} onExportStems={onExportStems} />, {
+      wrapper: TransportToolbar,
+    });
+
+    const trigger = screen.getByRole("button", { name: "Export" });
+    await user.click(trigger);
+    await user.click(screen.getByRole("menuitemcheckbox", { name: /^Only bars 5–8/ }));
+    await user.click(screen.getByRole("menuitem", { name: /^Bars 5–8 as MP3/ }));
+    expect(onExportSong).toHaveBeenLastCalledWith("mp3", bars);
+
+    await user.click(trigger);
+    expect(screen.getByRole("menuitemcheckbox")).toHaveAttribute("aria-checked", "false");
+    await user.click(screen.getByRole("menuitem", { name: /^Track stems as WAV/ }));
+    expect(onExportStems).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it("says how to select bars while there are none", async () => {
+    render(<Harness />, { wrapper: TransportToolbar });
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    const item = screen.getByRole("menuitemcheckbox", { name: /^Only selected bars/ });
+    expect(item).toHaveAttribute("aria-disabled", "true");
+    expect(item).toHaveTextContent("Drag above the bar numbers first");
   });
 
   it("offers to publish only where songs can go on the website", async () => {
@@ -193,7 +226,7 @@ describe("TransportExportMenu", () => {
 
     const trigger = screen.getByRole("button", { name: "Export" });
     trigger.focus();
-    await user.keyboard("{ArrowDown>5}");
+    await user.keyboard("{ArrowDown>6}");
 
     const midiItem = screen.getByRole("menuitem", { name: /^MIDI tracks/ });
     expect(midiItem).toHaveFocus();

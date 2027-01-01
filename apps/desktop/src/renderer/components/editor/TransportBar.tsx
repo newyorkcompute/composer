@@ -1,7 +1,7 @@
 "use client";
 
 import { barBeats, timeSignatureLabel } from "@composer/song/time-signature";
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
 import {
   Undo2,
   Redo2,
@@ -13,7 +13,7 @@ import { EditorButton } from "@/components/ui/editor-chrome";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { getCredits, subscribeCredits } from "@/hooks/credits";
 import { useProjectExport } from "@/hooks/useProjectExport";
-import { useProjectContent, useProjectStoreMeta } from "@/hooks/useProjectStore";
+import { useProjectContent, useProjectSelection, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
 import { usePluginNotice } from "@/hooks/useTrackPlugins";
 import { useTransportShortcuts } from "@/hooks/useTransportShortcuts";
@@ -23,7 +23,7 @@ import { cycleFocusRange } from "@/lib/editor/cycle-focus-range";
 import { transportClock } from "@/lib/editor/transport-readout";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { compactScaleLabel, scaleLabel } from "@composer/song/scale-labels";
-import { barsToBeats, type TimeSignature } from "@composer/song";
+import { barsToBeats, type Bar, type TimeSignature } from "@composer/song";
 import {
   TransportBounceProgress,
   TransportBrowserToggle,
@@ -54,6 +54,19 @@ interface TransportBarProps {
     stopRecordingIfActive: () => Promise<boolean>;
     canRecord: boolean;
   };
+}
+
+/** On its own, so that selecting something doesn't draw the whole bar again. */
+function ExportMenu({
+  lengthBars,
+  ...menuProps
+}: { lengthBars: Bar } & Omit<ComponentProps<typeof TransportExportMenu>, "selectedBars">) {
+  const { barRange } = useProjectSelection().selection;
+  const selectedBars =
+    barRange && barRange.startBar < lengthBars
+      ? { ...barRange, endBar: Math.min(barRange.endBar, lengthBars) }
+      : null;
+  return <TransportExportMenu {...menuProps} selectedBars={selectedBars} />;
 }
 
 function TransportReadout({
@@ -256,12 +269,13 @@ export function TransportBar({
               disabled={!canRedo}
               onClick={() => dispatch({ type: "REDO" })}
             />
-            <TransportExportMenu
+            <ExportMenu
+              lengthBars={project.lengthBars}
               disabled={isBouncing}
               canExportMidi={canExportMidi}
-              onExportSong={(format) => void exportSong(format)}
-              onExportMidi={() => void exportMidi()}
-              onExportStems={() => void exportStems()}
+              onExportSong={(format, bars) => void exportSong(format, bars)}
+              onExportMidi={(bars) => void exportMidi(bars)}
+              onExportStems={(bars) => void exportStems(bars)}
               onPublishSong={canPublish ? () => setPublishOpen(true) : undefined}
             />
           </div>

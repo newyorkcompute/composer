@@ -346,6 +346,52 @@ describe("bounceProjectToWav", () => {
   });
 });
 
+describe("only some bars", () => {
+  /** Each sample says which bar it is in. */
+  function renderBars(project: Project, bars: number, silentFromBar = Infinity): number {
+    const barFrames = Math.round((4 * 60 * 44_100) / project.tempo);
+    const samples = Float32Array.from({ length: bars * barFrames }, (_, frame) =>
+      frame < silentFromBar * barFrames ? (Math.floor(frame / barFrames) + 1) / 100 : 0,
+    );
+    Offline.mockImplementation(async () => ({
+      get: () => ({
+        sampleRate: 44_100,
+        length: samples.length,
+        duration: samples.length / 44_100,
+        numberOfChannels: 1,
+        getChannelData: () => samples,
+      }),
+    }));
+    return barFrames;
+  }
+  const samplesOf = (wav: Uint8Array) => new Int16Array(wav.slice(44).buffer);
+
+  it("starts and ends right on the bar lines, without what rings on after them", async () => {
+    const project = { ...shortProject(), lengthBars: 4 };
+    const barFrames = renderBars(project, 3);
+    const options = { bars: { startBar: 1, endBar: 3 }, loadAudioBuffer: async () => null };
+
+    const { wav, durationSeconds } = await bounceProjectToWav(project, options);
+
+    const samples = samplesOf(wav);
+    expect(Offline.mock.calls[0]![1]).toBeCloseTo((3 * 4 * 60) / project.tempo);
+    expect(durationSeconds).toBeCloseTo((2 * 4 * 60) / project.tempo);
+    expect(samples.length).toBe(2 * barFrames);
+    expect(samples[0]! / 0x7fff).toBeCloseTo(0.02, 3);
+    expect(samples.at(-1)! / 0x7fff).toBeCloseTo(0.03, 3);
+  });
+
+  it("makes a stem of a track only if it is heard in them, if only as an echo", async () => {
+    const song = shortProject();
+    const project = { ...song, tempo: 120, lengthBars: 4, tracks: song.tracks.slice(0, 1) };
+    const options = { bars: { startBar: 3, endBar: 4 }, loadAudioBuffer: async () => null };
+    renderBars(project, 4);
+    expect(await bounceProjectStemsToWav(project, options)).toHaveLength(1);
+    renderBars(project, 4, 3);
+    expect(await bounceProjectStemsToWav(project, options)).toEqual([]);
+  });
+});
+
 describe("master limiter", () => {
   function peakOf(wav: Uint8Array): number {
     const samples = new Int16Array(wav.slice(44).buffer);

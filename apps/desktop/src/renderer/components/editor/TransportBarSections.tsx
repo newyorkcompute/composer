@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import {
   Circle,
   Download,
@@ -20,6 +20,7 @@ import { ToolbarButton } from "@ui-sdk/react/toolbar";
 import { Button } from "@composer/ui/components/button";
 import {
   Menu,
+  MenuCheckboxItem,
   MenuContent,
   MenuItem,
   MenuSeparator,
@@ -30,6 +31,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@composer/ui/components/tooltip";
+import type { BarRange } from "@composer/song";
+import { formatBars, formatBarsLabel } from "@composer/song/format-bars";
 import {
   isSongFormat,
   SONG_FORMAT_IDS,
@@ -275,9 +278,11 @@ export function TransportBounceProgress({
 interface TransportExportMenuProps {
   disabled: boolean;
   canExportMidi: boolean;
-  onExportSong: (format: SongFormat) => void;
-  onExportMidi: () => void;
-  onExportStems: () => void;
+  /** What can be exported in place of the whole song. */
+  selectedBars: BarRange | null;
+  onExportSong: (format: SongFormat, bars?: BarRange) => void;
+  onExportMidi: (bars?: BarRange) => void;
+  onExportStems: (bars?: BarRange) => void;
   /** Undefined where songs can't go on the website. */
   onPublishSong: (() => void) | undefined;
 }
@@ -285,26 +290,33 @@ interface TransportExportMenuProps {
 export function TransportExportMenu({
   disabled,
   canExportMidi,
+  selectedBars,
   onExportSong,
   onExportMidi,
   onExportStems,
   onPublishSong,
 }: TransportExportMenuProps) {
+  const [isOnlyBars, setIsOnlyBars] = useState(false);
+  const bars = (isOnlyBars && selectedBars) || undefined;
   return (
     <Menu
+      // Each export starts from the whole song, so that nobody gets a part of it by surprise.
+      onOpenChange={(isOpen) => {
+        if (isOpen) setIsOnlyBars(false);
+      }}
       onAction={(value) => {
         switch (value) {
           case "publish":
             onPublishSong?.();
             break;
           case "midi":
-            onExportMidi();
+            onExportMidi(bars);
             break;
           case "stems":
-            onExportStems();
+            onExportStems(bars);
             break;
           default:
-            if (isSongFormat(value)) onExportSong(value);
+            if (isSongFormat(value)) onExportSong(value, bars);
         }
       }}
     >
@@ -336,11 +348,22 @@ export function TransportExportMenu({
               <MenuSeparator />
             </>
           )}
+          <MenuCheckboxItem
+            value="only-bars"
+            disabled={!selectedBars}
+            checked={bars !== undefined}
+            onCheckedChange={setIsOnlyBars}
+            hint={selectedBars ? "Leaves out the rest of the song" : "Drag above the bar numbers first"}
+          >
+            {selectedBars ? `Only ${formatBars(selectedBars)}` : "Only selected bars"}
+          </MenuCheckboxItem>
+          <MenuSeparator />
           {SONG_FORMAT_IDS.map((format) => {
             const { label, hint } = SONG_FORMATS[format];
+            const title = `${bars ? formatBarsLabel(bars) : "Song"} as ${label}`;
             return (
-              <MenuItem key={format} value={format} label={`Song as ${label}`} stack>
-                <span>Song as {label}</span>{" "}
+              <MenuItem key={format} value={format} label={title} stack>
+                <span>{title}</span>{" "}
                 <span className="text-xs font-normal text-muted-foreground">{hint}</span>
               </MenuItem>
             );
