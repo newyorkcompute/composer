@@ -16,7 +16,9 @@ import { LYRIA_SAMPLE_RATE } from "./decode-asset-channels";
 /** Lyria follows a recording this long well. Shorter selections are repeated. */
 export const MIN_MIX_SECONDS = 15;
 const VOCAL_NAME =
-  /\b(vocals?|vox|voices?|a ?capp?ella|lyrics|sing(er|ing)|hum(ming)?|rap)\b/i;
+  /\b(vocals?|vox|voices?|a ?capp?ella|lyrics|sing(er|ing)|rap)\b/i;
+/** The name of a recording from the chat, not of an instrument such as "Synth hum". */
+const HUM_NAME = /^\s*hum(ming)?\s*$/i;
 
 export interface LayerMix {
   wav: Uint8Array;
@@ -31,7 +33,7 @@ export function isVocalName(name: string): boolean {
   const words = name
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/[^a-zA-Z]+/g, " ");
-  return VOCAL_NAME.test(words);
+  return VOCAL_NAME.test(words) || HUM_NAME.test(words);
 }
 
 export interface LayerTracks {

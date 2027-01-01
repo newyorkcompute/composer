@@ -111,9 +111,11 @@ export function useClipAttachment({
   /** Audio that was only added for this message also leaves the song. Undo brings it back. */
   const remove = () => {
     setDraftClipId(undefined);
-    if (isDraftClipNew && attached?.track.clips.length === 1) {
-      dispatch({ type: "REMOVE_TRACKS", trackIds: [attached.track.id] });
-    }
+    if (!isDraftClipNew || !attached) return;
+    const { track, clip } = attached;
+    if (track.clips.length === 1) dispatch({ type: "REMOVE_TRACKS", trackIds: [track.id] });
+    // Other clips were moved next to it.
+    else dispatch({ type: "COMMIT_PATCHES", patches: [{ type: "removeAudioClip", trackId: track.id, clipId: clip.id }] });
   };
 
   const finish = () => {
@@ -152,7 +154,11 @@ export function useClipAttachment({
     const session = begin("starting");
     const isOver = () => sessionRef.current !== session;
     const start = async () => {
-      await session.recorder.start(finish);
+      await session.recorder.start(() => {
+        if (isOver()) return;
+        if (session.countIn) finish();
+        else end("The microphone was disconnected.");
+      });
       // Ended while macOS was asking for permission.
       if (isOver()) return session.recorder.cancel();
       const { tempo, timeSignature } = songRef.current.project;

@@ -293,24 +293,22 @@ export function ChatPanelComposerForm({
       }}
     >
       {queue}
-      {/* Attached audio says by itself what the message is about. */}
-      {!attachment.clipId && (
-        <ChatContextChips
-          contextRefs={contextRefs}
-          audioTarget={audioTarget}
-          audioInpaintTarget={audioInpaintTarget}
-          audioReferenceConditioningTarget={audioReferenceConditioningTarget}
-          audioTrack={audioTrack}
-          tracks={tracks}
-          referenceConditioningClipName={referenceConditioningClipName}
-          onDismissContextRef={onDismissContextRef}
-          onAudioTargetClear={onAudioTargetClear}
-          onAudioInpaintTargetClear={onAudioInpaintTargetClear}
-          onAudioReferenceConditioningTargetClear={
-            onAudioReferenceConditioningTargetClear
-          }
-        />
-      )}
+      <ChatContextChips
+        contextRefs={contextRefs}
+        hasAttachedAudio={Boolean(attachment.clipId)}
+        audioTarget={audioTarget}
+        audioInpaintTarget={audioInpaintTarget}
+        audioReferenceConditioningTarget={audioReferenceConditioningTarget}
+        audioTrack={audioTrack}
+        tracks={tracks}
+        referenceConditioningClipName={referenceConditioningClipName}
+        onDismissContextRef={onDismissContextRef}
+        onAudioTargetClear={onAudioTargetClear}
+        onAudioInpaintTargetClear={onAudioInpaintTargetClear}
+        onAudioReferenceConditioningTargetClear={
+          onAudioReferenceConditioningTargetClear
+        }
+      />
 
       <div className="editor-composer-box" data-drop-target={isPictureDrag || undefined}>
         <DraftPictureList

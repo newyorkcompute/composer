@@ -1,5 +1,6 @@
 import { applyPatches, type Project, type StoreAction } from "@composer/song";
 import { beatsToDurationSeconds } from "@composer/song/audio-clip-alignment";
+import { MAX_PROJECT_TRACKS } from "@composer/song/project-file";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import { buildRecordedAudioApply, makeRoomPatches, recordingFileName } from "@/lib/editor/record-apply";
 import { cleanupStagedAsset } from "@/lib/music/cleanup-staged-asset";
@@ -18,6 +19,9 @@ export async function addHum(
   wav: Uint8Array,
   { startBeat, projectGeneration, getProject, isCancelled, dispatch }: AddHumOptions,
 ): Promise<string> {
+  if (getProject().tracks.length >= MAX_PROJECT_TRACKS) {
+    throw new Error(`A song can have up to ${MAX_PROJECT_TRACKS} tracks.`);
+  }
   const file = await window.composer.files.importAudioData(recordingFileName("Hum", getProject()), wav, {
     projectGeneration,
   });

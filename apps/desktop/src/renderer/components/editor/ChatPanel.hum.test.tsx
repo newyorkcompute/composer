@@ -244,6 +244,18 @@ describe("humming in the chat", () => {
     expect(button("Add to message")).toBeVisible();
   });
 
+  it("ends when the microphone goes away before the count-in", async () => {
+    recorder.start.mockImplementation(async (onLost: () => void) => {
+      recorder.isActive = true;
+      onLost();
+    });
+    const { user } = await openChat();
+    await startHum(user);
+    expect(await screen.findByText("The microphone was disconnected.")).toBeVisible();
+    expect(recorder.isActive).toBe(false);
+    expect(screen.queryByRole("button", { name: "Finish recording" })).toBeNull();
+  });
+
   it("leaves the microphone to a track that is being recorded", async () => {
     setRecordActive(true);
     const { user } = await openChat();

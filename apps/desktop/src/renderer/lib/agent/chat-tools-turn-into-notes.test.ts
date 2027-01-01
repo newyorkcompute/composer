@@ -73,6 +73,13 @@ describe("runTurnIntoNotes", () => {
     expect(tracks()[0]).toMatchObject({ mute: false });
   });
 
+  it("lets the notes be heard in place of a soloed hum", async () => {
+    const { run, tracks, dispatch } = setUp();
+    dispatch({ type: "SET_CHANNEL_SOLO", channelIds: [tracks()[0]!.id], solo: true });
+    await run({});
+    expect(tracks()).toMatchObject([{ solo: false, mute: true }, { solo: true, mute: false }]);
+  });
+
   it("adds nothing when no melody is heard", async () => {
     const { run, tracks } = setUp();
     expect(await run({}, async () => null)).toMatchObject({ ok: false });

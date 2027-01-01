@@ -39,21 +39,28 @@ export async function runTurnIntoNotes(
     return { status: "cancelled", reason: "The clip or the tempo changed while Composer was listening." };
   }
 
+  const original = committed.tracks.find(({ id }) => id === clip.trackId)!;
+  // Solo wins over mute, so the notes take it over to be heard.
+  const isSoloed =
+    original.solo || committed.groups.some(({ id, solo }) => solo && id === original.groupId);
   const title = shortName(name ?? "") || heard.name;
   const track = {
     ...heard,
     name: title,
+    solo: isSoloed,
     ...(instrument && { instrumentId: instrument }),
     clips: heard.clips.map((notes) => ({ ...notes, name: title })),
   };
   // Muting takes the whole track, so other music on it has to stay.
-  const original = committed.tracks.find(({ id }) => id === clip.trackId)!;
   const mutesOriginal = !keepOriginal && original.clips.length === 1;
   const patches: ProjectPatch[] = [
     { type: "addMidiTrack", track },
     ...(mutesOriginal ? [{ type: "setTrackMute" as const, trackId: original.id, mute: true }] : []),
   ];
   deps.dispatch({ type: "COMMIT_PATCHES", patches });
+  if (mutesOriginal && original.solo) {
+    deps.dispatch({ type: "SET_CHANNEL_SOLO", channelIds: [original.id], solo: false });
+  }
   return {
     ok: true,
     track: { id: track.id, name: title, instrument: track.instrumentId },
