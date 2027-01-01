@@ -9,6 +9,11 @@ interface Update {
 /** The last few published versions, newest first. docs/releasing.md says when to add one. */
 export const LATEST_UPDATES: Update[] = [
   {
+    version: "0.1.7",
+    date: "2026-12-31",
+    text: "New songs shown from start to end, exports one click away in Finder, and a warning before you lose music in the making.",
+  },
+  {
     version: "0.1.6",
     date: "2026-12-31",
     text: "A New chat button that keeps your old chats, sample volume in the player, and a tidier top bar.",
