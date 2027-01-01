@@ -103,7 +103,9 @@ describe("withTempo", () => {
     ];
     for (const clip of clips) {
       expect(followsTempo(clip)).toBe(false);
-      const [before, after] = [seconds(clip, 120), seconds(clipAt(clip, 60), 60)];
+      const slower = clipAt(clip, 60);
+      expect(audioClipSchema.safeParse(slower).error).toBeUndefined();
+      const [before, after] = [seconds(clip, 120), seconds(slower, 60)];
       expect(after).toHaveLength(3);
       after.forEach((piece, index) => {
         const [path, ...numbers] = before[index]!;
