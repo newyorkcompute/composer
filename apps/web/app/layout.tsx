@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import { Suspense } from "react";
 import { CountVisits } from "@/components/CountVisits";
 import { VercelAnalytics } from "@/components/VercelAnalytics";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 /** Next.js preloads it, and gives the font shown until then the same width, so no text jumps. */
@@ -14,6 +15,9 @@ const geist = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  // Each page's own address, without what follows a "?".
+  alternates: { canonical: "./" },
   title: { default: "Composer: the AI-native DAW for Mac", template: "%s · Composer" },
   description: "Composer is the AI-native DAW for Mac. Start with an idea, a sample or a melody, and take it all the way to a finished song.",
   // No title or description here, so a shared link shows those of its page. The picture is opengraph-image.png.

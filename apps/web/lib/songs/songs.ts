@@ -1,5 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
+import { cacheLife } from "next/cache";
 import { MUSIC_COMPANIES, SONG_COVERS, type PublishSongRequest, type SongUpload } from "@composer/cloud/songs-contract";
 import { z } from "zod";
 
@@ -79,6 +80,26 @@ export async function artistPage(handle: string, viewerId: string | undefined): 
   const { data, error } = await query.order("published_at", { ascending: false }).limit(200);
   if (error) throw error;
   return { accountId, profile, songs: z.array(summarySchema).parse(data) };
+}
+
+const searchSongSchema = z
+  .object({ id: z.string(), published_at: z.string(), profiles: z.object({ handle: z.string() }) })
+  .transform(({ id, published_at, profiles }) => ({ id, publishedAt: published_at, handle: profiles.handle }));
+
+/** The songs that search engines may list, newest first. Supabase gives at most 1,000 rows at a time. */
+export async function songsForSearch(): Promise<z.infer<typeof searchSongSchema>[]> {
+  "use cache";
+  cacheLife("hours");
+  const { data, error } = await serverClient()
+    .from("songs")
+    .select("id, published_at, profiles(handle)")
+    .eq("is_listed", true)
+    .not("published_at", "is", null)
+    .is("hidden_at", null)
+    .order("published_at", { ascending: false })
+    .limit(1000);
+  if (error) throw error;
+  return z.array(searchSongSchema).parse(data);
 }
 
 /** Saves a song that waits for its file, or returns null when they have published too many today. */

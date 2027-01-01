@@ -5,8 +5,10 @@ import { notFound } from "next/navigation";
 import { PostDate } from "@/components/blog/PostDate";
 import { PostPicture } from "@/components/blog/PostPicture";
 import { POST_SIZES, PostText } from "@/components/blog/PostText";
+import { StructuredData } from "@/components/StructuredData";
 import { allPosts } from "@/lib/posts";
 import { screenshot } from "@/lib/screenshot";
+import { SITE_URL } from "@/lib/site";
 
 /** Without it, an address that isn't a post says "not found" with the status of a page that exists. */
 export const ensureStatic = "navigation";
@@ -42,9 +44,20 @@ export async function generateMetadata(props: PageProps<"/blog/[slug]">): Promis
 }
 
 export default async function PostPage(props: PageProps<"/blog/[slug]">) {
-  const { title, date, picture, pictureText, text } = await postAt(props);
+  const { title, description, date, picture, pictureText, text } = await postAt(props);
+  const { src } = await screenshot(picture, "dark");
   return (
     <main id="content" className="site-width pt-[clamp(40px,6vw,88px)]">
+      <StructuredData
+        data={{
+          "@type": "BlogPosting",
+          headline: title,
+          description,
+          datePublished: date,
+          image: SITE_URL + src,
+          author: { "@type": "Organization", name: "New York Compute", url: `${SITE_URL}/` },
+        }}
+      />
       <article className="mx-auto flex max-w-[720px] flex-col gap-10">
         <header className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
