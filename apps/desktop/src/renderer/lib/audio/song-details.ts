@@ -1,11 +1,12 @@
 import type { MusicCompany } from "@composer/cloud/songs-contract";
 import type { Project } from "@composer/song";
+import { playedClips } from "@composer/song/take-pieces";
 
 const COMPANIES = { elevenlabs: "elevenlabs", lyria: "google", acemusic: "acemusic", mureka: "mureka" } as const;
 
 const generatedClips = ({ tracks }: Project) =>
   tracks.flatMap((track) =>
-    track.kind === "audio" ? track.clips.flatMap(({ generationMetadata }) => generationMetadata ?? []) : [],
+    track.kind === "audio" ? playedClips(track.clips).flatMap(({ generationMetadata }) => generationMetadata ?? []) : [],
   );
 
 /** Whose models made audio in the song. */

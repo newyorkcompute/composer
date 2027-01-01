@@ -17,6 +17,7 @@ import { MAX_CLIP_GAIN } from "@composer/song/clip-envelope";
 import { withoutMixAutomation } from "@composer/song/bounced-track";
 import { endAtLastClip } from "@composer/song/song-end";
 import { barBeats } from "@composer/song/time-signature";
+import { playedClips } from "@composer/song/take-pieces";
 import { trackSampleAssetPaths } from "@composer/song/track-samples";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { encodeWavFromChannels } from "@/lib/audio/encode-wav";
@@ -102,7 +103,7 @@ async function saveAsClip(
   }
   const sources =
     track.kind === "audio"
-      ? track.clips.map(({ assetPath }) => assetPath)
+      ? playedClips(track.clips).map(({ assetPath }) => assetPath)
       : trackSampleAssetPaths(track);
   const { assetPath } = await window.composer.files.importAudioData("rendered.wav", wav, {
     projectGeneration,

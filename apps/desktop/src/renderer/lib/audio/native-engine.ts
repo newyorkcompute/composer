@@ -90,7 +90,7 @@ interface Session {
   deviceIdOf: NativeContext["deviceIdOf"];
   scores: Map<number, SentScore>;
   /** What each clip last played, to carry on with while its new audio loads. */
-  regions: Map<string, { secondsPerBeat: number; regions: Regions }>;
+  regions: Map<string, { secondsPerBeat: number; regions: Regions; isComplete: boolean }>;
 }
 
 /**
@@ -557,12 +557,17 @@ export class NativeEngine {
       if (!eventsByClip.has(clipId)) session.regions.delete(clipId);
     }
     for (const [clipId, events] of eventsByClip) {
-      const audioId = session.library.idOf(events[0]!);
-      if (audioId !== undefined) {
-        const regions = events.map((event) => nativeRegion(event, audioId));
-        session.regions.set(clipId, { secondsPerBeat, regions });
-      } else if (session.regions.get(clipId)?.secondsPerBeat !== secondsPerBeat) {
-        session.regions.delete(clipId);
+      // A clip that combines takes plays several files.
+      const regions = events.flatMap((event) => {
+        const audioId = session.library.idOf(event);
+        return audioId === undefined ? [] : [nativeRegion(event, audioId)];
+      });
+      const isComplete = regions.length === events.length;
+      const last = session.regions.get(clipId);
+      const keepsLast = last?.isComplete && last.secondsPerBeat === secondsPerBeat;
+      // With no old sound to keep, the takes that are there play without the others.
+      if (isComplete || !keepsLast) {
+        session.regions.set(clipId, { secondsPerBeat, regions, isComplete });
       }
     }
   }

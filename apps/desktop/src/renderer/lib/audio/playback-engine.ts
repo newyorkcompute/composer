@@ -23,6 +23,7 @@ import { type MeterWaveformValue, type TrackMeterDisplay } from "@composer/ui/me
 import { PlaybackMeters } from "./playback-meters";
 import { meterAnimationRunner } from "@composer/ui/meter-animation-runner";
 import { getInstrument } from "@composer/song/instruments";
+import { playedClips } from "@composer/song/take-pieces";
 import { trackSampleAssetPaths } from "@composer/song/track-samples";
 import {
   changedClipKeys,
@@ -836,8 +837,9 @@ class PlaybackEngine implements AudioEngine {
 
   private audibleArrangement(project: Project): PlaybackArrangement {
     const arrangement = playbackArrangement(project, this.endBeat);
-    for (const [key, { clip }] of arrangement) {
-      if (clip.id === this.silencedClipId) arrangement.delete(key);
+    for (const [key, { kind, clip }] of arrangement) {
+      const clipId = (kind === "audio" && clip.wholeClipId) || clip.id;
+      if (clipId === this.silencedClipId) arrangement.delete(key);
     }
     return arrangement;
   }
@@ -1414,7 +1416,7 @@ class PlaybackEngine implements AudioEngine {
   private prepareStretchedClips(project: Project): void {
     for (const track of project.tracks) {
       if (track.kind !== "audio") continue;
-      for (const clip of track.clips) {
+      for (const clip of playedClips(track.clips)) {
         if (clip.alignment?.mode === "stretch") void this.loadSource(clip);
       }
     }

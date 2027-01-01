@@ -561,14 +561,14 @@ describe("useRecording", () => {
       );
       const [clip] = clipsOf("voice");
       expect(clip).toMatchObject({ startBeat: 8, durationBeats: 4, assetPath: "assets/3.wav" });
-      expect(takeChoice(clip!)).toEqual({ numbers: [1, 2, 3], playing: 3 });
+      expect(takeChoice(clip!)).toEqual({ numbers: [1, 2, 3], playing: 3, heard: [3] });
       expect(shownNotice()?.message).toContain("3 takes");
 
       engine.silenceClip.mockClear();
       await recordBeats(4);
       expect(engine.silenceClip.mock.calls).toEqual([[clip!.id], [null]]);
       expect(clipsOf("voice")).toHaveLength(1);
-      expect(takeChoice(clipsOf("voice")[0]!)).toEqual({ numbers: [1, 2, 3, 4], playing: 4 });
+      expect(takeChoice(clipsOf("voice")[0]!)).toEqual({ numbers: [1, 2, 3, 4], playing: 4, heard: [4] });
     });
 
     it("throws away every file when one take cannot be saved", async () => {

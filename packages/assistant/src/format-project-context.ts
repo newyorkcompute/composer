@@ -21,6 +21,12 @@ function formatSelectionScope(context: ComposerProjectContext): string {
   }
 }
 
+function heardTakesText(ref: Extract<AgentContextRef, { kind: "audioClip" }>): string {
+  return ref.combinedTakes
+    ? `parts of takes ${ref.combinedTakes.join(", ")}`
+    : `take ${ref.playingTake}`;
+}
+
 export function formatContextRef(ref: AgentContextRef): string {
   switch (ref.kind) {
     case "track": {
@@ -46,7 +52,7 @@ export function formatContextRef(ref: AgentContextRef): string {
     case "audioClip": {
       const range = formatBeatScope(ref.scopeStartBeat, ref.scopeEndBeat, ref.scopeBarRange, ref.scopeHasOverlap);
       return `- Audio clip ${quoteSongText(ref.name)} on track ${quoteSongText(ref.trackName)} (id=${formatSongId(ref.clipId)}, track=${formatSongId(ref.trackId)}, clip beats ${ref.clipStartBeat}–${ref.clipEndBeat}${range})${
-        ref.takeNumbers ? `, playing take ${ref.playingTake} of takes ${ref.takeNumbers.join(", ")}` : ""
+        ref.takeNumbers ? `, playing ${heardTakesText(ref)} of takes ${ref.takeNumbers.join(", ")}` : ""
       }${
         ref.generationPrompt ? ` originally generated from prompt: ${quoteSongText(ref.generationPrompt)}` : ""
       }${ref.lyrics ? `, sung lyrics: ${quoteSongText(ref.lyrics)}` : ""}`;

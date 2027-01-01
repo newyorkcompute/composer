@@ -11,12 +11,12 @@ import { useArrangementSession } from "./useArrangementSession";
  * goes away before it is let go, its saved value is back.
  */
 export function useMixPreview(project: Project, channelId: string) {
-  const { clipHeardAsRecorded, heardPart } = useArrangementSession();
+  const { comparedClip, heardPart } = useArrangementSession();
   const heardRef = useRef(project);
   const isPlayingRef = useRef(false);
   useLayoutEffect(() => {
-    heardRef.current = heardProject(project, { clipHeardAsRecorded, heardPart });
-  }, [project, clipHeardAsRecorded, heardPart]);
+    heardRef.current = heardProject(project, { comparedClip, heardPart });
+  }, [project, comparedClip, heardPart]);
 
   const undo = () => {
     if (isPlayingRef.current) audioEngine.applyMix(heardRef.current);

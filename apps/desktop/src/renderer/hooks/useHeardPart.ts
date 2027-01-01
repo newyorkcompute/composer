@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Beat, ClipId, Project } from "@composer/song";
+import type { Beat, Project } from "@composer/song";
 import { audioEngine } from "@/lib/audio/audio-engine";
-import { heardProject, type HeardPart } from "@/lib/audio/heard-project";
+import { heardProject, type ComparedClip, type HeardPart } from "@/lib/audio/heard-project";
 import { isRecordActive } from "@/lib/audio/record-lock";
 
 /** Plays some bars once, whatever the cycle is set to, and stops where they end. */
-export function useHeardPart(project: Project, clipHeardAsRecorded: ClipId | null) {
+export function useHeardPart(project: Project, comparedClip: ComparedClip | null) {
   const [heardPart, setHeardPart] = useState<HeardPart | null>(null);
 
   const hearPart = useCallback(
-    async (part: HeardPart) => {
+    async (part: HeardPart, compared = comparedClip) => {
       if (isRecordActive()) return;
       setHeardPart(part);
       audioEngine.setCycleConfig(false, null);
       await audioEngine.play(
-        heardProject(project, { clipHeardAsRecorded, heardPart: part }),
+        heardProject(project, { comparedClip: compared, heardPart: part }),
         part.startBeat,
       );
       // Playback can fail to start, or be stopped while it loads.
@@ -22,7 +22,7 @@ export function useHeardPart(project: Project, clipHeardAsRecorded: ClipId | nul
         setHeardPart((current) => (current === part ? null : current));
       }
     },
-    [clipHeardAsRecorded, project],
+    [comparedClip, project],
   );
 
   const forgetHeardPart = useCallback(() => setHeardPart(null), []);
@@ -36,11 +36,11 @@ export function useHeardPart(project: Project, clipHeardAsRecorded: ClipId | nul
       if (isRecordActive()) return;
       if (heardPart) {
         setHeardPart(null);
-        audioEngine.loadProject(heardProject(project, { clipHeardAsRecorded, heardPart: null }));
+        audioEngine.loadProject(heardProject(project, { comparedClip, heardPart: null }));
       }
       audioEngine.seek(beat);
     },
-    [clipHeardAsRecorded, heardPart, project],
+    [comparedClip, heardPart, project],
   );
 
   useEffect(() => {

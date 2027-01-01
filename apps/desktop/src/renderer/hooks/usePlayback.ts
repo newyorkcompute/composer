@@ -19,11 +19,11 @@ import { useProjectContent } from "./useProjectStore";
 
 export function usePlayback() {
   const { project: savedProject, store } = useProjectContent();
-  const { cycleEnabled, cycleRange, clipHeardAsRecorded, heardPart, forgetHeardPart, seek } =
+  const { cycleEnabled, cycleRange, comparedClip, heardPart, forgetHeardPart, seek } =
     useArrangementSession();
   const project = useMemo(
-    () => heardProject(savedProject, { clipHeardAsRecorded, heardPart: null }),
-    [clipHeardAsRecorded, savedProject],
+    () => heardProject(savedProject, { comparedClip, heardPart: null }),
+    [comparedClip, savedProject],
   );
   const [state, setState] = useState<PlaybackState>("stopped");
 
@@ -41,8 +41,8 @@ export function usePlayback() {
     [committed, preview],
   );
   const heard = useMemo(
-    () => heardProject(savedProject, { clipHeardAsRecorded, heardPart }),
-    [clipHeardAsRecorded, heardPart, savedProject],
+    () => heardProject(savedProject, { comparedClip, heardPart }),
+    [comparedClip, heardPart, savedProject],
   );
   const heardRef = useRef(heard);
   useLayoutEffect(() => {
@@ -57,7 +57,7 @@ export function usePlayback() {
 
   useEffect(() => {
     void audioEngine.loadProject(heardRef.current);
-  }, [clipHeardAsRecorded, contentLoadKey, heardPart]);
+  }, [comparedClip, contentLoadKey, heardPart]);
 
   useEffect(() => {
     audioEngine.applyMix(heardRef.current);

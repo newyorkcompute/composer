@@ -50,6 +50,7 @@ function audioClipsAreVisuallyEqual(prev: AudioClip, next: AudioClip): boolean {
     prev.durationBeats === next.durationBeats &&
     prev.locked === next.locked &&
     prev.assetPath === next.assetPath &&
+    prev.takeParts === next.takeParts &&
     (prev.sourceOffsetBeats ?? 0) === (next.sourceOffsetBeats ?? 0) &&
     (prev.loopLengthBeats ?? 0) === (next.loopLengthBeats ?? 0) &&
     prev.reversedFromBeats === next.reversedFromBeats &&

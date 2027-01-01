@@ -1,5 +1,6 @@
 import {
   alignAtNaturalSpeed,
+  computeSourceSecondsPerBeat,
   type AudioClipAlignment,
 } from "./audio-clip-alignment";
 import { fadesAfterTrim } from "./clip-envelope";
@@ -40,8 +41,20 @@ export function withTempo(project: Project, tempo: number): Project {
   };
 }
 
-/** Whether audio stretches with the song, instead of keeping the speed it was made at. */
+/**
+ * Whether audio stretches with the song, instead of keeping the speed it was made at. A clip that
+ * combines takes only does if all of them can, or they would drift apart.
+ */
 export function followsTempo({
+  takeParts = [],
+  otherTakes = [],
+  ...mainTake
+}: Pick<AudioClip, "alignment" | "generationMetadata" | "takeParts" | "otherTakes">): boolean {
+  const chosen = new Set(takeParts.map(({ number }) => number));
+  return [mainTake, ...otherTakes.filter(({ number }) => chosen.has(number))].every(takeFollowsTempo);
+}
+
+function takeFollowsTempo({
   alignment,
   generationMetadata,
 }: Pick<ClipTake, "alignment" | "generationMetadata">): boolean {
@@ -63,8 +76,34 @@ function clipsAtTempo(track: Track, from: number, to: number, maxBeat: Beat): Tr
     clips: track.clips.map((clip) =>
       followsTempo(clip)
         ? stretchFrom(clip, from)
-        : scaleClipAudio(clip, to / from, endBeforeNext(clip) - clip.startBeat),
+        : keepSpeed(clip, to / from, endBeforeNext(clip) - clip.startBeat),
     ),
+  };
+}
+
+/** The same audio at the same speed in every take, also in one that was stretched to the old tempo. */
+function keepSpeed(clip: AudioClip, scale: number, maxDurationBeats: Beat): AudioClip {
+  const kept = (alignment?: AudioClipAlignment) =>
+    alignment?.mode === "stretch" ? withScaledBeats(alignment, scale) : alignment;
+  const scaled = scaleClipAudio(clip, scale, maxDurationBeats);
+  return {
+    ...scaled,
+    alignment: kept(clip.alignment),
+    ...(scaled.otherTakes && {
+      otherTakes: scaled.otherTakes.map((take) => ({ ...take, alignment: kept(take.alignment) })),
+    }),
+  };
+}
+
+/** The same file laid over `scale` times as many beats. */
+function withScaledBeats(alignment: AudioClipAlignment, scale: number): AudioClipAlignment {
+  const { sourceDurationSeconds, tempoBpm } = alignment;
+  const requestedDurationBeats = alignment.requestedDurationBeats * scale;
+  return {
+    ...alignment,
+    requestedDurationBeats,
+    sourceSecondsPerBeat: computeSourceSecondsPerBeat(sourceDurationSeconds, requestedDurationBeats),
+    driftBeats: (sourceDurationSeconds * tempoBpm) / 60 - requestedDurationBeats,
   };
 }
 
@@ -116,6 +155,13 @@ export function scaleClipAudio(clip: AudioClip, scale: number, maxDurationBeats:
     fadeOutAnchorBeats: scaled(clip.fadeOutAnchorBeats),
     ...(clip.take && { take: scaledFit(clip.take) }),
     ...(clip.otherTakes && { otherTakes: clip.otherTakes.map(scaledFit) }),
+    ...(clip.takeParts && {
+      takeParts: clip.takeParts.map(({ number, startBeat, endBeat }) => ({
+        number,
+        startBeat: scaled(startBeat),
+        endBeat: scaled(endBeat),
+      })),
+    }),
   };
   if (whole.durationBeats <= maxDurationBeats) return whole;
   const { loopLengthBeats } = whole;

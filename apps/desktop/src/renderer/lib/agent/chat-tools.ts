@@ -48,6 +48,7 @@ import {
 } from "@/lib/music/music-ipc";
 import {
   resolveTakeClip,
+  COMBINED_TAKES_ERROR,
   UNLIKE_ITS_FILE_ERROR,
   takeBarRange,
   TakeClipChangedError,
@@ -587,6 +588,7 @@ async function runInpaintAudioSelection(
   const takeClip = resolveTakeClip(project, clipId);
   if ("error" in takeClip) return { ok: false, error: takeClip.error };
   const sourceClip = takeClip.clip;
+  if (sourceClip.takeParts) return { ok: false, error: COMBINED_TAKES_ERROR };
 
   const mapped = mapInpaintSelectionToSourceRangeMs(
     toInpaintClipContext(sourceClip),
@@ -996,6 +998,7 @@ async function runSeparateAudioStems(
   if (!sourceClip) {
     return { ok: false, error: "The selected audio clip is no longer available." };
   }
+  if (sourceClip.takeParts) return { ok: false, error: COMBINED_TAKES_ERROR };
 
   const generationAtStart = deps.getProjectGeneration();
   let separation;
@@ -1038,6 +1041,10 @@ async function runSeparateAudioStems(
   if (freshClip?.assetPath !== sourceClip.assetPath) {
     await cleanupImportedStems();
     return STEM_SEPARATION_SOURCE_GONE_RESULT;
+  }
+  if (freshClip.takeParts) {
+    await cleanupImportedStems();
+    return { ok: false, error: COMBINED_TAKES_ERROR };
   }
 
   try {

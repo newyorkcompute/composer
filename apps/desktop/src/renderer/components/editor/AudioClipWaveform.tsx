@@ -8,12 +8,8 @@ import {
   drawWaveform,
   type LoopedWaveformSegment,
 } from "@/lib/audio/waveform-draw";
-import { isRetimed } from "@composer/song/clip-timing";
-import {
-  getPeaksForDisplay,
-  retimeWaveformPeaks,
-  reverseWaveformPeaks,
-} from "@/lib/audio/waveform-peaks";
+import { getPeaksForDisplay } from "@/lib/audio/waveform-peaks";
+import { peaksAsPlayed } from "@/lib/audio/peaks-as-played";
 import { subscribeWaveformViewport } from "@/lib/audio/waveform-viewport-scheduler";
 import { readAudioClipPreviewOverrides, subscribeAudioClipPreview } from "@/lib/editor/clip-audio-preview";
 import {
@@ -22,10 +18,7 @@ import {
   mapVisibleRegionToSource,
 } from "@/lib/audio/waveform-viewport";
 import { subscribeColorScheme } from "@/lib/ui/color-scheme";
-import {
-  mapClipBeatsToSourceSeconds,
-  mapFileBeatsToSeconds,
-} from "@composer/desktop/shared/audio-clip-playback-timing";
+import { mapClipBeatsToSourceSeconds } from "@composer/desktop/shared/audio-clip-playback-timing";
 import type { AudioClipAlignment } from "@composer/song/audio-clip-alignment";
 import type { ClipTiming } from "@composer/song/clip-timing-schema";
 
@@ -58,6 +51,9 @@ function coversSamePart(drawn: VisiblePart | null, next: VisiblePart): boolean {
   );
 }
 
+/** A stretch of a file, in beats from its start. */
+export type BeatSpan = { sourceOffsetBeats: number; durationBeats: number };
+
 type AudioClipWaveformProps = {
   assetPath: string;
   /** When set, redraws only for arrangement preview updates on this clip. */
@@ -77,6 +73,11 @@ type AudioClipWaveformProps = {
   fadeInBeats?: number;
   fadeOutBeats?: number;
   alignment?: AudioClipAlignment;
+  /**
+   * The stretch whose loudest peak fills the height, if it isn't the clip itself. Parts of one
+   * take then keep their loudness next to each other.
+   */
+  loudnessSpan?: BeatSpan;
   /**
    * `stretch` fills the full width with the audible source window (drawer).
    * `source` maps time proportionally so clip regions past the file stay empty.
@@ -109,6 +110,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
   fadeInBeats = 0,
   fadeOutBeats = 0,
   alignment,
+  loudnessSpan,
   fit = "source",
   accentColor,
   className,
@@ -156,25 +158,20 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     return () => observer.disconnect();
   }, []);
 
-  const peaks = useMemo(() => {
-    if (status.state !== "ready") return null;
-    const timedPeaks = isRetimed(timing)
-      ? retimeWaveformPeaks(status.entry.peaks, timing)
-      : status.entry.peaks;
-    return reversedFromBeats === undefined
-      ? timedPeaks
-      : reverseWaveformPeaks(
-          timedPeaks,
-          mapFileBeatsToSeconds(reversedFromBeats, tempoBpm, alignment),
-        );
-  }, [alignment, reversedFromBeats, status, tempoBpm, timing]);
+  const peaks = useMemo(
+    () =>
+      status.state === "ready"
+        ? peaksAsPlayed(status.entry.peaks, { alignment, reversedFromBeats, timing }, tempoBpm)
+        : null,
+    [alignment, reversedFromBeats, status, tempoBpm, timing],
+  );
 
   const redraw = useCallback(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
     if (!canvas || !container || !isVisible || !peaks) return;
 
-    const clipElement = container.closest("[data-clip-id]") as HTMLElement | null;
+    const clipElement = clipId ? container.closest<HTMLElement>("[data-clip-id]") : null;
     const previewOverrides = readAudioClipPreviewOverrides(clipElement, {
       sourceOffsetBeats,
       durationBeats,
@@ -227,6 +224,21 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     const scaleY = layout.cssHeight > 0 ? layout.canvasHeight / layout.cssHeight : layout.dpr;
     ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
     ctx.fillStyle = getComputedStyle(canvas).color;
+
+    /** Makes the loudest peak between two places of the file as tall as the waveform. */
+    const normalization = (startSec: number, endSec: number) => {
+      const [from, to] = loudnessSpan
+        ? [
+            beatsToSeconds(loudnessSpan.sourceOffsetBeats, tempoBpm, alignment),
+            beatsToSeconds(
+              loudnessSpan.sourceOffsetBeats + loudnessSpan.durationBeats,
+              tempoBpm,
+              alignment,
+            ),
+          ]
+        : [startSec, endSec];
+      return computePeakNormalization(getPeaksForDisplay(peaks, LOUDNESS_DETAIL, from, to));
+    };
 
     const isLooping =
       drawLoopLengthBeats != null &&
@@ -296,10 +308,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
         drawDurationBeats,
         fullCssWidth,
         intersection.visibleLeft,
-        gain *
-          computePeakNormalization(
-            getPeaksForDisplay(peaks, LOUDNESS_DETAIL, cycleStartSec, cycleSourceEndSec),
-          ),
+        gain * normalization(cycleStartSec, cycleSourceEndSec),
       );
       return;
     }
@@ -347,12 +356,10 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
       visibleSource.audibleWidth,
       fullCssWidth,
       intersection.visibleLeft,
-      gain *
-        computePeakNormalization(
-          getPeaksForDisplay(peaks, LOUDNESS_DETAIL, startSec, sourceEndSec),
-        ),
+      gain * normalization(startSec, sourceEndSec),
     );
   }, [
+    clipId,
     durationBeats,
     fadeInBeats,
     fadeOutBeats,
@@ -360,6 +367,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     gain,
     isVisible,
     loopLengthBeats,
+    loudnessSpan,
     peaks,
     sourceOffsetBeats,
     tempoBpm,

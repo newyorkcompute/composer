@@ -257,6 +257,27 @@ describe("separateAudioStems chat tool", () => {
     expect(window.composer.files.deleteStagedAsset).toHaveBeenCalledTimes(2);
   });
 
+  it("cleans up all stems when the clip combines takes by then", async () => {
+    const store = projectWithAudioClip();
+    invokeMusicSeparateStems.mockImplementation(async () => {
+      const takeParts = [{ number: 2, startBeat: 0, endBeat: 4 }];
+      const tracks = store.committed.tracks.map((track) =>
+        track.kind === "audio"
+          ? { ...track, clips: track.clips.map((clip) => ({ ...clip, takeParts })) }
+          : track,
+      );
+      store.committed = { ...store.committed, tracks };
+      return stemSuccess();
+    });
+    const result = await executeChatTool(
+      "separateAudioStems",
+      { clipId: "clip-audio", useElevenLabs: true },
+      { getStore: () => store, dispatch: vi.fn(), getProjectGeneration: () => 0 },
+    );
+    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/one whole take/) });
+    expect(window.composer.files.deleteStagedAsset).toHaveBeenCalledTimes(2);
+  });
+
   it("accepts stems as long as the file when the clip lasts longer than it", async () => {
     invokeMusicSeparateStems.mockResolvedValue(stemSuccess());
     loadAudioDurationBeats.mockResolvedValue(13);

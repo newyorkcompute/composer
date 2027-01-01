@@ -15,7 +15,7 @@ import {
   credentialSafeElevenLabsAudioGenerationMetadataV7Schema,
 } from "./music-generation-provenance";
 import { audioClipAlignmentSchema } from "./audio-clip-alignment";
-import { MAX_CLIP_TAKES } from "./clip-take-assets";
+import { MAX_CLIP_TAKES, MAX_TAKE_PARTS } from "./clip-take-assets";
 import { MAX_TRACK_SAMPLES } from "./track-samples";
 import {
   cloneTrackInserts,
@@ -220,6 +220,14 @@ const clipTakeSchema = clipTakeFitSchema.extend({
   generationMetadata: credentialSafeAudioGenerationMetadataSchema.optional(),
 });
 
+const positionInFirstTakeSchema = z.number().finite().min(-1_000_000).max(1_000_000);
+
+const takePartSchema = z.object({
+  number: takeNumberSchema,
+  startBeat: positionInFirstTakeSchema,
+  endBeat: positionInFirstTakeSchema,
+});
+
 export const audioClipSchema = legacyV8AudioClipSchema
   .omit({ generationMetadata: true })
   .safeExtend({
@@ -238,6 +246,7 @@ export const audioClipSchema = legacyV8AudioClipSchema
     generationMetadata: credentialSafeAudioGenerationMetadataSchema.optional(),
     take: clipTakeFitSchema.optional(),
     otherTakes: z.array(clipTakeSchema).max(MAX_CLIP_TAKES).optional(),
+    takeParts: z.array(takePartSchema).max(MAX_TAKE_PARTS).optional(),
   })
   .refine(
     (clip) =>

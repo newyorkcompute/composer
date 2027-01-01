@@ -46,7 +46,7 @@ vi.mock("./piano-samples", async (importOriginal) => ({
 }));
 
 import { NativeEngine } from "./native-engine";
-import type { MidiClip } from "@composer/song";
+import { addClipTake, playTakeBetween, type MidiClip } from "@composer/song";
 import type { InstrumentId } from "@composer/song/instruments";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { createSharedEffect } from "@composer/song/shared-effects";
@@ -194,6 +194,21 @@ describe("NativeEngine", () => {
     );
     await start(audioSong({ clips: [audioClip("clip"), later] }, { lengthBars: 16 }));
     expect(lastScore().regions).toHaveLength(1);
+    finish();
+    await vi.waitFor(() => expect(lastScore().regions).toHaveLength(2));
+  });
+
+  it("plays the takes of a clip that are there while another one loads", async () => {
+    const takes = addClipTake(audioClip("one"), { assetPath: "assets/two.wav", gain: 1, shiftBeats: 0 });
+    const clip = playTakeBetween(takes, { number: 1, startBeat: 0, endBeat: 2 });
+    let finish = () => {};
+    loadClipAudio.mockImplementation(({ assetPath }) =>
+      assetPath.includes("two")
+        ? new Promise((resolve) => (finish = () => resolve(audio)))
+        : Promise.resolve(audio),
+    );
+    engine.prepare(audioSong({ clips: [clip] }));
+    await vi.waitFor(() => expect(lastScore().regions).toHaveLength(1));
     finish();
     await vi.waitFor(() => expect(lastScore().regions).toHaveLength(2));
   });

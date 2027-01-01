@@ -234,7 +234,11 @@ function AddLayerMenu({
 
 function TakeSwitcher({ clip }: { clip: MidiClip | AudioClip }) {
   const { dispatch } = useProjectStore();
-  const { numbers, playing } = takeChoice(clip);
+  const { numbers, playing, heard } = takeChoice(clip);
+  // Another whole take would undo the choices. The audio editor has all of them.
+  if (heard.length > 1) {
+    return <span className="px-1.5 text-xs">Parts of {heard.length} takes</span>;
+  }
   return (
     <>
       <ToolbarButton

@@ -1,7 +1,7 @@
 import { assetByteCache } from "./asset-byte-cache";
 import { mergeChannelsToMono } from "@composer/listen/mono";
 
-const DEFAULT_SAMPLE_RATE = 44_100;
+export const DEFAULT_SAMPLE_RATE = 44_100;
 
 /** Decode a project file for analysis, at `sampleRate`. */
 export async function decodeMono(

@@ -5,6 +5,7 @@ import {
   type AudioClip,
   type MidiClip,
 } from "@composer/song";
+import { playedClips } from "@composer/song/take-pieces";
 import {
   clipScheduleWindowsForPlayback,
   resolvePlaybackStartBeat,
@@ -174,7 +175,7 @@ export function audioClipsForPlaybackSegment(
 
   for (const track of neededTracks(project)) {
     if (track.kind !== "audio") continue;
-    for (const clip of track.clips) {
+    for (const clip of playedClips(track.clips)) {
       if (clipIds.has(clip.id)) continue;
       const matchesWindow = expandedAudioClipIterations(clip).some(
         (iteration) =>

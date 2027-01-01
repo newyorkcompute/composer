@@ -4,25 +4,30 @@ import { Button } from "@composer/ui/components/button";
 import { useComposerBusy } from "@/hooks/useComposerBusy";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { tryAnotherRequest, type ChatRequest } from "@/lib/agent/chat-request";
-import { activeTakeFit, clipTakes, type AudioClip } from "@composer/song";
+import { takeChoice, type AudioClip } from "@composer/song";
 
 interface AudioEditorTakesProps {
   clip: AudioClip;
   canEdit: boolean;
   onChatRequest?: (request: ChatRequest) => void;
+  isTimingShown: boolean;
+  /** Undefined while the clip's timing can't be edited. */
+  onShowTiming?: (isShown: boolean) => void;
 }
 
 export function AudioEditorTakes({
   clip,
   canEdit,
   onChatRequest,
+  isTimingShown,
+  onShowTiming,
 }: AudioEditorTakesProps) {
   const { dispatch } = useProjectStore();
   const controlsDisabled = useComposerBusy();
-  const takes = clipTakes(clip);
-  const playing = activeTakeFit(clip).number;
-  const hasChoice = takes.length > 1;
-  const hasGeneratedTake = takes.some((take) => take.generationMetadata);
+  const { numbers, heard } = takeChoice(clip);
+  const hasChoice = numbers.length > 1;
+  const used = new Set(heard);
+  const unused = numbers.filter((number) => !used.has(number));
 
   if (!canEdit || (!hasChoice && !clip.generationMetadata)) return null;
 
@@ -34,28 +39,7 @@ export function AudioEditorTakes({
       {hasChoice && (
         <>
           <h2>Takes</h2>
-          <div role="group" aria-label="Play take">
-            {takes.map(({ number, generationMetadata }) => (
-              <Button
-                key={number}
-                type="button"
-                size="xs"
-                variant={number === playing ? "default" : "secondary"}
-                aria-label={`Take ${number}`}
-                aria-pressed={number === playing}
-                title={generationMetadata?.prompt ?? (hasGeneratedTake ? "Original audio" : undefined)}
-                onClick={() =>
-                  dispatch({
-                    type: "SELECT_CLIP_TAKE",
-                    clipId: clip.id,
-                    takeNumber: number,
-                  })
-                }
-              >
-                {number}
-              </Button>
-            ))}
-          </div>
+          {!isTimingShown && <p>Click a line to use it. Drag to pick any stretch.</p>}
         </>
       )}
       <div>
@@ -71,31 +55,25 @@ export function AudioEditorTakes({
             Try another
           </Button>
         )}
-        {hasChoice && (
-          <>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => remove([playing])}
-            >
-              Remove take {playing}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                remove(
-                  takes
-                    .map(({ number }) => number)
-                    .filter((number) => number !== playing),
-                )
-              }
-            >
-              Keep only take {playing}
-            </Button>
-          </>
+        {hasChoice && onShowTiming && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => onShowTiming(!isTimingShown)}
+          >
+            {isTimingShown ? "Show takes" : "Edit timing"}
+          </Button>
+        )}
+        {hasChoice && heard.length === 1 && (
+          <Button type="button" variant="secondary" size="sm" onClick={() => remove(heard)}>
+            Remove take {heard[0]}
+          </Button>
+        )}
+        {unused.length > 0 && (
+          <Button type="button" variant="secondary" size="sm" onClick={() => remove(unused)}>
+            {heard.length === 1 ? `Keep only take ${heard[0]}` : "Remove unused takes"}
+          </Button>
         )}
       </div>
     </section>

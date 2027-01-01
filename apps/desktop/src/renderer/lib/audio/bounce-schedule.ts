@@ -24,7 +24,7 @@ import {
   buildClipEnvelopeAutomation,
   type EnvelopeAutomationPoint,
 } from "@composer/song/clip-envelope";
-import { withCrossfades, type CrossfadedAudioClip } from "@composer/song/clip-crossfades";
+import { playedClips, type PlayedAudioClip } from "@composer/song/take-pieces";
 import { resolveClipAudioRender, type ClipAudioRender } from "./clip-audio-render";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { trackSampleAssetPaths } from "@composer/song/track-samples";
@@ -127,7 +127,7 @@ function scheduleMidiClip(
 
 function scheduleAudioClip(
   track: Track,
-  clip: CrossfadedAudioClip,
+  clip: PlayedAudioClip,
   secondsPerBeat: number,
   endBeat: number,
   events: BounceAudioEvent[],
@@ -159,7 +159,7 @@ function scheduleAudioClip(
     );
 
     events.push({
-      clipId: clip.id,
+      clipId: clip.wholeClipId ?? clip.id,
       assetPath: clip.assetPath,
       trackId: track.id,
       startSeconds: playStartBeat * secondsPerBeat,
@@ -241,7 +241,7 @@ export function buildBounceSchedule(
         for (const assetPath of trackSampleAssetPaths(track)) assetPaths.add(assetPath);
       }
     } else {
-      for (const clip of withCrossfades(track.clips)) {
+      for (const clip of playedClips(track.clips)) {
         scheduleAudioClip(track, clip, secondsPerBeat, endBeat, audioEvents);
         if (clip.startBeat < endBeat && clip.assetPath.trim().length > 0) {
           assetPaths.add(clip.assetPath);

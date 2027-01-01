@@ -740,6 +740,56 @@ describe("songs", { concurrency }, () => {
     });
   });
 
+  test("a clip plays the part that was chosen of another take, the same in both engines", async () => {
+    const saved = path.join(workDir, "Takes.composer-project");
+    const file = path.join(saved, "project.composer");
+
+    const plain = await openSession(async (session) => {
+      await session.importSong();
+      await session.saveAs(saved);
+      return session.exportSong("one-take.wav");
+    });
+
+    // The second take is the same loop, half as loud. The cuts are between two hits.
+    const [from, to] = [0.9, 2.4];
+    const contents = JSON.parse(fs.readFileSync(file, "utf8"));
+    const [clip] = contents.project.tracks[0].clips;
+    fs.copyFileSync(path.join(saved, clip.assetPath), path.join(saved, "assets", "take-2.wav"));
+    clip.take = { number: 1, gain: 1, shiftBeats: 0 };
+    clip.otherTakes = [{ number: 2, gain: 0.5, shiftBeats: 0, assetPath: "assets/take-2.wav" }];
+    clip.takeParts = [{ number: 2, startBeat: from * 2, endBeat: to * 2 }];
+    fs.writeFileSync(file, JSON.stringify(contents));
+
+    const songs = await Promise.all(
+      [true, false].map((usesNativeEngine) =>
+        openSession(
+          async (session) => {
+            assert.equal(await session.usesNativeEngine(), usesNativeEngine);
+            await session.open(saved);
+            return session.exportSong(`takes-${usesNativeEngine}.wav`);
+          },
+          { usesNativeEngine },
+        ),
+      ),
+    );
+
+    for (const song of songs) {
+      assert.equal(song.sampleRate, plain.sampleRate);
+      assert.deepEqual(
+        song.channels.map(({ length }) => length),
+        plain.channels.map(({ length }) => length),
+      );
+      song.channels.forEach((channel, index) => {
+        const expected = plain.channels[index].map((sample, frame) => {
+          const seconds = frame / plain.sampleRate;
+          return seconds >= from && seconds < to ? sample / 2 : sample;
+        });
+        const difference = largestDifference(channel, expected);
+        assert.ok(difference < INAUDIBLE, `Channel ${index} differs by ${difference}`);
+      });
+    }
+  });
+
   test("a section that is dragged to the start takes the music of every track along", async () => {
     const song = await openSession(async (session) => {
       await session.importSong();

@@ -9,7 +9,7 @@ import { createMidiTrackFixture } from "@/components/editor/track-list/track-ins
 const engine = vi.hoisted(() => ({ applyMix: vi.fn<(project: Project) => void>() }));
 vi.mock("@/lib/audio/audio-engine", () => ({ audioEngine: engine }));
 const session = vi.hoisted(() => ({
-  clipHeardAsRecorded: null,
+  comparedClip: null,
   heardPart: null as HeardPart | null,
 }));
 vi.mock("./useArrangementSession", () => ({ useArrangementSession: () => ({ ...session }) }));

@@ -6,15 +6,10 @@ import {
   removeMidiClipTakes,
   selectMidiClipTake,
 } from "./midi-clip-takes";
-import type { AudioClip, ClipTake, ClipTakeFit, MidiClip, Project } from "./types";
+import { activeTakeFit, heardTakeNumbers } from "./take-parts";
+import type { AudioClip, ClipTake, MidiClip, Project } from "./types";
 
 const MIN_BEATS = 0.001;
-const FIRST_TAKE: ClipTakeFit = { number: 1, gain: 1, shiftBeats: 0 };
-
-/** How the take a clip is playing lines up with its other takes. */
-export function activeTakeFit(clip: AudioClip): ClipTakeFit {
-  return clip.take ?? FIRST_TAKE;
-}
 
 function activeTake(clip: AudioClip): ClipTake {
   return {
@@ -110,13 +105,17 @@ function playTake(
       ...(missing > 0 ? { hiddenStart: { beats: missing, loopLengthBeats } } : {}),
     },
     otherTakes: otherTakes.length > 0 ? otherTakes : undefined,
+    takeParts: undefined,
   };
 }
 
-/** Play another take in the same place. Trims, fades and volume stay as they are. */
+/** Play all of one take in the same place. Trims, fades and volume stay as they are. */
 export function selectClipTake(clip: AudioClip, takeNumber: number): AudioClip {
   const next = clip.otherTakes?.find(({ number }) => number === takeNumber);
-  if (!next) return clip;
+  if (!next) {
+    const isWhole = !clip.takeParts || takeNumber !== activeTakeFit(clip).number;
+    return isWhole ? clip : { ...clip, takeParts: undefined };
+  }
   return playTake(
     clip,
     next,
@@ -124,42 +123,71 @@ export function selectClipTake(clip: AudioClip, takeNumber: number): AudioClip {
   );
 }
 
-/** Add a take and play it. The clip keeps every earlier one. */
+/**
+ * Add a take and play it. The clip keeps every earlier one. A clip that combines takes goes on
+ * as it is, since playing one of them would undo the choices made so far.
+ */
 export function addClipTake(
   clip: AudioClip,
   take: Omit<ClipTake, "number">,
 ): AudioClip {
   const takes = clipTakes(clip);
-  return playTake(clip, { ...take, number: takes.at(-1)!.number + 1 }, takes);
+  const added = { ...take, number: takes.at(-1)!.number + 1 };
+  return clip.takeParts
+    ? { ...clip, otherTakes: [...(clip.otherTakes ?? []), added] }
+    : playTake(clip, added, takes);
 }
 
-/** Drop takes, moving to the newest one left if the playing one goes. */
+/**
+ * Another main take for a clip whose own is removed. Parts of other takes stay where they are, so
+ * the clip only gets shorter where none of the takes that are left has any sound.
+ */
+function replaceMainTake(clip: AudioClip, kept: readonly ClipTake[]): AudioClip {
+  const newestFirst = kept.toReversed();
+  if (!clip.takeParts) return selectClipTake(clip, newestFirst[0]!.number);
+  const take = { ...activeTakeFit(clip), hiddenStart: undefined };
+  return newestFirst
+    .map((next) => playTake({ ...clip, take }, next, []))
+    .reduce((longest, next) => (next.durationBeats > longest.durationBeats ? next : longest));
+}
+
+/** Drop takes. Where one of them played, the clip plays its main take or the newest one left. */
 export function removeClipTakes(
   clip: AudioClip,
   takeNumbers: readonly number[],
 ): AudioClip {
   const removed = new Set(takeNumbers);
   const kept = clipTakes(clip).filter(({ number }) => !removed.has(number));
-  const newest = kept.at(-1);
-  if (!newest) return clip;
+  if (kept.length === 0) return clip;
   const playing = removed.has(activeTakeFit(clip).number)
-    ? selectClipTake(clip, newest.number)
+    ? replaceMainTake(clip, kept)
     : clip;
   const { number: playingNumber } = activeTakeFit(playing);
   const otherTakes = kept.filter(({ number }) => number !== playingNumber);
+  const takeParts = clip.takeParts?.filter(
+    ({ number }) => number !== playingNumber && !removed.has(number),
+  );
   return {
     ...playing,
     otherTakes: otherTakes.length > 0 ? otherTakes : undefined,
+    takeParts: takeParts?.length ? takeParts : undefined,
   };
 }
 
-/** The takes to choose from on any clip, oldest first, and the one it is playing. */
-export function takeChoice(clip: MidiClip | AudioClip): { numbers: number[]; playing: number } {
-  const [takes, playing] =
-    "notes" in clip
-      ? [midiClipTakes(clip), activeMidiTakeNumber(clip)]
-      : [clipTakes(clip), activeTakeFit(clip).number];
-  return { numbers: takes.map(({ number }) => number), playing };
+/**
+ * The takes to choose from on any clip, oldest first, and those that are heard in it. `playing`
+ * is the only one, or the one that fills the gaps between parts of others.
+ */
+export function takeChoice(clip: MidiClip | AudioClip): {
+  numbers: number[];
+  playing: number;
+  heard: number[];
+} {
+  const isMidi = "notes" in clip;
+  const takes = isMidi ? midiClipTakes(clip) : clipTakes(clip);
+  const heard = isMidi ? [activeMidiTakeNumber(clip)] : heardTakeNumbers(clip);
+  const playing = heard.length > 1 && !isMidi ? activeTakeFit(clip).number : heard[0]!;
+  return { numbers: takes.map(({ number }) => number), playing, heard };
 }
 
 function updateClip(
@@ -200,6 +228,14 @@ export function selectTakeInProject(
     clipId,
     (clip) => selectClipTake(clip, takeNumber),
     (clip) => selectMidiClipTake(clip, takeNumber),
+  );
+}
+
+/** Whether a clip plays parts of its takes that the user chose. */
+export function hasTakeParts(project: Project, clipId: string): boolean {
+  return project.tracks.some(
+    (track) =>
+      track.kind === "audio" && track.clips.some(({ id, takeParts }) => id === clipId && takeParts),
   );
 }
 

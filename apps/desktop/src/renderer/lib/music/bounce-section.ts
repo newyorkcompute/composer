@@ -2,6 +2,7 @@ import { barBeats } from "@composer/song/time-signature";
 import { MusicGenerationError } from "@composer/ai-music/errors";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import type { BarRange, Project, Track } from "@composer/song";
+import { playedClips } from "@composer/song/take-pieces";
 import { trackSampleAssetPaths } from "@composer/song/track-samples";
 import { isSpliceAsset, SPLICE_AI_REFUSAL } from "@composer/desktop/shared/splice";
 import { decodeChannels, LYRIA_SAMPLE_RATE } from "./decode-asset-channels";
@@ -23,7 +24,7 @@ export function sectionSeconds(project: Project, barRange: BarRange): number {
 /** Every file that a track plays in the bars, as a clip or for its notes. */
 function heardAssetPaths(track: Track, playsInSection: ReturnType<typeof sectionFilter>): string[] {
   return track.kind === "audio"
-    ? track.clips.filter(playsInSection).map(({ assetPath }) => assetPath)
+    ? playedClips(track.clips).filter(playsInSection).map(({ assetPath }) => assetPath)
     : track.clips.some(playsInSection)
       ? trackSampleAssetPaths(track)
       : [];

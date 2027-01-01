@@ -16,7 +16,7 @@ import {
   type TrackInsertParamSpec,
   type TrackInserts,
 } from "./track-inserts";
-import { activeTakeFit } from "./clip-takes";
+import { heardTakeNumbers } from "./take-parts";
 import { activeMidiTakeNumber } from "./midi-clip-takes";
 import { isSameData } from "./same-data";
 import { trackInstrumentName } from "./track-samples";
@@ -227,8 +227,18 @@ function clipBars({ startBeat, durationBeats }: Clip, { timeSignature }: Project
   });
 }
 
-const takeNumber = (clip: Clip) =>
-  "notes" in clip ? activeMidiTakeNumber(clip) : activeTakeFit(clip).number;
+const heardTakes = (clip: Clip) =>
+  "notes" in clip ? [activeMidiTakeNumber(clip)] : heardTakeNumbers(clip);
+
+function takeChange(before: Clip, after: Clip): string[] {
+  const [from, to] = [heardTakes(before), heardTakes(after)];
+  if (from.length === 1 && to.length === 1) {
+    return from[0] === to[0] ? [] : [`take ${fromTo(String(from[0]), String(to[0]))}`];
+  }
+  if ("notes" in before || "notes" in after) return [];
+  if (isSameData(from, to) && isSameData(before.takeParts, after.takeParts)) return [];
+  return [to.length === 1 ? `all of take ${to[0]}` : `parts of takes ${to.join(", ")}`];
+}
 
 function noteChange(before: Clip, after: Clip): string[] {
   if (!("notes" in before && "notes" in after) || isSameData(before.notes, after.notes)) return [];
@@ -265,7 +275,6 @@ function clipChanges(before: Clip, after: Clip, was: Project, now: Project): str
   const bars = [clipBars(before, was), clipBars(after, now)];
   const hasMoved =
     before.startBeat !== after.startBeat || before.durationBeats !== after.durationBeats;
-  const takes = [takeNumber(before), takeNumber(after)];
   const lines = [
     ...(before.name === after.name ? [] : [`renamed from ${quote(before.name)}`]),
     ...(before.trackId === after.trackId
@@ -274,7 +283,7 @@ function clipChanges(before: Clip, after: Clip, was: Project, now: Project): str
     ...(hasMoved
       ? [bars[0] === bars[1] ? `moved within ${bars[1]}` : fromTo(bars[0], bars[1])]
       : []),
-    ...(takes[0] === takes[1] ? [] : [`take ${fromTo(String(takes[0]), String(takes[1]))}`]),
+    ...takeChange(before, after),
     ...noteChange(before, after),
     ...soundChanges(before, after),
   ];

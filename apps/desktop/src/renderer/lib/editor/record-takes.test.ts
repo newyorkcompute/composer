@@ -6,11 +6,14 @@ import {
   createEmptyAudioTrack,
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
+  playTakeBetween,
   removeClipTakes,
   type AudioClip,
+  takeChoice,
+  takeSpans,
   type Project,
 } from "@composer/song";
-import { findClipToRetake, takeRoom } from "./record-takes";
+import { buildRecordedAudioTakes, findClipToRetake, takeRoom } from "./record-takes";
 
 const cycle = { startBeat: 8, endBeat: 16 };
 const single: AudioClip = {
@@ -59,4 +62,27 @@ describe("findClipToRetake", () => {
     expect(full.otherTakes).toHaveLength(MAX_CLIP_TAKES - 1);
     expect(isRetaken(full)).toBe(false);
   });
+});
+
+it("keeps the chosen parts of takes when another take is recorded", () => {
+  const combined = playTakeBetween(recorded, { number: 1, startBeat: 0, endBeat: 4 });
+  const retake = (clip: AudioClip) => {
+    const { patches } = buildRecordedAudioTakes({
+      committed: projectWith(clip),
+      cycle,
+      selection: DEMO_PROJECT.selection,
+      preferTrackId: "voice",
+      retakenClipId: "clip",
+      playIndex: 0,
+      imported: [
+        { assetPath: "assets/three.wav", name: "three.wav", url: "", sourceSeconds: 4 },
+      ],
+    });
+    const [patch] = patches;
+    if (patch?.type !== "replaceAudioClip") throw new Error("The take went somewhere else.");
+    return patch.clip;
+  };
+  expect(takeSpans(retake(combined))).toEqual(takeSpans(combined));
+  expect(takeChoice(retake(combined)).numbers).toEqual([1, 2, 3]);
+  expect(takeChoice(retake(recorded)).heard).toEqual([3]);
 });

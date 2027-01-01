@@ -71,8 +71,11 @@ function outlastsClip({ durationBeats, fadeOut, fadeOutAnchor }: NormalizedClipE
 /** Straight lines between this many points follow the curve to within 0.05 dB. */
 const CROSSFADE_STEPS = 8;
 
-function rampGain({ beats, curve }: CrossfadeRamp, beatsFromSilence: number): number {
-  const progress = Math.min(1, Math.max(0, beatsFromSilence / beats));
+function rampGain(
+  { beats, curve, beyondBeats = 0 }: CrossfadeRamp,
+  beatsFromEdge: number,
+): number {
+  const progress = Math.min(1, Math.max(0, (beatsFromEdge + beyondBeats) / beats));
   return curve === "equal-gain" ? progress : Math.sin((progress * Math.PI) / 2);
 }
 
@@ -87,9 +90,14 @@ function crossfadeGainAtBeat(clip: ClipEnvelopeParams, beatWithinClip: number): 
 function crossfadeBeats({ crossfadeIn, crossfadeOut, durationBeats }: ClipEnvelopeParams): number[] {
   const steps = Array.from({ length: CROSSFADE_STEPS + 1 }, (_, step) => step / CROSSFADE_STEPS);
   return [
-    ...(crossfadeIn ? steps.map((step) => step * crossfadeIn.beats) : []),
+    ...(crossfadeIn
+      ? steps.map((step) => step * crossfadeIn.beats - (crossfadeIn.beyondBeats ?? 0))
+      : []),
     ...(crossfadeOut
-      ? steps.map((step) => durationBeats - (1 - step) * crossfadeOut.beats)
+      ? steps.map(
+          (step) =>
+            durationBeats + (crossfadeOut.beyondBeats ?? 0) - (1 - step) * crossfadeOut.beats,
+        )
       : []),
   ];
 }
@@ -152,7 +160,8 @@ export function buildClipEnvelopeAutomation(
 
   const { fadeIn, fadeOut, fadeOutAnchor, durationBeats } = normalized;
   const endsSilent =
-    clip.crossfadeOut !== undefined || (fadeOut > 0 && !outlastsClip(normalized));
+    (clip.crossfadeOut !== undefined && !clip.crossfadeOut.beyondBeats) ||
+    (fadeOut > 0 && !outlastsClip(normalized));
   /** At its very end, a clip cut inside a fade is as loud as just before it. */
   const gainAt = (beat: number) => {
     if (beat < durationBeats) return clipEnvelopeGainAtBeat(clip, beat);

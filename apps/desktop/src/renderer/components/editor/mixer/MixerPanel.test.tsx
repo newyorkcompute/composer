@@ -34,7 +34,7 @@ const meters = vi.hoisted(() => ({
   unregister: vi.fn(),
 }));
 vi.mock("@/hooks/useArrangementSession", () => ({
-  useArrangementSession: () => ({ clipHeardAsRecorded: null, heardPart: null }),
+  useArrangementSession: () => ({ comparedClip: null, heardPart: null }),
 }));
 vi.mock("@composer/ui/meter-animation-runner", () => ({ meterAnimationRunner: meters }));
 vi.mock("@/lib/count-feature", () => ({ countFeature: vi.fn() }));

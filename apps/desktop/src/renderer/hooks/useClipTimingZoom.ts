@@ -11,10 +11,19 @@ const ZOOM_STEP = 1.5;
 export function useClipTimingZoom(
   scrollRef: RefObject<HTMLDivElement | null>,
   durationBeats: number,
+  {
+    comfortablePixelsPerBeat = COMFORTABLE_PIXELS_PER_BEAT,
+    coveredPx = 0,
+  }: {
+    comfortablePixelsPerBeat?: number;
+    /** Width of anything that stays in place over the scrolled content. */
+    coveredPx?: number;
+  } = {},
 ) {
-  const { scrollLeft, viewportWidth } = useScrollViewport({ scrollRef });
+  const { scrollLeft, viewportWidth: scrollWidth } = useScrollViewport({ scrollRef });
+  const viewportWidth = Math.max(0, scrollWidth - coveredPx);
   const fitted = viewportWidth / durationBeats;
-  const normal = Math.max(COMFORTABLE_PIXELS_PER_BEAT, fitted);
+  const normal = Math.max(comfortablePixelsPerBeat, fitted);
   const [chosen, setChosen] = useState<number | null>(null);
   const pixelsPerBeat = Math.max(fitted, chosen ?? normal);
 

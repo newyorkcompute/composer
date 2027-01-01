@@ -5,6 +5,7 @@ import {
   commitGeneratedTake,
   matchingTakeGain,
   TAKE_NOTE,
+  UNHEARD_TAKE_NOTE,
   type GeneratedTake,
 } from "@/lib/music/add-generated-take";
 import { alignGeneratedTake } from "@/lib/music/generated-audio-preview";
@@ -51,7 +52,7 @@ export async function placeTake(
     clipId: added.clip.id,
     takeNumber: added.takeNumber,
     takeCount: added.takeCount,
-    note: TAKE_NOTE,
+    note: added.clip.takeParts ? UNHEARD_TAKE_NOTE : TAKE_NOTE,
   };
 }
 

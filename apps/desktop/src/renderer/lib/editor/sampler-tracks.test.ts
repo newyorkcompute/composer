@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_AUDIO_CLIP_FIELDS, reverseAudioClip, type AudioClip } from "@composer/song";
+import {
+  addClipTake,
+  DEFAULT_AUDIO_CLIP_FIELDS,
+  playTakeBetween,
+  reverseAudioClip,
+  selectClipTake,
+  type AudioClip,
+} from "@composer/song";
 
 const { decodeMono, hearNotes, hitCutBeats } = vi.hoisted(() => ({
   decodeMono: vi.fn(),
@@ -67,6 +74,15 @@ describe("clipOnKeysTrack", () => {
 });
 
 describe("clipsOnPadsTrack", () => {
+  it("leaves out a slice where the chosen take has no sound", async () => {
+    const late = addClipTake(clip, { assetPath: "assets/late.wav", gain: 1, shiftBeats: -3 });
+    const combined = playTakeBetween(selectClipTake(late, 1), { number: 2, startBeat: 0, endBeat: 1 });
+    hitCutBeats.mockResolvedValueOnce([9]);
+    const track = await clipsOnPadsTrack([combined], TEMPO);
+    expect(track.clips[0]!.notes).toMatchObject([{ startBeat: 9 }]);
+    await expect(clipOnKeysTrack({ ...combined, durationBeats: 1 }, TEMPO)).rejects.toThrow("no sound");
+  });
+
   it("gives every hit a pad, from the lowest up, and replays them in time", async () => {
     hitCutBeats.mockResolvedValueOnce([9, 10]).mockResolvedValueOnce([]);
     const other = { ...clip, id: "other", name: "Snap", startBeat: 4, assetPath: "assets/snap.wav" };

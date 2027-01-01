@@ -4150,6 +4150,188 @@ body {
   overflow: hidden;
 }
 
+.editor-takes-scroll {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  /* Keeps a line that gets the focus out from under the names and the ruler. */
+  scroll-padding: var(--takes-ruler-height) 0 0 var(--takes-names-width);
+  overflow: auto;
+  --takes-ruler-height: 28px;
+}
+
+.editor-takes {
+  position: relative;
+  display: grid;
+  width: fit-content;
+  min-height: 100%;
+  grid-template-columns: var(--takes-names-width) var(--takes-width);
+  grid-template-rows:
+    var(--takes-ruler-height) minmax(40px, 1.3fr)
+    repeat(var(--takes-count), minmax(33px, 1fr));
+}
+
+.editor-takes-name {
+  position: sticky;
+  z-index: 11;
+  left: 0;
+  display: flex;
+  grid-column: 1;
+  align-items: center;
+  gap: 0.25rem;
+  padding-inline: 0.75rem 0.375rem;
+  border-right: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  font-size: var(--type-label-size);
+}
+
+/* Text on the buttons below it starts at the same place. */
+.editor-takes-name > button:first-child {
+  margin-left: calc(-1 * var(--takes-button-padding, 0.625rem));
+}
+
+.editor-takes-name.is-corner {
+  justify-content: flex-end;
+  top: 0;
+  z-index: 13;
+}
+
+.editor-takes > .editor-clip-timing-ruler {
+  position: sticky;
+  z-index: 12;
+  top: 0;
+  grid-column: 2;
+  height: auto;
+  overflow: hidden;
+}
+
+.editor-take-lane {
+  position: relative;
+  grid-column: 2;
+  overflow: hidden;
+  background: var(--color-bg-waveform);
+  touch-action: none;
+  user-select: none;
+}
+
+.editor-take-lane + .editor-takes-name,
+.editor-take-lane + .editor-takes-name + .editor-take-lane {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.editor-take-piece {
+  position: absolute;
+  inset-block: 0;
+  left: var(--take-piece-left);
+  width: var(--take-piece-width);
+}
+
+.editor-take-piece[data-repeats] {
+  opacity: 0.62;
+}
+
+/* Where one take hands over to another on the timeline. */
+.editor-clip-waveform > .editor-take-piece + .editor-take-piece {
+  border-left: 1px solid color-mix(in oklab, var(--clip-ink) 45%, transparent);
+}
+
+.editor-take-lane .editor-waveform {
+  color: var(--color-waveform-ahead);
+  pointer-events: none;
+}
+
+.editor-take-piece.is-used {
+  inset-block: 2px;
+  border-radius: var(--radius-control);
+  background: var(--track-accent);
+  color: var(--color-text-on-bright);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.editor-take-piece.is-used .editor-waveform {
+  color: inherit;
+}
+
+/* Has its own background, because loud sound reaches up to it. */
+.editor-take-piece.is-used > span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  padding-inline: 4px;
+  border-radius: var(--radius-control);
+  background: var(--track-accent);
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.editor-take-line {
+  position: absolute;
+  inset-block: 2px;
+  left: var(--take-piece-left);
+  width: var(--take-piece-width);
+  border-radius: var(--radius-control);
+  outline: none;
+}
+
+.editor-take-lane:not(.is-dragging) .editor-take-line[aria-pressed="false"]:hover:not(:focus-visible) {
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+/* The inner line sets it apart from the track's color. */
+.editor-take-line:focus-visible {
+  box-shadow:
+    inset 0 0 0 2px var(--foreground),
+    inset 0 0 0 3px var(--surface-1);
+}
+
+.editor-take-change {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  left: var(--take-change-left);
+  width: 13px;
+  transform: translateX(-50%);
+  outline: none;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.editor-take-change::after {
+  content: "";
+  position: absolute;
+  inset-block: 2px;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--surface-1);
+}
+
+.editor-take-change:is(:hover, :focus-visible, :active)::after {
+  width: 4px;
+  border-radius: 2px;
+  background: var(--foreground);
+  box-shadow: 0 0 0 1px var(--surface-1);
+}
+
+.editor-take-hear > [aria-pressed="true"] {
+  background-color: var(--color-warning-solid);
+  color: var(--color-text-on-bright);
+}
+
+/* Over every row, but not over the names. */
+.editor-takes-playhead {
+  position: absolute;
+  z-index: 10;
+  inset-block: 0;
+  left: var(--takes-names-width);
+  width: var(--takes-width);
+  pointer-events: none;
+  overflow: hidden;
+}
+
 .editor-clip-timing {
   display: flex;
   flex: 1;
@@ -4341,6 +4523,13 @@ body {
   font-weight: inherit;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  color: var(--muted-foreground);
+}
+
+.editor-audio-editor-takes > p {
+  margin: 0 0 0.5rem;
+  font-size: var(--type-label-size);
+  line-height: 1.4;
   color: var(--muted-foreground);
 }
 
