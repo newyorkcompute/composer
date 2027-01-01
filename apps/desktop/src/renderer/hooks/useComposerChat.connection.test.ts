@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
-import type { UIMessageChunk } from "ai";
+import type { FinishReason, UIMessageChunk } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AgentContextRef, AgentStreamRequest } from "@composer/assistant/chat-request";
@@ -163,6 +163,90 @@ describe("useComposerChat without a connection", () => {
     await wait(0);
     expect(requests[1]!.messages).toHaveLength(5);
     expect(save.mock.lastCall![0].outsideIds).toBeUndefined();
+  });
+
+  describe("when the model ends a reply early", () => {
+    const endsWith = (finishReason: FinishReason, text = ""): Reply => (id) => [
+      ...chunks(id, { type: "start-step" }, ...(text ? words(text) : []), { type: "finish-step" }, { type: "finish", finishReason }),
+      { requestId: id, type: "done" },
+    ];
+
+    it.each([
+      ["length", "I’ll make the cho", /length limit/],
+      ["content-filter", "", /safety filter/],
+      ["error", "", /stopped before/],
+      ["other", "", /didn’t answer/],
+      ["stop", "", /didn’t answer/],
+    ] as const)("says so: %s", async (reason, text, message) => {
+      replies = [endsWith(reason, text)];
+      const { result } = await send();
+      expect(result.current).toMatchObject({ isBusy: false, error: { message: expect.stringMatching(message) } });
+    });
+
+    it("says nothing about a whole reply", async () => {
+      replies = [endsWith("stop", "Done."), endsWith("other", "Done.")];
+      const { result } = await send();
+      expect(result.current.error).toBeUndefined();
+      act(() => result.current.sendChatMessage("And here"));
+      await wait(0);
+      expect(result.current.error).toBeUndefined();
+    });
+
+    it("goes on from what it said at the length limit, and tries the rest again", async () => {
+      replies = [endsWith("length", "I’ll make the cho"), endsWith("content-filter", "Hm"), endsWith("stop", "Done.")];
+      const { result } = await send();
+      act(() => result.current.resumeReply());
+      await wait(0);
+      expect(JSON.stringify(requests[1]!.messages)).toContain("I’ll make the cho");
+      expect(result.current.error?.message).toMatch(/safety filter/);
+      act(() => result.current.resumeReply());
+      await wait(0);
+      expect(requests[2]!.messages.map(({ role }) => role)).toEqual(["user"]);
+      expect(result.current.error).toBeUndefined();
+    });
+
+    it("still says so when nothing more comes", async () => {
+      replies = [endsWith("length", "I’ll make the cho"), endsWith("stop", ""), endsWith("stop", "rus bigger.")];
+      const { result } = await send();
+      act(() => result.current.resumeReply());
+      await wait(0);
+      expect(result.current.error?.message).toMatch(/length limit/);
+      act(() => result.current.resumeReply());
+      await wait(0);
+      expect(JSON.stringify(requests[2]!.messages)).toContain("I’ll make the cho");
+      expect(result.current.error).toBeUndefined();
+    });
+
+    describe("after a tool in a step that reached the limit", () => {
+      const toolAtLimit: Reply = (id) => [
+        ...chunks(
+          id,
+          { type: "start-step" },
+          { type: "tool-input-available", toolCallId: "call-1", toolName: "setTempo", input: {} },
+          { type: "finish-step" },
+          { type: "finish", finishReason: "length" },
+        ),
+        { requestId: id, type: "done" },
+      ];
+
+      it("says nothing when the reply goes on", async () => {
+        replies = [toolAtLimit, endsWith("stop", "Done.")];
+        const { result } = await send();
+        await wait(0);
+        expect(requests).toHaveLength(2);
+        expect(result.current.error).toBeUndefined();
+      });
+
+      it("says nothing when Continue led to the tool and nothing was left to add", async () => {
+        replies = [endsWith("length", "I’ll make the cho"), toolAtLimit, endsWith("stop", "")];
+        const { result } = await send();
+        act(() => result.current.resumeReply());
+        await wait(0);
+        await wait(0);
+        expect(requests).toHaveLength(3);
+        expect(result.current.error).toBeUndefined();
+      });
+    });
   });
 
   describe("after New chat", () => {
@@ -430,7 +514,7 @@ describe("useComposerChat without a connection", () => {
     await wait(60_000);
     expect(requests).toHaveLength(MAX_REPLY_STEPS + 1);
     expect(executeChatTool).toHaveBeenCalledTimes(MAX_REPLY_STEPS);
-    expect(result.current).toMatchObject({ isBusy: false, error: { name: "ChatStepLimitError" } });
+    expect(result.current).toMatchObject({ isBusy: false, error: { name: "ChatPausedError" } });
 
     act(() => result.current.resumeReply());
     await wait(60_000);

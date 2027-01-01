@@ -107,7 +107,8 @@ export async function answerChat(
   if (sameAnswer) return new Response(sameAnswer, { headers: UI_MESSAGE_STREAM_HEADERS });
 
   const { providerId, modelId, effort } = model;
-  const options = chatModelOptions(providerId, effort);
+  // Real models take a held-back tool from the app, but no one has tried it through the Gateway yet.
+  const options = { ...chatModelOptions(providerId, effort), holdBackTool: undefined };
   const chatStep = await buildChatStep(step, options, musicProviders).catch((cause: unknown) => {
     throw new Refusal("invalid", { cause });
   });
@@ -133,7 +134,7 @@ export async function answerChat(
     ...chatStep,
     model: modelFor(gatewayModelId(providerId, modelId)),
     providerOptions: {
-      ...options.providerOptions,
+      ...chatStep.providerOptions,
       // Another company that runs the same model can charge more for it.
       gateway: { only: [GATEWAY_PROVIDERS[providerId]] },
     },

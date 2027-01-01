@@ -1,8 +1,10 @@
 import {
+  isToolUIPart,
   streamText,
   toUIMessageStream,
   type TextStreamPart,
   type ToolSet,
+  type UIMessage,
   type UIMessageChunk,
 } from "ai";
 
@@ -12,7 +14,7 @@ import { chatUsd } from "@composer/assistant/chat-prices";
 import { buildChatStep } from "@composer/assistant/chat-step";
 import type { MusicProviderStatus } from "@composer/ai-music/music-provider";
 import type { CloudClient } from "@composer/cloud/cloud-client";
-import type { AgentChunkEnvelope, AgentStatus } from "@composer/desktop/shared/agent-chat";
+import { isEarlyEnd, type AgentChunkEnvelope, type AgentStatus } from "@composer/desktop/shared/agent-chat";
 import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 
 import { describeChatFailure, type ChatFailure, type ChatService } from "./chat-failure";
@@ -71,6 +73,9 @@ function countableModel({ providerId, modelId }: AgentStatus) {
   const known = CHAT_MODELS[providerId].find(({ id }) => id === modelId);
   return { provider: providerId, model: known?.id ?? "other" };
 }
+
+const justUsedTool = ({ parts }: UIMessage) =>
+  parts.slice(parts.findLastIndex(({ type }) => type === "step-start") + 1).some(isToolUIPart);
 
 export class AgentService {
   private readonly activeRequests = new Map<string, AbortController>();
@@ -133,11 +138,16 @@ export class AgentService {
     const countAnswer = this.answerCounter();
     let worked = true;
     let usedTool = false;
+    // After its tools, a model may have nothing to add.
+    let hasAnswer = request.messages.slice(-1).some(justUsedTool);
     try {
       for await (const chunk of await answerer.answer(request, signal)) {
         if (signal.aborted) break;
         // Composer's server sends a failure as a part of the answer.
         if (chunk.type === "error") worked = false;
+        if (chunk.type === "text-delta" && chunk.delta.trim() !== "") hasAnswer = true;
+        // After a tool the chat goes on anyway.
+        if (chunk.type === "finish" && !usedTool && (isEarlyEnd(chunk.finishReason) || !hasAnswer)) worked = false;
         if (chunk.type === "tool-input-available" || chunk.type === "tool-input-error") usedTool = true;
         sender.send({ requestId: request.requestId, type: "chunk", chunk });
       }
@@ -193,14 +203,13 @@ export class AgentService {
   }
 
   private providerAnswerer(chatModel: ChatModel): Answerer {
-    const { model, providerOptions } = chatModel;
+    const { model } = chatModel;
     const service: ChatService = { name: chatModel.providerName, redact: chatModel.redact };
     return {
       ...service,
       answer: async (request, signal) => {
         const { stream } = this.runStreamText({
           model,
-          providerOptions,
           ...(await buildChatStep(request, chatModel, await this.getMusicProviders?.())),
           abortSignal: signal,
           // The default logs the raw error. `reportFailure` logs it without the key.
