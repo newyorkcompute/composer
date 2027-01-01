@@ -117,7 +117,7 @@ import { Input } from "@composer/ui/components/input";
 - `xl` is 48 px tall, for touch. The other sizes are for a dense desktop window.
 - In Next.js, add `transpilePackages: ["@composer/ui"]` to `next.config`. `Button`, `Input`, `Textarea` and `buttonVariants` work in server components.
 
-`ComposerLogo` from `@composer/ui/composer-logo` is Composer's logo. With `isPlaying`, a light crosses it.
+`ComposerLogo` from `@composer/ui/composer-logo` is Composer's logo. With `isPlaying`, a light crosses it. `variant="monochrome"` draws it in the color of the text around it. The app icon has the same variant, in `apps/desktop/assets`: `ComposerMonochromeDark.svg` and `ComposerMonochromeLight.svg`.
 
 ## Credits
 
