@@ -61,17 +61,3 @@ export async function readPicture(file: File): Promise<ChatPicture> {
     bitmap.close();
   }
 }
-
-const isPictureItem = ({ kind, type }: DataTransferItem) =>
-  kind === "file" && type.startsWith("image/");
-
-/** Whether everything that is dragged is a picture. Audio and MIDI go to the song. */
-export function hasOnlyPictures({ items }: DataTransfer): boolean {
-  return items.length > 0 && [...items].every(isPictureItem);
-}
-
-/** The pictures in a paste. None if it has text too, as a copied table does. */
-export function pastedPictures(data: DataTransfer): File[] {
-  if (data.types.includes("text/plain")) return [];
-  return [...data.files].filter(({ type }) => type.startsWith("image/"));
-}

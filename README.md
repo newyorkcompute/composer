@@ -70,7 +70,7 @@ Composer is in early development. It also runs on Linux, but only from the code.
 - **Chop and change:** slice at the hits, reverse, change the pitch or volume, crossfade.
 - **Join and bounce:** make one clip of several with **Join clips**, or turn a track with its instrument and effects into audio with **Bounce in Place**. The original track stays, muted.
 - **Record:** the microphone or MIDI, after a one-bar count-in. With the cycle on, each pass becomes a take.
-- **Hum a part:** press **+** in the chat, choose **Hum or sing**, and say what to do with it, such as "play this on piano and add drums". Or right-click a recorded melody and choose **Turn into notes**. Finding the notes happens on your computer and uploads nothing.
+- **Hum a part:** press **+** in the chat, choose **Hum or sing**, and say what to do with it, such as "play this on piano and add drums". You can also paste or drop an audio file into the chat. Or right-click a recorded melody and choose **Turn into notes**. Finding the notes happens on your computer and uploads nothing.
 - **Write MIDI:** in the piano roll, on a MIDI keyboard, with your computer's keys, or by asking the chat.
 - **Arpeggiate and strum:** select chords in the piano roll, click **Arpeggiate** or **Strum**, and change the settings while the song plays. The chat can do it too.
 

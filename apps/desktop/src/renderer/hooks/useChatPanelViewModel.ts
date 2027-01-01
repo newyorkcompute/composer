@@ -321,6 +321,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
       clearError();
     },
     controlsDisabled,
+    isWorking,
     queue,
     /** What the message in the box is about. */
     contextRefs: refsAbout(store.committed, draftClipId, selectedRefs),
