@@ -11,7 +11,7 @@ import { isBot, NOT_A_PERSON } from "@/lib/bot-check";
 import { emailOwner } from "@/lib/email-owner";
 import { networkOf } from "@/lib/network";
 import { signInPath } from "@/lib/next-path";
-import { accountTag } from "@/lib/songs/account-tag";
+import { accountTag, NOT_FOUND_TAG } from "@/lib/songs/account-tag";
 import { addComment, deleteComment, isPosted, postComment } from "@/lib/songs/comments";
 import { ensureProfile, profileOf } from "@/lib/songs/profiles";
 import { readReport, type ReportState } from "@/lib/songs/read-report";
@@ -56,6 +56,7 @@ export async function writeComment(songId: string, _: CommentState, form: FormDa
     const name = profileNameSchema.safeParse(form.get("name"));
     if (!name.success) return problem("Add the name that others will see, up to 60 characters.");
     await ensureProfile(account.id, name.data);
+    updateTag(NOT_FOUND_TAG);
   }
   if (await isBot()) return problem(NOT_A_PERSON);
   const status = await addComment(account.id, song, comment.data);

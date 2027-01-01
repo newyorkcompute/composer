@@ -12,6 +12,7 @@ export function LikeButton({
   isLiked,
   count,
   quiet = false,
+  waits = false,
 }: {
   songId: string;
   /** Where several songs are on the page. */
@@ -19,6 +20,8 @@ export function LikeButton({
   isLiked: boolean;
   count: number;
   quiet?: boolean;
+  /** Ignores clicks until we know whether the viewer likes the song. */
+  waits?: boolean;
 }) {
   const [shown, show] = useOptimistic({ isLiked, count });
   const [, startTransition] = useTransition();
@@ -40,6 +43,7 @@ export function LikeButton({
       className={quiet ? "-ms-4" : undefined}
       aria-pressed={shown.isLiked}
       aria-label={`${name}, ${shown.count}`}
+      inert={waits}
       onClick={toggle}
     >
       <HeartIcon aria-hidden className={shown.isLiked ? "fill-danger text-danger" : undefined} />

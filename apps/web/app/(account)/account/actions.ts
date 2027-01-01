@@ -9,7 +9,7 @@ import { currentAccount } from "@/lib/account";
 import { count } from "@/lib/analytics";
 import { deleteAccount } from "@/lib/delete-account";
 import { signInPath } from "@/lib/next-path";
-import { accountTag } from "@/lib/songs/account-tag";
+import { ALL_ACCOUNTS_TAG } from "@/lib/songs/account-tag";
 import { isPaidPlan } from "@/lib/stripe/catalog";
 import { creditsCheckout, planCheckout, portal } from "@/lib/stripe/checkout";
 import { personClient } from "@/lib/supabase/clients";
@@ -55,8 +55,12 @@ export async function openPortal(form: FormData) {
 
 export async function deleteMyAccount() {
   const { account } = await signedIn();
-  await deleteAccount(account.id);
-  updateTag(accountTag(account.id));
+  try {
+    await deleteAccount(account.id);
+  } finally {
+    // If a step failed, the songs can still be gone.
+    updateTag(ALL_ACCOUNTS_TAG);
+  }
   await signOutHere();
   redirect("/account/deleted");
 }

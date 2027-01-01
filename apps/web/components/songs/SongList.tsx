@@ -20,10 +20,13 @@ export function SongList({
   songs,
   pinnedSong,
   showsArtists = false,
+  waits = false,
 }: {
   songs: ListedSong[];
   pinnedSong?: string | null;
   showsArtists?: boolean;
+  /** Songs can't play or be liked yet, because the viewer's own list is about to replace this one. */
+  waits?: boolean;
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [started, setStarted] = useState<ListedSong>();
@@ -84,6 +87,7 @@ export function SongList({
               song={song}
               isPinned={song.id === pinnedSong}
               showsArtist={showsArtists}
+              waits={waits}
               playback={isCurrent ? { audioRef, isPlaying, second } : undefined}
               onToggle={() => toggle(song)}
               onMove={(seconds) => play(song, seconds)}
@@ -114,10 +118,11 @@ function SongRow({
   song,
   isPinned,
   showsArtist,
+  waits,
   playback,
   onToggle,
   onMove,
-}: PlayControls & { isPinned: boolean; showsArtist: boolean; playback?: WaveformPlayback }) {
+}: PlayControls & { isPinned: boolean; showsArtist: boolean; waits: boolean; playback?: WaveformPlayback }) {
   return (
     <li className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-4 py-5.5 first:pt-0 sm:grid-cols-[8.25rem_minmax(0,1fr)] sm:gap-x-5">
       <Image
@@ -137,7 +142,7 @@ function SongRow({
           </Link>
         )}
         <div className="flex items-center gap-3">
-          <RoundPlayButton title={song.title} isPlaying={playback?.isPlaying ?? false} onClick={onToggle} />
+          <RoundPlayButton title={song.title} isPlaying={playback?.isPlaying ?? false} waits={waits} onClick={onToggle} />
           <div className="min-w-0 flex-1 leading-snug">
             <h2 className="text-lg font-medium wrap-break-word">
               <Link href={`/songs/${song.id}`} prefetch className="underline-offset-4 hover:underline">
@@ -155,17 +160,19 @@ function SongRow({
             </span>
           )}
         </div>
-        <Waveform
-          title={song.title}
-          seconds={song.seconds}
-          loudness={song.loudness}
-          playback={playback}
-          onMove={onMove}
-          className="h-13 has-focus-visible:outline-ring"
-          aheadClassName="text-(--color-waveform-ahead)"
-        />
+        <div inert={waits}>
+          <Waveform
+            title={song.title}
+            seconds={song.seconds}
+            loudness={song.loudness}
+            playback={playback}
+            onMove={onMove}
+            className="h-13 has-focus-visible:outline-ring"
+            aheadClassName="text-(--color-waveform-ahead)"
+          />
+        </div>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <LikeButton songId={song.id} title={song.title} isLiked={song.isLiked} count={song.likes} quiet />
+          <LikeButton songId={song.id} title={song.title} isLiked={song.isLiked} count={song.likes} quiet waits={waits} />
           <span className="flex items-center gap-1.5 tabular-nums">
             <MessageSquareIcon aria-hidden className="size-4" />
             {song.comments}
@@ -181,12 +188,23 @@ function SongRow({
   );
 }
 
-function RoundPlayButton({ title, isPlaying, onClick }: { title: string; isPlaying: boolean; onClick: () => void }) {
+function RoundPlayButton({
+  title,
+  isPlaying,
+  waits = false,
+  onClick,
+}: {
+  title: string;
+  isPlaying: boolean;
+  waits?: boolean;
+  onClick: () => void;
+}) {
   return (
     <Button
       size="icon"
       className="size-11 rounded-full [&_svg]:fill-current"
       aria-label={`${isPlaying ? "Pause" : "Play"} ${title}`}
+      inert={waits}
       onClick={onClick}
     >
       {isPlaying ? <PauseIcon /> : <PlayIcon className="ms-0.5" />}

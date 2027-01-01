@@ -90,7 +90,10 @@ test("publishes a song once its file is there", async () => {
   expect((await finish(ask(), params)).status).toBe(409);
   expect(revalidateTag).not.toHaveBeenCalled();
   expect(await (await finish(ask(), params)).json()).toEqual({ url: "https://composer.test/songs/abc" });
-  expect(revalidateTag).toHaveBeenCalledExactlyOnceWith("account:mara", { expire: 0 });
+  expect(vi.mocked(revalidateTag).mock.calls).toEqual([
+    ["account:mara", { expire: 0 }],
+    ["account-not-found", { expire: 0 }],
+  ]);
 });
 
 test("plays only songs that are on the site", async () => {

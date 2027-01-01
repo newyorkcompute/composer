@@ -74,17 +74,18 @@ it("keeps only what everyone may see of a profile, and renews it with the accoun
   const page = await publicProfile("ana");
   expect(page?.songs.map(({ id }) => id)).toEqual(["listed"]);
   expect(page?.counts).toEqual({ followers: 2, following: 1 });
-  expect(cacheTag).toHaveBeenCalledExactlyOnceWith("account:ana");
+  expect(cacheTag).toHaveBeenCalledExactlyOnceWith("accounts", "account:ana");
 });
 
 it("keeps only posted comments of a song, and renews it with the artist and who commented", async () => {
   const page = await publicSong("listed");
   expect(page?.comments.map(({ text }) => text)).toEqual(["From Ben"]);
   expect(page?.followers).toBe(2);
-  expect(cacheTag).toHaveBeenCalledExactlyOnceWith("account:ana", "account:ben");
+  expect(cacheTag).toHaveBeenCalledExactlyOnceWith("accounts", "account:ana", "account:ben");
 });
 
 it("has no page for an unknown person or a song that was taken down", async () => {
   expect(await publicProfile("nobody")).toBeNull();
   expect(await publicSong("taken-down")).toBeNull();
+  expect(vi.mocked(cacheTag).mock.calls).toEqual([["account-not-found"], ["account-not-found"]]);
 });

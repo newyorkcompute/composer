@@ -106,7 +106,7 @@ export default async function PersonPage({ params }: PageProps<"/people/[handle]
       </header>
       <div className="mt-7 grid gap-x-14 gap-y-8 lg:mt-11 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <section aria-label="Songs" className="min-w-0 max-lg:order-last">
-          <Suspense fallback={<Songs profile={profile} songs={songs} />}>
+          <Suspense fallback={<Songs profile={profile} songs={songs} waits />}>
             <ViewerSongs profile={profile} songs={songs} />
           </Suspense>
         </section>
@@ -135,9 +135,9 @@ async function MainButton({ profile, songs }: ProfileSongs) {
   return <FollowButton person={{ handle, name }} isFollowed={viewer ? await isFollowing(viewer.id, accountId) : false} />;
 }
 
-function Songs({ profile, songs }: ProfileSongs) {
+function Songs({ profile, songs, waits }: ProfileSongs & { waits?: boolean }) {
   return songs.length > 0 ? (
-    <SongList songs={songs} pinnedSong={profile.pinnedSong} />
+    <SongList songs={songs} pinnedSong={profile.pinnedSong} waits={waits} />
   ) : (
     <p className="text-muted-foreground">No songs yet.</p>
   );

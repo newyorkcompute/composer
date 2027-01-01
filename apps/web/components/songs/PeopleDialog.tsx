@@ -94,7 +94,7 @@ function PeopleSkeleton({ count }: { count: number }) {
       {["first", "second", "third", "fourth"].slice(0, Math.max(1, count)).map((key) => (
         <div key={key} className="flex min-h-16 items-center gap-3 py-2">
           <Skeleton className="size-10 rounded-full" />
-          <Skeleton className="h-4 w-36" />
+          <Skeleton className="h-4 w-36 shrink" />
           <Skeleton className="ms-auto h-7 w-26 rounded-full" />
         </div>
       ))}

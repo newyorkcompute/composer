@@ -46,8 +46,10 @@ export async function saveProfile(_: ProfileState, form: FormData): Promise<Prof
   } catch (error) {
     if (error instanceof PictureProblem) return problem(error.message);
     throw error;
+  } finally {
+    // Also after an error, which can come from deleting the old picture, once the rest is saved.
+    updateTag(accountTag(account.id));
   }
-  updateTag(accountTag(account.id));
   return { status: "saved" };
 }
 

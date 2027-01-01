@@ -97,7 +97,7 @@ export default async function SongPage({ params }: PageProps<"/songs/[id]">) {
                   <h1 className="page-title wrap-break-word">{song.title}</h1>
                   <Link
                     href={`/people/${artist.handle}`}
-                  prefetch
+                    prefetch
                     className="-mb-2 inline-flex min-h-9 items-center text-lg wrap-break-word underline-offset-4 hover:underline"
                   >
                     {artist.name}
@@ -110,11 +110,10 @@ export default async function SongPage({ params }: PageProps<"/songs/[id]">) {
             </div>
           </header>
 
-
           <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_19.5rem]">
             <div className="flex min-w-0 flex-col gap-9">
               <div className="flex flex-wrap items-center gap-2">
-                <Suspense fallback={<LikeButton songId={song.id} isLiked={false} count={song.song_likes} />}>
+                <Suspense fallback={<LikeButton songId={song.id} isLiked={false} count={song.song_likes} waits />}>
                   <ViewerLikeButton song={song} />
                 </Suspense>
                 <ShareButton />

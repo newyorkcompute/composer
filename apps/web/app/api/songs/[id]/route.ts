@@ -2,7 +2,7 @@ import { revalidateTag } from "next/cache";
 import type { PublishedSong } from "@composer/cloud/songs-contract";
 
 import { accountOfRequest } from "@/lib/account";
-import { accountTag } from "@/lib/songs/account-tag";
+import { accountTag, NOT_FOUND_TAG } from "@/lib/songs/account-tag";
 import { refuse } from "@/lib/songs/refuse";
 import { canPublishSongs, songsAreOn } from "@/lib/songs/settings";
 import { finishSong } from "@/lib/songs/songs";
@@ -15,6 +15,6 @@ export async function POST(request: Request, { params }: RouteContext<"/api/song
   if (!canPublishSongs(account.id)) return refuse("not_open");
   const { id } = await params;
   if (!(await finishSong(account.id, id))) return refuse("no_file");
-  revalidateTag(accountTag(account.id), { expire: 0 });
+  for (const tag of [accountTag(account.id), NOT_FOUND_TAG]) revalidateTag(tag, { expire: 0 });
   return Response.json({ url: new URL(`/songs/${id}`, request.url).href } satisfies PublishedSong);
 }
