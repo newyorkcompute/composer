@@ -14,7 +14,6 @@ import {
 import { Field, FieldLabel } from "@composer/ui/components/field";
 import { RadioChip, RadioChips } from "@composer/ui/components/radio-chips";
 import { Textarea } from "@composer/ui/components/textarea";
-import { Radio, RadioGroup } from "@ui-sdk/react/radio";
 import Image from "next/image";
 
 import { saveProfile, type ProfileState } from "@/app/(site)/people/[handle]/actions";
@@ -112,7 +111,7 @@ function ProfileForm({ profile, songs, onSaved }: EditableProfile & { onSaved: (
             )}
           </div>
         </div>
-        <RadioGroup
+        <RadioChips
           aria-label="Or pick one of our covers"
           className="mt-3.5 grid grid-cols-4 gap-2"
           value={coverPicture.address ? null : cover}
@@ -123,16 +122,16 @@ function ProfileForm({ profile, songs, onSaved }: EditableProfile & { onSaved: (
           }}
         >
           {PROFILE_COVERS.map((name) => (
-            <Radio
+            <RadioChip
               key={name}
               value={name}
               aria-label={PROFILE_COVER_PICTURES[name].name}
-              className="h-11 cursor-pointer overflow-hidden rounded-lg outline-2 outline-offset-2 outline-transparent focus-visible:outline-ring data-checked:outline-primary"
+              className="h-11 cursor-pointer overflow-hidden border-0 px-0 outline-2 outline-offset-2 outline-transparent focus-visible:outline-ring data-checked:outline-primary"
             >
               <Image src={PROFILE_COVER_PICTURES[name].picture} alt="" sizes="140px" className="size-full object-cover" />
-            </Radio>
+            </RadioChip>
           ))}
-        </RadioGroup>
+        </RadioChips>
         <Problem id={pictureProblemId}>{pictureProblem}</Problem>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
