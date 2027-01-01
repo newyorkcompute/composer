@@ -55,6 +55,8 @@ function listen(insert: RecipeInsert, secondsPerBeat: number, stretchSeconds: nu
     }
     const seconds = frame / SAMPLE_RATE;
     const stretch = Math.min(STRETCHES - 1, Math.floor(seconds / stretchSeconds));
+    // Every echo would have come back by now.
+    if (stretch > 0 && peaks[stretch - 1]! <= QUIET) break;
     peaks[stretch] = Math.max(peaks[stretch]!, peak);
     if (peak > QUIET) lastHeard = seconds + BLOCK_FRAMES / SAMPLE_RATE;
   }
