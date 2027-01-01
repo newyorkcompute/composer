@@ -107,8 +107,8 @@ describe("listenToAudio chat tool", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("hears the selected bars without asking first", async () => {
-    expect(await run({})).toMatchObject({
+  it("hears the bars it was given without asking first", async () => {
+    expect(await run(bars)).toMatchObject({
       status: "heard",
       barRange: { startBar: 2, endBar: 4 },
       heardTracks: ["Keys", "Lead Vocal"],

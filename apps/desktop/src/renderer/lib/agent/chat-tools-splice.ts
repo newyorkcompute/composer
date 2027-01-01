@@ -2,6 +2,7 @@ import type { AgentToolInput } from "@composer/assistant/agent-tools";
 import type { SpliceSound } from "@composer/desktop/shared/splice";
 import { barBeats } from "@composer/song/time-signature";
 import { refreshSpliceConnection } from "@/hooks/splice-connection";
+import { BARS_NOT_NAMED } from "@/lib/agent/bars-not-named";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { applyImportedAudio } from "@/lib/editor/editor-file-import";
 import { errorMessage } from "@/lib/ipc-error-message";
@@ -61,6 +62,7 @@ export async function runAddSpliceSound(
   if (!sound) {
     return { ok: false, error: "Find this sound with searchSplice first, and use its soundId." };
   }
+  if (startBar === undefined) return BARS_NOT_NAMED;
   const project = deps.getStore().committed;
   if (trackId && !project.tracks.some(({ id, kind }) => id === trackId && kind === "audio")) {
     return { ok: false, error: `There is no audio track with the id ${trackId}.` };
@@ -102,9 +104,7 @@ export async function runAddSpliceSound(
   const placement = await applyImportedAudio(
     imported,
     {
-      ...(startBar === undefined
-        ? {}
-        : { startBeat: startBar * barBeats(project.timeSignature) }),
+      startBeat: startBar * barBeats(project.timeSignature),
       ...(trackId ? { preferTrackId: trackId } : { forceNewTrack: true }),
     },
     token,

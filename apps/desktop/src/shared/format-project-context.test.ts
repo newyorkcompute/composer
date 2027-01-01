@@ -36,7 +36,7 @@ describe("formatProjectContext", () => {
     };
     const context = buildCompactProjectContext(project);
     const formatted = formatProjectContext(context, undefined);
-    expect(formatted).toContain("selected clip span");
+    expect(formatted).toContain("no bars, only clips in bars");
     expect(formatted).not.toContain("full project (no bar-range or clip selection)");
   });
 

@@ -47,6 +47,10 @@ export const composerProjectContextSchema = z
     key: z.enum(NOTE_NAMES),
     scale: z.string().min(1).max(64),
     barRange: barRangeSchema.nullable(),
+    /** Missing from apps before 0.1.9. */
+    lengthBars: z.number().int().min(1).optional(),
+    /** From the first clip to the end of the last one. Left out when there are none. */
+    musicBarRange: barRangeSchema.optional(),
     selectedTrackIds: z.array(boundedIdSchema).max(32),
     tracks: z.array(trackSummarySchema).max(64),
     tracksTruncated: z.boolean(),

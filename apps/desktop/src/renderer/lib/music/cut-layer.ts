@@ -6,6 +6,8 @@ const FADE_SECONDS = 0.005;
 const MATCH_WINDOW_SECONDS = 6;
 /** Peak below about -60 dB. */
 const SILENT_PEAK = 0.001;
+/** 40 dB below the loudest moment, which the rest of the song covers. */
+const INAUDIBLE_SHARE = 0.01;
 
 export interface CutLayerInput {
   /** Per-channel samples, all at `sampleRate`. */
@@ -23,6 +25,8 @@ export interface CutLayer {
   timingConfirmed: boolean;
   /** Silence at the end, where Lyria's version was too short. */
   missingSeconds: number;
+  /** How long nothing can be heard at the end, for whatever reason. */
+  silentEndSeconds: number;
 }
 
 /** Compares the start, middle and end of the mix, to keep long sections fast. */
@@ -71,6 +75,11 @@ export function cutLayer(input: CutLayerInput): CutLayer {
   if (peak < SILENT_PEAK) {
     throw new Error("Lyria returned a silent layer.");
   }
+  const lastHeard = Math.max(
+    ...channelData.map((channel) =>
+      channel.findLastIndex((sample) => Math.abs(sample) >= peak * INAUDIBLE_SHARE),
+    ),
+  );
   return {
     wav: encodeWavFromChannels({
       sampleRate,
@@ -80,5 +89,6 @@ export function cutLayer(input: CutLayerInput): CutLayer {
     timingConfirmed,
     missingSeconds:
       Math.max(0, length - ((input.layer[0]?.length ?? 0) - lag)) / sampleRate,
+    silentEndSeconds: (length - 1 - lastHeard) / sampleRate,
   };
 }
