@@ -56,8 +56,7 @@ function aboutFreeCredits({ credits, places }: FreeOffer) {
     },
     {
       question: "Can free credits pause?",
-      answer:
-        "Yes. Everyone’s free credits share a daily and a monthly limit. When we reach it, they pause until the next day or month. You don’t lose yours, and your own API keys still work.",
+      answer: `Yes. ${places === null ? "" : "You can use up to 500 a day. "}Everyone’s free credits also share a daily and a monthly limit. When you or we reach one, they pause until the next day or month. You don’t lose yours, and your own API keys still work.`,
     },
     OWN_KEYS,
   ];

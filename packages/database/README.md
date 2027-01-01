@@ -26,7 +26,7 @@ Never ask an AI company for anything without a reservation. These limits are che
 
 You can change the limits by hand, in the Supabase dashboard:
 
-- `ai_limits` has one row with the daily and monthly cap for everyone, the smaller cap for free credits, how fast people can ask, how much one account's failed requests may cost us in a day, and how many accounts get how many welcome credits. Set `paused` to stop all AI. Raise the cap before selling more credits than it covers.
+- `ai_limits` has one row with the daily and monthly cap for everyone, the smaller cap for free credits, how much of their free credits one account can use in a day, how fast people can ask, how much one account's failed requests may cost us in a day, and how many accounts get how many welcome credits. Set `paused` to stop all AI. Raise the cap before selling more credits than it covers.
 - A row in `paused_accounts` stops AI for one account.
 - `ai_requests` records what each request cost. It keeps no prompts and no audio. The scrambled network address in it, and in `song_reports` and `profile_reports`, is erased with the first new AI request after 30 days. The privacy page says so.
 
