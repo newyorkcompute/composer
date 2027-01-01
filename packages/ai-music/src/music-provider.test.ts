@@ -5,6 +5,7 @@ import {
   maxPromptMusicMs,
   missingMusicProviderMessage,
   musicProviderFor,
+  musicRate,
 } from "./music-provider";
 
 describe("what the user sees about a paid job", () => {
@@ -49,5 +50,17 @@ describe("which service does a job", () => {
     const status = { activeProviderId: "lyria", configuredProviderIds: ["lyria"] } as const;
     expect(musicProviderFor(status, "stemSeparation")).toBeNull();
     expect(missingMusicProviderMessage("stemSeparation")).toMatch(/^Only ElevenLabs can do this/);
+  });
+});
+
+describe("what new music costs", () => {
+  it.each([
+    ["lyria", true, "10 credits a song"],
+    ["lyria", false, "$0.10 a song"],
+    ["elevenlabs", true, "15 credits a minute"],
+    ["elevenlabs", false, "$0.15 a minute"],
+    ["mureka", false, "$0.15 a song"],
+  ] as const)("%s, on credits: %s", (providerId, inCredits, rate) => {
+    expect(musicRate(providerId, { inCredits })).toBe(rate);
   });
 });

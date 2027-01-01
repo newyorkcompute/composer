@@ -169,7 +169,7 @@ describe("adding a part", () => {
     const result = await add();
 
     expect(Buffer.from(result.arrangement).toString()).toBe("mix");
-    expect(Buffer.from(result.part).toString()).toBe("bass");
+    expect(Buffer.from(result.part!).toString()).toBe("bass");
     const [first, solo] = sent();
     expect(first!.uploaded).toBe(true);
     expect(first!.prompt).toContain(
@@ -208,7 +208,7 @@ describe("adding a part", () => {
       .mockResolvedValueOnce(refusal(400, "recitation"))
       .mockResolvedValueOnce(reply("mix", "arrangement"))
       .mockResolvedValueOnce(reply("bass"));
-    expect(Buffer.from((await add()).part).toString()).toBe("bass");
+    expect(Buffer.from((await add()).part!).toString()).toBe("bass");
     const [blocked, again, solo] = sent();
     expect(blocked!.prompt).not.toContain("original");
     expect(again).toMatchObject({ uploaded: true });
@@ -228,7 +228,7 @@ describe("adding a part", () => {
       .mockResolvedValueOnce(reply("mix", "arrangement"))
       .mockResolvedValueOnce(refusal(400, "recitation"))
       .mockResolvedValueOnce(reply("bass"));
-    expect(Buffer.from((await add()).part).toString()).toBe("bass");
+    expect(Buffer.from((await add()).part!).toString()).toBe("bass");
     expect(sent()[2]!.prompt).toMatch(/^Remove the drums/);
   });
 
@@ -240,6 +240,38 @@ describe("adding a part", () => {
     fail();
     await expect(add()).rejects.toThrow(/nothing was added.*may still be billed/);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns the arrangement alone when Google refuses the solo and the caller can split it", async () => {
+    fetchImpl
+      .mockResolvedValueOnce(reply("mix", "arrangement"))
+      .mockImplementation(async () => refusal(400, "recitation"));
+    const result = await add({ canSplit: true });
+    expect(Buffer.from(result.arrangement).toString()).toBe("mix");
+    expect(result.part).toBeUndefined();
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it("returns the arrangement after an outage too, because it is paid for", async () => {
+    fetchImpl
+      .mockResolvedValueOnce(reply("mix", "arrangement"))
+      .mockImplementation(async () => refusal(503));
+    expect(Buffer.from((await add({ canSplit: true })).arrangement).toString()).toBe("mix");
+  });
+
+  it("still fails when the solo got no answer, because that may be billed", async () => {
+    fetchImpl
+      .mockResolvedValueOnce(reply("mix", "arrangement"))
+      .mockRejectedValueOnce(new TypeError("fetch failed"));
+    await expect(add({ canSplit: true })).rejects.toThrow(/nothing was added/);
+  });
+
+  it.each([
+    ["a block", () => refusal(400, "recitation"), true],
+    ["an outage", () => refusal(503), false],
+  ])("tells %s from other failures", async (_, answer, refused) => {
+    fetchImpl.mockImplementation(async () => answer());
+    await expect(add()).rejects.toMatchObject({ refused });
   });
 
   it("stops when Lyria returns no session to separate the part from", async () => {

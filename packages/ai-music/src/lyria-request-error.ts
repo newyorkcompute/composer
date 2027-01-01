@@ -64,6 +64,7 @@ export class LyriaRequestError extends MusicGenerationError {
         (code
           ? `Lyria returned ${code}.`
           : `Lyria returned error ${input.code ?? input.httpStatus ?? "without details"}.`),
+      { refused: block !== undefined },
     );
     this.isCopyrightBlock = code === "recitation";
     this.mayBeExpiredSession =

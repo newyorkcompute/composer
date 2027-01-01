@@ -1,3 +1,4 @@
+import { typicalMessageUsd } from "@composer/assistant/chat-prices";
 import { PLANS as SOLD, TOP_UP, TRIAL_CREDITS } from "./stripe/catalog";
 
 export type PlanId = "free" | "plus" | "pro";
@@ -47,8 +48,8 @@ export const PLANS: Plan[] = [
 ];
 
 const CREDITS_PER_MUSIC_REQUEST = 10;
-/** With Claude Opus 5.6, the default on credits. Measured over the first five messages of a new song. */
-const CREDITS_PER_CHAT_MESSAGE = 11.4;
+/** With Claude Opus 5.6, the default on credits. */
+const CREDITS_PER_CHAT_MESSAGE = (typicalMessageUsd("claude-opus-5-6") ?? 0) * 100;
 
 /** What some credits pay for when `musicPercent` of them go to music and the rest to chat. */
 export function estimateUse(credits: number, musicPercent: number) {
