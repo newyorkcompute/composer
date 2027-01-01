@@ -41,16 +41,16 @@ const openSong = cache(async (id: string) => {
 });
 
 export async function generateMetadata({ params }: PageProps<"/songs/[id]">): Promise<Metadata> {
-  const { title, description, cover, is_listed, profiles: artist } = await openSong((await params).id);
-  const { src, width, height } = COVER_PICTURES[cover];
+  const { id, title, description, is_listed, profiles: artist } = await openSong((await params).id);
+  const images = { url: `/songs/${id}/picture`, width: 1200, height: 630, alt: `${title} by ${artist.name}` };
   const text = description || `A song by ${artist.name}, made in Composer.`;
   return {
     title: `${title} by ${artist.name}`,
     description: text,
     // Someone who picked "only people with the link" doesn't want it in a search.
     robots: is_listed ? undefined : { index: false },
-    openGraph: { type: "music.song", title: `${title} by ${artist.name}`, description: text, images: { url: src, width, height, alt: "" } },
-    twitter: { card: "summary" },
+    openGraph: { type: "music.song", title: `${title} by ${artist.name}`, description: text, images },
+    twitter: { card: "summary_large_image", images },
   };
 }
 
