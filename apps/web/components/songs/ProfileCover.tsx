@@ -19,8 +19,10 @@ export function ProfileCover({
   preload?: boolean;
   className?: string;
 }) {
-  const look = cn("w-full border object-cover", className);
+  // The largest thing on the page: first in line, and painted together with the text.
+  const first = preload ? ({ fetchPriority: "high", decoding: "sync" } as const) : undefined;
+  const look = cn("w-full border bg-muted object-cover", className);
   // eslint-disable-next-line @next/next/no-img-element -- already small, and our server needn't fetch it for every size
-  if (ownPicture) return <img src={ownPicture} alt="" className={look} />;
-  return <Image src={PROFILE_COVER_PICTURES[cover].picture} alt="" sizes={sizes} preload={preload} className={look} />;
+  if (ownPicture) return <img src={ownPicture} alt="" {...first} className={look} />;
+  return <Image src={PROFILE_COVER_PICTURES[cover].picture} alt="" sizes={sizes} preload={preload} {...first} className={look} />;
 }

@@ -48,9 +48,11 @@ export function Waveform({
   return (
     <div className={cn("relative rounded-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2", className)}>
       <Wave shape={shape} className={aheadClassName} />
-      <div ref={playedRef} className="absolute inset-0" style={{ clipPath: "inset(0 100% 0 0)" }}>
-        <Wave shape={shape} />
-      </div>
+      {playback && (
+        <div ref={playedRef} className="absolute inset-0" style={{ clipPath: "inset(0 100% 0 0)" }}>
+          <Wave shape={shape} />
+        </div>
+      )}
       {/* eslint-disable-next-line no-restricted-syntax -- invisible, over the drawn wave */}
       <input
         type="range"
@@ -83,6 +85,7 @@ function Wave({ shape, className }: { shape: string; className?: string }) {
 function waveShape(loudness: number[]): string {
   const step = 1000 / Math.max(1, loudness.length - 1);
   const edge = (side: 1 | -1) =>
-    loudness.map((loud, index) => `${(index * step).toFixed(1)} ${50 + side * Math.max(1, loud / 2)}`);
-  return `M${edge(-1).join("L")}L${edge(1).reverse().join("L")}Z`;
+    loudness.map((loud, index) => `${Math.round(index * step)} ${50 + side * Math.max(1, loud / 2)}`);
+  // Pairs after the first are lines, without an `L` before each.
+  return `M${[...edge(-1), ...edge(1).reverse()].join(" ")}Z`;
 }

@@ -16,6 +16,7 @@ vi.mock("@/lib/analytics", () => ({ count }));
 vi.mock("@/lib/delete-account", () => ({ deleteAccount }));
 vi.mock("@/lib/stripe/checkout", () => checkout);
 vi.mock("@/lib/supabase/clients", () => ({ personClient: async () => ({ auth: { signOut: supabaseSignOut } }) }));
+vi.mock("next/cache", () => ({ updateTag: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: async () => sent.headers }));
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => {

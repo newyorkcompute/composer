@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { PublishSongRequest } from "@composer/cloud/songs-contract";
 
@@ -12,6 +13,7 @@ vi.mock("@/lib/account", () => ({
   accountOfRequest: async (request: Request) =>
     request.headers.has("authorization") ? { id: "mara", email: "mara@example.com" } : null,
 }));
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }));
 vi.mock("@/lib/songs/profiles");
 vi.mock("@/lib/songs/songs");
 
@@ -86,7 +88,9 @@ test("refuses more songs than a day allows", async () => {
 test("publishes a song once its file is there", async () => {
   vi.mocked(finishSong).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
   expect((await finish(ask(), params)).status).toBe(409);
+  expect(revalidateTag).not.toHaveBeenCalled();
   expect(await (await finish(ask(), params)).json()).toEqual({ url: "https://composer.test/songs/abc" });
+  expect(revalidateTag).toHaveBeenCalledExactlyOnceWith("account:mara", { expire: 0 });
 });
 
 test("plays only songs that are on the site", async () => {

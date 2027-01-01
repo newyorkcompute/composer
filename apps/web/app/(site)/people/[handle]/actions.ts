@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { updateTag } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -8,6 +8,7 @@ import { currentAccount } from "@/lib/account";
 import { emailOwner } from "@/lib/email-owner";
 import { networkOf } from "@/lib/network";
 import { signInPath } from "@/lib/next-path";
+import { accountTag } from "@/lib/songs/account-tag";
 import { peopleAround, setFollow, type FollowCounts, type ListedPerson } from "@/lib/songs/follows";
 import { PictureProblem } from "@/lib/songs/pictures";
 import { PROFILE_REPORT_REASONS } from "@/lib/songs/profile-settings";
@@ -46,7 +47,7 @@ export async function saveProfile(_: ProfileState, form: FormData): Promise<Prof
     if (error instanceof PictureProblem) return problem(error.message);
     throw error;
   }
-  refresh();
+  updateTag(accountTag(account.id));
   return { status: "saved" };
 }
 
@@ -58,7 +59,9 @@ export async function followPerson(handle: string, isFollowed: boolean): Promise
   if (!(await setFollow(account.id, profile.accountId, isFollowed === true))) {
     return "You follow as many people as you can. Stop following someone first.";
   }
-  refresh();
+  // Both pages count it.
+  updateTag(accountTag(profile.accountId));
+  updateTag(accountTag(account.id));
 }
 
 export async function listPeople(handle: string, which: keyof FollowCounts): Promise<ListedPerson[]> {

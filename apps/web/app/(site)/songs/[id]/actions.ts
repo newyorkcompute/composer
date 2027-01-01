@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { updateTag } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { profileNameSchema } from "@composer/cloud/songs-contract";
@@ -11,6 +11,7 @@ import { isBot, NOT_A_PERSON } from "@/lib/bot-check";
 import { emailOwner } from "@/lib/email-owner";
 import { networkOf } from "@/lib/network";
 import { signInPath } from "@/lib/next-path";
+import { accountTag } from "@/lib/songs/account-tag";
 import { addComment, deleteComment, isPosted, postComment } from "@/lib/songs/comments";
 import { ensureProfile, profileOf } from "@/lib/songs/profiles";
 import { readReport, type ReportState } from "@/lib/songs/read-report";
@@ -35,7 +36,7 @@ async function signedIn(songId: string) {
 export async function likeSong(songId: string, isLiked: boolean) {
   const { song, account } = await signedIn(songId);
   await setLike(account.id, song.id, isLiked === true);
-  refresh();
+  updateTag(accountTag(song.account_id));
 }
 
 export type CommentState = { status: "idle" | "posted" | "waiting" } | { status: "error"; message: string };
@@ -59,7 +60,7 @@ export async function writeComment(songId: string, _: CommentState, form: FormDa
   if (await isBot()) return problem(NOT_A_PERSON);
   const status = await addComment(account.id, song, comment.data);
   if (!status) return problem("You’ve written a lot of comments. Try again in a few minutes.");
-  refresh();
+  updateTag(accountTag(song.account_id));
   return { status };
 }
 
@@ -68,13 +69,13 @@ export async function allowComment(songId: string, commentId: string) {
   const { song, account } = await signedIn(songId);
   if (account.id !== song.account_id) throw new Error("Only the song’s owner can post a waiting comment");
   await postComment(song.id, z.uuid().parse(commentId));
-  refresh();
+  updateTag(accountTag(song.account_id));
 }
 
 export async function removeComment(songId: string, commentId: string) {
   const { song, account } = await signedIn(songId);
   await deleteComment(account.id, song, z.uuid().parse(commentId));
-  refresh();
+  updateTag(accountTag(song.account_id));
 }
 
 /** Works without an account, as the law on intimate pictures and recordings asks. */
@@ -114,5 +115,6 @@ export async function removeSong(songId: string) {
   const { song, account } = await signedIn(songId);
   if (account.id !== song.account_id) throw new Error("Only the song’s owner can delete it");
   await deleteSong(song.id);
+  updateTag(accountTag(song.account_id));
   redirect(`/people/${song.profiles.handle}`);
 }

@@ -1,6 +1,7 @@
 "use server";
 
 import type { Route } from "next";
+import { updateTag } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -8,6 +9,7 @@ import { currentAccount } from "@/lib/account";
 import { count } from "@/lib/analytics";
 import { deleteAccount } from "@/lib/delete-account";
 import { signInPath } from "@/lib/next-path";
+import { accountTag } from "@/lib/songs/account-tag";
 import { isPaidPlan } from "@/lib/stripe/catalog";
 import { creditsCheckout, planCheckout, portal } from "@/lib/stripe/checkout";
 import { personClient } from "@/lib/supabase/clients";
@@ -54,6 +56,7 @@ export async function openPortal(form: FormData) {
 export async function deleteMyAccount() {
   const { account } = await signedIn();
   await deleteAccount(account.id);
+  updateTag(accountTag(account.id));
   await signOutHere();
   redirect("/account/deleted");
 }

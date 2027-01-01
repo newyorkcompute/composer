@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
 import { cache, Suspense, type CSSProperties } from "react";
 import googleLogo from "@composer/ui/company-logos/google.svg";
 import { CompanyLogo } from "@composer/ui/components/company-logo";
@@ -16,16 +15,18 @@ import { DeleteSongButton } from "@/components/songs/DeleteSongButton";
 import { LikeButton } from "@/components/songs/LikeButton";
 import { ReportSong } from "@/components/songs/ReportDialog";
 import { ShareButton } from "@/components/songs/ShareButton";
-import { dayOf, songTime } from "@/components/songs/song-time";
+import { songTime } from "@/components/songs/song-time";
 import { SongPlayback } from "@/components/songs/SongPlayback";
 import { FollowButton } from "@/components/songs/FollowButton";
 import { PlayButton, SongWave } from "@/components/songs/SongPlayer";
 import { currentAccount } from "@/lib/account";
-import { commentsOn } from "@/lib/songs/comments";
+import { commentsOn, type SongComment } from "@/lib/songs/comments";
+import { dayOf } from "@/lib/songs/day-of";
 import { profileOf, type Person } from "@/lib/songs/profiles";
+import { publicSong } from "@/lib/songs/public-pages";
 import { songsAreOn } from "@/lib/songs/settings";
-import { followCounts, isFollowing } from "@/lib/songs/follows";
-import { likes, moreByArtist, songById, type Song, type SongSummary } from "@/lib/songs/songs";
+import { isFollowing } from "@/lib/songs/follows";
+import { likes, type Song, type SongSummary } from "@/lib/songs/songs";
 
 const COMPANY_NAMES: Record<MusicCompany, string> = {
   google: "Google Lyria",
@@ -34,14 +35,23 @@ const COMPANY_NAMES: Record<MusicCompany, string> = {
   mureka: "Mureka",
 };
 
+/**
+ * Next.js keeps pages that open later only if the build makes one too. Nobody has this address, so the build needs no
+ * database.
+ */
+export function generateStaticParams() {
+  return [{ id: "-" }];
+}
+
 /** The page and its title both need it. */
-const openSong = cache(async (id: string) => {
-  await connection();
-  return (songsAreOn() ? await songById(id) : null) ?? notFound();
+const openPage = cache(async (params: PageProps<"/songs/[id]">["params"]) => {
+  // First, because the build doesn't know it, and so can't keep an answer from before songs were on.
+  const { id } = await params;
+  return (songsAreOn() ? await publicSong(id) : null) ?? notFound();
 });
 
 export async function generateMetadata({ params }: PageProps<"/songs/[id]">): Promise<Metadata> {
-  const { title, description, cover, is_listed, profiles: artist } = await openSong((await params).id);
+  const { title, description, cover, is_listed, profiles: artist } = (await openPage(params)).song;
   const { src, width, height } = COVER_PICTURES[cover];
   const text = description || `A song by ${artist.name}, made in Composer.`;
   return {
@@ -54,114 +64,142 @@ export async function generateMetadata({ params }: PageProps<"/songs/[id]">): Pr
   };
 }
 
-export default function SongPage({ params }: PageProps<"/songs/[id]">) {
+/**
+ * The same for everyone, so Next.js can keep it. What depends on the viewer has a `<Suspense>` of its own. The rest has
+ * none around it: React would then send its skeleton first even when the page is ready, and show the page 0.3 s later.
+ */
+export default async function SongPage({ params }: PageProps<"/songs/[id]">) {
+  const { song, comments, more, followers } = await openPage(params);
+  const artist = song.profiles;
+  const marks = comments.map(({ id, author, text, seconds }) => ({ id, name: author.name, text, seconds }));
+
   return (
     <main id="content" className="site-width pt-[clamp(28px,4vw,56px)]">
-      <Suspense fallback={<SongSkeleton />}>
-        <SongDetails params={params} />
-      </Suspense>
+      <SongPlayback songId={song.id}>
+        <div className="flex flex-col gap-10">
+          <header
+            className="song-stage grid items-center gap-x-10 gap-y-6 p-4.5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_19.5rem]"
+            style={{ "--cover-color": `var(--color-cover-${song.cover})` } as CSSProperties}
+          >
+            <Image
+              src={COVER_PICTURES[song.cover]}
+              alt=""
+              preload
+              fetchPriority="high"
+              decoding="sync"
+              sizes="(min-width: 1024px) 312px, 240px"
+              className="aspect-square w-60 max-w-full rounded-xl object-cover lg:order-last lg:w-full"
+            />
+            <div className="flex min-w-0 flex-col gap-8 lg:self-stretch">
+              <div className="flex items-center gap-4.5">
+                <PlayButton title={song.title} />
+                <div className="min-w-0">
+                  <h1 className="page-title wrap-break-word">{song.title}</h1>
+                  <Link
+                    href={`/people/${artist.handle}`}
+                  prefetch
+                    className="-mb-2 inline-flex min-h-9 items-center text-lg wrap-break-word underline-offset-4 hover:underline"
+                  >
+                    {artist.name}
+                  </Link>
+                </div>
+              </div>
+              <div className="mt-auto">
+                <SongWave title={song.title} seconds={song.seconds} loudness={song.loudness} marks={marks} />
+              </div>
+            </div>
+          </header>
+
+
+          <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_19.5rem]">
+            <div className="flex min-w-0 flex-col gap-9">
+              <div className="flex flex-wrap items-center gap-2">
+                <Suspense fallback={<LikeButton songId={song.id} isLiked={false} count={song.song_likes} />}>
+                  <ViewerLikeButton song={song} />
+                </Suspense>
+                <ShareButton />
+                <Suspense>
+                  <OwnerButton song={song} />
+                </Suspense>
+                <time dateTime={song.published_at} className="ms-auto text-sm text-muted-foreground">
+                  {dayOf(song.published_at)}
+                </time>
+              </div>
+              {!song.is_listed && (
+                <p className="text-sm text-muted-foreground">Only people with the link can find this song.</p>
+              )}
+              <SongNotes song={song} />
+              <Suspense fallback={<Comments song={song} comments={comments} viewer="loading" />}>
+                <ViewerComments song={song} comments={comments} />
+              </Suspense>
+            </div>
+            <div className="flex min-w-0 flex-col gap-9">
+              <Artist song={song} followers={followers} />
+              {more.length > 0 && (
+                <section className="flex flex-col gap-3">
+                  <h2 className="text-xl font-medium wrap-break-word">More by {artist.name}</h2>
+                  <ul className="flex flex-col">
+                    {more.map((other) => (
+                      <OtherSong key={other.id} song={other} />
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {song.lyrics && (
+                <section className="flex flex-col gap-3">
+                  <h2 className="text-xl font-medium">Lyrics</h2>
+                  <p className="leading-7 wrap-break-word whitespace-pre-line text-muted-foreground">{song.lyrics}</p>
+                </section>
+              )}
+              <div className="-ms-4 min-h-11">
+                <Suspense>
+                  <ViewerReport song={song} />
+                </Suspense>
+              </div>
+            </div>
+          </div>
+        </div>
+      </SongPlayback>
     </main>
   );
 }
 
-async function SongDetails({ params }: Pick<PageProps<"/songs/[id]">, "params">) {
-  const { id } = await params;
-  const [song, account] = await Promise.all([openSong(id), currentAccount()]);
-  const [comments, isLiked, profile, more, { followers }, isFollowed] = await Promise.all([
-    commentsOn(song, account?.id),
-    account ? likes(account.id, song.id) : false,
-    account ? profileOf(account.id) : null,
-    moreByArtist(song),
-    followCounts(song.account_id),
-    account && account.id !== song.account_id ? isFollowing(account.id, song.account_id) : false,
-  ]);
-  const artist = song.profiles;
-  const isOwner = account?.id === song.account_id;
-  const marks = comments.map(({ id, author, text, seconds }) => ({ id, name: author.name, text, seconds }));
+const isMine = async (song: Song) => (await currentAccount())?.id === song.account_id;
 
-  return (
-    <SongPlayback songId={song.id}>
-      <div className="flex flex-col gap-10">
-        <header
-          className="song-stage grid items-center gap-x-10 gap-y-6 p-4.5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_19.5rem]"
-          style={{ "--cover-color": `var(--color-cover-${song.cover})` } as CSSProperties}
-        >
-          <Image
-            src={COVER_PICTURES[song.cover]}
-            alt=""
-            preload
-            sizes="(min-width: 1024px) 312px, 240px"
-            className="aspect-square w-60 max-w-full rounded-xl object-cover lg:order-last lg:w-full"
-          />
-          <div className="flex min-w-0 flex-col gap-8 lg:self-stretch">
-            <div className="flex items-center gap-4.5">
-              <PlayButton title={song.title} />
-              <div className="min-w-0">
-                <h1 className="page-title wrap-break-word">{song.title}</h1>
-                <Link
-                  href={`/people/${artist.handle}`}
-                  className="-mb-2 inline-flex min-h-9 items-center text-lg wrap-break-word underline-offset-4 hover:underline"
-                >
-                  {artist.name}
-                </Link>
-              </div>
-            </div>
-            <div className="mt-auto">
-              <SongWave title={song.title} seconds={song.seconds} loudness={song.loudness} marks={marks} />
-            </div>
-          </div>
-        </header>
+async function ViewerLikeButton({ song }: { song: Song }) {
+  const viewer = await currentAccount();
+  const isLiked = viewer ? await likes(viewer.id, song.id) : false;
+  return <LikeButton songId={song.id} isLiked={isLiked} count={song.song_likes} />;
+}
 
-        <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_19.5rem]">
-          <div className="flex min-w-0 flex-col gap-9">
-            <div className="flex flex-wrap items-center gap-2">
-              <LikeButton songId={song.id} isLiked={isLiked} count={song.song_likes} />
-              <ShareButton />
-              {isOwner && <DeleteSongButton songId={song.id} />}
-              <time dateTime={song.published_at} className="ms-auto text-sm text-muted-foreground">
-                {dayOf(song.published_at)}
-              </time>
-            </div>
-            {!song.is_listed && (
-              <p className="text-sm text-muted-foreground">Only people with the link can find this song.</p>
-            )}
-            <SongNotes song={song} />
-            <Comments song={song} comments={comments} viewer={account && { id: account.id, hasProfile: profile !== null }} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-9">
-            <Artist person={artist} followers={followers} isFollowed={isFollowed} isOwner={isOwner} />
-            {more.length > 0 && (
-              <section className="flex flex-col gap-3">
-                <h2 className="text-xl font-medium wrap-break-word">More by {artist.name}</h2>
-                <ul className="flex flex-col">
-                  {more.map((other) => (
-                    <OtherSong key={other.id} song={other} />
-                  ))}
-                </ul>
-              </section>
-            )}
-            {song.lyrics && (
-              <section className="flex flex-col gap-3">
-                <h2 className="text-xl font-medium">Lyrics</h2>
-                <p className="leading-7 wrap-break-word whitespace-pre-line text-muted-foreground">{song.lyrics}</p>
-              </section>
-            )}
-            {!isOwner && (
-              <div className="-ms-4">
-                <ReportSong songId={song.id} />
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    </SongPlayback>
-  );
+async function OwnerButton({ song }: { song: Song }) {
+  return (await isMine(song)) ? <DeleteSongButton songId={song.id} /> : null;
+}
+
+async function ViewerReport({ song }: { song: Song }) {
+  return (await isMine(song)) ? null : <ReportSong songId={song.id} />;
+}
+
+async function ViewerFollowButton({ song }: { song: Song }) {
+  const viewer = await currentAccount();
+  if (viewer?.id === song.account_id) return null;
+  const { handle, name } = song.profiles;
+  const isFollowed = viewer ? await isFollowing(viewer.id, song.account_id) : false;
+  return <FollowButton person={{ handle, name }} isFollowed={isFollowed} />;
+}
+
+/** With the comments that wait for the artist, if the viewer is the artist or wrote them. */
+async function ViewerComments({ song, comments }: { song: Song; comments: SongComment[] }) {
+  const viewer = await currentAccount();
+  if (!viewer) return <Comments song={song} comments={comments} viewer={null} />;
+  const [theirs, profile] = await Promise.all([commentsOn(song, viewer.id), profileOf(viewer.id)]);
+  return <Comments song={song} comments={theirs} viewer={{ id: viewer.id, hasProfile: profile !== null }} />;
 }
 
 function OtherSong({ song }: { song: SongSummary }) {
   return (
     <li>
-      <Link href={`/songs/${song.id}`} className="group flex items-center gap-3 py-2">
+      <Link href={`/songs/${song.id}`} prefetch className="group flex items-center gap-3 py-2">
         <Image
           src={COVER_PICTURES[song.cover]}
           alt=""
@@ -176,15 +214,6 @@ function OtherSong({ song }: { song: SongSummary }) {
         </span>
       </Link>
     </li>
-  );
-}
-
-function SongSkeleton() {
-  return (
-    <div role="status" aria-label="Loading the song" className="flex min-h-svh flex-col gap-10">
-      <Skeleton className="h-96 w-full rounded-2xl" />
-      <Skeleton className="h-11 w-48" />
-    </div>
   );
 }
 
@@ -212,17 +241,8 @@ function SongNotes({ song }: { song: Pick<Song, "description" | "genre" | "ai_co
   );
 }
 
-function Artist({
-  person,
-  followers,
-  isFollowed,
-  isOwner,
-}: {
-  person: Person;
-  followers: number;
-  isFollowed: boolean;
-  isOwner: boolean;
-}) {
+function Artist({ song, followers }: { song: Song; followers: number }) {
+  const person: Person = song.profiles;
   return (
     <section aria-label="Artist" className="flex items-center gap-3.5">
       <Avatar name={person.name} picture={person.picture} className="size-14 text-xl" />
@@ -237,7 +257,9 @@ function Artist({
           {followers} {followers === 1 ? "follower" : "followers"}
         </p>
       </div>
-      {!isOwner && <FollowButton person={person} isFollowed={isFollowed} />}
+      <Suspense fallback={<Skeleton className="h-11 w-26 rounded-full pointer-fine:h-9" />}>
+        <ViewerFollowButton song={song} />
+      </Suspense>
     </section>
   );
 }

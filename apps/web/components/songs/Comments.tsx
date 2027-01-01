@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Avatar } from "@composer/ui/components/avatar";
 import { Button } from "@composer/ui/components/button";
+import { Skeleton } from "@composer/ui/components/skeleton";
 
 import { allowComment, removeComment } from "@/app/(site)/songs/[id]/actions";
 import { ActionButton } from "@/components/ActionButton";
@@ -15,19 +16,23 @@ import { ReportSong } from "./ReportDialog";
 export function Comments({
   song,
   comments,
-  viewer,
+  viewer: viewerOrLoading,
 }: {
   song: Song;
   comments: SongComment[];
   /** Null when nobody is signed in. */
-  viewer: { id: string; hasProfile: boolean } | null;
+  viewer: { id: string; hasProfile: boolean } | null | "loading";
 }) {
+  const isLoading = viewerOrLoading === "loading";
+  const viewer = isLoading ? null : viewerOrLoading;
   return (
     <section aria-labelledby="comments-title" className="flex flex-col gap-5">
       <h2 id="comments-title" className="text-xl font-medium">
         Comments
       </h2>
-      {viewer ? (
+      {isLoading ? (
+        <Skeleton className="h-11 w-44 rounded-full pointer-fine:h-9" />
+      ) : viewer ? (
         <CommentForm songId={song.id} needsName={!viewer.hasProfile} />
       ) : (
         <Button

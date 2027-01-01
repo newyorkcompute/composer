@@ -11,7 +11,7 @@ import type { ListedSong } from "@/lib/songs/songs";
 
 import { COVER_PICTURES } from "./covers";
 import { LikeButton } from "./LikeButton";
-import { dayOf, songTime } from "./song-time";
+import { songTime } from "./song-time";
 import { usePauseOnLeave } from "./use-pause-on-leave";
 import { Waveform, type WaveformPlayback } from "./Waveform";
 
@@ -118,14 +118,13 @@ function SongRow({
   onToggle,
   onMove,
 }: PlayControls & { isPinned: boolean; showsArtist: boolean; playback?: WaveformPlayback }) {
-  const day = dayOf(song.publishedAt);
   return (
     <li className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-4 py-5.5 first:pt-0 sm:grid-cols-[8.25rem_minmax(0,1fr)] sm:gap-x-5">
       <Image
         src={COVER_PICTURES[song.cover]}
         alt=""
         sizes="(min-width: 640px) 132px, 72px"
-        className="aspect-square w-full rounded-lg border object-cover sm:rounded-xl"
+        className="aspect-square w-full rounded-lg border bg-muted object-cover sm:rounded-xl"
       />
       <div className="flex min-w-0 flex-col gap-2.5">
         {showsArtist && (
@@ -141,12 +140,12 @@ function SongRow({
           <RoundPlayButton title={song.title} isPlaying={playback?.isPlaying ?? false} onClick={onToggle} />
           <div className="min-w-0 flex-1 leading-snug">
             <h2 className="text-lg font-medium wrap-break-word">
-              <Link href={`/songs/${song.id}`} className="underline-offset-4 hover:underline">
+              <Link href={`/songs/${song.id}`} prefetch className="underline-offset-4 hover:underline">
                 {song.title}
               </Link>
             </h2>
             <p className="text-sm text-muted-foreground">
-              {[song.genre, day, song.isListed ? "" : "only with the link"].filter(Boolean).join(", ")}
+              {[song.genre, song.day, song.isListed ? "" : "only with the link"].filter(Boolean).join(", ")}
             </p>
           </div>
           {isPinned && (

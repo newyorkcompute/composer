@@ -5,6 +5,7 @@ import { MUSIC_COMPANIES, SONG_COVERS, type PublishSongRequest, type SongUpload 
 import { z } from "zod";
 
 import { callDatabase, serverClient } from "../supabase/clients";
+import { dayOf } from "./day-of";
 import { PERSON_COLUMNS, personSchema, type Profile } from "./profiles";
 
 /** Long enough to hear a song and pause it for a while. After a takedown, a page that is open can play it until then. */
@@ -50,7 +51,7 @@ const listedSongSchema = summarySchema
     artist,
     likes,
     comments,
-    publishedAt,
+    day: dayOf(publishedAt),
     isListed,
   }));
 export type ListedSong = z.infer<typeof listedSongSchema> & { isLiked: boolean };
