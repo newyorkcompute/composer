@@ -23,8 +23,8 @@ export const COMPOSER_PANEL_MOBILE_MAX_VH_RATIO = 0.65;
 export const COMPOSER_PANEL_MOBILE_DEFAULT_VH_RATIO = 0.4;
 
 export const COMPOSER_LAYOUT_BREAKPOINT = 680;
-/** Viewport width where the browser stacks above the arrangement. Matches the 900px media query. */
-export const BROWSER_LAYOUT_BREAKPOINT = 900;
+/** Up to this viewport width, the browser and the chat don't both fit beside the arrangement. */
+export const ONE_SIDE_PANEL_BREAKPOINT = 900;
 
 export const TRACK_HEADER_DEFAULT_WIDTH = 236;
 export const TRACK_HEADER_MIN_WIDTH = 200;

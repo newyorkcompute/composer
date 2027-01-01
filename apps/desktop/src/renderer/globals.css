@@ -662,6 +662,14 @@ body {
   height: calc(var(--editor-cycle-lane-height) + 28px);
   padding: 0 0.5rem;
   background: var(--surface-1);
+  container: ruler-gutter / inline-size;
+}
+
+/* Else the track controls at their narrowest cut off the end of the second menu's button. */
+@container ruler-gutter (width < 13rem) {
+  .editor-ruler-gutter > button > svg:last-child {
+    display: none;
+  }
 }
 
 /* Compact scrollbars for the arrangement viewport */
@@ -1078,6 +1086,7 @@ body {
 }
 
 .editor-arrangement {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
@@ -2132,9 +2141,12 @@ body {
   inset: 0 0 0 var(--track-header-width);
   z-index: 1;
   display: grid;
-  place-content: center;
+  /* Where it doesn't fit, it starts at the top, so that the first words stay in view. */
+  place-content: safe center center;
   gap: 0.35rem;
-  padding: 2rem;
+  overflow: hidden;
+  padding: 0.5rem 2rem;
+  container: arrangement-empty / size;
   /* Fades the grid lines out behind the words, without an edge. */
   background: radial-gradient(
       closest-side,
@@ -2178,6 +2190,19 @@ body {
   font-size: var(--type-label-size);
   line-height: 1.45;
   text-wrap: pretty;
+}
+
+/* Such as above an open Devices panel in a small window. */
+@container arrangement-empty (height < 8rem) {
+  .editor-arrangement-empty > span {
+    display: none;
+  }
+}
+
+@container arrangement-empty (height < 5rem) {
+  .editor-arrangement-empty > * {
+    display: none;
+  }
 }
 
 .editor-clip-row {
@@ -5517,7 +5542,7 @@ body {
   }
 }
 
-/* With the browser on top of the arrangement, the volume fits on the same line. */
+/* In a wide browser the volume fits on the same line. */
 @container browser (height < 24rem) and (width >= 24rem) {
   .editor-browser-preview {
     grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
@@ -5608,6 +5633,13 @@ body {
   font-size: var(--type-caption-size);
 }
 
+/* Above an open mixer no sample fits, and the line below the list would cover the filters. */
+@container browser (height < 10rem) {
+  .editor-browser-footer {
+    display: none;
+  }
+}
+
 /* As tall as the arrangement's footer beside it, so that their lines meet. */
 .editor-browser-profile {
   display: flex;
@@ -5624,10 +5656,8 @@ body {
   margin-inline: 0.5rem -0.75rem;
 }
 
-@media (min-width: 901px) {
-  .editor-browser[data-state="open"] ~ .editor-arrangement-content .editor-footer-profile {
-    display: none;
-  }
+.editor-browser[data-state="open"] ~ .editor-arrangement-content .editor-footer-profile {
+  display: none;
 }
 
 .editor-browser-volume {
@@ -5635,25 +5665,7 @@ body {
   flex-shrink: 0;
 }
 
-/* Keep in sync with BROWSER_LAYOUT_BREAKPOINT. */
 @media (max-width: 900px) {
-  .editor-arrangement-workspace {
-    flex-direction: column;
-  }
-
-  .editor-browser {
-    width: 100%;
-    height: min(40vh, 280px);
-  }
-
-  /* It sits below the top bar here, so it only fades. */
-  .editor-browser[data-state="closed"] {
-    transform: none;
-  }
-
-  /* The browser is on top here, so the profile stays in the footer. */
-  .editor-browser-profile,
-  .editor-resize-handle-browser,
   .editor-transport-project {
     display: none;
   }

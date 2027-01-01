@@ -70,6 +70,19 @@ describe("useEditorShell", () => {
     );
   });
 
+  it.each([
+    { width: 768, composerOpen: false, shown: true },
+    { width: 768, composerOpen: true, shown: false },
+    { width: 960, composerOpen: true, shown: true },
+  ])(
+    "shows an open browser at $width px with composerOpen $composerOpen: $shown",
+    ({ width, composerOpen, shown }) => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+      const { result } = renderHook(() => useEditorShell({ ...defaultParams, composerOpen }));
+      expect(result.current.browserOpen).toBe(shown);
+    },
+  );
+
   it("writes the piano roll height CSS variable when previewPianoRollHeight runs", () => {
     const { result } = renderHook(() => useEditorShell(defaultParams));
     const shell = document.createElement("div");

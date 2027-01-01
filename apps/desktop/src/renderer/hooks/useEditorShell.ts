@@ -14,11 +14,11 @@ import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useFollowPlayhead } from "@/hooks/useFollowPlayhead";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import {
-  BROWSER_LAYOUT_BREAKPOINT,
   COMPOSER_LAYOUT_BREAKPOINT,
   COMPOSER_PANEL_DEFAULT_WIDTH,
   BROWSER_PANEL_DEFAULT_WIDTH,
   EDITOR_SHELL_CSS_VARS,
+  ONE_SIDE_PANEL_BREAKPOINT,
   PIANO_ROLL_DEFAULT_HEIGHT,
   TRACK_HEADER_DEFAULT_WIDTH,
   browserPanelBounds,
@@ -60,7 +60,7 @@ export function useEditorShell(params: {
   bottomPanel: DetailView | null;
   arrangementReady: boolean;
 }) {
-  const { composerOpen, browserOpen, bottomPanel, arrangementReady } = params;
+  const { composerOpen, bottomPanel, arrangementReady } = params;
 
   const shellRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState({ width: 1280, height: 800 });
@@ -92,6 +92,10 @@ export function useEditorShell(params: {
     return () => window.removeEventListener("resize", updateViewport);
   }, []);
 
+  const fitsBothSidePanels = viewport.width > ONE_SIDE_PANEL_BREAKPOINT;
+  // The chat covers for the browser in a small window, which comes back when the chat closes.
+  const browserOpen = params.browserOpen && (fitsBothSidePanels || !composerOpen);
+
   const isMixerOpen = bottomPanel === "mixer";
   const pianoRollSizeBounds = (isMixerOpen ? mixerBounds : pianoRollBounds)(viewport.height);
   const composerDesktopBounds = composerPanelDesktopBounds(viewport.width);
@@ -108,8 +112,7 @@ export function useEditorShell(params: {
     : viewport.width;
   const browserDesktopBounds = browserPanelBounds(editorMainWidth);
   const browserWidth = clampToBounds(browserPanelWidth, browserDesktopBounds);
-  const browserOccupiedWidth =
-    browserOpen && viewport.width > BROWSER_LAYOUT_BREAKPOINT ? browserWidth : 0;
+  const browserOccupiedWidth = browserOpen ? browserWidth : 0;
   const trackHeaderSizeBounds = trackHeaderBounds(
     Math.max(0, editorMainWidth - browserOccupiedWidth),
   );
@@ -485,6 +488,8 @@ export function useEditorShell(params: {
 
   return {
     shellRef,
+    browserOpen,
+    fitsBothSidePanels,
     pianoRollExpandedHeight,
     pianoRollSizeBounds,
     composerWidth,

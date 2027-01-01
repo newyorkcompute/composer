@@ -83,8 +83,6 @@ function EditorAppInner() {
     viewState,
     updateViewState,
   } = useProjectStoreMeta();
-  // Until the session is known, a sidebar shown now could close again at once.
-  const browserOpen = projectSessionReady && viewState.browserOpen;
   useArrangementSessionProjectSync();
   useCommitStagedEdits();
   useClearTrackSelectionOnOutsideClick();
@@ -160,10 +158,6 @@ function EditorAppInner() {
     setComposerOpen((open) => !open);
   }, []);
 
-  const toggleBrowser = useCallback(() => {
-    updateViewState({ browserOpen: !browserOpen });
-  }, [browserOpen, updateViewState]);
-
   useEffect(
     () =>
       window.composer.app.onMenuCommand((command) => {
@@ -176,6 +170,8 @@ function EditorAppInner() {
 
   const {
     shellRef,
+    browserOpen,
+    fitsBothSidePanels,
     pianoRollExpandedHeight,
     pianoRollSizeBounds,
     composerWidth,
@@ -208,10 +204,16 @@ function EditorAppInner() {
     trackRowHeight,
   } = useEditorShell({
     composerOpen,
-    browserOpen,
+    // Until the session is known, a sidebar shown now could close again at once.
+    browserOpen: projectSessionReady && viewState.browserOpen,
     bottomPanel: detail.collapsed ? null : detail.view,
     arrangementReady: projectSessionReady,
   });
+
+  const toggleBrowser = useCallback(() => {
+    updateViewState({ browserOpen: !browserOpen });
+    if (!browserOpen && !fitsBothSidePanels) setComposerOpen(false);
+  }, [browserOpen, fitsBothSidePanels, updateViewState]);
 
   const {
     showExternalDropOverlay,

@@ -54,8 +54,11 @@ vi.mock("./PanelResizeSeparator", () => ({
   PanelResizeSeparator: () => null,
 }));
 
+const smallWindow = vi.hoisted(() => ({ current: false }));
 vi.mock("@/hooks/useEditorShell", () => ({
-  useEditorShell: () => ({
+  useEditorShell: (params: { browserOpen: boolean; composerOpen: boolean }) => ({
+    browserOpen: params.browserOpen && !(smallWindow.current && params.composerOpen),
+    fitsBothSidePanels: !smallWindow.current,
     shellRef: createRef<HTMLDivElement>(),
     pianoRollExpandedHeight: 280,
     pianoRollSizeBounds: { min: 120, max: 480, default: 240 },
@@ -245,5 +248,22 @@ describe("EditorApp", () => {
     unmount();
     renderEditorApp();
     expect(screen.getByLabelText("Composer panel")).toHaveAttribute("data-state", "open");
+  });
+
+  it("swaps the chat for the browser in a small window", async () => {
+    smallWindow.current = true;
+    const user = userEvent.setup();
+    renderEditorApp();
+    const chat = screen.getByLabelText("Composer panel");
+    const browser = screen.getByLabelText("Browser");
+    if (chat.dataset.state === "closed") {
+      await user.click(await screen.findByRole("button", { name: "AI Chat" }));
+    }
+    expect(browser).toHaveAttribute("data-state", "closed");
+
+    await user.click(screen.getByRole("button", { name: "Show browser" }));
+    expect(browser).toHaveAttribute("data-state", "open");
+    expect(chat).toHaveAttribute("data-state", "closed");
+    smallWindow.current = false;
   });
 });
