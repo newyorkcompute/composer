@@ -119,16 +119,16 @@ async function AccountDetails() {
         {canPay ? <PlanButtons subscription={subscription} /> : null}
       </section>
 
-      {profile && (
+      {songsAreOn() && (
         <section className="flex flex-col gap-2 rounded-xl bg-card p-6">
-          <h2 className="text-lg font-semibold">Your page</h2>
+          <h2 className="text-lg font-semibold">Your profile</h2>
           <p className="text-muted-foreground">Your songs, picture and a few words about you, for everyone to see.</p>
           <div className="flex flex-wrap gap-x-6">
             <Link
-              href={`/people/${profile.handle}`}
+              href={profile ? `/people/${profile.handle}` : "/profile"}
               className="inline-flex min-h-11 items-center underline underline-offset-4"
             >
-              Open your page
+              {profile ? "Open your profile" : "Create your profile"}
             </Link>
             <Link href="/following" className="inline-flex min-h-11 items-center underline underline-offset-4">
               New songs from people you follow

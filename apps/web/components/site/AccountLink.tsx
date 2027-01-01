@@ -4,10 +4,11 @@ import { UserRound } from "lucide-react";
 import Link from "next/link";
 import { Suspense, use, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { Avatar } from "@composer/ui/components/avatar";
 import { Button } from "@composer/ui/components/button";
 
 import type { AccountAnswer } from "@/app/api/account/route";
+
+import { AccountMenu } from "./AccountMenu";
 
 /** Supabase's session cookie, or its first part if it is long. Most visitors have none, so we don't ask. */
 const sessionCookie = () => /(?:^|; )(sb-[^=;]+-auth-token(?:\.\d+)?=[^;]*)/.exec(document.cookie)?.[1] ?? null;
@@ -21,7 +22,7 @@ async function loadAccount(): Promise<AccountAnswer | undefined> {
 }
 
 /**
- * "Sign in", or the picture of whoever is signed in, which opens their account. The picture is the
+ * "Sign in", or the picture of whoever is signed in, which opens a menu. The picture is the
  * last thing in the header. "Sign in" leaves that place to the button passed in, which matters more.
  */
 export function AccountLink({ children: button }: { children: ReactNode }) {
@@ -46,7 +47,7 @@ function LoadedAccountLink({ button }: { button: ReactNode }) {
       </Suspense>
       {button}
       <Suspense fallback={<PictureLink />}>
-        <PictureLinkIfSignedIn answer={answer} />
+        <PictureIfSignedIn answer={answer} />
       </Suspense>
     </>
   );
@@ -58,9 +59,10 @@ function SignInLinkIfSignedOut({ answer }: { answer: Answer }) {
   return use(answer) === null && <SignInLink />;
 }
 
-function PictureLinkIfSignedIn({ answer }: { answer: Answer }) {
+function PictureIfSignedIn({ answer }: { answer: Answer }) {
   const account = use(answer);
-  return account !== null && <PictureLink account={account} />;
+  if (account === null) return null;
+  return account ? <AccountMenu account={account} className={PICTURE_CLASSES} /> : <PictureLink />;
 }
 
 function SignInLink() {
@@ -71,21 +73,17 @@ function SignInLink() {
   );
 }
 
-function PictureLink({ account }: { account?: AccountAnswer }) {
+/** The picture is smaller than the area to press. The margin puts its edge at the page's. */
+const PICTURE_CLASSES =
+  "flex size-11 shrink-0 items-center justify-center rounded-full sm:-me-1.5 transition-[scale,opacity] duration-150 hover:opacity-85 active:scale-[0.96]";
+
+/** Until we know who is signed in. */
+function PictureLink() {
   return (
-    <Link
-      href="/account"
-      aria-label="Your account"
-      // The picture is smaller than the area to press. This puts its edge at the page's.
-      className="flex size-11 shrink-0 items-center justify-center rounded-full sm:-me-1.5 transition-[scale,opacity] duration-150 hover:opacity-85 active:scale-[0.96]"
-    >
-      {account ? (
-        <Avatar name={account.email} picture={account.picture} />
-      ) : (
-        <span className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <UserRound aria-hidden className="size-4" />
-        </span>
-      )}
+    <Link href="/account" aria-label="Your account" className={PICTURE_CLASSES}>
+      <span className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground">
+        <UserRound aria-hidden className="size-4" />
+      </span>
     </Link>
   );
 }
