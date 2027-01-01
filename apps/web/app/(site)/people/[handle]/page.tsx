@@ -11,7 +11,9 @@ import { COVER_PICTURES } from "@/components/songs/covers";
 import { EditProfile } from "@/components/songs/EditProfile";
 import { ShareButton } from "@/components/songs/ShareButton";
 import { songTime } from "@/components/songs/song-time";
+import { StructuredData } from "@/components/StructuredData";
 import { currentAccount } from "@/lib/account";
+import { SITE_URL } from "@/lib/site";
 import { canPublishSongs, songsAreOn } from "@/lib/songs/settings";
 import { artistPage, type SongSummary } from "@/lib/songs/songs";
 
@@ -44,6 +46,18 @@ async function Person({ params }: Pick<PageProps<"/people/[handle]">, "params">)
   const likes = songs.reduce((total, song) => total + song.song_likes, 0);
   return (
     <div className="flex flex-col gap-10">
+      <StructuredData
+        data={{
+          "@type": "ProfilePage",
+          mainEntity: {
+            "@type": "Person",
+            name: profile.name,
+            alternateName: profile.handle,
+            description: profile.bio || undefined,
+            url: `${SITE_URL}/people/${profile.handle}`,
+          },
+        }}
+      />
       <header className="flex flex-col gap-6 sm:flex-row sm:items-center">
         <Avatar name={profile.name} className="size-24 text-4xl" />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">

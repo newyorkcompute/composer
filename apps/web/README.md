@@ -121,6 +121,12 @@ Before you turn it on:
 - **Deleting an account** deletes its songs, comments and likes, but not the files. First delete `<id>.mp3` in the bucket for each of its songs.
 - **ElevenLabs:** the site refuses songs made with it, because its terms allow no library of songs without a written agreement.
 
+## Search engines
+
+`/sitemap.xml` lists the public pages, posts and songs, and `/robots.txt` points to it. Add a new public page to `app/sitemap.ts`. Every page names its own address on heycomposer.com as the main one, so a move to another domain starts in `lib/site.ts`.
+
+To see what Google finds, add the domain in [Search Console](https://search.google.com/search-console) and submit the sitemap there once.
+
 ## Count visits
 
 [PostHog](https://posthog.com) shows how many people visit, where they come from and where they stop. Without its settings, the site counts nothing.

@@ -12,7 +12,7 @@ import { stripeSettings } from "@/lib/stripe/client";
 
 import { choosePlan } from "../actions";
 
-export const metadata: Metadata = { title: "Choose a plan" };
+export const metadata: Metadata = { title: "Choose a plan", robots: { index: false } };
 
 export default function PlanPage({ searchParams }: PageProps<"/account/plan">) {
   return (

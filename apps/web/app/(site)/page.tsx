@@ -24,13 +24,41 @@ import { EmailForm } from "@/components/site/EmailForm";
 import { FeaturePicker } from "@/components/site/FeaturePicker";
 import { FreeOfferLine } from "@/components/site/FreeOfferLine";
 import { Hero } from "@/components/site/Hero";
+import { StructuredData } from "@/components/StructuredData";
 import { LatestUpdates } from "@/components/site/LatestUpdates";
 import { ModelCompanies } from "@/components/site/ModelCompanies";
 import { downloadForNewUsers } from "@/lib/mac-download";
 import { REPOSITORY_URL } from "@/lib/repository";
+import { SITE_URL } from "@/lib/site";
 
 /** As in .feature-pictures. */
 const FRAME_RATIO = 28 / 15;
+
+/** Tells search engines what to call the site, who makes it, and that Composer is a free Mac app. */
+const ABOUT_COMPOSER = {
+  "@graph": [
+    { "@type": "WebSite", name: "Composer", alternateName: "heycomposer.com", url: `${SITE_URL}/` },
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      name: "New York Compute",
+      url: `${SITE_URL}/`,
+      logo: `${SITE_URL}/apple-icon.png`,
+      sameAs: "https://github.com/newyorkcompute",
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: "Composer",
+      description: "The AI-native DAW for Mac.",
+      url: `${SITE_URL}/`,
+      applicationCategory: "MultimediaApplication",
+      operatingSystem: "macOS 13 or later",
+      offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+      sameAs: REPOSITORY_URL,
+      publisher: { "@id": `${SITE_URL}/#organization` },
+    },
+  ],
+};
 
 /** Without a title for shared links, Messages cuts "Composer:" off the page's own and shows the rest. */
 export async function generateMetadata(_: PageProps<"/">, parent: ResolvingMetadata): Promise<Metadata> {
@@ -43,6 +71,7 @@ export default async function HomePage() {
   const download = await downloadForNewUsers();
   return (
     <main id="content" className="home-page flex flex-col gap-[clamp(80px,10vw,144px)]">
+      <StructuredData data={ABOUT_COMPOSER} />
       <Hero>
         <div id="download" className="flex flex-col gap-8">
           <div className="flex flex-col gap-5">

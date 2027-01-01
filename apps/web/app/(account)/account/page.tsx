@@ -20,7 +20,7 @@ import { stripeSettings } from "@/lib/stripe/client";
 
 import { buyCredits, openPortal, signOut } from "./actions";
 
-export const metadata: Metadata = { title: "Your account" };
+export const metadata: Metadata = { title: "Your account", robots: { index: false } };
 
 export default async function AccountPage({ searchParams }: PageProps<"/account">) {
   // The same for everyone, so it is there at once. Only what is about this person has to load.

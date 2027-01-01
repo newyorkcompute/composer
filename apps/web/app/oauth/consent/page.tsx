@@ -9,7 +9,7 @@ import { personClient } from "@/lib/supabase/clients";
 
 import { OpenComposer } from "./open-composer";
 
-export const metadata: Metadata = { title: "Sign in to the app" };
+export const metadata: Metadata = { title: "Sign in to the app", robots: { index: false } };
 
 /** Where Supabase sends people who press "Sign in" in the desktop app. */
 export default function ConsentPage({ searchParams }: PageProps<"/oauth/consent">) {
