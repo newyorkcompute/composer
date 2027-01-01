@@ -30,7 +30,7 @@ async function ownPicture(address: string | null) {
 }
 
 /** The picture that a shared link to someone's page shows. */
-export async function GET(_: Request, { params }: RouteContext<"/people/[handle]/picture">) {
+export async function GET(_: Request, { params }: RouteContext<"/[handle]/picture">) {
   const profile = songsAreOn() ? await profileAt((await params).handle) : null;
   if (!profile) return new Response(null, { status: 404 });
   const [picture, ownCover] = await Promise.all([ownPicture(profile.picture), ownPicture(profile.coverPicture)]);

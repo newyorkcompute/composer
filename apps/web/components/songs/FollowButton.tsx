@@ -3,7 +3,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { Button } from "@composer/ui/components/button";
 
-import { followPerson } from "@/app/(site)/people/[handle]/actions";
+import { followPerson } from "@/app/(site)/[handle]/actions";
 
 export function FollowButton({
   person: { handle, name },

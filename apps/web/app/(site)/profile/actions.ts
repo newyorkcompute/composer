@@ -7,6 +7,7 @@ import { profileNameSchema } from "@composer/cloud/songs-contract";
 import { currentAccount } from "@/lib/account";
 import { signInPath } from "@/lib/next-path";
 import { NOT_FOUND_TAG } from "@/lib/songs/account-tag";
+import { personPath } from "@/lib/songs/handles";
 import { ensureProfile } from "@/lib/songs/profiles";
 import { songsAreOn } from "@/lib/songs/settings";
 
@@ -18,5 +19,5 @@ export async function createProfile(_: string | undefined, form: FormData): Prom
   if (!name.success) return "Your name needs 1 to 60 characters.";
   const { handle } = await ensureProfile(account.id, name.data);
   updateTag(NOT_FOUND_TAG);
-  redirect(`/people/${handle}`);
+  redirect(personPath(handle));
 }

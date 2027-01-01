@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ComponentProps } from "react";
 
+import { personPath } from "@/lib/songs/handles";
+
 import { NextPageShapes } from "./NextPageShapes";
 
 type Props = Omit<ComponentProps<typeof Link>, "href" | "transitionTypes">;
@@ -18,7 +20,7 @@ export function SongLink({ id, children, ...props }: Props & { id: string }) {
 /** To someone's page, which loads as soon as the link is in view. */
 export function ProfileLink({ handle, children, ...props }: Props & { handle: string }) {
   return (
-    <Link prefetch {...props} href={`/people/${handle}`} transitionTypes={[`person-${handle}`]}>
+    <Link prefetch {...props} href={personPath(handle)} transitionTypes={[`person-${handle}`]}>
       {children}
       <NextPageShapes page="profile" />
     </Link>

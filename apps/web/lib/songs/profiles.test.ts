@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { fakeTables } from "../supabase/fake-tables.test-helpers";
 import { deletePictures, savePicture } from "./pictures";
-import { changeProfile, handleFrom } from "./profiles";
+import { changeProfile, ensureProfile, handleFrom } from "./profiles";
 
 vi.mock("./pictures");
 
@@ -14,6 +14,18 @@ test.each([
   ["The Extremely Long Name Orchestra", "the-extremely-long-name"],
 ])("makes an address from %j", (name, handle) => {
   expect(handleFrom(name)).toBe(handle);
+});
+
+test("gives nobody the address of one of our pages", async () => {
+  const profiles: Record<string, unknown>[] = [];
+  fakeTables({ profiles });
+  expect(await ensureProfile("ana", "Ana")).toMatchObject({ handle: "ana" });
+  const { handle, name } = await ensureProfile("ben", "Pricing");
+  expect(handle).toMatch(/^pricing-\d{4}$/);
+  expect(name).toBe("Pricing");
+  expect(profiles).toHaveLength(2);
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 describe("changing the pictures of a profile", () => {

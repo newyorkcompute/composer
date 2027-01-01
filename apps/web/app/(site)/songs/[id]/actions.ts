@@ -13,6 +13,7 @@ import { networkOf } from "@/lib/network";
 import { signInPath } from "@/lib/next-path";
 import { accountTag, NOT_FOUND_TAG } from "@/lib/songs/account-tag";
 import { addComment, deleteComment, isPosted, postComment } from "@/lib/songs/comments";
+import { personPath } from "@/lib/songs/handles";
 import { ensureProfile, profileOf } from "@/lib/songs/profiles";
 import { readReport, type ReportState } from "@/lib/songs/read-report";
 import { REPORT_REASONS } from "@/lib/songs/report-reasons";
@@ -117,5 +118,5 @@ export async function removeSong(songId: string) {
   if (account.id !== song.account_id) throw new Error("Only the song’s owner can delete it");
   await deleteSong(song.id);
   updateTag(accountTag(song.account_id));
-  redirect(`/people/${song.profiles.handle}`);
+  redirect(personPath(song.profiles.handle));
 }

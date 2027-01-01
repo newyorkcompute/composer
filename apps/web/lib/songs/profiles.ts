@@ -4,6 +4,7 @@ import { profileNameSchema } from "@composer/cloud/songs-contract";
 import { z } from "zod";
 
 import { serverClient } from "../supabase/clients";
+import { isHandle, RESERVED_HANDLES } from "./handles";
 import { webAddress } from "./links";
 import { deletePictures, pictureAddress, savePicture } from "./pictures";
 import { MAX_LINKS, PROFILE_COVERS, PROFILE_TEXT_LIMITS } from "./profile-settings";
@@ -51,6 +52,8 @@ export async function profileOf(accountId: string): Promise<Person | null> {
 }
 
 export async function profileAt(handle: string): Promise<Profile | null> {
+  // Most of what is asked for at the top of the site and isn't there, such as "wp-login.php", can't be anyone.
+  if (!isHandle(handle)) return null;
   const { data, error } = await serverClient()
     .from("profiles")
     .select(`account_id, ${PERSON_COLUMNS}, bio, city, links, cover, cover_picture, pinned_song`)
@@ -73,7 +76,7 @@ export async function ensureProfile(accountId: string, name: string): Promise<Pe
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const existing = await profileOf(accountId);
     if (existing) return existing;
-    const handle = attempt === 0 ? wanted : `${wanted}-${randomInt(1000, 10_000)}`;
+    const handle = attempt === 0 && !RESERVED_HANDLES.has(wanted) ? wanted : `${wanted}-${randomInt(1000, 10_000)}`;
     const { error } = await serverClient().from("profiles").insert({ account_id: accountId, handle, name });
     if (!error) return { handle, name, picture: null };
     if (error.code !== ALREADY_THERE) throw error;

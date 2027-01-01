@@ -13,7 +13,7 @@ import {
 } from "@composer/ui/components/dialog";
 import { Skeleton } from "@composer/ui/components/skeleton";
 
-import { listPeople } from "@/app/(site)/people/[handle]/actions";
+import { listPeople } from "@/app/(site)/[handle]/actions";
 import type { FollowCounts, ListedPerson } from "@/lib/songs/follows";
 
 import { FollowButton } from "./FollowButton";

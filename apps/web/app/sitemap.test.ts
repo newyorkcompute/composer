@@ -61,7 +61,7 @@ test("has public songs, and each artist once", async () => {
     ]);
   });
   expect((await sitemap()).slice(4)).toEqual([
-    { url: "https://heycomposer.com/people/sid" },
+    { url: "https://heycomposer.com/sid" },
     { url: "https://heycomposer.com/songs/bbbbbbbbbbb", lastModified: "2027-01-02T00:00:00+00:00" },
     { url: "https://heycomposer.com/songs/aaaaaaaaaaa", lastModified: "2027-01-01T00:00:00+00:00" },
   ]);
