@@ -29,7 +29,8 @@ describe("changing the pictures of a profile", () => {
       songs: [{ id: "by-ben", account_id: "ben" }],
     });
     vi.mocked(savePicture).mockImplementation(async (_account, upload) => {
-      const { name } = upload as File;
+      if (!(upload instanceof File)) throw new Error("Uploads have a name here");
+      const { name } = upload;
       files.add(name);
       return name;
     });

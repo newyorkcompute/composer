@@ -51,7 +51,7 @@ export function fakeTables(tables: Record<string, Row[]>) {
       .filter(([name]) => !["select", "order", "limit"].includes(name))
       .map(([name, filter]) => ({ path: name.split("."), filter }))
       // Without `!inner`, a filter on rows inside a row leaves the row itself in.
-      .filter(({ path }) => path.length === 1 || select.includes(`${path[0]}!inner`));
+      .filter(({ path }) => path.slice(0, -1).every((name) => new RegExp(`\\b${name}(!\\w+)*!inner\\(`).test(select)));
     let rows = table.filter((row) => filters.every(({ path, filter }) => rowPasses(row, path, filter)));
 
     if (method === "PATCH") for (const row of rows) Object.assign(row, JSON.parse(String(request?.body)));
