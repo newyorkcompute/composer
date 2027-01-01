@@ -5,14 +5,14 @@ import { HomeLink } from "@/components/site/HomeLink";
 /** The logo, and one narrow column for everything about an account. */
 export function AccountPage({ children }: { children: ReactNode }) {
   return (
-    <>
-      <header className="site-width flex h-(--header-height) items-center">
+    <div className="flex min-h-svh flex-col overflow-x-clip">
+      <header className="site-width flex h-(--header-height) shrink-0 items-center">
         <HomeLink />
       </header>
-      <main className="mx-auto flex w-full max-w-md flex-col gap-8 px-5 pt-8 pb-16 sm:pt-20">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-5 pt-8 pb-16 sm:pt-20">
         {children}
       </main>
-    </>
+    </div>
   );
 }
 

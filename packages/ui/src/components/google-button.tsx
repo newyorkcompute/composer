@@ -9,9 +9,10 @@ import { cn } from "@composer/ui/lib/utils"
  */
 export function GoogleButton({
   logo,
+  isOpening = false,
   className,
   ...props
-}: Omit<ComponentProps<typeof Button>, "children" | "variant"> & { logo: string }) {
+}: Omit<ComponentProps<typeof Button>, "children" | "variant"> & { logo: string; isOpening?: boolean }) {
   return (
     <Button
       variant="ghost"
@@ -22,7 +23,7 @@ export function GoogleButton({
       {...props}
     >
       <img src={logo} alt="" className="size-5" />
-      Continue with Google
+      {isOpening ? "Opening Google…" : "Continue with Google"}
     </Button>
   )
 }

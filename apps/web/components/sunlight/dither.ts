@@ -41,24 +41,32 @@ export function ditherPicture(picture: HTMLImageElement, options: DitherOptions)
   context.drawImage(picture, 0, top, columns, pictureRows);
 
   const image = context.getImageData(0, 0, columns, rows);
+  const pixels = image.data;
   const random = randomNumbers(11);
   // On a phone the words are right above, so the top third of the picture stays empty.
   const firstRow = isWide ? 0 : 0.34;
+  const sides = Array.from({ length: columns }, (_, x) => {
+    if (!fadesSides) return 1;
+    const across = x / columns;
+    const left = smoothStep(0.02, isWide ? 0.5 : 0.2, across);
+    return left * (1 - smoothStep(isWide ? 0.66 : 0.8, 0.99, across));
+  });
+  // There are so many dots that this makes no views or lists for those that don't show.
   for (let y = Math.max(0, top); y < rows; y++) {
     const down = ((y - top) / pictureRows - firstRow) / (1 - firstRow);
     const fade = smoothStep(0, isWide ? 0.3 : 0.24, down) * (1 - smoothStep(0.84, 1, down));
     for (let x = 0; x < columns; x++) {
-      const across = x / columns;
-      const left = fadesSides ? smoothStep(0.02, isWide ? 0.5 : 0.2, across) : 1;
-      const right = fadesSides ? 1 - smoothStep(isWide ? 0.66 : 0.8, 0.99, across) : 1;
-      const strength = fade * left * right;
+      const strength = fade * sides[x]!;
       // Loose dots at the edges instead of a hard end.
       const isShown = strength >= 0.97 || (strength >= 0.01 && random() <= strength ** 0.8);
-      const pixel = image.data.subarray((y * columns + x) * 4, (y * columns + x + 1) * 4);
+      const at = (y * columns + x) * 4;
       const limit = ditherLimit(x, y);
       const dot =
-        isShown && (isLight ? dotOnLight(pixel, limit, inkColor) : dotOnDark(pixel, limit));
-      pixel.set(dot ? [...dot, 255] : [0, 0, 0, 0]);
+        isShown && (isLight ? dotOnLight(pixels, at, limit, inkColor) : dotOnDark(pixels, at, limit));
+      pixels[at] = dot ? dot[0] : 0;
+      pixels[at + 1] = dot ? dot[1] : 0;
+      pixels[at + 2] = dot ? dot[2] : 0;
+      pixels[at + 3] = dot ? 255 : 0;
     }
   }
   context.putImageData(image, 0, 0);
@@ -68,30 +76,30 @@ export function ditherPicture(picture: HTMLImageElement, options: DitherOptions)
 type Color = [red: number, green: number, blue: number];
 
 /** On a dark page the dots are the light in the picture. */
-function dotOnDark(pixel: Uint8ClampedArray, limit: number): Color | null {
-  const { color, lightness, strongest } = readPixel(pixel);
+function dotOnDark(pixels: Uint8ClampedArray, at: number, limit: number): Color | null {
+  const { color, lightness, strongest } = readPixel(pixels, at);
   if (lightness ** 1.3 * 1.05 <= limit) return null;
   const gain = ((0.62 + 0.38 * lightness) / strongest) * 0.9;
   return mapColor(color, (part) => part * gain + 0.09 * lightness);
 }
 
 /** On a light page they are its shadows, and the color of its light between them. */
-function dotOnLight(pixel: Uint8ClampedArray, limit: number, ink: Color): Color | null {
-  const { color, lightness, strongest } = readPixel(pixel);
+function dotOnLight(pixels: Uint8ClampedArray, at: number, limit: number, ink: Color): Color | null {
+  const { color, lightness, strongest } = readPixel(pixels, at);
   const shadow = (1 - Math.min(1, lightness * 1.1)) ** 1.7 * 0.96;
   if (shadow > limit) return ink;
-  const saturation = (strongest - Math.min(...color)) / strongest;
+  const saturation = (strongest - Math.min(color[0], color[1], color[2])) / strongest;
   const tint = Math.min(1, saturation * 1.5) * (0.25 + 0.75 * lightness) * 0.8;
   if (tint <= 1 - limit) return null;
   return mapColor(color, (part) => ((part * 0.93) / strongest) ** 1.5);
 }
 
-function readPixel([red, green, blue]: Uint8ClampedArray) {
-  const color: Color = [red! / 255, green! / 255, blue! / 255];
+function readPixel(pixels: Uint8ClampedArray, at: number) {
+  const color: Color = [pixels[at]! / 255, pixels[at + 1]! / 255, pixels[at + 2]! / 255];
   return {
     color,
     lightness: Math.min(1, (color[0] * 0.3 + color[1] * 0.55 + color[2] * 0.15) * 0.98),
-    strongest: Math.max(...color, 0.02),
+    strongest: Math.max(color[0], color[1], color[2], 0.02),
   };
 }
 

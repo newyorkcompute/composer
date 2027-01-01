@@ -42,7 +42,7 @@ export default function PrivacyPage() {
           </p>
           <p>
             If you make an account, we store your email address, when you signed up and when you
-            told us that you are 18 or older. If you sign in with Google, we also get your name and
+            confirmed that you are 18 or older. If you sign in with Google, we also get your name and
             picture from Google. We show the picture only to you, on this site
             and in the app, and both load it from Google. For each browser or app you are signed in on, we
             also store its IP address and what kind it is, for as long as that sign-in lasts.

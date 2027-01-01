@@ -12,7 +12,7 @@ import { callDatabase, serverClient } from "./supabase/clients";
  * Only the first time changes anything. Returns whether this was it.
  */
 export async function welcome({ id, email }: Account): Promise<boolean> {
-  // Codes and trips to Google only start with the age box checked, so they have said it.
+  // The sign-in page says that continuing confirms being 18 or older, so they have said it.
   const { data, error } = await serverClient()
     .from("accounts")
     .update({ adult_confirmed_at: new Date().toISOString() })

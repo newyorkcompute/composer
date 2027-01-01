@@ -6,6 +6,7 @@ import { Mail } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useActionState, useState } from "react";
+import { useFormStatus } from "react-dom";
 
 import { AccountHeading } from "@/components/AccountPage";
 import { FormButton, Problem, TextField } from "@/components/form-controls";
@@ -42,15 +43,31 @@ function GoogleProblem({ canEmail }: { canEmail: boolean }) {
   );
 }
 
+function ContinueWithGoogle() {
+  const { pending, data } = useFormStatus();
+  return (
+    <GoogleButton
+      type="submit"
+      name="method"
+      value="google"
+      size="xl"
+      className="mx-auto h-12 w-full max-w-80 text-base pointer-fine:h-11"
+      logo={googleLogo.src}
+      isOpening={data?.get("method") === "google"}
+      disabled={pending}
+    />
+  );
+}
+
 /** Codes by email need a mail server, so they only show where one is set up. */
-export function SignInForm({ canEmail, isOpen }: { canEmail: boolean; isOpen: boolean }) {
+export function SignInForm({ canEmail, offer }: { canEmail: boolean; offer: string | null }) {
   // Asking for a new code starts over, which clears both forms.
   const [attempt, setAttempt] = useState(0);
   return (
     <SignInSteps
       key={attempt}
       canEmail={canEmail}
-      isOpen={isOpen}
+      offer={offer}
       isFirstAttempt={attempt === 0}
       onStartOver={() => setAttempt(attempt + 1)}
     />
@@ -59,13 +76,13 @@ export function SignInForm({ canEmail, isOpen }: { canEmail: boolean; isOpen: bo
 
 function SignInSteps({
   canEmail,
-  isOpen,
+  offer,
   isFirstAttempt,
   onStartOver,
 }: {
   canEmail: boolean;
-  /** Whether new people can make an account. */
-  isOpen: boolean;
+  /** What new people get, or null while they can't make an account. */
+  offer: string | null;
   isFirstAttempt: boolean;
   onStartOver: () => void;
 }) {
@@ -78,9 +95,7 @@ function SignInSteps({
   return (
     <>
       <AccountHeading title="Sign in to Composer">
-        {isOpen ? (
-          "New here? This makes your account too."
-        ) : (
+        {offer ?? (
           <>
             New here? We aren&apos;t taking new accounts right now.{" "}
             <Link href="/#waitlist" className="underline underline-offset-4">
@@ -90,36 +105,14 @@ function SignInSteps({
           </>
         )}
       </AccountHeading>
-      <form action={startAction} className="flex flex-col gap-5" noValidate>
+      <form action={startAction} className="flex flex-col gap-4" noValidate>
         {/* Pressing Return uses a form's first button, and that shouldn't be Google. */}
         {canEmail ? (
           // eslint-disable-next-line no-restricted-syntax -- nobody sees it
           <button type="submit" name="method" value="email" hidden />
         ) : null}
         <NextField />
-        <div className="flex flex-col items-center gap-1 text-center">
-          <label className="flex min-h-11 items-center gap-3">
-            {/* eslint-disable-next-line no-restricted-syntax -- a checkbox works before the page's code loads */}
-            <input
-              type="checkbox"
-              name="adult"
-              defaultChecked={start.typed?.adult}
-              aria-invalid={problemWith("adult") ? true : undefined}
-              aria-describedby={problemWith("adult") ? "adult-problem" : undefined}
-              className="size-5 accent-primary"
-            />
-            I&apos;m 18 or older
-          </label>
-          <Problem id="adult-problem">{problemWith("adult")}</Problem>
-        </div>
-        <GoogleButton
-          type="submit"
-          name="method"
-          value="google"
-          size="xl"
-          logo={googleLogo.src}
-          disabled={starting}
-        />
+        <ContinueWithGoogle />
         {canEmail ? (
           <>
             <p className="flex items-center gap-4 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
@@ -140,20 +133,24 @@ function SignInSteps({
             </FormButton>
           </>
         ) : null}
-        <Problem id="form-problem">{problemWith("form")}</Problem>
-        {isFirstAttempt && !start.problem ? (
-          <Suspense fallback={null}>
-            <GoogleProblem canEmail={canEmail} />
-          </Suspense>
-        ) : null}
+        <div className="text-center text-balance empty:hidden">
+          <Problem id="form-problem">{problemWith("form")}</Problem>
+          {isFirstAttempt && !start.problem ? (
+            <Suspense fallback={null}>
+              <GoogleProblem canEmail={canEmail} />
+            </Suspense>
+          ) : null}
+        </div>
+        <p className="text-center text-sm text-balance text-muted-foreground">
+          By continuing, you confirm that you&apos;re 18 or older.{" "}
+          <br className="max-sm:hidden" />
+          See what we store in{" "}
+          <Link href="/privacy" className="underline underline-offset-4">
+            Privacy
+          </Link>
+          .
+        </p>
       </form>
-      <p className="text-center text-sm text-muted-foreground">
-        What we store about you is in{" "}
-        <Link href="/privacy" className="underline underline-offset-4">
-          Privacy
-        </Link>
-        .
-      </p>
     </>
   );
 }
