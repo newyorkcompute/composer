@@ -1,0 +1,151 @@
+import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
+import { automationError } from "@/lib/agent/change-effects";
+import { mixOfChannels } from "@/lib/agent/chat-tools-mix";
+import { hearMixChange } from "@/lib/agent/hear-mix";
+import { findMixChannel, isAutomated, type MixChannel } from "@/lib/agent/mix-channel";
+import { checkRecipe } from "@/lib/audio/recipe-check";
+import type { AgentToolInput } from "@composer/assistant/agent-tools";
+import type { EffectRecipeInput } from "@composer/assistant/effect-recipe-input";
+import { applyPatches, type ChannelMix, type Project, type ProjectPatch } from "@composer/song";
+import { hasAutomationTarget, insertAutomationTarget, parseRecipeTarget } from "@composer/song/automation-targets";
+import { createRecipeInsert, recipeKnobValue, withRecipeValues } from "@composer/song/recipe-knobs";
+import { recipeSchema } from "@composer/song/recipe-program";
+import type { Recipe } from "@composer/song/recipes";
+import { MAX_TRACK_INSERTS, moveTrackInsert, type RecipeInsert } from "@composer/song/track-inserts";
+
+type ToolResult = Record<string, unknown>;
+type Found<T> = ({ ok: true } & T) | { ok: false; error: string };
+
+const fail = (error: string) => ({ ok: false, error: `Nothing changed. ${error}` }) as const;
+
+/** Any level does here. The check finds the real one. */
+const SOME_LEVEL = 1;
+
+function findChannel(project: Project, trackId: string): Found<{ channel: MixChannel }> {
+  const channel = findMixChannel(project, trackId);
+  if (!channel) return fail(`Track not found: ${trackId}.`);
+  if (project.sharedEffects.some(({ id }) => id === trackId)) {
+    return fail(`"${channel.name}" is a shared effect, which can't have a built one. Put it on a track, a group or "master".`);
+  }
+  return { ok: true, channel };
+}
+
+function findBuiltEffect(
+  project: Project,
+  { trackId, effectId }: { trackId: string; effectId: string },
+): Found<{ channel: MixChannel; insert: RecipeInsert }> {
+  const found = findChannel(project, trackId);
+  if (!found.ok) return found;
+  const insert = found.channel.inserts.find(({ id }) => id === effectId);
+  if (insert?.type !== "recipe") return fail(`"${found.channel.name}" has no built effect with id ${effectId}.`);
+  return { ...found, insert };
+}
+
+/** Reads what the chat wrote, and plays it before the user does. */
+function toRecipe(input: EffectRecipeInput, { tempo }: Project): Found<{ recipe: Recipe }> {
+  const parsed = recipeSchema.safeParse({ ...input, level: input.level ?? SOME_LEVEL });
+  if (!parsed.success) {
+    const problems = parsed.error.issues.slice(0, 5).map(({ path, message }) => {
+      const block = path[0] === "blocks" ? input.blocks[Number(path[1])] : undefined;
+      const place = block ? [`block “${block.id}” (${block.block})`, ...path.slice(2)] : path;
+      return [place.join(" "), message].filter(Boolean).join(": ");
+    });
+    return fail(`The effect can't be played. ${problems.join(". ")}.`);
+  }
+  const check = checkRecipe({ ...parsed.data, level: input.level }, 60 / tempo);
+  return check.ok ? check : fail(check.problem);
+}
+
+/** One undo step. Then listens to what it did to the song. */
+async function keep(before: Project, channel: MixChannel, effectId: string, mix: ChannelMix, deps: ChatToolDeps, note: string): Promise<ToolResult> {
+  const patches: ProjectPatch[] = [{ type: "setChannelMix", channelId: channel.id, mix }];
+  deps.dispatch({ type: "COMMIT_PATCHES", patches });
+  const after = applyPatches(before, patches);
+  return {
+    ok: true,
+    effectId,
+    tracks: mixOfChannels(after, [{ trackId: channel.id }]),
+    sound: await hearMixChange(before, after, [channel.id]),
+    note,
+  };
+}
+
+export async function runBuildEffect(
+  { trackId, position, effect }: AgentToolInput<"buildEffect">,
+  deps: ChatToolDeps,
+): Promise<ToolResult> {
+  const project = deps.getStore().committed;
+  const found = findChannel(project, trackId);
+  if (!found.ok) return found;
+  const { channel } = found;
+  if (channel.locked) return fail(`"${channel.name}" is locked, so its effects can't change.`);
+  if (channel.inserts.length >= MAX_TRACK_INSERTS) {
+    return fail(`"${channel.name}" already has ${MAX_TRACK_INSERTS} effects.`);
+  }
+  const made = toRecipe(effect, project);
+  if (!made.ok) return made;
+  const insert = createRecipeInsert(made.recipe);
+  const added = [...channel.inserts, insert];
+  const inserts = position === undefined ? added : moveTrackInsert(added, insert.id, position - 1);
+  return keep(project, channel, insert.id, { inserts }, deps, "Built the effect and put it on (undoable).");
+}
+
+export async function runGetBuiltEffect(
+  request: AgentToolInput<"getBuiltEffect">,
+  deps: ChatToolDeps,
+): Promise<ToolResult> {
+  const found = findBuiltEffect(deps.getStore().committed, request);
+  if (!found.ok) return found;
+  const { channel, insert } = found;
+  const knobs = insert.recipe.knobs.map((knob) => ({ ...knob, value: recipeKnobValue(insert, knob) }));
+  return {
+    ok: true,
+    track: { id: channel.id, name: channel.name },
+    enabled: !insert.bypass,
+    effect: { ...insert.recipe, knobs },
+  };
+}
+
+export async function runChangeBuiltEffect(
+  { effect, knobs = [], ...request }: AgentToolInput<"changeBuiltEffect">,
+  deps: ChatToolDeps,
+): Promise<ToolResult> {
+  const project = deps.getStore().committed;
+  const found = findBuiltEffect(project, request);
+  if (!found.ok) return found;
+  const { channel, insert } = found;
+  if (channel.locked) return fail(`"${channel.name}" is locked, so its effects can't change.`);
+  const made = effect ? toRecipe(effect, project) : { ok: true as const, recipe: insert.recipe };
+  if (!made.ok) return made;
+
+  const known = new Set(made.recipe.knobs.map(({ id }) => id));
+  const missing = knobs.find(({ id }) => !known.has(id));
+  if (missing) return fail(`It has no knob with the id “${missing.id}”. It has: ${[...known].join(", ")}.`);
+  const kept = Object.fromEntries(Object.entries(insert.values).filter(([id]) => known.has(id)));
+  const changed: RecipeInsert = { ...insert, recipe: made.recipe, values: kept, bypass: false };
+  // A knob that a curve moves would not be heard.
+  const automated = knobs
+    .flatMap(({ id }) => insertAutomationTarget(changed, id) ?? [])
+    .find((target) => isAutomated(channel, target));
+  if (automated) return automationError(channel, automated);
+
+  const inserts = withRecipeValues(
+    channel.inserts.map((other) => (other.id === insert.id ? changed : other)),
+    insert.id,
+    Object.fromEntries(knobs.map(({ id, value }) => [id, value])),
+  );
+  const isLost = (target: string) =>
+    parseRecipeTarget(target)?.insertId === insert.id;
+  const automation = channel.automation.filter(
+    ({ target }) => !isLost(target) || hasAutomationTarget({ ...channel, inserts }, target),
+  );
+  const lost = channel.automation.length - automation.length;
+  return keep(
+    project,
+    channel,
+    insert.id,
+    { inserts, automation },
+    deps,
+    `Changed the effect (undoable).${lost > 0 ? ` ${lost} automation curve(s) of knobs that are gone were removed, so tell the user.` : ""}`,
+  );
+}

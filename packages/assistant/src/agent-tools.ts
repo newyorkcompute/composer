@@ -22,6 +22,7 @@ import {
   MAX_ARPEGGIO_OCTAVES,
   STRUM_DIRECTIONS,
 } from "@composer/song/chord-edit";
+import { MAX_RECIPE_KNOBS } from "@composer/song/recipes";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { AUTOMATABLE_INSERT_SETTINGS } from "@composer/song/automation-targets";
 import {
@@ -29,6 +30,7 @@ import {
   MAX_TRACK_INSERTS,
   TRACK_INSERT_TYPES,
 } from "@composer/song/track-inserts";
+import { EFFECT_RECIPE_GUIDE, effectRecipeInputSchema } from "./effect-recipe-input";
 import {
   barRangeSchema,
 } from "./project-context-schema";
@@ -92,6 +94,12 @@ const pluginEffectId = z
   .describe(
     "Id of an effect plugin from getProjectOverview. Without it, this is the plugin that plays the track, or else its only effect plugin.",
   );
+
+const builtEffectTrackId = z
+  .string()
+  .min(1)
+  .describe(`Id of a track or group from getProjectOverview, or "${MASTER_CHANNEL_ID}" for the whole mix. Shared effects can't have one.`);
+const builtEffectId = z.string().min(1).describe('Id of an effect with the type "recipe" from getProjectOverview.');
 
 export const editNotesOpSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("delete") }),
@@ -353,7 +361,10 @@ export type TrackMixChange = z.infer<typeof trackMixChangeSchema>;
 const automationCurveSchema = z
   .object({
     trackId: z.string().min(1).describe("Track or group id, or \"master\" for the whole mix. Shared effects have no automation. Only tracks have a pan."),
-    setting: z.enum(["volume", "pan", ...AUTOMATABLE_INSERT_SETTINGS]),
+    setting: z
+      .enum(["volume", "pan", "knob", ...AUTOMATABLE_INSERT_SETTINGS])
+      .describe('"knob" is a knob of an effect from buildEffect. It needs effectId and knobId.'),
+    knobId: z.string().min(1).max(32).optional(),
     effectId: z
       .string()
       .min(1)
@@ -363,7 +374,7 @@ const automationCurveSchema = z
       .array(
         z.object({
           bar: z.number().min(0).describe("0-based: bar 1 in the UI is 0. 4.5 is halfway through bar 5."),
-          value: z.number().describe("In the unit of the setting in mixTracks. Volume is the fader level in dB."),
+          value: z.number().describe("In the unit of the setting in mixTracks, or of the knob. Volume is the fader level in dB."),
         }),
       )
       .min(1)
@@ -985,6 +996,37 @@ export const AGENT_TOOL_DEFINITIONS = {
         .optional()
         .describe("Only settings with these words in their name. Leave it out to see them all."),
     }),
+  },
+  buildEffect: {
+    description: `Build a new effect with its own knobs from a description, such as "a dusty tape delay with a wobble knob", and put it on a track, a group or the whole mix. Composer first plays a test through it. If that is silent, unchanged or keeps getting louder, nothing is added and you learn why, so correct it and try again. Applied immediately (undoable). Returns the effect's id and what it did to the sound.\n${EFFECT_RECIPE_GUIDE}`,
+    inputSchema: z.object({
+      trackId: builtEffectTrackId,
+      position: effectSwitch.position,
+      effect: effectRecipeInputSchema,
+    }),
+  },
+  getBuiltEffect: {
+    description:
+      "Read how an effect from buildEffect is made: its knobs as they are set, and its blocks. Call it before changing its blocks with changeBuiltEffect.",
+    inputSchema: z.object({ trackId: builtEffectTrackId, effectId: builtEffectId }),
+  },
+  changeBuiltEffect: {
+    description:
+      "Change an effect from buildEffect. knobs turns its knobs. effect rebuilds it, for a new knob or another sound: give the whole effect, written as for buildEffect, and keep the ids of knobs that stay, so that they stay where the user put them. Tested and applied like buildEffect. mixTracks switches it off, moves it or takes it away.",
+    inputSchema: z
+      .object({
+        trackId: builtEffectTrackId,
+        effectId: builtEffectId,
+        effect: effectRecipeInputSchema.optional(),
+        knobs: z
+          .array(z.object({ id: z.string().min(1).max(32), value: z.number().describe("In the unit of the knob.") }))
+          .min(1)
+          .max(MAX_RECIPE_KNOBS)
+          .optional(),
+      })
+      .refine(({ effect, knobs }) => effect !== undefined || knobs !== undefined, {
+        message: "Give knobs, effect or both.",
+      }),
   },
   setPluginSettings: {
     description:
