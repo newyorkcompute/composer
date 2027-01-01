@@ -250,11 +250,11 @@ function PublishForm({
         <Button
           type="button"
           variant="link"
-          size="readout"
-          className="-mx-1.5 inline"
+          size="chip"
+          className="-mx-2 inline"
           onClick={() => void window.composer.account.openPage("terms")}
         >
-          Terms
+          <span className="underline underline-offset-4">Terms</span>
         </Button>
         .
       </p>
