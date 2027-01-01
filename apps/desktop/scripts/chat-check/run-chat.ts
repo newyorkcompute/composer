@@ -135,6 +135,7 @@ export async function runChat(
         inputTokens,
         outputTokens: MAX_OUTPUT_TOKENS,
         inputTokenDetails: { noCacheTokens: 0, cacheReadTokens: 0, cacheWriteTokens: inputTokens },
+        raw: { cache_creation: { ephemeral_1h_input_tokens: inputTokens } },
       });
       if (most === null) throw new Error(`${modelId} has no known price.`);
       let failure: unknown;

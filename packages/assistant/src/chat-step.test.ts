@@ -27,7 +27,7 @@ describe("buildChatStep", () => {
     const options = chatModelOptions("anthropic", "medium");
     const step = await buildChatStep({ messages: CHAT, context: SAMPLE_CONTEXT }, options);
     const marked = { providerOptions: options.cachePoint };
-    expect(step.instructions).toMatchObject(marked);
+    expect(step.instructions.providerOptions).toEqual(options.instructionsCachePoint);
     expect(step.messages[0]?.content).toMatchObject([marked]);
     expect(step.messages[2]?.content).toMatchObject([marked]);
     expect(JSON.stringify(step.messages[1])).not.toContain("cacheControl");

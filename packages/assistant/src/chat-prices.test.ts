@@ -24,6 +24,12 @@ describe("chatUsd", () => {
     expect(chatUsd("claude-opus-5-6", usage(70_000, 1_000, 40_000, 20_000))).toBeCloseTo(0.168);
   });
 
+  it("charges more for what Claude stores for an hour", () => {
+    // 15k of the 20k stored at $8 instead of $5.
+    const raw = { cache_creation: { ephemeral_5m_input_tokens: 5_000, ephemeral_1h_input_tokens: 15_000 } };
+    expect(chatUsd("claude-opus-5-6", { ...usage(70_000, 1_000, 40_000, 20_000), raw })).toBeCloseTo(0.213);
+  });
+
   it("charges all of a very long request at the higher price", () => {
     expect(chatUsd("gpt-6.2-sol", usage(272_000, 10_000))).toBeCloseTo(0.644);
     expect(chatUsd("gpt-6.2-sol", usage(300_000, 10_000))).toBeCloseTo(1.35);

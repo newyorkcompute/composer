@@ -59,7 +59,9 @@ function checkClaudeRequest(body: Json) {
       check(type !== "thinking" || isOwnNotes("anthropic", signature), `${at}: Invalid signature in thinking block`);
     }
   }
-  check(open.length === 0 && messages.at(-1)?.role === "user", "The conversation must end with a user message.");
+  // A change to the tools may come after it.
+  const last = messages.findLast(({ role }) => role !== "system");
+  check(open.length === 0 && last?.role === "user", "The conversation must end with a user message.");
 }
 
 /** https://developers.openai.com/api/reference/resources/responses */
