@@ -134,8 +134,6 @@ export async function answerChat(
     model: modelFor(gatewayModelId(providerId, modelId)),
     providerOptions: {
       ...options.providerOptions,
-      // OpenAI then hands us its thinking to send back, instead of keeping it to look up later.
-      ...(providerId === "openai" && { openai: { ...options.providerOptions?.openai, store: false } }),
       // Another company that runs the same model can charge more for it.
       gateway: { only: [GATEWAY_PROVIDERS[providerId]] },
     },

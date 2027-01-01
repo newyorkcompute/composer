@@ -22,7 +22,7 @@ export default function PrivacyPage() {
           <p className="text-muted-foreground">
             This page covers Composer’s website, its email lists, Composer accounts, the AI you use
             with your credits, feedback you send from the app, and what the app tells us. Last
-            changed on December 31, 2026.
+            changed on January 1, 2027.
           </p>
         </div>
 
@@ -44,7 +44,8 @@ export default function PrivacyPage() {
             If you make an account, we store your email address, when you signed up and when you
             told us that you are 18 or older. If you sign in with Google, we also get your name and
             picture from Google. We show the picture only to you, on this site
-            and in the app, and both load it from Google.
+            and in the app, and both load it from Google. For each browser or app you are signed in on, we
+            also store its IP address and what kind it is, for as long as that sign-in lasts.
           </p>
           <p>
             If you buy a plan or credits, Stripe takes your payment and keeps your card details. We
@@ -127,8 +128,8 @@ export default function PrivacyPage() {
             billing details.
           </p>
           <p>
-            AI companies answer what you ask for with your credits. Chats, with a description of
-            your song, go through Vercel to the company whose model you pick: OpenAI, Anthropic or
+            AI companies answer what you ask for with your credits. Chats, with the pictures you add and a
+            description of your song, go through Vercel to the company whose model you pick: OpenAI, Anthropic or
             Google. When you dictate a message, the recording and the names of your tracks go through
             Vercel to OpenAI, whichever model you pick. Requests for music go to Google, with your audio when you ask to change or build
             on it. If you pick ElevenLabs for new songs, your description and lyrics go through Vercel to ElevenLabs instead. We don’t tell them who you are. They keep what they get for a time that their own
@@ -144,6 +145,24 @@ export default function PrivacyPage() {
           <p>
             If you use your own keys in the app instead, your requests go straight to those
             companies and not through us.
+          </p>
+          <p>
+            The app also connects to a few others, which see your IP address as any website does. It looks for
+            updates on GitHub every few hours. The first time you split a sound into stems, or ask it to
+            understand a sample, it may download a model for that from Hugging Face. If you connect Splice, your searches and downloads there go to
+            Splice, under your own account.
+          </p>
+        </Topic>
+
+        <Topic title="What stays on your computer">
+          <p>
+            Your songs and recordings are files on your computer, and we get none of them unless you publish a
+            song or use AI on it with your credits. Each song’s chat is saved in the song’s folder, so anyone
+            you give that folder to can read it.
+          </p>
+          <p>
+            While Composer is open, other apps on your computer can read and change the song you have open.
+            That is how apps such as Cursor work with it. Websites can’t.
           </p>
         </Topic>
 

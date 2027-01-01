@@ -22,10 +22,14 @@ export function chatModelOptions(
   switch (providerId) {
     case "openai":
       return {
-        // With an effort, the SDK also asks for a summary of the thinking, which chat never shows.
-        ...(effort && {
-          providerOptions: { openai: { reasoningEffort: effort, reasoningSummary: null } },
-        }),
+        providerOptions: {
+          openai: {
+            // Otherwise OpenAI keeps each chat for a month. It hands us its thinking to send back instead.
+            store: false,
+            // With an effort, the SDK also asks for a summary of the thinking, which chat never shows.
+            ...(effort && { reasoningEffort: effort, reasoningSummary: null }),
+          },
+        },
         cachePoint: { openai: { promptCacheBreakpoint: { mode: "explicit" } } },
       };
     case "anthropic":
