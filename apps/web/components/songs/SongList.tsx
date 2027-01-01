@@ -26,14 +26,16 @@ export function SongList({
   showsArtists?: boolean;
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
-  const [currentId, setCurrentId] = useState<string>();
+  const [started, setStarted] = useState<ListedSong>();
   const [isPlaying, setIsPlaying] = useState(false);
   const [second, setSecond] = useState(0);
   usePauseOnLeave(audioRef);
 
+  const currentId = started?.id;
   const currentIndex = songs.findIndex(({ id }) => id === currentId);
-  const current = songs[currentIndex];
-  const next = current && songs[currentIndex + 1];
+  // A song can drop out of the list while it plays, and still needs its pause button.
+  const current = songs[currentIndex] ?? started;
+  const next = currentIndex >= 0 ? songs[currentIndex + 1] : undefined;
 
   /** Starts a song, or goes on with it where it stopped. */
   function play(song: ListedSong, from?: number) {
@@ -42,7 +44,7 @@ export function SongList({
     // The address of the file runs out. Loading again gets a new one.
     if (song.id !== currentId || audio.error) {
       audio.src = `/api/songs/${song.id}/audio`;
-      setCurrentId(song.id);
+      setStarted(song);
       setSecond(0);
     }
     if (from !== undefined) {

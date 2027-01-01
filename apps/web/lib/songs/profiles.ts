@@ -106,6 +106,7 @@ export const profileChangesSchema = z.object({
 });
 
 const filesSchema = z.object({ picture: z.string().nullable(), cover_picture: z.string().nullable() });
+type PictureFiles = z.infer<typeof filesSchema>;
 
 async function pictureFilesOf(accountId: string) {
   const { data, error } = await serverClient()
@@ -122,39 +123,58 @@ export async function changeProfile(
   accountId: string,
   { pinnedSong, keepsPicture, keepsCoverPicture, picture, coverPicture, ...texts }: z.infer<typeof profileChangesSchema>,
 ): Promise<void> {
-  const before = await pictureFilesOf(accountId);
-  if (!before) return;
+  if (!(await pictureFilesOf(accountId))) return;
   const uploads = await Promise.allSettled([
     picture && savePicture(accountId, picture, "picture"),
     coverPicture && savePicture(accountId, coverPicture, "cover"),
   ]);
-  const saved = uploads.map((upload) => (upload.status === "fulfilled" ? upload.value : undefined));
-  const after = {
-    picture: saved[0] ?? (keepsPicture ? before.picture : null),
-    cover_picture: saved[1] ?? (keepsCoverPicture ? before.cover_picture : null),
-  };
+  const [newPicture, newCoverPicture] = uploads.map((upload) =>
+    upload.status === "fulfilled" ? upload.value : undefined,
+  );
+  let before: PictureFiles;
+  let after: PictureFiles;
   try {
     for (const upload of uploads) if (upload.status === "rejected") throw upload.reason;
-    const { data, error } = await serverClient()
-      .from("profiles")
-      .update({
-        ...texts,
-        // Only what changes, so that a save in another tab at the same time keeps its picture.
-        ...(after.picture !== before.picture && { picture: after.picture }),
-        ...(after.cover_picture !== before.cover_picture && { cover_picture: after.cover_picture }),
-        pinned_song: await ownSong(accountId, pinnedSong),
-      })
-      .eq("account_id", accountId)
-      .select("account_id");
-    if (error) throw error;
-    if (data.length === 0) throw new Error("The profile was deleted during the save");
+    const changes = { ...texts, pinned_song: await ownSong(accountId, pinnedSong) };
+    [before, after] = await replacePictures(accountId, changes, (files) => ({
+      picture: newPicture ?? (keepsPicture ? files.picture : null),
+      cover_picture: newCoverPicture ?? (keepsCoverPicture ? files.cover_picture : null),
+    }));
   } catch (error) {
-    await deletePictures(saved.filter((file) => file !== undefined));
+    await deletePictures([newPicture, newCoverPicture].filter((file) => file !== undefined));
     throw error;
   }
   const kept = new Set(Object.values(after));
-  const old = Object.values(before).filter((file) => file !== null);
-  await deletePictures(old.filter((file) => !kept.has(file)));
+  await deletePictures(Object.values(before).filter((file) => file !== null).filter((file) => !kept.has(file)));
+}
+
+/**
+ * Saves `changes` and the pictures that `next` picks, and returns the files before and after. Another tab can save
+ * at the same time, so this only writes over the files that it has read. Otherwise it would leave one that nobody deletes.
+ */
+async function replacePictures(
+  accountId: string,
+  changes: object,
+  next: (before: PictureFiles) => PictureFiles,
+): Promise<[before: PictureFiles, after: PictureFiles]> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const before = await pictureFilesOf(accountId);
+    if (!before) break;
+    const after = next(before);
+    const update = serverClient()
+      .from("profiles")
+      .update({ ...changes, ...after })
+      .eq("account_id", accountId);
+    for (const column of ["picture", "cover_picture"] as const) {
+      const file = before[column];
+      if (file) update.eq(column, file);
+      else update.is(column, null);
+    }
+    const { data, error } = await update.select("account_id");
+    if (error) throw error;
+    if (data.length > 0) return [before, after];
+  }
+  throw new Error("The profile was deleted, or kept changing, during the save");
 }
 
 /** The song, if it is theirs to show first. */
