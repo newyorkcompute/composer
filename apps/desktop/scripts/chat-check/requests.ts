@@ -277,8 +277,7 @@ export const REQUESTS: readonly ChatRequestCase[] = [
   {
     turns: [{ text: "Add a soft organ", clipId: "clip-guitar-chorus-1", playheadBar: 18 }],
     check(outcome) {
-      const { startBar, endBar } = newPart(outcome);
-      expect(endBar - startBar).toBeGreaterThanOrEqual(36);
+      expect(newPart(outcome)).toEqual({ startBar: 0, endBar: 48 });
     },
   },
   {

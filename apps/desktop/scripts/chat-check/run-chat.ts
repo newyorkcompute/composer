@@ -18,6 +18,7 @@ import {
   createInitialStore,
   DEFAULT_AUDIO_CLIP_FIELDS,
   projectReducer,
+  type BarRange,
   type Project,
   type StoreAction,
 } from "@composer/song";
@@ -65,7 +66,8 @@ function wasTurnedDown(failure: unknown) {
 
 /** Puts an empty clip where the new music would be, so that the model finds it in the song. */
 function pretendToCompose({ input }: ToolCall, deps: ChatToolDeps) {
-  const { startBar, endBar } = (input.barRange as { startBar: number; endBar: number } | undefined) ?? {
+  // With a reference, `barRange` is what the service listens to.
+  const { startBar, endBar } = ((input.outputBarRange ?? input.barRange) as BarRange | undefined) ?? {
     startBar: 0,
     endBar: deps.getStore().committed.lengthBars,
   };
