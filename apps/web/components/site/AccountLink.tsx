@@ -2,7 +2,7 @@
 
 import { UserRound } from "lucide-react";
 import Link from "next/link";
-import { Suspense, use, useState, useSyncExternalStore } from "react";
+import { Suspense, use, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { Avatar } from "@composer/ui/components/avatar";
 import { Button } from "@composer/ui/components/button";
@@ -20,25 +20,47 @@ async function loadAccount(): Promise<AccountAnswer | undefined> {
   return response?.ok ? ((await response.json()) as AccountAnswer) : undefined;
 }
 
-/** "Sign in", or the picture of whoever is signed in, which opens their account. */
-export function AccountLink() {
+/**
+ * "Sign in", or the picture of whoever is signed in, which opens their account. The picture is the
+ * last thing in the header. "Sign in" leaves that place to the button passed in, which matters more.
+ */
+export function AccountLink({ children: button }: { children: ReactNode }) {
   const session = useSyncExternalStore(subscribe, sessionCookie, () => null);
   // Next.js keeps the header while people sign in or out on another page, so a new session asks again.
-  return session ? <LoadedAccountLink key={session} /> : <SignInLink />;
-}
-
-function LoadedAccountLink() {
-  const [answer] = useState(loadAccount);
+  if (session) return <LoadedAccountLink key={session} button={button} />;
   return (
-    <Suspense fallback={<PictureLink />}>
-      <AnsweredAccountLink answer={answer} />
-    </Suspense>
+    <>
+      <SignInLink />
+      {button}
+    </>
   );
 }
 
-function AnsweredAccountLink({ answer }: { answer: ReturnType<typeof loadAccount> }) {
+/** The button stays in place when the answer comes, so that it keeps the focus. */
+function LoadedAccountLink({ button }: { button: ReactNode }) {
+  const [answer] = useState(loadAccount);
+  return (
+    <>
+      <Suspense>
+        <SignInLinkIfSignedOut answer={answer} />
+      </Suspense>
+      {button}
+      <Suspense fallback={<PictureLink />}>
+        <PictureLinkIfSignedIn answer={answer} />
+      </Suspense>
+    </>
+  );
+}
+
+type Answer = ReturnType<typeof loadAccount>;
+
+function SignInLinkIfSignedOut({ answer }: { answer: Answer }) {
+  return use(answer) === null && <SignInLink />;
+}
+
+function PictureLinkIfSignedIn({ answer }: { answer: Answer }) {
   const account = use(answer);
-  return account === null ? <SignInLink /> : <PictureLink account={account} />;
+  return account !== null && <PictureLink account={account} />;
 }
 
 function SignInLink() {
@@ -54,7 +76,8 @@ function PictureLink({ account }: { account?: AccountAnswer }) {
     <Link
       href="/account"
       aria-label="Your account"
-      className="flex size-11 shrink-0 items-center justify-center rounded-full transition-[scale,opacity] duration-150 hover:opacity-85 active:scale-[0.96]"
+      // The picture is smaller than the area to press. This puts its edge at the page's.
+      className="flex size-11 shrink-0 items-center justify-center rounded-full sm:-me-1.5 transition-[scale,opacity] duration-150 hover:opacity-85 active:scale-[0.96]"
     >
       {account ? (
         <Avatar name={account.email} picture={account.picture} />

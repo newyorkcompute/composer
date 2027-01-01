@@ -219,19 +219,69 @@ export function formatPreviewClock(seconds: number): string {
   return `${minutes}:${remain.toString().padStart(2, "0")}`;
 }
 
-/** Such as `Google Lyria · 0:32 · Dec 25`. */
+/** Such as `Google Lyria · Dec 25`. */
 export function describeGeneratedSample({
   providerId,
-  durationMs,
   createdAt,
-}: GeneratedSampleDetails): string {
+}: Pick<GeneratedSampleDetails, "providerId" | "createdAt">): string {
   return [
     providerId && MUSIC_PROVIDER_NAMES[providerId],
-    durationMs !== null && formatPreviewClock(durationMs / 1000),
     new Date(createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
   ]
     .filter(Boolean)
     .join(" · ");
+}
+
+const MAX_LABEL_WORDS = 4;
+
+/**
+ * A prompt's own label, such as `Synth Arp` in `Synth Arp: a shimmering arpeggio`. Without one,
+ * its first few words: `Psychedelic surf-rock` in `Psychedelic surf-rock with spring reverb`.
+ */
+export function shortPromptName(prompt: string): string {
+  const [label = "", ...described] = prompt.split(":");
+  const isLabeled = described.length > 0 && label.trim().split(/\s+/).length <= MAX_LABEL_WORDS;
+  const name = isLabeled
+    ? label.trim()
+    : (prompt
+        .trim()
+        .replace(/^(?:an?|the)\s+/i, "")
+        .split(/[,;:]|[.!?](?:\s|$)|\s(?:with|that)\s/i)[0] ?? "")
+        .trim();
+  return name ? name.charAt(0).toUpperCase() + name.slice(1) : prompt;
+}
+
+/** Gives each a short name. Of those that share one, the oldest has no number. `entries` are newest first. */
+export function nameGeneratedSamples(entries: readonly SampleLibraryEntry[]): SampleLibraryEntry[] {
+  const oldestFirst = entries
+    .toReversed()
+    .map((entry) => ({ ...entry, name: shortPromptName(entry.generated?.prompt ?? entry.name) }));
+  // A prompt's own label can look numbered too, such as `Bells 2: bright`.
+  const taken = new Set(oldestFirst.map(({ name }) => name));
+  const counts = new Map<string, number>();
+  return oldestFirst
+    .map((entry) => {
+      let count = (counts.get(entry.name) ?? 0) + 1;
+      while (count > 1 && taken.has(`${entry.name} ${count}`)) count += 1;
+      counts.set(entry.name, count);
+      if (count === 1) return entry;
+      const name = `${entry.name} ${count}`;
+      taken.add(name);
+      return { ...entry, name };
+    })
+    .reverse();
+}
+
+/** What a row has room for beside the name: a length, or the tempo or key that a file's name gives. */
+export function describeSampleBriefly({
+  generated,
+  relativePath,
+}: Pick<SampleLibraryEntry, "generated" | "relativePath">): string | null {
+  if (generated) {
+    return generated.durationMs === null ? null : formatPreviewClock(generated.durationMs / 1000);
+  }
+  const bpm = inferSampleBpm(relativePath);
+  return bpm === null ? inferSampleKey(relativePath) : `${Math.round(bpm)} bpm`;
 }
 
 /**
@@ -283,14 +333,13 @@ export function entryMatchesInstrumentFilter(
 }
 
 export function entryMatchesSearch(
-  entry: Pick<SampleLibraryEntry, "name" | "relativePath">,
+  entry: Pick<SampleLibraryEntry, "name" | "relativePath" | "generated">,
   query: string,
 ): boolean {
   const trimmed = query.trim().toLowerCase();
   if (!trimmed) return true;
-  return (
-    entry.name.toLowerCase().includes(trimmed) ||
-    entry.relativePath.toLowerCase().includes(trimmed)
+  return [entry.name, entry.relativePath, entry.generated?.prompt].some((text) =>
+    text?.toLowerCase().includes(trimmed),
   );
 }
 
