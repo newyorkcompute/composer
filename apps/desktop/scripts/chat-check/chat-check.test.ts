@@ -51,7 +51,13 @@ function checkSuggested(text: string, { before, song }: Outcome) {
   expect(song).not.toEqual(before);
   if (!/vocals/.test(text)) expect(clipsOf(song)).not.toEqual(clipsOf(before));
   const tempo = /(\d+) BPM/.exec(text)?.[1];
-  if (tempo) expect(song.tempo).toBe(Number(tempo));
+  if (tempo) {
+    expect(song.tempo).toBe(Number(tempo));
+    // The request leaves the key open, and a new song's C major is nobody's choice.
+    expect(`${song.key} ${song.scale}`).not.toBe(`${before.key} ${before.scale}`);
+  }
+  const minorKey = /in ([A-G]) minor/.exec(text)?.[1];
+  if (minorKey) expect(song).toMatchObject({ key: minorKey, scale: expect.stringMatching(/minor/i) });
 }
 
 const budget = new Budget(Number(CHAT_CHECK_LIMIT));
