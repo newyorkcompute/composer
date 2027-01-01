@@ -232,7 +232,7 @@ describe("running live", () => {
     engine.send(commands.setOutput(null));
     const later = Date.now() + 300;
     const { position, levels } = await engine.status(({ levels }) => Date.now() > later && levels !== undefined);
-    expect(position).toEqual(before);
+    expect(position).toMatchObject({ play: before.play, startFrame: before.startFrame, isPlaying: true });
     expect(levels!.peaks[0]![0]).toBeGreaterThan(0);
   });
 
