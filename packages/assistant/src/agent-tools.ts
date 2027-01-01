@@ -663,7 +663,7 @@ export const AGENT_TOOL_DEFINITIONS = {
         .min(1)
         .max(40_000)
         .describe(
-          "Comma-separated notes, each as PITCHES@START:LENGTH vVELOCITY, for example: D3 F3 A3 C4@0:1.5 v78, G2@4:0.5 v90. START and LENGTH are in beats and may be decimals. Beat 0 is the start of the part, not of the song. C4 is middle C. Drums: kick C2, snare D2, clap Eb2, closed hat F#2, open hat Bb2, side stick C#2, toms F2 A2 D3, crash C#3, ride Eb3.",
+          "Comma-separated notes, each as PITCHES@START:LENGTH vVELOCITY, for example: D3 F3 A3 C4@0:1.5 v78, G2@4:0.5 v90. START and LENGTH are in beats and may be decimals. Beat 0 is the start of the part, not of the song. C4 is middle C. Drums: kick C2, snare D2, clap Eb2, closed hat F#2, open hat Bb2, toms F2 A2 D3. Every kit but drum-kit also has side stick C#2, crash C#3 and ride Eb3.",
         ),
       trackId: z
         .string()
