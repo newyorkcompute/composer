@@ -106,13 +106,17 @@
     "vitest": "^5.1.2"
   },
   "optionalDependencies": {
-    "appdmg": "^0.6.6"
+    "appdmg": "^0.6.7"
   },
   "overrides": {
+    "@electron/asar": {
+      "glob": "^15.0.14"
+    },
     "@electron/rebuild": {
       "node-gyp": "^13.2.0"
     },
     "nx": {
+      "@isaacs/nonrecursive-glob-match": "^1.1.14",
       "minimatch": "^11.0.10"
     }
   }
