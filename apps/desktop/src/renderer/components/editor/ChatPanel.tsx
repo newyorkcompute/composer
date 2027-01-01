@@ -118,11 +118,6 @@ export const ChatPanel = memo(function ChatPanel({
   const needsSetup = availability.status === "not-set-up" && !viewModel.isBusy;
   const inputDisabled = viewModel.controlsDisabled || agentSendBlocked;
 
-  const guardedHandleSend = (text: string) => {
-    if (agentSendBlocked) return;
-    viewModel.handleSend(text);
-  };
-
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const typedTextRef = useRef<TypedText | null>(null);
   const { draftPictures } = viewModel;
@@ -159,6 +154,16 @@ export const ChatPanel = memo(function ChatPanel({
       viewModel.setPrompt(typed ? `${typed}\n${text}` : text);
     }
     if (clipId) viewModel.setDraftClipId(clipId);
+    promptRef.current?.focus();
+  };
+  const suggestedRef = useRef({ typed: "", prompt: "" });
+  const handleSuggestion = (text: string) => {
+    // Another one takes the place of the last, unless the user has changed the text since.
+    const { typed, prompt: suggested } = suggestedRef.current;
+    const kept = viewModel.prompt === suggested ? typed : viewModel.prompt.trim();
+    const prompt = kept.includes(text) ? kept : kept ? `${kept}\n${text}` : text;
+    viewModel.setPrompt(prompt);
+    suggestedRef.current = { typed: kept, prompt };
     promptRef.current?.focus();
   };
   const handleEdit = (message: UIMessage) => {
@@ -236,11 +241,11 @@ export const ChatPanel = memo(function ChatPanel({
               chatEndIds={viewModel.chatEndIds}
               onShowEarlier={handleShowEarlier}
               canAsk={!needsSetup}
-              isSongEmpty={viewModel.store.committed.tracks.length === 0}
+              song={viewModel.store.committed}
               isBusy={viewModel.isBusy}
               showThinking={viewModel.showThinking}
               typedText={typedTextRef}
-              onSuggestionSelect={guardedHandleSend}
+              onSuggestionSelect={handleSuggestion}
               footer={
                 undone && (
                   <ChatUndoneCard

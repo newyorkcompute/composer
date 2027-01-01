@@ -41,6 +41,8 @@ const buttonVariants = cva(
         "icon-sm":
           "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-9",
+        // For a list of sentences to choose from.
+        row: "h-auto min-h-10 w-full justify-start gap-2.5 px-3 py-2 text-start font-normal whitespace-normal",
         chip: "h-auto gap-1 rounded-md px-2 py-1 text-xs font-normal",
         caption:
           "h-6 gap-1 rounded-md px-2 text-[0.6875rem] font-normal",
