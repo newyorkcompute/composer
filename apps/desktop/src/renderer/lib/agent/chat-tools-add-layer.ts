@@ -20,6 +20,7 @@ import {
 import { murekaPartType } from "@composer/ai-music/mureka-limits";
 import { madeWith } from "@/lib/music/music-prices";
 import type { ImportedAudioFile } from "../../../shared/ipc";
+import { BARS_NOT_NAMED } from "@/lib/agent/bars-not-named";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { placeTake } from "@/lib/agent/chat-tools-takes";
 import { fitClipWithinProject } from "@composer/song/clip-edit";
@@ -141,15 +142,11 @@ export async function runAddLayer(
   }
   // The service must not hear the take it is replacing, or it would play along with it.
   const project = takeSource ? withoutClip(current, takeSource.id) : current;
-  const selected = takeSource
-    ? takeBarRange(takeSource, project)
-    : (input.barRange ?? project.selection.barRange);
-  if (!selected) {
-    return { ok: false, error: "Select the bars the new layer should fit." };
-  }
+  const chosen = takeSource ? takeBarRange(takeSource, project) : input.barRange;
+  if (!chosen) return BARS_NOT_NAMED;
   const barRange = {
-    startBar: selected.startBar,
-    endBar: Math.min(selected.endBar, project.lengthBars),
+    startBar: chosen.startBar,
+    endBar: Math.min(chosen.endBar, project.lengthBars),
   };
   const problem = layerSectionProblem(project, barRange);
   if (problem) return { ok: false, error: problem };
@@ -359,7 +356,7 @@ async function placeLayer({
   };
 
   assertCanPlace();
-  const { wav, timingConfirmed, missingSeconds } = await cutLayerInWorker(
+  const { wav, timingConfirmed, missingSeconds, silentEndSeconds } = await cutLayerInWorker(
     mix,
     result,
   );
@@ -374,7 +371,10 @@ async function placeLayer({
     assertCanPlace();
     const { clip, track } = buildLayer(input, project, barRange, imported, result);
     // A voice usually stops before the last bar does.
-    const notes = layerNotes({ providerId, timingConfirmed, missingSeconds: isSung ? 0 : missingSeconds, wasSplit });
+    const silentEnd = isSung
+      ? undefined
+      : describeSilentEnd(providerId, barRange, sectionSeconds(project, barRange), missingSeconds, silentEndSeconds);
+    const notes = layerNotes({ timingConfirmed, silentEnd, wasSplit });
     if (takeSource) {
       const placed = await placeTake(
         {
@@ -459,10 +459,26 @@ function clipPrompt({ prompt, lyrics }: AddLayerInput): string {
   return lyrics ? `${prompt}\n\nLyrics:\n${lyrics}` : prompt;
 }
 
-function layerNotes({ providerId, timingConfirmed, missingSeconds, wasSplit }: {
-  providerId: MusicProviderId;
+/** A rest of less than a bar is normal at the end of a part, unless the service's file is too short for it. */
+function describeSilentEnd(
+  providerId: MusicProviderId,
+  { startBar, endBar }: BarRange,
+  seconds: number,
+  missingSeconds: number,
+  silentEndSeconds: number,
+): string | undefined {
+  const silentBars = Math.floor((silentEndSeconds * (endBar - startBar)) / seconds + 0.01);
+  if (silentBars >= 1) {
+    return `The layer ends early: almost nothing can be heard in ${formatBars({ startBar: endBar - silentBars, endBar })}. Tell the user which bars, unless they asked for that, and offer to fill them.`;
+  }
+  return missingSeconds > MAX_UNREPORTED_GAP_SECONDS
+    ? `${MUSIC_PROVIDER_NAMES[providerId]} stopped early, so the last ${missingSeconds.toFixed(1)} seconds of the layer are silent. Tell the user.`
+    : undefined;
+}
+
+function layerNotes({ timingConfirmed, silentEnd, wasSplit }: {
   timingConfirmed: boolean;
-  missingSeconds: number;
+  silentEnd: string | undefined;
   wasSplit: boolean;
 }): string[] {
   return [
@@ -475,11 +491,7 @@ function layerNotes({ providerId, timingConfirmed, missingSeconds, wasSplit }: {
       : [
           "Composer could not check this layer's timing. Tell the user it may be slightly early or late and need nudging.",
         ]),
-    ...(missingSeconds > MAX_UNREPORTED_GAP_SECONDS
-      ? [
-          `${MUSIC_PROVIDER_NAMES[providerId]} stopped early, so the last ${missingSeconds.toFixed(1)} seconds of the layer are silent. Tell the user.`,
-        ]
-      : []),
+    ...(silentEnd ? [silentEnd] : []),
   ];
 }
 

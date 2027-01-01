@@ -73,7 +73,7 @@ describe("useComposerChat without a connection", () => {
   const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
   const send = async (contextRefs?: AgentContextRef[]) => {
     const hook = renderHook((props: UseComposerChatOptions) => useComposerChat(props), {
-      initialProps: { contextRefs },
+      initialProps: { contextRefs } as UseComposerChatOptions,
     });
     await wait(0);
     act(() => hook.result.current.sendChatMessage("Make it faster", contextRefs));
@@ -550,5 +550,46 @@ describe("useComposerChat without a connection", () => {
     act(() => result.current.sendChatMessage("Yes, go on"));
     await wait(1_000);
     expect(executeChatTool).toHaveBeenCalledTimes(MAX_PAID_CALLS + 1);
+  });
+
+  it("stops after the step that runs for a message that waits, but not at a question", async () => {
+    const step = (toolName: string): Reply => (id) => [
+      ...chunks(
+        id,
+        { type: "start-step" },
+        { type: "tool-input-available", toolCallId: crypto.randomUUID(), toolName, input: {} },
+        { type: "finish-step" },
+      ),
+      { requestId: id, type: "done" },
+    ];
+    replies = [answered];
+    const { result, rerender } = await send();
+    rerender({ isMessageWaiting: () => true });
+    replies = [step("mixTracks"), answered];
+    act(() => result.current.sendChatMessage("Make the verses quieter"));
+    await wait(1_000);
+    expect(requests).toHaveLength(2);
+    expect(result.current).toMatchObject({ isBusy: false, error: undefined, stoppedForMessage: expect.any(Error) });
+
+    // The message was taken back, and the user lets the reply go on.
+    rerender({ isMessageWaiting: () => false });
+    replies = [step("mixTracks"), answered, answered];
+    act(() => result.current.resumeReply());
+    await wait(1_000);
+    expect(requests).toHaveLength(4);
+    expect(requests[2]!.messages.at(-1)!.role).toBe("assistant");
+    expect(result.current.messages.at(-1)!.parts.at(-1)).toMatchObject({ type: "text", text: "Done" });
+    expect(result.current).toMatchObject({ isBusy: false, stoppedForMessage: undefined });
+
+    rerender({ isMessageWaiting: () => true });
+    act(() => result.current.sendChatMessage("No, only the chorus"));
+    await wait(1_000);
+    expect(requests.at(-1)!.messages.map(({ role }) => role).slice(-3)).toEqual(["user", "assistant", "user"]);
+
+    executeChatTool.mockResolvedValueOnce({ status: "confirmation-required", message: "Uses 1 Splice credit." });
+    replies = [step("addSpliceSound"), answered];
+    act(() => result.current.sendChatMessage("Add that sound"));
+    await wait(1_000);
+    expect(result.current.messages.at(-1)!.parts.at(-1)).toMatchObject({ type: "text", text: "Done" });
   });
 });

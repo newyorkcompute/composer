@@ -18,6 +18,7 @@ import {
   createInitialStore,
   DEFAULT_AUDIO_CLIP_FIELDS,
   projectReducer,
+  type BarRange,
   type Project,
   type StoreAction,
 } from "@composer/song";
@@ -65,7 +66,8 @@ function wasTurnedDown(failure: unknown) {
 
 /** Puts an empty clip where the new music would be, so that the model finds it in the song. */
 function pretendToCompose({ input }: ToolCall, deps: ChatToolDeps) {
-  const { startBar, endBar } = (input.barRange as { startBar: number; endBar: number } | undefined) ?? {
+  // With a reference, `barRange` is what the service listens to.
+  const { startBar, endBar } = ((input.outputBarRange ?? input.barRange) as BarRange | undefined) ?? {
     startBar: 0,
     endBar: deps.getStore().committed.lengthBars,
   };
@@ -111,10 +113,16 @@ export async function runChat(
   let before: Project = SONG;
   let calls: ToolCall[] = [];
 
-  for (const [turn, { text, trackId, playheadBar = 0 }] of turns.entries()) {
+  for (const [turn, { text, trackId, clipId, bars = null, playheadBar = 0 }] of turns.entries()) {
     before = resolveProject(store);
     calls = [];
-    deps.dispatch({ type: "SET_SELECTION", selection: { ...EMPTY_PROJECT.selection, trackIds: trackId ? [trackId] : [] } });
+    const selection = {
+      ...EMPTY_PROJECT.selection,
+      trackIds: trackId ? [trackId] : [],
+      clipIds: clipId ? [clipId] : [],
+      barRange: bars,
+    };
+    deps.dispatch({ type: "SET_SELECTION", selection });
     messages.push({ id: `user-${turn}`, role: "user", parts: [{ type: "text", text }] });
     log.push(`> ${text}`);
     let reply: UIMessage | undefined;
@@ -135,6 +143,7 @@ export async function runChat(
         inputTokens,
         outputTokens: MAX_OUTPUT_TOKENS,
         inputTokenDetails: { noCacheTokens: 0, cacheReadTokens: 0, cacheWriteTokens: inputTokens },
+        raw: { cache_creation: { ephemeral_1h_input_tokens: inputTokens } },
       });
       if (most === null) throw new Error(`${modelId} has no known price.`);
       let failure: unknown;

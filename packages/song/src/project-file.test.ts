@@ -361,6 +361,11 @@ describe("project file document schema", () => {
     }
   });
 
+  it("opens a song from before the recorded kits with the drums it had", () => {
+    const parsed = safeParseProjectFile({ formatVersion: 18, project: DEMO_PROJECT });
+    expect(parsed.success && parsed.data.project.tracks).toEqual(DEMO_PROJECT.tracks);
+  });
+
   it("rejects malformed numeric fields", () => {
     const invalidDocuments = [
       {

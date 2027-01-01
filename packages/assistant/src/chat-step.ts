@@ -1,12 +1,16 @@
 import {
   convertToModelMessages,
+  jsonSchema,
   tool,
   type FlexibleSchema,
+  type JSONSchema7,
   type ModelMessage,
   type ToolSet,
   type UIMessage,
 } from "ai";
+import { z } from "zod";
 
+import { isRecordedKitId } from "@composer/song/instrument-ids";
 import type { MusicProviderStatus } from "@composer/ai-music/music-provider";
 
 import { AGENT_TOOL_DEFINITIONS, PLUGIN_WITH_PRESETS, type AgentToolCallName } from "./agent-tools";
@@ -96,6 +100,26 @@ function isMidiWanted({ messages, context }: ChatStepRequest): boolean {
 
 const MIDI_TOOL = "writeMidi" satisfies AgentToolCallName;
 
+/** What an app from before the recorded drum kits understands. It talks to the same server as newer ones. */
+function withoutRecordedKits(schema: z.ZodType): FlexibleSchema<unknown> {
+  return jsonSchema(
+    z.toJSONSchema(schema, {
+      target: "draft-7",
+      io: "input",
+      override: ({ jsonSchema: part }) => {
+        part.enum = part.enum?.filter((value) => typeof value !== "string" || !isRecordedKitId(value));
+        if (!part.enum) delete part.enum;
+      },
+    }) as JSONSchema7,
+    {
+      validate: (value) => {
+        const { success, data, error } = schema.safeParse(value);
+        return success ? { success, value: data } : { success, error };
+      },
+    },
+  );
+}
+
 function buildAgentTools(request: ChatStepRequest, withMidi: boolean, holdBackTool: HoldBackTool): ToolSet {
   const hasPlugins = request.context.plugins || request.context.effectPlugins;
   const hasBuiltEffects =
@@ -112,7 +136,9 @@ function buildAgentTools(request: ChatStepRequest, withMidi: boolean, holdBackTo
     // No `execute`: every tool runs client-side in the renderer.
     tools[name] = tool({
       description: definition.description,
-      inputSchema: definition.inputSchema as FlexibleSchema<unknown>,
+      inputSchema: request.context.hasRecordedKits
+        ? (definition.inputSchema as FlexibleSchema<unknown>)
+        : withoutRecordedKits(definition.inputSchema),
       // OpenAI otherwise makes every optional input required, and the model fills
       // the ones it does not need with junk such as ".".
       strict: false,
@@ -221,7 +247,7 @@ const offerMidi: ModelMessage = {
 /** What one step sends to the model: the settings, the instructions, the tools, and the chat with the project. */
 export async function buildChatStep(
   request: ChatStepRequest,
-  { cachePoint, holdBackTool, providerOptions }: ChatModelOptions,
+  { cachePoint, instructionsCachePoint = cachePoint, holdBackTool, providerOptions }: ChatModelOptions,
   musicProviders?: MusicProviderStatus,
 ) {
   const withMidi = isMidiWanted(request);
@@ -238,7 +264,7 @@ export async function buildChatStep(
     instructions: {
       role: "system" as const,
       content: buildAgentSystemPrompt(musicProviders),
-      providerOptions: cachePoint,
+      providerOptions: instructionsCachePoint,
     },
     messages: addsMidi ? [...messages, offerMidi] : messages,
     allowSystemInMessages: addsMidi,

@@ -132,6 +132,15 @@ describe("projectReducer", () => {
     expect(bass(back).plugin).toBeUndefined();
   });
 
+  it("keeps the user's own drum sounds when only the kit around them changes", () => {
+    const samples = [{ name: "Own kick", assetPath: "assets/kick.wav", pitch: 36 }];
+    const change = (instrumentId: "rock-kit" | "piano") => ({ type: "SET_TRACK_INSTRUMENT" as const, trackId: "trk-drums", instrumentId });
+    const own = projectReducer(createInitialStore(), { type: "SET_TRACK_SAMPLES", trackId: "trk-drums", samples });
+    const drums = (state: typeof own) => state.committed.tracks.find(({ id }) => id === "trk-drums");
+    expect(drums(projectReducer(own, change("rock-kit")))).toMatchObject({ instrumentId: "rock-kit", samples });
+    expect(drums(projectReducer(own, change("piano")))).not.toHaveProperty("samples");
+  });
+
   it("ignores invalid instrument ids", () => {
     let state = createInitialStore();
     const before = state.committed.tracks.find((t) => t.id === "trk-bass");

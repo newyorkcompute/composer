@@ -1,7 +1,7 @@
 import { expect } from "vitest";
 
 import { isPaidCall } from "@composer/desktop/shared/paid-calls";
-import type { AudioClip, Project, Track } from "@composer/song";
+import type { AudioClip, BarRange, Project, Track } from "@composer/song";
 import { volumeTargetOf } from "@composer/song/automation-targets";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { evaluateAutomationAtBeat, getAutomationLane } from "@composer/song/track-automation";
@@ -17,6 +17,8 @@ interface Turn {
   text: string;
   /** What the user has selected while they write it. */
   trackId?: string;
+  clipId?: string;
+  bars?: BarRange;
   playheadBar?: number;
 }
 
@@ -69,6 +71,15 @@ const sectionNames = ({ sections }: Project) =>
 const changedTracks = ({ before, song }: Outcome) =>
   song.tracks.filter((now) => JSON.stringify(now) !== JSON.stringify(before.tracks.find(({ id }) => id === now.id))).map(({ name }) => name);
 
+/** Where the one part that the request paid for plays, in bars. */
+function newPart({ before, song, calls }: Outcome) {
+  expect(calls.filter(({ name, input }) => isPaidCall(name, input))).toHaveLength(1);
+  const added = song.tracks.filter(({ id }) => !before.tracks.some((old) => old.id === id)).flatMap(({ clips }) => [...clips]);
+  expect(added).toHaveLength(1);
+  const { startBeat, durationBeats } = added[0]!;
+  return { startBar: startBeat / 4, endBar: (startBeat + durationBeats) / 4 };
+}
+
 /** In the order they play, without their ids, which a model that writes them anew may change. */
 const keysNotes = (song: Project) => {
   const keys = track(song, "Keys");
@@ -76,6 +87,18 @@ const keysNotes = (song: Project) => {
   return notes
     .map(({ pitch, startBeat, durationBeats, velocity }) => ({ pitch, startBeat, durationBeats, velocity }))
     .sort((left, right) => left.startBeat - right.startBeat || left.pitch - right.pitch);
+};
+
+/** The kit of the one drum track that was added, which has to play in these bars. */
+const newDrumKit = ({ before, song }: Outcome, startBar: number, endBar: number) => {
+  const added = song.tracks.filter(({ id }) => !before.tracks.some((old) => old.id === id));
+  expect(added).toHaveLength(1);
+  const drums = added[0]!;
+  if (drums.kind !== "midi") throw new Error("The new drums aren't MIDI.");
+  const notes = drums.clips.flatMap((clip) => clip.notes);
+  expect(notes.length).toBeGreaterThanOrEqual(16);
+  expect(notes.every(({ startBeat }) => startBeat >= startBar * 4 && startBeat < endBar * 4)).toBe(true);
+  return drums.instrumentId;
 };
 
 export const REQUESTS: readonly ChatRequestCase[] = [
@@ -243,11 +266,42 @@ export const REQUESTS: readonly ChatRequestCase[] = [
   },
   {
     turns: [{ text: "Add a warm pad to the first chorus" }],
-    check({ before, song, calls }) {
-      expect(calls.filter(({ name, input }) => isPaidCall(name, input))).toHaveLength(1);
-      const added = song.tracks.filter(({ id }) => !before.tracks.some((old) => old.id === id));
-      expect(added.flatMap(({ clips }) => clips.map(({ startBeat, durationBeats }) => [startBeat, durationBeats]))).toEqual([[64, 32]]);
-      expect(calls.map(({ name }) => name)).not.toContain("writeMidi");
+    check(outcome) {
+      expect(newPart(outcome)).toEqual({ startBar: 16, endBar: 24 });
+      expect(outcome.calls.map(({ name }) => name)).not.toContain("writeMidi");
+    },
+  },
+  // The user's words come before what is selected.
+  {
+    turns: [{ text: "Add a shaker in the beginning", bars: { startBar: 24, endBar: 28 }, playheadBar: 26 }],
+    check(outcome) {
+      const { startBar, endBar } = newPart(outcome);
+      expect(startBar).toBe(0);
+      expect(endBar).toBeLessThanOrEqual(16);
+    },
+  },
+  {
+    turns: [{ text: "Add a shaker", bars: { startBar: 24, endBar: 28 }, playheadBar: 10 }],
+    check(outcome) {
+      expect(newPart(outcome)).toEqual({ startBar: 24, endBar: 28 });
+    },
+  },
+  {
+    turns: [{ text: "Add a soft organ", clipId: "clip-guitar-chorus-1", playheadBar: 18 }],
+    check(outcome) {
+      expect(newPart(outcome)).toEqual({ startBar: 0, endBar: 48 });
+    },
+  },
+  {
+    turns: [{ text: "Write loud MIDI rock drums for the last chorus, on a new track, to go under fuzzed guitars" }],
+    check(outcome) {
+      expect(["rock-kit", "room-kit"]).toContain(newDrumKit(outcome, 36, 44));
+    },
+  },
+  {
+    turns: [{ text: "Write a MIDI trap beat for the first verse, on a new track" }],
+    check(outcome) {
+      expect(newDrumKit(outcome, 8, 16)).toBe("808-kit");
     },
   },
   {

@@ -6,7 +6,7 @@ vi.mock("./piano-samples", async (importOriginal) => ({
   pianoLayers: () => piano.layers,
 }));
 
-import { INSTRUMENT_IDS } from "@composer/song/instruments";
+import { INSTRUMENT_IDS, isDrumKitId } from "@composer/song/instruments";
 import { MAX_NOTES_PER_TRACK, NotePlayer, type PitchedInstrumentId } from "./note-player";
 
 const piano: { layers: unknown[] | null } = { layers: null };
@@ -121,7 +121,7 @@ describe("NotePlayer", () => {
     expect(fake.sources[0]!.stop).not.toHaveBeenCalled();
   });
 
-  it.each(INSTRUMENT_IDS.filter((id) => id !== "drum-kit"))("starts and stops every part of %s", (id) => {
+  it.each(INSTRUMENT_IDS.filter((id) => !isDrumKitId(id)))("starts and stops every part of %s", (id) => {
     const instrument = player(id);
     instrument.noteOn(60, 0, 1);
     instrument.noteOff(60, 1);

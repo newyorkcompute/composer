@@ -399,7 +399,7 @@ describe("generateAudio chat tool", () => {
       const lyrics = "[Verse 1]\nPaper boats";
       await executeChatTool(
         "generateAudio",
-        { prompt: "Indie folk", songLengthSeconds: 180, lyrics },
+        { prompt: "Indie folk", barRange: { startBar: 0, endBar: 8 }, songLengthSeconds: 180, lyrics },
         lyriaDeps().deps,
       );
 

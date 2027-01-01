@@ -162,6 +162,7 @@ export interface EnginePatch {
 }
 
 /** A recording that a sampler plays for the notes of one pitch. */
+/** Several for the same notes take turns, in the order in which they were added. */
 export interface EngineSample {
   /** At any sample rate. */
   audioId: number;
@@ -175,6 +176,8 @@ export interface EngineSample {
   level: number;
   /** The time constant with which it fades once the note ends. Without it, it rings on. */
   releaseSeconds?: number;
+  /** From 1. A note cuts off those that still sound of the same group, as a closing hi-hat does. */
+  chokeGroup?: number;
 }
 
 export interface EngineNote {

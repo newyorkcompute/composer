@@ -135,6 +135,7 @@ import { runUnderstandSample } from "@/lib/agent/chat-tools-understand-sample";
 import { runTurnIntoNotes } from "@/lib/agent/chat-tools-turn-into-notes";
 import { runListenToAudio } from "@/lib/agent/chat-tools-listen";
 import { runAddSpliceSound, runSearchSplice, spliceFailure } from "@/lib/agent/chat-tools-splice";
+import { BARS_NOT_NAMED } from "@/lib/agent/bars-not-named";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import {
   registerPendingPreviewAsset,
@@ -352,15 +353,12 @@ async function runGenerateAudio(
       };
     }
   }
+  const chosenRange = takeRange ?? input.barRange;
+  if (!chosenRange) return BARS_NOT_NAMED;
   let barRange =
-    takeRange ??
-    (songLengthSeconds
-      ? resolveSongBarRange(
-          project,
-          (input.barRange ?? project.selection.barRange)?.startBar ?? 0,
-          songLengthSeconds,
-        )
-      : resolveBarRange(store, input));
+    songLengthSeconds && !takeRange
+      ? resolveSongBarRange(project, chosenRange.startBar, songLengthSeconds)
+      : chosenRange;
   let timing = resolveMusicGenerationTimingForRange(
     project,
     barRange,
@@ -524,10 +522,7 @@ async function runDraftCompositionPlan(
 ): Promise<ToolResult> {
   const store = deps.getStore();
   const project = store.committed;
-  const selection = project.selection.barRange;
-  const lengthBars =
-    input.lengthBars ??
-    (selection ? selection.endBar - selection.startBar : 32);
+  const lengthBars = input.lengthBars ?? 32;
   const beats = lengthBars * barBeats(project.timeSignature);
   const musicLengthMs = Math.min(
     600_000,
@@ -573,7 +568,8 @@ async function runInpaintAudioSelection(
 ): Promise<ToolResult> {
   const store = deps.getStore();
   const project = store.committed;
-  const barRange = resolveBarRange(store, input);
+  const { barRange } = input;
+  if (!barRange) return BARS_NOT_NAMED;
 
   const clipId =
     input.clipId ??
@@ -798,7 +794,8 @@ async function runGenerateAudioWithReference(
     fallbackBarRange: resolveBarRange(store, input),
   });
 
-  const outputBarRange = input.outputBarRange ?? referenceBarRange;
+  const { outputBarRange } = input;
+  if (!outputBarRange) return BARS_NOT_NAMED;
   const outputPlacement = validateReferenceConditioningOutputBarRange({
     barRange: outputBarRange,
     projectLengthBars: project.lengthBars,
@@ -1142,8 +1139,8 @@ async function runGenerateAudioFromPlan(
       negativeStyles: chunk.negativeStyles ?? [],
     })),
   };
-  const startBar =
-    input.startBar ?? deps.getStore().committed.selection.barRange?.startBar ?? 0;
+  const { startBar } = input;
+  if (startBar === undefined) return BARS_NOT_NAMED;
 
   const result = await generateAudioPreviewFromCompositionPlan(
     {
@@ -1348,10 +1345,8 @@ export async function executeChatTool(
 
     case "writeMidi": {
       const part = input as Omit<WriteMidiInput, "barRange"> & { barRange?: BarRange };
-      return runWriteMidi(
-        { ...part, barRange: resolveBarRange(deps.getStore(), part) },
-        deps,
-      );
+      if (!part.barRange) return BARS_NOT_NAMED;
+      return runWriteMidi({ ...part, barRange: part.barRange }, deps);
     }
 
     case "generateAudio":

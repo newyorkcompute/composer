@@ -26,7 +26,7 @@ These rules cover the desktop app and the website too.
 
 # Motion
 
-The `emil-design-eng` skill decides what moves and how. In this repo:
+The `emil-design-eng` skill decides what moves and how, and `improve-animations` checks or fixes motion that is already there. In this repo:
 
 - Take the curve and length from `--ease-out`, `--ease-drawer` and the `--motion-*` tokens in `theme.css`.
 - Selecting, moving through a list and anything done with a key change at once. People do them hundreds of times a day. Sending a chat message is the one exception.

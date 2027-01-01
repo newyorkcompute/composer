@@ -10,7 +10,7 @@ import {
 } from "@composer/assistant/chat-models";
 import { DEFAULT_OPENAI_BASE_URL } from "@composer/desktop/shared/openai-settings";
 import { DEFAULT_OPENAI_MODEL } from "@composer/assistant/chat-models";
-import { AgentService } from "./agent-service";
+import { AgentService, type AgentServiceDeps } from "./agent-service";
 import type { StoredChatModelChoice } from "./chat-model-selection-store";
 import { ChatProviderService } from "./chat-provider-service";
 
@@ -196,10 +196,12 @@ describe("a chat turn", () => {
     messages: AgentStreamRequest["messages"],
     setup: Setup = { gemini: true },
     project = DEMO_PROJECT,
+    onSpend?: AgentServiceDeps["onSpend"],
   ) {
     const sent: AgentChunkEnvelope[] = [];
     await new AgentService({
       chatProvider: createService(setup),
+      onSpend,
     }).stream(
       {
         requestId: "r",
@@ -452,7 +454,7 @@ describe("a chat turn", () => {
       expect(prompt.split("Tempo: 97 BPM")).toHaveLength(2);
     });
 
-    it("marks what OpenAI should store, but not for another endpoint", async () => {
+    it("has OpenAI store only what it marks, and sends no marks to another endpoint", async () => {
       vi.spyOn(console, "error").mockImplementation(() => undefined);
       fetchMock.mockImplementation(async () => new Response("{}", { status: 400 }));
       const messages = [ask, reply, { ...ask, id: "3" }];
@@ -460,9 +462,46 @@ describe("a chat turn", () => {
       await runTurn(messages, { openAi: true, openAiBaseURL: "http://localhost:1234/v1" });
 
       const [openAi, other] = fetchMock.mock.calls.map(([, init]) => String(init!.body));
-      // OpenAI takes four at most, and adds one at the end by itself.
       expect(openAi!.split('"prompt_cache_breakpoint"')).toHaveLength(4);
-      expect(other).not.toContain("prompt_cache_breakpoint");
+      // Otherwise it also stores the end, which is the project.
+      expect(openAi).toContain('"prompt_cache_options":{"mode":"explicit"}');
+      expect(other).not.toContain("prompt_cache");
+    });
+
+    it("has Claude keep the instructions for an hour, and counts what that costs", async () => {
+      const onSpend = vi.fn();
+      const events = [
+        {
+          type: "message_start",
+          message: {
+            id: "msg_1",
+            model: "claude-opus-5-6",
+            role: "assistant",
+            content: [],
+            usage: {
+              input_tokens: 1_000,
+              cache_read_input_tokens: 0,
+              cache_creation_input_tokens: 41_000,
+              cache_creation: { ephemeral_5m_input_tokens: 1_000, ephemeral_1h_input_tokens: 40_000 },
+            },
+          },
+        },
+        { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 100 } },
+        { type: "message_stop" },
+      ];
+      fetchMock.mockImplementation(
+        async () =>
+          new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""), {
+            headers: { "content-type": "text/event-stream" },
+          }),
+      );
+      await runTurn([ask], { claude: true }, DEMO_PROJECT, onSpend);
+
+      const body = JSON.parse(String(fetchMock.mock.calls[0]![1]!.body));
+      expect(body.system.at(-1).cache_control).toEqual({ type: "ephemeral", ttl: "1h" });
+      expect(JSON.stringify(body.messages)).not.toContain('"ttl"');
+      // $0.004 new, $0.005 for five minutes, $0.32 for an hour, and $0.002 for the answer.
+      expect(onSpend).toHaveBeenCalledWith({ kind: "chat", usd: expect.closeTo(0.331, 5) });
     });
   });
 

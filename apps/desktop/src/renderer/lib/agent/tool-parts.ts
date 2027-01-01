@@ -106,3 +106,7 @@ export function needsSplice(message: UIMessage): boolean {
   const last = toolSteps(message).findLast(({ toolName }) => SPLICE_TOOLS.has(toolName));
   return last?.outcome === "needs-splice";
 }
+
+/** Whether only the user can say how it goes on. */
+export const asksUser = (message: UIMessage | undefined): boolean =>
+  message !== undefined && (needsApproval(message) || needsSplice(message));

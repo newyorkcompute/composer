@@ -220,7 +220,7 @@ describe("TrackRowContextMenu", () => {
     const reassign = await screen.findByRole("menuitem", { name: "Reassign track" });
     reassign.focus();
     await user.keyboard("{ArrowRight}");
-    await user.click(await screen.findByRole("menuitem", { name: "Drum Kit" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Basic Kit" }));
     expect(dispatch).toHaveBeenCalledWith({
       type: "SET_TRACK_INSTRUMENT",
       trackId: track.id,
