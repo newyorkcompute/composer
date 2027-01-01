@@ -19,7 +19,7 @@ import {
   type BounceSchedule,
 } from "./bounce-schedule";
 import { loadInstruments, type NoteDestination } from "./note-player";
-import type { Project } from "@composer/song";
+import { barsToBeats, type Project } from "@composer/song";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import type { TrackInserts } from "@composer/song/track-inserts";
 import { getAutomationLane, type TrackAutomation } from "@composer/song/track-automation";
@@ -128,8 +128,15 @@ export function buildStemFileNames(
   return fileNames;
 }
 
-function hasContent(id: string, { midiEvents, audioEvents }: BounceSchedule): boolean {
-  return [...midiEvents, ...audioEvents].some(({ trackId }) => trackId === id);
+function hasContent(
+  id: string,
+  { midiEvents, audioEvents }: BounceSchedule,
+  fromSeconds: number,
+): boolean {
+  return [...midiEvents, ...audioEvents].some(
+    ({ trackId, startSeconds, durationSeconds }) =>
+      trackId === id && startSeconds + durationSeconds > fromSeconds,
+  );
 }
 
 export const DEFAULT_SAMPLE_RATE = 44100;
@@ -344,7 +351,7 @@ const LEAD_IN_SECONDS = 1;
 /** Settings that move only change between blocks, so the song has to start with one. */
 const BLOCK_FRAMES = 128;
 
-/** Leaves out what comes before the song in a render. */
+/** Leaves out what comes before the song, or before its chosen bars, in a render. */
 function withoutStart(buffer: AudioBuffer, frames: number): AudioBuffer {
   if (frames === 0) return buffer;
   const { numberOfChannels, sampleRate } = buffer;
@@ -541,6 +548,20 @@ const renderInBrowser: RenderSong = async ({
   return { audioBuffer, effectWarnings: warningCollector.warnings };
 };
 
+/** The song up to the end of the chosen bars, since a render always starts at the first beat. */
+function withChosenBars(
+  project: Project,
+  options: BounceOptions,
+): { project: Project; options: BounceOptions; barsStartSeconds: number } {
+  const { bars } = options;
+  if (!bars) return { project, options, barsStartSeconds: 0 };
+  return {
+    project: { ...project, lengthBars: bars.endBar },
+    options: { ...options, endsAtLastBar: true },
+    barsStartSeconds: (barsToBeats(bars.startBar, project.timeSignature) * 60) / project.tempo,
+  };
+}
+
 function limitAudioBuffer(buffer: AudioBuffer): void {
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
     buffer.getChannelData(channel),
@@ -554,9 +575,10 @@ function limitAudioBuffer(buffer: AudioBuffer): void {
  * Missing assets are skipped.
  */
 export async function bounceProjectToWav(
-  project: Project,
-  options: BounceOptions = {},
+  song: Project,
+  songOptions: BounceOptions = {},
 ): Promise<BounceResult> {
+  const { project, options, barsStartSeconds } = withChosenBars(song, songOptions);
   throwIfAborted(options.signal);
 
   const schedule = buildBounceSchedule(project);
@@ -572,7 +594,7 @@ export async function bounceProjectToWav(
 
   throwIfAborted(options.signal);
 
-  const { audioBuffer, effectWarnings } = await renderProject(
+  const { audioBuffer: rendered, effectWarnings } = await renderProject(
     project,
     schedule,
     buffers,
@@ -583,7 +605,8 @@ export async function bounceProjectToWav(
   report(options.onProgress, "encoding", 0.95);
 
   // Only the mix is limited: stems stay pre-master.
-  limitAudioBuffer(audioBuffer);
+  limitAudioBuffer(rendered);
+  const audioBuffer = withoutStart(rendered, Math.round(barsStartSeconds * rendered.sampleRate));
   const wav = encodeAudioBufferToWav(audioBuffer);
   throwIfAborted(options.signal);
   report(options.onProgress, "encoding", 1);
@@ -726,6 +749,7 @@ type RenderStemParams = {
   fileName: string;
   buffers: ReadonlyMap<string, AudioBuffer>;
   options: BounceOptions;
+  barsStartSeconds: number;
   onStemProgress: (trackId: string, phase: BouncePhase, phaseProgress: number) => void;
 };
 
@@ -736,6 +760,7 @@ async function renderStemToWav({
   fileName,
   buffers,
   options,
+  barsStartSeconds,
   onStemProgress,
 }: RenderStemParams): Promise<StemBounceResult> {
   const stemMissingAssets = stemMissingAssetsForSchedule(
@@ -746,12 +771,13 @@ async function renderStemToWav({
   throwIfAborted(options.signal);
   onStemProgress(track.id, "rendering", 0);
 
-  const { audioBuffer, effectWarnings } = await renderProject(
+  const { audioBuffer: rendered, effectWarnings } = await renderProject(
     project,
     schedule,
     buffers as Map<string, AudioBuffer>,
     { ...options, onProgress: undefined },
   );
+  const audioBuffer = withoutStart(rendered, Math.round(barsStartSeconds * rendered.sampleRate));
 
   throwIfAborted(options.signal);
   onStemProgress(track.id, "rendering", 1);
@@ -777,9 +803,10 @@ async function renderStemToWav({
  * Loads shared assets once across the batch.
  */
 export async function bounceProjectStemsToWav(
-  project: Project,
-  options: BounceOptions = {},
+  song: Project,
+  songOptions: BounceOptions = {},
 ): Promise<StemBounceResult[]> {
+  const { project, options, barsStartSeconds } = withChosenBars(song, songOptions);
   throwIfAborted(options.signal);
 
   const { stemTrackId } = options;
@@ -789,7 +816,7 @@ export async function bounceProjectStemsToWav(
       const alone = withOnlyTrack(project, track);
       return { track, project: alone, schedule: buildBounceSchedule(alone) };
     })
-    .filter(({ track, schedule }) => hasContent(track.id, schedule));
+    .filter(({ track, schedule }) => hasContent(track.id, schedule, barsStartSeconds));
   if (stems.length === 0) return [];
 
   const loadAudioBuffer = options.loadAudioBuffer ?? defaultLoadAudioBuffer;
@@ -832,6 +859,7 @@ export async function bounceProjectStemsToWav(
         fileName: fileNames.get(stem.track.id)!,
         buffers,
         options: stemOptions,
+        barsStartSeconds,
         onStemProgress: reportStemProgress,
       }),
     options.signal,

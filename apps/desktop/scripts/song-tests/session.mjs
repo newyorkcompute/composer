@@ -302,6 +302,32 @@ export async function withSongSession({ executable, workDir, usesNativeEngine },
       return isEnabled;
     },
 
+    /** Selects bars by drawing the cycle over them, from the start of one to the end of the other. */
+    async selectBars(first, last) {
+      const ruler = await page.waitForSelector(find("slider", "Timeline playhead position"));
+      await page.$eval(".editor-timeline-scroll", (element) => element.scrollTo({ left: 0 }));
+      const { x, y, width } = await ruler.boundingBox();
+      const barWidth = width / PROJECT_BARS;
+      await page.mouse.move(x + (first - 1) * barWidth + 2, y + 8);
+      await page.mouse.down();
+      await page.mouse.move(x + last * barWidth - 2, y + 8, { steps: 5 });
+      await page.mouse.up();
+    },
+
+    /** Exports only the selected bars, such as "bars 2–3", as a WAV. */
+    async exportBars(name, bars) {
+      const file = path.join(workDir, name);
+      await native.answerFileDialogs(file);
+      await closeNotice(page);
+      await press(page, "button", "Export");
+      await pointAt(page, `::-p-text(Only ${bars})`);
+      await pointAt(page, `::-p-text(${bars.replace("b", "B")} as WAV)`);
+      await page.waitForSelector('[data-slot="toast"] ::-p-text(exported as WAV.)', {
+        timeout: EXPORT_TIMEOUT_MS,
+      });
+      return decodeWav(fs.readFileSync(file));
+    },
+
     /** Exports the song, and reads the file back as the format says. */
     async exportSong(name, format = "WAV") {
       const file = path.join(workDir, name);

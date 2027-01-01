@@ -94,6 +94,31 @@ describe("songs", { concurrency }, () => {
     assert.ok(peak(keysLeft) < INAUDIBLE, `Piano panned right leaks ${peak(keysLeft)} to the left`);
   });
 
+  for (const usesNativeEngine of [true, false]) {
+    const engine = usesNativeEngine ? "native" : "browser's";
+    test(`some bars exported alone sound as they do in the song, with the ${engine} engine`, async () => {
+      const { song, bars } = await openSession(
+        async (session) => {
+          await session.importSong();
+          // Its echoes of bar 1 ring on into bar 2.
+          await session.addDevice("Loop", "Delay");
+          const song = await session.exportSong(`whole-${usesNativeEngine}.wav`);
+          await session.selectBars(2, 3);
+          return { song, bars: await session.exportBars(`bars-${usesNativeEngine}.wav`, "bars 2–3") };
+        },
+        { usesNativeEngine },
+      );
+
+      const [start, end] = [2, 6].map((seconds) => seconds * song.sampleRate);
+      assert.equal(bars.channels[0].length, end - start);
+      bars.channels.forEach((channel, side) => {
+        assert.ok(peak(channel) > 0.1, `Channel ${side} is silent`);
+        const difference = largestDifference(channel, song.channels[side].slice(start, end));
+        assert.ok(difference < INAUDIBLE, `Channel ${side} is off by ${difference}`);
+      });
+    });
+  }
+
   test("a song exported as FLAC, MP3 or M4A sounds like its WAV", async () => {
     const songs = await openSession(async (session) => {
       await session.importSong();

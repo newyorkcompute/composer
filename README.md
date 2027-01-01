@@ -86,7 +86,7 @@ Composer is in early development. It also runs on Linux, but only from the code.
 - **Your own plugins:** play VST3 instruments such as Serum and use VST3 effects, if they are made for Apple silicon.
 - **Automation:** draw changes to a track's volume, pan and most effect settings.
 - **Mix by asking:** the chat can set levels, clip fades, effects, groups and shared effects, and draw automation such as a filter sweep. You can undo each step.
-- **Export:** the song as WAV, MP3, M4A or FLAC, its stems as WAV, and MIDI.
+- **Export:** the song, or only some of its bars, as WAV, MP3, M4A or FLAC, its stems as WAV, and MIDI.
 
 The keyboard shortcuts are listed in the app, under **Help → Keyboard Shortcuts** (`Cmd/Ctrl+/`). To tell us about a problem or an idea, use **Help → Send Feedback…** or the megaphone at the bottom left.
 

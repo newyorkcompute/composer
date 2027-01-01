@@ -59,6 +59,8 @@ const DETAILS: PublishDetails = {
   hasRights: true,
 };
 
+const BARS = { startBar: 4, endBar: 8 };
+
 function ExportHarness() {
   const { exportSong, exportStems, exportMidi, publishSong, cancelBounce, exportConfirmController } =
     useProjectExport();
@@ -70,6 +72,15 @@ function ExportHarness() {
       </button>
       <button type="button" onClick={() => void exportSong("mp3")}>
         Export MP3
+      </button>
+      <button type="button" onClick={() => void exportSong("wav", BARS)}>
+        Export bars
+      </button>
+      <button type="button" onClick={() => void exportStems(BARS)}>
+        Export stems of bars
+      </button>
+      <button type="button" onClick={() => void exportMidi({ startBar: 30, endBar: 32 })}>
+        Export MIDI of silent bars
       </button>
       <button type="button" onClick={() => void exportStems()}>
         Export Stems
@@ -104,6 +115,43 @@ describe("useProjectExport", () => {
       },
       songs: { publish: vi.fn().mockResolvedValue({ url: "https://composer.test/songs/abc", isPageOpen: true }) },
     } as unknown as typeof window.composer;
+  });
+
+  it("exports only some bars, and names the files after them", async () => {
+    const user = userEvent.setup();
+    const stem = DEMO_PROJECT.name.replace(/\s+/g, "-").toLowerCase();
+    exportSong.mockResolvedValue({
+      wav: new Uint8Array(48),
+      durationSeconds: 1,
+      missingAssets: [],
+      sampleRate: 44100,
+      effectWarnings: [],
+    });
+    exportStems.mockResolvedValue([]);
+    render(<ExportHarness />);
+
+    await user.click(screen.getByRole("button", { name: "Export bars" }));
+    expect(await screen.findByText(/^Bars 5–8 exported as WAV\./)).toBeInTheDocument();
+    expect(exportSong).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ bars: BARS }),
+    );
+    expect(window.composer.files.exportSong).toHaveBeenLastCalledWith(
+      `${stem}-bars-5-8.wav`,
+      "wav",
+      expect.anything(),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Export stems of bars" }));
+    expect(await screen.findByText("No track plays in bars 5–8.")).toBeInTheDocument();
+    expect(exportStems).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: `${DEMO_PROJECT.name} bars 5-8` }),
+      expect.objectContaining({ bars: BARS }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Export MIDI of silent bars" }));
+    expect(await screen.findByText("There are no MIDI notes in bars 31–32.")).toBeInTheDocument();
+    expect(window.composer.files.exportMidi).not.toHaveBeenCalled();
   });
 
   it("publishes the finished mix as an MP3, with its length and loudness", async () => {

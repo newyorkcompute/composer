@@ -31,6 +31,7 @@ vi.mock("@/hooks/useProjectStore", async (importOriginal) => {
       canUndo: false,
       canRedo: false,
     }),
+    useProjectSelection: () => ({ selection: project.selection, dispatch }),
     useProjectStoreMeta: () => ({
       needsSaving: false,
       autosaveError: null,

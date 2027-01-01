@@ -20,6 +20,9 @@ import { MAX_SONG_BYTES, MAX_SONG_SECONDS, type PublishSongRequest } from "@comp
 import { musicCompaniesIn, songLoudness } from "@/lib/audio/song-details";
 import { ipcErrorMessage } from "@/lib/ipc-error-message";
 import { exportProjectMidi, projectHasExportableMidi } from "@/lib/midi/io";
+import type { BarRange, Project } from "@composer/song";
+import { arrangeBars } from "@composer/song/arrange-bars";
+import { formatBars, formatBarsLabel } from "@composer/song/format-bars";
 import { endAtLastClip } from "@composer/song/song-end";
 import { assertExportSongSize, assertExportStemBatch } from "../../shared/import-limits";
 import { SONG_FORMATS, type SongFormat } from "../../shared/song-formats";
@@ -59,6 +62,15 @@ function suggestedExportStem(name: string): string {
   return name.replace(/\s+/g, "-").toLowerCase();
 }
 
+/** Files with only some bars say so, and don't replace those of the whole song. */
+function exportName(name: string, bars: BarRange | undefined): string {
+  return bars ? `${name} ${formatBars(bars).replace("–", "-")}` : name;
+}
+
+function onlyBars(project: Project, bars: BarRange): Project {
+  return arrangeBars(project, { type: "arrangeBars", pieces: [bars], idSeed: "export" });
+}
+
 /** Saving fails with advice from the main process. A failed render has none to give. */
 function exportFailedNotice(what: string, error: unknown): Notice {
   const advice = ipcErrorMessage(error) ?? "Try again. If it keeps failing, restart Composer.";
@@ -84,9 +96,10 @@ function throwIfExportAborted(signal: AbortSignal): void {
 }
 
 export function useProjectExport(): {
-  exportSong: (format: SongFormat) => Promise<void>;
-  exportStems: () => Promise<void>;
-  exportMidi: () => Promise<void>;
+  /** Each exports the whole song, unless it gets some bars. */
+  exportSong: (format: SongFormat, bars?: BarRange) => Promise<void>;
+  exportStems: (bars?: BarRange) => Promise<void>;
+  exportMidi: (bars?: BarRange) => Promise<void>;
   /** Whether the song is on the website now. */
   publishSong: (details: PublishDetails) => Promise<boolean>;
   bounceProgress: ExportProgress | null;
@@ -112,14 +125,19 @@ export function useProjectExport(): {
   const canExportMidi = projectHasExportableMidi(store.committed);
   const bounceProgressText = bounceProgress ? bounceProgressLabel(bounceProgress) : "";
 
-  const exportMidi = async () => {
+  const exportMidi = async (bars?: BarRange) => {
     if (!canExportMidi) return;
     setExportNotice(null);
 
     try {
-      const buffer = exportProjectMidi(store.committed);
+      const project = bars ? onlyBars(store.committed, bars) : store.committed;
+      if (bars && !projectHasExportableMidi(project)) {
+        setExportNotice({ kind: "error", message: `There are no MIDI notes in ${formatBars(bars)}.` });
+        return;
+      }
+      const buffer = exportProjectMidi(project);
       const saved = await window.composer.files.exportMidi(
-        `${suggestedExportStem(store.committed.name)}.mid`,
+        `${suggestedExportStem(exportName(project.name, bars))}.mid`,
         new Uint8Array(buffer),
       );
       if (saved) {
@@ -198,8 +216,11 @@ export function useProjectExport(): {
     });
   };
 
-  /** The whole song as a WAV, or null if the person didn't want it with something left out. */
-  const renderSong = async (action: string, options: { signal: AbortSignal; onProgress: (progress: BounceProgress) => void }) => {
+  /** The song as a WAV, or null if the person didn't want it with something left out. */
+  const renderSong = async (
+    action: string,
+    options: { signal: AbortSignal; onProgress: (progress: BounceProgress) => void; bars?: BarRange },
+  ) => {
     const { tracks, groups, sharedEffects } = store.committed;
     const result = await audioEngine.exportSong(endAtLastClip(store.committed), options);
     throwIfExportAborted(options.signal);
@@ -212,11 +233,12 @@ export function useProjectExport(): {
     return proceed ? result : null;
   };
 
-  const exportSong = (format: SongFormat) => {
+  const exportSong = (format: SongFormat, bars?: BarRange) => {
     const { label } = SONG_FORMATS[format];
-    return runBounce(`Couldn’t export the song as ${label}.`, async (options) => {
-      const { name } = store.committed;
-      const result = await renderSong(`Save ${label}`, options);
+    const what = bars ? formatBars(bars) : "the song";
+    return runBounce(`Couldn’t export ${what} as ${label}.`, async (options) => {
+      const name = exportName(store.committed.name, bars);
+      const result = await renderSong(`Save ${label}`, { ...options, bars });
       if (!result) return;
 
       let data = result.wav;
@@ -237,7 +259,7 @@ export function useProjectExport(): {
         data,
       );
       if (saved) {
-        setExportNotice(exportedNotice(exportedMessage(`Song exported as ${label}.`)));
+        setExportNotice(exportedNotice(exportedMessage(`${bars ? formatBarsLabel(bars) : "Song"} exported as ${label}.`)));
       }
     });
   };
@@ -286,16 +308,21 @@ export function useProjectExport(): {
     return isPublished;
   };
 
-  const exportStems = () =>
+  const exportStems = (bars?: BarRange) =>
     runBounce("Couldn’t export track stems.", async (options) => {
-      const { tracks, groups } = store.committed;
-      const stems = await audioEngine.exportStems(endAtLastClip(store.committed), options);
+      const { name, tracks, groups } = store.committed;
+      const stems = await audioEngine.exportStems(
+        { ...endAtLastClip(store.committed), name: exportName(name, bars) },
+        { ...options, bars },
+      );
       throwIfExportAborted(options.signal);
 
       if (stems.length === 0) {
         setExportNotice({
           kind: "error",
-          message: "There is nothing to export yet. Add a clip to a track first.",
+          message: bars
+            ? `No track plays in ${formatBars(bars)}.`
+            : "There is nothing to export yet. Add a clip to a track first.",
         });
         return;
       }
