@@ -120,8 +120,11 @@ registerProcessor<RecipeNodeOptions>(
     static parameterDescriptors = asParameters([...KNOBS, "place", "placeHigh", "framesPerBeat"]);
 
     private place = 0;
-    /** Where the song would have started on this audio thread's clock. Null while it stands still. */
-    private songStart: number | null = null;
+    /**
+     * Where the next block is in the song. Null while the song stands still. It counts for itself,
+     * because `currentFrame` is now and then still that of the block before.
+     */
+    private songFrame: number | null = null;
 
     constructor({ processorOptions }: { processorOptions: RecipeNodeOptions }) {
       super(processorOptions, (all) => all.startRecipe(processorOptions.program, sampleRate));
@@ -136,12 +139,13 @@ registerProcessor<RecipeNodeOptions>(
       const [place, high, framesPerBeat] = valuesOf(["place", "placeHigh", "framesPerBeat"], parameters);
       if (place !== this.place) {
         this.place = place!;
-        this.songStart = high === STANDS_STILL ? null : currentFrame - (high! * PLACE_PART + (place! % PLACE_PART));
+        this.songFrame = high === STANDS_STILL ? null : high! * PLACE_PART + (place! % PLACE_PART);
       }
       voice.process(valuesOf(KNOBS, parameters), [sound?.[0], sound?.[1]], output, {
-        frame: this.songStart === null ? null : currentFrame - this.songStart,
+        frame: this.songFrame,
         framesPerBeat: framesPerBeat!,
       });
+      if (this.songFrame !== null) this.songFrame += BLOCK_FRAMES;
     }
   },
 );
