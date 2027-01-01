@@ -241,3 +241,11 @@ it("offers the update again when a newer one fails to download during a cancelle
   await updates.check();
   expect(updater.checkForUpdates).toHaveBeenCalledTimes(3);
 });
+
+it("doesn't restart when the update is gone by then", async () => {
+  const updates = await startWithNewerThanReady();
+  await updates.install();
+  updater.emit("update-not-available");
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(restart).not.toHaveBeenCalled();
+});

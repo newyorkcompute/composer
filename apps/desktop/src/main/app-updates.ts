@@ -147,7 +147,6 @@ export class AppUpdates {
 
   /** The person chose to keep Composer open, such as to save a song first. */
   cancelRestart(): void {
-    clearTimeout(this.restartTimer);
     if (this.status.kind === "restarting") this.settle("ready");
   }
 
@@ -185,6 +184,8 @@ export class AppUpdates {
   }
 
   private setStatus(status: AppUpdateStatus): void {
+    // Cancelled, or there is nothing left to restart into.
+    if (status.kind !== "restarting") clearTimeout(this.restartTimer);
     this.status = status;
     this.options.onChange(status);
   }
