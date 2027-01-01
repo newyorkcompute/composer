@@ -70,7 +70,8 @@
 
 /* Less motion: pages still fade, but nothing moves. */
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*) {
+  ::view-transition-group(*),
+  ::view-transition-group(.shared-picture) {
     animation-duration: 0s;
   }
 

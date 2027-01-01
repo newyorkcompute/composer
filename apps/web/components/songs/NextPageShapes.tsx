@@ -16,6 +16,7 @@ export function NextPageShapes({ page }: { page: "song" | "profile" }) {
     <div role="status" aria-label="Loading the page" className="next-page-shapes">
       {page === "song" ? <SongShapes /> : <ProfileShapes />}
     </div>,
+    // react-doctor-disable-next-line react-doctor/no-unguarded-browser-global-in-render-or-hook-init -- only after a click
     document.body,
   );
 }
