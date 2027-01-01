@@ -7,6 +7,8 @@ const NOTE_COLORS = ["--track-0", "--track-2", "--track-1", "--track-3"];
 const LAPTOP = { x: 0.6, y: 0.69 };
 /** Slow enough that more frames would look the same. */
 const FRAMES_PER_SECOND = 15;
+/** How long the notes take to come to rest. */
+const REST_SECONDS = 1;
 /** From here on the picture is beside the words, not under them, and has larger dots. */
 const WIDE = 640;
 
@@ -82,16 +84,25 @@ export function drawSunlight(canvas: HTMLCanvasElement, picture: HTMLImageElemen
   lightMode.addEventListener("change", layOut);
 
   let pause: (() => void) | undefined;
+  let isResting = false;
+  /** 1 while the notes rise, and less as they come to rest. */
+  let speed = 0;
+
+  const moveOn = (seconds: number) => {
+    if (isResting) speed = Math.max(0, speed - seconds / REST_SECONDS);
+    if (notes) moveNotes(notes, seconds * speed);
+    draw();
+    if (speed > 0) return;
+    pause?.();
+    pause = undefined;
+  };
 
   return {
     setMoving(isMoving) {
-      pause?.();
-      pause = isMoving
-        ? playWhileVisible(canvas, FRAMES_PER_SECOND, (seconds) => {
-            if (notes) moveNotes(notes, seconds);
-            draw();
-          })
-        : undefined;
+      isResting = !isMoving;
+      if (!isMoving) return;
+      speed = 1;
+      pause ??= playWhileVisible(canvas, FRAMES_PER_SECOND, moveOn);
     },
     stop() {
       pause?.();
