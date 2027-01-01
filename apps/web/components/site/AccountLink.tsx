@@ -27,51 +27,47 @@ async function loadAccount(): Promise<AccountAnswer | undefined> {
 export function AccountLink({ children: button }: { children: ReactNode }) {
   const session = useSyncExternalStore(subscribe, sessionCookie, () => null);
   // Next.js keeps the header while people sign in or out on another page, so a new session asks again.
-  return session ? <LoadedAccountLink key={session} button={button} /> : <SignedOut button={button} />;
+  if (session) return <LoadedAccountLink key={session} button={button} />;
+  return (
+    <>
+      <SignInLink />
+      {button}
+    </>
+  );
 }
 
+/** The button stays in place when the answer comes, so that it keeps the focus. */
 function LoadedAccountLink({ button }: { button: ReactNode }) {
   const [answer] = useState(loadAccount);
   return (
-    <Suspense fallback={<SignedIn button={button} />}>
-      <AnsweredAccountLink answer={answer} button={button} />
-    </Suspense>
+    <>
+      <Suspense>
+        <SignInLinkIfSignedOut answer={answer} />
+      </Suspense>
+      {button}
+      <Suspense fallback={<PictureLink />}>
+        <PictureLinkIfSignedIn answer={answer} />
+      </Suspense>
+    </>
   );
 }
 
-function AnsweredAccountLink({
-  answer,
-  button,
-}: {
-  answer: ReturnType<typeof loadAccount>;
-  button: ReactNode;
-}) {
+type Answer = ReturnType<typeof loadAccount>;
+
+function SignInLinkIfSignedOut({ answer }: { answer: Answer }) {
+  return use(answer) === null && <SignInLink />;
+}
+
+function PictureLinkIfSignedIn({ answer }: { answer: Answer }) {
   const account = use(answer);
-  return account === null ? <SignedOut button={button} /> : <SignedIn account={account} button={button} />;
+  return account !== null && <PictureLink account={account} />;
 }
 
-function SignedOut({ button }: { button: ReactNode }) {
+function SignInLink() {
   return (
-    <>
-      <Button
-        variant="ghost"
-        size="xl"
-        className="px-3.5 pointer-fine:h-8 max-sm:px-2"
-        render={<Link href="/sign-in" />}
-      >
-        Sign in
-      </Button>
-      {button}
-    </>
-  );
-}
-
-function SignedIn({ account, button }: { account?: AccountAnswer; button: ReactNode }) {
-  return (
-    <>
-      {button}
-      <PictureLink account={account} />
-    </>
+    <Button variant="ghost" size="xl" className="px-3.5 pointer-fine:h-8 max-sm:px-2" render={<Link href="/sign-in" />}>
+      Sign in
+    </Button>
   );
 }
 
