@@ -18,7 +18,7 @@ export interface QueuedMessage {
   playheadBeat: number;
 }
 
-/** Messages written while the chat is busy. Each is sent once the one before it has its answer. */
+/** Messages written while the chat is busy. The next one goes out after the step that runs now. */
 export function useMessageQueue({
   songKey,
   isBusy,
@@ -46,7 +46,8 @@ export function useMessageQueue({
   };
 
   const next = messages.at(0);
-  const isNextReady = next !== undefined && !isBusy && !isHeld && canContinue;
+  const isNextWaiting = next !== undefined && !isHeld && canContinue;
+  const isNextReady = isNextWaiting && !isBusy;
   const sendNext = useEffectEvent(() => next && sendNow(next));
   useEffect(() => {
     if (!isNextReady) return;
@@ -56,6 +57,8 @@ export function useMessageQueue({
 
   return {
     messages,
+    /** Whether the reply being written should make room for a message. */
+    isNextWaiting,
     /** Whether the messages wait for the user, and not for a reply. */
     isPaused: messages.length > 0 && !isBusy && !isNextReady,
     add: (message: Omit<QueuedMessage, "id">) =>

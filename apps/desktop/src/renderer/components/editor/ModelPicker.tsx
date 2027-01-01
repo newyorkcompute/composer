@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
 import {
@@ -17,10 +17,15 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "@composer/ui/components/menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@composer/ui/components/tooltip";
 import googleLogo from "@composer/ui/company-logos/google.svg";
 import { CompanyLogo, type LogoCompany } from "@composer/ui/components/company-logo";
+import { cn } from "@composer/ui/lib/utils";
 import { isMusicProviderId } from "@/hooks/music-provider-selection";
 import { useMusicProviderSelection } from "@/hooks/useMusicProviderSelection";
+import { CHAT_COST_LEVELS, chatCostLevel, chatCostText } from "@/lib/agent/chat-cost";
+import { addPartsHint } from "@/lib/agent/service-reason";
+import { musicRate } from "@/lib/music/music-prices";
 import { setAiPayment } from "@/hooks/credits";
 import type { AgentStatus } from "../../../shared/agent-chat";
 import { aiPaymentSchema, type AiPayment } from "../../../shared/credits";
@@ -72,6 +77,23 @@ function LogoSlot({ provider }: { provider?: ModelProvider }) {
   );
 }
 
+/** Filled dots for a chat model's cost. Screen readers get the tooltip's words. */
+function CostDots({ level }: { level: number }) {
+  return (
+    <span className="flex gap-0.75" aria-hidden>
+      {CHAT_COST_LEVELS.map((dot) => (
+        <span
+          key={dot}
+          className={cn(
+            "size-1.5 rounded-full border border-muted-foreground",
+            dot <= level && "bg-muted-foreground",
+          )}
+        />
+      ))}
+    </span>
+  );
+}
+
 const keyNames = new Intl.ListFormat("en", { type: "disjunction" });
 
 interface ModelPickerProps {
@@ -90,10 +112,49 @@ interface ModelOption {
   value: string;
   name: string;
   provider?: ModelProvider;
+  /** What it costs, on the right of its row. */
+  price?: ReactNode;
+  /** More about it, while the row is pointed at or has focus. */
+  hint?: string | null;
+}
+
+function ModelRow({
+  option,
+  disabled,
+  hintContainer,
+}: {
+  option: ModelOption;
+} & Pick<ModelSectionProps, "disabled" | "hintContainer">) {
+  const row = (
+    <MenuRadioItem
+      value={option.value}
+      label={option.name}
+      detail={option.price}
+      disabled={disabled}
+      closeOnSelect
+      compact
+    >
+      <LogoSlot provider={option.provider} />
+      {option.name}
+    </MenuRadioItem>
+  );
+  if (!option.hint) return row;
+  return (
+    <Tooltip>
+      <TooltipTrigger render={row} />
+      <TooltipContent side="right" container={hintContainer}>
+        {option.hint}
+      </TooltipContent>
+    </Tooltip>
+  );
 }
 
 interface ModelSectionProps {
   title: string;
+  /** Names the prices, where they need it. */
+  priceTitle?: string;
+  /** Where the hints go, since a menu may only hold its items. */
+  hintContainer?: Element | null;
   options: ModelOption[];
   value: string;
   disabled?: boolean;
@@ -104,6 +165,8 @@ interface ModelSectionProps {
 
 function ModelSection({
   title,
+  priceTitle,
+  hintContainer,
   options,
   value,
   disabled,
@@ -114,19 +177,17 @@ function ModelSection({
   return (
     <>
       <MenuRadioGroup name={title} value={value} onValueChange={onSelect}>
-        <MenuGroupLabel variant="caption">{title}</MenuGroupLabel>
+        <MenuGroupLabel variant="caption">
+          {title}
+          {priceTitle && <span className="mr-5.5 ml-auto font-normal">{priceTitle}</span>}
+        </MenuGroupLabel>
         {options.map((option) => (
-          <MenuRadioItem
+          <ModelRow
             key={option.value}
-            value={option.value}
-            label={option.name}
+            option={option}
             disabled={disabled}
-            closeOnSelect
-            compact
-          >
-            <LogoSlot provider={option.provider} />
-            {option.name}
-          </MenuRadioItem>
+            hintContainer={hintContainer}
+          />
         ))}
       </MenuRadioGroup>
       {children}
@@ -142,6 +203,7 @@ function EffortMenu({
   value: ChatEffort;
   onSelect: (effort: ChatEffort) => void;
 }) {
+  const costId = useId();
   return (
     <MenuSub>
       <MenuSubTrigger>
@@ -150,7 +212,7 @@ function EffortMenu({
         <span className="ml-auto text-muted-foreground">{CHAT_EFFORT_NAMES[value]}</span>
         <ChevronRight className="size-3.5 opacity-60" aria-hidden />
       </MenuSubTrigger>
-      <MenuSubContent className="min-w-36" aria-label="Effort">
+      <MenuSubContent className="min-w-36" aria-label="Effort" aria-describedby={costId}>
         <MenuRadioGroup
           name="Effort"
           value={value}
@@ -171,6 +233,10 @@ function EffortMenu({
             </MenuRadioItem>
           ))}
         </MenuRadioGroup>
+        <MenuSeparator />
+        <p id={costId} className="px-2.5 py-1 text-caption text-muted-foreground">
+          Higher effort costs more.
+        </p>
       </MenuSubContent>
     </MenuSub>
   );
@@ -209,7 +275,15 @@ function chatChoices({ providers, paysWithCredits }: AgentStatus) {
     .flatMap(({ id, models }) =>
       models.map(({ id: modelId, name }) => {
         const choice = { providerId: id, modelId };
-        return { choice, name, value: optionValue(choice), provider: id };
+        const level = chatCostLevel(modelId);
+        return {
+          choice,
+          name,
+          value: optionValue(choice),
+          provider: id,
+          price: level && <CostDots level={level} />,
+          hint: chatCostText(modelId, { inCredits: paysWithCredits }),
+        };
       }),
     );
 }
@@ -224,6 +298,7 @@ export function ModelPicker({
   onOpenSettings,
 }: ModelPickerProps) {
   const music = useMusicProviderSelection();
+  const [picker, setPicker] = useState<HTMLDivElement | null>(null);
   if (!chat || !music.hasLoaded) return null;
 
   const chatOptions = chatChoices(chat);
@@ -233,6 +308,8 @@ export function ModelPicker({
   const musicOptions = MUSIC_PROVIDER_IDS.filter((id) => musicWithKey.has(id)).map((id) => ({
     value: id,
     provider: id,
+    price: musicRate(id, payment, music.newSongsOnlyIds),
+    hint: addPartsHint({ ...music, activeProviderId: id }),
     ...MUSIC_MODELS[id],
   }));
 
@@ -251,7 +328,7 @@ export function ModelPicker({
   const error = chatError ?? music.error;
 
   return (
-    <div className="editor-model-picker">
+    <div ref={setPicker} className="editor-model-picker">
       <Menu>
         <MenuTrigger
           variant="quiet"
@@ -265,7 +342,7 @@ export function ModelPicker({
         <MenuContent
           side="top"
           align="start"
-          className="w-60"
+          className="w-80"
           aria-label="Models"
         >
           {payment && (
@@ -279,6 +356,8 @@ export function ModelPicker({
           )}
           <ModelSection
             title="Chat"
+            priceTitle="Cost per message"
+            hintContainer={picker}
             options={chatOptions}
             value={chatValue}
             onSelect={(next) => {
@@ -295,6 +374,7 @@ export function ModelPicker({
           </ModelSection>
           <ModelSection
             title="Music"
+            hintContainer={picker}
             options={musicOptions}
             value={music.activeProviderId}
             disabled={music.isBusy}
