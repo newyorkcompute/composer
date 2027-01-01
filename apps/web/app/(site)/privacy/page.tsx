@@ -148,8 +148,8 @@ export default function PrivacyPage() {
           </p>
           <p>
             The app also connects to a few others, which see your IP address as any website does. It looks for
-            updates on GitHub every few hours. The first time you split a sound into stems, it downloads the
-            model for that from Hugging Face. If you connect Splice, your searches and downloads there go to
+            updates on GitHub every few hours. The first time you split a sound into stems, or ask it to
+            understand a sample, it may download a model for that from Hugging Face. If you connect Splice, your searches and downloads there go to
             Splice, under your own account.
           </p>
         </Topic>
