@@ -1,6 +1,8 @@
 import {
+  APICallError,
   lastAssistantMessageIsCompleteWithToolCalls,
   readUIMessageStream,
+  RetryError,
   streamText,
   toUIMessageStream,
   type LanguageModel,
@@ -48,6 +50,12 @@ export interface Step {
 
 /** These need the song's real audio, or cost money of their own. */
 const NEEDS_AUDIO = new Set(["analyzeAudio", "understandSample", "listenToAudio", "separateAudioStems", "turnIntoNotes"]);
+
+/** A company charges nothing for a request that it turns down, such as one over its rate limit. */
+function wasTurnedDown(failure: unknown) {
+  const error = RetryError.isInstance(failure) ? failure.lastError : failure;
+  return APICallError.isInstance(error) && error.statusCode !== undefined && error.statusCode >= 400 && error.statusCode < 500;
+}
 
 /** Puts an empty clip where the new music would be, so that the model finds it in the song. */
 function pretendToCompose({ input }: ToolCall, deps: ChatToolDeps) {
@@ -124,12 +132,12 @@ export async function runChat(
         inputTokenDetails: { noCacheTokens: 0, cacheReadTokens: 0, cacheWriteTokens: inputTokens },
       });
       if (most === null) throw new Error(`${modelId} has no known price.`);
+      let failure: unknown;
       await budget.spend(most, async () => {
-        let failure: unknown;
         const result = streamText({
           model,
           ...request,
-          maxRetries: 0,
+          maxRetries: 5,
           maxOutputTokens: MAX_OUTPUT_TOKENS,
           onError: ({ error }) => {
             failure = error;
@@ -137,11 +145,12 @@ export async function runChat(
         });
         const stream = toUIMessageStream({ stream: result.stream, sendReasoning: true });
         for await (const message of readUIMessageStream({ message: structuredClone(reply), stream })) reply = message;
-        if (failure) throw failure;
+        if (failure) return wasTurnedDown(failure) ? 0 : most;
         const usage = await result.usage;
         steps.push({ turn, usage });
         return chatUsd(modelId, usage) ?? most;
       });
+      if (failure) throw failure;
       const open = reply!.parts.filter((part) => "toolCallId" in part && part.state === "input-available");
       for (const part of open as { type: string; state: string; input: Record<string, unknown>; output?: unknown }[]) {
         const call = { name: part.type.replace("tool-", ""), input: part.input };

@@ -9,6 +9,7 @@ export default defineConfig({
     root: import.meta.dirname,
     include: ["chat-check.test.ts"],
     testTimeout: 300_000,
-    maxConcurrency: 5,
+    // OpenAI allows a million tokens a minute, and each step sends about 26,000.
+    maxConcurrency: 2,
   },
 });
