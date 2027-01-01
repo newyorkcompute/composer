@@ -15,6 +15,8 @@ export const creditBalanceSchema = z.object({
   planEndsAt: z.string().nullable(),
   /** Whether credits can pay for new songs from ElevenLabs. We can turn that off at any time. */
   elevenLabs: z.boolean().optional(),
+  /** Whether people can publish songs on the website. */
+  songs: z.boolean().optional(),
 });
 
 export type CreditBalance = z.infer<typeof creditBalanceSchema>;

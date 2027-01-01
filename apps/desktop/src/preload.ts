@@ -33,6 +33,9 @@ const api: ComposerDesktopApi = {
   feedback: {
     send: (feedback) => ipcRenderer.invoke(IPC_CHANNELS.feedbackSend, feedback),
   },
+  songs: {
+    publish: (song, mp3) => ipcRenderer.invoke(IPC_CHANNELS.songsPublish, song, mp3),
+  },
   music: {
     generate: (request) =>
       ipcRenderer.invoke(IPC_CHANNELS.musicGenerate, request),

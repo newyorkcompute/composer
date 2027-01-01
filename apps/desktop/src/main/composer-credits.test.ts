@@ -12,9 +12,10 @@ const onChange = vi.fn();
 const onRanOut = vi.fn();
 const server = vi.fn<typeof fetch>();
 
-const balance = (micros: number, elevenLabs?: boolean) =>
+const balance = (micros: number, elevenLabs?: boolean, songs?: boolean) =>
   Response.json({
     elevenLabs,
+    songs,
     totalMicros: micros,
     trialMicros: 0,
     planMicros: micros,
@@ -115,6 +116,18 @@ describe("ComposerCredits", () => {
     answerFirst(balance(7_429_999));
     await new Promise((resolve) => setTimeout(resolve));
     expect(onChange).toHaveBeenCalledTimes(announced);
+  });
+
+  it("publishes songs for anyone signed in, whoever pays for AI", async () => {
+    server.mockImplementation(async () => balance(0, false, true));
+    saved = "keys";
+    const credits = createCredits();
+    await credits.getStatus();
+    await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ payment: "keys", credits: 0, songs: true }));
+    expect(await credits.songsClient()).not.toBeNull();
+
+    email = null;
+    expect(await credits.songsClient()).toBeNull();
   });
 
   it("pays for ElevenLabs only while the server says so, and forgets it with the account", async () => {

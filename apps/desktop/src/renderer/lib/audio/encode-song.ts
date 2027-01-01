@@ -42,7 +42,14 @@ export async function encodeSong(
     title,
     signal,
     onProgress,
-  }: { title: string; signal: AbortSignal; onProgress: (progress: number) => void },
+    bitrate,
+  }: {
+    title: string;
+    signal: AbortSignal;
+    onProgress: (progress: number) => void;
+    /** In bits a second, in place of the format's own. */
+    bitrate?: number;
+  },
 ): Promise<Uint8Array> {
   if (signal.aborted) throw new BounceCancelledError();
   const { createFormat, audio } = ENCODINGS[format];
@@ -51,7 +58,7 @@ export async function encodeSong(
   const conversion = await Conversion.init({
     input,
     output: new Output({ format: createFormat(), target }),
-    audio,
+    audio: bitrate ? { ...audio, bitrate } : audio,
     tags: { title },
   });
   if (!conversion.isValid) throw new Error(`The song can't be encoded as ${format}.`);

@@ -16,6 +16,8 @@ import {
 import { isBounceActive, setBounceActive } from "@/lib/audio/bounce-lock";
 import { isRecordActive } from "@/lib/audio/record-lock";
 import { IS_MAC } from "@/lib/editor/is-mac";
+import { MAX_SONG_BYTES, MAX_SONG_SECONDS, type PublishSongRequest } from "@composer/cloud/songs-contract";
+import { musicCompaniesIn, songLoudness } from "@/lib/audio/song-details";
 import { ipcErrorMessage } from "@/lib/ipc-error-message";
 import { exportProjectMidi, projectHasExportableMidi } from "@/lib/midi/io";
 import { endAtLastClip } from "@composer/song/song-end";
@@ -24,7 +26,16 @@ import { SONG_FORMATS, type SongFormat } from "../../shared/song-formats";
 import { usePlayback } from "./usePlayback";
 import { useProjectContent } from "./useProjectStore";
 
-function bounceProgressLabel(progress: BounceProgress): string {
+/** Small enough to start at once on a phone, and hard to tell from the original. */
+const WEBSITE_BITRATE = 192_000;
+
+/** What someone fills in to publish a song. The rest comes from the song. */
+export type PublishDetails = Omit<PublishSongRequest, "seconds" | "loudness" | "aiCompanies">;
+
+type ExportProgress = BounceProgress | { phase: "publishing" };
+
+function bounceProgressLabel(progress: ExportProgress): string {
+  if (progress.phase === "publishing") return "Publishing song…";
   const percent = Math.round(progress.progress * 100);
   if (
     progress.trackIndex !== undefined &&
@@ -65,6 +76,9 @@ function exportedNotice(message: string): Notice {
   };
 }
 
+/** Large, and most sessions never need it. */
+const loadEncoder = () => import("@/lib/audio/encode-song");
+
 function throwIfExportAborted(signal: AbortSignal): void {
   if (signal.aborted) throw new BounceCancelledError();
 }
@@ -73,8 +87,11 @@ export function useProjectExport(): {
   exportSong: (format: SongFormat) => Promise<void>;
   exportStems: () => Promise<void>;
   exportMidi: () => Promise<void>;
-  bounceProgress: BounceProgress | null;
-  cancelBounce: () => void;
+  /** Whether the song is on the website now. */
+  publishSong: (details: PublishDetails) => Promise<boolean>;
+  bounceProgress: ExportProgress | null;
+  /** Undefined while nothing can be stopped. */
+  cancelBounce: (() => void) | undefined;
   isBouncing: boolean;
   canExportMidi: boolean;
   bounceProgressText: string;
@@ -84,7 +101,7 @@ export function useProjectExport(): {
 } {
   const { store } = useProjectContent();
   const { isPlaying, stop } = usePlayback();
-  const [bounceProgress, setBounceProgress] = useState<BounceProgress | null>(null);
+  const [bounceProgress, setBounceProgress] = useState<ExportProgress | null>(null);
   const [exportNotice, setExportNotice] = useState<Notice | null>(null);
   useNoticeToast("export", exportNotice, setExportNotice);
   const [confirmExport] = useState(() =>
@@ -129,7 +146,7 @@ export function useProjectExport(): {
     failedMessage: string,
     bounce: (options: {
       signal: AbortSignal;
-      onProgress: (progress: BounceProgress) => void;
+      onProgress: (progress: ExportProgress) => void;
     }) => Promise<void>,
   ) => {
     if (isBounceActive() || isRecordActive() || bounceAbortRef.current) return;
@@ -158,48 +175,53 @@ export function useProjectExport(): {
 
   /** Asks before saving a render that left something out. */
   const confirmProblems = async (
-    what: string,
+    /** Such as "Save MP3". */
+    action: string,
     missingAssetCount: number,
     effectWarnings: Parameters<typeof summarizeBounceEffectWarnings>[0],
     channels: Parameters<typeof summarizeBounceEffectWarnings>[1],
   ): Promise<boolean> => {
-    const confirmLabel = `Save ${what} anyway`;
+    const confirmLabel = `${action} anyway`;
     if (missingAssetCount > 0) {
       const proceed = await confirmExport({
-        title: `Save ${what} with missing audio assets?`,
-        description: `${missingAssetCount} audio asset${missingAssetCount === 1 ? " was" : "s were"} missing and skipped in this bounce. Save the ${what} anyway?`,
+        title: `${action} with missing audio assets?`,
+        description: `${missingAssetCount} audio asset${missingAssetCount === 1 ? " was" : "s were"} missing and skipped in this bounce. ${confirmLabel}?`,
         confirmLabel,
       });
       if (!proceed) return false;
     }
     if (effectWarnings.length === 0) return true;
     return confirmExport({
-      title: `Save ${what} with bypassed effects?`,
+      title: `${action} with bypassed effects?`,
       description: summarizeBounceEffectWarnings(effectWarnings, channels),
       confirmLabel,
     });
   };
 
+  /** The whole song as a WAV, or null if the person didn't want it with something left out. */
+  const renderSong = async (action: string, options: { signal: AbortSignal; onProgress: (progress: BounceProgress) => void }) => {
+    const { tracks, groups, sharedEffects } = store.committed;
+    const result = await audioEngine.exportSong(endAtLastClip(store.committed), options);
+    throwIfExportAborted(options.signal);
+    const proceed = await confirmProblems(action, result.missingAssets.length, result.effectWarnings, [
+      ...tracks,
+      ...groups,
+      ...sharedEffects,
+    ]);
+    throwIfExportAborted(options.signal);
+    return proceed ? result : null;
+  };
+
   const exportSong = (format: SongFormat) => {
     const { label } = SONG_FORMATS[format];
     return runBounce(`Couldn’t export the song as ${label}.`, async (options) => {
-      const { tracks, groups, sharedEffects, name } = store.committed;
-      const result = await audioEngine.exportSong(endAtLastClip(store.committed), options);
-      throwIfExportAborted(options.signal);
+      const { name } = store.committed;
+      const result = await renderSong(`Save ${label}`, options);
+      if (!result) return;
 
-      const proceed = await confirmProblems(
-        label,
-        result.missingAssets.length,
-        result.effectWarnings,
-        [...tracks, ...groups, ...sharedEffects],
-      );
-      if (!proceed) return;
-
-      throwIfExportAborted(options.signal);
       let data = result.wav;
       if (format !== "wav") {
-        // Large, and most sessions never need it.
-        const { encodeSong } = await import("@/lib/audio/encode-song");
+        const { encodeSong } = await loadEncoder();
         data = await encodeSong(result.wav, format, {
           title: name,
           signal: options.signal,
@@ -220,6 +242,42 @@ export function useProjectExport(): {
     });
   };
 
+  const publishSong = async (details: PublishDetails) => {
+    let isPublished = false;
+    await runBounce("Couldn’t publish the song.", async (options) => {
+      const project = store.committed;
+      const result = await renderSong("Publish song", options);
+      if (!result) return;
+
+      const { encodeSong } = await loadEncoder();
+      const mp3 = await encodeSong(result.wav, "mp3", {
+        title: details.title,
+        signal: options.signal,
+        bitrate: WEBSITE_BITRATE,
+        onProgress: (progress) => options.onProgress({ phase: "encoding", progress }),
+      });
+      throwIfExportAborted(options.signal);
+      if (result.durationSeconds > MAX_SONG_SECONDS || mp3.byteLength > MAX_SONG_BYTES) {
+        setExportNotice({ kind: "error", message: "Couldn’t publish the song. It can be up to 20 minutes long." });
+        return;
+      }
+
+      options.onProgress({ phase: "publishing" });
+      await window.composer.songs.publish(
+        {
+          ...details,
+          seconds: result.durationSeconds,
+          loudness: songLoudness(result.wav),
+          aiCompanies: musicCompaniesIn(project),
+        },
+        mp3,
+      );
+      isPublished = true;
+      setExportNotice({ kind: "success", message: exportedMessage("Song published. Its page opened in your browser.") });
+    });
+    return isPublished;
+  };
+
   const exportStems = () =>
     runBounce("Couldn’t export track stems.", async (options) => {
       const { tracks, groups } = store.committed;
@@ -235,7 +293,7 @@ export function useProjectExport(): {
       }
 
       const proceed = await confirmProblems(
-        "stems",
+        "Save stems",
         new Set(stems.flatMap((stem) => stem.missingAssets)).size,
         stems.flatMap((stem) => stem.effectWarnings),
         [...tracks, ...groups],
@@ -260,8 +318,9 @@ export function useProjectExport(): {
     exportSong,
     exportStems,
     exportMidi,
+    publishSong,
     bounceProgress,
-    cancelBounce,
+    cancelBounce: bounceProgress?.phase === "publishing" ? undefined : cancelBounce,
     isBouncing,
     canExportMidi,
     bounceProgressText,

@@ -12,4 +12,6 @@ export type CreditsStatus = {
   credits: number | null;
   /** Credits can also pay for new songs from ElevenLabs. */
   elevenLabs?: boolean;
+  /** Songs can go on the website. */
+  songs?: boolean;
 } | null;

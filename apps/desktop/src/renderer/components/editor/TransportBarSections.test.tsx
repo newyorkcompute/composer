@@ -24,11 +24,13 @@ function Harness({
   onExportSong = vi.fn(),
   onExportMidi = vi.fn(),
   onExportStems = vi.fn(),
+  onPublishSong,
 }: {
   canExportMidi?: boolean;
   onExportSong?: (format: string) => void;
   onExportMidi?: () => void;
   onExportStems?: () => void;
+  onPublishSong?: () => void;
 }) {
   return (
     <TransportExportMenu
@@ -37,6 +39,7 @@ function Harness({
       onExportSong={onExportSong}
       onExportMidi={onExportMidi}
       onExportStems={onExportStems}
+      onPublishSong={onPublishSong}
     />
   );
 }
@@ -170,6 +173,17 @@ describe("TransportExportMenu", () => {
       screen.getByRole("menuitem", { name: /^Track stems as WAV/ }),
     );
     expect(onExportStems).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers to publish only where songs can go on the website", async () => {
+    const onPublishSong = vi.fn();
+    const { rerender } = render(<Harness />, { wrapper: TransportToolbar });
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(screen.queryByRole("menuitem", { name: /Publish song/ })).toBeNull();
+
+    rerender(<Harness onPublishSong={onPublishSong} />);
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Publish song/ }));
+    expect(onPublishSong).toHaveBeenCalledOnce();
   });
 
   it("keeps MIDI export discoverable while disabled when there are no MIDI notes", async () => {

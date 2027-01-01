@@ -25,6 +25,8 @@ export class ComposerCredits {
   private balance: number | null = null;
   /** Whether our server said that credits can pay for ElevenLabs. Kept if a later look at the balance fails. */
   private hasElevenLabs = false;
+  /** Whether our server takes songs for the website. Kept in the same way. */
+  private takesSongs = false;
   private latestRefresh = 0;
 
   constructor(private readonly deps: ComposerCreditsDeps) {
@@ -45,6 +47,7 @@ export class ComposerCredits {
       if (change === "name") return;
       this.balance = null;
       this.hasElevenLabs = false;
+      this.takesSongs = false;
       void this.announce();
       void this.refreshBalance();
     });
@@ -72,6 +75,11 @@ export class ComposerCredits {
     return this.hasElevenLabs && (await this.activeClient()) ? this.client : null;
   }
 
+  /** The server to publish songs on, whoever pays for AI. Null when signed out. */
+  async songsClient(): Promise<Pick<CloudClient, "publishSong"> | null> {
+    return (await this.isSignedIn()) ? this.client : null;
+  }
+
   /** People sign in to use their credits, so those pay until they pick otherwise. */
   private async getPayment(): Promise<AiPayment> {
     return (await this.deps.selection.get()) ?? this.deps.defaultPayment ?? "credits";
@@ -87,6 +95,7 @@ export class ComposerCredits {
       payment: await this.getPayment(),
       credits: this.balance,
       ...(this.hasElevenLabs && { elevenLabs: true }),
+      ...(this.takesSongs && { songs: true }),
     };
   }
 
@@ -96,7 +105,10 @@ export class ComposerCredits {
     // A slower answer to an earlier question is out of date, or about another account.
     if (refresh !== this.latestRefresh) return;
     this.balance = balance && toCredits(balance.totalMicros);
-    if (balance) this.hasElevenLabs = balance.elevenLabs ?? false;
+    if (balance) {
+      this.hasElevenLabs = balance.elevenLabs ?? false;
+      this.takesSongs = balance.songs ?? false;
+    }
     await this.announce();
   }
 

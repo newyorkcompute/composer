@@ -7,6 +7,7 @@ import { MusicCancelledError, MusicGenerationError } from "@composer/ai-music/er
 import { LyriaUploadNeededError } from "@composer/ai-music/lyria-song";
 
 import { CloudClient } from "./cloud-client";
+import type { PublishSongRequest } from "./songs-contract";
 import { toCredits } from "./credits";
 import { MAX_MUSIC_UPLOAD_BYTES } from "./music-contract";
 
@@ -26,6 +27,18 @@ function clientFor(answer: () => Promise<Response>, token: string | null = "toke
 
 const refusal = async () =>
   Response.json({ reason: "a_new_reason", message: "Wait until noon." }, { status: 429 });
+const publishable: PublishSongRequest = {
+  artistName: "Mara Voss",
+  title: "Easy Now",
+  description: "",
+  lyrics: "",
+  cover: "easy-now",
+  seconds: 61,
+  loudness: [100],
+  aiCompanies: [],
+  isListed: true,
+  hasRights: true,
+};
 const song = { requestId, prompt: "Jazz", musicLengthMs: 60_000 };
 
 describe("CloudClient", () => {
@@ -42,6 +55,34 @@ describe("CloudClient", () => {
     const [url, init] = send.mock.calls[0];
     expect(String(url)).toBe("https://composer.test/api/ai/credits");
     expect(new Headers(init?.headers).get("authorization")).toBe("Bearer token");
+  });
+
+  it("publishes a song in three steps, and keeps the token from where the file goes", async () => {
+    const answers = [
+      Response.json({ id: "abc", uploadUrl: "https://files.test/upload" }, { status: 201 }),
+      new Response(),
+      Response.json({ url: "https://composer.test/songs/abc" }),
+    ];
+    const { client, send } = clientFor(async () => answers.shift()!);
+    expect(await client.publishSong(publishable, new Uint8Array([1, 2]))).toEqual({
+      url: "https://composer.test/songs/abc",
+    });
+    expect(send.mock.calls.map(([url]) => String(url))).toEqual([
+      "https://composer.test/api/songs",
+      "https://files.test/upload",
+      "https://composer.test/api/songs/abc",
+    ]);
+    expect(new Headers(send.mock.calls[1]![1]?.headers).has("authorization")).toBe(false);
+  });
+
+  it("doesn't publish a song whose file didn't arrive", async () => {
+    const answers = [
+      Response.json({ id: "abc", uploadUrl: "https://files.test/upload" }, { status: 201 }),
+      new Response(null, { status: 500 }),
+    ];
+    const { client, send } = clientFor(async () => answers.shift()!);
+    await expect(client.publishSong(publishable, new Uint8Array([1]))).rejects.toThrow("The upload didn't finish.");
+    expect(send).toHaveBeenCalledTimes(2);
   });
 
   it("asks nothing of the server when nobody is signed in", async () => {

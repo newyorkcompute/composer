@@ -35,6 +35,7 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
     },
     dictation: { transcribe: vi.fn() },
     feedback: { send: vi.fn() },
+    songs: { publish: vi.fn() },
     music: {
       generate: vi.fn(),
       inpaint: vi.fn(),
