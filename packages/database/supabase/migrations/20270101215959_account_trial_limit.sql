@@ -1,7 +1,7 @@
 -- One person could use up everyone's free credits for the day. So each account on the Free plan can only use
 -- some of its own a day.
 alter table public.ai_limits
-  add column account_trial_daily_usd numeric(10, 2) not null default 5 check (account_trial_daily_usd > 0);
+  add column account_trial_daily_usd numeric(10, 2) not null default 10 check (account_trial_daily_usd > 0);
 
 -- What an account has left, and how much of its free credits it can still use today. The day is the one that
 -- the caps for everyone use. Running requests count with all that they hold.

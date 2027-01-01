@@ -32,7 +32,7 @@ const REFUSALS = {
   ai_paused: [503, "AI is paused for everyone right now. Your credits are safe, and editing still works."],
   spending_cap: [503, "AI is paused for everyone right now. Your credits are safe, and editing still works."],
   trial_cap: [503, "Free credits are paused for everyone right now. Yours are safe. Try again later, or use your own API keys to go on now."],
-  account_trial_cap: [429, () => `You've used all the free credits you can use in one day. You can use more ${untilTomorrow()}, or go on now with your own API keys.`],
+  account_trial_cap: [429, () => `This needs more free credits than you can still use today. You can use more of them ${untilTomorrow()}, or go on now with your own API keys.`],
 } as const satisfies Record<string, readonly [status: number, message: string | (() => string)]>;
 
 export type RefusalReason = keyof typeof REFUSALS;

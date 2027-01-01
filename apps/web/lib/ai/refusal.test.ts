@@ -11,5 +11,5 @@ it.each([
   ["2027-01-01T23:10:00Z", "within an hour"],
 ])("says at %s that free credits go on %s", (now, wait) => {
   vi.useFakeTimers({ now: new Date(now) });
-  expect(new Refusal("account_trial_cap").message).toContain(`You can use more ${wait}`);
+  expect(new Refusal("account_trial_cap").message).toContain(`You can use more of them ${wait}`);
 });
