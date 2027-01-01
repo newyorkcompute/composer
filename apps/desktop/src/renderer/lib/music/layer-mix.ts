@@ -69,14 +69,14 @@ export function layerSectionProblem(
   barRange: BarRange,
 ): string | null {
   const seconds = sectionSeconds(project, barRange);
-  if (seconds <= 0) return "Select the bars the new layer should fit.";
+  if (seconds <= 0) return "There are no such bars in the song. Pass bars that the new layer should fit.";
   const { mixed } = layerTracks(project, barRange);
   if (hasSpliceAudio(project, mixed, barRange)) return SPLICE_AI_REFUSAL;
   if (mixed.length === 0) {
-    return "Nothing but muted or vocal tracks is playing in the selected bars. Use generateAudio to start from scratch.";
+    return "Nothing but muted or vocal tracks is playing in these bars. Use generateAudio to start from scratch.";
   }
   if (seconds * 1000 > LYRIA_MAX_UPLOAD_MS) {
-    return `Select up to ${LYRIA_MAX_UPLOAD_MS / 60_000} minutes of the song.`;
+    return `A layer can be up to ${LYRIA_MAX_UPLOAD_MS / 60_000} minutes long. Pass fewer bars.`;
   }
   return null;
 }
@@ -96,7 +96,7 @@ export async function mixLayerSection(
   );
   if (isSilent(section)) {
     throw new MusicGenerationError(
-      "The selected bars are silent. Use generateAudio to start from scratch.",
+      "These bars are silent. Use generateAudio to start from scratch.",
     );
   }
   const seconds = sectionSeconds(project, barRange);

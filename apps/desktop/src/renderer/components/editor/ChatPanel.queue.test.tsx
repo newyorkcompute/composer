@@ -19,6 +19,7 @@ const chat = vi.hoisted(() => ({
   cost: { chatUsd: 0, musicUsd: 0, hasUnpriced: false },
   sendChatMessage: vi.fn(),
   retryLastTurn: vi.fn(),
+  stoppedForMessage: undefined as Error | undefined,
   isLastOutside: false,
   hasOutsideMessages: false,
   trustOutsideMessages: vi.fn(),
@@ -45,6 +46,7 @@ vi.mock("@/hooks/useComposerBusy", () => ({ useComposerBusy: () => false }));
 
 import { audioEngine } from "@/lib/audio/audio-engine";
 import type { ChatRequest } from "@/lib/agent/chat-request";
+import { ChatPausedError } from "@/lib/agent/ipc-transport";
 import { ChatPanel } from "./ChatPanel";
 
 const noop = vi.fn();
@@ -77,7 +79,7 @@ describe("messages written while the chat is busy", () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     window.composer = mockComposerApi();
-    Object.assign(chat, { messages: [], error: undefined, isBusy: true, connection: "ok" });
+    Object.assign(chat, { messages: [], error: undefined, stoppedForMessage: undefined, isBusy: true, connection: "ok" });
     Object.assign(song, { store: createInitialStore(DEMO_PROJECT), projectGeneration: 0 });
     agent.availability = { status: "configured" };
     for (const mock of [chat.sendChatMessage, chat.stop, chat.clearError]) mock.mockReset();
@@ -189,6 +191,26 @@ describe("messages written while the chat is busy", () => {
       expect(chat.sendChatMessage.mock.lastCall?.[4]).toBeUndefined();
     },
   );
+
+  it("offers to go on with a reply that stopped for a message, once that is removed", async () => {
+    const stopped = { isBusy: false, stoppedForMessage: new ChatPausedError("Stopped") };
+    const messages = [{ id: "1", role: "user", parts: [{ type: "text", text: "Add drums" }] }] as typeof chat.messages;
+    const proceed = () => screen.queryByRole("button", { name: "Continue" });
+    await write("Only in the chorus");
+    // Without a connection the message waits longer, so there is time to remove it.
+    await update({ ...stopped, messages, connection: "offline" });
+    expect(proceed()).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Remove message" }));
+    await update({ connection: "ok" });
+    expect(sent()).toEqual([]);
+    await user.click(proceed()!);
+    expect(chat.resumeReply).toHaveBeenCalledOnce();
+
+    await update({ isBusy: true, stoppedForMessage: undefined });
+    await write("And quieter");
+    await update(stopped);
+    expect(sent()).toEqual(["And quieter"]);
+  });
 
   it("waits for the user after Stop", async () => {
     await write("Add drums");

@@ -25,6 +25,8 @@ export interface ToolStep {
   changedSong: boolean;
   /** The music service that did it, with the price where known. */
   madeWith?: string;
+  /** Why that isn't the picked service. */
+  serviceReason?: string;
   /** What it wrote and where, as in "Bass, bars 5–8". Older saved chats lack it. */
   wrote?: string;
   /** The clips it wrote. */
@@ -46,7 +48,7 @@ const isString = (value: unknown): value is string => typeof value === "string";
 
 /** A tool that turns a request down still returns normally, and says so in its result. */
 function readToolResult(result: unknown): Omit<ToolStep, "toolName"> {
-  const { changedSong, ok, status, error, message, reason, changes, madeWith, wrote, writtenClipIds, clipId, needsAccountPage } = (result ?? {}) as Record<string, unknown>;
+  const { changedSong, ok, status, error, message, reason, changes, madeWith, serviceReason, wrote, writtenClipIds, clipId, needsAccountPage } = (result ?? {}) as Record<string, unknown>;
   const outcome = ok === false ? "failed" : (OUTCOME_BY_STATUS[String(status)] ?? "done");
   const details =
     outcome === "done" ? (Array.isArray(changes) ? changes : []) : [error ?? message ?? reason];
@@ -60,6 +62,7 @@ function readToolResult(result: unknown): Omit<ToolStep, "toolName"> {
     ...(needsAccountPage === true && { needsAccountPage }),
     ...(typeof clipId === "string" && { clipId }),
     ...(outcome === "done" && typeof madeWith === "string" && { madeWith }),
+    ...(outcome === "done" && typeof serviceReason === "string" && { serviceReason }),
   };
 }
 
@@ -103,3 +106,7 @@ export function needsSplice(message: UIMessage): boolean {
   const last = toolSteps(message).findLast(({ toolName }) => SPLICE_TOOLS.has(toolName));
   return last?.outcome === "needs-splice";
 }
+
+/** Whether only the user can say how it goes on. */
+export const asksUser = (message: UIMessage | undefined): boolean =>
+  message !== undefined && (needsApproval(message) || needsSplice(message));

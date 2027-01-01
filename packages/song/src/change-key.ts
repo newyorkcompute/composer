@@ -116,7 +116,7 @@ const DRUM_WORDS = new Set([
   "tambourine",
 ]);
 
-function isDrumName(name: string): boolean {
+export function isDrumName(name: string): boolean {
   const lower = name.toLowerCase();
   return (
     lower.includes("drum") || lower.split(/[^a-z]+/).some((word) => DRUM_WORDS.has(word))

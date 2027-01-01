@@ -127,7 +127,7 @@ describe("PianoRollKeyboard", () => {
         visiblePitches={[36, 37, 38, 39, 42, 46, 48]}
         projectKey="C"
         scale="major"
-        isDrumKit
+        drumKit="drum-kit"
       />,
     );
 

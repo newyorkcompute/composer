@@ -1,7 +1,8 @@
 import { TEST_RECIPES } from "@composer/song/recipe-fixtures";
 import { createRecipeInsert } from "@composer/song/recipe-knobs";
 import { describe, expect, it } from "vitest";
-import { DEMO_PROJECT, EMPTY_PROJECT } from "@composer/song";
+import { DEMO_PROJECT, EMPTY_PROJECT, type Project } from "@composer/song";
+import { createEmptyMidiTrack } from "@composer/song/helpers";
 import { formatProjectContext } from "@composer/assistant/format-project-context";
 import { buildCompactProjectContext } from "./context";
 
@@ -24,6 +25,17 @@ describe("buildCompactProjectContext", () => {
     const without = buildCompactProjectContext(EMPTY_PROJECT, { instruments: [], effects: [] });
     expect(without).not.toHaveProperty("plugins");
     expect(without).not.toHaveProperty("effectPlugins");
+  });
+
+  it("says how long the song is, and where its music starts and ends", () => {
+    const lengthOf = (project: Project) =>
+      formatProjectContext(buildCompactProjectContext(project), undefined).match(/^Length: .*$/m)?.[0];
+    const track = createEmptyMidiTrack("Keys");
+    const clip = { id: "clip", trackId: track.id, name: "Keys", startBeat: 24, durationBeats: 55, locked: false, notes: [] };
+    expect(lengthOf({ ...EMPTY_PROJECT, lengthBars: 64, tracks: [{ ...track, clips: [clip] }] })).toBe(
+      "Length: 64 bars, with music in bars 7–20 (startBar=6, endBar=20)",
+    );
+    expect(lengthOf({ ...EMPTY_PROJECT, lengthBars: 64 })).toBe("Length: 64 bars, all empty");
   });
 
   it("says where the playhead is, in bars as the user sees them and as the tools take them", () => {

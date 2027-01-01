@@ -10,6 +10,8 @@ export type MusicProviderFailureDetails = {
   compositionPlanSuggestionUnusable?: boolean;
   /** Only the account page can help, such as when the credits are used up. */
   needsAccountPage?: boolean;
+  /** The service won't make this, such as after a copyright block. Another one still might. */
+  refused?: boolean;
 };
 
 export type MusicProviderFailureEnvelope = MusicProviderFailureDetails & {
@@ -24,6 +26,7 @@ export class MusicGenerationError extends Error {
   readonly retryAfterMs?: number;
   readonly compositionPlanSuggestionUnusable?: boolean;
   readonly needsAccountPage?: boolean;
+  readonly refused?: boolean;
 
   constructor(message: string, details?: MusicProviderFailureDetails) {
     super(message);
@@ -35,6 +38,7 @@ export class MusicGenerationError extends Error {
     this.compositionPlanSuggestionUnusable =
       details?.compositionPlanSuggestionUnusable;
     this.needsAccountPage = details?.needsAccountPage;
+    this.refused = details?.refused;
   }
 
   static fromEnvelope(
@@ -76,6 +80,7 @@ export function toMusicProviderFailureEnvelope(
     retryAfterMs: error.retryAfterMs,
     compositionPlanSuggestionUnusable: error.compositionPlanSuggestionUnusable,
     needsAccountPage: error.needsAccountPage,
+    refused: error.refused,
   };
 }
 

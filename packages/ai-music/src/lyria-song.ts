@@ -194,13 +194,15 @@ export type LyriaPartInput = {
   otherParts: string;
   /** Set for a sung part. Without lyrics, Lyria writes its own. */
   voice?: { lyrics?: string };
+  /** The caller can take the part out of the arrangement if Google won't return it alone. */
+  canSplit?: boolean;
 };
 
 export type LyriaPartResult = {
   /** The mix with the new part in it. */
   arrangement: Uint8Array;
-  /** The new part on its own. */
-  part: Uint8Array;
+  /** The new part on its own. Missing only with `canSplit`, when Google made the arrangement but not this. */
+  part?: Uint8Array;
   metadata: MusicGenerationSuccessMetadata;
 };
 
@@ -259,9 +261,14 @@ export async function addLyriaPart(
     };
   } catch (error) {
     if (error instanceof MusicCancelledError) throw error;
+    // Google answered, with a block or an outage, so this request is free. One that got no answer may be billed.
+    if (input.canSplit && error instanceof LyriaRequestError) {
+      return { arrangement: arrangement.audio, metadata: arrangement.metadata };
+    }
     const reason = error instanceof Error ? ` ${error.message}` : "";
     throw new MusicGenerationError(
       `Lyria wrote the ${part} but could not return it on its own, so nothing was added.${deps.failuresAreFree ? "" : " The first request may still be billed."}${reason}`,
+      { refused: error instanceof LyriaRequestError && error.refused },
     );
   }
 }

@@ -225,7 +225,7 @@ export class CloudClient {
           signal,
         );
         const [arrangement, part] = audio;
-        if (!arrangement || !part) {
+        if (!arrangement || (!part && !input.canSplit)) {
           throw new MusicGenerationError("Composer's server left out the new part. Try again.");
         }
         return { arrangement, part, metadata };

@@ -1,5 +1,6 @@
 import type { EngineCommands, PluginReport } from "@composer/engine";
 import { deviceChannels, type MidiTrack, type Project } from "@composer/song";
+import { isDrumKitId } from "@composer/song/instruments";
 import type { PluginSound } from "@composer/song/track-inserts";
 import type { InstalledPlugin } from "../../../shared/native-engine";
 import { instrumentSamples, type SampledNote } from "./instrument-samples";
@@ -33,7 +34,7 @@ const isSynth = (
   instrument: TrackInstrument,
 ): instrument is TrackInstrument & { instrumentId: SynthInstrumentId } =>
   !instrument.samples &&
-  instrument.instrumentId !== "drum-kit" &&
+  !isDrumKitId(instrument.instrumentId) &&
   instrument.instrumentId !== "piano";
 
 /**

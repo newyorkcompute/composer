@@ -253,6 +253,7 @@ export function registerMusicIpcHandlers(
     try {
       const provider = await musicProviders.getFor(
         "prompt" in request ? "promptGenerate" : "compositionPlan",
+        "prompt" in request ? request.providerId : undefined,
       );
       const { promptPathMaxMs } = provider.capabilities.duration;
       if ("prompt" in request && request.musicLengthMs > promptPathMaxMs) {
@@ -426,8 +427,9 @@ export function registerMusicIpcHandlers(
       const result = await provider.addLayer(request, { signal });
       if (!signal.aborted) {
         keepForAllProjects(projectService, {
-          audio: result.layer,
-          prompt: `${request.part}: ${request.description}`,
+          // The arrangement is paid for too, and the window may fail to take the part out of it.
+          audio: result.layer ?? result.arrangement,
+          prompt: `${result.layer ? "" : "Mix with "}${request.part}: ${request.description}`,
           providerId: provider.id,
         });
       }

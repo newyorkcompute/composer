@@ -27,7 +27,7 @@ import type {
   Track,
   TrackId,
 } from "./types";
-import { defaultInstrumentIdForTrackName } from "./instrument-ids";
+import { instrumentIdForNewTrack } from "./instrument-ids";
 import {
   cloneTrackInserts,
   createDefaultTrackInserts,
@@ -347,7 +347,7 @@ export function createEmptyMidiTrack(name: string): MidiTrack {
     id: createTrackId(),
     name,
     kind: "midi",
-    instrumentId: defaultInstrumentIdForTrackName(name),
+    instrumentId: instrumentIdForNewTrack(name),
     mute: false,
     solo: false,
     volume: 0.85,

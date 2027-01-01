@@ -96,7 +96,8 @@ them:
    in the score, as you do for a `ducker`, a compressor of Composer's own. The track is heard before its fader, so also while it is muted, and `aheadSeconds` says how
    long it has to wait for the device's own sound, or below zero how long that waits for it.
 6. `addSynth` and `addSampler` make instruments that tracks can name too. `addSample` gives a
-   sampler a recording for one pitch, also while it plays.
+   sampler a recording for one pitch, also while it plays. Several for the same pitch and touch take
+   turns, and notes of one `chokeGroup` cut each other off.
 7. `noteOn` and `noteOff` play such an instrument by hand, whether or not the song plays. `stop`
    lets go of the keys too.
 8. `listSettings` has the engine report a plugin's knobs, switches and menus, and `readSettings` how

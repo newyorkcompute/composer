@@ -53,14 +53,14 @@ describe("instrumentIdForMidiFileTrack", () => {
     instrumentIdForMidiFileTrack({ name, program, isDrums });
 
   it("uses the drum kit for drums, whatever they are called", () => {
-    expect(pick("Lead", 25, true)).toBe("drum-kit");
+    expect(pick("Lead", 25, true)).toBe("studio-kit");
   });
 
   it("follows the file's sound, then the name, then falls back to piano", () => {
     expect(pick("Drums", 39)).toBe("reese-bass");
     expect(pick("Track 1", 25)).toBe("pluck");
     expect(pick("Track 1", 127)).toBe("basic-synth");
-    expect(pick("Drums")).toBe("drum-kit");
+    expect(pick("Drums")).toBe("studio-kit");
     expect(pick("Track 1")).toBe("piano");
   });
 });

@@ -41,7 +41,7 @@ describe("Splice chat tools", () => {
       // Other apps have no turns.
       ...(userTurn !== undefined && { getUserTurn: () => userTurn! }),
     });
-  const add = (input: object = {}) => run("addSpliceSound", { soundId: loop.id, ...input });
+  const add = (input: object = {}) => run("addSpliceSound", { soundId: loop.id, startBar: 0, ...input });
 
   beforeEach(async () => {
     vi.resetAllMocks();

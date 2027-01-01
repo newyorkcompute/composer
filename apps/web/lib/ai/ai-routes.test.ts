@@ -215,6 +215,8 @@ describe("chat", () => {
     expect(askedModels).toEqual(["anthropic/claude-opus-5.6"]);
     const [call] = model.doStreamCalls;
     expect(call.prompt[0]).toMatchObject({ role: "system", content: expect.stringContaining("Composer") });
+    // Without an hour's storage, which costs more.
+    expect(call.prompt[0].providerOptions).toEqual({ anthropic: { cacheControl: { type: "ephemeral" } } });
     expect(call.providerOptions).toMatchObject({
       gateway: { only: ["anthropic"] },
       anthropic: { effort: "medium" },
@@ -750,8 +752,9 @@ describe("music", () => {
     expect(await credits()).toBe(90);
   });
 
-  const addPart = (signal?: AbortSignal) =>
+  const addPart = (signal?: AbortSignal, canSplit?: boolean) =>
     composer.lyria(signal).addPart({
+      canSplit,
       requestId,
       mix: audio.bytes,
       durationMs: 60_000,
@@ -764,8 +767,24 @@ describe("music", () => {
   it("returns a new part with its mix, for two requests", async () => {
     google.mockImplementationOnce(async () => song("mix and bass")).mockImplementationOnce(async () => song("bass"));
     const { arrangement, part } = await addPart();
-    expect([decoded(arrangement), decoded(part)]).toEqual(["mix and bass", "bass"]);
+    expect([decoded(arrangement), decoded(part!)]).toEqual(["mix and bass", "bass"]);
     expect(await credits()).toBe(80);
+  });
+
+  it.each([400, 200])("charges one request for a mix that the app splits itself, once Google blocks the part alone with a %i", async (status) => {
+    google
+      .mockImplementationOnce(async () => song("mix and bass"))
+      .mockImplementation(async () => Response.json({ error: { code: "recitation" } }, { status }));
+    const { arrangement, part } = await addPart(undefined, true);
+    expect(decoded(arrangement)).toBe("mix and bass");
+    expect(part).toBeUndefined();
+    expect(await credits()).toBe(90);
+  });
+
+  it("tells the app that Google blocked a part, so that it can ask another service", async () => {
+    google.mockImplementation(async () => Response.json({ error: { code: "recitation" } }, { status: 400 }));
+    await expect(addPart()).rejects.toMatchObject({ refused: true });
+    expect(await credits()).toBe(100);
   });
 
   it("gives back a part that failed halfway, and counts what it cost us", async () => {
