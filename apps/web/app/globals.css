@@ -150,11 +150,7 @@
   /* A song and its wave, on the color of its cover. */
   .song-stage {
     border-radius: 16px;
-    background: linear-gradient(
-      125deg,
-      var(--cover-color),
-      oklch(from var(--cover-color) calc(l * 0.66) calc(c * 0.55) h)
-    );
+    background: var(--cover-color);
     color: var(--color-on-cover);
   }
 

@@ -18,8 +18,11 @@ const nextConfig: NextConfig = {
   // AVIF first: the pictures of the app are the slowest part of the home page on a phone.
   images: { formats: ["image/avif", "image/webp"] },
   headers: async () => [{ source: "/:path*", headers: SECURITY_HEADERS }],
-  // The picture for links to a profile reads these itself.
-  outputFileTracingIncludes: { "/people/[[]handle[]]/picture": ["./components/songs/profile-covers/*.png"] },
+  // The pictures for links to a profile and to a song read these themselves.
+  outputFileTracingIncludes: {
+    "/people/[[]handle[]]/picture": ["./components/songs/profile-covers/*.png"],
+    "/songs/[[]id[]]/picture": ["./components/songs/link-picture-fonts/*.ttf", "../../packages/ui/src/song-covers/*.jpg"],
+  },
   // Known to the browser too. BotID only exists on Vercel, and elsewhere its script would block the form.
   env: { ON_VERCEL: process.env.VERCEL ?? "" },
   // Our own AGENTS.md in this folder says where to read Next's documentation.
