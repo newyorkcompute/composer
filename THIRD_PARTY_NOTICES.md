@@ -36,6 +36,9 @@ these companies endorse Composer. The drawings of the OpenAI and ACE Music logos
 [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT, LobeHub), and the Google one from
 [theSVG](https://github.com/glincker/thesvg) (MIT, copyright 2025 thesvg.org). The other three are the companies' own files.
 
+The X logo in the website's footer belongs to X Corp. and only marks a link to X. Its drawing comes from
+[Simple Icons](https://github.com/simple-icons/simple-icons) (CC0).
+
 ## Chromium
 
 The compressor (`packages/engine/native/compressor.cpp`) and the synth waves
