@@ -228,10 +228,12 @@ describe("running live", () => {
   it("plays on when another output is chosen", async () => {
     engine = startLiveEngine();
     engine.send(...setUp(tone), commands.setOutput("Headphones"), commands.setScore(score({ endSeconds: 5 })), play());
-    await engine.status(({ position }) => position.isPlaying);
-    engine.send(commands.setOutput(null), commands.play({ id: 2, fromSeconds: 1, countInSeconds: 0, countInClicks: [] }));
-    const { position } = await engine.status(({ position }) => position.play === 2);
-    expect(position.isPlaying).toBe(true);
+    const { position: before } = await engine.status(({ position }) => position.isPlaying);
+    engine.send(commands.setOutput(null));
+    const later = Date.now() + 300;
+    const { position, levels } = await engine.status(({ levels }) => Date.now() > later && levels !== undefined);
+    expect(position).toEqual(before);
+    expect(levels!.peaks[0]![0]).toBeGreaterThan(0);
   });
 
   it("reports the position and levels, and says when the song has ended", async () => {

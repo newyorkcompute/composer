@@ -134,13 +134,14 @@ class Speakers : public Output {
     close();
     try {
       reopen(device);
+      device_ = device;
     } catch (const std::runtime_error&) {
       // Another program may have it to itself.
       if (device == kAudioObjectUnknown) throw;
       close();
       reopen(kAudioObjectUnknown);
+      device_ = kAudioObjectUnknown;
     }
-    device_ = device;
   }
 
   /// What the device and its stream add after a buffer's own time stamp, which Bluetooth can make
@@ -241,7 +242,7 @@ class Speakers : public Output {
   }
 
   AudioUnit unit_ = nullptr;
-  /// The one that was chosen, even if it could not be opened. Unknown for the computer's own choice.
+  /// The one that it plays through. Unknown for the computer's own choice.
   AudioDeviceID device_ = kAudioObjectUnknown;
   bool isRunning_ = false;
   const double sampleRate_;

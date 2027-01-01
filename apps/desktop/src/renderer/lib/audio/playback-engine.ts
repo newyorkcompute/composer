@@ -193,6 +193,8 @@ class PlaybackEngine implements AudioEngine {
   private takesToPreload: readonly ClipAudioFields[] = [];
   /** Another engine plays the song from now on. */
   private isStandby = false;
+  /** The output that was asked for last. Empty for the system default. */
+  private outputId = "";
   /** Transport events that belong to no clip, with the time each one fires. */
   private scheduledEvents = new Map<number, number>();
   private metronomeClickIds = new Set<number>();
@@ -717,15 +719,19 @@ class PlaybackEngine implements AudioEngine {
   }
 
   setOutput(output: SoundOutput | null): void {
-    void this.switchOutput(output?.deviceId ?? "");
+    this.outputId = output?.deviceId ?? "";
+    void this.switchOutput(this.outputId);
   }
 
   private async switchOutput(deviceId: string): Promise<void> {
     const context = liveAudioContext();
-    // Another program may have it to itself.
-    await context.setSinkId(deviceId).catch(() => context.setSinkId(""));
-    // Chromium suspends the context when the output that it plays through is unplugged.
-    if (this.playRequests.isRequested()) await Tone.start();
+    await context.setSinkId(deviceId).catch(() => {
+      // Another program may have it to itself. By now, yet another output may have been chosen.
+      if (this.outputId === deviceId) return context.setSinkId("");
+    });
+    // Chromium suspends the context when the output that it plays through is unplugged. One that
+    // has never run stays at rest.
+    if (context.currentTime > 0) await Tone.start();
   }
 
   /**

@@ -37,10 +37,12 @@ vi.mock("./metronome-click", () => metronomeClick);
 
 const outputTimestamp = vi.hoisted(() => ({ contextTime: 0, performanceTime: 0 }));
 
+const audioClock = vi.hoisted(() => ({ currentTime: 0 }));
+
 const setSinkId = vi.hoisted(() => vi.fn(async (_deviceId: string) => {}));
 
 vi.mock("./live-audio-context", () => ({
-  liveAudioContext: () => ({ getOutputTimestamp: () => outputTimestamp, setSinkId }),
+  liveAudioContext: () => ({ ...audioClock, getOutputTimestamp: () => outputTimestamp, setSinkId }),
 }));
 
 vi.mock("./note-player", () => ({
@@ -266,25 +268,45 @@ describe("playbackEngine queries", () => {
 });
 
 describe("playbackEngine output", () => {
-  afterEach(() => {
-    playbackEngine.stop();
-    vi.unstubAllGlobals();
+  const usb = { deviceId: "usb", label: "USB headphones" };
+
+  beforeEach(() => {
+    vi.mocked(Tone.start).mockClear();
     setSinkId.mockClear();
+  });
+
+  afterEach(() => {
+    audioClock.currentTime = 0;
   });
 
   it("falls back to the system default when the chosen output can't be opened", async () => {
     setSinkId.mockRejectedValueOnce(new DOMException("in use", "AbortError"));
-    playbackEngine.setOutput({ deviceId: "usb", label: "USB headphones" });
+    playbackEngine.setOutput(usb);
     await vi.waitFor(() => expect(setSinkId.mock.calls).toEqual([["usb"], [""]]));
   });
 
-  it("plays on through the system default once the chosen output is unplugged", async () => {
-    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
-    vi.stubGlobal("cancelAnimationFrame", vi.fn());
-    await playbackEngine.play({ ...cloneProject(DEMO_PROJECT), tempo: 120 });
-    vi.mocked(Tone.start).mockClear();
+  it("keeps a newer choice when an older one can't be opened", async () => {
+    audioClock.currentTime = 1;
+    const opening = Promise.withResolvers<void>();
+    setSinkId.mockReturnValueOnce(opening.promise);
+    playbackEngine.setOutput(usb);
+    playbackEngine.setOutput({ deviceId: "speakers", label: "Speakers" });
+    opening.reject(new DOMException("in use", "AbortError"));
+    await vi.waitFor(() => expect(Tone.start).toHaveBeenCalledTimes(2));
+    expect(setSinkId.mock.calls).toEqual([["usb"], ["speakers"]]);
+  });
+
+  it("goes on through the system default once the chosen output is unplugged", async () => {
+    audioClock.currentTime = 1;
     playbackEngine.setOutput(null);
     await vi.waitFor(() => expect(Tone.start).toHaveBeenCalledOnce());
+  });
+
+  it("doesn't start audio that has never played", async () => {
+    playbackEngine.setOutput(null);
+    await vi.waitFor(() => expect(setSinkId).toHaveBeenCalledOnce());
+    await Promise.resolve();
+    expect(Tone.start).not.toHaveBeenCalled();
   });
 });
 
