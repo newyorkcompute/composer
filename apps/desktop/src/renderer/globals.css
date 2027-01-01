@@ -5722,6 +5722,10 @@ body {
   gap: 0.375rem;
 }
 
+.editor-composer-scope-chips:empty {
+  display: none;
+}
+
 .editor-composer-chip {
   font-size: var(--type-caption-size);
 }
@@ -5873,6 +5877,27 @@ body {
 .editor-composer-box[data-drop-target] {
   border-color: var(--ring);
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+
+/* Audio that goes with a chat message. */
+.editor-chat-audio {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 17rem;
+  max-width: 100%;
+  padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--secondary);
+}
+
+.editor-chat-audio-wave {
+  position: relative;
+  flex: 1;
+  min-width: 2rem;
+  height: 1.5rem;
+  color: var(--clip-color);
 }
 
 .editor-composer-bar {

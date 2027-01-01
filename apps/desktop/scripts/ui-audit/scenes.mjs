@@ -41,6 +41,11 @@ async function reopenWithChat(page, chat) {
  * With `needsPlugin` too, `PLUGIN_HOME` has a plugin that the app can play.
  * With `isFirstLaunch` too, that app starts with the welcome screen.
  */
+async function startHum(page) {
+  await press(page, "button", "Add to message");
+  await press(page, "menuitem", "Hum or sing");
+}
+
 export const SCENES = [
   {
     id: "empty-project",
@@ -461,6 +466,29 @@ export const SCENES = [
     open: (page) => press(page, "button", "Dictate"),
     shows: find("button", "Finish dictation"),
     close: (page) => press(page, "button", "Cancel dictation"),
+  },
+  {
+    id: "chat-add-menu",
+    open: (page) => press(page, "button", "Add to message"),
+    shows: find("menuitem", "Hum or sing"),
+    close: escape,
+  },
+  {
+    id: "chat-hum",
+    open: startHum,
+    shows: find("button", "Finish recording"),
+    close: (page) => press(page, "button", "Cancel"),
+  },
+  {
+    id: "chat-attached-audio",
+    open: async (page) => {
+      await startHum(page);
+      // Past the count-in, so that there is something to keep.
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      await press(page, "button", "Finish recording");
+    },
+    shows: find("button", "Remove Hum 1"),
+    close: (page) => press(page, "button", "Remove Hum 1"),
   },
   {
     id: "chat-queue",

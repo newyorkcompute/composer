@@ -352,6 +352,7 @@ export type ProjectPatch =
   /** The channel is a track or a group. */
   | { type: "renameChannel"; channelId: string; name: string }
   | { type: "setTrackMute"; trackId: TrackId; mute: boolean }
+  | { type: "setTrackSolo"; trackId: TrackId; solo: boolean }
   | { type: "setChannelMix"; channelId: string; mix: ChannelMix }
   | { type: "addSharedEffect"; effect: SharedEffect }
   | { type: "setTempo"; tempo: number }

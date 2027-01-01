@@ -17,6 +17,8 @@ import { LYRIA_SAMPLE_RATE } from "./decode-asset-channels";
 export const MIN_MIX_SECONDS = 15;
 const VOCAL_NAME =
   /\b(vocals?|vox|voices?|a ?capp?ella|lyrics|sing(er|ing)|rap)\b/i;
+/** The name of a recording from the chat, not of an instrument such as "Synth hum". */
+const HUM_NAME = /^\s*hum(ming)?\s*$/i;
 
 export interface LayerMix {
   wav: Uint8Array;
@@ -31,7 +33,7 @@ export function isVocalName(name: string): boolean {
   const words = name
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/[^a-zA-Z]+/g, " ");
-  return VOCAL_NAME.test(words);
+  return VOCAL_NAME.test(words) || HUM_NAME.test(words);
 }
 
 export interface LayerTracks {
@@ -49,9 +51,14 @@ export function layerTracks(project: Project, barRange: BarRange): LayerTracks {
   );
   const isVocal = (track: Track) =>
     track.kind === "audio" &&
-    [track, ...track.clips].some(({ name }) => isVocalName(name));
+    [track, ...track.clips.filter(playsInSection)].some(({ name }) => isVocalName(name));
+  // A voice in earlier bars can still echo in these.
+  const withoutVoice = (track: Track): Track =>
+    track.kind === "audio"
+      ? { ...track, clips: track.clips.filter(({ name }) => !isVocalName(name)) }
+      : track;
   return {
-    mixed: heard.filter((track) => !isVocal(track)),
+    mixed: heard.filter((track) => !isVocal(track)).map(withoutVoice),
     vocals: heard.filter(isVocal),
   };
 }

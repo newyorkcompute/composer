@@ -26,6 +26,7 @@ import {
   barsToBeats,
   MAX_PROJECT_BARS,
   type Beat,
+  type ClipId,
   type Project,
   type ProjectPatch,
   type StoreAction,
@@ -33,6 +34,7 @@ import {
 } from "@composer/song";
 import { classifyImportFileName, type ImportFileKind } from "../../../shared/import-file-types";
 import { MAX_PROJECT_TRACKS } from "@composer/song/project-file";
+import { hasRoomForTrack, TRACK_LIMIT_MESSAGE } from "@/lib/editor/track-limit";
 import {
   assertImportBatchSize,
   sumFileSizes,
@@ -203,7 +205,7 @@ export async function applyImportedAudio(
   options: DropImportOptions,
   token: ImportGuardSnapshot,
   deps: EditorFileImportDeps,
-): Promise<{ trackId: TrackId; startBeat: Beat; durationBeats: Beat }> {
+): Promise<{ clipId: ClipId; trackId: TrackId; startBeat: Beat; durationBeats: Beat }> {
   try {
     const { durationSeconds, loop } = await measureImportedAudio(imported, deps.getProject());
     assertNotStale(token, deps);
@@ -231,9 +233,12 @@ export async function applyImportedAudio(
       selectedTrackIds: project.selection.trackIds,
       selection: project.selection,
     });
+    if (result.patches.some(({ type }) => type === "addAudioTrack") && !hasRoomForTrack(project)) {
+      throw new Error(TRACK_LIMIT_MESSAGE);
+    }
     deps.dispatch({ type: "COMMIT_PATCHES", patches: [...startSong, ...extend, ...result.patches] });
     deps.dispatch({ type: "SET_SELECTION", selection: result.selection });
-    return result.placement;
+    return { ...result.placement, clipId: result.clip.id };
   } catch (error) {
     await deps.cleanupStagedAsset(imported.assetPath, token.projectGeneration);
     throw error;

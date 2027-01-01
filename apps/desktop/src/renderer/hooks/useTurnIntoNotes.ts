@@ -2,6 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { turnClipIntoNotes } from "@/lib/editor/clip-to-notes";
+import { notesStillFit } from "@/lib/editor/notes-still-fit";
 import { findAudioClip, type ClipId, type Project, type TrackId } from "@composer/song";
 import { useProjectStore } from "./useProjectStore";
 
@@ -27,12 +28,7 @@ export function useTurnIntoNotes(reportProblem: (text: string, project: Project)
           reportProblem("No melody found in this clip", now);
           return;
         }
-        const currentClip = findAudioClip(now, trackId, clipId);
-        // Undo swaps in copies, so an unchanged clip can still be another object.
-        if (
-          now.tempo !== before.tempo ||
-          JSON.stringify(currentClip) !== JSON.stringify(clip)
-        ) {
+        if (!notesStillFit(clip, before.tempo, now)) {
           reportProblem("The clip or tempo changed, so its notes no longer fit. Try again.", now);
           return;
         }

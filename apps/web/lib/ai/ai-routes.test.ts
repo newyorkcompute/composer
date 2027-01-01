@@ -222,11 +222,11 @@ describe("chat", () => {
   });
 
   it("only lets the answer get as long as the credits reach", async () => {
-    ana = await ledger.reset({ credits: 10 });
+    ana = await ledger.reset({ credits: 12 });
     signedInAs = ana;
     await read(await chat());
     const { maxOutputTokens } = model.doStreamCalls[0];
-    // $0.10 minus the input, at $10 a million.
+    // $0.12 minus the input, at $10 a million.
     expect(maxOutputTokens).toBeGreaterThan(1_000);
     expect(maxOutputTokens).toBeLessThan(10_000);
   });

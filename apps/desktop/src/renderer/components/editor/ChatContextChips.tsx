@@ -59,6 +59,8 @@ function RemovableChip({
 
 interface ChatContextChipsProps {
   contextRefs: readonly AgentContextRef[];
+  /** Attached audio says by itself what the message is about, in place of the selection. */
+  hasAttachedAudio?: boolean;
   audioTarget: AudioGenerationTarget | null;
   audioInpaintTarget: AudioInpaintTarget | null | undefined;
   audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
@@ -74,6 +76,7 @@ interface ChatContextChipsProps {
 
 export function ChatContextChips({
   contextRefs,
+  hasAttachedAudio = false,
   audioTarget,
   audioInpaintTarget,
   audioReferenceConditioningTarget,
@@ -88,6 +91,7 @@ export function ChatContextChips({
   return (
     <div className="editor-composer-scope-chips">
       {contextRefs.length === 0 &&
+        !hasAttachedAudio &&
         !audioTarget &&
         !audioInpaintTarget &&
         !audioReferenceConditioningTarget && (
@@ -95,7 +99,7 @@ export function ChatContextChips({
           Full project
         </ContextChip>
       )}
-      {chatContextTags(contextRefs).map((ref) => {
+      {chatContextTags(hasAttachedAudio ? [] : contextRefs).map((ref) => {
         const label = formatContextRefLabel(ref);
         return (
           <RemovableChip

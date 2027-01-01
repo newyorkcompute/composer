@@ -8,6 +8,7 @@ import { arrangeBars } from "./arrange-bars";
 import { withNewTrackColor } from "./track-colors";
 import { withNewTakeNoteIds } from "./midi-clip-takes";
 import { rememberByObject } from "./remember-by-object";
+import { withSolo } from "./track-groups";
 import type {
   AudioClip,
   AudioTrack,
@@ -232,6 +233,8 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
           track.id === patch.trackId ? { ...track, mute: patch.mute } : track,
         ),
       };
+    case "setTrackSolo":
+      return withSolo(project, [patch.trackId], patch.solo);
     case "setChannelMix":
       return withChannelMix(project, patch.channelId, patch.mix);
     case "addSharedEffect":

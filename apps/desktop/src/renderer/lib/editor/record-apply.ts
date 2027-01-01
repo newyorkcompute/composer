@@ -4,9 +4,11 @@ import {
   buildImportedAudioApply,
   buildImportedMidiApply,
 } from "@/lib/editor/drop-import-apply";
-import { fitClipWithinProject } from "@composer/song/clip-edit";
+import { extendProjectPatches, fitClipWithinProject, projectEndBeat } from "@composer/song/clip-edit";
 import {
   createClipId,
+  MAX_PROJECT_BARS,
+  type AudioClip,
   type Beat,
   type MidiNote,
   type Project,
@@ -20,6 +22,20 @@ import type { ImportedAudioFile } from "../../../shared/ipc";
 export type RecordedFile = ImportedAudioFile & { sourceSeconds: number };
 
 export type RecordingKind = "audio" | "midi";
+
+/** The clip and a new track take this name, so it counts up like the names of tracks. */
+export function recordingFileName(title: string, { tracks }: Project): string {
+  const taken = new Set(tracks.flatMap(({ name, clips }) => [name, ...clips.map((clip) => clip.name)]));
+  let number = 1;
+  while (taken.has(`${title} ${number}`)) number += 1;
+  return `${title} ${number}.wav`;
+}
+
+/** Makes the song reach `endBeat`, or as near as the longest song allows. */
+export function makeRoomPatches(project: Project, endBeat: number): ProjectPatch[] {
+  const longestSong = projectEndBeat(MAX_PROJECT_BARS, barBeats(project.timeSignature));
+  return extendProjectPatches(project, Math.min(endBeat, longestSong));
+}
 
 export function resolveRecordingTargetKind(
   tracks: ReadonlyArray<{ id: string; kind: string }>,
@@ -49,6 +65,7 @@ export function buildRecordedAudioApply(args: {
   selection: Selection;
   preferTrackId?: TrackId;
 }): {
+  clip: AudioClip;
   patches: ProjectPatch[];
   selection: Selection;
   placement: { trackId: TrackId; startBeat: Beat; durationBeats: Beat };

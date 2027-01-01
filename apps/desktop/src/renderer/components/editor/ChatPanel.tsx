@@ -25,6 +25,7 @@ import { newestReplyClips } from "@/lib/agent/written-part";
 import { getCredits, subscribeCredits } from "@/hooks/credits";
 import { useAgentAvailability } from "@/hooks/useAgentAvailability";
 import type { QueuedMessage } from "@/hooks/useMessageQueue";
+import { useClipAttachment } from "@/hooks/useClipAttachment";
 import { useDictation } from "@/hooks/useDictation";
 import { usePictureDrop } from "@/hooks/usePictureDrop";
 import { measureTypedText, type TypedText } from "@/lib/ui/send-motion";
@@ -142,7 +143,8 @@ export const ChatPanel = memo(function ChatPanel({
     if (canSend) viewModel.handleSend(text, [], clipId);
     // Never lose what the user was typing.
     if (!canSend || typed) viewModel.setPrompt(typed || text);
-    if (!canSend && !typed) viewModel.setDraftClipId(clipId);
+    // Audio that is attached stays, unless the text is about another clip.
+    if (!canSend && !typed && clipId) viewModel.setDraftClipId(clipId);
     if (isDraft) promptRef.current?.focus();
     onChatRequestHandled?.();
   });
@@ -173,14 +175,22 @@ export const ChatPanel = memo(function ChatPanel({
     viewModel.queue.remove(id);
     putTextBack(text, clipId);
   };
+  const isBoxShown = isOpen && !needsSetup;
   const dictation = useDictation({
     isAvailable: agentStatus != null && canDictate(agentStatus),
-    isBoxShown: isOpen && !needsSetup,
+    isBoxShown,
     names: viewModel.store.committed.tracks.map(({ name }) => name),
     onText: (text) => {
       viewModel.setPrompt((typed) => (typed.trim() ? `${typed.trimEnd()} ${text}` : text));
       promptRef.current?.focus();
     },
+  });
+  const attachment = useClipAttachment({
+    isBoxShown,
+    draftClipId: viewModel.draftClipId,
+    draftClipNewTrackId: viewModel.draftClipNewTrackId,
+    setDraftClipId: viewModel.setDraftClipId,
+    promptRef,
   });
   const { undone } = viewModel;
   const handleGoBack = async (message: UIMessage) => {
@@ -304,6 +314,7 @@ export const ChatPanel = memo(function ChatPanel({
         onRetry={dictation.retry}
         onDismiss={dictation.clearError}
       />
+      <ChatErrorBar message={attachment.error} onDismiss={attachment.clearError} />
       <ChatErrorBar message={draftPictures.error} onDismiss={draftPictures.clearError} />
 
       <ChatPanelPlanSections
@@ -343,6 +354,8 @@ export const ChatPanel = memo(function ChatPanel({
           dictation={dictation}
           prompt={viewModel.prompt}
           draftPictures={draftPictures}
+          attachment={attachment}
+          isSongBusy={viewModel.controlsDisabled}
           isPictureDrag={isPictureDrag}
           agentSendBlocked={agentSendBlocked}
           isBusy={viewModel.isBusy}

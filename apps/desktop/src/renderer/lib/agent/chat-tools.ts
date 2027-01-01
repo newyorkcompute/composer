@@ -132,6 +132,7 @@ import { runArrangeSong, runEditSections } from "@/lib/agent/chat-tools-sections
 import { findMixChannel } from "@/lib/agent/mix-channel";
 import { runAnalyzeAudioTool } from "@/lib/agent/chat-tools-analyze-audio";
 import { runUnderstandSample } from "@/lib/agent/chat-tools-understand-sample";
+import { runTurnIntoNotes } from "@/lib/agent/chat-tools-turn-into-notes";
 import { runListenToAudio } from "@/lib/agent/chat-tools-listen";
 import { runAddSpliceSound, runSearchSplice, spliceFailure } from "@/lib/agent/chat-tools-splice";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
@@ -1323,6 +1324,9 @@ export async function executeChatTool(
         input as Parameters<typeof runUnderstandSample>[0],
         deps,
       );
+
+    case "turnIntoNotes":
+      return await runTurnIntoNotes(input as AgentToolInput<"turnIntoNotes">, deps);
 
     case "editNotes":
       return runEditNotesTool(

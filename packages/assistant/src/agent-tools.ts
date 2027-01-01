@@ -558,6 +558,22 @@ export const AGENT_TOOL_DEFINITIONS = {
         .describe("Only what the user told you, never your own guess."),
     }),
   },
+  turnIntoNotes: {
+    description:
+      "Write the melody of an audio clip, such as humming or singing, as notes on a new MIDI track in the same place. Hears one voice or instrument, not chords or a full mix. Free and local, so never ask first. Mutes the clip's track unless keepOriginal is true.",
+    inputSchema: z.object({
+      clipId: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Audio clip id. Defaults to the sole selected audio clip."),
+      name: partName.optional().describe('Such as "Piano melody".'),
+      instrument: z
+        .enum(INSTRUMENT_IDS)
+        .optional(),
+      keepOriginal: z.boolean().optional(),
+    }),
+  },
   listenToAudio: {
     description:
       "Let Google Gemini hear the selected bars, or one audio clip, and describe them: the instruments, the key, the chords in each bar, the drum pattern and what could be added. Works with any music provider. It cannot tell whether parts fit together, are in tune or are in time. Uploads that audio to Google and makes one paid request.",

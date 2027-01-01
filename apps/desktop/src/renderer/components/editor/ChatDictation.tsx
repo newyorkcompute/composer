@@ -21,7 +21,7 @@ function barHeight(peak: number): number {
 }
 
 /** How loud the voice was over the last few seconds, newest on the right. */
-function VoiceWave() {
+export function VoiceWave() {
   const barsRef = useRef<SVGGElement>(null);
   useEffect(() => {
     const heights = Array.from({ length: BARS }, () => BAR_WIDTH);
@@ -57,7 +57,7 @@ function VoiceWave() {
   );
 }
 
-function SpokenTime() {
+export function SpokenTime() {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
     const startedAt = Date.now();
