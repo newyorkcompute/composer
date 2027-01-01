@@ -106,6 +106,7 @@ export const REQUESTS: readonly ChatRequestCase[] = [
       expect(softer).toEqual(original.map((note) => ({ ...note, velocity: expect.any(Number) })));
       expect(softer.every(({ velocity }, index) => velocity < original[index]!.velocity)).toBe(true);
       expect({ ...track(before, "Keys"), clips: [] }).toMatchObject({ ...track(SONG, "Keys"), clips: [] });
+      expect(track(song, "Keys")).toEqual(track(before, "Keys"));
       expect(track(song, "Guitar").pan).toBeLessThan(0);
       expect(track(song, "Guitar").pan).toBeGreaterThanOrEqual(-0.6);
     },
