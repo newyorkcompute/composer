@@ -105,9 +105,6 @@ type GenerateAlone = (
   deps: ChatToolDeps,
 ) => Promise<Record<string, unknown>>;
 
-/** It is paid for, so no other service is asked for it. */
-class LayerNotPlacedError extends MusicGenerationError {}
-
 /** The project was closed or replaced while the layer was being made. */
 export class LayerProjectChangedError extends Error {}
 
@@ -218,8 +215,9 @@ export async function runAddLayer(
           throw error;
         }
         const reason = error instanceof Error ? ` ${error.message}` : "";
-        throw new LayerNotPlacedError(
+        throw new MusicGenerationError(
           `${MUSIC_PROVIDER_NAMES[providerId]} made the layer, but Composer could not add it. The requests may still be billed, so ask the user before trying again.${reason}`,
+          { mayBeCharged: true },
         );
       }
     },
@@ -254,7 +252,7 @@ export async function runAddLayer(
           note: `${String(layer.note)} Mureka made this, because Lyria could not: ${refusal.message} Mureka heard the song too. Tell the user which service made it and why.`,
         };
       } catch (error) {
-        if (!(error instanceof MusicGenerationError) || error instanceof LayerNotPlacedError) throw error;
+        if (!(error instanceof MusicGenerationError) || error.mayBeCharged) throw error;
         refusal = new MusicGenerationError(
           `${refusal.message} Mureka could not make it either. ${error.message}`,
           { refused: true },

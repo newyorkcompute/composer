@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { MusicCancelledError } from "./errors";
+import { MusicCancelledError, type MusicGenerationError } from "./errors";
 import { addMurekaPart, generateMurekaMusic } from "./mureka";
 import { murekaPartType } from "./mureka-limits";
 
@@ -319,6 +319,16 @@ describe("a part from Mureka", () => {
     expect(onCharge).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["the download fails", [json(TASK), json(done()), new Response("", { status: 404 })], true],
+    ["the server fails on the request", [refusal(500, "Server error")], true],
+    ["the credit has run out", [refusal(429, "You exceeded your current quota")], false],
+    ["Mureka gives up", [json(TASK), json({ status: "failed" })], false],
+  ])("says whether it may be charged when %s", async (_, replies, mayBeCharged) => {
+    const error = await addPart([json({ id: "file-1" }), ...replies]).part.catch((reason: unknown) => reason);
+    expect((error as MusicGenerationError).mayBeCharged ?? false).toBe(mayBeCharged);
+  });
+
   it("is not asked for when Mureka has no such part", async () => {
     const { part, fetch } = addPart([], { part: "choir" });
     await expect(part).rejects.toThrow("Nothing was generated");
@@ -331,6 +341,7 @@ describe("a part from Mureka", () => {
     ["bass drum", "Drums"],
     ["Shaker", "Percussion"],
     ["808", "Bass"],
+    ["bass trombone", "Brass"],
     ["bass guitar", "Bass"],
     ["Rhodes", "Keyboard"],
     ["warm pad", "Synth"],

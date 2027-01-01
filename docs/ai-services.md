@@ -55,7 +55,7 @@ Composer uses Mureka V9.6 for songs and V8 for layers. Get a key and prepaid cre
 - Songs are 2 to 5 minutes long. A shorter part is cut out of a longer piece, for the same price.
 - The chat writes lyrics when you have none.
 - A song follows the tempo and key loosely, and can't hear yours. A layer does hear it: drums, percussion, bass, guitar, keys, strings, synths, brass, woodwinds or effects that fit.
-- When Google blocks a layer, Mureka writes it instead, if you have a key.
+- When Google blocks a layer, Composer tries Mureka if you have a key for it and it writes that kind of instrument.
 - It makes one song at a time on most accounts, so a second one waits for the first.
 - A song that you stop is still charged, because Mureka can't cancel one.
 

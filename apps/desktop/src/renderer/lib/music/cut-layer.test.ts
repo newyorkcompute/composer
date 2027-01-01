@@ -65,11 +65,14 @@ describe("cutLayer", () => {
   );
 
   it("turns a part that comes alone down to the mix, and trusts one as long as the mix", () => {
-    const alone = (layer: Float32Array) =>
-      cutLayer({ mix: [mix], layer: [layer], sampleRate: SAMPLE_RATE, length: LENGTH });
+    const alone = (layer: Float32Array, over = mix) =>
+      cutLayer({ mix: [over], layer: [layer], sampleRate: SAMPLE_RATE, length: LENGTH });
     const loud = alone(mix.map((sample) => sample * 2));
     expect(loud.timingConfirmed).toBe(true);
     expect(decode(loud.wav)[SAMPLE_RATE]).toBeCloseTo(mix[SAMPLE_RATE]!, 3);
+
+    const faint = mix.map((sample) => sample / 10_000);
+    expect(Math.max(...decode(alone(mix, faint).wav))).toBeLessThan(0.01);
 
     const quiet = mix.map((sample) => sample / 2);
     expect(decode(alone(quiet).wav)[SAMPLE_RATE]).toBeCloseTo(quiet[SAMPLE_RATE]!, 3);

@@ -704,6 +704,17 @@ describe("addLayer chat tool", () => {
       expect(generate).not.toHaveBeenCalled();
     });
 
+    it("pays nobody else when Mureka may have charged", async () => {
+      keys("lyria", "elevenlabs", "mureka");
+      addLayer.mockImplementation(async ({ providerId }) => {
+        throw providerId === "lyria"
+          ? new MusicGenerationError("Blocked.", { refused: true })
+          : new MusicGenerationError("The download failed.", { mayBeCharged: true });
+      });
+      expect(await setup().run(drums)).toMatchObject({ message: "The download failed." });
+      expect(generate).not.toHaveBeenCalled();
+    });
+
     it("doesn't ask Mureka after Stop", async () => {
       keys("lyria", "mureka");
       addLayer.mockImplementation(async () => {

@@ -7,6 +7,8 @@ const FADE_SECONDS = 0.005;
 const MATCH_WINDOW_SECONDS = 6;
 /** How much the length of a part may differ from the mix that it was written over. */
 const SAME_LENGTH_SECONDS = 0.1;
+/** The quietest level that loudness can be measured at, in LUFS. */
+const LOUDNESS_FLOOR = -70;
 /** Peak below about -60 dB. */
 const SILENT_PEAK = 0.001;
 
@@ -62,8 +64,9 @@ function layerTiming({ mix, arrangement, layer, sampleRate }: CutLayerInput) {
 /** Mureka masters a part as loud as a whole song, so it is turned down to the mix. Lyria's fits already. */
 function layerGain({ mix, arrangement, layer }: CutLayerInput): number {
   if (arrangement) return 1;
-  const [target, loudness] = [integratedLoudness(mix), integratedLoudness(layer)];
-  return target === null || loudness === null ? 1 : Math.min(1, 10 ** ((target - loudness) / 20));
+  const loudness = integratedLoudness(layer);
+  const target = integratedLoudness(mix) ?? LOUDNESS_FLOOR;
+  return loudness === null ? 1 : Math.min(1, 10 ** ((target - loudness) / 20));
 }
 
 export function cutLayer(input: CutLayerInput): CutLayer {

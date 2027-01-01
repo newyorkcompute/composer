@@ -14,11 +14,11 @@ const PART_TYPES = [
   ["Percussion", /\b(percussion|shakers?|tambourines?|congas?|bongos?|claps?|cowbells?|maracas)\b/],
   ["Drums", /\b(drums?|drumkit|breakbeats?|beat|kicks?|snares?|hi ?hats?|hats?|cymbals?)\b/],
   ["Woodwinds", /\b(woodwinds?|sax(ophones?)?|flutes?|clarinets?|oboes?|bassoons?)\b/],
+  ["Brass", /\b(brass|trumpets?|trombones?|horns?|tubas?)\b/],
   ["Bass", /\b(bass(es|line)?|808s?)\b/],
   ["Guitar", /\b(guitars?|ukuleles?|banjos?|mandolins?)\b/],
   ["Keyboard", /\b(keys|keyboards?|pianos?|rhodes|wurlitzer|organs?|clavinet|harpsichord)\b/],
   ["Strings", /\b(strings?|violins?|violas?|cellos?|fiddles?)\b/],
-  ["Brass", /\b(brass|trumpets?|trombones?|horns?|tubas?)\b/],
   ["Synth", /\b(synths?|synthesizers?|pads?|arps?|arpeggios?|plucks?)\b/],
   ["FX", /\b(fx|effects?|risers?|sweeps?|impacts?)\b/],
 ] as const;

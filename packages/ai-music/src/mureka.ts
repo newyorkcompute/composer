@@ -127,7 +127,12 @@ export async function addMurekaPart(
   }
   const prompt = `${input.description}, ${Number(input.tempoBpm.toFixed(2))} BPM`;
   assertPromptFits(prompt);
-  return runSongTask(MUREKA, deps, async (task) => {
+  let isCharged = false;
+  const onCharge = () => {
+    isCharged = true;
+    deps.onCharge?.();
+  };
+  const part = runSongTask(MUREKA, deps, async (task) => {
     const { data, type: mimeType } = input.mix;
     const form = new FormData();
     form.set("purpose", "audio");
@@ -136,7 +141,7 @@ export async function addMurekaPart(
       new File([new Uint8Array(data)], mimeType === "audio/mp4" ? "mix.m4a" : "mix.mp3", { type: mimeType }),
     );
     const upload = await task.request(`${API_URL}/files/upload`, readJson, { method: "POST", body: form });
-    const made = await runMurekaTask(task, deps.onCharge, {
+    const made = await runMurekaTask(task, onCharge, {
       url: `${API_URL}/track/generate`,
       queryUrl: `${API_URL}/song/query`,
       body: { upload_audio_id: task.readAnswer(submittedSchema, upload).id, generate_type: type, prompt },
@@ -153,6 +158,13 @@ export async function addMurekaPart(
         outputFormat: made.outputFormat,
       },
     };
+  });
+  return part.catch((error: unknown) => {
+    if (!isCharged || !(error instanceof MusicGenerationError)) throw error;
+    throw new MusicGenerationError(
+      `${error.message} Mureka charged for this part, so ask the user before making it again.`,
+      { mayBeCharged: true },
+    );
   });
 }
 
