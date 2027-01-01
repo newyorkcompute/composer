@@ -53,9 +53,22 @@ function nextPowerOfTwo(value: number): number {
   return power;
 }
 
+/** The cosines and sines of the first half turn, by length. Every caller uses the same few. */
+const halfTurns = new Map<number, { cosines: Float64Array; sines: Float64Array }>();
+
+function halfTurn(length: number) {
+  const known = halfTurns.get(length);
+  if (known) return known;
+  const angles = Float64Array.from({ length: length / 2 }, (_, i) => (-2 * Math.PI * i) / length);
+  const turn = { cosines: angles.map(Math.cos), sines: angles.map(Math.sin) };
+  halfTurns.set(length, turn);
+  return turn;
+}
+
 function fftRadix2(real: Float32Array, imag: Float32Array): void {
   const n = real.length;
   if (n <= 1) return;
+  const { cosines, sines } = halfTurn(n);
 
   let j = 0;
   for (let i = 1; i < n; i += 1) {
@@ -77,26 +90,23 @@ function fftRadix2(real: Float32Array, imag: Float32Array): void {
 
   for (let size = 2; size <= n; size <<= 1) {
     const halfSize = size >> 1;
-    const angle = (-2 * Math.PI) / size;
-    const wStepReal = Math.cos(angle);
-    const wStepImag = Math.sin(angle);
+    const turnStep = n / size;
     for (let i = 0; i < n; i += size) {
-      let wReal = 1;
-      let wImag = 0;
       for (let k = 0; k < halfSize; k += 1) {
         const evenIndex = i + k;
-        const oddIndex = i + k + halfSize;
+        const oddIndex = evenIndex + halfSize;
+        const wReal = cosines[k * turnStep]!;
+        const wImag = sines[k * turnStep]!;
         const oddReal = real[oddIndex]!;
         const oddImag = imag[oddIndex]!;
+        const evenReal = real[evenIndex]!;
+        const evenImag = imag[evenIndex]!;
         const tReal = wReal * oddReal - wImag * oddImag;
         const tImag = wReal * oddImag + wImag * oddReal;
-        real[oddIndex] = real[evenIndex]! - tReal;
-        imag[oddIndex] = imag[evenIndex]! - tImag;
-        real[evenIndex] = real[evenIndex]! + tReal;
-        imag[evenIndex] = imag[evenIndex]! + tImag;
-        const nextWReal = wReal * wStepReal - wImag * wStepImag;
-        wImag = wReal * wStepImag + wImag * wStepReal;
-        wReal = nextWReal;
+        real[oddIndex] = evenReal - tReal;
+        imag[oddIndex] = evenImag - tImag;
+        real[evenIndex] = evenReal + tReal;
+        imag[evenIndex] = evenImag + tImag;
       }
     }
   }
@@ -104,16 +114,28 @@ function fftRadix2(real: Float32Array, imag: Float32Array): void {
 
 export function computeMagnitudeSpectrum(frame: Float32Array, applyWindow = true): Float32Array {
   const input = applyWindow ? applyHannWindow(frame) : frame;
-  const fftSize = nextPowerOfTwo(input.length);
-  const real = new Float32Array(fftSize);
-  const imag = new Float32Array(fftSize);
-  for (let i = 0; i < input.length; i += 1) {
-    real[i] = input[i] ?? 0;
+  const fftSize = Math.max(2, nextPowerOfTwo(input.length));
+  // Real sound needs only half the work: every second sample goes in as an imaginary part.
+  const half = fftSize / 2;
+  const real = new Float32Array(half);
+  const imag = new Float32Array(half);
+  for (let i = 0; i < input.length; i += 2) {
+    real[i >> 1] = input[i]!;
+    imag[i >> 1] = input[i + 1] ?? 0;
   }
   fftRadix2(real, imag);
-  const magnitudes = new Float32Array(fftSize / 2);
-  for (let i = 0; i < magnitudes.length; i += 1) {
-    magnitudes[i] = Math.hypot(real[i] ?? 0, imag[i] ?? 0);
+  const { cosines, sines } = halfTurn(fftSize);
+  const magnitudes = new Float32Array(half);
+  for (let bin = 0; bin < half; bin += 1) {
+    const mirror = (half - bin) % half;
+    const evenReal = real[bin]! + real[mirror]!;
+    const evenImag = imag[bin]! - imag[mirror]!;
+    const oddReal = imag[bin]! + imag[mirror]!;
+    const oddImag = real[mirror]! - real[bin]!;
+    const binReal = evenReal + cosines[bin]! * oddReal - sines[bin]! * oddImag;
+    const binImag = evenImag + cosines[bin]! * oddImag + sines[bin]! * oddReal;
+    // Math.hypot takes many times as long, to avoid overflows that audio can't cause.
+    magnitudes[bin] = Math.sqrt(binReal * binReal + binImag * binImag) / 2;
   }
   return magnitudes;
 }
