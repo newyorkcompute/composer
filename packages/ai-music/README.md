@@ -1,6 +1,6 @@
 # @composer/ai-music
 
-Makes music with Google's Lyria, ElevenLabs, ACE Music and Mureka: write a song or a part from a prompt, sing given lyrics, follow a piece of audio, and change or extend a song. ACE Music and Mureka only write whole songs. Lyria can also add one new part to a mix, and ElevenLabs can compose from a plan with sections and split a recording into stems. It is not published yet.
+Makes music with Google's Lyria, ElevenLabs, ACE Music and Mureka: write a song or a part from a prompt, sing given lyrics, follow a piece of audio, and change or extend a song. ACE Music only writes whole songs. Lyria and Mureka can also add one new part to a mix, and ElevenLabs can compose from a plan with sections and split a recording into stems. It is not published yet.
 
 ## Which one to use
 
@@ -10,7 +10,7 @@ Makes music with Google's Lyria, ElevenLabs, ACE Music and Mureka: write a song 
 | Replace a section | `replaceLyriaSection` | `replaceElevenLabsSection` | | |
 | Make a song longer | `extendLyriaSong` | `extendElevenLabsSong` | | |
 | Follow a recording | `followLyriaReference` | `followElevenLabsReference` | | |
-| Add one part to a mix | `addLyriaPart` | | | |
+| Add one part to a mix | `addLyriaPart` | | | `addMurekaPart` |
 | Plan the sections first | | `draftElevenLabsPlan` | | |
 | Split into stems | | `splitElevenLabsStems` | | |
 
@@ -153,6 +153,7 @@ const { audio, metadata, sections } = await generateMurekaMusic(
 ```
 
 - It makes one song with Mureka V9.6, 2 to 5 minutes long. `audio` holds a FLAC, or an MP3 if there is no FLAC, and `metadata.outputFormat` says which.
+- `addMurekaPart` uses V8. Give it the mix as an M4A or MP3, and it returns one instrument, as long as the mix. `murekaPartType` says whether Mureka writes that kind of instrument.
 - `prompt` can have 1,024 characters. With a longer one, or with `forceInstrumental: false` and no `lyrics`, it throws before it asks for anything.
 - `sections` says when each verse and chorus plays, if Mureka does.
 - Most accounts make one song at a time. Another request waits for its turn, for 15 minutes at most.

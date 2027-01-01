@@ -397,7 +397,7 @@ export type LyriaAudioGenerationMetadata = z.infer<
 export const aceMusicModelIdSchema = z.literal("acemusic1.1-preview");
 
 /** Of ACE Music and Mureka. */
-const SONG_OUTPUT_FORMATS = ["audio/flac", "audio/mpeg"] as const;
+const SONG_OUTPUT_FORMATS = ["audio/flac", "audio/mpeg", "audio/wav"] as const;
 
 export const aceMusicAudioGenerationMetadataSchema = lyriaAudioGenerationMetadataSchema
   .extend({
@@ -407,7 +407,8 @@ export const aceMusicAudioGenerationMetadataSchema = lyriaAudioGenerationMetadat
   })
   .strict();
 
-export const murekaModelIdSchema = z.literal("mureka-9.6");
+/** V9.6 writes songs, and V8 parts that go with one. */
+export const murekaModelIdSchema = z.enum(["mureka-9.6", "mureka-8"]);
 
 export const murekaAudioGenerationMetadataSchema = aceMusicAudioGenerationMetadataSchema
   .extend({

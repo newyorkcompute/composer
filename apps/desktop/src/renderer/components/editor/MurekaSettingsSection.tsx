@@ -16,7 +16,7 @@ export function MurekaSettingsSection() {
       id="mureka"
       title="Mureka"
       serviceName="Mureka"
-      description="For whole songs from Mureka. Needs prepaid API credit, which is separate from a membership on its website."
+      description="For whole songs, and parts that fit your song, from Mureka. Needs prepaid API credit, which is separate from a membership on its website."
       note="The connection test looks up your balance and does not make music."
       api={api}
       onKeyChange={() => void refreshMusicProviderSelection()}

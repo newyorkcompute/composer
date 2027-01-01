@@ -885,7 +885,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   addLayer: {
     description:
-      "Always uses Google Lyria. Write one new part that fits what is already playing in the selected bars, such as a bassline, pad, drums or a sung lead vocal, and put it on its own new track. Lyria hears a mix of those bars. The user's audio is never changed. Uploads that mix to Google and makes two paid requests.",
+      "Write one new part that fits what is already playing in the selected bars, such as a bassline, pad, drums or a sung lead vocal, and put it on its own new track. The service hears a mix of those bars. The user's audio is never changed. Uploads that mix to Mureka when it is the active music provider and can write the part (one paid request), otherwise to Google Lyria (two).",
     inputSchema: z.object({
       prompt: musicLayerPromptSchema.shape.description.describe(
         "The new part, starting with an article: its instrument, character and rhythm. For example: a warm, round, syncopated analog bassline. For singing, describe the voice and delivery, and what the song is about if there are no lyrics: a smoky, laid-back female alto lead vocal singing about late trains.",

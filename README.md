@@ -101,7 +101,7 @@ Open **Settings → API keys** (`Cmd/Ctrl+,`) and add at least one:
 | Anthropic | Claude in chat |
 | ElevenLabs | Music, and stems for guitar and piano. Needs a paid account |
 | ACE Music | Whole songs. Needs prepaid API credit |
-| Mureka | Whole songs. Needs prepaid API credit |
+| Mureka | Whole songs, and parts that fit your song. Needs prepaid API credit |
 
 A Gemini key is the best one to start with. [AI services](docs/ai-services.md) explains what each can do, what gets uploaded, what costs money, and how to control Composer from other AI apps.
 

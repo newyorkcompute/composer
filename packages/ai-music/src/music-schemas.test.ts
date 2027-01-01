@@ -40,14 +40,15 @@ describe("a request for a new part", () => {
     part: "Bass",
     otherParts: "Drums",
     requestId,
-    wav: new Uint8Array(8),
+    providerId: "lyria",
+    mix: new Uint8Array(8),
     durationMs: 10_000,
     tempoBpm: 120,
   };
 
   it("needs audio that is short enough", () => {
     expect(accepts(musicLayerRequestSchema, request)).toBe(true);
-    const wav = new Uint8Array((LYRIA_MAX_UPLOAD_MS / 1000 + 1) * 48_000 * 4);
-    expect(accepts(musicLayerRequestSchema, { ...request, wav })).toBe(false);
+    const mix = new Uint8Array((LYRIA_MAX_UPLOAD_MS / 1000 + 1) * 48_000 * 4);
+    expect(accepts(musicLayerRequestSchema, { ...request, mix })).toBe(false);
   });
 });

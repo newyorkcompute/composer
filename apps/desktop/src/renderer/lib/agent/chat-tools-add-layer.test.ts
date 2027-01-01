@@ -31,6 +31,10 @@ vi.mock("@/lib/audio/audio-engine", () => ({
   audioEngine: { exportSong },
 }));
 
+vi.mock("@/lib/audio/encode-song", () => ({
+  encodeSong: async (_wav: Uint8Array, format: string) => new TextEncoder().encode(format),
+}));
+
 const RATE = 48_000;
 /** Two seconds per bar. */
 const TEMPO = 120;
@@ -591,6 +595,126 @@ describe("addLayer chat tool", () => {
     });
   });
 
+  describe("with a Mureka key", () => {
+    const drums = { prompt: "a tight rock beat", part: "Drums", otherParts: "the tune" };
+    const keys = (activeProviderId: string, ...others: string[]) =>
+      getMusicProvider.mockResolvedValue({
+        activeProviderId,
+        configuredProviderIds: [activeProviderId, ...others],
+      });
+    const asked = () => addLayer.mock.calls.map(([{ providerId }]) => providerId);
+    const generate = vi.fn();
+
+    beforeEach(() => {
+      generate.mockReset();
+      Object.assign(window.composer.music, { generate, onProgress: () => () => undefined });
+      const lyria = addLayer.getMockImplementation()!;
+      addLayer.mockImplementation(async (request) =>
+        request.providerId === "lyria"
+          ? lyria(request)
+          : {
+              layer: encoded(Float32Array.from({ length: 16 * RATE }, (_, index) => song[index % song.length]!)),
+              generationSuccess: {
+                clientRequestId: request.requestId,
+                generationMode: "prompt",
+                provider: "mureka",
+                modelId: "mureka-8",
+                providerPrompt: "a tight rock beat, 120 BPM",
+                outputFormat: "audio/wav",
+              },
+            },
+      );
+    });
+    const blockLyria = () => {
+      const respond = addLayer.getMockImplementation()!;
+      addLayer.mockImplementation(async (request) => {
+        if (request.providerId === "lyria") throw new MusicGenerationError("Blocked.", { refused: true });
+        return respond(request);
+      });
+    };
+
+    it("writes the part with Mureka when that is picked, from an M4A", async () => {
+      keys("mureka", "lyria");
+      const editor = setup();
+      expect(await editor.run(drums)).toMatchObject({
+        status: "audio-generated",
+        madeWith: "Mureka · about $0.09",
+        timingConfirmed: true,
+      });
+      expect(asked()).toEqual(["mureka"]);
+      expect(new TextDecoder().decode(addLayer.mock.calls[0]![0].mix)).toBe("m4a");
+      const saved = projectSchema.parse(JSON.parse(JSON.stringify(editor.applyPreview())));
+      expect(saved.tracks[2]!.clips[0]).toMatchObject({
+        generationMetadata: { provider: "mureka", modelId: "mureka-8" },
+      });
+    });
+
+    it.each([
+      ["a voice", { vocals: true, barRange: { startBar: 0, endBar: 8 } }],
+      ["an instrument it doesn't offer", { part: "harmonica" }],
+    ])("leaves %s to Lyria, or says so without a key for it", async (_, overrides) => {
+      keys("mureka", "lyria");
+      await setup().run(overrides);
+      expect(asked()).toEqual(["lyria"]);
+
+      keys("mureka");
+      expect(await setup().run(overrides)).toMatchObject({
+        ok: false,
+        error: expect.stringContaining("Mureka can't write this part"),
+      });
+      expect(addLayer).toHaveBeenCalledOnce();
+    });
+
+    it("has Mureka write what Google blocks, before ElevenLabs", async () => {
+      keys("lyria", "elevenlabs", "mureka");
+      blockLyria();
+      expect(await setup().run(drums)).toMatchObject({
+        madeWith: "Mureka · about $0.09",
+        note: expect.stringMatching(/Mureka made this.*Blocked\./),
+      });
+      expect(asked()).toEqual(["lyria", "mureka"]);
+      expect(generate).not.toHaveBeenCalled();
+    });
+
+    it("goes on to ElevenLabs for drums when Mureka fails too", async () => {
+      keys("lyria", "elevenlabs", "mureka");
+      addLayer.mockImplementation(async ({ providerId }) => {
+        throw new MusicGenerationError(providerId === "lyria" ? "Blocked." : "No credit.", {
+          refused: providerId === "lyria",
+        });
+      });
+      generate.mockRejectedValue(new MusicGenerationError("Out of quota."));
+      expect(await setup().run(drums)).toMatchObject({
+        message:
+          "Blocked. Mureka could not make it either. No credit. ElevenLabs could not make it either. Out of quota.",
+      });
+      expect(await setup().run()).toMatchObject({
+        message: "Blocked. Mureka could not make it either. No credit.",
+      });
+      expect(generate).toHaveBeenCalledOnce();
+    });
+
+    it("pays nobody else for a part that Mureka made and Composer couldn't save", async () => {
+      keys("lyria", "elevenlabs", "mureka");
+      blockLyria();
+      importAudioData.mockRejectedValue(new Error("Disk full."));
+      expect(await setup().run(drums)).toMatchObject({
+        message: expect.stringMatching(/^Mureka made the layer.*Disk full/),
+      });
+      expect(generate).not.toHaveBeenCalled();
+    });
+
+    it("doesn't ask Mureka after Stop", async () => {
+      keys("lyria", "mureka");
+      addLayer.mockImplementation(async () => {
+        cancelTrackedMusicRequests();
+        return { kind: "music-provider-failure", message: "Blocked.", refused: true };
+      });
+      expect(await setup().run(drums)).toMatchObject({ status: "cancelled" });
+      expect(asked()).toEqual(["lyria"]);
+    });
+  });
+
   it("adds nothing when Lyria refuses", async () => {
     addLayer.mockRejectedValue(new MusicGenerationError("Blocked."));
     const editor = setup();
@@ -653,7 +777,7 @@ describe("addLayer chat tool", () => {
   });
 
   it.each([
-    [["elevenlabs"], { ok: false, error: expect.stringContaining("Only Google Lyria") }, 0],
+    [["elevenlabs"], { ok: false, error: expect.stringContaining("Only Google Lyria or Mureka") }, 0],
     [["lyria", "elevenlabs"], { status: "audio-generated" }, 1],
   ])("with ElevenLabs chosen and keys for %o", async (configuredProviderIds, expected, requests) => {
     getMusicProvider.mockResolvedValue({

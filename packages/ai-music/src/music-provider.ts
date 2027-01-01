@@ -5,8 +5,7 @@
  * Concrete backends differ: ElevenLabs uses composition plans + song IDs;
  * Google Lyria 4 uses Interactions API turns (`previous_interaction_id`) and
  * has different duration floors (~45s for lyria-4) and no finetunes. ACE Music
- * and
- * Mureka only write whole songs, so the other two do everything else.
+ * only writes whole songs. Mureka also writes parts that fit a song.
  *
  * Lyria runs on the Gemini key. Unsupported capabilities throw
  * MusicCapabilityUnsupportedError.
@@ -174,7 +173,8 @@ export const ACE_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities = {
 };
 
 /**
- * Its API can also change, extend and layer songs, but only with models older than V9.6.
+ * New songs come from V9.6 and parts from V8. Its API can also change and extend songs, which
+ * Composer does not use.
  * @see https://platform.mureka.ai/pricing
  */
 export const MUREKA_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities = {
@@ -183,7 +183,7 @@ export const MUREKA_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities = {
   inpaint: false,
   referenceConditioning: false,
   stemSeparation: false,
-  addLayer: false,
+  addLayer: true,
   score: false,
   finetunes: false,
   progressStreaming: false,
@@ -226,15 +226,21 @@ export interface MusicProviderStatus {
  * can and has a key. Null when no key covers the job.
  */
 export function musicProviderFor(
-  { activeProviderId, configuredProviderIds, newSongsOnlyIds }: MusicProviderStatus,
+  status: MusicProviderStatus,
   capability: MusicProviderCapability,
 ): MusicProviderId | null {
-  return (
-    [activeProviderId, ...configuredProviderIds].find(
-      (id) =>
-        (capability === "promptGenerate" || !newSongsOnlyIds?.includes(id)) &&
-        musicProviderSupports(MUSIC_PROVIDER_CAPABILITIES[id], capability),
-    ) ?? null
+  return musicProvidersFor(status, capability)[0] ?? null;
+}
+
+/** All that can do a job, the one to ask first at the front. */
+export function musicProvidersFor(
+  { activeProviderId, configuredProviderIds, newSongsOnlyIds }: MusicProviderStatus,
+  capability: MusicProviderCapability,
+): MusicProviderId[] {
+  return [...new Set([activeProviderId, ...configuredProviderIds])].filter(
+    (id) =>
+      (capability === "promptGenerate" || !newSongsOnlyIds?.includes(id)) &&
+      musicProviderSupports(MUSIC_PROVIDER_CAPABILITIES[id], capability),
   );
 }
 
@@ -267,12 +273,15 @@ const LYRIA_USD_PER_REQUEST = 0.1;
 const ACE_MUSIC_USD_PER_SONG = 0.15;
 /** With the lyrics given, or for an instrumental. */
 const MUREKA_USD_PER_SONG = 0.15;
+const MUREKA_USD_PER_PART = 0.09;
 /** The API's list price. A subscription's included minutes come off it. */
 const ELEVENLABS_USD_PER_MINUTE = 0.15;
 
 interface MusicJob {
   lengthMs?: number;
   requests?: number;
+  /** One new part for a song, which Mureka has its own price for. */
+  isPart?: boolean;
   /** Paid with Composer credits, which are worth a cent each. */
   inCredits?: boolean;
 }
@@ -280,11 +289,11 @@ interface MusicJob {
 /** What a job costs at list price, or null where the service publishes no price. */
 export function musicUsd(
   providerId: MusicProviderId,
-  { lengthMs, requests = 1 }: MusicJob = {},
+  { lengthMs, requests = 1, isPart }: MusicJob = {},
 ): number | null {
   if (providerId === "lyria") return LYRIA_USD_PER_REQUEST * requests;
   if (providerId === "acemusic") return ACE_MUSIC_USD_PER_SONG * requests;
-  if (providerId === "mureka") return MUREKA_USD_PER_SONG * requests;
+  if (providerId === "mureka") return (isPart ? MUREKA_USD_PER_PART : MUREKA_USD_PER_SONG) * requests;
   return lengthMs === undefined ? null : (lengthMs / 60_000) * ELEVENLABS_USD_PER_MINUTE;
 }
 

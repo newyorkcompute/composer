@@ -40,7 +40,8 @@ const part = {
   description: "a warm analog bassline",
   part: "synth bass",
   otherParts: "the drums and the piano",
-  wav: SONG_FILE,
+  providerId: "lyria",
+  mix: SONG_FILE,
   durationMs: 16_000,
   tempoBpm: 96.5,
 };
