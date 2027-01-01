@@ -53,6 +53,7 @@ describe("registerIpcHandlers", () => {
       projectsFolder: {} as never,
       appearance: {} as never,
       welcome: {} as never,
+      updateNews: {} as never,
       reports: { count: vi.fn() } as never,
       credits: {} as never,
       sampleLibrary: {} as never,

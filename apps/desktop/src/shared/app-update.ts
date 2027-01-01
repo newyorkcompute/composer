@@ -5,8 +5,8 @@ export type AppUpdateStatus =
       /**
        * `misplaced`: macOS runs this copy from a place where it can't change, such as Downloads or
        * the .dmg, so it has to move first. `manual`: installing it failed, so the person has to
-       * download it.
+       * download it. `restarting`: Composer is about to quit and open again as the new version.
        */
-      kind: "downloading" | "ready" | "misplaced" | "manual";
+      kind: "downloading" | "ready" | "restarting" | "misplaced" | "manual";
       version: string;
     };

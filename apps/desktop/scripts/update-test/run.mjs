@@ -63,42 +63,52 @@ function buildApp({ folder, id, version, identity, requirement, config }) {
   return app;
 }
 
-async function runCase({ name, from, to, requirement, updates }) {
+async function runCase({ name, from, to, requirement, updates, versions = ["2.0.0"] }) {
+  const latest = versions.at(-1);
   const folder = path.join(work, name);
   const id = `com.newyorkcompute.composer.update-test.${name}`;
   const log = path.join(folder, "log.txt");
   const events = () => (fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim().split("\n") : []);
-  const zip = path.join(folder, "update.zip");
+  const zipOf = (version) => path.join(folder, `${version}.zip`);
+  let checks = 0;
   const server = http.createServer((request, response) => {
-    if (request.url === "/update.zip") {
+    if (request.url.endsWith(".zip")) {
+      const zip = zipOf(path.basename(request.url, ".zip"));
       response.setHeader("content-length", fs.statSync(zip).size);
+      response.setHeader("etag", `"${path.basename(zip)}"`);
       fs.createReadStream(zip).pipe(response);
       return;
     }
+    // Each check finds the version that was published after the one before it.
+    const version = versions[Math.min(checks, versions.length - 1)];
+    checks += 1;
     response.setHeader("content-type", "application/json");
-    response.end(JSON.stringify({ url: `http://127.0.0.1:${server.address().port}/update.zip`, name: "2.0.0" }));
+    response.end(JSON.stringify({ url: `http://127.0.0.1:${server.address().port}/${version}.zip`, name: version }));
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const config = {
     name: `Composer Update Test ${name}`,
     log,
     feed: `http://127.0.0.1:${server.address().port}/`,
+    downloads: versions.length,
   };
-  const newer = buildApp({ folder: path.join(folder, "new"), id, version: "2.0.0", identity: to, config });
-  run("ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", newer, zip);
+  for (const version of versions) {
+    const newer = buildApp({ folder: path.join(folder, version), id, version, identity: to, config });
+    run("ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", newer, zipOf(version));
+  }
   const installed = buildApp({ folder: path.join(folder, "installed"), id, version: "1.0.0", identity: from, requirement, config });
 
   run("open", "-n", installed);
   const deadline = Date.now() + 90_000;
-  const isOver = () => events().some((line) => /^2\.0\.0 started|error/.test(line));
+  const isOver = () => events().some((line) => line.startsWith(`${latest} started`) || line.includes("error"));
   while (Date.now() < deadline && !isOver()) await sleep(250);
   await sleep(3000);
   server.close();
   server.closeAllConnections();
 
   const version = run("plutil", "-extract", "CFBundleShortVersionString", "raw", path.join(installed, "Contents/Info.plist")).trim();
-  const relaunched = events().some((line) => line.startsWith("2.0.0 started"));
-  const passed = updates ? version === "2.0.0" && relaunched : version === "1.0.0" && !relaunched && events().some((line) => line.includes("did not pass validation"));
+  const relaunched = events().some((line) => line.startsWith(`${latest} started`));
+  const passed = updates ? version === latest && relaunched : version === "1.0.0" && !relaunched && events().some((line) => line.includes("did not pass validation"));
   console.log(`\n${passed ? "PASS" : "FAIL"} ${name}: installed version is now ${version}`);
   for (const line of events()) console.log(`  ${line}`);
   return passed;
@@ -115,6 +125,8 @@ try {
 
 const cases = [
   { name: "same-certificate", from: ours, to: ours, updates: true },
+  // What Composer does when a newer version comes out while one waits for a restart.
+  { name: "two-in-a-row", from: ours, to: ours, updates: true, versions: ["2.0.0", "3.0.0"] },
   { name: "no-certificate", from: null, to: null, updates: false },
   { name: "other-certificate", from: ours, to: other, updates: false },
   // How to move to an Apple certificate later: the last version signed with ours names both.

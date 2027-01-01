@@ -36,6 +36,7 @@ it.each([
 it.each([
   [{ kind: "none" }, "0.9.0"],
   [{ kind: "downloading", version: "0.10.0" }, "0.10.0"],
+  [{ kind: "restarting", version: "0.10.0" }, "0.10.0"],
 ] as const)("has nothing to install while the update is %o", async (status, version) => {
   check.mockResolvedValue(status);
   await show();

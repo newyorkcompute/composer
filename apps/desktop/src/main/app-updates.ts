@@ -2,12 +2,16 @@ import { z } from "zod";
 
 import type { AppUpdateStatus } from "../shared/app-update";
 
-const RELEASES = "https://github.com/newyorkcompute/composer/releases";
+export const RELEASES = "https://github.com/newyorkcompute/composer/releases";
 /** Electron Forge writes this file for each release. `latest` leaves out drafts and prereleases. */
 const MANIFEST_URL = `${RELEASES}/latest/download/RELEASES.json`;
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 /** A download of this size can break off. Trying again costs the person nothing. */
 const RETRY_DELAYS_MS = [60 * 1000, 10 * 60 * 1000];
+/** A Mac takes a moment to get back online after it wakes. */
+const WAKE_DELAY_MS = 30 * 1000;
+/** Long enough to read that Composer restarts. Its windows are gone for some seconds after that. */
+const RESTART_NOTICE_MS = 800;
 
 const manifestSchema = z.object({ currentRelease: z.string().regex(/^\d+\.\d+\.\d+$/) });
 
@@ -28,9 +32,15 @@ interface Updater {
   on(event: "error", listener: (error: UpdaterError) => void): unknown;
 }
 
+/** Electron's `powerMonitor`. */
+interface PowerMonitor {
+  on(event: "resume", listener: () => void): unknown;
+}
+
 interface AppUpdatesOptions {
   currentVersion: string;
   updater: Updater;
+  powerMonitor: PowerMonitor;
   /** Quits Composer, installs the update and opens it again. */
   restart: () => void;
   /** Quits Composer, moves it to the Applications folder and opens it there. */
@@ -46,6 +56,11 @@ export class AppUpdates {
   private status: AppUpdateStatus = { kind: "none" };
   private checking: Promise<AppUpdateStatus> | null = null;
   private retryDelays: number[] = [];
+  /**
+   * A still newer version, asked for while another one was ready. It stays set if its download
+   * fails: one more check would make Electron delete the version that is ready.
+   */
+  private replacement: string | null = null;
 
   constructor(private readonly options: AppUpdatesOptions) {}
 
@@ -54,9 +69,9 @@ export class AppUpdates {
   }
 
   start(): void {
-    const { updater } = this.options;
+    const { updater, powerMonitor } = this.options;
     updater.setFeedURL({ url: MANIFEST_URL, serverType: "json" });
-    updater.on("update-downloaded", () => this.settle("ready"));
+    updater.on("update-downloaded", () => this.handleDownloaded());
     updater.on("error", (error) => this.handleError(error));
     // The release was taken back between our look at it and the updater's.
     updater.on("update-not-available", () => this.setStatus({ kind: "none" }));
@@ -65,6 +80,8 @@ export class AppUpdates {
       void this.check().catch((error: unknown) => console.error("Checking for updates failed:", error));
     check();
     setInterval(check, CHECK_INTERVAL_MS);
+    // The interval may not count the hours that a Mac sleeps.
+    powerMonitor.on("resume", () => setTimeout(check, WAKE_DELAY_MS));
   }
 
   /** Resolves once it is known whether there is a newer version, which then downloads. */
@@ -78,10 +95,22 @@ export class AppUpdates {
   private async lookForNewer(): Promise<AppUpdateStatus> {
     // After one that failed for good, each later check tries once more.
     const { kind } = this.status;
-    if (kind === "downloading" || kind === "ready" || kind === "misplaced") return this.status;
+    if (kind === "downloading" || kind === "restarting" || kind === "misplaced") return this.status;
+    if (this.replacement) return this.status;
     const response = await fetch(MANIFEST_URL, { cache: "no-store" });
     if (!response.ok) throw new Error(`GitHub answered ${response.status}.`);
     const { currentRelease } = manifestSchema.parse(await response.json());
+    // The person may have pressed Update in the meantime.
+    if (this.status.kind === "restarting") return this.status;
+    if (this.status.kind === "ready") {
+      // The one that is ready can be installed all the while. Asking for the same one again would
+      // make Electron forget that it has it.
+      if (isNewer(currentRelease, this.status.version)) {
+        this.replacement = currentRelease;
+        this.options.updater.checkForUpdates();
+      }
+      return this.status;
+    }
     if (isNewer(currentRelease, this.options.currentVersion)) {
       this.retryDelays = kind === "none" ? [...RETRY_DELAYS_MS] : [];
       this.setStatus({ kind: "downloading", version: currentRelease });
@@ -94,7 +123,10 @@ export class AppUpdates {
 
   async install(): Promise<void> {
     const { status, options } = this;
-    if (status.kind === "ready") options.restart();
+    if (status.kind === "ready") {
+      this.setStatus({ ...status, kind: "restarting" });
+      setTimeout(options.restart, RESTART_NOTICE_MS);
+    }
     if (status.kind === "misplaced") options.moveToApplications();
     if (status.kind === "manual") {
       const { version } = status;
@@ -103,8 +135,24 @@ export class AppUpdates {
     }
   }
 
+  /** The person chose to keep Composer open, such as to save a song first. */
+  cancelRestart(): void {
+    if (this.status.kind === "restarting") this.settle("ready");
+  }
+
+  private handleDownloaded(): void {
+    if (this.status.kind === "none") return;
+    const { kind, version } = this.status;
+    this.setStatus({
+      kind: kind === "restarting" ? kind : "ready",
+      version: this.replacement ?? version,
+    });
+    this.replacement = null;
+  }
+
   private handleError(error: UpdaterError): void {
     console.error("Composer could not update itself:", error);
+    if (this.status.kind === "ready" && this.replacement) return;
     if (isReadOnly(error)) return this.settle("misplaced");
     const delay = this.status.kind === "downloading" ? this.retryDelays.shift() : undefined;
     if (delay !== undefined) {

@@ -230,6 +230,8 @@ export const IPC_CHANNELS = {
   updatesGetStatus: "updates:get-status",
   updatesInstall: "updates:install",
   updatesChanged: "updates:changed",
+  updatesTakeNews: "updates:take-news",
+  updatesOpenReleaseNotes: "updates:open-release-notes",
   mcpGetStatus: "mcp:get-status",
   mcpSetAllowed: "mcp:set-allowed",
   mcpSetReady: "mcp:set-ready",
@@ -503,6 +505,10 @@ export interface ComposerDesktopApi {
     /** Restarts into an update that is ready, or opens the page to download it from. */
     install(): Promise<void>;
     onChange(listener: (status: AppUpdateStatus) => void): () => void;
+    /** True once after an update, for the first window that asks. */
+    takeNews(): Promise<boolean>;
+    /** Opens all that is new in this version, in the browser. */
+    openReleaseNotes(): Promise<void>;
   };
   /** What Composer tells us about errors and use. */
   reports: {

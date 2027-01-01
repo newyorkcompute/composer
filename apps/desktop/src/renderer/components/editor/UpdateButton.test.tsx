@@ -29,4 +29,8 @@ it("appears once an update waits for a restart", async () => {
   await act(async () => report({ kind: "ready", version: "0.2.0" }));
   await userEvent.click(screen.getByRole("button", { name: "Update" }));
   expect(install).toHaveBeenCalledOnce();
+
+  await act(async () => report({ kind: "restarting", version: "0.2.0" }));
+  await userEvent.click(screen.getByRole("button", { name: "Restarting…" }));
+  expect(install).toHaveBeenCalledOnce();
 });

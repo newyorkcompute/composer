@@ -15,6 +15,11 @@ function describe(status: AppUpdateStatus, currentVersion: string): MessageBoxOp
         message: `${NAME} ${status.version} is downloading`,
         detail: "An Update button appears at the top right when it’s ready.",
       };
+    case "restarting":
+      return {
+        message: `${NAME} is restarting`,
+        detail: `It opens again as version ${status.version} in a few seconds.`,
+      };
     case "ready":
       return {
         message: `${NAME} ${status.version} is ready`,
