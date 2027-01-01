@@ -10,6 +10,7 @@ import { networkOf } from "@/lib/network";
 import { signInPath } from "@/lib/next-path";
 import { accountTag } from "@/lib/songs/account-tag";
 import { peopleAround, setFollow, type FollowCounts, type ListedPerson } from "@/lib/songs/follows";
+import { googlePicture } from "@/lib/songs/google-picture";
 import { personPath } from "@/lib/songs/handles";
 import { PictureProblem } from "@/lib/songs/pictures";
 import { PROFILE_REPORT_REASONS } from "@/lib/songs/profile-settings";
@@ -31,7 +32,7 @@ const FIELD_PROBLEMS: Record<string, string> = {
   name: "Your name needs 1 to 60 characters.",
   city: "The city can have up to 60 characters.",
   bio: "The text about you can have up to 300 characters.",
-  links: "Check your links: up to 5, one on each line, such as instagram.com/you.",
+  links: "Check your links: up to 5, such as instagram.com/you.",
 };
 
 export async function saveProfile(_: ProfileState, form: FormData): Promise<ProfileState> {
@@ -43,7 +44,8 @@ export async function saveProfile(_: ProfileState, form: FormData): Promise<Prof
     return problem(FIELD_PROBLEMS[String(changes.error.issues[0].path[0])] ?? "That didn’t work. Reload the page and try again.");
   }
   try {
-    await changeProfile(account.id, changes.data);
+    const { usesGooglePicture, ...rest } = changes.data;
+    await changeProfile(account.id, usesGooglePicture ? { ...rest, picture: await googlePicture(account) } : rest);
   } catch (error) {
     if (error instanceof PictureProblem) return problem(error.message);
     throw error;

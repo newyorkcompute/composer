@@ -2,8 +2,8 @@ import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
 import { HomeDownloadLink } from "@/components/site/HomeDownloadLink";
 import { HomeLink } from "@/components/site/HomeLink";
-import { XLogo } from "@/components/site/XLogo";
 import { ProfileLink } from "@/components/songs/links";
+import { LinkSiteLogo } from "@/components/songs/LinkSiteLogo";
 import { downloadForNewUsers } from "@/lib/mac-download";
 import { allPosts } from "@/lib/posts";
 import { REPOSITORY_URL } from "@/lib/repository";
@@ -67,7 +67,7 @@ function MadeBy() {
         aria-label={`${name} on X`}
         className="-my-3 grid size-11 place-items-center transition-colors hover:text-foreground md:-my-1 md:size-7"
       >
-        <XLogo className="size-3.5" />
+        <LinkSiteLogo site="x" className="size-3.5" />
       </a>
     </div>
   );

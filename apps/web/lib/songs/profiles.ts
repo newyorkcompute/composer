@@ -87,12 +87,18 @@ export async function ensureProfile(accountId: string, name: string): Promise<Pe
 const linksSchema = z
   .string()
   .transform((text) => text.split(/\s+/).filter(Boolean))
-  .pipe(z.array(z.string().transform((typed, context) => webAddress(typed) ?? (context.addIssue("No web address"), z.NEVER))).max(MAX_LINKS));
+  .pipe(z.array(z.string().transform((typed, context) => webAddress(typed) ?? (context.addIssue("No web address"), z.NEVER))).max(MAX_LINKS))
+  // The page shows each one once.
+  .transform((links) => [...new Set(links)]);
 
 const uploadSchema = z
   .instanceof(File)
   .optional()
   .transform((file) => (file?.size ? file : undefined));
+
+const newPictureShape = { picture: uploadSchema, usesGooglePicture: z.stringbool().default(false) };
+/** The picture someone chose: an upload, or the one from their Google account. */
+export const newPictureSchema = z.object(newPictureShape);
 
 export const profileChangesSchema = z.object({
   name: profileNameSchema,
@@ -104,7 +110,7 @@ export const profileChangesSchema = z.object({
   /** What to show in each place: what is there now, a new upload, or none. */
   keepsPicture: z.stringbool(),
   keepsCoverPicture: z.stringbool(),
-  picture: uploadSchema,
+  ...newPictureShape,
   coverPicture: uploadSchema,
 });
 
@@ -124,7 +130,7 @@ async function pictureFilesOf(accountId: string) {
 /** Saves all changes, or none if a picture can't be used, which throws a `PictureProblem`. */
 export async function changeProfile(
   accountId: string,
-  { pinnedSong, keepsPicture, keepsCoverPicture, picture, coverPicture, ...texts }: z.infer<typeof profileChangesSchema>,
+  { pinnedSong, keepsPicture, keepsCoverPicture, picture, coverPicture, ...texts }: Omit<z.infer<typeof profileChangesSchema>, "usesGooglePicture">,
 ): Promise<void> {
   if (!(await pictureFilesOf(accountId))) return;
   const uploads = await Promise.allSettled([
@@ -149,6 +155,20 @@ export async function changeProfile(
   }
   const kept = new Set(Object.values(after));
   await deletePictures(Object.values(before).filter((file) => file !== null).filter((file) => !kept.has(file)));
+}
+
+/** Gives a new profile its first picture. Throws a `PictureProblem` if it can't be used. */
+export async function addPicture(accountId: string, upload: File): Promise<void> {
+  const picture = await savePicture(accountId, upload, "picture");
+  let before: PictureFiles;
+  try {
+    [before] = await replacePictures(accountId, {}, (files) => ({ ...files, picture }));
+  } catch (error) {
+    await deletePictures([picture]);
+    throw error;
+  }
+  // Another tab can have added one meanwhile. If this fails, the new one is on the page already, and stays.
+  if (before.picture) await deletePictures([before.picture]);
 }
 
 /**
