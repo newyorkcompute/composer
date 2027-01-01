@@ -35,8 +35,8 @@
 
   .sunlight {
     inset-block-end: 36px;
-    inset-inline: auto 0;
-    width: 296px;
+    inset-inline: auto var(--page-margin);
+    width: min(296px, 36%);
     height: calc(100% - 36px);
     margin-inline: 0;
   }
@@ -45,9 +45,8 @@
 @media (width >= 64rem) {
   .sunlight {
     inset-block-end: 48px;
-    /* On a wide screen it ends 190px outside the page's column. */
-    inset-inline-end: max(0px, calc((100% - 1136px) / 2 - 190px));
-    width: 592px;
+    /* In a small window it gets smaller, to stay off the words. */
+    width: min(592px, calc(100% - 560px));
     height: calc(100% - 48px);
   }
 }

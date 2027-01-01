@@ -25,14 +25,13 @@ interface DitherOptions {
   isLight: boolean;
   /** The color of the dark dots on a light page. */
   ink: string;
-  /** The picture runs to an edge of the window without a fade. */
-  fadesLeft: boolean;
-  fadesRight: boolean;
+  /** The sides scatter into loose dots. Without it they run to the edges of the window. */
+  fadesSides: boolean;
 }
 
 /** Turns the picture into dots, at one pixel each. Nothing is drawn between them. */
 export function ditherPicture(picture: HTMLImageElement, options: DitherOptions) {
-  const { columns, rows, top, pictureRows, isWide, isLight, ink, fadesLeft, fadesRight } = options;
+  const { columns, rows, top, pictureRows, isWide, isLight, ink, fadesSides } = options;
   const canvas = document.createElement("canvas");
   canvas.width = columns;
   canvas.height = rows;
@@ -50,8 +49,8 @@ export function ditherPicture(picture: HTMLImageElement, options: DitherOptions)
     const fade = smoothStep(0, isWide ? 0.3 : 0.24, down) * (1 - smoothStep(0.84, 1, down));
     for (let x = 0; x < columns; x++) {
       const across = x / columns;
-      const left = fadesLeft ? smoothStep(0.02, isWide ? 0.5 : 0.2, across) : 1;
-      const right = fadesRight ? 1 - smoothStep(isWide ? 0.75 : 0.8, 1, across) : 1;
+      const left = fadesSides ? smoothStep(0.02, isWide ? 0.5 : 0.2, across) : 1;
+      const right = fadesSides ? 1 - smoothStep(isWide ? 0.66 : 0.8, 0.99, across) : 1;
       const strength = fade * left * right;
       // Loose dots at the edges instead of a hard end.
       const isShown = strength >= 0.97 || (strength >= 0.01 && random() <= strength ** 0.8);
