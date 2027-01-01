@@ -3,6 +3,9 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { chatModelOptions } from "@composer/assistant/chat-model-options";
+import type { Project } from "@composer/song";
+import { EMPTY_PROJECT } from "@composer/song/empty";
+import { chatSuggestions } from "@/lib/agent/chat-suggestions";
 
 import { Budget } from "./budget";
 import { REQUESTS } from "./requests";
@@ -29,6 +32,11 @@ const MODELS: ModelToCheck[] = [
     : []),
 ].filter(({ id }) => !CHAT_CHECK_MODELS || CHAT_CHECK_MODELS.split(",").includes(id));
 
+/** The requests that the app suggests in an empty chat, each with the song that it is for. */
+const SUGGESTED = [EMPTY_PROJECT, { ...SONG, tracks: SONG.tracks.filter(({ name }) => name !== "Bass") }].flatMap((song) =>
+  chatSuggestions(song).map(({ text }) => ({ text, song })),
+);
+
 const budget = new Budget(Number(CHAT_CHECK_LIMIT));
 const nameOf = (turns: readonly { text: string }[]) => turns.map(({ text }) => text).join(" / ");
 
@@ -48,10 +56,10 @@ describe.each(MODELS)("$id", (model) => {
   const describeStep = ({ turn, usage }: Step) =>
     `${turn + 1}: ${usage.inputTokens} in, ${usage.inputTokenDetails.cacheReadTokens ?? 0} of them cached`;
 
-  const ask = async ({ turns, check }: (typeof REQUESTS)[number]) => {
+  const ask = async ({ turns, check }: Pick<(typeof REQUESTS)[number], "turns" | "check">, song?: Project) => {
     const report: Report = { steps: [], log: [] };
     try {
-      check(await runChat(model, { turns }, budget, report));
+      check(await runChat(model, { turns }, budget, report, song));
     } finally {
       reports.push(`${report.log.join("\n")}\n  [turn ${report.steps.map(describeStep).join("; ")}]`);
     }
@@ -64,6 +72,10 @@ describe.each(MODELS)("$id", (model) => {
     await ask(first!);
   });
   it.concurrent.each(others.map((request) => [nameOf(request.turns), request] as const))("%s", (_, request) => ask(request));
+
+  it.concurrent.each(SUGGESTED)("suggested: $text", ({ text, song }) =>
+    ask({ turns: [{ text }], check: (outcome) => expect(outcome.song).not.toEqual(outcome.before) }, song),
+  );
 
   afterAll(() => {
     process.stdout.write(`\n${model.id}\n${reports.join("\n\n")}\n\n${model.id} cost $${(budget.spentUsd - spentBefore.usd).toFixed(2)}\n`);

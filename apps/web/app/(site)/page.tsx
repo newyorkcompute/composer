@@ -133,7 +133,8 @@ export default async function HomePage() {
           features={[
             {
               title: "Change only the bars you pick",
-              text: "Ask for a new drum fill in bars 17 to 20. The rest of the song stays the same.",
+              text: "The rest of the song stays exactly the same.",
+              request: "Give bars 17–20 a new drum fill",
               picture: (
                 <PanelPicture
                   dark={editDark}
@@ -145,6 +146,7 @@ export default async function HomePage() {
             {
               title: "Generate music with AI",
               text: "Ask for a part, a voice or a whole song. Credits cover Google Lyria, or add your own key for ElevenLabs or ACE Music.",
+              request: "Make a dusty lo-fi beat at 80 BPM",
               picture: (
                 <PanelPicture
                   dark={modelsDark}
@@ -156,6 +158,7 @@ export default async function HomePage() {
             {
               title: "Record and edit audio",
               text: "Record a take or drop in a file. Composer finds the tempo and key, and you can cut it, loop it or change its pitch.",
+              request: "Add a bass line that follows my guitar",
               picture: (
                 <PanelPicture
                   dark={vocalsDark}
@@ -167,6 +170,7 @@ export default async function HomePage() {
             {
               title: "Write and play MIDI",
               text: "Draw notes in the piano roll, play them on a MIDI keyboard or your computer’s keys, or ask the chat.",
+              request: "Write a simple MIDI bassline for the first chorus",
               picture: (
                 <PanelPicture
                   dark={midiDark}
@@ -179,6 +183,7 @@ export default async function HomePage() {
             {
               title: "Find sounds on Splice",
               text: "Search Splice inside Composer and drag a sound into your song. Downloads need a paid Splice plan.",
+              request: "Find a dusty drum loop on Splice that fits my song",
               picture: (
                 <PanelPicture
                   dark={spliceDark}
@@ -191,6 +196,7 @@ export default async function HomePage() {
             {
               title: "Use your VST3 plugins",
               text: "Play Serum, add Kickstart, or ask the chat to adjust them for you. Works with plugins made for Apple silicon.",
+              request: "Make the Serum pad warmer",
               picture: (
                 <PanelPicture
                   dark={pluginsDark}
@@ -202,6 +208,7 @@ export default async function HomePage() {
             {
               title: "Mix and export",
               text: "Sixteen effects, from EQ to reverb. Turn the knobs or ask the chat, then export the song, its stems or MIDI.",
+              request: "Duck the bass whenever the drums hit",
               picture: (
                 <PanelPicture
                   dark={devicesDark}

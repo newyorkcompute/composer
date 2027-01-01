@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { createEvent, fireEvent, render, screen } from "@testing-library/react";
+import { createEvent, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { UIMessage } from "ai";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -148,13 +148,20 @@ it("says when a picture can't be opened", async () => {
   expect(drafts()).toHaveLength(0);
 });
 
-it("keeps the picture while a suggestion is sent", async () => {
+it("puts a suggestion in the box, in place of the last but not of the user's own words", async () => {
   const { user, box } = renderPanel();
   fireEvent.paste(box, { clipboardData: transfer([file("a")]) });
   await screen.findByRole("button", { name: "Remove picture 1" });
-  await user.click(screen.getByRole("button", { name: "Add a bassline" }));
-  expect(lastSent()?.[2]).toEqual([]);
+  const [first, second] = within(screen.getByRole("log")).getAllByRole("button");
+  await user.click(first!);
+  await user.click(second!);
+  expect(box).toHaveValue(second!.textContent);
+  expect(box).toHaveFocus();
+  expect(chat.sendChatMessage).not.toHaveBeenCalled();
   expect(drafts()).toHaveLength(1);
+  await user.type(box, ", but slower");
+  await user.click(first!);
+  expect(box).toHaveValue(`${second!.textContent}, but slower\n${first!.textContent}`);
 });
 
 it("shows sent pictures, and puts them back in the box to edit", async () => {
