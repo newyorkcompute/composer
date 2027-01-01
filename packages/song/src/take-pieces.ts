@@ -21,7 +21,7 @@ export function playedClips(clips: readonly AudioClip[]): PlayedAudioClip[] {
  * Plain clips of one take each. They only touch: the engines hide such a cut with a fade of a
  * few milliseconds, as they do after a split.
  */
-function takePieces(clip: CrossfadedAudioClip): PlayedAudioClip[] {
+export function takePieces(clip: CrossfadedAudioClip): PlayedAudioClip[] {
   const takes = new Map(clipTakes(clip).map((take) => [take.number, take]));
   const spans = takeSpans(clip);
   return expandedAudioClipIterations(clip).flatMap(({ clipOffsetBeats, durationBeats }) =>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../../../test/setup-react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -23,6 +23,9 @@ const { song, session, engine } = vi.hoisted(() => ({
     comparedClip: null as { clipId: string; hears: number } | null,
     setComparedClip: vi.fn(),
     seek: vi.fn(),
+    hearPart: vi.fn(),
+    cycleEnabled: false,
+    cycleRange: { startBeat: 0, endBeat: 4 },
   },
   engine: { isPlaying: vi.fn(), getCurrentBeat: vi.fn(), play: vi.fn() },
 }));
@@ -98,6 +101,7 @@ describe("TakesEditor", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     session.comparedClip = null;
+    session.cycleEnabled = false;
     engine.isPlaying.mockReturnValue(false);
     HTMLElement.prototype.setPointerCapture = vi.fn();
   });
@@ -138,6 +142,16 @@ describe("TakesEditor", () => {
     expect(screen.getAllByRole("slider")).toHaveLength(2);
     fireEvent.pointerCancel(take1);
     expect(screen.queryByRole("slider")).toBeNull();
+    expect(plays()).toEqual(["2: 0-8"]);
+  });
+
+  it("drops a drag when the clip is changed meanwhile", () => {
+    const plays = renderEditor(playTakeBetween(twoTakes, { number: 1, startBeat: 0, endBeat: 3.5 }));
+    const take1 = screen.getByRole("group", { name: "Lines of take 1" });
+    fireEvent.pointerDown(take1, { button: 0, clientX: 500 });
+    fireEvent.pointerMove(take1, { buttons: 1, clientX: 700 });
+    act(() => song.dispatch({ type: "SELECT_CLIP_TAKE", clipId: "clip", takeNumber: 2 }));
+    fireEvent.pointerUp(take1);
     expect(plays()).toEqual(["2: 0-8"]);
   });
 
@@ -190,5 +204,24 @@ describe("TakesEditor", () => {
     expect(heard.tracks[0].clips[0].assetPath).toBe("assets/one.wav");
     expect(fromBeat).toBe(4);
     expect(plays()).toEqual(["2: 0-8"]);
+  });
+
+  it("plays a take from the start when the playhead is where the clip ends", async () => {
+    engine.getCurrentBeat.mockReturnValue(12);
+    renderEditor(twoTakes);
+    await userEvent.click(screen.getByRole("button", { name: "Hear take 1" }));
+    expect(engine.play.mock.calls[0]![1]).toBe(4);
+  });
+
+  it("plays a take once when the cycle is somewhere else", async () => {
+    engine.getCurrentBeat.mockReturnValue(0);
+    session.cycleEnabled = true;
+    renderEditor(twoTakes);
+    await userEvent.click(screen.getByRole("button", { name: "Hear take 1" }));
+    expect(engine.play).not.toHaveBeenCalled();
+    expect(session.hearPart).toHaveBeenCalledExactlyOnceWith(
+      { startBeat: 4, endBeat: 12, aloneTrackIds: null },
+      { clipId: "clip", hears: 1 },
+    );
   });
 });

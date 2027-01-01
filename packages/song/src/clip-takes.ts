@@ -138,6 +138,19 @@ export function addClipTake(
     : playTake(clip, added, takes);
 }
 
+/**
+ * Another main take for a clip whose own is removed. Parts of other takes stay where they are, so
+ * the clip only gets shorter where none of the takes that are left has any sound.
+ */
+function replaceMainTake(clip: AudioClip, kept: readonly ClipTake[]): AudioClip {
+  const newestFirst = kept.toReversed();
+  if (!clip.takeParts) return selectClipTake(clip, newestFirst[0]!.number);
+  const take = { ...activeTakeFit(clip), hiddenStart: undefined };
+  return newestFirst
+    .map((next) => playTake({ ...clip, take }, next, []))
+    .reduce((longest, next) => (next.durationBeats > longest.durationBeats ? next : longest));
+}
+
 /** Drop takes. Where one of them played, the clip plays its main take or the newest one left. */
 export function removeClipTakes(
   clip: AudioClip,
@@ -145,10 +158,9 @@ export function removeClipTakes(
 ): AudioClip {
   const removed = new Set(takeNumbers);
   const kept = clipTakes(clip).filter(({ number }) => !removed.has(number));
-  const newest = kept.at(-1);
-  if (!newest) return clip;
+  if (kept.length === 0) return clip;
   const playing = removed.has(activeTakeFit(clip).number)
-    ? selectClipTake(clip, newest.number)
+    ? replaceMainTake(clip, kept)
     : clip;
   const { number: playingNumber } = activeTakeFit(playing);
   const otherTakes = kept.filter(({ number }) => number !== playingNumber);

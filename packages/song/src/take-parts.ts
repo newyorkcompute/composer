@@ -103,8 +103,3 @@ export function heardTakeNumbers(clip: AudioClip): number[] {
   if (!clip.takeParts) return [activeTakeFit(clip).number];
   return [...new Set(takeSpans(clip).map(({ number }) => number))].sort((a, b) => a - b);
 }
-
-/** Whether a clip plays parts of several takes, which no single file holds. */
-export function combinesTakes(clip: AudioClip): boolean {
-  return heardTakeNumbers(clip).length > 1;
-}

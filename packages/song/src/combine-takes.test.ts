@@ -5,10 +5,10 @@ import { splitAudioClipAtBeat } from "./clip-edit";
 import { clipEnvelopeGainAtBeat } from "./clip-envelope";
 import {
   addClipTake,
-  combinesTakes,
   createEmptyAudioTrack,
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
+  forwardSourceOffsetBeats,
   moveTakeChange,
   playTakeBetween,
   removeClipTakes,
@@ -89,6 +89,10 @@ describe("combining takes", () => {
     expect(plays(moveTakeChange(combined, 1, 6))).toEqual(["1: 0-6", "2: 6-10", "3: 10-16"]);
     expect(plays(moveTakeChange(combined, 2, 8))).toEqual(["1: 0-4", "2: 4-8", "3: 8-16"]);
     expect(plays(moveTakeChange(combined, 1, 15, 1))).toEqual(["1: 0-9", "2: 9-10", "3: 10-16"]);
+    // Parts can be dragged out shorter than the least that is left of one here.
+    const short = between(between(whole, 1, 1, 1.1), 2, 1.1, 1.2);
+    expect(moveTakeChange(short, 2, 1.1, 0.25)).toBe(short);
+    expect(plays(moveTakeChange(short, 2, 0, 0.25))).toEqual(plays(short));
   });
 
   it("keeps the choices on the same sound when the clip is moved, trimmed or split", () => {
@@ -98,6 +102,13 @@ describe("combining takes", () => {
     const chosen = between(trimmed, 2, 0, 2);
     const back = { ...chosen, startBeat: 8, durationBeats: 16, sourceOffsetBeats: 4 };
     expect(plays(back)).toEqual(["1: 0-2", "2: 2-10", "3: 10-16"]);
+
+    const one = between(trimmed, 1, 0, 9);
+    expect(plays(one)).toEqual(["1: 0-9"]);
+    expect(plays({ ...one, startBeat: 8, durationBeats: 16, sourceOffsetBeats: 4 })).toEqual([
+      "1: 0-11",
+      "3: 11-16",
+    ]);
 
     const { left, right } = splitAudioClipAtBeat(combined, 15, () => "right")!;
     expect([...pieces(left), ...pieces(right)]).toEqual([
@@ -181,6 +192,40 @@ describe("combining takes", () => {
     expect(plays(removeClipTakes(combined, [3]))).toEqual(["1: 0-4", "2: 4-16"]);
     expect(removeClipTakes(combined, [1, 3]).takeParts).toBeUndefined();
   });
+
+  it("sounds the same without a take that it doesn't play", () => {
+    const late = addClipTake(whole, { assetPath: "assets/late.wav", gain: 1, shiftBeats: -6 });
+    // Take 3 is the main one, and the newest that is left starts too late for this clip.
+    const unused = between(between(selectClipTake(late, 3), 1, 0, 8), 4, 8, 16);
+    // Where each piece is in its own file, also when that plays backwards.
+    const inFiles = (clip: AudioClip) =>
+      playedClips([clip]).map((piece) => [
+        piece.assetPath,
+        piece.startBeat,
+        piece.durationBeats,
+        forwardSourceOffsetBeats(piece),
+      ]);
+    for (const clip of [unused, reverseAudioClip(unused, 40)]) {
+      const without = removeClipTakes(clip, [3]);
+      expect(takeChoice(without).numbers).toEqual([1, 2, 4]);
+      expect(inFiles(without)).toEqual(inFiles(clip));
+      expect(without).toMatchObject({ startBeat: 8, durationBeats: 16 });
+    }
+    // Nor does the clip grow back to where its main take had no sound.
+    const main = selectClipTake(late, 4);
+    const hidden = between(between(main, 1, 0, 6), 2, 6, main.durationBeats);
+    expect(pieces(removeClipTakes(hidden, [4]))).toEqual(pieces(hidden));
+  });
+
+  it("crossfades by what is heard while two clips overlap", () => {
+    const next = { ...whole, id: "next", startBeat: 20, sourceOffsetBeats: 16 };
+    const curve = (clips: AudioClip[]) => withCrossfades(clips)[0]!.crossfadeOut?.curve;
+    expect(curve([whole, next])).toBe("equal-gain");
+    // Another take away from the overlap changes nothing there.
+    expect(curve([between(whole, 1, 0, 2), next])).toBe("equal-gain");
+    expect(curve([between(whole, 1, 14, 16), next])).toBe("equal-power");
+    expect(curve([between(whole, 1, 14, 16), between(next, 1, 2, 4)])).toBe("equal-gain");
+  });
 });
 
 describe("combined takes in a song", () => {
@@ -200,7 +245,7 @@ describe("combined takes in a song", () => {
     const select = (takeNumber: number) =>
       ({ type: "SELECT_CLIP_TAKE", clipId: "clip", takeNumber }) as const;
     const chosen = projectReducer(store, select(1));
-    expect(combinesTakes(clipOf(chosen.committed))).toBe(false);
+    expect(clipOf(chosen.committed).takeParts).toBeUndefined();
     // Listening to other whole takes from there is no step of its own, and undo skips it.
     const listened = projectReducer(chosen, select(2));
     const undone = projectReducer(listened, { type: "UNDO" });

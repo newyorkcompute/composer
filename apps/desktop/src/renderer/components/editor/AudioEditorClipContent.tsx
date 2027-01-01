@@ -11,7 +11,6 @@ import { formatTrackVolumeDb, linearTrackVolumeToDb } from "@composer/song/track
 import { DEFAULT_AUDIO_GAIN } from "@/lib/editor/audio-clip-edit";
 import {
   clipTakes,
-  combinesTakes,
   forwardSourceOffsetBeats,
   isAudioClipLooping,
   type AudioClip,
@@ -62,8 +61,8 @@ type SoundView = "takes" | "timing" | null;
 /** Starts with the takes of a clip that has several. */
 function useSoundView(clip: AudioClip, canEdit: boolean) {
   const [isTimingShown, setIsTimingShown] = useState(false);
-  // Each take has its own timing, so it can only be edited while one of them plays.
-  const canEditTiming = clip.reversedFromBeats === undefined && !combinesTakes(clip);
+  // Each take has its own timing, so it can only be edited in a clip that is all one take.
+  const canEditTiming = clip.reversedFromBeats === undefined && !clip.takeParts;
   const onShowTiming = canEditTiming ? setIsTimingShown : undefined;
 
   let view: SoundView = null;

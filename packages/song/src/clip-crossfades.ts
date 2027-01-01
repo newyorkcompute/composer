@@ -1,6 +1,6 @@
 import { isAudioClipLooping, type AudioClip, type ClipId } from "./index";
 import { clipTimingKey } from "./clip-timing";
-import { isSameData } from "./same-data";
+import { takePieces } from "./take-pieces";
 
 /** Overlaps shorter than this are rounding, not something the user made. */
 const MIN_OVERLAP_BEATS = 1e-6;
@@ -41,17 +41,48 @@ function filePositionAtSongStart(clip: AudioClip): number {
   return clip.sourceOffsetBeats - clip.startBeat;
 }
 
-/** Whether both clips play the same moment of the same recording while they overlap. */
-function playSameSound(a: AudioClip, b: AudioClip): boolean {
+interface HeardSound {
+  clip: AudioClip;
+  startBeat: number;
+  endBeat: number;
+}
+
+/** What a clip plays between two beats of the song, one take after the other. */
+function soundsBetween(clip: AudioClip, startBeat: number, endBeat: number): HeardSound[] {
+  return (clip.takeParts ? takePieces(clip) : [clip])
+    .map((piece) => ({
+      clip: piece,
+      startBeat: Math.max(startBeat, piece.startBeat),
+      endBeat: Math.min(endBeat, piece.startBeat + piece.durationBeats),
+    }))
+    .filter((sound) => sound.endBeat - sound.startBeat >= SAME_POSITION_BEATS);
+}
+
+/** Whether both clips play the same moments of the same recordings while they overlap. */
+function playSameSound(a: AudioClip, b: AudioClip, startBeat: number, endBeat: number): boolean {
+  if (isAudioClipLooping(a) || isAudioClipLooping(b)) return false;
+  const [soundsOfA, soundsOfB] = [a, b].map((clip) => soundsBetween(clip, startBeat, endBeat));
+  return (
+    soundsOfA!.length === soundsOfB!.length &&
+    soundsOfA!.every((sound, index) => {
+      const other = soundsOfB![index]!;
+      return (
+        Math.abs(sound.startBeat - other.startBeat) < SAME_POSITION_BEATS &&
+        Math.abs(sound.endBeat - other.endBeat) < SAME_POSITION_BEATS &&
+        playSameFile(sound.clip, other.clip)
+      );
+    })
+  );
+}
+
+/** Whether both clips play the same moment of the same file at any beat of the song. */
+function playSameFile(a: AudioClip, b: AudioClip): boolean {
   return (
     a.assetPath === b.assetPath &&
     a.reversedFromBeats === b.reversedFromBeats &&
     a.alignment?.sourceSecondsPerBeat === b.alignment?.sourceSecondsPerBeat &&
     (a.pitchSemitones ?? 0) === (b.pitchSemitones ?? 0) &&
     clipTimingKey(a.timing) === clipTimingKey(b.timing) &&
-    isSameData(a.takeParts, b.takeParts) &&
-    !isAudioClipLooping(a) &&
-    !isAudioClipLooping(b) &&
     Math.abs(filePositionAtSongStart(a) - filePositionAtSongStart(b)) < SAME_POSITION_BEATS
   );
 }
@@ -70,7 +101,7 @@ function crossfadeBetween(outgoing: AudioClip, incoming: AudioClip): ClipCrossfa
     incomingId: incoming.id,
     startBeat: incoming.startBeat,
     durationBeats,
-    curve: playSameSound(outgoing, incoming) ? "equal-gain" : "equal-power",
+    curve: playSameSound(outgoing, incoming, incoming.startBeat, outgoingEnd) ? "equal-gain" : "equal-power",
   };
 }
 

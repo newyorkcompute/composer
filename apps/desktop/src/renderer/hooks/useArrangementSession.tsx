@@ -58,7 +58,7 @@ type ArrangementSessionContextValue = {
   setComparedClip: (clip: ComparedClip | null) => void;
   /** The bars that play once for now, to listen to them. Never saved. */
   heardPart: HeardPart | null;
-  hearPart: (part: HeardPart) => Promise<void>;
+  hearPart: (part: HeardPart, compared?: ComparedClip | null) => Promise<void>;
   /** Call it when something else starts to play. */
   forgetHeardPart: () => void;
   seek: (beat: Beat) => void;

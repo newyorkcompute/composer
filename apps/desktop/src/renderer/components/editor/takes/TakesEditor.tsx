@@ -66,7 +66,7 @@ export function TakesEditor({
   const [draft, setDraft] = useState<{ of: AudioClip; clip: AudioClip } | null>(null);
   const clip = draft?.of === saved ? draft.clip : saved;
   // The pointer can be let go before its last move is drawn.
-  const latestDraft = useRef<AudioClip | null>(null);
+  const latestDraft = useRef<typeof draft>(null);
   const [tabStop, setTabStop] = useState({ take: activeTakeFit(saved).number, line: 0 });
 
   const roundBeats = sourceDurationForAudioClip(clip);
@@ -85,8 +85,8 @@ export function TakesEditor({
   ]);
 
   const preview = (next: AudioClip) => {
-    latestDraft.current = next;
-    setDraft({ of: saved, clip: next });
+    latestDraft.current = { of: saved, clip: next };
+    setDraft(latestDraft.current);
   };
   const cancel = () => {
     latestDraft.current = null;
@@ -105,7 +105,12 @@ export function TakesEditor({
     });
   };
 
-  const commitDraft = () => commit(latestDraft.current ?? saved);
+  const commitDraft = () => {
+    const last = latestDraft.current;
+    // An undo during the drag has changed the clip that the draft was made from.
+    if (last?.of === saved) commit(last.clip);
+    else cancel();
+  };
 
   const pick = (number: number, line: TakeLine) => {
     commit(playTakeBetween(saved, { number, ...line }));

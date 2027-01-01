@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { activeTakeFit, combinesTakes, sourceDurationForAudioClip, type AudioClip } from "@composer/song";
+import { activeTakeFit, sourceDurationForAudioClip, type AudioClip } from "@composer/song";
 import { playedClips, wholeTake } from "@composer/song/take-pieces";
 import {
   readAudioClipPreviewOverrides,
@@ -23,7 +23,7 @@ interface ClipWaveformProps {
 
 /** The sound of a clip, with the parts of every take that it plays. */
 export function ClipWaveform({ clip, ...props }: ClipWaveformProps) {
-  if (combinesTakes(clip)) return <CombinedTakesWaveform clip={clip} {...props} />;
+  if (clip.takeParts) return <CombinedTakesWaveform clip={clip} {...props} />;
   return (
     <AudioClipWaveform
       {...props}

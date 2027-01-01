@@ -1,9 +1,10 @@
 import { playedClips } from "@composer/song/take-pieces";
-import type { ClipTiming } from "@composer/song/clip-timing-schema";
 import { mapFileBeatsToSeconds } from "@composer/desktop/shared/audio-clip-playback-timing";
-import { isRetimed } from "@composer/song/clip-timing";
+import { clipTimingKey, isRetimed } from "@composer/song/clip-timing";
 import { decodeMono } from "@/lib/audio/decode-mono";
+import { getOrCreate } from "@/lib/audio/get-or-create";
 import { retimeAudioBuffer } from "@/lib/audio/retime-audio-buffer";
+import { stretchAudioBuffer } from "@/lib/audio/stretch-audio-buffer";
 import {
   forwardSourceOffsetBeats,
   sourceDurationForAudioClip,
@@ -19,70 +20,69 @@ interface ClipPass {
   secondsPerBeat: number;
 }
 
+/** Below this, a take is as fast as the others. */
+const SAME_RATE_TOLERANCE = 1e-6;
+
 /** The part of its file that a clip plays, once if it loops, in the file's direction. */
 export async function readClipPass(
   clip: AudioClip,
   tempoBpm: number,
   decodeSampleRate?: number,
 ): Promise<ClipPass> {
-  const pass = await readMainTakePass(clip, tempoBpm, decodeSampleRate);
-  if (!clip.takeParts) return pass;
+  const passBeats = sourceDurationForAudioClip(clip);
+  const secondsPerBeat = mapFileBeatsToSeconds(1, tempoBpm, clip.alignment);
 
-  const { passBeats, sampleRate, secondsPerBeat } = pass;
+  const files = new Map<string, Promise<Recording>>();
+  const readPart = async (part: AudioClip): Promise<Recording> => {
+    const { assetPath, alignment, timing } = part;
+    // Takes can have been made at different tempos.
+    const rate = mapFileBeatsToSeconds(1, tempoBpm, alignment) / secondsPerBeat;
+    const key = JSON.stringify([assetPath, clipTimingKey(timing), rate]);
+    const { mono, sampleRate } = await getOrCreate(files, key, () =>
+      readRecording(part, rate, decodeSampleRate),
+    );
+    const start = forwardSourceOffsetBeats(part);
+    const toSample = (beats: Beat) => Math.round(beats * secondsPerBeat * sampleRate);
+    const end = start + sourceDurationForAudioClip(part);
+    return { mono: mono.subarray(toSample(start), toSample(end)), sampleRate };
+  };
+
+  const { mono: mainTake, sampleRate } = await readPart(clip);
+  const pass = { sampleRate, passBeats, secondsPerBeat };
+  if (!clip.takeParts) return { ...pass, samples: mainTake };
+
   const pieces = playedClips([
     { ...clip, startBeat: 0, durationBeats: passBeats, loopLengthBeats: undefined },
   ]);
-  const parts = await Promise.all(
-    pieces.map((piece) => readMainTakePass(piece, tempoBpm, decodeSampleRate)),
-  );
-  const samples = new Float32Array(pass.samples.length);
-  const samplesPerBeat = secondsPerBeat * sampleRate;
+  const parts = await Promise.all(pieces.map(readPart));
+  const toSample = (beats: Beat) => Math.round(beats * secondsPerBeat * sampleRate);
+  const samples = new Float32Array(toSample(passBeats));
   const isReversed = clip.reversedFromBeats !== undefined;
-  for (const [pieceIndex, { startBeat, durationBeats }] of pieces.entries()) {
-    const part = parts[pieceIndex]!;
-    const from = Math.round(
-      (isReversed ? passBeats - startBeat - durationBeats : startBeat) * samplesPerBeat,
-    );
-    const until = Math.min(samples.length, from + Math.round(durationBeats * samplesPerBeat));
-    // Takes can have been made at different tempos.
-    const step = (part.secondsPerBeat * part.sampleRate) / samplesPerBeat;
-    for (let index = from; index < until; index += 1) {
-      samples[index] = part.samples[Math.round((index - from) * step)] ?? 0;
-    }
+  for (const [index, { startBeat, durationBeats }] of pieces.entries()) {
+    const from = toSample(isReversed ? passBeats - startBeat - durationBeats : startBeat);
+    samples.set(parts[index]!.mono.subarray(0, samples.length - from), from);
   }
   return { ...pass, samples };
 }
 
-async function readMainTakePass(
-  clip: AudioClip,
-  tempoBpm: number,
-  decodeSampleRate?: number,
-): Promise<ClipPass> {
-  const { mono: recorded, sampleRate } = await decodeMono(
-    clip.assetPath,
-    decodeSampleRate,
-  );
-  const mono = isRetimed(clip.timing)
-    ? await retimeMono(recorded, sampleRate, clip.timing)
-    : recorded;
-  const toSample = (beats: Beat) =>
-    Math.round(mapFileBeatsToSeconds(beats, tempoBpm, clip.alignment) * sampleRate);
-  const passBeats = sourceDurationForAudioClip(clip);
-  const start = forwardSourceOffsetBeats(clip);
-  return {
-    samples: mono.subarray(toSample(start), toSample(start + passBeats)),
-    sampleRate,
-    passBeats,
-    secondsPerBeat: mapFileBeatsToSeconds(1, tempoBpm, clip.alignment),
-  };
+interface Recording {
+  mono: Float32Array;
+  sampleRate: number;
 }
 
-async function retimeMono(
-  samples: Float32Array,
-  sampleRate: number,
-  timing: ClipTiming,
-): Promise<Float32Array> {
-  const buffer = new AudioBuffer({ length: samples.length, sampleRate });
-  buffer.getChannelData(0).set(samples);
-  return (await retimeAudioBuffer(buffer, timing)).getChannelData(0);
+/** A clip's whole file with its timing edits, played `rate` times as fast at the same pitch. */
+async function readRecording(
+  { assetPath, timing }: AudioClip,
+  rate: number,
+  decodeSampleRate?: number,
+): Promise<Recording> {
+  const { mono, sampleRate } = await decodeMono(assetPath, decodeSampleRate);
+  const isSameRate = Math.abs(rate - 1) < SAME_RATE_TOLERANCE;
+  if (isSameRate && !isRetimed(timing)) return { mono, sampleRate };
+
+  let buffer = new AudioBuffer({ length: mono.length, sampleRate });
+  buffer.getChannelData(0).set(mono);
+  if (isRetimed(timing)) buffer = await retimeAudioBuffer(buffer, timing);
+  if (!isSameRate) buffer = await stretchAudioBuffer(buffer, rate, 0);
+  return { mono: buffer.getChannelData(0), sampleRate };
 }

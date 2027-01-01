@@ -4271,7 +4271,7 @@ body {
   outline: none;
 }
 
-.editor-take-lane:not(.is-dragging) .editor-take-line[aria-pressed="false"]:hover {
+.editor-take-lane:not(.is-dragging) .editor-take-line[aria-pressed="false"]:hover:not(:focus-visible) {
   background: color-mix(in oklab, var(--foreground) 8%, transparent);
   box-shadow: inset 0 0 0 1px var(--border);
 }

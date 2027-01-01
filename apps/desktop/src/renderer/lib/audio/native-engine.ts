@@ -90,7 +90,7 @@ interface Session {
   deviceIdOf: NativeContext["deviceIdOf"];
   scores: Map<number, SentScore>;
   /** What each clip last played, to carry on with while its new audio loads. */
-  regions: Map<string, { secondsPerBeat: number; regions: Regions }>;
+  regions: Map<string, { secondsPerBeat: number; regions: Regions; isComplete: boolean }>;
 }
 
 /**
@@ -562,10 +562,12 @@ export class NativeEngine {
         const audioId = session.library.idOf(event);
         return audioId === undefined ? [] : [nativeRegion(event, audioId)];
       });
-      if (regions.length === events.length) {
-        session.regions.set(clipId, { secondsPerBeat, regions });
-      } else if (session.regions.get(clipId)?.secondsPerBeat !== secondsPerBeat) {
-        session.regions.delete(clipId);
+      const isComplete = regions.length === events.length;
+      const last = session.regions.get(clipId);
+      const keepsLast = last?.isComplete && last.secondsPerBeat === secondsPerBeat;
+      // With no old sound to keep, the takes that are there play without the others.
+      if (isComplete || !keepsLast) {
+        session.regions.set(clipId, { secondsPerBeat, regions, isComplete });
       }
     }
   }

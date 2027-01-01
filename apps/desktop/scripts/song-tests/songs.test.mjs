@@ -774,6 +774,11 @@ describe("songs", { concurrency }, () => {
     );
 
     for (const song of songs) {
+      assert.equal(song.sampleRate, plain.sampleRate);
+      assert.deepEqual(
+        song.channels.map(({ length }) => length),
+        plain.channels.map(({ length }) => length),
+      );
       song.channels.forEach((channel, index) => {
         const expected = plain.channels[index].map((sample, frame) => {
           const seconds = frame / plain.sampleRate;

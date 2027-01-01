@@ -6,6 +6,7 @@ import {
   createEmptyAudioTrack,
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
+  playTakeBetween,
 } from "@composer/song";
 import { createInitialStore, projectReducer } from "@composer/song/store";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
@@ -106,6 +107,23 @@ describe("inpaintAudioSelection chat tool", () => {
         },
       },
     } as unknown as Window & typeof globalThis;
+  });
+
+  it("asks for one whole take of a clip that combines several, before it spends anything", async () => {
+    const store = projectWithGeneratedAudioClip();
+    const clip = store.committed.tracks.at(-1)!.clips[0] as AudioClip;
+    const takes = addClipTake(clip, { assetPath: "assets/two.mp3", gain: 1, shiftBeats: 0 });
+    const combined = playTakeBetween(takes, { number: 1, startBeat: 0, endBeat: 8 });
+    const tracks = store.committed.tracks.map((track) =>
+      track.kind === "audio" && track.id === clip.trackId ? { ...track, clips: [combined] } : track,
+    );
+    const result = await executeChatTool(
+      "inpaintAudioSelection",
+      { prompt: "Warmer tone", barRange: { startBar: 2, endBar: 4 } },
+      chatToolDeps({ ...store, committed: { ...store.committed, tracks } }, vi.fn()),
+    );
+    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/one whole take/) });
+    expect(invokeMusicInpaint).not.toHaveBeenCalled();
   });
 
   it("returns provider failures without starting preview", async () => {

@@ -52,12 +52,14 @@ export async function findSamplePitch({
   return longest ? Math.min(127, Math.max(0, longest.pitch)) : null;
 }
 
-/** What a clip plays of its file, once if it loops. Leaves out stretching and moved hits. */
-function clipSample(whole: AudioClip, tempoBpm: number): Omit<TrackSample, "pitch"> {
+/**
+ * What a clip plays of its file, once if it loops. Leaves out stretching and moved hits. Null for
+ * a part of a take that has no sound.
+ */
+function clipSample(whole: AudioClip, tempoBpm: number): Omit<TrackSample, "pitch"> | null {
   // A sample is one file, so of a clip that combines takes it is the longest part.
-  const clip = playedClips([whole]).reduce(
-    (longest, piece) => (piece.durationBeats > longest.durationBeats ? piece : longest),
-  );
+  const [clip] = playedClips([whole]).toSorted((a, b) => b.durationBeats - a.durationBeats);
+  if (!clip) return null;
   const toSeconds = (beats: number) => mapFileBeatsToSeconds(beats, tempoBpm, clip.alignment);
   const start = forwardSourceOffsetBeats(clip);
   return {
@@ -108,6 +110,7 @@ function samplerTrack(
 /** A new track that plays a clip on all keys. Fails if its file can't be read. */
 export async function clipOnKeysTrack(clip: AudioClip, tempoBpm: number): Promise<MidiTrack> {
   const sample = clipSample(clip, tempoBpm);
+  if (!sample) throw new Error("The clip plays no sound.");
   const shift = clip.pitchSemitones ?? 0;
   // Without a note to go by, middle C plays the clip as it sounds now.
   const pitch = (await findSamplePitch(sample)) ?? DEFAULT_PITCH - shift;
@@ -143,6 +146,7 @@ export async function clipsOnPadsTrack(
   const hits: { clip: AudioClip; pitch: number }[] = [];
   for (const clip of slices.flat().sort((a, b) => a.startBeat - b.startBeat)) {
     const sample = clipSample(clip, tempoBpm);
+    if (!sample) continue;
     const key = soundKey(sample);
     if (!samples.has(key) && samples.size === MAX_PADS) continue;
     const { pitch } = getOrCreate(samples, key, () => ({
@@ -152,6 +156,7 @@ export async function clipsOnPadsTrack(
     }));
     hits.push({ clip, pitch });
   }
+  if (hits.length === 0) throw new Error("The clips play no sound.");
   return samplerTrack(
     `${clips[0]!.name} pads`,
     "drum-kit",

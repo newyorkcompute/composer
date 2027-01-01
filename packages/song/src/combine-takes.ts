@@ -23,7 +23,11 @@ export function playTakeBetween(
     { ...span, startBeat: Math.max(span.startBeat, end) },
   ]);
   const others = around.filter((span) => span.endBeat - span.startBeat >= MIN_TAKE_PART_BEATS);
-  if (others.every((span) => span.number === number)) return selectClipTake(clip, number);
+  // Choices in what is trimmed away stay, for when the clip gets longer again.
+  const hasHiddenParts = partsForSpans(clip, []).length > 0;
+  if (!hasHiddenParts && others.every((span) => span.number === number)) {
+    return selectClipTake(clip, number);
+  }
 
   const takeParts = partsForSpans(clip, [...others, { number, startBeat: start, endBeat: end }]);
   if (takeParts.length > MAX_TAKE_PARTS) return clip;
@@ -40,10 +44,10 @@ export function moveTakeChange(
   const spans = takeSpans(clip);
   const [before, after] = [spans[index - 1], spans[index]];
   if (!before || !after) return clip;
-  const to = Math.min(
-    Math.max(beat, before.startBeat + minSpanBeats),
-    after.endBeat - minSpanBeats,
-  );
+  // A span that is shorter than that already can only grow.
+  const earliest = Math.min(before.startBeat + minSpanBeats, after.startBeat);
+  const latest = Math.max(after.endBeat - minSpanBeats, after.startBeat);
+  const to = Math.min(Math.max(beat, earliest), latest);
   return to < after.startBeat
     ? playTakeBetween(clip, { number: after.number, startBeat: to, endBeat: after.startBeat })
     : playTakeBetween(clip, { number: before.number, startBeat: after.startBeat, endBeat: to });

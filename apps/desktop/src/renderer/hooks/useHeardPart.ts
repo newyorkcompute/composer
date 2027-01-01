@@ -9,12 +9,12 @@ export function useHeardPart(project: Project, comparedClip: ComparedClip | null
   const [heardPart, setHeardPart] = useState<HeardPart | null>(null);
 
   const hearPart = useCallback(
-    async (part: HeardPart) => {
+    async (part: HeardPart, compared = comparedClip) => {
       if (isRecordActive()) return;
       setHeardPart(part);
       audioEngine.setCycleConfig(false, null);
       await audioEngine.play(
-        heardProject(project, { comparedClip, heardPart: part }),
+        heardProject(project, { comparedClip: compared, heardPart: part }),
         part.startBeat,
       );
       // Playback can fail to start, or be stopped while it loads.
