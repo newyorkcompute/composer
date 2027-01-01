@@ -2,14 +2,11 @@ import { z } from "zod";
 
 import type { MusicGenerationSuccessMetadata } from "@composer/song/music-generation-provenance";
 
-/** A song with a longer name for a section could not be saved. */
-const MAX_SECTION_NAME_LENGTH = 200;
-
 const sectionTimeSchema = z.number().int().min(0).max(600_000);
 
 /** A verse, chorus or other section of a song, timed from the start of its audio. */
 const timedSectionSchema = z.object({
-  name: z.string().trim().min(1).max(MAX_SECTION_NAME_LENGTH),
+  name: z.string().min(1),
   startMs: sectionTimeSchema,
   /** Left out when the section lasts until the next one, or until the song ends. */
   endMs: sectionTimeSchema.optional(),

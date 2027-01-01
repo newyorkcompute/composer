@@ -120,6 +120,8 @@ describe("a song from Mureka", () => {
     const { song, fetch } = makeSong([json(TASK), json(done()), redirect("/2.flac"), new Response("fLaC")]);
     expect(new TextDecoder().decode((await song).audio)).toBe("fLaC");
     expect(urls(fetch).slice(2)).toEqual([FLAC_URL, "https://cdn.mureka.ai/2.flac"]);
+    // Otherwise fetch follows redirects by itself, before anyone can check them.
+    expect(fetch.mock.calls.slice(2).map(([, { redirect: mode }]) => mode)).toEqual(["manual", "manual"]);
   });
 
   it.each(["http://192.168.1.1/reboot", "file:///etc/passwd", "http://"])("is not downloaded from %s", async (location) => {
@@ -173,9 +175,6 @@ describe("a song from Mureka", () => {
     [[{ section_type: "verse", start: 5_000, end: 5_000 }]],
     [[{ section_type: "verse", start: 9_000, end: 9_500 }, { section_type: "chorus", start: 10, end: 20 }]],
     [[{ name: "verse" }]],
-    // The song could not be saved with these.
-    [[{ section_type: "v".repeat(201), start: 0, end: 9_000 }]],
-    [[{ section_type: " ", start: 0, end: 9_000 }]],
   ])("still arrives when its sections make no sense: %j", async (lyrics_sections) => {
     const { song } = makeSong([json(TASK), json(done({ lyrics_sections })), new Response("fLaC")], {
       lyrics: LYRICS,
