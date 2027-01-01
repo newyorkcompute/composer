@@ -44,7 +44,7 @@ export async function runListenToAudio(
   const project = resolveProject(deps.getStore());
   const target = input.clipId
     ? clipTarget(project, input.clipId, input.barRange)
-    : mixTarget(project, input.barRange ?? project.selection.barRange);
+    : mixTarget(project, input.barRange);
   if ("error" in target) return { ok: false, error: target.error };
 
   const { tracks, barRange } = target;
@@ -89,12 +89,12 @@ function withinProject(project: Project, { startBar, endBar }: BarRange): BarRan
 /** Everything the user hears in the bars, vocals included. */
 function mixTarget(
   project: Project,
-  selected: BarRange | null | undefined,
+  bars: BarRange | undefined,
 ): ListenTarget | { error: string } {
-  if (!selected) {
-    return { error: "Select the bars to listen to, or pass a clipId." };
+  if (!bars) {
+    return { error: "Pass the bars to listen to as barRange, or a clipId." };
   }
-  const barRange = withinProject(project, selected);
+  const barRange = withinProject(project, bars);
   const tracks = project.tracks.filter(
     (track) =>
       isTrackAudible(track, project) &&

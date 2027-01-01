@@ -1,7 +1,7 @@
 import { expect } from "vitest";
 
 import { isPaidCall } from "@composer/desktop/shared/paid-calls";
-import type { AudioClip, Project, Track } from "@composer/song";
+import type { AudioClip, BarRange, Project, Track } from "@composer/song";
 import { volumeTargetOf } from "@composer/song/automation-targets";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { evaluateAutomationAtBeat, getAutomationLane } from "@composer/song/track-automation";
@@ -17,6 +17,8 @@ interface Turn {
   text: string;
   /** What the user has selected while they write it. */
   trackId?: string;
+  clipId?: string;
+  bars?: BarRange;
   playheadBar?: number;
 }
 
@@ -68,6 +70,15 @@ const sectionNames = ({ sections }: Project) =>
 /** The tracks that are not exactly as they were. */
 const changedTracks = ({ before, song }: Outcome) =>
   song.tracks.filter((now) => JSON.stringify(now) !== JSON.stringify(before.tracks.find(({ id }) => id === now.id))).map(({ name }) => name);
+
+/** Where the one part that the request paid for plays, in bars. */
+function newPart({ before, song, calls }: Outcome) {
+  expect(calls.filter(({ name, input }) => isPaidCall(name, input))).toHaveLength(1);
+  const added = song.tracks.filter(({ id }) => !before.tracks.some((old) => old.id === id)).flatMap(({ clips }) => [...clips]);
+  expect(added).toHaveLength(1);
+  const { startBeat, durationBeats } = added[0]!;
+  return { startBar: startBeat / 4, endBar: (startBeat + durationBeats) / 4 };
+}
 
 /** In the order they play, without their ids, which a model that writes them anew may change. */
 const keysNotes = (song: Project) => {
@@ -243,11 +254,31 @@ export const REQUESTS: readonly ChatRequestCase[] = [
   },
   {
     turns: [{ text: "Add a warm pad to the first chorus" }],
-    check({ before, song, calls }) {
-      expect(calls.filter(({ name, input }) => isPaidCall(name, input))).toHaveLength(1);
-      const added = song.tracks.filter(({ id }) => !before.tracks.some((old) => old.id === id));
-      expect(added.flatMap(({ clips }) => clips.map(({ startBeat, durationBeats }) => [startBeat, durationBeats]))).toEqual([[64, 32]]);
-      expect(calls.map(({ name }) => name)).not.toContain("writeMidi");
+    check(outcome) {
+      expect(newPart(outcome)).toEqual({ startBar: 16, endBar: 24 });
+      expect(outcome.calls.map(({ name }) => name)).not.toContain("writeMidi");
+    },
+  },
+  // The user's words come before what is selected.
+  {
+    turns: [{ text: "Add a shaker in the beginning", bars: { startBar: 24, endBar: 28 }, playheadBar: 26 }],
+    check(outcome) {
+      const { startBar, endBar } = newPart(outcome);
+      expect(startBar).toBe(0);
+      expect(endBar).toBeLessThanOrEqual(16);
+    },
+  },
+  {
+    turns: [{ text: "Add a shaker", bars: { startBar: 24, endBar: 28 }, playheadBar: 10 }],
+    check(outcome) {
+      expect(newPart(outcome)).toEqual({ startBar: 24, endBar: 28 });
+    },
+  },
+  {
+    turns: [{ text: "Add a soft organ", clipId: "clip-guitar-chorus-1", playheadBar: 18 }],
+    check(outcome) {
+      const { startBar, endBar } = newPart(outcome);
+      expect(endBar - startBar).toBeGreaterThanOrEqual(36);
     },
   },
   {

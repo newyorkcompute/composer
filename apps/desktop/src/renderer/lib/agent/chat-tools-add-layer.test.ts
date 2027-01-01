@@ -165,8 +165,8 @@ describe("addLayer chat tool", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("fits the selected bars without asking first, and says what Lyria did not hear", async () => {
-    expect(await setup().run({ barRange: undefined })).toMatchObject({
+  it("fits the bars it was given without asking first, and says what Lyria did not hear", async () => {
+    expect(await setup().run()).toMatchObject({
       status: "audio-generated",
       madeWith: expect.stringContaining("$0.20"),
       barRange: { startBar: 2, endBar: 4 },
@@ -236,6 +236,19 @@ describe("addLayer chat tool", () => {
       layer: encoded(song.slice(0, 3 * RATE)),
     }));
     expect((await setup().run()).note).toMatch(/last 1\.0 seconds .* silent/);
+  });
+
+  it.each([
+    ["names the bars at the end where nothing can be heard", 1.9, /nothing plays in bar 4\./],
+    ["leaves out a rest of less than a bar", 2.5, null],
+  ])("%s", async (_, soundSeconds, warning) => {
+    const respond = addLayer.getMockImplementation()!;
+    // Lyria leaves a faint noise in place of silence.
+    const fading = song.map((sample, index) => (index < soundSeconds * RATE ? sample : sample * 0.005));
+    addLayer.mockImplementation(async (request) => ({ ...(await respond(request)), layer: encoded(fading) }));
+    const { note } = await setup().run();
+    if (warning) expect(note).toMatch(warning);
+    else expect(note).not.toMatch(/silent/);
   });
 
   it("warns about billing when a paid layer cannot be saved", async () => {

@@ -10,6 +10,7 @@ describe("generateAudioFromPlan tool schema", () => {
   function planWithChunkText(text: string) {
     return {
       name: "Test song",
+      startBar: 0,
       compositionPlan: {
         chunks: [
           {

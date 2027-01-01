@@ -1,5 +1,6 @@
 import { timeSignatureLabel } from "@composer/song/time-signature";
-import type { Project } from "@composer/song";
+import type { BarRange, Project } from "@composer/song";
+import { songEndBeat } from "@composer/song/song-end";
 import {
   composerProjectContextSchema,
   type ComposerProjectContext,
@@ -9,7 +10,7 @@ import {
   CONTEXT_MAX_EXCERPT_TRACKS,
   CONTEXT_MAX_NOTES_PER_TRACK,
 } from "@/lib/agent/midi-excerpt";
-import { buildScopedOverview } from "@/lib/agent/scoped-overview";
+import { beatRangeToBarRange, buildScopedOverview } from "@/lib/agent/scoped-overview";
 import { buildContextTrackSummaries } from "@/lib/agent/context-tracks";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
 import { MAX_AGENT_NAME_LENGTH, MAX_CONTEXT_PLUGINS } from "@composer/assistant/agent-bounds";
@@ -18,6 +19,13 @@ import { assertSerializedContextWithinBound } from "@composer/assistant/format-p
 function hasBuiltEffects({ tracks, groups, masterInserts }: Project): boolean {
   const inserts = [...tracks, ...(groups ?? [])].flatMap((channel) => channel.inserts);
   return [...inserts, ...masterInserts].some(({ type }) => type === "recipe");
+}
+
+function musicBarRange(project: Project): BarRange | undefined {
+  const starts = project.tracks.flatMap(({ clips }) => clips.map(({ startBeat }) => startBeat));
+  return starts.length > 0
+    ? beatRangeToBarRange(Math.min(...starts), songEndBeat(project), project.timeSignature)
+    : undefined;
 }
 
 export function buildCompactProjectContext(
@@ -64,6 +72,8 @@ export function buildCompactProjectContext(
     key: project.key,
     scale: project.scale,
     barRange,
+    lengthBars: project.lengthBars,
+    musicBarRange: musicBarRange(project),
     selectedTrackIds,
     selectedTracksTruncated,
     tracks,

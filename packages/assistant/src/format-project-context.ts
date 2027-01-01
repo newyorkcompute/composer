@@ -86,6 +86,11 @@ function formatBeatScope(
   return `${beatPart}${barPart}`;
 }
 
+/** The timeline often goes on long after the music ends. */
+function formatLength(lengthBars: number, music: ComposerProjectContext["musicBarRange"]): string {
+  return `Length: ${lengthBars} bars, ${music ? `with music in ${formatBarRangeUi(music.startBar, music.endBar)}` : "all empty"}`;
+}
+
 /** The bar it is in, and the exact place as the tools take it. */
 function formatPlayhead(playheadBeat: number, beatsPerBar: number): string {
   // Playback stops a hair before or after a bar line.
@@ -117,6 +122,7 @@ export function formatProjectContext(
     `Tempo: ${context.tempo} BPM`,
     `Time signature: ${context.timeSignature}`,
     `Key/scale: ${context.key} ${context.scale}`,
+    ...(context.lengthBars === undefined ? [] : [formatLength(context.lengthBars, context.musicBarRange)]),
     `Selection scope: ${scope}`,
     `Selected tracks: ${selectedTracks}${context.selectedTracksTruncated ? " (truncated)" : ""}`,
     ...(context.playheadBeat === undefined || !timeSignature
@@ -145,7 +151,7 @@ export function formatProjectContext(
     );
   }
   if (contextRefs && contextRefs.length > 0) {
-    lines.push("", "The user attached this context to their message:");
+    lines.push("", "Selected or attached when the user wrote this message. A place that they name comes first:");
     lines.push(...contextRefs.map(formatContextRef));
   }
 

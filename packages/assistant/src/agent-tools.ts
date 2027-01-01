@@ -49,6 +49,23 @@ const optionalBarRange = barRangeSchema
     "Bar range to operate on (0-based startBar, exclusive endBar). Defaults to the user's timeline selection.",
   );
 
+const BARS_RULE =
+  "Go by the user's words first, then by the bars they selected, and otherwise take the whole song.";
+/** Required, so that an old selection never decides by itself where something goes. */
+const chosenBarRange = barRangeSchema.describe(
+  `The bars it is for (0-based startBar, exclusive endBar). ${BARS_RULE}`,
+);
+const newPartBarRange = chosenBarRange.describe(
+  `The bars it is for (0-based startBar, exclusive endBar). ${BARS_RULE} With newTakeOfClipId, the bars of that clip.`,
+);
+const chosenStartBar = z
+  .number()
+  .int()
+  .min(0)
+  .describe(
+    "0-based bar where it starts. Go by the user's words first, then by the bars they selected, and otherwise take the start of the song.",
+  );
+
 const CORRECTED_CHORDS = [
   "none",
   ...NOTE_NAMES,
@@ -588,13 +605,13 @@ export const AGENT_TOOL_DEFINITIONS = {
       barRange: barRangeSchema
         .optional()
         .describe(
-          "Bars to hear (0-based startBar, exclusive endBar). Defaults to the whole clip when clipId is set, otherwise to the user's timeline selection.",
+          "Bars to hear (0-based startBar, exclusive endBar). Defaults to the whole clip when clipId is set, and is needed without one.",
         ),
     }),
   },
   editNotes: {
     description:
-      "Edit MIDI notes in a clip (velocity, transpose, quantize, delete, shorten, or arpeggiate and strum its chords). The change applies immediately, with Undo. Defaults to the selected MIDI clip, timeline bar range, and selected notes when present. Pass trackId to disambiguate when multiple clips overlap the bar range. When a midiClip context ref or scopeBarRange is attached, treat them as authoritative: pass explicit clipId and barRange to editNotes (they override piano-roll selection).",
+      "Edit MIDI notes in a clip (velocity, transpose, quantize, delete, shorten, or arpeggiate and strum its chords). The change applies immediately, with Undo. Defaults to the selected MIDI clip, timeline bar range, and selected notes when present. Pass trackId to disambiguate when multiple clips overlap the bar range. When a MIDI clip or bars are selected or attached and the user names no other place, pass that clipId and barRange (they override piano-roll selection).",
     inputSchema: z.object({
       clipId: z
         .string()
@@ -648,7 +665,7 @@ export const AGENT_TOOL_DEFINITIONS = {
         .describe(
           `${PLUGIN_NAME} Only when the user wants one of their plugins to play the new track. Then pick the closest instrument too, which stands in where the plugin can't play. Ignored with trackId: use setTrackInstrument for a track that exists.`,
         ),
-      barRange: optionalBarRange,
+      barRange: chosenBarRange,
       patternBars: z
         .number()
         .int()
@@ -685,7 +702,7 @@ export const AGENT_TOOL_DEFINITIONS = {
         .max(1600)
         .describe("Musical description of the layer or song to generate."),
       name: partName,
-      barRange: optionalBarRange,
+      barRange: newPartBarRange,
       songLengthSeconds: z
         .number()
         .int()
@@ -693,7 +710,7 @@ export const AGENT_TOOL_DEFINITIONS = {
         .max(MAX_PROMPT_MUSIC_LENGTH_MS / 1000)
         .optional()
         .describe(
-          "Set this when the user asks for a full song rather than a layer for a bar range. The song starts at barRange.startBar or the selection, keeps its whole length, and the project grows to fit it.",
+          "Set this when the user asks for a full song rather than a layer for a bar range. The song starts at barRange.startBar, keeps its whole length, and the project grows to fit it.",
         ),
       trackId: optionalTrackId,
       newTakeOfClipId,
@@ -746,7 +763,7 @@ export const AGENT_TOOL_DEFINITIONS = {
         .max(1024)
         .optional()
         .describe(
-          "Total length in bars; converted to milliseconds using the project tempo. Defaults to the selection or 32 bars.",
+          "Total length in bars; converted to milliseconds using the project tempo. Defaults to 32 bars.",
         ),
     }),
   },
@@ -774,12 +791,7 @@ export const AGENT_TOOL_DEFINITIONS = {
           .max(30),
       }),
       name: partName,
-      startBar: z
-        .number()
-        .int()
-        .min(0)
-        .optional()
-        .describe("Bar to place the audio at. Defaults to the selection start or bar 0."),
+      startBar: chosenStartBar,
       trackId: optionalTrackId,
       syncSections: z
         .boolean()
@@ -791,12 +803,14 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   inpaintAudioSelection: {
     description:
-      "Regenerate the selected bar range inside one audio clip using the active music provider while preserving surrounding audio. The result is a new take of that clip, and every earlier take is kept. Operates on the selected audio clip and timeline bar range. Uploads the clip if the provider has no version of it, such as imported or recorded audio. Never silently falls back to text-only generation.",
+      "Regenerate some bars inside one audio clip using the active music provider while preserving surrounding audio. The result is a new take of that clip, and every earlier take is kept. Uploads the clip if the provider has no version of it, such as imported or recorded audio. Never silently falls back to text-only generation.",
     inputSchema: z.object({
       clipId: optionalTrackId.describe(
         "Audio clip to inpaint. Defaults to the sole selected audio clip.",
       ),
-      barRange: optionalBarRange,
+      barRange: barRangeSchema.describe(
+        "The bars of the clip to change (0-based startBar, exclusive endBar). Go by the user's words first, then by the bars they selected, and otherwise take the whole clip.",
+      ),
       prompt: z
         .string()
         .min(1)
@@ -854,9 +868,7 @@ export const AGENT_TOOL_DEFINITIONS = {
       barRange: optionalBarRange.describe(
         "Timeline bar range mapped to the source reference. Defaults to the attached reference target or selection.",
       ),
-      outputBarRange: optionalBarRange.describe(
-        "Where to place the generated clip. Defaults to the reference bar range.",
-      ),
+      outputBarRange: chosenBarRange,
       trackId: optionalTrackId.describe(
         "Audio track for the generated clip. Defaults to a selected audio track or creates one.",
       ),
@@ -885,7 +897,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   addLayer: {
     description:
-      "Always uses Google Lyria. Write one new part that fits what is already playing in the selected bars, such as a bassline, pad, drums or a sung lead vocal, and put it on its own new track. Lyria hears a mix of those bars. The user's audio is never changed. Uploads that mix to Google and makes two paid requests.",
+      "Always uses Google Lyria. Write one new part that fits what is already playing in the bars you pass, such as a bassline, pad, drums or a sung lead vocal, and put it on its own new track. Lyria hears a mix of those bars. The user's audio is never changed. Uploads that mix to Google and makes two paid requests.",
     inputSchema: z.object({
       prompt: musicLayerPromptSchema.shape.description.describe(
         "The new part, starting with an article: its instrument, character and rhythm. For example: a warm, round, syncopated analog bassline. For singing, describe the voice and delivery, and what the song is about if there are no lyrics: a smoky, laid-back female alto lead vocal singing about late trains.",
@@ -905,7 +917,7 @@ export const AGENT_TOOL_DEFINITIONS = {
       lyrics: musicLayerVoiceSchema.shape.lyrics.describe(
         "The words to sing, only when the user gave or asked you for some, with tags such as [Verse] and [Chorus] on their own lines. Leave it out to let Lyria write them. To change some words of a sung clip, pass all of its lyrics with only those words changed.",
       ),
-      barRange: optionalBarRange,
+      barRange: newPartBarRange,
       newTakeOfClipId,
     }),
   },
@@ -961,12 +973,7 @@ export const AGENT_TOOL_DEFINITIONS = {
       "Download one sound that searchSplice found and put it on the timeline. Uses 1 of the user's Splice credits, so call it without confirmCredit first to get the message to show the user. A loop follows the song's tempo, and the first loop in an empty song sets it. Applied immediately (undoable), but the credit does not come back.",
     inputSchema: z.object({
       soundId: z.uuid().describe("The soundId from searchSplice."),
-      startBar: z
-        .number()
-        .int()
-        .min(0)
-        .optional()
-        .describe("0-based bar where it starts. Defaults to the start of the user's selection."),
+      startBar: chosenStartBar,
       trackId: z
         .string()
         .min(1)

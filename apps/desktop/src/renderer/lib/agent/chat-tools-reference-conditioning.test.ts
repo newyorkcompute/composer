@@ -248,7 +248,7 @@ describe("generateAudioWithReference chat tool", () => {
     previewSpy.mockRestore();
   });
 
-  it("uses bound target clip and range when inputs are omitted", async () => {
+  it("hears the bound clip and range when they are left out", async () => {
     invokeMusicGenerateWithReference.mockResolvedValue(referenceSuccessPayload());
     const store = projectWithAudioClip({
       selectionBarRange: { startBar: 4, endBar: 6 },
@@ -258,7 +258,7 @@ describe("generateAudioWithReference chat tool", () => {
 
     await executeChatTool(
       "generateAudioWithReference",
-      { prompt: "Layer" },
+      { prompt: "Layer", outputBarRange: { startBar: 2, endBar: 4 } },
       {
         getStore: () => store,
         dispatch: vi.fn(),
@@ -425,7 +425,7 @@ describe("generateAudioWithReference chat tool", () => {
       const store = projectWithAudioClip();
       return executeChatTool(
         "generateAudioWithReference",
-        { prompt: "Driving drums" },
+        { prompt: "Driving drums", outputBarRange: { startBar: 0, endBar: 2 } },
         {
           getStore: () => store,
           dispatch: vi.fn(),

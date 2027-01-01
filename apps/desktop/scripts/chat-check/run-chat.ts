@@ -111,10 +111,16 @@ export async function runChat(
   let before: Project = SONG;
   let calls: ToolCall[] = [];
 
-  for (const [turn, { text, trackId, playheadBar = 0 }] of turns.entries()) {
+  for (const [turn, { text, trackId, clipId, bars = null, playheadBar = 0 }] of turns.entries()) {
     before = resolveProject(store);
     calls = [];
-    deps.dispatch({ type: "SET_SELECTION", selection: { ...EMPTY_PROJECT.selection, trackIds: trackId ? [trackId] : [] } });
+    const selection = {
+      ...EMPTY_PROJECT.selection,
+      trackIds: trackId ? [trackId] : [],
+      clipIds: clipId ? [clipId] : [],
+      barRange: bars,
+    };
+    deps.dispatch({ type: "SET_SELECTION", selection });
     messages.push({ id: `user-${turn}`, role: "user", parts: [{ type: "text", text }] });
     log.push(`> ${text}`);
     let reply: UIMessage | undefined;
