@@ -1,4 +1,5 @@
 import type { EngineSample } from "@composer/engine";
+import { isDrumKitId, type RecordedKitId } from "@composer/song/instruments";
 import type { MidiNote, TrackSample } from "@composer/song/types";
 import { DRUM_SAMPLE_RATE, renderDrum } from "./drum-sounds";
 import {
@@ -8,6 +9,13 @@ import {
   samplePlaybackRate,
 } from "./note-voices";
 import { loadPiano, PIANO_SAMPLE_RATE, pianoLayers, pianoRegion } from "./piano-samples";
+import {
+  loadRecordedDrums,
+  RECORDED_DRUMS_LEVEL,
+  RECORDED_DRUMS_SAMPLE_RATE,
+  recordedHit,
+  recordedKit,
+} from "./recorded-drums";
 import { loadSampleSound, sampleSoundKey } from "./sample-sounds";
 import type { TrackInstrument } from "./track-instrument";
 
@@ -22,6 +30,9 @@ export interface InstrumentSample extends Omit<EngineSample, "audioId" | "playba
   playbackRate: number;
 }
 
+/** The engine cuts off a ringing hi-hat when another hit of it comes. */
+const HI_HAT = 1;
+
 export type SampledNote = Pick<MidiNote, "pitch" | "velocity">;
 
 /**
@@ -33,11 +44,12 @@ export function instrumentSamples(
   notes: readonly SampledNote[],
   engineSampleRate: number,
 ): Map<string, InstrumentSample> | null {
-  if (instrumentId === "drum-kit") {
+  if (isDrumKitId(instrumentId)) {
     return new Map(
-      notes.map((note) => {
+      notes.flatMap((note) => {
         const own = samples.find(({ pitch }) => pitch === note.pitch);
-        return own ? ownSample(own, note, engineSampleRate) : drumSample(note);
+        if (own) return [ownSample(own, note, engineSampleRate)];
+        return instrumentId === "drum-kit" ? [drumSample(note)] : recordedDrumSamples(instrumentId, note);
       }),
     );
   }
@@ -90,6 +102,39 @@ function drumSample({ pitch }: SampledNote): [name: string, sample: InstrumentSa
       level: 1,
     },
   ];
+}
+
+/** One for each take of the hit. The engine plays them in turn. */
+function recordedDrumSamples(
+  kit: RecordedKitId,
+  { pitch, velocity }: SampledNote,
+): [name: string, sample: InstrumentSample][] {
+  const hit = recordedHit(kit, pitch, velocity / 127);
+  return hit.takeSeconds.map((startSeconds, take) => {
+    const recording = `${hit.kit} ${hit.name}, take ${take}`;
+    return [
+      `${pitch} ${recording}`,
+      {
+        recording,
+        load: async () => {
+          await loadRecordedDrums(kit);
+          const file = recordedKit(hit.kit)!;
+          const start = Math.round(startSeconds * RECORDED_DRUMS_SAMPLE_RATE);
+          const end = start + Math.round(hit.durationSeconds * RECORDED_DRUMS_SAMPLE_RATE);
+          return Array.from({ length: file.numberOfChannels }, (_, side) =>
+            file.getChannelData(side).subarray(start, end),
+          );
+        },
+        sampleRate: RECORDED_DRUMS_SAMPLE_RATE,
+        pitch,
+        minVelocity: hit.minVelocity,
+        maxVelocity: hit.maxVelocity,
+        playbackRate: 1,
+        level: RECORDED_DRUMS_LEVEL,
+        ...(hit.isHiHat && { chokeGroup: HI_HAT }),
+      },
+    ];
+  });
 }
 
 function pianoSample({ pitch, velocity }: SampledNote): [name: string, sample: InstrumentSample] {

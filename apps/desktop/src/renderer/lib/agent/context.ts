@@ -77,6 +77,7 @@ export function buildCompactProjectContext(
     ...(plugins.length > 0 && { plugins }),
     ...(effectPlugins.length > 0 && { effectPlugins }),
     ...(hasBuiltEffects(project) && { hasBuiltEffects: true }),
+    hasRecordedKits: true,
   });
 
   assertSerializedContextWithinBound(context);

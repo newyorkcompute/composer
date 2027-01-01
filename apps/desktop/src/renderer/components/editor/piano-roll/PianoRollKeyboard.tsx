@@ -1,7 +1,8 @@
 "use client";
 
 import { forwardRef } from "react";
-import { drumName } from "@/lib/audio/drum-sounds";
+import { kitDrumName } from "@/lib/audio/recorded-drums";
+import type { DrumKitId } from "@composer/song/instruments";
 import {
   PIANO_KEYBOARD_WIDTH,
   cNoteLabel,
@@ -18,8 +19,8 @@ export type PianoRollKeyboardProps = {
   visiblePitches: readonly number[];
   projectKey: NoteName;
   scale: ScaleName;
-  /** Rows are drums, so they are named and look alike instead of like piano keys. */
-  isDrumKit?: boolean;
+  /** The kit that the keys play. Its rows are named and look alike, instead of like piano keys. */
+  drumKit?: DrumKitId | null;
   /** The user's own sounds on drum pads, by pitch. */
   sampleNames?: ReadonlyMap<number, string>;
   /** The track that takes a sound dropped on a key. */
@@ -39,7 +40,7 @@ export const PianoRollKeyboard = forwardRef<HTMLDivElement, PianoRollKeyboardPro
       visiblePitches,
       projectKey,
       scale,
-      isDrumKit = false,
+      drumKit = null,
       sampleNames,
       sampleTrackId = null,
       auditionEnabled = false,
@@ -69,7 +70,7 @@ export const PianoRollKeyboard = forwardRef<HTMLDivElement, PianoRollKeyboardPro
           style={{ "--keyboard-height": `${rollHeight}px` }}
         >
           {visiblePitches.map((pitch) => {
-            const label = sampleNames?.get(pitch) ?? (isDrumKit ? drumName(pitch) : null) ?? cNoteLabel(pitch);
+            const label = sampleNames?.get(pitch) ?? (drumKit && kitDrumName(drumKit, pitch)) ?? cNoteLabel(pitch);
             return (
               <div
                 key={pitch}
@@ -77,7 +78,7 @@ export const PianoRollKeyboard = forwardRef<HTMLDivElement, PianoRollKeyboardPro
                 title={sampleNames?.get(pitch)}
                 className={cn(
                   "editor-piano-key",
-                  isDrumKit ? "is-white" : pianoRollRowClassName(pitch, projectKey, scale),
+                  drumKit ? "is-white" : pianoRollRowClassName(pitch, projectKey, scale),
                   auditionEnabled && "can-audition",
                   pressedPitch === pitch && "is-pressed",
                   dropTarget?.pitch === pitch && "is-drop-target",

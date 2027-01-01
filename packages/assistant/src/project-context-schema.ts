@@ -64,6 +64,8 @@ export const composerProjectContextSchema = z
     effectPlugins: z.array(boundedNameSchema).min(1).max(MAX_CONTEXT_PLUGINS).optional(),
     /** Set when the song has an effect from buildEffect. */
     hasBuiltEffects: z.literal(true).optional(),
+    /** Apps without it are from before the recorded drum kits, and refuse their names. */
+    hasRecordedKits: z.literal(true).optional(),
   })
   .strict();
 

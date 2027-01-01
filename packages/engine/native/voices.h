@@ -45,6 +45,9 @@ class Voices : public NoteSource {
   /// Gets a voice ready for a note. False if there is nothing to play.
   virtual bool start(Voice& voice, int pitch, float velocity) = 0;
 
+  /// Whether a note cuts off one that still sounds, as closing a hi-hat does to its open ring.
+  virtual bool cutsOff(const Voice& /* voice */, const Voice& /* sounding */) const { return false; }
+
   double sampleRate_;
 
  private:
@@ -87,6 +90,9 @@ class Voices : public NoteSource {
     if (!note) note = oldest([](const PlayingNote& other) { return other.state == State::CUT; });
     note->state = State::FREE;
     if (!start(note->voice, pitch, velocity)) return;
+    for (auto& other : notes_) {
+      if (counts(other) && cutsOff(note->voice, other.voice)) cut(other);
+    }
     note->state = State::HELD;
     note->pitch = pitch;
     note->order = ++order_;
