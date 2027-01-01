@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import "../../../../test/setup-react";
 import { useLayoutEffect } from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createEmptyMidiTrack, type MidiClip, type MidiTrack } from "@composer/song";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectStoreProvider, useProjectStore } from "@/hooks/useProjectStore";
+import {
+  getActiveEditingSurface,
+  setActiveEditingSurface,
+} from "@/lib/editor/active-editing-surface";
 import { mockComposerApi } from "../../../../test/composer-api";
 import { StepSequencer } from "./StepSequencer";
 
@@ -186,5 +190,12 @@ describe("StepSequencer", () => {
     await user.click(screen.getByRole("button", { name: "New beat" }));
     drag("Kick", 0, 0);
     expect(notes()).toEqual(["36@0:95"]);
+  });
+
+  it("takes Delete from the arrangement when a step gets the focus", () => {
+    setActiveEditingSurface("arrangement");
+    show();
+    act(() => step("Kick", 1).focus());
+    expect(getActiveEditingSurface()).toBe("piano-roll");
   });
 });

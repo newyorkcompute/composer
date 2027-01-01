@@ -188,6 +188,8 @@ export function StepSequencer({
       role="region"
       aria-label="Step sequencer"
       onPointerDownCapture={() => setActiveEditingSurface("piano-roll")}
+      // Delete would otherwise remove the clip while a step has focus.
+      onFocusCapture={() => setActiveEditingSurface("piano-roll")}
     >
       <PanelResizeSeparator
         orientation="horizontal"
@@ -268,8 +270,8 @@ export function StepSequencer({
             {clip && (
               <PlayingStep
                 scrollRef={scrollRef}
-                grid={grid}
-                clipDurationBeats={clip.durationBeats}
+                clip={clip}
+                lengthBeats={grid.lengthBeats}
                 stepWidth={stepWidth}
                 namesWidth={NAMES_WIDTH}
               />

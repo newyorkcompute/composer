@@ -37,6 +37,13 @@ const stepsOf = (notes: readonly MidiNote[], clip: MidiClip, swing = 0) => [
   ...rowVelocities(notes, KICK, stepGrid(clip, swing)).keys(),
 ];
 
+const project = { ...DEMO_PROJECT, tracks: [drumTrack()], lengthBars: 4 };
+const resized = (clip: MidiClip, lengthBeats: number) => {
+  const before = { ...project, tracks: [drumTrack({ clips: [clip] })] };
+  const after = applyPatches(before, beatLengthPatches(before, clip, lengthBeats));
+  return { lengthBars: after.lengthBars, clip: (after.tracks[0] as MidiTrack).clips[0]! };
+};
+
 describe("rows", () => {
   it("has the usual drums first and keeps the others for later", () => {
     const rows = drumRows(drumTrack(), "studio-kit", []);
@@ -70,7 +77,7 @@ describe("rows", () => {
 
   it("is only for tracks that play a drum kit", () => {
     expect(drumKitOfTrack(drumTrack())).toBe("studio-kit");
-    expect(drumKitOfTrack(drumTrack({ instrumentId: "grand-piano" as never, name: "Keys" }))).toBeNull();
+    expect(drumKitOfTrack(drumTrack({ instrumentId: "piano", name: "Keys" }))).toBeNull();
     expect(drumKitOfTrack(drumTrack({ plugin: { name: "Serum" } as never }))).toBeNull();
     expect(drumKitOfTrack(null)).toBeNull();
   });
@@ -151,14 +158,40 @@ describe("swing", () => {
   });
 });
 
-describe("length of a beat", () => {
-  const project = { ...DEMO_PROJECT, tracks: [drumTrack()], lengthBars: 4 };
-  const resized = (clip: MidiClip, lengthBeats: number) => {
-    const before = { ...project, tracks: [drumTrack({ clips: [clip] })] };
-    const after = applyPatches(before, beatLengthPatches(before, clip, lengthBeats));
-    return { lengthBars: after.lengthBars, clip: (after.tracks[0] as MidiTrack).clips[0]! };
-  };
+describe("a clip that doesn't fit the grid", () => {
+  it("keeps a swung hit on a last step that is cut short", () => {
+    const clip = clipOf([], { durationBeats: 3.8 });
+    const grid = stepGrid(clip, 1);
+    const edit = { row: KICK, steps: [15], velocity: 95 };
+    const notes = editSteps([], { ...edit, kind: "draw" }, grid);
+    expect(notes[0]!.startBeat + notes[0]!.durationBeats).toBeLessThanOrEqual(7.8);
+    expect(notes[0]!.durationBeats).toBeGreaterThan(0.01);
+    expect(stepsOf(notes, clip, 1)).toEqual([15]);
+    expect(editSteps(notes, { ...edit, kind: "erase" }, grid)).toEqual([]);
+  });
 
+  it("doesn't swing a late last hit out of the beat", () => {
+    const notes = [note(36, 4.25), note(36, 4.75), note(36, 7.9)];
+    const clip = clipOf(notes);
+    const swung = withSwing(notes, stepGrid(clip, 0), 1);
+    expect(stepsOf(swung, clip, 1)).toEqual([1, 3, 15]);
+    expect(stepsOf(withSwing(swung, stepGrid(clip, 1), 0), clip)).toEqual([1, 3, 15]);
+  });
+
+  it("shows the part that repeats when it starts later than the clip", () => {
+    const clip = clipOf([note(36, 5), note(36, 8), note(36, 10)], {
+      durationBeats: 16,
+      loopOffsetBeats: 4,
+      loopLengthBeats: 4,
+    });
+    expect(stepsOf(clip.notes, clip)).toEqual([0, 8]);
+    const { clip: longer } = resized(clip, 8);
+    expect(longer.notes.map(({ startBeat }) => startBeat)).toEqual([4, 6, 8, 10]);
+    expect(stepsOf(longer.notes, longer)).toEqual([0, 8, 16, 24]);
+  });
+});
+
+describe("length of a beat", () => {
   it("repeats a shorter beat in a longer one", () => {
     const { clip } = resized(clipOf([note(36, 4), note(36, 6)]), 8);
     expect(clip.durationBeats).toBe(8);
@@ -199,8 +232,8 @@ describe("starter beats", () => {
 });
 
 it("finds the playing step in every repeat of the clip", () => {
-  const loop = { startBeat: 4, lengthBeats: 4 };
-  expect([3.9, 4, 4.3, 8.25, 11.99, 12].map((beat) => playingStep(beat, loop, 8))).toEqual([
+  const loop = { startBeat: 4, durationBeats: 8 };
+  expect([3.9, 4, 4.3, 8.25, 11.99, 12].map((beat) => playingStep(beat, loop, 4))).toEqual([
     null, 0, 1, 1, 15, null,
   ]);
 });

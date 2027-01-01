@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, type ComponentProps } from "react";
-import { EditorChoices } from "@/components/ui/editor-chrome";
+import { findSelectedMidiClip } from "@/hooks/usePianoRollClipContext";
 import { drumKitOfTrack } from "@/lib/editor/drum-steps";
 import type { DetailView, DrumView } from "@/lib/editor/detail-track";
 import type { DeviceChannel, Project, StoreAction, Track } from "@composer/song";
@@ -10,12 +10,8 @@ import { DetailViewTabs } from "./devices/DetailViewTabs";
 import { DevicesPanel } from "./devices/DevicesPanel";
 import { MixerPanel } from "./mixer/MixerPanel";
 import { PianoRoll } from "./PianoRoll";
+import { DrumViewTabs } from "./step-sequencer/DrumViewTabs";
 import { StepSequencer } from "./step-sequencer/StepSequencer";
-
-const DRUM_VIEWS: readonly { value: DrumView; label: string }[] = [
-  { value: "steps", label: "Steps" },
-  { value: "notes", label: "Notes" },
-];
 
 type DetailPanelProps = Omit<ComponentProps<typeof AudioEditor>, "viewTabs"> & {
   project: Project;
@@ -53,6 +49,7 @@ export function DetailPanel({
   ...audioEditorProps
 }: DetailPanelProps) {
   const tabsTakeFocusRef = useRef(false);
+  const drumTabsTakeFocusRef = useRef(false);
   const panelProps = {
     viewTabs: (
       <DetailViewTabs
@@ -95,22 +92,23 @@ export function DetailPanel({
     return <AudioEditor {...panelProps} {...audioEditorProps} />;
   }
   if (!drumKitOfTrack(track)) return <PianoRoll {...panelProps} />;
-  const ClipEditor = drumView === "steps" ? StepSequencer : PianoRoll;
-  return (
-    <ClipEditor
-      {...panelProps}
-      viewTabs={
-        <>
-          {panelProps.viewTabs}
-          <EditorChoices
-            editor="detail-tab"
-            label="Drum editor"
-            choices={DRUM_VIEWS}
-            value={drumView}
-            onValueChange={onDrumViewChange}
-          />
-        </>
-      }
-    />
+  const drumPanelProps = {
+    ...panelProps,
+    viewTabs: (
+      <>
+        {panelProps.viewTabs}
+        <DrumViewTabs
+          view={drumView}
+          onViewChange={onDrumViewChange}
+          takesFocusRef={drumTabsTakeFocusRef}
+        />
+      </>
+    ),
+  };
+  return drumView === "steps" ? (
+    // A new one for each clip, so that a drag or a swing never ends up in another.
+    <StepSequencer key={findSelectedMidiClip(project)?.clip.id} {...drumPanelProps} />
+  ) : (
+    <PianoRoll {...drumPanelProps} />
   );
 }

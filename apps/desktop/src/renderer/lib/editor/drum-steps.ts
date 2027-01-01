@@ -2,7 +2,7 @@ import {
   createNoteId,
   hasDrumPads,
   samplesOnPads,
-  sourceDurationForMidiClip,
+  normalizeMidiClipLoop,
   type Beat,
   type MidiClip,
   type MidiNote,
@@ -22,6 +22,7 @@ import { midiPitchLabel } from "./piano-roll";
 export const STEP_BEATS = 0.25;
 /** How late full swing plays every second step, in beats: the last note of a triplet. */
 const FULL_SWING_BEATS = STEP_BEATS / 3;
+const MIN_HIT_BEATS = STEP_BEATS / 4;
 const EPSILON = 1e-6;
 
 /** Three quarters of full loudness, which leaves room for accents. */
@@ -90,8 +91,9 @@ export function drumRows(
   return rows;
 }
 
-/** Where the steps of a clip are. */
+/** Where the steps of a clip are, among its notes. */
 export type StepGrid = {
+  /** Where the part that repeats starts, which can be later than the clip does. */
   startBeat: Beat;
   /** Length of what the clip plays before it repeats. */
   lengthBeats: Beat;
@@ -101,9 +103,9 @@ export type StepGrid = {
 };
 
 export function stepGrid(clip: MidiClip, swing: number): StepGrid {
-  const lengthBeats = sourceDurationForMidiClip(clip);
+  const { sourceStartBeat, loopLengthBeats: lengthBeats } = normalizeMidiClipLoop(clip);
   return {
-    startBeat: clip.startBeat,
+    startBeat: sourceStartBeat,
     lengthBeats,
     stepCount: Math.max(1, Math.ceil(lengthBeats / STEP_BEATS - EPSILON)),
     swing,
@@ -124,6 +126,11 @@ function swingDelay(step: number, swing: number): Beat {
 
 function stepStart(step: number, grid: StepGrid): Beat {
   return grid.startBeat + step * STEP_BEATS + swingDelay(step, grid.swing);
+}
+
+/** The last place where a hit still fits in the beat. */
+function latestHit({ startBeat, lengthBeats }: StepGrid): Beat {
+  return startBeat + lengthBeats - MIN_HIT_BEATS;
 }
 
 /** The step a note is nearest to. Null when the clip doesn't play it. */
@@ -155,11 +162,13 @@ export function swingOfNotes(notes: readonly MidiNote[], grid: StepGrid): number
 /** Moves the off-beat sixteenths to another swing. Each keeps how early or late it was played. */
 export function withSwing(notes: readonly MidiNote[], grid: StepGrid, swing: number): MidiNote[] {
   const shift = (swing - grid.swing) * FULL_SWING_BEATS;
-  return notes.map((note) =>
-    (stepOfNote(note, grid) ?? 0) % 2 === 1 && shift !== 0
-      ? { ...note, startBeat: note.startBeat + shift }
-      : note,
-  );
+  if (shift === 0) return [...notes];
+  return notes.map((note) => {
+    if ((stepOfNote(note, grid) ?? 0) % 2 === 0) return note;
+    // The beat wouldn't play a hit past its end.
+    const latest = Math.max(note.startBeat, latestHit(grid));
+    return { ...note, startBeat: Math.min(note.startBeat + shift, latest) };
+  });
 }
 
 /** The velocity of each step that has a hit, the loudest where there are several. */
@@ -208,7 +217,8 @@ export function editSteps(
 }
 
 function newHit(pitch: number, step: number, velocity: number, grid: StepGrid): MidiNote {
-  const startBeat = stepStart(step, grid);
+  // The last step of an imported clip can be cut short.
+  const startBeat = Math.min(stepStart(step, grid), latestHit(grid));
   const room = grid.startBeat + grid.lengthBeats - startBeat;
   return {
     id: createNoteId(),
@@ -249,13 +259,15 @@ export function clampStepVelocity(velocity: number): number {
  * imported clip can end with its last note, so the repeats start on a bar or a beat.
  */
 function repeatedNotes(clip: MidiClip, lengthBeats: Beat, beatsPerBar: Beat): MidiNote[] {
-  const sourceLength = sourceDurationForMidiClip(clip);
+  const { loopOffsetBeats, loopLengthBeats: sourceLength } = normalizeMidiClipLoop(clip);
   const unit = sourceLength > beatsPerBar ? beatsPerBar : 1;
   const repeatLength = Math.ceil(sourceLength / unit - EPSILON) * unit;
-  const source = clip.notes.filter(({ startBeat }) => {
-    const local = startBeat - clip.startBeat;
-    return local >= -EPSILON && local < sourceLength - EPSILON;
-  });
+  const source = clip.notes
+    .map((note) => ({ ...note, startBeat: note.startBeat - loopOffsetBeats }))
+    .filter(({ startBeat }) => {
+      const local = startBeat - clip.startBeat;
+      return local >= -EPSILON && local < sourceLength - EPSILON;
+    });
   const repeats = Math.ceil(lengthBeats / repeatLength - EPSILON);
   return Array.from({ length: repeats }, (_, repeat) =>
     source.flatMap((note) => {
@@ -327,10 +339,10 @@ export function freeBarFrom(
 /** The step under the playhead, in whichever repeat of the clip it is. */
 export function playingStep(
   projectBeat: Beat,
-  { startBeat, lengthBeats }: Pick<StepGrid, "startBeat" | "lengthBeats">,
-  clipDurationBeats: Beat,
+  { startBeat, durationBeats }: Pick<MidiClip, "startBeat" | "durationBeats">,
+  lengthBeats: Beat,
 ): number | null {
   const local = projectBeat - startBeat;
-  if (local < -EPSILON || local >= clipDurationBeats - EPSILON) return null;
+  if (local < -EPSILON || local >= durationBeats - EPSILON) return null;
   return Math.floor((Math.max(0, local) % lengthBeats) / STEP_BEATS + EPSILON);
 }

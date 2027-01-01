@@ -1,35 +1,37 @@
 "use client";
 
 import { useCallback, useRef, type RefObject } from "react";
+import type { MidiClip } from "@composer/song";
 import { useFollowPlayhead } from "@/hooks/useFollowPlayhead";
 import { useImperativePlayhead } from "@/hooks/useImperativePlayhead";
 import { audioEngine } from "@/lib/audio/audio-engine";
-import { playingStep, STEP_BEATS, type StepGrid } from "@/lib/editor/drum-steps";
+import { playingStep, STEP_BEATS } from "@/lib/editor/drum-steps";
 
 /** Lights up the column of the step that is playing. */
 export function PlayingStep({
   scrollRef,
-  grid,
-  clipDurationBeats,
+  clip,
+  lengthBeats,
   stepWidth,
   namesWidth,
 }: {
   scrollRef: RefObject<HTMLElement | null>;
-  grid: StepGrid;
-  clipDurationBeats: number;
+  clip: Pick<MidiClip, "startBeat" | "durationBeats">;
+  /** Length of the beat, which the clip can repeat. */
+  lengthBeats: number;
   stepWidth: number;
   /** The names stay in place while the steps scroll under them. */
   namesWidth: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { startBeat, lengthBeats } = grid;
+  const { startBeat, durationBeats } = clip;
   const mapBeat = useCallback(
     (projectBeat: number) => {
       if (!audioEngine.isPlaying()) return null;
-      const step = playingStep(projectBeat, { startBeat, lengthBeats }, clipDurationBeats);
+      const step = playingStep(projectBeat, { startBeat, durationBeats }, lengthBeats);
       return step === null ? null : step * STEP_BEATS;
     },
-    [clipDurationBeats, lengthBeats, startBeat],
+    [durationBeats, lengthBeats, startBeat],
   );
   const pixelsPerBeat = stepWidth / STEP_BEATS;
   useImperativePlayhead(ref, { pixelsPerBeat, mapBeat });
