@@ -388,12 +388,12 @@ describe("songs", { concurrency }, () => {
     const browser = await exportWith(false);
 
     const beat = 0.5 * native.sampleRate;
-    const firstHit = NOTES[0] * native.sampleRate;
     native.channels.forEach((channel, index) => {
-      const during = (from, to) => channel.slice(firstHit + from * beat, firstHit + to * beat);
+      const during = (from, to) => channel.slice(from * beat, to * beat);
       const turns = largestDifference(during(0, 0.2), during(1, 1.2));
       assert.ok(turns > 0.02, `Both snares on side ${index} sound the same`);
       assert.ok(peak(during(2, 2.2)) > 0.05, `The clap is silent on side ${index}`);
+      assert.ok(peak(during(4.2, 5)) < peak(during(3, 3.5)) / 20, `The open hi-hat rings on, side ${index}`);
       const difference = largestDifference(channel, browser.channels[index]);
       assert.ok(difference < INAUDIBLE, `Side ${index} differs by ${difference}`);
     });

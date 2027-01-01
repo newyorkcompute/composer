@@ -19,8 +19,7 @@ export type PianoRollKeyboardProps = {
   visiblePitches: readonly number[];
   projectKey: NoteName;
   scale: ScaleName;
-  /** Rows are drums, so they are named and look alike instead of like piano keys. */
-  /** The kit that the keys play, if it is one. */
+  /** The kit that the keys play. Its rows are named and look alike, instead of like piano keys. */
   drumKit?: DrumKitId | null;
   /** The user's own sounds on drum pads, by pitch. */
   sampleNames?: ReadonlyMap<number, string>;

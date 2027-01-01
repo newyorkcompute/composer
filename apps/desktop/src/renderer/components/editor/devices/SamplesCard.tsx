@@ -123,7 +123,8 @@ const DRUM_KITS = INSTRUMENTS.filter(({ isDrumKit }) => isDrumKit);
 
 function PadSamples({ track, dispatch, kit }: SamplesProps & { kit: DrumKitId }) {
   const samples = new Map(samplesOnPads(track).map((sample) => [sample.pitch, sample]));
-  const pads = [...new Set([...USUAL_PADS, ...(isRecordedKitId(kit) ? RECORDED_PADS : []), ...samples.keys()])].sort((a, b) => a - b);
+  const usual = isRecordedKitId(kit) ? [...USUAL_PADS, ...RECORDED_PADS] : USUAL_PADS;
+  const pads = [...new Set([...usual, ...samples.keys()])].sort((a, b) => a - b);
   return (
     <>
       <label className="editor-sample-note">
