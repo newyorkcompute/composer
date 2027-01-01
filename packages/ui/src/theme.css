@@ -85,6 +85,8 @@
   --color-web-card: var(--neutral-800);
   --color-web-raised: var(--neutral-700);
   --color-web-hover: oklch(0.28 0.011 91.7);
+  /* A Mac folder, in the website's pictures of how to install Composer. */
+  --color-folder: var(--blue-400);
 
   --color-bg-page: var(--neutral-900);
   --color-bg-lane: oklch(0.198 0.012 92);

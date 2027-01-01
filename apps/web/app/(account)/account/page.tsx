@@ -8,8 +8,7 @@ import { toCredits } from "@composer/cloud/credits";
 
 import { AccountHeading } from "@/components/AccountPage";
 import { AccountSkeleton } from "@/components/AccountSkeleton";
-import { DownloadLink } from "@/components/DownloadLink";
-import { InstallSteps, MAC_NEEDED } from "@/components/InstallSteps";
+import { DownloadForMac } from "@/components/site/DownloadForMac";
 import { FormButton, PrimaryLink } from "@/components/form-controls";
 import { currentAccount } from "@/lib/account";
 import { creditBalance } from "@/lib/ai/metering";
@@ -141,12 +140,8 @@ function MacApp({ download }: { download: string | null }) {
   }
   return (
     <section className="flex flex-col gap-4 rounded-xl bg-card p-6">
-      <div>
-        <h2 className="text-lg font-semibold">Get Composer for Mac</h2>
-        <p className="mt-1 text-muted-foreground">{MAC_NEEDED}</p>
-      </div>
-      <DownloadLink url={download} />
-      <InstallSteps />
+      <h2 className="text-lg font-semibold">Get Composer for Mac</h2>
+      <DownloadForMac url={download} />
     </section>
   );
 }
