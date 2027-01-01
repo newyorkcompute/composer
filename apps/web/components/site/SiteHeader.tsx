@@ -30,7 +30,7 @@ export async function SiteHeader() {
         <Button
           variant="ghost"
           size="xl"
-          className="w-11 px-0 pointer-fine:h-8 pointer-fine:w-10 max-[374px]:hidden"
+          className="w-11 px-0 pointer-fine:h-8 pointer-fine:w-10 max-[375px]:hidden"
           render={<a href={COMPOSER_ON_X} aria-label="Follow Composer on X" />}
         >
           <XLogo className="size-4" />
