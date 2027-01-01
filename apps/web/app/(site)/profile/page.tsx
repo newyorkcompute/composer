@@ -46,7 +46,7 @@ async function NewProfile() {
         A page with your picture, a few words about you and the songs you publish. Everyone can see it, and you
         don’t need a song to start.
       </p>
-      <CreateProfile />
+      <CreateProfile googlePicture={account.picture} />
     </>
   );
 }

@@ -12,6 +12,9 @@ export const PICTURE_SIZES = {
 } as const;
 export type PictureKind = keyof typeof PICTURE_SIZES;
 
+/** In the address of a new page whose first picture couldn't be used. */
+export const PICTURE_MISSING = "picture-missing";
+
 /** Why people can report someone's page. The database has the same list. */
 export const PROFILE_REPORT_REASONS = {
   impersonation: "It pretends to be someone else",
