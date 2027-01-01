@@ -3,7 +3,7 @@ import { ArrowUp, Pencil, X } from "lucide-react";
 import type { MessageQueue, QueuedMessage } from "@/hooks/useMessageQueue";
 import { ChatActionButton } from "./ChatActionButton";
 
-/** The messages that are sent after the reply being written. */
+/** The messages that are sent after the step that runs now. */
 export function ChatQueue({
   queue: { messages, isPaused, remove, sendNow },
   canSend,

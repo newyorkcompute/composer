@@ -27,7 +27,7 @@ import { withEditorToolLock } from "@/lib/agent/editor-tool-lock";
 import { ChatPausedError, IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
 import { clipContextRefs } from "@/lib/agent/chat-context-refs";
 import { chatStartIndex } from "@/lib/agent/new-chat";
-import { toolNameOfPart } from "@/lib/agent/tool-parts";
+import { asksUser, toolNameOfPart } from "@/lib/agent/tool-parts";
 import {
   countSteps,
   requestClipId,
@@ -58,6 +58,8 @@ export interface ComposerChatHelpers {
   returnToEarlierChat(): void;
   status: ReturnType<typeof useChat>["status"];
   error: Error | undefined;
+  /** Set after a reply that stopped only to make room for a message. It matters once none waits. */
+  stoppedForMessage: Error | undefined;
   isBusy: boolean;
   sendChatMessage(
     text: string,
@@ -107,6 +109,7 @@ const NO_IDS: ReadonlySet<string> = new Set();
 const PAUSES = {
   "cut-off": new Error("This reply was cut off before it was finished."),
   "step-limit": new ChatPausedError(`Composer paused after ${MAX_REPLY_STEPS} steps, so that it doesn’t use more than you want.`),
+  "for-message": new ChatPausedError("This reply stopped to make room for your message."),
   length: new ChatPausedError("This reply reached its length limit before it was finished."),
   "content-filter": new Error("The model’s safety filter stopped this reply. Try again, or ask in other words."),
   error: new Error("The model stopped before this reply was finished."),
@@ -124,6 +127,8 @@ export interface UseComposerChatOptions {
   moveCycleWithBars?: MoveCycleWithBars;
   /** What is selected. A request is about this, unless it is about one clip. */
   contextRefs?: AgentContextRef[];
+  /** Whether the user wrote something that the model should read before its next step. */
+  isMessageWaiting?: () => boolean;
 }
 
 /**
@@ -141,6 +146,10 @@ export function useComposerChat(
   useLayoutEffect(() => {
     getAudioReferenceConditioningTargetRef.current =
       options.getAudioReferenceConditioningTarget;
+  });
+  const isMessageWaitingRef = useRef(options.isMessageWaiting);
+  useLayoutEffect(() => {
+    isMessageWaitingRef.current = options.isMessageWaiting;
   });
   const storeRef = useRef(store);
   useLayoutEffect(() => {
@@ -204,6 +213,11 @@ export function useComposerChat(
     sendAutomaticallyWhen: (options) => {
       if (isTurnStale() || wasLatestStepEmptyRef.current) return false;
       if (!lastAssistantMessageIsCompleteWithToolCalls(options)) return false;
+      // A question to the user comes first, because what they wrote before it can't be the answer.
+      if (isMessageWaitingRef.current?.() && !asksUser(options.messages.at(-1))) {
+        setPause("for-message");
+        return false;
+      }
       const isAtLimit = countSteps(options.messages) - stepsBeforeTurnRef.current >= MAX_REPLY_STEPS;
       if (isAtLimit) setPause("step-limit");
       return !isAtLimit;
@@ -412,9 +426,9 @@ export function useComposerChat(
     [resetTries, runTurn, saveCheckpoint, sendMessage],
   );
   const resume = (contextRefs?: AgentContextRef[], isAutomatic = false) => {
-    // At a limit, what the reply already said still counts.
-    const isAtLimit = pause === "step-limit" || pause === "length";
-    const kept = isAtLimit ? withoutHalfCalls(messages) : withoutCutOffStep(messages);
+    // What a paused reply already said still counts.
+    const isPaused = pause !== null && PAUSES[pause] instanceof ChatPausedError;
+    const kept = isPaused ? withoutHalfCalls(messages) : withoutCutOffStep(messages);
     const steps = countSteps(kept);
     // Only the user can let a reply go past its limits.
     if (!isAutomatic) paidCallsRef.current = 0;
@@ -457,6 +471,7 @@ export function useComposerChat(
     setPause(null);
   };
 
+  const shownPause = pause && !isBusy ? PAUSES[pause] : undefined;
   return {
     messages: currentMessages,
     earlierMessages,
@@ -472,7 +487,8 @@ export function useComposerChat(
       setChatEndIds(new Set([...chatEndIds].filter((id) => id !== endId)));
     },
     status,
-    error: error ?? (pause && !isBusy ? PAUSES[pause] : undefined),
+    error: error ?? (pause === "for-message" ? undefined : shownPause),
+    stoppedForMessage: pause === "for-message" ? shownPause : undefined,
     isBusy,
     sendChatMessage,
     retryLastTurn: () => {
