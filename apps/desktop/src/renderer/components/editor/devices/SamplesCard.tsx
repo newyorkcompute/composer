@@ -133,13 +133,9 @@ function PadSamples({ track, dispatch, kit }: SamplesProps & { kit: DrumKitId })
           value={kit}
           disabled={track.locked}
           aria-label="Drum kit"
-          onValueChange={(value) =>
-            dispatch({
-              type: "SET_TRACK_INSTRUMENT",
-              trackId: track.id,
-              instrumentId: value as DrumKitId,
-            })
-          }
+          onValueChange={(value) => {
+            if (isDrumKitId(value)) dispatch({ type: "SET_TRACK_INSTRUMENT", trackId: track.id, instrumentId: value });
+          }}
         >
           {DRUM_KITS.map(({ id, label }) => (
             <option key={id} value={id}>
