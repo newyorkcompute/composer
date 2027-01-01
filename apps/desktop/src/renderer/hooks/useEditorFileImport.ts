@@ -245,7 +245,7 @@ export function useEditorFileImport(params: {
 
   const noteImportDrag = useCallback(
     (event: React.DragEvent<HTMLDivElement>) => {
-      // The chat takes pictures.
+      // The chat takes pictures and audio.
       if (event.defaultPrevented) return clearDrag();
       const types = event.dataTransfer.types;
       if (!isImportDrag(types)) return;

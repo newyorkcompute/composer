@@ -108,11 +108,21 @@ it("leaves a paste that has text to the text box", () => {
   expect(paste.defaultPrevented).toBe(false);
 });
 
-it("takes pictures dropped on the chat, and leaves audio to the editor", async () => {
+it("takes a picture file copied in Finder, which comes with its name as text", async () => {
+  const { box } = renderPanel();
+  fireEvent.paste(box, { clipboardData: transfer([file("a.png")], "a.png") });
+  expect(await screen.findByRole("button", { name: "Remove picture 1" })).toBeVisible();
+});
+
+it("takes pictures dropped on the chat, and leaves MIDI and several audio files to the editor", async () => {
   const { user, box } = renderPanel();
   const panel = screen.getByLabelText("Composer assistant");
-  // Not prevented, so that the editor imports it.
-  expect(fireEvent.drop(panel, { dataTransfer: transfer([file("a.wav", "audio/wav")]) })).toBe(true);
+  // Not prevented, so that the editor imports them.
+  const wav = file("a.wav", "audio/wav");
+  for (const files of [[wav, wav], [wav, file("a")], [file("a.mid", "audio/midi")]]) {
+    expect(fireEvent.dragOver(panel, { dataTransfer: transfer(files) })).toBe(true);
+    expect(fireEvent.drop(panel, { dataTransfer: transfer(files) })).toBe(true);
+  }
   fireEvent.dragOver(panel, { dataTransfer: transfer([file("a")]) });
   expect(box).toHaveAttribute("placeholder", "Drop the picture here…");
   expect(fireEvent.drop(panel, { dataTransfer: transfer([file("a")]) })).toBe(false);

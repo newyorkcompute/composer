@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useSyncExternalStore } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -132,11 +132,18 @@ async function recordHum(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole("button", { name: "Remove Hum 1" });
 }
 
-function voiceMemo(): File {
+const transfer = (file: File, text = "") => ({
+  files: [file],
+  items: [{ kind: "file", type: file.type }],
+  types: ["Files"],
+  getData: () => text,
+});
+
+function voiceMemo(type = ""): File {
   const wav = new Uint8Array(64);
   wav.set(new TextEncoder().encode("RIFF"), 0);
   wav.set(new TextEncoder().encode("WAVE"), 8);
-  return new File([wav], "voice memo.wav");
+  return new File([wav], "voice memo.wav", { type });
 }
 
 describe("humming in the chat", () => {
@@ -312,5 +319,41 @@ describe("humming in the chat", () => {
     expect(await screen.findByText(/up to 256 tracks/)).toBeVisible();
     expect(deleteStagedAsset).toHaveBeenCalledTimes(2);
     expect(trackNames()).toHaveLength(MAX_PROJECT_TRACKS);
+  });
+
+  // Some files come without a type, so only their names tell what they are.
+  it.each(["audio/wav", ""])("attaches an audio file dropped on the chat, of type '%s'", async (type) => {
+    await openChat();
+    const chat = screen.getByLabelText("Composer assistant");
+    const dataTransfer = transfer(voiceMemo(type));
+    if (type) {
+      expect(fireEvent.dragOver(chat, { dataTransfer })).toBe(false);
+      expect(box()).toHaveAttribute("placeholder", "Drop the audio here…");
+    }
+    // Prevented, so that the editor doesn't import it as well.
+    expect(fireEvent.drop(chat, { dataTransfer })).toBe(false);
+    expect(await screen.findByRole("button", { name: "Remove voice memo" })).toBeVisible();
+    expect(trackNames()).toEqual([...demoNames, "voice memo"]);
+  });
+
+  it("attaches a pasted audio file, which Finder gives its name as text", async () => {
+    await openChat();
+    fireEvent.paste(box(), { clipboardData: transfer(voiceMemo(), "voice memo.wav") });
+    expect(await screen.findByRole("button", { name: "Remove voice memo" })).toBeVisible();
+    expect(box()).toHaveValue("");
+  });
+
+  it("says why it takes no audio file while it records or replies", async () => {
+    const { user, importAudioData } = await openChat();
+    await startHum(user);
+    await screen.findByText("Recording");
+    fireEvent.paste(box(), { clipboardData: transfer(voiceMemo()) });
+    expect(await screen.findByText(/Finish recording first/)).toBeVisible();
+    await user.click(button("Cancel"));
+    await user.type(box(), "Add drums{Enter}");
+    await screen.findByRole("button", { name: "Stop generation" });
+    fireEvent.drop(box(), { dataTransfer: transfer(voiceMemo("audio/wav")) });
+    expect(await screen.findByText(/still working on the song/)).toBeVisible();
+    expect(importAudioData).not.toHaveBeenCalled();
   });
 });

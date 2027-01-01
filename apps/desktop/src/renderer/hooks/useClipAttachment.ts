@@ -44,6 +44,8 @@ export interface UseClipAttachmentOptions {
   draftClipId: string | undefined;
   draftClipNewTrackId: string | undefined;
   setDraftClipId: (clipId: string | undefined, newTrackId?: string) => void;
+  /** Whether something works on the song, which can't take audio until that is over. */
+  isSongBusy: boolean;
   promptRef: RefObject<HTMLTextAreaElement | null>;
 }
 
@@ -56,6 +58,7 @@ export function useClipAttachment({
   draftClipId,
   draftClipNewTrackId,
   setDraftClipId,
+  isSongBusy,
   promptRef,
 }: UseClipAttachmentOptions) {
   const { store, dispatch, projectGeneration } = useProjectStore();
@@ -67,6 +70,7 @@ export function useClipAttachment({
   const [beat, setBeat] = useState<HumBeat | null>(null);
   const [error, setError] = useState<string | null>(null);
   const sessionRef = useRef<Session | null>(null);
+  const isMicrophoneOpen = status === "starting" || status === "counting" || status === "recording";
 
   const end = (message: string | null = null) => {
     sessionRef.current?.recorder.cancel();
@@ -175,7 +179,14 @@ export function useClipAttachment({
   };
 
   const attachFile = (file: File) => {
-    if (sessionRef.current) return;
+    if (sessionRef.current) {
+      if (isMicrophoneOpen) setError("Finish recording first, then add the file.");
+      return;
+    }
+    if (isSongBusy) {
+      setError("Composer is still working on the song. Add the file when it’s done.");
+      return;
+    }
     const session = begin("saving");
     const importFile = async () => {
       const context = { projectGeneration: session.projectGeneration };
@@ -200,8 +211,6 @@ export function useClipAttachment({
     };
     void attempt(session, importFile, `“${file.name}” could not be added.`);
   };
-
-  const isMicrophoneOpen = status === "starting" || status === "counting" || status === "recording";
 
   const startMs = beat?.startMs;
   useEffect(() => {

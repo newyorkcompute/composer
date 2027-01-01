@@ -14,9 +14,9 @@ import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-referen
 import { messagePictures } from "@composer/assistant/chat-pictures";
 import type { AgentContextRef } from "@composer/assistant/chat-request";
 import type { SessionCost } from "../../../shared/session-cost";
+import { pastedChatFiles, type ChatFiles, type ChatFilesKind } from "@/lib/agent/chat-files";
 import type { ChatRequest } from "@/lib/agent/chat-request";
 import { messageText, requestClipId } from "@/lib/agent/chat-retry";
-import { pastedPictures } from "@/lib/agent/read-picture";
 import { needsApproval, needsSplice, readToolStep } from "@/lib/agent/tool-parts";
 import { writtenClipIds } from "@/lib/agent/written-part";
 import type { Track } from "@composer/song";
@@ -179,8 +179,9 @@ interface ChatPanelComposerFormProps {
   attachment: ClipAttachment;
   /** Whether something works on the song. */
   isSongBusy: boolean;
-  /** Whether pictures are being dragged over the chat. */
-  isPictureDrag: boolean;
+  /** The files for a message that are being dragged over the chat. */
+  draggedFiles: ChatFilesKind | null;
+  onPasteFiles: (files: ChatFiles) => void;
   /** The messages that wait for the reply being written. */
   queue: ReactNode;
   agentSendBlocked: boolean;
@@ -205,8 +206,11 @@ interface ChatPanelComposerFormProps {
   credits?: number | null;
 }
 
-function promptPlaceholder(isPictureDrag: boolean, attachedClipId: string | undefined): string {
-  if (isPictureDrag) return "Drop the picture here…";
+function promptPlaceholder(
+  draggedFiles: ChatFilesKind | null,
+  attachedClipId: string | undefined,
+): string {
+  if (draggedFiles) return `Drop the ${draggedFiles === "audio" ? "audio" : "picture"} here…`;
   return attachedClipId ? "Say what to do with it…" : "Ask Composer anything…";
 }
 
@@ -239,7 +243,8 @@ export function ChatPanelComposerForm({
   draftPictures,
   attachment,
   isSongBusy,
-  isPictureDrag,
+  draggedFiles,
+  onPasteFiles,
   queue,
   agentSendBlocked,
   isBusy,
@@ -310,7 +315,7 @@ export function ChatPanelComposerForm({
         }
       />
 
-      <div className="editor-composer-box" data-drop-target={isPictureDrag || undefined}>
+      <div className="editor-composer-box" data-drop-target={draggedFiles ? true : undefined}>
         <DraftPictureList
           pictures={draftPictures.pictures}
           onRemove={(picture) => draftPictures.remove([picture])}
@@ -324,7 +329,7 @@ export function ChatPanelComposerForm({
           ref={promptRef}
           value={prompt}
           onChange={(event) => onPromptChange(event.target.value)}
-          placeholder={promptPlaceholder(isPictureDrag, attachment.clipId)}
+          placeholder={promptPlaceholder(draggedFiles, attachment.clipId)}
           bare
           className="min-h-10 max-h-40 resize-none"
           rows={1}
@@ -335,10 +340,10 @@ export function ChatPanelComposerForm({
           // Kept open while the assistant works, to write what comes next.
           disabled={agentSendBlocked}
           onPaste={(event) => {
-            const files = pastedPictures(event.clipboardData);
-            if (files.length === 0) return;
+            const files = pastedChatFiles(event.clipboardData);
+            if (!files) return;
             event.preventDefault();
-            void draftPictures.addFiles(files);
+            onPasteFiles(files);
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
