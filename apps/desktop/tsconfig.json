@@ -16,6 +16,7 @@
   },
   "include": [
     "scripts/random-test/composer.spec.ts",
+    "scripts/chat-check/*.ts",
     "scripts/record-devices/page.ts",
     "src/**/*.ts",
     "src/**/*.tsx",
