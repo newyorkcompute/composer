@@ -67,6 +67,7 @@ function MetronomeClusterHarness({
       }}
       keyboardOpen={false}
       onKeyboardToggle={vi.fn()}
+      keyboardHasPads={false}
     />
   );
 }

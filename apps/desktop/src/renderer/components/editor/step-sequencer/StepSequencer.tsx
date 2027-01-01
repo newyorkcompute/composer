@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ComponentProps } from "react";
+import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { MidiNote } from "@composer/song";
 import { useDrumClip } from "@/hooks/useDrumClip";
 import { useSampleDrop } from "@/hooks/useSampleDrop";
@@ -64,7 +64,8 @@ export function StepSequencer({
   onPanelHeightPreview,
   onPanelHeightChange,
   panelHeightBounds,
-}: ComponentProps<typeof PianoRoll>) {
+  pads,
+}: ComponentProps<typeof PianoRoll> & { pads?: ReactNode }) {
   const drumClip = useDrumClip();
   const { project, dispatch, track, kit, clip, shownClip, isEditable, beatsPerBar } = drumClip;
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -285,6 +286,7 @@ export function StepSequencer({
             />
           )}
         </div>
+        {pads}
         {!clip && <NoDrumClip onNewBeat={drumClip.startNewBeat} />}
       </div>
     </div>

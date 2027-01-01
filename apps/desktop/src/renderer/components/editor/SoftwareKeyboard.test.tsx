@@ -18,6 +18,7 @@ const keyboard = {
   shiftOctave: vi.fn(),
   shiftVelocity: vi.fn(),
   press: vi.fn(),
+  hitPad: vi.fn(),
   release: vi.fn(),
 } satisfies SoftwareKeyboardState;
 

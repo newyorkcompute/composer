@@ -144,6 +144,29 @@ function stepOfNote(note: Pick<MidiNote, "startBeat">, grid: StepGrid): number |
   return below + 1 < grid.stepCount && distance(below + 1) < distance(below) ? below + 1 : below;
 }
 
+/**
+ * The step that a hit played by hand belongs to, in whichever repeat of the clip, and how
+ * many beats after the hit it plays. Negative when the hit was late. Null outside the clip.
+ */
+export function stepOfHit(
+  songBeat: Beat,
+  clip: Pick<MidiClip, "startBeat" | "durationBeats">,
+  grid: StepGrid,
+): { step: number; beatsUntil: number } | null {
+  const local = songBeat - clip.startBeat;
+  if (local < -EPSILON || local >= clip.durationBeats - EPSILON) return null;
+  const sourceBeat = Math.max(0, local) % grid.lengthBeats;
+  const below = Math.floor(sourceBeat / STEP_BEATS + EPSILON);
+  const [nearest] = [below, below + 1]
+    .map((step) => ({
+      step,
+      beatsUntil: step * STEP_BEATS + swingDelay(step, grid.swing) - sourceBeat,
+    }))
+    .sort((a, b) => Math.abs(a.beatsUntil) - Math.abs(b.beatsUntil));
+  // Right before the beat starts over, a hit is an early first step.
+  return nearest && { ...nearest, step: nearest.step % grid.stepCount };
+}
+
 /** How late the clip's off-beat sixteenths are, as swing. Null when it has none. */
 export function swingOfNotes(notes: readonly MidiNote[], grid: StepGrid): number | null {
   const delays = notes

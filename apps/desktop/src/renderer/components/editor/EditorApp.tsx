@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { SoftwareKeyboard } from "./SoftwareKeyboard";
+import { PlayingPanel } from "./PlayingPanel";
 import { TransportBar } from "./TransportBar";
 import { DetailPanel } from "./DetailPanel";
 import { RightRail } from "./RightRail";
@@ -34,7 +34,9 @@ import {
 } from "@/hooks/useArrangementSession";
 import { useClearTrackSelectionOnOutsideClick } from "@/hooks/useClearTrackSelectionOnOutsideClick";
 import { useChatShortcut } from "@/hooks/useChatShortcut";
+import { useDrumPads } from "@/hooks/useDrumPads";
 import { useSoftwareKeyboard } from "@/hooks/useSoftwareKeyboard";
+import { useStepRecording } from "@/hooks/useStepRecording";
 import { useMidiKeyboard } from "@/hooks/useMidiKeyboard";
 import { usePluginChanges } from "@/hooks/useTrackPlugins";
 import { useRecording } from "@/hooks/useRecording";
@@ -116,11 +118,13 @@ function EditorAppInner() {
     audioReferenceConditioningTarget,
     moveCycleWithBars,
   });
-  const softwareKeyboard = useSoftwareKeyboard();
-  const recording = useRecording({ prefersMidi: softwareKeyboard.open });
+  const detail = useDetailPanel(project, dispatch);
+  const { drums, showsSteps, stepClipId } = useDrumPads(project, detail);
+  const softwareKeyboard = useSoftwareKeyboard(drums?.pads);
+  const stepRecording = useStepRecording(stepClipId);
+  const recording = useRecording({ prefersMidi: softwareKeyboard.open, stepRecording });
   useMidiKeyboard(project);
   usePluginChanges(dispatch);
-  const detail = useDetailPanel(project, dispatch);
   const groupDialog = useTrackGroupDialog(project, dispatch, detail.openChannelDevices);
   const [planOpenRequest, setPlanOpenRequest] =
     useState<ExternalPlanOpenRequest | null>(null);
@@ -346,6 +350,14 @@ function EditorAppInner() {
     setAgentAvailabilityRefreshToken((token) => token + 1);
   }, []);
 
+  const playingPanel = {
+    project,
+    keyboard: softwareKeyboard,
+    drums,
+    showsSteps,
+    onAddMidiTrack: handleAddMidiTrack,
+    dispatch,
+  };
   return (
     <div
       ref={shellRef}
@@ -378,6 +390,7 @@ function EditorAppInner() {
         recording={recording}
         keyboardOpen={softwareKeyboard.open}
         onKeyboardToggle={softwareKeyboard.toggle}
+        keyboardHasPads={drums !== null}
         onMixerToggle={detail.toggleMixer}
       />
       <TrackSampleLoaderContext value={handleLoadTrackSample}>
@@ -500,6 +513,7 @@ function EditorAppInner() {
                 onViewChange={detail.setView}
                 drumView={detail.drumView}
                 onDrumViewChange={detail.setDrumView}
+                drumPads={<PlayingPanel {...playingPanel} place="beside-steps" />}
                 onEditGroup={groupDialog.editGroup}
                 onSelectChannel={detail.selectChannel}
                 onOpenChannel={detail.openChannelDevices}
@@ -517,9 +531,7 @@ function EditorAppInner() {
               />
             </div>
           )}
-          {softwareKeyboard.open && (
-            <SoftwareKeyboard keyboard={softwareKeyboard} onAddMidiTrack={handleAddMidiTrack} />
-          )}
+          <PlayingPanel {...playingPanel} place="bottom" />
         </main>
       </TrackSampleLoaderContext>
 

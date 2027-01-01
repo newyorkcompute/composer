@@ -11,13 +11,14 @@ import {
   type StoreAction,
   type TrackSample,
 } from "@composer/song";
-import { INSTRUMENTS, isDrumKitId, isRecordedKitId, type DrumKitId } from "@composer/song/instruments";
+import { isDrumKitId, isRecordedKitId, type DrumKitId } from "@composer/song/instruments";
 import { useSampleDrop } from "@/hooks/useSampleDrop";
 import { useTrackSampleLoader } from "@/hooks/useTrackSampleLoader";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { kitDrumName } from "@/lib/audio/recorded-drums";
 import { midiPitchLabel } from "@/lib/editor/piano-roll";
 import { cn } from "@composer/ui/lib/utils";
+import { DrumKitSelect } from "../DrumKitSelect";
 
 /** Always offered, where drum patterns usually play. Other pads show once they have a sample. */
 const USUAL_PADS = [36, 38, 39, 41, 42, 45, 46, 50];
@@ -119,8 +120,6 @@ function KeysSample({ track, dispatch, sample }: SamplesProps & { sample: TrackS
   );
 }
 
-const DRUM_KITS = INSTRUMENTS.filter(({ isDrumKit }) => isDrumKit);
-
 function PadSamples({ track, dispatch, kit }: SamplesProps & { kit: DrumKitId }) {
   const samples = new Map(samplesOnPads(track).map((sample) => [sample.pitch, sample]));
   const usual = isRecordedKitId(kit) ? [...USUAL_PADS, ...RECORDED_PADS] : USUAL_PADS;
@@ -129,20 +128,7 @@ function PadSamples({ track, dispatch, kit }: SamplesProps & { kit: DrumKitId })
     <>
       <label className="editor-sample-note">
         Kit
-        <SelectField
-          value={kit}
-          disabled={track.locked}
-          aria-label="Drum kit"
-          onValueChange={(value) => {
-            if (isDrumKitId(value)) dispatch({ type: "SET_TRACK_INSTRUMENT", trackId: track.id, instrumentId: value });
-          }}
-        >
-          {DRUM_KITS.map(({ id, label }) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </SelectField>
+        <DrumKitSelect track={track} kit={kit} dispatch={dispatch} />
       </label>
       {pads.map((pitch) => (
         <SampleRow

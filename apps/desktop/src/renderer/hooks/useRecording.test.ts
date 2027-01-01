@@ -369,6 +369,29 @@ describe("useRecording", () => {
     );
   });
 
+  it("leaves the drums that go on steps out of a new clip", async () => {
+    trackIds = [];
+    connectKeyboard.mockResolvedValue(true);
+    const stepRecording = {
+      begin: vi.fn(() => true),
+      covers: vi.fn(() => true),
+      end: vi.fn(() => 2),
+    };
+
+    const { result } = renderHook(() => useRecording({ prefersMidi: true, stepRecording }));
+    await act(() => result.current.toggleRecording());
+    for (const listener of keyListeners) {
+      listener({ type: "down", pitch: 36, velocity: 90, atMs: 0 });
+    }
+    engine.getHeardPosition.mockReturnValue(heardAt(9, 0));
+    await act(() => result.current.toggleRecording());
+
+    expect(stepRecording.end).toHaveBeenCalledOnce();
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(countFeature).toHaveBeenCalledWith("midi recording");
+    expect(shownNotice()).toBeNull();
+  });
+
   it("keeps a take when a new time signature moves the end of the song before it", async () => {
     trackIds = [];
     connectKeyboard.mockResolvedValue(true);

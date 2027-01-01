@@ -46,6 +46,7 @@ interface TransportBarProps {
   onBrowserToggle: () => void;
   keyboardOpen: boolean;
   onKeyboardToggle: () => void;
+  keyboardHasPads: boolean;
   onMixerToggle: () => void;
   recording: {
     isRecording: boolean;
@@ -160,6 +161,7 @@ export function TransportBar({
   recording,
   keyboardOpen,
   onKeyboardToggle,
+  keyboardHasPads,
   onMixerToggle,
 }: TransportBarProps) {
   const { project, dispatch, canUndo, canRedo } = useProjectContent();
@@ -309,6 +311,7 @@ export function TransportBar({
             onToggleMetronome={handleMetronomeToggle}
             keyboardOpen={keyboardOpen}
             onKeyboardToggle={onKeyboardToggle}
+            keyboardHasPads={keyboardHasPads}
           />
         </div>
 
