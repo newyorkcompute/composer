@@ -6,7 +6,7 @@ import type { AppUpdates } from "../app-updates";
 import type { ChatProviderService } from "../chat-provider-service";
 import type { ComposerAccount } from "../composer-account";
 import type { FeedbackService } from "../feedback-service";
-import type { EditorMcpServer } from "../mcp/editor-mcp-server";
+import type { OtherAppsAccess } from "../mcp/other-apps-access";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { GeneratedLibrary } from "../generated-library";
 import type { StemModelStore } from "../stem-model-store";
@@ -46,7 +46,7 @@ export interface RegisterIpcHandlersDeps {
   openAiSettings: OpenAiSettingsService;
   finetuneService: MusicFinetuneService;
   finetuneSelection: MusicFinetuneSelectionService;
-  mcpServer: EditorMcpServer;
+  otherApps: OtherAppsAccess;
   rebuildApplicationMenu: () => Promise<void>;
   syncEditHistoryMenuState: () => void;
 }

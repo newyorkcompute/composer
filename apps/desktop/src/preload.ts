@@ -265,6 +265,7 @@ const api: ComposerDesktopApi = {
   },
   mcp: {
     status: () => ipcRenderer.invoke(IPC_CHANNELS.mcpGetStatus),
+    setAllowed: (isAllowed) => ipcRenderer.invoke(IPC_CHANNELS.mcpSetAllowed, isAllowed),
     setReady: (ready) => ipcRenderer.invoke(IPC_CHANNELS.mcpSetReady, ready),
     onToolCall: subscribe(IPC_CHANNELS.mcpToolCall),
     complete: (response: McpToolCallResponse) =>

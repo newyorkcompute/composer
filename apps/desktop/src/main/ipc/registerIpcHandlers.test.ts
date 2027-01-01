@@ -69,7 +69,7 @@ describe("registerIpcHandlers", () => {
       finetuneService: {} as never,
       finetuneSelection: {} as never,
       feedback: {} as never,
-      mcpServer: { getStatus: () => ({ running: false, url: null }) } as never,
+      otherApps: {} as never,
       rebuildApplicationMenu: async () => {},
       syncEditHistoryMenuState: () => {},
     });

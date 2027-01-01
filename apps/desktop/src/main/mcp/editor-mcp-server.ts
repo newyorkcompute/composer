@@ -10,7 +10,6 @@ import {
   MCP_HTTP_REQUEST_TIMEOUT_MS,
   MCP_MAX_BODY_BYTES,
   mcpEndpoint,
-  type McpServerStatus,
 } from "../../shared/mcp";
 
 /** Enough for every app that is connected at once. */
@@ -53,22 +52,20 @@ export class EditorMcpServer {
     this.connect = options.connect;
   }
 
-  getStatus(): McpServerStatus {
+  /** Null when it is not listening. */
+  get url(): string | null {
     const port = this.boundPort();
-    return {
-      running: port !== null,
-      url: port === null ? null : mcpEndpoint(port),
-    };
+    return port === null ? null : mcpEndpoint(port);
   }
 
-  async start(): Promise<McpServerStatus> {
-    if (this.httpServer) return this.getStatus();
+  async start(): Promise<void> {
+    if (this.httpServer) return;
     let lastError: unknown;
     for (let offset = 0; offset < this.portAttempts; offset += 1) {
       const port = this.preferredPort === 0 ? 0 : this.preferredPort + offset;
       try {
         this.httpServer = await this.listen(port);
-        return this.getStatus();
+        return;
       } catch (error) {
         lastError = error;
         const code =
@@ -81,15 +78,17 @@ export class EditorMcpServer {
     const message =
       lastError instanceof Error ? lastError.message : "Failed to listen.";
     console.error(`Composer MCP server failed to start: ${message}`);
-    return this.getStatus();
   }
 
+  /** Also hangs up on apps that wait for an answer. What they asked for may still finish. */
   async stop(): Promise<void> {
     const httpServer = this.httpServer;
     this.httpServer = null;
     if (!httpServer) return;
+    this.connections.clear();
     await new Promise<void>((resolve, reject) => {
       httpServer.close((error) => (error ? reject(error) : resolve()));
+      httpServer.closeAllConnections();
     });
   }
 
