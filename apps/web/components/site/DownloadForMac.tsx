@@ -16,23 +16,21 @@ export function DownloadForMac({ url, children }: { url: string; children?: Reac
 
   return (
     <div className="flex flex-col items-start gap-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <a
-          ref={linkRef}
-          href={url}
-          className={buttonVariants({ size: "xl" })}
-          onClick={() => {
-            // Tells our own server that someone downloaded it.
-            navigator.sendBeacon("/download-click");
-            setShowsSteps(true);
-          }}
-        >
-          <AppleLogo />
-          Download for Mac
-        </a>
+      <a
+        ref={linkRef}
+        href={url}
+        className={buttonVariants({ size: "xl" })}
+        onClick={() => {
+          // Tells our own server that someone downloaded it.
+          navigator.sendBeacon("/download-click");
+          setShowsSteps(true);
+        }}
+      >
+        <AppleLogo />
+        Download for Mac
         {/* In sight before the download, because the app doesn't open on an Intel Mac. */}
-        <p className="text-sm text-muted-foreground">M1 or later</p>
-      </div>
+        <span className="font-normal text-primary-foreground/70">M1 or later</span>
+      </a>
       {children}
       {/* Not the dialog's trigger, so that the focus goes back to the button that was pressed. */}
       <Button
