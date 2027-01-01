@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@composer/ui/components/button";
 import { RadioChip, RadioChips } from "@composer/ui/components/radio-chips";
 import { cn } from "@composer/ui/lib/utils";
+import { PlayPauseIcon } from "@/components/songs/PlayPauseIcon";
 import { Wave } from "@/components/songs/Waveform";
 import { waveShape } from "@/components/songs/wave-shape";
 import { BandLoop, LOOP_SECONDS } from "./band-loop";
@@ -96,9 +97,7 @@ export function BandDemo() {
           </RadioChips>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button size="xl" className="min-w-26" onClick={togglePlaying}>
-              <svg aria-hidden viewBox="0 0 16 16" fill="currentColor">
-                <path d={isOn ? "M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z" : "M4 2.5v11l9.5-5.5z"} />
-              </svg>
+              <PlayPauseIcon isPlaying={isOn} />
               {isOn ? "Pause" : "Play"}
             </Button>
             <p role="status" className="text-sm text-muted-foreground">

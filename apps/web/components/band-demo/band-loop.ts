@@ -26,7 +26,8 @@ export class BandLoop {
   /** Seconds into the loop. */
   get position() {
     if (!this.#context || this.#sources.length === 0) return this.#position;
-    return Math.max(0, this.#context.currentTime - this.#startedAt) % LOOP_SECONDS;
+    // It stays where it was paused until the first sound.
+    return Math.max(this.#position, this.#context.currentTime - this.#startedAt) % LOOP_SECONDS;
   }
 
   /** Call it from a press, or browsers keep it silent. Says whether it plays, as `pause` may come first. */
