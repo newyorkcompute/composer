@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
 import { HomeDownloadLink } from "@/components/site/HomeDownloadLink";
 import { HomeLink } from "@/components/site/HomeLink";
+import { ProfileLink } from "@/components/songs/links";
 import { downloadForNewUsers } from "@/lib/mac-download";
 import { allPosts } from "@/lib/posts";
 import { REPOSITORY_URL } from "@/lib/repository";
@@ -19,6 +20,7 @@ export async function SiteFooter() {
             <HomeLink />
           </div>
           <p>The AI-native DAW for Mac.</p>
+          <MadeBy />
           <p>© 2026 New York Compute</p>
         </div>
         <LinkGroup name="Product">
@@ -39,6 +41,34 @@ export async function SiteFooter() {
         </LinkGroup>
       </div>
     </footer>
+  );
+}
+
+function MadeBy() {
+  return (
+    <div className="flex items-center">
+      <p>
+        Made by{" "}
+        <ProfileLink handle="sid" className="py-2.5 text-foreground underline-offset-4 hover:underline md:py-1.5">
+          Siddharth Kulkarni
+        </ProfileLink>
+      </p>
+      <a
+        href="https://x.com/siddharthkul"
+        aria-label="Siddharth Kulkarni on X"
+        className="-my-3 grid size-11 place-items-center transition-colors hover:text-foreground md:-my-1 md:size-7"
+      >
+        <XLogo />
+      </a>
+    </div>
+  );
+}
+
+function XLogo() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="currentColor" className="size-3.5">
+      <path d="M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z" />
+    </svg>
   );
 }
 
