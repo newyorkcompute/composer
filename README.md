@@ -172,6 +172,14 @@ Found a bug or have an idea? Read [CONTRIBUTING.md](CONTRIBUTING.md). To report 
 
 Building a DMG needs macOS build tools and Python 3.8+. If an older Python comes first on `PATH`, run `PYTHON=/usr/bin/python3 npm install`.
 
+## Contributors
+
+<a href="https://github.com/newyorkcompute/composer/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=newyorkcompute/composer" alt="Profile pictures of the people who have contributed to Composer" />
+</a>
+
+Want to be here? Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 [MIT](LICENSE) © newyorkcompute. Recordings, models and code from other projects keep their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
