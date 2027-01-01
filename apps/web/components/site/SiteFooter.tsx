@@ -34,6 +34,7 @@ export async function SiteFooter() {
           <FooterLink href={`${REPOSITORY_URL}/issues/new/choose`}>Report a problem</FooterLink>
         </LinkGroup>
         <LinkGroup name="Legal">
+          <FooterLink href="/terms">Terms</FooterLink>
           <FooterLink href="/privacy">Privacy</FooterLink>
         </LinkGroup>
       </div>

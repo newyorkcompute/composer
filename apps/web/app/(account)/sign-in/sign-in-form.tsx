@@ -142,8 +142,11 @@ function SignInSteps({
           ) : null}
         </div>
         <p className="text-center text-sm text-balance text-muted-foreground">
-          By continuing, you confirm that you&apos;re 18 or older.{" "}
-          <br className="max-sm:hidden" />
+          By continuing, you agree to the{" "}
+          <Link href="/terms" className="underline underline-offset-4">
+            Terms
+          </Link>{" "}
+          and confirm that you&apos;re 18 or older. <br className="max-sm:hidden" />
           See what we store in{" "}
           <Link href="/privacy" className="underline underline-offset-4">
             Privacy

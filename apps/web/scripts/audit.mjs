@@ -33,7 +33,7 @@ const BLOG_PAGES = post ? ["/blog", `/blog/${path.parse(post).name}`] : [];
 /** Answers with the "Page not found" page. */
 const MISSING_PAGE = "/no-such-page";
 const ACCOUNT_DELETED_PAGE = "/account/deleted";
-const PAGES = ["/", "/pricing", "/privacy", "/sign-in", ACCOUNT_DELETED_PAGE, ...BLOG_PAGES, MISSING_PAGE];
+const PAGES = ["/", "/pricing", "/terms", "/privacy", "/sign-in", ACCOUNT_DELETED_PAGE, ...BLOG_PAGES, MISSING_PAGE];
 
 /** What these pages fail on purpose: both stay out of search, and a missing page also by its status. */
 const PAGE_FLAGS = {
