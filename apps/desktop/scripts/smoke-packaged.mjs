@@ -2,6 +2,7 @@
 
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,7 +23,9 @@ if (!application) {
 
 const executable = path.join(application, "Contents", "MacOS", path.basename(application, ".app"));
 
-const child = spawn(executable, [], {
+// Its own settings, and for any build but a release no keychain, so that it leaves the person's alone.
+const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "composer-smoke-"));
+const child = spawn(executable, [`--user-data-dir=${userDataDir}`, "--use-mock-keychain"], {
   env: { ...process.env, COMPOSER_DESKTOP_SMOKE: "1" },
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -43,6 +46,7 @@ const exitCode = await new Promise((resolve) => {
   child.once("exit", resolve);
 });
 clearTimeout(timeout);
+fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 
 if (exitCode !== 0 || !output.includes("COMPOSER_DESKTOP_SMOKE_OK")) {
   console.error(output);

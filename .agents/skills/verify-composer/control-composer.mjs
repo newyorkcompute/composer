@@ -500,6 +500,8 @@ async function commandLaunch(flags) {
     "--",
     `--remote-debugging-port=${port}`,
     `--user-data-dir=${userDataDir}`,
+    // macOS would ask about the keychain otherwise. Saved keys last until the app ends.
+    "--use-mock-keychain",
   ];
   if (flags.dryRun) {
     emit({

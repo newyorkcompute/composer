@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 
 import type { SafeStorageAdapter } from "./api-key-credential-store";
-import { MacKeyStorage, type RunSecurity } from "./mac-key-storage";
+import { MacKeyStorage, memoryKeychain, type RunSecurity } from "./mac-key-storage";
 
 const electronStorage: SafeStorageAdapter = {
   isAsyncEncryptionAvailable: async () => true,
@@ -24,11 +24,11 @@ function fakeKeychain() {
 }
 
 it("reads a secret again after Composer restarts", async () => {
-  const keychain = fakeKeychain();
-  const encrypted = await new MacKeyStorage("Composer", electronStorage, keychain.run).encryptStringAsync("sk-ünï");
+  const keychain = memoryKeychain();
+  const encrypted = await new MacKeyStorage("Composer", electronStorage, keychain).encryptStringAsync("sk-ünï");
   expect(encrypted.toString("latin1")).not.toContain("sk-");
 
-  const restarted = new MacKeyStorage("Composer", electronStorage, keychain.run);
+  const restarted = new MacKeyStorage("Composer", electronStorage, keychain);
   expect(await restarted.decryptStringAsync(encrypted)).toEqual({ result: "sk-ünï", shouldReEncrypt: false });
 });
 
@@ -40,7 +40,7 @@ it("never puts the key in the tool's arguments, which other programs can see", a
 });
 
 it("reads what earlier versions saved, and asks for it to be saved anew", async () => {
-  const storage = new MacKeyStorage("Composer", electronStorage, fakeKeychain().run);
+  const storage = new MacKeyStorage("Composer", electronStorage, memoryKeychain());
   expect(await storage.decryptStringAsync(Buffer.from("v10sk-old"))).toEqual({
     result: "sk-old",
     shouldReEncrypt: true,
@@ -62,7 +62,7 @@ it("keeps the key when the keychain is locked, and works once it is open", async
 });
 
 it("refuses a secret that someone changed", async () => {
-  const storage = new MacKeyStorage("Composer", electronStorage, fakeKeychain().run);
+  const storage = new MacKeyStorage("Composer", electronStorage, memoryKeychain());
   const encrypted = await storage.encryptStringAsync("sk-1");
   encrypted[encrypted.length - 1] ^= 1;
   await expect(storage.decryptStringAsync(encrypted)).rejects.toThrow();
