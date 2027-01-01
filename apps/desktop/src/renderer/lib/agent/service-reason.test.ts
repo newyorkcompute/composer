@@ -8,7 +8,7 @@ const picked = (activeProviderId: (typeof all)[number]) =>
 
 describe("serviceReason", () => {
   it("says what the picked service can't do", () => {
-    expect(serviceReason("addLayer", picked("mureka"))).toBe("Mureka can’t add parts to a song");
+    expect(serviceReason("addLayer", picked("acemusic"))).toBe("ACE Music can’t add parts to a song");
     expect(serviceReason("extendAudioClip", picked("mureka"))).toBe("Mureka can’t extend a song");
   });
 
@@ -33,13 +33,22 @@ describe("serviceReason", () => {
     expect(run("Google Lyria · about $0.10")).toBe("it made the original clip");
     expect(run("ElevenLabs")).toBeNull();
   });
+
+  it("explains a part that the picked service could not write", () => {
+    expect(serviceReason("addLayer", picked("lyria"), "Mureka · about $0.09")).toBe("Google Lyria was blocked");
+    expect(serviceReason("addLayer", picked("mureka"), "Google Lyria · about $0.20")).toBe(
+      "Mureka can’t write this kind of part",
+    );
+    expect(serviceReason("addLayer", picked("mureka"), "Mureka · about $0.09")).toBeNull();
+  });
 });
 
 describe("addPartsHint", () => {
   it("names the service that adds parts instead, if there is one", () => {
     expect(addPartsHint(picked("lyria"))).toBeNull();
-    expect(addPartsHint(picked("mureka"))).toBe("Can’t add parts to a song, so Google Lyria does");
-    expect(addPartsHint({ activeProviderId: "mureka", configuredProviderIds: ["mureka"] })).toBe(
+    expect(addPartsHint(picked("mureka"))).toBeNull();
+    expect(addPartsHint(picked("acemusic"))).toBe("Can’t add parts to a song, so Google Lyria does");
+    expect(addPartsHint({ activeProviderId: "acemusic", configuredProviderIds: ["acemusic"] })).toBe(
       "Can’t add parts to a song",
     );
   });

@@ -26,7 +26,7 @@ Until you pick one, Composer uses the first of Lyria, ElevenLabs, ACE Music and 
 | | Google Lyria | ElevenLabs | ACE Music | Mureka |
 | --- | --- | --- | --- | --- |
 | Songs, with your own lyrics if you like | Up to 5 minutes | Up to 10 minutes | Up to 6 minutes | 2 to 5 minutes |
-| Add a layer that fits | Yes | No | No | No |
+| Add a layer that fits | Yes | No | No | Yes, but no voices |
 | Sing over your track | Yes | No | No | No |
 | Edit selected bars | Yes | Yes, 3 seconds or more | No | No |
 | Make a song longer, or add an intro or section | Yes, up to 5 minutes in all | Yes, 3 seconds or more | No | No |
@@ -34,7 +34,7 @@ Until you pick one, Composer uses the first of Lyria, ElevenLabs, ACE Music and 
 | Separate guitar and piano stems | No | Yes | No | No |
 | Composition plans, up to 10 minutes | No | Yes | No | No |
 | Sound Profiles | No | Yes | No | No |
-| List price | $0.10 per request | $0.15 per minute of music | $0.15 per song | $0.15 per song |
+| List price | $0.10 per request | $0.15 per minute of music | $0.15 per song | $0.15 per song, $0.09 per layer |
 
 Everything the chat makes or changes lands right on the timeline, with undo. A new intro or section moves everything after it later, on every track, unless there are enough empty bars for it. Stems get their own tracks, and the original clip is muted.
 
@@ -50,11 +50,12 @@ Composer uses ACE Music v1.1 Preview. Get a key and prepaid credit from the [ACE
 
 ### Mureka
 
-Composer uses Mureka V9.6. Get a key and prepaid credit from the [Mureka API platform](https://platform.mureka.ai); a membership on Mureka's website doesn't count. Composer credits don't cover it.
+Composer uses Mureka V9.6 for songs and V8 for layers. Get a key and prepaid credit from the [Mureka API platform](https://platform.mureka.ai); a membership on Mureka's website doesn't count. Composer credits don't cover it.
 
 - Songs are 2 to 5 minutes long. A shorter part is cut out of a longer piece, for the same price.
 - The chat writes lyrics when you have none.
-- It follows the tempo and key loosely, and can't hear your song.
+- A song follows the tempo and key loosely, and can't hear yours. A layer does hear it: drums, percussion, bass, guitar, keys, strings, synths, brass, woodwinds or effects that fit.
+- When Google blocks a layer, Composer tries Mureka if you have a key for it and it writes that kind of instrument.
 - It makes one song at a time on most accounts, so a second one waits for the first.
 - A song that you stop is still charged, because Mureka can't cancel one.
 
@@ -66,8 +67,8 @@ The first time, Composer downloads the model, [HTDemucs](https://huggingface.co/
 
 ## Uploads and cost
 
-- Asking the chat to add to, change or listen to your song can send that audio to Google or ElevenLabs. It starts right away, without asking first. Dictation uploads your speech when you finish it.
-- Generating from a prompt costs money too. Google charges $0.10 for each Lyria request, however short the part, and a layer takes two.
+- Asking the chat to add to, change or listen to your song can send that audio to Google, ElevenLabs or Mureka. It starts right away, without asking first. Dictation uploads your speech when you finish it.
+- Generating from a prompt costs money too. Google charges $0.10 for each Lyria request, however short the part, and a layer takes two. Mureka charges $0.09 for a layer.
 - After 20 paid calls for one message, the chat stops and asks whether to go on.
 - A chat that came with someone else’s song is shown, but the model doesn’t read it unless you let it. Composer can’t tell for chats from before it had this check, so it takes those in the songs that you had opened last as yours.
 - Tracks named as vocals are left out of layer uploads, because Lyria rejects vocals.

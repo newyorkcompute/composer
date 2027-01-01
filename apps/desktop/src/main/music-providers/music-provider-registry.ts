@@ -1,5 +1,5 @@
 import { generateAceMusic } from "@composer/ai-music/ace-music";
-import { generateMurekaMusic } from "@composer/ai-music/mureka";
+import { addMurekaPart, generateMurekaMusic } from "@composer/ai-music/mureka";
 import {
   DEFAULT_MUSIC_PROVIDER_ID,
   musicProviderFor,
@@ -65,6 +65,8 @@ export class MusicProviderRegistry {
       mureka: new WholeSongProvider({
         id: "mureka",
         generate: generateMurekaMusic,
+        addPart: ({ mix, ...request }, deps) =>
+          addMurekaPart({ ...request, mix: { data: mix, type: "audio/mp4" } }, deps),
         settings: deps.murekaSettings,
         onSpend: deps.onSpend,
       }),
@@ -85,7 +87,11 @@ export class MusicProviderRegistry {
       madeBy && saved.configuredProviderIds.includes(madeBy)
         ? { ...saved, activeProviderId: madeBy }
         : saved;
-    const provider = this.providers[musicProviderFor(status, capability) ?? status.activeProviderId];
+    return this.get(musicProviderFor(status, capability) ?? status.activeProviderId);
+  }
+
+  get(id: MusicProviderId): MusicAudioProvider {
+    const provider = this.providers[id];
     return this.deps.count ? countMusic(provider, this.deps.count) : provider;
   }
 

@@ -155,11 +155,24 @@ export async function invokeMusicGenerateWithReference(
   });
 }
 
+/** Below Mureka's limit of 10 MB for the longest mix, and in time to the sample. */
+const MUREKA_UPLOAD_BITRATE = 192_000;
+
+async function encodeForMureka(wav: Uint8Array): Promise<Uint8Array> {
+  const { encodeSong } = await import("@/lib/audio/encode-song");
+  return encodeSong(wav, "m4a", {
+    title: "Mix",
+    bitrate: MUREKA_UPLOAD_BITRATE,
+    signal: new AbortController().signal,
+    onProgress: () => undefined,
+  });
+}
+
 export async function invokeMusicAddLayer<
-  Mix extends Pick<MusicLayerRequest, "wav" | "durationMs">,
+  Mix extends { wav: Uint8Array; durationMs: number },
   Output,
 >(
-  request: Omit<MusicLayerRequest, "requestId" | "wav" | "durationMs">,
+  request: Omit<MusicLayerRequest, "requestId" | "mix" | "durationMs">,
   prepareMix: () => Promise<Mix>,
   place: (
     generated: { mix: Mix; result: MusicLayerResult },
@@ -172,11 +185,12 @@ export async function invokeMusicAddLayer<
   };
   return invokeTrackedMusicRequest(requestId, async () => {
     const mix = await prepareMix();
+    const upload = request.providerId === "mureka" ? await encodeForMureka(mix.wav) : mix.wav;
     // Stop can land while the mix is being made, before main knows the request.
     assertActive();
     const reply = await window.composer.music.addLayer({
       ...request,
-      wav: mix.wav,
+      mix: upload,
       durationMs: mix.durationMs,
       requestId,
     });

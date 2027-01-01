@@ -423,12 +423,13 @@ export function registerMusicIpcHandlers(
     const request = musicLayerRequestSchema.parse(input);
     const signal = startMusic(window, request.requestId);
     try {
-      const provider = await musicProviders.getFor("addLayer");
+      const provider = musicProviders.get(request.providerId);
       const result = await provider.addLayer(request, { signal });
-      if (!signal.aborted) {
+      // The arrangement is paid for too, and the window may fail to take the part out of it.
+      const audio = result.layer ?? result.arrangement;
+      if (!signal.aborted && audio) {
         keepForAllProjects(projectService, {
-          // The arrangement is paid for too, and the window may fail to take the part out of it.
-          audio: result.layer ?? result.arrangement,
+          audio,
           prompt: `${result.layer ? "" : "Mix with "}${request.part}: ${request.description}`,
           providerId: provider.id,
         });

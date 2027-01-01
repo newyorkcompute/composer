@@ -99,7 +99,7 @@ async function fetchDownload(fetchImpl: typeof fetch, url: string, init: Request
 function cleanError(error: unknown, apiKey: string): unknown {
   if (!(error instanceof MusicGenerationError)) return error;
   const message = redactApiKey(error.message, apiKey).slice(0, MAX_PROVIDER_ERROR_MESSAGE_LENGTH);
-  return message === error.message ? error : new MusicGenerationError(message);
+  return message === error.message ? error : new MusicGenerationError(message, error);
 }
 
 /** Statuses after which the same request can be sent again. */
@@ -129,6 +129,7 @@ export async function runSongTask(
     if (deadline.aborted) {
       throw new MusicGenerationError(
         `${service.name} took longer than 15 minutes. If the song still finishes, ${service.name} charges for it.`,
+        { mayBeCharged: true },
       );
     }
     throw cleanError(error, deps.apiKey);
@@ -156,7 +157,7 @@ function createTask(
         response = undefined;
       }
 
-      if (!response && onlyOnce) throw new MusicGenerationError(onlyOnce);
+      if (!response && onlyOnce) throw new MusicGenerationError(onlyOnce, { mayBeCharged: true });
       const refusal: Refusal = response
         ? await service.explain(response)
         : { message: `Could not reach ${service.name}. Check your connection.` };
@@ -169,7 +170,9 @@ function createTask(
         (response && !canRetry(response.status)) ||
         (onlyOnce && !isBusy)
       ) {
-        throw new MusicGenerationError(refusal.message);
+        // A server that fails may still have taken the song.
+        const mayBeCharged = onlyOnce !== undefined && (response?.status ?? 0) >= 500;
+        throw new MusicGenerationError(refusal.message, { mayBeCharged });
       }
       await wait(Math.max(POLL_MS, refusal.retryAfterMs ?? 0), signal);
     }

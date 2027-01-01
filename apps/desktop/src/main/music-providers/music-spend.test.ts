@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ElevenLabsMusicProvider } from "./elevenlabs-music-provider";
 import { LyriaMusicProvider } from "./lyria-music-provider";
+import { WholeSongProvider } from "./whole-song-provider";
 
 const session = { signal: new AbortController().signal };
 const ids = { requestId: "00000000-0000-4000-8000-000000000001", projectGeneration: 1 };
@@ -35,7 +36,7 @@ describe("what music requests report as spent", () => {
     await lyria.addLayer(
       {
         ...ids,
-        wav: new Uint8Array([1]),
+        mix: new Uint8Array([1]),
         durationMs: 60_000,
         tempoBpm: 120,
         description: "a bassline",
@@ -48,6 +49,22 @@ describe("what music requests report as spent", () => {
       [{ kind: "music", usd: 0.1 }],
       [{ kind: "music", usd: 0.1 }],
     ]);
+  });
+
+  it("has its own price for a part from Mureka", async () => {
+    const onSpend = vi.fn();
+    const mureka = new WholeSongProvider({
+      id: "mureka",
+      generate: vi.fn(),
+      addPart: async (_request, { onCharge }) => {
+        onCharge?.();
+        return { audio: new Uint8Array([7]), metadata: {} as never };
+      },
+      settings,
+      onSpend,
+    });
+    expect(await mureka.addLayer({} as never, session)).toMatchObject({ layer: new Uint8Array([7]) });
+    expect(onSpend).toHaveBeenCalledExactlyOnceWith({ kind: "music", usd: 0.09 });
   });
 
   it("counts nothing for a request that is refused", async () => {
