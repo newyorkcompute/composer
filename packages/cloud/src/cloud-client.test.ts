@@ -32,6 +32,7 @@ const publishable: PublishSongRequest = {
   title: "Easy Now",
   description: "",
   lyrics: "",
+  genre: "",
   cover: "easy-now",
   seconds: 61,
   loudness: [100],

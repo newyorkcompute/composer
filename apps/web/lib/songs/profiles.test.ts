@@ -1,6 +1,10 @@
-import { expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { handleFrom } from "./profiles";
+import { fakeTables } from "../supabase/fake-tables.test-helpers";
+import { deletePictures, savePicture } from "./pictures";
+import { changeProfile, handleFrom } from "./profiles";
+
+vi.mock("./pictures");
 
 test.each([
   ["Mara Voss", "mara-voss"],
@@ -10,4 +14,83 @@ test.each([
   ["The Extremely Long Name Orchestra", "the-extremely-long-name"],
 ])("makes an address from %j", (name, handle) => {
   expect(handleFrom(name)).toBe(handle);
+});
+
+describe("changing the pictures of a profile", () => {
+  let profile: Record<string, unknown>;
+  /** The files that exist. */
+  let files: Set<string>;
+
+  beforeEach(() => {
+    profile = { account_id: "ana", picture: "old.jpg", cover_picture: "old-cover.jpg" };
+    files = new Set(["old.jpg", "old-cover.jpg"]);
+    fakeTables({
+      profiles: [profile, { account_id: "ben", picture: null, cover_picture: null }],
+      songs: [{ id: "by-ben", account_id: "ben" }],
+    });
+    vi.mocked(savePicture).mockImplementation(async (_account, upload) => {
+      if (!(upload instanceof File)) throw new Error("Uploads have a name here");
+      const { name } = upload;
+      files.add(name);
+      return name;
+    });
+    vi.mocked(deletePictures).mockImplementation(async (names) => {
+      for (const name of names) files.delete(name);
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  const save = (changes: Partial<Parameters<typeof changeProfile>[1]>) =>
+    changeProfile("ana", {
+      name: "Ana",
+      city: "",
+      bio: "",
+      links: [],
+      cover: "city",
+      pinnedSong: null,
+      keepsPicture: true,
+      keepsCoverPicture: true,
+      picture: undefined,
+      coverPicture: undefined,
+      ...changes,
+    });
+  const shown = () => new Set([profile.picture, profile.cover_picture].filter((file) => file !== null));
+
+  test("keeps both when only the text changes", async () => {
+    await save({ city: "Lisbon" });
+    expect(profile).toMatchObject({ city: "Lisbon", picture: "old.jpg", cover_picture: "old-cover.jpg" });
+    expect(files).toEqual(shown());
+  });
+
+  test("deletes the file of a picture that was replaced or removed", async () => {
+    await save({ picture: new File(["x"], "new.jpg"), keepsCoverPicture: false });
+    expect(profile).toMatchObject({ picture: "new.jpg", cover_picture: null });
+    expect(files).toEqual(new Set(["new.jpg"]));
+  });
+
+  test("leaves no file behind when two tabs save at once", async () => {
+    await Promise.all([
+      save({ picture: new File(["x"], "one.jpg") }),
+      save({ picture: new File(["x"], "two.jpg") }),
+    ]);
+    expect(["one.jpg", "two.jpg"]).toContain(profile.picture);
+    expect(files).toEqual(shown());
+  });
+
+  test("changes nothing when one of two pictures is refused", async () => {
+    vi.mocked(savePicture).mockRejectedValueOnce(new Error("refused"));
+    const before = { ...profile };
+    const uploads = { picture: new File(["x"], "bad.jpg"), coverPicture: new File(["x"], "fine.jpg") };
+    await expect(save({ ...uploads, city: "Lisbon" })).rejects.toThrow("refused");
+    expect(profile).toEqual(before);
+    expect(files).toEqual(new Set(["old.jpg", "old-cover.jpg"]));
+  });
+
+  test("can't pin someone else's song", async () => {
+    await save({ pinnedSong: "by-ben" });
+    expect(profile.pinned_song).toBeNull();
+  });
 });

@@ -6,7 +6,3 @@ export const REPORT_REASONS = {
   consent: "It shows or describes someone without their consent",
   other: "Something else",
 } as const;
-
-export type ReportReason = keyof typeof REPORT_REASONS;
-export const isReportReason = (value: unknown): value is ReportReason =>
-  typeof value === "string" && Object.hasOwn(REPORT_REASONS, value);

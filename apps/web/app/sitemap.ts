@@ -13,7 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const songs = songsAreOn() ? await songsForSearch() : [];
   const artists = new Set(songs.map((song) => song.handle));
   return [
-    ...["", "/pricing", "/privacy"].map((path) => ({ url: SITE_URL + path })),
+    ...["", "/pricing", "/terms", "/privacy"].map((path) => ({ url: SITE_URL + path })),
     // There is no blog page before the first post.
     ...(posts.length > 0 ? [{ url: `${SITE_URL}/blog`, lastModified: posts[0].date }] : []),
     ...posts.map(({ slug, date }) => ({ url: `${SITE_URL}/blog/${slug}`, lastModified: date })),

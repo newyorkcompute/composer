@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { callDatabase, serverClient } from "../supabase/clients";
 import { shouldWait } from "./comment-check";
+import { PERSON_COLUMNS, personSchema } from "./profiles";
 import type { Song } from "./songs";
 
 const MOST_SHOWN = 300;
@@ -14,7 +15,7 @@ const commentSchema = z
     at_seconds: z.number(),
     text: z.string(),
     posted_at: z.string().nullable(),
-    profiles: z.object({ handle: z.string(), name: z.string() }),
+    profiles: personSchema,
   })
   .transform((row) => ({
     id: row.id,
@@ -30,7 +31,7 @@ export type SongComment = z.infer<typeof commentSchema>;
 export async function commentsOn(song: Song, viewerId: string | undefined): Promise<SongComment[]> {
   let query = serverClient()
     .from("song_comments")
-    .select("id, account_id, at_seconds, text, posted_at, profiles(handle, name)")
+    .select(`id, account_id, at_seconds, text, posted_at, profiles(${PERSON_COLUMNS})`)
     .eq("song_id", song.id);
   if (!viewerId) query = query.not("posted_at", "is", null);
   else if (viewerId !== song.account_id) query = query.or(`posted_at.not.is.null,account_id.eq.${viewerId}`);

@@ -2,6 +2,8 @@
 
 import { createContext, use, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 
+import { usePauseOnLeave } from "./use-pause-on-leave";
+
 interface Playback {
   audioRef: RefObject<HTMLAudioElement | null>;
   isPlaying: boolean;
@@ -24,6 +26,7 @@ export function SongPlayback({ songId, children }: { songId: string; children: R
   const audioRef = useRef<HTMLAudioElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [second, setSecond] = useState(0);
+  usePauseOnLeave(audioRef);
 
   const playback = useMemo<Playback>(
     () => ({

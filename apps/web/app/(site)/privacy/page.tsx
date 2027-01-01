@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
 
+import { ContactLink, Topic } from "@/components/site/LegalText";
 import { songsAreOn } from "@/lib/songs/settings";
-
-/** Where people write about their data. */
-const CONTACT_EMAIL = "siddharthkul1995@gmail.com";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -42,7 +39,7 @@ export default function PrivacyPage() {
           </p>
           <p>
             If you make an account, we store your email address, when you signed up and when you
-            told us that you are 18 or older. If you sign in with Google, we also get your name and
+            confirmed that you are 18 or older. If you sign in with Google, we also get your name and
             picture from Google. We show the picture only to you, on this site
             and in the app, and both load it from Google. For each browser or app you are signed in on, we
             also store its IP address and what kind it is, for as long as that sign-in lasts.
@@ -68,8 +65,9 @@ export default function PrivacyPage() {
           {songsAreOn() && (
             <p>
               If you publish a song, everyone can see its page, or only people with the link if you choose
-              that: the song, its title, cover, text and lyrics, and the name you picked. Your profile, your
-              comments and how many likes a song has are public too. We store who liked a song, but don’t show
+              that: the song, its title, cover, text and lyrics, and the name you picked. Your profile is public
+              too: your picture, cover, city, text and links, whom you follow and who follows you. So are your
+              comments and how many likes a song has. We store who liked a song, but don’t show
               it. If you report something, we store what you write, your email address if you add it, and a
               scrambled form of your IP address.
             </p>
@@ -137,7 +135,8 @@ export default function PrivacyPage() {
           </p>
           {songsAreOn() && (
             <p>
-              Supabase keeps the songs you publish. To catch spam, a comment and the song’s title go through
+              Supabase keeps the songs and profile pictures you publish. Before a profile picture goes up, it goes
+              through Vercel to Google, without your name, to check that it is fit for a public page. To catch spam, a comment and the song’s title go through
               Vercel to Google, without your name. If that finds a problem, the song’s owner decides whether
               the comment is shown.
             </p>
@@ -179,8 +178,8 @@ export default function PrivacyPage() {
           </p>
           {songsAreOn() && (
             <p>
-              You can delete your songs and comments yourself, at any time. Deleting your account deletes them,
-              your profile and your likes too. The scrambled form of your
+              You can delete your songs, comments and profile pictures yourself, at any time. Deleting your
+              account deletes them, your profile, your likes and whom you follow too. The scrambled form of your
               IP address in a report is erased in the same way as in the records of AI requests.
             </p>
           )}
@@ -207,9 +206,7 @@ export default function PrivacyPage() {
           <p>You can delete your account at the bottom of your account page.</p>
           <p>
             Write to{" "}
-            <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-4">
-              {CONTACT_EMAIL}
-            </a>{" "}
+            <ContactLink />{" "}
             to see what we store about you, correct it, have it deleted or leave an email list. Depending on where you live, you may also have the right to complain to
             your data protection authority.
           </p>
@@ -224,14 +221,5 @@ export default function PrivacyPage() {
         </Topic>
       </div>
     </main>
-  );
-}
-
-function Topic({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-      {children}
-    </section>
   );
 }

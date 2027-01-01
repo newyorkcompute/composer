@@ -29,6 +29,7 @@ test("has only the fixed pages before there are posts or songs", async () => {
   expect(await addresses()).toEqual([
     "https://heycomposer.com",
     "https://heycomposer.com/pricing",
+    "https://heycomposer.com/terms",
     "https://heycomposer.com/privacy",
   ]);
 });
@@ -39,7 +40,7 @@ test("has each post with its date, and the blog with the newest", async () => {
     { ...about, slug: "second", title: "Second", date: "2027-01-06" },
     { ...about, slug: "first", title: "First", date: "2027-01-05" },
   ]);
-  expect((await sitemap()).slice(3)).toEqual([
+  expect((await sitemap()).slice(4)).toEqual([
     { url: "https://heycomposer.com/blog", lastModified: "2027-01-06" },
     { url: "https://heycomposer.com/blog/second", lastModified: "2027-01-06" },
     { url: "https://heycomposer.com/blog/first", lastModified: "2027-01-05" },
@@ -59,7 +60,7 @@ test("has public songs, and each artist once", async () => {
       { id: "aaaaaaaaaaa", published_at: "2027-01-01T00:00:00+00:00", profiles: { handle: "sid" } },
     ]);
   });
-  expect((await sitemap()).slice(3)).toEqual([
+  expect((await sitemap()).slice(4)).toEqual([
     { url: "https://heycomposer.com/people/sid" },
     { url: "https://heycomposer.com/songs/bbbbbbbbbbb", lastModified: "2027-01-02T00:00:00+00:00" },
     { url: "https://heycomposer.com/songs/aaaaaaaaaaa", lastModified: "2027-01-01T00:00:00+00:00" },

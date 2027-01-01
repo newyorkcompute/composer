@@ -77,6 +77,7 @@ export function PublishSongDialog({ project, open, onOpenChange, onPublish }: Pu
             draft={{
               artistName: accountName.slice(0, SONG_TEXT_LIMITS.artistName),
               title: project.name.slice(0, SONG_TEXT_LIMITS.title),
+              genre: "",
               description: "",
               lyrics: lyricsIn(project).slice(0, SONG_TEXT_LIMITS.lyrics),
               cover: "long-way-home",
@@ -174,6 +175,17 @@ function PublishForm({
         />
         <FieldHint>Used the first time you publish. After that, change it on your page.</FieldHint>
       </Field>
+      <Field>
+        <FieldLabel>
+          Genre <span className="font-normal text-muted-foreground">(optional)</span>
+        </FieldLabel>
+        <Input
+          maxLength={SONG_TEXT_LIMITS.genre}
+          placeholder="House"
+          value={draft.genre}
+          onChange={(event) => onChange({ genre: event.target.value })}
+        />
+      </Field>
       <div className="flex flex-col gap-1.5">
         <span className="text-xs font-medium">Cover</span>
         <RadioGroup
@@ -233,6 +245,19 @@ function PublishForm({
         />
         <label htmlFor={rightsId}>I made this song, or I’m allowed to publish everything in it.</label>
       </div>
+      <p className="text-xs text-muted-foreground">
+        By publishing, you agree to the{" "}
+        <Button
+          type="button"
+          variant="link"
+          size="chip"
+          className="-mx-2 inline"
+          onClick={() => void window.composer.account.openPage("terms")}
+        >
+          <span className="underline underline-offset-4">Terms</span>
+        </Button>
+        .
+      </p>
       <div className="flex justify-end gap-2">
         <DialogClose variant="ghost" size="sm">
           Cancel

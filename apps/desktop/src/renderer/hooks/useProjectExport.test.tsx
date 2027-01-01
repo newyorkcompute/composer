@@ -53,6 +53,7 @@ const DETAILS: PublishDetails = {
   title: "Easy Now",
   description: "",
   lyrics: "",
+  genre: "",
   cover: "easy-now",
   isListed: true,
   hasRights: true,

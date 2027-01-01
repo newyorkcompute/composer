@@ -13,13 +13,13 @@ import { signInAuth } from "@/lib/supabase/clients";
 import { supabaseSettings } from "@/lib/supabase/settings";
 import { welcome } from "@/lib/welcome";
 
-type Field = "adult" | "email" | "code" | "form";
+type Field = "email" | "code" | "form";
 
 export type SignInState = {
   /** Set once a code is on its way there. */
   sentTo?: string;
   /** Put back after a problem, since React clears a form after each try. */
-  typed?: { adult: boolean; email: string };
+  typed?: { email: string };
   problem?: { field: Field; message: string };
 };
 
@@ -53,18 +53,14 @@ async function nextPath(form: FormData): Promise<string> {
   return safeNextPath(page?.searchParams.get("next"));
 }
 
-/** Sends a code by email, or goes to Google. Both need the age box first. */
+/** Sends a code by email, or goes to Google. The page says that both confirm being 18 or older. */
 // Nobody is signed in yet, so there is nobody to check. Supabase limits how often this can be used.
 // react-doctor-disable-next-line react-doctor/server-auth-actions
 export async function startSignIn(_state: SignInState, form: FormData): Promise<SignInState> {
-  const typed = { adult: form.get("adult") === "on", email: String(form.get("email") ?? "").trim() };
+  const typed = { email: String(form.get("email") ?? "").trim() };
   const problem = (field: Field, message: string) => ({ typed, problem: { field, message } });
 
   if (!supabaseSettings()) return problem("form", "Sign-in isn't set up on this server.");
-  if (!typed.adult) {
-    return problem("adult", "Check this box to continue. Composer is for adults only.");
-  }
-
   if (await isBot()) {
     return problem("form", "We couldn't tell that you're a person. Reload the page and try again.");
   }

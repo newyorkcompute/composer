@@ -7,7 +7,7 @@ export function AccountPageButton({ size }: { size: "xs" | "sm" }) {
       type="button"
       variant="outline"
       size={size}
-      onClick={() => void window.composer.account.openPage()}
+      onClick={() => void window.composer.account.openPage("account")}
     >
       Open account page
     </Button>

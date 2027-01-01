@@ -6,9 +6,24 @@ import { Button } from "@composer/ui/components/button";
 
 import { likeSong } from "@/app/(site)/songs/[id]/actions";
 
-export function LikeButton({ songId, isLiked, count }: { songId: string; isLiked: boolean; count: number }) {
+export function LikeButton({
+  songId,
+  title,
+  isLiked,
+  count,
+  quiet = false,
+}: {
+  songId: string;
+  /** Where several songs are on the page. */
+  title?: string;
+  isLiked: boolean;
+  count: number;
+  quiet?: boolean;
+}) {
   const [shown, show] = useOptimistic({ isLiked, count });
   const [, startTransition] = useTransition();
+
+  const name = title ? `Like ${title}` : "Like";
 
   function toggle() {
     const next = !shown.isLiked;
@@ -19,7 +34,14 @@ export function LikeButton({ songId, isLiked, count }: { songId: string; isLiked
   }
 
   return (
-    <Button variant="outline" size="xl" aria-pressed={shown.isLiked} aria-label={`Like, ${shown.count}`} onClick={toggle}>
+    <Button
+      variant={quiet ? "quiet" : "outline"}
+      size="xl"
+      className={quiet ? "-ms-4" : undefined}
+      aria-pressed={shown.isLiked}
+      aria-label={`${name}, ${shown.count}`}
+      onClick={toggle}
+    >
       <HeartIcon aria-hidden className={shown.isLiked ? "fill-danger text-danger" : undefined} />
       <span className="tabular-nums">{shown.count}</span>
     </Button>

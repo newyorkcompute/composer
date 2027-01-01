@@ -50,3 +50,29 @@
     height: calc(100% - 48px);
   }
 }
+
+/*
+ * On the sign-in page the picture fills what is left of the window under the form. On a phone it is
+ * wider than the screen, and the top third of it, which stays empty, can be behind the words.
+ */
+.sign-in-picture {
+  position: relative;
+  flex: 1 0 200px;
+  margin-block-end: -64px;
+  pointer-events: none;
+}
+
+.sign-in-picture .sunlight {
+  inset: auto auto 0 50%;
+  width: auto;
+  height: min(150%, 111vw);
+  aspect-ratio: 441 / 350;
+  margin: 0;
+  translate: -50%;
+}
+
+@media (width >= 40rem) {
+  .sign-in-picture .sunlight {
+    height: min(100%, 560px);
+  }
+}
