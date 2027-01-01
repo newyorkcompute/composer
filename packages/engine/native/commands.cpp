@@ -310,6 +310,7 @@ void Commands::run(Type type, const std::vector<char>& payload) {
       return;
     }
     case Type::RENDER:
+    case Type::SET_OUTPUT:
       break;
   }
   throw std::runtime_error("unknown message");

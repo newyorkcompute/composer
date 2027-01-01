@@ -4,12 +4,15 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getRecordingInputId, setRecordingInputId } from "@/lib/audio/recording-input";
-import { RecordingSettingsSection } from "./RecordingSettingsSection";
+import { getSoundOutputId, setSoundOutputId } from "@/lib/audio/sound-output";
+import { AudioSettingsSection } from "./AudioSettingsSection";
+
+vi.mock("@/lib/audio/audio-engine", () => ({ audioEngine: { setOutput: vi.fn() } }));
 
 const getUserMedia = vi.fn();
 const stopTrack = vi.fn();
 
-describe("RecordingSettingsSection", () => {
+describe("AudioSettingsSection", () => {
   beforeEach(() => {
     const mediaDevices = {
       getUserMedia,
@@ -32,11 +35,12 @@ describe("RecordingSettingsSection", () => {
     getUserMedia.mockReset();
     stopTrack.mockReset();
     setRecordingInputId(null);
+    setSoundOutputId(null);
   });
 
   it("offers the connected microphones and remembers the choice", async () => {
     const user = userEvent.setup();
-    render(<RecordingSettingsSection />);
+    render(<AudioSettingsSection />);
     const select = screen.getByRole("combobox", { name: "Microphone" });
     expect(select).toHaveTextContent("System default");
 
@@ -51,9 +55,20 @@ describe("RecordingSettingsSection", () => {
     expect(getRecordingInputId()).toBeNull();
   });
 
+  it("offers the connected outputs and remembers the choice", async () => {
+    const user = userEvent.setup();
+    render(<AudioSettingsSection />);
+    const select = screen.getByRole("combobox", { name: "Sound output" });
+
+    await user.click(select);
+    await user.click(await screen.findByRole("option", { name: "Speakers" }));
+    expect(select).toHaveTextContent("Speakers");
+    expect(getSoundOutputId()).toBe("out");
+  });
+
   it("shows when the chosen microphone is not connected", async () => {
     setRecordingInputId("gone");
-    render(<RecordingSettingsSection />);
+    render(<AudioSettingsSection />);
     expect(await screen.findByText("Not connected")).toBeInTheDocument();
   });
 
@@ -67,7 +82,7 @@ describe("RecordingSettingsSection", () => {
     const track = { stop: stopTrack };
     getUserMedia.mockResolvedValue({ getTracks: () => [track], getAudioTracks: () => [track] });
     const user = userEvent.setup();
-    render(<RecordingSettingsSection />);
+    render(<AudioSettingsSection />);
     expect(getUserMedia).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Check level" }));
@@ -82,7 +97,7 @@ describe("RecordingSettingsSection", () => {
   it("says why the microphone could not be opened", async () => {
     getUserMedia.mockRejectedValue(new DOMException("no", "NotAllowedError"));
     const user = userEvent.setup();
-    render(<RecordingSettingsSection />);
+    render(<AudioSettingsSection />);
     await user.click(screen.getByRole("button", { name: "Check level" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Microphone permission was denied.");
     expect(screen.getByRole("button", { name: "Check level" })).toBeInTheDocument();

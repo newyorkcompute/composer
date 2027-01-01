@@ -107,6 +107,8 @@ them:
    of a track, by the ids that `listSettings` reports. While a curve moves one, the plugin gets its
    sound in blocks of at most 128 frames.
 9. `readSpectrum` has the next status tell how loud each frequency is in the sound that leaves an EQ.
+10. `setOutput` plays through another output device, by the name that Chromium shows for it. While
+    no device has that name, and until this is sent, the computer's default output plays.
 
 About 60 times a second the engine writes a line of JSON with the position and the levels, which
 `engineReportSchema` reads, as it does what the engine has to say about plugins. It ends when its input does.

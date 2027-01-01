@@ -225,6 +225,17 @@ describe("running live", () => {
   let engine: ReturnType<typeof startLiveEngine> | null = null;
   afterEach(() => engine?.close());
 
+  it("plays on when another output is chosen", async () => {
+    engine = startLiveEngine();
+    engine.send(...setUp(tone), commands.setOutput("Headphones"), commands.setScore(score({ endSeconds: 5 })), play());
+    const { position: before } = await engine.status(({ position }) => position.isPlaying);
+    engine.send(commands.setOutput(null));
+    const later = Date.now() + 300;
+    const { position, levels } = await engine.status(({ levels }) => Date.now() > later && levels !== undefined);
+    expect(position).toMatchObject({ play: before.play, startFrame: before.startFrame, isPlaying: true });
+    expect(levels!.peaks[0]![0]).toBeGreaterThan(0);
+  });
+
   it("reports the position and levels, and says when the song has ended", async () => {
     engine = startLiveEngine();
     const steady = new Float32Array(SAMPLE_RATE).fill(0.5);

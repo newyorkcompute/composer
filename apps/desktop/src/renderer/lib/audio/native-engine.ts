@@ -11,7 +11,7 @@ import { trackSampleAssetPaths } from "@composer/song/track-samples";
 import * as Tone from "tone";
 import { clampBeat } from "@/lib/editor/zoom";
 import type { ComposerDesktopApi } from "../../../shared/ipc";
-import type { PlaybackSnapshot, PlaybackState, SongPosition } from "./audio-engine-types";
+import type { PlaybackSnapshot, PlaybackState, SongPosition, SoundOutput } from "./audio-engine-types";
 import type { BounceAudioEvent } from "./bounce-schedule";
 import { meterAnimationRunner } from "@composer/ui/meter-animation-runner";
 import {
@@ -109,6 +109,7 @@ export class NativeEngine {
   private silencedClipId: string | null = null;
   private takes: readonly ClipAudioFields[] = [];
   private session: Session | null = null;
+  private outputLabel: string | null = null;
   private revision = 0;
   /** Counts up with every start and stop, so that late work can tell it is out of date. */
   private playId = 0;
@@ -219,6 +220,11 @@ export class NativeEngine {
   setMetronomeEnabled(enabled: boolean): void {
     this.metronomeEnabled = enabled;
     this.sync();
+  }
+
+  setOutput(output: SoundOutput | null): void {
+    this.outputLabel = output?.label ?? null;
+    if (this.session) this.send(this.session.commands.setOutput(this.outputLabel));
   }
 
   silenceClip(clipId: string | null): void {
@@ -363,6 +369,7 @@ export class NativeEngine {
     const commands = new EngineCommands(sampleRate);
     void this.host.start();
     this.send(commands.configure());
+    if (this.outputLabel) this.send(commands.setOutput(this.outputLabel));
     // Loading may outlast the process, and the next one knows nothing of it.
     const send = (message: Uint8Array) => {
       if (this.session === session) this.send(message);

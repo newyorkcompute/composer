@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Keyboard, KeyRound, Mic, Music2, Plug, SlidersHorizontal, X } from "lucide-react";
+import { Keyboard, KeyRound, Music2, Plug, SlidersHorizontal, Volume2, X } from "lucide-react";
 import {
   Dialog,
   DialogBackdrop,
@@ -24,7 +24,7 @@ import { MusicProviderSettingsSection } from "./MusicProviderSettingsSection";
 import { NativeEngineSettingsSection } from "./NativeEngineSettingsSection";
 import { OpenAiSettingsSection } from "./OpenAiSettingsSection";
 import { ProjectsFolderSettingsSection } from "./ProjectsFolderSettingsSection";
-import { RecordingSettingsSection } from "./RecordingSettingsSection";
+import { AudioSettingsSection } from "./AudioSettingsSection";
 import { ReportsSettingsSection } from "./ReportsSettingsSection";
 import { SettingsGroup } from "./SettingsParts";
 import { ShortcutsSettingsSection } from "./ShortcutsSettingsSection";
@@ -35,7 +35,7 @@ const PAGES = [
   { id: "shortcuts", title: "Shortcuts", Icon: Keyboard },
   { id: "keys", title: "API keys", Icon: KeyRound },
   { id: "music", title: "Music", Icon: Music2 },
-  { id: "recording", title: "Recording", Icon: Mic },
+  { id: "audio", title: "Audio", Icon: Volume2 },
   { id: "mcp", title: "MCP server", Icon: Plug },
 ] as const;
 
@@ -135,8 +135,8 @@ function SettingsPages({ initialPage, onChatSettingsChange }: SettingsPagesProps
           </SettingsGroup>
         </SettingsPage>
         {/* Leaving the page turns off the microphone that a level check opened. */}
-        <SettingsPage id="recording" keepMounted={false}>
-          <RecordingSettingsSection />
+        <SettingsPage id="audio" keepMounted={false}>
+          <AudioSettingsSection />
         </SettingsPage>
         <SettingsPage id="mcp">
           <McpSettingsSection />

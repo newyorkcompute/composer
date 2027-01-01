@@ -6,6 +6,13 @@ import type { Spectrum } from "./spectrum-path";
 import type { Project } from "@composer/song";
 import type { TrackInserts } from "@composer/song/track-inserts";
 
+/** Where sound can come out. */
+export interface SoundOutput {
+  deviceId: string;
+  /** What Chromium calls it, by which the native engine finds the same one. */
+  label: string;
+}
+
 export type PlaybackState = "stopped" | "playing";
 
 export interface PlaybackSnapshot {
@@ -46,6 +53,9 @@ export interface AudioEngine {
   getActiveCycle(): CycleBeatRange | null;
   isMetronomeEnabled(): boolean;
   setMetronomeEnabled(enabled: boolean): void;
+
+  /** Where to play from now on, until it is unplugged. Null is what the computer's settings say. */
+  setOutput(output: SoundOutput | null): void;
 
   // Position. Read on every frame, so an engine in another process answers from its last update.
   /** Calls the listener at once, then whenever the state or beat changes. Returns the unsubscribe. */

@@ -1,7 +1,7 @@
 // Composer's sound, in a process of its own. The app writes commands to standard input, and reads
 // a line of JSON about 60 times a second from standard output. It ends when the app does.
 //
-//   composer-engine --output=speakers   Plays through the current output device.
+//   composer-engine --output=speakers   Plays through the current output device, or a chosen one.
 //   composer-engine --output=muted      The same, but silent.
 //   composer-engine --output=clock      Runs in real time without a device.
 //     --rest-after=SECONDS             Lets go of the device after this much silence, 30 by default.
@@ -260,6 +260,8 @@ class Player {
     output_->start();
   }
 
+  void choose(const std::string& device) { output_->choose(device); }
+
   /// Something may be about to sound.
   void wake() {
     usedAt_ = Clock::now();
@@ -301,6 +303,10 @@ int runLive(const std::string& outputName, double restAfterSeconds) {
   std::unique_ptr<Player> player;
 
   const auto handle = [&](Commands::Type type, const std::vector<char>& payload) {
+    if (type == Commands::Type::SET_OUTPUT && player) {
+      player->choose({payload.begin(), payload.end()});
+      return;
+    }
     commands.run(type, payload);
     if (player) player->wake();
     else if (auto* engine = commands.engine()) {

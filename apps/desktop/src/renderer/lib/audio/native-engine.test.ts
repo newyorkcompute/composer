@@ -9,6 +9,7 @@ const loadPiano = vi.hoisted(() => vi.fn());
 vi.mock("@composer/engine", () => ({
   EngineCommands: class {
     configure = () => ({ type: "configure" });
+    setOutput = (label: string | null) => ({ type: "setOutput", label });
     addAudio = (id: number) => [{ type: "addAudio", id }];
     removeAudio = (id: number) => ({ type: "removeAudio", id });
     addPlugin = (id: number, { path }: { path: string }, state?: Uint8Array) => ({
@@ -308,6 +309,18 @@ describe("NativeEngine", () => {
     await start();
     expect(sent[0]).toEqual({ type: "configure" });
     expect(lastScore().regions).toHaveLength(1);
+  });
+
+  it("plays through the chosen output, also after the engine has crashed", async () => {
+    engine.setOutput({ deviceId: "usb", label: "USB headphones" });
+    await start();
+    expect(last("setOutput")).toMatchObject({ label: "USB headphones" });
+    crash();
+    sent = [];
+    await start();
+    expect(last("setOutput")).toMatchObject({ label: "USB headphones" });
+    engine.setOutput(null);
+    expect(last("setOutput")).toMatchObject({ label: null });
   });
 
   it("says so when the engine crashes while nothing plays", () => {

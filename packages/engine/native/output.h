@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <memory>
+#include <string>
 
 namespace composer {
 
@@ -17,9 +18,13 @@ class Output {
   virtual void stop() = 0;
   /// Look up what may have changed, such as the delay of newly connected headphones.
   virtual void refresh() {}
+  /// Play through the device with this name from now on, as the browser's engine calls it. Without
+  /// a name, or a device that has it, that is the one chosen in the computer's own settings.
+  virtual void choose(const std::string&) {}
 };
 
-/// The computer's current output device. With `isMuted` it runs the same but plays silence.
+/// The computer's current output device, until another is chosen. With `isMuted` it runs the same
+/// but plays silence.
 std::unique_ptr<Output> openSpeakers(double sampleRate, bool isMuted, Render render);
 
 /// Keeps time without a device, for tests.
