@@ -19,9 +19,9 @@ import { Button } from "@composer/ui/components/button";
 import { Page } from "@/components/Page";
 import { DemoSongs } from "@/components/demo-songs/DemoSongs";
 import { AppPicture } from "@/components/site/AppPicture";
-import { ComputerChoice } from "@/components/site/ComputerChoice";
 import { DownloadForMac } from "@/components/site/DownloadForMac";
 import { EmailForm } from "@/components/site/EmailForm";
+import { Ending } from "@/components/site/Ending";
 import { FeaturePicker } from "@/components/site/FeaturePicker";
 import { FreeOfferLine } from "@/components/site/FreeOfferLine";
 import { Hero } from "@/components/site/Hero";
@@ -88,7 +88,7 @@ export default async function HomePage() {
           </div>
           {download ? (
             <DownloadForMac url={download}>
-              <FreeOfferLine />
+              <FreeOfferLine className="text-sm" />
             </DownloadForMac>
           ) : (
             <EmailForm list="waitlist" />
@@ -215,18 +215,7 @@ export default async function HomePage() {
       <LatestUpdates />
 
       {download ? (
-        <section id="updates" className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-2">
-          <div className="flex flex-col gap-1">
-            <h2 className="section-title">Get updates</h2>
-            <p className="max-w-[44ch] text-[0.9375rem] leading-6 text-pretty text-muted-foreground">
-              Composer runs only on Mac for now. Windows and Linux are on the roadmap, and your answer
-              helps us decide which comes first.
-            </p>
-          </div>
-          <EmailForm list="updates">
-            <ComputerChoice />
-          </EmailForm>
-        </section>
+        <Ending />
       ) : (
         <section
           id="waitlist"
