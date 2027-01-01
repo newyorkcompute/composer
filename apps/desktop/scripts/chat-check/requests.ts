@@ -78,6 +78,18 @@ const keysNotes = (song: Project) => {
     .sort((left, right) => left.startBeat - right.startBeat || left.pitch - right.pitch);
 };
 
+/** The kit of the one drum track that was added, which has to play in these bars. */
+const newDrumKit = ({ before, song }: Outcome, startBar: number, endBar: number) => {
+  const added = song.tracks.filter(({ id }) => !before.tracks.some((old) => old.id === id));
+  expect(added).toHaveLength(1);
+  const drums = added[0]!;
+  if (drums.kind !== "midi") throw new Error("The new drums aren't MIDI.");
+  const notes = drums.clips.flatMap((clip) => clip.notes);
+  expect(notes.length).toBeGreaterThanOrEqual(16);
+  expect(notes.every(({ startBeat }) => startBeat >= startBar * 4 && startBeat < endBar * 4)).toBe(true);
+  return drums.instrumentId;
+};
+
 export const REQUESTS: readonly ChatRequestCase[] = [
   // First, because they show whether the chat is still read for less once MIDI comes up, also when the budget runs out.
   {
@@ -248,6 +260,18 @@ export const REQUESTS: readonly ChatRequestCase[] = [
       const added = song.tracks.filter(({ id }) => !before.tracks.some((old) => old.id === id));
       expect(added.flatMap(({ clips }) => clips.map(({ startBeat, durationBeats }) => [startBeat, durationBeats]))).toEqual([[64, 32]]);
       expect(calls.map(({ name }) => name)).not.toContain("writeMidi");
+    },
+  },
+  {
+    turns: [{ text: "Write loud MIDI rock drums for the last chorus, on a new track, to go under fuzzed guitars" }],
+    check(outcome) {
+      expect(["rock-kit", "room-kit"]).toContain(newDrumKit(outcome, 36, 44));
+    },
+  },
+  {
+    turns: [{ text: "Write a MIDI trap beat for the first verse, on a new track" }],
+    check(outcome) {
+      expect(newDrumKit(outcome, 8, 16)).toBe("808-kit");
     },
   },
   {
