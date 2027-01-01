@@ -28,6 +28,7 @@ const songSchema = summarySchema.extend({
   loudness: z.array(z.number()),
   ai_companies: z.array(z.enum(MUSIC_COMPANIES)),
   is_listed: z.boolean(),
+  published_at: z.string(),
   profiles: profileSchema,
 });
 export type Song = z.infer<typeof songSchema>;
@@ -42,7 +43,7 @@ export async function songById(id: string): Promise<Song | null> {
   const { data, error } = await serverClient()
     .from("songs")
     .select(
-      `${SUMMARY_COLUMNS}, account_id, description, lyrics, loudness, ai_companies, is_listed, profiles(handle, name, bio)`,
+      `${SUMMARY_COLUMNS}, account_id, description, lyrics, loudness, ai_companies, is_listed, published_at, profiles(handle, name, bio)`,
     )
     .eq("id", id)
     .not("published_at", "is", null)
@@ -50,6 +51,22 @@ export async function songById(id: string): Promise<Song | null> {
     .maybeSingle();
   if (error) throw error;
   return data && songSchema.parse(data);
+}
+
+/** The artist's newest songs besides this one, without those that only people with the link can find. */
+export async function moreByArtist(song: Song): Promise<SongSummary[]> {
+  const { data, error } = await serverClient()
+    .from("songs")
+    .select(SUMMARY_COLUMNS)
+    .eq("account_id", song.account_id)
+    .neq("id", song.id)
+    .eq("is_listed", true)
+    .not("published_at", "is", null)
+    .is("hidden_at", null)
+    .order("published_at", { ascending: false })
+    .limit(5);
+  if (error) throw error;
+  return z.array(summarySchema).parse(data);
 }
 
 export interface ArtistPage {
