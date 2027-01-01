@@ -174,7 +174,14 @@ describe("useTimelineRulerDrag", () => {
         act(() => result.current.handlePointerMove(rulerPointerEvent(ruler, "move", toX, y)));
         await flushRaf();
       };
-      return { seek, drag };
+      const release = (atX: number, heldThen: { metaKey?: boolean } = {}) =>
+        act(() =>
+          result.current.handlePointerUp({
+            ...rulerPointerEvent(ruler, "up", atX, y),
+            ...heldThen,
+          }),
+        );
+      return { seek, drag, release };
     }
 
     it("puts the playhead on the nearest grid line, and keeps it on the grid while dragged", async () => {
@@ -192,6 +199,16 @@ describe("useTimelineRulerDrag", () => {
 
     it("ignores the grid while Cmd is held", () => {
       expect(pressRuler(147, { metaKey: true }).seek.mock.calls).toEqual([[4.7]]);
+    });
+
+    it("goes by whether Cmd is held when the pointer is released", () => {
+      const letGo = pressRuler(147, { metaKey: true });
+      letGo.release(147);
+      expect(letGo.seek.mock.calls).toEqual([[4.7], [5]]);
+
+      const pressed = pressRuler(147);
+      pressed.release(147, { metaKey: true });
+      expect(pressed.seek.mock.calls).toEqual([[5], [4.7]]);
     });
   });
 

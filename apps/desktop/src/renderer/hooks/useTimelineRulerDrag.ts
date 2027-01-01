@@ -375,6 +375,7 @@ export function useTimelineRulerDrag({
   const handlePointerUp = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+      scrubIgnoresGridRef.current = e.metaKey || e.ctrlKey;
       flushPointerSeek(e.clientX);
       e.currentTarget.releasePointerCapture(e.pointerId);
       setIsScrubbing(false);
