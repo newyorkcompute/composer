@@ -18,11 +18,20 @@ function read(): readonly Recipe[] {
   }
 }
 
-function write(next: readonly Recipe[]): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+function refresh(next: readonly Recipe[]): void {
   saved = next;
   listeners.forEach((notify) => notify());
 }
+
+function write(next: readonly Recipe[]): void {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  refresh(next);
+}
+
+// Another window of Composer keeps its plugins in the same place.
+window.addEventListener("storage", ({ key }) => {
+  if (key === STORAGE_KEY) refresh(read());
+});
 
 /** The effects that were kept for every song, by name. */
 export function getMyPlugins(): readonly Recipe[] {

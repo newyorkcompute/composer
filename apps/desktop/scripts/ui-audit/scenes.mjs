@@ -1,4 +1,5 @@
 import { dropFile, find, pointAt, press } from "../composer-app/controls.mjs";
+import { TEST_RECIPES } from "@composer/song/recipe-fixtures";
 import { LOOP_FILE, SONG_FILE } from "./fixtures.mjs";
 import { PLUGIN_HOME, PLUGIN_NAME } from "./plugin-home.mjs";
 
@@ -293,6 +294,26 @@ export const SCENES = [
     },
     shows: find("region", "Final limiter"),
     close: (page) => press(page, "button", "Collapse devices"),
+  },
+  {
+    id: "described-effect",
+    open: async (page) => {
+      // As another window leaves it there.
+      await page.evaluate((plugins) => {
+        localStorage.setItem("composer.myPlugins", JSON.stringify(plugins));
+        window.dispatchEvent(new StorageEvent("storage", { key: "composer.myPlugins" }));
+      }, [TEST_RECIPES.tape]);
+      await press(page, "button", "Master FX 1 on");
+      await press(page, "button", "Add device");
+      await press(page, "menuitem", "My plugins");
+      await press(page, "menuitem", "Dusty Tape");
+      await press(page, "button", "Inside");
+    },
+    shows: find("dialog", "Inside Dusty Tape"),
+    close: async (page) => {
+      await escape(page);
+      await press(page, "button", "Collapse devices");
+    },
   },
   {
     id: "master-automation-menu",

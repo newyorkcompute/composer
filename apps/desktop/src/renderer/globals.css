@@ -3734,7 +3734,15 @@ body {
   gap: 0.25rem;
 }
 
-/* What can be done with a described effect, below its knobs. */
+/* Two rows of knobs and what can be done with the effect have to fit into a panel of the usual height. */
+.editor-device[data-device-type="recipe"] .editor-device-body {
+  padding-block: 0 0.125rem;
+}
+
+.editor-device[data-device-type="recipe"] .editor-device-params {
+  row-gap: 0;
+}
+
 .editor-device-actions {
   display: flex;
   flex: none;
@@ -3783,6 +3791,13 @@ body {
   grid-template-columns: 1fr;
   align-content: start;
   overflow: hidden auto;
+}
+
+/* Two rows of knobs need all of a lower panel. */
+@container device-panel (height < 12.5rem) {
+  .editor-device-actions {
+    display: none;
+  }
 }
 
 /* In a short panel the knobs matter more than the pictures above them. */

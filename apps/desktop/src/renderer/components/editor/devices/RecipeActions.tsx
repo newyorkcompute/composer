@@ -50,16 +50,19 @@ function Inside({ recipe }: { recipe: Recipe }) {
   return (
     <Popover>
       <PopoverTrigger variant="ghost" size="xs">Inside</PopoverTrigger>
-      <PopoverContent side="top" align="start" className="max-h-80 w-88 overflow-y-auto">
+      <PopoverContent side="top" align="start" className="w-88">
         <PopoverTitle>Inside {recipe.name}</PopoverTitle>
-        <dl className="editor-recipe-blocks mt-2">
-          {recipeWords(recipe).map(({ id, kind, from }) => (
-            <div key={id} className="contents">
-              <dt>{kind}</dt>
-              <dd>{from}</dd>
-            </div>
-          ))}
-        </dl>
+        {/* Long lists scroll, also with the keyboard. */}
+        <div className="mt-2 max-h-72 overflow-y-auto" role="region" aria-label="Blocks" tabIndex={0}>
+          <dl className="editor-recipe-blocks">
+            {recipeWords(recipe).map(({ id, kind, from }) => (
+              <div key={id} className="contents">
+                <dt>{kind}</dt>
+                <dd>{from}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </PopoverContent>
     </Popover>
   );
@@ -85,8 +88,7 @@ export function RecipeActions(props: RecipeActionsProps) {
         variant="ghost"
         size="xs"
         className="ml-auto"
-        aria-pressed={isKept}
-        aria-label={`Save ${recipe.name} to My plugins`}
+        aria-label={`${isKept ? "Saved" : "Save"} ${recipe.name} in My plugins`}
         title={SAVE_TITLES[kept]}
         onClick={() => (isKept ? forgetPlugin(recipe.name) : keepPlugin(recipe))}
       >

@@ -613,9 +613,8 @@ describe("described effects", () => {
     const user = userEvent.setup();
     const { commits } = show([first]);
     expect(screen.queryByRole("button", { name: /^Version/ })).not.toBeInTheDocument();
-    const save = button("Save Dusty Tape to My plugins");
-    await user.click(save);
-    expect(save).toHaveAttribute("aria-pressed", "true");
+    await user.click(button("Save Dusty Tape in My plugins"));
+    expect(button("Saved Dusty Tape in My plugins")).toBeInTheDocument();
     await user.click(button("Add device"));
     await user.click(screen.getByRole("menuitem", { name: "My plugins" }));
     await user.click(await screen.findByRole("menuitem", { name: "Dusty Tape" }));
