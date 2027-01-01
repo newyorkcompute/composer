@@ -30,7 +30,7 @@ export default defineConfig({
       thresholds: {
         // Credits, payments and paid AI requests.
         "lib/{ai,stripe}/**/*.ts": { lines: 96, statements: 92, functions: 93, branches: 83 },
-        "{app,lib}/**/*.ts": { lines: 76, statements: 71, functions: 66, branches: 66 },
+        "{app,lib}/**/*.ts": { lines: 80, statements: 75, functions: 73, branches: 71 },
       },
     },
   },
