@@ -17,6 +17,7 @@ import vocalsDark from "../../../../docs/assets/screenshots/vocals-dark.png";
 import vocalsLight from "../../../../docs/assets/screenshots/vocals-light.png";
 import { Button } from "@composer/ui/components/button";
 import { Page } from "@/components/Page";
+import { BandDemo } from "@/components/band-demo/BandDemo";
 import { DemoSongs } from "@/components/demo-songs/DemoSongs";
 import { AppPicture } from "@/components/site/AppPicture";
 import { DownloadForMac } from "@/components/site/DownloadForMac";
@@ -97,6 +98,8 @@ export default async function HomePage() {
       </Hero>
 
       <DemoSongs hasSongPages={songsAreOn()} />
+
+      <BandDemo />
 
       <section className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
         <h2 className="section-title">What is Composer?</h2>

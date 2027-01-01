@@ -20,6 +20,9 @@ license. npm packages carry theirs in `node_modules`. Agent skills are in
   [License](packages/listen/src/swift-f0/CREDITS.md).
 - **The six songs on the website's home page and their covers**, made with ACE Music, ElevenLabs and
   Google's models. Not under the MIT license. [Terms](apps/web/components/demo-songs/CREDITS.md).
+- **The guitar on the website's home page**, from GuitarSet,
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and its drums and bass, made with Mureka
+  and not under the MIT license. [Changes, credit and terms](apps/web/components/band-demo/CREDITS.md).
 - **The picture at the top of the website's home page**, a person with a laptop at a sunlit wall, made
   by the maintainer with ChatGPT.
 - **The four dotted covers for profiles**, made from the song covers above and another picture the

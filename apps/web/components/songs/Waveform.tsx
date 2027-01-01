@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { cn } from "@composer/ui/lib/utils";
 
 import { songTime } from "./song-time";
+import { waveShape } from "./wave-shape";
 
 export interface WaveformPlayback {
   audioRef: RefObject<HTMLAudioElement | null>;
@@ -67,7 +68,7 @@ export function Waveform({
   );
 }
 
-function Wave({ shape, className }: { shape: string; className?: string }) {
+export function Wave({ shape, className }: { shape: string; className?: string }) {
   return (
     <svg
       aria-hidden
@@ -79,13 +80,4 @@ function Wave({ shape, className }: { shape: string; className?: string }) {
       <path d={shape} />
     </svg>
   );
-}
-
-/** One outline, as tall as the song is loud. A silent part keeps a thin line. */
-function waveShape(loudness: number[]): string {
-  const step = 1000 / Math.max(1, loudness.length - 1);
-  const edge = (side: 1 | -1) =>
-    loudness.map((loud, index) => `${Math.round(index * step)} ${50 + side * Math.max(1, loud / 2)}`);
-  // Pairs after the first are lines, without an `L` before each.
-  return `M${[...edge(-1), ...edge(1).reverse()].join(" ")}Z`;
 }
