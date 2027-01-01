@@ -6,6 +6,7 @@ import { ProfileLink } from "@/components/songs/links";
 import { downloadForNewUsers } from "@/lib/mac-download";
 import { allPosts } from "@/lib/posts";
 import { REPOSITORY_URL } from "@/lib/repository";
+import { songsAreOn } from "@/lib/songs/settings";
 
 const LINK_STYLE =
   "py-2.5 text-muted-foreground transition-colors hover:text-foreground md:py-1.5";
@@ -45,17 +46,22 @@ export async function SiteFooter() {
 }
 
 function MadeBy() {
+  const name = "Siddharth Kulkarni";
   return (
     <div className="flex items-center">
       <p>
         Made by{" "}
-        <ProfileLink handle="sid" className="py-2.5 text-foreground underline-offset-4 hover:underline md:py-1.5">
-          Siddharth Kulkarni
-        </ProfileLink>
+        {songsAreOn() ? (
+          <ProfileLink handle="sid" className="py-2.5 text-foreground underline-offset-4 hover:underline md:py-1.5">
+            {name}
+          </ProfileLink>
+        ) : (
+          name
+        )}
       </p>
       <a
         href="https://x.com/siddharthkul"
-        aria-label="Siddharth Kulkarni on X"
+        aria-label={`${name} on X`}
         className="-my-3 grid size-11 place-items-center transition-colors hover:text-foreground md:-my-1 md:size-7"
       >
         <XLogo />
