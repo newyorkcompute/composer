@@ -100,7 +100,7 @@ Without a browser, use the DevTools Performance panel (Layout Shifts track) and 
 
 Add every main flow from Phase 1 to the harness: after the load settles, mark the phase as `flow` so the report separates these shifts from load shifts, drive the steps with Playwright locators (`getByRole`, `getByLabel`), then wait for `networkidle` and 3 more seconds. Shifts during a flow are flagged `afterInput` when they land within 500ms of an input; those are often expected (Hard Rule 3), so judge each one: did the user ask for this movement, right now?
 
-Some steps save something, such as a follow or a comment. Run those against a local database or a test account, never the user's own account.
+Some steps save something, such as a follow or a comment. Run those only against a local app with a local database and no keys for paid services, never the live site, and reset the data before each run so that every recording starts the same.
 
 Then check the cases a harness can't drive for you. Each one is a shift users hit after the page has loaded:
 
