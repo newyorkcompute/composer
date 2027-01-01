@@ -5582,7 +5582,7 @@ body {
 
 /* Above an open mixer no sample fits, and the line below the list would cover the filters. */
 @container browser (height < 10rem) {
-  .editor-browser-footer {
+  .editor-browser-count {
     display: none;
   }
 }
