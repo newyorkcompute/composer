@@ -252,6 +252,13 @@ describe("adding a part", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 
+  it("returns the arrangement after an outage too, because it is paid for", async () => {
+    fetchImpl
+      .mockResolvedValueOnce(reply("mix", "arrangement"))
+      .mockImplementation(async () => refusal(503));
+    expect(Buffer.from((await add({ canSplit: true })).arrangement).toString()).toBe("mix");
+  });
+
   it("still fails when the solo got no answer, because that may be billed", async () => {
     fetchImpl
       .mockResolvedValueOnce(reply("mix", "arrangement"))

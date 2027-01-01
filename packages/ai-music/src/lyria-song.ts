@@ -261,7 +261,7 @@ export async function addLyriaPart(
     };
   } catch (error) {
     if (error instanceof MusicCancelledError) throw error;
-    // Google answered, so this request is free. One that got no answer may be billed.
+    // Google answered, with a block or an outage, so this request is free. One that got no answer may be billed.
     if (input.canSplit && error instanceof LyriaRequestError) {
       return { arrangement: arrangement.audio, metadata: arrangement.metadata };
     }

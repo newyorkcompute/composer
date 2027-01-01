@@ -292,11 +292,16 @@ async function runGenerateAudio(
     onNewTrack?: boolean;
     /** Defaults to the active one. */
     providerId?: MusicProviderId;
+    /** Throws once the user has pressed Stop, for a request that follows another one. */
+    assertActive?: () => void;
   },
   deps: ChatToolDeps,
 ): Promise<ToolResult> {
   const generationAtStart = deps.getProjectGeneration();
   const status = await window.composer.settings.getMusicProvider();
+  if (input.providerId && !status.configuredProviderIds.includes(input.providerId)) {
+    return { ok: false, error: "That music service was removed in the meantime. Nothing was generated." };
+  }
   const activeProviderId = input.providerId ?? status.activeProviderId;
   const providers = { ...status, activeProviderId };
   if (deps.getProjectGeneration() !== generationAtStart) {
@@ -401,6 +406,7 @@ async function runGenerateAudio(
   const service = madeWith(activeProviderId, { lengthMs: timing.musicLengthMs });
   let imported;
   try {
+    input.assertActive?.();
     imported = await invokeMusicGenerate({
       prompt: enrichedPrompt,
       score: written?.score,

@@ -34,8 +34,11 @@ import {
 import { sectionSeconds } from "@/lib/music/bounce-section";
 import {
   invokeMusicAddLayer,
+  invokeTrackedMusicRequest,
   isMusicCancelledError,
+  MusicCancelledError,
 } from "@/lib/music/music-ipc";
+import { isMusicRequestTracked } from "@/lib/music/music-request-tracker";
 import { registerPendingPreviewAsset } from "@/lib/music/pending-preview-assets";
 import { layerStem, splitLayer, splittableStem, type LayerStem } from "@/lib/music/split-layer";
 import { shortName } from "@/lib/music/short-name";
@@ -81,6 +84,8 @@ type GenerateAlone = (
     newTakeOfClipId?: string;
     onNewTrack: boolean;
     providerId: MusicProviderId;
+    /** Throws once the user has pressed Stop. */
+    assertActive: () => void;
   },
   deps: ChatToolDeps,
 ) => Promise<Record<string, unknown>>;
@@ -192,23 +197,36 @@ export async function runAddLayer(
     },
   );
 
-  try {
-    return await fromLyria();
-  } catch (error) {
-    const canWriteAlone =
-      !isSung &&
-      layerStem(input.part) === "Drums" &&
-      providers.configuredProviderIds.includes("elevenlabs");
-    if (!canWriteAlone || !(error instanceof MusicGenerationError && error.refused)) throw error;
-    // Nothing is paid for a project that is gone.
-    if (deps.getProjectGeneration() !== projectGeneration) throw new LayerProjectChangedError();
-    return writeDrumsAlone({ input, barRange, refusal: error.message }, deps, generateAlone);
-  }
+  // Lets Stop reach the moment between the two services, when neither has a request running.
+  const requestId = crypto.randomUUID();
+  const assertActive = () => {
+    if (!isMusicRequestTracked(requestId)) throw new MusicCancelledError();
+  };
+  return invokeTrackedMusicRequest(requestId, async () => {
+    try {
+      return await fromLyria();
+    } catch (error) {
+      const canWriteAlone =
+        !isSung &&
+        layerStem(input.part) === "Drums" &&
+        providers.configuredProviderIds.includes("elevenlabs");
+      if (!canWriteAlone || !(error instanceof MusicGenerationError && error.refused)) throw error;
+      // Nothing is paid for a project that is gone.
+      if (deps.getProjectGeneration() !== projectGeneration) throw new LayerProjectChangedError();
+      assertActive();
+      return writeDrumsAlone({ input, barRange, refusal: error.message, assertActive }, deps, generateAlone);
+    }
+  });
 }
 
 /** Drums only have to match the tempo, so a service that can't hear the song can write them too. */
 async function writeDrumsAlone(
-  { input, barRange, refusal }: { input: AddLayerInput; barRange: BarRange; refusal: string },
+  { input, barRange, refusal, assertActive }: {
+    input: AddLayerInput;
+    barRange: BarRange;
+    refusal: string;
+    assertActive: () => void;
+  },
   deps: ChatToolDeps,
   generateAlone: GenerateAlone,
 ): Promise<Record<string, unknown>> {
@@ -220,6 +238,7 @@ async function writeDrumsAlone(
       newTakeOfClipId: input.newTakeOfClipId,
       onNewTrack: true,
       providerId: "elevenlabs",
+      assertActive,
     },
     deps,
   );

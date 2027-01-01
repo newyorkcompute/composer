@@ -769,10 +769,10 @@ describe("music", () => {
     expect(await credits()).toBe(80);
   });
 
-  it("charges one request for a mix that the app splits itself, once Google blocks the part alone", async () => {
+  it.each([400, 200])("charges one request for a mix that the app splits itself, once Google blocks the part alone with a %i", async (status) => {
     google
       .mockImplementationOnce(async () => song("mix and bass"))
-      .mockImplementation(async () => Response.json({ error: { code: "recitation" } }, { status: 400 }));
+      .mockImplementation(async () => Response.json({ error: { code: "recitation" } }, { status }));
     const { arrangement, part } = await addPart(undefined, true);
     expect(decoded(arrangement)).toBe("mix and bass");
     expect(part).toBeUndefined();

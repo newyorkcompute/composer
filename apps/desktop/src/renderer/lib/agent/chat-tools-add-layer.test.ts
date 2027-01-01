@@ -549,6 +549,36 @@ describe("addLayer chat tool", () => {
       expect(generate).not.toHaveBeenCalled();
     });
 
+    it("doesn't pay ElevenLabs when Stop comes while the drums are taken out", async () => {
+      hasElevenLabs();
+      blockSolo();
+      splitSamples.mockImplementation(async () => {
+        cancelTrackedMusicRequests();
+        throw new Error("No stems.");
+      });
+      expect(await setup().run(drums)).toMatchObject({ status: "cancelled" });
+      expect(generate).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["Stop comes", () => cancelTrackedMusicRequests(), ["lyria", "elevenlabs"]],
+      ["the key is removed", () => undefined, ["lyria"]],
+    ])("doesn't pay for anything else when %s between the two services", async (_, happen, configuredProviderIds) => {
+      block();
+      hasElevenLabs();
+      addLayer.mockImplementation(async () => {
+        getMusicProvider.mockImplementation(async () => {
+          happen();
+          return { activeProviderId: "lyria", configuredProviderIds };
+        });
+        throw new MusicGenerationError("Blocked.", { refused: true });
+      });
+      const editor = setup();
+      await editor.run(drums);
+      expect(generate).not.toHaveBeenCalled();
+      expect(editor.current().tracks).toHaveLength(2);
+    });
+
     it("doesn't pay ElevenLabs once another song is open", async () => {
       hasElevenLabs();
       const editor = setup();

@@ -103,18 +103,24 @@ async function runLyriaJob(
   }
 }
 
-function runJob(job: MusicJob, audio: LyriaAudio | undefined, send: typeof fetch): Promise<MusicReply> {
+type MeteredSend = {
+  send: typeof fetch;
+  /** Takes back the last request, because the service won't bill it. */
+  onBlockedReply: () => void;
+};
+
+function runJob(job: MusicJob, audio: LyriaAudio | undefined, { send, onBlockedReply }: MeteredSend): Promise<MusicReply> {
   if (job.job === "elevenLabsSong") return writeElevenLabsSong(job, send).then(single);
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("Lyria needs GEMINI_API_KEY. apps/web/README.md says how to set it up.");
-  return runLyriaJob(job, audio, directLyria({ apiKey, fetch: send, failuresAreFree: true }));
+  return runLyriaJob(job, audio, directLyria({ apiKey, fetch: send, failuresAreFree: true, onBlockedReply }));
 }
 
 /** Runs a job and settles it. Whoever stops it still pays for the requests that were accepted. */
 async function runAndSettle(
   metered: MeteredRequest,
   { usd, isStopped, outOfTime }: { usd: number; isStopped: () => Promise<boolean>; outOfTime: AbortSignal },
-  run: (send: typeof fetch) => Promise<MusicReply>,
+  run: (metered: MeteredSend) => Promise<MusicReply>,
   send: typeof fetch,
 ): Promise<MusicReply> {
   let accepted = 0;
@@ -132,7 +138,12 @@ async function runAndSettle(
   };
   let succeeded = false;
   try {
-    const reply = await run(countingSend);
+    const reply = await run({
+      send: countingSend,
+      onBlockedReply: () => {
+        accepted -= 1;
+      },
+    });
     succeeded = true;
     return reply;
   } finally {
@@ -197,7 +208,7 @@ export async function makeMusic(request: Request, send: typeof fetch = fetch): P
   const running = runAndSettle(
     metered,
     { usd, isStopped: () => kept.isStopped(), outOfTime },
-    async (countingSend) => runJob(job, audio, countingSend),
+    async (meteredSend) => runJob(job, audio, meteredSend),
     send,
   );
   // The reply carries a failure to the app, so nothing else hears of it.
