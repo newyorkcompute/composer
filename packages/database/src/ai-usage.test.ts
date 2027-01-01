@@ -407,6 +407,18 @@ describe("abuse prevention", () => {
     expect(await waits("public.credit_balance($1)", ana)).toBe(false);
   });
 
+  it("forgets networks after 30 days, with the next request", async () => {
+    const { requestId: old } = await reserved(ana, CREDIT, { network: "home" });
+    await finish(old, CREDIT);
+    const { requestId: recent } = await reserved(ana, CREDIT, { network: "home" });
+    await finish(recent, CREDIT);
+    await makeOlder(old, "31 days");
+    await makeOlder(recent, "29 days");
+    await reserved(ben, CREDIT, { network: "office" });
+    const { rows } = await db.query("select network from public.ai_requests order by created_at");
+    expect(rows).toEqual([{ network: "" }, { network: "home" }, { network: "office" }]);
+  });
+
   it("can pause one account", async () => {
     await db.query("insert into public.paused_accounts values ($1, 'Shared a login')", [ana]);
     expect(await reserve(ana, CREDIT)).toEqual({ allowed: false, reason: "account_paused" });
