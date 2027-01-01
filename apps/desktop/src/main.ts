@@ -547,8 +547,9 @@ async function start(): Promise<void> {
   /** The songs are saved and the windows closed. If it works, Composer quits and opens again there. */
   async function moveToApplications(): Promise<void> {
     try {
-      if (app.moveToApplicationsFolder()) return;
-      throw new Error("The move was cancelled.");
+      // Electron also says yes when Composer is in a folder with that name on a read-only disk.
+      if (!app.isInApplicationsFolder() && app.moveToApplicationsFolder()) return;
+      throw new Error("The move was cancelled, or has nowhere to go.");
     } catch (error) {
       console.error("Composer could not move itself:", error);
       closing.quitting = false;
