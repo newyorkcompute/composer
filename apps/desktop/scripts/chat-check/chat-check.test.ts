@@ -3,7 +3,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { chatModelOptions } from "@composer/assistant/chat-model-options";
-import type { Project } from "@composer/song";
+import type { AudioClip, MidiClip, Project } from "@composer/song";
 import { EMPTY_PROJECT } from "@composer/song/empty";
 import { chatSuggestions } from "@/lib/agent/chat-suggestions";
 
@@ -43,7 +43,7 @@ const SUGGESTED = [
   ).values(),
 ];
 
-const clipsOf = ({ tracks }: Project) => tracks.map(({ clips }) => clips);
+const clipsOf = ({ tracks }: Project) => tracks.flatMap<AudioClip | MidiClip>(({ clips }) => clips);
 
 /** A question changes nothing. Of the rest, only the vocals' level can change without a clip. */
 function checkSuggested(text: string, { before, song }: Outcome) {
