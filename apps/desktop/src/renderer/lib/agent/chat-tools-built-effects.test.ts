@@ -65,6 +65,17 @@ it("adds nothing if the effect makes no sense or no sound, and says where it is 
   expect(drums().inserts).toEqual([]);
 });
 
+it("understands a write without a line, and choices in any order", async () => {
+  const { run, drums } = setup({ inserts: [] });
+  const effect = {
+    ...tape,
+    knobs: tape.knobs.map((knob) => ("choices" in knob ? { ...knob, choices: [1, 0.25, 0.75, 0.5] } : knob)),
+    blocks: tape.blocks.map((block) => (block.block === "write" ? { ...block, line: undefined } : block)),
+  };
+  expect(await run("buildEffect", { trackId: DRUMS, effect })).toMatchObject({ ok: true });
+  expect(drums().inserts[0]).toMatchObject({ recipe: { knobs: tape.knobs, blocks: tape.blocks } });
+});
+
 it("goes on the whole mix, but not on a locked track", async () => {
   const { run, store } = setup({ locked: true });
   expect(await run("buildEffect", { trackId: DRUMS, effect: tape })).toMatchObject({ ok: false, error: expect.stringMatching(/locked/) });

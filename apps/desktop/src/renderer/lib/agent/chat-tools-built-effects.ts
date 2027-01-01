@@ -41,9 +41,19 @@ function findBuiltEffect(
   return { ...found, insert };
 }
 
+/** What chat models often leave to be understood: a write is named like its line, and choices can come in any order. */
+const asMeant = ({ startsUnchanged: _, ...effect }: EffectRecipeInput) => ({
+  ...effect,
+  level: effect.level ?? SOME_LEVEL,
+  knobs: effect.knobs.map((knob) =>
+    knob.choices ? { ...knob, choices: [...new Set(knob.choices)].sort((one, other) => one - other) } : knob,
+  ),
+  blocks: effect.blocks.map((block) => (block.block === "write" ? { ...block, line: block.line ?? block.id } : block)),
+});
+
 /** Reads what the chat wrote, and plays it before the user does. */
 async function toRecipe(input: EffectRecipeInput, deps: ChatToolDeps): Promise<Found<{ recipe: Recipe }>> {
-  const parsed = recipeSchema.safeParse({ ...input, level: input.level ?? SOME_LEVEL });
+  const parsed = recipeSchema.safeParse(asMeant(input));
   if (!parsed.success) {
     const problems = parsed.error.issues.slice(0, 5).map(({ path, message }) => {
       const block = path[0] === "blocks" ? input.blocks[Number(path[1])] : undefined;
@@ -53,7 +63,10 @@ async function toRecipe(input: EffectRecipeInput, deps: ChatToolDeps): Promise<F
     return fail(`The effect can't be played. ${problems.join(". ")}.`);
   }
   const generation = deps.getProjectGeneration();
-  const check = await checkRecipe({ ...parsed.data, level: input.level }, 60 / deps.getStore().committed.tempo);
+  const check = await checkRecipe({ ...parsed.data, level: input.level }, {
+    secondsPerBeat: 60 / deps.getStore().committed.tempo,
+    startsUnchanged: input.startsUnchanged,
+  });
   if (deps.getProjectGeneration() !== generation) return fail("Another song was opened meanwhile.");
   return check.ok ? check : fail(check.problem);
 }

@@ -113,7 +113,7 @@ export type RecipeCheck = { ok: true; recipe: Recipe } | { ok: false; problem: s
  */
 export async function checkRecipe(
   { level, ...rest }: Omit<Recipe, "level"> & { level?: number },
-  secondsPerBeat: number,
+  { secondsPerBeat, startsUnchanged = false }: { secondsPerBeat: number; startsUnchanged?: boolean },
 ): Promise<RecipeCheck> {
   const sound = soundToTest();
   // Quiet, so that it stays below the ceiling.
@@ -131,8 +131,13 @@ export async function checkRecipe(
     ...rest,
     level: level ?? Number(Math.min(LEVELS.max, Math.max(LEVELS.min, matched)).toFixed(3)),
   };
-  if (difference(play({ ...rest, level: 1 }, {}, secondsPerBeat, 1, sound), sound) < UNCHANGED) {
-    return { ok: false, problem: "With its knobs as they start, the sound stays as it was. Have them start where the effect is easy to hear." };
+  const isHeard = (values: Values) =>
+    difference(play({ ...rest, level: 1 }, values, secondsPerBeat, 1, sound), sound) >= UNCHANGED;
+  if (!startsUnchanged && !isHeard({})) {
+    return { ok: false, problem: "With its knobs as they start, the sound stays as it was. Have them start where the effect is easy to hear, or set startsUnchanged if that is what the user wants." };
+  }
+  if (startsUnchanged && !placesToTry(rest.knobs).some(({ values }) => isHeard(values))) {
+    return { ok: false, problem: "The sound stays as it was wherever its knobs are." };
   }
   for (const { where, values } of placesToTry(rest.knobs)) {
     // react-doctor-disable-next-line react-doctor/async-await-in-loop -- so that the window can draw in between
