@@ -120,23 +120,32 @@ describe("GeneratedLibrary", () => {
 
   it("finds the length of audio that was kept without one", async () => {
     const { folder, library } = await makeLibrary();
-    const wav = Buffer.alloc(44 + 16_000);
-    wav.write("RIFF", 0);
-    wav.writeUInt32LE(36 + 16_000, 4);
-    wav.write("WAVEfmt ", 8);
-    wav.writeUInt32LE(16, 16);
-    wav.writeUInt16LE(1, 20);
-    wav.writeUInt16LE(1, 22);
-    wav.writeUInt32LE(8_000, 24);
-    wav.writeUInt32LE(16_000, 28);
-    wav.writeUInt16LE(2, 32);
-    wav.writeUInt16LE(16, 34);
-    wav.write("data", 36);
-    wav.writeUInt32LE(16_000, 40);
-    await library.keep({ ...bass, audio: wav });
+    const wavOf = (seconds: number) => {
+      const bytes = seconds * 16_000;
+      const wav = Buffer.alloc(44 + bytes);
+      wav.write("RIFF", 0);
+      wav.writeUInt32LE(36 + bytes, 4);
+      wav.write("WAVEfmt ", 8);
+      wav.writeUInt32LE(16, 16);
+      wav.writeUInt16LE(1, 20);
+      wav.writeUInt16LE(1, 22);
+      wav.writeUInt32LE(8_000, 24);
+      wav.writeUInt32LE(16_000, 28);
+      wav.writeUInt16LE(2, 32);
+      wav.writeUInt16LE(16, 34);
+      wav.write("data", 36);
+      wav.writeUInt32LE(bytes, 40);
+      return wav;
+    };
+    await library.keep({ ...bass, audio: wavOf(1) });
     await writeFile(path.join(folder, "Generated", "broken.wav"), "not audio");
     const lengths = (await library.list()).map(({ name, generated }) => [name, generated?.durationMs]);
     expect(Object.fromEntries(lengths)).toEqual({ "Deep house bass": 1000, Broken: null });
+
+    // The next one from the same prompt takes the name of a deleted file.
+    await rm(path.join(folder, "Generated", "Deep house bass, 122 BPM.wav"));
+    await library.keep({ ...bass, audio: wavOf(2) });
+    expect((await library.list())[0]?.generated?.durationMs).toBe(2000);
   });
 
   it("lists both the chosen folder and the default one", async () => {

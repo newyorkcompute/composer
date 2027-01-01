@@ -77,7 +77,10 @@ export function FilterMenu({
         <MenuRadioGroup
           aria-label="Kind"
           value={filter.kind}
-          onValueChange={(kind) => onFilterChange({ ...filter, kind: kind as KindFilter })}
+          onValueChange={(next) => {
+            const kind = KINDS.find(({ value }) => value === next)?.value;
+            if (kind) onFilterChange({ ...filter, kind });
+          }}
         >
           {KINDS.map(({ value, label }) => (
             <MenuRadioItem key={value} value={value} compact closeOnSelect>
@@ -89,9 +92,10 @@ export function FilterMenu({
         <MenuRadioGroup
           aria-label="Instrument"
           value={filter.instrument}
-          onValueChange={(instrument) =>
-            onFilterChange({ ...filter, instrument: instrument as InstrumentFilter })
-          }
+          onValueChange={(next) => {
+            const instrument = INSTRUMENTS.find(({ value }) => value === next)?.value;
+            if (instrument) onFilterChange({ ...filter, instrument });
+          }}
         >
           {INSTRUMENTS.map(({ value, label }) => (
             <MenuRadioItem key={value} value={value} compact closeOnSelect>

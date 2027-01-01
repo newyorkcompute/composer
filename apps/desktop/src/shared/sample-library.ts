@@ -253,14 +253,21 @@ export function shortPromptName(prompt: string): string {
 
 /** Gives each a short name. Of those that share one, the oldest has no number. `entries` are newest first. */
 export function nameGeneratedSamples(entries: readonly SampleLibraryEntry[]): SampleLibraryEntry[] {
-  const used = new Map<string, number>();
-  return entries
+  const oldestFirst = entries
     .toReversed()
+    .map((entry) => ({ ...entry, name: shortPromptName(entry.generated?.prompt ?? entry.name) }));
+  // A prompt's own label can look numbered too, such as `Bells 2: bright`.
+  const taken = new Set(oldestFirst.map(({ name }) => name));
+  const counts = new Map<string, number>();
+  return oldestFirst
     .map((entry) => {
-      const name = shortPromptName(entry.generated?.prompt ?? entry.name);
-      const count = (used.get(name) ?? 0) + 1;
-      used.set(name, count);
-      return { ...entry, name: count === 1 ? name : `${name} ${count}` };
+      let count = (counts.get(entry.name) ?? 0) + 1;
+      while (count > 1 && taken.has(`${entry.name} ${count}`)) count += 1;
+      counts.set(entry.name, count);
+      if (count === 1) return entry;
+      const name = `${entry.name} ${count}`;
+      taken.add(name);
+      return { ...entry, name };
     })
     .reverse();
 }

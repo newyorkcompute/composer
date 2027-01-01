@@ -80,14 +80,17 @@ describe("names of generated samples", () => {
     expect(shortPromptName(prompt)).toBe(name);
   });
 
-  it("numbers those that share a name, from the oldest on", () => {
+  it.each([
+    [["Bells: brighter", "Kick", "Bells: glassy"], ["Bells 2", "Kick", "Bells"]],
+    [["Bells: loud", "Bells 2: bright", "Bells: soft"], ["Bells 3", "Bells 2", "Bells"]],
+  ])("numbers those of %j that share a name, from the oldest on", (prompts, names) => {
     const named = nameGeneratedSamples(
-      ["Bells: brighter", "Kick", "Bells: glassy"].map((prompt) => ({
+      prompts.map((prompt) => ({
         ...entry({ name: prompt, relativePath: "a.wav", tags: ["Other"] }),
         generated: { prompt, providerId: null, durationMs: null, createdAt: "2026-12-25T12:00:00Z" },
       })),
     );
-    expect(named.map(({ name }) => name)).toEqual(["Bells 2", "Kick", "Bells"]);
+    expect(named.map(({ name }) => name)).toEqual(names);
   });
 
   it.each([

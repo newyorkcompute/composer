@@ -127,7 +127,7 @@ async function listFolder(folder: string, durationOf: DurationLookup): Promise<S
 /** Audio generated in any project, kept in one folder that outlives the projects. */
 export class GeneratedLibrary {
   private writes: Promise<void> = Promise.resolve();
-  /** For files whose details have no length, so that each is read only once. */
+  /** By path and time of change, for files whose details have no length, so that each is read only once. */
   private readonly durations = new Map<string, Promise<number | null>>();
 
   constructor(
@@ -142,9 +142,10 @@ export class GeneratedLibrary {
     return kept;
   }
 
-  private readonly durationOf: DurationLookup = (audioPath) => {
-    const known = this.durations.get(audioPath) ?? readAudioDurationMs(audioPath);
-    this.durations.set(audioPath, known);
+  private readonly durationOf: DurationLookup = async (audioPath) => {
+    const key = `${(await stat(audioPath)).mtimeMs} ${audioPath}`;
+    const known = this.durations.get(key) ?? readAudioDurationMs(audioPath);
+    this.durations.set(key, known);
     return known;
   };
 
