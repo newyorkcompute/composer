@@ -31,7 +31,7 @@ import { LatestUpdates } from "@/components/site/LatestUpdates";
 import { ModelCompanies } from "@/components/site/ModelCompanies";
 import { downloadForNewUsers } from "@/lib/mac-download";
 import { REPOSITORY_URL } from "@/lib/repository";
-import { SITE_URL } from "@/lib/site";
+import { COMPOSER_ON_X, SITE_URL } from "@/lib/site";
 import { songsAreOn } from "@/lib/songs/settings";
 
 /** As in .feature-pictures. */
@@ -57,7 +57,7 @@ const ABOUT_COMPOSER = {
       applicationCategory: "MultimediaApplication",
       operatingSystem: "macOS 13 or later",
       offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
-      sameAs: REPOSITORY_URL,
+      sameAs: [REPOSITORY_URL, COMPOSER_ON_X],
       publisher: { "@id": `${SITE_URL}/#organization` },
     },
   ],
