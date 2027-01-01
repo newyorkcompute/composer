@@ -27,7 +27,7 @@ const FIXED_SERVICES: Record<string, string> = {
 };
 
 /** The tools that split audio on this computer, which can take a while. */
-const STEM_TOOLS = new Set(["separateAudioStems", "understandSample"]);
+const STEM_TOOLS = new Set(["separateAudioStems", "understandSample", "addLayer"]);
 
 const OUTCOMES: Record<
   Exclude<ToolOutcome, "running">,

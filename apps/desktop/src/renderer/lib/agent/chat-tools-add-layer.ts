@@ -11,7 +11,7 @@ import {
   MAX_GENERATION_PROMPT_LENGTH,
 } from "@composer/song/music-generation-provenance";
 import { MusicGenerationError } from "@composer/ai-music/errors";
-import { missingMusicProviderMessage, musicProviderFor } from "@composer/ai-music/music-provider";
+import { missingMusicProviderMessage, musicProviderFor, type MusicProviderId } from "@composer/ai-music/music-provider";
 import { madeWith } from "@/lib/music/music-prices";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import { BARS_NOT_NAMED } from "@/lib/agent/bars-not-named";
@@ -35,9 +35,13 @@ import {
 import { sectionSeconds } from "@/lib/music/bounce-section";
 import {
   invokeMusicAddLayer,
+  invokeTrackedMusicRequest,
   isMusicCancelledError,
+  MusicCancelledError,
 } from "@/lib/music/music-ipc";
+import { isMusicRequestTracked } from "@/lib/music/music-request-tracker";
 import { registerPendingPreviewAsset } from "@/lib/music/pending-preview-assets";
+import { layerStem, splitLayer, splittableStem, type LayerStem } from "@/lib/music/split-layer";
 import { shortName } from "@/lib/music/short-name";
 import { runWorker } from "@/lib/music/run-worker";
 import {
@@ -56,8 +60,11 @@ const MAX_UNREPORTED_GAP_SECONDS = 0.25;
 /** A name that keeps the track out of later uploads, since Lyria refuses vocals. */
 const VOCAL_PART = "lead vocal";
 
-/** One request writes the part and a second one returns it on its own. */
-const LAYER_JOB = { requests: 2 };
+/** One request writes the part and a second one returns it on its own. Google doesn't charge for one it blocks. */
+const layerPrice = ({ wasSplit }: { wasSplit: boolean }) =>
+  madeWith("lyria", { requests: wasSplit ? 1 : 2 });
+
+type CompleteLayer = MusicLayerResult & { layer: Uint8Array };
 
 type AddLayerInput = {
   prompt: string;
@@ -69,12 +76,28 @@ type AddLayerInput = {
   newTakeOfClipId?: string;
 };
 
+/** Writes music that doesn't hear the song. */
+type GenerateAlone = (
+  input: {
+    prompt: string;
+    name: string;
+    barRange: BarRange;
+    newTakeOfClipId?: string;
+    onNewTrack: boolean;
+    providerId: MusicProviderId;
+    /** Throws once the user has pressed Stop. */
+    assertActive: () => void;
+  },
+  deps: ChatToolDeps,
+) => Promise<Record<string, unknown>>;
+
 /** The project was closed or replaced while the layer was being made. */
 export class LayerProjectChangedError extends Error {}
 
 export async function runAddLayer(
   toolInput: AddLayerInput,
   deps: ChatToolDeps,
+  generateAlone: GenerateAlone,
 ): Promise<Record<string, unknown>> {
   const providers = await window.composer.settings.getMusicProvider();
   if (!musicProviderFor(providers, "addLayer")) {
@@ -124,17 +147,21 @@ export async function runAddLayer(
 
   const tracks = layerTracks(project, barRange);
   const leftOutOfUpload = tracks.vocals.map(({ name }) => name);
+  const stem = splittableStem(input.part, { tracks: tracks.mixed, otherParts: input.otherParts });
 
-  return await invokeMusicAddLayer(
+  const fromLyria = () => invokeMusicAddLayer(
     {
       description: input.prompt,
       part: input.part,
       otherParts: input.otherParts,
       ...(isSung && { voice: { lyrics: input.lyrics } }),
       tempoBpm: project.tempo,
+      ...(stem && { canSplit: true }),
     },
     () => mixLayerSection(project, barRange),
     async ({ mix, result }, assertActive) => {
+      const wasSplit = !result.layer;
+      const layer = result.layer ?? (await takeLayerOut(mix, result, stem));
       try {
         return {
           ...(await placeLayer({
@@ -146,7 +173,8 @@ export async function runAddLayer(
             takeSource,
             barRange,
             mix,
-            result,
+            result: { ...result, layer },
+            wasSplit,
             assertActive,
           })),
           leftOutOfUpload,
@@ -165,6 +193,81 @@ export async function runAddLayer(
       }
     },
   );
+
+  // Lets Stop reach the moment between the two services, when neither has a request running.
+  const requestId = crypto.randomUUID();
+  const assertActive = () => {
+    if (!isMusicRequestTracked(requestId)) throw new MusicCancelledError();
+  };
+  return invokeTrackedMusicRequest(requestId, async () => {
+    try {
+      return await fromLyria();
+    } catch (error) {
+      const canWriteAlone =
+        !isSung &&
+        layerStem(input.part) === "Drums" &&
+        providers.configuredProviderIds.includes("elevenlabs");
+      if (!canWriteAlone || !(error instanceof MusicGenerationError && error.refused)) throw error;
+      // Nothing is paid for a project that is gone.
+      if (deps.getProjectGeneration() !== projectGeneration) throw new LayerProjectChangedError();
+      assertActive();
+      return writeDrumsAlone({ input, barRange, refusal: error.message, assertActive }, deps, generateAlone);
+    }
+  });
+}
+
+/** Drums only have to match the tempo, so a service that can't hear the song can write them too. */
+async function writeDrumsAlone(
+  { input, barRange, refusal, assertActive }: {
+    input: AddLayerInput;
+    barRange: BarRange;
+    refusal: string;
+    assertActive: () => void;
+  },
+  deps: ChatToolDeps,
+  generateAlone: GenerateAlone,
+): Promise<Record<string, unknown>> {
+  const drums = await generateAlone(
+    {
+      prompt: `Solo ${input.part}, with no other instruments: ${input.prompt}`,
+      name: input.part,
+      barRange,
+      newTakeOfClipId: input.newTakeOfClipId,
+      onNewTrack: true,
+      providerId: "elevenlabs",
+      assertActive,
+    },
+    deps,
+  );
+  if (typeof drums.message === "string") {
+    return { ...drums, message: `${refusal} ElevenLabs could not make it either. ${drums.message}` };
+  }
+  // Stopped, or the clip for the new take is gone.
+  if (!drums.madeWith) return drums;
+  return {
+    ...drums,
+    tool: "addLayer",
+    note: `${String(drums.note)} ElevenLabs made this, because Lyria could not: ${refusal} ElevenLabs only knew the tempo and did not hear the song. Tell the user both, and ask them to listen to how it fits.`,
+  };
+}
+
+/** For a part that Google blocked only on its own. Costs nothing more. */
+async function takeLayerOut(
+  mix: LayerMix,
+  { arrangement }: MusicLayerResult,
+  stem: LayerStem | null,
+): Promise<Uint8Array> {
+  try {
+    if (!stem) throw new Error("It can't be told from the other instruments.");
+    return await splitLayer({ mix: mix.wav, arrangement, stem });
+  } catch (error) {
+    if (isMusicCancelledError(error)) throw error;
+    const reason = error instanceof Error ? ` ${error.message}` : "";
+    throw new MusicGenerationError(
+      `Google would not return the new part on its own, and Composer could not take it out of Lyria's version of the song.${reason} That version is paid for.`,
+      { refused: true },
+    );
+  }
 }
 
 async function placeLayer({
@@ -177,6 +280,7 @@ async function placeLayer({
   barRange,
   mix,
   result,
+  wasSplit,
   assertActive,
 }: {
   input: AddLayerInput;
@@ -189,7 +293,9 @@ async function placeLayer({
   takeSource?: AudioClip;
   barRange: BarRange;
   mix: LayerMix;
-  result: MusicLayerResult;
+  result: CompleteLayer;
+  /** Composer took the layer out of the arrangement itself. */
+  wasSplit: boolean;
   assertActive: () => void;
 }): Promise<Record<string, unknown>> {
   const assertCanPlace = () => {
@@ -218,7 +324,7 @@ async function placeLayer({
     const silentEnd = isSung
       ? undefined
       : describeSilentEnd(barRange, sectionSeconds(project, barRange), missingSeconds, silentEndSeconds);
-    const notes = layerNotes(timingConfirmed, silentEnd);
+    const notes = layerNotes({ timingConfirmed, silentEnd, wasSplit });
     if (takeSource) {
       const placed = await placeTake(
         {
@@ -239,7 +345,7 @@ async function placeLayer({
       );
       return {
         ...placed,
-        madeWith: madeWith("lyria", LAYER_JOB),
+        madeWith: layerPrice({ wasSplit }),
         barRange,
         timingConfirmed,
         note: [placed.note, ...notes].join(" "),
@@ -279,7 +385,7 @@ async function placeLayer({
     return {
       status: "audio-generated",
       tool: "addLayer",
-      madeWith: madeWith("lyria", LAYER_JOB),
+      madeWith: layerPrice({ wasSplit }),
       barRange,
       targetTrack: track.name,
       // The user may ask for changes without selecting it.
@@ -319,8 +425,15 @@ function describeSilentEnd(
     : undefined;
 }
 
-function layerNotes(timingConfirmed: boolean, silentEnd: string | undefined): string[] {
+function layerNotes({ timingConfirmed, silentEnd, wasSplit }: {
+  timingConfirmed: boolean;
+  silentEnd: string | undefined;
+  wasSplit: boolean;
+}): string[] {
   return [
+    ...(wasSplit
+      ? ["Google would not return this part on its own, so Composer took it out of Lyria's version of the song, on this computer and for free. Tell the user in a few words."]
+      : []),
     "Other parts can occasionally leak into a layer. Suggest listening to it on its own.",
     ...(timingConfirmed
       ? []
@@ -344,7 +457,7 @@ function withoutClip(project: Project, clipId: string): Project {
 
 async function cutLayerInWorker(
   mix: LayerMix,
-  result: MusicLayerResult,
+  result: CompleteLayer,
 ): Promise<CutLayer> {
   const [arrangement, layer] = await Promise.all(
     [result.arrangement, result.layer].map((audio) =>
