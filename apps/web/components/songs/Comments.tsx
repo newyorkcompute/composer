@@ -10,7 +10,7 @@ import type { Song } from "@/lib/songs/songs";
 
 import { CommentForm } from "./CommentForm";
 import { CommentTime } from "./CommentTime";
-import { ReportDialog } from "./ReportDialog";
+import { ReportSong } from "./ReportDialog";
 
 export function Comments({
   song,
@@ -58,7 +58,7 @@ function CommentItem({ song, comment, viewerId }: { song: Song; comment: SongCom
   const isMine = viewerId === authorId;
   return (
     <li className="flex gap-3">
-      <Avatar name={author.name} />
+      <Avatar name={author.name} picture={author.picture} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-1">
           <Link href={`/people/${author.handle}`} className="py-1 font-medium underline-offset-4 hover:underline">
@@ -83,7 +83,7 @@ function CommentItem({ song, comment, viewerId }: { song: Song; comment: SongCom
               Delete
             </ActionButton>
           )}
-          {!isMine && !isWaiting && <ReportDialog songId={song.id} commentId={id} />}
+          {!isMine && !isWaiting && <ReportSong songId={song.id} commentId={id} />}
         </div>
       </div>
     </li>

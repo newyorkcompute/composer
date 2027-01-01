@@ -7,19 +7,17 @@ import { profileNameSchema } from "@composer/cloud/songs-contract";
 import { z } from "zod";
 
 import { currentAccount } from "@/lib/account";
-import { isBot } from "@/lib/bot-check";
+import { isBot, NOT_A_PERSON } from "@/lib/bot-check";
 import { emailOwner } from "@/lib/email-owner";
-import { parseEmail } from "@/lib/email-lists";
 import { networkOf } from "@/lib/network";
 import { signInPath } from "@/lib/next-path";
 import { addComment, deleteComment, isPosted, postComment } from "@/lib/songs/comments";
 import { ensureProfile, profileOf } from "@/lib/songs/profiles";
-import { isReportReason, REPORT_REASONS } from "@/lib/songs/report-reasons";
+import { readReport, type ReportState } from "@/lib/songs/read-report";
+import { REPORT_REASONS } from "@/lib/songs/report-reasons";
 import { songsAreOn } from "@/lib/songs/settings";
 import { deleteSong, setLike, songById, type Song } from "@/lib/songs/songs";
 import { callDatabase } from "@/lib/supabase/clients";
-
-const NOT_A_PERSON = "We couldn’t tell that you’re a person. Reload the page and try again.";
 
 /** Anyone can call an action with anything, so each one looks up the song and the account again. */
 async function openSong(songId: string): Promise<Song> {
@@ -79,30 +77,13 @@ export async function removeComment(songId: string, commentId: string) {
   refresh();
 }
 
-export type ReportState = { status: "idle" | "sent" } | { status: "error"; message: string };
-
-const reportSchema = z.object({
-  reason: z.string().refine(isReportReason),
-  details: z.string().trim().max(2000),
-  comment: z.uuid().nullable(),
-});
-
 /** Works without an account, as the law on intimate pictures and recordings asks. */
 export async function report(songId: string, _: ReportState, form: FormData): Promise<ReportState> {
-  const song = await openSong(songId);
-  const sent = reportSchema.safeParse({
-    reason: form.get("reason"),
-    details: form.get("details") ?? "",
-    comment: form.get("comment") || null,
-  });
-  if (!sent.success) return { status: "error", message: "Pick a reason, and keep the details under 2,000 characters." };
-  const typedEmail = String(form.get("email") ?? "");
-  const email = parseEmail(typedEmail);
-  if (typedEmail && !email) return { status: "error", message: "Check your email address. It should look like you@example.com." };
-  if (await isBot()) return { status: "error", message: NOT_A_PERSON };
-
-  const { reason, details, comment } = sent.data;
-  if (comment && !(await isPosted(song.id, comment))) {
+  const [song, sent] = await Promise.all([openSong(songId), readReport(form, REPORT_REASONS)]);
+  if ("problem" in sent) return { status: "error", message: sent.problem };
+  const { reason, details, email } = sent;
+  const comment = form.get("comment") || null;
+  if (comment !== null && !(z.uuid().safeParse(comment).success && (await isPosted(song.id, String(comment))))) {
     return { status: "error", message: "That comment is gone." };
   }
   const isSaved = await callDatabase("report_song", {

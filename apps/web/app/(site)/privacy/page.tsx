@@ -68,8 +68,9 @@ export default function PrivacyPage() {
           {songsAreOn() && (
             <p>
               If you publish a song, everyone can see its page, or only people with the link if you choose
-              that: the song, its title, cover, text and lyrics, and the name you picked. Your profile, your
-              comments and how many likes a song has are public too. We store who liked a song, but don’t show
+              that: the song, its title, cover, text and lyrics, and the name you picked. Your profile is public
+              too: your picture, cover, city, text and links, whom you follow and who follows you. So are your
+              comments and how many likes a song has. We store who liked a song, but don’t show
               it. If you report something, we store what you write, your email address if you add it, and a
               scrambled form of your IP address.
             </p>
@@ -137,7 +138,8 @@ export default function PrivacyPage() {
           </p>
           {songsAreOn() && (
             <p>
-              Supabase keeps the songs you publish. To catch spam, a comment and the song’s title go through
+              Supabase keeps the songs and profile pictures you publish. Before a profile picture goes up, it goes
+              through Vercel to Google, without your name, to check that it is fit for a public page. To catch spam, a comment and the song’s title go through
               Vercel to Google, without your name. If that finds a problem, the song’s owner decides whether
               the comment is shown.
             </p>
@@ -179,8 +181,8 @@ export default function PrivacyPage() {
           </p>
           {songsAreOn() && (
             <p>
-              You can delete your songs and comments yourself, at any time. Deleting your account deletes them,
-              your profile and your likes too. The scrambled form of your
+              You can delete your songs, comments and profile pictures yourself, at any time. Deleting your
+              account deletes them, your profile, your likes and whom you follow too. The scrambled form of your
               IP address in a report is erased in the same way as in the records of AI requests.
             </p>
           )}

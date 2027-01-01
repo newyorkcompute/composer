@@ -17,6 +17,8 @@ import { signInPath } from "@/lib/next-path";
 import { macDownload } from "@/lib/mac-download";
 import { liveSubscription, planName, type Subscription } from "@/lib/plan";
 import { TOP_UP } from "@/lib/stripe/catalog";
+import { profileOf } from "@/lib/songs/profiles";
+import { songsAreOn } from "@/lib/songs/settings";
 import { stripeSettings } from "@/lib/stripe/client";
 
 import { buyCredits, openPortal, signOut } from "./actions";
@@ -72,9 +74,10 @@ function planStatus(subscription: Subscription | null, canPay: boolean) {
 async function AccountDetails() {
   const account = await currentAccount();
   if (!account) redirect(signInPath("/account"));
-  const [subscription, balance] = await Promise.all([
+  const [subscription, balance, profile] = await Promise.all([
     liveSubscription(account.id),
     creditBalance(account.id),
+    songsAreOn() ? profileOf(account.id) : null,
   ]);
   const canPay = stripeSettings() !== null;
   return (
@@ -115,6 +118,24 @@ async function AccountDetails() {
         </div>
         {canPay ? <PlanButtons subscription={subscription} /> : null}
       </section>
+
+      {profile && (
+        <section className="flex flex-col gap-2 rounded-xl bg-card p-6">
+          <h2 className="text-lg font-semibold">Your page</h2>
+          <p className="text-muted-foreground">Your songs, picture and a few words about you, for everyone to see.</p>
+          <div className="flex flex-wrap gap-x-6">
+            <Link
+              href={`/people/${profile.handle}`}
+              className="inline-flex min-h-11 items-center underline underline-offset-4"
+            >
+              Open your page
+            </Link>
+            <Link href="/following" className="inline-flex min-h-11 items-center underline underline-offset-4">
+              New songs from people you follow
+            </Link>
+          </div>
+        </section>
+      )}
 
       <div className="flex flex-col items-center gap-4 text-center">
         <Avatar name={account.email} picture={account.picture} className="size-14 text-xl" />

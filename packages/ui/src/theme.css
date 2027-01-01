@@ -178,7 +178,7 @@
   --color-cover-rain-check: oklch(0.42 0.045 150);
   --color-cover-stay-till-six: oklch(0.42 0.135 26);
   --color-on-cover: oklch(1 0 0);
-  --color-on-cover-ahead: oklch(1 0 0 / 42%);
+  --color-on-cover-ahead: oklch(1 0 0 / 48%);
   /* In the chat, the line that moves while music is being made. */
   --color-waveform-composing: oklch(0.6 0.012 92);
   /* For a track or section without a color of its own. */
