@@ -1,11 +1,12 @@
 import { creditsPayElevenLabs } from "@/lib/ai/elevenlabs-song";
 import { creditBalance, requireAccountId } from "@/lib/ai/metering";
 import { answer } from "@/lib/ai/refusal";
-import { songsAreOn } from "@/lib/songs/settings";
+import { canPublishSongs } from "@/lib/songs/settings";
 
 /** What the person who asks can still spend, whether ElevenLabs takes it, and whether they can publish songs. */
 export const GET = (request: Request) =>
   answer(async () => {
-    const balance = await creditBalance(await requireAccountId(request));
-    return Response.json({ ...balance, elevenLabs: creditsPayElevenLabs(), songs: songsAreOn() });
+    const accountId = await requireAccountId(request);
+    const balance = await creditBalance(accountId);
+    return Response.json({ ...balance, elevenLabs: creditsPayElevenLabs(), songs: canPublishSongs(accountId) });
   });
