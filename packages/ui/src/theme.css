@@ -170,6 +170,15 @@
   --color-waveform-rest: rgb(255 255 255 / 32%);
   /* On the page itself, the part of a song that is still to come. */
   --color-waveform-ahead: oklch(0.52 0.012 92);
+  /* Behind a song on its page, one for each cover picture. The same in dark and light, with white on them. */
+  --color-cover-easy-now: oklch(0.44 0.1 50);
+  --color-cover-last-light-on: oklch(0.42 0.085 255);
+  --color-cover-long-way-home: oklch(0.44 0.07 345);
+  --color-cover-only-loud: oklch(0.44 0.05 235);
+  --color-cover-rain-check: oklch(0.42 0.045 150);
+  --color-cover-stay-till-six: oklch(0.42 0.135 26);
+  --color-on-cover: oklch(1 0 0);
+  --color-on-cover-ahead: oklch(1 0 0 / 42%);
   /* In the chat, the line that moves while music is being made. */
   --color-waveform-composing: oklch(0.6 0.012 92);
   /* For a track or section without a color of its own. */

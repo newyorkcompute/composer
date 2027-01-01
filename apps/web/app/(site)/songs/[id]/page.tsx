@@ -3,9 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { cache, Suspense } from "react";
+import { cache, Suspense, type CSSProperties } from "react";
 import googleLogo from "@composer/ui/company-logos/google.svg";
-import { Avatar } from "@composer/ui/components/avatar";
 import { CompanyLogo } from "@composer/ui/components/company-logo";
 import { Skeleton } from "@composer/ui/components/skeleton";
 import type { MusicCompany } from "@composer/cloud/songs-contract";
@@ -16,13 +15,14 @@ import { DeleteSongButton } from "@/components/songs/DeleteSongButton";
 import { LikeButton } from "@/components/songs/LikeButton";
 import { ReportDialog } from "@/components/songs/ReportDialog";
 import { ShareButton } from "@/components/songs/ShareButton";
+import { songTime } from "@/components/songs/song-time";
 import { SongPlayback } from "@/components/songs/SongPlayback";
-import { SongPlayer } from "@/components/songs/SongPlayer";
+import { PlayButton, SongWave } from "@/components/songs/SongPlayer";
 import { currentAccount } from "@/lib/account";
 import { commentsOn } from "@/lib/songs/comments";
 import { profileOf } from "@/lib/songs/profiles";
 import { songsAreOn } from "@/lib/songs/settings";
-import { likes, songById } from "@/lib/songs/songs";
+import { likes, moreByArtist, songById, type SongSummary } from "@/lib/songs/songs";
 
 const COMPANY_NAMES: Record<MusicCompany, string> = {
   google: "Google Lyria",
@@ -30,6 +30,8 @@ const COMPANY_NAMES: Record<MusicCompany, string> = {
   acemusic: "ACE Music",
   mureka: "Mureka",
 };
+
+const DAY = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 
 /** The page and its title both need it. */
 const openSong = cache(async (id: string) => {
@@ -64,77 +66,104 @@ export default function SongPage({ params }: PageProps<"/songs/[id]">) {
 async function SongDetails({ params }: Pick<PageProps<"/songs/[id]">, "params">) {
   const { id } = await params;
   const [song, account] = await Promise.all([openSong(id), currentAccount()]);
-  const [comments, isLiked, profile] = await Promise.all([
+  const [comments, isLiked, profile, more] = await Promise.all([
     commentsOn(song, account?.id),
     account ? likes(account.id, song.id) : false,
     account ? profileOf(account.id) : null,
+    moreByArtist(song),
   ]);
   const artist = song.profiles;
   const isOwner = account?.id === song.account_id;
-  const marks = comments.map(({ id, author, seconds }) => ({ id, name: author.name, seconds }));
+  const marks = comments.map(({ id, author, text, seconds }) => ({ id, name: author.name, text, seconds }));
 
   return (
     <SongPlayback songId={song.id}>
       <div className="flex flex-col gap-10">
-        <header className="flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-9">
+        <header
+          className="song-stage grid items-center gap-x-10 gap-y-6 p-4.5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_19.5rem]"
+          style={{ "--cover-color": `var(--color-cover-${song.cover})` } as CSSProperties}
+        >
           <Image
             src={COVER_PICTURES[song.cover]}
             alt=""
             preload
-            sizes="(min-width: 640px) 280px, 65vw"
-            className="aspect-square w-[min(65vw,280px)] shrink-0 rounded-xl border object-cover"
+            sizes="(min-width: 1024px) 312px, 240px"
+            className="aspect-square w-60 max-w-full rounded-xl object-cover lg:order-last lg:w-full"
           />
-          <div className="flex min-w-0 flex-col gap-4">
-            <h1 className="page-title wrap-break-word">{song.title}</h1>
-            <Link
-              href={`/people/${artist.handle}`}
-              className="flex min-h-11 items-center gap-2.5 self-start font-medium underline-offset-4 hover:underline"
-            >
-              <Avatar name={artist.name} />
-              {artist.name}
-            </Link>
-            {song.description && (
-              <p className="max-w-[56ch] text-pretty whitespace-pre-line text-muted-foreground">{song.description}</p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <LikeButton songId={song.id} isLiked={isLiked} count={song.song_likes} />
-              <ShareButton />
-              {isOwner && <DeleteSongButton songId={song.id} />}
+          <div className="flex min-w-0 flex-col gap-8 lg:self-stretch">
+            <div className="flex items-center gap-4.5">
+              <PlayButton title={song.title} />
+              <div className="min-w-0">
+                <h1 className="page-title wrap-break-word">{song.title}</h1>
+                <Link
+                  href={`/people/${artist.handle}`}
+                  className="-mb-2 inline-flex min-h-9 items-center text-lg wrap-break-word underline-offset-4 hover:underline"
+                >
+                  {artist.name}
+                </Link>
+              </div>
             </div>
-            {!song.is_listed && <p className="text-sm text-muted-foreground">Only people with the link can find this song.</p>}
+            <div className="mt-auto">
+              <SongWave title={song.title} seconds={song.seconds} loudness={song.loudness} marks={marks} />
+            </div>
           </div>
         </header>
 
-        <SongPlayer title={song.title} seconds={song.seconds} loudness={song.loudness} marks={marks} />
-
-        <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <Comments song={song} comments={comments} viewer={account && { id: account.id, hasProfile: profile !== null }} />
-          <div className="flex flex-col gap-10">
+        <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_19.5rem]">
+          <div className="flex min-w-0 flex-col gap-9">
+            <div className="flex flex-wrap items-center gap-2">
+              <LikeButton songId={song.id} isLiked={isLiked} count={song.song_likes} />
+              <ShareButton />
+              {isOwner && <DeleteSongButton songId={song.id} />}
+              <time dateTime={song.published_at} className="ms-auto text-sm text-muted-foreground">
+                {DAY.format(new Date(song.published_at))}
+              </time>
+            </div>
+            {!song.is_listed && (
+              <p className="text-sm text-muted-foreground">Only people with the link can find this song.</p>
+            )}
+            {(song.description || song.ai_companies.length > 0) && (
+              <div className="flex flex-col gap-3">
+                {song.description && (
+                  <p className="max-w-[60ch] text-pretty wrap-break-word whitespace-pre-line">{song.description}</p>
+                )}
+                {song.ai_companies.length > 0 && (
+                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                    Made with AI
+                    {song.ai_companies.map((company) => (
+                      <span key={company} className="flex items-center gap-1.5">
+                        <CompanyLogo company={company} googleLogo={googleLogo.src} className="size-3.5 shrink-0" />
+                        {COMPANY_NAMES[company]}
+                      </span>
+                    ))}
+                  </p>
+                )}
+              </div>
+            )}
+            <Comments song={song} comments={comments} viewer={account && { id: account.id, hasProfile: profile !== null }} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-9">
+            {more.length > 0 && (
+              <section className="flex flex-col gap-3">
+                <h2 className="text-xl font-medium wrap-break-word">More by {artist.name}</h2>
+                <ul className="flex flex-col">
+                  {more.map((other) => (
+                    <OtherSong key={other.id} song={other} />
+                  ))}
+                </ul>
+              </section>
+            )}
             {song.lyrics && (
               <section className="flex flex-col gap-3">
                 <h2 className="text-xl font-medium">Lyrics</h2>
-                <p className="leading-7 wrap-break-word whitespace-pre-line">{song.lyrics}</p>
+                <p className="leading-7 wrap-break-word whitespace-pre-line text-muted-foreground">{song.lyrics}</p>
               </section>
             )}
-            <section className="flex flex-col items-start gap-3">
-              <h2 className="text-xl font-medium">About</h2>
-              {song.ai_companies.length > 0 && (
-                <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  Made with AI
-                  {song.ai_companies.map((company) => (
-                    <span key={company} className="flex items-center gap-1.5 text-muted-foreground">
-                      <CompanyLogo company={company} googleLogo={googleLogo.src} className="size-3.5 shrink-0" />
-                      {COMPANY_NAMES[company]}
-                    </span>
-                  ))}
-                </p>
-              )}
-              {!isOwner && (
-                <div className="-ms-4">
-                  <ReportDialog songId={song.id} />
-                </div>
-              )}
-            </section>
+            {!isOwner && (
+              <div className="-ms-4">
+                <ReportDialog songId={song.id} />
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -142,17 +171,30 @@ async function SongDetails({ params }: Pick<PageProps<"/songs/[id]">, "params">)
   );
 }
 
+function OtherSong({ song }: { song: SongSummary }) {
+  return (
+    <li>
+      <Link href={`/songs/${song.id}`} className="group flex items-center gap-3 py-2">
+        <Image
+          src={COVER_PICTURES[song.cover]}
+          alt=""
+          sizes="56px"
+          className="size-14 shrink-0 rounded-lg border object-cover"
+        />
+        <span className="min-w-0">
+          <span className="block font-medium wrap-break-word underline-offset-4 group-hover:underline">{song.title}</span>
+          <span className="text-sm text-muted-foreground tabular-nums">{songTime(song.seconds)}</span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
 function SongSkeleton() {
   return (
     <div role="status" aria-label="Loading the song" className="flex min-h-svh flex-col gap-10">
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-9">
-        <Skeleton className="aspect-square w-[min(65vw,280px)] rounded-xl" />
-        <div className="flex flex-col gap-4">
-          <Skeleton className="h-11 w-64 max-w-full" />
-          <Skeleton className="h-8 w-40" />
-        </div>
-      </div>
-      <Skeleton className="h-16 w-full" />
+      <Skeleton className="h-96 w-full rounded-2xl" />
+      <Skeleton className="h-11 w-48" />
     </div>
   );
 }

@@ -20,6 +20,7 @@ const SONG: Song = {
   loudness: [50, 100],
   ai_companies: [],
   is_listed: true,
+  published_at: "2027-01-01T02:59:00Z",
   song_likes: 0,
   profiles: { handle: "mara-voss", name: "Mara Voss", bio: "" },
 };
