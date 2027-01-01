@@ -1,5 +1,9 @@
+import { isOctaveKnob, recipeKnobValue } from "@composer/song/recipe-knobs";
+import type { Recipe } from "@composer/song/recipes";
 import {
   TRACK_INSERT_PARAM_SPECS,
+  type OwnInsert,
+  type OwnInsertType,
   type TrackInsertOf,
   type TrackInsertParams,
   type TrackInsertParamSpec,
@@ -8,9 +12,9 @@ import {
 import { cutQ, HIGH_CUT_OPEN_HZ, LOW_CUT_OPEN_HZ, RESONANCE_FADE_OCTAVES } from "./filter-cuts";
 
 /** How one audio setting of a device follows the settings that people see. */
-export interface ControlRule<T extends TrackInsertType> {
-  /** The device settings it depends on. */
-  follows: readonly (keyof TrackInsertParams<T> & string)[];
+export interface ControlRule<T extends OwnInsertType> {
+  /** The device settings it depends on. For a described effect, the ids of its knobs. */
+  follows: readonly string[];
   value(insert: TrackInsertOf<T>): number;
   /** The shape it moves in while its settings follow a straight line on their lanes. */
   curve: "linear" | "exponential";
@@ -49,12 +53,22 @@ export const FILTER_RULES = {
   highCut: cutRules("highCutHz", HIGH_CUT_OPEN_HZ, HIGH_CUT_OPEN_HZ / RESONANCE_FADE),
 };
 
+/** One for each knob of a described effect, in their order. */
+export const recipeRules = ({ knobs }: Recipe): ControlRule<"recipe">[] =>
+  knobs.map((knob) => ({
+    follows: [knob.id],
+    value: (insert) => recipeKnobValue(insert, knob),
+    curve: isOctaveKnob(knob) ? "exponential" : "linear",
+  }));
+
 /** All that the native engine needs to know of a device, in the order in which it reads them. */
-export function nativeControlRules(type: TrackInsertType): readonly ControlRule<TrackInsertType>[] {
+export function nativeControlRules(insert: OwnInsert): readonly ControlRule<OwnInsertType>[] {
+  const { type } = insert;
+  if (type === "recipe") return recipeRules(insert.recipe) as readonly ControlRule<OwnInsertType>[];
   if (type === "filter") {
     const { lowCut, highCut } = FILTER_RULES;
     const rules: readonly ControlRule<"filter">[] = [lowCut.frequency, lowCut.q, highCut.frequency, highCut.q];
-    return rules as readonly ControlRule<TrackInsertType>[];
+    return rules as readonly ControlRule<OwnInsertType>[];
   }
   return TRACK_INSERT_PARAM_SPECS[type].map(({ name }) => settingRule(type, name as never));
 }

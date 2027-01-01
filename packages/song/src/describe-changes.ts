@@ -5,6 +5,7 @@ import { scaleLabel } from "./scale-labels";
 import { automationLabel, hasAutomationTarget } from "./automation-targets";
 import { formatBars } from "./format-bars";
 import { masterChannel } from "./device-channel";
+import { formatRecipeKnob, recipeKnobValue } from "./recipe-knobs";
 import { formatTrackInsertParamValue } from "./track-insert-format";
 import {
   TRACK_INSERT_PARAM_SPECS,
@@ -73,6 +74,12 @@ function compareById<T extends { id: string }>(
 
 const insertParamValues = (insert: TrackInsert) => {
   if (insert.type === "plugin") return [];
+  if (insert.type === "recipe") {
+    return insert.recipe.knobs.map((knob) => ({
+      label: `${insertLabel(insert)} ${knob.name.toLowerCase()}`,
+      value: formatRecipeKnob(knob, recipeKnobValue(insert, knob)),
+    }));
+  }
   const specs: readonly TrackInsertParamSpec[] = TRACK_INSERT_PARAM_SPECS[insert.type];
   const values = insert as unknown as Record<string, number>;
   return specs.map((spec) => ({
@@ -81,9 +88,14 @@ const insertParamValues = (insert: TrackInsert) => {
   }));
 };
 
+function asItStarts(insert: TrackInsert): TrackInsert {
+  if (insert.type === "plugin") return insert;
+  return insert.type === "recipe" ? { ...insert, values: {} } : createTrackInsert(insert.type);
+}
+
 /** The settings that were moved away from where a new device starts. */
 function addedInsertLines(insert: TrackInsert): string[] {
-  const defaults = insert.type === "plugin" ? [] : insertParamValues(createTrackInsert(insert.type));
+  const defaults = insertParamValues(asItStarts(insert));
   return [
     `added ${insertLabel(insert)}`,
     ...insertParamValues(insert).flatMap(({ label, value }, index) =>
@@ -102,7 +114,15 @@ function sidechainChange(before: TrackInsert | null, after: TrackInsert, trackNa
   return [`${insertLabel(after)} ${to ? `now listens to ${to}` : "no longer listens to another track"}`];
 }
 
+/** Another version of a described effect can have other knobs, so they say nothing to each other. */
+const isNewVersion = (before: TrackInsert, after: TrackInsert) =>
+  before.type === "recipe" && after.type === "recipe" && !isSameData(before.recipe, after.recipe);
+
 function insertChanges(before: TrackInsert, after: TrackInsert): string[] {
+  if (isNewVersion(before, after)) {
+    const isRenamed = insertLabel(before) !== insertLabel(after);
+    return [`${insertLabel(before)} ${isRenamed ? `is now ${insertLabel(after)}` : "works differently now"}`];
+  }
   const old = insertParamValues(before);
   return [
     ...(before.bypass === after.bypass

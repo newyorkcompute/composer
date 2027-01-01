@@ -9,15 +9,19 @@ import {
   type TrackInsertType,
 } from "@composer/song/track-inserts";
 import effectWorkletUrl from "./effect.worklet?worker&url";
-import type { EffectNodeOptions } from "./effect.worklet";
+import type { EffectNodeOptions, RecipeNodeOptions } from "./effect.worklet";
 import { nativeAudioContext } from "./live-audio-context";
+
+/** Built into the page, because the packaged app can't fetch its own files. */
+export function effectsBytes(): Uint8Array<ArrayBuffer> {
+  const base64 = effectsWasm.slice(effectsWasm.indexOf(",") + 1);
+  return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+}
 
 let compiled: Promise<WebAssembly.Module> | undefined;
 
-/** Built into the page, because the packaged app can't fetch its own files. */
 function compileEffects(): Promise<WebAssembly.Module> {
-  const base64 = effectsWasm.slice(effectsWasm.indexOf(",") + 1);
-  compiled ??= WebAssembly.compile(Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)));
+  compiled ??= WebAssembly.compile(effectsBytes());
   return compiled;
 }
 
@@ -41,6 +45,64 @@ const startOf = (worklet: AudioWorkletNode) =>
     worklet.onprocessorerror = () => reject(new Error("The effect failed in the audio thread"));
   });
 
+type OwnOptions<T> = Omit<T, "module" | "endFrame">;
+
+/**
+ * Runs an effect in the audio thread. It is silent until it is ready. Its parameters can be scheduled
+ * before then, and arrive once it is.
+ */
+export function startWorkletEffect(
+  ...[name, options, inputs, parameters]: [
+    ...(
+      | ["effect", OwnOptions<EffectNodeOptions>]
+      | ["recipe", OwnOptions<RecipeNodeOptions>]
+    ),
+    readonly Tone.ToneAudioNode[],
+    ReadonlyMap<string, Tone.Signal<"number">>,
+  ]
+) {
+  const context = Tone.getContext();
+  const output = new Tone.Gain(1);
+  let worklet: AudioWorkletNode | undefined;
+  let disposed = false;
+
+  const start = async () => {
+    const [module] = await Promise.all([compileEffects(), registerWorklet(context)]);
+    if (disposed) return;
+    const native = nativeAudioContext(context);
+    worklet = context.createAudioWorkletNode(name, {
+      numberOfInputs: inputs.length,
+      channelCount: 2,
+      channelCountMode: "explicit",
+      outputChannelCount: [2],
+      processorOptions: {
+        ...options,
+        module,
+        endFrame: native instanceof OfflineAudioContext ? native.length : Infinity,
+      },
+    });
+    for (const [parameter, signal] of parameters) signal.connect(worklet.parameters.get(parameter)!);
+    for (const [index, input] of inputs.entries()) input.connect(worklet, 0, index);
+    Tone.connect(worklet, output);
+    await startOf(worklet);
+  };
+
+  return {
+    output,
+    ready: start(),
+    dispose(): void {
+      disposed = true;
+      // Without this the audio thread would keep the effect running.
+      worklet?.port.postMessage("stop");
+      worklet?.disconnect();
+      for (const node of [...parameters.values(), ...inputs, output]) node.dispose();
+    },
+  };
+}
+
+/** The audio thread looks once per block. Half a sample early, rounding can't make it a block late. */
+export const justBefore = (audioTime: number) => Math.max(0, audioTime - 0.5 / Tone.getContext().sampleRate);
+
 /** Counted up to here, because the audio thread sees the count with a limited precision. */
 const MAX_MOVES = 1000;
 
@@ -49,71 +111,33 @@ export type StockEffectType = EffectType & TrackInsertType;
 
 type SettingName<T extends TrackInsertType> = keyof TrackInsertParams<T> & string;
 
-/**
- * Runs one of the effects package's effects in the audio thread, with the settings of a device. It
- * is silent until it is ready. Its settings can be scheduled before then, and arrive once it is.
- */
+/** One of the effects package's effects, with the settings of a device. */
 function startEffectNode<T extends TrackInsertType>(
   type: EffectType,
   insert: TrackInsertOf<T>,
   inputs: readonly Tone.ToneAudioNode[],
 ) {
-  const context = Tone.getContext();
   const specs: readonly TrackInsertParamSpec[] = TRACK_INSERT_PARAM_SPECS[insert.type];
-  const values = insert as TrackInsertParams<T>;
-  const output = new Tone.Gain(1);
+  const values = insert as unknown as TrackInsertParams<T>;
   const settings = specs.map((spec) => {
     const name = spec.name as SettingName<T>;
     return { name, signal: new Tone.Signal<"number">(values[name]) };
   });
-  const place = new Tone.Signal(0);
+  const place = new Tone.Signal<"number">(0);
   let moves = 0;
-  let worklet: AudioWorkletNode | undefined;
-  let disposed = false;
-
-  const start = async () => {
-    const [module] = await Promise.all([compileEffects(), registerWorklet(context)]);
-    if (disposed) return;
-    const native = nativeAudioContext(context);
-    worklet = context.createAudioWorkletNode("effect", {
-      numberOfInputs: inputs.length,
-      channelCount: 2,
-      channelCountMode: "explicit",
-      outputChannelCount: [2],
-      processorOptions: {
-        type,
-        module,
-        endFrame: native instanceof OfflineAudioContext ? native.length : Infinity,
-      } satisfies EffectNodeOptions,
-    });
-    for (const [index, { signal }] of settings.entries()) {
-      signal.connect(worklet.parameters.get(`setting${index}`)!);
-    }
-    place.connect(worklet.parameters.get("place")!);
-    for (const [index, input] of inputs.entries()) input.connect(worklet, 0, index);
-    Tone.connect(worklet, output);
-    await startOf(worklet);
-  };
+  const parameters = new Map([
+    ...settings.map(({ signal }, index) => [`setting${index}`, signal] as const),
+    ["place", place],
+  ]);
 
   return {
-    output,
+    ...startWorkletEffect("effect", { type }, inputs, parameters),
     settings,
-    ready: start(),
     /** Puts a moving effect at a place in its cycle at this audio time. */
     moveTo(turns: number, audioTime: number): void {
       // The whole part only tells one move from the next, also when both go to the same place.
       moves = (moves % MAX_MOVES) + 1;
-      // The audio thread looks once per block. Half a sample early, rounding can't make it a block late.
-      const time = Math.max(0, audioTime - 0.5 / context.sampleRate);
-      place.setValueAtTime(moves + (turns % 1), time);
-    },
-    dispose(): void {
-      disposed = true;
-      // Without this the audio thread would keep the effect running.
-      worklet?.port.postMessage("stop");
-      worklet?.disconnect();
-      for (const { signal } of settings) signal.dispose();
-      for (const node of [...inputs, output, place]) node.dispose();
+      place.setValueAtTime(moves + (turns % 1), justBefore(audioTime));
     },
   };
 }

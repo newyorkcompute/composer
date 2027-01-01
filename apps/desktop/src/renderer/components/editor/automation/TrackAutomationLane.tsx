@@ -7,7 +7,7 @@ import {
 } from "@composer/desktop/shared/automation-display-path";
 import {
   automationBaseValue,
-  getAutomationTargetSpec,
+  formatAutomationValue,
   volumeTargetOf,
   type TrackAutomationTarget,
   automationLabel,
@@ -105,7 +105,6 @@ export function TrackAutomationLane({
   const startedElsewhereRef = useRef<boolean | null>(null);
   const [isEditingSurface, setIsEditingSurface] = useState(false);
   const lane = getAutomationLane(channel.automation, target);
-  const spec = getAutomationTargetSpec(target);
   const readOnly = channel.locked;
   const enabled = lane?.enabled ?? true;
   const selectedPointIdSet = useMemo(
@@ -282,7 +281,7 @@ export function TrackAutomationLane({
         const left = beatToPx(point.beat, pixelsPerBeat);
         const top = laneYFromValue(point.value, trackRowHeight, target);
         const selected = selectedPointIdSet.has(point.id);
-        const formatted = spec.formatValue(point.value);
+        const formatted = formatAutomationValue(channel, target, point.value);
         return (
           // eslint-disable-next-line no-restricted-syntax -- dragged on the automation lane
           <button

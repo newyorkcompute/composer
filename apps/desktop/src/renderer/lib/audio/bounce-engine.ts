@@ -21,7 +21,7 @@ import {
 import { loadInstruments, type NoteDestination } from "./note-player";
 import type { Project } from "@composer/song";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
-import type { TrackInserts, TrackInsertType } from "@composer/song/track-inserts";
+import type { TrackInserts } from "@composer/song/track-inserts";
 import { getAutomationLane, type TrackAutomation } from "@composer/song/track-automation";
 import { lineUpBrowserMix } from "./browser-mix-timing";
 import { BusFader } from "./bus-fader";
@@ -49,7 +49,7 @@ import { applyTrackAutomationSchedule } from "./track-automation-audio";
 
 function createBounceWarningCollector(): {
   warnings: BounceEffectWarning[];
-  onInsertWarning: (trackId: string, warning: { type: TrackInsertType; message: string }) => void;
+  onInsertWarning: (trackId: string, warning: { name: string; message: string }) => void;
 } {
   const warnings: BounceEffectWarning[] = [];
   return {

@@ -397,6 +397,73 @@ test("a compressor ducks a track when a muted one plays, the same in both engine
   });
 });
 
+test("an effect that someone described follows the song and its curve, the same in both engines", async () => {
+  const saved = path.join(workDir, "Described.composer-project");
+  const file = path.join(saved, "project.composer");
+  await openSession(async (session) => {
+    await session.importSong();
+    await session.saveAs(saved);
+  });
+  const contents = JSON.parse(fs.readFileSync(file, "utf8"));
+  const percent = (id, value) => ({ id, name: id, min: 0, max: 1, value, unit: "%" });
+  const recipe = {
+    name: "Wobbly Echo",
+    knobs: [percent("wobble", 0.5), percent("repeats", 0.5), { ...percent("tone", 4000), min: 500, max: 8000, unit: "Hz" }],
+    blocks: [
+      { id: "slow", block: "lfo", rate: 0.7, shape: "drift" },
+      { id: "wobbling", block: "multiply", a: "slow", b: { knob: "wobble", from: 0, to: 0.006 } },
+      { id: "steady", block: "beats", in: 0.75 },
+      { id: "time", block: "add", a: "steady", b: "wobbling" },
+      { id: "echo", block: "read", line: "tape", seconds: "time" },
+      { id: "dull", block: "lowpass", in: "echo", hz: { knob: "tone" } },
+      { id: "back", block: "multiply", a: "dull", b: { knob: "repeats" } },
+      { id: "fed", block: "add", a: "in", b: "back" },
+      { id: "kept", block: "write", line: "tape", in: "fed" },
+      { id: "grain", block: "noise" },
+      { id: "dust", block: "multiply", a: "grain", b: 0.01 },
+      { id: "wet", block: "add", a: "dull", b: "dust" },
+      { id: "out", block: "add", a: "in", b: "wet" },
+    ],
+    output: "out",
+    level: 1,
+  };
+  const [loop] = contents.project.tracks;
+  const points = [[0, 1], [8, 0]].map(([beat, value]) => ({ id: `ap-${beat}`, beat, value }));
+  const exportWith = async (usesNativeEngine, isOn) => {
+    loop.inserts = isOn ? [{ id: "echo", type: "recipe", bypass: false, recipe, values: { repeats: 0.7 } }] : [];
+    loop.automation = isOn
+      ? [{ target: "recipe:tone:echo", enabled: true, interpolation: "linear", points }]
+      : [];
+    fs.writeFileSync(file, JSON.stringify(contents));
+    return openSession(
+      async (session) => {
+        assert.equal(await session.usesNativeEngine(), usesNativeEngine);
+        await session.open(saved);
+        return session.exportSong(`described-${usesNativeEngine}-${isOn}.wav`);
+      },
+      { usesNativeEngine },
+    );
+  };
+  const plain = await exportWith(true, false);
+  const native = await exportWith(true, true);
+  const browser = await exportWith(false, true);
+
+  assert.ok(native.seconds > plain.seconds + 1, "The echoes are cut off");
+  assert.equal(native.seconds, browser.seconds);
+  native.channels.forEach((channel, index) => {
+    const change = largestDifference(channel.slice(0, plain.channels[index].length), plain.channels[index]);
+    assert.ok(change > 0.1, `Side ${index} changed by only ${change}`);
+    // Its noise fades in and out with the song, in blocks of another size in each engine.
+    for (const [from, to] of [[0.1, SONG_SECONDS], [SONG_SECONDS + 0.1, native.seconds]]) {
+      const [one, other] = [channel, browser.channels[index]].map((side) =>
+        side.slice(from * native.sampleRate, to * native.sampleRate),
+      );
+      const difference = largestDifference(one, other);
+      assert.ok(difference < INAUDIBLE, `The engines differ by ${difference} on side ${index}`);
+    }
+  });
+});
+
 test("a clip's volume changes that clip alone, the same in both engines", async () => {
   const saved = path.join(workDir, "Clip volume.composer-project");
   const { plain, browser, project } = await openSession(

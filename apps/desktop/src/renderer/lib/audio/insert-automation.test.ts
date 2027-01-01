@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { insertAutomationTarget } from "@composer/song/automation-targets";
+import { TEST_RECIPES } from "@composer/song/recipe-fixtures";
+import { createRecipeInsert } from "@composer/song/recipe-knobs";
 import type { TrackAutomationLane } from "@composer/song/track-automation";
 import { createTrackInsert, type TrackInsert } from "@composer/song/track-inserts";
 import { buildControlSchedule, insertsAtTheirPeak, turnsBefore, windowFrom } from "./insert-automation";
-import type { ControlRule } from "./device-controls";
+import { nativeControlRules, type ControlRule } from "./device-controls";
 
 const filter = { ...createTrackInsert("filter", "filter"), highCutHz: 1000, resonanceDb: 6 };
 const window = { windowStartBeat: 0, windowEndBeat: 8, secondsPerBeat: 0.5, audioStartTime: 0 };
@@ -79,6 +81,27 @@ describe("buildControlSchedule", () => {
       points: [{ timeSeconds: 3, value: 408, method: "linear" }],
     });
   });
+});
+
+it("moves a knob of a described effect in its own unit, and its octaves evenly", () => {
+  const tide = createRecipeInsert(TEST_RECIPES.tide, "tide");
+  const automation = [
+    {
+      target: insertAutomationTarget(tide, "deep")!,
+      enabled: true,
+      interpolation: "linear" as const,
+      points: [[0, 0], [4, 0.2]].map(([beat, value]) => ({ id: `ap-${beat}`, beat: beat!, value: value! })),
+    },
+  ];
+  const [speed, pull, deep] = nativeControlRules(tide).map((rule) =>
+    buildControlSchedule(rule, tide, automation, { windowStartBeat: 0, windowEndBeat: 4, secondsPerBeat: 0.5 }),
+  );
+  expect([speed, pull]).toEqual([null, null]);
+  expect(deep).toEqual({
+    initial: { timeSeconds: 0, value: 500 },
+    points: [{ timeSeconds: 2, value: expect.closeTo(1000), method: "exponential" }],
+  });
+  expect(insertsAtTheirPeak([tide], automation)).toEqual([{ ...tide, values: { deep: expect.closeTo(4000) } }]);
 });
 
 it("finds how far curves push a device, for its tail", () => {

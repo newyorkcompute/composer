@@ -236,7 +236,7 @@ describe("useProjectExport", () => {
         effectWarnings: [
           {
             trackId: DEMO_PROJECT.tracks[0]!.id,
-            type: "eq",
+            name: "EQ",
             message: "EQ could not start, so the sound skips it.",
           },
         ],
@@ -250,7 +250,7 @@ describe("useProjectExport", () => {
         effectWarnings: [
           {
             trackId: DEMO_PROJECT.tracks[1]!.id,
-            type: "eq",
+            name: "EQ",
             message: "EQ could not start, so the sound skips it.",
           },
         ],

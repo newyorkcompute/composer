@@ -4,11 +4,11 @@ import {
   activeInserts,
   sidechainTrackIdOf,
   trackInsertsSignature,
-  TRACK_INSERT_LABELS,
-  type StockInsert,
+  insertLabel,
+  type OwnInsert,
+  type OwnInsertType,
   type TrackInsert,
   type TrackInserts,
-  type TrackInsertType,
 } from "@composer/song/track-inserts";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import type { MixPaths } from "@composer/song/mix-timing";
@@ -23,11 +23,14 @@ import type { BrowserMixTiming } from "./browser-mix-timing";
 import { plugins } from "./plugins";
 import { createInsertNode, type InsertNode } from "./insert-nodes";
 import { rampParam } from "./ramp-param";
+import { recipeKey } from "./recipe-programs";
+import { recipeTailSeconds } from "./recipe-tail";
 import { scheduleParam } from "./track-automation-audio";
 
 export type TrackInsertWarning = {
   insertId: string;
-  type: TrackInsertType;
+  /** What people call the device. */
+  name: string;
   message: string;
 };
 
@@ -52,6 +55,7 @@ const repeatsOf = (feedback: number) =>
 /** Seconds a device keeps sounding after its input stops. */
 function tailSeconds(channelId: string, insert: TrackInsert, secondsPerBeat: number): number {
   if (insert.type === "plugin") return plugins.tailOf({ channelId, insertId: insert.id });
+  if (insert.type === "recipe") return recipeTailSeconds(insert, secondsPerBeat);
   if (insert.type === "reverb" && insert.wet > 0) {
     return insert.preDelaySeconds + insert.decaySeconds;
   }
@@ -102,9 +106,14 @@ export function insertLatencyFrames(inserts: TrackInserts, sampleRate: number): 
   );
 }
 
-/** A compressor becomes another node when it starts or stops to listen to another track. */
-const nodeIdOf = (insert: StockInsert) =>
-  sidechainTrackIdOf(insert) === undefined ? insert.id : `${insert.id} ducker`;
+/**
+ * A compressor becomes another node when it starts or stops to listen to another track, and a
+ * described effect when it works differently.
+ */
+function nodeIdOf(insert: OwnInsert): string {
+  if (insert.type === "recipe") return `${insert.id} ${recipeKey(insert.recipe)}`;
+  return sidechainTrackIdOf(insert) === undefined ? insert.id : `${insert.id} ducker`;
+}
 
 /** What a device listens to, and how much earlier than its own sound that comes. */
 interface Sidechain {
@@ -132,7 +141,7 @@ export function connectSidechains(
   }
 }
 
-const isStock = (insert: TrackInsert): insert is StockInsert => insert.type !== "plugin";
+const isOwn = (insert: TrackInsert): insert is OwnInsert => insert.type !== "plugin";
 
 /** Rewiring clicks, so the chain dips to silence for this long on each side of it. */
 const REWIRE_FADE_SECONDS = 0.008;
@@ -152,10 +161,10 @@ export class TrackInsertChain {
   /** Settles once every device sounds as set, or has been skipped. */
   ready: Promise<void> = Promise.resolve();
 
-  private inserts: readonly StockInsert[];
+  private inserts: readonly OwnInsert[];
   private signature: string;
   private wired: readonly string[] = [];
-  private readonly nodes = new Map<string, InsertNode<TrackInsertType>>();
+  private readonly nodes = new Map<string, InsertNode<OwnInsertType>>();
   /** Settings a device failed with. It is tried again when they change. */
   private readonly failed = new Map<string, string>();
   /** The curves that move the devices' settings while the song plays. */
@@ -170,7 +179,7 @@ export class TrackInsertChain {
     private secondsPerBeat: number,
     private readonly options: TrackInsertChainOptions = {},
   ) {
-    this.inserts = inserts.filter(isStock);
+    this.inserts = inserts.filter(isOwn);
     this.signature = this.signatureOf(inserts, secondsPerBeat);
     this.rewire();
   }
@@ -179,7 +188,7 @@ export class TrackInsertChain {
     const signature = this.signatureOf(inserts, secondsPerBeat);
     if (this.disposed || signature === this.signature) return;
     this.signature = signature;
-    this.inserts = inserts.filter(isStock);
+    this.inserts = inserts.filter(isOwn);
     this.secondsPerBeat = secondsPerBeat;
     const wanted = this.wantedInserts();
     for (const insert of wanted) {
@@ -217,6 +226,7 @@ export class TrackInsertChain {
   /** Puts every setting back where the device has it. */
   stopAutomation(): void {
     this.setCurves(null);
+    for (const node of this.nodes.values()) node.song?.stop(Tone.now());
   }
 
   /** The live spectrum of the sound that leaves a device. Null when it's off or draws none. */
@@ -252,21 +262,24 @@ export class TrackInsertChain {
     }
   }
 
-  private connectSidechain(insert: StockInsert): void {
+  private connectSidechain(insert: OwnInsert): void {
     const { source = null, aheadSeconds = 0 } = this.sidechains.get(insert.id) ?? {};
     this.nodes.get(nodeIdOf(insert))?.listenTo?.(source, aheadSeconds);
   }
 
-  private placeInCycle(insert: StockInsert): void {
-    const movement = this.nodes.get(nodeIdOf(insert))?.movement;
-    if (!movement || !this.curves) return;
+  private placeInCycle(insert: OwnInsert): void {
+    const { movement, song } = this.nodes.get(nodeIdOf(insert)) ?? {};
+    if (!this.curves || !(movement || song)) return;
     const { automation, window } = this.curves;
     const rest = windowFrom(window, Tone.now());
-    movement.moveTo(turnsBefore(movement.rate, insert, automation, rest), rest.audioStartTime);
+    const songSeconds = rest.windowStartBeat * rest.secondsPerBeat;
+    const secondsLeft = (rest.windowEndBeat - rest.windowStartBeat) * rest.secondsPerBeat;
+    song?.play(songSeconds, rest.audioStartTime, rest.audioStartTime + secondsLeft);
+    movement?.moveTo(turnsBefore(movement.rate, insert, automation, rest), rest.audioStartTime);
   }
 
   /** A setting that follows a curve picks it up from the current moment. */
-  private syncControls(node: InsertNode<TrackInsertType>, insert: StockInsert): void {
+  private syncControls(node: InsertNode<OwnInsertType>, insert: OwnInsert): void {
     const window = this.curves && windowFrom(this.curves.window, Tone.now());
     for (const control of node.controls) {
       const schedule =
@@ -283,7 +296,7 @@ export class TrackInsertChain {
     return `${secondsPerBeat}:${trackInsertsSignature(inserts)}`;
   }
 
-  private wantedInserts(): StockInsert[] {
+  private wantedInserts(): OwnInsert[] {
     const active = this.inserts.filter(({ bypass }) => !bypass);
     for (const id of this.failed.keys()) {
       if (!active.some((insert) => insert.id === id)) this.failed.delete(id);
@@ -317,12 +330,12 @@ export class TrackInsertChain {
   }
 
   private start(
-    insert: StockInsert,
+    insert: OwnInsert,
     starting: Promise<void>[],
-  ): InsertNode<TrackInsertType> | null {
-    let node: InsertNode<TrackInsertType>;
+  ): InsertNode<OwnInsertType> | null {
+    let node: InsertNode<OwnInsertType>;
     try {
-      node = createInsertNode<TrackInsertType>(insert, this.secondsPerBeat);
+      node = createInsertNode<OwnInsertType>(insert, this.secondsPerBeat);
     } catch {
       this.fail(insert);
       return null;
@@ -351,12 +364,12 @@ export class TrackInsertChain {
     return node;
   }
 
-  private fail(insert: StockInsert): void {
+  private fail(insert: OwnInsert): void {
     this.failed.set(insert.id, trackInsertsSignature([insert]));
     this.options.onInsertWarning?.({
       insertId: insert.id,
-      type: insert.type,
-      message: `${TRACK_INSERT_LABELS[insert.type]} could not start, so the sound skips it.`,
+      name: insertLabel(insert),
+      message: `${insertLabel(insert)} could not start, so the sound skips it.`,
     });
   }
 }

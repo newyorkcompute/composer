@@ -18,7 +18,7 @@ import {
   type TrackAutomation,
   type TrackAutomationSchedule,
 } from "@composer/song/track-automation";
-import { sidechainTrackIdOf, type PluginSound, type StockInsert, type TrackInsert, type TrackInserts } from "@composer/song/track-inserts";
+import { sidechainTrackIdOf, type OwnInsert, type PluginSound, type TrackInsert, type TrackInserts } from "@composer/song/track-inserts";
 import { buildBounceSchedule, type BounceAudioEvent, type BounceSchedule } from "./bounce-schedule";
 import { sendGain } from "./channel-sends";
 import { nativeControlRules } from "./device-controls";
@@ -26,6 +26,7 @@ import { buildControlSchedule } from "./insert-automation";
 import { metronomeClicksInWindow } from "./metronome-schedule";
 import type { CycleBeatRange } from "./playback-cycle";
 import type { PluginPlace } from "./plugins";
+import { recipeProgram } from "./recipe-programs";
 import { sharedEffectSound } from "./mix-bus";
 import { isTrackAudible } from "./track-audible";
 import { insertLatencyFrames } from "./track-insert-chain";
@@ -142,11 +143,11 @@ function nativeSetting(base: number, schedule: TrackAutomationSchedule | null): 
 
 /** In the order in which the engine reads them. */
 export function nativeSettings(
-  insert: StockInsert,
+  insert: OwnInsert,
   automation: TrackAutomation,
   song: SongLength,
 ): EngineSetting[] {
-  return nativeControlRules(insert.type).map((rule) =>
+  return nativeControlRules(insert).map((rule) =>
     nativeSetting(rule.value(insert), buildControlSchedule(rule, insert, automation, windowOf(song))),
   );
 }
@@ -238,6 +239,10 @@ export function nativeSongSettings(
         track: project.tracks.indexOf(stop.sidechain.source),
         aheadSeconds: stop.sidechain.ahead,
       };
+      if (insert.type === "recipe") {
+        const settings = nativeSettings(insert, automation, song);
+        return [{ id, type: "recipe", program: recipeProgram(insert.recipe), settings }];
+      }
       if (insert.type !== "plugin") {
         const type = sidechainTrackIdOf(insert) === undefined ? insert.type : "ducker";
         return [{ id, type, settings: nativeSettings(insert, automation, song), sidechain }];

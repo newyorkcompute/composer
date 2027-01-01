@@ -1003,7 +1003,7 @@ describe("bounce insert chains", () => {
 
     expect(result.effectWarnings.length).toBeGreaterThan(0);
     expect(result.effectWarnings[0]?.trackId).toBe("trk-bounce-a");
-    expect(result.effectWarnings[0]?.type).toBe("eq");
+    expect(result.effectWarnings[0]?.name).toBe("EQ");
     expect(getTrackInsertWarnings("trk-live")).toHaveLength(1);
     expect(getTrackInsertWarnings("trk-bounce-a")).toHaveLength(0);
   });
@@ -1011,8 +1011,8 @@ describe("bounce insert chains", () => {
   it("summarizes bounce effect warnings for export confirm", () => {
     const summary = summarizeBounceEffectWarnings(
       [
-        { trackId: "trk-a", type: "eq", message: "EQ failed to initialize; slot bypassed." },
-        { trackId: "trk-b", type: "reverb", message: "Reverb impulse failed to generate; slot bypassed." },
+        { trackId: "trk-a", name: "EQ", message: "EQ failed to initialize; slot bypassed." },
+        { trackId: "trk-b", name: "Reverb", message: "Reverb impulse failed to generate; slot bypassed." },
       ],
       [
         { id: "trk-a", name: "Lead" },
@@ -1026,7 +1026,7 @@ describe("bounce insert chains", () => {
   });
 
   it("names an effect once when it failed in several stems", () => {
-    const failed = { trackId: "trk-a", type: "eq", message: "EQ failed" } as const;
+    const failed = { trackId: "trk-a", name: "EQ", message: "EQ failed" } as const;
     const summary = summarizeBounceEffectWarnings(
       [failed, failed, { ...failed, trackId: "trk-b" }],
       [{ id: "trk-a", name: "Lead" }, { id: "trk-b", name: "Drums" }],

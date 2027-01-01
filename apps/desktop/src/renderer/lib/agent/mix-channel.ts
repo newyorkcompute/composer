@@ -10,13 +10,15 @@ import {
   type Track,
   type TrackGroup,
 } from "@composer/song";
-import { automationLabel, isMixTarget, isVolumeTarget, parseInsertTarget, parseKnobTarget, type TrackAutomationTarget } from "@composer/song/automation-targets";
+import { automationLabel, isMixTarget, isVolumeTarget, parseInsertTarget, parseKnobTarget, parseRecipeTarget, type TrackAutomationTarget } from "@composer/song/automation-targets";
 import {
   getAutomationLane,
   type TrackAutomation,
   type TrackAutomationLane,
 } from "@composer/song/track-automation";
-import type { PluginInsert, PluginSound, StockInsert, TrackInsert, TrackInserts } from "@composer/song/track-inserts";
+import { recipeKnobValue } from "@composer/song/recipe-knobs";
+import type { RecipeKnob } from "@composer/song/recipes";
+import type { PluginInsert, PluginSound, RecipeInsert, StockInsert, TrackInsert, TrackInserts } from "@composer/song/track-inserts";
 
 /** A track, a group, a shared effect or the whole mix, as the chat agent mixes it. */
 export interface MixChannel {
@@ -38,7 +40,11 @@ export interface MixChannel {
 }
 
 /** An effect's settings, and whether it is on, in the words mixTracks uses. */
-type EffectSummary = (Omit<StockInsert, "bypass"> | Pick<PluginInsert, "id" | "type" | "name" | "sidechainTrackId">) & {
+type EffectSummary = (
+  | Omit<StockInsert, "bypass">
+  | Pick<PluginInsert, "id" | "type" | "name" | "sidechainTrackId">
+  | (Pick<RecipeInsert, "id" | "type"> & { name: string; knobs: RecipeKnob[] })
+) & {
   enabled: boolean;
 };
 
@@ -47,6 +53,11 @@ function summarizeEffect(insert: TrackInsert): EffectSummary {
   if (insert.type === "plugin") {
     const { id, type, name, bypass, sidechainTrackId } = insert;
     return { id, type, name, enabled: !bypass, ...(sidechainTrackId && { sidechainTrackId }) };
+  }
+  if (insert.type === "recipe") {
+    const { id, type, bypass, recipe } = insert;
+    const knobs = recipe.knobs.map((knob) => ({ ...knob, value: recipeKnobValue(insert, knob) }));
+    return { id, type, name: recipe.name, enabled: !bypass, knobs };
   }
   const { bypass, ...effect } = insert;
   return { ...effect, enabled: !bypass };
@@ -129,7 +140,7 @@ function curveSetting(channel: MixChannel, target: TrackAutomationTarget): Pick<
   const insert = parseInsertTarget(target);
   if (insert) return { setting: `${insert.type}.${insert.param.name}`, effectId: insert.insertId };
   if (isMixTarget(target)) return { setting: isVolumeTarget(target) ? "volume" : "pan" };
-  const insertId = parseKnobTarget(target)?.insertId;
+  const insertId = (parseKnobTarget(target) ?? parseRecipeTarget(target))?.insertId;
   return { setting: automationLabel(channel, target), ...(insertId && { effectId: insertId }) };
 }
 

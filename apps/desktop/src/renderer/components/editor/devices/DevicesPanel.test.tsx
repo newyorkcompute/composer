@@ -21,6 +21,8 @@ import {
   getAutomationLaneUiSnapshot,
   resetAutomationLaneUiStoreForTests,
 } from "@/lib/editor/automation-lane-ui-store";
+import { TEST_RECIPES } from "@composer/song/recipe-fixtures";
+import { createRecipeInsert } from "@composer/song/recipe-knobs";
 import { linearTrackVolumeToDb } from "@composer/song/track-volume";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { plugins } from "@/lib/audio/plugins";
@@ -157,6 +159,24 @@ describe("DevicesPanel", () => {
     await user.click(button("Remove Compressor"));
     expect(commits.at(-1)).toMatchObject([{ type: "reverb" }]);
     expect(commits).toHaveLength(4);
+  });
+
+  it("turns the knobs of a described effect, also from one choice to the next, and resets them", async () => {
+    const user = userEvent.setup();
+    const tide = createRecipeInsert(TEST_RECIPES.tide, "tide");
+    const { commits } = show([tide]);
+    const knob = (name: string) => within(screen.getByRole("region", { name: "Tide" })).getByRole("slider", { name });
+    expect(knob("Underwater")).toHaveAttribute("aria-valuetext", "4.0 kHz");
+    act(() => knob("Speed").focus());
+    await user.keyboard("{ArrowUp}");
+    expect(commits.at(-1)).toEqual([{ ...tide, values: { speed: 4 } }]);
+    act(() => knob("Pull").focus());
+    await user.keyboard("{ArrowDown}");
+    expect(commits.at(-1)).toEqual([{ ...tide, values: { speed: 4, pull: 0.79 } }]);
+    expect(button("Automate Tide: Pull")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Automate Tide: Speed" })).not.toBeInTheDocument();
+    await user.click(button("Reset Tide"));
+    expect(commits.at(-1)).toEqual([tide]);
   });
 
   it("lets a compressor listen to another track", async () => {
