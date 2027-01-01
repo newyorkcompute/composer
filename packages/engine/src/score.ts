@@ -87,7 +87,19 @@ export interface EngineOwnDevice {
   sidechain?: EngineSidechain;
 }
 
-export type EngineDevice = EngineOwnDevice | EnginePluginDevice;
+/** An effect that someone described in words. */
+export interface EngineRecipeDevice {
+  /** As in `EngineOwnDevice`. */
+  id: number;
+  type: "recipe";
+  /** From `compileRecipe` in `@composer/song`. */
+  program: Float32Array;
+  /** Where its knobs are. */
+  settings: readonly EngineSetting[];
+  sidechain?: undefined;
+}
+
+export type EngineDevice = EngineOwnDevice | EngineRecipeDevice | EnginePluginDevice;
 
 /** What a track or a group plays into a shared effect, on top of its own sound. */
 export interface EngineSend {

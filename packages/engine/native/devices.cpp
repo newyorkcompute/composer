@@ -16,6 +16,7 @@ std::unique_ptr<DeviceSound> createSound(const Device& device, double sampleRate
     case DELAY: return createDelay(device, sampleRate, framesPerBeat);
     case COMPRESSOR: return createCompressor(sampleRate);
     case REVERB: return createReverb(device, sampleRate);
+    case RECIPE: return createRecipe(device, sampleRate, framesPerBeat);
     case PLUGIN: return nullptr;
     default: return createEffect(device, sampleRate);
   }
@@ -39,13 +40,16 @@ void DeviceRack::Running::process(
   if (!moves) {
     if (hasMoved) set(place);
     hasMoved = false;
+    sound->goTo(place);
     sound->process(left, right, frames, sidechain);
     return;
   }
   hasMoved = true;
   const int step = sound->framesPerSet();
   for (int done = 0; done < frames; done += step) {
-    set(place.after(done));
+    const Place next = place.after(done);
+    set(next);
+    sound->goTo(next);
     const Sidechain rest = {later(sidechain[0], done), later(sidechain[1], done)};
     sound->process(left + done, right + done, std::min(step, frames - done), rest);
   }

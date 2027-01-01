@@ -6,11 +6,7 @@
 // Rules that keep it so: only float arithmetic and square roots, no library functions, no
 // allocation, and always `-ffp-contract=off`.
 
-#if defined(__wasm__)
-#define COMPOSER_EXPORT(name) __attribute__((export_name(name)))
-#else
-#define COMPOSER_EXPORT(name)
-#endif
+#include "export.h"
 
 namespace composer {
 

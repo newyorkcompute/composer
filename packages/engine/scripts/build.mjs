@@ -6,7 +6,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const nativeDir = path.join(root, "native");
 /** Our own effects are written once, for this engine and the browser's. */
 const effectsDir = path.join(root, "../effects/src");
-const effectsSource = path.join(effectsDir, "effects.cpp");
+const effectsSources = ["effects.cpp", "recipe.cpp"].map((name) => path.join(effectsDir, name));
 
 /** Where the program is after a build. */
 export const enginePath = path.join(root, "build/composer-engine");
@@ -39,7 +39,7 @@ export function buildEngine({ arch = process.arch } = {}) {
     .readdirSync(nativeDir)
     .filter((name) => /\.(cpp|mm)$/.test(name) && !otherPlatform.includes(name))
     .map((name) => path.join(nativeDir, name))
-    .concat(effectsSource);
+    .concat(effectsSources);
   const platformFlags = isMac
     ? ["-arch", arch === "x64" ? "x86_64" : arch, "-mmacosx-version-min=12.0", "-fobjc-arc"]
     : ["-pthread"];

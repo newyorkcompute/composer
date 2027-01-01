@@ -17,6 +17,7 @@ compile([
   "-fno-builtin-memcpy",
   "-Wl,--no-entry,--strip-all,--export=__heap_base",
   path.join(sourceDirectory, "effects.cpp"),
+  path.join(sourceDirectory, "recipe.cpp"),
   "-o",
   output,
 ]);

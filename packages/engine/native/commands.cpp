@@ -454,6 +454,11 @@ Devices Commands::readDevices(Reader& reader) {
       if (device.plugin && device.sidechain >= 0) loaded.plugin->startSidechain();
       continue;
     }
+    if (device.type == RECIPE) {
+      device.program.resize(reader.count(sizeof(float)));
+      reader.copy(device.program.data(), device.program.size() * sizeof(float));
+      require(isPlayableRecipe(device.program, ready().sampleRate()), "bad recipe");
+    }
     const auto settings = reader.count(8);
     require(settings <= MAX_DEVICE_SETTINGS, "too many settings");
     for (uint32_t index = 0; index < settings; index += 1) device.settings[index] = reader.setting();

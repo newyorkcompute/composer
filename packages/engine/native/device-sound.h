@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <vector>
 
 #include "setting.h"
 
@@ -19,6 +20,8 @@ struct Device {
   /// An effect of the effects package, or one of the types below.
   int type;
   Setting settings[MAX_DEVICE_SETTINGS];
+  /// Only for the type RECIPE: what it is made of, as recipe.h of the effects package says.
+  std::vector<float> program = {};
   /// Only for the type PLUGIN, which has no settings here. Null if it could not be loaded.
   std::shared_ptr<PluginEffect> plugin = nullptr;
   /// How many frames late the sound reaches a plugin, which has to know where in the song it is.
@@ -42,8 +45,10 @@ constexpr int FILTER = 13;
 constexpr int DELAY = 14;
 constexpr int COMPRESSOR = 15;
 constexpr int REVERB = 16;
-constexpr int PLUGIN = 17;
-constexpr int DEVICE_TYPE_COUNT = 18;
+/// An effect that someone described in words.
+constexpr int RECIPE = 17;
+constexpr int PLUGIN = 18;
+constexpr int DEVICE_TYPE_COUNT = 19;
 
 /// Both sides of the track that a device listens to, or nulls.
 using Sidechain = const float* const[2];
@@ -62,6 +67,8 @@ class DeviceSound {
   virtual void continueFrom(const DeviceSound& other) = 0;
   /// Playback starts from this frame of the song.
   virtual void moveTo(double /*frame*/) {}
+  /// The next sound to process is from here.
+  virtual void goTo(const Place& /*place*/) {}
   /// Move the knobs. `settings` has a value for each.
   virtual void set(const float* settings) = 0;
   /// How many frames go by before `set` is called again, while knobs move. As often as the browser
@@ -78,5 +85,8 @@ std::unique_ptr<DeviceSound> createCompressor(double sampleRate);
 /// The length of its tail can't move while it plays, and neither can the time of the delay.
 std::unique_ptr<DeviceSound> createReverb(const Device& device, double sampleRate);
 std::unique_ptr<DeviceSound> createDelay(const Device& device, double sampleRate, double framesPerBeat);
+std::unique_ptr<DeviceSound> createRecipe(const Device& device, double sampleRate, double framesPerBeat);
+/// Only such a program may be given to `createRecipe`.
+bool isPlayableRecipe(const std::vector<float>& program, double sampleRate);
 
 }  // namespace composer

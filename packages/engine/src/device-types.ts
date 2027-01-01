@@ -10,7 +10,8 @@ export const ENGINE_DEVICE_TYPES = [
   "reverb",
 ] as const;
 
-/** Comes after them. */
-export const ENGINE_PLUGIN_TYPE = ENGINE_DEVICE_TYPES.length;
+/** Comes after them: an effect that someone described in words. */
+export const ENGINE_RECIPE_TYPE = ENGINE_DEVICE_TYPES.length;
+export const ENGINE_PLUGIN_TYPE = ENGINE_RECIPE_TYPE + 1;
 
 export type EngineDeviceType = (typeof ENGINE_DEVICE_TYPES)[number];

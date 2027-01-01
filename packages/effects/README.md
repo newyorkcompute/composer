@@ -47,6 +47,27 @@ In a browser, compile the module on the page and pass it to an audio worklet. Co
 [`effect-node.ts`](../../apps/desktop/src/renderer/lib/audio/effect-node.ts) and
 [`effect.worklet.ts`](../../apps/desktop/src/renderer/lib/audio/effect.worklet.ts).
 
+## Recipes
+
+A recipe is an effect made of small blocks, such as a filter, an echo line or a slow drift. It is a
+list of numbers and never code, so how much work and memory it takes is known before it plays.
+`compileRecipe` in `@composer/song/recipe-program` makes that list from a readable recipe and checks
+it, and [`recipe.cpp`](src/recipe.cpp) plays it:
+
+```ts
+const voice = voices.startRecipe(compileRecipe(recipe), 48_000);
+voice.process(knobs, [left, right], [outLeft, outRight], { frame: 0, framesPerBeat: 24_000 });
+```
+
+- `frame` is where the block is in the song, or null while the song stands still. Movement and noise
+  follow from it, so a song sounds the same in playback and in an export.
+- Loops only go through echo lines. Those have a ceiling, and so does the output, at +6 dBFS. If a
+  number breaks anyway, the sound from before the effect goes through and the recipe starts over.
+- `carry` takes the echoes and the reverb along to a changed version of a recipe.
+
+To add a block, add it to `recipe.h`, `recipe.cpp`, and `recipes.ts` and `recipe-program.ts` in
+`packages/song/src`, in the same order.
+
 ## Settings
 
 In this order. Amounts, depth, feedback, warmth and spread go from 0 to 1, and feedback only to 0.9.
