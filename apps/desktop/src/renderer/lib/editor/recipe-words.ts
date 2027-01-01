@@ -1,4 +1,4 @@
-import type { Recipe, RecipeBlock } from "@composer/song/recipes";
+import type { Recipe, RecipeBlock, RecipeSignal } from "@composer/song/recipes";
 
 const KINDS: Record<RecipeBlock["block"], string> = {
   add: "Add",
@@ -30,11 +30,11 @@ const LIST = new Intl.ListFormat("en");
 /** "slowWobble" becomes "slow wobble". */
 const spaced = (id: string) => id.replace(/([a-z])([A-Z0-9])/g, "$1 $2").toLowerCase();
 
-function signalWords(signal: unknown, recipe: Recipe): string | null {
-  if (typeof signal === "number") return null;
+function signalWords(signal: RecipeSignal | undefined, recipe: Recipe): string | null {
+  if (signal === undefined || typeof signal === "number") return null;
   if (signal === "in") return "the track";
   if (typeof signal === "string") return spaced(signal);
-  const { knob } = signal as { knob: string };
+  const { knob } = signal;
   return `the ${recipe.knobs.find(({ id }) => id === knob)?.name ?? knob} knob`;
 }
 
@@ -42,11 +42,13 @@ function signalWords(signal: unknown, recipe: Recipe): string | null {
 export function recipeWords(recipe: Recipe): { id: string; kind: string; from: string }[] {
   return recipe.blocks.map((block) => {
     const { id, block: kind, ...inputs } = block;
-    const signals = Object.entries(inputs).filter(
-      ([name, input]) => !["line", "shape", "per"].includes(name) && typeof input !== "boolean",
-    );
-    const words = signals.flatMap(([, input]) => signalWords(input, recipe) ?? []);
+    const signals = Object.entries(inputs).filter(([name]) => !["line", "shape", "per"].includes(name));
+    const line = "line" in block ? `the ${spaced(block.line)} line` : null;
+    const words = [
+      ...(line && kind === "read" ? [line] : []),
+      ...signals.flatMap(([, input]) => signalWords(input, recipe) ?? []),
+    ];
     const from = words.length > 0 ? `from ${LIST.format([...new Set(words)])}` : "on its own";
-    return { id, kind: KINDS[kind], from: `${spaced(id)}, ${from}` };
+    return { id, kind: KINDS[kind], from: `${spaced(id)}, ${from}${line && kind === "write" ? ` into ${line}` : ""}` };
   });
 }

@@ -67,5 +67,32 @@ it("stops listening when a song has too many heavy effects, in the same place ea
   expect(first.at(-1)).toBe(60);
   expect(tails()).toEqual(first);
   startMeasuringTails();
-  expect(tailOf(TEST_RECIPES.bounce)).toBeLessThan(60);
+  expect(tailOf(TEST_RECIPES.bounce, { repeats: 0.5 })).toBeLessThan(60);
+});
+
+it("counts copies of an effect once, also when each is an object of its own", () => {
+  startMeasuringTails();
+  const tails = Array.from({ length: 60 }, () => tailOf(structuredClone(TEST_RECIPES.bounce), { repeats: 0.89 }));
+  expect(new Set(tails).size).toBe(1);
+  expect(tails[0]).toBeLessThan(60);
+});
+
+it("waits for echoes that a slow movement lets through again", () => {
+  startMeasuringTails();
+  const gated: Recipe = {
+    name: "Gated",
+    knobs: [],
+    blocks: [
+      { id: "echo", block: "read", line: "one", seconds: 0.2 },
+      { id: "back", block: "multiply", a: "echo", b: 0.93 },
+      { id: "fed", block: "add", a: "in", b: "back" },
+      { id: "kept", block: "write", line: "one", in: "fed" },
+      { id: "slow", block: "lfo", rate: 0.1, shape: "square" },
+      { id: "gate", block: "range", in: "slow", times: 0.5, plus: 0.5, low: 0, high: 1 },
+      { id: "out", block: "multiply", a: "echo", b: "gate" },
+    ],
+    output: "out",
+    level: 1,
+  };
+  expect(tailOf(gated)).toBeGreaterThan(10);
 });

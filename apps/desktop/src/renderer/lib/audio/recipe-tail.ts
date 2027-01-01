@@ -25,6 +25,19 @@ let voices: EffectVoices | undefined;
 export const secondsForEveryEcho = (recipe: Recipe, lineSeconds: number): number =>
   lineSeconds * Math.max(1, new Set(recipe.blocks.flatMap((block) => ("line" in block ? [block.line] : []))).size);
 
+/**
+ * Whether the effect can be silent for a whole stretch while an echo is still inside it: a slow
+ * movement can close its output and open it again, and so can one that waits for quiet.
+ */
+const canComeBack = (recipe: Recipe, secondsPerBeat: number, stretchSeconds: number): boolean =>
+  recipe.blocks.some((block) => {
+    if (block.block === "follow") return 5 * block.release > stretchSeconds;
+    if (block.block !== "lfo") return false;
+    if (typeof block.rate !== "number") return true;
+    const turnSeconds = (block.per === "beat" ? secondsPerBeat : 1) / Math.abs(block.rate);
+    return turnSeconds > stretchSeconds;
+  });
+
 /** Each side gets another sound, because an effect can play only what differs between them. */
 const BURST_PERIODS = [24, 34];
 
@@ -39,6 +52,7 @@ function listen(insert: RecipeInsert, secondsPerBeat: number, stretchSeconds: nu
     voice: voices!.startRecipe(program, SAMPLE_RATE),
     output: [new Float32Array(BLOCK_FRAMES), new Float32Array(BLOCK_FRAMES)],
   }));
+  const staysQuiet = !canComeBack(insert.recipe, secondsPerBeat, stretchSeconds);
   const peaks = Array.from({ length: STRETCHES }, () => 0);
   let lastHeard = 0;
   let frame = 0;
@@ -61,7 +75,7 @@ function listen(insert: RecipeInsert, secondsPerBeat: number, stretchSeconds: nu
     const seconds = frame / SAMPLE_RATE;
     const stretch = Math.min(STRETCHES - 1, Math.floor(seconds / stretchSeconds));
     // Every echo would have come back by now.
-    if (stretch > 0 && peaks[stretch - 1]! <= QUIET) break;
+    if (staysQuiet && stretch > 0 && peaks[stretch - 1]! <= QUIET) break;
     peaks[stretch] = Math.max(peaks[stretch]!, peak);
     if (peak > QUIET) lastHeard = seconds + BLOCK_FRAMES / SAMPLE_RATE;
   }
@@ -87,10 +101,11 @@ function measure(insert: RecipeInsert, secondsPerBeat: number): Tail {
   return { work, seconds: Math.min(MAX_TAIL_SECONDS, (STRETCHES - 1) * stretchSeconds + rest) };
 }
 
-const measured = new WeakMap<RecipeInsert["recipe"], Map<string, Tail>>();
+/** By what the effect is, because each of its copies is an object of its own once a song is opened again. */
+const measured = new Map<string, Tail>();
 
 let workLeft = MAX_WORK;
-let counted = new Set<Tail>();
+let counted = new Set<string>();
 
 /**
  * Call it before measuring the effects of a song. A song can come from someone else, and have so many
@@ -107,16 +122,13 @@ export function startMeasuringTails(): void {
  * work for one song, it is the longest that it can be, so that no echo is cut off.
  */
 export function recipeTailSeconds(insert: RecipeInsert, secondsPerBeat: number): number {
-  const { recipe, values } = insert;
-  const known = measured.get(recipe) ?? new Map<string, Tail>();
-  measured.set(recipe, known);
-  const key = JSON.stringify([secondsPerBeat, values]);
-  const before = known.get(key);
-  if (before && counted.has(before)) return before.seconds;
+  const key = JSON.stringify([secondsPerBeat, insert.recipe, insert.values]);
+  const before = measured.get(key);
+  if (before && counted.has(key)) return before.seconds;
   if (workLeft <= 0) return MAX_TAIL_SECONDS;
   const tail = before ?? measure(insert, secondsPerBeat);
-  known.set(key, tail);
-  counted.add(tail);
+  measured.set(key, tail);
+  counted.add(key);
   workLeft -= tail.work;
   return tail.seconds;
 }

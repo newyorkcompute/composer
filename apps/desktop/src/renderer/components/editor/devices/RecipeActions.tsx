@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { Bookmark, ChevronDown } from "lucide-react";
 import { Button } from "@composer/ui/components/button";
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@composer/ui/components/menu";
+import { toast } from "@composer/ui/components/toast";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@composer/ui/components/popover";
 import { forgetPlugin, getMyPlugins, howKept, keepPlugin, subscribeMyPlugins } from "@/lib/editor/my-plugins";
 import { recipeWords } from "@/lib/editor/recipe-words";
@@ -79,6 +80,15 @@ export function RecipeActions(props: RecipeActionsProps) {
   const recipe = recipeAsTurned(props.insert);
   const kept = howKept(useSyncExternalStore(subscribeMyPlugins, getMyPlugins), recipe);
   const isKept = kept === "yes";
+  const toggle = () => {
+    try {
+      if (isKept) forgetPlugin(recipe.name);
+      else keepPlugin(recipe);
+    } catch (error) {
+      console.error("My plugins could not be stored:", error);
+      toast.error("Couldn’t change My plugins. Composer’s storage may be full.");
+    }
+  };
   return (
     <div className="editor-device-actions">
       <VersionMenu {...props} />
@@ -90,7 +100,7 @@ export function RecipeActions(props: RecipeActionsProps) {
         className="ml-auto"
         aria-label={`${isKept ? "Saved" : "Save"} ${recipe.name} in My plugins`}
         title={SAVE_TITLES[kept]}
-        onClick={() => (isKept ? forgetPlugin(recipe.name) : keepPlugin(recipe))}
+        onClick={toggle}
       >
         <Bookmark size={11} fill={isKept ? "currentColor" : "none"} aria-hidden />
         {isKept ? "Saved" : "Save"}
