@@ -294,6 +294,13 @@ export function musicPrice(providerId: MusicProviderId, job?: MusicJob): string 
   return usd === null ? null : `about $${Math.max(0.01, usd).toFixed(2)}`;
 }
 
+/** What new music costs, in the service's own unit, such as "$0.15 a minute". */
+export function musicRate(providerId: MusicProviderId, { inCredits }: { inCredits: boolean }): string {
+  const usd = musicUsd(providerId, { lengthMs: 60_000 }) ?? 0;
+  const amount = inCredits ? `${Math.round(usd * 100)} credits` : `$${usd.toFixed(2)}`;
+  return `${amount} ${providerId === "elevenlabs" ? "a minute" : "a song"}`;
+}
+
 /** Says which service did a job, and what it cost where that is known. */
 export function madeWith(
   providerId: MusicProviderId,

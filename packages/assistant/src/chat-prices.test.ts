@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CHAT_MODELS, LISTENING_MODEL } from "./chat-models";
-import { chatUsd } from "./chat-prices";
+import { chatUsd, typicalMessageUsd } from "./chat-prices";
 
 const usage = (inputTokens: number, outputTokens: number, cacheRead = 0, cacheWrite = 0) => ({
   inputTokens,
@@ -35,4 +35,8 @@ describe("chatUsd", () => {
       chatUsd("gpt-6.2-sol", { ...usage(0, 1_000), inputTokens: undefined }),
     ).toBeNull();
   });
+});
+
+it("knows what a message usually costs on every model that chat offers", () => {
+  for (const { id } of Object.values(CHAT_MODELS).flat()) expect(typicalMessageUsd(id), id).toBeGreaterThan(0);
 });

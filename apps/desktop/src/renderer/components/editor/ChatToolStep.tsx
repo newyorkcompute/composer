@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, CircleHelp, Square, X } from "lucide-react";
 
 import {
@@ -13,6 +13,8 @@ import {
   TraceTrigger,
 } from "@/components/ui/trace";
 import { MUSIC_PROVIDER_NAMES } from "@composer/ai-music/music-provider";
+import { getMusicProviderSelectionSnapshot } from "@/hooks/music-provider-selection";
+import { serviceReason } from "@/lib/agent/service-reason";
 import { toolLabel } from "@/lib/agent/tool-labels";
 import type { ToolOutcome, ToolStep } from "@/lib/agent/tool-parts";
 import { COMPOSING_TOOLS } from "../../../shared/paid-calls";
@@ -61,14 +63,23 @@ const composedClipIds = ({ toolName, clipId, writtenClipIds }: ToolStep) =>
 
 const serviceOf = ({ toolName, madeWith }: ToolStep) => madeWith ?? FIXED_SERVICES[toolName];
 
+const becauseOf = (reason: string, service = "Another service") => `${service}, because ${reason}`;
+
 function RunningLine({ step }: { step: ToolStep }) {
   const service = serviceOf(step);
+  // The one that was picked at the start, also after picking another.
+  const [reason] = useState(() => serviceReason(step.toolName, getMusicProviderSelectionSnapshot()));
   return (
-    <TraceLine>
-      <TraceTitle running>{toolLabel(step)}</TraceTitle>
-      {service && <TraceStatus>{service}</TraceStatus>}
-      <ToolElapsedTime toolName={step.toolName} />
-    </TraceLine>
+    <>
+      <TraceLine>
+        <TraceTitle running>{toolLabel(step)}</TraceTitle>
+        {service && !reason && <TraceStatus>{service}</TraceStatus>}
+        <ToolElapsedTime toolName={step.toolName} />
+      </TraceLine>
+      {reason && (
+        <p className="text-xs leading-5 text-muted-foreground">{becauseOf(reason, service)}</p>
+      )}
+    </>
   );
 }
 
@@ -90,13 +101,16 @@ function FinishedLine({
       {service && <TraceStatus>{service}</TraceStatus>}
     </>
   );
-  if (step.details.length === 0) return <TraceLine>{line}</TraceLine>;
+  const details = step.serviceReason
+    ? [becauseOf(step.serviceReason, step.madeWith?.split(" · ")[0]), ...step.details]
+    : step.details;
+  if (details.length === 0) return <TraceLine>{line}</TraceLine>;
   return (
     // Open from the start when it takes the person to go on.
     <TraceCollapsible defaultOpen={step.needsAccountPage}>
       <TraceTrigger>{line}</TraceTrigger>
       <TraceContent>
-        <p className="leading-5 whitespace-pre-line">{step.details.join("\n")}</p>
+        <p className="leading-5 whitespace-pre-line">{details.join("\n")}</p>
         {step.needsAccountPage && (
           <div className="py-2">
             <AccountPageButton size="xs" />

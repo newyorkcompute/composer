@@ -13,6 +13,10 @@ vi.mock("./AudioClipWaveform", () => ({
 }));
 vi.mock("./ChatReplyPlayer", () => ({ ChatReplyPlayer: () => null }));
 
+import {
+  refreshMusicProviderSelection,
+  resetMusicProviderSelectionForTest,
+} from "@/hooks/music-provider-selection";
 import { AssistantMessageParts } from "./ChatPanelParts";
 
 function renderParts(...parts: UIMessage["parts"]) {
@@ -117,6 +121,35 @@ describe("AssistantMessageParts", () => {
   it("names Google Lyria while it writes a layer, whichever music model is picked", () => {
     renderParts(runningTool("addLayer"));
     expect(screen.getByText("Google Lyria")).toBeVisible();
+  });
+
+  it("says why another service than the picked one does a job", async () => {
+    window.composer = mockComposerApi({
+      settings: {
+        getMusicProvider: async () => ({
+          activeProviderId: "mureka",
+          configuredProviderIds: ["lyria", "mureka"],
+        }),
+      },
+    });
+    await refreshMusicProviderSelection();
+    const reason = "Google Lyria, because Mureka can’t add parts to a song";
+    const { unmount } = renderParts(runningTool("addLayer"));
+    expect(screen.getByText(reason)).toBeVisible();
+    unmount();
+
+    renderParts(
+      finishedTool(
+        {
+          madeWith: "Google Lyria · about $0.10",
+          serviceReason: "Mureka can’t add parts to a song",
+        },
+        "addLayer",
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Wrote a layer/ }));
+    expect(screen.getByText(reason)).toBeVisible();
+    resetMusicProviderSelectionForTest();
   });
 
   it("opens a step to show what it changed", () => {
