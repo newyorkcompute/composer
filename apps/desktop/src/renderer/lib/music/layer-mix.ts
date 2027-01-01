@@ -52,8 +52,13 @@ export function layerTracks(project: Project, barRange: BarRange): LayerTracks {
   const isVocal = (track: Track) =>
     track.kind === "audio" &&
     [track, ...track.clips.filter(playsInSection)].some(({ name }) => isVocalName(name));
+  // A voice in earlier bars can still echo in these.
+  const withoutVoice = (track: Track): Track =>
+    track.kind === "audio"
+      ? { ...track, clips: track.clips.filter(({ name }) => !isVocalName(name)) }
+      : track;
   return {
-    mixed: heard.filter((track) => !isVocal(track)),
+    mixed: heard.filter((track) => !isVocal(track)).map(withoutVoice),
     vocals: heard.filter(isVocal),
   };
 }

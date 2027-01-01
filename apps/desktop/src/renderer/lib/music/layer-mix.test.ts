@@ -11,7 +11,7 @@ it.each([
   expect(isVocalName(name)).toBe(expected);
 });
 
-it("sends the music on a track that only has a hum in other bars", () => {
+it("sends the music, but not the hum, of a track that only has a hum in other bars", () => {
   const empty = createEmptyAudioTrack("Audio 1");
   const clip = (name: string, startBeat: number) => ({
     id: name,
@@ -23,8 +23,11 @@ it("sends the music on a track that only has a hum in other bars", () => {
     locked: false,
     ...DEFAULT_AUDIO_CLIP_FIELDS,
   });
-  const track = { ...empty, clips: [clip("Guitar", 0), clip("Hum 1", 8)] };
+  const track = { ...empty, clips: [clip("Hum 1", 0), clip("Guitar", 8)] };
   const project = { ...DEMO_PROJECT, tracks: [track] };
-  expect(layerTracks(project, { startBar: 0, endBar: 1 })).toEqual({ mixed: [track], vocals: [] });
-  expect(layerTracks(project, { startBar: 2, endBar: 3 })).toEqual({ mixed: [], vocals: [track] });
+  expect(layerTracks(project, { startBar: 2, endBar: 3 })).toEqual({
+    mixed: [{ ...track, clips: [track.clips[1]] }],
+    vocals: [],
+  });
+  expect(layerTracks(project, { startBar: 0, endBar: 1 })).toEqual({ mixed: [], vocals: [track] });
 });

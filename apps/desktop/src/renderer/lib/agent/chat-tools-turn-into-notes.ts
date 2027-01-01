@@ -6,6 +6,11 @@ import { turnClipIntoNotes } from "@/lib/editor/clip-to-notes";
 import { notesStillFit } from "@/lib/editor/notes-still-fit";
 import { hasRoomForTrack, TRACK_LIMIT_MESSAGE } from "@/lib/editor/track-limit";
 import { findAudioClipById } from "@/lib/music/find-audio-clip";
+import {
+  isMusicRequestTracked,
+  trackMusicRequest,
+  untrackMusicRequest,
+} from "@/lib/music/music-request-tracker";
 import { shortName } from "@/lib/music/short-name";
 
 const ACCURACY_NOTE =
@@ -28,7 +33,18 @@ export async function runTurnIntoNotes(
   }
 
   const generation = deps.getProjectGeneration();
-  const heard = await findNotes(clip, before.tempo);
+  // Lets Stop, which ends everything that is tracked, also end this.
+  const requestId = crypto.randomUUID();
+  trackMusicRequest(requestId);
+  let heard: Awaited<ReturnType<typeof findNotes>>;
+  let isStopped: boolean;
+  try {
+    heard = await findNotes(clip, before.tempo);
+    isStopped = !isMusicRequestTracked(requestId);
+  } finally {
+    untrackMusicRequest(requestId);
+  }
+  if (isStopped) return { status: "cancelled", reason: "The user stopped it. Nothing was added." };
   if (!heard) {
     return {
       ok: false,

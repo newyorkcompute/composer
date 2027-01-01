@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   createEmptyAudioTrack,
   createEmptyMidiTrack,
@@ -9,6 +9,7 @@ import {
   type StoreAction,
 } from "@composer/song";
 import { MAX_PROJECT_TRACKS } from "@composer/song/project-file";
+import { cancelTrackedMusicRequests } from "@/lib/music/music-request-tracker";
 import { runTurnIntoNotes } from "./chat-tools-turn-into-notes";
 
 function setUp({ clipCount = 1 } = {}) {
@@ -97,6 +98,18 @@ describe("runTurnIntoNotes", () => {
     expect(await run({})).toMatchObject({ ok: false });
     expect(tracks()).toHaveLength(MAX_PROJECT_TRACKS);
     expect(tracks()[0]).toMatchObject({ mute: false });
+  });
+
+  it("adds nothing after the user pressed Stop", async () => {
+    const { run, tracks, heard } = setUp();
+    vi.stubGlobal("window", { composer: { music: { cancel: vi.fn() } } });
+    const result = await run({}, async () => {
+      cancelTrackedMusicRequests();
+      return heard;
+    });
+    vi.unstubAllGlobals();
+    expect(result).toMatchObject({ status: "cancelled" });
+    expect(tracks()).toMatchObject([{ name: "Hum 1", mute: false }]);
   });
 
   it("adds nothing when the tempo changed in the meantime", async () => {
