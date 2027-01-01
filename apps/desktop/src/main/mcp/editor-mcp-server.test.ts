@@ -17,22 +17,21 @@ describe("EditorMcpServer", () => {
       calls.push({ name, input });
       return { ok: true };
     });
-    const status = server.getStatus();
-    expect(status.running).toBe(true);
-    expect(status.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
+    const { url } = server;
+    expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
 
     for (const origin of ["https://evil.example", "null"]) {
-      const forbidden = await post(status.url!, { origin, body: initializeBody() });
+      const forbidden = await post(url!, { origin, body: initializeBody() });
       expect(forbidden.status).toBe(403);
     }
 
-    const wrongHost = await post(status.url!, {
+    const wrongHost = await post(url!, {
       host: "evil.example",
       body: initializeBody(),
     });
     expect(wrongHost.status).toBe(403);
 
-    const initialized = await post(status.url!, {
+    const initialized = await post(url!, {
       body: initializeBody(),
     });
     expect(initialized.status).toBe(200);
@@ -40,12 +39,12 @@ describe("EditorMcpServer", () => {
       result: { serverInfo: { name: "Composer" } },
     });
 
-    const notification = await post(status.url!, {
+    const notification = await post(url!, {
       body: { jsonrpc: "2.0", method: "notifications/initialized" },
     });
     expect(notification.status).toBe(202);
 
-    const called = await post(status.url!, {
+    const called = await post(url!, {
       body: {
         jsonrpc: "2.0",
         id: 2,
@@ -62,9 +61,7 @@ describe("EditorMcpServer", () => {
   it("keeps the calls of each connected app apart", async () => {
     const callers = [vi.fn(async () => "first"), vi.fn(async () => "second")];
     const connected = [...callers];
-    const { url } = (
-      await startServer(vi.fn(), () => ({ callTool: connected.shift()! }))
-    ).getStatus();
+    const { url } = await startServer(vi.fn(), () => ({ callTool: connected.shift()! }));
     const [first, second] = [
       await post(url!, { body: initializeBody() }),
       await post(url!, { body: initializeBody() }),
@@ -95,7 +92,7 @@ describe("EditorMcpServer", () => {
     servers.push(server);
     await server.start();
 
-    const response = await post(server.getStatus().url!, {
+    const response = await post(server.url!, {
       body: { padding: "x".repeat(64) },
     });
 
@@ -105,7 +102,7 @@ describe("EditorMcpServer", () => {
 
   it("rejects a non-POST method and a missing content type", async () => {
     const server = await startServer(async () => ({ ok: true }));
-    const url = new URL(server.getStatus().url!);
+    const url = new URL(server.url!);
     const response = await new Promise<{ status: number }>((resolve, reject) => {
       const request = http.request(
         {
@@ -124,6 +121,20 @@ describe("EditorMcpServer", () => {
       request.end();
     });
     expect(response.status).toBe(405);
+  });
+
+  it("hangs up on an app that waits for an answer when it stops", async () => {
+    const callTool = vi.fn(() => new Promise<never>(() => {}));
+    const server = await startServer(callTool);
+    const answer = post(server.url!, {
+      body: { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "setTempo", arguments: { tempo: 120 } } },
+    });
+    const hungUp = expect(answer).rejects.toThrow();
+    await vi.waitFor(() => expect(callTool).toHaveBeenCalled());
+
+    await server.stop();
+    await hungUp;
+    expect(server.url).toBeNull();
   });
 
   async function startServer(
