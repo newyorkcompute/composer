@@ -44,6 +44,7 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Clips and devices](./clips-and-devices.md) covers dropping a file, moving its clip, and adding and ordering a track's effects.
 - [On-screen keyboard](./on-screen-keyboard.md) covers playing and recording notes with letter keys or the mouse.
 - [Project settings](./project-settings.md) covers tempo, key, scale, and length from the transport readout.
+- [Step sequencer](./step-sequencer.md) covers making a beat on the grid of a drum clip.
 - [Snap grid](./snap-grid.md) covers the arrangement snap menu.
 - [Track mix](./track-mix.md) covers mute and solo on a track header, including undo.
 - [Track header menu](./track-header-menu.md) covers the track-header context menu and the automation panel.

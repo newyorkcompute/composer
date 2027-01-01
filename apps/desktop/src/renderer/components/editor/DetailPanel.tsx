@@ -1,13 +1,21 @@
 "use client";
 
 import { useRef, type ComponentProps } from "react";
-import type { DetailView } from "@/lib/editor/detail-track";
+import { EditorChoices } from "@/components/ui/editor-chrome";
+import { drumKitOfTrack } from "@/lib/editor/drum-steps";
+import type { DetailView, DrumView } from "@/lib/editor/detail-track";
 import type { DeviceChannel, Project, StoreAction, Track } from "@composer/song";
 import { AudioEditor } from "./AudioEditor";
 import { DetailViewTabs } from "./devices/DetailViewTabs";
 import { DevicesPanel } from "./devices/DevicesPanel";
 import { MixerPanel } from "./mixer/MixerPanel";
 import { PianoRoll } from "./PianoRoll";
+import { StepSequencer } from "./step-sequencer/StepSequencer";
+
+const DRUM_VIEWS: readonly { value: DrumView; label: string }[] = [
+  { value: "steps", label: "Steps" },
+  { value: "notes", label: "Notes" },
+];
 
 type DetailPanelProps = Omit<ComponentProps<typeof AudioEditor>, "viewTabs"> & {
   project: Project;
@@ -16,6 +24,8 @@ type DetailPanelProps = Omit<ComponentProps<typeof AudioEditor>, "viewTabs"> & {
   mixChannel: DeviceChannel | null;
   view: DetailView;
   onViewChange: (view: DetailView) => void;
+  drumView: DrumView;
+  onDrumViewChange: (view: DrumView) => void;
   onEditGroup: (groupId: string) => void;
   onSelectChannel: (channelId: string) => void;
   onOpenChannel: (channelId: string) => void;
@@ -29,6 +39,8 @@ export function DetailPanel({
   mixChannel,
   view,
   onViewChange,
+  drumView,
+  onDrumViewChange,
   onEditGroup,
   onSelectChannel,
   onOpenChannel,
@@ -82,5 +94,23 @@ export function DetailPanel({
   if (track?.kind === "audio") {
     return <AudioEditor {...panelProps} {...audioEditorProps} />;
   }
-  return <PianoRoll {...panelProps} />;
+  if (!drumKitOfTrack(track)) return <PianoRoll {...panelProps} />;
+  const ClipEditor = drumView === "steps" ? StepSequencer : PianoRoll;
+  return (
+    <ClipEditor
+      {...panelProps}
+      viewTabs={
+        <>
+          {panelProps.viewTabs}
+          <EditorChoices
+            editor="detail-tab"
+            label="Drum editor"
+            choices={DRUM_VIEWS}
+            value={drumView}
+            onValueChange={onDrumViewChange}
+          />
+        </>
+      }
+    />
+  );
 }

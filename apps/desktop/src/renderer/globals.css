@@ -1554,6 +1554,7 @@ body {
 
 .editor-audio-editor-waveform-canvas,
 .editor-velocity-bar,
+.editor-step,
 .editor-note {
   --track-line: oklch(
     from var(--track-accent, var(--foreground)) min(l, var(--track-line-max-lightness))
@@ -4660,6 +4661,190 @@ body {
 
 .editor-piano-key.is-black .editor-piano-key-label {
   color: var(--color-key-black-label-muted);
+}
+
+/* Step sequencer, in the place of the piano roll for drum clips */
+.editor-steps-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+}
+
+.editor-step-sequencer.is-disabled .editor-steps-scroll {
+  opacity: 0.4;
+}
+
+.editor-steps-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  /* Keeps a focused step clear of the ruler and the names, which stay in place. */
+  scroll-padding: 24px 0 0 128px;
+}
+
+.editor-steps {
+  position: relative;
+  width: calc(var(--step-names-width) + var(--step-count) * var(--step-width));
+  /* Rows fill a tall panel, and scroll in a short one. */
+  --step-row-height: clamp(
+    24px,
+    (100cqh - 24px - 28px) / var(--step-row-count),
+    40px
+  );
+  touch-action: none;
+  user-select: none;
+}
+
+.editor-steps-ruler {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: 24px;
+  background: var(--color-bg-ruler);
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: 24px;
+}
+
+.editor-steps-ruler-beat {
+  position: absolute;
+  left: calc(var(--step-names-width) + var(--step-index) * var(--step-width));
+  padding-left: 0.25rem;
+  white-space: nowrap;
+}
+
+.editor-steps-ruler-beat.is-bar {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.editor-step-row {
+  position: relative;
+  height: var(--step-row-height);
+}
+
+.editor-step-row-head {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  width: var(--step-names-width);
+  height: 100%;
+  padding-inline: 0.25rem;
+  background: var(--surface-1);
+}
+
+.editor-step-row-head.is-drop-target {
+  box-shadow: inset 0 0 0 2px var(--track-accent, var(--ring));
+}
+
+.editor-step-row-name {
+  flex: 1;
+  min-width: 0;
+  min-height: 24px;
+  padding-inline: 0.5rem;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  font-size: var(--type-label-size);
+  font-weight: 500;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-step-row-name:hover {
+  background: var(--surface-3);
+}
+
+.editor-step-row-name:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+/* The border is see-through, so that the whole cell takes the click. */
+.editor-step {
+  position: absolute;
+  top: 0;
+  left: calc(var(--step-names-width) + var(--step-index) * var(--step-width));
+  width: var(--step-width);
+  height: 100%;
+  overflow: hidden;
+  border: 1.5px solid transparent;
+  border-radius: 6px;
+  background: var(--color-step) padding-box;
+}
+
+.editor-step.is-alternate {
+  background-color: var(--color-step-alternate);
+}
+
+.editor-steps:not(.is-read-only) .editor-step:hover {
+  background-color: var(--color-step-hover);
+}
+
+.editor-step:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+/* A softer hit fills less of its step. */
+.editor-step-hit {
+  position: absolute;
+  inset: 0;
+  border-radius: 4.5px;
+  background: linear-gradient(
+    to top,
+    var(--track-accent) calc(var(--step-level) * 100%),
+    color-mix(in oklab, var(--track-accent) 32%, var(--color-step)) 0
+  );
+  box-shadow: inset 0 0 0 1px var(--track-line);
+}
+
+.editor-playing-step {
+  position: absolute;
+  top: 24px;
+  bottom: 0;
+  left: var(--step-names-width);
+  z-index: 1;
+  width: var(--step-width);
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--foreground) 16%, transparent);
+  pointer-events: none;
+}
+
+.editor-steps-more {
+  position: sticky;
+  left: 0.25rem;
+  width: max-content;
+  margin-block: 2px;
+}
+
+.editor-steps-empty {
+  position: absolute;
+  inset: 0;
+  width: max-content;
+  height: max-content;
+  margin: auto;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-panel);
+  background: var(--surface-1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.editor-step-setting {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
 }
 
 /* On-screen keyboard */

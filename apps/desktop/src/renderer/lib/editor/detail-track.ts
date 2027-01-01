@@ -9,6 +9,9 @@ import {
 /** What the bottom panel shows for its track: the clip editor or the track's devices. Or the mixer, for all of them. */
 export type DetailView = "clip" | "devices" | "mixer";
 
+/** How a drum clip is edited: on the step sequencer or in the piano roll. */
+export type DrumView = "steps" | "notes";
+
 /** The track the bottom panel is about: the selected clip's, or else the selected one. */
 export function resolveDetailTrack(project: Project): Track | null {
   const { clipIds, trackIds } = project.selection;

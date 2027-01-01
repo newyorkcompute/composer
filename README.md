@@ -72,6 +72,7 @@ Composer is in early development. It also runs on Linux, but only from the code.
 - **Record:** the microphone or MIDI, after a one-bar count-in. With the cycle on, each pass becomes a take.
 - **Hum a part:** press **+** in the chat, choose **Hum or sing**, and say what to do with it, such as "play this on piano and add drums". You can also paste or drop an audio file into the chat. Or right-click a recorded melody and choose **Turn into notes**. Finding the notes happens on your computer and uploads nothing.
 - **Write MIDI:** in the piano roll, on a MIDI keyboard, with your computer's keys, or by asking the chat.
+- **Make a beat:** open a drum clip and click boxes on the step sequencer. Drag across to draw, or up and down to set how loud a hit is. Start from a ready-made beat, add swing, or switch to **Notes** for the piano roll.
 - **Arpeggiate and strum:** select chords in the piano roll, click **Arpeggiate** or **Strum**, and change the settings while the song plays. The chat can do it too.
 
 ### Mix

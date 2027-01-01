@@ -498,6 +498,8 @@ function EditorAppInner() {
                 mixChannel={detail.mixChannel}
                 view={detail.view}
                 onViewChange={detail.setView}
+                drumView={detail.drumView}
+                onDrumViewChange={detail.setDrumView}
                 onEditGroup={groupDialog.editGroup}
                 onSelectChannel={detail.selectChannel}
                 onOpenChannel={detail.openChannelDevices}
