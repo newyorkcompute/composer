@@ -25,7 +25,16 @@ export function CreateProfile() {
     <form onSubmit={submitTo(action)} className="flex flex-col items-start gap-5">
       <Field className="w-full">
         <FieldLabel className="text-base">Your name, as others will see it</FieldLabel>
-        <Input size="xl" name="name" autoComplete="nickname" maxLength={60} required />
+        {/* With the pattern, the browser also refuses a name of only spaces, and points at the field. */}
+        <Input
+          size="xl"
+          name="name"
+          autoComplete="nickname"
+          maxLength={60}
+          required
+          pattern=".*\S.*"
+          title="Type a name that others will see"
+        />
         <FieldHint className="text-sm">
           Your page’s address comes from this name. You can change the name later, but the address stays.
         </FieldHint>
