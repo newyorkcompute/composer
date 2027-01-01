@@ -266,10 +266,25 @@ describe("playbackEngine queries", () => {
 });
 
 describe("playbackEngine output", () => {
+  afterEach(() => {
+    playbackEngine.stop();
+    vi.unstubAllGlobals();
+    setSinkId.mockClear();
+  });
+
   it("falls back to the system default when the chosen output can't be opened", async () => {
     setSinkId.mockRejectedValueOnce(new DOMException("in use", "AbortError"));
     playbackEngine.setOutput({ deviceId: "usb", label: "USB headphones" });
     await vi.waitFor(() => expect(setSinkId.mock.calls).toEqual([["usb"], [""]]));
+  });
+
+  it("plays on through the system default once the chosen output is unplugged", async () => {
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    await playbackEngine.play({ ...cloneProject(DEMO_PROJECT), tempo: 120 });
+    vi.mocked(Tone.start).mockClear();
+    playbackEngine.setOutput(null);
+    await vi.waitFor(() => expect(Tone.start).toHaveBeenCalledOnce());
   });
 });
 

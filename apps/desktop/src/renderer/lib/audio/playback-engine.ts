@@ -717,9 +717,15 @@ class PlaybackEngine implements AudioEngine {
   }
 
   setOutput(output: SoundOutput | null): void {
+    void this.switchOutput(output?.deviceId ?? "");
+  }
+
+  private async switchOutput(deviceId: string): Promise<void> {
     const context = liveAudioContext();
     // Another program may have it to itself.
-    context.setSinkId(output?.deviceId ?? "").catch(() => context.setSinkId(""));
+    await context.setSinkId(deviceId).catch(() => context.setSinkId(""));
+    // Chromium suspends the context when the output that it plays through is unplugged.
+    if (this.playRequests.isRequested()) await Tone.start();
   }
 
   /**

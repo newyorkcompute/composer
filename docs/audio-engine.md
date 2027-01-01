@@ -46,7 +46,7 @@ The whole score is sent again after each edit. That keeps the two sides from dri
 
 ## Where the sound comes out
 
-Settings has a list of outputs, and [`sound-output.ts`](../apps/desktop/src/renderer/lib/audio/sound-output.ts) tells both engines which one to use, since samples and count-in clicks always play through the browser. While the chosen output is unplugged, both use the computer's default. The browser hides the ids of devices, so the native engine finds the same one by its name.
+Settings has a list of outputs, and [`sound-output.ts`](../apps/desktop/src/renderer/lib/audio/sound-output.ts) tells both engines which one to use, since samples and count-in clicks always play through the browser. While the chosen output is unplugged, both use the computer's default. The browser hides the ids of devices, so the native engine finds the same one by its name. On a Mac, when the output is plugged back in, songs return to it, but Chromium can keep playing samples and clicks through the default.
 
 ## Changing a song while it plays
 
