@@ -128,15 +128,17 @@ export function buildStemFileNames(
   return fileNames;
 }
 
-function hasContent(
-  id: string,
-  { midiEvents, audioEvents }: BounceSchedule,
-  fromSeconds: number,
-): boolean {
-  return [...midiEvents, ...audioEvents].some(
-    ({ trackId, startSeconds, durationSeconds }) =>
-      trackId === id && startSeconds + durationSeconds > fromSeconds,
-  );
+function hasContent(id: string, { midiEvents, audioEvents }: BounceSchedule): boolean {
+  return [...midiEvents, ...audioEvents].some(({ trackId }) => trackId === id);
+}
+
+/** Quieter than the smallest step of a 16-bit file. */
+export const SILENCE = 1e-5;
+
+function isSilent(buffer: AudioBuffer): boolean {
+  return Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
+    buffer.getChannelData(channel),
+  ).every((samples) => samples.every((sample) => Math.abs(sample) < SILENCE));
 }
 
 export const DEFAULT_SAMPLE_RATE = 44100;
@@ -753,6 +755,7 @@ type RenderStemParams = {
   onStemProgress: (trackId: string, phase: BouncePhase, phaseProgress: number) => void;
 };
 
+/** Null if nothing of the track is heard in the chosen bars, not even what rings on from before. */
 async function renderStemToWav({
   track,
   project,
@@ -762,7 +765,7 @@ async function renderStemToWav({
   options,
   barsStartSeconds,
   onStemProgress,
-}: RenderStemParams): Promise<StemBounceResult> {
+}: RenderStemParams): Promise<StemBounceResult | null> {
   const stemMissingAssets = stemMissingAssetsForSchedule(
     schedule,
     buffers as Map<string, AudioBuffer>,
@@ -782,6 +785,11 @@ async function renderStemToWav({
   throwIfAborted(options.signal);
   onStemProgress(track.id, "rendering", 1);
   onStemProgress(track.id, "encoding", 0);
+
+  if (options.bars && stemMissingAssets.length === 0 && isSilent(audioBuffer)) {
+    onStemProgress(track.id, "encoding", 1);
+    return null;
+  }
 
   const wav = encodeAudioBufferToWav(audioBuffer, options.stemFormat);
 
@@ -816,7 +824,7 @@ export async function bounceProjectStemsToWav(
       const alone = withOnlyTrack(project, track);
       return { track, project: alone, schedule: buildBounceSchedule(alone) };
     })
-    .filter(({ track, schedule }) => hasContent(track.id, schedule, barsStartSeconds));
+    .filter(({ track, schedule }) => hasContent(track.id, schedule));
   if (stems.length === 0) return [];
 
   const loadAudioBuffer = options.loadAudioBuffer ?? defaultLoadAudioBuffer;
@@ -850,7 +858,7 @@ export async function bounceProjectStemsToWav(
     renderClip: shareClipRenders(options.renderClip ?? renderClipAudio, options.signal),
   };
 
-  return mapWithBoundedConcurrency(
+  const results = await mapWithBoundedConcurrency(
     stems,
     concurrency,
     (stem) =>
@@ -864,6 +872,7 @@ export async function bounceProjectStemsToWav(
       }),
     options.signal,
   );
+  return results.filter((stem) => stem !== null);
 }
 
 /**

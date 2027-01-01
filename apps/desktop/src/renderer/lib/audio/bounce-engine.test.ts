@@ -348,10 +348,10 @@ describe("bounceProjectToWav", () => {
 
 describe("only some bars", () => {
   /** Each sample says which bar it is in. */
-  function renderBars(project: Project, bars: number): number {
+  function renderBars(project: Project, bars: number, silentFromBar = Infinity): number {
     const barFrames = Math.round((4 * 60 * 44_100) / project.tempo);
     const samples = Float32Array.from({ length: bars * barFrames }, (_, frame) =>
-      (Math.floor(frame / barFrames) + 1) / 100,
+      frame < silentFromBar * barFrames ? (Math.floor(frame / barFrames) + 1) / 100 : 0,
     );
     Offline.mockImplementation(async () => ({
       get: () => ({
@@ -381,10 +381,13 @@ describe("only some bars", () => {
     expect(samples.at(-1)! / 0x7fff).toBeCloseTo(0.03, 3);
   });
 
-  it("makes no stem of a track that is over before them", async () => {
-    const project = { ...shortProject(), lengthBars: 4 };
-    renderBars(project, 4);
+  it("makes a stem of a track only if it is heard in them, if only as an echo", async () => {
+    const song = shortProject();
+    const project = { ...song, tempo: 120, lengthBars: 4, tracks: song.tracks.slice(0, 1) };
     const options = { bars: { startBar: 3, endBar: 4 }, loadAudioBuffer: async () => null };
+    renderBars(project, 4);
+    expect(await bounceProjectStemsToWav(project, options)).toHaveLength(1);
+    renderBars(project, 4, 3);
     expect(await bounceProjectStemsToWav(project, options)).toEqual([]);
   });
 });

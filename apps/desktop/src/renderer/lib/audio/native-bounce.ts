@@ -10,6 +10,7 @@ import {
   DEFAULT_SAMPLE_RATE,
   eventSourceKey,
   renderMixes,
+  SILENCE,
   type BounceOptions,
   type LoadedSong,
   type RenderSong,
@@ -29,9 +30,6 @@ const PART_SECONDS = 10;
 
 /** Enough for plugins to work on a few blocks. */
 const SETTLE_SECONDS = 0.1;
-
-/** Quieter than the smallest step of a 16-bit file. */
-const SILENCE = 1e-5;
 
 /** After this much silence no plugin is waiting to repeat what it heard. A bar at 60 BPM is as long. */
 const LONGEST_ECHO_SECONDS = 4;
