@@ -786,7 +786,9 @@ async function renderStemToWav({
   onStemProgress(track.id, "rendering", 1);
   onStemProgress(track.id, "encoding", 0);
 
-  if (options.bars && stemMissingAssets.length === 0 && isSilent(audioBuffer)) {
+  // A missing file or a failed effect may be why it is silent, and the export has to say so.
+  const hasProblem = stemMissingAssets.length > 0 || effectWarnings.length > 0;
+  if (options.bars && !hasProblem && isSilent(audioBuffer)) {
     onStemProgress(track.id, "encoding", 1);
     return null;
   }
