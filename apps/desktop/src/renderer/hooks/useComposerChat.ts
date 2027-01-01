@@ -25,7 +25,7 @@ import { withEditorToolLock } from "@/lib/agent/editor-tool-lock";
 import { ChatPausedError, IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
 import { clipContextRefs } from "@/lib/agent/chat-context-refs";
 import { chatStartIndex } from "@/lib/agent/new-chat";
-import { toolNameOfPart } from "@/lib/agent/tool-parts";
+import { asksUser, toolNameOfPart } from "@/lib/agent/tool-parts";
 import {
   countSteps,
   requestClipId,
@@ -122,6 +122,8 @@ export interface UseComposerChatOptions {
   moveCycleWithBars?: MoveCycleWithBars;
   /** What is selected. A request is about this, unless it is about one clip. */
   contextRefs?: AgentContextRef[];
+  /** Whether the user wrote something that the model should read before its next step. */
+  isMessageWaiting?: () => boolean;
 }
 
 /**
@@ -139,6 +141,10 @@ export function useComposerChat(
   useLayoutEffect(() => {
     getAudioReferenceConditioningTargetRef.current =
       options.getAudioReferenceConditioningTarget;
+  });
+  const isMessageWaitingRef = useRef(options.isMessageWaiting);
+  useLayoutEffect(() => {
+    isMessageWaitingRef.current = options.isMessageWaiting;
   });
   const storeRef = useRef(store);
   useLayoutEffect(() => {
@@ -202,6 +208,11 @@ export function useComposerChat(
     sendAutomaticallyWhen: (options) => {
       if (isTurnStale() || wasLatestStepEmptyRef.current) return false;
       if (!lastAssistantMessageIsCompleteWithToolCalls(options)) return false;
+      // A question to the user comes first, because what they wrote before it can't be the answer.
+      if (isMessageWaitingRef.current?.() && !asksUser(options.messages.at(-1))) {
+        setPause(null);
+        return false;
+      }
       const isAtLimit = countSteps(options.messages) - stepsBeforeTurnRef.current >= MAX_REPLY_STEPS;
       if (isAtLimit) setPause("step-limit");
       return !isAtLimit;
