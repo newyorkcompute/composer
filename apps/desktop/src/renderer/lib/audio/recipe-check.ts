@@ -19,6 +19,8 @@ const TOO_LOUD_FOR_A_REST = 0.01;
 const TOO_MUCH_OFFSET = 0.05;
 const LEVEL_TO_MEASURE = 0.1;
 
+const SILENCE: Sides = [new Float32Array(0), new Float32Array(0)];
+
 const LEVELS = { min: 0.05, max: 8 };
 
 type Sides = [left: Float32Array, right: Float32Array];
@@ -83,11 +85,13 @@ function difference(one: Sides, other: Sides, from = 0, to = one[0].length): num
 /** Whether what the sound left behind in a loop never fades. Noise of the effect's own doesn't count. */
 function staysForGood(recipe: Recipe, values: Values, secondsPerBeat: number): boolean {
   const heard = play(recipe, values, secondsPerBeat, 2, soundToTest());
-  const alone = play(recipe, values, secondsPerBeat, 2);
   const start = framesOf(SOUND_SECONDS);
   const middle = start + framesOf(REST_SECONDS);
-  const last = difference(heard, alone, middle);
-  return last > TOO_LOUD_FOR_A_REST && last > STAYS * difference(heard, alone, start, middle);
+  const staysNextTo = (other: Sides) => {
+    const last = difference(heard, other, middle);
+    return last > TOO_LOUD_FOR_A_REST && last > STAYS * difference(heard, other, start, middle);
+  };
+  return staysNextTo(SILENCE) && staysNextTo(play(recipe, values, secondsPerBeat, 2));
 }
 
 /** All knobs as they start, all the way up, all the way down, and each one all the way up. */
@@ -105,25 +109,24 @@ export type RecipeCheck = { ok: true; recipe: Recipe } | { ok: false; problem: s
 
 /**
  * Plays a new effect before anyone hears it. Without a level of its own, it gets the one at which it
- * is as loud as the sound that goes in.
+ * is as loud as the sound that goes in. It takes about a second, with pauses for the window.
  */
-export function checkRecipe(
+export async function checkRecipe(
   { level, ...rest }: Omit<Recipe, "level"> & { level?: number },
   secondsPerBeat: number,
-): RecipeCheck {
+): Promise<RecipeCheck> {
   const sound = soundToTest();
   // Quiet, so that it stays below the ceiling.
   const measured: Recipe = { ...rest, level: LEVEL_TO_MEASURE };
   const heard = play(measured, {}, secondsPerBeat, 1, sound);
-  const silence: Sides = [new Float32Array(0), new Float32Array(0)];
-  if (difference(heard, silence) / LEVEL_TO_MEASURE < SILENT) {
+  if (difference(heard, SILENCE) / LEVEL_TO_MEASURE < SILENT) {
     return { ok: false, problem: "Nothing comes out of it. Check what goes into the output, and how loud each part is." };
   }
   const offset = sumOf(heard, (sample) => sample) / (2 * heard[0].length * LEVEL_TO_MEASURE);
   if (Math.abs(offset) > TOO_MUCH_OFFSET) {
     return { ok: false, problem: "Its sound sits above or below zero, which costs loudness and clicks. Add movement to the sound by multiplying, or end with a highpass at 20 Hz." };
   }
-  const matched = (LEVEL_TO_MEASURE * Math.sqrt(energyOf(sound) / energyOf(heard)));
+  const matched = LEVEL_TO_MEASURE * Math.sqrt(energyOf(sound) / energyOf(heard));
   const recipe: Recipe = {
     ...rest,
     level: level ?? Number(Math.min(LEVELS.max, Math.max(LEVELS.min, matched)).toFixed(3)),
@@ -131,9 +134,12 @@ export function checkRecipe(
   if (difference(play({ ...rest, level: 1 }, {}, secondsPerBeat, 1, sound), sound) < UNCHANGED) {
     return { ok: false, problem: "With its knobs as they start, the sound stays as it was. Have them start where the effect is easy to hear." };
   }
-  const endless = placesToTry(rest.knobs).find(({ values }) => staysForGood(recipe, values, secondsPerBeat));
-  if (endless) {
-    return { ok: false, problem: `It never fades away ${endless.where}. Have each loop come back with less than 0.95 of itself.` };
+  for (const { where, values } of placesToTry(rest.knobs)) {
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop -- so that the window can draw in between
+    await new Promise((resolve) => setTimeout(resolve));
+    if (staysForGood(recipe, values, secondsPerBeat)) {
+      return { ok: false, problem: `It never fades away ${where}. Have each loop come back with less than 0.95 of itself.` };
+    }
   }
   return { ok: true, recipe };
 }

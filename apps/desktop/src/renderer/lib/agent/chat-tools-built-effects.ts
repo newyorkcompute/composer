@@ -42,7 +42,7 @@ function findBuiltEffect(
 }
 
 /** Reads what the chat wrote, and plays it before the user does. */
-function toRecipe(input: EffectRecipeInput, { tempo }: Project): Found<{ recipe: Recipe }> {
+async function toRecipe(input: EffectRecipeInput, deps: ChatToolDeps): Promise<Found<{ recipe: Recipe }>> {
   const parsed = recipeSchema.safeParse({ ...input, level: input.level ?? SOME_LEVEL });
   if (!parsed.success) {
     const problems = parsed.error.issues.slice(0, 5).map(({ path, message }) => {
@@ -52,7 +52,9 @@ function toRecipe(input: EffectRecipeInput, { tempo }: Project): Found<{ recipe:
     });
     return fail(`The effect can't be played. ${problems.join(". ")}.`);
   }
-  const check = checkRecipe({ ...parsed.data, level: input.level }, 60 / tempo);
+  const generation = deps.getProjectGeneration();
+  const check = await checkRecipe({ ...parsed.data, level: input.level }, 60 / deps.getStore().committed.tempo);
+  if (deps.getProjectGeneration() !== generation) return fail("Another song was opened meanwhile.");
   return check.ok ? check : fail(check.problem);
 }
 
@@ -74,6 +76,9 @@ export async function runBuildEffect(
   { trackId, position, effect }: AgentToolInput<"buildEffect">,
   deps: ChatToolDeps,
 ): Promise<ToolResult> {
+  const made = await toRecipe(effect, deps);
+  if (!made.ok) return made;
+  // Only now, because the user can change the song during the check.
   const project = deps.getStore().committed;
   const found = findChannel(project, trackId);
   if (!found.ok) return found;
@@ -82,8 +87,6 @@ export async function runBuildEffect(
   if (channel.inserts.length >= MAX_TRACK_INSERTS) {
     return fail(`"${channel.name}" already has ${MAX_TRACK_INSERTS} effects.`);
   }
-  const made = toRecipe(effect, project);
-  if (!made.ok) return made;
   const insert = createRecipeInsert(made.recipe);
   const added = [...channel.inserts, insert];
   const inserts = position === undefined ? added : moveTrackInsert(added, insert.id, position - 1);
@@ -110,19 +113,21 @@ export async function runChangeBuiltEffect(
   { effect, knobs = [], ...request }: AgentToolInput<"changeBuiltEffect">,
   deps: ChatToolDeps,
 ): Promise<ToolResult> {
+  const made = effect && (await toRecipe(effect, deps));
+  if (made && !made.ok) return made;
+  // Only now, because the user can change the song during the check.
   const project = deps.getStore().committed;
   const found = findBuiltEffect(project, request);
   if (!found.ok) return found;
   const { channel, insert } = found;
+  const recipe = made?.recipe ?? insert.recipe;
   if (channel.locked) return fail(`"${channel.name}" is locked, so its effects can't change.`);
-  const made = effect ? toRecipe(effect, project) : { ok: true as const, recipe: insert.recipe };
-  if (!made.ok) return made;
 
-  const known = new Set(made.recipe.knobs.map(({ id }) => id));
+  const known = new Set(recipe.knobs.map(({ id }) => id));
   const missing = knobs.find(({ id }) => !known.has(id));
   if (missing) return fail(`It has no knob with the id “${missing.id}”. It has: ${[...known].join(", ")}.`);
   const kept = Object.fromEntries(Object.entries(insert.values).filter(([id]) => known.has(id)));
-  const changed: RecipeInsert = { ...insert, recipe: made.recipe, values: kept, bypass: false };
+  const changed: RecipeInsert = { ...insert, recipe, values: kept, bypass: false };
   // A knob that a curve moves would not be heard.
   const automated = knobs
     .flatMap(({ id }) => insertAutomationTarget(changed, id) ?? [])
@@ -134,10 +139,9 @@ export async function runChangeBuiltEffect(
     insert.id,
     Object.fromEntries(knobs.map(({ id, value }) => [id, value])),
   );
-  const isLost = (target: string) =>
-    parseRecipeTarget(target)?.insertId === insert.id;
+  const isOfEffect = (target: string) => parseRecipeTarget(target)?.insertId === insert.id;
   const automation = channel.automation.filter(
-    ({ target }) => !isLost(target) || hasAutomationTarget({ ...channel, inserts }, target),
+    ({ target }) => !isOfEffect(target) || hasAutomationTarget({ ...channel, inserts }, target),
   );
   const lost = channel.automation.length - automation.length;
   return keep(
