@@ -66,8 +66,9 @@ export default function TermsPage() {
 
         <Topic title="Free credits">
           <p>
-            New accounts get free AI credits, once for each person. Everyone’s free credits share a daily and a
-            monthly limit, so they can pause for a while. We can change or end the offer for new accounts.
+            New accounts get free AI credits, once for each person. On the Free plan, you can use a limited amount of
+            them a day. Everyone’s free credits also share a daily and a monthly limit, so they can pause for a while. We
+            can change or end the offer for new accounts.
           </p>
           <p>
             Credits only pay for AI in Composer. They aren’t money, and you can’t sell them or give them to someone

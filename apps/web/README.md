@@ -56,6 +56,7 @@ Everyone gets free credits once, when they first sign in: 2,000 for the first 10
 - `packages/database` remembers a fingerprint of their mailbox, also after they delete the account. Other ways to write the same address, such as `ana+1@`, count as the same person.
 - Throwaway addresses can sign in and pay, but get nothing free. The list comes from `disposable-email-domains-js`, so update that package now and then.
 - On Vercel, BotID checks each start of a sign-in, and each entry on an email list. It needs no setup. A page that calls `isBot()` has to be listed in `instrumentation-client.ts`, or everyone there counts as a bot.
+- Nobody on the Free plan can use more than $10 of free credits a day, so that one person can't use up everyone's. The limit is `account_trial_daily_usd`. The pricing page says it too, in `Questions.tsx`. Paid credits don't count, and a paid plan has no such limit.
 - What gets past all this is limited by the smaller spending cap for free credits, `trial_daily_usd` and `trial_monthly_usd`. It covers the welcome credits too, so raise it, and the cap for everyone, before you invite many people.
 
 ## Set up payments

@@ -6,6 +6,13 @@ import { isMusicGenerationError } from "@composer/ai-music/errors";
 import { describeError } from "@composer/cloud/error-report";
 import { sendToPostHog } from "@/lib/posthog";
 
+/** The limits for a day start again at midnight UTC, which the person who reads this can't be expected to convert. */
+function untilTomorrow(): string {
+  const HOUR_MS = 3_600_000;
+  const hours = Math.ceil((24 * HOUR_MS - (Date.now() % (24 * HOUR_MS))) / HOUR_MS);
+  return hours === 1 ? "within an hour" : `in ${hours} hours`;
+}
+
 /** Why an AI request was turned away, at no cost to the account. Composer shows the message as it is. */
 const REFUSALS = {
   invalid: [400, "Composer's server couldn't read this request, so it was free. If Composer has an update, install it and try again."],
@@ -25,7 +32,8 @@ const REFUSALS = {
   ai_paused: [503, "AI is paused for everyone right now. Your credits are safe, and editing still works."],
   spending_cap: [503, "AI is paused for everyone right now. Your credits are safe, and editing still works."],
   trial_cap: [503, "Free credits are paused for everyone right now. Yours are safe. Try again later, or use your own API keys to go on now."],
-} as const satisfies Record<string, readonly [status: number, message: string]>;
+  account_trial_cap: [429, () => `This needs more free credits than you can still use today. You can use more of them ${untilTomorrow()}, or go on now with your own API keys.`],
+} as const satisfies Record<string, readonly [status: number, message: string | (() => string)]>;
 
 export type RefusalReason = keyof typeof REFUSALS;
 
@@ -40,12 +48,14 @@ export const ledgerReasonSchema = z.enum([
   "ai_paused",
   "spending_cap",
   "trial_cap",
+  "account_trial_cap",
 ]);
 
 export class Refusal extends Error {
   /** The `cause` of an invalid request is reported, without what the request held. */
   constructor(readonly reason: RefusalReason, options?: ErrorOptions) {
-    super(REFUSALS[reason][1], options);
+    const message = REFUSALS[reason][1];
+    super(typeof message === "string" ? message : message(), options);
     this.name = "Refusal";
   }
 }

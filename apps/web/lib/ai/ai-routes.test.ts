@@ -570,6 +570,16 @@ describe("limits", () => {
     expect(model.doStreamCalls).toHaveLength(0);
   });
 
+  it("says when free credits go on, once an account has used its share for the day", async () => {
+    signedInAs = await ledger.reset({ credits: 2000, source: "trial" });
+    await ledger.db.exec("update public.ai_limits set account_trial_daily_usd = 0.01");
+    await expect(chat()).rejects.toMatchObject({
+      reason: "account_trial_cap",
+      message: expect.stringMatching(/in \d+ hours|within an hour/),
+    });
+    expect(model.doStreamCalls).toHaveLength(0);
+  });
+
   it("stops at the spending cap, and emails about it once", async () => {
     await ledger.db.exec("update public.ai_limits set daily_usd = 0.04");
     await expect(composer.lyria().generate({ requestId, prompt: "Jazz", musicLengthMs: 60_000 })).rejects.toThrow(

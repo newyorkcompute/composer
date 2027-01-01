@@ -351,6 +351,50 @@ describe("the smaller cap for free credits", () => {
   });
 });
 
+describe("the free credits that one account can use in a day", () => {
+  beforeEach(async () => {
+    await setLimits("trial_daily_usd = 100, daily_usd = 100");
+    await add(ana, 2000, { source: "trial" });
+    await add(ben, 2000, { source: "trial" });
+  });
+
+  it("stops at $10, without stopping others", async () => {
+    await spend(ana, 9 * DOLLAR);
+    expect(await reserved(ana, 2 * DOLLAR, { least: CREDIT })).toMatchObject({ heldMicros: DOLLAR });
+    expect(await reserve(ana, CREDIT)).toEqual({ allowed: false, reason: "account_trial_cap" });
+    expect(await total(ana)).toBe(10 * DOLLAR);
+    expect(await reserve(ben, 10 * DOLLAR)).toMatchObject({ allowed: true });
+  });
+
+  it("starts again the next day", async () => {
+    const { requestId } = await reserved(ana, 10 * DOLLAR);
+    await finish(requestId, 10 * DOLLAR);
+    await makeOlder(requestId, "1 day");
+    expect(await reserve(ana, 10 * DOLLAR)).toMatchObject({ allowed: true });
+  });
+
+  it("counts what a request cost, not all that it held", async () => {
+    const { requestId } = await reserved(ana, 10 * DOLLAR);
+    await finish(requestId, DOLLAR);
+    expect(await reserve(ana, 9 * DOLLAR)).toMatchObject({ allowed: true });
+  });
+
+  it("leaves paid credits alone", async () => {
+    await spend(ana, 10 * DOLLAR);
+    await add(ana, 1000);
+    expect(await reserve(ana, 11 * DOLLAR)).toEqual({ allowed: false, reason: "account_trial_cap" });
+    await spend(ana, 10 * DOLLAR);
+    expect(await balance(ana)).toMatchObject({ topUpMicros: 0, trialMicros: 10 * DOLLAR });
+  });
+
+  it("doesn't hold for people on a paid plan", async () => {
+    await call("save_subscription", "sub", ana, "plus", "active", IN_A_MONTH, null, YESTERDAY);
+    await spend(ana, 15 * DOLLAR);
+    expect(await reserve(ana, 6 * DOLLAR)).toEqual({ allowed: false, reason: "no_credits" });
+    expect(await reserve(ana, 5 * DOLLAR)).toMatchObject({ allowed: true });
+  });
+});
+
 describe("abuse prevention", () => {
   beforeEach(async () => {
     await add(ana, 1000);
