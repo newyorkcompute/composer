@@ -348,7 +348,7 @@ describe("a device that can't start", () => {
     expect(paths(chain)).toEqual([EQ_PATH]);
     expect(onInsertWarning).toHaveBeenCalledExactlyOnceWith({
       insertId: "compressor",
-      type: "compressor",
+      name: "Compressor",
       message: "Compressor could not start, so the sound skips it.",
     });
 

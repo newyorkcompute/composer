@@ -111,6 +111,9 @@ export const recipeShapeSchema = z
   })
   .strict();
 
+/** Where the knobs of a recipe are, by their ids. */
+export const recipeValuesSchema = z.record(nameSchema, numberSchema).readonly();
+
 export type Recipe = z.infer<typeof recipeShapeSchema>;
 export type RecipeBlock = Recipe["blocks"][number];
 export type RecipeKnob = Recipe["knobs"][number];

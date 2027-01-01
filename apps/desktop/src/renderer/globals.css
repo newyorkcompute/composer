@@ -3594,6 +3594,11 @@ body {
   width: 18rem;
 }
 
+/* A described effect has up to eight knobs. */
+.editor-device[data-device-type="recipe"]:has(.editor-device-param:nth-child(7)) {
+  width: 19rem;
+}
+
 .editor-device[data-device-type="samples"] {
   width: 19rem;
 }
@@ -3729,7 +3734,11 @@ body {
   gap: 0.25rem;
 }
 
-.editor-device:is([data-device-type="flanger"], [data-device-type="phaser"])
+.editor-device:is(
+    [data-device-type="flanger"],
+    [data-device-type="phaser"],
+    [data-device-type="recipe"]:has(.editor-device-param:nth-child(7))
+  )
   .editor-device-params {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }

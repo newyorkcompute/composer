@@ -1,10 +1,10 @@
 import type { WavSampleFormat } from "./encode-wav";
 import { MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME } from "@composer/song/mix-channels";
-import { TRACK_INSERT_LABELS, type TrackInsertType } from "@composer/song/track-inserts";
 
 export type BounceEffectWarning = {
   trackId: string;
-  type: TrackInsertType;
+  /** What people call the device. */
+  name: string;
   message: string;
 };
 
@@ -19,8 +19,8 @@ export function summarizeBounceEffectWarnings(
     [MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME],
     ...channels.map(({ id, name }) => [id, name] as const),
   ]);
-  const labels = warnings.map(({ trackId, type }) =>
-    `${TRACK_INSERT_LABELS[type]} on ${channelNames.get(trackId) ?? "Track"}`,
+  const labels = warnings.map(({ trackId, name }) =>
+    `${name} on ${channelNames.get(trackId) ?? "Track"}`,
   );
   const uniqueParts = [...new Set(labels)];
   const listed = uniqueParts.slice(0, 5).join(", ");

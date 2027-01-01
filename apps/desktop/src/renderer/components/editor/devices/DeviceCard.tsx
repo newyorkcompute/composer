@@ -1,10 +1,11 @@
 "use client";
 
-import type { KeyboardEvent, PointerEvent } from "react";
+import type { ComponentProps, KeyboardEvent, PointerEvent } from "react";
 import { GripVertical, Power, X } from "lucide-react";
 import { EditorButton } from "@/components/ui/editor-chrome";
 import { cn } from "@composer/ui/lib/utils";
 import type { Track } from "@composer/song";
+import { withRecipeReset } from "@composer/song/recipe-knobs";
 import type { TrackAutomation } from "@composer/song/track-automation";
 import {
   defaultInsertParams,
@@ -17,6 +18,7 @@ import {
 import { AutomateButton } from "./AutomateButton";
 import { DeviceControls } from "./DeviceControls";
 import { PluginControls } from "./PluginControls";
+import { RecipeControls } from "./RecipeControls";
 import type { InsertEditing } from "./useInsertEditing";
 
 export function DeviceCard({
@@ -98,7 +100,11 @@ export function DeviceCard({
             editor="device-reset"
             disabled={disabled}
             onClick={() =>
-              editing.commit(updateTrackInsert(editing.inserts, insert, defaultInsertParams(insert.type)))
+              editing.commit(
+                insert.type === "recipe"
+                  ? withRecipeReset(editing.inserts, insert.id)
+                  : updateTrackInsert(editing.inserts, insert, defaultInsertParams(insert.type)),
+              )
             }
             aria-label={`Reset ${label}`}
           >
@@ -120,31 +126,50 @@ export function DeviceCard({
           {warning}
         </p>
       ) : null}
-      {insert.type === "plugin" ? (
-        <PluginControls
-          channelId={channelId}
-          insert={insert}
-          tracks={tracks}
-          disabled={disabled}
-          onSidechainChange={(trackId) =>
-            editing.commit(withSidechain(editing.inserts, insert.id, trackId))
-          }
-        />
-      ) : (
-        <DeviceControls
-          channelId={channelId}
-          insert={insert}
-          editing={editing}
-          isShared={isShared}
-          disabled={disabled}
-          tracks={tracks}
-          automateButton={(param) =>
-            automation && (
-              <AutomateButton channelId={channelId} automation={automation} insert={insert} param={param} />
-            )
-          }
-        />
-      )}
+      <Controls
+        channelId={channelId}
+        insert={insert}
+        editing={editing}
+        isShared={isShared}
+        disabled={disabled}
+        tracks={tracks}
+        automateButton={(param) =>
+          automation && (
+            <AutomateButton channelId={channelId} automation={automation} insert={insert} param={param} />
+          )
+        }
+      />
     </section>
   );
+}
+
+/** What a device can be set to. */
+function Controls({
+  insert,
+  isShared,
+  automateButton,
+  ...props
+}: Pick<ComponentProps<typeof DeviceControls>, "isShared" | "automateButton"> & {
+  channelId: string;
+  insert: TrackInsert;
+  editing: InsertEditing;
+  disabled: boolean;
+  tracks: readonly Track[];
+}) {
+  const { channelId, editing, disabled, tracks } = props;
+  if (insert.type === "plugin") {
+    return (
+      <PluginControls
+        channelId={channelId}
+        insert={insert}
+        tracks={tracks}
+        disabled={disabled}
+        onSidechainChange={(trackId) => editing.commit(withSidechain(editing.inserts, insert.id, trackId))}
+      />
+    );
+  }
+  if (insert.type === "recipe") {
+    return <RecipeControls insert={insert} editing={editing} disabled={disabled} automateButton={automateButton} />;
+  }
+  return <DeviceControls insert={insert} isShared={isShared} automateButton={automateButton} {...props} />;
 }

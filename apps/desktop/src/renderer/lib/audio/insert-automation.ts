@@ -12,7 +12,8 @@ import {
   automationValueToHeight,
   insertAutomationTarget,
 } from "@composer/song/automation-targets";
-import type { StockInsert, TrackInsert, TrackInserts, TrackInsertType } from "@composer/song/track-inserts";
+import { recipeKnobAt, recipeKnobPosition, recipeKnobValue } from "@composer/song/recipe-knobs";
+import type { OwnInsert, OwnInsertType, TrackInsert, TrackInserts } from "@composer/song/track-inserts";
 import type { ControlRule } from "./device-controls";
 
 /** The stretch of the song that a set of curves is scheduled for. */
@@ -30,8 +31,24 @@ interface InsertCurve {
   lane: TrackAutomationLane;
 }
 
-const settingOf = (insert: TrackInsert, name: string): number =>
-  Number((insert as unknown as Record<string, unknown>)[name]);
+const settingNames = (insert: TrackInsert): string[] =>
+  insert.type === "recipe" ? insert.recipe.knobs.map(({ id }) => id) : Object.keys(insert);
+
+/** A setting as its curve has it. */
+function settingOf(insert: TrackInsert, name: string): number {
+  if (insert.type !== "recipe") return Number((insert as unknown as Record<string, unknown>)[name]);
+  const knob = insert.recipe.knobs.find(({ id }) => id === name)!;
+  return recipeKnobPosition(knob, recipeKnobValue(insert, knob));
+}
+
+/** The device with some settings as their curves have them. */
+function withSettings<T extends TrackInsert>(insert: T, settings: Record<string, number>): T {
+  if (insert.type !== "recipe") return { ...insert, ...settings };
+  const turned = insert.recipe.knobs.flatMap((knob) =>
+    knob.id in settings ? [[knob.id, recipeKnobAt(knob, settings[knob.id]!)]] : [],
+  );
+  return { ...insert, values: { ...insert.values, ...Object.fromEntries(turned) } };
+}
 
 function insertCurves(
   insert: TrackInsert,
@@ -61,8 +78,8 @@ function crossings({ lane }: InsertCurve, value: number): number[] {
 
 /** How one of a device's audio settings moves in the window. Null when no curve moves it. */
 export function buildControlSchedule(
-  control: ControlRule<TrackInsertType>,
-  insert: StockInsert,
+  control: ControlRule<OwnInsertType>,
+  insert: OwnInsert,
   automation: TrackAutomation,
   { windowStartBeat, windowEndBeat, secondsPerBeat }: Omit<AutomationWindow, "audioStartTime">,
 ): TrackAutomationSchedule | null {
@@ -70,10 +87,9 @@ export function buildControlSchedule(
   if (curves.length === 0) return null;
 
   const valueWith = (settingAt: (curve: InsertCurve) => number) =>
-    control.value({
-      ...insert,
-      ...Object.fromEntries(curves.map((curve) => [curve.name, settingAt(curve)])),
-    });
+    control.value(
+      withSettings(insert, Object.fromEntries(curves.map((curve) => [curve.name, settingAt(curve)]))),
+    );
   const settingAt = ({ lane, baseValue }: InsertCurve, beat: number) =>
     evaluateAutomationAtBeat({ lane, baseValue, beat });
   /** A curve jumps from the setting's own value to its first point. */
@@ -114,8 +130,8 @@ export function buildControlSchedule(
  * of the window. With it, the song sounds the same wherever playback starts, and in an export.
  */
 export function turnsBefore(
-  rate: ControlRule<TrackInsertType>,
-  insert: StockInsert,
+  rate: ControlRule<OwnInsertType>,
+  insert: OwnInsert,
   automation: TrackAutomation,
   window: AutomationWindow,
 ): number {
@@ -148,15 +164,15 @@ export function insertsAtTheirPeak(
   automation: TrackAutomation,
 ): TrackInserts {
   return inserts.map((insert) => {
-    const curves = insertCurves(insert, Object.keys(insert), automation);
-    return {
-      ...insert,
-      ...Object.fromEntries(
+    const curves = insertCurves(insert, settingNames(insert), automation);
+    return withSettings(
+      insert,
+      Object.fromEntries(
         curves.map(({ name, baseValue, lane }) => [
           name,
           Math.max(baseValue, ...lane.points.map(({ value }) => value)),
         ]),
       ),
-    };
+    );
   });
 }

@@ -1,13 +1,15 @@
 import * as Tone from "tone";
 import {
+  type OwnInsertType,
   type TrackInsertOf,
   type TrackInsertParams,
   type TrackInsertType,
 } from "@composer/song/track-inserts";
-import { FILTER_RULES, settingRule, type ControlRule } from "./device-controls";
+import { FILTER_RULES, recipeRules, settingRule, type ControlRule } from "./device-controls";
 import { createDuckerNode } from "./ducker-node";
 import { createEffectNode, type StockEffectType } from "./effect-node";
 import { EQ_BANDS } from "./eq-bands";
+import { createRecipeNode } from "./recipe-node";
 import { rampParam, type RampableParam } from "./ramp-param";
 import type { SchedulableParam } from "./track-automation-audio";
 
@@ -23,12 +25,12 @@ const REVERB_REBUILD_DELAY_MS = 120;
 const REVERB_CROSSFADE_SECONDS = 0.05;
 
 /** One audio setting that can move while the sound plays, by hand or along a curve. */
-export interface InsertControl<T extends TrackInsertType> extends ControlRule<T> {
+export interface InsertControl<T extends OwnInsertType> extends ControlRule<T> {
   param: SchedulableParam & RampableParam;
 }
 
 /** The sound of one device. */
-export interface InsertNode<T extends TrackInsertType> {
+export interface InsertNode<T extends OwnInsertType> {
   input: Tone.ToneAudioNode;
   output: Tone.ToneAudioNode;
   controls: readonly InsertControl<T>[];
@@ -38,6 +40,12 @@ export interface InsertNode<T extends TrackInsertType> {
     rate: InsertControl<T>;
     /** Puts it at a place in its cycle, from 0 to 1, at this audio time. */
     moveTo(turns: number, audioTime: number): void;
+  };
+  /** On a device that has to know where in the song each sample is. */
+  song?: {
+    /** The song plays from here between these audio times. */
+    play(songSeconds: number, startTime: number, endTime: number): void;
+    stop(audioTime: number): void;
   };
   /** On a device that listens to another sound: which one, and how much earlier than its own that comes. */
   listenTo?(source: Tone.ToneAudioNode | null, aheadSeconds: number): void;
@@ -293,10 +301,16 @@ function createFilter(insert: TrackInsertOf<"filter">): InsertNode<"filter"> {
 function createEffect<T extends StockEffectType>(insert: TrackInsertOf<T>): InsertNode<T> {
   const { settings, moveTo, ...node } = createEffectNode(insert);
   const controls = settings.map(({ name, signal }) =>
-    settingControl<T>(insert.type, name, signal),
+    settingControl<T>(insert.type as T, name, signal),
   );
-  const rate = controls.find(({ follows }) => follows.some((name) => name === "rateHz"));
+  const rate = controls.find(({ follows }) => follows.includes("rateHz"));
   return { ...node, controls, ...(rate ? { movement: { rate, moveTo } } : {}) };
+}
+
+/** An effect that someone described in words. */
+function createRecipe(insert: TrackInsertOf<"recipe">, secondsPerBeat: number): InsertNode<"recipe"> {
+  const { knobs, ...node } = createRecipeNode(insert, secondsPerBeat);
+  return { ...node, controls: recipeRules(insert.recipe).map((rule, index) => ({ ...rule, param: knobs[index]! })) };
 }
 
 const CREATE_NODE: {
@@ -320,11 +334,11 @@ const CREATE_NODE: {
   utility: createEffect,
 };
 
-export function createInsertNode<T extends TrackInsertType>(
+export function createInsertNode<T extends OwnInsertType>(
   insert: TrackInsertOf<T>,
   secondsPerBeat: number,
 ): InsertNode<T> {
-  const create: (insert: TrackInsertOf<T>, secondsPerBeat: number) => InsertNode<T> =
-    CREATE_NODE[insert.type];
+  const all = { ...CREATE_NODE, recipe: createRecipe };
+  const create = all[insert.type] as unknown as (insert: TrackInsertOf<T>, secondsPerBeat: number) => InsertNode<T>;
   return create(insert, secondsPerBeat);
 }

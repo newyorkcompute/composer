@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { recipeSchema } from "./recipe-program";
+import { recipeValuesSchema, type Recipe } from "./recipes";
 
 /** The stock devices, in the order the "Add device" menu lists them. */
 export const TRACK_INSERT_TYPES = [
@@ -180,10 +182,25 @@ type InsertByType = {
     (T extends "compressor" ? Listener : unknown);
 };
 
-export type TrackInsertOf<T extends TrackInsertType> = InsertByType[T];
+/** An effect that someone described in words. It sounds the same in every engine. */
+export interface RecipeInsert {
+  id: string;
+  type: "recipe";
+  bypass: boolean;
+  recipe: Recipe;
+  /** Where its knobs are, by their ids. A knob that isn't here is where the recipe starts it. */
+  values: Readonly<Record<string, number>>;
+}
 
-/** One of Composer's own devices. */
+/** The devices that Composer itself plays, unlike a plugin. */
+export type OwnInsertType = TrackInsertType | "recipe";
+
+export type TrackInsertOf<T extends OwnInsertType> = (InsertByType & { recipe: RecipeInsert })[T];
+
+/** One of the devices that come with Composer. */
 export type StockInsert = TrackInsertOf<TrackInsertType>;
+
+export type OwnInsert = StockInsert | RecipeInsert;
 
 /** An effect from outside Composer, such as a VST3 plugin. Its settings are in its own window. */
 export interface PluginInsert extends PluginSound, Listener {
@@ -192,7 +209,7 @@ export interface PluginInsert extends PluginSound, Listener {
   bypass: boolean;
 }
 
-export type TrackInsert = StockInsert | PluginInsert;
+export type TrackInsert = OwnInsert | PluginInsert;
 
 /** A track's devices, in the order the sound runs through them. */
 export type TrackInserts = readonly TrackInsert[];
@@ -284,6 +301,9 @@ export const trackInsertsSchema = z
       insertSchema("phaser"),
       insertSchema("tremolo"),
       insertSchema("utility"),
+      z
+        .object({ ...insertBaseShape, type: z.literal("recipe"), recipe: recipeSchema, values: recipeValuesSchema })
+        .strict(),
       pluginSoundSchema
         .extend({
           ...insertBaseShape,
@@ -304,11 +324,13 @@ export function defaultInsertParams<T extends TrackInsertType>(type: T): TrackIn
   ) as TrackInsertParams<T>;
 }
 
-const newInsertId = () => `insert-${crypto.randomUUID()}`;
+export const newInsertId = () => `insert-${crypto.randomUUID()}`;
 
 /** What people call a device. */
-export const insertLabel = (insert: TrackInsert): string =>
-  insert.type === "plugin" ? insert.name : TRACK_INSERT_LABELS[insert.type];
+export function insertLabel(insert: TrackInsert): string {
+  if (insert.type === "plugin") return insert.name;
+  return insert.type === "recipe" ? insert.recipe.name : TRACK_INSERT_LABELS[insert.type];
+}
 
 export function createPluginInsert(name: string, id: string = newInsertId()): PluginInsert {
   return { id, type: "plugin", bypass: false, name };
@@ -320,7 +342,7 @@ export function createTrackInsert<T extends TrackInsertType>(
   id: string = newInsertId(),
 ): TrackInsertOf<T> {
   const insert = { id, type, bypass: false, ...defaultInsertParams(type) };
-  return insert as TrackInsertOf<T>;
+  return insert as unknown as TrackInsertOf<T>;
 }
 
 /** A new track has no devices. */

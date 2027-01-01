@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { DEMO_PROJECT } from "./demo";
 import { describeProjectChanges } from "./describe-changes";
+import { TEST_RECIPES } from "./recipe-fixtures";
+import { createRecipeInsert, withRecipeValues } from "./recipe-knobs";
 import { createPluginInsert, createTrackInsert, withSidechain } from "./track-inserts";
 import type { AudioClip, Project } from "./types";
 
@@ -26,6 +28,20 @@ const song = (changes: Partial<AudioClip>) =>
   ({ ...DEMO_PROJECT, tracks: [{ ...track, clips: [{ ...clip, ...changes }] }] }) as Project;
 
 describe("describeProjectChanges", () => {
+  it("names a described effect, its knobs and another version of it", () => {
+    const withEffects = (masterInserts: Project["masterInserts"]) => ({ ...DEMO_PROJECT, masterInserts }) as Project;
+    const tide = createRecipeInsert(TEST_RECIPES.tide, "tide");
+    const turned = withRecipeValues([tide], "tide", { pull: 0.5 });
+    const changes = (before: Project["masterInserts"], after: Project["masterInserts"]) =>
+      describeProjectChanges(withEffects(before), withEffects(after));
+    expect(changes([], turned)).toEqual(["Master: added Tide", "Master: Tide pull 50%"]);
+    expect(changes([tide], turned)).toEqual(["Master: Tide pull 80% → 50%"]);
+    const louder = { ...tide, recipe: { ...tide.recipe, level: 2 } };
+    expect(changes([tide], [louder])).toEqual(["Master: Tide works differently now"]);
+    const renamed = { ...tide, recipe: { ...tide.recipe, name: "Undertow" } };
+    expect(changes([tide], [renamed])).toEqual(["Master: Tide is now Undertow"]);
+  });
+
   it("says nothing about a song that was only saved and opened, which reorders its fields", () => {
     const reordered = Object.fromEntries(Object.entries(clip).reverse());
     const opened = { ...DEMO_PROJECT, tracks: [{ ...track, clips: [reordered] }] } as unknown as Project;
