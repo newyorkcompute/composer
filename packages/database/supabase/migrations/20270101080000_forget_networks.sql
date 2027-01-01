@@ -2,8 +2,9 @@
 -- that. Later they would only say which requests came from one place, also once an account is deleted.
 -- So they are erased after 30 days, which leaves the column empty.
 
--- Only has the rows that still hold one, so looking for old ones stays quick.
+-- Only have the rows that still hold one, so looking for old ones stays quick.
 create index ai_requests_kept_network on public.ai_requests (created_at) where network <> '';
+create index song_reports_kept_network on public.song_reports (created_at) where network <> '';
 
 create function public.forget_old_networks() returns trigger
 language plpgsql set search_path = ''
