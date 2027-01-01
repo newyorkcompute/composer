@@ -128,12 +128,12 @@ function reconcilePlacementBeatEvidence(
   return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
 }
 
-/** Lyria and ACE Music write a minimum length, however short the part that was asked for. */
+/** All services but ElevenLabs write a minimum length, however short the part that was asked for. */
 function isLongerThanAsked(
   input: Pick<PlaceGeneratedAudioPreviewInput, "imported">,
 ): boolean {
   const provider = input.imported.generationSuccess?.provider;
-  return provider === "lyria" || provider === "acemusic";
+  return provider !== undefined && provider !== "elevenlabs";
 }
 
 interface PartTiming {
@@ -145,7 +145,7 @@ interface PartTiming {
 
 const UNKNOWN_TIMING: PartTiming = { beatGrid: null, soundStartSeconds: null };
 
-/** Where the sound and the beats start in a Lyria or ACE Music part for a bar range. */
+/** Where the sound and the beats start in a part for a bar range that came back longer. */
 async function measurePartTiming(
   input: AlignmentInput,
   tempoBpm: number,

@@ -365,7 +365,7 @@ async function runGenerateAudio(
       promptPathMaxMs,
     );
   }
-  // Lyria and ACE Music write a minimum length, and a short part is cut out of that.
+  // All services but ElevenLabs write a minimum length, and a short part is cut out of that.
   const promptBarCount = Math.max(
     timing.barCount,
     Math.ceil((timing.barCount * minMs) / timing.requestedLengthMs),

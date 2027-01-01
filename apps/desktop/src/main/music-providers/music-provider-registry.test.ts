@@ -29,6 +29,7 @@ function createRegistry(
     elevenLabsSettings: settings("elevenlabs"),
     geminiSettings: settings("lyria"),
     aceMusicSettings: settings("acemusic"),
+    murekaSettings: settings("mureka"),
     finetuneSelection: { resolveForGeneration: vi.fn() } as never,
     credits: {
       activeClient: async () => (credits ? ({} as never) : null),

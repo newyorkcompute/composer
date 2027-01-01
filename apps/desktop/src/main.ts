@@ -27,6 +27,7 @@ import { ComposerCredits } from "./main/composer-credits";
 import { developmentPayment, developmentServer, loadEnvironmentFiles } from "./main/development";
 import { createBrowserWindow, loadEditor } from "./main/create-browser-window";
 import { AceMusicSettingsService } from "./main/ace-music-settings-service";
+import { MurekaSettingsService } from "./main/mureka-settings-service";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
 import { FeedbackService } from "./main/feedback-service";
 import { fileErrorMessage } from "./main/file-error-message";
@@ -263,6 +264,14 @@ async function start(): Promise<void> {
       "ACE Music",
     ),
   );
+  const murekaSettingsService = new MurekaSettingsService(
+    new ApiKeyCredentialStore(
+      app.getPath("userData"),
+      keyStorage,
+      "mureka-credentials.json",
+      "Mureka",
+    ),
+  );
   const anthropicSettingsService = new AnthropicSettingsService(
     new ApiKeyCredentialStore(
       app.getPath("userData"),
@@ -343,6 +352,7 @@ async function start(): Promise<void> {
       finetuneSelection: finetuneSelectionService,
       geminiSettings: geminiSettingsService,
       aceMusicSettings: aceMusicSettingsService,
+      murekaSettings: murekaSettingsService,
       selection: musicProviderSelection,
     });
     return {
@@ -477,6 +487,7 @@ async function start(): Promise<void> {
     settings: settingsService,
     geminiSettings: geminiSettingsService,
     aceMusicSettings: aceMusicSettingsService,
+    murekaSettings: murekaSettingsService,
     anthropicSettings: anthropicSettingsService,
     chatProvider,
     credits,

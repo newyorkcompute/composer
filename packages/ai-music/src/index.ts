@@ -1,5 +1,5 @@
 export * from "./errors";
-export { generateAceMusic, type AceMusicDeps, type AceMusicGenerateInput } from "./ace-music";
+export { generateAceMusic, type AceMusicGenerateInput } from "./ace-music";
 export * from "./ace-music-limits";
 export {
   draftElevenLabsPlan,
@@ -23,4 +23,7 @@ export { generateLyriaMusic, type LyriaDeps, type LyriaGenerateInput } from "./l
 export * from "./lyria-limits";
 export * from "./lyria-song";
 export { LyriaRequestError } from "./lyria-request-error";
+export { generateMurekaMusic, type MurekaGenerateInput } from "./mureka";
+export * from "./mureka-limits";
 export type { MusicGenerationResult } from "./result";
+export type { SongTaskDeps } from "./song-task";

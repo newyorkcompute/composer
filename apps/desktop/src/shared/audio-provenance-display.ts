@@ -7,8 +7,16 @@ export const ELEVENLABS_RIGHTS_NOTICE_TEXT =
 export const LYRIA_RIGHTS_NOTICE_TEXT =
   "Lyria outputs include SynthID watermarking and C2PA metadata. Usage rights depend on Google Gemini API terms; Composer does not grant additional rights.";
 
-export const ACE_MUSIC_RIGHTS_NOTICE_TEXT =
-  "Usage rights depend on ACE Music's API terms; Composer does not grant additional rights.";
+const RIGHTS_NOTICE_TEXTS: Record<
+  Exclude<AudioGenerationMetadata["provider"], "elevenlabs">,
+  string
+> = {
+  lyria: LYRIA_RIGHTS_NOTICE_TEXT,
+  acemusic:
+    "Usage rights depend on ACE Music's API terms; Composer does not grant additional rights.",
+  mureka:
+    "Usage rights depend on Mureka's API terms; Composer does not grant additional rights.",
+};
 
 export interface AudioProvenanceDisplayRow {
   label: string;
@@ -70,10 +78,7 @@ export function buildAudioProvenanceDisplay(
     }
     return {
       rows,
-      rightsText:
-        metadata.provider === "acemusic"
-          ? ACE_MUSIC_RIGHTS_NOTICE_TEXT
-          : LYRIA_RIGHTS_NOTICE_TEXT,
+      rightsText: RIGHTS_NOTICE_TEXTS[metadata.provider],
       exportData: metadata,
     };
   }

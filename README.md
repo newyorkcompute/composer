@@ -101,6 +101,7 @@ Open **Settings → API keys** (`Cmd/Ctrl+,`) and add at least one:
 | Anthropic | Claude in chat |
 | ElevenLabs | Music, and stems for guitar and piano. Needs a paid account |
 | ACE Music | Whole songs. Needs prepaid API credit |
+| Mureka | Whole songs. Needs prepaid API credit |
 
 A Gemini key is the best one to start with. [AI services](docs/ai-services.md) explains what each can do, what gets uploaded, what costs money, and how to control Composer from other AI apps.
 
@@ -143,7 +144,7 @@ npm run dev
 | [`apps/web`](apps/web/README.md) | The website, accounts and the AI service |
 | [`packages/song`](packages/song/README.md) | The song format and its editing rules |
 | [`packages/listen`](packages/listen/README.md) | Finding tempo, key, chords and notes in audio |
-| [`packages/ai-music`](packages/ai-music/README.md) | Requests to Lyria, ElevenLabs and ACE Music |
+| [`packages/ai-music`](packages/ai-music/README.md) | Requests to Lyria, ElevenLabs, ACE Music and Mureka |
 | [`packages/ui`](packages/ui/README.md) | Knobs, faders, buttons, menus, dialogs and colors |
 | [`packages/effects`](packages/effects/README.md) | The sound of the effects |
 | [`packages/engine`](packages/engine/README.md) | The native audio engine, which the Mac app uses |

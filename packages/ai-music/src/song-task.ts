@@ -1,0 +1,155 @@
+import { setTimeout as sleep } from "node:timers/promises";
+
+import { z } from "zod";
+
+import { MusicCancelledError, MusicGenerationError } from "./errors";
+import type { MusicGenerationResult } from "./result";
+
+/** How often to ask whether a song is done. */
+export const POLL_MS = 5_000;
+/** One song at a time is the limit of most accounts, so a second one waits this long for its turn. */
+const TIMEOUT_MS = 15 * 60_000;
+/** Polls or downloads in a row that may fail before the song is given up. */
+const MAX_FAILURES = 5;
+
+export interface SongTaskDeps {
+  apiKey: string;
+  signal?: AbortSignal;
+  fetch?: typeof fetch;
+  /** Called once for a song that the service charges for, also when nobody waits for it any more. */
+  onCharge?: () => void;
+  /** Waits between requests. Tests replace it. */
+  wait?: (ms: number, signal: AbortSignal) => Promise<unknown>;
+}
+
+interface Refusal {
+  /** What went wrong, in plain words. */
+  message: string;
+  retryAfterMs?: number;
+  /** Waiting won't help, such as when the credit has run out. */
+  isFinal?: boolean;
+}
+
+/** A service that takes a song as a task, and is asked again and again until the song is done. */
+export interface SongService {
+  name: string;
+  explain(response: Response): Promise<Refusal>;
+}
+
+interface SongRequestOptions extends Pick<RequestInit, "method" | "body" | "headers"> {
+  /** For a download link, which needs no key and leads to another host. */
+  isPublic?: boolean;
+  /**
+   * For a request that may be charged twice when it is sent twice. It is only repeated after a
+   * 429, and this is what to say when it got no answer.
+   */
+  onlyOnce?: string;
+}
+
+/** Fetches and reads, and asks again while the service is busy or the connection drops, also halfway. */
+type SongRequest = <T>(
+  url: string,
+  read: (response: Response) => Promise<T>,
+  options?: SongRequestOptions,
+) => Promise<T>;
+
+export const readJson = (response: Response): Promise<unknown> => response.json();
+const readAudio = (response: Response) => response.arrayBuffer();
+
+/** Statuses after which the same request can be sent again. */
+const canRetry = (status: number) => status === 409 || status === 429 || status >= 500;
+
+export interface SongTask {
+  request: SongRequest;
+  /** Reads an answer, and says so in plain words when it isn't the one the service documents. */
+  readAnswer<T>(schema: z.ZodType<T>, body: unknown): T;
+  /** Asks for the task until `isDone`. */
+  poll<T>(url: string, schema: z.ZodType<T>, isDone: (task: T) => boolean): Promise<T>;
+  download(url: string): Promise<Uint8Array>;
+}
+
+/** Runs the steps of one song, within the time it may take and until the user stops it. */
+export async function runSongTask(
+  service: SongService,
+  deps: SongTaskDeps,
+  steps: (task: SongTask) => Promise<MusicGenerationResult>,
+): Promise<MusicGenerationResult> {
+  const deadline = AbortSignal.timeout(TIMEOUT_MS);
+  const signal = deps.signal ? AbortSignal.any([deps.signal, deadline]) : deadline;
+  try {
+    return await steps(createTask(service, deps, signal));
+  } catch (error) {
+    if (deps.signal?.aborted) throw new MusicCancelledError();
+    if (deadline.aborted) {
+      throw new MusicGenerationError(
+        `${service.name} took longer than 15 minutes. If the song still finishes, ${service.name} charges for it.`,
+      );
+    }
+    throw error;
+  }
+}
+
+function createTask(
+  service: SongService,
+  { apiKey, fetch: fetchImpl = fetch, wait = defaultWait }: SongTaskDeps,
+  signal: AbortSignal,
+): SongTask {
+  const request: SongRequest = async (url, read, options = {}) => {
+    const { isPublic, onlyOnce, headers, ...init } = options;
+    let failures = 0;
+    for (;;) {
+      let response: Response | undefined;
+      try {
+        response = await fetchImpl(url, {
+          ...init,
+          headers: { ...headers, ...(isPublic ? {} : { Authorization: `Bearer ${apiKey}` }) },
+          signal,
+        });
+        if (response.ok) return await read(response);
+      } catch {
+        signal.throwIfAborted();
+        response = undefined;
+      }
+
+      if (!response && onlyOnce) throw new MusicGenerationError(onlyOnce);
+      const refusal: Refusal = response
+        ? await service.explain(response)
+        : { message: `Could not reach ${service.name}. Check your connection.` };
+      // A full queue isn't a failure: the song waits until the one before it is done.
+      const isBusy = response?.status === 429;
+      if (!isBusy) failures += 1;
+      if (
+        refusal.isFinal ||
+        failures >= MAX_FAILURES ||
+        (response && !canRetry(response.status)) ||
+        (onlyOnce && !isBusy)
+      ) {
+        throw new MusicGenerationError(refusal.message);
+      }
+      await wait(Math.max(POLL_MS, refusal.retryAfterMs ?? 0), signal);
+    }
+  };
+
+  const readAnswer: SongTask["readAnswer"] = (schema, body) => {
+    const parsed = schema.safeParse(body);
+    if (parsed.success) return parsed.data;
+    throw new MusicGenerationError(
+      `Composer could not read ${service.name}'s answer. The song may still have been made and charged.`,
+    );
+  };
+
+  return {
+    request,
+    readAnswer,
+    poll: async (url, schema, isDone) => {
+      for (;;) {
+        await wait(POLL_MS, signal);
+        const task = readAnswer(schema, await request(url, readJson));
+        if (isDone(task)) return task;
+      }
+    },
+    download: async (url) => new Uint8Array(await request(url, readAudio, { isPublic: true })),
+  };
+}
+
+const defaultWait = (ms: number, signal: AbortSignal) => sleep(ms, undefined, { signal });

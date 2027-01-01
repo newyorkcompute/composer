@@ -460,7 +460,7 @@ export const SCENES = [
   },
   {
     id: "app-settings",
-    open: (page) => press(page, "menuitem", "Add OpenAI, Claude, ElevenLabs, or ACE Music key…"),
+    open: (page) => press(page, "menuitem", "Add OpenAI, Claude, ElevenLabs, ACE Music, or Mureka key…"),
     shows: find("button", "Anthropic Claude"),
   },
   {

@@ -53,7 +53,7 @@ describe("a song from ACE Music", () => {
     expect(new TextDecoder().decode(audio)).toBe("fLaC");
     expect(metadata).toMatchObject({
       provider: "acemusic",
-      aceMusicOutputFormat: "audio/flac",
+      outputFormat: "audio/flac",
       providerRequestId: "t_1",
       lyrics,
     });
@@ -88,7 +88,7 @@ describe("a song from ACE Music", () => {
   it("is an MP3 when there is no FLAC", async () => {
     const mp3Only = { ...DONE, result: { songs: [{ audio_url: MP3_URL, flac_url: null }] } };
     const { song, fetch } = makeSong([json(TASK), json(mp3Only), new Response("ID3")]);
-    expect((await song).metadata.aceMusicOutputFormat).toBe("audio/mpeg");
+    expect((await song).metadata.outputFormat).toBe("audio/mpeg");
     expect(fetch.mock.lastCall![0]).toBe(MP3_URL);
   });
 

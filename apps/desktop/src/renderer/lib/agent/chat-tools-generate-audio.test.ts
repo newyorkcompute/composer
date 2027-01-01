@@ -196,8 +196,11 @@ describe("generateAudio chat tool", () => {
     });
   });
 
-  it("cuts an ACE Music song to the bars of a short part, and keeps where it came from", async () => {
-    getMusicProvider.mockResolvedValue({ activeProviderId: "acemusic" });
+  it.each([
+    ["acemusic", "acemusic1.1-preview", "ACE Music"],
+    ["mureka", "mureka-9.6", "Mureka"],
+  ])("cuts a song from %s to the bars of a short part, and keeps where it came from", async (provider, modelId, name) => {
+    getMusicProvider.mockResolvedValue({ activeProviderId: provider });
     invokeMusicGenerate.mockResolvedValue({
       assetPath: "assets/generated.flac",
       url: "composer-asset://generated.flac",
@@ -205,10 +208,10 @@ describe("generateAudio chat tool", () => {
       generationSuccess: {
         clientRequestId: REQUEST_ID,
         generationMode: "prompt",
-        provider: "acemusic",
-        modelId: "acemusic1.1-preview",
+        provider,
+        modelId,
         providerRequestId: "t_1",
-        aceMusicOutputFormat: "audio/flac",
+        outputFormat: "audio/flac",
       },
     });
     vi.mocked(loadAudioDurationBeats).mockResolvedValue(64);
@@ -224,12 +227,12 @@ describe("generateAudio chat tool", () => {
       },
     );
 
-    expect(result).toMatchObject({ madeWith: "ACE Music · about $0.15" });
+    expect(result).toMatchObject({ madeWith: `${name} · about $0.15` });
     const { clip } = dispatch.mock.calls[0]![0].transaction.takes[0].patches.at(-1);
     expect(clip.durationBeats).toBe(16);
     expect(clip.generationMetadata).toMatchObject({
-      provider: "acemusic",
-      modelId: "acemusic1.1-preview",
+      provider,
+      modelId,
       outputFormat: "audio/flac",
       providerRequestId: "t_1",
     });

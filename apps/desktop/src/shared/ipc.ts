@@ -117,6 +117,10 @@ export const IPC_CHANNELS = {
   settingsSetAceMusic: "settings:ace-music:set",
   settingsRemoveAceMusic: "settings:ace-music:remove",
   settingsTestAceMusic: "settings:ace-music:test",
+  settingsGetMureka: "settings:mureka:get",
+  settingsSetMureka: "settings:mureka:set",
+  settingsRemoveMureka: "settings:mureka:remove",
+  settingsTestMureka: "settings:mureka:test",
   settingsGetAnthropic: "settings:anthropic:get",
   settingsSetAnthropic: "settings:anthropic:set",
   settingsRemoveAnthropic: "settings:anthropic:remove",
@@ -447,6 +451,10 @@ export interface ComposerDesktopApi {
     setAceMusic(apiKey: string): Promise<ApiKeySettingsStatus>;
     removeAceMusic(): Promise<ApiKeySettingsStatus>;
     testAceMusic(): Promise<ApiKeyConnectionTestResult>;
+    getMureka(): Promise<ApiKeySettingsStatus>;
+    setMureka(apiKey: string): Promise<ApiKeySettingsStatus>;
+    removeMureka(): Promise<ApiKeySettingsStatus>;
+    testMureka(): Promise<ApiKeyConnectionTestResult>;
     getAnthropic(): Promise<ApiKeySettingsStatus>;
     setAnthropic(apiKey: string): Promise<ApiKeySettingsStatus>;
     removeAnthropic(): Promise<ApiKeySettingsStatus>;

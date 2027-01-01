@@ -100,6 +100,12 @@ const api: ComposerDesktopApi = {
     removeAceMusic: () =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsRemoveAceMusic),
     testAceMusic: () => ipcRenderer.invoke(IPC_CHANNELS.settingsTestAceMusic),
+    getMureka: () => ipcRenderer.invoke(IPC_CHANNELS.settingsGetMureka),
+    setMureka: (apiKey) =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsSetMureka, apiKey),
+    removeMureka: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsRemoveMureka),
+    testMureka: () => ipcRenderer.invoke(IPC_CHANNELS.settingsTestMureka),
     getAnthropic: () =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsGetAnthropic),
     setAnthropic: (apiKey) =>

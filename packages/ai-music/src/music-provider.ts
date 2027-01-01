@@ -5,7 +5,8 @@
  * Concrete backends differ: ElevenLabs uses composition plans + song IDs;
  * Google Lyria 4 uses Interactions API turns (`previous_interaction_id`) and
  * has different duration floors (~45s for lyria-4) and no finetunes. ACE Music
- * only writes whole songs, so the other two do everything else.
+ * and
+ * Mureka only write whole songs, so the other two do everything else.
  *
  * Lyria runs on the Gemini key. Unsupported capabilities throw
  * MusicCapabilityUnsupportedError.
@@ -14,8 +15,9 @@ import { ELEVENLABS_MUSIC_MODEL_ID } from "@composer/song/music-generation-prove
 
 import { ACE_MUSIC_MAX_MS, ACE_MUSIC_MIN_MS, ACE_MUSIC_MODEL_ID } from "./ace-music-limits";
 import { LYRIA_SONG_MODEL_ID } from "./lyria-limits";
+import { MUREKA_MAX_MS, MUREKA_MIN_MS, MUREKA_MODEL_ID } from "./mureka-limits";
 
-export const MUSIC_PROVIDER_IDS = ["elevenlabs", "lyria", "acemusic"] as const;
+export const MUSIC_PROVIDER_IDS = ["elevenlabs", "lyria", "acemusic", "mureka"] as const;
 
 export type MusicProviderId = (typeof MUSIC_PROVIDER_IDS)[number];
 
@@ -23,6 +25,7 @@ export const MUSIC_PROVIDER_NAMES: Record<MusicProviderId, string> = {
   elevenlabs: "ElevenLabs",
   lyria: "Google Lyria",
   acemusic: "ACE Music",
+  mureka: "Mureka",
 };
 
 interface MusicModelName {
@@ -33,12 +36,16 @@ interface MusicModelName {
 
 /** Keyed by the exact model ID, so a new model does not compile until it is named here. */
 const MUSIC_MODEL_NAMES: Record<
-  typeof ELEVENLABS_MUSIC_MODEL_ID | typeof LYRIA_SONG_MODEL_ID | typeof ACE_MUSIC_MODEL_ID,
+  | typeof ELEVENLABS_MUSIC_MODEL_ID
+  | typeof LYRIA_SONG_MODEL_ID
+  | typeof ACE_MUSIC_MODEL_ID
+  | typeof MUREKA_MODEL_ID,
   MusicModelName
 > = {
   music_v2_5: { name: "ElevenLabs Music v2.5", shortName: "ElevenLabs v2.5" },
   "lyria-4": { name: "Google Lyria 4", shortName: "Lyria 4" },
   [ACE_MUSIC_MODEL_ID]: { name: "ACE Music v1.1 Preview", shortName: "ACE Music v1.1" },
+  [MUREKA_MODEL_ID]: { name: "Mureka V9.6", shortName: "Mureka V9.6" },
 };
 
 /** The model each provider makes new music with. */
@@ -46,6 +53,7 @@ export const MUSIC_MODELS: Record<MusicProviderId, MusicModelName> = {
   elevenlabs: MUSIC_MODEL_NAMES[ELEVENLABS_MUSIC_MODEL_ID],
   lyria: MUSIC_MODEL_NAMES[LYRIA_SONG_MODEL_ID],
   acemusic: MUSIC_MODEL_NAMES[ACE_MUSIC_MODEL_ID],
+  mureka: MUSIC_MODEL_NAMES[MUREKA_MODEL_ID],
 };
 
 /** Active when the user has neither picked a provider nor saved a key. */
@@ -56,6 +64,7 @@ export const MUSIC_PROVIDER_PREFERENCE: readonly MusicProviderId[] = [
   "lyria",
   "elevenlabs",
   "acemusic",
+  "mureka",
 ];
 
 export type MusicProviderCapability =
@@ -164,6 +173,28 @@ export const ACE_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities = {
   },
 };
 
+/**
+ * Its API can also change, extend and layer songs, but only with models older than V9.6.
+ * @see https://platform.mureka.ai/pricing
+ */
+export const MUREKA_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities = {
+  promptGenerate: true,
+  compositionPlan: false,
+  inpaint: false,
+  referenceConditioning: false,
+  stemSeparation: false,
+  addLayer: false,
+  score: false,
+  finetunes: false,
+  progressStreaming: false,
+  multiTurnEdit: false,
+  duration: {
+    minMs: MUREKA_MIN_MS,
+    maxMs: MUREKA_MAX_MS,
+    promptPathMaxMs: MUREKA_MAX_MS,
+  },
+};
+
 export const MUSIC_PROVIDER_CAPABILITIES: Record<
   MusicProviderId,
   MusicProviderCapabilities
@@ -171,6 +202,7 @@ export const MUSIC_PROVIDER_CAPABILITIES: Record<
   elevenlabs: ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES,
   lyria: LYRIA_MUSIC_PROVIDER_CAPABILITIES,
   acemusic: ACE_MUSIC_PROVIDER_CAPABILITIES,
+  mureka: MUREKA_MUSIC_PROVIDER_CAPABILITIES,
 };
 
 /** Longest song any provider writes from a prompt. */
@@ -233,6 +265,8 @@ export function missingMusicProviderMessage(
 const LYRIA_USD_PER_REQUEST = 0.1;
 /** For a song of any length. */
 const ACE_MUSIC_USD_PER_SONG = 0.15;
+/** With the lyrics given, or for an instrumental. */
+const MUREKA_USD_PER_SONG = 0.15;
 /** The API's list price. A subscription's included minutes come off it. */
 const ELEVENLABS_USD_PER_MINUTE = 0.15;
 
@@ -250,6 +284,7 @@ export function musicUsd(
 ): number | null {
   if (providerId === "lyria") return LYRIA_USD_PER_REQUEST * requests;
   if (providerId === "acemusic") return ACE_MUSIC_USD_PER_SONG * requests;
+  if (providerId === "mureka") return MUREKA_USD_PER_SONG * requests;
   return lengthMs === undefined ? null : (lengthMs / 60_000) * ELEVENLABS_USD_PER_MINUTE;
 }
 

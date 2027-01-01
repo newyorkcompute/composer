@@ -1,3 +1,5 @@
+import { generateAceMusic } from "@composer/ai-music/ace-music";
+import { generateMurekaMusic } from "@composer/ai-music/mureka";
 import {
   DEFAULT_MUSIC_PROVIDER_ID,
   musicProviderFor,
@@ -9,22 +11,24 @@ import {
 import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 
 import type { AceMusicSettingsService } from "../ace-music-settings-service";
+import type { MurekaSettingsService } from "../mureka-settings-service";
 import type { ComposerCredits } from "../composer-credits";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { GeminiSettingsService } from "../gemini-settings-service";
 import type { MusicFinetuneSelectionService } from "../music-finetune-selection-service";
 import type { CountUsage } from "../reports";
 import type { ProviderSelectionStore } from "../provider-selection-store";
-import { AceMusicProvider } from "./ace-music-provider";
 import { countMusic } from "./count-music";
 import { ElevenLabsMusicProvider, elevenLabsOnCredits } from "./elevenlabs-music-provider";
 import { LyriaMusicProvider } from "./lyria-music-provider";
 import type { MusicAudioProvider } from "./music-audio-provider";
+import { WholeSongProvider } from "./whole-song-provider";
 
 export type MusicProviderRegistryDeps = {
   elevenLabsSettings: ElevenLabsSettingsService;
   geminiSettings: GeminiSettingsService;
   aceMusicSettings: AceMusicSettingsService;
+  murekaSettings: MurekaSettingsService;
   finetuneSelection: MusicFinetuneSelectionService;
   selection: Pick<ProviderSelectionStore<MusicProviderId>, "get" | "set">;
   credits?: Pick<ComposerCredits, "activeClient" | "elevenLabsClient">;
@@ -52,8 +56,16 @@ export class MusicProviderRegistry {
         credits: deps.credits,
         onSpend: deps.onSpend,
       }),
-      acemusic: new AceMusicProvider({
+      acemusic: new WholeSongProvider({
+        id: "acemusic",
+        generate: generateAceMusic,
         settings: deps.aceMusicSettings,
+        onSpend: deps.onSpend,
+      }),
+      mureka: new WholeSongProvider({
+        id: "mureka",
+        generate: generateMurekaMusic,
+        settings: deps.murekaSettings,
         onSpend: deps.onSpend,
       }),
     };
@@ -109,6 +121,7 @@ export class MusicProviderRegistry {
       elevenlabs: this.deps.elevenLabsSettings,
       lyria: this.deps.geminiSettings,
       acemusic: this.deps.aceMusicSettings,
+      mureka: this.deps.murekaSettings,
     }[providerId];
     try {
       return (await settings.getStatus()).configured;

@@ -38,6 +38,7 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.openAiSettings,
     deps.geminiSettings,
     deps.aceMusicSettings,
+    deps.murekaSettings,
     deps.anthropicSettings,
     deps.chatProvider,
     deps.projectsFolder,

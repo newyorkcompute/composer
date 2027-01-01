@@ -1,20 +1,20 @@
 # @composer/ai-music
 
-Makes music with Google's Lyria, ElevenLabs and ACE Music: write a song or a part from a prompt, sing given lyrics, follow a piece of audio, and change or extend a song. ACE Music only writes whole songs. Lyria can also add one new part to a mix, and ElevenLabs can compose from a plan with sections and split a recording into stems. It is not published yet.
+Makes music with Google's Lyria, ElevenLabs, ACE Music and Mureka: write a song or a part from a prompt, sing given lyrics, follow a piece of audio, and change or extend a song. ACE Music and Mureka only write whole songs. Lyria can also add one new part to a mix, and ElevenLabs can compose from a plan with sections and split a recording into stems. It is not published yet.
 
 ## Which one to use
 
-| | Lyria | ElevenLabs | ACE Music |
-| --- | --- | --- | --- |
-| Write a song, with or without lyrics | `generateLyriaMusic` | `generateElevenLabsMusic` | `generateAceMusic` |
-| Replace a section | `replaceLyriaSection` | `replaceElevenLabsSection` | |
-| Make a song longer | `extendLyriaSong` | `extendElevenLabsSong` | |
-| Follow a recording | `followLyriaReference` | `followElevenLabsReference` | |
-| Add one part to a mix | `addLyriaPart` | | |
-| Plan the sections first | | `draftElevenLabsPlan` | |
-| Split into stems | | `splitElevenLabsStems` | |
+| | Lyria | ElevenLabs | ACE Music | Mureka |
+| --- | --- | --- | --- | --- |
+| Write a song, with or without lyrics | `generateLyriaMusic` | `generateElevenLabsMusic` | `generateAceMusic` | `generateMurekaMusic` |
+| Replace a section | `replaceLyriaSection` | `replaceElevenLabsSection` | | |
+| Make a song longer | `extendLyriaSong` | `extendElevenLabsSong` | | |
+| Follow a recording | `followLyriaReference` | `followElevenLabsReference` | | |
+| Add one part to a mix | `addLyriaPart` | | | |
+| Plan the sections first | | `draftElevenLabsPlan` | | |
+| Split into stems | | `splitElevenLabsStems` | | |
 
-You need a key from [Google AI Studio](https://aistudio.google.com/apikey), [ElevenLabs](https://elevenlabs.io/app/settings/api-keys) or [ACE Music](https://acemusic.ai/developer/keys/), and pay them for what you make. The keys belong on a server or in Electron's main process, never in a web page.
+You need a key from [Google AI Studio](https://aistudio.google.com/apikey), [ElevenLabs](https://elevenlabs.io/app/settings/api-keys) [ACE Music](https://acemusic.ai/developer/keys/) or [Mureka](https://platform.mureka.ai), and pay them for what you make. The keys belong on a server or in Electron's main process, never in a web page.
 
 `requestId` is any text of your own. It comes back in `metadata.clientRequestId`. `signal` is an `AbortSignal` that stops the request, and you can leave it out.
 
@@ -119,7 +119,7 @@ const { audio, metadata } = await generateAceMusic(
 );
 ```
 
-- `audio` holds a FLAC, or an MP3 if ACE Music made no FLAC. `metadata.aceMusicOutputFormat` says which. Songs are 30 seconds to 6 minutes long, so cut out a shorter part yourself.
+- `audio` holds a FLAC, or an MP3 if ACE Music made no FLAC. `metadata.outputFormat` says which. Songs are 30 seconds to 6 minutes long, so cut out a shorter part yourself.
 - To build a song around chords and a melody, pass `score` with the text that `writeAceMusicScore` from `@composer/ai-music/ace-music-score` writes. ACE Music follows it loosely.
 - ACE Music doesn't write lyrics. With `forceInstrumental: false` and no `lyrics`, it throws before it asks for anything.
 - `requestId` has to be new for each song: with the same one, you get the same song again.
@@ -135,3 +135,25 @@ node --env-file=.env packages/ai-music/scripts/make-ace-song.mjs my-song "90s R&
 ## Tests
 
 Tests pass their own `fetch`, so they never reach a paid service.
+
+## Mureka
+
+```ts
+import { generateMurekaMusic } from "@composer/ai-music";
+
+const { audio, metadata, sections } = await generateMurekaMusic(
+  {
+    requestId: crypto.randomUUID(),
+    prompt: "90s R&B, warm Rhodes, a smooth female lead",
+    lyrics: "[Verse]\nCity lights are low",
+    musicLengthMs: 180_000,
+  },
+  { apiKey: process.env.MUREKA_API_KEY },
+);
+```
+
+- It makes one song with Mureka V9.6, 2 to 5 minutes long. `audio` holds a FLAC, or an MP3 if there is no FLAC, and `metadata.outputFormat` says which.
+- `prompt` can have 1,024 characters. With a longer one, or with `forceInstrumental: false` and no `lyrics`, it throws before it asks for anything.
+- `sections` says when each verse and chorus plays, if Mureka does.
+- Most accounts make one song at a time. Another request waits for its turn, for 15 minutes at most.
+- Mureka has no way to recognize a repeated request, so a request for a song is never sent twice after an error. Mureka can't cancel a song either: after `signal` stops one, it is still charged, and `onCharge` is still called.
