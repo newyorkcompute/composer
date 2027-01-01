@@ -8,6 +8,7 @@ import { Avatar } from "@composer/ui/components/avatar";
 import { Button } from "@composer/ui/components/button";
 
 import type { ListedSong } from "@/lib/songs/songs";
+import { personPath } from "@/lib/songs/handles";
 
 import { COVER_PICTURES } from "./covers";
 import { LikeButton } from "./LikeButton";
@@ -134,7 +135,7 @@ function SongRow({
       <div className="flex min-w-0 flex-col gap-2.5">
         {showsArtist && (
           <Link
-            href={`/people/${song.artist.handle}`}
+            href={personPath(song.artist.handle)}
             className="-my-1 flex min-h-8 items-center gap-2 self-start text-sm font-medium underline-offset-4 hover:underline"
           >
             <Avatar name={song.artist.name} picture={song.artist.picture} className="size-6 text-xs" />

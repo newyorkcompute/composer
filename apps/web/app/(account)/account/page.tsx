@@ -17,6 +17,7 @@ import { signInPath } from "@/lib/next-path";
 import { macDownload } from "@/lib/mac-download";
 import { liveSubscription, planName, type Subscription } from "@/lib/plan";
 import { TOP_UP } from "@/lib/stripe/catalog";
+import { personPath } from "@/lib/songs/handles";
 import { profileOf } from "@/lib/songs/profiles";
 import { songsAreOn } from "@/lib/songs/settings";
 import { stripeSettings } from "@/lib/stripe/client";
@@ -125,7 +126,7 @@ async function AccountDetails() {
           <p className="text-muted-foreground">Your songs, picture and a few words about you, for everyone to see.</p>
           <div className="flex flex-wrap gap-x-6">
             <Link
-              href={profile ? `/people/${profile.handle}` : "/profile"}
+              href={profile ? personPath(profile.handle) : "/profile"}
               className="inline-flex min-h-11 items-center underline underline-offset-4"
             >
               {profile ? "Open your profile" : "Create your profile"}

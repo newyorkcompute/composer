@@ -25,6 +25,15 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-// The rest of the site is the same for everyone, so it skips this. So do the AI routes: the desktop
-// app calls them with a token, and Next.js cuts off uploads of over 10 MB that pass through here.
-export const config = { matcher: ["/account/:path*", "/oauth/:path*", "/songs/:path*", "/people/:path*", "/profile", "/following", "/api/((?!ai/).*)"] };
+// Someone's page can have any name at the top of the site, so this runs there except for the pages named here, which are the
+// same for everyone. So are the home page and the blog's posts. The AI routes skip this too: the desktop app calls them with
+// a token, and Next.js cuts off uploads of over 10 MB that pass through here.
+export const config = {
+  matcher: [
+    "/account/:path*",
+    "/oauth/:path*",
+    "/songs/:path*",
+    "/:page((?!(?:blog|pricing|privacy|sign-in|terms)(?![a-z0-9-]))[a-z0-9-]+)",
+    "/api/((?!ai/).*)",
+  ],
+};

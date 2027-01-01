@@ -16,7 +16,7 @@ import { RadioChip, RadioChips } from "@composer/ui/components/radio-chips";
 import { Textarea } from "@composer/ui/components/textarea";
 import Image from "next/image";
 
-import { saveProfile, type ProfileState } from "@/app/(site)/people/[handle]/actions";
+import { saveProfile, type ProfileState } from "@/app/(site)/[handle]/actions";
 import { FormButton, Problem, TextField } from "@/components/form-controls";
 import {
   PROFILE_COVERS,

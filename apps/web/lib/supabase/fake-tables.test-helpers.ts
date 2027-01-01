@@ -34,7 +34,7 @@ function rowPasses(row: Row, path: string[], filter: string): boolean {
 
 /**
  * Answers what the server asks of Supabase with these rows, filtered, sorted and cut as Supabase does. An update
- * changes them. Rows that belong to another are written inside it, as Supabase gives them.
+ * changes them, and a new row joins them. Rows that belong to another are written inside it, as Supabase gives them.
  */
 export function fakeTables(tables: Record<string, Row[]>) {
   vi.stubEnv("SUPABASE_URL", "https://database.test");
@@ -44,7 +44,12 @@ export function fakeTables(tables: Record<string, Row[]>) {
     const { pathname, searchParams } = new URL(String(input));
     const method = request?.method ?? "GET";
     const table = tables[pathname.replace("/rest/v1/", "")];
-    if (!table || !["GET", "HEAD", "PATCH"].includes(method)) throw new Error(`Unexpected ${method} ${pathname}`);
+    if (!table || !["GET", "HEAD", "PATCH", "POST"].includes(method)) throw new Error(`Unexpected ${method} ${pathname}`);
+
+    if (method === "POST") {
+      table.push(JSON.parse(String(request?.body)));
+      return new Response(null, { status: 201 });
+    }
 
     const select = searchParams.get("select") ?? "";
     const filters = [...searchParams]

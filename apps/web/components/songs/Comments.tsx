@@ -8,6 +8,7 @@ import { ActionButton } from "@/components/ActionButton";
 import { signInPath } from "@/lib/next-path";
 import type { SongComment } from "@/lib/songs/comments";
 import type { Song } from "@/lib/songs/songs";
+import { personPath } from "@/lib/songs/handles";
 
 import { CommentForm } from "./CommentForm";
 import { CommentTime } from "./CommentTime";
@@ -66,7 +67,7 @@ function CommentItem({ song, comment, viewerId }: { song: Song; comment: SongCom
       <Avatar name={author.name} picture={author.picture} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-1">
-          <Link href={`/people/${author.handle}`} className="py-1 font-medium underline-offset-4 hover:underline">
+          <Link href={personPath(author.handle)} className="py-1 font-medium underline-offset-4 hover:underline">
             {author.name}
           </Link>
           <CommentTime seconds={seconds} />

@@ -10,6 +10,7 @@ import { networkOf } from "@/lib/network";
 import { signInPath } from "@/lib/next-path";
 import { accountTag } from "@/lib/songs/account-tag";
 import { peopleAround, setFollow, type FollowCounts, type ListedPerson } from "@/lib/songs/follows";
+import { personPath } from "@/lib/songs/handles";
 import { PictureProblem } from "@/lib/songs/pictures";
 import { PROFILE_REPORT_REASONS } from "@/lib/songs/profile-settings";
 import { changeProfile, profileAt, profileChangesSchema, type Profile } from "@/lib/songs/profiles";
@@ -56,7 +57,7 @@ export async function saveProfile(_: ProfileState, form: FormData): Promise<Prof
 /** Returns what went wrong, if something did. */
 export async function followPerson(handle: string, isFollowed: boolean): Promise<string | undefined> {
   const [profile, account] = await Promise.all([openProfile(handle), currentAccount()]);
-  if (!account) redirect(signInPath(`/people/${profile.handle}`));
+  if (!account) redirect(signInPath(personPath(profile.handle)));
   if (account.id === profile.accountId) return;
   if (!(await setFollow(account.id, profile.accountId, isFollowed === true))) {
     return "You follow as many people as you can. Stop following someone first.";

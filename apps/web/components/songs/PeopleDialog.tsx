@@ -14,8 +14,9 @@ import {
 } from "@composer/ui/components/dialog";
 import { Skeleton } from "@composer/ui/components/skeleton";
 
-import { listPeople } from "@/app/(site)/people/[handle]/actions";
+import { listPeople } from "@/app/(site)/[handle]/actions";
 import type { FollowCounts, ListedPerson } from "@/lib/songs/follows";
+import { personPath } from "@/lib/songs/handles";
 
 import { FollowButton } from "./FollowButton";
 
@@ -62,7 +63,7 @@ function PeopleList({ people, count }: { people: Promise<ListedPerson[] | null>;
           <li key={person.handle} className="flex min-h-16 items-center gap-3 py-2">
             <Avatar name={person.name} picture={person.picture} className="size-10" />
             <span className="min-w-0 flex-1 leading-snug">
-              <Link href={`/people/${person.handle}`} className="font-medium wrap-break-word underline-offset-4 hover:underline">
+              <Link href={personPath(person.handle)} className="font-medium wrap-break-word underline-offset-4 hover:underline">
                 {person.name}
               </Link>
               {person.city && <span className="block text-sm text-muted-foreground">{person.city}</span>}
