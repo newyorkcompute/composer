@@ -53,6 +53,11 @@ describe("compileRecipe", () => {
       rowsOf({ ...plain, blocks: hz.map((value, index) => filter(`f${index}`, value)), output: "f0" }).length;
     expect(count(200, 300) - count(200, 200)).toBe(1);
   });
+
+  it("refuses a block that the engines would refuse", () => {
+    const reverb = { id: "out", block: "reverb", in: "in", keep: 0.5, size: 3, bright: 1 } as const;
+    expect(() => compileRecipe({ ...plain, blocks: [reverb] })).toThrow("size");
+  });
 });
 
 describe("recipeSchema", () => {
@@ -73,6 +78,7 @@ describe("recipeSchema", () => {
     ["octaves from zero", { blocks: [{ id: "out", block: "lowpass", in: "in", hz: { knob: "tone", from: 0, to: 9, curve: "even" } }] }, /has to stay above 0/],
     ["a knob that starts outside its range", { knobs: [{ ...plain.knobs[0], value: 5 }] }, /starts outside its range/],
     ["a knob without a range", { knobs: [{ ...plain.knobs[0], min: 1000 }] }, /needs a max above its min/],
+    ["a tiny knob that moves far", { knobs: [{ ...plain.knobs[0], min: 1, max: 1.001, value: 1 }], blocks: [{ id: "out", block: "lowpass", in: "in", hz: { knob: "tone", from: 20, to: 20_000 } }] }, /too small a range/],
     ["choices that leave out where the knob starts", { knobs: [{ ...plain.knobs[0], choices: [100, 200] }] }, /include its value/],
     ["two knobs of one id", { knobs: [plain.knobs[0], plain.knobs[0]] }, /Two knobs have the same id/],
     ["a frequency from zero", { knobs: [{ ...plain.knobs[0], min: 0 }] }, /above 0 Hz/],

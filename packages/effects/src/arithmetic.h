@@ -9,7 +9,8 @@ constexpr float TAU = 6.2831853f;
 
 inline float squareRoot(float x) { return __builtin_sqrtf(x); }
 
-inline float clamp(float x, float low, float high) { return x < low ? low : x > high ? high : x; }
+/// What is no number at all becomes `low`, so that the result can always be turned into an integer.
+inline float clamp(float x, float low, float high) { return x > low ? (x < high ? x : high) : low; }
 
 /// Drops what is too quiet to hear, which would slow the processor down, and anything that is not
 /// a sound, which would otherwise stay in a feedback loop for good.

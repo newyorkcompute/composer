@@ -81,6 +81,12 @@ export interface EffectVoice {
   release(): void;
 }
 
+/** So that a voice which grows bit by bit reuses memory. At most a quarter of it is more than needed. */
+function roomFor(bytes: number): number {
+  const step = 2 ** Math.max(4, Math.floor(Math.log2(bytes)) - 2);
+  return Math.ceil(bytes / step) * step;
+}
+
 /** Where a block is in the song. */
 export interface SongPlace {
   /** Null while the song stands still. */
@@ -97,7 +103,10 @@ export interface RecipeVoice {
     output: readonly Float32Array[],
     place: SongPlace,
   ): void;
-  /** Goes on from how `other` sounds now. Of another version of the recipe, only the echoes go along. */
+  /**
+   * Goes on from how `other` sounds now. Of another version of the recipe, only the echoes go along.
+   * Does nothing if `other` comes from another `EffectVoices` or has another sample rate.
+   */
   carry(other: RecipeVoice): void;
   /** Gives its memory to the next voice. */
   release(): void;
@@ -114,7 +123,7 @@ export class EffectVoices {
   private readonly programAt: number;
   private readonly inputAt: number;
   private readonly outputAt: number;
-  /** Voices that are no longer used, by their size. */
+  /** Voices that are no longer used, by the room they have. */
   private readonly free = new Map<number, number[]>();
   private readonly recipeVoices = new WeakMap<RecipeVoice, number>();
   private nextAt: number;
@@ -200,13 +209,15 @@ export class EffectVoices {
   }
 
   private allocate(bytes: number): number {
-    return this.free.get(bytes)?.pop() ?? this.reserve(bytes);
+    const room = roomFor(bytes);
+    return this.free.get(room)?.pop() ?? this.reserve(room);
   }
 
   private release(voice: number, bytes: number): void {
-    const free = this.free.get(bytes);
+    const room = roomFor(bytes);
+    const free = this.free.get(room);
     if (free) free.push(voice);
-    else this.free.set(bytes, [voice]);
+    else this.free.set(room, [voice]);
   }
 
   /** Growing the memory replaces its buffer, so the view of it has to be made again. */

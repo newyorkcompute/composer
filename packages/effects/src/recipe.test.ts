@@ -85,3 +85,102 @@ it("is refused if it is broken", () => {
   expect(refuse(withValue(14, NaN))).toThrow("can't be played");
   expect(refuse(new Float32Array(5000))).toThrow("too long");
 });
+
+type Row = [block: number, from: number[], fixed?: number[]];
+
+/** A program of these rows after the input, of which the last one is heard. */
+function programOf(...rows: Row[]): Float32Array {
+  const filled = (values: number[], length: number) => Array.from({ length }, (_, index) => values[index] ?? 0);
+  return Float32Array.from([
+    rows.length + 1,
+    rows.length,
+    ...filled([], 8),
+    ...rows.flatMap(([block, from, fixed = []]) => [block, ...filled(from, 3), ...filled(fixed, 4)]),
+  ]);
+}
+
+const KNOB = 1;
+const NUMBER = 2;
+const ADD = 3;
+const MULTIPLY = 4;
+const LFO = 9;
+const LOWPASS = 11;
+const READ = 18;
+const WRITE = 19;
+const REVERB = 20;
+
+/** The left side of one block in which every input sample is `level`. */
+function play(voice: RecipeVoice, block: number, level: number, knob = 0): Float32Array {
+  const sides = [0, 1].map(() => new Float32Array(BLOCK_FRAMES));
+  const input = new Float32Array(BLOCK_FRAMES).fill(level);
+  voice.process([knob], [input, input], sides, { frame: block * BLOCK_FRAMES, framesPerBeat: 24_000 });
+  return sides[0]!;
+}
+
+const loudest = (samples: Float32Array) => samples.reduce((most, sample) => Math.max(most, Math.abs(sample)), 0);
+
+it.each([NaN, Infinity, 0, -48_000, 1e9])("refuses a sample rate of %s", (rate) => {
+  expect(() => new EffectVoices(module).startRecipe(programOf([NUMBER, [], [1]]), rate)).toThrow("can't be played");
+});
+
+it("lets the sound through while a number is too large, and still has its echoes after that", () => {
+  const voice = new EffectVoices(module).startRecipe(
+    programOf(
+      [KNOB, [], [0, 0, 1e6]],
+      [MULTIPLY, [1, 1]],
+      [NUMBER, [], [0.1]],
+      [READ, [3], [0]],
+      [WRITE, [0], [0]],
+      [MULTIPLY, [0, 2]],
+      [ADD, [4, 6]],
+    ),
+    RATE,
+  );
+  play(voice, 0, 1);
+  for (let block = 1; block < 20; block += 1) {
+    const heard = play(voice, block, 0.25, 1);
+    if (block > 1) expect(loudest(heard)).toBe(0.25);
+  }
+  const after = Array.from({ length: 20 }, (_, index) => loudest(play(voice, 20 + index, 0)));
+  expect(Math.max(...after)).toBeGreaterThan(0.9);
+});
+
+it("has a filter below its lowest frequency stay at that frequency", () => {
+  const settled = (hz: number) => {
+    const voice = new EffectVoices(module).startRecipe(programOf([NUMBER, [], [hz]], [LOWPASS, [0, 1]]), RATE);
+    return Array.from({ length: 200 }, (_, block) => play(voice, block, 1)).at(-1);
+  };
+  expect(settled(-1)).toEqual(settled(10));
+  expect(loudest(settled(-1)!)).toBeGreaterThan(0.5);
+});
+
+it.each([[0.9, 1], [1, 0.9], [0.9, 0.91]])("keeps a reverb ringing when its size goes from %s to %s", (from, to) => {
+  const voices = new EffectVoices(module);
+  const reverb = (size: number) =>
+    voices.startRecipe(programOf([NUMBER, [], [0.9]], [REVERB, [0, 1], [size, 1]]), RATE);
+  const ringing = reverb(from);
+  for (let block = 0; block < 40; block += 1) play(ringing, block, block === 0 ? 1 : 0);
+  const changed = reverb(to);
+  changed.carry(ringing);
+  const after = Array.from({ length: 40 }, (_, index) => loudest(play(changed, 40 + index, 0)));
+  expect(Math.max(...after)).toBeGreaterThan(0.05);
+});
+
+it("moves at a steady rate in the same way wherever playback starts", () => {
+  const start = () => new EffectVoices(module).startRecipe(programOf([NUMBER, [], [2]], [LFO, [1]]), RATE);
+  const whole = start();
+  const played = Array.from({ length: 100 }, (_, block) => play(whole, block, 0)).at(-1)!;
+  play(start(), 99, 0).forEach((sample, index) => expect(sample).toBeCloseTo(played[index]!, 5));
+});
+
+it("needs little more memory for many versions than for the largest one", () => {
+  const voices = new EffectVoices(module);
+  const sizes = Array.from({ length: 56 }, (_, index) => 1 + index);
+  for (const blocks of sizes) {
+    const rows = Array.from({ length: blocks }, (_, index): Row => (index % 3 ? [ADD, [0]] : [NUMBER, [], [1]]));
+    const lines = Array.from({ length: 1 + (blocks % 4) }, (_, line): Row => [WRITE, [0], [line]]);
+    const reverbs = Array.from({ length: blocks % 3 }, (): Row => [REVERB, [0, 0], [0.1 + blocks / 30, 1]]);
+    voices.startRecipe(programOf(...rows, ...lines, ...reverbs), RATE).release();
+  }
+  expect(voices["effects"].memory.buffer.byteLength).toBeLessThan(40 * 2 ** 20);
+});

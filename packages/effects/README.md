@@ -60,10 +60,12 @@ voice.process(knobs, [left, right], [outLeft, outRight], { frame: 0, framesPerBe
 ```
 
 - `frame` is where the block is in the song, or null while the song stands still. Movement and noise
-  follow from it, so a song sounds the same in playback and in an export.
-- Loops only go through echo lines. Those have a ceiling, and so does the output, at +6 dBFS. If a
-  number breaks anyway, the sound from before the effect goes through and the recipe starts over.
-- `carry` takes the echoes and the reverb along to a changed version of a recipe.
+  follow from it, so a song sounds the same in playback and in an export. Only movement whose own
+  rate changes depends on where playback started.
+- Loops only go through echo lines. Those have a ceiling, and so does the output, at +6 dBFS. Where a
+  number breaks anyway, the sound from before the effect goes through.
+- `carry` takes the echoes and the reverb along to a changed version of a recipe. Both voices have to
+  come from the same `EffectVoices` and have the same sample rate, or it does nothing.
 
 To add a block, add it to `recipe.h`, `recipe.cpp`, and `recipes.ts` and `recipe-program.ts` in
 `packages/song/src`, in the same order.

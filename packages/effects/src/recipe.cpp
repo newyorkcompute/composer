@@ -14,6 +14,8 @@ namespace {
 constexpr int CHUNK = 32;
 /// An echo always comes from an earlier chunk, so loops need no order.
 constexpr float SHORTEST_ECHO_FRAMES = CHUNK + 2;
+constexpr float LOWEST_SAMPLE_RATE = 8000;
+constexpr float HIGHEST_SAMPLE_RATE = 384000;
 constexpr float LONGEST_ECHO_SECONDS = 2.5f;
 constexpr float KNOB_SECONDS = 0.01f;
 /// About +12 dB. More than that in a loop is a loop that grows.
@@ -117,6 +119,7 @@ struct Needs {
 
 Needs needsOf(const float* program, int values, float sampleRate) {
   Needs needs;
+  if (!isWithin(sampleRate, LOWEST_SAMPLE_RATE, HIGHEST_SAMPLE_RATE)) return needs;
   if (values < PROGRAM_HEADER || !isWithin(program[0], 1, MAX_ROWS)) return needs;
   const int count = static_cast<int>(program[0]);
   if (values != PROGRAM_HEADER + count * ROW_VALUES) return needs;
@@ -236,7 +239,9 @@ float shapeAt(int shape, double turns, int seed) {
 constexpr double MAX_TURNS_PER_FRAME = 0.5;
 
 /// Moves up and down by itself. Its place follows from the place in the song, so that it sounds the
-/// same wherever playback starts. After a jump it glides there, so that nothing clicks.
+/// same wherever playback starts, as long as its rate stays the same. Where it is after the rate moved
+/// depends on all that came before, and a jump counts with the rate of that moment.
+/// After a jump it glides there, so that nothing clicks.
 void move(const RecipeVoice& voice, const Row& row, State& state, int seed, const Signal& rate, Signal& out, int frames) {
   const int shape = static_cast<int>(row.fixed[0]);
   const double perRate = row.fixed[2] > 0 ? 1 / voice.framesPerBeat : 1 / static_cast<double>(voice.sampleRate);
@@ -265,9 +270,10 @@ void filter(const RecipeVoice& voice, const Row& row, State& state, const Signal
   // At the highest peak it rings, but always dies away.
   const float damping = 1.4142135f - 1.33f * row.fixed[0];
   for (int i = 0; i < frames; i++) {
-    if (hz[0][i] != state.knownHz) {
-      state.knownHz = hz[0][i];
-      state.tangent = tangentOf(clamp(state.knownHz, 10, voice.sampleRate), voice.sampleRate);
+    const float cutoff = clamp(hz[0][i], 10, voice.sampleRate);
+    if (cutoff != state.knownHz) {
+      state.knownHz = cutoff;
+      state.tangent = tangentOf(cutoff, voice.sampleRate);
     }
     const float tangent = state.tangent;
     const float scale = 1 / (1 + tangent * (tangent + damping));
@@ -469,7 +475,7 @@ void runRow(RecipeVoice& voice, int index, int frames) {
   }
 }
 
-/// Forgets everything that it has heard.
+/// Hands out the memory, with nothing heard yet.
 void clear(RecipeVoice& voice) {
   for (long long i = 0; i < voice.memoryFrames; i++) voice.memory[i] = 0;
   float* next = voice.memory;
@@ -498,18 +504,16 @@ void clear(RecipeVoice& voice) {
 }
 
 /// A loud peak is turned down at once, and what is no sound at all becomes the sound from before.
-/// Returns whether the recipe has to start over.
-bool finish(RecipeVoice& voice, float* output, int stride, int frames) {
+/// No block remembers a number that is no sound, so nothing has to start over.
+void finish(RecipeVoice& voice, float* output, int stride, int frames) {
   const Signal& dry = voice.signals[0];
   const Signal& wet = voice.signals[voice.heard];
-  bool isBroken = false;
   for (int i = 0; i < frames; i++) {
     float sides[SIDES];
     float peak = 0;
     for (int side = 0; side < SIDES; side++) {
       const float x = wet[side][i];
       const bool isSound = x > -1e6f && x < 1e6f;
-      if (!isSound) isBroken = true;
       sides[side] = isSound ? x : dry[side][i];
       const float size = sides[side] < 0 ? -sides[side] : sides[side];
       if (size > peak) peak = size;
@@ -521,7 +525,6 @@ bool finish(RecipeVoice& voice, float* output, int stride, int frames) {
       output[side * stride + i] = clamp(sides[side] * voice.ceiling, -OUTPUT_CEILING, OUTPUT_CEILING);
     }
   }
-  return isBroken;
 }
 
 void copy(float* to, const float* from, long long count) {
@@ -565,10 +568,17 @@ void carryBuffers(RecipeVoice& voice, const RecipeVoice& other, int block) {
     if (after == other.rowCount) return;
     State& state = voice.states[index];
     const State& known = other.states[after++];
-    if (known.bufferFrames != state.bufferFrames) continue;
-    copy(state.buffer, known.buffer, static_cast<long long>(state.bufferFrames) * bufferCountOf(voice.rows[index]));
+    // A reverb of another size has a longer or shorter memory, so each sample keeps its age.
+    const int size = state.bufferFrames, knownSize = known.bufferFrames;
+    const int shared = size < knownSize ? size : knownSize;
+    state.head = known.head & (size - 1);
+    for (int line = 0; line < bufferCountOf(voice.rows[index]); line++) {
+      for (int ago = 1; ago <= shared; ago++) {
+        state.buffer[line * size + ((state.head - ago) & (size - 1))] =
+            known.buffer[line * knownSize + ((known.head - ago) & (knownSize - 1))];
+      }
+    }
     copy(state.sides[0], known.sides[0], SIDES * 4);
-    state.head = known.head;
     state.turns = known.turns;
   }
 }
@@ -596,6 +606,8 @@ void composer_recipe_start(RecipeVoice* place, const float* program, float sampl
 }
 
 void composer_recipe_carry(RecipeVoice* voice, const RecipeVoice* other) {
+  // Its memory is laid out in another way.
+  if (voice->sampleRate != other->sampleRate) return;
   if (isSameRecipe(*voice, *other)) return goOnFrom(*voice, *other);
   const int lines = voice->lineCount < other->lineCount ? voice->lineCount : other->lineCount;
   for (int line = 0; line < lines; line++) {
@@ -638,7 +650,7 @@ void composer_recipe_process(
       for (int i = 0; i < count; i++) voice.signals[0][side][i] = clamp(keepSound(input[side * frames + done + i]), -8, 8);
     }
     for (int index = 1; index < voice.rowCount; index++) runRow(voice, index, count);
-    const bool isBroken = finish(voice, output + done, frames, count);
+    finish(voice, output + done, frames, count);
     for (int i = 0; i < count; i++) {
       voice.noise += (voice.noiseTarget - voice.noise) * voice.knobStep;
       for (int knob = 0; knob < MAX_KNOBS; knob++) {
@@ -656,7 +668,6 @@ void composer_recipe_process(
     voice.frame += count;
     voice.hasStarted = true;
     voice.hasJumped = false;
-    if (isBroken) clear(voice);
     done += count;
   }
 }

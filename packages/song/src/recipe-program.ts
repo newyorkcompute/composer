@@ -41,6 +41,7 @@ const LFO_SHAPES = ["sine", "triangle", "ramp", "square", "drift"] as const;
 // These limits are in recipe.h too.
 const MAX_ROWS = 128;
 const MAX_LINES = 4;
+const MAX_NUMBER = 1e6;
 /** The blocks that are the most work. */
 const MOST_OF: Partial<Record<RecipeBlock["block"], number>> = { saturate: 4, reverb: 3, pitch: 3 };
 
@@ -133,11 +134,14 @@ function reachOf(knob: RecipeKnob, { from, to, curve }: Exclude<RecipeSignal, nu
   }
   const [first, last] = isEven ? [Math.log2(start), Math.log2(end)] : [start, end];
   const slope = (last - first) / (knob.max - knob.min);
-  return [first - slope * knob.min, slope, isEven ? 1 : 0];
+  const reach = [first - slope * knob.min, slope, isEven ? 1 : 0];
+  if (reach.some((number) => Math.abs(number) > MAX_NUMBER)) {
+    throw new Error(`The knob “${knob.name}” has too small a range for how far it moves its input`);
+  }
+  return reach;
 }
 
-/** What the engines play. Throws an error that says what is wrong with a recipe that makes no sense. */
-export function compileRecipe({ knobs, blocks, output, level }: Recipe): Float32Array {
+function compile({ knobs, blocks, output, level }: Recipe): Float32Array {
   knobs.forEach(checkKnob);
   if (new Set(knobs.map(({ id }) => id)).size < knobs.length) throw new Error("Two knobs have the same id");
   for (const [kind, most] of Object.entries(MOST_OF)) {
@@ -187,10 +191,15 @@ export function compileRecipe({ knobs, blocks, output, level }: Recipe): Float32
   return Float32Array.from([rows.length, heard, ...rows.flat()]);
 }
 
+/** What the engines play. Throws an error that says what is wrong with a recipe that makes no sense. */
+export function compileRecipe(recipe: Recipe): Float32Array {
+  return compile(recipeShapeSchema.parse(recipe));
+}
+
 /** A recipe that the engines can play. */
 export const recipeSchema = recipeShapeSchema.superRefine((recipe, context) => {
   try {
-    compileRecipe(recipe);
+    compile(recipe);
   } catch (error) {
     context.addIssue({ code: "custom", message: error instanceof Error ? error.message : String(error) });
   }
