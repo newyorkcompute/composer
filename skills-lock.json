@@ -15,6 +15,20 @@
       "skillPath": "skills/ai-gateway/SKILL.md",
       "computedHash": "f86faf0be27b9cf9111d2ac85192aacdd79ddd176834076dacaabd0a68bf28b6"
     },
+    "animation-vocabulary": {
+      "commit": "68bb9f8d35d914dc699e2e2e0540ab88d80f3717",
+      "computedHash": "c26652dd1cac61193864108ff481e1f55e3f5943e462750362ad035033d6d81c",
+      "skillPath": "skills/animation-vocabulary/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "apple-design": {
+      "commit": "68bb9f8d35d914dc699e2e2e0540ab88d80f3717",
+      "computedHash": "d1286bfd40bb6612bda04ae5d3bdc9dcbafe13980e97d5e721b076a7b90942ad",
+      "skillPath": "skills/apple-design/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
     "architect": {
       "source": "cursor/plugins",
       "ref": "main",
@@ -148,6 +162,13 @@
       "skillPath": "pstack/skills/create-verification-skill/SKILL.md",
       "computedHash": "8a96bace9d61f0c3bfc226755a7de750cfc738f4e3c598430401077d9b9f42d6"
     },
+    "emil-design-eng": {
+      "commit": "68bb9f8d35d914dc699e2e2e0540ab88d80f3717",
+      "computedHash": "cfc88d582afa9fc5bce16699a4f7c1cee1728e278cd433e6852f8164650e57ba",
+      "skillPath": "skills/emil-design-eng/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
     "explain-interface": {
       "commit": "0c1a63218beb7600046ab5e8b5bd6b6518468a36",
       "computedHash": "3407d39c0abfeb2feddb5a28e54b8eb342b7362ec6e330da9de57c3628632293",
@@ -162,12 +183,26 @@
       "skillPath": "pstack/skills/figure-it-out/SKILL.md",
       "computedHash": "54d3d1314433e4cc20226e549a00038d1c1f96df162726ddebdac4a4167dbc02"
     },
+    "fix-layout-shift": {
+      "commit": "68bb9f8d35d914dc699e2e2e0540ab88d80f3717",
+      "computedHash": "c940599357fc3b55033ec426070b2263bb49f9bb9768baeab876066c1bd0b747",
+      "skillPath": "skills/fix-layout-shift/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
     "how": {
       "source": "cursor/plugins",
       "ref": "main",
       "sourceType": "github",
       "skillPath": "pstack/skills/how/SKILL.md",
       "computedHash": "68d69cebe27179ed5fe090d44aa4841ea808ac0b68c41be2a09d36de6169fc4e"
+    },
+    "improve-animations": {
+      "commit": "68bb9f8d35d914dc699e2e2e0540ab88d80f3717",
+      "computedHash": "07f4fecb0a4b2de6dd90754ce566ed6251536846748c2a7441dd66bc37c50014",
+      "skillPath": "skills/improve-animations/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
     },
     "in-your-own-words": {
       "source": "cursor/plugins",
@@ -538,6 +573,13 @@
       "sourceType": "github",
       "skillPath": "pstack/skills/typescript-best-practices/SKILL.md",
       "computedHash": "fb35e49d1b6a48fa42d81fff0e4e9834b8f98e0ebcf188203680f1f4265df690"
+    },
+    "ui-research": {
+      "commit": "68bb9f8d35d914dc699e2e2e0540ab88d80f3717",
+      "computedHash": "8e48f4168e89545e4ae8e392e6d50cb8f8add1dbb1d4a4b77ca54d2510776cc9",
+      "skillPath": "skills/ui-research/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
     },
     "ui-sdk": {
       "source": "vercel-labs/ui",
