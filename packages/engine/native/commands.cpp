@@ -391,6 +391,7 @@ void Commands::addSample(Reader& reader) {
   require(sample.rate > 0, "bad speed");
   sample.level = reader.next<float>();
   sample.releaseSeconds = reader.next<float>();
+  sample.chokeGroup = reader.next<uint32_t>();
   sampler->add(std::move(sample));
 }
 

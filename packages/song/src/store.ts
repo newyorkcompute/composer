@@ -42,7 +42,7 @@ import {
 } from "./section-edit";
 import { isSameData } from "./same-data";
 import { reorderProjectTracks } from "./track-order";
-import { isInstrumentId } from "./instruments";
+import { isDrumKitId, isInstrumentId } from "./instruments";
 import { TRACK_VOLUME_MAX_LINEAR } from "./track-volume";
 import { projectEndBeat } from "./clip-edit";
 import { DEMO_PROJECT } from "./demo";
@@ -244,11 +244,17 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
 
     case "SET_TRACK_INSTRUMENT": {
       if (!isInstrumentId(action.instrumentId)) return state;
-      return withMidiTrack(state, action.trackId, ({ plugin, samples, ...track }) =>
-        plugin || samples || track.instrumentId !== action.instrumentId
-          ? { ...track, instrumentId: action.instrumentId }
-          : null,
-      );
+      return withMidiTrack(state, action.trackId, ({ plugin, samples, ...track }) => {
+        const isNew = track.instrumentId !== action.instrumentId;
+        if (!plugin && !samples && !isNew) return null;
+        // The user's own sounds stay on their pads when only the drums around them change.
+        const keepsPads = isNew && isDrumKitId(track.instrumentId) && isDrumKitId(action.instrumentId);
+        return {
+          ...track,
+          instrumentId: action.instrumentId,
+          ...(keepsPads && samples && { samples }),
+        };
+      });
     }
     case "SET_TRACK_PLUGIN":
       return withMidiTrack(state, action.trackId, ({ samples: _, ...track }) => ({

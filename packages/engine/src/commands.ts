@@ -238,6 +238,7 @@ export class EngineCommands {
       f64(sample.playbackRate),
       f32(sample.level),
       f32(sample.releaseSeconds ?? 0),
+      u32(sample.chokeGroup ?? 0),
     ]);
   }
 

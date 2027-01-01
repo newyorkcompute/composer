@@ -1,5 +1,5 @@
 import * as Tone from "tone";
-import type { InstrumentId } from "@composer/song/instruments";
+import type { DrumKitId, InstrumentId } from "@composer/song/instruments";
 import type { TrackSample } from "@composer/song";
 import {
   startPianoVoice,
@@ -9,6 +9,7 @@ import {
   type VoiceContext,
 } from "./note-voices";
 import { loadPiano } from "./piano-samples";
+import { loadRecordedDrums } from "./recorded-drums";
 import { loadSampleSound } from "./sample-sounds";
 import { SYNTH_PATCHES } from "./synth-patches";
 import type { TrackInstrument } from "./track-instrument";
@@ -17,9 +18,9 @@ import type { TrackInstrument } from "./track-instrument";
 export const MAX_NOTES_PER_TRACK = 32;
 
 /** Fade, as a time constant, when a note is cut instead of let go. */
-const CUT_SECONDS = 0.015;
+export const CUT_SECONDS = 0.015;
 /** A fade this many time constants long ends 60 dB down. */
-const FADE_TIME_CONSTANTS = 7;
+export const FADE_TIME_CONSTANTS = 7;
 
 type PlayingNote = {
   pitch: number;
@@ -33,7 +34,7 @@ type PlayingNote = {
 /** Where notes sound: a Tone node in live playback, one of the browser's own in an export. */
 export type NoteDestination = (Tone.ToneAudioNode | AudioNode) & { context: VoiceContext };
 
-export type PitchedInstrumentId = Exclude<InstrumentId, "drum-kit">;
+export type PitchedInstrumentId = Exclude<InstrumentId, DrumKitId>;
 
 /**
  * Wait for the recordings that instruments need. Until then their notes are silent. If one can't
@@ -50,6 +51,7 @@ export async function loadInstruments(
   if (all.some(({ instrumentId, samples }) => instrumentId === "piano" && !samples)) {
     loads.push(loadPiano());
   }
+  loads.push(...all.map(({ instrumentId }) => loadRecordedDrums(instrumentId)));
   const failed = (await Promise.allSettled(loads)).find(({ status }) => status === "rejected");
   if (failed) throw (failed as PromiseRejectedResult).reason;
 }

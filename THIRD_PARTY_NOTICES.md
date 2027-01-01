@@ -9,6 +9,9 @@ license. npm packages carry theirs in `node_modules`. Agent skills are in
 - **Piano recordings**, from the Salamander Grand Piano V3 by Alexander Holm,
   [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
   [Changes and credit](apps/desktop/src/renderer/assets/piano/CREDITS.md).
+- **Drum recordings**: MuldjordKit by Lars Muldjord and DRSKit by the DrumGizmo team and Jes Eiler of
+  DRSDrums, both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and four CC0 kits.
+  [Changes, credit and sources](apps/desktop/src/renderer/assets/drums/CREDITS.md).
 - **Chord weights**, learned from GuitarSet and Tiny AAM
   ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and the Schubert Winterreise Dataset
   ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)).

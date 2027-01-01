@@ -152,6 +152,28 @@ describe("samplers", () => {
     expect(left[4800 + 7 * 480]).toBe(0);
   });
 
+  it("take turns where several fit, and leave out those for another touch", () => {
+    const sounds = withSamples(
+      steady.slice(0, 1000),
+      { level: 0.8, maxVelocity: 0.5 },
+      { level: 0.2, minVelocity: 0.5 },
+      { level: 0.4, minVelocity: 0.5 },
+    );
+    const notes = [0, 2000, 4000].map((start) => note(start, start + 100));
+    const left = listen(sounds, notes, 0.2);
+    expect([500, 2500, 4500].map((frame) => left[frame]! / 0.5)).toEqual([0.2, 0.4, 0.2].map((level) => expect.closeTo(level, 4)));
+  });
+
+  it("cut off the sounding ones of their choke group", () => {
+    const left = listen(
+      withSamples(steady, { chokeGroup: 1 }, { pitch: 61, level: 0.5, chokeGroup: 1 }, { pitch: 62, level: 0.5 }),
+      [note(0, 100), note(1000, 1100, 62), note(4800, 4900, 61)],
+      0.5,
+    );
+    expect(left[4700]).toBeCloseTo(0.75);
+    expect(left[20_000]).toBeCloseTo(0.5);
+  });
+
   it("let the oldest of too many notes give way", () => {
     const notes = Array.from({ length: 33 }, (_, index) => note(index * 100, 40_000));
     const left = listen(withSamples(steady, { level: 0.2 }), notes, 0.5);

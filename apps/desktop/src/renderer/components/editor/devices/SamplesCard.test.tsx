@@ -68,6 +68,18 @@ describe("SamplesCard", () => {
     expect(screen.getByRole("button", { name: "Replace C#2" })).toBeEnabled();
   });
 
+  it("swaps the kit around the user's own sounds", async () => {
+    show({ id: "drums", instrumentId: "rock-kit" });
+    expect(screen.getByText("Crash")).toBeVisible();
+    await userEvent.click(screen.getByRole("combobox", { name: "Drum kit" }));
+    await userEvent.click(screen.getByRole("option", { name: "808 Kit" }));
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "SET_TRACK_INSTRUMENT",
+      trackId: "drums",
+      instrumentId: "808-kit",
+    });
+  });
+
   it("can only be heard on a locked track", () => {
     show({ instrumentId: "drum-kit", locked: true });
     expect(screen.getByRole("button", { name: "Hear Kick" })).toBeEnabled();

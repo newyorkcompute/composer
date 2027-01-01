@@ -1,11 +1,11 @@
 import type { EnginePatch } from "@composer/engine";
-import type { InstrumentId } from "@composer/song/instruments";
+import type { DrumKitId, InstrumentId } from "@composer/song/instruments";
 
 /** Both engines play the same ones. */
 export type SynthPatch = EnginePatch;
 export type PatchOscillator = SynthPatch["oscillators"][number];
 
-export type SynthInstrumentId = Exclude<InstrumentId, "drum-kit" | "piano">;
+export type SynthInstrumentId = Exclude<InstrumentId, DrumKitId | "piano">;
 
 /** Levels keep each sound about as loud as the one it replaced, so that saved mixes hold. */
 export const SYNTH_PATCHES: Record<SynthInstrumentId, SynthPatch> = {

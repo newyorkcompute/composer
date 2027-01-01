@@ -1,12 +1,17 @@
 import {
   defaultInstrumentIdForTrackName,
   INSTRUMENT_IDS,
+  instrumentIdForNewTrack,
+  isDrumKitId,
   isInstrumentId,
+  isRecordedKitId,
+  type DrumKitId,
   type InstrumentId,
+  type RecordedKitId,
 } from "./instrument-ids";
 
-export { INSTRUMENT_IDS, isInstrumentId, defaultInstrumentIdForTrackName };
-export type { InstrumentId };
+export { INSTRUMENT_IDS, isDrumKitId, isInstrumentId, isRecordedKitId, defaultInstrumentIdForTrackName };
+export type { DrumKitId, InstrumentId, RecordedKitId };
 
 export type InstrumentCategory = "drums" | "bass" | "keys" | "pads" | "leads" | "synth";
 
@@ -41,7 +46,49 @@ export type InstrumentDefinition = {
 export const INSTRUMENTS: readonly InstrumentDefinition[] = [
   {
     id: "drum-kit",
-    label: "Drum Kit",
+    label: "Basic Kit",
+    category: "drums",
+    gmProgram: 0,
+    isDrumKit: true,
+  },
+  {
+    id: "studio-kit",
+    label: "Studio Kit",
+    category: "drums",
+    gmProgram: 0,
+    isDrumKit: true,
+  },
+  {
+    id: "rock-kit",
+    label: "Rock Kit",
+    category: "drums",
+    gmProgram: 0,
+    isDrumKit: true,
+  },
+  {
+    id: "room-kit",
+    label: "Big Room Kit",
+    category: "drums",
+    gmProgram: 0,
+    isDrumKit: true,
+  },
+  {
+    id: "seventies-kit",
+    label: "70s Kit",
+    category: "drums",
+    gmProgram: 0,
+    isDrumKit: true,
+  },
+  {
+    id: "vintage-jazz-kit",
+    label: "Vintage Jazz Kit",
+    category: "drums",
+    gmProgram: 0,
+    isDrumKit: true,
+  },
+  {
+    id: "808-kit",
+    label: "808 Kit",
     category: "drums",
     gmProgram: 0,
     isDrumKit: true,
@@ -180,10 +227,10 @@ export function instrumentIdForMidiFileTrack(track: {
   isDrums: boolean;
   program: number;
 }): InstrumentId {
-  if (track.isDrums) return "drum-kit";
+  if (track.isDrums) return instrumentIdForNewTrack("Drums");
   // Program 0 is piano, but also what a file has when it never chose a sound.
   if (track.program === 0) {
-    const named = defaultInstrumentIdForTrackName(track.name);
+    const named = instrumentIdForNewTrack(track.name);
     return named === "basic-synth" ? "piano" : named;
   }
   const exact = INSTRUMENTS.find((instrument) => instrument.gmProgram === track.program);

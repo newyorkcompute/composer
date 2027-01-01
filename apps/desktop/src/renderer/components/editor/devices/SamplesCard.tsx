@@ -4,7 +4,6 @@ import { Play, X } from "lucide-react";
 import { Button } from "@composer/ui/components/button";
 import { SelectField } from "@composer/ui/components/select-field";
 import {
-  hasDrumPads,
   sampleOnKeys,
   samplesOnPads,
   withTrackSample,
@@ -12,15 +11,18 @@ import {
   type StoreAction,
   type TrackSample,
 } from "@composer/song";
+import { INSTRUMENTS, isDrumKitId, isRecordedKitId, type DrumKitId } from "@composer/song/instruments";
 import { useSampleDrop } from "@/hooks/useSampleDrop";
 import { useTrackSampleLoader } from "@/hooks/useTrackSampleLoader";
 import { audioEngine } from "@/lib/audio/audio-engine";
-import { drumName } from "@/lib/audio/drum-sounds";
+import { kitDrumName } from "@/lib/audio/recorded-drums";
 import { midiPitchLabel } from "@/lib/editor/piano-roll";
 import { cn } from "@composer/ui/lib/utils";
 
 /** Always offered, where drum patterns usually play. Other pads show once they have a sample. */
 const USUAL_PADS = [36, 38, 39, 41, 42, 45, 46, 50];
+/** The kit made by code has none of these. */
+const RECORDED_PADS = [37, 49, 51];
 const TOM_NAMES: Readonly<Record<number, string>> = { 41: "Low tom", 45: "Mid tom", 50: "High tom" };
 const ALL_PITCHES = Array.from({ length: 128 }, (_, pitch) => pitch);
 const HEAR_MS = 1_000;
@@ -117,25 +119,53 @@ function KeysSample({ track, dispatch, sample }: SamplesProps & { sample: TrackS
   );
 }
 
-function PadSamples({ track, dispatch }: SamplesProps) {
+const DRUM_KITS = INSTRUMENTS.filter(({ isDrumKit }) => isDrumKit);
+
+function PadSamples({ track, dispatch, kit }: SamplesProps & { kit: DrumKitId }) {
   const samples = new Map(samplesOnPads(track).map((sample) => [sample.pitch, sample]));
-  const pads = [...new Set([...USUAL_PADS, ...samples.keys()])].sort((a, b) => a - b);
-  return pads.map((pitch) => (
-    <SampleRow
-      key={pitch}
-      track={track}
-      dispatch={dispatch}
-      pitch={pitch}
-      label={TOM_NAMES[pitch] ?? drumName(pitch) ?? midiPitchLabel(pitch)}
-      sample={samples.get(pitch)}
-    />
-  ));
+  const pads = [...new Set([...USUAL_PADS, ...(isRecordedKitId(kit) ? RECORDED_PADS : []), ...samples.keys()])].sort((a, b) => a - b);
+  return (
+    <>
+      <label className="editor-sample-note">
+        Kit
+        <SelectField
+          value={kit}
+          disabled={track.locked}
+          aria-label="Drum kit"
+          onValueChange={(value) =>
+            dispatch({
+              type: "SET_TRACK_INSTRUMENT",
+              trackId: track.id,
+              instrumentId: value as DrumKitId,
+            })
+          }
+        >
+          {DRUM_KITS.map(({ id, label }) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </SelectField>
+      </label>
+      {pads.map((pitch) => (
+        <SampleRow
+          key={pitch}
+          track={track}
+          dispatch={dispatch}
+          pitch={pitch}
+          label={TOM_NAMES[pitch] ?? kitDrumName(kit, pitch) ?? midiPitchLabel(pitch)}
+          sample={samples.get(pitch)}
+        />
+      ))}
+    </>
+  );
 }
 
 /** The user's own sounds on a track's keys or drum pads. Null where the track has neither. */
 export function SamplesCard({ track, dispatch }: SamplesProps) {
   const sample = sampleOnKeys(track);
-  if (track.plugin || !(sample || hasDrumPads(track))) return null;
+  const kit = isDrumKitId(track.instrumentId) ? track.instrumentId : null;
+  if (track.plugin || !(sample || kit)) return null;
   const title = sample ? "Sample" : "Drum pads";
   return (
     <section className="editor-device" aria-label={title} data-device-type="samples">
@@ -145,9 +175,9 @@ export function SamplesCard({ track, dispatch }: SamplesProps) {
       <div className="editor-samples editor-scrollbar">
         {sample ? (
           <KeysSample track={track} dispatch={dispatch} sample={sample} />
-        ) : (
-          <PadSamples track={track} dispatch={dispatch} />
-        )}
+        ) : kit ? (
+          <PadSamples track={track} dispatch={dispatch} kit={kit} />
+        ) : null}
       </div>
     </section>
   );

@@ -358,6 +358,47 @@ describe("songs", { concurrency }, () => {
     });
   });
 
+  test("a recorded drum kit takes turns and closes its hi-hat, the same in both engines", async () => {
+    const saved = path.join(workDir, "Drums.composer-project");
+    const file = path.join(saved, "project.composer");
+    await openSession(async (session) => {
+      await session.importSong();
+      await session.saveAs(saved);
+    });
+    const contents = JSON.parse(fs.readFileSync(file, "utf8"));
+    const [loop, keys] = contents.project.tracks;
+    loop.mute = true;
+    keys.instrumentId = "rock-kit";
+    const [clip] = keys.clips;
+    const [note] = clip.notes;
+    // Two snares, a clap from the 808, and an open hi-hat that the closed one cuts off.
+    const hits = [[38, 0], [38, 1], [39, 2], [46, 3], [42, 3.5]];
+    clip.notes = hits.map(([pitch, startBeat], index) => ({ ...note, id: `hit-${index}`, pitch, startBeat }));
+    fs.writeFileSync(file, JSON.stringify(contents));
+    const exportWith = (usesNativeEngine) =>
+      openSession(
+        async (session) => {
+          assert.equal(await session.usesNativeEngine(), usesNativeEngine);
+          await session.open(saved);
+          return session.exportSong(`drums-${usesNativeEngine}.wav`);
+        },
+        { usesNativeEngine },
+      );
+    const native = await exportWith(true);
+    const browser = await exportWith(false);
+
+    const beat = 0.5 * native.sampleRate;
+    const firstHit = NOTES[0] * native.sampleRate;
+    native.channels.forEach((channel, index) => {
+      const during = (from, to) => channel.slice(firstHit + from * beat, firstHit + to * beat);
+      const turns = largestDifference(during(0, 0.2), during(1, 1.2));
+      assert.ok(turns > 0.02, `Both snares on side ${index} sound the same`);
+      assert.ok(peak(during(2, 2.2)) > 0.05, `The clap is silent on side ${index}`);
+      const difference = largestDifference(channel, browser.channels[index]);
+      assert.ok(difference < INAUDIBLE, `Side ${index} differs by ${difference}`);
+    });
+  });
+
   test("a compressor ducks a track when a muted one plays, the same in both engines", async () => {
     const saved = path.join(workDir, "Sidechain.composer-project");
     const file = path.join(saved, "project.composer");
