@@ -1,47 +1,15 @@
 "use client";
 
 import { Trash2Icon } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useRef } from "react";
 import { Button } from "@composer/ui/components/button";
 import { Input } from "@composer/ui/components/input";
 
-import { LINK_SITE_IDS, LINK_SITES, linkAddress, linkText, siteOf, type LinkSiteId } from "@/lib/songs/link-sites";
+import { LINK_SITE_IDS, LINK_SITES, type LinkSiteId } from "@/lib/songs/link-sites";
 import { MAX_LINKS } from "@/lib/songs/profile-settings";
 
+import { problemWith, type useLinkDrafts } from "./link-drafts";
 import { LinkSiteLogo } from "./LinkSiteLogo";
-
-interface LinkDraft {
-  key: number;
-  /** Null for a website of one's own. */
-  site: LinkSiteId | null;
-  text: string;
-  /** What was saved, which stays exactly the same unless its text changes. */
-  saved?: { text: string; address: string };
-}
-
-const isEmpty = ({ text }: LinkDraft) => text.trim() === "";
-const addressOf = ({ site, text, saved }: LinkDraft) => (text === saved?.text ? saved.address : linkAddress(text, site));
-
-/** What to save. The form can't be sent with text that is no address, so nothing is left out but empty fields. */
-export const addressesOf = (drafts: LinkDraft[]) =>
-  drafts.filter((draft) => !isEmpty(draft)).map(addressOf).filter((address) => address !== null);
-
-export function useLinkDrafts(links: string[]) {
-  const [drafts, setDrafts] = useState<LinkDraft[]>(() =>
-    links.map((address, key) => {
-      const text = linkText(address);
-      return { key, site: siteOf(address), text, saved: { text, address } };
-    }),
-  );
-  return { drafts, setDrafts };
-}
-
-function problemWith(draft: LinkDraft): string {
-  if (isEmpty(draft) || addressOf(draft)) return "";
-  if (!draft.site) return "Type a web address, such as yourname.com";
-  const { name, example } = LINK_SITES[draft.site];
-  return `Type your page on ${name}, such as ${example}`;
-}
 
 /** A field for each link, and a button for each site that has none yet. */
 export function LinkFields({ drafts, setDrafts }: ReturnType<typeof useLinkDrafts>) {

@@ -25,8 +25,10 @@ import {
 } from "@/lib/songs/profile-settings";
 import type { Profile } from "@/lib/songs/profiles";
 
-import { addressesOf, LinkFields, useLinkDrafts } from "./LinkFields";
-import { PictureButtons, PictureInput, setPictureIn, useOwnPicture } from "./own-picture";
+import { addressesOf, useLinkDrafts } from "./link-drafts";
+import { LinkFields } from "./LinkFields";
+import { setPictureIn, useOwnPicture } from "./own-picture";
+import { PictureButtons, PictureInput } from "./PictureButtons";
 import { PROFILE_COVER_PICTURES } from "./profile-covers";
 import { ProfileCover } from "./ProfileCover";
 import { submitTo } from "./submit-form";

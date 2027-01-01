@@ -9,7 +9,8 @@ import { Input } from "@composer/ui/components/input";
 import { createProfile } from "@/app/(site)/profile/actions";
 import { FormButton, Problem } from "@/components/form-controls";
 
-import { PictureButtons, setPictureIn, useOwnPicture } from "./own-picture";
+import { setPictureIn, useOwnPicture } from "./own-picture";
+import { PictureButtons } from "./PictureButtons";
 import { submitTo } from "./submit-form";
 
 export function CreateProfile({ googlePicture }: { googlePicture?: string }) {
