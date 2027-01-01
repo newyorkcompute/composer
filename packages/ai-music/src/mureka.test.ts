@@ -114,6 +114,26 @@ describe("a song from Mureka", () => {
     expect(sent(fetch).duration).toBe(seconds);
   });
 
+  const redirect = (location: string) => new Response(null, { status: 302, headers: { location } });
+
+  it("follows the download link to another https address", async () => {
+    const { song, fetch } = makeSong([json(TASK), json(done()), redirect("/2.flac"), new Response("fLaC")]);
+    expect(new TextDecoder().decode((await song).audio)).toBe("fLaC");
+    expect(urls(fetch).slice(2)).toEqual([FLAC_URL, "https://cdn.mureka.ai/2.flac"]);
+  });
+
+  it.each(["http://192.168.1.1/reboot", "file:///etc/passwd", "http://"])("is not downloaded from %s", async (location) => {
+    const { song, fetch } = makeSong([json(TASK), json(done()), redirect(location)]);
+    await expect(song).rejects.toThrow("not secure");
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("is given up when the download only leads elsewhere", async () => {
+    const { song, fetch } = makeSong([json(TASK), json(done()), ...Array.from({ length: 9 }, () => redirect("/again"))]);
+    await expect(song).rejects.toThrow("too often");
+    expect(fetch).toHaveBeenCalledTimes(8);
+  });
+
   it("is given up when the audio is far too large", async () => {
     let sentMegabytes = 0;
     const endless = new ReadableStream<Uint8Array>({
@@ -153,6 +173,9 @@ describe("a song from Mureka", () => {
     [[{ section_type: "verse", start: 5_000, end: 5_000 }]],
     [[{ section_type: "verse", start: 9_000, end: 9_500 }, { section_type: "chorus", start: 10, end: 20 }]],
     [[{ name: "verse" }]],
+    // The song could not be saved with these.
+    [[{ section_type: "v".repeat(201), start: 0, end: 9_000 }]],
+    [[{ section_type: " ", start: 0, end: 9_000 }]],
   ])("still arrives when its sections make no sense: %j", async (lyrics_sections) => {
     const { song } = makeSong([json(TASK), json(done({ lyrics_sections })), new Response("fLaC")], {
       lyrics: LYRICS,

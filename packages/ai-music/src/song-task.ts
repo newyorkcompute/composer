@@ -12,6 +12,7 @@ export const POLL_MS = 5_000;
 const TIMEOUT_MS = 15 * 60_000;
 /** Polls or downloads in a row that may fail before the song is given up. */
 const MAX_FAILURES = 5;
+const MAX_REDIRECTS = 5;
 /** Room for 5 minutes of 48 kHz stereo WAV. A service is not trusted to stop by itself. */
 const MAX_AUDIO_BYTES = 64 * 1024 * 1024;
 
@@ -74,6 +75,26 @@ async function readAudio(response: Response, name: string): Promise<Uint8Array> 
   return new Uint8Array(await new Blob(chunks).arrayBuffer());
 }
 
+/**
+ * Follows a download link, which the service chose, over https alone. Devices on the person's own
+ * network, such as a router, answer plain http, and a redirect must not lead there.
+ */
+async function fetchDownload(fetchImpl: typeof fetch, url: string, init: RequestInit, name: string): Promise<Response> {
+  let address = url;
+  for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects += 1) {
+    const response = await fetchImpl(address, { ...init, redirect: "manual" });
+    const location = response.status >= 300 && response.status < 400 && response.headers.get("location");
+    if (!location) return response;
+    await response.body?.cancel();
+    const next = URL.parse(location, address);
+    if (next?.protocol !== "https:") {
+      throw new MusicGenerationError(`${name} sent the download to an address that is not secure, so Composer did not follow it.`);
+    }
+    address = next.href;
+  }
+  throw new MusicGenerationError(`${name} redirected the download too often.`);
+}
+
 /** Keeps the service's own words short and without the key, because the chat model reads them. */
 function cleanError(error: unknown, apiKey: string): unknown {
   if (!(error instanceof MusicGenerationError)) return error;
@@ -125,11 +146,9 @@ function createTask(
     for (;;) {
       let response: Response | undefined;
       try {
-        response = await fetchImpl(url, {
-          ...init,
-          headers: { ...headers, ...(isPublic ? {} : { Authorization: `Bearer ${apiKey}` }) },
-          signal,
-        });
+        response = isPublic
+          ? await fetchDownload(fetchImpl, url, { ...init, headers: { ...headers }, signal }, service.name)
+          : await fetchImpl(url, { ...init, headers: { ...headers, Authorization: `Bearer ${apiKey}` }, signal });
         if (response.ok) return await read(response);
       } catch (error) {
         signal.throwIfAborted();

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { BLOCK_FRAMES, EffectVoices, type RecipeVoice } from "./effect-voices";
 
 // What each block does is tested in packages/engine, where tests can use recipes of the song package.
@@ -189,4 +189,19 @@ it("needs little more memory for many versions than for the largest one", () => 
     voices.startRecipe(programOf(...rows, ...lines, ...reverbs), RATE).release();
   }
   expect(voices["effects"].memory.buffer.byteLength).toBeLessThan(40 * 2 ** 20);
+});
+
+it("still has room for a small effect after a large one didn't fit", () => {
+  const voices = new EffectVoices(module);
+  const grow = vi.spyOn(WebAssembly.Memory.prototype, "grow").mockImplementation(() => {
+    throw new RangeError("No more memory");
+  });
+  const echo = Float32Array.from([2, 1, ...[0, 0, 0, 0, 0, 0, 0, 0], ...[19, 0, 0, 0, 0, 0, 0, 0]]);
+  expect(() => voices.startRecipe(echo, RATE)).toThrow("No more memory");
+  grow.mockRestore();
+  const { memory } = voices["effects"];
+  const before = memory.buffer.byteLength;
+  voices.start("utility", RATE);
+  // The echo alone takes more than a megabyte.
+  expect(memory.buffer.byteLength - before).toBeLessThan(1e6);
 });

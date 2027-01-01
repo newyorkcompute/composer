@@ -224,9 +224,10 @@ export class EffectVoices {
   private reserve(bytes: number): number {
     const { memory } = this.effects;
     const at = Math.ceil(this.nextAt / ALIGNMENT) * ALIGNMENT;
-    this.nextAt = at + bytes;
-    const missingBytes = this.nextAt - memory.buffer.byteLength;
+    const missingBytes = at + bytes - memory.buffer.byteLength;
+    // Throws when there is no more memory. Then nothing is taken, so a smaller voice can still fit.
     if (missingBytes > 0) memory.grow(Math.ceil(missingBytes / PAGE_BYTES));
+    this.nextAt = at + bytes;
     this.floats = new Float32Array(memory.buffer);
     return at;
   }

@@ -82,6 +82,8 @@ describe("recipeSchema", () => {
     ["choices that leave out where the knob starts", { knobs: [{ ...plain.knobs[0], choices: [100, 200] }] }, /include its value/],
     ["two knobs of one id", { knobs: [plain.knobs[0], plain.knobs[0]] }, /Two knobs have the same id/],
     ["a frequency from zero", { knobs: [{ ...plain.knobs[0], min: 0 }] }, /above 0 Hz/],
+    ["a frequency that is almost zero", { knobs: [{ ...plain.knobs[0], min: 5e-324 }] }, /at 0.001 or more/],
+    ["a knob that hardly turns", { knobs: [{ ...plain.knobs[0], unit: "", min: 0, max: 5e-324, value: 0 }] }, /too close together/],
     ["more than fits", { blocks: Array.from({ length: 64 }, (_, index) => ({ id: index ? `b${index}` : "out", block: "range", in: index / 7, times: 1, plus: 0, low: 0, high: 1 })) }, /too many blocks/],
   ])("refuses %s", (_, changes, problem) => {
     expect(problemOf(changes)).toMatch(problem);
