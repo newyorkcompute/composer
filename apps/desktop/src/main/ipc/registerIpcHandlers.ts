@@ -66,5 +66,5 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
   registerCloseIpcHandlers(trustedWindow);
   registerChatIpcHandlers(trustedWindow);
   registerUpdateIpcHandlers(trustedWindow, deps.updates);
-  registerMcpIpcHandlers(trustedWindow, deps.mcpServer);
+  registerMcpIpcHandlers(trustedWindow, deps.otherApps);
 }

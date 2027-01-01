@@ -48,6 +48,7 @@ import { musicProviderIdSchema } from "./shared/music-provider-settings";
 import type { ReportSpend } from "./shared/session-cost";
 import { registerIpcHandlers } from "./main/ipc";
 import { EditorMcpServer } from "./main/mcp/editor-mcp-server";
+import { OtherAppsAccess } from "./main/mcp/other-apps-access";
 import { OtherAppCalls } from "./main/mcp/user-approval";
 import { callToolInOnlyWindow, createWindowToolCaller } from "./main/mcp/window-tool-caller";
 import { NativeEngineService } from "./main/native-engine-service";
@@ -445,7 +446,8 @@ async function start(): Promise<void> {
     connect: () => otherAppCalls.guard(createWindowToolCaller(windows)),
     callTool: otherAppCalls.guard({ callTool: callToolInOnlyWindow(windows) }).callTool,
   });
-  await mcpServer.start();
+  const otherApps = new OtherAppsAccess(app.getPath("userData"), mcpServer);
+  await otherApps.restore();
   protocol.handle("composer-asset", (request) => {
     const { host } = new URL(request.url);
     const owner = windows.all.find(({ number }) => assetHost(number) === host);
@@ -495,7 +497,7 @@ async function start(): Promise<void> {
     openAiSettings: openAiSettingsService,
     finetuneService,
     finetuneSelection: finetuneSelectionService,
-    mcpServer,
+    otherApps,
     rebuildApplicationMenu,
     syncEditHistoryMenuState: () => menu?.syncHistory(),
   });

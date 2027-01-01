@@ -85,4 +85,4 @@ With several windows open, an app stays with the project of the window that was 
 
 Composer asks you in its own window before another app uses a Splice credit, or makes more than 20 paid calls in an hour. After a no, it refuses more paid calls for 10 minutes.
 
-There is no password, so any program on your computer can connect, including to the paid tools.
+There is no password, so any program on your computer can connect, including to the paid tools. To keep them all out, turn off **Let other apps use the open song** on the same page. Apps that are connected then lose their connection at once. It is on until you turn it off.

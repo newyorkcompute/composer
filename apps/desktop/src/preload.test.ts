@@ -224,6 +224,7 @@ describe("preload IPC bridge", () => {
     };
 
     await api.mcp.status();
+    await api.mcp.setAllowed(false);
     await api.mcp.setReady(true);
     await api.mcp.complete(response);
     const unsubscribe = api.mcp.onToolCall(onToolCall);
@@ -237,6 +238,7 @@ describe("preload IPC bridge", () => {
     unsubscribe();
 
     expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.mcpGetStatus);
+    expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.mcpSetAllowed, false);
     expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.mcpSetReady, true);
     expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.mcpToolResult, response);
     expect(onToolCall).toHaveBeenCalledWith(request);

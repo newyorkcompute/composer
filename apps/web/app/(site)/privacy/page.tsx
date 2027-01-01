@@ -162,7 +162,8 @@ export default function PrivacyPage() {
           </p>
           <p>
             While Composer is open, other apps on your computer can read and change the song you have open.
-            That is how apps such as Cursor work with it. Websites can’t.
+            That is how apps such as Cursor work with it. Websites can’t. In versions after 0.1.7, you can turn
+            this off in Settings, under MCP server.
           </p>
         </Topic>
 

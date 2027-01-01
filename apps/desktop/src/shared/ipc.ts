@@ -31,9 +31,9 @@ import type { AiPayment, CreditsStatus } from "./credits";
 import type { Feature } from "./features";
 import type { Feedback } from "./feedback";
 import type {
-  McpServerStatus,
   McpToolCallRequest,
   McpToolCallResponse,
+  OtherAppsStatus,
 } from "./mcp";
 import type { Project } from "@composer/song";
 import type { SyncPreviewManifestInput } from "./preview-manifest";
@@ -231,6 +231,7 @@ export const IPC_CHANNELS = {
   updatesInstall: "updates:install",
   updatesChanged: "updates:changed",
   mcpGetStatus: "mcp:get-status",
+  mcpSetAllowed: "mcp:set-allowed",
   mcpSetReady: "mcp:set-ready",
   mcpToolCall: "mcp:tool-call",
   mcpToolResult: "mcp:tool-result",
@@ -639,7 +640,9 @@ export interface ComposerDesktopApi {
     onSpend(listener: (spend: AiSpend) => void): () => void;
   };
   mcp: {
-    status(): Promise<McpServerStatus>;
+    status(): Promise<OtherAppsStatus>;
+    /** Applies at once. Fails if the choice could not be saved for the next start. */
+    setAllowed(isAllowed: boolean): Promise<void>;
     setReady(ready: boolean): Promise<void>;
     onToolCall(listener: (request: McpToolCallRequest) => void): () => void;
     complete(response: McpToolCallResponse): Promise<void>;
