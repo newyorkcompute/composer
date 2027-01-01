@@ -137,7 +137,7 @@ describe("applyImportedMidi", () => {
       },
       {
         type: "addMidiTrack",
-        track: expect.objectContaining({ name: "Beat", instrumentId: "drum-kit" }),
+        track: expect.objectContaining({ name: "Beat", instrumentId: "studio-kit" }),
       },
     ]);
     const project = applyPatches(DEMO_PROJECT, patches ?? []);

@@ -1,3 +1,4 @@
+import { isDrumKitId } from "@composer/song/instruments";
 import { getOrCreate } from "./get-or-create";
 import { DrumKit } from "./drum-kit";
 import { NotePlayer, type NoteDestination } from "./note-player";
@@ -17,8 +18,8 @@ export class TrackSynths {
   /** Start a note. Drum hits ring out on their own; other notes last until released. */
   noteOn(voice: TrackVoice, pitch: number, time: number, velocity: number): void {
     const { trackId, instrumentId, samples, destination } = voice;
-    if (instrumentId === "drum-kit") {
-      getOrCreate(this.drums, trackId, () => new DrumKit(destination, samples)).hit(
+    if (isDrumKitId(instrumentId)) {
+      getOrCreate(this.drums, trackId, () => new DrumKit(instrumentId, destination, samples)).hit(
         pitch,
         time,
         velocity,

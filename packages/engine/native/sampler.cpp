@@ -33,11 +33,16 @@ void Sampler::add(Sample sample) {
 
 bool Sampler::start(SampleVoice& voice, int pitch, float velocity) {
   const auto end = samples_.begin() + static_cast<std::ptrdiff_t>(count_.load(std::memory_order_acquire));
+  const auto fits = [&](const Sample& sample) {
+    return sample.pitch == pitch && velocity >= sample.minVelocity && velocity < sample.maxVelocity;
+  };
+  const auto takes = std::count_if(samples_.begin(), end, fits);
+  if (takes == 0) return false;
+  auto turn = played_[static_cast<size_t>(pitch)]++ % static_cast<unsigned>(takes);
   const auto sample = std::find_if(samples_.begin(), end, [&](const Sample& other) {
-    return other.pitch == pitch && velocity >= other.minVelocity && velocity < other.maxVelocity;
+    return fits(other) && turn-- == 0;
   });
-  if (sample == end) return false;
-  voice = {sample->audio.get(), sample->rate, sample->level * velocity, sample->releaseSeconds, 0};
+  voice = {sample->audio.get(), sample->rate, sample->level * velocity, sample->releaseSeconds, sample->chokeGroup, 0};
   return true;
 }
 

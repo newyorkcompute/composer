@@ -1,4 +1,4 @@
-import type { UIMessage } from "ai";
+import { asSchema, type UIMessage } from "ai";
 import { describe, expect, it } from "vitest";
 
 import { chatModelOptions } from "./chat-model-options";
@@ -27,7 +27,7 @@ describe("buildChatStep", () => {
     const options = chatModelOptions("anthropic", "medium");
     const step = await buildChatStep({ messages: CHAT, context: SAMPLE_CONTEXT }, options);
     const marked = { providerOptions: options.cachePoint };
-    expect(step.instructions).toMatchObject(marked);
+    expect(step.instructions.providerOptions).toEqual(options.instructionsCachePoint);
     expect(step.messages[0]?.content).toMatchObject([marked]);
     expect(step.messages[2]?.content).toMatchObject([marked]);
     expect(JSON.stringify(step.messages[1])).not.toContain("cacheControl");
@@ -48,6 +48,23 @@ describe("buildChatStep", () => {
   it("lets the model leave out optional inputs", async () => {
     const { tools } = await buildChatStep({ messages: CHAT, context: SAMPLE_CONTEXT }, {});
     expect(tools.generateAudio?.strict).toBe(false);
+  });
+});
+
+describe("the drum kits", () => {
+  const instruments = async (hasRecordedKits?: true) => {
+    const context = { ...SAMPLE_CONTEXT, hasRecordedKits };
+    const { tools } = await buildChatStep({ messages: [says("user", "Write MIDI drums")], context }, {});
+    const schemas = [tools.writeMidi, tools.setTrackInstrument].map((tool) => asSchema(tool!.inputSchema).jsonSchema);
+    return JSON.stringify(await Promise.all(schemas));
+  };
+
+  it("are offered to an app that has them, and kept from one that would refuse their names", async () => {
+    expect(await instruments(true)).toContain('"rock-kit"');
+    const older = await instruments();
+    expect(older).toContain('"drum-kit"');
+    expect(older).toContain('"sub-bass"');
+    expect(older).not.toMatch(/"(rock|studio|room|seventies|vintage-jazz|808)-kit"/);
   });
 });
 

@@ -1,5 +1,5 @@
 import type { AudioClipAlignment } from "@composer/song/audio-clip-alignment";
-import { instrumentIdForMidiFileTrack } from "@composer/song/instruments";
+import { instrumentIdForMidiFileTrack, isDrumKitId } from "@composer/song/instruments";
 import type { MidiFilePart } from "@/lib/midi/import";
 import {
   createClipId,
@@ -185,7 +185,7 @@ function resolveMidiPartTrackId(
   const trackId = resolveImportTrackId(options, "midi", tracks, selection.trackIds);
   if (!part.isDrums) return trackId;
   const track = tracks.find(({ id }) => id === trackId);
-  return track?.kind === "midi" && track.instrumentId === "drum-kit" ? trackId : undefined;
+  return track?.kind === "midi" && isDrumKitId(track.instrumentId) ? trackId : undefined;
 }
 
 export function buildImportedAudioApply(args: {
