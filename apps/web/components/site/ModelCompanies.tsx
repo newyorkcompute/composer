@@ -7,6 +7,7 @@ const COMPANIES: { id: LogoCompany; name: string }[] = [
   { id: "anthropic", name: "Anthropic" },
   { id: "elevenlabs", name: "ElevenLabs" },
   { id: "acemusic", name: "ACE Music" },
+  { id: "mureka", name: "Mureka" },
 ];
 
 /** Whose models work in Composer, for the chat and for music. */

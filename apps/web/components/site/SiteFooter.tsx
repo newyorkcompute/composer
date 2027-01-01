@@ -7,6 +7,7 @@ import { LinkSiteLogo } from "@/components/songs/LinkSiteLogo";
 import { downloadForNewUsers } from "@/lib/mac-download";
 import { allPosts } from "@/lib/posts";
 import { REPOSITORY_URL } from "@/lib/repository";
+import { COMPOSER_ON_X } from "@/lib/site";
 import { songsAreOn } from "@/lib/songs/settings";
 
 const LINK_STYLE =
@@ -31,6 +32,7 @@ export async function SiteFooter() {
           <FooterLink href="/pricing">Pricing</FooterLink>
           {isOpen && <FooterLink href="/#updates">Windows and Linux</FooterLink>}
           {allPosts().length > 0 && <FooterLink href="/blog">Blog</FooterLink>}
+          <FooterLink href={COMPOSER_ON_X}>Follow on X</FooterLink>
         </LinkGroup>
         <LinkGroup name="Open source">
           <FooterLink href={REPOSITORY_URL}>GitHub</FooterLink>
