@@ -16,8 +16,8 @@ function canClose({ state, musicRequests }: ProjectWindow): boolean {
 
 /** Makes sure that no window closes with changes, or music in the making, that its person has neither saved nor given up. */
 export class Closing {
-  /** Set while Composer is quitting, for good or to start an update. */
-  quitting: false | "quit" | "update" = false;
+  /** Set while Composer is quitting, for good, to start an update or to move to the Applications folder. */
+  quitting: false | "quit" | "update" | "move" = false;
   private quitQuestions: Promise<unknown> | null = null;
   private readonly settling = new Map<ProjectWindow, Promise<Outcome>>();
 

@@ -2,7 +2,11 @@
 export type AppUpdateStatus =
   | { kind: "none" }
   | {
-      /** `manual`: this copy can't install it, so the person has to download it. */
-      kind: "downloading" | "ready" | "manual";
+      /**
+       * `misplaced`: macOS runs this copy from a place where it can't change, such as Downloads or
+       * the .dmg, so it has to move first. `manual`: installing it failed, so the person has to
+       * download it.
+       */
+      kind: "downloading" | "ready" | "misplaced" | "manual";
       version: string;
     };
