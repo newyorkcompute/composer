@@ -153,11 +153,12 @@ describe("useProjectExport", () => {
       sampleRate: 44100,
       effectWarnings: [],
     });
-    encodeSong.mockResolvedValue(new Uint8Array(1));
+    encodeSong.mockClear();
     render(<ExportHarness />);
     await userEvent.click(screen.getByRole("button", { name: "Publish" }));
 
     expect(await screen.findByText(/up to 20 minutes/)).toBeInTheDocument();
+    expect(encodeSong).not.toHaveBeenCalled();
     expect(window.composer.songs.publish).not.toHaveBeenCalled();
   });
 

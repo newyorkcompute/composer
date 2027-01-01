@@ -244,10 +244,13 @@ export function useProjectExport(): {
 
   const publishSong = async (details: PublishDetails) => {
     let isPublished = false;
+    const refuseTooLong = () =>
+      setExportNotice({ kind: "error", message: "Couldn’t publish the song. It can be up to 20 minutes long." });
     await runBounce("Couldn’t publish the song.", async (options) => {
       const project = store.committed;
       const result = await renderSong("Publish song", options);
       if (!result) return;
+      if (result.durationSeconds > MAX_SONG_SECONDS) return refuseTooLong();
 
       const { encodeSong } = await loadEncoder();
       const mp3 = await encodeSong(result.wav, "mp3", {
@@ -257,10 +260,7 @@ export function useProjectExport(): {
         onProgress: (progress) => options.onProgress({ phase: "encoding", progress }),
       });
       throwIfExportAborted(options.signal);
-      if (result.durationSeconds > MAX_SONG_SECONDS || mp3.byteLength > MAX_SONG_BYTES) {
-        setExportNotice({ kind: "error", message: "Couldn’t publish the song. It can be up to 20 minutes long." });
-        return;
-      }
+      if (mp3.byteLength > MAX_SONG_BYTES) return refuseTooLong();
 
       options.onProgress({ phase: "publishing" });
       const { url, isPageOpen } = await window.composer.songs.publish(
