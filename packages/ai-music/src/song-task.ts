@@ -129,6 +129,7 @@ export async function runSongTask(
     if (deadline.aborted) {
       throw new MusicGenerationError(
         `${service.name} took longer than 15 minutes. If the song still finishes, ${service.name} charges for it.`,
+        { mayBeCharged: true },
       );
     }
     throw cleanError(error, deps.apiKey);

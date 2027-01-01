@@ -329,6 +329,20 @@ describe("a part from Mureka", () => {
     expect((error as MusicGenerationError).mayBeCharged ?? false).toBe(mayBeCharged);
   });
 
+  it("may be charged when time runs out before Mureka answers the request", async () => {
+    const deadline = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(deadline.signal);
+    const { part, fetch } = addPart([]);
+    fetch.mockResolvedValueOnce(json({ id: "file-1" })).mockImplementationOnce(async () => {
+      deadline.abort();
+      throw deadline.signal.reason;
+    });
+    await expect(part).rejects.toMatchObject({
+      message: expect.stringContaining("longer than 15 minutes"),
+      mayBeCharged: true,
+    });
+  });
+
   it("is not asked for when Mureka has no such part", async () => {
     const { part, fetch } = addPart([], { part: "choir" });
     await expect(part).rejects.toThrow("Nothing was generated");
