@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import googleLogo from "@composer/ui/company-logos/google.svg";
 import { CompanyLogo } from "@composer/ui/components/company-logo";
 import {
@@ -11,10 +12,13 @@ import {
   PopoverTrigger,
 } from "@composer/ui/components/popover";
 import { songTime } from "@/components/songs/song-time";
-import { DEMO_SONGS, type DemoSong } from "./songs";
+import { DEMO_ARTIST, DEMO_SONGS, type DemoSong } from "./songs";
 
-/** Songs to hear on request, one at a time. A song loads only after its first press. */
-export function DemoSongs() {
+/**
+ * Songs to hear on request, one at a time. A song loads only after its first press.
+ * With `hasSongPages`, each one links to its page and its artist.
+ */
+export function DemoSongs({ hasSongPages }: { hasSongPages: boolean }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [current, setCurrent] = useState<DemoSong>();
   const [isPlaying, setIsPlaying] = useState(false);
@@ -76,8 +80,9 @@ export function DemoSongs() {
       <ul className="demo-songs">
         {DEMO_SONGS.map((song) => (
           <SongCard
-            key={song.title}
+            key={song.id}
             song={song}
+            hasPage={hasSongPages}
             isPlaying={isPlaying && song === current}
             seconds={song === current ? seconds : undefined}
             onToggle={() => togglePlaying(song)}
@@ -91,12 +96,14 @@ export function DemoSongs() {
 
 function SongCard({
   song,
+  hasPage,
   isPlaying,
   seconds,
   onToggle,
   onMove,
 }: {
   song: DemoSong;
+  hasPage: boolean;
   isPlaying: boolean;
   /** Only for the song that was played last. */
   seconds?: number;
@@ -143,8 +150,32 @@ function SongCard({
         )}
       </div>
       <div className="flex flex-col items-start">
-        <h3 className="font-medium">{song.title}</h3>
-        <p className="text-sm text-muted-foreground">{song.genre}</p>
+        <h3 className="font-medium">
+          {hasPage ? (
+            <Link
+              href={`/songs/${song.id}`}
+              className="-mt-3 inline-block pt-3 underline-offset-4 hover:underline"
+            >
+              {song.title}
+            </Link>
+          ) : (
+            song.title
+          )}
+        </h3>
+        <p className="text-sm text-muted-foreground">
+          {song.genre}
+          {hasPage && (
+            <>
+              {" by "}
+              <Link
+                href={`/people/${DEMO_ARTIST.handle}`}
+                className="-me-3 -mb-3 inline-block pe-3 pb-3 text-foreground underline-offset-4 hover:underline"
+              >
+                {DEMO_ARTIST.name}
+              </Link>
+            </>
+          )}
+        </p>
         <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
           <CompanyLogo
             company={song.company}

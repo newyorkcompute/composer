@@ -8,6 +8,8 @@ import rainCheck from "@composer/ui/song-covers/rain-check.jpg";
 import stayTillSix from "@composer/ui/song-covers/stay-till-six.jpg";
 
 export interface DemoSong {
+  /** Its page on heycomposer.com is /songs/<id>. */
+  id: string;
   title: string;
   genre: string;
   /** The model that wrote it, and whose it is. */
@@ -20,9 +22,13 @@ export interface DemoSong {
   seconds: number;
 }
 
+/** The songs are also on this person's page. */
+export const DEMO_ARTIST = { name: "Sid", handle: "sid" };
+
 /** CREDITS.md says how they were made, and on what terms. */
 export const DEMO_SONGS: DemoSong[] = [
   {
+    id: "vpfCbdE978k",
     title: "Easy Now",
     genre: "Afrobeats",
     model: "ElevenLabs",
@@ -42,6 +48,7 @@ Dance with me till the sun goes down`,
     seconds: 75,
   },
   {
+    id: "lfUll511Z4U",
     title: "Last Light On",
     genre: "Cinematic",
     model: "Google Lyria",
@@ -61,6 +68,7 @@ I’ll find my way to the last light on`,
     seconds: 74,
   },
   {
+    id: "cYIVBnZPCe8",
     title: "Long Way Home",
     genre: "R&B",
     model: "ACE Music",
@@ -81,6 +89,7 @@ Take the long way home`,
     seconds: 59,
   },
   {
+    id: "1taeJjU7Vms",
     title: "Stay Till Six",
     genre: "House",
     model: "ElevenLabs",
@@ -100,6 +109,7 @@ Stay till six, stay till six`,
     seconds: 75,
   },
   {
+    id: "7Az3lo0uND4",
     title: "Rain Check",
     genre: "Lo-fi",
     model: "Google Lyria",
@@ -119,6 +129,7 @@ Call it a rain check`,
     seconds: 74,
   },
   {
+    id: "9QMsWR-1s10",
     title: "Only Loud",
     genre: "Indie rock",
     model: "ACE Music",
