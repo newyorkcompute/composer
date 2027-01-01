@@ -73,6 +73,7 @@ describe("cutLayer", () => {
 
     const faint = mix.map((sample) => sample / 10_000);
     expect(Math.max(...decode(alone(mix, faint).wav))).toBeLessThan(0.01);
+    expect(alone(mix, faint).silentEndSeconds).toBeCloseTo(loud.silentEndSeconds, 3);
 
     const quiet = mix.map((sample) => sample / 2);
     expect(decode(alone(quiet).wav)[SAMPLE_RATE]).toBeCloseTo(quiet[SAMPLE_RATE]!, 3);

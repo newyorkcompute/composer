@@ -100,7 +100,7 @@ export function cutLayer(input: CutLayerInput): CutLayer {
   }
   const lastHeard = Math.max(
     ...channelData.map((channel) =>
-      channel.findLastIndex((sample) => Math.abs(sample) >= peak * INAUDIBLE_SHARE),
+      channel.findLastIndex((sample) => Math.abs(sample) >= peak * gain * INAUDIBLE_SHARE),
     ),
   );
   return {
