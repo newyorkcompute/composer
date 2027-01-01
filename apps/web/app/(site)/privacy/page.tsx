@@ -171,12 +171,14 @@ export default function PrivacyPage() {
             We delete the waitlist 12 months after Composer opens to everyone,
             or your address sooner if you ask. We keep an address on the updates and credits lists
             until you ask us to take it off. We keep an account until you ask us to delete it. The records of what AI requests cost
-            stay after that, without a link to your account.
+            stay after that, without a link to your account. We erase the scrambled form of your IP address
+            from them after 30 days, as soon as anyone next uses AI with credits.
           </p>
           {songsAreOn() && (
             <p>
               You can delete your songs and comments yourself, at any time. Deleting your account deletes them,
-              your profile and your likes too.
+              your profile and your likes too. The scrambled form of your
+              IP address in a report is erased in the same way as in the records of AI requests.
             </p>
           )}
           <p>

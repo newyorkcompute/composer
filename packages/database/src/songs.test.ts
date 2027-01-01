@@ -130,6 +130,16 @@ it("stops at 20 reports a day from one network", async () => {
   expect(await report("office")).toBe(true);
 });
 
+it("forgets where a report came from after 30 days", async () => {
+  const mara = await addPerson();
+  const { id } = await startSong(mara);
+  await asServer("select report_song($1, null, 'spam', '', null, 'cafe')", [id]);
+  await db.query("update song_reports set created_at = now() - interval '31 days' where song_id = $1", [id]);
+  await asServer("select add_credits($1, 'top_up', 100, 'forget-networks')", [mara]);
+  await asServer("select reserve_ai_request($1, 'home', 'chat', 'openai', 'gpt', 10000, 10000)", [mara]);
+  expect(await asServer("select network from song_reports where song_id = $1", [id])).toEqual([{ network: "" }]);
+});
+
 it("deletes what someone made together with their account", async () => {
   const mara = await addPerson();
   const teo = await addPerson();
