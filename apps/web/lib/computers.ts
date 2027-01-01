@@ -1,9 +1,11 @@
-/** What people on the updates list can say they use. The database allows only these ids. */
+/**
+ * What people on the updates list can say they use. The database allows only these ids, and
+ * "apple-mac", which the form offered until January 2027.
+ */
 export const COMPUTERS = [
   { id: "windows", name: "Windows" },
   { id: "linux", name: "Linux" },
   { id: "intel-mac", name: "Intel Mac" },
-  { id: "apple-mac", name: "Mac with an Apple chip" },
 ] as const;
 
 export type Computer = (typeof COMPUTERS)[number]["id"];

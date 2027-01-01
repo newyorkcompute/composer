@@ -2,10 +2,10 @@ import Link from "next/link";
 import { freeOffer, toDollars } from "@/lib/free-offer";
 
 /** The pricing page's offer in one line, for beside the download. The link leads to its conditions. */
-export async function FreeOfferLine() {
+export async function FreeOfferLine({ className }: { className: string }) {
   const { credits, places } = await freeOffer();
   return (
-    <p className="text-sm text-pretty">
+    <p className={`text-pretty ${className}`}>
       Free, with{" "}
       <Link
         href="/pricing"
