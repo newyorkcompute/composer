@@ -13,6 +13,8 @@ import lighthouse, { desktopConfig } from "lighthouse";
 import { computeMedianRun } from "lighthouse/core/lib/median-run.js";
 import puppeteer from "puppeteer-core";
 
+import { SONG_PAGES, startFakeSongs } from "./fake-songs.mjs";
+
 /** Each device in one of the two appearances, so that the contrast of both is checked. */
 const DEVICES = [
   { name: "phone", appearance: "dark", config: undefined },
@@ -33,7 +35,7 @@ const BLOG_PAGES = post ? ["/blog", `/blog/${path.parse(post).name}`] : [];
 /** Answers with the "Page not found" page. */
 const MISSING_PAGE = "/no-such-page";
 const ACCOUNT_DELETED_PAGE = "/account/deleted";
-const PAGES = ["/", "/pricing", "/terms", "/privacy", "/sign-in", ACCOUNT_DELETED_PAGE, ...BLOG_PAGES, MISSING_PAGE];
+const PAGES = ["/", "/pricing", "/terms", "/privacy", "/sign-in", ACCOUNT_DELETED_PAGE, ...BLOG_PAGES, ...SONG_PAGES, MISSING_PAGE];
 
 /** What these pages fail on purpose: both stay out of search, and a missing page also by its status. */
 const PAGE_FLAGS = {
@@ -48,10 +50,11 @@ const outputDir = path.join(webRoot, "lighthouse-report");
 const port = 3210;
 const site = `http://localhost:${port}`;
 
-async function startSite() {
+async function startSite(env) {
   const nextBin = path.join(webRoot, "../../node_modules/next/dist/bin/next");
   const server = spawn(process.execPath, [nextBin, "start", "-p", String(port)], {
     cwd: webRoot,
+    env: { ...process.env, ...env },
     stdio: ["ignore", "pipe", "inherit"],
   });
   await new Promise((resolve, reject) => {
@@ -106,7 +109,8 @@ const named = process.argv.slice(2);
 fs.rmSync(outputDir, { recursive: true, force: true });
 fs.mkdirSync(outputDir, { recursive: true });
 
-const server = await startSite();
+const songs = await startFakeSongs();
+const server = await startSite(songs.env);
 let passed = true;
 try {
   const browser = await puppeteer.launch({
@@ -127,6 +131,7 @@ try {
   }
 } finally {
   server.kill();
+  songs.stop();
 }
 
 console.log(`\nReports: ${outputDir}`);

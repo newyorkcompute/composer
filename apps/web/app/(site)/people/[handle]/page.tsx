@@ -2,7 +2,6 @@ import { CheckIcon, LinkIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
 import { cache, Suspense } from "react";
 import { Avatar } from "@composer/ui/components/avatar";
 import { Skeleton } from "@composer/ui/components/skeleton";
@@ -17,21 +16,38 @@ import { SongList } from "@/components/songs/SongList";
 import { StructuredData } from "@/components/StructuredData";
 import { currentAccount } from "@/lib/account";
 import { SITE_URL } from "@/lib/site";
-import { followCounts, isFollowing, type FollowCounts } from "@/lib/songs/follows";
+import { isFollowing, type FollowCounts } from "@/lib/songs/follows";
 import { shortAddress } from "@/lib/songs/links";
-import { profileAt, type Profile } from "@/lib/songs/profiles";
+import type { Profile } from "@/lib/songs/profiles";
+import { publicProfile } from "@/lib/songs/public-pages";
 import { canPublishSongs, songsAreOn } from "@/lib/songs/settings";
-import { songsOf } from "@/lib/songs/songs";
+import { songsOf, type ListedSong } from "@/lib/songs/songs";
+
+/**
+ * Next.js keeps pages that open later only if the build makes one too. Nobody has this address, so the build needs no
+ * database.
+ */
+export function generateStaticParams() {
+  return [{ handle: "-" }];
+}
 
 /** The page and its title both need it. */
-const openProfile = cache(async (handle: string): Promise<Profile> => {
-  await connection();
-  if (!songsAreOn()) notFound();
-  return (await profileAt(handle)) ?? notFound();
+const openPage = cache(async (params: PageProps<"/people/[handle]">["params"]) => {
+  // First, because the build doesn't know it, and so can't keep an answer from before songs were on.
+  const { handle } = await params;
+  return (songsAreOn() ? await publicProfile(handle) : null) ?? notFound();
 });
 
+/** With the viewer's likes. On their own page, also the songs that only people with the link can find. */
+const songsFor = cache(async (profile: Profile, songs: ListedSong[]) => {
+  const viewer = await currentAccount();
+  return viewer ? songsOf(profile, viewer.id) : songs;
+});
+
+const isMine = async (profile: Profile) => (await currentAccount())?.id === profile.accountId;
+
 export async function generateMetadata({ params }: PageProps<"/people/[handle]">): Promise<Metadata> {
-  const { handle, name, bio } = await openProfile((await params).handle);
+  const { handle, name, bio } = (await openPage(params)).profile;
   const images = [{ url: `/people/${handle}/picture`, width: 1200, height: 630 }];
   return {
     title: name,
@@ -41,28 +57,16 @@ export async function generateMetadata({ params }: PageProps<"/people/[handle]">
   };
 }
 
-export default function PersonPage({ params }: PageProps<"/people/[handle]">) {
-  return (
-    <main id="content" className="site-width pt-3">
-      <Suspense fallback={<PersonSkeleton />}>
-        <Person params={params} />
-      </Suspense>
-    </main>
-  );
-}
-
-async function Person({ params }: Pick<PageProps<"/people/[handle]">, "params">) {
-  const [profile, viewer] = await Promise.all([openProfile((await params).handle), currentAccount()]);
-  const isMine = profile.accountId === viewer?.id;
-  const [songs, counts, isFollowed] = await Promise.all([
-    songsOf(profile, viewer?.id),
-    followCounts(profile.accountId),
-    viewer && !isMine ? isFollowing(viewer.id, profile.accountId) : false,
-  ]);
+/**
+ * The same for everyone, so Next.js can keep it. What depends on the viewer has a `<Suspense>` of its own. The rest has
+ * none around it: React would then send its skeleton first even when the page is ready, and show the page 0.3 s later.
+ */
+export default async function PersonPage({ params }: PageProps<"/people/[handle]">) {
+  const { profile, songs, counts } = await openPage(params);
   const address = `${SITE_URL}/people/${profile.handle}`;
 
   return (
-    <>
+    <main id="content" className="site-width pt-3">
       <StructuredData
         data={{
           "@type": "ProfilePage",
@@ -94,32 +98,67 @@ async function Person({ params }: Pick<PageProps<"/people/[handle]">, "params">)
           <p className="min-h-6 wrap-break-word text-muted-foreground">{profile.city}</p>
         </div>
         <div className="flex flex-wrap gap-2 pb-2">
-          {isMine ? (
-            <EditProfile profile={profile} songs={songs} primary />
-          ) : (
-            <FollowButton person={profile} isFollowed={isFollowed} />
-          )}
+          <Suspense fallback={<Skeleton className="h-11 w-26 rounded-full pointer-fine:h-9" />}>
+            <MainButton profile={profile} songs={songs} />
+          </Suspense>
           <ShareProfile name={profile.name} address={address} preview={`/people/${profile.handle}/picture`} />
         </div>
       </header>
       <div className="mt-7 grid gap-x-14 gap-y-8 lg:mt-11 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <section aria-label="Songs" className="min-w-0 max-lg:order-last">
-          {songs.length > 0 ? (
-            <SongList songs={songs} pinnedSong={profile.pinnedSong} />
-          ) : isMine ? (
-            <EmptyPage profile={profile} />
-          ) : (
-            <p className="text-muted-foreground">No songs yet.</p>
-          )}
+          <Suspense fallback={<Songs profile={profile} songs={songs} waits />}>
+            <ViewerSongs profile={profile} songs={songs} />
+          </Suspense>
         </section>
-        <About profile={profile} counts={counts} songs={songs} isMine={isMine} />
+        <About profile={profile} counts={counts} songs={songs} />
       </div>
-      {!isMine && (
-        <div className="-ms-4 mt-8">
-          <ReportProfile handle={profile.handle} />
-        </div>
-      )}
-    </>
+      <div className="-ms-4 mt-8 min-h-11">
+        <Suspense>
+          <Report profile={profile} />
+        </Suspense>
+      </div>
+    </main>
+  );
+}
+
+interface ProfileSongs {
+  profile: Profile;
+  songs: ListedSong[];
+}
+
+async function MainButton({ profile, songs }: ProfileSongs) {
+  const viewer = await currentAccount();
+  if (viewer?.id === profile.accountId) {
+    return <EditProfile profile={profile} songs={await songsFor(profile, songs)} primary />;
+  }
+  const { accountId, handle, name } = profile;
+  return <FollowButton person={{ handle, name }} isFollowed={viewer ? await isFollowing(viewer.id, accountId) : false} />;
+}
+
+function Songs({ profile, songs, waits }: ProfileSongs & { waits?: boolean }) {
+  return songs.length > 0 ? (
+    <SongList songs={songs} pinnedSong={profile.pinnedSong} waits={waits} />
+  ) : (
+    <p className="text-muted-foreground">No songs yet.</p>
+  );
+}
+
+async function ViewerSongs({ profile, songs }: ProfileSongs) {
+  const theirs = await songsFor(profile, songs);
+  if (theirs.length === 0 && (await isMine(profile))) return <EmptyPage profile={profile} />;
+  return <Songs profile={profile} songs={theirs} />;
+}
+
+async function Report({ profile }: { profile: Profile }) {
+  return (await isMine(profile)) ? null : <ReportProfile handle={profile.handle} />;
+}
+
+async function FollowingLink({ profile }: { profile: Profile }) {
+  if (!(await isMine(profile))) return null;
+  return (
+    <Link href="/following" className="-my-2 flex min-h-9 items-center underline underline-offset-4">
+      New songs from people you follow
+    </Link>
   );
 }
 
@@ -127,12 +166,10 @@ function About({
   profile,
   counts,
   songs,
-  isMine,
 }: {
   profile: Profile;
   counts: FollowCounts;
   songs: { genre: string }[];
-  isMine: boolean;
 }) {
   const genres = [...new Set(songs.map(({ genre }) => genre).filter(Boolean))].slice(0, 8);
   return (
@@ -145,11 +182,9 @@ function About({
           <span className="text-sm text-muted-foreground">{songs.length === 1 ? "song" : "songs"}</span>
         </p>
       </div>
-      {isMine && (
-        <Link href="/following" className="-my-2 flex min-h-9 items-center underline underline-offset-4">
-          New songs from people you follow
-        </Link>
-      )}
+      <Suspense>
+        <FollowingLink profile={profile} />
+      </Suspense>
       {profile.bio && <p className="text-pretty wrap-break-word whitespace-pre-line">{profile.bio}</p>}
       {profile.links.length > 0 && (
         <ul className="flex max-w-full flex-col">
@@ -221,15 +256,6 @@ function EmptyPage({ profile }: { profile: Profile }) {
         </ul>
         <EditProfile profile={profile} songs={[]} />
       </section>
-    </div>
-  );
-}
-
-function PersonSkeleton() {
-  return (
-    <div role="status" aria-label="Loading the profile" className="flex min-h-svh flex-col gap-6">
-      <Skeleton className="h-[clamp(150px,22vw,264px)] w-full rounded-2xl" />
-      <Skeleton className="h-11 w-64 max-w-full" />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { updateTag } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buyCredits, choosePlan, deleteMyAccount, openPortal, signOut } from "./actions";
@@ -16,6 +17,7 @@ vi.mock("@/lib/analytics", () => ({ count }));
 vi.mock("@/lib/delete-account", () => ({ deleteAccount }));
 vi.mock("@/lib/stripe/checkout", () => checkout);
 vi.mock("@/lib/supabase/clients", () => ({ personClient: async () => ({ auth: { signOut: supabaseSignOut } }) }));
+vi.mock("next/cache", () => ({ updateTag: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: async () => sent.headers }));
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => {
@@ -99,12 +101,14 @@ describe("deleting the account", () => {
     await expect(deleteMyAccount()).rejects.toThrow("redirect /account/deleted");
     expect(deleteAccount).toHaveBeenCalledExactlyOnceWith("ana");
     expect(supabaseSignOut).toHaveBeenCalledExactlyOnceWith({ scope: "local" });
+    expect(updateTag).toHaveBeenCalledExactlyOnceWith("accounts");
   });
 
-  it("stays signed in when it fails, to try again", async () => {
+  it("stays signed in when it fails, to try again, and renews the pages for what is gone already", async () => {
     deleteAccount.mockRejectedValueOnce(new Error("Stripe is down"));
     await expect(deleteMyAccount()).rejects.toThrow("Stripe is down");
     expect(supabaseSignOut).not.toHaveBeenCalled();
+    expect(updateTag).toHaveBeenCalledExactlyOnceWith("accounts");
   });
 
   it("needs someone who is signed in", async () => {

@@ -1,3 +1,4 @@
+import { updateTag } from "next/cache";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { emailOwner } from "@/lib/email-owner";
@@ -27,7 +28,7 @@ const SONG: Song = {
 };
 
 let viewer: { id: string; email: string } | null;
-vi.mock("next/cache", () => ({ refresh: () => {} }));
+vi.mock("next/cache", () => ({ updateTag: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }) }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
@@ -113,4 +114,15 @@ test("refuses a report that is incomplete, wrong or one too many", async () => {
   expect(callDatabase).not.toHaveBeenCalled();
   vi.mocked(callDatabase).mockResolvedValue(false);
   expect(await send({ reason: "spam" })).toMatchObject({ status: "error" });
+});
+
+test("renews the pages of the song's artist after a change", async () => {
+  await likeSong("abc", true);
+  await allowComment("abc", COMMENT_ID).catch(() => {});
+  expect(vi.mocked(updateTag).mock.calls).toEqual([["account:mara"]]);
+
+  viewer = { id: "mara", email: "mara@example.com" };
+  await allowComment("abc", COMMENT_ID);
+  await expect(removeSong("abc")).rejects.toThrow("redirect to /people/mara-voss");
+  expect(vi.mocked(updateTag).mock.calls).toEqual([["account:mara"], ["account:mara"], ["account:mara"]]);
 });

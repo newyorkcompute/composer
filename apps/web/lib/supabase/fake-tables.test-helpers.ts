@@ -44,7 +44,7 @@ export function fakeTables(tables: Record<string, Row[]>) {
     const { pathname, searchParams } = new URL(String(input));
     const method = request?.method ?? "GET";
     const table = tables[pathname.replace("/rest/v1/", "")];
-    if (!table || !["GET", "PATCH"].includes(method)) throw new Error(`Unexpected ${method} ${pathname}`);
+    if (!table || !["GET", "HEAD", "PATCH"].includes(method)) throw new Error(`Unexpected ${method} ${pathname}`);
 
     const select = searchParams.get("select") ?? "";
     const filters = [...searchParams]
@@ -55,6 +55,7 @@ export function fakeTables(tables: Record<string, Row[]>) {
     let rows = table.filter((row) => filters.every(({ path, filter }) => rowPasses(row, path, filter)));
 
     if (method === "PATCH") for (const row of rows) Object.assign(row, JSON.parse(String(request?.body)));
+    if (method === "HEAD") return new Response(null, { headers: { "content-range": `*/${rows.length}` } });
     const order = searchParams.get("order");
     if (order) {
       const [column, direction] = order.split(".");

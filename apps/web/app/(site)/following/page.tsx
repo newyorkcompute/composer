@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { Skeleton } from "@composer/ui/components/skeleton";
 
 import { SongList } from "@/components/songs/SongList";
+import { SongListSkeleton } from "@/components/songs/SongListSkeleton";
 import { currentAccount } from "@/lib/account";
 import { signInPath } from "@/lib/next-path";
 import { songsAreOn } from "@/lib/songs/settings";
@@ -24,7 +25,8 @@ export default function FollowingPage() {
         <Suspense
           fallback={
             <div role="status" aria-label="Loading songs">
-              <Skeleton className="mt-8 h-96 w-full" />
+              <Skeleton className="mt-3.5 mb-9.5 h-4 w-72 max-w-full" />
+              <SongListSkeleton />
             </div>
           }
         >

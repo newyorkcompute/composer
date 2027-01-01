@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@composer/ui/components/dialog";
+import { Skeleton } from "@composer/ui/components/skeleton";
 
 import { listPeople } from "@/app/(site)/people/[handle]/actions";
 import type { FollowCounts, ListedPerson } from "@/lib/songs/follows";
@@ -37,7 +38,7 @@ export function PeopleDialog({ handle, which, count }: { handle: string; which: 
       <DialogContent className="flex max-h-[calc(100svh-4rem)] w-[min(26rem,calc(100vw-2rem))] flex-col p-5 sm:p-6">
         <DialogTitle size="lg">{TITLES[which]}</DialogTitle>
         <div className="my-3 min-h-0 flex-1 overflow-y-auto">
-          <Suspense fallback={<p className="py-3 text-muted-foreground">Loading…</p>}>
+          <Suspense fallback={<PeopleSkeleton count={count} />}>
             {people && <PeopleList people={people} count={count} />}
           </Suspense>
         </div>
@@ -84,5 +85,19 @@ function PeopleList({ people, count }: { people: Promise<ListedPerson[] | null>;
         </p>
       )}
     </>
+  );
+}
+
+function PeopleSkeleton({ count }: { count: number }) {
+  return (
+    <div role="status" aria-label="Loading the list" className="divide-y">
+      {["first", "second", "third", "fourth"].slice(0, Math.max(1, count)).map((key) => (
+        <div key={key} className="flex min-h-16 items-center gap-3 py-2">
+          <Skeleton className="size-10 rounded-full" />
+          <Skeleton className="h-4 w-36 shrink" />
+          <Skeleton className="ms-auto h-7 w-26 rounded-full" />
+        </div>
+      ))}
+    </div>
   );
 }
