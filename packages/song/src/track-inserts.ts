@@ -182,6 +182,15 @@ type InsertByType = {
     (T extends "compressor" ? Listener : unknown);
 };
 
+/** How an effect was made at some point, and where its knobs were then. */
+export interface RecipeVersion {
+  version: number;
+  recipe: Recipe;
+  values: Readonly<Record<string, number>>;
+}
+
+export const MAX_OTHER_RECIPE_VERSIONS = 10;
+
 /** An effect that someone described in words. It sounds the same in every engine. */
 export interface RecipeInsert {
   id: string;
@@ -190,6 +199,10 @@ export interface RecipeInsert {
   recipe: Recipe;
   /** Where its knobs are, by their ids. A knob that isn't here is where the recipe starts it. */
   values: Readonly<Record<string, number>>;
+  /** Counts up whenever the recipe changes. Missing on the first. */
+  version?: number;
+  /** The other versions that one can go back to. */
+  otherVersions?: readonly RecipeVersion[];
 }
 
 /** The devices that Composer itself plays, unlike a plugin. */
@@ -282,6 +295,12 @@ function insertSchema<T extends TrackInsertType>(type: T) {
   return insertParamsSchema(type).extend({ ...insertBaseShape, type: z.literal(type) });
 }
 
+const recipeVersionShape = {
+  version: z.number().int().min(1),
+  recipe: recipeSchema,
+  values: recipeValuesSchema,
+};
+
 export const trackInsertsSchema = z
   .array(
     z.discriminatedUnion("type", [
@@ -302,7 +321,17 @@ export const trackInsertsSchema = z
       insertSchema("tremolo"),
       insertSchema("utility"),
       z
-        .object({ ...insertBaseShape, type: z.literal("recipe"), recipe: recipeSchema, values: recipeValuesSchema })
+        .object({
+          ...insertBaseShape,
+          type: z.literal("recipe"),
+          ...recipeVersionShape,
+          version: recipeVersionShape.version.optional(),
+          otherVersions: z
+            .array(z.object(recipeVersionShape).strict())
+            .max(MAX_OTHER_RECIPE_VERSIONS)
+            .readonly()
+            .optional(),
+        })
         .strict(),
       pluginSoundSchema
         .extend({

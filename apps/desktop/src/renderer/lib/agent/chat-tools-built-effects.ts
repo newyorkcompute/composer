@@ -10,6 +10,7 @@ import { applyPatches, type ChannelMix, type Project, type ProjectPatch } from "
 import { hasAutomationTarget, insertAutomationTarget, parseRecipeTarget } from "@composer/song/automation-targets";
 import { createRecipeInsert, recipeKnobValue, withRecipeValues } from "@composer/song/recipe-knobs";
 import { recipeSchema } from "@composer/song/recipe-program";
+import { withNewRecipe } from "@composer/song/recipe-versions";
 import type { Recipe } from "@composer/song/recipes";
 import { MAX_TRACK_INSERTS, moveTrackInsert, type RecipeInsert } from "@composer/song/track-inserts";
 
@@ -142,7 +143,7 @@ export async function runChangeBuiltEffect(
   const kept = Object.fromEntries(Object.entries(insert.values).filter(([id]) => known.has(id)));
   const isNew = effect !== undefined || knobs.length > 0;
   const isOn = enabled ?? (isNew || !insert.bypass);
-  const changed: RecipeInsert = { ...insert, recipe, values: kept, bypass: !isOn };
+  const changed: RecipeInsert = { ...(made ? withNewRecipe(insert, recipe, kept) : insert), bypass: !isOn };
   // A knob that a curve moves would not be heard.
   const automated = knobs
     .flatMap(({ id }) => insertAutomationTarget(changed, id) ?? [])

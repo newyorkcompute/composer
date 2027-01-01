@@ -23,6 +23,8 @@ import {
 } from "@/lib/editor/automation-lane-ui-store";
 import { TEST_RECIPES } from "@composer/song/recipe-fixtures";
 import { createRecipeInsert } from "@composer/song/recipe-knobs";
+import { withNewRecipe } from "@composer/song/recipe-versions";
+import { forgetPlugin } from "@/lib/editor/my-plugins";
 import { linearTrackVolumeToDb } from "@composer/song/track-volume";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { plugins } from "@/lib/audio/plugins";
@@ -590,5 +592,45 @@ describe("de-esser", () => {
     fireEvent.pointerMove(point, { pointerId: 1, clientX: 80, clientY: 60 });
     fireEvent.pointerUp(point, { pointerId: 1 });
     expect(commits).toEqual([[expect.objectContaining({ type: "deesser", frequencyHz: 6000, rangeDb: 15.2 })]]);
+  });
+});
+
+describe("described effects", () => {
+  const first = { ...createRecipeInsert(TEST_RECIPES.tape, "tape"), values: { wobble: 0.9 } };
+  beforeEach(() => forgetPlugin("Dusty Tape"));
+
+  it("goes back to another version", async () => {
+    const user = userEvent.setup();
+    const second = withNewRecipe(first, TEST_RECIPES.dirt, {});
+    const { commits } = show([second]);
+    await user.click(button("Version 2"));
+    await user.click(screen.getByRole("menuitemradio", { name: /^Version 1/ }));
+    expect(commits.at(-1)).toMatchObject([{ version: 1, recipe: TEST_RECIPES.tape, values: { wobble: 0.9 } }]);
+    expect(screen.getByRole("region", { name: "Dusty Tape" })).toBeInTheDocument();
+  });
+
+  it("is kept with its knobs where they are, and can be added to another song", async () => {
+    const user = userEvent.setup();
+    const { commits } = show([first]);
+    expect(screen.queryByRole("button", { name: /^Version/ })).not.toBeInTheDocument();
+    const save = button("Save Dusty Tape to My plugins");
+    await user.click(save);
+    expect(save).toHaveAttribute("aria-pressed", "true");
+    await user.click(button("Add device"));
+    await user.click(screen.getByRole("menuitem", { name: "My plugins" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Dusty Tape" }));
+    const added = commits.at(-1)![1]!;
+    expect(added).toMatchObject({ type: "recipe", values: {} });
+    expect(added.id).not.toBe("tape");
+    const wobble = added.type === "recipe" && added.recipe.knobs.find(({ id }) => id === "wobble");
+    expect(wobble).toMatchObject({ value: 0.9 });
+  });
+
+  it("shows what is inside", async () => {
+    const user = userEvent.setup();
+    show([first]);
+    await user.click(button("Inside"));
+    expect(await screen.findByText("Low-pass filter")).toBeInTheDocument();
+    expect(screen.getByText("dull, from echo and the Dust knob")).toBeInTheDocument();
   });
 });

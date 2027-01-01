@@ -97,6 +97,7 @@ it("turns knobs, and keeps those of a rebuilt effect that stay", async () => {
   const effect = { ...tape, name: "Dustier Tape" };
   expect(await run("changeBuiltEffect", { ...TAPE, effect, knobs: [{ id: "dust", value: 1 }] })).toMatchObject({ ok: true });
   expect(drums().inserts[0]).toMatchObject({ id: "tape", recipe: { name: "Dustier Tape" }, values: { wobble: 0.9, dust: 1, mix: 0.7 } });
+  expect(drums().inserts[0]).toMatchObject({ version: 2, otherVersions: [{ version: 1, recipe: { name: "Dusty Tape" } }] });
   expect(await run("changeBuiltEffect", { ...TAPE, knobs: [{ id: "glue", value: 1 }] })).toMatchObject({
     ok: false,
     error: expect.stringMatching(/no knob with the id “glue”.*wobble/),

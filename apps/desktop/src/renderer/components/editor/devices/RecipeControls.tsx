@@ -4,6 +4,7 @@ import { formatRecipeKnob, recipeKnobValue, withRecipeValues } from "@composer/s
 import type { RecipeKnob } from "@composer/song/recipes";
 import { parseTrackInsertParamValue } from "@composer/song/track-insert-format";
 import type { RecipeInsert } from "@composer/song/track-inserts";
+import { RecipeActions } from "./RecipeActions";
 import type { InsertEditing } from "./useInsertEditing";
 
 /** About a hundred steps from one end to the other, or a step for each whole Hz. */
@@ -71,6 +72,7 @@ export function RecipeControls({
           );
         })}
       </div>
+      <RecipeActions insert={insert} editing={editing} disabled={disabled} />
     </div>
   );
 }
