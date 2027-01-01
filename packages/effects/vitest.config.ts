@@ -12,6 +12,8 @@ export default defineConfig({
       reporter: ["text", "text-summary", "html", "json-summary", "lcov"],
       include: ["src/**/*.ts"],
       exclude: ["src/**/*.test.ts"],
+      // Just under the 100% of lines this had when the floor was set. The C++ isn't counted.
+      thresholds: { lines: 95, statements: 95, functions: 90, branches: 85 },
     },
   },
 });
