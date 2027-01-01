@@ -27,4 +27,4 @@ export async function proxy(request: NextRequest) {
 
 // The rest of the site is the same for everyone, so it skips this. So do the AI routes: the desktop
 // app calls them with a token, and Next.js cuts off uploads of over 10 MB that pass through here.
-export const config = { matcher: ["/account/:path*", "/oauth/:path*", "/api/((?!ai/).*)"] };
+export const config = { matcher: ["/account/:path*", "/oauth/:path*", "/songs/:path*", "/people/:path*", "/api/((?!ai/).*)"] };

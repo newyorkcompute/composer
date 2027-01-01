@@ -1,0 +1,51 @@
+import { z } from "zod";
+
+/** The pictures that a song on the website can have. */
+export const SONG_COVERS = [
+  "long-way-home",
+  "rain-check",
+  "last-light-on",
+  "only-loud",
+  "easy-now",
+  "stay-till-six",
+] as const;
+export type SongCover = (typeof SONG_COVERS)[number];
+
+/** Whose models can make music in Composer. */
+export const MUSIC_COMPANIES = ["google", "elevenlabs", "acemusic", "mureka"] as const;
+export type MusicCompany = (typeof MUSIC_COMPANIES)[number];
+
+/** What Supabase lets through for one song, in the songs bucket. */
+export const MAX_SONG_BYTES = 31_457_280;
+export const MAX_SONG_SECONDS = 1200;
+export const MAX_LOUDNESS_STEPS = 400;
+
+/** The name that others see, on someone's page and beside their comments. */
+export const profileNameSchema = z.string().trim().min(1).max(60);
+
+/** What the app sends to publish a song, before the file. */
+export const publishSongSchema = z.object({
+  /** Used for people who haven't published or commented before. */
+  artistName: profileNameSchema,
+  title: z.string().trim().min(1).max(120),
+  description: z.string().trim().max(1000),
+  lyrics: z.string().trim().max(5000),
+  cover: z.enum(SONG_COVERS),
+  seconds: z.number().positive().max(MAX_SONG_SECONDS),
+  /** From start to end, 0 to 100, to draw the song's wave. */
+  loudness: z.array(z.int().min(0).max(100)).min(1).max(MAX_LOUDNESS_STEPS),
+  /** Whose models made parts of the song. */
+  aiCompanies: z.array(z.enum(MUSIC_COMPANIES)).max(MUSIC_COMPANIES.length),
+  /** False keeps it off their page, so that only people with the link find it. */
+  isListed: z.boolean(),
+  /** That they made it, or may publish everything in it. */
+  hasRights: z.literal(true),
+});
+export type PublishSongRequest = z.infer<typeof publishSongSchema>;
+
+/** Where to send the file, with PUT. After that, `POST /api/songs/<id>` publishes the song. */
+export const songUploadSchema = z.object({ id: z.string(), uploadUrl: z.url() });
+export type SongUpload = z.infer<typeof songUploadSchema>;
+
+export const publishedSongSchema = z.object({ url: z.url() });
+export type PublishedSong = z.infer<typeof publishedSongSchema>;

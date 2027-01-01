@@ -10,6 +10,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@composer/ui/components/popover";
+import { songTime } from "@/components/songs/song-time";
 import { DEMO_SONGS, type DemoSong } from "./songs";
 
 /** Songs to hear on request, one at a time. A song loads only after its first press. */
@@ -127,13 +128,13 @@ function SongCard({
               <div style={{ width: `${(seconds / song.seconds) * 100}%` }} />
             </div>
             <span aria-hidden className="demo-song-time">
-              {timeText(seconds)}
+              {songTime(seconds)}
             </span>
             {/* eslint-disable-next-line no-restricted-syntax -- invisible, over the drawn line */}
             <input
               type="range"
               aria-label={`Position in ${song.title}`}
-              aria-valuetext={`${timeText(seconds)} of ${timeText(song.seconds)}`}
+              aria-valuetext={`${songTime(seconds)} of ${songTime(song.seconds)}`}
               max={song.seconds}
               value={Math.floor(seconds)}
               onChange={(event) => onMove(event.target.valueAsNumber)}
@@ -184,9 +185,4 @@ function ButtonIcon({ path, isShown }: { path: string; isShown: boolean }) {
       <path d={path} />
     </svg>
   );
-}
-
-function timeText(seconds: number) {
-  const whole = Math.floor(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }

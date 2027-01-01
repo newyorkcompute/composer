@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import localFont from "next/font/local";
+import { Suspense } from "react";
 import { CountVisits } from "@/components/CountVisits";
 import { VercelAnalytics } from "@/components/VercelAnalytics";
 import "./globals.css";
@@ -26,7 +27,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" style={{ "--font-family-sans": geist.style.fontFamily } as CSSProperties}>
       <body>
         {children}
-        {process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && <CountVisits />}
+        {process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && (
+          // The address of a song's or a person's page isn't known when the site is built.
+          <Suspense>
+            <CountVisits />
+          </Suspense>
+        )}
         {/* Its script only exists on Vercel, and previews would cost the same as real visits. */}
         {process.env.VERCEL_ENV === "production" && <VercelAnalytics />}
       </body>

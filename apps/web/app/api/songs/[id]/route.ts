@@ -1,0 +1,16 @@
+import type { PublishedSong } from "@composer/cloud/songs-contract";
+
+import { accountOfRequest } from "@/lib/account";
+import { refuse } from "@/lib/songs/refuse";
+import { songsAreOn } from "@/lib/songs/settings";
+import { finishSong } from "@/lib/songs/songs";
+
+/** The app has sent the file, so the song goes on the site. */
+export async function POST(request: Request, { params }: RouteContext<"/api/songs/[id]">) {
+  if (!songsAreOn()) return refuse("songs_off");
+  const account = await accountOfRequest(request);
+  if (!account) return refuse("signed_out");
+  const { id } = await params;
+  if (!(await finishSong(account.id, id))) return refuse("no_file");
+  return Response.json({ url: new URL(`/songs/${id}`, request.url).href } satisfies PublishedSong);
+}

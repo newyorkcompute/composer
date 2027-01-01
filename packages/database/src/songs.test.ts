@@ -1,0 +1,132 @@
+import type { PGlite } from "@electric-sql/pglite";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { createTestDatabase, queryAs, signUp } from "./test-database";
+
+let db: PGlite;
+let people = 0;
+let songs = 0;
+
+beforeAll(async () => {
+  db = await createTestDatabase();
+});
+
+afterAll(() => db.close());
+
+const asServer = <Row>(sql: string, params: unknown[] = []) => queryAs<Row>(db, "service_role", sql, params);
+
+async function addPerson(): Promise<string> {
+  people += 1;
+  const account = await signUp(db, `person-${people}@example.com`);
+  await asServer("insert into profiles (account_id, handle, name) values ($1, $2, 'Mara')", [account, `mara-${people}`]);
+  return account;
+}
+
+async function startSong(account: string, changes: object = {}) {
+  songs += 1;
+  const id = String(songs).padStart(11, "0");
+  const song = {
+    id,
+    title: "Long Way Home",
+    description: "",
+    lyrics: "",
+    cover: "rain-check",
+    seconds: 59,
+    loudness: [0, 50, 100],
+    ai_companies: ["acemusic"],
+    is_listed: true,
+    ...changes,
+  };
+  const [row] = await asServer<{ ok: boolean }>("select start_song($1, $2) as ok", [account, song]);
+  return { id, ok: row.ok };
+}
+
+const comment = async (account: string, song: string) =>
+  (await asServer<{ id: string | null }>("select start_comment($1, $2, 12, 'Nice') as id", [account, song]))[0].id;
+
+describe("what people can reach themselves", () => {
+  it.each(["profiles", "songs", "song_likes", "song_comments", "song_reports"])("is not %s", async (table) => {
+    const account = await addPerson();
+    for (const caller of ["anon", { account }] as const) {
+      await expect(queryAs(db, caller, `select * from ${table}`)).rejects.toThrow("denied");
+    }
+  });
+
+  it("is none of the functions", async () => {
+    const account = await addPerson();
+    for (const call of [
+      "start_song(gen_random_uuid(), '{}')",
+      "start_comment(gen_random_uuid(), 'x', 1, 'x')",
+      "report_song('x', null, 'spam', '', null, 'x')",
+    ]) {
+      await expect(queryAs(db, { account }, `select ${call}`)).rejects.toThrow("denied");
+    }
+  });
+});
+
+describe("start_song", () => {
+  it("waits for the file before the song is published", async () => {
+    const { id } = await startSong(await addPerson());
+    expect(await asServer("select title, published_at, hidden_at from songs where id = $1", [id])).toEqual([
+      { title: "Long Way Home", published_at: null, hidden_at: null },
+    ]);
+  });
+
+  it("stops at 10 songs a day for each person", async () => {
+    const mara = await addPerson();
+    for (let count = 0; count < 10; count += 1) expect((await startSong(mara)).ok).toBe(true);
+    expect((await startSong(mara)).ok).toBe(false);
+    expect((await startSong(await addPerson())).ok).toBe(true);
+    await asServer("update songs set created_at = now() - interval '25 hours' where account_id = $1", [mara]);
+    expect((await startSong(mara)).ok).toBe(true);
+  });
+
+  it("can't publish a song by setting a time of its own", async () => {
+    const { id } = await startSong(await addPerson(), { published_at: "2027-01-01T00:00:00Z" });
+    expect(await asServer("select published_at from songs where id = $1", [id])).toEqual([{ published_at: null }]);
+  });
+});
+
+describe("start_comment", () => {
+  it("keeps a comment waiting", async () => {
+    const { id: song } = await startSong(await addPerson());
+    const id = await comment(await addPerson(), song);
+    expect(await asServer("select text, posted_at from song_comments where id = $1", [id])).toEqual([
+      { text: "Nice", posted_at: null },
+    ]);
+  });
+
+  it("stops at 10 comments in 10 minutes and 50 a day", async () => {
+    const { id: song } = await startSong(await addPerson());
+    const teo = await addPerson();
+    const makeOlder = () => asServer("update song_comments set created_at = created_at - interval '11 minutes' where account_id = $1", [teo]);
+    for (let round = 0; round < 5; round += 1) {
+      for (let count = 0; count < 10; count += 1) expect(await comment(teo, song)).not.toBeNull();
+      if (round === 0) expect(await comment(teo, song)).toBeNull();
+      await makeOlder();
+    }
+    expect(await comment(teo, song)).toBeNull();
+  });
+});
+
+it("stops at 20 reports a day from one network", async () => {
+  const { id } = await startSong(await addPerson());
+  const report = async (network: string) =>
+    (await asServer<{ ok: boolean }>("select report_song($1, null, 'copyright', '', null, $2) as ok", [id, network]))[0].ok;
+  for (let count = 0; count < 20; count += 1) expect(await report("home")).toBe(true);
+  expect(await report("home")).toBe(false);
+  expect(await report("office")).toBe(true);
+});
+
+it("deletes what someone made together with their account", async () => {
+  const mara = await addPerson();
+  const teo = await addPerson();
+  const { id } = await startSong(mara);
+  await comment(teo, id);
+  await asServer("insert into song_likes (song_id, account_id) values ($1, $2)", [id, teo]);
+  await db.query("delete from auth.users where id = $1", [teo]);
+  expect(await asServer("select 1 from song_comments where song_id = $1", [id])).toEqual([]);
+  expect(await asServer("select 1 from song_likes where song_id = $1", [id])).toEqual([]);
+  await db.query("delete from auth.users where id = $1", [mara]);
+  expect(await asServer("select 1 from songs where id = $1", [id])).toEqual([]);
+});
