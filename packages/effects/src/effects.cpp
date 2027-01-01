@@ -1,89 +1,11 @@
 #include "effects.h"
 
-namespace {
-struct InPlace {};
-}  // namespace
-
-/// Makes a voice where it will stay. A copy of one is larger than the stack of WebAssembly.
-void* operator new(decltype(sizeof(0)), InPlace, void* place) noexcept { return place; }
+#include "arithmetic.h"
+#include "in-place.h"
+#include "oversampler.h"
 
 namespace composer {
 namespace {
-
-constexpr int SIDES = 2;
-constexpr float TAU = 6.2831853f;
-
-// ---- Arithmetic that is the same on every machine ----
-
-float squareRoot(float x) { return __builtin_sqrtf(x); }
-
-float clamp(float x, float low, float high) { return x < low ? low : x > high ? high : x; }
-
-/// Drops what is too quiet to hear, which would slow the processor down, and anything that is not
-/// a sound, which would otherwise stay in a feedback loop for good.
-float keepSound(float x) {
-  const float size = x < 0 ? -x : x;
-  return size > 1e-15f && size < 1e6f ? x : 0.0f;
-}
-
-/// 2 to the power of x.
-float powerOfTwo(float x) {
-  x = clamp(x, -120.0f, 120.0f);
-  const int whole = static_cast<int>(x + (x < 0 ? -0.5f : 0.5f));
-  const float y = (x - static_cast<float>(whole)) * 0.69314718f;
-  const float fraction =
-      1 + y * (1 + y * (0.5f + y * (0.16666667f + y * (0.041666667f + y * (0.0083333333f + y * 0.0013888889f)))));
-  return fraction * __builtin_bit_cast(float, (whole + 127) << 23);
-}
-
-/// The power of 2 that gives x, which must be above zero.
-float logOfTwo(float x) {
-  const int bits = __builtin_bit_cast(int, x);
-  int whole = (bits >> 23) - 127;
-  float rest = __builtin_bit_cast(float, (bits & 0x7fffff) | 0x3f800000);
-  if (rest > 1.4142135f) {
-    rest *= 0.5f;
-    whole++;
-  }
-  const float y = (rest - 1) / (rest + 1);
-  const float square = y * y;
-  return static_cast<float>(whole) +
-         y * 2.8853901f * (1 + square * (0.33333333f + square * (0.2f + square * 0.14285714f)));
-}
-
-float decibelsToGain(float db) { return powerOfTwo(db * 0.16609640f); }
-
-/// What is quieter than -120 dB counts as that.
-float gainToDecibels(float gain) { return 6.0205999f * logOfTwo(gain > 1e-6f ? gain : 1e-6f); }
-
-float hyperbolicTangent(float x) {
-  if (x > 9) return 1;
-  if (x < -9) return -1;
-  const float power = powerOfTwo(x * 2.8853901f);
-  return (power - 1) / (power + 1);
-}
-
-/// The sine of an angle in turns, which must not be negative.
-float sineOfTurns(float turns) {
-  turns -= static_cast<float>(static_cast<int>(turns));
-  const float triangle = turns < 0.25f ? turns : turns < 0.75f ? 0.5f - turns : turns - 1.0f;
-  const float x = triangle * TAU;
-  const float square = x * x;
-  return x * (1 - square * (0.16666667f - square * (0.0083333333f - square * (0.00019841270f - square * 0.0000027557319f))));
-}
-
-/// Where a filter without a delay in its feedback has to be set for this frequency. It
-/// would blow up above half the sample rate, which can be low on a headset, so it stops short of that.
-float tangentOf(float hz, float sampleRate) {
-  const float turns = hz / sampleRate;
-  const float halfTurn = 0.5f * (turns < 0.45f ? turns : 0.45f);
-  return sineOfTurns(halfTurn) / sineOfTurns(halfTurn + 0.25f);
-}
-
-/// How far a one-pole filter moves toward its input with every sample.
-float onePoleStep(float hz, float sampleRate) {
-  return 1 - powerOfTwo(-TAU * 1.4426950f * hz / sampleRate);
-}
 
 /// A value that moves in a straight line over one block.
 struct Glide {
@@ -110,58 +32,8 @@ struct Mix {
   }
 };
 
-// ---- Bending the sound at four times the sample rate, so that new overtones don't fold back ----
+// ---- Bending the sound ----
 
-/// Half of a filter that splits the band in two. It delays the sound by next to nothing.
-template <int COUNT>
-struct AllPasses {
-  float before[COUNT] = {};
-  float after[COUNT] = {};
-
-  float next(const float (&coefficients)[COUNT], float x) {
-    for (int i = 0; i < COUNT; i++) {
-      const float y = before[i] + coefficients[i] * (x - after[i]);
-      before[i] = x;
-      after[i] = keepSound(y);
-      x = after[i];
-    }
-    return x;
-  }
-};
-
-// From the elliptic half-band design in Valenzuela and Constantinides, "Digital signal processing
-// schemes for efficient interpolation and decimation" (1983).
-// Flat to 20 kHz at 44.1 kHz, and 80 dB down from 22.5 kHz.
-constexpr float STEEP_EVEN[] = {0.057517185f, 0.392204435f, 0.713911428f, 0.904270154f};
-constexpr float STEEP_ODD[] = {0.205933032f, 0.569338783f, 0.822958357f, 0.969458154f};
-// The second doubling has more room.
-constexpr float GENTLE_EVEN[] = {0.067013491f, 0.499129127f};
-constexpr float GENTLE_ODD[] = {0.246876758f, 0.809598426f};
-
-template <int COUNT>
-struct HalfBand {
-  AllPasses<COUNT> even;
-  AllPasses<COUNT> odd;
-};
-
-struct Oversampler {
-  HalfBand<4> firstUp, lastDown;
-  HalfBand<2> secondUp, firstDown;
-
-  template <typename Bend>
-  float process(float x, Bend bend) {
-    const float doubled[2] = {firstUp.even.next(STEEP_EVEN, x), firstUp.odd.next(STEEP_ODD, x)};
-    float halved[2];
-    for (int i = 0; i < 2; i++) {
-      const float early = bend(secondUp.even.next(GENTLE_EVEN, doubled[i]));
-      const float late = bend(secondUp.odd.next(GENTLE_ODD, doubled[i]));
-      halved[i] = 0.5f * (firstDown.even.next(GENTLE_EVEN, late) + firstDown.odd.next(GENTLE_ODD, early));
-    }
-    return 0.5f * (lastDown.even.next(STEEP_EVEN, halved[1]) + lastDown.odd.next(STEEP_ODD, halved[0]));
-  }
-};
-
-constexpr float OVERSAMPLING = 4;
 /// The level that keeps its loudness whatever the drive.
 constexpr float USUAL_LEVEL = 0.35f;
 

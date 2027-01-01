@@ -1,4 +1,4 @@
-import { ENGINE_DEVICE_TYPES, ENGINE_PLUGIN_TYPE } from "./device-types";
+import { ENGINE_DEVICE_TYPES, ENGINE_PLUGIN_TYPE, ENGINE_RECIPE_TYPE } from "./device-types";
 import type {
   EngineAudio,
   EngineBus,
@@ -65,6 +65,12 @@ const i32 = (value: number): Field => ["i32", value];
 const f32 = (value: number): Field => ["f32", value];
 const f64 = (value: number): Field => ["f64", value];
 const flag = (value: boolean): Field => u32(value ? 1 : 0);
+
+/** As in native/device-sound.h. */
+function deviceNumber(type: EngineDevice["type"]): number {
+  if (type === "plugin") return ENGINE_PLUGIN_TYPE;
+  return type === "recipe" ? ENGINE_RECIPE_TYPE : ENGINE_DEVICE_TYPES.indexOf(type);
+}
 
 /** A message is its type, the length of the rest, then the values, all little-endian. */
 function message(
@@ -368,9 +374,10 @@ export class EngineCommands {
       u32(devices.length),
       ...devices.flatMap((device) => [
         u32(device.id),
-        i32(device.type === "plugin" ? ENGINE_PLUGIN_TYPE : ENGINE_DEVICE_TYPES.indexOf(device.type)),
+        i32(deviceNumber(device.type)),
         i32(device.sidechain?.track ?? NO_SIDECHAIN),
         this.frames(device.sidechain?.aheadSeconds ?? 0),
+        ...(device.type === "recipe" ? [u32(device.program.length), ...Array.from(device.program, f32)] : []),
         ...(device.type === "plugin"
           ? [u32(device.pluginId), this.frames(device.lateSeconds), ...this.knobs(device.knobs)]
           : [u32(device.settings.length), ...device.settings.flatMap((setting) => this.setting(setting))]),

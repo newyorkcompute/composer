@@ -138,7 +138,8 @@ show [its license](../../THIRD_PARTY_NOTICES.md#chromium).
 - `native/setting.cpp` says where a volume, a pan or a knob is at each frame of the song.
 - `native/devices.cpp` runs Composer's own devices. Each version of the song starts with a copy of
   their memory, so an edit doesn't cut off an echo. `effect.cpp` takes its sound straight from
-  `packages/effects/src/effects.cpp`. The EQ and the filter (`biquads.cpp`), the delay, the
+  `packages/effects/src/effects.cpp`, and `recipe-sound.cpp` plays effects made of small blocks with
+  the `recipe.cpp` next to it. The EQ and the filter (`biquads.cpp`), the delay, the
   compressor and the reverb are written here, to sound as the browser's do. The compressor follows
   Chromium's, so keep its credit there and in the app's About window. `src/browser-devices.json` is
   a recording of those, which the tests compare with.
