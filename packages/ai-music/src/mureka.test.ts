@@ -114,6 +114,27 @@ describe("a song from Mureka", () => {
     expect(sent(fetch).duration).toBe(seconds);
   });
 
+  it("is given up when the audio is far too large", async () => {
+    let sentMegabytes = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull: (stream) => {
+        sentMegabytes += 1;
+        stream.enqueue(new Uint8Array(1024 * 1024));
+      },
+    });
+    const { song, fetch } = makeSong([json(TASK), json(done()), new Response(endless)]);
+    await expect(song).rejects.toThrow("Mureka returned more than 64 MB of audio.");
+    expect(sentMegabytes).toBeLessThan(70);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("passes on Mureka's own words briefly and without the key", async () => {
+    const { song } = makeSong([refusal(400, `Bad key mureka-key. ${"x".repeat(5_000)}`)]);
+    const error: Error = await song.then(() => new Error("made"), (reason) => reason);
+    expect(error.message).toMatch(/^Bad key \[REDACTED\]\. x+$/);
+    expect(error.message).toHaveLength(2_000);
+  });
+
   it("says when its sections play", async () => {
     const lyrics_sections = [
       { section_type: "verse", start: 9_800, end: 40_900, lines: [] },

@@ -2,6 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { z } from "zod";
 
+import { MAX_PROVIDER_ERROR_MESSAGE_LENGTH, redactApiKey } from "./elevenlabs-diagnostics";
 import { MusicCancelledError, MusicGenerationError } from "./errors";
 import type { MusicGenerationResult } from "./result";
 
@@ -11,6 +12,8 @@ export const POLL_MS = 5_000;
 const TIMEOUT_MS = 15 * 60_000;
 /** Polls or downloads in a row that may fail before the song is given up. */
 const MAX_FAILURES = 5;
+/** Room for 5 minutes of 48 kHz stereo WAV. A service is not trusted to stop by itself. */
+const MAX_AUDIO_BYTES = 64 * 1024 * 1024;
 
 export interface SongTaskDeps {
   apiKey: string;
@@ -54,7 +57,29 @@ type SongRequest = <T>(
 ) => Promise<T>;
 
 export const readJson = (response: Response): Promise<unknown> => response.json();
-const readAudio = (response: Response) => response.arrayBuffer();
+
+/** Stops reading as soon as the audio is too large, so that it can't fill the memory. */
+async function readAudio(response: Response, name: string): Promise<Uint8Array> {
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  for await (const chunk of response.body ?? []) {
+    size += chunk.byteLength;
+    if (size > MAX_AUDIO_BYTES) {
+      throw new MusicGenerationError(
+        `${name} returned more than ${MAX_AUDIO_BYTES / (1024 * 1024)} MB of audio.`,
+      );
+    }
+    chunks.push(chunk);
+  }
+  return new Uint8Array(await new Blob(chunks).arrayBuffer());
+}
+
+/** Keeps the service's own words short and without the key, because the chat model reads them. */
+function cleanError(error: unknown, apiKey: string): unknown {
+  if (!(error instanceof MusicGenerationError)) return error;
+  const message = redactApiKey(error.message, apiKey).slice(0, MAX_PROVIDER_ERROR_MESSAGE_LENGTH);
+  return message === error.message ? error : new MusicGenerationError(message);
+}
 
 /** Statuses after which the same request can be sent again. */
 const canRetry = (status: number) => status === 409 || status === 429 || status >= 500;
@@ -85,7 +110,7 @@ export async function runSongTask(
         `${service.name} took longer than 15 minutes. If the song still finishes, ${service.name} charges for it.`,
       );
     }
-    throw error;
+    throw cleanError(error, deps.apiKey);
   }
 }
 
@@ -106,8 +131,9 @@ function createTask(
           signal,
         });
         if (response.ok) return await read(response);
-      } catch {
+      } catch (error) {
         signal.throwIfAborted();
+        if (error instanceof MusicGenerationError) throw error;
         response = undefined;
       }
 
@@ -148,7 +174,8 @@ function createTask(
         if (isDone(task)) return task;
       }
     },
-    download: async (url) => new Uint8Array(await request(url, readAudio, { isPublic: true })),
+    download: (url) =>
+      request(url, (response) => readAudio(response, service.name), { isPublic: true }),
   };
 }
 
