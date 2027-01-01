@@ -35,8 +35,8 @@ async function prepare(upload: Blob, kind: PictureKind): Promise<Uint8Array> {
 
 /** Checks a picture and saves it. Returns the name of its file, or throws a `PictureProblem`. */
 export async function savePicture(accountId: string, upload: Blob, kind: PictureKind): Promise<string> {
-  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- a file that isn't a picture takes no turn
   const picture = await prepare(upload, kind);
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- only a real picture takes a turn
   const hasTurn = await callDatabase("take_song_turn", {
     p_account: accountId,
     p_kind: "picture",
