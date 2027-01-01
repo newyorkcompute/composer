@@ -52,5 +52,8 @@ describe("pitchesHitAt", () => {
     expect([1, 4.9, 5, 5.1, 5.5, 9.1, 13].map((beat) => at(beat).length)).toEqual([
       0, 0, 1, 1, 0, 1, 0,
     ]);
+    const later = { ...clip, durationBeats: 9, loopOffsetBeats: 1 };
+    const atLater = (beat: number) => pitchesHitAt({ ...drums, clips: [later] }, beat);
+    expect([4, 5, 8, 9].map((beat) => atLater(beat).length)).toEqual([0, 1, 0, 1]);
   });
 });

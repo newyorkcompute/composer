@@ -73,7 +73,7 @@ function EditorChoices<Value extends string>({
   ref?: React.Ref<HTMLDivElement>;
   editor: keyof typeof EDITOR_CHOICE_CLASS;
   label: string;
-  choices: readonly { value: Value; label: string }[];
+  choices: readonly { value: Value; label: string; disabledReason?: string | undefined }[];
   value: Value;
   onValueChange: (value: Value) => void;
 }) {
@@ -92,6 +92,8 @@ function EditorChoices<Value extends string>({
         <Radio
           key={choice.value}
           value={choice.value}
+          disabled={choice.disabledReason !== undefined}
+          title={choice.disabledReason}
           className={cn(look.choice, "editor-pressable")}
         >
           {choice.label}

@@ -3169,8 +3169,12 @@ body {
   line-height: 1.2;
 }
 
-.editor-detail-tab:hover {
+.editor-detail-tab:not([data-disabled]):hover {
   color: var(--foreground);
+}
+
+.editor-detail-tab[data-disabled] {
+  opacity: 0.5;
 }
 
 .editor-detail-tab[data-checked] {

@@ -48,9 +48,9 @@ export function drumPads(track: MidiTrack, kit: DrumKitId): DrumPad[] {
 /** The pitches that the track's clips have just hit at a place in the song. */
 export function pitchesHitAt(track: MidiTrack, beat: Beat): number[] {
   return track.clips.flatMap((clip) => {
-    const local = beat - clip.startBeat;
-    if (local < 0 || local >= clip.durationBeats) return [];
-    const { sourceStartBeat, loopLengthBeats } = normalizeMidiClipLoop(clip);
+    const { sourceStartBeat, loopLengthBeats, clipEndBeat } = normalizeMidiClipLoop(clip);
+    const local = beat - sourceStartBeat;
+    if (local < 0 || beat >= clipEndBeat) return [];
     const sourceBeat = sourceStartBeat + (local % loopLengthBeats);
     return clip.notes
       .filter(({ startBeat }) => sourceBeat >= startBeat && sourceBeat < startBeat + LIT_BEATS)

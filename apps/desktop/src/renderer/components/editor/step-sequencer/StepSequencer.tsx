@@ -11,6 +11,7 @@ import { takeLettersBack } from "@/hooks/useSoftwareKeyboard";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import {
+  beatFits,
   beatLengthPatches,
   drumRows,
   editSteps,
@@ -155,7 +156,7 @@ export function StepSequencer({
 
   const applyStarterBeat = (beat: StarterBeat) => {
     if (!clip || !kit) return;
-    const { notes, lengthBeats } = starterBeatNotes(beat, kit, clip.startBeat, steps.bar);
+    const { notes, lengthBeats } = starterBeatNotes(beat, kit, grid.startBeat, steps.bar);
     setChosenSwing(beat.swing);
     dispatch({
       type: "COMMIT_PATCHES",
@@ -209,6 +210,7 @@ export function StepSequencer({
         status={isEditable ? stepStatus(pendingEdit, rows) : ""}
         isEditable={isEditable}
         bars={grid.lengthBeats / beatsPerBar}
+        fitsBars={(bars) => beatFits(track?.clips ?? [], shownClip, bars * beatsPerBar)}
         swing={draggedSwing ?? swing}
         onCollapse={() => onCollapsedChange(true)}
         onStarterBeat={applyStarterBeat}
@@ -271,8 +273,9 @@ export function StepSequencer({
             {clip && (
               <PlayingStep
                 scrollRef={scrollRef}
-                clip={clip}
+                startBeat={grid.startBeat}
                 lengthBeats={grid.lengthBeats}
+                clipEndBeat={clip.startBeat + clip.durationBeats}
                 stepWidth={stepWidth}
                 namesWidth={NAMES_WIDTH}
               />

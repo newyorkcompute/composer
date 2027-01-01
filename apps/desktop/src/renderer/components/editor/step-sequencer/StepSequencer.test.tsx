@@ -117,6 +117,18 @@ describe("StepSequencer", () => {
     expect(notes()).toEqual(["36@0:127"]);
   });
 
+  it("doesn't let a beat grow into the next clip", async () => {
+    const user = show({ ...track, clips: [clip, { ...clip, id: "next", startBeat: 8 }] });
+    expect(screen.getByRole("radio", { name: "2" })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: "4" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "4" })).toHaveAttribute(
+      "title",
+      "The next clip is in the way",
+    );
+    await user.click(screen.getByRole("radio", { name: "2" }));
+    expect(screen.getByRole("radio", { name: "2" })).toBeChecked();
+  });
+
   it("draws along a row with one drag, which one undo takes back", async () => {
     const user = show();
     drag("Hat", 1, 4);

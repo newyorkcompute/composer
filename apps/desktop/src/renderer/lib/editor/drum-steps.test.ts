@@ -1,6 +1,7 @@
 import { applyPatches, createEmptyMidiTrack, DEMO_PROJECT, sourceDurationForMidiClip, type MidiClip, type MidiNote, type MidiTrack } from "@composer/song";
 import { describe, expect, it } from "vitest";
 import {
+  beatFits,
   beatLengthPatches,
   clampStepVelocity,
   drumKitOfTrack,
@@ -186,7 +187,7 @@ describe("a clip that doesn't fit the grid", () => {
     });
     expect(stepsOf(clip.notes, clip)).toEqual([0, 8]);
     const { clip: longer } = resized(clip, 8);
-    expect(longer.notes.map(({ startBeat }) => startBeat)).toEqual([4, 6, 8, 10]);
+    expect(longer.notes.map(({ startBeat }) => startBeat)).toEqual([8, 10, 12, 14]);
     expect(stepsOf(longer.notes, longer)).toEqual([0, 8, 16, 24]);
   });
 });
@@ -232,10 +233,17 @@ describe("starter beats", () => {
 });
 
 it("finds the playing step in every repeat of the clip", () => {
-  const loop = { startBeat: 4, durationBeats: 8 };
-  expect([3.9, 4, 4.3, 8.25, 11.99, 12].map((beat) => playingStep(beat, loop, 4))).toEqual([
-    null, 0, 1, 1, 15, null,
-  ]);
+  const at = (beat: number) => playingStep(beat, { startBeat: 4, lengthBeats: 4 }, 12);
+  expect([3.9, 4, 4.3, 8.25, 11.99, 12].map(at)).toEqual([null, 0, 1, 1, 15, null]);
+});
+
+it("only fits a beat that ends before the next clip", () => {
+  const clip = clipOf([]);
+  expect(beatFits([clip, { startBeat: 12 }], clip, 8)).toBe(true);
+  expect(beatFits([clip, { startBeat: 12 }], clip, 16)).toBe(false);
+  expect(beatFits([clip], clip, 16)).toBe(true);
+  // An overlap that is already there stays as it is.
+  expect(beatFits([clip, { startBeat: 6 }], clip, 4)).toBe(true);
 });
 
 it("puts a new beat on the first free bars from the playhead", () => {
