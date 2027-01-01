@@ -115,7 +115,7 @@ const SUMMARY_INSTRUCTIONS = `You shorten the chat between a user and Composer, 
 
 Composer always sees the song as it is now, so leave out its tracks, clips, tempo, key and ids. Keep what only the chat says. Use these headings, and leave out any that would be empty:
 
-Wishes: what the user wants and the limits that still hold, such as "no vocals", as close to the user's own words as you can. If they changed their mind, keep only the latest.
+Wishes: what the song is for, if they said so, and what the user wants and the limits that still hold, such as "no vocals", as close to the user's own words as you can. If they changed their mind, keep only the latest.
 Decided: what the user and Composer agreed on, and why if they said so.
 Tried: what the user turned down or what failed, so that Composer doesn't do it again.
 Still open: what was asked for and isn't done, or a question without an answer.
