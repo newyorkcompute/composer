@@ -11,7 +11,7 @@ const FILES: Record<string, number[]> = {
   "assets/short.wav": [0.9],
 };
 const decodeMono = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/audio/decode-mono", () => ({ decodeMono }));
+vi.mock("@/lib/audio/decode-mono", () => ({ decodeMono, DEFAULT_SAMPLE_RATE: 100 }));
 decodeMono.mockImplementation(async (path: string) => {
   const levels = FILES[path]!;
   return {
@@ -44,6 +44,17 @@ it("reads each file once, however many parts it plays", async () => {
   const back = playTakeBetween(combined, { number: 1, startBeat: 2, endBeat: 3 });
   expect(await levels(back)).toEqual([0.1, 0.6, 0.3, 0.8]);
   expect(decodeMono).toHaveBeenCalledTimes(2);
+});
+
+it("needs only the files that are heard", async () => {
+  decodeMono.mockClear();
+  const clip = { ...combined, durationBeats: 1, assetPath: "assets/gone.wav" };
+  const { samples } = await readClipPass(clip, 60);
+  expect(samples).toHaveLength(RATE);
+  expect(decodeMono.mock.calls.map(([path]) => path)).toEqual(["assets/one.wav"]);
+
+  const silent = { ...clip, otherTakes: clip.otherTakes!.map((take) => ({ ...take, shiftBeats: -2 })) };
+  expect((await readClipPass(silent, 60)).samples).toEqual(new Float32Array(RATE));
 });
 
 it("reads other takes past the end of a shorter main one", async () => {

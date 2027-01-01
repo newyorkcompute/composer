@@ -1,7 +1,7 @@
 import { playedClips } from "@composer/song/take-pieces";
 import { mapFileBeatsToSeconds } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { clipTimingKey, isRetimed } from "@composer/song/clip-timing";
-import { decodeMono } from "@/lib/audio/decode-mono";
+import { decodeMono, DEFAULT_SAMPLE_RATE } from "@/lib/audio/decode-mono";
 import { getOrCreate } from "@/lib/audio/get-or-create";
 import { retimeAudioBuffer } from "@/lib/audio/retime-audio-buffer";
 import { stretchAudioBuffer } from "@/lib/audio/stretch-audio-buffer";
@@ -47,14 +47,16 @@ export async function readClipPass(
     return { mono: mono.subarray(toSample(start), toSample(end)), sampleRate };
   };
 
-  const { mono: mainTake, sampleRate } = await readPart(clip);
-  const pass = { sampleRate, passBeats, secondsPerBeat };
-  if (!clip.takeParts) return { ...pass, samples: mainTake };
+  if (!clip.takeParts) {
+    const { mono, sampleRate } = await readPart(clip);
+    return { samples: mono, sampleRate, passBeats, secondsPerBeat };
+  }
 
   const pieces = playedClips([
     { ...clip, startBeat: 0, durationBeats: passBeats, loopLengthBeats: undefined },
   ]);
   const parts = await Promise.all(pieces.map(readPart));
+  const sampleRate = parts[0]?.sampleRate ?? decodeSampleRate ?? DEFAULT_SAMPLE_RATE;
   const toSample = (beats: Beat) => Math.round(beats * secondsPerBeat * sampleRate);
   const samples = new Float32Array(toSample(passBeats));
   const isReversed = clip.reversedFromBeats !== undefined;
@@ -62,7 +64,7 @@ export async function readClipPass(
     const from = toSample(isReversed ? passBeats - startBeat - durationBeats : startBeat);
     samples.set(parts[index]!.mono.subarray(0, samples.length - from), from);
   }
-  return { ...pass, samples };
+  return { samples, sampleRate, passBeats, secondsPerBeat };
 }
 
 interface Recording {

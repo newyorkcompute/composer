@@ -4,6 +4,7 @@ import { followsTempo, withTempo } from "./change-tempo";
 import { createEmptyAudioTrack } from "./helpers";
 import { EMPTY_PROJECT } from "./empty";
 import { audioClipSchema } from "./project-file";
+import { playedClips } from "./take-pieces";
 import { DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip, type Project } from "./types";
 
 const FILE_SECONDS = 10;
@@ -77,6 +78,41 @@ describe("withTempo", () => {
         fadeOutBeats: 1.5,
       });
     }
+  });
+
+  it("keeps the speed of a clip that combines an import with a take that would stretch", () => {
+    const take = { number: 2, gain: 1, shiftBeats: 1, assetPath: "assets/two.wav" };
+    const takeParts = [{ number: 2, startBeat: 6, endBeat: 8 }];
+    // Where every piece is, in seconds of the song and of its own file.
+    const seconds = (clip: AudioClip, tempo: number) =>
+      playedClips([{ ...clip, startBeat: 0 }]).map((piece) => {
+        const secondsPerBeat =
+          piece.alignment?.mode === "stretch" ? piece.alignment.sourceSecondsPerBeat : 60 / tempo;
+        return [
+          piece.assetPath,
+          (piece.startBeat * 60) / tempo,
+          (piece.durationBeats * 60) / tempo,
+          piece.sourceOffsetBeats * secondsPerBeat,
+          secondsPerBeat / (60 / tempo),
+        ];
+      });
+    const stretched = alignAtNaturalSpeed("stretch", FILE_SECONDS, 100);
+    const clips = [
+      { ...imported, otherTakes: [{ ...take, alignment: stretched }], takeParts },
+      { ...recording, alignment: stretched, otherTakes: [take], takeParts },
+    ];
+    for (const clip of clips) {
+      expect(followsTempo(clip)).toBe(false);
+      const [before, after] = [seconds(clip, 120), seconds(clipAt(clip, 60), 60)];
+      expect(after).toHaveLength(3);
+      after.forEach((piece, index) => {
+        const [path, ...numbers] = before[index]!;
+        expect(piece[0]).toBe(path);
+        numbers.forEach((number, at) => expect(piece[at + 1]).toBeCloseTo(number as number, 6));
+      });
+    }
+    // A take that isn't used has no say.
+    expect(followsTempo({ ...recording, otherTakes: [take] })).toBe(true);
   });
 
   it("stops such an import where the next clip starts, and can still save it", () => {
