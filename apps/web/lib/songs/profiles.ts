@@ -37,7 +37,8 @@ export async function ensureProfile(accountId: string, name: string): Promise<Pr
     if (existing) return existing;
     const handle = attempt === 0 ? wanted : `${wanted}-${randomInt(1000, 10_000)}`;
     const { error } = await serverClient().from("profiles").insert({ account_id: accountId, handle, name });
-    if (error && error.code !== ALREADY_THERE) throw error;
+    if (!error) return { handle, name, bio: "" };
+    if (error.code !== ALREADY_THERE) throw error;
   }
   throw new Error("No free handle was found");
 }

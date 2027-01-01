@@ -76,31 +76,61 @@ create index song_reports_song_id on public.song_reports (song_id);
 create index song_reports_comment_id on public.song_reports (comment_id);
 create index song_reports_network on public.song_reports (network, created_at);
 
+-- What counts toward the limits on songs and comments. Separate, so that deleting one doesn't make room
+-- for another: each comment costs a paid spam check.
+create table public.song_turns (
+  account_id uuid not null references public.profiles (account_id) on delete cascade,
+  kind text not null check (kind in ('song', 'comment')),
+  created_at timestamptz not null default now()
+);
+
+create index song_turns_account_id on public.song_turns (account_id, kind, created_at);
+
 -- No policies: everything goes through our server, which leaves out what is hidden or waiting.
 alter table public.profiles enable row level security;
 alter table public.songs enable row level security;
 alter table public.song_likes enable row level security;
 alter table public.song_comments enable row level security;
 alter table public.song_reports enable row level security;
+alter table public.song_turns enable row level security;
 
-revoke all on public.profiles, public.songs, public.song_likes, public.song_comments, public.song_reports
+revoke all on public.profiles, public.songs, public.song_likes, public.song_comments, public.song_reports,
+  public.song_turns
   from anon, authenticated;
 grant select, insert, update, delete
-  on public.profiles, public.songs, public.song_likes, public.song_comments, public.song_reports
+  on public.profiles, public.songs, public.song_likes, public.song_comments, public.song_reports,
+  public.song_turns
   to service_role;
 
 -- The limits hold for requests that arrive together, because each waits for the one before it.
+
+-- False when the account has made too many songs or comments in the last 10 minutes or the last day.
+create function public.take_song_turn(p_account uuid, p_kind text, p_most_soon integer, p_most_daily integer)
+returns boolean
+language plpgsql set search_path = ''
+as $$
+begin
+  perform 1 from public.profiles where account_id = p_account for update;
+  delete from public.song_turns where account_id = p_account and created_at <= now() - interval '1 day';
+  if (
+    select count(*) filter (where created_at > now() - interval '10 minutes') >= p_most_soon
+      or count(*) >= p_most_daily
+    from public.song_turns
+    where account_id = p_account and kind = p_kind
+  ) then
+    return false;
+  end if;
+  insert into public.song_turns (account_id, kind) values (p_account, p_kind);
+  return true;
+end;
+$$;
 
 -- False when the account has published too much today.
 create function public.start_song(p_account uuid, p_song jsonb) returns boolean
 language plpgsql set search_path = ''
 as $$
 begin
-  perform 1 from public.profiles where account_id = p_account for update;
-  if (
-    select count(*) from public.songs
-    where account_id = p_account and created_at > now() - interval '1 day'
-  ) >= 10 then
+  if not public.take_song_turn(p_account, 'song', 10, 10) then
     return false;
   end if;
   insert into public.songs
@@ -119,12 +149,7 @@ as $$
 declare
   v_id uuid;
 begin
-  perform 1 from public.profiles where account_id = p_account for update;
-  if (
-    select count(*) filter (where created_at > now() - interval '10 minutes') >= 10 or count(*) >= 50
-    from public.song_comments
-    where account_id = p_account and created_at > now() - interval '1 day'
-  ) then
+  if not public.take_song_turn(p_account, 'comment', 10, 50) then
     return null;
   end if;
   insert into public.song_comments (song_id, account_id, at_seconds, text)
@@ -155,11 +180,13 @@ end;
 $$;
 
 revoke execute on function
+  public.take_song_turn(uuid, text, integer, integer),
   public.start_song(uuid, jsonb),
   public.start_comment(uuid, text, real, text),
   public.report_song(text, uuid, text, text, text, text)
   from public, anon, authenticated;
 grant execute on function
+  public.take_song_turn(uuid, text, integer, integer),
   public.start_song(uuid, jsonb),
   public.start_comment(uuid, text, real, text),
   public.report_song(text, uuid, text, text, text, text)

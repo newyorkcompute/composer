@@ -16,6 +16,8 @@ import { Textarea } from "@composer/ui/components/textarea";
 import { saveProfile, type ProfileState } from "@/app/(site)/people/[handle]/actions";
 import { FormButton, Problem, TextField } from "@/components/form-controls";
 
+import { submitTo } from "./submit-form";
+
 export function EditProfile({ name, bio }: { name: string; bio: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const problemId = useId();
@@ -31,7 +33,7 @@ export function EditProfile({ name, bio }: { name: string; bio: string }) {
       <DialogBackdrop />
       <DialogContent className="w-[min(28rem,calc(100vw-2rem))] p-5 sm:p-6">
         <DialogTitle size="lg">Edit profile</DialogTitle>
-        <form action={action} className="mt-5 flex flex-col gap-5">
+        <form onSubmit={submitTo(action)} className="mt-5 flex flex-col gap-5">
           <TextField label="Name" name="name" defaultValue={name} maxLength={60} required />
           <Field>
             <FieldLabel className="text-base">About you</FieldLabel>

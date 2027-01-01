@@ -28,18 +28,28 @@ export type SongComment = z.infer<typeof commentSchema>;
 
 /** Newest first. A comment that waits is only there for whoever wrote it, and for the song's owner. */
 export async function commentsOn(song: Song, viewerId: string | undefined): Promise<SongComment[]> {
-  const { data, error } = await serverClient()
+  let query = serverClient()
     .from("song_comments")
     .select("id, account_id, at_seconds, text, posted_at, profiles(handle, name)")
-    .eq("song_id", song.id)
-    .order("created_at", { ascending: false })
-    .limit(MOST_SHOWN);
+    .eq("song_id", song.id);
+  if (!viewerId) query = query.not("posted_at", "is", null);
+  else if (viewerId !== song.account_id) query = query.or(`posted_at.not.is.null,account_id.eq.${viewerId}`);
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(MOST_SHOWN);
   if (error) throw error;
-  const isOwner = viewerId === song.account_id;
-  return z
-    .array(commentSchema)
-    .parse(data)
-    .filter(({ isWaiting, authorId }) => !isWaiting || isOwner || authorId === viewerId);
+  return z.array(commentSchema).parse(data);
+}
+
+/** Whether everyone can see this comment. */
+export async function isPosted(songId: string, commentId: string): Promise<boolean> {
+  const { data, error } = await serverClient()
+    .from("song_comments")
+    .select("id")
+    .eq("id", commentId)
+    .eq("song_id", songId)
+    .not("posted_at", "is", null)
+    .maybeSingle();
+  if (error) throw error;
+  return data !== null;
 }
 
 /** Posts a comment, or leaves it waiting for the song's owner. Null when they have commented too much. */

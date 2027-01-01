@@ -18,6 +18,8 @@ import { report } from "@/app/(site)/songs/[id]/actions";
 import { FormButton, Problem, TextField } from "@/components/form-controls";
 import { REPORT_REASONS } from "@/lib/songs/report-reasons";
 
+import { submitTo } from "./submit-form";
+
 /** For the song, or for one comment on it. */
 export function ReportDialog({ songId, commentId }: { songId: string; commentId?: string }) {
   const what = commentId ? "comment" : "song";
@@ -51,7 +53,7 @@ function ReportForm({ songId, commentId }: { songId: string; commentId?: string 
     );
   }
   return (
-    <form action={action} className="mt-5 flex flex-col gap-5">
+    <form onSubmit={submitTo(action)} className="mt-5 flex flex-col gap-5">
       {commentId && <input type="hidden" name="comment" value={commentId} />}
       <fieldset className="flex flex-col">
         <legend className="mb-1 font-medium">What’s wrong?</legend>

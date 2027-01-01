@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
-import { addComment, commentsOn, postComment } from "@/lib/songs/comments";
+import { emailOwner } from "@/lib/email-owner";
+import { addComment, isPosted, postComment } from "@/lib/songs/comments";
 import { ensureProfile, profileOf } from "@/lib/songs/profiles";
 import { deleteSong, songById, type Song } from "@/lib/songs/songs";
 import { callDatabase } from "@/lib/supabase/clients";
@@ -8,7 +9,20 @@ import { callDatabase } from "@/lib/supabase/clients";
 import { allowComment, likeSong, removeSong, report, writeComment } from "./actions";
 
 const COMMENT_ID = "5b0c3c0e-6f0e-4c55-9d1c-0d2f6f3f7a11";
-const SONG = { id: "abc", account_id: "mara", title: "Easy Now", profiles: { handle: "mara-voss" } } as Song;
+const SONG: Song = {
+  id: "abc",
+  account_id: "mara",
+  title: "Easy Now",
+  description: "",
+  lyrics: "",
+  cover: "easy-now",
+  seconds: 61,
+  loudness: [50, 100],
+  ai_companies: [],
+  is_listed: true,
+  song_likes: 0,
+  profiles: { handle: "mara-voss", name: "Mara Voss", bio: "" },
+};
 
 let viewer: { id: string; email: string } | null;
 vi.mock("next/cache", () => ({ refresh: () => {} }));
@@ -19,6 +33,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/lib/account", () => ({ currentAccount: async () => viewer }));
+vi.mock("@/lib/email-owner");
 vi.mock("@/lib/songs/comments");
 vi.mock("@/lib/songs/profiles");
 vi.mock("@/lib/songs/songs");
@@ -51,16 +66,16 @@ test("asks people to sign in before they like a song", async () => {
 test("a first comment needs a name", async () => {
   vi.mocked(profileOf).mockResolvedValue(null);
   vi.mocked(addComment).mockResolvedValue("posted");
-  expect(await comment({ text: "That bass!", seconds: "31" })).toMatchObject({ status: "error", text: "That bass!" });
+  expect(await comment({ text: "That bass!", seconds: "31" })).toMatchObject({ status: "error" });
   expect(await comment({ text: "That bass!", seconds: "31", name: "Teo" })).toEqual({ status: "posted" });
   expect(ensureProfile).toHaveBeenCalledWith("teo", "Teo");
   expect(addComment).toHaveBeenCalledWith("teo", SONG, { text: "That bass!", seconds: 31 });
 });
 
-test("says when someone comments too much, and keeps their text", async () => {
+test("says when someone comments too much", async () => {
   vi.mocked(profileOf).mockResolvedValue({ handle: "teo", name: "Teo", bio: "" });
   vi.mocked(addComment).mockResolvedValue(null);
-  expect(await comment({ text: "Again", seconds: "1" })).toMatchObject({ status: "error", text: "Again" });
+  expect(await comment({ text: "Again", seconds: "1" })).toMatchObject({ status: "error" });
 });
 
 test("only the song's owner lets a waiting comment through, or deletes the song", async () => {
@@ -83,12 +98,13 @@ test("takes a report from someone without an account", async () => {
     "report_song",
     expect.objectContaining({ p_song: "abc", p_comment: null, p_reason: "copyright", p_details: "My song", p_email: null }),
   );
+  expect(emailOwner).toHaveBeenCalledExactlyOnceWith("A song on Composer was reported", expect.stringContaining("Song: abc"));
 });
 
 test("refuses a report that is incomplete, wrong or one too many", async () => {
   expect(await send({ reason: "toString" })).toMatchObject({ status: "error" });
   expect(await send({ reason: "spam", email: "teo@" })).toMatchObject({ status: "error" });
-  vi.mocked(commentsOn).mockResolvedValue([]);
+  vi.mocked(isPosted).mockResolvedValue(false);
   expect(await send({ reason: "spam", comment: COMMENT_ID })).toMatchObject({ message: "That comment is gone." });
   expect(callDatabase).not.toHaveBeenCalled();
   vi.mocked(callDatabase).mockResolvedValue(false);

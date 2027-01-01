@@ -12,7 +12,7 @@ import { emailOwner } from "@/lib/email-owner";
 import { parseEmail } from "@/lib/email-lists";
 import { networkOf } from "@/lib/network";
 import { signInPath } from "@/lib/next-path";
-import { addComment, commentsOn, deleteComment, postComment } from "@/lib/songs/comments";
+import { addComment, deleteComment, isPosted, postComment } from "@/lib/songs/comments";
 import { ensureProfile, profileOf } from "@/lib/songs/profiles";
 import { isReportReason, REPORT_REASONS } from "@/lib/songs/report-reasons";
 import { songsAreOn } from "@/lib/songs/settings";
@@ -40,7 +40,7 @@ export async function likeSong(songId: string, isLiked: boolean) {
   refresh();
 }
 
-export type CommentState = { status: "idle" | "posted" | "waiting" } | { status: "error"; message: string; text: string };
+export type CommentState = { status: "idle" | "posted" | "waiting" } | { status: "error"; message: string };
 
 const commentSchema = z.object({
   text: z.string().trim().min(1).max(500),
@@ -49,10 +49,9 @@ const commentSchema = z.object({
 
 export async function writeComment(songId: string, _: CommentState, form: FormData): Promise<CommentState> {
   const { song, account } = await signedIn(songId);
-  const typed = String(form.get("text") ?? "");
-  const problem = (message: string): CommentState => ({ status: "error", message, text: typed });
+  const problem = (message: string): CommentState => ({ status: "error", message });
 
-  const comment = commentSchema.safeParse({ text: typed, seconds: form.get("seconds") });
+  const comment = commentSchema.safeParse({ text: form.get("text"), seconds: form.get("seconds") });
   if (!comment.success) return problem("Write a comment of up to 500 characters.");
   if (!(await profileOf(account.id))) {
     const name = profileNameSchema.safeParse(form.get("name"));
@@ -103,7 +102,7 @@ export async function report(songId: string, _: ReportState, form: FormData): Pr
   if (await isBot()) return { status: "error", message: NOT_A_PERSON };
 
   const { reason, details, comment } = sent.data;
-  if (comment && !(await commentsOn(song, undefined)).some(({ id }) => id === comment)) {
+  if (comment && !(await isPosted(song.id, comment))) {
     return { status: "error", message: "That comment is gone." };
   }
   const isSaved = await callDatabase("report_song", {
@@ -133,6 +132,6 @@ export async function report(songId: string, _: ReportState, form: FormData): Pr
 export async function removeSong(songId: string) {
   const { song, account } = await signedIn(songId);
   if (account.id !== song.account_id) throw new Error("Only the song’s owner can delete it");
-  await deleteSong(account.id, song.id);
+  await deleteSong(song.id);
   redirect(`/people/${song.profiles.handle}`);
 }

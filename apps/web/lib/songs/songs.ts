@@ -121,17 +121,12 @@ export async function finishSong(accountId: string, songId: string): Promise<boo
   return (await songById(songId))?.account_id === accountId;
 }
 
-export async function deleteSong(accountId: string, songId: string): Promise<void> {
-  const { data, error } = await serverClient()
-    .from("songs")
-    .delete()
-    .eq("id", songId)
-    .eq("account_id", accountId)
-    .select("id");
-  if (error) throw error;
-  if (data.length === 0) return;
+/** The file goes first: if that fails, the song is still there to try again. */
+export async function deleteSong(songId: string): Promise<void> {
   const { error: fileError } = await songFiles().remove([fileOf(songId)]);
   if (fileError) throw fileError;
+  const { error } = await serverClient().from("songs").delete().eq("id", songId);
+  if (error) throw error;
 }
 
 /** An address that plays the song for a while. */

@@ -45,7 +45,7 @@ const comment = async (account: string, song: string) =>
   (await asServer<{ id: string | null }>("select start_comment($1, $2, 12, 'Nice') as id", [account, song]))[0].id;
 
 describe("what people can reach themselves", () => {
-  it.each(["profiles", "songs", "song_likes", "song_comments", "song_reports"])("is not %s", async (table) => {
+  it.each(["profiles", "songs", "song_likes", "song_comments", "song_reports", "song_turns"])("is not %s", async (table) => {
     const account = await addPerson();
     for (const caller of ["anon", { account }] as const) {
       await expect(queryAs(db, caller, `select * from ${table}`)).rejects.toThrow("denied");
@@ -55,6 +55,7 @@ describe("what people can reach themselves", () => {
   it("is none of the functions", async () => {
     const account = await addPerson();
     for (const call of [
+      "take_song_turn(gen_random_uuid(), 'song', 1, 1)",
       "start_song(gen_random_uuid(), '{}')",
       "start_comment(gen_random_uuid(), 'x', 1, 'x')",
       "report_song('x', null, 'spam', '', null, 'x')",
@@ -77,7 +78,7 @@ describe("start_song", () => {
     for (let count = 0; count < 10; count += 1) expect((await startSong(mara)).ok).toBe(true);
     expect((await startSong(mara)).ok).toBe(false);
     expect((await startSong(await addPerson())).ok).toBe(true);
-    await asServer("update songs set created_at = now() - interval '25 hours' where account_id = $1", [mara]);
+    await asServer("update song_turns set created_at = now() - interval '25 hours' where account_id = $1", [mara]);
     expect((await startSong(mara)).ok).toBe(true);
   });
 
@@ -99,7 +100,7 @@ describe("start_comment", () => {
   it("stops at 10 comments in 10 minutes and 50 a day", async () => {
     const { id: song } = await startSong(await addPerson());
     const teo = await addPerson();
-    const makeOlder = () => asServer("update song_comments set created_at = created_at - interval '11 minutes' where account_id = $1", [teo]);
+    const makeOlder = () => asServer("update song_turns set created_at = created_at - interval '11 minutes' where account_id = $1", [teo]);
     for (let round = 0; round < 5; round += 1) {
       for (let count = 0; count < 10; count += 1) expect(await comment(teo, song)).not.toBeNull();
       if (round === 0) expect(await comment(teo, song)).toBeNull();
@@ -107,6 +108,17 @@ describe("start_comment", () => {
     }
     expect(await comment(teo, song)).toBeNull();
   });
+});
+
+it("counts what someone deleted toward their limits", async () => {
+  const { id: song } = await startSong(await addPerson());
+  const teo = await addPerson();
+  for (let count = 0; count < 10; count += 1) {
+    await asServer("delete from song_comments where id = $1", [await comment(teo, song)]);
+    await asServer("delete from songs where id = $1", [(await startSong(teo)).id]);
+  }
+  expect(await comment(teo, song)).toBeNull();
+  expect((await startSong(teo)).ok).toBe(false);
 });
 
 it("stops at 20 reports a day from one network", async () => {

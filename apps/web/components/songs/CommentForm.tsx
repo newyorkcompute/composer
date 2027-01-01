@@ -1,17 +1,27 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { Input } from "@composer/ui/components/input";
 
-import { writeComment } from "@/app/(site)/songs/[id]/actions";
+import { writeComment, type CommentState } from "@/app/(site)/songs/[id]/actions";
 import { FormButton, Problem, TextField } from "@/components/form-controls";
 
 import { songTime } from "./song-time";
 import { useSongPlayback } from "./SongPlayback";
+import { submitTo } from "./submit-form";
 
 export function CommentForm({ songId, needsName }: { songId: string; /** They have no profile yet. */ needsName: boolean }) {
   const { second } = useSongPlayback();
-  const [state, action, isPending] = useActionState(writeComment.bind(null, songId), { status: "idle" });
+  const [text, setText] = useState("");
+  const [state, action, isPending] = useActionState(
+    async (previous: CommentState, form: FormData) => {
+      const next = await writeComment(songId, previous, form);
+      // They may have started on the next comment already.
+      if (next.status !== "error") setText((current) => (current === form.get("text") ? "" : current));
+      return next;
+    },
+    { status: "idle" },
+  );
   const problemId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const label = `Comment at ${songTime(second)}`;
@@ -22,7 +32,7 @@ export function CommentForm({ songId, needsName }: { songId: string; /** They ha
   }, [state]);
 
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form onSubmit={submitTo(action)} className="flex flex-col gap-3">
       {needsName && (
         <TextField label="Your name, as others will see it" name="name" autoComplete="name" maxLength={60} required />
       )}
@@ -39,9 +49,8 @@ export function CommentForm({ songId, needsName }: { songId: string; /** They ha
           placeholder={label}
           aria-invalid={problem !== undefined}
           aria-describedby={problem && problemId}
-          // The form clears itself after each try. Put back what they typed.
-          key={problem?.text}
-          defaultValue={problem?.text}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
           className="min-w-0 flex-1"
         />
         <FormButton disabled={isPending} focusableWhenDisabled>
