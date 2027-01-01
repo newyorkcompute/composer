@@ -572,12 +572,16 @@ describe("useComposerChat without a connection", () => {
     expect(result.current).toMatchObject({ isBusy: false, error: undefined, stoppedForMessage: expect.any(Error) });
 
     // The message was taken back, and the user lets the reply go on.
-    replies = [step("mixTracks"), answered];
+    rerender({ isMessageWaiting: () => false });
+    replies = [step("mixTracks"), answered, answered];
     act(() => result.current.resumeReply());
     await wait(1_000);
-    expect(requests).toHaveLength(3);
-    expect(requests.at(-1)!.messages.at(-1)!.role).toBe("assistant");
-    expect(result.current.stoppedForMessage).toBeDefined();
+    expect(requests).toHaveLength(4);
+    expect(requests[2]!.messages.at(-1)!.role).toBe("assistant");
+    expect(result.current.messages.at(-1)!.parts.at(-1)).toMatchObject({ type: "text", text: "Done" });
+    expect(result.current).toMatchObject({ isBusy: false, stoppedForMessage: undefined });
+
+    rerender({ isMessageWaiting: () => true });
     act(() => result.current.sendChatMessage("No, only the chorus"));
     await wait(1_000);
     expect(requests.at(-1)!.messages.map(({ role }) => role).slice(-3)).toEqual(["user", "assistant", "user"]);
