@@ -13,12 +13,13 @@ const URL = "http://127.0.0.1:47321/mcp";
 describe("McpSettingsSection", () => {
   let status: OtherAppsStatus;
   const setAllowed = vi.fn(async (isAllowed: boolean) => {
-    status = { isAllowed, url: isAllowed ? URL : null };
+    status = { isAllowed, isSaved: true, url: isAllowed ? URL : null };
+    return status;
   });
 
   beforeEach(() => {
     setAllowed.mockClear();
-    status = { isAllowed: true, url: URL };
+    status = { isAllowed: true, isSaved: true, url: URL };
     window.composer = mockComposerApi({ mcp: { status: async () => status, setAllowed } });
   });
 
@@ -50,18 +51,23 @@ describe("McpSettingsSection", () => {
   });
 
   it("says so when the choice could not be saved, and shows what holds for now", async () => {
-    setAllowed.mockImplementationOnce(async () => {
-      status = { isAllowed: false, url: null };
-      throw new Error("disk full");
-    });
+    setAllowed.mockResolvedValueOnce({ isAllowed: false, isSaved: false, url: null });
     render(<McpSettingsSection />);
     await userEvent.click(await findSwitch());
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not save");
     await vi.waitFor(async () => expect(await findSwitch()).not.toBeChecked());
   });
 
+  it("follows a change that was made in another window", async () => {
+    render(<McpSettingsSection />);
+    expect(await findSwitch()).toBeChecked();
+    status = { isAllowed: false, isSaved: true, url: null };
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(async () => expect(await findSwitch()).not.toBeChecked());
+  });
+
   it("says so when other apps are allowed but can't connect", async () => {
-    status = { isAllowed: true, url: null };
+    status = { isAllowed: true, isSaved: true, url: null };
     render(<McpSettingsSection />);
     expect(await screen.findByRole("alert")).toHaveTextContent("can’t connect");
   });

@@ -39,6 +39,8 @@ export interface EditorMcpTool {
 /** What Settings shows about other apps. */
 export interface OtherAppsStatus {
   isAllowed: boolean;
+  /** Whether the choice outlasts this run of Composer. */
+  isSaved: boolean;
   /** Where they connect, including /mcp. Null while they aren't allowed, or if the server could not start. */
   url: string | null;
 }

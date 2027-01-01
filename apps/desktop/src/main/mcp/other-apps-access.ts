@@ -11,6 +11,7 @@ const storedSchema = z.object({ allowed: z.boolean() });
 export class OtherAppsAccess {
   private readonly file: string;
   private isAllowed = true;
+  private isSaved = true;
   /** One change at a time, or a server that is still starting could outlast being turned off. */
   private changing: Promise<unknown> = Promise.resolve();
 
@@ -27,19 +28,27 @@ export class OtherAppsAccess {
   }
 
   getStatus(): OtherAppsStatus {
-    return { isAllowed: this.isAllowed, url: this.server.url };
+    return { isAllowed: this.isAllowed, isSaved: this.isSaved, url: this.server.url };
   }
 
-  /** Applies at once. Fails if it could not be saved, and then lasts until Composer closes. */
-  setAllowed(isAllowed: boolean): Promise<void> {
+  /** Applies at once, also if it can't be saved. */
+  setAllowed(isAllowed: boolean): Promise<OtherAppsStatus> {
     const change = this.changing.then(async () => {
       this.isAllowed = isAllowed;
       await (isAllowed ? this.server.start() : this.server.stop());
-      await mkdir(path.dirname(this.file), { recursive: true });
-      await writeFile(this.file, JSON.stringify({ version: 1, allowed: isAllowed }), "utf8");
+      this.isSaved = await this.save().then(
+        () => true,
+        () => false,
+      );
+      return this.getStatus();
     });
     this.changing = change.catch(() => undefined);
     return change;
+  }
+
+  private async save(): Promise<void> {
+    await mkdir(path.dirname(this.file), { recursive: true });
+    await writeFile(this.file, JSON.stringify({ version: 1, allowed: this.isAllowed }), "utf8");
   }
 
   private async readStored(): Promise<boolean> {

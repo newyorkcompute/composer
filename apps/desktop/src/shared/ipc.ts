@@ -641,8 +641,7 @@ export interface ComposerDesktopApi {
   };
   mcp: {
     status(): Promise<OtherAppsStatus>;
-    /** Applies at once. Fails if the choice could not be saved for the next start. */
-    setAllowed(isAllowed: boolean): Promise<void>;
+    setAllowed(isAllowed: boolean): Promise<OtherAppsStatus>;
     setReady(ready: boolean): Promise<void>;
     onToolCall(listener: (request: McpToolCallRequest) => void): () => void;
     complete(response: McpToolCallResponse): Promise<void>;

@@ -34,11 +34,11 @@ it("lets other apps in until someone turns that off, and remembers it", async ()
   expect((await fetch(url!)).status).toBe(405);
 
   await access.setAllowed(false);
-  expect(access.getStatus()).toEqual({ isAllowed: false, url: null });
+  expect(access.getStatus()).toEqual({ isAllowed: false, isSaved: true, url: null });
   await expect(fetch(url!)).rejects.toThrow();
 
   const reopened = await open();
-  expect(reopened.getStatus()).toEqual({ isAllowed: false, url: null });
+  expect(reopened.getStatus()).toEqual({ isAllowed: false, isSaved: true, url: null });
   await reopened.setAllowed(true);
   expect(reopened.getStatus().url).not.toBeNull();
   expect((await open()).getStatus().isAllowed).toBe(true);
@@ -47,18 +47,17 @@ it("lets other apps in until someone turns that off, and remembers it", async ()
 it("ends with the last choice when it changes quickly", async () => {
   const access = await open();
   await Promise.all([access.setAllowed(false), access.setAllowed(true), access.setAllowed(false)]);
-  expect(access.getStatus()).toEqual({ isAllowed: false, url: null });
+  expect(access.getStatus()).toEqual({ isAllowed: false, isSaved: true, url: null });
   expect(JSON.parse(await readFile(path.join(directory, "other-apps.json"), "utf8"))).toMatchObject({ allowed: false });
 });
 
 it("keeps other apps out when the saved choice can't be read", async () => {
   await writeFile(path.join(directory, "other-apps.json"), "{");
-  expect((await open()).getStatus()).toEqual({ isAllowed: false, url: null });
+  expect((await open()).getStatus()).toEqual({ isAllowed: false, isSaved: true, url: null });
 });
 
 it("keeps other apps out even if that can't be saved", async () => {
   const access = await open();
   await mkdir(path.join(directory, "other-apps.json"));
-  await expect(access.setAllowed(false)).rejects.toThrow();
-  expect(access.getStatus()).toEqual({ isAllowed: false, url: null });
+  expect(await access.setAllowed(false)).toEqual({ isAllowed: false, isSaved: false, url: null });
 });

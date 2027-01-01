@@ -10,23 +10,16 @@ import { SettingsError, SettingsGroup, SettingsRow } from "./SettingsParts";
 
 export function McpSettingsSection() {
   const [status, setStatus] = useState<OtherAppsStatus | null>(null);
-  const [isSaved, setIsSaved] = useState(true);
 
   useEffect(() => {
-    void window.composer.mcp.status().then(setStatus);
+    const refresh = () => void window.composer.mcp.status().then(setStatus);
+    refresh();
+    // Settings can be open in another window too, and the choice is for all of them.
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
   }, []);
 
   if (!status) return null;
-
-  const change = async (isAllowed: boolean) => {
-    setIsSaved(
-      await window.composer.mcp.setAllowed(isAllowed).then(
-        () => true,
-        () => false,
-      ),
-    );
-    setStatus(await window.composer.mcp.status());
-  };
 
   return (
     <SettingsGroup>
@@ -38,7 +31,7 @@ export function McpSettingsSection() {
           <Switch
             checked={status.isAllowed}
             aria-labelledby="mcp-settings-title"
-            onCheckedChange={(isAllowed) => void change(isAllowed)}
+            onCheckedChange={(isAllowed) => void window.composer.mcp.setAllowed(isAllowed).then(setStatus)}
           />
         }
       >
@@ -46,7 +39,7 @@ export function McpSettingsSection() {
         {status.isAllowed && !status.url && (
           <SettingsError>Other apps can’t connect right now. Turn this off and on to try again.</SettingsError>
         )}
-        {!isSaved && (
+        {!status.isSaved && (
           <SettingsError>
             Could not save this choice, so it lasts only until you close Composer. Change it again to retry.
           </SettingsError>

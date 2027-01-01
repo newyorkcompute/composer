@@ -217,6 +217,7 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
     mcp: {
       status: vi.fn().mockResolvedValue({
         isAllowed: true,
+        isSaved: true,
         url: "http://127.0.0.1:47321/mcp",
       }),
       setAllowed: vi.fn(),
