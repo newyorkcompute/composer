@@ -13,10 +13,8 @@ import {
   TreeItem,
   TreeItemIndicator,
   TreeItemLabel,
-  visibleTreeRows,
   type TreeItemData,
   type TreeProps,
-  type TreeRow,
 } from "@ui-sdk/react/tree";
 import { flushSync } from "react-dom";
 import {
@@ -38,11 +36,12 @@ import {
 } from "../../../shared/sample-library";
 
 interface SampleNode extends TreeItemData {
+  kind: "sample";
   entry: SampleLibraryEntry;
-  children?: undefined;
 }
 
 interface FolderNode extends TreeItemData {
+  kind: "folder";
   title: string;
   /** Only the folders a person added can be removed. */
   removable: boolean;
@@ -61,13 +60,32 @@ export interface SampleRowActions {
 const sampleValue = (id: string) => `sample:${id}`;
 
 export const sampleNode = (entry: SampleLibraryEntry): SampleNode => ({
+  kind: "sample",
   value: sampleValue(entry.id),
   label: entry.name,
   entry,
 });
 
-/** The tree hands back the very objects it was given. */
-const nodeOf = (row: TreeRow) => row.item as SampleTreeNode;
+interface SampleTreeRowData {
+  value: string;
+  node: SampleTreeNode;
+  /** 1 for the outermost rows. */
+  level: number;
+}
+
+/** The rows of the open folders, from top to bottom. */
+function visibleRows(
+  nodes: readonly SampleTreeNode[],
+  openFolders: ReadonlySet<string>,
+  level = 1,
+): SampleTreeRowData[] {
+  return nodes.flatMap((node) => [
+    { value: node.value, node, level },
+    ...(node.kind === "folder" && openFolders.has(node.value)
+      ? visibleRows(node.children, openFolders, level + 1)
+      : []),
+  ]);
+}
 
 /** Most rows have this height. The others are measured once they are drawn. */
 const ROW_HEIGHT = 24.4;
@@ -137,29 +155,26 @@ function FolderLabel({ folder, onRemove }: { folder: FolderNode; onRemove: () =>
 }
 
 function SampleTreeRow({
-  row,
+  row: { node, level },
+  index,
   top,
-  expanded,
+  isOpen,
   treeWindow,
   onDragStart,
   onRemoveFolder,
 }: Pick<SampleRowActions, "onDragStart"> & {
-  row: TreeRow;
+  row: SampleTreeRowData;
+  index: number;
   top: number;
-  expanded: boolean;
-  treeWindow: TreeWindow;
+  isOpen: boolean;
+  treeWindow: TreeWindow<SampleTreeRowData>;
   onRemoveFolder?: (path: string) => void;
 }) {
-  const { index, level } = row;
-  const node = nodeOf(row);
   return (
-    <TreeItem
-      ref={(element: HTMLDivElement | null) => treeWindow.measure(index, element)}
+    <div
+      ref={(element) => treeWindow.measure(index, element)}
       className="editor-browser-item"
-      value={node.value}
-      label={node.label}
-      style={{ "--row-top": `${top}px` }}
-      onFocus={() => treeWindow.setFocused(node.value)}
+      style={{ "--row-top": `${top}px`, "--folder-depth": level - 1 }}
     >
       {Array.from({ length: level - 1 }, (_, depth) => (
         <span
@@ -169,15 +184,22 @@ function SampleTreeRow({
           aria-hidden
         />
       ))}
-      {node.children ? (
-        <FolderLabel folder={node} onRemove={() => onRemoveFolder?.(node.value)} />
-      ) : (
-        <SampleLabel entry={node.entry} onDragStart={onDragStart} />
-      )}
-      {expanded && node.children?.length === 0 && (
+      <TreeItem
+        value={node.value}
+        label={node.label}
+        onFocus={() => treeWindow.setFocused(node.value)}
+      >
+        {node.kind === "folder" ? (
+          <FolderLabel folder={node} onRemove={() => onRemoveFolder?.(node.value)} />
+        ) : (
+          <SampleLabel entry={node.entry} onDragStart={onDragStart} />
+        )}
+      </TreeItem>
+      {/* Beside the folder, as text inside it would be missing from its name. */}
+      {isOpen && node.kind === "folder" && node.children.length === 0 && (
         <div className="editor-browser-folder-empty">No samples in this folder yet.</div>
       )}
-    </TreeItem>
+    </div>
   );
 }
 
@@ -204,9 +226,9 @@ export function SampleTree({
     onRemoveFolder?: (path: string) => void;
   }) {
   const treeRef = useRef<HTMLDivElement>(null);
-  const [treeWindow] = useState(() => createTreeWindow(ROW_HEIGHT));
-  const rows = useMemo(() => visibleTreeRows(nodes, expanded), [nodes, expanded]);
-  const openFolders = new Set(expanded);
+  const [treeWindow] = useState(() => createTreeWindow<SampleTreeRowData>(ROW_HEIGHT));
+  const openFolders = useMemo(() => new Set(expanded), [expanded]);
+  const rows = useMemo(() => visibleRows(nodes, openFolders), [nodes, openFolders]);
   const view = useSyncExternalStore(treeWindow.subscribe, treeWindow.view);
 
   useLayoutEffect(() => {
@@ -224,8 +246,8 @@ export function SampleTree({
 
   /** Plays the sample a person chose. Folders open by themselves. */
   const previewChosen = (value: string) => {
-    const chosen = rows.map(nodeOf).find((node) => node.value === value);
-    if (!chosen || chosen.children) return;
+    const chosen = rows.find((row) => row.value === value)?.node;
+    if (chosen?.kind !== "sample") return;
     // The first preview puts the player below the list, over the lowest rows.
     flushSync(() => onPreview(chosen.entry));
     treeWindow.scrollTo(value, "auto");
@@ -243,12 +265,13 @@ export function SampleTree({
       onAction={previewChosen}
       style={{ "--rows-height": `${view.height}px` }}
     >
-      {view.rows.map(({ row, top }) => (
+      {view.rows.map(({ row, index, top }) => (
         <SampleTreeRow
-          key={row.item.value}
+          key={row.value}
           row={row}
+          index={index}
           top={top}
-          expanded={openFolders.has(row.item.value)}
+          isOpen={openFolders.has(row.value)}
           treeWindow={treeWindow}
           onDragStart={onDragStart}
           onRemoveFolder={onRemoveFolder}

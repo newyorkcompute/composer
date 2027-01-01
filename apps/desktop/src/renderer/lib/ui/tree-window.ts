@@ -1,11 +1,10 @@
 import { createVirtualizer } from "@ui-sdk/core";
-import type { TreeRow } from "@ui-sdk/react/tree";
 
 type Virtualizer = ReturnType<typeof createVirtualizer>;
 
 /** The rows to draw, and how tall all of them are together. */
-export interface TreeWindowView {
-  rows: readonly { row: TreeRow; top: number }[];
+interface TreeWindowView<Row> {
+  rows: readonly { row: Row; index: number; top: number }[];
   height: number;
 }
 
@@ -13,24 +12,24 @@ export interface TreeWindowView {
  * Picks the rows of a long tree that are in view, so only those are in the page.
  * The row that last had the focus stays too, as the keyboard starts from it.
  */
-export function createTreeWindow(estimatedRowHeight: number) {
-  let rows: readonly TreeRow[] = [];
+export function createTreeWindow<Row extends { value: string }>(estimatedRowHeight: number) {
+  let rows: readonly Row[] = [];
   let focused: string | null = null;
   const listeners = new Set<() => void>();
-  const indexOf = (value: string | null) => rows.findIndex(({ item }) => item.value === value);
+  const indexOf = (value: string | null) => rows.findIndex((row) => row.value === value);
 
   const virtualizer: Virtualizer = createVirtualizer({
     count: () => rows.length,
-    key: (index) => rows[index]!.item.value,
+    key: (index) => rows[index]!.value,
     estimate: () => estimatedRowHeight,
     keep: () => (focused === null ? [] : [indexOf(focused)]),
     overscan: 8,
   });
 
-  let view: TreeWindowView = { rows: [], height: 0 };
+  let view: TreeWindowView<Row> = { rows: [], height: 0 };
   const publish = () => {
     view = {
-      rows: virtualizer.items().map(({ index, start }) => ({ row: rows[index]!, top: start })),
+      rows: virtualizer.items().map(({ index, start }) => ({ row: rows[index]!, index, top: start })),
       height: virtualizer.size(),
     };
     for (const listener of listeners) listener();
@@ -43,7 +42,7 @@ export function createTreeWindow(estimatedRowHeight: number) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    setRows: (next: readonly TreeRow[]) => {
+    setRows: (next: readonly Row[]) => {
       rows = next;
       virtualizer.refresh();
       // The rows in view can be the same ones while the list below them is not.
@@ -59,4 +58,4 @@ export function createTreeWindow(estimatedRowHeight: number) {
   };
 }
 
-export type TreeWindow = ReturnType<typeof createTreeWindow>;
+export type TreeWindow<Row extends { value: string }> = ReturnType<typeof createTreeWindow<Row>>;

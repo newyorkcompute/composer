@@ -51,9 +51,10 @@ export function useFolderDisclosure(filterKey: string): FolderDisclosure {
 
 function nodesInside(key: string, { folders, files }: SampleFolderContents): SampleTreeNode[] {
   return [
-    ...folders.map((folder) => {
+    ...folders.map((folder): SampleTreeNode => {
       const innerKey = `${key}/${folder.name}`;
       return {
+        kind: "folder",
         value: innerKey,
         label: folder.name,
         title: folder.name,
@@ -70,9 +71,9 @@ function openFolderKeys(
   disclosure: FolderDisclosure,
   isRoot = true,
 ): string[] {
-  return nodes.flatMap(({ value, children }) =>
-    children && disclosure.isOpen(value, isRoot)
-      ? [value, ...openFolderKeys(children, disclosure, false)]
+  return nodes.flatMap((node) =>
+    node.kind === "folder" && disclosure.isOpen(node.value, isRoot)
+      ? [node.value, ...openFolderKeys(node.children, disclosure, false)]
       : [],
   );
 }
@@ -93,7 +94,8 @@ export function SampleFolderTree({
 }) {
   const nodes = useMemo(
     () =>
-      roots.map(({ path, name, removable, contents }) => ({
+      roots.map(({ path, name, removable, contents }): SampleTreeNode => ({
+        kind: "folder",
         value: path,
         label: name,
         title: removable ? path : name,

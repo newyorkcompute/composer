@@ -5239,7 +5239,7 @@ body {
   position: absolute;
   inset-inline: 0;
   top: var(--row-top);
-  padding-left: calc((var(--tree-level) - 1) * var(--folder-indent));
+  padding-left: calc(var(--folder-depth) * var(--folder-indent));
 }
 
 /* The line runs down from the middle of the folder's arrow, past all that is inside it. */

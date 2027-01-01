@@ -230,7 +230,9 @@ describe("LoopBrowserPanel", () => {
     expect(kickRow()).not.toBeInTheDocument();
     await user.click(drums);
     expect(drums).toHaveAttribute("aria-level", "2");
-    expect(drums.nextElementSibling).toBe(kickRow());
+    expect(screen.getAllByRole("treeitem").indexOf(kickRow()!)).toBe(
+      screen.getAllByRole("treeitem").indexOf(drums) + 1,
+    );
     expect(kickRow()).toHaveAttribute("aria-level", "3");
     expect(loopRow()).not.toBeInTheDocument();
 
