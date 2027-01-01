@@ -54,15 +54,16 @@ vi.mock("./PanelResizeSeparator", () => ({
   PanelResizeSeparator: () => null,
 }));
 
+const smallWindow = vi.hoisted(() => ({ current: false }));
 vi.mock("@/hooks/useEditorShell", () => ({
-  useEditorShell: () => ({
+  useEditorShell: (params: { browserOpen: boolean; composerOpen: boolean }) => ({
+    browserOpen: params.browserOpen && !(smallWindow.current && params.composerOpen),
+    fitsBothSidePanels: !smallWindow.current,
     shellRef: createRef<HTMLDivElement>(),
     pianoRollExpandedHeight: 280,
     pianoRollSizeBounds: { min: 120, max: 480, default: 240 },
     composerWidth: 360,
     composerDesktopBounds: { min: 280, max: 640, default: 360 },
-    composerMobileHeight: 280,
-    composerMobileBounds: { min: 200, max: 600, default: 360 },
     browserWidth: 280,
     browserDesktopBounds: { min: 200, max: 480, default: 280 },
     trackHeaderWidth: 240,
@@ -70,12 +71,10 @@ vi.mock("@/hooks/useEditorShell", () => ({
     pianoRollHeight: 0,
     setPianoRollPanelHeight: vi.fn(),
     setComposerPanelWidth: vi.fn(),
-    setComposerPanelMobileHeight: vi.fn(),
     setBrowserPanelWidth: vi.fn(),
     setTrackHeaderPanelWidth: vi.fn(),
     previewPianoRollHeight: vi.fn(),
     previewComposerPanelWidth: vi.fn(),
-    previewComposerPanelMobileHeight: vi.fn(),
     previewBrowserPanelWidth: vi.fn(),
     previewTrackHeaderWidth: vi.fn(),
     timelineScrollRef: createRef<HTMLDivElement>(),
@@ -245,5 +244,22 @@ describe("EditorApp", () => {
     unmount();
     renderEditorApp();
     expect(screen.getByLabelText("Composer panel")).toHaveAttribute("data-state", "open");
+  });
+
+  it("swaps the chat for the browser in a small window", async () => {
+    smallWindow.current = true;
+    const user = userEvent.setup();
+    renderEditorApp();
+    const chat = screen.getByLabelText("Composer panel");
+    const browser = screen.getByLabelText("Browser");
+    if (chat.dataset.state === "closed") {
+      await user.click(await screen.findByRole("button", { name: "AI Chat" }));
+    }
+    expect(browser).toHaveAttribute("data-state", "closed");
+
+    await user.click(screen.getByRole("button", { name: "Show browser" }));
+    expect(browser).toHaveAttribute("data-state", "open");
+    expect(chat).toHaveAttribute("data-state", "closed");
+    smallWindow.current = false;
   });
 });

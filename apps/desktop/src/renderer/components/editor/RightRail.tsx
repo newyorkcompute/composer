@@ -1,7 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
@@ -29,11 +27,6 @@ export interface RightRailProps {
   onDesktopWidthPreview: (width: number) => void;
   onDesktopWidthChange: (width: number) => void;
   desktopWidthBounds: { min: number; max: number; default: number };
-  mobileHeight: number;
-  onMobileHeightPreview: (height: number) => void;
-  onMobileHeightChange: (height: number) => void;
-  mobileHeightBounds: { min: number; max: number; default: number };
-  layoutBreakpoint: number;
   onOpenSettings?: () => void;
   agentAvailabilityRefreshToken?: number;
 }
@@ -56,24 +49,9 @@ export function RightRail({
   onDesktopWidthPreview,
   onDesktopWidthChange,
   desktopWidthBounds,
-  mobileHeight,
-  onMobileHeightPreview,
-  onMobileHeightChange,
-  mobileHeightBounds,
-  layoutBreakpoint,
   onOpenSettings,
   agentAvailabilityRefreshToken,
 }: RightRailProps) {
-  const [isNarrowLayout, setIsNarrowLayout] = useState(false);
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia(`(max-width: ${layoutBreakpoint}px)`);
-    const updateLayout = () => setIsNarrowLayout(mediaQuery.matches);
-    updateLayout();
-    mediaQuery.addEventListener("change", updateLayout);
-    return () => mediaQuery.removeEventListener("change", updateLayout);
-  }, [layoutBreakpoint]);
-
   return (
     <aside
       className="editor-composer"
@@ -90,21 +68,7 @@ export function RightRail({
         defaultValue={desktopWidthBounds.default}
         onChange={onDesktopWidthPreview}
         onCommit={onDesktopWidthChange}
-        className="editor-resize-handle-composer-desktop"
         label="Resize side panel. Drag left to widen, right to narrow. Double-click to reset."
-        hidden={isNarrowLayout}
-      />
-      <PanelResizeSeparator
-        orientation="horizontal"
-        value={mobileHeight}
-        min={mobileHeightBounds.min}
-        max={mobileHeightBounds.max}
-        defaultValue={mobileHeightBounds.default}
-        onChange={onMobileHeightPreview}
-        onCommit={onMobileHeightChange}
-        className="editor-resize-handle-composer-mobile"
-        label="Resize side panel. Drag up to expand, down to shrink. Double-click to reset."
-        hidden={!isNarrowLayout}
       />
 
       <div className="flex min-h-0 flex-1 flex-col">

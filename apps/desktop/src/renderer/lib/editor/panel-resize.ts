@@ -13,18 +13,13 @@ export const BROWSER_PANEL_MAX_WIDTH_CAP = 640;
 /** Room left for track headers plus a usable clip lane. */
 export const BROWSER_PANEL_ARRANGEMENT_MIN_WIDTH = 520;
 export const COMPOSER_PANEL_DEFAULT_WIDTH = 360;
-export const COMPOSER_PANEL_MIN_WIDTH = 320;
+export const COMPOSER_PANEL_MIN_WIDTH = 280;
 export const COMPOSER_PANEL_MAX_WIDTH_CAP = 640;
 export const COMPOSER_PANEL_EDITOR_MIN_WIDTH = 480;
 export const COMPOSER_PANEL_MAX_VW_RATIO = 0.55;
 
-export const COMPOSER_PANEL_MOBILE_MIN_HEIGHT = 180;
-export const COMPOSER_PANEL_MOBILE_MAX_VH_RATIO = 0.65;
-export const COMPOSER_PANEL_MOBILE_DEFAULT_VH_RATIO = 0.4;
-
-export const COMPOSER_LAYOUT_BREAKPOINT = 680;
-/** Viewport width where the browser stacks above the arrangement. Matches the 900px media query. */
-export const BROWSER_LAYOUT_BREAKPOINT = 900;
+/** Up to this viewport width, the browser and the chat don't both fit beside the arrangement. */
+export const ONE_SIDE_PANEL_BREAKPOINT = 900;
 
 export const TRACK_HEADER_DEFAULT_WIDTH = 236;
 export const TRACK_HEADER_MIN_WIDTH = 200;
@@ -33,7 +28,6 @@ export const TRACK_HEADER_MAX_WIDTH_CAP = 480;
 
 export const EDITOR_SHELL_CSS_VARS = {
   composerPanelWidth: "--composer-panel-width",
-  composerPanelMobileHeight: "--composer-panel-mobile-height",
   browserPanelWidth: "--browser-panel-width",
   pianoRollHeight: "--piano-roll-height",
   trackHeaderWidth: "--track-header-width",
@@ -149,21 +143,6 @@ export function trackHeaderBounds(editorMainWidth: number) {
     min,
     max,
     default: clampDimension(TRACK_HEADER_DEFAULT_WIDTH, min, max),
-  };
-}
-
-export function composerPanelMobileBounds(viewportHeight: number) {
-  const min = COMPOSER_PANEL_MOBILE_MIN_HEIGHT;
-  const max = Math.max(min, viewportHeight * COMPOSER_PANEL_MOBILE_MAX_VH_RATIO);
-  const defaultHeight = clampDimension(
-    Math.round(viewportHeight * COMPOSER_PANEL_MOBILE_DEFAULT_VH_RATIO),
-    min,
-    max,
-  );
-  return {
-    min,
-    max,
-    default: defaultHeight,
   };
 }
 

@@ -271,7 +271,7 @@ function BrowserFooter({
   scan: { progress: SampleLibraryScanProgress | null } | null;
 }) {
   return (
-    <footer className="editor-browser-footer">
+    <footer className="editor-browser-footer editor-browser-count">
       <span className="min-w-0 truncate tabular-nums">
         {scan ? `Indexing: ${indexingCount(scan.progress).label}` : `${count} ${count === "1" ? "item" : "items"}`}
       </span>

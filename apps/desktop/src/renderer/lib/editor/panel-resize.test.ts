@@ -11,7 +11,6 @@ import {
   applySeparatorDrag,
   applySeparatorKeyboardResize,
   composerPanelDesktopBounds,
-  composerPanelMobileBounds,
   browserPanelBounds,
   mixerBounds,
   pianoRollBounds,
@@ -177,19 +176,6 @@ describe("browserPanelBounds", () => {
     const bounds = browserPanelBounds(730);
     expect(bounds.max).toBeLessThanOrEqual(BROWSER_PANEL_DEFAULT_WIDTH);
     expect(bounds.default).toBeLessThanOrEqual(bounds.max);
-  });
-});
-
-describe("composerPanelMobileBounds", () => {
-  it("defaults to about 40vh", () => {
-    const bounds = composerPanelMobileBounds(700);
-    expect(bounds.default).toBe(280);
-  });
-
-  it("enforces mobile min and max heights", () => {
-    const bounds = composerPanelMobileBounds(700);
-    expect(bounds.min).toBe(180);
-    expect(bounds.max).toBe(455);
   });
 });
 

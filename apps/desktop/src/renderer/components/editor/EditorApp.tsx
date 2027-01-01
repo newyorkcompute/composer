@@ -40,7 +40,6 @@ import { useRecording } from "@/hooks/useRecording";
 import { useTrackKeyboardShortcuts } from "@/hooks/useTrackKeyboardShortcuts";
 import { detailAccentColor } from "@/lib/editor/track-accent-color";
 import { rememberChatOpen, wasChatOpen } from "@/lib/editor/chat-open";
-import { COMPOSER_LAYOUT_BREAKPOINT } from "@/lib/editor/panel-resize";
 import {
   createEmptyAudioTrack,
   createEmptyMidiTrack,
@@ -83,8 +82,6 @@ function EditorAppInner() {
     viewState,
     updateViewState,
   } = useProjectStoreMeta();
-  // Until the session is known, a sidebar shown now could close again at once.
-  const browserOpen = projectSessionReady && viewState.browserOpen;
   useArrangementSessionProjectSync();
   useCommitStagedEdits();
   useClearTrackSelectionOnOutsideClick();
@@ -160,10 +157,6 @@ function EditorAppInner() {
     setComposerOpen((open) => !open);
   }, []);
 
-  const toggleBrowser = useCallback(() => {
-    updateViewState({ browserOpen: !browserOpen });
-  }, [browserOpen, updateViewState]);
-
   useEffect(
     () =>
       window.composer.app.onMenuCommand((command) => {
@@ -176,12 +169,12 @@ function EditorAppInner() {
 
   const {
     shellRef,
+    browserOpen,
+    fitsBothSidePanels,
     pianoRollExpandedHeight,
     pianoRollSizeBounds,
     composerWidth,
     composerDesktopBounds,
-    composerMobileHeight,
-    composerMobileBounds,
     browserWidth,
     browserDesktopBounds,
     trackHeaderWidth,
@@ -189,12 +182,10 @@ function EditorAppInner() {
     pianoRollHeight,
     setPianoRollPanelHeight,
     setComposerPanelWidth,
-    setComposerPanelMobileHeight,
     setBrowserPanelWidth,
     setTrackHeaderPanelWidth,
     previewPianoRollHeight,
     previewComposerPanelWidth,
-    previewComposerPanelMobileHeight,
     previewBrowserPanelWidth,
     previewTrackHeaderWidth,
     timelineScrollRef,
@@ -208,10 +199,16 @@ function EditorAppInner() {
     trackRowHeight,
   } = useEditorShell({
     composerOpen,
-    browserOpen,
+    // Until the session is known, a sidebar shown now could close again at once.
+    browserOpen: projectSessionReady && viewState.browserOpen,
     bottomPanel: detail.collapsed ? null : detail.view,
     arrangementReady: projectSessionReady,
   });
+
+  const toggleBrowser = useCallback(() => {
+    updateViewState({ browserOpen: !browserOpen });
+    if (!browserOpen && !fitsBothSidePanels) setComposerOpen(false);
+  }, [browserOpen, fitsBothSidePanels, updateViewState]);
 
   const {
     showExternalDropOverlay,
@@ -357,7 +354,6 @@ function EditorAppInner() {
       }
       style={{
         "--composer-panel-width": `${composerWidth}px`,
-        "--composer-panel-mobile-height": `${composerMobileHeight}px`,
         "--browser-panel-width": `${browserWidth}px`,
         "--piano-roll-height": `${pianoRollHeight}px`,
         "--track-header-width": `${trackHeaderWidth}px`,
@@ -541,11 +537,6 @@ function EditorAppInner() {
           onDesktopWidthPreview={previewComposerPanelWidth}
           onDesktopWidthChange={setComposerPanelWidth}
           desktopWidthBounds={composerDesktopBounds}
-          mobileHeight={composerMobileHeight}
-          onMobileHeightPreview={previewComposerPanelMobileHeight}
-          onMobileHeightChange={setComposerPanelMobileHeight}
-          mobileHeightBounds={composerMobileBounds}
-          layoutBreakpoint={COMPOSER_LAYOUT_BREAKPOINT}
           onOpenSettings={openKeySettings}
           agentAvailabilityRefreshToken={agentAvailabilityRefreshToken}
         />

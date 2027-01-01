@@ -6,7 +6,6 @@ import {
   EDITOR_SHELL_CSS_VARS,
   clampToBounds,
   composerPanelDesktopBounds,
-  composerPanelMobileBounds,
   pianoRollBounds,
 } from "@/lib/editor/panel-resize";
 import { DEFAULT_PIXELS_PER_BEAT, DEFAULT_TRACK_ROW_HEIGHT } from "@/lib/editor/zoom";
@@ -69,6 +68,19 @@ describe("useEditorShell", () => {
       clampToBounds(nextWidth, result.current.composerDesktopBounds),
     );
   });
+
+  it.each([
+    { width: 768, composerOpen: false, shown: true },
+    { width: 768, composerOpen: true, shown: false },
+    { width: 960, composerOpen: true, shown: true },
+  ])(
+    "shows an open browser at $width px with composerOpen $composerOpen: $shown",
+    ({ width, composerOpen, shown }) => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+      const { result } = renderHook(() => useEditorShell({ ...defaultParams, composerOpen }));
+      expect(result.current.browserOpen).toBe(shown);
+    },
+  );
 
   it("writes the piano roll height CSS variable when previewPianoRollHeight runs", () => {
     const { result } = renderHook(() => useEditorShell(defaultParams));
@@ -143,9 +155,6 @@ describe("useEditorShell", () => {
     expect(result.current.pianoRollSizeBounds).toEqual(pianoRollBounds(nextHeight));
     expect(result.current.composerDesktopBounds).toEqual(
       composerPanelDesktopBounds(nextWidth),
-    );
-    expect(result.current.composerMobileBounds).toEqual(
-      composerPanelMobileBounds(nextHeight),
     );
   });
 
