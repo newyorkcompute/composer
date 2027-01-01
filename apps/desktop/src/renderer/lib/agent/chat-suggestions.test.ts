@@ -42,6 +42,8 @@ describe("chatSuggestions", () => {
   it("does not ask for a part that is there, or a fill where there is no room", () => {
     const suggested = texts([track("Bass"), track("Drum loop", 0, 4)]).join();
     expect(suggested).not.toMatch(/bass line|fill|Add drums|verse/);
+    // Eight bars long, but only seven of them are whole.
+    expect(texts([track("Drums", 0.25, 8)]).join()).not.toMatch(/fill/);
   });
 
   it("leaves the name of a file out of the sentence", () => {

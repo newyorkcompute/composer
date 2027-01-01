@@ -8,7 +8,7 @@ import { EMPTY_PROJECT } from "@composer/song/empty";
 import { chatSuggestions } from "@/lib/agent/chat-suggestions";
 
 import { Budget } from "./budget";
-import { REQUESTS } from "./requests";
+import { REQUESTS, type Outcome } from "./requests";
 import { runChat, type ModelToCheck, type Report, type Step } from "./run-chat";
 import { SONG } from "./song";
 
@@ -32,10 +32,27 @@ const MODELS: ModelToCheck[] = [
     : []),
 ].filter(({ id }) => !CHAT_CHECK_MODELS || CHAT_CHECK_MODELS.split(",").includes(id));
 
-/** The requests that the app suggests in an empty chat, each with the song that it is for. */
-const SUGGESTED = [EMPTY_PROJECT, { ...SONG, tracks: SONG.tracks.filter(({ name }) => name !== "Bass") }].flatMap((song) =>
-  chatSuggestions(song).map(({ text }) => ({ text, song })),
-);
+const songOf = (...names: string[]): Project => ({ ...SONG, tracks: SONG.tracks.filter(({ name }) => names.includes(name)) });
+
+/** Every request that the app suggests in an empty chat, each with a song that it is for. */
+const SUGGESTED = [
+  ...new Map(
+    [EMPTY_PROJECT, songOf("Drums", "Guitar", "Vocals", "Keys"), songOf("Bass", "Guitar")].flatMap((song) =>
+      chatSuggestions(song).map(({ text }) => [text, { text, song }] as const),
+    ),
+  ).values(),
+];
+
+const clipsOf = ({ tracks }: Project) => tracks.map(({ clips }) => clips);
+
+/** A question changes nothing. Of the rest, only the vocals' level can change without a clip. */
+function checkSuggested(text: string, { before, song }: Outcome) {
+  if (text.endsWith("?")) return expect(song).toEqual(before);
+  expect(song).not.toEqual(before);
+  if (!/vocals/.test(text)) expect(clipsOf(song)).not.toEqual(clipsOf(before));
+  const tempo = /(\d+) BPM/.exec(text)?.[1];
+  if (tempo) expect(song.tempo).toBe(Number(tempo));
+}
 
 const budget = new Budget(Number(CHAT_CHECK_LIMIT));
 const nameOf = (turns: readonly { text: string }[]) => turns.map(({ text }) => text).join(" / ");
@@ -74,7 +91,7 @@ describe.each(MODELS)("$id", (model) => {
   it.concurrent.each(others.map((request) => [nameOf(request.turns), request] as const))("%s", (_, request) => ask(request));
 
   it.concurrent.each(SUGGESTED)("suggested: $text", ({ text, song }) =>
-    ask({ turns: [{ text }], check: (outcome) => expect(outcome.song).not.toEqual(outcome.before) }, song),
+    ask({ turns: [{ text }], check: (outcome) => checkSuggested(text, outcome) }, song),
   );
 
   afterAll(() => {

@@ -29,10 +29,14 @@ const plays = (track: Track, part: "drums" | "bass") =>
 
 /** In the second four bars of a clip, so that there is a beat for the fill to break. */
 function drumFill(track: Track, beatsPerBar: number): ChatSuggestion | undefined {
-  const clip = track.clips.find(({ durationBeats }) => durationBeats >= 2 * FILL_BARS * beatsPerBar);
-  if (!clip) return undefined;
-  const startBar = Math.ceil(clip.startBeat / beatsPerBar) + FILL_BARS;
-  return { text: `Give ${formatBars({ startBar, endBar: startBar + FILL_BARS })} a new drum fill`, track };
+  for (const { startBeat, durationBeats } of track.clips) {
+    const startBar = Math.ceil(startBeat / beatsPerBar) + FILL_BARS;
+    const endBar = startBar + FILL_BARS;
+    if (endBar * beatsPerBar <= startBeat + durationBeats) {
+      return { text: `Give ${formatBars({ startBar, endBar })} a new drum fill`, track };
+    }
+  }
+  return undefined;
 }
 
 /** A track that has nothing on it yet is no part of the song. */

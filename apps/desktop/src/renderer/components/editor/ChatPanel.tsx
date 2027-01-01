@@ -156,12 +156,14 @@ export const ChatPanel = memo(function ChatPanel({
     if (clipId) viewModel.setDraftClipId(clipId);
     promptRef.current?.focus();
   };
-  const suggestionRef = useRef("");
+  const suggestedRef = useRef({ typed: "", prompt: "" });
   const handleSuggestion = (text: string) => {
-    // Another one takes the place of the last, unless the user has changed that.
-    if (viewModel.prompt === suggestionRef.current) viewModel.setPrompt(text);
-    else putTextBack(text, undefined);
-    suggestionRef.current = text;
+    // Another one takes the place of the last, unless the user has changed the text since.
+    const { typed, prompt: suggested } = suggestedRef.current;
+    const kept = viewModel.prompt === suggested ? typed : viewModel.prompt.trim();
+    const prompt = kept.includes(text) ? kept : kept ? `${kept}\n${text}` : text;
+    viewModel.setPrompt(prompt);
+    suggestedRef.current = { typed: kept, prompt };
     promptRef.current?.focus();
   };
   const handleEdit = (message: UIMessage) => {

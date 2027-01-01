@@ -162,6 +162,8 @@ it("puts a suggestion in the box, in place of the last but not of the user's own
   await user.type(box, ", but slower");
   await user.click(first!);
   expect(box).toHaveValue(`${second!.textContent}, but slower\n${first!.textContent}`);
+  await user.click(second!);
+  expect(box).toHaveValue(`${second!.textContent}, but slower`);
 });
 
 it("shows sent pictures, and puts them back in the box to edit", async () => {
