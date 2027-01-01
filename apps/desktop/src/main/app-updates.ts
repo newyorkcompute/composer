@@ -56,6 +56,7 @@ export class AppUpdates {
   private status: AppUpdateStatus = { kind: "none" };
   private checking: Promise<AppUpdateStatus> | null = null;
   private retryDelays: number[] = [];
+  private restartTimer: NodeJS.Timeout | undefined;
   /**
    * A still newer version, asked for while another one was ready. It stays set if its download
    * fails: one more check would make Electron delete the version that is ready.
@@ -134,7 +135,7 @@ export class AppUpdates {
     const { status, options } = this;
     if (status.kind === "ready") {
       this.setStatus({ ...status, kind: "restarting" });
-      setTimeout(options.restart, RESTART_NOTICE_MS);
+      this.restartTimer = setTimeout(options.restart, RESTART_NOTICE_MS);
     }
     if (status.kind === "misplaced") options.moveToApplications();
     if (status.kind === "manual") {
@@ -146,6 +147,7 @@ export class AppUpdates {
 
   /** The person chose to keep Composer open, such as to save a song first. */
   cancelRestart(): void {
+    clearTimeout(this.restartTimer);
     if (this.status.kind === "restarting") this.settle("ready");
   }
 

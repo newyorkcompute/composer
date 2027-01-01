@@ -203,6 +203,8 @@ it("offers the update again when the person cancels the restart", async () => {
   await updates.install();
   updates.cancelRestart();
   expect(updates.getStatus()).toEqual({ kind: "ready", version: "0.10.0" });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(restart).not.toHaveBeenCalled();
 });
 
 it("still offers the version that is ready when GitHub can't be reached", async () => {
