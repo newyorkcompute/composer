@@ -540,8 +540,8 @@ export const SCENES = [
     shows: find("combobox", "Music provider"),
   },
   {
-    id: "app-settings-recording",
-    open: (page) => press(page, "tab", "Recording"),
+    id: "app-settings-audio",
+    open: (page) => press(page, "tab", "Audio"),
     shows: find("button", "Check level"),
   },
   {

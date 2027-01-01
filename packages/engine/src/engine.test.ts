@@ -225,6 +225,15 @@ describe("running live", () => {
   let engine: ReturnType<typeof startLiveEngine> | null = null;
   afterEach(() => engine?.close());
 
+  it("plays on when another output is chosen", async () => {
+    engine = startLiveEngine();
+    engine.send(...setUp(tone), commands.setOutput("Headphones"), commands.setScore(score({ endSeconds: 5 })), play());
+    await engine.status(({ position }) => position.isPlaying);
+    engine.send(commands.setOutput(null), commands.play({ id: 2, fromSeconds: 1, countInSeconds: 0, countInClicks: [] }));
+    const { position } = await engine.status(({ position }) => position.play === 2);
+    expect(position.isPlaying).toBe(true);
+  });
+
   it("reports the position and levels, and says when the song has ended", async () => {
     engine = startLiveEngine();
     const steady = new Float32Array(SAMPLE_RATE).fill(0.5);

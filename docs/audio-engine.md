@@ -44,6 +44,10 @@ flowchart LR
 
 The whole score is sent again after each edit. That keeps the two sides from drifting apart, and is cheap because audio isn't part of it.
 
+## Where the sound comes out
+
+Settings has a list of outputs, and [`sound-output.ts`](../apps/desktop/src/renderer/lib/audio/sound-output.ts) tells both engines which one to use, since samples and count-in clicks always play through the browser. While the chosen output is unplugged, both use the computer's default. The browser hides the ids of devices, so the native engine finds the same one by its name.
+
 ## Changing a song while it plays
 
 The audio thread has to deliver sound every few milliseconds, or you hear a crackle. So Composer's own code in [`Engine::render`](../packages/engine/native/engine.cpp) never allocates memory, waits for a lock or reads a file there. Plugins run on the same thread, and Composer can't make them follow this rule.

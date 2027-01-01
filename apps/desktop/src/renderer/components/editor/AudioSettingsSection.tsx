@@ -3,20 +3,15 @@
 import { useEffect, useState } from "react";
 
 import { Button } from "@composer/ui/components/button";
-import { SelectField } from "@composer/ui/components/select-field";
 import { closeMicrophone, openMicrophone, readMicrophone } from "@/lib/audio/microphone";
-import {
-  getRecordingInputId,
-  listRecordingInputs,
-  setRecordingInputId,
-} from "@/lib/audio/recording-input";
+import { getRecordingInputId, setRecordingInputId } from "@/lib/audio/recording-input";
+import { getSoundOutputId, setSoundOutputId } from "@/lib/audio/sound-output";
+import { AudioDeviceSelect } from "./AudioDeviceSelect";
 import { InputLevelMeter } from "./InputLevelMeter";
 import { SettingsError, SettingsGroup, SettingsRow } from "./SettingsParts";
 
-const SYSTEM_DEFAULT = "";
-
 /** Opens the microphone only when asked, since macOS then shows that it is in use. */
-function InputLevelCheck({ inputId }: { inputId: string }) {
+function InputLevelCheck({ inputId }: { inputId: string | null }) {
   const [isChecking, setIsChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,66 +62,45 @@ function InputLevelCheck({ inputId }: { inputId: string }) {
   );
 }
 
-export function RecordingSettingsSection() {
-  const [inputs, setInputs] = useState<MediaDeviceInfo[] | null>(null);
-  const [selectedId, setSelectedId] = useState(
-    () => getRecordingInputId() ?? SYSTEM_DEFAULT,
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-    const refresh = () => {
-      listRecordingInputs().then(
-        (next) => {
-          if (!cancelled) setInputs(next);
-        },
-        () => {
-          if (!cancelled) setInputs([]);
-        },
-      );
-    };
-    refresh();
-    navigator.mediaDevices.addEventListener("devicechange", refresh);
-    return () => {
-      cancelled = true;
-      navigator.mediaDevices.removeEventListener("devicechange", refresh);
-    };
-  }, []);
-
-  const select = (deviceId: string) => {
-    setRecordingInputId(deviceId === SYSTEM_DEFAULT ? null : deviceId);
-    setSelectedId(deviceId);
-  };
-
-  const isDisconnected =
-    inputs !== null &&
-    selectedId !== SYSTEM_DEFAULT &&
-    inputs.every(({ deviceId }) => deviceId !== selectedId);
+export function AudioSettingsSection() {
+  const [outputId, setOutputId] = useState(getSoundOutputId);
+  const [inputId, setInputId] = useState(getRecordingInputId);
 
   return (
     <SettingsGroup>
+      <SettingsRow
+        titleId="sound-output-settings-title"
+        title="Sound output"
+        description="Where you hear Composer, such as your headphones or audio interface."
+        control={
+          <AudioDeviceSelect
+            kind="audiooutput"
+            chosenId={outputId}
+            labelledBy="sound-output-settings-title"
+            onChoose={(deviceId) => {
+              setSoundOutputId(deviceId);
+              setOutputId(deviceId);
+            }}
+          />
+        }
+      />
       <SettingsRow
         titleId="microphone-settings-title"
         title="Microphone"
         description="Wear headphones, so the microphone doesn't pick up the song."
         control={
-          <SelectField
-            value={selectedId}
-            className="max-w-56"
-            aria-labelledby="microphone-settings-title"
-            onValueChange={select}
-          >
-            <option value={SYSTEM_DEFAULT}>System default</option>
-            {inputs?.map(({ deviceId, label }) => (
-              <option key={deviceId} value={deviceId}>
-                {label || "Unnamed microphone"}
-              </option>
-            ))}
-            {isDisconnected && <option value={selectedId}>Not connected</option>}
-          </SelectField>
+          <AudioDeviceSelect
+            kind="audioinput"
+            chosenId={inputId}
+            labelledBy="microphone-settings-title"
+            onChoose={(deviceId) => {
+              setRecordingInputId(deviceId);
+              setInputId(deviceId);
+            }}
+          />
         }
       />
-      <InputLevelCheck inputId={selectedId} />
+      <InputLevelCheck inputId={inputId} />
     </SettingsGroup>
   );
 }

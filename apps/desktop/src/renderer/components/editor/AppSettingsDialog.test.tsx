@@ -11,8 +11,8 @@ import { mockComposerApi } from "../../../test/composer-api";
 
 const agent = createAgent();
 
-vi.mock("./RecordingSettingsSection", () => ({
-  RecordingSettingsSection: () => <p>Recording settings</p>,
+vi.mock("./AudioSettingsSection", () => ({
+  AudioSettingsSection: () => <p>Audio settings</p>,
 }));
 
 describe("AppSettingsDialog", () => {
@@ -146,10 +146,10 @@ describe("AppSettingsDialog", () => {
     );
     await user.type(field, "sk-ant");
 
-    await user.click(screen.getByRole("tab", { name: "Recording" }));
-    expect(screen.getByText("Recording settings")).toBeVisible();
+    await user.click(screen.getByRole("tab", { name: "Audio" }));
+    expect(screen.getByText("Audio settings")).toBeVisible();
     await user.click(screen.getByRole("tab", { name: "API keys" }));
-    expect(screen.queryByText("Recording settings")).not.toBeInTheDocument();
+    expect(screen.queryByText("Audio settings")).not.toBeInTheDocument();
     expect(field).toBeVisible();
     expect(field).toHaveValue("sk-ant");
   });

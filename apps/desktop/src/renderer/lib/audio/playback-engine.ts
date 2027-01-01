@@ -5,6 +5,7 @@ import type {
   PlaybackSnapshot,
   PlaybackState,
   SongPosition,
+  SoundOutput,
 } from "./audio-engine-types";
 import { lineUpBrowserMix } from "./browser-mix-timing";
 import { bounceProjectStemsToWav, bounceProjectToWav, renderMixes } from "./bounce-engine";
@@ -713,6 +714,12 @@ class PlaybackEngine implements AudioEngine {
     const { tracks, tempo } = this.project;
     this.resources.preload(takes, tempo);
     this.resources.pruneToActiveClips(activeAudioClipResources(tracks, tempo));
+  }
+
+  setOutput(output: SoundOutput | null): void {
+    const context = liveAudioContext();
+    // Another program may have it to itself.
+    context.setSinkId(output?.deviceId ?? "").catch(() => context.setSinkId(""));
   }
 
   /**

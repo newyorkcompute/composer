@@ -37,8 +37,10 @@ vi.mock("./metronome-click", () => metronomeClick);
 
 const outputTimestamp = vi.hoisted(() => ({ contextTime: 0, performanceTime: 0 }));
 
+const setSinkId = vi.hoisted(() => vi.fn(async (_deviceId: string) => {}));
+
 vi.mock("./live-audio-context", () => ({
-  liveAudioContext: () => ({ getOutputTimestamp: () => outputTimestamp }),
+  liveAudioContext: () => ({ getOutputTimestamp: () => outputTimestamp, setSinkId }),
 }));
 
 vi.mock("./note-player", () => ({
@@ -260,6 +262,14 @@ describe("playbackEngine queries", () => {
     expect(playbackEngine.getMeterLevels("missing-track")).toBeNull();
     expect(playbackEngine.advanceMeter("missing-track", 16)).toBe(false);
     expect(playbackEngine.isTrackAudibleById("missing-track")).toBe(false);
+  });
+});
+
+describe("playbackEngine output", () => {
+  it("falls back to the system default when the chosen output can't be opened", async () => {
+    setSinkId.mockRejectedValueOnce(new DOMException("in use", "AbortError"));
+    playbackEngine.setOutput({ deviceId: "usb", label: "USB headphones" });
+    await vi.waitFor(() => expect(setSinkId.mock.calls).toEqual([["usb"], [""]]));
   });
 });
 

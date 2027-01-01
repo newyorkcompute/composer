@@ -37,6 +37,7 @@ const COMMANDS = [
   "changeSetting",
   "savePlugin",
   "readSpectrum",
+  "setOutput",
 ] as const;
 
 /** A plugin on this computer. */
@@ -121,6 +122,14 @@ export class EngineCommands {
   /** Has to come first. */
   configure(): Uint8Array {
     return message("configure", [f64(this.sampleRate)]);
+  }
+
+  /**
+   * Only for an engine that plays live: play through the device with this name, as Chromium calls
+   * it. Null, or a name that no device has, is the one chosen in the computer's own settings.
+   */
+  setOutput(deviceLabel: string | null): Uint8Array {
+    return message("setOutput", [], new TextEncoder().encode(deviceLabel ?? ""));
   }
 
   /** The audio must be at the engine's sample rate, and arrive before a score that uses it. */

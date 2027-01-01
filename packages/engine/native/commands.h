@@ -70,6 +70,8 @@ class Commands {
     CHANGE_SETTING,
     SAVE_PLUGIN,
     READ_SPECTRUM,
+    /// Only for an engine that plays live, which carries it out itself.
+    SET_OUTPUT,
   };
 
   explicit Commands(bool isOffline) : isOffline_(isOffline) {}

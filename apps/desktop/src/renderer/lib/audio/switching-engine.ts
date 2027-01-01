@@ -9,6 +9,7 @@ import type {
   Exports,
   PlaybackSnapshot,
   SongPosition,
+  SoundOutput,
 } from "./audio-engine-types";
 import type { MeterWaveformValue, TrackMeterDisplay } from "@composer/ui/meter-levels";
 import type { NativeEngine, NativeEngineListeners } from "./native-engine";
@@ -237,6 +238,12 @@ export class SwitchingEngine implements AudioEngine {
   setMetronomeEnabled(enabled: boolean): void {
     this.browser.setMetronomeEnabled(enabled);
     this.native.setMetronomeEnabled(enabled);
+  }
+
+  /** Both, because the rest of the app plays samples and clicks through the browser. */
+  setOutput(output: SoundOutput | null): void {
+    this.browser.setOutput(output);
+    this.native.setOutput(output);
   }
 
   // Position

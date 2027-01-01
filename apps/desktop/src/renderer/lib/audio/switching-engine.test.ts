@@ -23,6 +23,7 @@ function fakeEngine(beat: number) {
     previewSend: vi.fn(),
     prepare: vi.fn(),
     setStandby: vi.fn(),
+    setOutput: vi.fn(),
     noteOn: vi.fn(),
     noteOff: vi.fn(),
     auditionMidiNoteOn: vi.fn(),
@@ -83,6 +84,13 @@ describe("SwitchingEngine", () => {
     native.emit();
     expect(listener).toHaveBeenCalledExactlyOnceWith({ state: "playing", currentBeat: 2 });
     expect(engine.getCurrentBeat()).toBe(2);
+  });
+
+  it("sends both engines to the chosen output, since samples always play in the browser", () => {
+    const output = { deviceId: "usb", label: "USB headphones" };
+    engine.setOutput(output);
+    expect(browser.setOutput).toHaveBeenCalledExactlyOnceWith(output);
+    expect(native.setOutput).toHaveBeenCalledExactlyOnceWith(output);
   });
 
   it("gives both engines each version of the song", async () => {

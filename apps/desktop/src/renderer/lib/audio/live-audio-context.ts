@@ -10,6 +10,9 @@ export function nativeAudioNode<Node extends AudioNode>(node: Node): Node {
   return (node as unknown as { _nativeAudioNode: Node })._nativeAudioNode;
 }
 
-export function liveAudioContext(): AudioContext {
-  return nativeAudioContext(Tone.getContext()) as AudioContext;
+/** TypeScript doesn't know yet that Chromium's can choose where it plays. */
+type LiveAudioContext = AudioContext & { setSinkId: (deviceId: string) => Promise<void> };
+
+export function liveAudioContext(): LiveAudioContext {
+  return nativeAudioContext(Tone.getContext()) as LiveAudioContext;
 }
