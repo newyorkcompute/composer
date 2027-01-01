@@ -34,18 +34,18 @@ const CHAT_PRICES: Readonly<Partial<Record<string, ChatPrice>>> = {
 };
 
 /**
- * What a message usually costs in US dollars, at the model's default effort and without the music it makes:
+ * What a message usually costs in US dollars, at the model's default effort and without making or listening to audio:
  * the average of the first five messages of a new song, in one run each. A longer chat costs more.
  */
 const TYPICAL_MESSAGE_USD: Readonly<Partial<Record<string, number>>> = {
   "gpt-6.2-sol": 0.041,
-  "gpt-6.3-astra": 0.16,
-  "gpt-6-luna": 0.002,
+  "gpt-6.3-astra": 0.137,
+  "gpt-6-luna": 0.004,
   "claude-opus-5-6": 0.114,
-  "claude-sonnet-5-6": 0.057,
-  "claude-haiku-5-5": 0.003,
-  "gemini-4-neon": 0.07,
-  "gemini-helium": 0.035,
+  "claude-sonnet-5-6": 0.064,
+  "claude-haiku-5-5": 0.004,
+  "gemini-4-neon": 0.076,
+  "gemini-helium": 0.036,
 };
 
 /** Null for a model that was not measured. */
