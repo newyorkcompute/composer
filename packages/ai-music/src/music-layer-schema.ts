@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type { MusicGenerationSuccessMetadata } from "@composer/song/music-generation-provenance";
 import { musicRequestIdSchema } from "./music-generation-schema";
+import { MUSIC_PROVIDER_IDS } from "./music-provider";
 
 /** 48 kHz 16-bit stereo, with room for the header. */
 const MAX_LAYER_UPLOAD_BYTES = (LYRIA_MAX_UPLOAD_MS / 1000) * 48_000 * 4 + 1024;
@@ -22,10 +23,11 @@ export const musicLayerRequestSchema = musicLayerPromptSchema
     /** Set when the part is sung. Lyria writes the words when there are none. */
     voice: musicLayerVoiceSchema.optional(),
     requestId: musicRequestIdSchema,
-    /** A mix of the selected bars, without the new part. */
-    wav: z
+    providerId: z.enum(MUSIC_PROVIDER_IDS),
+    /** A mix of the selected bars, without the new part: an M4A for Mureka, which takes no WAV, and otherwise a WAV. */
+    mix: z
       .custom<Uint8Array>((value) => value instanceof Uint8Array)
-      .refine((wav) => wav.byteLength <= MAX_LAYER_UPLOAD_BYTES, {
+      .refine((mix) => mix.byteLength <= MAX_LAYER_UPLOAD_BYTES, {
         message: "The selected bars are too long.",
       }),
     durationMs: z.number().int().min(LYRIA_MIN_UPLOAD_MS).max(LYRIA_MAX_UPLOAD_MS),
@@ -38,8 +40,8 @@ export const musicLayerRequestSchema = musicLayerPromptSchema
 export type MusicLayerRequest = z.infer<typeof musicLayerRequestSchema>;
 
 export interface MusicLayerResult {
-  /** The mix as Lyria re-created it with the new part, used to check timing. */
-  arrangement: Uint8Array;
+  /** The mix as Lyria re-created it with the new part, used to check timing. Mureka returns none. */
+  arrangement?: Uint8Array;
   /** Only the new part. Missing if Google returned just the arrangement, after a request with `canSplit`. */
   layer?: Uint8Array;
   generationSuccess: MusicGenerationSuccessMetadata;

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { MusicCancelledError } from "./errors";
-import { generateMurekaMusic } from "./mureka";
+import { MusicCancelledError, type MusicGenerationError } from "./errors";
+import { addMurekaPart, generateMurekaMusic } from "./mureka";
+import { murekaPartType } from "./mureka-limits";
 
 const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
 const FLAC_URL = "https://cdn.mureka.ai/1.flac";
@@ -264,4 +265,101 @@ describe("what a failed song says and costs", () => {
     await expect(song).rejects.toThrow(MusicCancelledError);
     expect(onCharge).toHaveBeenCalledOnce();
   });
+});
+
+describe("a part from Mureka", () => {
+  const addPart = (replies: Response[], input: Partial<Parameters<typeof addMurekaPart>[0]> = {}) => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => replies.shift()!);
+    const onCharge = vi.fn();
+    const part = addMurekaPart(
+      {
+        requestId: REQUEST_ID,
+        part: "synth bass",
+        description: "a warm bassline",
+        tempoBpm: 96,
+        mix: { data: new Uint8Array([1, 2]), type: "audio/mp4" },
+        ...input,
+      },
+      { apiKey: "mureka-key", fetch: fetch as never, wait: async () => undefined, onCharge },
+    );
+    return { part, fetch, onCharge };
+  };
+
+  it("is written over the uploaded mix, and charged once", async () => {
+    const { part, fetch, onCharge } = addPart([
+      json({ id: "file-1" }),
+      json(TASK),
+      json(done({ flac_url: undefined, wav_url: "https://cdn.mureka.ai/1.wav" })),
+      new Response("RIFF"),
+    ]);
+    const { audio, metadata } = await part;
+
+    expect(new TextDecoder().decode(audio)).toBe("RIFF");
+    expect(metadata).toMatchObject({ provider: "mureka", modelId: "mureka-8", outputFormat: "audio/wav" });
+    expect(urls(fetch)).toEqual([
+      "https://api.mureka.ai/v1/files/upload",
+      "https://api.mureka.ai/v1/track/generate",
+      "https://api.mureka.ai/v1/song/query/1436211",
+      "https://cdn.mureka.ai/1.wav",
+    ]);
+    const form = fetch.mock.calls[0]![1].body as FormData;
+    expect(form.get("purpose")).toBe("audio");
+    expect(form.get("file")).toMatchObject({ name: "mix.m4a", type: "audio/mp4", size: 2 });
+    expect(JSON.parse(String(fetch.mock.calls[1]![1].body))).toEqual({
+      upload_audio_id: "file-1",
+      generate_type: "Bass",
+      prompt: "a warm bassline, 96 BPM",
+    });
+    expect(onCharge).toHaveBeenCalledOnce();
+  });
+
+  it("is free when the upload fails", async () => {
+    const { part, onCharge } = addPart([refusal(400, "Bad file")]);
+    await expect(part).rejects.toThrow("Bad file");
+    expect(onCharge).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the download fails", [json(TASK), json(done()), new Response("", { status: 404 })], true],
+    ["the server fails on the request", [refusal(500, "Server error")], true],
+    ["the credit has run out", [refusal(429, "You exceeded your current quota")], false],
+    ["Mureka gives up", [json(TASK), json({ status: "failed" })], false],
+  ])("says whether it may be charged when %s", async (_, replies, mayBeCharged) => {
+    const error = await addPart([json({ id: "file-1" }), ...replies]).part.catch((reason: unknown) => reason);
+    expect((error as MusicGenerationError).mayBeCharged ?? false).toBe(mayBeCharged);
+  });
+
+  it("may be charged when time runs out before Mureka answers the request", async () => {
+    const deadline = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(deadline.signal);
+    const { part, fetch } = addPart([]);
+    fetch.mockResolvedValueOnce(json({ id: "file-1" })).mockImplementationOnce(async () => {
+      deadline.abort();
+      throw deadline.signal.reason;
+    });
+    await expect(part).rejects.toMatchObject({
+      message: expect.stringContaining("longer than 15 minutes"),
+      mayBeCharged: true,
+    });
+  });
+
+  it("is not asked for when Mureka has no such part", async () => {
+    const { part, fetch } = addPart([], { part: "choir" });
+    await expect(part).rejects.toThrow("Nothing was generated");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Drums", "Drums"],
+    ["hi-hats", "Drums"],
+    ["bass drum", "Drums"],
+    ["Shaker", "Percussion"],
+    ["808", "Bass"],
+    ["bass trombone", "Brass"],
+    ["bass guitar", "Bass"],
+    ["Rhodes", "Keyboard"],
+    ["warm pad", "Synth"],
+    ["cello", "Strings"],
+    ["lead vocal", null],
+  ])("knows that %s is %s", (name, type) => expect(murekaPartType(name)).toBe(type));
 });

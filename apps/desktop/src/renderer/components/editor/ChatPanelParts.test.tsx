@@ -118,22 +118,29 @@ describe("AssistantMessageParts", () => {
     song.project = DEMO_PROJECT;
   });
 
-  it("names Google Lyria while it writes a layer, whichever music model is picked", () => {
+  it("names Google Lyria while it writes a layer", async () => {
+    window.composer = mockComposerApi({
+      settings: {
+        getMusicProvider: async () => ({ activeProviderId: "lyria", configuredProviderIds: ["lyria", "mureka"] }),
+      },
+    });
+    await refreshMusicProviderSelection();
     renderParts(runningTool("addLayer"));
     expect(screen.getByText("Google Lyria")).toBeVisible();
+    resetMusicProviderSelectionForTest();
   });
 
   it("says why another service than the picked one does a job", async () => {
     window.composer = mockComposerApi({
       settings: {
         getMusicProvider: async () => ({
-          activeProviderId: "mureka",
-          configuredProviderIds: ["lyria", "mureka"],
+          activeProviderId: "acemusic",
+          configuredProviderIds: ["lyria", "acemusic"],
         }),
       },
     });
     await refreshMusicProviderSelection();
-    const reason = "Google Lyria, because Mureka can’t add parts to a song";
+    const reason = "Google Lyria, because ACE Music can’t add parts to a song";
     const { unmount } = renderParts(runningTool("addLayer"));
     expect(screen.getByText(reason)).toBeVisible();
     unmount();
@@ -142,7 +149,7 @@ describe("AssistantMessageParts", () => {
       finishedTool(
         {
           madeWith: "Google Lyria · about $0.10",
-          serviceReason: "Mureka can’t add parts to a song",
+          serviceReason: "ACE Music can’t add parts to a song",
         },
         "addLayer",
       ),

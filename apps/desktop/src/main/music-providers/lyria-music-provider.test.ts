@@ -327,7 +327,7 @@ describe("LyriaMusicProvider", () => {
     generate
       .mockResolvedValueOnce(reply(1, "arrangement"))
       .mockResolvedValueOnce(reply(2, "solo"));
-    const wav = new Uint8Array([1, 2, 3]);
+    const mix = new Uint8Array([1, 2, 3]);
 
     const result = await new LyriaMusicProvider({
       settings: { resolveApiKey: vi.fn(async () => "key") } as never,
@@ -337,14 +337,15 @@ describe("LyriaMusicProvider", () => {
         description: "a warm analog bassline",
         part: "synth bass",
         otherParts: "the drums and the plucked synth",
-        wav,
+        providerId: "lyria",
+        mix,
         durationMs: 16_000,
         tempoBpm: 123,
       },
       { signal },
     );
 
-    expect(generate.mock.calls[0]![0].audioReference?.bytes).toBe(wav);
+    expect(generate.mock.calls[0]![0].audioReference?.bytes).toBe(mix);
     expect(result).toEqual({
       arrangement: new Uint8Array([1]),
       layer: new Uint8Array([2]),

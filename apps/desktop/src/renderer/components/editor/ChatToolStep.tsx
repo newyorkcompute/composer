@@ -12,7 +12,11 @@ import {
   TraceTitle,
   TraceTrigger,
 } from "@/components/ui/trace";
-import { MUSIC_PROVIDER_NAMES } from "@composer/ai-music/music-provider";
+import {
+  MUSIC_PROVIDER_NAMES,
+  musicProviderFor,
+  type MusicProviderStatus,
+} from "@composer/ai-music/music-provider";
 import { getMusicProviderSelectionSnapshot } from "@/hooks/music-provider-selection";
 import { serviceReason } from "@/lib/agent/service-reason";
 import { toolLabel } from "@/lib/agent/tool-labels";
@@ -22,11 +26,6 @@ import { AccountPageButton } from "./AccountPageButton";
 import { ComposedSound } from "./ComposedSound";
 import { StemSplitLabel } from "./StemProgressStatus";
 import { ToolElapsedTime } from "./ToolElapsedTime";
-
-/** Tools that use the same service whichever music model is picked, so the step always names it. */
-const FIXED_SERVICES: Record<string, string> = {
-  addLayer: MUSIC_PROVIDER_NAMES.lyria,
-};
 
 /** The tools that split audio on this computer, which can take a while. */
 const STEM_TOOLS = new Set(["separateAudioStems", "understandSample", "addLayer"]);
@@ -61,14 +60,20 @@ export function ChatToolStep({ step }: { step: ToolStep }) {
 const composedClipIds = ({ toolName, clipId, writtenClipIds }: ToolStep) =>
   toolName === "extendAudioClip" && clipId ? [clipId] : writtenClipIds;
 
-const serviceOf = ({ toolName, madeWith }: ToolStep) => madeWith ?? FIXED_SERVICES[toolName];
+/** The service that a new part is asked from. Not when Mureka is picked, which leaves some parts to Lyria. */
+function runningService({ toolName }: ToolStep, status: MusicProviderStatus) {
+  const id = toolName === "addLayer" ? musicProviderFor(status, "addLayer") : null;
+  return id && !(id === "mureka" && status.activeProviderId === id) ? MUSIC_PROVIDER_NAMES[id] : undefined;
+}
 
 const becauseOf = (reason: string, service = "Another service") => `${service}, because ${reason}`;
 
 function RunningLine({ step }: { step: ToolStep }) {
-  const service = serviceOf(step);
   // The one that was picked at the start, also after picking another.
-  const [reason] = useState(() => serviceReason(step.toolName, getMusicProviderSelectionSnapshot()));
+  const [{ service, reason }] = useState(() => {
+    const status = getMusicProviderSelectionSnapshot();
+    return { service: runningService(step, status), reason: serviceReason(step.toolName, status) };
+  });
   return (
     <>
       <TraceLine>
@@ -92,7 +97,7 @@ function FinishedLine({
 }) {
   const { icon, status } = OUTCOMES[outcome];
   const label = toolLabel(step);
-  const service = serviceOf(step);
+  const service = step.madeWith;
   const line = (
     <>
       <TraceIcon>{icon}</TraceIcon>

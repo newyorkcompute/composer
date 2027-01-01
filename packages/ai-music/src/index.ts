@@ -23,7 +23,7 @@ export { generateLyriaMusic, type LyriaDeps, type LyriaGenerateInput } from "./l
 export * from "./lyria-limits";
 export * from "./lyria-song";
 export { LyriaRequestError } from "./lyria-request-error";
-export { generateMurekaMusic, type MurekaGenerateInput } from "./mureka";
+export { addMurekaPart, generateMurekaMusic, type MurekaGenerateInput, type MurekaPartInput } from "./mureka";
 export * from "./mureka-limits";
 export type { MusicGenerationResult } from "./result";
 export type { SongTaskDeps } from "./song-task";

@@ -138,6 +138,7 @@ describe("which provider makes music", () => {
     ["inpaint", "lyria"],
     ["referenceConditioning", "lyria"],
     ["compositionPlan", "elevenlabs"],
+    ["addLayer", "lyria"],
   ] as const)("with ACE Music chosen and every key, %s uses %s", async (job, expected) => {
     const registry = createRegistry(
       { elevenlabs: true, lyria: true, acemusic: true },
