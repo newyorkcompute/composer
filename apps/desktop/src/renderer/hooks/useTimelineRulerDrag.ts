@@ -15,8 +15,8 @@ import {
   type CycleRangeContext,
 } from "@/lib/editor/cycle-range-edit";
 import { useRafCoalescedWindowPointerSession } from "@/hooks/useRafCoalescedWindowPointerSession";
-import { snapBeatsForMode, type SnapMode } from "@composer/song/clip-edit";
-import { pointerToSeekBeat, pxToBeat } from "@/lib/editor/zoom";
+import { snapBeatForMode, snapBeatsForMode, type SnapMode } from "@composer/song/clip-edit";
+import { clampBeat, pointerToSeekBeat, pxToBeat } from "@/lib/editor/zoom";
 import {
   beginArrangementPointerDrag,
   endArrangementPointerDrag,
@@ -61,7 +61,8 @@ export function useTimelineRulerDrag({
 }: UseTimelineRulerDragOptions) {
   const beginWindowPointerSession = useRafCoalescedWindowPointerSession();
   const didDragRef = useRef(false);
-  const lastAppliedPointerXRef = useRef<number | null>(null);
+  const lastSoughtBeatRef = useRef<number | null>(null);
+  const scrubIgnoresGridRef = useRef(false);
   const cycleDragRef = useRef<CycleDragState | null>(null);
   const cyclePreviewRef = useRef<CycleBeatRange | null>(null);
   const cycleDidMoveRef = useRef(false);
@@ -266,20 +267,24 @@ export function useTimelineRulerDrag({
     return target instanceof Element && Boolean(target.closest(".editor-cycle-band"));
   }, []);
 
-  const seekFromPointer = useCallback(
-    (clientX: number) => {
-      if (rulerRef.current) seek(beatFromClientX(clientX));
-    },
-    [beatFromClientX, rulerRef, seek],
-  );
-
   const applyPointerSeek = useCallback(
     (clientX: number) => {
-      if (lastAppliedPointerXRef.current === clientX) return;
-      lastAppliedPointerXRef.current = clientX;
-      seekFromPointer(clientX);
+      if (!rulerRef.current) return;
+      const { maxBeat, rangeContext } = latest.current;
+      const pointerBeat = beatFromClientX(clientX);
+      // The song can end between two grid lines.
+      const beat = scrubIgnoresGridRef.current
+        ? pointerBeat
+        : clampBeat(
+            snapBeatForMode(pointerBeat, rangeContext.snapMode, rangeContext.beatsPerBar),
+            maxBeat,
+          );
+      // Seeking again within a grid step would restart what is playing.
+      if (lastSoughtBeatRef.current === beat) return;
+      lastSoughtBeatRef.current = beat;
+      seek(beat);
     },
-    [seekFromPointer],
+    [beatFromClientX, rulerRef, seek],
   );
 
   const applyPointerSeekRef = useRef(applyPointerSeek);
@@ -337,7 +342,8 @@ export function useTimelineRulerDrag({
       }
 
       didDragRef.current = false;
-      lastAppliedPointerXRef.current = null;
+      lastSoughtBeatRef.current = null;
+      scrubIgnoresGridRef.current = e.metaKey || e.ctrlKey;
       setIsScrubbing(true);
       e.currentTarget.setPointerCapture(e.pointerId);
       applyPointerSeek(e.clientX);
@@ -349,6 +355,7 @@ export function useTimelineRulerDrag({
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
       didDragRef.current = true;
+      scrubIgnoresGridRef.current = e.metaKey || e.ctrlKey;
       queuePointerSeek(e.clientX);
     },
     [queuePointerSeek],
@@ -358,7 +365,7 @@ export function useTimelineRulerDrag({
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
       scrubCoalescerRef.current!.cancel();
-      lastAppliedPointerXRef.current = null;
+      lastSoughtBeatRef.current = null;
       e.currentTarget.releasePointerCapture(e.pointerId);
       setIsScrubbing(false);
     },
@@ -368,6 +375,7 @@ export function useTimelineRulerDrag({
   const handlePointerUp = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+      scrubIgnoresGridRef.current = e.metaKey || e.ctrlKey;
       flushPointerSeek(e.clientX);
       e.currentTarget.releasePointerCapture(e.pointerId);
       setIsScrubbing(false);

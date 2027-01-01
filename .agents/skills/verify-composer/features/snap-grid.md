@@ -1,6 +1,6 @@
 # Snap grid
 
-Snap grid chooses how arrangement and piano-roll edits align: bar, beat, 1/8, 1/8T (triplets), 1/16, 1/16T, 1/32, or off. The trigger shows the current choice.
+Snap grid chooses how arrangement and piano-roll edits, and the playhead when it is placed on the ruler, align: bar, beat, 1/8, 1/8T (triplets), 1/16, 1/16T, 1/32, or off. The trigger shows the current choice.
 
 ## Sub-features
 
@@ -30,4 +30,5 @@ Preconditions:
 - The radio items are not in the page until the menu is open.
 - Each radio row also shows a description such as `Snap to bar lines`. Matching uses the first line, `Bar`, when that is the accessible name’s first line.
 - The default is 1/16, not Bar. A recipe that clicks `Snap Bar` before changing the grid will miss.
+- Holding Cmd (Ctrl elsewhere) while dragging a clip, a note or the playhead ignores the grid.
 - Snap is session state. A new launch starts at 1/16 again.

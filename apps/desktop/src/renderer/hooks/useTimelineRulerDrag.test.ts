@@ -156,6 +156,62 @@ describe("useTimelineRulerDrag", () => {
     expect(result.current.isScrubbing).toBe(false);
   });
 
+  describe("with the grid set to beats, 10 pixels a beat", () => {
+    const y = 50 + CYCLE_LANE_HEIGHT_PX + 4;
+
+    function pressRuler(clientX: number, held: { metaKey?: boolean } = {}) {
+      const ruler = document.createElement("div");
+      ruler.getBoundingClientRect = () =>
+        ({ left: 100, top: 50, width: 400, height: 40 }) as DOMRect;
+      const { result, seek } = createHookOptions({ current: ruler }, { snapMode: "beat" });
+      act(() => {
+        result.current.handlePointerDown({
+          ...rulerPointerEvent(ruler, "down", clientX, y),
+          ...held,
+        });
+      });
+      const drag = async (toX: number) => {
+        act(() => result.current.handlePointerMove(rulerPointerEvent(ruler, "move", toX, y)));
+        await flushRaf();
+      };
+      const release = (atX: number, heldThen: { metaKey?: boolean } = {}) =>
+        act(() =>
+          result.current.handlePointerUp({
+            ...rulerPointerEvent(ruler, "up", atX, y),
+            ...heldThen,
+          }),
+        );
+      return { seek, drag, release };
+    }
+
+    it("puts the playhead on the nearest grid line, and keeps it on the grid while dragged", async () => {
+      const { seek, drag } = pressRuler(147);
+      expect(seek.mock.calls).toEqual([[5]]);
+      await drag(162);
+      expect(seek.mock.calls).toEqual([[5], [6]]);
+    });
+
+    it("does not seek again until the pointer reaches another grid line", async () => {
+      const { seek, drag } = pressRuler(147);
+      await drag(152);
+      expect(seek).toHaveBeenCalledTimes(1);
+    });
+
+    it("ignores the grid while Cmd is held", () => {
+      expect(pressRuler(147, { metaKey: true }).seek.mock.calls).toEqual([[4.7]]);
+    });
+
+    it("goes by whether Cmd is held when the pointer is released", () => {
+      const letGo = pressRuler(147, { metaKey: true });
+      letGo.release(147);
+      expect(letGo.seek.mock.calls).toEqual([[4.7], [5]]);
+
+      const pressed = pressRuler(147);
+      pressed.release(147, { metaKey: true });
+      expect(pressed.seek.mock.calls).toEqual([[5], [4.7]]);
+    });
+  });
+
   it("ignores non-primary-button pointer down", () => {
     const ruler = document.createElement("div");
     ruler.getBoundingClientRect = () =>
