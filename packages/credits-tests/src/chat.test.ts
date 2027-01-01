@@ -81,23 +81,6 @@ it.each(ONE_EACH)("$providerId gets its own thinking back", async (model) => {
   expect(lastAsked()).toContain(own.toString("base64"));
 });
 
-it.each(ONE_EACH.filter(({ providerId }) => providerId !== "gemini"))(
-  "$providerId gets the same tools once the user asks for MIDI, and may then use all of them",
-  async (model) => {
-    await app.pickModel(model);
-    server.gateway.replies = [{ text: "Drums are in." }, { text: "MIDI it is." }];
-    await app.ask("Add drums");
-    await app.ask("Now a MIDI bassline");
-    const [before, after] = server.gateway.asked.slice(-2).map(({ body }) => body);
-    expect(after!.tools).toEqual(before!.tools);
-    const offersMidi = ({ tool_choice, messages }: Record<string, unknown>) =>
-      model.providerId === "openai"
-        ? !JSON.stringify(tool_choice).includes("allowed_tools")
-        : JSON.stringify(messages).includes("tool_addition");
-    expect([before!, after!].map(offersMidi)).toEqual([false, true]);
-  },
-);
-
 it("takes every effort", async () => {
   for (const model of MODELS) {
     for (const effort of CHAT_EFFORTS) {

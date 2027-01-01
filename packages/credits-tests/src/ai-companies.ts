@@ -40,19 +40,9 @@ function checkClaudeRequest(body: Json) {
   check(count(body, "cache_control") <= 4, "A maximum of 4 blocks with cache_control may be provided.");
   const messages = list(body.messages);
   let open: string[] = [];
-  const tools = list(body.tools);
   for (const [index, { role, content }] of messages.entries()) {
     const at = `messages.${index}`;
     const blocks = list(content);
-    // https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages
-    if (role === "system") {
-      const next = messages[index + 1]?.role ?? "assistant";
-      check(messages[index - 1]?.role === "user" && next === "assistant", `${at}: a system message can't be here`);
-      for (const { tool } of blocks.filter(({ type }) => type === "tool_addition")) {
-        check(tools.some(({ name }) => name === (tool as Json).name), `${at}: tool_reference_unresolved`);
-      }
-      continue;
-    }
     check(blocks.length > 0, `${at}: messages must have non-empty content`);
     for (const { type, text } of blocks) {
       check(type !== "text" || String(text).trim() !== "", `${at}: text content blocks must be non-empty`);
@@ -69,18 +59,12 @@ function checkClaudeRequest(body: Json) {
       check(type !== "thinking" || isOwnNotes("anthropic", signature), `${at}: Invalid signature in thinking block`);
     }
   }
-  const last = messages.findLast(({ role }) => role !== "system");
-  check(open.length === 0 && last?.role === "user", "The conversation must end with a user message.");
+  check(open.length === 0 && messages.at(-1)?.role === "user", "The conversation must end with a user message.");
 }
 
 /** https://developers.openai.com/api/reference/resources/responses */
 function checkOpenAiRequest(body: Json) {
   check(body.store === false, "This stand-in stores nothing.");
-  const choice = body.tool_choice as Json | undefined;
-  if (choice?.type === "allowed_tools") {
-    const names = list(body.tools).map(({ name }) => name);
-    check(list(choice.tools).every(({ name }) => names.includes(name)), "An allowed tool is not in tools.");
-  }
   const items = list(body.input);
   const calls = new Set<unknown>();
   const answered = new Set<unknown>();
