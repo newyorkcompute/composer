@@ -29,6 +29,15 @@ export class KeptReply {
     return this.write("", "running");
   }
 
+  /** Call it if the request was turned away after all. */
+  async forget(): Promise<void> {
+    try {
+      await this.cache.delete(this.key);
+    } catch (error) {
+      console.error("A note about a request could not be removed:", error);
+    }
+  }
+
   /** Keeps the whole reply once it has ended. */
   async keep(reply: ReadableStream<Uint8Array>): Promise<void> {
     const bytes = Buffer.from(await new Response(reply).arrayBuffer());

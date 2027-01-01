@@ -15,9 +15,10 @@ import type { MusicProviderStatus } from "@composer/ai-music/music-provider";
 
 import { AGENT_TOOL_DEFINITIONS, PLUGIN_WITH_PRESETS, type AgentToolCallName } from "./agent-tools";
 import type { ChatModelOptions } from "./chat-model-options";
-import { messagePictures } from "./chat-pictures";
 import type { AgentStreamRequest } from "./chat-request";
+import { splitAtSummary, summaryMessage, type ChatSummary } from "./chat-summary";
 import { formatProjectContext } from "./format-project-context";
+import { hasAskedForMidi } from "./midi-request";
 import { buildAgentSystemPrompt } from "./system-prompt";
 
 type CachePoint = ChatModelOptions["cachePoint"];
@@ -25,38 +26,12 @@ type HoldBackTool = ChatModelOptions["holdBackTool"];
 
 export type ChatStepRequest = Pick<AgentStreamRequest, "messages" | "context" | "contextRefs">;
 
-const MIDI_REQUEST =
-  /(?<!\b(?:no|not|without|instead of|don['’]t (?:want|use|make)) )\bmidi\b|\b(?:notes?|editable|i can edit)\b/i;
-/** "Don't upload my song": a part that fits it is then written as notes. */
-const NO_UPLOAD =
-  /\b(?:no|not|never|without|don['’]?t)\b[^.!?]*\b(?:upload|send[^.!?]*\b(?:google|lyria|elevenlabs))/i;
-const MIDI_OFFER = /\bmidi\b[^.!?]*\?/i;
-const ACCEPTANCE =
-  /^\W*(?:yes|yeah|yep|sure|ok|okay|please|go ahead|go for it|do it|do that|sounds good)\b/i;
-
 /** Of no use to someone without plugins. */
 const PLUGIN_TOOLS: ReadonlySet<string> = new Set<AgentToolCallName>(["getPluginSettings", "setPluginSettings"]);
 const PRESET_TOOLS: ReadonlySet<string> = new Set<AgentToolCallName>(["searchSerumPresets", "loadSerumPreset"]);
 
 /** Long ones, so only a chat that can use them pays for them. */
 const BUILT_EFFECT_TOOLS: ReadonlySet<string> = new Set<AgentToolCallName>(["getBuiltEffect", "changeBuiltEffect"]);
-
-/** People leave out the version: "Serum2" is also "serum" and "Serum 2", and "Surge XT" is "Surge". */
-function pluginRequest(plugins: readonly string[]): RegExp {
-  const names = plugins.map((plugin) =>
-    plugin
-      .replace(/(?<=\p{L})(?:\s+\p{L}{1,2}|[\s\d.]+)+$/u, "")
-      .replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")
-      .replace(/\s+/g, "\\s*"),
-  );
-  return new RegExp(`(?<![\\p{L}\\d])(?:vst3?|plug-?ins?|${names.join("|")})(?!\\p{L})`, "iu");
-}
-
-function messageText(message: UIMessage | undefined): string {
-  return (message?.parts ?? [])
-    .map((part) => (part.type === "text" ? part.text : ""))
-    .join(" ");
-}
 
 /**
  * Whether the music service turned down a layer in the answer being written, such as Google's
@@ -72,24 +47,13 @@ function hasFailedLayer(answer: UIMessage | undefined): boolean {
 }
 
 /**
- * Whether MIDI has come up: the user asked for it or for one of their plugins, said yes to an
- * offer of it, sent a picture, which can be sheet music, has a MIDI track selected, or can't have
- * a layer that hears the song. Told only in words, the model still answers "add drums" with MIDI.
+ * Whether the chat may write MIDI: it came up, the user has a MIDI track selected, or they can't have a
+ * layer that hears the song. Told only in words, the model still answers "add drums" with MIDI.
  */
-function isMidiWanted({ messages, context }: ChatStepRequest): boolean {
-  const asksForPlugin = context.plugins && pluginRequest(context.plugins);
+function isMidiWanted({ messages, context }: ChatStepRequest, summary: ChatSummary | null): boolean {
   return (
-    messages.some((message, index) => {
-      if (message.role !== "user") return false;
-      const text = messageText(message);
-      return (
-        messagePictures(message).length > 0 ||
-        MIDI_REQUEST.test(text) ||
-        asksForPlugin?.test(text) ||
-        NO_UPLOAD.test(text) ||
-        (ACCEPTANCE.test(text) && MIDI_OFFER.test(messageText(messages[index - 1])))
-      );
-    }) ||
+    summary?.hasMidi ||
+    hasAskedForMidi(messages, context.plugins) ||
     hasFailedLayer(messages.at(-1)) ||
     // Not `contextRefs`: only the first step of a turn has those.
     context.tracks.some(
@@ -250,13 +214,17 @@ export async function buildChatStep(
   { cachePoint, instructionsCachePoint = cachePoint, holdBackTool, providerOptions }: ChatModelOptions,
   musicProviders?: MusicProviderStatus,
 ) {
-  const withMidi = isMidiWanted(request);
+  const { summary, messages: unsummarized } = splitAtSummary(request.messages);
+  const withMidi = isMidiWanted({ ...request, messages: unsummarized }, summary);
   const addsMidi = withMidi && holdBackTool === "add-later";
   const tools = buildAgentTools(request, withMidi, holdBackTool);
   // A saved chat could hold one, and `allowSystemInMessages` is only for ours.
-  const chat = request.messages.filter(({ role }) => role !== "system");
+  const chat = unsummarized.filter(({ role }) => role !== "system");
   const messages = withProjectSnapshot(
-    withoutLooseEnds(await convertToModelMessages(chat, { ignoreIncompleteToolCalls: true })),
+    [
+      ...(summary ? [summaryMessage(summary)] : []),
+      ...withoutLooseEnds(await convertToModelMessages(chat, { ignoreIncompleteToolCalls: true })),
+    ],
     formatProjectContext(request.context, request.contextRefs),
     cachePoint,
   ).map(withPictureDetail);

@@ -60,6 +60,16 @@ describe("AssistantMessageParts", () => {
     expect(container.querySelector("a, img")).toBeNull();
   });
 
+  it("says where earlier messages were summarized, and shows the summary on request", () => {
+    renderParts(
+      { type: "data-summary", data: { text: "Wants no vocals.", keepFromId: "u9", hasMidi: false } },
+      { type: "text", text: "Done." },
+    );
+    expect(screen.queryByText("Wants no vocals.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Summarized earlier messages" }));
+    expect(screen.getByText("Wants no vocals.")).toBeVisible();
+  });
+
   it("shows text that is finished in full while a later step runs", () => {
     const parts: UIMessage["parts"] = [
       { type: "text", text: "| Bars | Chords |\n|---|---|", state: "done" },

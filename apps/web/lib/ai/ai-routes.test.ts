@@ -464,6 +464,59 @@ describe("chat", () => {
     expect(await credits()).toBe(97);
   });
 
+  describe("a chat that got long", () => {
+    const longChat = () => [
+      { ...message("user", { type: "text", text: "No vocals" }), id: "u0" },
+      { ...message("assistant", { type: "text", text: "word ".repeat(40_000) }), id: "a0", metadata: { inputTokens: 95_000 } },
+      { ...message("user", { type: "text", text: "Add drums" }), id: "u1" },
+    ];
+    const summarizeWith = (doGenerate: MockLanguageModelV4["doGenerate"]) => {
+      const { doStream } = model;
+      model = new MockLanguageModelV4({ doStream, doGenerate });
+    };
+    const { finishReason, usage } = finish(20_000, 500) as Extract<ModelStreamPart, { type: "finish" }>;
+    const summarized = async () => ({ content: [{ type: "text" as const, text: "Wants no vocals." }], finishReason, usage, warnings: [] });
+
+    it("is summarized by a small model, which is charged as a request of its own", async () => {
+      summarizeWith(summarized);
+      const chunks = await read(await chat({}, longChat(), "long-1"));
+      expect(chunks[1]).toEqual({ type: "data-summary", data: { text: "Wants no vocals.", keepFromId: "u1", hasMidi: false } });
+      expect(chunks.at(-1)).toMatchObject({ type: "finish", messageMetadata: { inputTokens: 10_000 } });
+      expect(askedModels).toEqual(["openai/gpt-6-luna", "openai/gpt-6.2-sol"]);
+      const asked = JSON.stringify(model.doStreamCalls[0].prompt);
+      expect(asked).toContain("Wants no vocals.");
+      expect(asked).not.toContain("word word");
+      // 20,000 tokens in at $0.10 and 500 out at $0.50 a million.
+      expect(await ledger.requests()).toMatchObject([
+        { model: "gpt-6-luna", status: "done", cost_micros: 2_250 },
+        { model: "gpt-6.2-sol", status: "done", cost_micros: 3 * CREDIT },
+      ]);
+
+      // After a lost connection, the same answer has the summary too, and nothing is paid twice.
+      expect(await read(await chat({}, longChat(), "long-1"))).toEqual(chunks);
+      expect(askedModels).toHaveLength(2);
+    });
+
+    it.each<[string, MockLanguageModelV4["doGenerate"], number]>([
+      ["fails", async () => Promise.reject(new APICallError({ message: "Down", url: "", requestBodyValues: {}, statusCode: 400 })), 0],
+      ["is cut off", async () => ({ ...(await summarized()), finishReason: { unified: "length", raw: undefined } }), 2_250],
+    ])("goes on as it is if the summary %s, which is free", async (_what, doGenerate, cost) => {
+      summarizeWith(doGenerate);
+      const chunks = await read(await chat({}, longChat()));
+      expect(chunks.at(-1)).toMatchObject({ type: "finish" });
+      expect(JSON.stringify(chunks)).not.toContain("data-summary");
+      expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain("word word");
+      expect(await ledger.requests()).toMatchObject([{ status: "failed", cost_micros: cost, charged_micros: 0 }, { status: "done" }]);
+    });
+
+    it("can be asked again after it was refused", async () => {
+      summarizeWith(summarized);
+      signedInAs = await ledger.reset({ credits: 2 });
+      await expect(chat({}, longChat(), "long-2")).rejects.toMatchObject({ reason: "no_credits" });
+      await expect(chat({}, longChat(), "long-2")).rejects.toMatchObject({ reason: "no_credits" });
+    });
+  });
+
   it("still charges for an answer that nobody waited for", async () => {
     const stream = await chat();
     await stream.cancel();

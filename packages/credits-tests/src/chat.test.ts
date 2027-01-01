@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AGENT_TOOL_DEFINITIONS } from "@composer/assistant/agent-tools";
 import { CHAT_EFFORTS, CHAT_MODELS, CHAT_PROVIDER_IDS, type ChatModelChoice } from "@composer/assistant/chat-models";
+import { CHAT_SUMMARY_MODELS } from "@composer/assistant/chat-summary";
+
 
 import { server } from "./server";
 import { TestApp } from "./test-app";
@@ -108,7 +110,7 @@ it.each(ONE_EACH.flatMap((from) => ONE_EACH.filter((to) => to !== from).map((to)
   },
 );
 
-it.each(ONE_EACH)("$providerId goes on with a chat longer than one request may be", async (model) => {
+it.each(ONE_EACH)("$providerId goes on with a summary of a chat longer than one request may be, and pays for it once", async (model) => {
   await app.pickModel(model);
   for (let turn = 0; turn < 110; turn += 1) {
     app.chat.messages = [
@@ -117,9 +119,25 @@ it.each(ONE_EACH)("$providerId goes on with a chat longer than one request may b
       { id: `a${turn}`, role: "assistant", parts: [{ type: "step-start" }, { type: "text", text: "Done.", state: "done" }] },
     ];
   }
-  server.gateway.replies = [TWO_CALLS, { text: "Still here." }];
+  server.gateway.replies = [{ thinking: "Hm", text: "Wants no vocals." }, TWO_CALLS, { text: "Still here." }, { text: "Bye." }];
   expect(wordsIn(await app.ask("Once more"))).toContain("Still here.");
-  expect(lastAsked()).not.toContain("Request 0\"");
+  expect(wordsIn(await app.ask("Thanks"))).toBe("Bye.");
+  expect(app.chat.messages).toHaveLength(224);
+
+  expect(JSON.stringify(server.gateway.asked[0]!.body)).toContain("Request 80");
+  for (const { body } of server.gateway.asked.slice(1)) {
+    const asked = JSON.stringify(body);
+    expect(asked).toContain("Wants no vocals.");
+    expect(asked).toContain("Request 109");
+    expect(asked).not.toContain("Request 80");
+  }
+  const { step } = (await app.sent.filter(({ url }) => url.endsWith("/chat")).at(-1)!.json()) as { step: { messages: unknown[] } };
+  expect(step.messages.length).toBeLessThan(50);
+  const rows = await server.ledger.requests();
+  expect(rows.map(({ status, model: id }) => [status, id])).toEqual([
+    ["done", CHAT_SUMMARY_MODELS[model.providerId]],
+    ...Array(3).fill(["done", model.modelId]),
+  ]);
 });
 
 describe.each(ONE_EACH)("after Stop, $providerId", (model) => {

@@ -13,6 +13,7 @@ import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import { messagePictures } from "@composer/assistant/chat-pictures";
 import type { AgentContextRef } from "@composer/assistant/chat-request";
+import { readSummaryPart } from "@composer/assistant/chat-summary";
 import type { SessionCost } from "../../../shared/session-cost";
 import { pastedChatFiles, type ChatFiles, type ChatFilesKind } from "@/lib/agent/chat-files";
 import type { ChatRequest } from "@/lib/agent/chat-request";
@@ -26,6 +27,7 @@ import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatMessageActions } from "./ChatMessageActions";
 import { ChatReplyPlayer } from "./ChatReplyPlayer";
 import { ChatReplyVersions } from "./ChatReplyVersions";
+import { ChatSummaryLine } from "./ChatSummaryLine";
 import { ChatToolStep } from "./ChatToolStep";
 import { ChatContextChips } from "./ChatContextChips";
 import { ChatAttachedAudio } from "./ChatAttachedAudio";
@@ -82,6 +84,9 @@ export function AssistantMessageParts({
         if (part.type === "reasoning" || part.type === "step-start") {
           return null;
         }
+
+        const summary = readSummaryPart(part);
+        if (summary) return <ChatSummaryLine key={partKey} summary={summary} />;
 
         const step = readToolStep(part);
         return step && <ChatToolStep key={partKey} step={step} />;
