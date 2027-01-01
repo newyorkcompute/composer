@@ -12,7 +12,7 @@ import { chatUsd } from "@composer/assistant/chat-prices";
 import { buildChatStep } from "@composer/assistant/chat-step";
 import type { MusicProviderStatus } from "@composer/ai-music/music-provider";
 import type { CloudClient } from "@composer/cloud/cloud-client";
-import type { AgentChunkEnvelope, AgentStatus } from "@composer/desktop/shared/agent-chat";
+import { isEarlyEnd, type AgentChunkEnvelope, type AgentStatus } from "@composer/desktop/shared/agent-chat";
 import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 
 import { describeChatFailure, type ChatFailure, type ChatService } from "./chat-failure";
@@ -138,6 +138,8 @@ export class AgentService {
         if (signal.aborted) break;
         // Composer's server sends a failure as a part of the answer.
         if (chunk.type === "error") worked = false;
+        // After a tool the chat goes on anyway.
+        if (chunk.type === "finish" && isEarlyEnd(chunk.finishReason) && !usedTool) worked = false;
         if (chunk.type === "tool-input-available" || chunk.type === "tool-input-error") usedTool = true;
         sender.send({ requestId: request.requestId, type: "chunk", chunk });
       }
@@ -193,14 +195,13 @@ export class AgentService {
   }
 
   private providerAnswerer(chatModel: ChatModel): Answerer {
-    const { model, providerOptions } = chatModel;
+    const { model } = chatModel;
     const service: ChatService = { name: chatModel.providerName, redact: chatModel.redact };
     return {
       ...service,
       answer: async (request, signal) => {
         const { stream } = this.runStreamText({
           model,
-          providerOptions,
           ...(await buildChatStep(request, chatModel, await this.getMusicProviders?.())),
           abortSignal: signal,
           // The default logs the raw error. `reportFailure` logs it without the key.

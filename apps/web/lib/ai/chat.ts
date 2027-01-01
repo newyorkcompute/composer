@@ -133,7 +133,7 @@ export async function answerChat(
     ...chatStep,
     model: modelFor(gatewayModelId(providerId, modelId)),
     providerOptions: {
-      ...options.providerOptions,
+      ...chatStep.providerOptions,
       // Another company that runs the same model can charge more for it.
       gateway: { only: [GATEWAY_PROVIDERS[providerId]] },
     },

@@ -9,6 +9,7 @@ import {
 
 import type { ChatPicture } from "@composer/assistant/chat-pictures";
 import type { AgentContextRef } from "@composer/assistant/chat-request";
+import { isEarlyEnd } from "../../shared/agent-chat";
 import { isPaidCall, MAX_PAID_CALLS } from "../../shared/paid-calls";
 import { NO_COST, type SessionCost } from "../../shared/session-cost";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
@@ -21,9 +22,10 @@ import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { executeChatTool } from "@/lib/agent/chat-tools";
 import { recordToolChanges } from "@/lib/agent/record-tool-changes";
 import { withEditorToolLock } from "@/lib/agent/editor-tool-lock";
-import { ChatStepLimitError, IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
+import { ChatPausedError, IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
 import { clipContextRefs } from "@/lib/agent/chat-context-refs";
 import { chatStartIndex } from "@/lib/agent/new-chat";
+import { toolNameOfPart } from "@/lib/agent/tool-parts";
 import {
   countSteps,
   requestClipId,
@@ -99,11 +101,18 @@ const PAID_LIMIT_RESULT = {
 
 const NO_IDS: ReadonlySet<string> = new Set();
 
-/** Why a reply waits for the user to go on with it. */
+/** Why a reply waits for the user to go on with it, or to try again. */
 const PAUSES = {
   "cut-off": new Error("This reply was cut off before it was finished."),
-  "step-limit": new ChatStepLimitError(`Composer paused after ${MAX_REPLY_STEPS} steps, so that it doesn’t use more than you want.`),
+  "step-limit": new ChatPausedError(`Composer paused after ${MAX_REPLY_STEPS} steps, so that it doesn’t use more than you want.`),
+  length: new ChatPausedError("This reply reached its length limit before it was finished."),
+  "content-filter": new Error("The model’s safety filter stopped this reply. Try again, or ask in other words."),
+  error: new Error("The model stopped before this reply was finished."),
+  empty: new Error("The model didn’t answer."),
 };
+
+const hasAnswer = ({ parts }: UIMessage) =>
+  parts.some((part) => (part.type === "text" ? part.text.trim() !== "" : toolNameOfPart(part) !== null));
 
 export interface UseComposerChatOptions {
   getAudioReferenceConditioningTarget?: () => AudioReferenceConditioningTarget | null;
@@ -190,6 +199,13 @@ export function useComposerChat(
       const isAtLimit = countSteps(options.messages) - stepsBeforeTurnRef.current >= MAX_REPLY_STEPS;
       if (isAtLimit) setPause("step-limit");
       return !isAtLimit;
+    },
+    // Runs before `sendAutomaticallyWhen`, so a reply that goes on after a tool clears this again.
+    onFinish: ({ message, finishReason, isAbort, isError }) => {
+      if (isTurnStale()) return;
+      if (isAbort || isError) setPause(null);
+      else if (isEarlyEnd(finishReason)) setPause(finishReason);
+      else setPause(hasAnswer(message) ? null : "empty");
     },
     onToolCall: async ({ toolCall }) => {
       const turnGeneration = turnGenerationRef.current;
@@ -378,8 +394,9 @@ export function useComposerChat(
     [resetTries, runTurn, saveCheckpoint, sendMessage],
   );
   const resume = (contextRefs?: AgentContextRef[], isAutomatic = false) => {
-    // A reply that was paused ended on a whole step.
-    const kept = pause === "step-limit" ? messages : withoutCutOffStep(messages);
+    // At a limit, what the reply already said still counts.
+    const isAtLimit = pause === "step-limit" || pause === "length";
+    const kept = isAtLimit ? withoutHalfCalls(messages) : withoutCutOffStep(messages);
     const steps = countSteps(kept);
     // Only the user can let a reply go past its limits.
     if (!isAutomatic) paidCallsRef.current = 0;

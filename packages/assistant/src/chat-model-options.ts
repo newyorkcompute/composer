@@ -12,9 +12,15 @@ export interface ChatModelOptions {
    * OpenAI three.
    */
   cachePoint?: ProviderOptions;
+  /**
+   * How to hold a tool back while the list of tools stays the same. The list comes first in a
+   * request, so a change to it makes the provider charge the whole chat as new. Missing where that
+   * can't be done, and then the tool is left out of the list.
+   */
+  holdBackTool?: "allow-list" | "add-later";
 }
 
-/** How chat uses each provider's own settings. No effort means that the model may not take one. */
+/** How chat uses each provider's own settings. No effort means that the model may not take one, or other newer settings. */
 export function chatModelOptions(
   providerId: ChatProviderId,
   effort: ChatEffort | null,
@@ -31,6 +37,7 @@ export function chatModelOptions(
           },
         },
         cachePoint: { openai: { promptCacheBreakpoint: { mode: "explicit" } } },
+        ...(effort && { holdBackTool: "allow-list" }),
       };
     case "anthropic":
       return {
@@ -46,6 +53,7 @@ export function chatModelOptions(
           },
         },
         cachePoint: { anthropic: { cacheControl: { type: "ephemeral" } } },
+        ...(effort && { holdBackTool: "add-later" }),
       };
     case "gemini":
       return effort

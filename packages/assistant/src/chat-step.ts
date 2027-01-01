@@ -17,6 +17,7 @@ import { formatProjectContext } from "./format-project-context";
 import { buildAgentSystemPrompt } from "./system-prompt";
 
 type CachePoint = ChatModelOptions["cachePoint"];
+type HoldBackTool = ChatModelOptions["holdBackTool"];
 
 export type ChatStepRequest = Pick<AgentStreamRequest, "messages" | "context" | "contextRefs">;
 
@@ -93,8 +94,9 @@ function isMidiWanted({ messages, context }: ChatStepRequest): boolean {
   );
 }
 
-function buildAgentTools(request: ChatStepRequest): ToolSet {
-  const withMidi = isMidiWanted(request);
+const MIDI_TOOL = "writeMidi" satisfies AgentToolCallName;
+
+function buildAgentTools(request: ChatStepRequest, withMidi: boolean, holdBackTool: HoldBackTool): ToolSet {
   const hasPlugins = request.context.plugins || request.context.effectPlugins;
   const hasBuiltEffects =
     request.context.hasBuiltEffects ||
@@ -102,7 +104,8 @@ function buildAgentTools(request: ChatStepRequest): ToolSet {
     request.messages.some(({ parts }) => parts.some(({ type }) => type === "tool-buildEffect"));
   const tools: ToolSet = {};
   for (const [name, definition] of Object.entries(AGENT_TOOL_DEFINITIONS)) {
-    if (name === "writeMidi" && !withMidi) continue;
+    const isMidiTool = name === MIDI_TOOL;
+    if (isMidiTool && !withMidi && !holdBackTool) continue;
     if (PLUGIN_TOOLS.has(name) && !hasPlugins) continue;
     if (BUILT_EFFECT_TOOLS.has(name) && !hasBuiltEffects) continue;
     if (PRESET_TOOLS.has(name) && !request.context.plugins?.includes(PLUGIN_WITH_PRESETS)) continue;
@@ -113,6 +116,8 @@ function buildAgentTools(request: ChatStepRequest): ToolSet {
       // OpenAI otherwise makes every optional input required, and the model fills
       // the ones it does not need with junk such as ".".
       strict: false,
+      // Claude doesn't see it until `offerMidi` adds it.
+      ...(isMidiTool && holdBackTool === "add-later" && { providerOptions: { anthropic: { deferLoading: true } } }),
     });
   }
   return tools;
@@ -198,23 +203,49 @@ function withPictureDetail(message: ModelMessage): ModelMessage {
   };
 }
 
-/** What one step sends to the model: the instructions, the tools, and the chat with the project. */
+const withAllowedTools = (
+  providerOptions: ChatModelOptions["providerOptions"],
+  toolNames: string[],
+): ChatModelOptions["providerOptions"] => ({
+  ...providerOptions,
+  openai: { ...providerOptions?.openai, allowedTools: { toolNames } },
+});
+
+/** Lets Claude use the MIDI tool in this step. It comes last, so that everything before it stays the same. */
+const offerMidi: ModelMessage = {
+  role: "system",
+  content: "",
+  providerOptions: { anthropic: { toolChanges: [{ type: "tool_addition", toolName: MIDI_TOOL }] } },
+};
+
+/** What one step sends to the model: the settings, the instructions, the tools, and the chat with the project. */
 export async function buildChatStep(
   request: ChatStepRequest,
-  { cachePoint }: ChatModelOptions,
+  { cachePoint, holdBackTool, providerOptions }: ChatModelOptions,
   musicProviders?: MusicProviderStatus,
 ) {
+  const withMidi = isMidiWanted(request);
+  const addsMidi = withMidi && holdBackTool === "add-later";
+  const tools = buildAgentTools(request, withMidi, holdBackTool);
+  // A saved chat could hold one, and `allowSystemInMessages` is only for ours.
+  const chat = request.messages.filter(({ role }) => role !== "system");
+  const messages = withProjectSnapshot(
+    withoutLooseEnds(await convertToModelMessages(chat, { ignoreIncompleteToolCalls: true })),
+    formatProjectContext(request.context, request.contextRefs),
+    cachePoint,
+  ).map(withPictureDetail);
   return {
     instructions: {
       role: "system" as const,
       content: buildAgentSystemPrompt(musicProviders),
       providerOptions: cachePoint,
     },
-    messages: withProjectSnapshot(
-      withoutLooseEnds(await convertToModelMessages(request.messages, { ignoreIncompleteToolCalls: true })),
-      formatProjectContext(request.context, request.contextRefs),
-      cachePoint,
-    ).map(withPictureDetail),
-    tools: buildAgentTools(request),
+    messages: addsMidi ? [...messages, offerMidi] : messages,
+    allowSystemInMessages: addsMidi,
+    tools,
+    providerOptions:
+      holdBackTool === "allow-list" && !withMidi
+        ? withAllowedTools(providerOptions, Object.keys(tools).filter((name) => name !== MIDI_TOOL))
+        : providerOptions,
   };
 }

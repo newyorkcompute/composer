@@ -3,7 +3,7 @@ import { LoaderCircle, WifiOff } from "lucide-react";
 import { Button } from "@composer/ui/components/button";
 import { cn } from "@composer/ui/lib/utils";
 import type { ChatConnection } from "@/hooks/useConnectionRetry";
-import { ChatPaymentError, ChatStepLimitError } from "@/lib/agent/ipc-transport";
+import { ChatPaymentError, ChatPausedError } from "@/lib/agent/ipc-transport";
 import { AccountPageButton } from "./AccountPageButton";
 import { ChatErrorBar } from "./ChatErrorBar";
 
@@ -37,7 +37,7 @@ export function ChatReplyStatus({
           message={error.message}
           action={error instanceof ChatPaymentError && <AccountPageButton size="xs" />}
           onRetry={onRetry}
-          retryLabel={error instanceof ChatStepLimitError ? "Continue" : undefined}
+          retryLabel={error instanceof ChatPausedError ? "Continue" : undefined}
           onDismiss={onDismiss}
         />
       )}

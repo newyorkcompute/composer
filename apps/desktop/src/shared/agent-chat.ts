@@ -1,5 +1,5 @@
 import type { ChatEffort, ChatModelOption, ChatProviderId } from "@composer/assistant/chat-models";
-import type { UIMessageChunk } from "ai";
+import type { FinishReason, UIMessageChunk } from "ai";
 
 /**
  * Wire protocol for the unified Composer chat agent.
@@ -20,6 +20,12 @@ export const AGENT_IPC_CHANNELS = {
   /** invoke: availability probe (is a model configured?). */
   agentStatus: "agent:status",
 } as const;
+
+export type EarlyEnd = Extract<FinishReason, "length" | "content-filter" | "error">;
+
+/** Whether the model stopped before its answer was done. It doesn't count as an error, so nothing else says so. */
+export const isEarlyEnd = (reason: FinishReason | undefined): reason is EarlyEnd =>
+  reason === "length" || reason === "content-filter" || reason === "error";
 
 export type AgentChunkEnvelope =
   | { requestId: string; type: "chunk"; chunk: UIMessageChunk }
