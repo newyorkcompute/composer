@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
 
+import { ContactLink, Topic } from "@/components/site/LegalText";
 import { songsAreOn } from "@/lib/songs/settings";
-
-/** Where people write about their data. */
-const CONTACT_EMAIL = "siddharthkul1995@gmail.com";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -209,9 +206,7 @@ export default function PrivacyPage() {
           <p>You can delete your account at the bottom of your account page.</p>
           <p>
             Write to{" "}
-            <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-4">
-              {CONTACT_EMAIL}
-            </a>{" "}
+            <ContactLink />{" "}
             to see what we store about you, correct it, have it deleted or leave an email list. Depending on where you live, you may also have the right to complain to
             your data protection authority.
           </p>
@@ -226,14 +221,5 @@ export default function PrivacyPage() {
         </Topic>
       </div>
     </main>
-  );
-}
-
-function Topic({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-      {children}
-    </section>
   );
 }

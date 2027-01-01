@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 
-import { SIGN_IN_LINK, type ComposerAccountStatus } from "../shared/composer-account";
+import { SIGN_IN_LINK, type ComposerAccountStatus, type WebsitePage } from "../shared/composer-account";
 import type { ApiKeyCredentialStore } from "./api-key-credential-store";
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -190,10 +190,9 @@ export class ComposerAccount {
     ended.catch((error: unknown) => console.error("The server could not be told about the sign-out:", error));
   }
 
-  /** Opens the page where people see their credits, add more and change their plan. */
-  async openPage(): Promise<void> {
+  async openPage(page: WebsitePage): Promise<void> {
     if (!this.serverUrl) throw new Error("This build of Composer has no server with accounts.");
-    await this.openInBrowser(`${this.serverUrl}/account`);
+    await this.openInBrowser(`${this.serverUrl}/${page}`);
   }
 
   private async forgetSession(): Promise<void> {

@@ -41,7 +41,7 @@ import type { EngineStatus, OfflineReply, PluginReport } from "@composer/engine"
 import type { Appearance } from "./appearance";
 import type { AppUpdateStatus } from "./app-update";
 import type { ErrorText } from "@composer/cloud/error-text";
-import type { ComposerAccountStatus } from "./composer-account";
+import type { ComposerAccountStatus, WebsitePage } from "./composer-account";
 import type { InstalledPlugin, NativeEngineSetting, PluginPreset } from "./native-engine";
 import type { InterfaceSize } from "./interface-size";
 import type { ProjectsFolderStatus } from "./projects-folder";
@@ -493,8 +493,8 @@ export interface ComposerDesktopApi {
     /** Opens the browser. `onChange` tells when they are signed in. */
     signIn(): Promise<void>;
     signOut(): Promise<void>;
-    /** Opens the page with their credits and plan in the browser. */
-    openPage(): Promise<void>;
+    /** Opens a page of Composer's website in the browser. */
+    openPage(page: WebsitePage): Promise<void>;
     onChange(listener: (status: ComposerAccountStatus) => void): () => void;
     onSignInDeclined(listener: () => void): () => void;
   };

@@ -75,7 +75,7 @@ it("shows whoever is signed in, and leads to their settings, usage, feedback and
   await userEvent.click(screen.getByRole("button", { name: /^Profile menu/ }));
   expect(await screen.findByRole("menuitem", { name: /^Usage/ })).toHaveTextContent("1,954 left");
   await userEvent.click(screen.getByRole("menuitem", { name: /^Usage/ }));
-  expect(openPage).toHaveBeenCalledOnce();
+  expect(openPage).toHaveBeenCalledExactlyOnceWith("account");
   await choose("Sign out");
   expect(signOut).toHaveBeenCalledOnce();
 

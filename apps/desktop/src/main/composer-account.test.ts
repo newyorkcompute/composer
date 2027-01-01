@@ -269,9 +269,9 @@ it("signs out here even when the server can't be reached", async () => {
   await vi.waitFor(() => expect(logged).toHaveBeenCalledOnce());
 });
 
-it("opens the account page in the browser", async () => {
-  await account.openPage();
-  expect(opened.href).toBe(`${SERVER}/account`);
+it.each(["account", "terms"] as const)("opens the %s page in the browser", async (page) => {
+  await account.openPage(page);
+  expect(opened.href).toBe(`${SERVER}/${page}`);
 });
 
 it("has nobody signed in without a server", async () => {

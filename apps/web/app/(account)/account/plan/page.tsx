@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -69,6 +70,11 @@ async function PlanForm({ searchParams }: Pick<PageProps<"/account/plan">, "sear
       <p className="text-sm text-muted-foreground">
         Stripe takes the payment, so Composer never sees your card. Any tax is added there
         {canUseCode ? ", and you can enter a promo code" : ""}. Cancel any time.
+        By continuing, you agree to the{" "}
+        <Link href="/terms" className="underline underline-offset-4">
+          Terms
+        </Link>
+        .
       </p>
     </form>
   );
