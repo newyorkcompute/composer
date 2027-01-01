@@ -25,6 +25,8 @@ const KINDS: Record<RecipeBlock["block"], string> = {
   pan: "Pan",
 };
 
+const LIST = new Intl.ListFormat("en");
+
 /** "slowWobble" becomes "slow wobble". */
 const spaced = (id: string) => id.replace(/([a-z])([A-Z0-9])/g, "$1 $2").toLowerCase();
 
@@ -44,7 +46,7 @@ export function recipeWords(recipe: Recipe): { id: string; kind: string; from: s
       ([name, input]) => !["line", "shape", "per"].includes(name) && typeof input !== "boolean",
     );
     const words = signals.flatMap(([, input]) => signalWords(input, recipe) ?? []);
-    const from = words.length > 0 ? `from ${new Intl.ListFormat("en").format([...new Set(words)])}` : "on its own";
+    const from = words.length > 0 ? `from ${LIST.format([...new Set(words)])}` : "on its own";
     return { id, kind: KINDS[kind], from: `${spaced(id)}, ${from}` };
   });
 }
