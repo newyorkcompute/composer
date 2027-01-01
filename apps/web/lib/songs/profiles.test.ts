@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { fakeTables } from "../supabase/fake-tables.test-helpers";
 import { deletePictures, savePicture } from "./pictures";
-import { changeProfile, ensureProfile, handleFrom } from "./profiles";
+import { addPicture, changeProfile, ensureProfile, handleFrom, profileChangesSchema } from "./profiles";
 
 vi.mock("./pictures");
 
@@ -26,6 +26,12 @@ test("gives nobody the address of one of our pages", async () => {
   expect(profiles).toHaveLength(2);
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+
+test("saves a link only once", () => {
+  const form = { name: "Ana", city: "", bio: "", cover: "city", pinnedSong: "", keepsPicture: "true", keepsCoverPicture: "true" };
+  const { links } = profileChangesSchema.parse({ ...form, links: "x.com/ana\nhttps://x.com/ana\nana.example" });
+  expect(links).toEqual(["https://x.com/ana", "https://ana.example/"]);
 });
 
 describe("changing the pictures of a profile", () => {
@@ -99,6 +105,12 @@ describe("changing the pictures of a profile", () => {
     await expect(save({ ...uploads, city: "Lisbon" })).rejects.toThrow("refused");
     expect(profile).toEqual(before);
     expect(files).toEqual(new Set(["old.jpg", "old-cover.jpg"]));
+  });
+
+  test("adds a first picture and leaves the cover alone", async () => {
+    profile.picture = null;
+    await addPicture("ana", new File(["x"], "google.jpg"));
+    expect(profile).toMatchObject({ picture: "google.jpg", cover_picture: "old-cover.jpg" });
   });
 
   test("can't pin someone else's song", async () => {

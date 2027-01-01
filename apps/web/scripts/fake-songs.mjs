@@ -9,7 +9,7 @@ const PROFILE = {
   account_id: "mara",
   bio: "Late-night pop from a small room.",
   city: "Lisbon",
-  links: ["https://example.com/mara"],
+  links: ["https://instagram.com/mara", "https://example.com/mara"],
   cover: "city",
   cover_picture: null,
   pinned_song: null,

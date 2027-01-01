@@ -1,4 +1,4 @@
-import { CheckIcon, LinkIcon } from "lucide-react";
+import { CheckIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,7 +9,9 @@ import { Skeleton } from "@composer/ui/components/skeleton";
 import { Page } from "@/components/Page";
 import { EditProfile } from "@/components/songs/EditProfile";
 import { FollowButton } from "@/components/songs/FollowButton";
+import { LinkSiteLogo } from "@/components/songs/LinkSiteLogo";
 import { PeopleDialog } from "@/components/songs/PeopleDialog";
+import { PictureMissing } from "@/components/songs/PictureMissing";
 import { ProfileCover } from "@/components/songs/ProfileCover";
 import { ReportProfile } from "@/components/songs/ReportDialog";
 import { SharedPicture } from "@/components/songs/SharedPicture";
@@ -20,7 +22,7 @@ import { currentAccount } from "@/lib/account";
 import { SITE_URL } from "@/lib/site";
 import { isFollowing, type FollowCounts } from "@/lib/songs/follows";
 import { personPath } from "@/lib/songs/handles";
-import { shortAddress } from "@/lib/songs/links";
+import { LINK_SITES, linkText, siteOf } from "@/lib/songs/link-sites";
 import type { Profile } from "@/lib/songs/profiles";
 import { publicProfile } from "@/lib/songs/public-pages";
 import { canPublishSongs, songsAreOn } from "@/lib/songs/settings";
@@ -109,6 +111,9 @@ export default async function PersonPage({ params }: PageProps<"/[handle]">) {
           <ShareProfile name={profile.name} address={address} preview={`${personPath(profile.handle)}/picture`} />
         </div>
       </header>
+      <Suspense>
+        <NewPageNote profile={profile} />
+      </Suspense>
       <div className="mt-7 grid gap-x-14 gap-y-8 lg:mt-11 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <section aria-label="Songs" className="min-w-0 max-lg:order-last">
           <Suspense fallback={<Songs profile={profile} songs={songs} waits />}>
@@ -134,7 +139,7 @@ interface ProfileSongs {
 async function MainButton({ profile, songs }: ProfileSongs) {
   const viewer = await currentAccount();
   if (viewer?.id === profile.accountId) {
-    return <EditProfile profile={profile} songs={await songsFor(profile, songs)} primary />;
+    return <EditProfile profile={profile} songs={await songsFor(profile, songs)} googlePicture={viewer.picture} primary />;
   }
   const { accountId, handle, name } = profile;
   return <FollowButton person={{ handle, name }} isFollowed={viewer ? await isFollowing(viewer.id, accountId) : false} />;
@@ -150,8 +155,14 @@ function Songs({ profile, songs, waits }: ProfileSongs & { waits?: boolean }) {
 
 async function ViewerSongs({ profile, songs }: ProfileSongs) {
   const theirs = await songsFor(profile, songs);
-  if (theirs.length === 0 && (await isMine(profile))) return <EmptyPage profile={profile} />;
+  if (theirs.length === 0 && (await isMine(profile))) {
+    return <EmptyPage profile={profile} googlePicture={(await currentAccount())?.picture} />;
+  }
   return <Songs profile={profile} songs={theirs} />;
+}
+
+async function NewPageNote({ profile }: { profile: Profile }) {
+  return profile.picture === null && (await isMine(profile)) ? <PictureMissing /> : null;
 }
 
 async function Report({ profile }: { profile: Profile }) {
@@ -194,17 +205,7 @@ function About({
       {profile.links.length > 0 && (
         <ul className="flex max-w-full flex-col">
           {profile.links.map((link) => (
-            <li key={link}>
-              <a
-                href={link}
-                target="_blank"
-                rel="ugc nofollow noopener noreferrer"
-                className="flex min-h-9 items-center gap-2 font-medium underline-offset-4 hover:underline"
-              >
-                <LinkIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                <span className="truncate">{shortAddress(link)}</span>
-              </a>
-            </li>
+            <ProfileLinkItem key={link} link={link} />
           ))}
         </ul>
       )}
@@ -224,12 +225,32 @@ function About({
   );
 }
 
+/** With the logo of the site that the link really leads to, whatever its text says. */
+function ProfileLinkItem({ link }: { link: string }) {
+  const site = siteOf(link);
+  return (
+    <li>
+      <a
+        href={link}
+        target="_blank"
+        rel="ugc nofollow noopener noreferrer"
+        className="flex min-h-9 items-center gap-2.5 font-medium underline-offset-4 hover:underline"
+      >
+        <LinkSiteLogo site={site} className="size-4 shrink-0 text-muted-foreground" />
+        {site && <span className="sr-only">{LINK_SITES[site].name}: </span>}
+        <span className="truncate">{linkText(link)}</span>
+      </a>
+    </li>
+  );
+}
+
 /** What someone sees on their own page before their first song. */
-function EmptyPage({ profile }: { profile: Profile }) {
+function EmptyPage({ profile, googlePicture }: { profile: Profile; googlePicture?: string }) {
   const steps = [
     { label: "Add a picture", isDone: profile.picture !== null },
     { label: "Say where you are", isDone: profile.city !== "" },
     { label: "Write a line about you", isDone: profile.bio !== "" },
+    { label: "Link to where else people can find you", isDone: profile.links.length > 0 },
   ];
   return (
     <div className="flex flex-col gap-9">
@@ -259,7 +280,7 @@ function EmptyPage({ profile }: { profile: Profile }) {
             </li>
           ))}
         </ul>
-        <EditProfile profile={profile} songs={[]} />
+        <EditProfile profile={profile} songs={[]} googlePicture={googlePicture} />
       </section>
     </div>
   );
