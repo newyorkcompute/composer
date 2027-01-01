@@ -14,7 +14,6 @@ import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useFollowPlayhead } from "@/hooks/useFollowPlayhead";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import {
-  COMPOSER_LAYOUT_BREAKPOINT,
   COMPOSER_PANEL_DEFAULT_WIDTH,
   BROWSER_PANEL_DEFAULT_WIDTH,
   EDITOR_SHELL_CSS_VARS,
@@ -24,7 +23,6 @@ import {
   browserPanelBounds,
   clampToBounds,
   composerPanelDesktopBounds,
-  composerPanelMobileBounds,
   PIANO_ROLL_COLLAPSED_HEIGHT,
   MIXER_DEFAULT_HEIGHT,
   mixerBounds,
@@ -74,7 +72,6 @@ export function useEditorShell(params: {
   const [browserPanelWidth, setBrowserPanelWidth] = useState(
     BROWSER_PANEL_DEFAULT_WIDTH,
   );
-  const [composerPanelMobileHeight, setComposerPanelMobileHeight] = useState(280);
   const [trackHeaderPanelWidth, setTrackHeaderPanelWidth] = useState(
     TRACK_HEADER_DEFAULT_WIDTH,
   );
@@ -99,7 +96,6 @@ export function useEditorShell(params: {
   const isMixerOpen = bottomPanel === "mixer";
   const pianoRollSizeBounds = (isMixerOpen ? mixerBounds : pianoRollBounds)(viewport.height);
   const composerDesktopBounds = composerPanelDesktopBounds(viewport.width);
-  const composerMobileBounds = composerPanelMobileBounds(viewport.height);
 
   const pianoRollExpandedHeight = clampToBounds(
     isMixerOpen ? mixerPanelHeight : pianoRollPanelHeight,
@@ -107,18 +103,12 @@ export function useEditorShell(params: {
   );
   const pianoRollHeight = bottomPanel === null ? PIANO_ROLL_COLLAPSED_HEIGHT : pianoRollExpandedHeight;
   const composerWidth = clampToBounds(composerPanelWidth, composerDesktopBounds);
-  const editorMainWidth = composerOpen && viewport.width > COMPOSER_LAYOUT_BREAKPOINT
-    ? viewport.width - composerWidth
-    : viewport.width;
+  const editorMainWidth = composerOpen ? viewport.width - composerWidth : viewport.width;
   const browserDesktopBounds = browserPanelBounds(editorMainWidth);
   const browserWidth = clampToBounds(browserPanelWidth, browserDesktopBounds);
   const browserOccupiedWidth = browserOpen ? browserWidth : 0;
   const trackHeaderSizeBounds = trackHeaderBounds(
     Math.max(0, editorMainWidth - browserOccupiedWidth),
-  );
-  const composerMobileHeight = clampToBounds(
-    composerPanelMobileHeight,
-    composerMobileBounds,
   );
   const trackHeaderWidth = clampToBounds(
     trackHeaderPanelWidth,
@@ -132,7 +122,6 @@ export function useEditorShell(params: {
     return {
       previewPianoRollHeight: preview("pianoRollHeight"),
       previewComposerPanelWidth: preview("composerPanelWidth"),
-      previewComposerPanelMobileHeight: preview("composerPanelMobileHeight"),
       previewBrowserPanelWidth: preview("browserPanelWidth"),
       previewTrackHeaderWidth: preview("trackHeaderWidth"),
     };
@@ -494,8 +483,6 @@ export function useEditorShell(params: {
     pianoRollSizeBounds,
     composerWidth,
     composerDesktopBounds,
-    composerMobileHeight,
-    composerMobileBounds,
     browserWidth,
     browserDesktopBounds,
     trackHeaderWidth,
@@ -503,7 +490,6 @@ export function useEditorShell(params: {
     pianoRollHeight,
     setPianoRollPanelHeight: isMixerOpen ? setMixerPanelHeight : setPianoRollPanelHeight,
     setComposerPanelWidth,
-    setComposerPanelMobileHeight,
     setBrowserPanelWidth,
     setTrackHeaderPanelWidth,
     ...panelPreviews,

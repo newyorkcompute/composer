@@ -40,7 +40,6 @@ import { useRecording } from "@/hooks/useRecording";
 import { useTrackKeyboardShortcuts } from "@/hooks/useTrackKeyboardShortcuts";
 import { detailAccentColor } from "@/lib/editor/track-accent-color";
 import { rememberChatOpen, wasChatOpen } from "@/lib/editor/chat-open";
-import { COMPOSER_LAYOUT_BREAKPOINT } from "@/lib/editor/panel-resize";
 import {
   createEmptyAudioTrack,
   createEmptyMidiTrack,
@@ -176,8 +175,6 @@ function EditorAppInner() {
     pianoRollSizeBounds,
     composerWidth,
     composerDesktopBounds,
-    composerMobileHeight,
-    composerMobileBounds,
     browserWidth,
     browserDesktopBounds,
     trackHeaderWidth,
@@ -185,12 +182,10 @@ function EditorAppInner() {
     pianoRollHeight,
     setPianoRollPanelHeight,
     setComposerPanelWidth,
-    setComposerPanelMobileHeight,
     setBrowserPanelWidth,
     setTrackHeaderPanelWidth,
     previewPianoRollHeight,
     previewComposerPanelWidth,
-    previewComposerPanelMobileHeight,
     previewBrowserPanelWidth,
     previewTrackHeaderWidth,
     timelineScrollRef,
@@ -359,7 +354,6 @@ function EditorAppInner() {
       }
       style={{
         "--composer-panel-width": `${composerWidth}px`,
-        "--composer-panel-mobile-height": `${composerMobileHeight}px`,
         "--browser-panel-width": `${browserWidth}px`,
         "--piano-roll-height": `${pianoRollHeight}px`,
         "--track-header-width": `${trackHeaderWidth}px`,
@@ -543,11 +537,6 @@ function EditorAppInner() {
           onDesktopWidthPreview={previewComposerPanelWidth}
           onDesktopWidthChange={setComposerPanelWidth}
           desktopWidthBounds={composerDesktopBounds}
-          mobileHeight={composerMobileHeight}
-          onMobileHeightPreview={previewComposerPanelMobileHeight}
-          onMobileHeightChange={setComposerPanelMobileHeight}
-          mobileHeightBounds={composerMobileBounds}
-          layoutBreakpoint={COMPOSER_LAYOUT_BREAKPOINT}
           onOpenSettings={openKeySettings}
           agentAvailabilityRefreshToken={agentAvailabilityRefreshToken}
         />

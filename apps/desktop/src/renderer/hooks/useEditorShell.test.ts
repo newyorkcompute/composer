@@ -6,7 +6,6 @@ import {
   EDITOR_SHELL_CSS_VARS,
   clampToBounds,
   composerPanelDesktopBounds,
-  composerPanelMobileBounds,
   pianoRollBounds,
 } from "@/lib/editor/panel-resize";
 import { DEFAULT_PIXELS_PER_BEAT, DEFAULT_TRACK_ROW_HEIGHT } from "@/lib/editor/zoom";
@@ -156,9 +155,6 @@ describe("useEditorShell", () => {
     expect(result.current.pianoRollSizeBounds).toEqual(pianoRollBounds(nextHeight));
     expect(result.current.composerDesktopBounds).toEqual(
       composerPanelDesktopBounds(nextWidth),
-    );
-    expect(result.current.composerMobileBounds).toEqual(
-      composerPanelMobileBounds(nextHeight),
     );
   });
 
