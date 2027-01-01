@@ -156,11 +156,14 @@ function MenuItem({
 function MenuRadioItem({
   className,
   compact = false,
+  detail,
   children,
   ...props
 }: Omit<React.ComponentProps<typeof UiMenuRadioItem>, "children"> & {
   children?: React.ReactNode;
   compact?: boolean;
+  /** In gray before the check mark, which keeps its space so that the details of all rows line up. */
+  detail?: React.ReactNode;
 }) {
   return (
     <UiMenuRadioItem
@@ -173,10 +176,17 @@ function MenuRadioItem({
       )}
       {...props}
     >
-      {children}
-      <UiMenuItemIndicator className="ml-auto inline-flex shrink-0 items-center">
-        <Check size={12} aria-hidden />
-      </UiMenuItemIndicator>
+      {children}{" "}
+      {detail && (
+        <span className="ml-auto shrink-0 text-[0.6875rem] font-normal text-muted-foreground tabular-nums">
+          {detail}
+        </span>
+      )}
+      <span className={cn("inline-flex shrink-0 items-center", detail ? "w-3" : "ml-auto")}>
+        <UiMenuItemIndicator>
+          <Check size={12} aria-hidden />
+        </UiMenuItemIndicator>
+      </span>
     </UiMenuRadioItem>
   );
 }

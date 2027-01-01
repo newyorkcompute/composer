@@ -33,6 +33,25 @@ const CHAT_PRICES: Readonly<Partial<Record<string, ChatPrice>>> = {
   "gemini-helium": { input: 1.5, cachedInput: 0.075, output: 7.5 },
 };
 
+/**
+ * What a message usually costs in US dollars, at the model's default effort and without the music it makes:
+ * the average of the first five messages of a new song, in one run each. A longer chat costs more.
+ */
+const TYPICAL_MESSAGE_USD: Readonly<Partial<Record<string, number>>> = {
+  "gpt-6.2-sol": 0.041,
+  "gpt-6.3-astra": 0.16,
+  "gpt-6-luna": 0.002,
+  "claude-opus-5-6": 0.114,
+  "claude-sonnet-5-6": 0.057,
+  "claude-haiku-5-5": 0.003,
+  "gemini-4-neon": 0.07,
+  "gemini-helium": 0.035,
+};
+
+/** Null for a model that was not measured. */
+export const typicalMessageUsd = (modelId: string): number | null =>
+  TYPICAL_MESSAGE_USD[modelId] ?? null;
+
 /** OpenAI and Claude charge this much more to store input for later requests. */
 const CACHE_WRITE_RATE = 1.25;
 

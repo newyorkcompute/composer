@@ -25,6 +25,7 @@ interface Setup {
   chatError?: string;
   effort?: AgentStatus["effort"];
   payment?: AiPayment;
+  newSongsOnlyIds?: MusicProviderId[];
 }
 
 async function openPicker({
@@ -35,6 +36,7 @@ async function openPicker({
   chatError,
   effort = "medium",
   payment,
+  newSongsOnlyIds,
 }: Setup) {
   const setMusicProvider = vi.fn(async (activeProviderId: MusicProviderId) => ({
     activeProviderId,
@@ -46,8 +48,11 @@ async function openPicker({
         activeProviderId: music,
         configuredProviderIds: [
           ...(keys.includes("gemini") || payment === "credits" ? ["lyria"] : []),
-          ...(["elevenlabs", "acemusic", "mureka"] as const).filter((id) => keys.includes(id)),
+          ...(["elevenlabs", "acemusic", "mureka"] as const).filter(
+            (id) => keys.includes(id) || newSongsOnlyIds?.includes(id),
+          ),
         ],
+        newSongsOnlyIds,
       }),
       setMusicProvider,
     },
@@ -82,8 +87,10 @@ async function openPicker({
   return { button, onChatSelect, onOpenSettings, setMusicProvider, setPayment };
 }
 
-const option = (name: string) => screen.getByRole("menuitemradio", { name });
-const options = () => screen.queryAllByRole("menuitemradio").map((item) => item.textContent);
+/** A music model's row also has its price in its name. */
+const option = (name: string) =>
+  screen.getByRole("menuitemradio", { name: (found) => found === name || found.startsWith(`${name} `) });
+const rows = () => screen.queryAllByRole("menuitemradio").map((item) => item.textContent.trim());
 
 describe("ModelPicker", () => {
   beforeEach(resetMusicProviderSelectionForTest);
@@ -93,12 +100,12 @@ describe("ModelPicker", () => {
       keys: [...CHAT_PROVIDER_IDS, "elevenlabs", "acemusic", "mureka"],
     });
     expect(button).toHaveTextContent("GPT-6.2 Sol · Lyria 4");
-    expect(options()).toEqual([
+    expect(rows()).toEqual([
       ...CHAT_PROVIDER_IDS.flatMap((id) => CHAT_MODELS[id].map(({ name }) => name)),
-      "ElevenLabs Music v2.5",
-      "Google Lyria 4",
-      "ACE Music v1.1 Preview",
-      "Mureka V9.6",
+      "ElevenLabs Music v2.5 $0.15 a minute",
+      "Google Lyria 4 $0.10 a song",
+      "ACE Music v1.1 Preview $0.15 a song",
+      "Mureka V9.6 $0.15 a song",
     ]);
     expect(option("GPT-6.2 Sol")).toBeChecked();
     expect(option("Google Lyria 4")).toBeChecked();
@@ -119,7 +126,7 @@ describe("ModelPicker", () => {
   it("leads to Settings for the missing keys, and says what needs Gemini", async () => {
     const { button, onOpenSettings } = await openPicker({ keys: ["openai"] });
     expect(button).toHaveTextContent("GPT-6.2 Sol · No music");
-    expect(options()).toEqual(CHAT_MODELS.openai.map(({ name }) => name));
+    expect(rows()).toEqual(CHAT_MODELS.openai.map(({ name }) => name));
 
     const add = screen.getByRole("menuitem", {
       name: /Add Claude, Gemini, ElevenLabs, ACE Music, or Mureka key…/,
@@ -179,17 +186,36 @@ describe("ModelPicker", () => {
 
   it("offers every chat model and Lyria without a key while credits pay", async () => {
     const { setPayment } = await openPicker({ keys: [], payment: "credits" });
-    expect(options()).toEqual([
+    expect(rows()).toEqual([
       "Composer credits",
       "My own keys",
       ...CHAT_PROVIDER_IDS.flatMap((id) => CHAT_MODELS[id].map(({ name }) => name)),
-      "Google Lyria 4",
+      "Google Lyria 4 10 credits a song",
     ]);
     expect(option("Composer credits")).toBeChecked();
     expect(screen.getByRole("menuitem", { name: /key…/ })).toHaveTextContent("Add ElevenLabs, ACE Music, or Mureka key…");
 
     await userEvent.click(option("My own keys"));
     expect(setPayment).toHaveBeenCalledExactlyOnceWith("keys");
+  });
+
+  it("says what a chat message costs, in what pays for it", async () => {
+    await openPicker({ keys: [], payment: "credits" });
+    expect(option("Claude Opus 5.6")).toHaveAccessibleDescription(/About 11 credits a message/);
+    expect(option("GPT-6 Luna")).toHaveAccessibleDescription(/Less than 1 credit a message/);
+  });
+
+  it("says it in dollars to people with their own keys", async () => {
+    await openPicker({ keys: ["anthropic"] });
+    expect(option("Claude Opus 5.6")).toHaveAccessibleDescription(/About \$0\.11 a message/);
+    expect(option("Claude Haiku 5.5")).toHaveAccessibleDescription(/Less than \$0\.01 a message/);
+  });
+
+  it("prices music in dollars where a key pays for it, also next to credits", async () => {
+    await openPicker({ keys: ["mureka"], payment: "credits", newSongsOnlyIds: ["elevenlabs"] });
+    expect(option("ElevenLabs Music v2.5")).toHaveTextContent("15 credits a minute");
+    expect(option("Google Lyria 4")).toHaveTextContent("10 credits a song");
+    expect(option("Mureka V9.6")).toHaveTextContent("$0.15 a song");
   });
 
   it("does not mention credits to people who are not signed in", async () => {
