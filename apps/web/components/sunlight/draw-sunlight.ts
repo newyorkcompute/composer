@@ -44,7 +44,6 @@ export function drawSunlight(canvas: HTMLCanvasElement, picture: HTMLImageElemen
     canvas.height = Math.round(height * density);
 
     const styles = getComputedStyle(canvas);
-    const edges = canvas.getBoundingClientRect();
     noteColors = NOTE_COLORS.map((name) => styles.getPropertyValue(name));
     const columns = Math.ceil(canvas.width / dotSize);
     const rows = Math.ceil(canvas.height / dotSize);
@@ -58,8 +57,7 @@ export function drawSunlight(canvas: HTMLCanvasElement, picture: HTMLImageElemen
       isWide,
       isLight: lightMode.matches,
       ink: styles.getPropertyValue("--foreground"),
-      fadesLeft: isWide || edges.left > 1,
-      fadesRight: edges.right < document.documentElement.clientWidth - 1,
+      fadesSides: canvas.getBoundingClientRect().left > 1,
     });
     laptop = {
       x: Math.round(columns * LAPTOP.x),
