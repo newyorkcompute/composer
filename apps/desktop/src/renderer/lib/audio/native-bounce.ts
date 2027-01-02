@@ -11,6 +11,7 @@ import {
   eventSourceKey,
   renderMixes,
   SILENCE,
+  withoutSilentEnd,
   type BounceOptions,
   type LoadedSong,
   type RenderSong,
@@ -46,16 +47,6 @@ function withoutPluginEffects(project: Project): Project {
     sharedEffects: project.sharedEffects.map(stockOnly),
     masterInserts: stockOnly({ inserts: project.masterInserts }).inserts,
   };
-}
-
-/**
- * Where the last sound ends, but not before `shortest`. Many plugins say that they ring on for ever,
- * even those that never do.
- */
-function soundEnd(sides: readonly [Float32Array, Float32Array], shortest: number): number {
-  let end = sides[0].length;
-  while (end > shortest && sides.every((side) => Math.abs(side[end - 1]!) < SILENCE)) end -= 1;
-  return end;
 }
 
 /** Renders songs through a native engine of its own, one after the other, as fast as it can. */
@@ -150,12 +141,12 @@ class NativeBounce {
       if (this.rack.hasPlugins()) await this.ringOut(effectTailSeconds);
       return { audioBuffer, effectWarnings: [] };
     }
+    // Many plugins say that they ring on for ever, even those that never do.
     const shortest = buildBounceSchedule(withoutPluginEffects(project)).durationSeconds;
-    const end = soundEnd(sides, Math.floor(shortest * sampleRate));
-    if (end === length) return { audioBuffer, effectWarnings: [] };
-    const heardBuffer = createEmptyOfflineBuffer(end, 2, sampleRate);
-    sides.forEach((side, index) => heardBuffer.getChannelData(index).set(side.subarray(0, end)));
-    return { audioBuffer: heardBuffer, effectWarnings: [] };
+    return {
+      audioBuffer: withoutSilentEnd(audioBuffer, Math.floor(shortest * sampleRate)),
+      effectWarnings: [],
+    };
   };
 
   /** Plugins stay loaded from song to song, and so would their echoes. */

@@ -3,10 +3,9 @@
  * with at most three points. docs/releasing.md says when.
  */
 export const WHATS_NEW = {
-  version: "0.1.10",
+  version: "0.1.11",
   points: [
-    "Make beats with a step sequencer and drum pads, on your letter keys too",
-    "Export only some bars, from the Export menu",
-    "Choose where you hear the sound, in Settings",
+    "Combine the best parts of several takes into one clip",
+    "Songs end when their echoes fade, without a long silence",
   ],
 };
