@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
+import { MAX_MUSIC_UPLOAD_BYTES } from "@composer/cloud/music-contract";
 import {
+  invokeMusicAddLayer,
   invokeMusicGenerate,
   invokeMusicGenerateWithReference,
   invokeMusicInpaint,
@@ -16,12 +18,17 @@ import {
   getTrackedMusicRequestIdsForTest,
 } from "./music-request-tracker";
 
+vi.mock("@/lib/audio/encode-song", () => ({
+  encodeSong: async (_wav: Uint8Array, format: string) => new TextEncoder().encode(format),
+}));
+
 function installComposerMock(): void {
   globalThis.window = {
     composer: {
       music: {
         generate: vi.fn(),
         generateWithReference: vi.fn(),
+        addLayer: vi.fn(),
         inpaint: vi.fn(),
         extend: vi.fn(),
         plan: vi.fn(),
@@ -66,6 +73,21 @@ describe("music-ipc", () => {
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
     );
     expect(getTrackedMusicRequestIdsForTest()).toEqual([]);
+  });
+
+  it("sends Lyria a mix as an M4A only when the WAV is more than our server takes", async () => {
+    const addLayer = vi.mocked(window.composer.music.addLayer).mockResolvedValue({} as never);
+    const send = (bytes: number) =>
+      invokeMusicAddLayer(
+        { providerId: "lyria", description: "a bassline", part: "bass", otherParts: "the drums", tempoBpm: 120 },
+        async () => ({ wav: new Uint8Array(bytes), durationMs: 60_000 }),
+        async () => undefined,
+      );
+    await send(MAX_MUSIC_UPLOAD_BYTES);
+    await send(MAX_MUSIC_UPLOAD_BYTES + 1);
+    const [fits, tooLarge] = addLayer.mock.calls.map(([{ mix }]) => mix);
+    expect(fits!.byteLength).toBe(MAX_MUSIC_UPLOAD_BYTES);
+    expect(new TextDecoder().decode(tooLarge)).toBe("m4a");
   });
 
   it("uses a caller-provided request id when supplied", async () => {

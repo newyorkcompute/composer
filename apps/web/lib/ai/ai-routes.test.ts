@@ -769,7 +769,7 @@ describe("music", () => {
     await expect(generate()).rejects.toThrow(/copyright filter/);
     expect(await credits()).toBe(100);
     await Promise.all(background);
-    expect(vi.mocked(console.error).mock.calls).toEqual([["A music request failed: MusicGenerationError"]]);
+    expect(vi.mocked(console.error).mock.calls).toEqual([["A music request failed (recitation): MusicGenerationError"]]);
   });
 
   it("logs a reply that can't be read without quoting it", async () => {
@@ -822,7 +822,7 @@ describe("music", () => {
     composer.lyria(signal).addPart({
       canSplit,
       requestId,
-      mix: audio.bytes,
+      mix: audio,
       durationMs: 60_000,
       tempoBpm: 97,
       description: "a warm bassline",

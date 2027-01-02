@@ -221,7 +221,7 @@ export class CloudClient {
       addPart: async ({ mix, ...input }) => {
         const { audio, metadata } = await this.runMusicJob(
           { job: "addPart", ...input },
-          { bytes: mix, mimeType: "audio/wav" },
+          mix,
           signal,
         );
         const [arrangement, part] = audio;

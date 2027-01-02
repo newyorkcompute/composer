@@ -190,9 +190,9 @@ export class LyriaMusicProvider implements MusicAudioProvider {
     session: MusicProviderSession,
   ): Promise<MusicLayerResult> {
     // Composer's server turns down a request with a field that it doesn't know.
-    const { providerId: _providerId, ...input } = request;
+    const { providerId: _providerId, mix, ...input } = request;
     const lyria = await this.lyria(session);
-    const { arrangement, part, metadata } = await lyria.addPart(input);
+    const { arrangement, part, metadata } = await lyria.addPart({ ...input, mix: { bytes: mix, mimeType: lyriaMimeType(mix) } });
     return { arrangement, layer: part, generationSuccess: metadata };
   }
 

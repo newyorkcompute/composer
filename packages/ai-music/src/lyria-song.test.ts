@@ -153,7 +153,7 @@ describe("adding a part", () => {
         description: "a warm analog bassline",
         part: "synth bass",
         otherParts: "the drums and the plucked synth",
-        mix: new Uint8Array([1, 2, 3]),
+        mix: { bytes: new Uint8Array([1, 2, 3]), mimeType: "audio/wav" },
         durationMs: 16_000,
         tempoBpm: 123,
         ...overrides,
@@ -267,11 +267,13 @@ describe("adding a part", () => {
   });
 
   it.each([
-    ["a block", () => refusal(400, "recitation"), true],
-    ["an outage", () => refusal(503), false],
-  ])("tells %s from other failures", async (_, answer, refused) => {
+    ["a block", () => refusal(400, "recitation"), { refused: true, code: "recitation" }],
+    ["an outage", () => refusal(503), { refused: false, code: "503" }],
+  ])("tells %s from other failures, in either request", async (_, answer, failure) => {
     fetchImpl.mockImplementation(async () => answer());
-    await expect(add()).rejects.toMatchObject({ refused });
+    await expect(add()).rejects.toMatchObject(failure);
+    fetchImpl.mockResolvedValueOnce(reply("mix", "arrangement"));
+    await expect(add()).rejects.toMatchObject(failure);
   });
 
   it("stops when Lyria returns no session to separate the part from", async () => {
@@ -293,7 +295,7 @@ describe("adding a part", () => {
           description: "a bassline",
           part: "bass",
           otherParts: "the drums",
-          mix: new Uint8Array([1]),
+          mix: { bytes: new Uint8Array([1]), mimeType: "audio/wav" },
           durationMs: 16_000,
           tempoBpm: 123,
         },
