@@ -134,11 +134,57 @@ function hasContent(id: string, { midiEvents, audioEvents }: BounceSchedule): bo
 
 /** Quieter than the smallest step of a 16-bit file. */
 export const SILENCE = 1e-5;
+/** Echoes this much quieter than the loudest moment of a song, 50 dB, are as good as over. */
+const FAINT = 10 ** (-50 / 20);
+/** Long enough that nobody hears faint echoes being cut short. */
+const FADE_SECONDS = 2;
+
+const channelsOf = (buffer: AudioBuffer): Float32Array[] =>
+  Array.from({ length: buffer.numberOfChannels }, (_, channel) => buffer.getChannelData(channel));
 
 function isSilent(buffer: AudioBuffer): boolean {
-  return Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
-    buffer.getChannelData(channel),
-  ).every((samples) => samples.every((sample) => Math.abs(sample) < SILENCE));
+  return channelsOf(buffer).every((samples) => samples.every((sample) => Math.abs(sample) < SILENCE));
+}
+
+/** Where the last sound that is at least this loud ends, in frames, but not before `shortest`. */
+function soundEnd(buffer: AudioBuffer, shortest: number, quietest: number): number {
+  const channels = channelsOf(buffer);
+  let end = buffer.length;
+  while (end > shortest && channels.every((samples) => Math.abs(samples[end - 1]!) < quietest)) end -= 1;
+  return end;
+}
+
+function endingAt(buffer: AudioBuffer, end: number): AudioBuffer {
+  if (end >= buffer.length) return buffer;
+  const channels = channelsOf(buffer);
+  const heard = createEmptyOfflineBuffer(end, channels.length, buffer.sampleRate);
+  channels.forEach((samples, channel) => heard.getChannelData(channel).set(samples.subarray(0, end)));
+  return heard;
+}
+
+/** Leaves out the silence at the end, but nothing before `shortest` frames. */
+export const withoutSilentEnd = (buffer: AudioBuffer, shortest: number): AudioBuffer =>
+  endingAt(buffer, soundEnd(buffer, shortest, SILENCE));
+
+/**
+ * A delay can ring on for half a minute after the last bar, most of it too faint to notice, and a song
+ * that goes on for so long seems to end in silence. So the faint rest of its echoes fades out.
+ */
+function withoutFaintEnd(buffer: AudioBuffer, songSeconds: number): AudioBuffer {
+  const songFrames = Math.round(songSeconds * buffer.sampleRate);
+  const peak = channelsOf(buffer).reduce(
+    (loudest, samples) => samples.reduce((highest, sample) => Math.max(highest, Math.abs(sample)), loudest),
+    0,
+  );
+  const fadeStart = soundEnd(buffer, songFrames, peak * FAINT);
+  const fadeFrames = FADE_SECONDS * buffer.sampleRate;
+  const ending = withoutSilentEnd(endingAt(buffer, fadeStart + fadeFrames), songFrames);
+  for (const samples of channelsOf(ending)) {
+    for (let frame = fadeStart; frame < samples.length; frame += 1) {
+      samples[frame]! *= 1 - (frame - fadeStart) / fadeFrames;
+    }
+  }
+  return ending;
 }
 
 export const DEFAULT_SAMPLE_RATE = 44100;
@@ -565,15 +611,13 @@ function withChosenBars(
 }
 
 function limitAudioBuffer(buffer: AudioBuffer): void {
-  const channels = Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
-    buffer.getChannelData(channel),
-  );
-  limitChannels(channels, buffer.sampleRate);
+  limitChannels(channelsOf(buffer), buffer.sampleRate);
 }
 
 /**
  * Offline-bounce the audible arrangement to WAV bytes.
  * Respects mute/solo/volume and audio clip envelopes, and ends in the master limiter.
+ * Lasts to the end of the last bar, and longer only while effects can still be heard.
  * Missing assets are skipped.
  */
 export async function bounceProjectToWav(
@@ -596,7 +640,7 @@ export async function bounceProjectToWav(
 
   throwIfAborted(options.signal);
 
-  const { audioBuffer: rendered, effectWarnings } = await renderProject(
+  const { audioBuffer: whole, effectWarnings } = await renderProject(
     project,
     schedule,
     buffers,
@@ -607,7 +651,9 @@ export async function bounceProjectToWav(
   report(options.onProgress, "encoding", 0.95);
 
   // Only the mix is limited: stems stay pre-master.
-  limitAudioBuffer(rendered);
+  limitAudioBuffer(whole);
+  // Limited first, because how faint an echo is depends on how loud the finished song is.
+  const rendered = withoutFaintEnd(whole, schedule.durationSeconds - schedule.effectTailSeconds);
   const audioBuffer = withoutStart(rendered, Math.round(barsStartSeconds * rendered.sampleRate));
   const wav = encodeAudioBufferToWav(audioBuffer);
   throwIfAborted(options.signal);
