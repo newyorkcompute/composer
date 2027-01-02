@@ -111,4 +111,20 @@ describe("CodexSound", () => {
     stop.abort();
     await expect(made).rejects.toMatchObject({ name: "MusicCancelledError" });
   });
+
+  it("makes nothing when it was stopped before it began", async () => {
+    await expect(sound.generate(request, { ...deps, signal: AbortSignal.abort() })).rejects.toMatchObject({ name: "MusicCancelledError" });
+    expect(codex.asked).toEqual([]);
+  });
+
+  it("speaks nothing when it is stopped while it picks a voice", async () => {
+    answers = { "sound.list_voices": [text(JSON.stringify({ voices: [{ voice_id: "v", description: "Low" }] }))], "sound.extend_audio": [MADE] };
+    const stop = new AbortController();
+    const made = sound.generate({ ...request, forceInstrumental: false, lyrics: "Stay with us." }, { ...deps, signal: stop.signal });
+    await vi.waitFor(() => expect(codex.methods()).toContain("turn/start"));
+    stop.abort();
+    await expect(made).rejects.toMatchObject({ name: "MusicCancelledError" });
+    await vi.waitFor(() => expect(codex.methods()).toContain("thread/unsubscribe"));
+    expect(toolCalls().map(({ tool }) => tool)).toEqual(["sound.list_voices"]);
+  });
 });

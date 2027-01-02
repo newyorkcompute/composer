@@ -63,6 +63,17 @@ function assertVersion(initialized: unknown): void {
   }
 }
 
+const accountSchema = z.object({ account: z.object({ type: z.string() }).nullable() });
+
+/** A key is billed by the token, and can't make sounds. Someone can switch to one at any time. */
+function assertPlan(signedIn: unknown): void {
+  if (accountSchema.parse(signedIn).account?.type !== "chatgpt") {
+    throw new CodexError("Codex is not signed in with a ChatGPT account. Run codex login in a terminal, and try again.");
+  }
+}
+
+const START_TIMEOUT_MS = 30_000;
+
 const messageSchema = z.object({
   id: z.union([z.number(), z.string()]).optional(),
   method: z.string().optional(),
@@ -80,6 +91,8 @@ interface Waiting {
 }
 
 class Connection {
+  /** Done once this Codex can be used, on a plan. */
+  readonly ready: Promise<void>;
   readonly listeners = new Map<string, CodexThreadListener>();
   private readonly waiting = new Map<number, Waiting>();
   private lastId = 0;
@@ -87,13 +100,36 @@ class Connection {
 
   constructor(
     private readonly child: CodexProcess,
+    appVersion: string,
     private readonly onClose: () => void,
   ) {
     createInterface({ input: child.stdout }).on("line", (line) => this.read(line));
     child.once("error", (error: Error) => this.close(new CodexError(`Codex could not start. ${error.message}`)));
-    child.once("exit", () => this.close(new CodexError("Codex stopped. Try again.")));
+    child.once("exit", () => this.close());
     // A write to a process that has just stopped. "exit" reports it.
     child.stdin.on("error", () => undefined);
+    this.ready = this.prepare(appVersion);
+    // Everyone who waits for it gets the error.
+    this.ready.catch(() => undefined);
+  }
+
+  private async prepare(appVersion: string): Promise<void> {
+    const timer = setTimeout(() => this.stop(new CodexError("Codex took too long to start. Try again.")), START_TIMEOUT_MS);
+    try {
+      assertVersion(
+        await this.request("initialize", {
+          clientInfo: { name: "composer", title: "Composer", version: appVersion },
+          capabilities: { experimentalApi: true },
+        }),
+      );
+      this.send({ method: "initialized" });
+      assertPlan(await this.request("account/read", {}));
+    } catch (error) {
+      this.stop();
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   request(method: string, params: unknown): Promise<unknown> {
@@ -109,11 +145,12 @@ class Connection {
     this.child.stdin.write(`${JSON.stringify(message)}\n`);
   }
 
-  stop(): void {
+  stop(error?: Error): void {
+    this.close(error);
     this.child.kill();
   }
 
-  private close(error: Error): void {
+  private close(error: Error = new CodexError("Codex stopped. Try again.")): void {
     if (this.closedBy) return;
     this.closedBy = error;
     this.onClose();
@@ -154,9 +191,26 @@ class Connection {
   }
 }
 
+/** A conversation in one run of Codex. Once that has stopped, asking it for more fails and starts nothing. */
+export class CodexConversation {
+  constructor(
+    private readonly connection: Connection,
+    private readonly threadId: string,
+  ) {}
+
+  request(method: string, params: object = {}): Promise<unknown> {
+    return this.connection.request(method, { threadId: this.threadId, ...params });
+  }
+
+  async end(): Promise<void> {
+    this.connection.listeners.delete(this.threadId);
+    await this.request("thread/unsubscribe");
+  }
+}
+
 /**
  * Talks to `codex app-server`, which is how other apps use Codex with the ChatGPT plan of whoever is
- * signed in to it. It starts with the first request, and again after it stopped.
+ * signed in to it. It starts with the first conversation, and again after it stopped.
  * @see https://developers.openai.com/codex/app-server
  */
 export class CodexAppServer {
@@ -167,59 +221,40 @@ export class CodexAppServer {
     private readonly appVersion: string,
   ) {}
 
-  async request(method: string, params: unknown): Promise<unknown> {
-    return (await this.connect()).request(method, params);
+  /** Starts Codex if it isn't running, and fails when it can't be used. */
+  async start(): Promise<void> {
+    await this.connect();
   }
 
   /** Starts a conversation that Codex forgets when it stops. */
-  async startThread(params: object, listener: CodexThreadListener): Promise<string> {
+  async startThread(params: object, listener: CodexThreadListener): Promise<CodexConversation> {
     const connection = await this.connect();
     const { thread } = z
       .object({ thread: z.object({ id: z.string() }) })
       .parse(await connection.request("thread/start", { ...params, ephemeral: true }));
     connection.listeners.set(thread.id, listener);
-    return thread.id;
+    return new CodexConversation(connection, thread.id);
   }
 
-  async endThread(threadId: string): Promise<void> {
-    const connection = await this.connection;
-    if (!connection?.listeners.delete(threadId)) return;
-    await connection.request("thread/unsubscribe", { threadId });
-  }
-
-  /** The next request starts it again. */
+  /** Also while it is still starting. The next conversation starts it again. */
   async stop(): Promise<void> {
     const connection = this.connection;
     this.connection = null;
     (await connection?.catch(() => null))?.stop();
   }
 
-  private connect(): Promise<Connection> {
-    if (this.connection) return this.connection;
-    const connection = this.open(() => {
-      if (this.connection === connection) this.connection = null;
-    });
-    this.connection = connection;
-    connection.catch(() => {
-      if (this.connection === connection) this.connection = null;
-    });
+  private async connect(): Promise<Connection> {
+    const connection = await (this.connection ??= this.open());
+    await connection.ready;
     return connection;
   }
 
-  private async open(onClose: () => void): Promise<Connection> {
-    const connection = new Connection(await this.startProcess(), onClose);
-    try {
-      assertVersion(
-        await connection.request("initialize", {
-          clientInfo: { name: "composer", title: "Composer", version: this.appVersion },
-          capabilities: { experimentalApi: true },
-        }),
-      );
-    } catch (error) {
-      connection.stop();
-      throw error;
-    }
-    connection.send({ method: "initialized" });
-    return connection;
+  private open(): Promise<Connection> {
+    const forget = () => {
+      if (this.connection === opening) this.connection = null;
+    };
+    const opening = this.startProcess().then((child) => new Connection(child, this.appVersion, forget));
+    opening.catch(forget);
+    return opening;
   }
 }

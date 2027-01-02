@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { CodexError, toCodexError, type CodexAppServer } from "./codex-app-server";
+import { CodexError, toCodexError, type CodexAppServer, type CodexConversation } from "./codex-app-server";
 import { TOOL_NAMESPACE } from "./codex-config";
 import {
   itemKey,
@@ -80,7 +80,7 @@ class CodexThread {
   private readonly calls = new Map<string, PromiseWithResolvers<string>>();
   /** Calls of the last step, which wait for their results. */
   private unanswered: string[] = [];
-  private id = "";
+  private conversation: CodexConversation | null = null;
   private turnId: string | null = null;
   private input = "";
   private inputTokens = 0;
@@ -118,7 +118,7 @@ class CodexThread {
   }
 
   async start(model: string, { instructions, tools }: CodexRequest): Promise<void> {
-    this.id = await this.server.startThread(
+    this.conversation = await this.server.startThread(
       {
         model,
         // The plan's normal speed. The faster one uses it up sooner.
@@ -147,23 +147,23 @@ class CodexThread {
 
   /** Sends what is new. */
   async send(items: HistoryItem[], request: CodexRequest, effort: string | undefined): Promise<void> {
+    const { conversation } = this;
+    // It has ended, and said why.
+    if (!conversation) return;
     const lastInput = this.input;
     this.input = JSON.stringify(request.input);
     this.seen.push(...items.map(itemKey));
     if (this.turnId === null) {
-      if (items.length > 0) await this.server.request("thread/inject_items", { threadId: this.id, items });
-      const { id: threadId } = this;
+      if (items.length > 0) await conversation.request("thread/inject_items", { items });
       const { input, outputSchema } = request;
-      const { turn } = turnSchema.parse(
-        await this.server.request("turn/start", { threadId, input, effort, outputSchema }),
-      );
+      const { turn } = turnSchema.parse(await conversation.request("turn/start", { input, effort, outputSchema }));
       // Stopped before Codex had said which turn to stop.
-      if (!this.id) await this.server.request("turn/interrupt", { threadId, turnId: turn.id });
+      if (!this.conversation) await conversation.request("turn/interrupt", { turnId: turn.id });
       return;
     }
     // Codex reads it together with the results, so it has to be there first.
     if (this.input !== lastInput) {
-      await this.server.request("turn/steer", { threadId: this.id, expectedTurnId: this.turnId, input: request.input });
+      await conversation.request("turn/steer", { expectedTurnId: this.turnId, input: request.input });
     }
     this.unanswered = [];
     for (const item of items) {
@@ -179,12 +179,12 @@ class CodexThread {
 
   end(): void {
     this.onEnd();
-    const { id, turnId } = this;
-    this.id = "";
-    if (!id) return;
-    const stopTurn = turnId === null ? Promise.resolve() : this.server.request("turn/interrupt", { threadId: id, turnId });
+    const { conversation, turnId } = this;
+    this.conversation = null;
+    if (!conversation) return;
+    const stopTurn = turnId === null ? Promise.resolve() : conversation.request("turn/interrupt", { turnId });
     // Nobody waits for this, and a Codex that has stopped has no conversations to end.
-    void stopTurn.then(() => this.server.endThread(id)).catch(() => undefined);
+    void stopTurn.then(() => conversation.end()).catch(() => undefined);
   }
 
   private call(callId: string): PromiseWithResolvers<string> {

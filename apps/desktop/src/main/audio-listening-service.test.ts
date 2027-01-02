@@ -59,7 +59,10 @@ describe("AudioListeningService", () => {
     });
   });
 
-  it("lets Codex listen for someone without a Gemini key, which costs nothing extra", async () => {
+  it.each([
+    ["without a Gemini key", async () => ({ configured: false }) as never],
+    ["whose Gemini key can't be read", () => Promise.reject(new Error("can't decrypt"))],
+  ])("lets Codex listen for someone %s, which costs nothing extra", async (_, getStatus) => {
     const model = new MockLanguageModelV4({
       doGenerate: async () => ({
         content: [{ type: "text", text: JSON.stringify(HEARD) }],
@@ -71,7 +74,7 @@ describe("AudioListeningService", () => {
     const onSpend = vi.fn();
     const pickModel = vi.fn(() => model);
     const service = new AudioListeningService(
-      { getStatus: async () => ({ configured: false }) as never, resolveApiKey: () => Promise.reject(new Error("no key")) },
+      { getStatus, resolveApiKey: () => Promise.reject(new Error("no key")) },
       { getStatus: async () => ({ configured: true }), chat: { model: pickModel } as never },
       onSpend,
     );

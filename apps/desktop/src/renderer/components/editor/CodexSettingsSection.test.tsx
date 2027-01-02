@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,12 +9,17 @@ import { mockComposerApi } from "../../../test/composer-api";
 import { CodexSettingsSection } from "./CodexSettingsSection";
 
 describe("CodexSettingsSection", () => {
+  let configured = false;
+  const change = (next: boolean) => async () => ({ configured: (configured = next) });
+
   beforeEach(() => {
+    configured = false;
     resetMusicProviderSelectionForTest();
     window.composer = mockComposerApi({
       settings: {
-        connectCodex: vi.fn().mockResolvedValue({ configured: true }),
-        disconnectCodex: vi.fn().mockResolvedValue({ configured: false }),
+        getCodex: async () => ({ configured }),
+        connectCodex: vi.fn(change(true)),
+        disconnectCodex: vi.fn(change(false)),
       },
     });
   });
@@ -26,6 +31,14 @@ describe("CodexSettingsSection", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Disconnect" }));
     expect(await screen.findByRole("button", { name: "Connect" })).toBeEnabled();
     expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it("notices that another window connected it", async () => {
+    render(<CodexSettingsSection />);
+    await screen.findByRole("button", { name: "Connect" });
+    configured = true;
+    fireEvent.focus(window);
+    expect(await screen.findByRole("button", { name: "Disconnect" })).toBeEnabled();
   });
 
   it("says why it could not connect", async () => {

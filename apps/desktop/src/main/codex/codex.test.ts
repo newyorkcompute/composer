@@ -2,7 +2,8 @@ import { lstat, mkdir, mkdtemp, readFile, readlink, rm, writeFile } from "node:f
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { generateText } from "ai";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Codex } from "./codex";
 import { FakeCodex } from "./fake-codex.test-helpers";
@@ -57,6 +58,47 @@ describe("Codex", () => {
     program.answer = (method) => (method === "account/read" ? { account } : undefined);
     await expect(codex.connect()).rejects.toThrow("not signed in with a ChatGPT account");
     await expect(lstat(path.join(root, "app", "auth.json"))).rejects.toThrow("ENOENT");
+  });
+});
+
+it("connects in two windows at once", async () => {
+  await writeFile(login, "secret");
+  await expect(Promise.all([codex.connect(), codex.connect()])).resolves.toEqual([{ configured: true }, { configured: true }]);
+});
+
+it("asks nothing of a Codex that was switched to a key after it was connected", async () => {
+  await writeFile(login, "secret");
+  await codex.connect();
+  await codex.stop();
+  program.answer = (method) => (method === "account/read" ? { account: { type: "apiKey" } } : undefined);
+  const answer = generateText({ model: codex.chat.model("gpt-6.2-sol"), prompt: "Hi", maxRetries: 0 });
+  await expect(answer).rejects.toThrow("not signed in with a ChatGPT account");
+  expect(program.asked).toEqual([]);
+});
+
+describe("a Codex that never finishes starting", () => {
+  beforeEach(async () => {
+    await writeFile(login, "secret");
+    program.answer = (method) => (method === "initialize" ? new Promise(() => undefined) : undefined);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("can be stopped", async () => {
+    const connected = expect(codex.connect()).rejects.toThrow("Codex stopped.");
+    await vi.waitFor(() => expect(program.starts).toBe(1));
+    await codex.stop();
+    await connected;
+    expect(program.stops).toBeGreaterThan(0);
+  });
+
+  it("is given up on after a while", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const connected = expect(codex.connect()).rejects.toThrow("took too long to start");
+    while (program.starts === 0) await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+    await vi.advanceTimersByTimeAsync(30_000);
+    await connected;
+    expect(await codex.getStatus()).toEqual({ configured: false });
   });
 });
 

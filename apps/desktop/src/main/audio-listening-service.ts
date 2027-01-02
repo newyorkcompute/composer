@@ -84,8 +84,10 @@ export class AudioListeningService {
 
   /** Gemini first. Codex names the instruments too, but can't tell the key or the chords. */
   private async findListener(): Promise<Listener> {
-    const [gemini, codex] = await Promise.all([this.gemini.getStatus(), this.codex.getStatus()]);
-    if (!gemini.configured && codex.configured) {
+    const { configured: hasCodex } = await this.codex.getStatus();
+    // A key that can't be read is as good as none. Without Codex, asking for it below says what is wrong.
+    const hasGemini = await this.gemini.getStatus().then(({ configured }) => configured, () => false);
+    if (!hasGemini && hasCodex) {
       return {
         name: "Codex",
         model: this.codex.chat.model(CODEX_LISTENING_MODEL),

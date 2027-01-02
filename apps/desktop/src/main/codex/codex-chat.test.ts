@@ -183,6 +183,16 @@ describe("CodexChat", () => {
     expect(codex.starts).toBe(2);
   });
 
+  it("doesn't start Codex again only to end what it was doing", async () => {
+    script((threadId) => {
+      started(threadId);
+      setTimeout(() => codex.exit());
+    });
+    await expect(generateText({ model: chat.model("gpt-6.2-sol"), prompt: "Hi", maxRetries: 0 })).rejects.toThrow("Codex stopped.");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(codex.starts).toBe(1);
+  });
+
   it("hears audio and answers in the shape that was asked for, and keeps nothing open", async () => {
     script(answers('{"key":"A minor"}'));
     const schema = { type: "object" as const, properties: { key: { type: "string" as const } } };

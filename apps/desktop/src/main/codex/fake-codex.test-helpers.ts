@@ -26,6 +26,7 @@ export class FakeCodex {
   /** Everything after the start, in order. */
   readonly asked: { method: string; params: Record<string, unknown> }[] = [];
   starts = 0;
+  stops = 0;
   /** Goes before the fixed answers. Throw to refuse, or return a promise to keep Composer waiting. */
   answer: (method: string, params: Record<string, unknown>) => unknown = () => undefined;
   private output = new PassThrough();
@@ -45,7 +46,10 @@ export class FakeCodex {
     return {
       stdin: input,
       stdout: output,
-      kill: () => events.emit("exit"),
+      kill: () => {
+        this.stops += 1;
+        events.emit("exit");
+      },
       once: events.once.bind(events),
     } as unknown as CodexProcess;
   };
@@ -79,7 +83,7 @@ export class FakeCodex {
       return;
     }
     if (id === undefined) return;
-    if (method !== "initialize") this.asked.push({ method, params });
+    if (method !== "initialize" && method !== "account/read") this.asked.push({ method, params });
     try {
       this.send({ id, result: (await this.answer(method, params)) ?? this.standardAnswer(method) });
     } catch (error) {

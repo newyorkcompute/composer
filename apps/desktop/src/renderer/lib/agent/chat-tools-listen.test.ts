@@ -169,6 +169,9 @@ describe("listenToAudio chat tool", () => {
     getGemini.mockResolvedValue({ configured: false });
     getCodex.mockResolvedValue({ configured: true });
     expect(await run(bars)).toMatchObject({ ok: true });
+    getGemini.mockRejectedValue(new Error("can't decrypt"));
+    expect(await run(bars)).toMatchObject({ ok: true });
+    getGemini.mockResolvedValue({ configured: false });
     getCodex.mockResolvedValue({ configured: false });
     expect(await run({})).toMatchObject({
       ok: false,

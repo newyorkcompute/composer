@@ -593,7 +593,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   listenToAudio: {
     description:
-      "Let Google Gemini, or Codex for someone without a Gemini key, hear the selected bars, or one audio clip, and describe them: the instruments, the key, the chords in each bar, the drum pattern and what could be added. Works with any music provider. It cannot tell whether parts fit together, are in tune or are in time. Uploads that audio to Google, as one paid request, or to OpenAI on the user's ChatGPT plan.",
+      "Let Google Gemini, or Codex for someone without a Gemini key, hear the selected bars, or one audio clip, and describe them: the instruments, the drum pattern and what could be added, and from Gemini also the key and the chords in each bar. Codex can't tell those, so use understandSample for them. Works with any music provider. It cannot tell whether parts fit together, are in tune or are in time. Uploads that audio to Google, as one paid request, or to OpenAI on the user's ChatGPT plan.",
     inputSchema: z.object({
       clipId: z
         .string()

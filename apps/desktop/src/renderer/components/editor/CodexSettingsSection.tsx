@@ -15,9 +15,14 @@ export function CodexSettingsSection({ onChange }: { onChange?: () => void }) {
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Another window can have changed it. What this one is changing is newer than that.
   useEffect(() => {
-    void window.composer.settings.getCodex().then(setStatus);
-  }, []);
+    if (isBusy) return;
+    const check = () => void window.composer.settings.getCodex().then(setStatus);
+    check();
+    window.addEventListener("focus", check);
+    return () => window.removeEventListener("focus", check);
+  }, [isBusy]);
 
   const change = async (work: () => Promise<CodexStatus>) => {
     setIsBusy(true);

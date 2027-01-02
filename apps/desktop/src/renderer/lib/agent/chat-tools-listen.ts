@@ -34,8 +34,9 @@ export async function runListenToAudio(
   deps: ChatToolDeps,
 ): Promise<Record<string, unknown>> {
   const { getGemini, getCodex } = window.composer.settings;
-  const listeners = await Promise.all([getGemini(), getCodex()]);
-  if (!listeners.some(({ configured }) => configured)) {
+  // Codex first, because reading the Gemini key can fail, and with Codex it isn't needed.
+  const { configured: hasCodex } = await getCodex();
+  if (!hasCodex && !(await getGemini()).configured) {
     return {
       ok: false,
       error: "Listening needs a Gemini API key or the user's ChatGPT plan. Ask the user to add one in Settings.",
