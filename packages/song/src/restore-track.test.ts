@@ -147,6 +147,11 @@ describe("restoreTrack", () => {
     expect(track(project, "loop").volume).toBe(track(SONG, "loop").volume);
     const onlyTempo = applyPatches(SONG, [{ type: "setTempo", tempo: 90 }]);
     expect(restoreTrack(onlyTempo, SONG, "loop")).toEqual({ problem: "unchanged" });
+    // Trimmed to half, then as long again at twice the tempo.
+    const trimmed = change(SONG, "loop", { clips: [{ ...LOOP, durationBeats: 8 }] });
+    const faster = applyPatches(trimmed, [{ type: "setTempo", tempo: SONG.tempo * 2 }]);
+    expect(track<AudioTrack>(faster, "loop").clips[0]!.durationBeats).toBe(16);
+    expect(track<AudioTrack>(restored(faster, "loop").project, "loop").clips[0]!.durationBeats).toBe(32);
   });
 
   it("refuses once bars have moved, also after saving and opening the song", () => {
