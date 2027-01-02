@@ -57,10 +57,27 @@ export function splitAtSummary(messages: readonly UIMessage[]): { summary: ChatS
   return { summary, messages: messages.slice(Math.max(0, start)) };
 }
 
+/** Our server takes 4 MB, of which the pictures can fill 2.4 MB. */
+const MAX_SENT_BYTES = 1_200_000;
+
+/** The newest messages that our server takes, from a request of the user on. The latest request always stays. */
+function newestThatFit(messages: UIMessage[]): UIMessage[] {
+  const encoder = new TextEncoder();
+  let room = MAX_SENT_BYTES;
+  let start = messages.length;
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const { role, parts } = messages[index]!;
+    room -= encoder.encode(JSON.stringify(parts.filter(({ type }) => type !== "file"))).length;
+    if (room < 0 && start < messages.length) break;
+    if (role === "user") start = index;
+  }
+  return start < messages.length ? messages.slice(start) : messages;
+}
+
 /** What the app sends of a chat. The summary stays even if the reply that holds it is too old to be sent. */
 export function newestWithSummary(all: readonly UIMessage[]): UIMessage[] {
   const { summary, messages } = splitAtSummary(all);
-  const newest = newestAgentMessages(messages);
+  const newest = newestThatFit(newestAgentMessages(messages));
   if (!summary || newest.some((message) => readSummary(message) !== null)) return newest;
   return newest.map((message, index) => (index === 0 ? holdSummary(message, summary) : message));
 }

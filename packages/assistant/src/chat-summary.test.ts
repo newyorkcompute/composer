@@ -129,6 +129,17 @@ describe("joinMessages", () => {
     expect(answer.mock.calls[0]![0].prompt).toContain('{"user":"old0"}');
   });
 
+  it("leaves out the oldest messages that our server has no room for", () => {
+    const sent = newestWithSummary(joinMessages(
+      Array.from({ length: 74 }, (_, turn) => [user(`old${turn}`, "é".repeat(7_000)), reply(`old-reply${turn}`, "Done.")]).flat(),
+      Array.from({ length: 74 }, (_, turn) => [user(`new${turn}`, "é".repeat(7_000)), reply(`new-reply${turn}`, "Done.")]).flat(),
+    ));
+    expect(new TextEncoder().encode(JSON.stringify(sent)).length).toBeLessThan(1_300_000);
+    expect(sent.length).toBeGreaterThan(150);
+    expect(sent[0]!.role).toBe("user");
+    expect(newestWithSummary([user("big", "é".repeat(700_000))])).toHaveLength(1);
+  });
+
   it("drops a later summary, which would hide the earlier part, and still counts the chat as long", async () => {
     const summary = { text: "Wants it slow.", keepFromId: "new5", hasMidi: false };
     const holder: UIMessage = { id: "holder", role: "assistant", metadata: { inputTokens: 30_000 }, parts: [{ type: "data-summary", data: summary }] };
