@@ -55,12 +55,7 @@ export function PublishSong({ project, disabled, progress, onCancel, onPublish, 
   if (!account.status?.isAvailable || isRefused) return null;
 
   const profileName = credits?.profileName;
-  const draft = {
-    ...firstDraft(project, account.status.name),
-    ...typed,
-    // The song page shows this one, whatever we send.
-    ...(profileName && { artistName: profileName }),
-  };
+  const draft = draftOf(project, account.status.name, typed, profileName);
   const show = () => {
     if (published && step !== "publishing") setStep("back");
     // Their first song made their page, or they changed their name there.
@@ -115,6 +110,17 @@ export function PublishSong({ project, disabled, progress, onCancel, onPublish, 
       </Dialog>
     </>
   );
+}
+
+/** What the form says now. The song page shows the name on their profile, whatever we send. */
+function draftOf(
+  project: Project,
+  accountName: string | undefined,
+  typed: Partial<PublishDraft>,
+  profileName: string | undefined,
+): PublishDraft {
+  const draft = { ...firstDraft(project, accountName), ...typed };
+  return profileName ? { ...draft, artistName: profileName } : draft;
 }
 
 /** What the song and the account already say. */
