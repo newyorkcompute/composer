@@ -29,6 +29,7 @@ Every copy that starts takes the keyboard from the person using the Mac. Start o
 
 Every night `npm run test:random` uses the packaged app at random for four minutes with [Bombadil](https://github.com/antithesishq/bombadil), and checks what must always hold, such as that Undo and Redo bring back the same song, that playback moves on, and that the copy for after a crash is the song. The rules and actions are in `apps/desktop/scripts/random-test/composer.spec.ts`.
 
+- `weekly-random-test.yml` does the same for 30 minutes every Sunday, for what takes longer to show up. `RANDOM_TEST_SECONDS` sets the length.
 - When it fails, download the `random-test-report` artifact and run `npm run build && node apps/desktop/scripts/random-test/run.mjs <path to a .trace file>` to repeat that run. Repeating works best on the same kind of computer, and can still go another way.
 - Find out whether the app or the rule is wrong. Don't remove a rule or an action to make it pass.
 - Keep the chat, AI services, sign-in and file dialogs out of the actions.
