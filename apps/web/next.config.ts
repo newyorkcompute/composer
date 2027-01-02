@@ -1,8 +1,23 @@
 import type { NextConfig } from "next";
 
+const isDev = process.env.NODE_ENV === "development";
+
+/**
+ * Scripts come only from our own address, where Vercel also serves those of BotID and Web Analytics. Inline ones have to
+ * stay allowed: Next.js puts them in every page, and pages made in advance can't carry a new nonce for each visit.
+ */
+const SCRIPT_SOURCES = [
+  "'self'",
+  "'unsafe-inline'",
+  // React's error details and Vercel's analytics, only while developing.
+  ...(isDev ? ["'unsafe-eval'", "https://va.vercel-scripts.com"] : []),
+].join(" ");
+
 /** No other site may show ours in a frame, where it could trick people into clicking "Allow". */
+const CONTENT_SECURITY_POLICY = `script-src ${SCRIPT_SOURCES}; frame-ancestors 'none'; base-uri 'self'; object-src 'none'`;
+
 const SECURITY_HEADERS = [
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+  { key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

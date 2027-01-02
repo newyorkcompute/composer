@@ -24,6 +24,7 @@ import { mostInputTokens, parseChatMessages } from "./chat-input";
 import { summarizeOnCredits } from "./chat-summary";
 import { KeptReply } from "./kept-reply";
 import { meter, requireAccountId, type MeteredRequest } from "./metering";
+import { readText } from "./read-request";
 import { logAiFailure, Refusal } from "./refusal";
 
 const gatewayModel = (id: string): LanguageModel => createGateway()(id);
@@ -46,8 +47,7 @@ const MOST_ANSWER_TOKENS: Record<ChatEffort, number> = {
 };
 
 async function readChatRequest(request: Request) {
-  const body = await request.text();
-  if (Buffer.byteLength(body) > MAX_BODY_BYTES) throw new Refusal("too_large");
+  const body = await readText(request, MAX_BODY_BYTES);
   let cause: unknown;
   try {
     const parsed = cloudChatRequestSchema.parse(JSON.parse(body));

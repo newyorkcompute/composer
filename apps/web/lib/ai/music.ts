@@ -23,6 +23,7 @@ import { encodeMusicReply, type MusicReply } from "@composer/cloud/music-reply";
 import { creditsPayElevenLabs, writeElevenLabsSong } from "./elevenlabs-song";
 import { KeptReply } from "./kept-reply";
 import { meter, requireAccountId, type MeteredRequest } from "./metering";
+import { readForm } from "./read-request";
 import { logAiFailure, Refusal } from "./refusal";
 
 /**
@@ -30,6 +31,9 @@ import { logAiFailure, Refusal } from "./refusal";
  * Counts from the start of the upload, as Vercel does.
  */
 const JOB_TIMEOUT_MS = 760_000;
+
+/** The description of the job comes on top of the audio. */
+const MAX_BODY_BYTES = MAX_MUSIC_UPLOAD_BYTES + 500_000;
 
 const MUSIC_HEADERS = { "content-type": "application/octet-stream", "cache-control": "no-store" };
 
@@ -54,9 +58,7 @@ async function readAudio(file: FormDataEntryValue | null): Promise<LyriaAudio | 
 }
 
 async function readMusicRequest(request: Request) {
-  const form = await request.formData().catch((cause: unknown) => {
-    throw new Refusal("invalid", { cause });
-  });
+  const form = await readForm(request, MAX_BODY_BYTES);
   const audio = await readAudio(form.get(MUSIC_AUDIO_FIELD));
   let cause: unknown;
   try {

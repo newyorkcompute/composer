@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { describeError, errorTextSchema, isOurError } from "@composer/cloud/error-report";
 import { countableVisitor } from "@/lib/analytics";
+import { limitedJson } from "@/lib/limited-body";
 import { sendToPostHog } from "@/lib/posthog";
 
 const reportSchema = errorTextSchema.extend({ path: z.string().max(4000) });
@@ -11,7 +12,7 @@ const reportSchema = errorTextSchema.extend({ path: z.string().max(4000) });
 export async function POST(request: Request) {
   // Other sites can't add to our errors.
   if (request.headers.get("sec-fetch-site") !== "same-origin") return new Response(null, { status: 403 });
-  const report = reportSchema.safeParse(await request.json().catch(() => null)).data;
+  const report = reportSchema.safeParse(await limitedJson(request, 500_000)).data;
   if (!report) return new Response(null, { status: 400 });
 
   const visitor = await countableVisitor();

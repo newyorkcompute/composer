@@ -36,8 +36,7 @@ async function prepare(upload: Blob, kind: PictureKind): Promise<Uint8Array> {
 
 /** Checks a picture and saves it. Returns it with the name of its file, or throws a `PictureProblem`. */
 async function checkAndSave(accountId: string, upload: Blob, kind: PictureKind) {
-  const picture = await prepare(upload, kind);
-  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- only a real picture takes a turn
+  // Before opening it, which is a lot of work for a large one. So a file that is no picture takes a turn too.
   const hasTurn = await callDatabase("take_song_turn", {
     p_account: accountId,
     p_kind: "picture",
@@ -45,6 +44,7 @@ async function checkAndSave(accountId: string, upload: Blob, kind: PictureKind) 
     p_most_daily: 30,
   });
   if (!hasTurn) throw new PictureProblem("You’ve changed your pictures a lot today. Try again tomorrow.");
+  const picture = await prepare(upload, kind);
   const verdict = await checkPicture(picture);
   if (verdict === "refused") {
     throw new PictureProblem("That picture can’t go on a public page. Sexual, violent and hateful pictures aren’t allowed.");
