@@ -230,6 +230,7 @@ describe("dictating a chat message", () => {
     song.generation += 1;
     // The panel only draws again when something it gets has changed.
     hide();
+    await user.type(box(), "{Enter}");
     await act(async () => answer("make the drums louder"));
     expect(box()).toHaveValue("make the drums louder");
     expect(window.composer.agent.stream).not.toHaveBeenCalled();

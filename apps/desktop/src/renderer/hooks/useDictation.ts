@@ -20,11 +20,13 @@ const NOTHING_HEARD =
 type Session = {
   recorder: AudioRecorder;
   startedAtMs: number;
-  /** The song whose chat the words go to. Without one, they wait in the box. */
-  sendToSong?: string;
+  /** The song that was open when the user began to speak. The words are sent in no other. */
+  songKey: string;
+  /** Whether the words are sent once they are in, or wait in the box. */
+  isSent: boolean;
 };
 
-type UnsentSpeech = { wav: Uint8Array; sendToSong: string | undefined };
+type UnsentSpeech = Pick<Session, "songKey" | "isSent"> & { wav: Uint8Array };
 
 export interface UseDictationOptions {
   /** Whether credits or a key pay for turning speech into text. */
@@ -33,7 +35,7 @@ export interface UseDictationOptions {
   isBoxShown: boolean;
   /** Names the user may say. */
   names: readonly string[];
-  /** Changes when another song opens. Words meant for the last one are not sent in it. */
+  /** Changes when another song opens. */
   songKey: string;
   onText: (text: string, isSent: boolean) => void;
 }
@@ -70,7 +72,7 @@ export function useDictation({
   };
 
   const showWaiting = (session: Session) =>
-    setStatus(session.sendToSong === undefined ? "transcribing" : "sending");
+    setStatus(session.isSent ? "sending" : "transcribing");
 
   const transcribe = async (session: Session, wav: Uint8Array) => {
     showWaiting(session);
@@ -82,11 +84,11 @@ export function useDictation({
       if (sessionRef.current !== session) return;
       end(text ? null : NOTHING_HEARD);
       const latest = latestRef.current;
-      if (text) latest.onText(text, session.sendToSong === latest.songKey);
+      if (text) latest.onText(text, session.isSent && session.songKey === latest.songKey);
     } catch (failure) {
       if (sessionRef.current !== session) return;
       end(errorMessage(failure, "Could not turn your speech into text."));
-      setUnsent({ wav, sendToSong: session.sendToSong });
+      setUnsent({ wav, songKey: session.songKey, isSent: session.isSent });
     }
   };
 
@@ -109,7 +111,7 @@ export function useDictation({
   const send = () => {
     const session = sessionRef.current;
     if (!session) return;
-    session.sendToSong = songKey;
+    session.isSent = true;
     showWaiting(session);
     void finish();
   };
@@ -128,6 +130,8 @@ export function useDictation({
     const session: Session = {
       recorder: new AudioRecorder({ input: SPEECH_INPUT }),
       startedAtMs: 0,
+      songKey,
+      isSent: false,
     };
     sessionRef.current = session;
     setStatus("starting");
@@ -150,8 +154,8 @@ export function useDictation({
   const retry = () => {
     if (!unsent || sessionRef.current) return;
     clearError();
-    const { wav, sendToSong } = unsent;
-    const session: Session = { recorder: new AudioRecorder(), startedAtMs: 0, sendToSong };
+    const { wav, ...kept } = unsent;
+    const session: Session = { recorder: new AudioRecorder(), startedAtMs: 0, ...kept };
     sessionRef.current = session;
     void transcribe(session, wav);
   };

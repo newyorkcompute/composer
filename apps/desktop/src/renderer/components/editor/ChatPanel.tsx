@@ -183,18 +183,6 @@ export const ChatPanel = memo(function ChatPanel({
     putTextBack(text, clipId);
   };
   const isBoxShown = isOpen && !needsSetup;
-  const dictation = useDictation({
-    isAvailable: agentStatus != null && canDictate(agentStatus),
-    isBoxShown,
-    names: viewModel.store.committed.tracks.map(({ name }) => name),
-    songKey: viewModel.persistenceKey,
-    onText: (spoken, isSent) => {
-      const text = addWords(viewModel.prompt, spoken);
-      if (isSent) submit(text);
-      else viewModel.setPrompt(text);
-      promptRef.current?.focus();
-    },
-  });
   const attachment = useClipAttachment({
     isBoxShown,
     draftClipId: viewModel.draftClipId,
@@ -202,6 +190,19 @@ export const ChatPanel = memo(function ChatPanel({
     setDraftClipId: viewModel.setDraftClipId,
     isSongBusy: viewModel.isWorking,
     promptRef,
+  });
+  const dictation = useDictation({
+    isAvailable: agentStatus != null && canDictate(agentStatus),
+    isBoxShown,
+    names: viewModel.store.committed.tracks.map(({ name }) => name),
+    songKey: viewModel.persistenceKey,
+    onText: (spoken, isSent) => {
+      const text = addWords(viewModel.prompt, spoken);
+      // Audio that is still being added belongs to this message.
+      if (isSent && attachment.status === "idle") submit(text);
+      else viewModel.setPrompt(text);
+      promptRef.current?.focus();
+    },
   });
   const { draggedFiles, dropHandlers, takeFiles } = useChatFileDrop({
     onPictures: (files) => void draftPictures.addFiles(files),
