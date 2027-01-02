@@ -184,7 +184,7 @@ function HearYourselfButton({ isRecording, disabled }: { isRecording: boolean; d
       tooltip={isOn ? "Stop hearing your microphone" : "Hear your microphone. Wear headphones."}
       icon={<Headphones size={16} />}
       aria-pressed={isOn}
-      disabled={disabled}
+      disabled={disabled && !isOn}
       onClick={toggle}
     />
   );

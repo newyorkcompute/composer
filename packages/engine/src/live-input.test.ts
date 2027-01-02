@@ -12,9 +12,10 @@ const resultSchema = z.object({
   lastBreakSeconds: z.number(),
   left: z.number(),
   right: z.number(),
+  rightFromSeconds: z.number(),
 });
 
-/** A minute of a tone at half level, from the left of two inputs. */
+/** A minute of a tone at half level, from the left of two inputs, after a microphone with both. */
 function hear({
   inputRate = 48_000,
   inputFrames = 128,
@@ -54,9 +55,10 @@ describe("the sound of a microphone", () => {
   });
 
   it("comes from both sides if only one input of two is used", () => {
-    const { left, right } = hear();
+    const { left, right, rightFromSeconds } = hear();
     expect(left).toBeCloseTo(0.5, 2);
     expect(right).toBeCloseTo(0.5, 2);
+    expect(rightFromSeconds).toBeLessThan(0.2);
   });
 });
 

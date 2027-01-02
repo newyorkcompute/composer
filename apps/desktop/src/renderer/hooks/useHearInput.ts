@@ -59,6 +59,8 @@ export function useHearInput(isRecording: boolean): { isOn: boolean; toggle: () 
 
   const turnOn = useCallback(async () => {
     const own = (wish.current += 1);
+    // One from before may still be heard, and its loss would end this one.
+    stopHearingInput();
     setNotice(null);
     setIsOn(true);
     try {

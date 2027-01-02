@@ -264,12 +264,17 @@ class Player {
     output_->start();
   }
 
-  void choose(const std::string& device) { output_->choose(device); }
+  void choose(const std::string& device) {
+    output_->choose(device);
+    preventHowl();
+  }
 
   /// Hear the microphone with this name, or none.
   void listen(const std::optional<std::string>& device) {
     input_.reset();
     inputState_ = nullptr;
+    // With a guitar or a microphone elsewhere, someone may want to hear it through the speakers.
+    hadOwnSpeakers_ = output_->isBuiltIn();
     if (device) {
       try {
         input_ = hasDevices_ ? openMicrophone(*device, engine_.input()) : openTone(engine_.input());
@@ -283,9 +288,12 @@ class Player {
     output_->hurry(input_ != nullptr);
   }
 
-  /// Headphones may be unplugged at any time.
+  /// Headphones may be unplugged at any time, which nobody means to play a microphone out loud.
   void preventHowl() {
-    if (input_ && input_->isBuiltIn() && output_->isBuiltIn()) loseInput("howls", "the speakers would howl");
+    if (!input_) return;
+    const bool hasOwnSpeakers = output_->isBuiltIn();
+    if (hasOwnSpeakers && (!hadOwnSpeakers_ || input_->isBuiltIn())) loseInput("howls", "the speakers would howl");
+    hadOwnSpeakers_ = hasOwnSpeakers;
   }
 
   /// "heard", "missing" or "howls", or null if nobody asked for a microphone.
@@ -343,6 +351,8 @@ class Player {
   /// Null while nobody wants to hear it, or it can't be.
   std::unique_ptr<Input> input_;
   const char* inputState_ = nullptr;
+  /// Whether the computer's own speakers played at the last look.
+  bool hadOwnSpeakers_ = false;
 };
 
 int runLive(const std::string& outputName, double restAfterSeconds) {

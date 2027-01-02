@@ -85,6 +85,16 @@ describe("useHearInput", () => {
     await waitFor(() => expect(mocks.hearInput).toHaveBeenLastCalledWith("USB microphone"));
   });
 
+  it("lets go of one microphone before it opens another, so that losing it changes nothing", async () => {
+    await turnOn();
+    mocks.openMicrophone.mockReturnValue(new Promise(() => {}));
+    act(() => setRecordingInputId("usb"));
+    expect(mocks.stopHearingInput.mock.invocationCallOrder.at(-1)).toBeLessThan(
+      mocks.openMicrophone.mock.invocationCallOrder.at(-1)!,
+    );
+    expect(mocks.stopHearingInput).toHaveBeenCalledTimes(2);
+  });
+
   it("plays it through the selected audio track, which stays until a recording ends", async () => {
     mocks.selection = { trackIds: ["voice"] };
     const { rerender } = await turnOn();

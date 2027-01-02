@@ -33,6 +33,14 @@ int main(int argc, char** argv) {
   const double turn = 2 * std::acos(-1.0) * FREQUENCY / inputRate;
 
   composer::LiveInput input(ENGINE_RATE);
+  // Another microphone before this one, which used both sides.
+  const std::vector<float> loud(480, LEVEL);
+  std::vector<float> unheard(480);
+  input.begin(ENGINE_RATE);
+  for (int piece = 0; piece < 50; piece += 1) {
+    input.write(loud.data(), loud.data(), 480);
+    input.read(unheard.data(), unheard.data(), 480);
+  }
   input.begin(inputRate);
   std::vector<float> left(static_cast<size_t>(inputFrames)), right(left.size());
   std::vector<float> outLeft(static_cast<size_t>(outputFrames)), outRight(outLeft.size());
@@ -54,7 +62,7 @@ int main(int argc, char** argv) {
   const double engineTurn = 2 * std::acos(-1.0) * FREQUENCY / ENGINE_RATE;
   const double bend = 2 - 2 * std::cos(engineTurn);
   float before[2] = {0, 0};
-  double worst = 0, waiting = 0, peakLeft = 0, peakRight = 0;
+  double worst = 0, waiting = 0, peakLeft = 0, peakRight = 0, rightFrom = -1;
   int breaks = 0;
   long long lastBreak = -1000, frame = 0;
   for (; frame < SECONDS * ENGINE_RATE; frame += outputFrames) {
@@ -72,6 +80,8 @@ int main(int argc, char** argv) {
     input.read(outLeft.data(), outRight.data(), outputFrames);
     for (int index = 0; index < outputFrames; index += 1) {
       const float sample = outLeft[static_cast<size_t>(index)];
+      // The other one has died away by then.
+      if (now > 0.1 && rightFrom < 0 && std::fabs(outRight[static_cast<size_t>(index)]) > 0.9f * LEVEL) rightFrom = now;
       if (now > 1) {
         const double off = std::fabs(sample - 2 * before[1] + before[0] + bend * before[1]);
         worst = std::max(worst, off);
@@ -87,7 +97,8 @@ int main(int argc, char** argv) {
     }
   }
   std::printf(
-      "{\"waitingMs\":%.3f,\"breaks\":%d,\"lastBreakSeconds\":%.3f,\"roughness\":%.6f,\"left\":%.4f,\"right\":%.4f}\n",
-      waiting * 1000, breaks, static_cast<double>(lastBreak) / ENGINE_RATE, worst, peakLeft, peakRight);
+      "{\"waitingMs\":%.3f,\"breaks\":%d,\"lastBreakSeconds\":%.3f,\"roughness\":%.6f,\"left\":%.4f,\"right\":%.4f,\"rightFromSeconds\":%.3f}\n",
+      waiting * 1000, breaks, static_cast<double>(lastBreak) / ENGINE_RATE, worst, peakLeft, peakRight,
+      rightFrom);
   return 0;
 }

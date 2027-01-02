@@ -31,7 +31,8 @@ class LiveInput {
   float sampleAt(int side, double at) const;
 
   const double engineRate_;
-  std::vector<float> sides_[2];
+  /// A writer that laps a stalled reader only spoils the sound that is skipped anyway.
+  std::vector<std::atomic<float>> sides_[2];
 
   std::atomic<double> inputRate_{0};
   /// Counts up with each microphone.

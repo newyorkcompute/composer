@@ -98,18 +98,25 @@ describe("SwitchingEngine", () => {
 
   it("plays a microphone back only through the native engine, and says when that ends", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
+    native.hearInput.mockImplementation(() => void (native.hearsInput = true));
+    native.stopHearingInput.mockImplementation(() => void (native.hearsInput = false));
     const onInputLost = vi.fn();
     engine.onInputLost(onInputLost);
     engine.loadProject(song);
     expect(engine.hearInput("Mic")).toBe(true);
     expect(native.hearInput).toHaveBeenCalledExactlyOnceWith(song, "Mic");
-    native.hearsInput = true;
+    native.hearsInput = false;
     listeners.onInputLost("missing");
     expect(onInputLost).toHaveBeenLastCalledWith("missing");
+    expect(onInputLost).toHaveBeenCalledOnce();
+
+    engine.hearInput("Mic");
     listeners.onFailure(null);
-    expect(native.stopHearingInput).toHaveBeenCalled();
+    expect(native.hearsInput).toBe(false);
     expect(onInputLost).toHaveBeenLastCalledWith("failed");
 
+    engine.setNativeEnabled(true);
+    engine.hearInput("Mic");
     engine.setNativeEnabled(false);
     expect(onInputLost).toHaveBeenLastCalledWith("off");
     expect(engine.hearInput("Mic")).toBe(false);

@@ -89,6 +89,9 @@ describe("TransportToolsCluster metronome", () => {
     expect(metronome).toHaveAttribute("aria-pressed", "false");
     expect(metronome).not.toHaveAttribute("aria-disabled");
 
+    await user.click(hearYourself);
+    expect(hearInput.toggle).toHaveBeenCalledOnce();
+
     await user.click(metronome);
     expect(metronome).toHaveAttribute("aria-pressed", "true");
     await user.click(metronome);

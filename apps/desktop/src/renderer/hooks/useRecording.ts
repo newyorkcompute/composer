@@ -14,7 +14,7 @@ import { isBounceActive } from "@/lib/audio/bounce-lock";
 import { endDictation } from "@/lib/audio/dictation-lock";
 import { requestRecordStop, setRecordActive, setRecordStopHandler } from "@/lib/audio/record-lock";
 import type { CycleBeatRange } from "@/lib/audio/playback-cycle";
-import { audioEngine, type SongPosition } from "@/lib/audio/audio-engine";
+import { audioEngine, setInputTrack, type SongPosition } from "@/lib/audio/audio-engine";
 import {
   cameRound,
   mergePasses,
@@ -441,6 +441,8 @@ export function useRecording({
       return;
     }
 
+    // Another track may have been selected since, and a take is heard through its own.
+    setInputTrack(kind === "audio" ? targetTrackId : null);
     recordingActiveRef.current = true;
     setRecordActive(true);
     setRecordingKind(kind);

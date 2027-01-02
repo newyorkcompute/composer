@@ -28,9 +28,8 @@ constexpr double LEVEL_SECONDS = 1;
 
 }  // namespace
 
-LiveInput::LiveInput(double engineRate) : engineRate_(engineRate) {
-  for (auto& side : sides_) side.resize(CAPACITY);
-}
+LiveInput::LiveInput(double engineRate)
+    : engineRate_(engineRate), sides_{std::vector<std::atomic<float>>(CAPACITY), std::vector<std::atomic<float>>(CAPACITY)} {}
 
 void LiveInput::begin(double inputRate) {
   inputRate_.store(inputRate, std::memory_order_relaxed);
@@ -44,7 +43,8 @@ void LiveInput::write(const float* left, const float* right, int frames) {
   const float* from[2] = {left, right};
   for (int side = 0; side < 2; side += 1) {
     for (int frame = 0; frame < frames; frame += 1) {
-      sides_[side][static_cast<size_t>(start + frame) % CAPACITY] = from[side][frame];
+      sides_[side][static_cast<size_t>(start + frame) % CAPACITY].store(
+          from[side][frame], std::memory_order_relaxed);
     }
   }
   if (frames > largestWrite_.load(std::memory_order_relaxed)) {
@@ -58,7 +58,8 @@ float LiveInput::sampleAt(int side, double at) const {
   const auto t = static_cast<float>(at - whole);
   const auto frame = static_cast<long long>(whole);
   const auto sample = [&](long long offset) {
-    return sides_[side][static_cast<size_t>(std::max(0LL, frame + offset)) % CAPACITY];
+    return sides_[side][static_cast<size_t>(std::max(0LL, frame + offset)) % CAPACITY].load(
+        std::memory_order_relaxed);
   };
   const float before = sample(-1), from = sample(0), to = sample(1), after = sample(2);
   const float slope = (to - before) / 2;
@@ -113,6 +114,7 @@ void LiveInput::read(float* left, float* right, int frames) {
   if (begun != known_) {
     known_ = begun;
     extraMargin_ = 0;
+    mono_ = levels_[0] = levels_[1] = 0;
     at_ = static_cast<double>(beganAt_.load(std::memory_order_relaxed));
     breakOff();
   }
