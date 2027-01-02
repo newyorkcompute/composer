@@ -117,6 +117,7 @@ export function arrangeBars(project: Project, { pieces, idSeed }: ArrangeBarsPat
   return {
     ...project,
     lengthBars: Math.max(1, lengthBars),
+    barOrderId: idSeed,
     tracks,
     groups: project.groups.map((group) => ({ ...group, automation: arrangeAutomation(group) })),
     masterAutomation: arrangeAutomation(masterChannel(project)),

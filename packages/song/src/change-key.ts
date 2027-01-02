@@ -124,7 +124,7 @@ export function isDrumName(name: string): boolean {
 }
 
 /** Audio has no instrument to go by, only the name of its track or of all its clips. */
-function holdsDrums(track: Track): boolean {
+export function holdsDrums(track: Track): boolean {
   if (track.kind === "midi") return getInstrument(track.instrumentId).isDrumKit;
   return isDrumName(track.name) || track.clips.every(({ name }) => isDrumName(name));
 }

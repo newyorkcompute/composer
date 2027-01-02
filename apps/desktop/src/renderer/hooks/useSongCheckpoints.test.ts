@@ -133,4 +133,50 @@ describe("useSongCheckpoints", () => {
     });
     expect(read()).toEqual(before);
   });
+
+  describe("restoring one track", () => {
+    const [first, second] = DEMO_PROJECT.tracks;
+    const pan = (trackId: string) => ({ type: "SET_TRACK_PAN", trackId, pan: 0.5 }) as const;
+    const edits = [{ id: first!.id, kind: "edited" as const, state: "x" }];
+
+    async function songWithTwoPans() {
+      const song = await songWithTwoRequests();
+      act(() => song.result.current.dispatch(pan(first!.id)));
+      act(() => song.result.current.dispatch(pan(second!.id)));
+      const pans = () => song.result.current.store.committed.tracks.slice(0, 2).map((track) => track.pan);
+      return { ...song, pans };
+    }
+
+    it("leaves the rest of the song and the chat, and is one undo step", async () => {
+      const { result, read, pans } = await songWithTwoPans();
+      const before = read();
+      expect(await result.current.checkpoints.trackRestores("second", edits)).toEqual([
+        expect.objectContaining({ trackId: first!.id, name: first!.name, canRestore: true }),
+      ]);
+      await act(async () => {
+        expect(await result.current.checkpoints.restoreTrack("second", first!.id)).toBe(true);
+      });
+      expect(pans()).toEqual([first!.pan, 0.5]);
+      expect(read()).toEqual(before);
+      expect(await result.current.checkpoints.trackRestores("second", edits)).toEqual([]);
+      act(() => result.current.dispatch({ type: "UNDO" }));
+      expect(pans()).toEqual([0.5, 0.5]);
+    });
+
+    it("changes nothing when the saved song is gone or another one was opened", async () => {
+      const { result, pans } = await songWithTwoPans();
+      files.delete("first");
+      expect(await result.current.checkpoints.trackRestores("first", edits)).toBeNull();
+      await act(() => result.current.checkpoints.restoreTrack("first", first!.id));
+      expect(result.current.checkpoints.error).toMatch(/Couldn’t restore/);
+      await act(async () => {
+        const listing = result.current.checkpoints.trackRestores("second", edits);
+        const restoring = result.current.checkpoints.restoreTrack("second", first!.id);
+        result.current.generationRef.current = 2;
+        expect(await listing).toBeNull();
+        expect(await restoring).toBe(false);
+      });
+      expect(pans()).toEqual([0.5, 0.5]);
+    });
+  });
 });

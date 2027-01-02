@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, Copy, Pencil, RotateCcw } from "lucide-react";
 
 import { MessageActions } from "@/components/ui/message";
@@ -35,6 +35,7 @@ export function ChatMessageActions({
   alwaysVisible,
   onEdit,
   onRetry,
+  children,
 }: {
   text: string;
   disabled?: boolean;
@@ -42,8 +43,10 @@ export function ChatMessageActions({
   alwaysVisible?: boolean;
   onEdit?: () => void;
   onRetry?: () => void;
+  /** More of them, after the others. */
+  children?: ReactNode;
 }) {
-  if (!text && !onRetry && !onEdit) return null;
+  if (!text && !onRetry && !onEdit && !children) return null;
   return (
     <MessageActions alwaysVisible={alwaysVisible}>
       {text && <CopyButton text={text} />}
@@ -57,6 +60,7 @@ export function ChatMessageActions({
           <RotateCcw />
         </ChatActionButton>
       )}
+      {children}
     </MessageActions>
   );
 }

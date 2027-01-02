@@ -21,6 +21,7 @@ import { buildCompactProjectContext } from "@/lib/agent/context";
 import { plugins } from "@/lib/audio/plugins";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { executeChatTool } from "@/lib/agent/chat-tools";
+import type { TrackEdit, TrackRestore } from "@/lib/agent/track-edits";
 import { recordToolChanges } from "@/lib/agent/record-tool-changes";
 import { serviceReason } from "@/lib/agent/service-reason";
 import { getMusicProviderSelectionSnapshot } from "@/hooks/music-provider-selection";
@@ -79,6 +80,10 @@ export interface ComposerChatHelpers {
   canGoBackTo(messageId: string): boolean;
   /** Returns the song and the chat to before a message. Resolves to whether that worked. */
   goBackTo(messageId: string): Promise<boolean>;
+  /** What restoring each of these tracks to before a message would do. Null if that's not known. */
+  trackRestores(messageId: string, edits: readonly TrackEdit[]): Promise<TrackRestore[] | null>;
+  /** Resolves to whether that worked. */
+  restoreTrack(messageId: string, trackId: string): Promise<boolean>;
   /** What going back took out, until the next request. */
   undone: UndoneRequests | null;
   bringBackUndone(): Promise<boolean>;
@@ -511,6 +516,8 @@ export function useComposerChat(
       }
       return isBack;
     },
+    trackRestores: checkpoints.trackRestores,
+    restoreTrack: checkpoints.restoreTrack,
     undone,
     isLastOutside: outsideIds.has(currentMessages.at(-1)?.id ?? ""),
     hasOutsideMessages: currentMessages.some(({ id }) => outsideIds.has(id)),

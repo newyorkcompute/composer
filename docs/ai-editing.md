@@ -54,7 +54,7 @@ Only one tool runs at a time, so each sees what the one before it did.
 
 ### Undo
 
-You can undo each edit. Switching a clip to another take is the exception: it counts as listening, so you switch back by hand. New notes and new audio are first collected while the model works, and become one undo step when it finishes, or earlier if another kind of edit has to come after them. The code calls this a [preview](../packages/song/README.md#preview-a-change). You can also go back to how the song was before a request.
+You can undo each edit. Switching a clip to another take is the exception: it counts as listening, so you switch back by hand. New notes and new audio are first collected while the model works, and become one undo step when it finishes, or earlier if another kind of edit has to come after them. The code calls this a [preview](../packages/song/README.md#preview-a-change). You can also go back to how the song was before a request. Under a reply, **Restore a track** does that for only one of the tracks it changed, as one undo step. It uses the copy of the song saved before the request, and it isn't possible once the song's bars have been rearranged.
 
 ### Checking the result
 

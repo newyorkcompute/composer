@@ -22,6 +22,7 @@ import {
   songChangingRequests,
   toolNameOfPart,
 } from "@/lib/agent/tool-parts";
+import { requestIdOf, restorableTracks, type TrackRestore } from "@/lib/agent/track-edits";
 import { canResumeReply, canRetryLastTurn } from "@/lib/agent/chat-retry";
 import { findAttachedAudio } from "@/lib/agent/attached-audio";
 import { buildChatContextRefs, clipContextRefs, contextRefsInSong } from "@/lib/agent/chat-context-refs";
@@ -66,6 +67,15 @@ export interface UseChatPanelViewModelOptions {
   planOpenRequest?: ExternalPlanOpenRequest | null;
   onPlanOpenRequestHandled?: () => void;
   moveCycleWithBars?: MoveCycleWithBars;
+}
+
+/** The tracks that a reply changed, which can each go back to before it. */
+export interface ReplyTrackRestores {
+  disabled: boolean;
+  /** Null if the saved song is gone. */
+  load(): Promise<TrackRestore[] | null>;
+  /** Resolves to whether that worked. */
+  restore(trackId: string): Promise<boolean>;
 }
 
 /** Without `contextRefs`, a message is about what is selected as it is sent. */
@@ -325,6 +335,17 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     goBackTo: (messageId: string) => {
       queue.hold();
       return goBackTo(messageId);
+    },
+    /** Undefined for a reply that changed no track from before it. */
+    trackRestoresOf: (reply: UIMessage): ReplyTrackRestores | undefined => {
+      const edits = restorableTracks(reply);
+      const requestId = edits.length > 0 ? requestIdOf(shownMessages, reply) : undefined;
+      if (!requestId || !canGoBackTo(requestId)) return undefined;
+      return {
+        disabled: !canRestoreSong,
+        load: () => chat.trackRestores(requestId, edits),
+        restore: (trackId) => chat.restoreTrack(requestId, trackId),
+      };
     },
     undone,
     cost,

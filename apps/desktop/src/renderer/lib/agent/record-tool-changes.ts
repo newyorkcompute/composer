@@ -1,4 +1,5 @@
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
+import { findTrackEdits, mergeTrackEdits, type TrackEdit } from "@/lib/agent/track-edits";
 import { describeWrittenPart } from "@/lib/agent/written-part";
 import { resolveProject, type AudioClip, type MidiClip, type Project } from "@composer/song";
 import { isSameData } from "@composer/song/same-data";
@@ -35,6 +36,7 @@ export async function recordToolChanges(
 ): Promise<Record<string, unknown>> {
   const changes: string[] = [];
   const writtenClipIds = new Set<string>();
+  const trackEdits: TrackEdit[] = [];
   let changedSong = false;
   const output = await runTool({
     ...deps,
@@ -44,16 +46,19 @@ export async function recordToolChanges(
       const after = resolveProject(deps.getStore());
       changedSong ||= hasOtherSong(before, after);
       changes.push(...describeProjectChanges(before, after));
+      trackEdits.push(...findTrackEdits(before, after));
       for (const id of findWrittenClips(before, after)) writtenClipIds.add(id);
     },
   });
   if (!changedSong) return output;
-  if (changes.length === 0) return { ...output, changedSong };
+  const edited = trackEdits.length > 0 && { trackEdits: mergeTrackEdits(trackEdits) };
+  if (changes.length === 0) return { ...output, changedSong, ...edited };
   const wrote = describeWrittenPart(resolveProject(deps.getStore()), [...writtenClipIds]);
   const hidden = changes.length - MAX_CHANGES;
   return {
     ...output,
     changedSong,
+    ...edited,
     changes:
       hidden > 0 ? [...changes.slice(0, MAX_CHANGES), `and ${hidden} more`] : changes,
     ...(wrote && { wrote }),

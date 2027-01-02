@@ -293,6 +293,7 @@ export const ChatPanel = memo(function ChatPanel({
                       ? () => answer("Yes, go ahead")
                       : undefined
                   }
+                  trackRestores={viewModel.trackRestoresOf(message)}
                   versionsOfClipId={replyClips.get(message.id)}
                   onTryAnother={
                     agentSendBlocked ? undefined : ({ text, clipId }) => answer(text, clipId)
