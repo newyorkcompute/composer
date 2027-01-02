@@ -177,9 +177,8 @@ Building a DMG needs macOS build tools and Python 3.8+. If an older Python comes
 
 ## Contributors
 
-<a href="https://github.com/newyorkcompute/composer/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=newyorkcompute/composer" alt="Profile pictures of the people who have contributed to Composer" />
-</a>
+<a href="https://github.com/newyorkcompute/composer/graphs/contributors"><img src="https://contrib.rocks/image?repo=newyorkcompute/composer" alt="Profile pictures of the people who have contributed to Composer" /></a>
+<a href="https://github.com/claude"><img src="docs/assets/claude-contributor.png" width="64" height="64" alt="Claude, co-author of many of Composer's commits" /></a>
 
 Want to be here? Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
