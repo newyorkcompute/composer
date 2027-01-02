@@ -704,6 +704,17 @@ export const SCENES = [
     shows: find("button", "Continue with Google"),
   },
   {
+    id: "publish-song",
+    // Signed out, so it stops before the form.
+    ownAppEnv: { COMPOSER_SERVER_URL: "http://127.0.0.1:1" },
+    open: async (page) => {
+      await dropFile(page, LOOP_FILE);
+      await page.waitForSelector(find("group", "Loop track"));
+      await press(page, "button", "Publish");
+    },
+    shows: "::-p-text(Sign in to publish your song)",
+  },
+  {
     id: "welcome",
     // Signed out, on the first launch. Still, so that the text is read at rest.
     ownAppEnv: { GEMINI_API_KEY: "", COMPOSER_SERVER_URL: "http://127.0.0.1:1" },

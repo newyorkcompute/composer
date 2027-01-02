@@ -38,15 +38,31 @@ beforeEach(() => {
   registerSongsIpcHandlers(trustedWindow, { songsClient });
 });
 
-it("publishes a song and opens its page", async () => {
-  expect(await publish(SONG, MP3)).toEqual({ url: "https://composer.test/songs/abc", isPageOpen: true });
+const URL_OF_SONG = "https://composer.test/songs/abc";
+const open = async (song: unknown) => invoke(IPC_CHANNELS.songsOpen, song);
+
+it("publishes a song, then opens its page or a post about it", async () => {
+  expect(await publish(SONG, MP3)).toBe(URL_OF_SONG);
   expect(publishSong).toHaveBeenCalledExactlyOnceWith(SONG, MP3, expect.any(AbortSignal));
-  expect(openInBrowser).toHaveBeenCalledExactlyOnceWith("https://composer.test/songs/abc");
+  expect(openInBrowser).not.toHaveBeenCalled();
+
+  await open({ url: URL_OF_SONG, title: "Easy Now", place: "page" });
+  expect(openInBrowser).toHaveBeenLastCalledWith(URL_OF_SONG);
+
+  await open({ url: URL_OF_SONG, title: "Salt & Sand?", place: "x" });
+  const post = new URL(vi.mocked(openInBrowser).mock.lastCall![0]);
+  expect(post.origin + post.pathname).toBe("https://x.com/intent/post");
+  expect(post.searchParams.get("text")).toContain("Salt & Sand?");
+  expect(post.searchParams.get("url")).toBe(URL_OF_SONG);
 });
 
-it("still says that the song is up when no browser opens", async () => {
-  vi.mocked(openInBrowser).mockRejectedValue(new Error("No browser"));
-  expect(await publish(SONG, MP3)).toEqual({ url: "https://composer.test/songs/abc", isPageOpen: false });
+it("opens nothing that it didn't publish", async () => {
+  await publish(SONG, MP3);
+  await expect(open({ url: "https://evil.test", title: "", place: "page" })).rejects.toThrow();
+  await expect(open({ url: URL_OF_SONG, title: "", place: "elsewhere" })).rejects.toThrow();
+  rejectUntrusted(trustedWindow);
+  await expect(open({ url: URL_OF_SONG, title: "", place: "page" })).rejects.toThrow();
+  expect(openInBrowser).not.toHaveBeenCalled();
 });
 
 it("sends nothing without the right to publish, without audio, or when signed out", async () => {

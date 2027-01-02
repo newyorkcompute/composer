@@ -256,7 +256,7 @@ body {
   display: grid;
   grid-column: 1 / -1;
   /* In a narrow window the center gives way to the right, so the song's name stays readable. */
-  grid-template-columns: minmax(18rem, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(min(23rem, 37vw), 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 0.75rem;
   min-width: 0;

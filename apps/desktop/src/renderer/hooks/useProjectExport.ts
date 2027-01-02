@@ -35,7 +35,10 @@ const WEBSITE_BITRATE = 192_000;
 /** What someone fills in to publish a song. The rest comes from the song. */
 export type PublishDetails = Omit<PublishSongRequest, "seconds" | "loudness" | "aiCompanies">;
 
-type ExportProgress = BounceProgress | { phase: "publishing" };
+/** Its `note` says what the song left out. A `problem` of null means that they stopped it. */
+export type PublishResult = { url: string; note: string | null } | { problem: string | null };
+
+export type ExportProgress = BounceProgress | { phase: "publishing" };
 
 function bounceProgressLabel(progress: ExportProgress): string {
   if (progress.phase === "publishing") return "Publishing song…";
@@ -102,8 +105,9 @@ export function useProjectExport(): {
   exportSong: (format: SongFormat, bars?: BarRange) => Promise<void>;
   exportStems: (bars?: BarRange) => Promise<void>;
   exportMidi: (bars?: BarRange) => Promise<void>;
-  /** Whether the song is on the website now. */
-  publishSong: (details: PublishDetails) => Promise<boolean>;
+  /** Leaves it to the caller to show how it went. */
+  publishSong: (details: PublishDetails) => Promise<PublishResult>;
+  showExportNotice: (notice: Notice) => void;
   bounceProgress: ExportProgress | null;
   /** Undefined while nothing can be stopped. */
   cancelBounce: (() => void) | undefined;
@@ -168,6 +172,7 @@ export function useProjectExport(): {
       signal: AbortSignal;
       onProgress: (progress: ExportProgress) => void;
     }) => Promise<void>,
+    onFailed: (notice: Notice) => void = setExportNotice,
   ) => {
     if (isBounceActive() || isRecordActive() || bounceAbortRef.current) return;
 
@@ -184,7 +189,7 @@ export function useProjectExport(): {
     } catch (error) {
       if (!(error instanceof BounceCancelledError)) {
         console.error(failedMessage, error);
-        setExportNotice(exportFailedNotice(failedMessage, error));
+        onFailed(exportFailedNotice(failedMessage, error));
       }
     } finally {
       bounceAbortRef.current = null;
@@ -267,12 +272,18 @@ export function useProjectExport(): {
   };
 
   const publishSong = async (details: PublishDetails) => {
-    let isPublished = false;
-    const refuseTooLong = () =>
-      setExportNotice({ kind: "error", message: "Couldn’t publish the song. It can be up to 20 minutes long." });
-    await runBounce("Couldn’t publish the song.", async (options) => {
+    let outcome: PublishResult = { problem: null };
+    const refuseTooLong = () => {
+      outcome = { problem: "Couldn’t publish the song. It can be up to 20 minutes long." };
+    };
+    const publish: Parameters<typeof runBounce>[1] = async (options) => {
       const project = store.committed;
-      const result = await renderSong("Publish song", options);
+      const result = await renderSong("Publish song", {
+        ...options,
+        // It makes a WAV first. Only the MP3 counts as encoding here.
+        onProgress: (progress) =>
+          options.onProgress(progress.phase === "encoding" ? { phase: "rendering", progress: 1 } : progress),
+      });
       if (!result) return;
       if (result.durationSeconds > MAX_SONG_SECONDS) return refuseTooLong();
 
@@ -287,7 +298,7 @@ export function useProjectExport(): {
       if (mp3.byteLength > MAX_SONG_BYTES) return refuseTooLong();
 
       options.onProgress({ phase: "publishing" });
-      const { url, isPageOpen } = await window.composer.songs.publish(
+      const url = await window.composer.songs.publish(
         {
           ...details,
           seconds: result.durationSeconds,
@@ -296,18 +307,12 @@ export function useProjectExport(): {
         },
         mp3,
       );
-      isPublished = true;
-      setExportNotice(
-        isPageOpen
-          ? { kind: "success", message: exportedMessage("Song published. Its page opened in your browser.") }
-          : {
-              kind: "success",
-              message: exportedMessage(`Song published at ${url}.`),
-              action: { label: "Copy link", onAction: () => void navigator.clipboard.writeText(url) },
-            },
-      );
+      outcome = { url, note: pluginStandIns(project) };
+    };
+    await runBounce("Couldn’t publish the song.", publish, ({ message }) => {
+      outcome = { problem: message };
     });
-    return isPublished;
+    return outcome;
   };
 
   const exportStems = (bars?: BarRange) =>
@@ -356,6 +361,7 @@ export function useProjectExport(): {
     exportStems,
     exportMidi,
     publishSong,
+    showExportNotice: setExportNotice,
     bounceProgress,
     cancelBounce: bounceProgress?.phase === "publishing" ? undefined : cancelBounce,
     isBouncing,
