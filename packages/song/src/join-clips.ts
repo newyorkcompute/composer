@@ -65,6 +65,7 @@ export function joinMidiClips(clips: readonly MidiClip[], maxNotes: number): Mid
   if (isTooFull) return null;
   const otherTakes = takes.map(({ number, clips: pieces }) => ({
     number,
+    id: pieces[0]!.take?.id,
     startBeat,
     notes: writtenOutNotes(pieces),
   }));

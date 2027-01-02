@@ -133,6 +133,7 @@ const takeNumberSchema = z.number().int().min(1).max(100_000);
 
 const midiClipTakeSchema = z.object({
   number: takeNumberSchema,
+  id: idSchema.optional(),
   startBeat: beatSchema,
   notes: z.array(midiNoteSchema).max(MAX_NOTES_PER_CLIP),
 });
@@ -149,7 +150,7 @@ export const midiClipSchema = z
     notes: z.array(midiNoteSchema).max(MAX_NOTES_PER_CLIP),
     locked: z.boolean(),
     color: persistedHexColorSchema.optional(),
-    take: midiClipTakeSchema.pick({ number: true }).optional(),
+    take: midiClipTakeSchema.pick({ number: true, id: true }).optional(),
     otherTakes: z.array(midiClipTakeSchema).max(MAX_CLIP_TAKES).optional(),
   })
   .refine(
