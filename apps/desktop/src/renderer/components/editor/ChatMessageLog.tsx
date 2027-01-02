@@ -18,8 +18,8 @@ import { useSentRequestId } from "@/hooks/useSentRequestId";
 import { chatStartIndex } from "@/lib/agent/fresh-start";
 import { chatSuggestions, isSongEmpty } from "@/lib/agent/chat-suggestions";
 import { resolveTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
-import { WorkingLine } from "./WorkingLine";
 import { flyToBubble, glideFrom, type TypedText } from "@/lib/ui/send-motion";
+import { WorkingLine } from "./WorkingLine";
 
 interface ChatMessageLogProps {
   messages: UIMessage[];
