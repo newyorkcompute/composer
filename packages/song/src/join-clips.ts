@@ -1,6 +1,7 @@
 import { splitAudioClipAtBeat } from "./clip-edit";
 import { trackCrossfades } from "./clip-crossfades";
 import { expandedMidiClipNotes, isMidiClipLooping } from "./clip-loop";
+import { createClipId } from "./helpers";
 import {
   activeMidiTakeNumber,
   isNoteLongEnough,
@@ -65,10 +66,11 @@ export function joinMidiClips(clips: readonly MidiClip[], maxNotes: number): Mid
   if (isTooFull) return null;
   const otherTakes = takes.map(({ number, clips: pieces }) => ({
     number,
-    id: pieces[0]!.take?.id,
+    id: joinedTakeId(pieces),
     startBeat,
     notes: writtenOutNotes(pieces),
   }));
+  const id = joinedTakeId(ordered);
   return {
     ...ordered[0]!,
     startBeat,
@@ -76,14 +78,16 @@ export function joinMidiClips(clips: readonly MidiClip[], maxNotes: number): Mid
     loopOffsetBeats: undefined,
     loopLengthBeats: undefined,
     notes: writtenOutNotes(ordered),
-    take: otherTakes.length > 0 || isSameTake(ordered) ? ordered[0]!.take : undefined,
+    take: otherTakes.length > 0 || id ? { number: activeMidiTakeNumber(ordered[0]!), id } : undefined,
     otherTakes: otherTakes.length > 0 ? otherTakes : undefined,
   };
 }
 
-/** Whether all of them play pieces of one take. */
-const isSameTake = ([first, ...rest]: readonly MidiClip[]) =>
-  rest.every((clip) => isSameData(clip.take, first!.take));
+/** The id of the take that all of them play a piece of. Pieces of different takes make a new one. */
+function joinedTakeId([first, ...rest]: readonly MidiClip[]): string | undefined {
+  const id = first!.take?.id;
+  return rest.every((clip) => clip.take?.id === id) ? id : createClipId("take");
+}
 
 /** Rounds away what adding up beats leaves behind. */
 function rounded(value: unknown): unknown {

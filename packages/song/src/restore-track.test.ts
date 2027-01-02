@@ -169,6 +169,24 @@ describe("restoreTrack", () => {
     ]);
   });
 
+  it("keeps a clip joined from an old and a new MIDI take, whichever comes first", () => {
+    const two = addMidiClipTake(midiClip("drums"), [note("old", 50)]);
+    const before = change(SONG, "drums", { clips: [two] });
+    const { left, right } = splitMidiClipAtBeat(two, 8)!;
+    const retake = (clip: MidiClip) =>
+      addMidiClipTake(removeMidiClipTakes(clip, [2]), [{ ...note("new", 60), startBeat: clip.startBeat }]);
+    for (const pieces of [[left, retake(right)], [retake(left), right]]) {
+      for (const takes of [pieces, pieces.map((clip) => removeMidiClipTakes(clip, [1]))]) {
+        const now = change(SONG, "drums", { clips: [joinMidiClips(takes, 100)!] });
+        const [clip] = track(restored(now, "drums", before).project, "drums").clips;
+        expect(midiClipTakes(clip!).at(-1)).toMatchObject({
+          number: 3,
+          notes: expect.arrayContaining([expect.objectContaining({ id: "new" })]),
+        });
+      }
+    }
+  });
+
   it("doesn't take an edited or split MIDI take for a new one", () => {
     const two = addMidiClipTake(midiClip("drums"), [note("old", 50)]);
     const before = change(SONG, "drums", { clips: [two] });

@@ -73,7 +73,9 @@ describe("joinMidiClips", () => {
     expect(selectMidiClipTake(joined, 1).notes.map(({ startBeat }) => startBeat)).toEqual([1, 3]);
 
     const mixed = join([clip, midiClip({ id: "next", startBeat: 4 })]);
-    expect([mixed.take, mixed.otherTakes]).toEqual([undefined, undefined]);
+    expect(mixed.otherTakes).toBeUndefined();
+    // Not the take that only a part of it was.
+    expect(mixed.take!.id).not.toBe(clip.take!.id);
   });
 });
 
