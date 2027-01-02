@@ -43,6 +43,7 @@ interface TransportBarProps {
   onComposerToggle: () => void;
   browserOpen: boolean;
   onBrowserToggle: () => void;
+  hasNews: boolean;
   keyboardOpen: boolean;
   onKeyboardToggle: () => void;
   keyboardHasPads: boolean;
@@ -157,6 +158,7 @@ export function TransportBar({
   onComposerToggle,
   browserOpen,
   onBrowserToggle,
+  hasNews,
   recording,
   keyboardOpen,
   onKeyboardToggle,
@@ -246,6 +248,7 @@ export function TransportBar({
           <TransportBrowserToggle
             browserOpen={browserOpen}
             onBrowserToggle={onBrowserToggle}
+            hasNews={hasNews}
           />
           <ComposerLogo isPlaying={isPlaying} className="size-6 shrink-0" />
           <span className="editor-transport-project" title={project.name}>

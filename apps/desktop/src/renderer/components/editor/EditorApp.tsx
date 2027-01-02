@@ -17,6 +17,7 @@ import { MasterVolume } from "./MasterVolume";
 import { MixerButton } from "./mixer/MixerButton";
 import { ProfileMenu } from "./ProfileMenu";
 import { SnapMenu } from "./SnapMenu";
+import { WhatsNewCard, WhatsNewLine } from "./WhatsNew";
 import { ZoomControls } from "./ZoomControls";
 import { ArrangementGrid } from "./ArrangementGrid";
 import { ArrangementZoomProvider } from "@/hooks/useArrangementZoom";
@@ -85,7 +86,8 @@ function EditorAppInner() {
     viewState,
     updateViewState,
   } = useProjectStoreMeta();
-  useUpdateNews();
+  const news = useUpdateNews();
+  const { card: newsCard } = news;
   useArrangementSessionProjectSync();
   useCommitStagedEdits();
   useClearTrackSelectionOnOutsideClick();
@@ -144,6 +146,7 @@ function EditorAppInner() {
   const profileMenuProps = {
     profile,
     onOpenSettings: openSettings,
+    onShowNews: () => void newsCard.open(),
     onSendFeedback: openFeedback,
   };
 
@@ -169,8 +172,9 @@ function EditorAppInner() {
         if (command === "settings") setSettings({ open: true, page: "general" });
         if (command === "shortcuts") setSettings({ open: true, page: "shortcuts" });
         if (command === "feedback") setFeedbackOpen(true);
+        if (command === "whatsNew") void newsCard.open();
       }),
-    [],
+    [newsCard],
   );
 
   const {
@@ -387,6 +391,7 @@ function EditorAppInner() {
         onComposerToggle={toggleComposer}
         browserOpen={browserOpen}
         onBrowserToggle={toggleBrowser}
+        hasNews={projectSessionReady && news.isUnseen}
         recording={recording}
         keyboardOpen={softwareKeyboard.open}
         onKeyboardToggle={softwareKeyboard.toggle}
@@ -412,6 +417,7 @@ function EditorAppInner() {
                 inert={!browserOpen ? true : undefined}
               >
                 <BrowserPanel active={browserOpen} />
+                <WhatsNewLine news={news} />
                 <div className="editor-browser-profile">
                   <ProfileMenu {...profileMenuProps} />
                 </div>
@@ -565,6 +571,7 @@ function EditorAppInner() {
         onOpenChange={(open) => setSettings((current) => ({ ...current, open }))}
         onChatSettingsChange={handleChatSettingsChange}
       />
+      <WhatsNewCard news={news} browserOpen={browserOpen} />
       <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
       {projectSessionReady && (
         <Welcome isSongEmpty={project.tracks.length === 0} onFirstClose={openComposer} />

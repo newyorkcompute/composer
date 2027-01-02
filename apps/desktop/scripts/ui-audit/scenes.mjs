@@ -1,3 +1,4 @@
+import desktopPackage from "../../package.json" with { type: "json" };
 import { dropFile, find, pointAt, press } from "../composer-app/controls.mjs";
 import { TEST_RECIPES } from "@composer/song/recipe-fixtures";
 import { LOOP_FILE, SONG_FILE } from "./fixtures.mjs";
@@ -727,7 +728,7 @@ export const SCENES = [
     id: "update-news",
     ownAppEnv: { COMPOSER_SERVER_URL: "http://127.0.0.1:1" },
     isAfterUpdate: true,
-    open: async () => {},
+    open: (page) => press(page, "button", `New in ${desktopPackage.version}`),
     shows: find("button", "See all changes"),
   },
 ];

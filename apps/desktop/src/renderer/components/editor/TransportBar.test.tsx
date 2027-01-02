@@ -110,6 +110,7 @@ describe("TransportBar", () => {
         keyboardHasPads={false}
         onMixerToggle={vi.fn()}
         onBrowserToggle={vi.fn()}
+        hasNews={false}
         recording={defaultRecording()}
       />,
     );
@@ -132,6 +133,7 @@ describe("TransportBar", () => {
         keyboardHasPads={false}
         onMixerToggle={vi.fn()}
         onBrowserToggle={vi.fn()}
+        hasNews={false}
         recording={defaultRecording()}
       />,
     );
@@ -151,6 +153,7 @@ describe("TransportBar", () => {
         keyboardHasPads={false}
         onMixerToggle={vi.fn()}
         onBrowserToggle={vi.fn()}
+        hasNews={false}
         recording={defaultRecording({ isRecording: true })}
       />,
     );
@@ -172,6 +175,7 @@ describe("TransportBar", () => {
         keyboardHasPads={false}
         onMixerToggle={vi.fn()}
         onBrowserToggle={vi.fn()}
+        hasNews={false}
         recording={defaultRecording({ isRecording: true, recordingKind })}
       />
     );

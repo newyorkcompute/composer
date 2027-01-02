@@ -1,5 +1,5 @@
 /**
- * What the card after an update says, for people who make music. Write it anew for each release,
+ * What the card about an update says, for people who make music. Write it anew for each release,
  * with at most three points. docs/releasing.md says when.
  */
 export const WHATS_NEW = {

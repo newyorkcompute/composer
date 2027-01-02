@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { beforeEach, expect, it, onTestFinished } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { UpdateNews } from "./update-news";
 
@@ -18,16 +18,29 @@ async function open(version: string, isWelcomeDue = false): Promise<UpdateNews> 
   return news;
 }
 
-it("has news once after each update, for one window", async () => {
+it("has news after each update until someone saw it, also after a restart", async () => {
   // Someone who had Composer before it kept its version.
+  expect((await open("0.1.10")).isUnseen()).toBe(true);
   const news = await open("0.1.10");
-  expect(news.take()).toBe(true);
-  expect(news.take()).toBe(false);
-  expect((await open("0.1.10")).take()).toBe(false);
-  expect((await open("0.1.11")).take()).toBe(true);
+  expect(news.isUnseen()).toBe(true);
+  await news.markSeen();
+  expect(news.isUnseen()).toBe(false);
+  expect((await open("0.1.10")).isUnseen()).toBe(false);
+  expect((await open("0.1.11")).isUnseen()).toBe(true);
+});
+
+it("stops after three days if nobody looks, also while Composer stays open", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => void vi.useRealTimers());
+  const news = await open("0.1.10");
+  vi.setSystemTime(Date.now() + 2.9 * 24 * 60 * 60 * 1000);
+  expect(news.isUnseen()).toBe(true);
+  vi.setSystemTime(Date.now() + 0.2 * 24 * 60 * 60 * 1000);
+  expect(news.isUnseen()).toBe(false);
+  expect((await open("0.1.10")).isUnseen()).toBe(false);
 });
 
 it("has no news for someone who just installed Composer", async () => {
-  expect((await open("0.1.10", true)).take()).toBe(false);
-  expect((await open("0.1.10")).take()).toBe(false);
+  expect((await open("0.1.10", true)).isUnseen()).toBe(false);
+  expect((await open("0.1.10")).isUnseen()).toBe(false);
 });

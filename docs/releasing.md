@@ -1,6 +1,6 @@
 # Releasing Composer
 
-Composer looks for a newer version when it starts, every 4 hours, and when the Mac wakes. It downloads one in the background, then shows an **Update** button at the top right. If a still newer version comes out before someone presses it, Composer downloads that one too, so they update only once. After an update, a small card says what is new. If macOS runs Composer from Downloads or the .dmg, where an app can't update itself, the button offers to move it to Applications first. **Composer → Check for Updates…** looks right away.
+Composer looks for a newer version when it starts, every 4 hours, and when the Mac wakes. It downloads one in the background, then shows an **Update** button at the top right. If a still newer version comes out before someone presses it, Composer downloads that one too, so they update only once. After an update, a line at the bottom of the left sidebar opens a small card that says what is new. The line goes once someone opened it, or after three days. The card stays in the profile menu and under **Help → What’s New in Composer**. If macOS runs Composer from Downloads or the .dmg, where an app can't update itself, the button offers to move it to Applications first. **Composer → Check for Updates…** looks right away.
 
 ## Make a release
 
