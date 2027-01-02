@@ -24,7 +24,8 @@ export function midiClipTakes(clip: MidiClip): MidiClipTake[] {
 }
 
 /** A shorter rest of a cut note can't be saved, and nobody would hear it. */
-const isLongEnough = ({ durationBeats }: { durationBeats: Beat }) => durationBeats >= MIN_NOTE_BEATS;
+export const isNoteLongEnough = ({ durationBeats }: { durationBeats: Beat }) =>
+  durationBeats >= MIN_NOTE_BEATS;
 
 /** The notes of a take where the clip is now, cut to its length. */
 function notesInClip(clip: MidiClip, take: MidiClipTake): MidiNote[] {
@@ -36,14 +37,15 @@ function notesInClip(clip: MidiClip, take: MidiClipTake): MidiNote[] {
   );
 }
 
-function notesWithin(notes: readonly MidiNote[], startBeat: Beat, endBeat: Beat): MidiNote[] {
+/** Notes between two beats, cut where they reach past them. */
+export function notesWithin(notes: readonly MidiNote[], startBeat: Beat, endBeat: Beat): MidiNote[] {
   return notes.flatMap((note) => {
     // Subtracting could make a whole note a little too short.
     if (note.startBeat >= startBeat && note.startBeat + note.durationBeats <= endBeat) return [note];
     const from = Math.max(note.startBeat, startBeat);
     const until = Math.min(note.startBeat + note.durationBeats, endBeat);
     const cut = { ...note, startBeat: from, durationBeats: until - from };
-    return isLongEnough(cut) ? [cut] : [];
+    return isNoteLongEnough(cut) ? [cut] : [];
   });
 }
 
@@ -99,7 +101,7 @@ export function writeOutMidiClipLoop(
     number: take.number,
     startBeat: clip.startBeat,
     notes: expandedMidiClipNotesInRange(take.clip, clip.startBeat, endBeat)
-      .filter(isLongEnough)
+      .filter(isNoteLongEnough)
       .map((note) => ({ ...note, id: nextNoteId() })),
   }));
   const playing = takes.find(({ number }) => number === playingNumber)!;
