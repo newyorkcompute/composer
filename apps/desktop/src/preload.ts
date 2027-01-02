@@ -35,6 +35,7 @@ const api: ComposerDesktopApi = {
   },
   songs: {
     publish: (song, mp3) => ipcRenderer.invoke(IPC_CHANNELS.songsPublish, song, mp3),
+    open: (song) => ipcRenderer.invoke(IPC_CHANNELS.songsOpen, song),
   },
   music: {
     generate: (request) =>

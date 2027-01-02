@@ -310,8 +310,6 @@ interface TransportExportMenuProps {
   onExportSong: (format: SongFormat, bars?: BarRange) => void;
   onExportMidi: (bars?: BarRange) => void;
   onExportStems: (bars?: BarRange) => void;
-  /** Undefined where songs can't go on the website. */
-  onPublishSong: (() => void) | undefined;
 }
 
 export function TransportExportMenu({
@@ -321,7 +319,6 @@ export function TransportExportMenu({
   onExportSong,
   onExportMidi,
   onExportStems,
-  onPublishSong,
 }: TransportExportMenuProps) {
   const [isOnlyBars, setIsOnlyBars] = useState(false);
   const bars = (isOnlyBars && selectedBars) || undefined;
@@ -333,9 +330,6 @@ export function TransportExportMenu({
       }}
       onAction={(value) => {
         switch (value) {
-          case "publish":
-            onPublishSong?.();
-            break;
           case "midi":
             onExportMidi(bars);
             break;
@@ -366,15 +360,6 @@ export function TransportExportMenu({
       </span>
       <MenuContent align="end" className="w-60">
         <div className="flex flex-col gap-0.5">
-          {onPublishSong && (
-            <>
-              <MenuItem value="publish" label="Publish song" stack>
-                <span>Publish song…</span>{" "}
-                <span className="text-xs font-normal text-muted-foreground">A page on heycomposer.com to share</span>
-              </MenuItem>
-              <MenuSeparator />
-            </>
-          )}
           <MenuCheckboxItem
             value="only-bars"
             disabled={!selectedBars}

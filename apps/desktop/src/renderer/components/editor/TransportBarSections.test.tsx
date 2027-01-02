@@ -28,7 +28,6 @@ function Harness({
   onExportSong = vi.fn(),
   onExportMidi = vi.fn(),
   onExportStems = vi.fn(),
-  onPublishSong,
   selectedBars = null,
 }: {
   canExportMidi?: boolean;
@@ -36,7 +35,6 @@ function Harness({
   onExportSong?: (format: string) => void;
   onExportMidi?: () => void;
   onExportStems?: () => void;
-  onPublishSong?: () => void;
 }) {
   return (
     <TransportExportMenu
@@ -46,7 +44,6 @@ function Harness({
       onExportSong={onExportSong}
       onExportMidi={onExportMidi}
       onExportStems={onExportStems}
-      onPublishSong={onPublishSong}
     />
   );
 }
@@ -215,17 +212,6 @@ describe("TransportExportMenu", () => {
     const item = screen.getByRole("menuitemcheckbox", { name: /^Only selected bars/ });
     expect(item).toHaveAttribute("aria-disabled", "true");
     expect(item).toHaveTextContent("Drag above the bar numbers first");
-  });
-
-  it("offers to publish only where songs can go on the website", async () => {
-    const onPublishSong = vi.fn();
-    const { rerender } = render(<Harness />, { wrapper: TransportToolbar });
-    await userEvent.click(screen.getByRole("button", { name: "Export" }));
-    expect(screen.queryByRole("menuitem", { name: /Publish song/ })).toBeNull();
-
-    rerender(<Harness onPublishSong={onPublishSong} />);
-    await userEvent.click(await screen.findByRole("menuitem", { name: /Publish song/ }));
-    expect(onPublishSong).toHaveBeenCalledOnce();
   });
 
   it("keeps MIDI export discoverable while disabled when there are no MIDI notes", async () => {

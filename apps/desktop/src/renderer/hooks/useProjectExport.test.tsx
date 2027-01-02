@@ -2,6 +2,7 @@
 import "../../test/setup-react";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfirmAlertDialog } from "@composer/ui/components/alert-dialog";
 import { Toaster } from "@composer/ui/components/toast";
@@ -76,6 +77,7 @@ const BARS = { startBar: 4, endBar: 8 };
 function ExportHarness() {
   const { exportSong, exportStems, exportMidi, publishSong, cancelBounce, exportConfirmController } =
     useProjectExport();
+  const [published, setPublished] = useState("");
 
   return (
     <div>
@@ -100,12 +102,13 @@ function ExportHarness() {
       <button type="button" onClick={() => void exportMidi()}>
         Export MIDI
       </button>
-      <button type="button" onClick={() => void publishSong(DETAILS)}>
+      <button type="button" onClick={() => void publishSong(DETAILS).then((result) => setPublished(JSON.stringify(result)))}>
         Publish
       </button>
       <button type="button" onClick={cancelBounce}>
         Cancel Bounce
       </button>
+      <output>{published}</output>
       <ConfirmAlertDialog controller={exportConfirmController} />
       <Toaster />
     </div>
@@ -168,6 +171,8 @@ describe("useProjectExport", () => {
 
   it("publishes the finished mix as an MP3, with its length and loudness", async () => {
     const mp3 = new Uint8Array([1, 2, 3]);
+    const url = "https://composer.test/songs/abc";
+    vi.mocked(window.composer.songs.publish).mockResolvedValue(url);
     exportSong.mockResolvedValue({
       wav: new Uint8Array(1044),
       durationSeconds: 61,
@@ -179,31 +184,22 @@ describe("useProjectExport", () => {
     render(<ExportHarness />);
     await userEvent.click(screen.getByRole("button", { name: "Publish" }));
 
-    expect(await screen.findByText(/^Song published\./)).toBeInTheDocument();
+    expect(await screen.findByText(`{"url":"${url}","note":null}`)).toBeInTheDocument();
     expect(window.composer.songs.publish).toHaveBeenCalledExactlyOnceWith(
       { ...DETAILS, seconds: 61, loudness: expect.any(Array), aiCompanies: [] },
       mp3,
     );
   });
 
-  it("offers the song's link when no browser opened", async () => {
-    const user = userEvent.setup();
-    const writeText = vi.spyOn(navigator.clipboard, "writeText");
-    const url = "https://composer.test/songs/abc";
-    vi.mocked(window.composer.songs.publish).mockResolvedValue({ url, isPageOpen: false });
-    exportSong.mockResolvedValue({
-      wav: new Uint8Array(1044),
-      durationSeconds: 61,
-      missingAssets: [],
-      sampleRate: 44100,
-      effectWarnings: [],
-    });
-    encodeSong.mockResolvedValue(new Uint8Array(1));
+  it("says why publishing failed, and nothing when they stopped it", async () => {
+    exportSong.mockRejectedValueOnce(new Error("no audio"));
     render(<ExportHarness />);
-    await user.click(screen.getByRole("button", { name: "Publish" }));
-    await user.click(await screen.findByRole("button", { name: "Copy link" }));
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+    expect(await screen.findByText(/"problem":"Couldn’t publish the song\./)).toBeInTheDocument();
 
-    expect(writeText).toHaveBeenCalledExactlyOnceWith(url);
+    exportSong.mockRejectedValueOnce(new BounceCancelledError());
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+    expect(await screen.findByText('{"problem":null}')).toBeInTheDocument();
   });
 
   it("sends nothing when the song is too long for the website", async () => {

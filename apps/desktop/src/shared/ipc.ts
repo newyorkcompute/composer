@@ -83,11 +83,15 @@ import type {
   SpliceStatus,
 } from "./splice";
 
+export const SONG_PLACES = ["page", "x"] as const;
+export type SongPlace = (typeof SONG_PLACES)[number];
+
 export const IPC_CHANNELS = {
   ...AGENT_IPC_CHANNELS,
   dictationTranscribe: "dictation:transcribe",
   feedbackSend: "feedback:send",
   songsPublish: "songs:publish",
+  songsOpen: "songs:open",
   musicGenerate: "music:generate",
   musicInpaint: "music:inpaint",
   musicExtend: "music:extend",
@@ -360,8 +364,10 @@ export interface ComposerDesktopApi {
     send(feedback: Feedback): Promise<void>;
   };
   songs: {
-    /** Puts an MP3 on Composer's website, and opens its page in the browser. */
-    publish(song: PublishSongRequest, mp3: Uint8Array): Promise<{ url: string; isPageOpen: boolean }>;
+    /** Puts an MP3 on Composer's website. Gives the address of its page. */
+    publish(song: PublishSongRequest, mp3: Uint8Array): Promise<string>;
+    /** Opens a song that was just published in the browser: its page, or a post on X with its link. */
+    open(song: { url: string; title: string; place: SongPlace }): Promise<void>;
   };
   music: {
     generate(

@@ -1,7 +1,7 @@
 "use client";
 
 import { barBeats, timeSignatureLabel } from "@composer/song/time-signature";
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import {
   Undo2,
   Redo2,
@@ -11,7 +11,6 @@ import { ProjectSettingsPopover } from "@/components/editor/ProjectSettingsPopov
 import { ConfirmAlertDialog } from "@composer/ui/components/alert-dialog";
 import { EditorButton } from "@/components/ui/editor-chrome";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
-import { getCredits, subscribeCredits } from "@/hooks/credits";
 import { useProjectExport } from "@/hooks/useProjectExport";
 import { useProjectContent, useProjectSelection, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
@@ -34,7 +33,7 @@ import {
   TransportProjectStatus,
   TransportToolsCluster,
 } from "./TransportBarSections";
-import { PublishSongDialog } from "./PublishSongDialog";
+import { PublishSong } from "./PublishSong";
 import { UpdateButton } from "./UpdateButton";
 import { ComposerLogo } from "@composer/ui/composer-logo";
 
@@ -180,6 +179,8 @@ export function TransportBar({
     exportStems,
     exportMidi,
     publishSong,
+    showExportNotice,
+    bounceProgress,
     cancelBounce,
     isBouncing,
     canExportMidi,
@@ -189,8 +190,6 @@ export function TransportBar({
   const [metronomeEnabled, setMetronomeEnabled] = useState(() =>
     audioEngine.isMetronomeEnabled(),
   );
-  const canPublish = useSyncExternalStore(subscribeCredits, getCredits)?.songs === true;
-  const [publishOpen, setPublishOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const beatsPerBar = barBeats(project.timeSignature);
   const projectEndBeat = barsToBeats(project.lengthBars, project.timeSignature);
@@ -278,7 +277,16 @@ export function TransportBar({
               onExportSong={(format, bars) => void exportSong(format, bars)}
               onExportMidi={(bars) => void exportMidi(bars)}
               onExportStems={(bars) => void exportStems(bars)}
-              onPublishSong={canPublish ? () => setPublishOpen(true) : undefined}
+            />
+            <PublishSong
+              // Another song starts with an empty form.
+              key={projectGeneration}
+              project={project}
+              disabled={isBouncing || isRecording}
+              progress={bounceProgress}
+              onCancel={cancelBounce}
+              onPublish={publishSong}
+              onNotice={showExportNotice}
             />
           </div>
         </div>
@@ -327,16 +335,6 @@ export function TransportBar({
           <TransportChatButton chatOpen={composerOpen} onChatToggle={onComposerToggle} />
         </div>
         <ConfirmAlertDialog controller={exportConfirmController} />
-        {canPublish && (
-          <PublishSongDialog
-            // Another song starts with an empty form.
-            key={projectGeneration}
-            project={project}
-            open={publishOpen}
-            onOpenChange={setPublishOpen}
-            onPublish={publishSong}
-          />
-        )}
       </Toolbar>
     </header>
   );
