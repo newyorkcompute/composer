@@ -3,9 +3,6 @@ name: Weekly random test
 # The nightly run uses the app at random for four minutes. This one goes on for much longer, for
 # problems that take a while to show up. nightly-report.yml opens an issue when it fails.
 on:
-  # TEMPORARY, to try the long run before merging.
-  push:
-    branches: [claude/project-thread-g6i4kj]
   schedule:
     # Sundays at 09:00 UTC, after the nightly run.
     - cron: '0 9 * * 0'

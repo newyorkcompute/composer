@@ -99,7 +99,7 @@ describe("APPLY_PREVIEW selection continuity", () => {
       selection: {
         trackIds: ["trk-drums"],
         clipIds: [],
-        noteIds: ["n-piano"],
+        noteIds: ["n-k1"],
         barRange: { startBar: 8, endBar: 16 },
       },
     });

@@ -23,6 +23,7 @@ import {
   hasTakeParts,
   selectTakeInProject,
 } from "./clip-takes";
+import { existingSelection } from "./existing-selection";
 import { selectionAfterReplacingClips } from "./apply-midi-selection";
 import {
   isStagedTrack,
@@ -331,7 +332,10 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       return { ...state, preview: null };
 
     case "COMMIT_PATCHES": {
-      const next = withCommitted(state, (project) => applyPatches(project, action.patches));
+      const next = withCommitted(state, (project) => {
+        const edited = applyPatches(project, action.patches);
+        return { ...edited, selection: existingSelection(edited) };
+      });
       return action.joinsLastEdit ? { ...next, past: state.past } : next;
     }
 
