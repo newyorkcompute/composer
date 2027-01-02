@@ -67,8 +67,8 @@ export function restoreTrack(now: Project, then: Project, trackId: TrackId): Res
     (current && clipsOf(current).some(({ id }) => elsewhereThen.has(id)));
   if (hasClipsMoved) return { problem: "clips-moved" };
 
-  const atTempo = withTempo(then, now.tempo).tracks.find(({ id }) => id === trackId)!;
-  const restored = withNewerTakes(withoutGoneChannels(atTempo, now), current);
+  const [atTempo] = withTempo({ ...then, tracks: [old] }, now.tempo).tracks;
+  const restored = withNewerTakes(withoutGoneChannels(atTempo!, now), current);
   // It may differ only by takes that stay, or by following the tempo.
   if (current && isSameData(restored, current)) return { problem: "unchanged" };
   if (current && changesLockedClip(current, restored)) return { problem: "locked" };
