@@ -10,6 +10,7 @@ import { useProfile } from "@/hooks/useProfile";
 import { ProfileMenu } from "./ProfileMenu";
 
 const onOpenSettings = vi.fn();
+const onShowNews = vi.fn();
 const onSendFeedback = vi.fn();
 
 function Harness() {
@@ -18,6 +19,7 @@ function Harness() {
     <ProfileMenu
       profile={profile}
       onOpenSettings={onOpenSettings}
+      onShowNews={onShowNews}
       onSendFeedback={onSendFeedback}
     />
   );
@@ -54,7 +56,7 @@ const choose = async (item: string | RegExp) => {
   await userEvent.click(await screen.findByRole("menuitem", { name: item }));
 };
 
-it("shows whoever is signed in, and leads to their settings, usage, feedback and sign-out", async () => {
+it("shows whoever is signed in, and leads to their settings, usage, news, feedback and sign-out", async () => {
   const getPicture = vi.fn().mockResolvedValue("data:image/png;base64,ana");
   const openPage = vi.fn().mockResolvedValue(undefined);
   const signOut = vi.fn().mockResolvedValue(undefined);
@@ -70,6 +72,8 @@ it("shows whoever is signed in, and leads to their settings, usage, feedback and
 
   await choose(/^Settings/);
   expect(onOpenSettings).toHaveBeenCalledOnce();
+  await choose(/^What’s new/);
+  expect(onShowNews).toHaveBeenCalledOnce();
   await choose(/^Send feedback/);
   expect(onSendFeedback).toHaveBeenCalledOnce();
   await userEvent.click(screen.getByRole("button", { name: /^Profile menu/ }));

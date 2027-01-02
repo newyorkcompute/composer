@@ -234,7 +234,8 @@ export const IPC_CHANNELS = {
   updatesGetStatus: "updates:get-status",
   updatesInstall: "updates:install",
   updatesChanged: "updates:changed",
-  updatesTakeNews: "updates:take-news",
+  updatesHasNews: "updates:has-news",
+  updatesMarkNewsSeen: "updates:mark-news-seen",
   updatesOpenReleaseNotes: "updates:open-release-notes",
   mcpGetStatus: "mcp:get-status",
   mcpSetAllowed: "mcp:set-allowed",
@@ -251,6 +252,7 @@ export type MenuCommand =
   | "settings"
   | "shortcuts"
   | "welcome"
+  | "whatsNew"
   | "feedback"
   | "undo"
   | "redo";
@@ -511,8 +513,9 @@ export interface ComposerDesktopApi {
     /** Restarts into an update that is ready, or opens the page to download it from. */
     install(): Promise<void>;
     onChange(listener: (status: AppUpdateStatus) => void): () => void;
-    /** True once after an update, for the first window that asks. */
-    takeNews(): Promise<boolean>;
+    /** True for a few days after an update, until someone saw what is new. */
+    hasNews(): Promise<boolean>;
+    markNewsSeen(): Promise<void>;
     /** Opens all that is new in this version, in the browser. */
     openReleaseNotes(): Promise<void>;
   };

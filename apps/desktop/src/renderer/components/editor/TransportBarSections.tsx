@@ -43,6 +43,7 @@ import {
 import { useHearInput } from "@/hooks/useHearInput";
 import { IS_MAC } from "@/lib/editor/is-mac";
 import { CHAT_SHORTCUT, shortcutLabel } from "@/lib/editor/shortcut-list";
+import { WHATS_NEW } from "@/lib/whats-new";
 import { KEYBOARD_SHORTCUT_LABEL } from "@/lib/midi/typing-keys";
 import { InputLevelMeter } from "./InputLevelMeter";
 
@@ -92,16 +93,31 @@ const TOGGLE_DISC = "editor-transport-disc editor-transport-disc-toggle";
 export function TransportBrowserToggle({
   browserOpen,
   onBrowserToggle,
+  hasNews,
 }: {
   browserOpen: boolean;
   onBrowserToggle: () => void;
+  /** Something in the browser is new, which a dot tells while it is closed. */
+  hasNews: boolean;
 }) {
+  const showsNews = hasNews && !browserOpen;
+  const label = showsNews ? `Show browser, new in ${WHATS_NEW.version}` : "Show browser";
   return (
     <TransportButton
-      label="Show browser"
-      tooltip={browserOpen ? "Hide browser" : "Show browser"}
-      icon={browserOpen ? <PanelLeftClose size={16} /> : <PanelLeft size={16} />}
-      className="shrink-0"
+      label={label}
+      tooltip={browserOpen ? "Hide browser" : label}
+      icon={
+        <>
+          {browserOpen ? <PanelLeftClose size={16} /> : <PanelLeft size={16} />}
+          {showsNews && (
+            <span
+              className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-(--color-news)"
+              aria-hidden
+            />
+          )}
+        </>
+      }
+      className="relative shrink-0"
       aria-pressed={browserOpen}
       onClick={onBrowserToggle}
     />

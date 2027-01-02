@@ -20,9 +20,13 @@ export function registerUpdateIpcHandlers(
     trustedWindow(event);
     return installUpdate(updates, app.getVersion());
   });
-  ipcMain.handle(IPC_CHANNELS.updatesTakeNews, (event) => {
+  ipcMain.handle(IPC_CHANNELS.updatesHasNews, (event) => {
     trustedWindow(event);
-    return news.take();
+    return news.isUnseen();
+  });
+  ipcMain.handle(IPC_CHANNELS.updatesMarkNewsSeen, (event) => {
+    trustedWindow(event);
+    return news.markSeen();
   });
   ipcMain.handle(IPC_CHANNELS.updatesOpenReleaseNotes, (event) => {
     trustedWindow(event);

@@ -6,6 +6,7 @@ import {
   CircleUser,
   ExternalLink,
   Gauge,
+  Gift,
   LogOut,
   Megaphone,
   Settings,
@@ -33,6 +34,7 @@ import { SETTINGS_SHORTCUT, shortcutLabel } from "@/lib/editor/shortcut-list";
 interface ProfileMenuProps {
   profile: Profile;
   onOpenSettings: () => void;
+  onShowNews: () => void;
   onSendFeedback: () => void;
   /** Only the picture, for where there is no room for the name. */
   compact?: boolean;
@@ -95,6 +97,7 @@ function PersonMenu({
   profile,
   label,
   onOpenSettings,
+  onShowNews,
   onSendFeedback,
   compact,
 }: ProfileMenuProps & { label: string }) {
@@ -110,6 +113,9 @@ function PersonMenu({
             break;
           case "usage":
             void window.composer.account.openPage("account");
+            break;
+          case "whats-new":
+            onShowNews();
             break;
           case "feedback":
             onSendFeedback();
@@ -161,6 +167,10 @@ function PersonMenu({
             </span>
           </MenuItem>
         )}
+        <MenuItem value="whats-new" compact>
+          <MenuItemIcon><Gift /></MenuItemIcon>
+          What’s new
+        </MenuItem>
         <MenuItem value="feedback" compact>
           <MenuItemIcon><Megaphone /></MenuItemIcon>
           Send feedback

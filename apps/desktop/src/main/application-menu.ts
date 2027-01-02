@@ -256,6 +256,10 @@ export class ApplicationMenu {
             click: () => send("welcome"),
           },
           {
+            label: "What’s New in Composer",
+            click: () => send("whatsNew"),
+          },
+          {
             label: "Send Feedback…",
             click: () => send("feedback"),
           },

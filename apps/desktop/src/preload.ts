@@ -156,7 +156,8 @@ const api: ComposerDesktopApi = {
     getStatus: () => ipcRenderer.invoke(IPC_CHANNELS.updatesGetStatus),
     install: () => ipcRenderer.invoke(IPC_CHANNELS.updatesInstall),
     onChange: subscribe(IPC_CHANNELS.updatesChanged),
-    takeNews: () => ipcRenderer.invoke(IPC_CHANNELS.updatesTakeNews),
+    hasNews: () => ipcRenderer.invoke(IPC_CHANNELS.updatesHasNews),
+    markNewsSeen: () => ipcRenderer.invoke(IPC_CHANNELS.updatesMarkNewsSeen),
     openReleaseNotes: () => ipcRenderer.invoke(IPC_CHANNELS.updatesOpenReleaseNotes),
   },
   reports: {
