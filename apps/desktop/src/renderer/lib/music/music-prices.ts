@@ -14,15 +14,12 @@ const isOnCredits = (providerId: MusicProviderId, newSongsOnlyIds: readonly Musi
 const inCredits = (providerId: MusicProviderId) =>
   paysWithCredits() && isOnCredits(providerId, getMusicProviderSelectionSnapshot().newSongsOnlyIds);
 
-/** What new music from a service costs, such as "10 credits a song", in what pays for it. */
-export const musicRate = (
+/** Whether credits pay for new music from a service. If not, the user's own key does. */
+export const isMusicOnCredits = (
   providerId: MusicProviderId,
   payment: AiPayment | undefined,
   newSongsOnlyIds: readonly MusicProviderId[],
-) =>
-  listPrices.musicRate(providerId, {
-    inCredits: payment === "credits" && isOnCredits(providerId, newSongsOnlyIds),
-  });
+) => payment === "credits" && isOnCredits(providerId, newSongsOnlyIds);
 
 /** What a job costs whoever asks for it: credits, or about how much on their own key. */
 export const musicPrice = (providerId: MusicProviderId, job?: MusicJob) =>

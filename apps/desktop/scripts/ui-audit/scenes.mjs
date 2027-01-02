@@ -525,7 +525,7 @@ export const SCENES = [
   {
     id: "model-menu",
     open: (page) => press(page, "button", "Models: Gemini 4 Neon · Lyria 4"),
-    shows: find("menuitemradio", "Gemini Helium"),
+    shows: find("menuitemradio", "Gemini Helium $0.04"),
   },
   {
     id: "effort-menu",

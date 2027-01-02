@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useState, type ComponentProps } from "react";
+import type { ComponentProps } from "react";
 import { Button } from "@composer/ui/components/button";
-
-const SHOW_COPIED_MS = 2000;
+import { useCopy } from "@/components/use-copy";
 
 interface CopyButtonProps extends Pick<ComponentProps<typeof Button>, "variant" | "aria-describedby"> {
   label: string;
@@ -12,24 +11,9 @@ interface CopyButtonProps extends Pick<ComponentProps<typeof Button>, "variant" 
 }
 
 export function CopyButton({ label, text, ...props }: CopyButtonProps) {
-  const [state, setState] = useState<"ready" | "copied" | "failed">("ready");
-
-  useEffect(() => {
-    if (state === "ready") return;
-    const timer = setTimeout(() => setState("ready"), SHOW_COPIED_MS);
-    return () => clearTimeout(timer);
-  }, [state]);
-
-  async function copy() {
-    const isCopied = await navigator.clipboard.writeText(text()).then(
-      () => true,
-      () => false,
-    );
-    setState(isCopied ? "copied" : "failed");
-  }
-
+  const { state, copy } = useCopy();
   return (
-    <Button size="xl" onClick={() => void copy()} {...props}>
+    <Button size="xl" onClick={() => void copy(text())} {...props}>
       <span aria-live="polite">{{ ready: label, copied: "Copied", failed: "Couldn’t copy" }[state]}</span>
     </Button>
   );

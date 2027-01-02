@@ -11,7 +11,7 @@ import { useSongPlayback } from "./SongPlayback";
 import { submitTo } from "./submit-form";
 
 export function CommentForm({ songId, needsName }: { songId: string; /** They have no profile yet. */ needsName: boolean }) {
-  const { second } = useSongPlayback();
+  const second = useSongPlayback().playback?.second ?? 0;
   const [text, setText] = useState("");
   const [state, action, isPending] = useActionState(
     async (previous: CommentState, form: FormData) => {

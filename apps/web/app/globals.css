@@ -156,7 +156,7 @@
   }
 
   /* The player lies over the end of the page. */
-  body.has-song-player {
+  body:has(> .song-player) {
     padding-bottom: 68px;
   }
 

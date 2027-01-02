@@ -14,7 +14,10 @@ import { Button } from "@composer/ui/components/button";
 import { removeSong } from "@/app/(site)/songs/[id]/actions";
 import { ActionButton } from "@/components/ActionButton";
 
+import { usePlayer } from "./Player";
+
 export function DeleteSongButton({ songId }: { songId: string }) {
+  const { remove } = usePlayer();
   return (
     <AlertDialog>
       <AlertDialogTrigger render={<Button variant="danger-quiet" size="xl" />}>Delete song</AlertDialogTrigger>
@@ -26,7 +29,14 @@ export function DeleteSongButton({ songId }: { songId: string }) {
         </AlertDialogDescription>
         <div className="mt-5 flex justify-end gap-2">
           <AlertDialogClose render={<Button variant="ghost" size="xl" />}>Keep it</AlertDialogClose>
-          <ActionButton variant="destructive" size="xl" action={removeSong.bind(null, songId)}>
+          <ActionButton
+            variant="destructive"
+            size="xl"
+            action={() => {
+              remove(songId);
+              return removeSong(songId);
+            }}
+          >
             Delete song
           </ActionButton>
         </div>
