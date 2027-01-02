@@ -86,6 +86,11 @@ export function useSongCheckpoints({
     [],
   );
 
+  const clearError = useCallback(
+    () => setCheckpoints((now) => ({ ...now, error: null })),
+    [],
+  );
+
   /** Resolves to whether the song changed. One at a time, and never into another project. */
   const restore = async (read: () => Promise<(() => void) | null>): Promise<boolean> => {
     if (isRestoringRef.current) return false;
@@ -163,13 +168,11 @@ export function useSongCheckpoints({
       if (!then) return null;
       const result = withTrackRestored(storeRef.current.committed, then, trackId);
       if ("problem" in result) return null;
-      return () => dispatch({ type: "RESTORE_PROJECT", project: result.project });
+      return () => {
+        dispatch({ type: "RESTORE_PROJECT", project: result.project });
+        clearError();
+      };
     });
-
-  const clearError = useCallback(
-    () => setCheckpoints((now) => ({ ...now, error: null })),
-    [],
-  );
 
   /** What it restores was read before, so the chat must not change until it is done. */
   const isRestoring = useCallback(() => isRestoringRef.current, []);

@@ -177,6 +177,9 @@ describe("useSongCheckpoints", () => {
         expect(await restoring).toBe(false);
       });
       expect(pans()).toEqual([0.5, 0.5]);
+      expect(result.current.checkpoints.error).not.toBeNull();
+      await act(() => result.current.checkpoints.restoreTrack("second", first!.id));
+      expect(result.current.checkpoints.error).toBeNull();
     });
   });
 });

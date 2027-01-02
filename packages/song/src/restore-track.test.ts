@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addClipTake, selectTakeInProject } from "./clip-takes";
+import { addClipTake, clipTakes, removeClipTakes, selectTakeInProject } from "./clip-takes";
 import { EMPTY_PROJECT } from "./empty";
 import { applyPatches, createEmptyAudioTrack, createEmptyMidiTrack } from "./helpers";
 import { addMidiClipTake } from "./midi-clip-takes";
@@ -99,6 +99,34 @@ describe("restoreTrack", () => {
     expect(again).toMatchObject({ assetPath: "assets/new.wav", startBeat: 16, durationBeats: 16 });
   });
 
+  it("keeps a new audio take that got the number of a removed one", () => {
+    const take = (name: string) => ({ assetPath: `assets/${name}.wav`, gain: 1, shiftBeats: 0 });
+    const two = addClipTake(LOOP, take("old"));
+    const before = change(SONG, "loop", { clips: [two] });
+    const now = change(SONG, "loop", { clips: [addClipTake(removeClipTakes(two, [2]), take("new"))] });
+    const { project } = restored(now, "loop", before);
+    const takes = clipTakes(track<AudioTrack>(project, "loop").clips[0]!);
+    expect(takes.map(({ number, assetPath }) => [number, assetPath])).toEqual([
+      [1, "assets/loop.wav"],
+      [2, "assets/old.wav"],
+      [3, "assets/new.wav"],
+    ]);
+    expect(restoreTrack(project, before, "loop")).toEqual({ problem: "unchanged" });
+  });
+
+  it("refuses rather than drop a take that has no room", () => {
+    const take = (number: number) => ({ assetPath: `assets/${number}.wav`, gain: 1, shiftBeats: 0 });
+    let full = LOOP;
+    for (let number = 2; number <= 50; number += 1) full = addClipTake(full, take(number));
+    const removed = Array.from({ length: 48 }, (_, index) => index + 2);
+    const now = change(SONG, "loop", { clips: [addClipTake(removeClipTakes(full, removed), take(51))] });
+    const before = change(SONG, "loop", { clips: [full] });
+    expect(restoreTrack(now, before, "loop")).toEqual({ problem: "too-many-takes" });
+    expect(restored(change(before, "loop", { volume: 0.1 }), "loop", before).project.tracks).toEqual(
+      before.tracks,
+    );
+  });
+
   it("keeps rewritten notes as a take, unless a loop would cut them", () => {
     const [clip] = track(SONG, "drums").clips;
     const now = change(SONG, "drums", { clips: [addMidiClipTake(clip!, [note("new", 50)])] });
@@ -157,6 +185,12 @@ describe("restoreTrack", () => {
     expect(track(restored(louder, "drums", lockedBefore).project, "drums")).toEqual(
       track(lockedBefore, "drums"),
     );
+    // Locked audio follows the tempo too, and comes back just as it is.
+    const lockedLoop = change(SONG, "loop", { clips: [{ ...LOOP, locked: true }] });
+    const slower = applyPatches(lockedLoop, [{ type: "setTempo", tempo: SONG.tempo / 2 }]);
+    expect(restored(change(slower, "loop", { volume: 0.1 }), "loop", lockedLoop).project.tracks).toEqual(
+      slower.tracks,
+    );
   });
 
   it("brings a deleted track back where it was, and makes room for it", () => {
@@ -164,6 +198,8 @@ describe("restoreTrack", () => {
     const { project } = restored(now, "bass");
     expect(project.tracks.map(({ id }) => id)).toEqual(["drums", "bass", "loop"]);
     expect(project.lengthBars).toBe(4);
+    const long = change(SONG, "bass", { clips: [{ ...midiClip("bass"), startBeat: 50_000 }] });
+    expect(restored(now, "bass", long).project.lengthBars).toBe(10_000);
     const first = restored({ ...SONG, tracks: SONG.tracks.slice(1) }, "drums").project;
     expect(first.tracks[0]!.id).toBe("drums");
   });

@@ -104,6 +104,7 @@ const PROBLEMS: Record<Exclude<RestoreTrackProblem, "missing" | "unchanged">, st
   "bars-moved": "The song’s bars have been rearranged since.",
   "clips-moved": "Its clips have moved to or from another track since.",
   "too-many-tracks": "The song has no room for another track.",
+  "too-many-takes": "A clip would have too many takes. Remove some first.",
 };
 
 /** What restoring each track does to the song now. Leaves out those that are back already. */
