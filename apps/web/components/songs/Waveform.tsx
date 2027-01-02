@@ -33,8 +33,8 @@ export function Waveform({
 }) {
   const second = playback?.second ?? 0;
   const playedRef = useRef<HTMLDivElement>(null);
-  useExactTime(playback, (now) => {
-    if (playedRef.current) playedRef.current.style.clipPath = `inset(0 ${100 - (now / seconds) * 100}% 0 0)`;
+  useExactTime(playback, seconds, (played) => {
+    if (playedRef.current) playedRef.current.style.clipPath = `inset(0 ${100 - played * 100}% 0 0)`;
   });
 
   const shape = waveShape(loudness);

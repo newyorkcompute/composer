@@ -43,10 +43,12 @@ afterEach(() => {
 });
 
 function List() {
-  const { play, remove } = usePlayer();
+  const { play, moveTo, remove } = usePlayer();
   return (
     <>
       <Button onClick={() => play(FIRST, { queue: [FIRST, SECOND] })}>Play the list</Button>
+      <Button onClick={() => moveTo(FIRST, 30)}>Middle of the first</Button>
+      <Button onClick={() => moveTo({ ...SECOND, seconds: 120 }, 30)}>Same moment of a longer one</Button>
       <Button onClick={() => remove(FIRST.id)}>Delete</Button>
     </>
   );
@@ -96,4 +98,13 @@ it("stops a song that is deleted", () => {
   press("Delete");
   expect(isPaused).toBe(true);
   expect(screen.queryByRole("region", { name: "Player" })).toBeNull();
+});
+
+it("draws the right part of a paused wave when a longer song takes over at the same moment", () => {
+  render(site(<List />));
+  const played = () => document.querySelector<HTMLElement>(".song-player [style*=clip-path]")!.style.clipPath;
+  press("Middle of the first");
+  expect(played()).toBe("inset(0px 50% 0px 0px)");
+  press("Same moment of a longer one");
+  expect(played()).toBe("inset(0px 75% 0px 0px)");
 });

@@ -161,8 +161,8 @@ function SongPosition({
 }) {
   const { second } = playback;
   const lineRef = useRef<HTMLDivElement>(null);
-  useExactTime(playback, (now) => {
-    if (lineRef.current) lineRef.current.style.width = `${(now / song.seconds) * 100}%`;
+  useExactTime(playback, song.seconds, (played) => {
+    if (lineRef.current) lineRef.current.style.width = `${played * 100}%`;
   });
 
   return (
