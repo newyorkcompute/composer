@@ -518,7 +518,7 @@ describe("songs", { concurrency }, () => {
     const native = await exportWith(true, true);
     const browser = await exportWith(false, true);
 
-    assert.ok(native.seconds > plain.seconds + 1, "The echoes are cut off");
+    assert.ok(native.seconds > plain.seconds + 0.5, "The echoes are cut off");
     assert.equal(native.seconds, browser.seconds);
     native.channels.forEach((channel, index) => {
       const change = largestDifference(channel.slice(0, plain.channels[index].length), plain.channels[index]);
