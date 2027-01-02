@@ -692,6 +692,9 @@ export const SCENES = [
       await press(page, "button", "More in the audio editor");
       await press(page, "button", "Hear take 1");
       await press(page, "button", "Stop");
+      // It stops wherever the computer got to, which can be right on top of the ruler's "1".
+      const playhead = await page.waitForSelector(find("slider", "Timeline playhead position"));
+      await playhead.press("Home");
     },
     shows: find("slider", "Change from take 1 to take 2"),
   },

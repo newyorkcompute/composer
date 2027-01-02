@@ -3,11 +3,12 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import { emailOwner } from "@/lib/email-owner";
 import { addComment, isPosted, postComment } from "@/lib/songs/comments";
+import { PictureProblem } from "@/lib/songs/pictures";
 import { ensureProfile, profileOf } from "@/lib/songs/profiles";
-import { deleteSong, songById, type Song } from "@/lib/songs/songs";
+import { changeCover, deleteSong, songById, type Song } from "@/lib/songs/songs";
 import { callDatabase } from "@/lib/supabase/clients";
 
-import { allowComment, likeSong, removeSong, report, writeComment } from "./actions";
+import { allowComment, likeSong, removeSong, report, saveCover, writeComment } from "./actions";
 
 const COMMENT_ID = "5b0c3c0e-6f0e-4c55-9d1c-0d2f6f3f7a11";
 const SONG: Song = {
@@ -18,6 +19,8 @@ const SONG: Song = {
   description: "",
   lyrics: "",
   cover: "easy-now",
+  cover_picture: null,
+  cover_color: null,
   seconds: 61,
   loudness: [50, 100],
   ai_companies: [],
@@ -38,6 +41,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/account", () => ({ currentAccount: async () => viewer }));
 vi.mock("@/lib/email-owner");
 vi.mock("@/lib/songs/comments");
+vi.mock("@/lib/songs/pictures", () => ({ PictureProblem: class extends Error {} }));
 vi.mock("@/lib/songs/profiles");
 vi.mock("@/lib/songs/songs");
 vi.mock("@/lib/supabase/clients");
@@ -91,6 +95,36 @@ test("only the song's owner lets a waiting comment through, or deletes the song"
   await allowComment("abc", COMMENT_ID);
   expect(postComment).toHaveBeenCalledWith("abc", COMMENT_ID);
   await expect(removeSong("abc")).rejects.toThrow("redirect to /mara-voss");
+});
+
+const picture = new File(["x"], "songCover.jpg", { type: "image/jpeg" });
+function change(cover: string | File) {
+  const data = new FormData();
+  data.set("cover", cover);
+  return saveCover("abc", { status: "idle" }, data);
+}
+
+test("only the song's owner changes its cover", async () => {
+  await expect(change("rain-check")).rejects.toThrow("owner");
+  expect(changeCover).not.toHaveBeenCalled();
+
+  viewer = { id: "mara", email: "mara@example.com" };
+  expect(await change("rain-check")).toEqual({ status: "saved" });
+  expect(await change(picture)).toEqual({ status: "saved" });
+  expect(vi.mocked(changeCover).mock.calls).toEqual([
+    ["mara", "abc", "rain-check"],
+    ["mara", "abc", expect.any(File)],
+  ]);
+  expect(updateTag).toHaveBeenCalledWith("account:mara");
+});
+
+test("says why a cover can't be used, and takes none that isn't ours or a picture", async () => {
+  viewer = { id: "mara", email: "mara@example.com" };
+  expect(await change("no-such-cover")).toMatchObject({ status: "error" });
+  expect(await change(new File([], "empty.jpg"))).toMatchObject({ status: "error" });
+  expect(changeCover).not.toHaveBeenCalled();
+  vi.mocked(changeCover).mockRejectedValue(new PictureProblem("Not that one."));
+  expect(await change(picture)).toEqual({ status: "error", message: "Not that one." });
 });
 
 test("takes a report from someone without an account", async () => {

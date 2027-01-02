@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import { cache, Suspense, type CSSProperties } from "react";
 import googleLogo from "@composer/ui/company-logos/google.svg";
@@ -10,7 +9,8 @@ import type { MusicCompany } from "@composer/cloud/songs-contract";
 
 import { Page } from "@/components/Page";
 import { Comments } from "@/components/songs/Comments";
-import { COVER_PICTURES } from "@/components/songs/covers";
+import { ChangeCover } from "@/components/songs/ChangeCover";
+import { CoverPicture } from "@/components/songs/CoverPicture";
 import { DeleteSongButton } from "@/components/songs/DeleteSongButton";
 import { LikeButton } from "@/components/songs/LikeButton";
 import { ReportSong } from "@/components/songs/ReportDialog";
@@ -54,8 +54,10 @@ const openPage = cache(async (params: PageProps<"/songs/[id]">["params"]) => {
 });
 
 export async function generateMetadata({ params }: PageProps<"/songs/[id]">): Promise<Metadata> {
-  const { id, title, description, is_listed, profiles: artist } = (await openPage(params)).song;
-  const images = { url: `/songs/${id}/picture`, width: 1200, height: 630, alt: `${title} by ${artist.name}` };
+  const { id, title, description, is_listed, cover, cover_picture, profiles: artist } = (await openPage(params)).song;
+  // With the cover in its address, or sites and caches would show the old one after a change.
+  const version = cover_picture?.split("/").at(-1) ?? cover;
+  const images = { url: `/songs/${id}/picture?cover=${version}`, width: 1200, height: 630, alt: `${title} by ${artist.name}` };
   const text = description || `A song by ${artist.name}, made in Composer.`;
   return {
     title: `${title} by ${artist.name}`,
@@ -82,15 +84,12 @@ export default async function SongPage({ params }: PageProps<"/songs/[id]">) {
         <div className="flex flex-col gap-10">
           <header
             className="song-stage grid items-center gap-x-10 gap-y-6 p-4.5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_19.5rem]"
-            style={{ "--cover-color": `var(--color-cover-${song.cover})` } as CSSProperties}
+            style={{ "--cover-color": stageColor(song) } as CSSProperties}
           >
             <SharedPicture of={`song-${song.id}`}>
-              <Image
-                src={COVER_PICTURES[song.cover]}
-                alt=""
+              <CoverPicture
+                song={song}
                 preload
-                fetchPriority="high"
-                decoding="sync"
                 sizes="(min-width: 1024px) 312px, 240px"
                 className="aspect-square w-60 max-w-full rounded-xl object-cover lg:order-last lg:w-full"
               />
@@ -122,7 +121,7 @@ export default async function SongPage({ params }: PageProps<"/songs/[id]">) {
                 </Suspense>
                 <ShareButton />
                 <Suspense>
-                  <OwnerButton song={song} />
+                  <OwnerButtons song={song} />
                 </Suspense>
                 <time dateTime={song.published_at} className="ms-auto text-sm text-muted-foreground">
                   {dayOf(song.published_at)}
@@ -167,6 +166,10 @@ export default async function SongPage({ params }: PageProps<"/songs/[id]">) {
   );
 }
 
+/** Behind the song: from their own picture, or the one that goes with ours. */
+const stageColor = ({ cover, cover_picture, cover_color }: Song) =>
+  (cover_picture && cover_color) || `var(--color-cover-${cover})`;
+
 const isMine = async (song: Song) => (await currentAccount())?.id === song.account_id;
 
 async function ViewerLikeButton({ song }: { song: Song }) {
@@ -175,8 +178,15 @@ async function ViewerLikeButton({ song }: { song: Song }) {
   return <LikeButton songId={song.id} isLiked={isLiked} count={song.song_likes} />;
 }
 
-async function OwnerButton({ song }: { song: Song }) {
-  return (await isMine(song)) ? <DeleteSongButton songId={song.id} /> : null;
+async function OwnerButtons({ song }: { song: Song }) {
+  if (!(await isMine(song))) return null;
+  const { id, cover, cover_picture } = song;
+  return (
+    <>
+      <ChangeCover song={{ id, cover, cover_picture }} />
+      <DeleteSongButton songId={id} />
+    </>
+  );
 }
 
 async function ViewerReport({ song }: { song: Song }) {
@@ -204,9 +214,8 @@ function OtherSong({ song }: { song: SongSummary }) {
     <li>
       <SongLink id={song.id} className="group flex items-center gap-3 py-2">
         <SharedPicture of={`song-${song.id}`}>
-          <Image
-            src={COVER_PICTURES[song.cover]}
-            alt=""
+          <CoverPicture
+            song={song}
             sizes="56px"
             className="size-14 shrink-0 rounded-lg border object-cover"
           />

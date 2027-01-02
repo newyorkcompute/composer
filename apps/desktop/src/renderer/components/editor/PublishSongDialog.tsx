@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useId, useState, type FormEvent } from "react";
-import { SONG_COVERS, SONG_TEXT_LIMITS, type SongCover } from "@composer/cloud/songs-contract";
+import { ImagePlus } from "lucide-react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { COVER_PICTURE_SIZE, SONG_COVER_NAMES, SONG_COVERS, type SongCover } from "@composer/cloud/song-covers";
+import { SONG_TEXT_LIMITS } from "@composer/cloud/songs-contract";
 import type { Project } from "@composer/song";
 import { Button } from "@composer/ui/components/button";
 import { Checkbox } from "@composer/ui/components/checkbox";
@@ -17,6 +19,7 @@ import { Field, FieldHint, FieldLabel } from "@composer/ui/components/field";
 import { Input } from "@composer/ui/components/input";
 import { RadioChip, RadioChips } from "@composer/ui/components/radio-chips";
 import { Textarea } from "@composer/ui/components/textarea";
+import { shrinkPicture } from "@composer/ui/lib/shrink-picture";
 import easyNow from "@composer/ui/song-covers/easy-now.jpg";
 import lastLightOn from "@composer/ui/song-covers/last-light-on.jpg";
 import longWayHome from "@composer/ui/song-covers/long-way-home.jpg";
@@ -25,21 +28,26 @@ import rainCheck from "@composer/ui/song-covers/rain-check.jpg";
 import stayTillSix from "@composer/ui/song-covers/stay-till-six.jpg";
 import { Radio, RadioGroup } from "@ui-sdk/react/radio";
 import type { PublishDetails } from "@/hooks/useProjectExport";
+import { toDataUrl } from "@/lib/agent/read-picture";
 import { lyricsIn, musicCompaniesIn } from "@/lib/audio/song-details";
 
-const COVERS: Record<SongCover, { picture: string; name: string }> = {
-  "long-way-home": { picture: longWayHome, name: "Street lights at dusk" },
-  "rain-check": { picture: rainCheck, name: "Mug at a rainy window" },
-  "last-light-on": { picture: lastLightOn, name: "Lamp on a pier at night" },
-  "only-loud": { picture: onlyLoud, name: "Van by the sea" },
-  "easy-now": { picture: easyNow, name: "Palm shadow on orange" },
-  "stay-till-six": { picture: stayTillSix, name: "Chair on red" },
+const COVERS: Record<SongCover, string> = {
+  "long-way-home": longWayHome,
+  "rain-check": rainCheck,
+  "last-light-on": lastLightOn,
+  "only-loud": onlyLoud,
+  "easy-now": easyNow,
+  "stay-till-six": stayTillSix,
 };
 
 /** For `pattern`: `required` alone takes spaces for a name. */
 const NOT_BLANK = ".*\\S.*";
 
-type Draft = Omit<PublishDetails, "hasRights"> & { hasRights: boolean };
+type Draft = Omit<PublishDetails, "hasRights"> & {
+  hasRights: boolean;
+  /** Their own picture stays beside ours when they pick one of those. */
+  usesOwnCover: boolean;
+};
 
 interface PublishSongDialogProps {
   project: Project;
@@ -59,7 +67,11 @@ export function PublishSongDialog({ project, open, onOpenChange, onPublish }: Pu
     void window.composer.account.getStatus().then(({ name }) => setAccountName(name ?? ""));
   }, [open]);
 
+  const change = (part: Partial<Draft>) => setTyped((current) => ({ ...current, ...part }));
+  const ownCover = useOwnCover((coverPicture) => change({ coverPicture, usesOwnCover: true }));
+
   const publish = async (details: PublishDetails) => {
+    ownCover.reset();
     onOpenChange(false);
     if (await onPublish(details)) setTyped({});
   };
@@ -81,11 +93,13 @@ export function PublishSongDialog({ project, open, onOpenChange, onPublish }: Pu
               description: "",
               lyrics: lyricsIn(project).slice(0, SONG_TEXT_LIMITS.lyrics),
               cover: "long-way-home",
+              usesOwnCover: false,
               isListed: true,
               hasRights: false,
               ...typed,
             }}
-            onChange={(part) => setTyped((current) => ({ ...current, ...part }))}
+            ownCover={ownCover}
+            onChange={change}
             onPublish={(details) => void publish(details)}
           />
         )}
@@ -130,19 +144,24 @@ function NotYet({ title, reason }: Obstacle) {
 
 function PublishForm({
   draft,
+  ownCover,
   onChange,
   onPublish,
 }: {
   draft: Draft;
+  ownCover: OwnCover;
   onChange: (part: Partial<Draft>) => void;
   onPublish: (details: PublishDetails) => void;
 }) {
   const rightsId = useId();
+  const canPublish = draft.hasRights && !ownCover.isReading;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    // The button stays off until this is ticked, but Return in a field also sends the form.
-    if (draft.hasRights) onPublish({ ...draft, hasRights: true });
+    // The button is off until then, but Return in a field also sends the form.
+    if (!canPublish) return;
+    const { usesOwnCover, coverPicture, ...details } = draft;
+    onPublish({ ...details, coverPicture: usesOwnCover ? coverPicture : undefined, hasRights: true });
   };
 
   return (
@@ -186,26 +205,7 @@ function PublishForm({
           onChange={(event) => onChange({ genre: event.target.value })}
         />
       </Field>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-xs font-medium">Cover</span>
-        <RadioGroup
-          aria-label="Cover"
-          className="grid grid-cols-6 gap-2"
-          value={draft.cover}
-          onValueChange={(cover) => cover && onChange({ cover })}
-        >
-          {SONG_COVERS.map((cover) => (
-            <Radio
-              key={cover}
-              value={cover}
-              aria-label={COVERS[cover].name}
-              className="aspect-square overflow-hidden rounded-lg outline-2 outline-offset-2 outline-transparent focus-visible:outline-ring data-checked:outline-primary"
-            >
-              <img src={COVERS[cover].picture} alt="" className="size-full object-cover" />
-            </Radio>
-          ))}
-        </RadioGroup>
-      </div>
+      <CoverField draft={draft} ownCover={ownCover} onChange={onChange} />
       <Field>
         <FieldLabel>
           About the song <span className="font-normal text-muted-foreground">(optional)</span>
@@ -262,10 +262,110 @@ function PublishForm({
         <DialogClose variant="ghost" size="sm">
           Cancel
         </DialogClose>
-        <Button type="submit" size="sm" disabled={!draft.hasRights} focusableWhenDisabled>
+        <Button type="submit" size="sm" disabled={!canPublish} focusableWhenDisabled>
           Publish
         </Button>
       </div>
     </form>
+  );
+}
+
+const OWN = "own";
+const COVER_TILE =
+  "aspect-square overflow-hidden rounded-lg outline-2 outline-offset-2 outline-transparent focus-visible:outline-ring data-checked:outline-primary";
+
+/** A file as the JPEG that goes to the website, in base64. Null if it is no picture that we can open. */
+async function readCover(file: File): Promise<string | null> {
+  const picture = await shrinkPicture(file, COVER_PICTURE_SIZE);
+  return picture && (await toDataUrl(picture)).split(",")[1];
+}
+
+/** Reads the picture that they pick for the cover, also while the window is closed. */
+function useOwnCover(onRead: (coverPicture: string) => void) {
+  const [problem, setProblem] = useState<string>();
+  /** A picture that is still being read. A later choice takes its place. */
+  const reading = useRef<File | null>(null);
+  const [isReading, setIsReading] = useState(false);
+
+  const settle = (nextProblem?: string) => {
+    reading.current = null;
+    setIsReading(false);
+    setProblem(nextProblem);
+  };
+
+  const pick = async (file: File) => {
+    reading.current = file;
+    setIsReading(true);
+    const coverPicture = await readCover(file).catch(() => null);
+    if (reading.current !== file) return;
+    settle(coverPicture ? undefined : `Couldn’t open “${file.name}”. Use a PNG, JPEG or WebP picture.`);
+    if (coverPicture) onRead(coverPicture);
+  };
+
+  return { pick, reset: () => settle(), isReading, problem };
+}
+type OwnCover = ReturnType<typeof useOwnCover>;
+
+/** One of our covers, or a picture of their own. */
+function CoverField({
+  draft,
+  ownCover,
+  onChange,
+}: {
+  draft: Draft;
+  ownCover: OwnCover;
+  onChange: (part: Partial<Draft>) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex h-6 items-center justify-between">
+        <span className="text-xs font-medium">Cover</span>
+        <Button type="button" variant="quiet" size="xs" className="-mr-2" onClick={() => inputRef.current?.click()}>
+          <ImagePlus />
+          {draft.coverPicture ? "Change your picture" : "Use your own picture"}
+        </Button>
+        <Input
+          ref={inputRef}
+          type="file"
+          accept="image/*"
+          hidden
+          aria-label="Your own picture"
+          onChange={({ currentTarget }) => {
+            const [file] = currentTarget.files ?? [];
+            if (file) void ownCover.pick(file);
+            // Otherwise picking the same file again does nothing.
+            currentTarget.value = "";
+          }}
+        />
+      </div>
+      <RadioGroup
+        aria-label="Cover"
+        className={draft.coverPicture ? "grid grid-cols-7 gap-2" : "grid grid-cols-6 gap-2"}
+        value={draft.usesOwnCover ? OWN : draft.cover}
+        onValueChange={(cover) => {
+          ownCover.reset();
+          if (cover === OWN) onChange({ usesOwnCover: true });
+          else if (cover) onChange({ cover, usesOwnCover: false });
+        }}
+      >
+        {draft.coverPicture && (
+          <Radio value={OWN} aria-label="Your own picture" className={COVER_TILE}>
+            <img src={`data:image/jpeg;base64,${draft.coverPicture}`} alt="" className="size-full object-cover" />
+          </Radio>
+        )}
+        {SONG_COVERS.map((cover) => (
+          <Radio key={cover} value={cover} aria-label={SONG_COVER_NAMES[cover]} className={COVER_TILE}>
+            <img src={COVERS[cover]} alt="" className="size-full object-cover" />
+          </Radio>
+        ))}
+      </RadioGroup>
+      {ownCover.problem && (
+        <p role="alert" className="text-xs text-danger">
+          {ownCover.problem}
+        </p>
+      )}
+    </div>
   );
 }

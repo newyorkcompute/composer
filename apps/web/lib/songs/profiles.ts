@@ -9,7 +9,8 @@ import { webAddress } from "./links";
 import { deletePictures, pictureAddress, savePicture } from "./pictures";
 import { MAX_LINKS, PROFILE_COVERS, PROFILE_TEXT_LIMITS } from "./profile-settings";
 
-const pictureSchema = z
+/** The name of a file, as an address that anyone can open. */
+export const pictureSchema = z
   .string()
   .nullable()
   .transform((file) => file && pictureAddress(file));

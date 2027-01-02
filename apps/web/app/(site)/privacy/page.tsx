@@ -138,7 +138,7 @@ export default function PrivacyPage() {
           </p>
           {songsAreOn() && (
             <p>
-              Supabase keeps the songs and profile pictures you publish. Before a profile picture goes up, it goes
+              Supabase keeps the songs, covers and profile pictures you publish. Before your own picture goes up, it goes
               through Vercel to Google, without your name, to check that it is fit for a public page. To catch spam, a comment and the song’s title go through
               Vercel to Google, without your name. If that finds a problem, the song’s owner decides whether
               the comment is shown.
@@ -181,7 +181,7 @@ export default function PrivacyPage() {
           </p>
           {songsAreOn() && (
             <p>
-              You can delete your songs, comments and profile pictures yourself, at any time. Deleting your
+              You can delete your songs, comments and pictures yourself, at any time. Deleting your
               account deletes them, your profile, your likes and whom you follow too. The scrambled form of your
               IP address in a report is erased in the same way as in the records of AI requests.
             </p>

@@ -1,14 +1,13 @@
 "use client";
 
 import { MessageSquareIcon, PauseIcon, PinIcon, PlayIcon, SkipForwardIcon } from "lucide-react";
-import Image from "next/image";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "@composer/ui/components/avatar";
 import { Button } from "@composer/ui/components/button";
 
 import type { ListedSong } from "@/lib/songs/songs";
 
-import { COVER_PICTURES } from "./covers";
+import { CoverPicture } from "./CoverPicture";
 import { LikeButton } from "./LikeButton";
 import { ProfileLink, SongLink } from "./links";
 import { SharedPicture } from "./SharedPicture";
@@ -127,9 +126,8 @@ function SongRow({
   return (
     <li className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-4 py-5.5 first:pt-0 sm:grid-cols-[8.25rem_minmax(0,1fr)] sm:gap-x-5">
       <SharedPicture of={`song-${song.id}`}>
-        <Image
-          src={COVER_PICTURES[song.cover]}
-          alt=""
+        <CoverPicture
+          song={song}
           sizes="(min-width: 640px) 132px, 72px"
           className="aspect-square w-full rounded-lg border bg-muted object-cover sm:rounded-xl"
         />
@@ -233,7 +231,7 @@ function PlayerBar({
       aria-label="Player"
       className="site-width fixed inset-x-0 bottom-0 z-10 flex h-17 items-center gap-3 border-t bg-(--color-web-raised) sm:gap-4"
     >
-      <Image src={COVER_PICTURES[song.cover]} alt="" sizes="44px" className="size-11 rounded-md object-cover" />
+      <CoverPicture song={song} sizes="44px" className="size-11 rounded-md object-cover" />
       <div className="min-w-0 flex-1 leading-tight sm:max-w-52">
         <SongLink id={song.id} className="block truncate font-medium underline-offset-4 hover:underline">
           {song.title}

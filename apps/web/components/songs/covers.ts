@@ -1,4 +1,4 @@
-import type { SongCover } from "@composer/cloud/songs-contract";
+import type { SongCover } from "@composer/cloud/song-covers";
 import type { StaticImageData } from "next/image";
 
 import easyNow from "@composer/ui/song-covers/easy-now.jpg";

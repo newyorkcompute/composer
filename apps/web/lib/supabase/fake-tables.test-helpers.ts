@@ -34,7 +34,7 @@ function rowPasses(row: Row, path: string[], filter: string): boolean {
 
 /**
  * Answers what the server asks of Supabase with these rows, filtered, sorted and cut as Supabase does. An update
- * changes them, and a new row joins them. Rows that belong to another are written inside it, as Supabase gives them.
+ * changes them, a new row joins them and a deletion takes them out. Rows that belong to another are written inside it, as Supabase gives them.
  */
 export function fakeTables(tables: Record<string, Row[]>) {
   vi.stubEnv("SUPABASE_URL", "https://database.test");
@@ -44,7 +44,7 @@ export function fakeTables(tables: Record<string, Row[]>) {
     const { pathname, searchParams } = new URL(String(input));
     const method = request?.method ?? "GET";
     const table = tables[pathname.replace("/rest/v1/", "")];
-    if (!table || !["GET", "HEAD", "PATCH", "POST"].includes(method)) throw new Error(`Unexpected ${method} ${pathname}`);
+    if (!table || !["GET", "HEAD", "PATCH", "POST", "DELETE"].includes(method)) throw new Error(`Unexpected ${method} ${pathname}`);
 
     if (method === "POST") {
       table.push(JSON.parse(String(request?.body)));
@@ -60,6 +60,7 @@ export function fakeTables(tables: Record<string, Row[]>) {
     let rows = table.filter((row) => filters.every(({ path, filter }) => rowPasses(row, path, filter)));
 
     if (method === "PATCH") for (const row of rows) Object.assign(row, JSON.parse(String(request?.body)));
+    if (method === "DELETE") for (const row of rows) table.splice(table.indexOf(row), 1);
     if (method === "HEAD") return new Response(null, { headers: { "content-range": `*/${rows.length}` } });
     const order = searchParams.get("order");
     if (order) {

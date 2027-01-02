@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import sharp from "sharp";
 
 import { callDatabase, serverClient } from "../supabase/clients";
+import { coverColor } from "./cover-color";
 import { checkPicture } from "./picture-check";
 import { PICTURE_SIZES, type PictureKind } from "./profile-settings";
 
@@ -33,8 +34,8 @@ async function prepare(upload: Blob, kind: PictureKind): Promise<Uint8Array> {
   }
 }
 
-/** Checks a picture and saves it. Returns the name of its file, or throws a `PictureProblem`. */
-export async function savePicture(accountId: string, upload: Blob, kind: PictureKind): Promise<string> {
+/** Checks a picture and saves it. Returns it with the name of its file, or throws a `PictureProblem`. */
+async function checkAndSave(accountId: string, upload: Blob, kind: PictureKind) {
   const picture = await prepare(upload, kind);
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- only a real picture takes a turn
   const hasTurn = await callDatabase("take_song_turn", {
@@ -54,7 +55,24 @@ export async function savePicture(accountId: string, upload: Blob, kind: Picture
   const file = `${randomBytes(16).toString("base64url")}.jpg`;
   const { error } = await files().upload(file, picture, { contentType: "image/jpeg", cacheControl: CACHE_SECONDS });
   if (error) throw error;
-  return file;
+  return { file, picture };
+}
+
+/** Checks a picture and saves it. Returns the name of its file, or throws a `PictureProblem`. */
+export async function savePicture(accountId: string, upload: Blob, kind: Exclude<PictureKind, "songCover">): Promise<string> {
+  return (await checkAndSave(accountId, upload, kind)).file;
+}
+
+/** As it is saved with a song. */
+export interface OwnCover {
+  cover_picture: string;
+  cover_color: string;
+}
+
+/** The same for a song's cover, with the color that goes behind the song. */
+export async function saveSongCover(accountId: string, upload: Blob): Promise<OwnCover> {
+  const { file, picture } = await checkAndSave(accountId, upload, "songCover");
+  return { cover_picture: file, cover_color: await coverColor(picture) };
 }
 
 export async function deletePictures(names: string[]): Promise<void> {

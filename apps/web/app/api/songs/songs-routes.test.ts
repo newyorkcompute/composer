@@ -2,6 +2,7 @@ import { revalidateTag } from "next/cache";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { PublishSongRequest } from "@composer/cloud/songs-contract";
 
+import { PictureProblem } from "@/lib/songs/pictures";
 import { ensureProfile } from "@/lib/songs/profiles";
 import { audioLink, finishSong, songById, startSong, type Song } from "@/lib/songs/songs";
 
@@ -14,6 +15,7 @@ vi.mock("@/lib/account", () => ({
     request.headers.has("authorization") ? { id: "mara", email: "mara@example.com" } : null,
 }));
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }));
+vi.mock("@/lib/songs/pictures", () => ({ PictureProblem: class extends Error {} }));
 vi.mock("@/lib/songs/profiles");
 vi.mock("@/lib/songs/songs");
 
@@ -83,6 +85,13 @@ test.each([
 test("refuses more songs than a day allows", async () => {
   vi.mocked(startSong).mockResolvedValue(null);
   expect((await start(ask())).status).toBe(429);
+});
+
+test("tells the app why their own cover can't be used", async () => {
+  vi.mocked(startSong).mockRejectedValue(new PictureProblem("Not that one."));
+  const response = await start(ask({ ...SONG, coverPicture: "/9j/" }));
+  expect(response.status).toBe(422);
+  expect(await response.json()).toEqual({ reason: "bad_cover", message: "Not that one." });
 });
 
 test("publishes a song once its file is there", async () => {
