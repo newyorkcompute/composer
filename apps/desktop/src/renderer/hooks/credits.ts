@@ -29,6 +29,11 @@ export function subscribeCredits(listener: () => void): () => void {
   };
 }
 
+/** Asks our server again. Listeners hear the answer. */
+export function refreshCredits(): void {
+  window.composer.credits.get().catch(() => undefined);
+}
+
 export const getCredits = () => status;
 
 export const paysWithCredits = () => status?.payment === "credits";

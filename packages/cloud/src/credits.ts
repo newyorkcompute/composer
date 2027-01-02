@@ -17,6 +17,8 @@ export const creditBalanceSchema = z.object({
   elevenLabs: z.boolean().optional(),
   /** Whether people can publish songs on the website. */
   songs: z.boolean().optional(),
+  /** What their songs on the website say they are by. Missing until they have a profile. */
+  profileName: z.string().optional(),
 });
 
 export type CreditBalance = z.infer<typeof creditBalanceSchema>;

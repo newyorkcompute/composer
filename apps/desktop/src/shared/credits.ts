@@ -14,4 +14,6 @@ export type CreditsStatus = {
   elevenLabs?: boolean;
   /** Songs can go on the website. */
   songs?: boolean;
+  /** The name on their page of the website. Missing until they have one. */
+  profileName?: string;
 } | null;

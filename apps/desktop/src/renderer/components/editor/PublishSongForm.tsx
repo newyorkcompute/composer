@@ -46,6 +46,8 @@ export function coverSource({ usesOwnCover, coverPicture, cover }: PublishDraft)
 
 interface PublishSongFormProps {
   draft: PublishDraft;
+  /** Their songs carry the name on their page, so there is none to ask for. */
+  hasProfile: boolean;
   ownCover: OwnCover;
   /** Why the last try failed. */
   problem: string | null;
@@ -53,7 +55,7 @@ interface PublishSongFormProps {
   onPublish: (details: PublishDetails) => void;
 }
 
-export function PublishSongForm({ draft, ownCover, problem, onChange, onPublish }: PublishSongFormProps) {
+export function PublishSongForm({ draft, hasProfile, ownCover, problem, onChange, onPublish }: PublishSongFormProps) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     // The button is off until then, but Return in a field also sends the form.
@@ -85,17 +87,23 @@ export function PublishSongForm({ draft, ownCover, problem, onChange, onPublish 
                 onChange={(event) => onChange({ title: event.target.value })}
               />
             </Field>
-            <Field>
-              <FieldLabel>Your name</FieldLabel>
-              <Input
-                required
-                pattern={NOT_BLANK}
-                maxLength={SONG_TEXT_LIMITS.artistName}
-                value={draft.artistName}
-                onChange={(event) => onChange({ artistName: event.target.value })}
-              />
-              <FieldHint>After your first song, change it on your page.</FieldHint>
-            </Field>
+            {hasProfile ? (
+              <p className="truncate text-sm text-muted-foreground">
+                By <span className="text-foreground">{draft.artistName}</span>
+              </p>
+            ) : (
+              <Field>
+                <FieldLabel>Your name</FieldLabel>
+                <Input
+                  required
+                  pattern={NOT_BLANK}
+                  maxLength={SONG_TEXT_LIMITS.artistName}
+                  value={draft.artistName}
+                  onChange={(event) => onChange({ artistName: event.target.value })}
+                />
+                <FieldHint>After your first song, change it on your page.</FieldHint>
+              </Field>
+            )}
           </div>
         </div>
         <CoverField draft={draft} ownCover={ownCover} onChange={onChange} />

@@ -27,6 +27,8 @@ export class ComposerCredits {
   private hasElevenLabs = false;
   /** Whether our server takes songs for the website. Kept in the same way. */
   private takesSongs = false;
+  /** The name on their page of the website. Kept in the same way. */
+  private profileName: string | undefined;
   private latestRefresh = 0;
 
   constructor(private readonly deps: ComposerCreditsDeps) {
@@ -48,6 +50,7 @@ export class ComposerCredits {
       this.balance = null;
       this.hasElevenLabs = false;
       this.takesSongs = false;
+      this.profileName = undefined;
       void this.announce();
       void this.refreshBalance();
     });
@@ -96,6 +99,7 @@ export class ComposerCredits {
       credits: this.balance,
       ...(this.hasElevenLabs && { elevenLabs: true }),
       ...(this.takesSongs && { songs: true }),
+      ...(this.profileName && { profileName: this.profileName }),
     };
   }
 
@@ -108,6 +112,7 @@ export class ComposerCredits {
     if (balance) {
       this.hasElevenLabs = balance.elevenLabs ?? false;
       this.takesSongs = balance.songs ?? false;
+      this.profileName = balance.profileName;
     }
     await this.announce();
   }
