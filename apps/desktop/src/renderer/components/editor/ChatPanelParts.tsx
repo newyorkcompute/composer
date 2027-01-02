@@ -353,6 +353,8 @@ export function ChatPanelComposerForm({
             onPasteFiles(files);
           }}
           onKeyDown={(event) => {
+            // In Japanese, Chinese and Korean, this Enter only confirms the word.
+            if (event.nativeEvent.isComposing) return;
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
               submit();

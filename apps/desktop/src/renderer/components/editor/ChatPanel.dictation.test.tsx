@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -207,6 +207,20 @@ describe("dictating a chat message", () => {
     await waitFor(() => expect(window.composer.agent.stream).toHaveBeenCalledOnce());
     expect(sentText()).toEqual(["Please now make the drums louder"]);
     expect(transcribe).toHaveBeenCalledOnce();
+  });
+
+  it.each(["typing", "dictating"])("does not send on the Enter that confirms a word, while %s", async (how) => {
+    const { user } = await openChat();
+    if (how === "dictating") await user.click(button("Dictate"));
+    await user.type(box(), "ドラム");
+    fireEvent.keyDown(box(), { key: "Enter", isComposing: true });
+    expect(transcribe).not.toHaveBeenCalled();
+    expect(recorder.stop).not.toHaveBeenCalled();
+    expect(window.composer.agent.stream).not.toHaveBeenCalled();
+    expect(box()).toHaveValue("ドラム");
+
+    fireEvent.keyDown(box(), { key: "Enter" });
+    await waitFor(() => expect(window.composer.agent.stream).toHaveBeenCalledOnce());
   });
 
   it("can still send after the words were asked for in the box", async () => {
