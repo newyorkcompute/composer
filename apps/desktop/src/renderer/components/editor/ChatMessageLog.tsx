@@ -18,6 +18,7 @@ import { useSentRequestId } from "@/hooks/useSentRequestId";
 import { chatStartIndex } from "@/lib/agent/fresh-start";
 import { chatSuggestions, isSongEmpty } from "@/lib/agent/chat-suggestions";
 import { resolveTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
+import { WorkingLine } from "./WorkingLine";
 import { flyToBubble, glideFrom, type TypedText } from "@/lib/ui/send-motion";
 
 interface ChatMessageLogProps {
@@ -164,14 +165,14 @@ export function ChatMessageLog({
       {footer}
       {showThinking && (
         // As close to a reply as its next line will be. If it took more room, the log would jump back.
-        <p
+        <div
           className={cn(
-            "editor-chat-thinking text-xs text-muted-foreground",
-            messages.at(-1)?.role === "assistant" && "-mt-2",
+            "editor-chat-thinking",
+            messages.at(-1)?.role === "assistant" && "-mt-2.5",
           )}
         >
-          <span className="shimmer">Thinking…</span>
-        </p>
+          <WorkingLine label="Thinking…" />
+        </div>
       )}
     </>
   );
