@@ -26,6 +26,7 @@ import { AccountPageButton } from "./AccountPageButton";
 import { ComposedSound } from "./ComposedSound";
 import { StemSplitLabel } from "./StemProgressStatus";
 import { ToolElapsedTime } from "./ToolElapsedTime";
+import { WorkingLine } from "./WorkingLine";
 
 /** The tools that split audio on this computer, which can take a while. */
 const STEM_TOOLS = new Set(["separateAudioStems", "understandSample", "addLayer"]);
@@ -76,11 +77,10 @@ function RunningLine({ step }: { step: ToolStep }) {
   });
   return (
     <>
-      <TraceLine>
-        <TraceTitle running>{toolLabel(step)}</TraceTitle>
+      <WorkingLine label={toolLabel(step)}>
         {service && !reason && <TraceStatus>{service}</TraceStatus>}
         <ToolElapsedTime toolName={step.toolName} />
-      </TraceLine>
+      </WorkingLine>
       {reason && (
         <p className="text-xs leading-5 text-muted-foreground">{becauseOf(reason, service)}</p>
       )}

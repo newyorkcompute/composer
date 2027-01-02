@@ -29,15 +29,11 @@ function TraceIcon({ className, ...props }: React.ComponentProps<"span">) {
   );
 }
 
-function TraceTitle({
-  className,
-  running = false,
-  ...props
-}: React.ComponentProps<"span"> & { running?: boolean }) {
+function TraceTitle({ className, ...props }: React.ComponentProps<"span">) {
   return (
     <span
       data-slot="trace-title"
-      className={cn("min-w-0 truncate", running && "shimmer", className)}
+      className={cn("min-w-0 truncate", className)}
       {...props}
     />
   );

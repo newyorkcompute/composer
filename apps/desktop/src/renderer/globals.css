@@ -2278,9 +2278,22 @@ body {
   color: var(--clip-ink);
 }
 
-/* The wait is long, so the text above the line shines more slowly than in other steps. */
-[data-slot="trace-line"]:has(+ .editor-composed-sound) {
-  --shimmer-duration: 3.2s;
+/* A small piece of the line that is drawn while music is made. */
+.editor-working-wave {
+  display: block;
+  width: 0.875rem;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, black 25% 75%, transparent);
+}
+
+.editor-working-wave svg {
+  width: 200%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  animation:
+    editor-composing-line-drift 1.8s linear infinite,
+    editor-composing-line-breathe 2.7s ease-in-out infinite alternate;
 }
 
 .editor-composing-line {
@@ -6422,8 +6435,9 @@ body {
     scroll-behavior: auto !important;
   }
 
-  /* A spinner that stands still looks stuck, so it fades in and out instead. */
-  .animate-spin {
+  /* A spinner or wave that stands still looks stuck, so it fades in and out instead. */
+  .animate-spin,
+  .editor-working-wave {
     animation: editor-busy 900ms ease-in-out infinite alternate !important;
   }
 
