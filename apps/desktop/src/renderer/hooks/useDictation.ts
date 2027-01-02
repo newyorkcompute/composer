@@ -120,7 +120,7 @@ export function useDictation({
     if (sessionRef.current) return;
     clearError();
     if (!isAvailable) {
-      setError("Dictation needs an OpenAI or Gemini key. Add one in Settings.");
+      setError("Dictation needs an OpenAI or Gemini key, or your ChatGPT plan. Add one in Settings.");
       return;
     }
     if (isRecordActive()) {

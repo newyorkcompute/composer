@@ -5,7 +5,8 @@
  * Concrete backends differ: ElevenLabs uses composition plans + song IDs;
  * Google Lyria 4 uses Interactions API turns (`previous_interaction_id`) and
  * has different duration floors (~45s for lyria-4) and no finetunes. ACE Music
- * only writes whole songs. Mureka also writes parts that fit a song.
+ * only writes whole songs. Mureka also writes parts that fit a song. Codex writes
+ * parts to an exact length, and needs no key.
  *
  * Lyria runs on the Gemini key. Unsupported capabilities throw
  * MusicCapabilityUnsupportedError.
@@ -13,10 +14,11 @@
 import { ELEVENLABS_MUSIC_MODEL_ID } from "@composer/song/music-generation-provenance";
 
 import { ACE_MUSIC_MAX_MS, ACE_MUSIC_MIN_MS, ACE_MUSIC_MODEL_ID } from "./ace-music-limits";
+import { CODEX_SOUND_MAX_MS, CODEX_SOUND_MIN_MS, CODEX_SOUND_MODEL_ID } from "./codex-sound-limits";
 import { LYRIA_SONG_MODEL_ID } from "./lyria-limits";
 import { MUREKA_MAX_MS, MUREKA_MIN_MS, MUREKA_MODEL_ID } from "./mureka-limits";
 
-export const MUSIC_PROVIDER_IDS = ["elevenlabs", "lyria", "acemusic", "mureka"] as const;
+export const MUSIC_PROVIDER_IDS = ["elevenlabs", "lyria", "acemusic", "mureka", "codex"] as const;
 
 export type MusicProviderId = (typeof MUSIC_PROVIDER_IDS)[number];
 
@@ -25,6 +27,7 @@ export const MUSIC_PROVIDER_NAMES: Record<MusicProviderId, string> = {
   lyria: "Google Lyria",
   acemusic: "ACE Music",
   mureka: "Mureka",
+  codex: "ChatGPT Sound",
 };
 
 interface MusicModelName {
@@ -38,13 +41,15 @@ const MUSIC_MODEL_NAMES: Record<
   | typeof ELEVENLABS_MUSIC_MODEL_ID
   | typeof LYRIA_SONG_MODEL_ID
   | typeof ACE_MUSIC_MODEL_ID
-  | typeof MUREKA_MODEL_ID,
+  | typeof MUREKA_MODEL_ID
+  | typeof CODEX_SOUND_MODEL_ID,
   MusicModelName
 > = {
   music_v2_5: { name: "ElevenLabs Music v2.5", shortName: "ElevenLabs v2.5" },
   "lyria-4": { name: "Google Lyria 4", shortName: "Lyria 4" },
   [ACE_MUSIC_MODEL_ID]: { name: "ACE Music v1.1 Preview", shortName: "ACE Music v1.1" },
   [MUREKA_MODEL_ID]: { name: "Mureka V9.6", shortName: "Mureka V9.6" },
+  [CODEX_SOUND_MODEL_ID]: { name: "ChatGPT Sound", shortName: "ChatGPT Sound" },
 };
 
 /** The model each provider makes new music with. */
@@ -53,6 +58,7 @@ export const MUSIC_MODELS: Record<MusicProviderId, MusicModelName> = {
   lyria: MUSIC_MODEL_NAMES[LYRIA_SONG_MODEL_ID],
   acemusic: MUSIC_MODEL_NAMES[ACE_MUSIC_MODEL_ID],
   mureka: MUSIC_MODEL_NAMES[MUREKA_MODEL_ID],
+  codex: MUSIC_MODEL_NAMES[CODEX_SOUND_MODEL_ID],
 };
 
 /** Active when the user has neither picked a provider nor saved a key. */
@@ -64,6 +70,7 @@ export const MUSIC_PROVIDER_PREFERENCE: readonly MusicProviderId[] = [
   "elevenlabs",
   "acemusic",
   "mureka",
+  "codex",
 ];
 
 export type MusicProviderCapability =
@@ -195,6 +202,25 @@ export const MUREKA_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities = {
   },
 };
 
+/** Instrumental music and sounds on the user's ChatGPT plan. It can't sing. */
+export const CODEX_SOUND_PROVIDER_CAPABILITIES: MusicProviderCapabilities = {
+  promptGenerate: true,
+  compositionPlan: false,
+  inpaint: false,
+  referenceConditioning: false,
+  stemSeparation: false,
+  addLayer: false,
+  score: false,
+  finetunes: false,
+  progressStreaming: false,
+  multiTurnEdit: false,
+  duration: {
+    minMs: CODEX_SOUND_MIN_MS,
+    maxMs: CODEX_SOUND_MAX_MS,
+    promptPathMaxMs: CODEX_SOUND_MAX_MS,
+  },
+};
+
 export const MUSIC_PROVIDER_CAPABILITIES: Record<
   MusicProviderId,
   MusicProviderCapabilities
@@ -203,6 +229,7 @@ export const MUSIC_PROVIDER_CAPABILITIES: Record<
   lyria: LYRIA_MUSIC_PROVIDER_CAPABILITIES,
   acemusic: ACE_MUSIC_PROVIDER_CAPABILITIES,
   mureka: MUREKA_MUSIC_PROVIDER_CAPABILITIES,
+  codex: CODEX_SOUND_PROVIDER_CAPABILITIES,
 };
 
 /** Longest song any provider writes from a prompt. */
@@ -215,7 +242,7 @@ export const MAX_PROMPT_MUSIC_LENGTH_MS = Math.max(
 export interface MusicProviderStatus {
   /** The provider the user picked, or else the preferred one that can be used. */
   activeProviderId: MusicProviderId;
-  /** Providers that can be used: they have a saved key, or Composer credits pay for them. */
+  /** Providers that can be used: they have a saved key or a plan, or Composer credits pay for them. */
   configuredProviderIds: readonly MusicProviderId[];
   /** Those of them that only write new songs from a prompt, because credits pay and there is no key. */
   newSongsOnlyIds?: readonly MusicProviderId[];
@@ -286,7 +313,7 @@ interface MusicJob {
   inCredits?: boolean;
 }
 
-/** What a job costs at list price, or null where the service publishes no price. */
+/** What a job costs at list price, or null where the service publishes no price or a plan pays. */
 export function musicUsd(
   providerId: MusicProviderId,
   { lengthMs, requests = 1, isPart }: MusicJob = {},
@@ -294,6 +321,7 @@ export function musicUsd(
   if (providerId === "lyria") return LYRIA_USD_PER_REQUEST * requests;
   if (providerId === "acemusic") return ACE_MUSIC_USD_PER_SONG * requests;
   if (providerId === "mureka") return (isPart ? MUREKA_USD_PER_PART : MUREKA_USD_PER_SONG) * requests;
+  if (providerId === "codex") return null;
   return lengthMs === undefined ? null : (lengthMs / 60_000) * ELEVENLABS_USD_PER_MINUTE;
 }
 
@@ -305,6 +333,7 @@ export function musicPrice(providerId: MusicProviderId, job?: MusicJob): string 
 
 /** What new music costs, in the service's own unit, such as "$0.15 a minute". */
 export function musicRate(providerId: MusicProviderId, { inCredits }: { inCredits: boolean }): string {
+  if (providerId === "codex") return "In your plan";
   const usd = musicUsd(providerId, { lengthMs: 60_000 }) ?? 0;
   const amount = inCredits ? `${Math.round(usd * 100)} credits` : `$${usd.toFixed(2)}`;
   return `${amount} ${providerId === "elevenlabs" ? "a minute" : "a song"}`;

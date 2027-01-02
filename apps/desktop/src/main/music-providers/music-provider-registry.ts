@@ -10,6 +10,7 @@ import {
 } from "@composer/ai-music/music-provider";
 import type { ReportSpend } from "@composer/desktop/shared/session-cost";
 
+import type { Codex } from "../codex/codex";
 import type { AceMusicSettingsService } from "../ace-music-settings-service";
 import type { MurekaSettingsService } from "../mureka-settings-service";
 import type { ComposerCredits } from "../composer-credits";
@@ -29,6 +30,7 @@ export type MusicProviderRegistryDeps = {
   geminiSettings: GeminiSettingsService;
   aceMusicSettings: AceMusicSettingsService;
   murekaSettings: MurekaSettingsService;
+  codex: Pick<Codex, "getStatus" | "sound">;
   finetuneSelection: MusicFinetuneSelectionService;
   selection: Pick<ProviderSelectionStore<MusicProviderId>, "get" | "set">;
   credits?: Pick<ComposerCredits, "activeClient" | "elevenLabsClient">;
@@ -69,6 +71,10 @@ export class MusicProviderRegistry {
           addMurekaPart({ ...request, mix: { data: mix, type: "audio/mp4" } }, deps),
         settings: deps.murekaSettings,
         onSpend: deps.onSpend,
+      }),
+      codex: new WholeSongProvider({
+        id: "codex",
+        generate: (request, songDeps) => deps.codex.sound.generate(request, songDeps),
       }),
     };
   }
@@ -128,6 +134,7 @@ export class MusicProviderRegistry {
       lyria: this.deps.geminiSettings,
       acemusic: this.deps.aceMusicSettings,
       mureka: this.deps.murekaSettings,
+      codex: this.deps.codex,
     }[providerId];
     try {
       return (await settings.getStatus()).configured;

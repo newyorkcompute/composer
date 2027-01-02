@@ -145,7 +145,7 @@ export default function PrivacyPage() {
             </p>
           )}
           <p>
-            If you use your own keys in the app instead, your requests go straight to those
+            If you use your own keys or your ChatGPT plan in the app instead, your requests go straight to those
             companies and not through us.
           </p>
           <p>

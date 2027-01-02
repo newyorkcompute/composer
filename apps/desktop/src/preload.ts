@@ -110,6 +110,9 @@ const api: ComposerDesktopApi = {
     removeMureka: () =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsRemoveMureka),
     testMureka: () => ipcRenderer.invoke(IPC_CHANNELS.settingsTestMureka),
+    getCodex: () => ipcRenderer.invoke(IPC_CHANNELS.settingsGetCodex),
+    connectCodex: () => ipcRenderer.invoke(IPC_CHANNELS.settingsConnectCodex),
+    disconnectCodex: () => ipcRenderer.invoke(IPC_CHANNELS.settingsDisconnectCodex),
     getAnthropic: () =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsGetAnthropic),
     setAnthropic: (apiKey) =>

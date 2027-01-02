@@ -2,7 +2,7 @@ import type { MusicCompany } from "@composer/cloud/songs-contract";
 import type { Project } from "@composer/song";
 import { playedClips } from "@composer/song/take-pieces";
 
-const COMPANIES = { elevenlabs: "elevenlabs", lyria: "google", acemusic: "acemusic", mureka: "mureka" } as const;
+const COMPANIES = { elevenlabs: "elevenlabs", lyria: "google", acemusic: "acemusic", mureka: "mureka", codex: "openai" } as const;
 
 const generatedClips = ({ tracks }: Project) =>
   tracks.flatMap((track) =>

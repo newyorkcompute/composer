@@ -27,16 +27,18 @@ type ListenInput = {
 type ListenTarget = { tracks: Track[]; barRange: BarRange };
 
 const ACCURACY_NOTE =
-  "This is what Gemini heard, and it can be wrong, most often about instruments. Bar numbers are the user's, and assume the audio follows the project tempo. Gemini does not notice wrong notes or bad timing, so never use this to say that parts fit together, are in tune or are in time.";
+  "This is what an AI model heard, and it can be wrong, most often about instruments. Bar numbers are the user's, and assume the audio follows the project tempo. The model does not notice wrong notes or bad timing, so never use this to say that parts fit together, are in tune or are in time.";
 
 export async function runListenToAudio(
   input: ListenInput,
   deps: ChatToolDeps,
 ): Promise<Record<string, unknown>> {
-  if (!(await window.composer.settings.getGemini()).configured) {
+  const { getGemini, getCodex } = window.composer.settings;
+  const listeners = await Promise.all([getGemini(), getCodex()]);
+  if (!listeners.some(({ configured }) => configured)) {
     return {
       ok: false,
-      error: "Listening needs a Gemini API key. Ask the user to add one in Settings.",
+      error: "Listening needs a Gemini API key or the user's ChatGPT plan. Ask the user to add one in Settings.",
     };
   }
 
@@ -53,7 +55,7 @@ export async function runListenToAudio(
   if (seconds > LISTEN_MAX_SECONDS) {
     return {
       ok: false,
-      error: `Gemini can listen to up to ${LISTEN_MAX_SECONDS / 60} minutes at a time. Pick fewer bars.`,
+      error: `Composer can listen to up to ${LISTEN_MAX_SECONDS / 60} minutes at a time. Pick fewer bars.`,
     };
   }
 
@@ -142,7 +144,7 @@ async function renderForListening(
     barRange,
     LISTEN_SAMPLE_RATE,
   );
-  // Gemini describes music that is not there when it hears near silence.
+  // A model describes music that is not there when it hears near silence.
   if (isSilent(channels)) {
     throw new MusicGenerationError(
       "These bars are silent, so there is nothing to hear. Nothing was sent.",

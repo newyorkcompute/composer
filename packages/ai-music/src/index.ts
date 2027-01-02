@@ -25,5 +25,6 @@ export * from "./lyria-song";
 export { LyriaRequestError } from "./lyria-request-error";
 export { addMurekaPart, generateMurekaMusic, type MurekaGenerateInput, type MurekaPartInput } from "./mureka";
 export * from "./mureka-limits";
+export * from "./codex-sound-limits";
 export type { MusicGenerationResult } from "./result";
 export type { SongTaskDeps } from "./song-task";

@@ -10,7 +10,7 @@ import {
   type UIMessageChunk,
 } from "ai";
 
-import { CHAT_MODELS } from "@composer/assistant/chat-models";
+import { CHAT_MODELS, type CreditChatProviderId } from "@composer/assistant/chat-models";
 import type { AgentStreamRequest } from "@composer/assistant/chat-request";
 import { chatUsd } from "@composer/assistant/chat-prices";
 import { buildChatStep } from "@composer/assistant/chat-step";
@@ -45,7 +45,7 @@ export interface AgentServiceDeps {
 export class AgentNotConfiguredError extends Error {
   constructor() {
     super(
-      "No API key is configured for chat. Open Settings (Cmd/Ctrl+,) and add an OpenAI, Claude or Gemini API key to use Composer chat.",
+      "No API key is configured for chat. Open Settings (Cmd/Ctrl+,) and add an OpenAI, Claude or Gemini API key, or connect your ChatGPT plan, to use Composer chat.",
     );
     this.name = "AgentNotConfiguredError";
   }
@@ -209,7 +209,8 @@ export class AgentService {
         if (!providerId || !modelId) throw new AgentNotConfiguredError();
         const musicProviders = await this.getMusicProviders?.();
         return server.streamChat(
-          { step, model: { providerId, modelId, effort }, musicProviders },
+          // While credits pay, the status has no other providers.
+          { step, model: { providerId: providerId as CreditChatProviderId, modelId, effort }, musicProviders },
           signal,
         );
       },
@@ -231,7 +232,7 @@ export class AgentService {
           // The default logs the raw error. `reportFailure` logs it without the key.
           onError: () => undefined,
           onEnd: ({ usage }) => {
-            this.onSpend?.({ kind: "chat", usd: chatUsd(idOf(model), usage) });
+            if (!chatModel.isInPlan) this.onSpend?.({ kind: "chat", usd: chatUsd(idOf(model), usage) });
           },
         });
         return toUIMessageStream({
@@ -247,7 +248,7 @@ export class AgentService {
   /** Null if that fails, because the chat can go on without it. */
   private async summarize(
     prompt: ChatSummaryPrompt,
-    { summarizer }: ChatModel,
+    { summarizer, isInPlan }: ChatModel,
     service: ChatService,
     signal: AbortSignal,
   ): Promise<string | null> {
@@ -257,7 +258,7 @@ export class AgentService {
         ...summarizer,
         abortSignal: AbortSignal.any([signal, AbortSignal.timeout(SUMMARY_TIMEOUT_MS)]),
       });
-      this.onSpend?.({ kind: "chat", usd: chatUsd(idOf(summarizer.model), usage) });
+      if (!isInPlan) this.onSpend?.({ kind: "chat", usd: chatUsd(idOf(summarizer.model), usage) });
       return finishReason === "stop" ? text : null;
     } catch (error) {
       if (!signal.aborted) console.error("A long chat could not be shortened:", describeChatFailure(error, service).message);

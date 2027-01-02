@@ -95,6 +95,7 @@ async function registerHandlers(registry: MusicRequestRegistry, activeProviderId
         geminiSettings: (activeProviderId === "lyria" ? hasKey : noKey) as never,
         aceMusicSettings: noKey as never,
         murekaSettings: noKey as never,
+        codex: noKey as never,
         finetuneSelection: { resolveForGeneration } as never,
         selection: { get: async () => activeProviderId, set: vi.fn() },
       }),

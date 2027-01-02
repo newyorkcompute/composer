@@ -37,6 +37,7 @@ const COMPANY_NAMES: Record<MusicCompany, string> = {
   elevenlabs: "ElevenLabs",
   acemusic: "ACE Music",
   mureka: "Mureka",
+  openai: "ChatGPT Sound",
 };
 
 /**

@@ -593,7 +593,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   listenToAudio: {
     description:
-      "Let Google Gemini hear the selected bars, or one audio clip, and describe them: the instruments, the key, the chords in each bar, the drum pattern and what could be added. Works with any music provider. It cannot tell whether parts fit together, are in tune or are in time. Uploads that audio to Google and makes one paid request.",
+      "Let Google Gemini, or Codex for someone without a Gemini key, hear the selected bars, or one audio clip, and describe them: the instruments, the key, the chords in each bar, the drum pattern and what could be added. Works with any music provider. It cannot tell whether parts fit together, are in tune or are in time. Uploads that audio to Google, as one paid request, or to OpenAI on the user's ChatGPT plan.",
     inputSchema: z.object({
       clipId: z
         .string()
@@ -694,7 +694,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateAudio: {
     description:
-      "Generate an audio layer with the active music provider and place it on the timeline with Undo for standalone generation. Describe genre, instrumentation, mood, and energy in the prompt; the project tempo/key are appended automatically. It can be up to 10 minutes long with ElevenLabs, 6 with ACE Music or 5 with Google Lyria or Mureka. A part from any of them but ElevenLabs is cut to the bars and, when its beat is clear, matched to the project tempo, which also reports stretch. Empty bars before such a part starts are left out. When Lyria or Mureka says where the verse, chorus and other parts of a full song are, they are added as timeline sections and listed in sectionsAdded. Takes roughly 15-60 seconds, or longer for a full song. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default alignment. Report autoSelectedStretch accurately.",
+      "Generate an audio layer with the active music provider and place it on the timeline with Undo for standalone generation. Describe genre, instrumentation, mood, and energy in the prompt; the project tempo/key are appended automatically. It can be up to 10 minutes long with ElevenLabs, 6 with ACE Music, 5 with Google Lyria or Mureka or 3 with ChatGPT Sound. A part from any of them but ElevenLabs is cut to the bars and, when its beat is clear, matched to the project tempo, which also reports stretch. Empty bars before such a part starts are left out. When Lyria or Mureka says where the verse, chorus and other parts of a full song are, they are added as timeline sections and listed in sectionsAdded. Takes roughly 15-60 seconds, or longer for a full song. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default alignment. Report autoSelectedStretch accurately.",
     inputSchema: z.object({
       prompt: z
         .string()
@@ -723,7 +723,7 @@ export const AGENT_TOOL_DEFINITIONS = {
       lyrics: musicLyricsSchema
         .optional()
         .describe(
-          "The words to sing, only when the user gave or asked you for some or ACE Music or Mureka sings, with tags such as [Verse 1] and [Chorus] on their own lines and backing vocals in (round brackets). Leave it out to have them written.",
+          "The words to sing, only when the user gave or asked you for some or ACE Music or Mureka sings, with tags such as [Verse 1] and [Chorus] on their own lines and backing vocals in (round brackets). Leave it out to have them written. ChatGPT Sound can't sing, and speaks them instead.",
         ),
       follow: z
         .object({

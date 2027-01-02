@@ -396,7 +396,7 @@ export type LyriaAudioGenerationMetadata = z.infer<
 
 export const aceMusicModelIdSchema = z.literal("acemusic1.1-preview");
 
-/** Of ACE Music and Mureka. */
+/** Of ACE Music, Mureka and Codex. */
 const SONG_OUTPUT_FORMATS = ["audio/flac", "audio/mpeg", "audio/wav"] as const;
 
 export const aceMusicAudioGenerationMetadataSchema = lyriaAudioGenerationMetadataSchema
@@ -417,11 +417,21 @@ export const murekaAudioGenerationMetadataSchema = aceMusicAudioGenerationMetada
   })
   .strict();
 
+export const codexSoundModelIdSchema = z.literal("chatgpt-sound");
+
+export const codexAudioGenerationMetadataSchema = aceMusicAudioGenerationMetadataSchema
+  .extend({
+    provider: z.literal("codex"),
+    modelId: codexSoundModelIdSchema,
+  })
+  .strict();
+
 export const audioGenerationMetadataSchema = z.discriminatedUnion("provider", [
   elevenLabsAudioGenerationMetadataSchema,
   lyriaAudioGenerationMetadataSchema,
   aceMusicAudioGenerationMetadataSchema,
   murekaAudioGenerationMetadataSchema,
+  codexAudioGenerationMetadataSchema,
 ]);
 
 export type AudioGenerationMetadata = z.infer<
@@ -434,13 +444,14 @@ export const musicGenerationSuccessMetadataSchema = z
   .object({
     clientRequestId: clientRequestIdSchema,
     generationMode: generationModeSchema,
-    provider: z.enum(["elevenlabs", "lyria", "acemusic", "mureka"]).optional(),
+    provider: z.enum(["elevenlabs", "lyria", "acemusic", "mureka", "codex"]).optional(),
     modelId: z
       .union([
         elevenLabsMusicModelIdSchema,
         lyriaMusicModelIdSchema,
         aceMusicModelIdSchema,
         murekaModelIdSchema,
+        codexSoundModelIdSchema,
       ])
       .optional(),
     providerPrompt: z
@@ -451,7 +462,7 @@ export const musicGenerationSuccessMetadataSchema = z
       .optional(),
     /** The server sends this one to apps of any age, so it keeps its name. */
     lyriaOutputFormat: z.enum(LYRIA_MUSIC_OUTPUT_FORMATS).optional(),
-    /** For ACE Music and Mureka, which the server does not offer. */
+    /** For ACE Music, Mureka and Codex, which the server does not offer. */
     outputFormat: z.enum(SONG_OUTPUT_FORMATS).optional(),
     lyrics: lyricsSchema.optional(),
     submittedCompositionPlan: compositionPlanSchema.optional(),
@@ -740,7 +751,7 @@ export function buildLyriaGenerationMetadata(input: {
   }) as LyriaAudioGenerationMetadata;
 }
 
-/** For the services that only write whole songs. */
+/** For the services that only write new music. */
 function buildSongGenerationMetadata({
   userPrompt,
   barRange,
@@ -774,7 +785,8 @@ export function assembleClipGenerationMetadata(input: {
   compositionPlan?: CompositionPlan;
   sourceClipId?: string;
 }): AudioGenerationMetadata {
-  if (input.success.provider === "acemusic" || input.success.provider === "mureka") {
+  const { provider } = input.success;
+  if (provider === "acemusic" || provider === "mureka" || provider === "codex") {
     return buildSongGenerationMetadata(input);
   }
 

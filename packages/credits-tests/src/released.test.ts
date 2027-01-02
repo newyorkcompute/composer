@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { CHAT_MODELS, CHAT_PROVIDER_IDS } from "@composer/assistant/chat-models";
+import { CHAT_MODELS, CREDIT_CHAT_PROVIDER_IDS } from "@composer/assistant/chat-models";
 import { version } from "../../../apps/desktop/package.json";
 
 import { MUSIC_JOBS, runMusicJob, SONG_FILE } from "./music-jobs";
@@ -69,7 +69,7 @@ async function useEverything(): Promise<SavedRequest[]> {
     ],
   };
   // One chat, so that each company also gets the answers of those before it.
-  for (const providerId of CHAT_PROVIDER_IDS) {
+  for (const providerId of CREDIT_CHAT_PROVIDER_IDS) {
     await app.pickModel({ providerId, modelId: CHAT_MODELS[providerId][0]!.id, effort: "high" });
     server.gateway.replies = [step, { thinking: "All done.", text: "Your song is ready." }];
     await app.ask("Make it faster", [{ type: "file", mediaType: "image/webp", url: "data:image/webp;base64,9f3K" }]);

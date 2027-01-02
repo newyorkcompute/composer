@@ -9,11 +9,12 @@ export interface ChatSuggestion {
   text: string;
   /** The track it is about. */
   track?: Track;
+  isSung?: boolean;
 }
 
 const FIRST_REQUESTS: ChatSuggestion[] = [
   { text: "Make a dusty lo-fi beat at 80 BPM" },
-  { text: "Write a love song for piano and one voice" },
+  { text: "Write a love song for piano and one voice", isSung: true },
   { text: "Make a funky bass line in E minor" },
   { text: "Make a warm pad that slowly opens up" },
 ];
@@ -43,13 +44,13 @@ function drumFill(track: Track, beatsPerBar: number): ChatSuggestion | undefined
 export const isSongEmpty = ({ tracks }: Pick<Project, "tracks">) => tracks.every(({ clips }) => clips.length === 0);
 
 /** What this song could use next, or ways to start one. */
-export function chatSuggestions({
-  tracks: allTracks,
-  sections,
-  timeSignature,
-}: Pick<Project, "tracks" | "sections" | "timeSignature">): ChatSuggestion[] {
+export function chatSuggestions(
+  { tracks: allTracks, sections, timeSignature }: Pick<Project, "tracks" | "sections" | "timeSignature">,
+  { canSing }: { canSing: boolean },
+): ChatSuggestion[] {
+  const isPossible = ({ isSung }: ChatSuggestion) => canSing || !isSung;
   const tracks = allTracks.filter(({ clips }) => clips.length > 0);
-  if (isSongEmpty({ tracks })) return FIRST_REQUESTS;
+  if (isSongEmpty({ tracks })) return FIRST_REQUESTS.filter(isPossible);
   const drums = tracks.find((track) => plays(track, "drums"));
   const vocals = tracks.find(({ name }) => isVocalName(name));
   const leading = tracks.find((track) => track !== vocals && LEADING_PART.test(track.name));
@@ -62,9 +63,9 @@ export function chatSuggestions({
     },
     drums ? drumFill(drums, barBeats(timeSignature)) : { text: "Add drums that fit this song" },
     vocals && { text: "Bring the vocals forward", track: vocals },
-    vocals && secondVerse && { text: "Sing a sadder second verse", track: vocals },
+    vocals && secondVerse && { text: "Sing a sadder second verse", track: vocals, isSung: true },
     !tracks.some(({ name }) => /\bpad\b/i.test(name)) && { text: "Add a warm pad that slowly opens up" },
     { text: "What could make this song feel bigger?" },
   ];
-  return suggestions.filter((suggestion) => !!suggestion).slice(0, MOST);
+  return suggestions.filter((suggestion) => !!suggestion).filter(isPossible).slice(0, MOST);
 }

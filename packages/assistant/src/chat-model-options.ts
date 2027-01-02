@@ -68,5 +68,8 @@ export function chatModelOptions(
       return effort
         ? { providerOptions: { google: { thinkingConfig: { thinkingLevel: effort } } } }
         : {};
+    // It keeps the chat itself, so it needs no marks.
+    case "codex":
+      return effort ? { providerOptions: { codex: { effort } } } : {};
   }
 }

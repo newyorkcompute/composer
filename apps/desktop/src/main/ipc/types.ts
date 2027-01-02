@@ -1,4 +1,5 @@
 import type { AceMusicSettingsService } from "../ace-music-settings-service";
+import type { Codex } from "../codex/codex";
 import type { MurekaSettingsService } from "../mureka-settings-service";
 import type { AnthropicSettingsService } from "../anthropic-settings-service";
 import type { AppearanceSetting } from "../appearance-setting";
@@ -41,6 +42,7 @@ export interface RegisterIpcHandlersDeps {
   geminiSettings: GeminiSettingsService;
   aceMusicSettings: AceMusicSettingsService;
   murekaSettings: MurekaSettingsService;
+  codex: Codex;
   anthropicSettings: AnthropicSettingsService;
   chatProvider: ChatProviderService;
   credits: ComposerCredits;

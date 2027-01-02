@@ -66,6 +66,7 @@ const MODEL_COMPANIES: Record<ModelProvider, LogoCompany> = {
   elevenlabs: "elevenlabs",
   acemusic: "acemusic",
   mureka: "mureka",
+  codex: "openai",
 };
 
 /** Empty in a row without a company, so that the names line up. */
@@ -149,7 +150,7 @@ interface ModelOption {
   /** What it costs, on the right of its row. */
   price?: string | null;
   /** More about it, while the row is pointed at or has focus. */
-  hint?: string | null;
+  hint?: string | false | null;
 }
 
 function ModelRow({
@@ -286,27 +287,41 @@ function EffortMenu({
   );
 }
 
-function AddKeyItem({
+/** The ways to get more models: a key, or the person's own ChatGPT plan. */
+function AddModelItems({
   missingKeys,
+  hasCodex,
   onSelect,
 }: {
   missingKeys: ModelProvider[];
+  /** It can listen too. */
+  hasCodex: boolean;
   onSelect: () => void;
 }) {
   return (
-    <MenuItem compact className="items-start" onSelect={onSelect}>
-      <span className="flex h-lh items-center">
-        <LogoSlot provider={missingKeys.length === 1 ? missingKeys[0] : undefined} />
-      </span>
-      <span className="flex flex-col gap-0.5">
-        <span>{`Add ${keyNames.format(missingKeys.map((id) => PROVIDER_NAMES[id]))} key…`}</span>
-        {missingKeys.includes("gemini") && (
-          <span className="text-xs font-normal text-muted-foreground">
-            Lyria and listening to your audio need Gemini.
+    <>
+      {missingKeys.length > 0 && (
+        <MenuItem compact className="items-start" onSelect={onSelect}>
+          <span className="flex h-lh items-center">
+            <LogoSlot provider={missingKeys.length === 1 ? missingKeys[0] : undefined} />
           </span>
-        )}
-      </span>
-    </MenuItem>
+          <span className="flex flex-col gap-0.5">
+            <span>{`Add ${keyNames.format(missingKeys.map((id) => PROVIDER_NAMES[id]))} key…`}</span>
+            {missingKeys.includes("gemini") && (
+              <span className="text-xs font-normal text-muted-foreground">
+                {hasCodex ? "Lyria needs Gemini." : "Lyria and listening to your audio need Gemini."}
+              </span>
+            )}
+          </span>
+        </MenuItem>
+      )}
+      {!hasCodex && (
+        <MenuItem compact onSelect={onSelect}>
+          <LogoSlot provider="codex" />
+          Use your ChatGPT plan…
+        </MenuItem>
+      )}
+    </>
   );
 }
 
@@ -316,14 +331,15 @@ function chatChoices({ providers, paysWithCredits }: AgentStatus) {
     .flatMap(({ id, models }) =>
       models.map(({ id: modelId, name }) => {
         const choice = { providerId: id, modelId };
-        const price = chatRate(modelId, { inCredits: paysWithCredits });
+        const isInPlan = id === "codex";
+        const price = isInPlan ? "In your plan" : chatRate(modelId, { inCredits: paysWithCredits });
         return {
           choice,
           name,
           value: optionValue(choice),
           provider: id,
           price,
-          hint: price && "Long chats and higher effort cost more",
+          hint: price && !isInPlan && "Long chats and higher effort cost more",
         };
       }),
     );
@@ -370,7 +386,7 @@ export function ModelPicker({
 
   // Lyria uses the Gemini key, which chat already lists.
   const missingKeys: ModelProvider[] = chat.providers
-    .filter((provider) => !provider.configured && !chat.paysWithCredits)
+    .filter((provider) => !provider.configured && !chat.paysWithCredits && provider.id !== "codex")
     .map(({ id }) => id);
   for (const id of ["elevenlabs", "acemusic", "mureka"] as const) {
     if (!musicWithKey.has(id)) missingKeys.push(id);
@@ -429,8 +445,8 @@ export function ModelPicker({
               options={musicOptions.filter(({ needsOwnKey }) => needsOwnKey)}
             />
           </ModelSection>
-          {missingKeys.length > 0 && onOpenSettings && (
-            <AddKeyItem missingKeys={missingKeys} onSelect={onOpenSettings} />
+          {onOpenSettings && (
+            <AddModelItems missingKeys={missingKeys} hasCodex={musicWithKey.has("codex")} onSelect={onOpenSettings} />
           )}
         </MenuContent>
       </Menu>

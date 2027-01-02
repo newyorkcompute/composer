@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { isMusicCancelledError } from "@composer/ai-music/errors";
 import type { MusicListenRequest } from "@composer/desktop/shared/music-listen-schema";
+import { MockLanguageModelV4 } from "ai/test";
+
 import { AudioListeningService } from "./audio-listening-service";
 
 const KEY = "gem-secret";
@@ -25,7 +27,8 @@ function setup(respond: (init: RequestInit) => Promise<Response>) {
   const fetchImpl = vi.fn((_url: unknown, init?: RequestInit) => respond(init!));
   const onSpend = vi.fn();
   const service = new AudioListeningService(
-    { resolveApiKey: async () => KEY },
+    { getStatus: async () => ({ configured: true }) as never, resolveApiKey: async () => KEY },
+    { getStatus: async () => ({ configured: true }), chat: {} as never },
     onSpend,
     fetchImpl as typeof fetch,
   );
@@ -54,6 +57,28 @@ describe("AudioListeningService", () => {
       kind: "chat",
       usd: expect.closeTo(18 / 1_000_000, 8),
     });
+  });
+
+  it("lets Codex listen for someone without a Gemini key, which costs nothing extra", async () => {
+    const model = new MockLanguageModelV4({
+      doGenerate: async () => ({
+        content: [{ type: "text", text: JSON.stringify(HEARD) }],
+        finishReason: { unified: "stop", raw: undefined },
+        usage: { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } },
+        warnings: [],
+      }),
+    });
+    const onSpend = vi.fn();
+    const pickModel = vi.fn(() => model);
+    const service = new AudioListeningService(
+      { getStatus: async () => ({ configured: false }) as never, resolveApiKey: () => Promise.reject(new Error("no key")) },
+      { getStatus: async () => ({ configured: true }), chat: { model: pickModel } as never },
+      onSpend,
+    );
+    await expect(service.listen(request, new AbortController().signal)).resolves.toEqual(HEARD);
+    expect(pickModel).toHaveBeenCalledExactlyOnceWith("gpt-6.3-astra");
+    expect(model.doGenerateCalls[0]!.prompt.at(-1)!.content[1]).toMatchObject({ type: "file", mediaType: "audio/wav" });
+    expect(onSpend).not.toHaveBeenCalled();
   });
 
   it("makes one request, and hides the key when it fails", async () => {

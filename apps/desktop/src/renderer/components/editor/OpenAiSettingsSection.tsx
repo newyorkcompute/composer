@@ -31,7 +31,7 @@ export function OpenAiSettingsSection({ onKeyChange }: OpenAiSettingsSectionProp
       id="openai"
       title="OpenAI"
       serviceName="OpenAI"
-      description="For GPT models in chat. Listening to your audio still needs a Gemini key."
+      description="For GPT models in chat. Listening to your audio needs a Gemini key or your ChatGPT plan."
       note="Custom endpoints receive your API key. HTTP is allowed only for localhost loopback hosts; all other endpoints must use HTTPS."
       api={{
         get,

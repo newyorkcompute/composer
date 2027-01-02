@@ -9,32 +9,40 @@ Add keys under **Settings → API keys**. They are encrypted with a key that you
 
 ## Chat
 
-One menu in the message box picks the chat model and the music service. It lists the chat models of each service that has a key, and you can switch in the middle of a conversation. Until you pick one, Composer uses GPT-6.2 Sol, Gemini 4 Neon or Claude Opus 5.6, the first of these that has a key. With Composer credits, it uses Claude Opus 5.6.
+One menu in the message box picks the chat model and the music service. It lists the chat models of each service that has a key and of your [ChatGPT plan](#chatgpt-plan), and you can switch in the middle of a conversation. Until you pick one, Composer uses GPT-6.2 Sol, Gemini 4 Neon or Claude Opus 5.6, the first of these that has a key, and without any key your ChatGPT plan. With Composer credits, it uses Claude Opus 5.6.
 
-Listening to your audio always uses Gemini, whichever chat model you pick, and includes vocals. Gemini can mishear, and does not notice wrong notes or bad timing.
+Listening to your audio uses Gemini, whichever chat model you pick, and includes vocals. Without a Gemini key it uses your ChatGPT plan, which names the instruments but not the chords. Both can mishear, and do not notice wrong notes or bad timing.
+
+### ChatGPT plan
+
+With a paid ChatGPT plan, you need no key. Press **Connect** next to **ChatGPT plan** under **Settings → API keys**, and chat, [music without singing](#chatgpt-sound), listening and dictation run on it. They count towards the limits of your plan, and cost nothing else.
+
+Composer does this through [Codex](https://developers.openai.com/codex/app-server), OpenAI's own program, which has to be on your computer, in version 0.178 or newer, and signed in with your ChatGPT account. It comes with the ChatGPT app for Mac, or install it and run `codex login`. Composer never reads your login. It gives Codex a folder of its own with a link to it, so your own Codex settings, tools and chats stay out of your songs. There Codex can't run commands, change files or search the web. **Disconnect** removes the link, and you stay signed in to Codex.
+
+While Composer credits pay, chat uses those instead.
 
 ### Dictation
 
-The microphone in the message box turns up to five minutes of speech into text. Press Send or Enter to send your message as soon as the words are in, or the check mark to put them in the box and change them first. OpenAI (`gpt-transcribe`) or Gemini (`gemini-transcribe-1`) does this, whichever answers the chat. Claude can't, so with a Claude model Composer uses one of those two if it has a key. With Composer credits, OpenAI always does it, and you need no key.
+The microphone in the message box turns up to five minutes of speech into text. Press Send or Enter to send your message as soon as the words are in, or the check mark to put them in the box and change them first. OpenAI (`gpt-transcribe`) or Gemini (`gemini-transcribe-1`) does this, whichever answers the chat. Claude can't, so with a Claude model Composer uses one of those two if it has a key. On your ChatGPT plan, GPT-6.3 Astra writes it down. With Composer credits, OpenAI always does it, and you need no key.
 
-The recording is uploaded when you press either one, along with the names of your tracks so that they are spelled right. Cancel uploads nothing, and neither does a recording without sound. Both services charge less than one cent a minute. With credits, the recording goes through Composer's server, which doesn't keep it, and two minutes take about one credit.
+The recording is uploaded when you press either one, along with the names of your tracks so that they are spelled right. Cancel uploads nothing, and neither does a recording without sound. OpenAI and Gemini charge less than one cent a minute. With credits, the recording goes through Composer's server, which doesn't keep it, and two minutes take about one credit.
 
 ## Music
 
-Until you pick one, Composer uses the first of Lyria, ElevenLabs, ACE Music and Mureka that has a key. If the one you picked can't do a job, such as adding a layer with ElevenLabs, Composer uses another one that has a key. Each finished step in chat says which service made it, with the price where it is published.
+Until you pick one, Composer uses the first of Lyria, ElevenLabs, ACE Music and Mureka that has a key, and without any your ChatGPT plan. If the one you picked can't do a job, such as adding a layer with ElevenLabs, Composer uses another one that has a key. Each finished step in chat says which service made it, with the price where it is published.
 
-| | Google Lyria | ElevenLabs | ACE Music | Mureka |
-| --- | --- | --- | --- | --- |
-| Songs, with your own lyrics if you like | Up to 5 minutes | Up to 10 minutes | Up to 6 minutes | 2 to 5 minutes |
-| Add a layer that fits | Yes | No | No | Yes, but no voices |
-| Sing over your track | Yes | No | No | No |
-| Edit selected bars | Yes | Yes, 3 seconds or more | No | No |
-| Make a song longer, or add an intro or section | Yes, up to 5 minutes in all | Yes, 3 seconds or more | No | No |
-| Use a clip as a reference | Yes | Yes | No | No |
-| Separate guitar and piano stems | No | Yes | No | No |
-| Composition plans, up to 10 minutes | No | Yes | No | No |
-| Sound Profiles | No | Yes | No | No |
-| List price | $0.10 per request | $0.15 per minute of music | $0.15 per song | $0.15 per song, $0.09 per layer |
+| | Google Lyria | ElevenLabs | ACE Music | Mureka | ChatGPT Sound |
+| --- | --- | --- | --- | --- | --- |
+| Songs, with your own lyrics if you like | Up to 5 minutes | Up to 10 minutes | Up to 6 minutes | 2 to 5 minutes | Up to 3 minutes, without singing |
+| Add a layer that fits | Yes | No | No | Yes, but no voices | No |
+| Sing over your track | Yes | No | No | No | No |
+| Edit selected bars | Yes | Yes, 3 seconds or more | No | No | No |
+| Make a song longer, or add an intro or section | Yes, up to 5 minutes in all | Yes, 3 seconds or more | No | No | No |
+| Use a clip as a reference | Yes | Yes | No | No | No |
+| Separate guitar and piano stems | No | Yes | No | No | No |
+| Composition plans, up to 10 minutes | No | Yes | No | No | No |
+| Sound Profiles | No | Yes | No | No | No |
+| List price | $0.10 per request | $0.15 per minute of music | $0.15 per song | $0.15 per song, $0.09 per layer | In your plan |
 
 Everything the chat makes or changes lands right on the timeline, with undo. A new intro or section moves everything after it later, on every track, unless there are enough empty bars for it. Stems get their own tracks, and the original clip is muted.
 
@@ -59,6 +67,15 @@ Composer uses Mureka V9.6 for songs and V8 for layers. Get a key and prepaid cre
 - It makes one song at a time on most accounts, so a second one waits for the first.
 - A song that you stop is still charged, because Mureka can't cancel one.
 
+### ChatGPT Sound
+
+This is the sound generator of ChatGPT, and runs on your [ChatGPT plan](#chatgpt-plan). Composer credits don't cover it.
+
+- It makes instrumental parts, sound effects and instrumental pieces of 3 seconds to 3 minutes.
+- It can't sing. It can speak words that you give it, in a voice that you describe.
+- It can't hear your song, but follows chords that are written out. The chat reads them from your song and passes them on, bar by bar.
+- ChatGPT sometimes refuses a sound, and gives no reason.
+
 ### Splitting stems
 
 Composer splits a clip into drums, bass, vocals and everything else on your own computer, or into just the vocals and the rest. This is free, needs no key and uploads nothing. Press **Separate stems** in the audio editor, or ask the chat.
@@ -67,7 +84,7 @@ The first time, Composer downloads the model, [HTDemucs](https://huggingface.co/
 
 ## Uploads and cost
 
-- Asking the chat to add to, change or listen to your song can send that audio to Google, ElevenLabs or Mureka. It starts right away, without asking first. Dictation uploads your speech when you finish it.
+- Asking the chat to add to, change or listen to your song can send that audio to Google, OpenAI, ElevenLabs or Mureka. It starts right away, without asking first. Dictation uploads your speech when you finish it.
 - Generating from a prompt costs money too. Google charges $0.10 for each Lyria request, however short the part, and a layer takes two. Mureka charges $0.09 for a layer.
 - After 20 paid calls for one message, the chat stops and asks whether to go on.
 - A chat that came with someone else’s song is shown, but the model doesn’t read it unless you let it. Composer can’t tell for chats from before it had this check, so it takes those in the songs that you had opened last as yours.

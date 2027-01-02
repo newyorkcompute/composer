@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { generateText, type LanguageModel } from "ai";
 
-import type { ChatProviderId } from "@composer/assistant/chat-models";
+import type { CreditChatProviderId } from "@composer/assistant/chat-models";
 import { chatUsd } from "@composer/assistant/chat-prices";
 import { CHAT_SUMMARY_MODELS, chatSummaryOptions, type ChatSummaryPrompt } from "@composer/assistant/chat-summary";
 
@@ -24,7 +24,7 @@ export async function summarizeOnCredits(
   { request, accountId, providerId, modelFor, outOfTime }: {
     request: Request;
     accountId: string;
-    providerId: ChatProviderId;
+    providerId: CreditChatProviderId;
     modelFor: (gatewayId: string) => LanguageModel;
     outOfTime: AbortSignal;
   },

@@ -25,6 +25,9 @@ const testGeminiConnection = vi.fn();
 const getAnthropicStatus = vi.fn();
 const getAceMusicStatus = vi.fn();
 const getMurekaStatus = vi.fn();
+const getCodexStatus = vi.fn();
+const connectCodex = vi.fn();
+const disconnectCodex = vi.fn();
 const setAceMusicApiKey = vi.fn();
 const setMurekaApiKey = vi.fn();
 const setAnthropicApiKey = vi.fn();
@@ -146,6 +149,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
       } as never,
       { getStatus: getAceMusicStatus, setApiKey: setAceMusicApiKey } as never,
       { getStatus: getMurekaStatus, setApiKey: setMurekaApiKey } as never,
+      { getStatus: getCodexStatus, connect: connectCodex, disconnect: disconnectCodex } as never,
       { getStatus: getAnthropicStatus, setApiKey: setAnthropicApiKey } as never,
       { select: selectChatProvider } as never,
       {
@@ -221,6 +225,14 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
     );
     await handlers.get(IPC_CHANNELS.settingsSetAceMusic)?.({}, "ace-test");
     expect(setAceMusicApiKey).toHaveBeenCalledExactlyOnceWith("ace-test");
+  });
+
+  it("connects and disconnects Codex", async () => {
+    connectCodex.mockResolvedValue({ configured: true });
+    disconnectCodex.mockResolvedValue({ configured: false });
+    await expect(handlers.get(IPC_CHANNELS.settingsConnectCodex)?.({})).resolves.toEqual({ configured: true });
+    await expect(handlers.get(IPC_CHANNELS.settingsDisconnectCodex)?.({})).resolves.toEqual({ configured: false });
+    expect(trustedWindow).toHaveBeenCalledTimes(2);
   });
 
   it("reads and saves the Mureka key", async () => {

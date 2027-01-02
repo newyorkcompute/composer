@@ -14,6 +14,7 @@ import {
   MessageScrollerViewport,
   useMessageScroller,
 } from "@/components/ui/message-scroller";
+import { useMusicProviderSelection } from "@/hooks/useMusicProviderSelection";
 import { useSentRequestId } from "@/hooks/useSentRequestId";
 import { chatStartIndex } from "@/lib/agent/fresh-start";
 import { chatSuggestions, isSongEmpty } from "@/lib/agent/chat-suggestions";
@@ -77,6 +78,7 @@ function Suggestions({
   disabled: boolean;
   onSelect: (suggestion: string) => void;
 }) {
+  const canSing = useMusicProviderSelection().activeProviderId !== "codex";
   return (
     <div className="grid gap-4">
       <div className="grid gap-1">
@@ -88,7 +90,7 @@ function Suggestions({
         </p>
       </div>
       <ul className="grid gap-1.5">
-        {chatSuggestions(song).map(({ text, track }) => (
+        {chatSuggestions(song, { canSing }).map(({ text, track }) => (
           <li key={text}>
             <Button
               type="button"

@@ -28,6 +28,7 @@ import { ComposerCredits } from "./main/composer-credits";
 import { developmentPayment, developmentServer, loadEnvironmentFiles } from "./main/development";
 import { createBrowserWindow, loadEditor } from "./main/create-browser-window";
 import { AceMusicSettingsService } from "./main/ace-music-settings-service";
+import { Codex } from "./main/codex/codex";
 import { MurekaSettingsService } from "./main/mureka-settings-service";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
 import { FeedbackService } from "./main/feedback-service";
@@ -279,6 +280,10 @@ async function start(): Promise<void> {
       "Mureka",
     ),
   );
+  const codex = new Codex({
+    folder: path.join(app.getPath("userData"), "codex"),
+    appVersion: app.getVersion(),
+  });
   const anthropicSettingsService = new AnthropicSettingsService(
     new ApiKeyCredentialStore(
       app.getPath("userData"),
@@ -332,6 +337,7 @@ async function start(): Promise<void> {
     openAi: openAiSettingsService,
     gemini: geminiSettingsService,
     anthropic: anthropicSettingsService,
+    codex,
     selection: new ChatModelSelectionStore(
       path.join(app.getPath("userData"), "chat-provider-selection.json"),
     ),
@@ -360,6 +366,7 @@ async function start(): Promise<void> {
       geminiSettings: geminiSettingsService,
       aceMusicSettings: aceMusicSettingsService,
       murekaSettings: murekaSettingsService,
+      codex,
       selection: musicProviderSelection,
     });
     return {
@@ -383,11 +390,12 @@ async function start(): Promise<void> {
         count,
         getMusicProviders: () => musicProviders.getStatus(),
       }),
-      audioListening: new AudioListeningService(geminiSettingsService, onSpend),
+      audioListening: new AudioListeningService(geminiSettingsService, codex, onSpend),
       dictation: new DictationService({
         chatProvider,
         openAi: openAiSettingsService,
         gemini: geminiSettingsService,
+        codex,
         credits,
         onSpend,
       }),
@@ -507,6 +515,7 @@ async function start(): Promise<void> {
     geminiSettings: geminiSettingsService,
     aceMusicSettings: aceMusicSettingsService,
     murekaSettings: murekaSettingsService,
+    codex,
     anthropicSettings: anthropicSettingsService,
     chatProvider,
     credits,
@@ -549,6 +558,7 @@ async function start(): Promise<void> {
       setImmediate(() => void moveToApplications());
       return;
     }
+    void codex.stop();
     void mcpServer.stop().catch((error: unknown) => {
       const message = error instanceof Error ? error.message : "unknown error";
       console.error(`Composer MCP server failed to stop: ${message}`);

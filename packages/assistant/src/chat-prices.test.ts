@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CHAT_MODELS, LISTENING_MODEL } from "./chat-models";
+import { CHAT_MODELS, CREDIT_CHAT_PROVIDER_IDS, LISTENING_MODEL } from "./chat-models";
 import { chatUsd, typicalMessageUsd } from "./chat-prices";
 
 const usage = (inputTokens: number, outputTokens: number, cacheRead = 0, cacheWrite = 0) => ({
@@ -13,8 +13,10 @@ const usage = (inputTokens: number, outputTokens: number, cacheRead = 0, cacheWr
   },
 });
 
+const PRICED_MODELS = CREDIT_CHAT_PROVIDER_IDS.flatMap((provider) => CHAT_MODELS[provider]).map(({ id }) => id);
+
 describe("chatUsd", () => {
-  it.each([...Object.values(CHAT_MODELS).flat().map(({ id }) => id), LISTENING_MODEL])(
+  it.each([...PRICED_MODELS, LISTENING_MODEL])(
     "has a price for %s",
     (id) => expect(chatUsd(id, usage(1_000, 1_000))).toBeGreaterThan(0),
   );
@@ -43,6 +45,6 @@ describe("chatUsd", () => {
   });
 });
 
-it("knows what a message usually costs on every model that chat offers", () => {
-  for (const { id } of Object.values(CHAT_MODELS).flat()) expect(typicalMessageUsd(id), id).toBeGreaterThan(0);
+it("knows what a message usually costs on every model that is paid by use", () => {
+  for (const id of PRICED_MODELS) expect(typicalMessageUsd(id), id).toBeGreaterThan(0);
 });
