@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
 import { useState } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@composer/song";
@@ -75,6 +75,36 @@ it("publishes with their own picture, unless they go back to one of ours", async
   await userEvent.click(await screen.findByRole("radio", { name: "Van by the sea" }));
   await click("Publish");
   expect(onPublish).toHaveBeenLastCalledWith(expect.objectContaining({ cover: "only-loud", coverPicture: undefined }));
+});
+
+it("waits for a picture that is still being read, unless they pick another cover", async () => {
+  const finish: ((picture: Blob) => void)[] = [];
+  vi.mocked(shrinkPicture).mockImplementation(() => new Promise((resolve) => finish.push(resolve)));
+  render(<Editor />);
+  await click("Open");
+  await waitFor(() => expect(screen.getByRole("textbox", { name: /^Your name/ })).toHaveValue("Mara Voss"));
+  await userEvent.click(screen.getByRole("checkbox"));
+  const upload = (name: string) =>
+    userEvent.upload(screen.getByLabelText("Your own picture", { selector: "input[type=file]" }), new File(["x"], name, { type: "image/png" }));
+
+  await upload("first.png");
+  await userEvent.type(await titleField(), "{Enter}");
+  await click("Publish");
+  expect(onPublish).not.toHaveBeenCalled();
+
+  await upload("second.png");
+  await act(async () => finish[1](new Blob(["second"])));
+  await act(async () => finish[0](new Blob(["first"])));
+  expect(await screen.findByRole("radio", { name: "Your own picture" })).toBeChecked();
+
+  await upload("third.png");
+  await userEvent.click(screen.getByRole("radio", { name: "Van by the sea" }));
+  await act(async () => finish[2](new Blob(["third"])));
+  expect(screen.getByRole("radio", { name: "Van by the sea" })).toBeChecked();
+
+  await userEvent.click(screen.getByRole("radio", { name: "Your own picture" }));
+  await click("Publish");
+  expect(onPublish).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ coverPicture: btoa("second") }));
 });
 
 it("says when a file is no picture, and keeps the cover", async () => {

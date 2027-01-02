@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeTables } from "../supabase/fake-tables.test-helpers";
 import { deletePictures, saveSongCover } from "./pictures";
-import { changeCover, moreByArtist, songById, songsFromFollowed, songsOf, startSong } from "./songs";
+import { changeCover, deleteSong, moreByArtist, songById, songsFromFollowed, songsOf, startSong } from "./songs";
 
 vi.mock("./pictures", () => ({
   deletePictures: vi.fn(),
@@ -137,6 +137,18 @@ describe("a cover of their own", () => {
     await expect(changeCover("ana", "gone", picture("late.jpg"))).rejects.toThrow("deleted");
     expect(row.cover_picture).toBe("old.jpg");
     expect(files).toEqual(new Set(["old.jpg"]));
+  });
+
+  it("leaves no file behind when another tab changes it while the song is being deleted", async () => {
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, request?: RequestInit) => {
+      if (!String(input).includes("/storage/")) return answer(input, request);
+      await changeCover("ana", "mine", picture("new.jpg"));
+      return Response.json([]);
+    });
+    await deleteSong("mine");
+    expect(await songById("mine")).toBeNull();
+    expect(files).toEqual(new Set());
   });
 
   it("leaves no file behind when they have published too much today", async () => {

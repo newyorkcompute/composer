@@ -147,14 +147,15 @@ function PublishForm({
   onPublish: (details: PublishDetails) => void;
 }) {
   const rightsId = useId();
+  const [isReadingCover, setIsReadingCover] = useState(false);
+  const canPublish = draft.hasRights && !isReadingCover;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    // The button stays off until this is ticked, but Return in a field also sends the form.
+    // The button is off until then, but Return in a field also sends the form.
+    if (!canPublish) return;
     const { usesOwnCover, coverPicture, ...details } = draft;
-    if (details.hasRights) {
-      onPublish({ ...details, coverPicture: usesOwnCover ? coverPicture : undefined, hasRights: true });
-    }
+    onPublish({ ...details, coverPicture: usesOwnCover ? coverPicture : undefined, hasRights: true });
   };
 
   return (
@@ -198,7 +199,7 @@ function PublishForm({
           onChange={(event) => onChange({ genre: event.target.value })}
         />
       </Field>
-      <CoverField draft={draft} onChange={onChange} />
+      <CoverField draft={draft} onChange={onChange} onReading={setIsReadingCover} />
       <Field>
         <FieldLabel>
           About the song <span className="font-normal text-muted-foreground">(optional)</span>
@@ -255,7 +256,7 @@ function PublishForm({
         <DialogClose variant="ghost" size="sm">
           Cancel
         </DialogClose>
-        <Button type="submit" size="sm" disabled={!draft.hasRights} focusableWhenDisabled>
+        <Button type="submit" size="sm" disabled={!canPublish} focusableWhenDisabled>
           Publish
         </Button>
       </div>
@@ -274,12 +275,30 @@ async function readCover(file: File): Promise<string | null> {
 }
 
 /** One of our covers, or a picture of their own. */
-function CoverField({ draft, onChange }: { draft: Draft; onChange: (part: Partial<Draft>) => void }) {
+function CoverField({
+  draft,
+  onChange,
+  onReading,
+}: {
+  draft: Draft;
+  onChange: (part: Partial<Draft>) => void;
+  onReading: (isReading: boolean) => void;
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState<string>();
+  /** A picture that is still being read. A later choice takes its place. */
+  const reading = useRef<File | null>(null);
+
+  const read = (file: File | null) => {
+    reading.current = file;
+    onReading(file !== null);
+  };
 
   const pick = async (file: File) => {
+    read(file);
     const coverPicture = await readCover(file);
+    if (reading.current !== file) return;
+    read(null);
     setProblem(coverPicture ? undefined : `Couldn’t open “${file.name}”. Use a PNG, JPEG or WebP picture.`);
     if (coverPicture) onChange({ coverPicture, usesOwnCover: true });
   };
@@ -311,6 +330,7 @@ function CoverField({ draft, onChange }: { draft: Draft; onChange: (part: Partia
         className={draft.coverPicture ? "grid grid-cols-7 gap-2" : "grid grid-cols-6 gap-2"}
         value={draft.usesOwnCover ? OWN : draft.cover}
         onValueChange={(cover) => {
+          read(null);
           if (cover === OWN) onChange({ usesOwnCover: true });
           else if (cover) onChange({ cover, usesOwnCover: false });
         }}

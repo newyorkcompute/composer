@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { shrinkPicture } from "@composer/ui/lib/shrink-picture";
 
 import { PICTURE_SIZES, type PictureKind } from "@/lib/songs/profile-settings";
@@ -17,6 +17,12 @@ export function useOwnPicture(kind: PictureKind, start: PictureChoice) {
   /** A picture that is still being shrunk. A later choice takes its place. */
   const shrinking = useRef<File | null>(null);
   const [isShrinking, setIsShrinking] = useState(false);
+
+  // Frees the preview's memory once another choice takes its place.
+  useEffect(() => {
+    const { address, upload } = choice;
+    if (upload && address) return () => URL.revokeObjectURL(address);
+  }, [choice]);
 
   function choose(next: PictureChoice | null, nextProblem?: string) {
     shrinking.current = null;

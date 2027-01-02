@@ -34,11 +34,13 @@ vi.mock("./supabase/clients", () => ({
         },
       }),
       delete: () => ({
-        in: async (_: string, ids: string[]) => {
-          step(`delete ${ids.length} songs`);
-          songs = songs.filter((id) => !ids.includes(id));
-          return { error: null };
-        },
+        in: (_: string, ids: string[]) => ({
+          select: async () => {
+            step(`delete ${ids.length} songs`);
+            songs = songs.filter((id) => !ids.includes(id));
+            return { data: ids.map((id) => ({ cover_picture: covers[id] ?? null })), error: null };
+          },
+        }),
       }),
     }),
     storage: {

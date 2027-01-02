@@ -271,8 +271,11 @@ async function deleteSongs(songs: (CoverFile & { id: string })[]): Promise<void>
   const { error: fileError } = await songFiles().remove(songIds.map(fileOf));
   if (fileError) throw fileError;
   await deleteCovers(songs);
-  const { error } = await serverClient().from("songs").delete().in("id", songIds);
+  const { data, error } = await serverClient().from("songs").delete().in("id", songIds).select("cover_picture");
   if (error) throw error;
+  // Another tab can have changed a cover since the songs were read.
+  const removed = new Set(songs.map((song) => song.cover_picture));
+  await deleteCovers((data as CoverFile[]).filter((song) => !removed.has(song.cover_picture)));
 }
 
 export async function deleteSong(songId: string): Promise<void> {
