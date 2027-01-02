@@ -3,6 +3,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { chatModelOptions } from "@composer/assistant/chat-model-options";
+import { isPaidCall } from "@composer/desktop/shared/paid-calls";
 import type { AudioClip, MidiClip, Project } from "@composer/song";
 import { EMPTY_PROJECT } from "@composer/song/empty";
 import { chatSuggestions } from "@/lib/agent/chat-suggestions";
@@ -46,7 +47,7 @@ const SUGGESTED = [
 const clipsOf = ({ tracks }: Project) => tracks.flatMap<AudioClip | MidiClip>(({ clips }) => clips);
 
 /** A question changes nothing. Of the rest, only the vocals' level can change without a clip. */
-function checkSuggested(text: string, { before, song }: Outcome) {
+function checkSuggested(text: string, { before, song, calls }: Outcome) {
   if (text.endsWith("?")) return expect(song).toEqual(before);
   expect(song).not.toEqual(before);
   if (!/vocals/.test(text)) expect(clipsOf(song)).not.toEqual(clipsOf(before));
@@ -58,6 +59,12 @@ function checkSuggested(text: string, { before, song }: Outcome) {
   }
   const minorKey = /in ([A-G]) minor/.exec(text)?.[1];
   if (minorKey) expect(song).toMatchObject({ key: minorKey, scale: expect.stringMatching(/minor/i) });
+  if (tempo || minorKey) {
+    // The music service is told the song's tempo and key, so a change after it comes too late.
+    const composed = calls.findIndex(({ name, input }) => isPaidCall(name, input));
+    const after = composed < 0 ? [] : calls.slice(composed).map(({ name }) => name);
+    expect(after.filter((name) => name === "setKey" || name === "setTempo")).toEqual([]);
+  }
 }
 
 const budget = new Budget(Number(CHAT_CHECK_LIMIT));
