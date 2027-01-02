@@ -3,9 +3,10 @@
  * with at most three points. docs/releasing.md says when.
  */
 export const WHATS_NEW = {
-  version: "0.1.11",
+  version: "0.1.12",
   points: [
-    "Combine the best parts of several takes into one clip",
-    "Songs end when their echoes fade, without a long silence",
+    "Hear your voice or guitar with effects while you record",
+    "Your own picture as the cover when you publish a song",
+    "Songs end sooner once their echoes are faint",
   ],
 };

@@ -995,15 +995,16 @@ describe("bounce insert chains", () => {
     expect(renderDuration).toBeCloseTo(schedule.durationSeconds - 1.52, 5);
   });
 
-  it("fades out echoes that are too faint to notice, and keeps the last bar and louder echoes", async () => {
+  it("fades out faint echoes, and keeps the last bar and louder echoes", async () => {
     const project: Project = {
       ...shortProject(),
       tempo: 120,
       masterInserts: [{ ...createTrackInsert("reverb"), preDelaySeconds: 0, decaySeconds: 10 }],
     };
-    /** One bar of two seconds, and ten for the reverb. Its loudest sound is 0.25. */
-    const exportWithEchoes = async (levelAt: (second: number) => number) => {
+    /** One bar of two seconds, and ten for the reverb. */
+    const exportWithEchoes = async (levelAt: (second: number) => number, loudest = 0.25) => {
       const buffer = fakeAudioBuffer(1000, 12);
+      buffer.getChannelData(0)[0] = loudest;
       const samples = buffer.getChannelData(1);
       for (let frame = 1; frame < samples.length; frame += 1) samples[frame] = levelAt(frame / 1000);
       renderTo(buffer);
@@ -1012,15 +1013,17 @@ describe("bounce insert chains", () => {
       return { durationSeconds, at: (second: number) => exported[2 * second * 1000 + 1]! / 32_768 };
     };
 
-    const faint = 0.0005;
+    const faint = 0.005;
     const echoes = await exportWithEchoes((second) => (second < 5 ? 0.01 : faint));
-    expect(echoes.durationSeconds).toBeCloseTo(7);
+    expect(echoes.durationSeconds).toBeCloseTo(6);
     expect(echoes.at(4.9)).toBeCloseTo(0.01, 4);
-    expect(echoes.at(6)).toBeCloseTo(faint / 2, 4);
+    expect(echoes.at(5.5)).toBeCloseTo(faint / 2, 4);
 
-    expect((await exportWithEchoes(() => faint)).durationSeconds).toBeCloseTo(4);
+    expect((await exportWithEchoes(() => faint)).durationSeconds).toBeCloseTo(3);
     expect((await exportWithEchoes(() => 0)).durationSeconds).toBe(2);
     expect((await exportWithEchoes(() => 0.01)).durationSeconds).toBe(12);
+    // The limiter halves the loudest sound, so the echoes are not that faint in the finished song.
+    expect((await exportWithEchoes(() => 0.04, 2)).durationSeconds).toBe(12);
   });
 
   it("applies stem bounce effects while ignoring mute/solo", async () => {
