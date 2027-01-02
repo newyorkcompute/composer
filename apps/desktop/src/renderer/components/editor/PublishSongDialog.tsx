@@ -67,7 +67,11 @@ export function PublishSongDialog({ project, open, onOpenChange, onPublish }: Pu
     void window.composer.account.getStatus().then(({ name }) => setAccountName(name ?? ""));
   }, [open]);
 
+  const change = (part: Partial<Draft>) => setTyped((current) => ({ ...current, ...part }));
+  const ownCover = useOwnCover((coverPicture) => change({ coverPicture, usesOwnCover: true }));
+
   const publish = async (details: PublishDetails) => {
+    ownCover.reset();
     onOpenChange(false);
     if (await onPublish(details)) setTyped({});
   };
@@ -94,7 +98,8 @@ export function PublishSongDialog({ project, open, onOpenChange, onPublish }: Pu
               hasRights: false,
               ...typed,
             }}
-            onChange={(part) => setTyped((current) => ({ ...current, ...part }))}
+            ownCover={ownCover}
+            onChange={change}
             onPublish={(details) => void publish(details)}
           />
         )}
@@ -139,16 +144,17 @@ function NotYet({ title, reason }: Obstacle) {
 
 function PublishForm({
   draft,
+  ownCover,
   onChange,
   onPublish,
 }: {
   draft: Draft;
+  ownCover: OwnCover;
   onChange: (part: Partial<Draft>) => void;
   onPublish: (details: PublishDetails) => void;
 }) {
   const rightsId = useId();
-  const [isReadingCover, setIsReadingCover] = useState(false);
-  const canPublish = draft.hasRights && !isReadingCover;
+  const canPublish = draft.hasRights && !ownCover.isReading;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -199,7 +205,7 @@ function PublishForm({
           onChange={(event) => onChange({ genre: event.target.value })}
         />
       </Field>
-      <CoverField draft={draft} onChange={onChange} onReading={setIsReadingCover} />
+      <CoverField draft={draft} ownCover={ownCover} onChange={onChange} />
       <Field>
         <FieldLabel>
           About the song <span className="font-normal text-muted-foreground">(optional)</span>
@@ -274,34 +280,43 @@ async function readCover(file: File): Promise<string | null> {
   return picture && (await toDataUrl(picture)).split(",")[1];
 }
 
-/** One of our covers, or a picture of their own. */
-function CoverField({
-  draft,
-  onChange,
-  onReading,
-}: {
-  draft: Draft;
-  onChange: (part: Partial<Draft>) => void;
-  onReading: (isReading: boolean) => void;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
+/** Reads the picture that they pick for the cover, also while the window is closed. */
+function useOwnCover(onRead: (coverPicture: string) => void) {
   const [problem, setProblem] = useState<string>();
   /** A picture that is still being read. A later choice takes its place. */
   const reading = useRef<File | null>(null);
+  const [isReading, setIsReading] = useState(false);
 
-  const read = (file: File | null) => {
-    reading.current = file;
-    onReading(file !== null);
+  const settle = (nextProblem?: string) => {
+    reading.current = null;
+    setIsReading(false);
+    setProblem(nextProblem);
   };
 
   const pick = async (file: File) => {
-    read(file);
+    reading.current = file;
+    setIsReading(true);
     const coverPicture = await readCover(file).catch(() => null);
     if (reading.current !== file) return;
-    read(null);
-    setProblem(coverPicture ? undefined : `Couldn’t open “${file.name}”. Use a PNG, JPEG or WebP picture.`);
-    if (coverPicture) onChange({ coverPicture, usesOwnCover: true });
+    settle(coverPicture ? undefined : `Couldn’t open “${file.name}”. Use a PNG, JPEG or WebP picture.`);
+    if (coverPicture) onRead(coverPicture);
   };
+
+  return { pick, reset: () => settle(), isReading, problem };
+}
+type OwnCover = ReturnType<typeof useOwnCover>;
+
+/** One of our covers, or a picture of their own. */
+function CoverField({
+  draft,
+  ownCover,
+  onChange,
+}: {
+  draft: Draft;
+  ownCover: OwnCover;
+  onChange: (part: Partial<Draft>) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -319,7 +334,7 @@ function CoverField({
           aria-label="Your own picture"
           onChange={({ currentTarget }) => {
             const [file] = currentTarget.files ?? [];
-            if (file) void pick(file);
+            if (file) void ownCover.pick(file);
             // Otherwise picking the same file again does nothing.
             currentTarget.value = "";
           }}
@@ -330,7 +345,7 @@ function CoverField({
         className={draft.coverPicture ? "grid grid-cols-7 gap-2" : "grid grid-cols-6 gap-2"}
         value={draft.usesOwnCover ? OWN : draft.cover}
         onValueChange={(cover) => {
-          read(null);
+          ownCover.reset();
           if (cover === OWN) onChange({ usesOwnCover: true });
           else if (cover) onChange({ cover, usesOwnCover: false });
         }}
@@ -346,9 +361,9 @@ function CoverField({
           </Radio>
         ))}
       </RadioGroup>
-      {problem && (
+      {ownCover.problem && (
         <p role="alert" className="text-xs text-danger">
-          {problem}
+          {ownCover.problem}
         </p>
       )}
     </div>

@@ -102,6 +102,16 @@ it("waits for a picture that is still being read, unless they pick another cover
   await act(async () => finish[2](new Blob(["third"])));
   expect(screen.getByRole("radio", { name: "Van by the sea" })).toBeChecked();
 
+  await upload("fourth.png");
+  await click("Cancel");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await click("Open");
+  await click("Publish");
+  expect(onPublish).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("radio", { name: "Street lights at dusk" }));
+  await act(async () => finish[3](new Blob(["fourth"])));
+  expect(screen.getByRole("radio", { name: "Street lights at dusk" })).toBeChecked();
+
   await userEvent.click(screen.getByRole("radio", { name: "Your own picture" }));
   await click("Publish");
   expect(onPublish).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ coverPicture: btoa("second") }));
