@@ -97,7 +97,11 @@ export function clipBlockPropsAreEqual(
     return false;
   }
 
-  if (!clipsAreVisuallyEqual(prev.clip, next.clip, prev.trackKind)) {
+  const onlyMoved = prev.contents === next.contents && prev.clip.id === next.clip.id;
+  const looksTheSame = onlyMoved
+    ? prev.clip.startBeat === next.clip.startBeat
+    : clipsAreVisuallyEqual(prev.clip, next.clip, prev.trackKind);
+  if (!looksTheSame) {
     return false;
   }
 

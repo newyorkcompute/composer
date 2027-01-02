@@ -29,6 +29,8 @@ export function clipPreviewWidthStyle(durationBeats: number, pixelsPerBeat: numb
 export type MovePreviewEntry = {
   kind: "midi" | "audio";
   clip: MidiClip | AudioClip;
+  /** The clip before it moved. It looks the same, so only the place has to be drawn again. */
+  movedFrom?: MidiClip | AudioClip;
 };
 
 export function previewClipIdKey(previews: ReadonlyMap<ClipId, MovePreviewEntry>): string {

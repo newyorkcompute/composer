@@ -1,6 +1,6 @@
 "use client";
 
-import type { PointerEvent as ReactPointerEvent } from "react";
+import { memo, type PointerEvent as ReactPointerEvent } from "react";
 import { midiClipNotePaths } from "@/lib/editor/clip-mini-notes";
 import { isMidiClipLooping, normalizeMidiClipLoop, type MidiClip } from "@composer/song";
 import { ClipBlockRightEdgeHandles } from "./ClipBlockRightEdgeHandles";
@@ -20,7 +20,7 @@ export type ClipBlockMidiLayerProps = {
   onClipPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
 };
 
-export function ClipBlockMidiLayer({
+export const ClipBlockMidiLayer = memo(function ClipBlockMidiLayer({
   midiClip,
   durationBeats,
   clipWidthPx,
@@ -73,4 +73,4 @@ export function ClipBlockMidiLayer({
       )}
     </>
   );
-}
+});

@@ -43,3 +43,8 @@ export function audioFadeOutHandleRightPx(
   const centerFromRight = (fadeOutBeats / clipDurationBeats) * clipWidthPx;
   return clampFadeHandleOffset(centerFromRight, clipWidthPx);
 }
+
+/** Where a handle is, as a part of the clip's width, so that it stays in place while zooming. */
+export function fadeHandleOffsetCss(offsetPx: number, clipWidthPx: number): string {
+  return clipWidthPx > 0 ? `${(offsetPx / clipWidthPx) * 100}%` : `${offsetPx}px`;
+}

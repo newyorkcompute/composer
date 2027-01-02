@@ -142,7 +142,7 @@ describe("paintAudioClipPreview", () => {
       (element.querySelector('[data-clip-action="fade-in"]') as HTMLElement).style.getPropertyValue(
         "--fade-in-left",
       ),
-    ).toContain("px");
+    ).toContain("%");
   });
 });
 

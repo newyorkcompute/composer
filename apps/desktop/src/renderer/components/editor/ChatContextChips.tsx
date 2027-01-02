@@ -1,5 +1,6 @@
 "use client";
 
+import { useDeferredValue } from "react";
 import { X } from "lucide-react";
 
 import { formatBarsLabel } from "@composer/song/format-bars";
@@ -75,7 +76,7 @@ interface ChatContextChipsProps {
 }
 
 export function ChatContextChips({
-  contextRefs,
+  contextRefs: latestContextRefs,
   hasAttachedAudio = false,
   audioTarget,
   audioInpaintTarget,
@@ -88,6 +89,8 @@ export function ChatContextChips({
   onAudioInpaintTargetClear,
   onAudioReferenceConditioningTargetClear,
 }: ChatContextChipsProps) {
+  // Selecting many clips makes many tags, which come just after the clips show that they are selected.
+  const contextRefs = useDeferredValue(latestContextRefs);
   return (
     <div className="editor-composer-scope-chips">
       {contextRefs.length === 0 &&
