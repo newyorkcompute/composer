@@ -40,6 +40,10 @@ The logos beside links on people's profiles and on the rest of the website belon
 YouTube, SoundCloud, Spotify and Bandcamp, and only show where a link leads. Their drawings come from
 [Simple Icons](https://github.com/simple-icons/simple-icons) (CC0).
 
+Claude's picture under Contributors in the README is the profile picture of
+[Claude's GitHub account](https://github.com/claude), cut to a circle. It belongs to Anthropic, is not under the MIT license,
+and only credits Claude as a co-author of commits.
+
 ## Chromium
 
 The compressor (`packages/engine/native/compressor.cpp`) and the synth waves
