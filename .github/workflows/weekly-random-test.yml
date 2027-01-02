@@ -1,0 +1,37 @@
+name: Weekly random test
+
+# The nightly run uses the app at random for four minutes. This one goes on for much longer, for
+# problems that take a while to show up. nightly-report.yml opens an issue when it fails.
+on:
+  # TEMPORARY, to try the long run before merging.
+  push:
+    branches: [claude/project-thread-g6i4kj]
+  schedule:
+    # Sundays at 09:00 UTC, after the nightly run.
+    - cron: '0 9 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  long-random-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      NX_NO_CLOUD: 'true'
+      RANDOM_TEST_SECONDS: 1800
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/install
+      - uses: ./.github/actions/cache-electron
+      - name: Use the real app at random for 30 minutes
+        run: npm run test:random
+      # The recording repeats the run. See apps/desktop/AGENTS.md.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: random-test-report
+          path: apps/desktop/random-test-report
+          retention-days: 14
+          if-no-files-found: warn
