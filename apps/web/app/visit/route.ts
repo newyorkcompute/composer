@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { count } from "@/lib/analytics";
+import { limitedJson } from "@/lib/limited-body";
 
 const visitSchema = z.object({
   url: z.url().max(4000),
@@ -14,7 +15,7 @@ const CAMPAIGN = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "ut
 export async function POST(request: Request) {
   // Other sites can't add to our numbers.
   if (request.headers.get("sec-fetch-site") !== "same-origin") return new Response(null, { status: 403 });
-  const visit = visitSchema.safeParse(await request.json().catch(() => null)).data;
+  const visit = visitSchema.safeParse(await limitedJson(request, 50_000)).data;
   if (!visit) return new Response(null, { status: 400 });
 
   const url = new URL(visit.url);

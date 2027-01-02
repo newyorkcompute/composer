@@ -747,6 +747,17 @@ describe("dictation", () => {
 });
 
 describe("music", () => {
+  it("refuses an upload that is larger than any the app sends, before reading it", async () => {
+    const request = new Request("https://composer.test/api/ai/music", {
+      method: "POST",
+      headers: { authorization: `Bearer ${ana}`, "content-type": "multipart/form-data; boundary=x", "content-length": "50000000" },
+      body: "x",
+    });
+    expect((await answer(() => makeMusic(request, sendMusic))).status).toBe(413);
+    expect(google).not.toHaveBeenCalled();
+    expect(await ledger.requests()).toEqual([]);
+  });
+
   const generate = () =>
     composer.lyria().generate({ requestId, prompt: "Warm jazz", musicLengthMs: 60_000 });
   const audio = { bytes: Buffer.from("mix"), mimeType: "audio/wav" as const };

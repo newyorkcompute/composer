@@ -17,6 +17,7 @@ import {
 } from "@composer/cloud/dictation-contract";
 
 import { meter, requireAccountId } from "./metering";
+import { readForm } from "./read-request";
 import { logAiFailure, Refusal } from "./refusal";
 
 /** OpenAI charges by the second, so the price is known before we ask. Google's depends on the answer. */
@@ -59,26 +60,8 @@ function isSpeechWav(wav: Buffer): boolean {
   );
 }
 
-/** Stops reading at the most that the app sends, because parsing a form holds all of it in memory. */
-async function readForm({ body, headers }: Request): Promise<FormData> {
-  let bytes = 0;
-  const limited = body?.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        bytes += chunk.byteLength;
-        if (bytes > MAX_BODY_BYTES) throw new Refusal("too_large");
-        controller.enqueue(chunk);
-      },
-    }),
-  );
-  const form = new Response(limited, { headers: { "content-type": headers.get("content-type") ?? "" } });
-  return form.formData().catch(() => {
-    throw new Refusal(bytes > MAX_BODY_BYTES ? "too_large" : "invalid");
-  });
-}
-
 async function readDictationRequest(request: Request) {
-  const form = await readForm(request);
+  const form = await readForm(request, MAX_BODY_BYTES);
   const file = form.get(DICTATION_AUDIO_FIELD);
   if (!(file instanceof File)) throw new Refusal("invalid");
   if (file.size > DICTATION_MAX_WAV_BYTES) throw new Refusal("too_large");
