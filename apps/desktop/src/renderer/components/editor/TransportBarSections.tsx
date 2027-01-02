@@ -4,6 +4,7 @@ import { useState, type ComponentProps, type ReactNode } from "react";
 import {
   Circle,
   Download,
+  Headphones,
   KeyboardMusic,
   LoaderCircle,
   MessageSquare,
@@ -39,6 +40,7 @@ import {
   SONG_FORMATS,
   type SongFormat,
 } from "../../../shared/song-formats";
+import { useHearInput } from "@/hooks/useHearInput";
 import { IS_MAC } from "@/lib/editor/is-mac";
 import { CHAT_SHORTCUT, shortcutLabel } from "@/lib/editor/shortcut-list";
 import { KEYBOARD_SHORTCUT_LABEL } from "@/lib/midi/typing-keys";
@@ -172,7 +174,24 @@ export function TransportPlaybackCluster({
   );
 }
 
+/** On its own, as it follows the selected track. */
+function HearYourselfButton({ isRecording, disabled }: { isRecording: boolean; disabled: boolean }) {
+  const { isOn, toggle } = useHearInput(isRecording);
+  return (
+    <TransportButton
+      discClassName={TOGGLE_DISC}
+      label="Hear yourself"
+      tooltip={isOn ? "Stop hearing your microphone" : "Hear your microphone. Wear headphones."}
+      icon={<Headphones size={16} />}
+      aria-pressed={isOn}
+      disabled={disabled && !isOn}
+      onClick={toggle}
+    />
+  );
+}
+
 interface TransportToolsClusterProps {
+  isRecording: boolean;
   isBouncing: boolean;
   metronomeEnabled: boolean;
   onToggleMetronome: () => void;
@@ -184,6 +203,7 @@ interface TransportToolsClusterProps {
 
 /** What helps while playing or recording, after the readout. */
 export function TransportToolsCluster({
+  isRecording,
   isBouncing,
   metronomeEnabled,
   onToggleMetronome,
@@ -205,6 +225,7 @@ export function TransportToolsCluster({
         disabled={isBouncing}
         onClick={onToggleMetronome}
       />
+      <HearYourselfButton isRecording={isRecording} disabled={isBouncing} />
       <TransportButton
         discClassName={TOGGLE_DISC}
         label={names.label}

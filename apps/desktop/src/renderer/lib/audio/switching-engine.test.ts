@@ -29,6 +29,9 @@ function fakeEngine(beat: number) {
     auditionMidiNoteOn: vi.fn(),
     auditionMidiNoteOff: vi.fn(),
     openPlugin: vi.fn(),
+    hearsInput: false,
+    hearInput: vi.fn(),
+    stopHearingInput: vi.fn(),
     exportSong: vi.fn(),
     exportStems: vi.fn(),
     renderMixes: vi.fn(),
@@ -91,6 +94,32 @@ describe("SwitchingEngine", () => {
     engine.setOutput(output);
     expect(browser.setOutput).toHaveBeenCalledExactlyOnceWith(output);
     expect(native.setOutput).toHaveBeenCalledExactlyOnceWith(output);
+  });
+
+  it("plays a microphone back only through the native engine, and says when that ends", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    native.hearInput.mockImplementation(() => void (native.hearsInput = true));
+    native.stopHearingInput.mockImplementation(() => void (native.hearsInput = false));
+    const onInputLost = vi.fn();
+    engine.onInputLost(onInputLost);
+    engine.loadProject(song);
+    expect(engine.hearInput("Mic")).toBe(true);
+    expect(native.hearInput).toHaveBeenCalledExactlyOnceWith(song, "Mic");
+    native.hearsInput = false;
+    listeners.onInputLost("missing");
+    expect(onInputLost).toHaveBeenLastCalledWith("missing");
+    expect(onInputLost).toHaveBeenCalledOnce();
+
+    engine.hearInput("Mic");
+    listeners.onFailure(null);
+    expect(native.hearsInput).toBe(false);
+    expect(onInputLost).toHaveBeenLastCalledWith("failed");
+
+    engine.setNativeEnabled(true);
+    engine.hearInput("Mic");
+    engine.setNativeEnabled(false);
+    expect(onInputLost).toHaveBeenLastCalledWith("off");
+    expect(engine.hearInput("Mic")).toBe(false);
   });
 
   it("gives both engines each version of the song", async () => {

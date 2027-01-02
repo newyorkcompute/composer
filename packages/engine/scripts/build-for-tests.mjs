@@ -46,7 +46,30 @@ function buildTestPlugin() {
   if (status !== 0) throw new Error("Could not compile the test plugin.");
 }
 
+/** Plays pretend microphones into a `LiveInput`, which real ones only reach on a Mac. */
+export const liveInputTestPath = path.join(root, "build/live-input-test");
+
+function buildLiveInputTest() {
+  const sources = ["test/live-input-test.cpp", "native/live-input.cpp"];
+  const { status } = spawnSync(
+    "c++",
+    [
+      "-std=c++20",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      ...sources.map((name) => path.join(root, name)),
+      "-o",
+      liveInputTestPath,
+    ],
+    { stdio: "inherit" },
+  );
+  if (status !== 0) throw new Error("Could not compile the test of the live input.");
+}
+
 export default async function setup() {
   await buildEngine();
   buildTestPlugin();
+  buildLiveInputTest();
 }

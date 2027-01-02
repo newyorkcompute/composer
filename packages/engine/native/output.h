@@ -21,6 +21,10 @@ class Output {
   /// Play through the device with this name from now on, as the browser's engine calls it. Without
   /// a name, or a device that has it, that is the one chosen in the computer's own settings.
   virtual void choose(const std::string&) {}
+  /// Play sound sooner after it is made, which costs more, for someone who hears themselves.
+  virtual void hurry(bool) {}
+  /// Whether it plays from the computer's own speakers.
+  virtual bool isBuiltIn() { return false; }
 };
 
 /// The computer's current output device, until another is chosen. With `isMuted` it runs the same

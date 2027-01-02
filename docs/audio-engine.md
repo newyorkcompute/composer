@@ -48,6 +48,14 @@ The whole score is sent again after each edit. That keeps the two sides from dri
 
 Settings has a list of outputs, and [`sound-output.ts`](../apps/desktop/src/renderer/lib/audio/sound-output.ts) tells both engines which one to use, since samples and count-in clicks always play through the browser. While the chosen output is unplugged, both use the computer's default. The browser hides the ids of devices, so the native engine finds the same one by its name. On a Mac, when the output is plugged back in, songs return to it, but Chromium can keep playing samples and clicks through the default.
 
+## Hearing yourself
+
+While you sing or play, [`useHearInput`](../apps/desktop/src/renderer/hooks/useHearInput.ts) can have the native engine play the microphone back through the track that a recording would go on. The browser's engine can't do this, because its sound would come too late.
+
+The microphone has its own thread and its own clock, which never runs exactly as fast as that of the headphones. [`LiveInput`](../packages/engine/native/live-input.cpp) sits between the two. It keeps a few milliseconds of sound waiting, and plays it a tiny bit faster or slower so that it never runs out or piles up. Meanwhile the engine asks the output for shorter pieces of sound, which takes more work but less time. If a heavy song can't keep up, the pieces get longer again.
+
+Devices that look ahead, and plugins that are late, delay what you hear of yourself too, since the whole mix waits for them. The recording is made in the window as always, without effects, and doesn't depend on any of this.
+
 ## Changing a song while it plays
 
 The audio thread has to deliver sound every few milliseconds, or you hear a crackle. So Composer's own code in [`Engine::render`](../packages/engine/native/engine.cpp) never allocates memory, waits for a lock or reads a file there. Plugins run on the same thread, and Composer can't make them follow this rule.

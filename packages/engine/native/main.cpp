@@ -28,6 +28,7 @@
 #include <unistd.h>
 
 #include "commands.h"
+#include "input.h"
 #include "output.h"
 #include "platform.h"
 
@@ -36,6 +37,8 @@ using namespace composer;
 namespace {
 
 constexpr int STATUSES_PER_REFRESH = 60;
+/// Speakers that start playing what their own microphone hears howl at once.
+constexpr int STATUSES_PER_HOWL_CHECK = 6;
 constexpr double REST_AFTER_SECONDS = 30;
 /// About -80 dB, which nobody hears.
 constexpr float AUDIBLE_LEVEL = 1e-4f;
@@ -99,7 +102,7 @@ void writeList(const std::vector<Item>& items, const std::function<void(const It
   std::fputs("]", replies);
 }
 
-void writeStatus(Engine& engine, bool isResting, const std::vector<SpectrumReport>& spectra) {
+void writeStatus(Engine& engine, bool isResting, const char* input, const std::vector<SpectrumReport>& spectra) {
   const auto position = engine.position();
   std::fprintf(
       replies,
@@ -107,6 +110,7 @@ void writeStatus(Engine& engine, bool isResting, const std::vector<SpectrumRepor
       "\"startsAtMs\":%.3f},\"isResting\":%s",
       position.play, position.revision, position.isPlaying ? "true" : "false", position.startFrame,
       position.startsAtMs, isResting ? "true" : "false");
+  if (input) std::fprintf(replies, ",\"input\":\"%s\"", input);
   if (auto* meters = engine.meters()) {
     std::fprintf(replies, ",\"levels\":{\"revision\":%u,\"peaks\":[", meters->revision);
     const char* separator = "";
@@ -247,7 +251,7 @@ int runMessages(
 class Player {
  public:
   Player(Engine& engine, const std::string& outputName, double restAfterSeconds)
-      : engine_(engine), restAfter_(restAfterSeconds) {
+      : engine_(engine), hasDevices_(outputName != "clock"), restAfter_(restAfterSeconds) {
     const auto render = [this](float* left, float* right, int frames, double heardAtMs) {
       engine_.render(left, right, frames, heardAtMs);
       const auto isAudible = [](float sample) { return std::fabs(sample) > AUDIBLE_LEVEL; };
@@ -255,12 +259,45 @@ class Player {
         hasSounded_.store(true, std::memory_order_relaxed);
       }
     };
-    output_ = outputName == "clock" ? openClock(engine.sampleRate(), render)
-                                    : openSpeakers(engine.sampleRate(), outputName == "muted", render);
+    output_ = hasDevices_ ? openSpeakers(engine.sampleRate(), outputName == "muted", render)
+                          : openClock(engine.sampleRate(), render);
     output_->start();
   }
 
-  void choose(const std::string& device) { output_->choose(device); }
+  void choose(const std::string& device) {
+    output_->choose(device);
+    preventHowl();
+  }
+
+  /// Hear the microphone with this name, or none.
+  void listen(const std::optional<std::string>& device) {
+    input_.reset();
+    inputState_ = nullptr;
+    // With a guitar or a microphone elsewhere, someone may want to hear it through the speakers.
+    hadOwnSpeakers_ = output_->isBuiltIn();
+    if (device) {
+      try {
+        input_ = hasDevices_ ? openMicrophone(*device, engine_.input()) : openTone(engine_.input());
+        inputState_ = "heard";
+        wake();
+      } catch (const std::runtime_error& error) {
+        loseInput("missing", error.what());
+      }
+      preventHowl();
+    }
+    output_->hurry(input_ != nullptr);
+  }
+
+  /// Headphones may be unplugged at any time, which nobody means to play a microphone out loud.
+  void preventHowl() {
+    if (!input_) return;
+    const bool hasOwnSpeakers = output_->isBuiltIn();
+    if (hasOwnSpeakers && (!hadOwnSpeakers_ || input_->isBuiltIn())) loseInput("howls", "the speakers would howl");
+    hadOwnSpeakers_ = hasOwnSpeakers;
+  }
+
+  /// "heard", "missing" or "howls", or null if nobody asked for a microphone.
+  const char* inputState() const { return inputState_; }
 
   /// Something may be about to sound.
   void wake() {
@@ -272,6 +309,7 @@ class Player {
 
   void restIfUnused(bool isInUse) {
     if (isResting_) return;
+    isInUse = isInUse || input_;
     if (hasSounded_.exchange(false, std::memory_order_relaxed) || isInUse || engine_.position().isPlaying) {
       usedAt_ = Clock::now();
     }
@@ -282,6 +320,12 @@ class Player {
 
   void refresh() {
     if (!isResting_) output_->refresh();
+    if (!input_) return;
+    try {
+      input_->refresh();
+    } catch (const std::runtime_error& error) {
+      loseInput("missing", error.what());
+    }
   }
 
   bool isResting() const { return isResting_; }
@@ -289,13 +333,26 @@ class Player {
  private:
   using Clock = std::chrono::steady_clock;
 
+  void loseInput(const char* state, const char* reason) {
+    std::fprintf(stderr, "composer-engine: the microphone isn't heard: %s\n", reason);
+    input_.reset();
+    inputState_ = state;
+    output_->hurry(false);
+  }
+
   Engine& engine_;
+  const bool hasDevices_;
   const std::chrono::duration<double> restAfter_;
   Clock::time_point usedAt_ = Clock::now();
   bool isResting_ = false;
   std::atomic<bool> hasSounded_{false};
   /// Last, so that it stops before the rest goes.
   std::unique_ptr<Output> output_;
+  /// Null while nobody wants to hear it, or it can't be.
+  std::unique_ptr<Input> input_;
+  const char* inputState_ = nullptr;
+  /// Whether the computer's own speakers played at the last look.
+  bool hadOwnSpeakers_ = false;
 };
 
 int runLive(const std::string& outputName, double restAfterSeconds) {
@@ -305,6 +362,12 @@ int runLive(const std::string& outputName, double restAfterSeconds) {
   const auto handle = [&](Commands::Type type, const std::vector<char>& payload) {
     if (type == Commands::Type::SET_OUTPUT && player) {
       player->choose({payload.begin(), payload.end()});
+      return;
+    }
+    if (type == Commands::Type::SET_INPUT && player) {
+      // Whether there is one, then its name.
+      if (payload.empty()) throw std::runtime_error("no input given");
+      player->listen(payload[0] ? std::optional(std::string(payload.begin() + 1, payload.end())) : std::nullopt);
       return;
     }
     commands.run(type, payload);
@@ -322,6 +385,7 @@ int runLive(const std::string& outputName, double restAfterSeconds) {
     // Someone may play a plugin from its own window, which only the plugin knows about.
     player->restIfUnused(commands.hasPluginWindow());
     if (count % STATUSES_PER_REFRESH == 0) player->refresh();
+    if (count % STATUSES_PER_HOWL_CHECK == 0) player->preventHowl();
     count += 1;
     // First, so that by the time a song is heard, the app knows which of its plugins are missing.
     for (const auto& report : commands.takePluginReports()) {
@@ -329,7 +393,7 @@ int runLive(const std::string& outputName, double restAfterSeconds) {
       writePluginReport(report);
       std::fputs("}\n", replies);
     }
-    writeStatus(*engine, player->isResting(), commands.takeSpectra());
+    writeStatus(*engine, player->isResting(), player->inputState(), commands.takeSpectra());
   };
   const int exitCode = runMessages(handle, tick);
   player.reset();

@@ -99,7 +99,7 @@ describe("AudioSettingsSection", () => {
     const user = userEvent.setup();
     render(<AudioSettingsSection />);
     await user.click(screen.getByRole("button", { name: "Check level" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Microphone permission was denied.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Composer can’t use the microphone. Allow it in your computer’s privacy settings.");
     expect(screen.getByRole("button", { name: "Check level" })).toBeInTheDocument();
   });
 });

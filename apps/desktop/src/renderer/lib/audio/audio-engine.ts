@@ -39,3 +39,25 @@ export function onPluginChange(
 ): () => void {
   return switching?.onPluginChange(listener) ?? (() => {});
 }
+
+/**
+ * Play back the microphone that Chromium calls `label` while it is played or sung into, or for an
+ * empty one that of the computer's settings. False if the engine that can do so is off.
+ */
+export function hearInput(label: string): boolean {
+  return switching?.hearInput(label) ?? false;
+}
+
+export function stopHearingInput(): void {
+  switching?.stopHearingInput();
+}
+
+/** Hear it through this track and its devices. Null is straight in the mix. */
+export function setInputTrack(trackId: string | null): void {
+  switching?.setInputTrack(trackId);
+}
+
+/** Called when the microphone isn't heard any more, though nobody asked for that. */
+export function onInputLost(listener: Parameters<SwitchingEngine["onInputLost"]>[0]): () => void {
+  return switching?.onInputLost(listener) ?? (() => {});
+}

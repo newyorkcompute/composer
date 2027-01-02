@@ -41,6 +41,7 @@ const engine = vi.hoisted(() => ({
   getActiveCycle: vi.fn(),
   silenceClip: vi.fn(),
   subscribe: vi.fn(),
+  setInputTrack: vi.fn(),
 }));
 
 vi.mock("@/lib/audio/bounce-lock", () => ({
@@ -48,6 +49,7 @@ vi.mock("@/lib/audio/bounce-lock", () => ({
 }));
 
 vi.mock("@/lib/audio/audio-engine", () => ({
+  setInputTrack: engine.setInputTrack,
   audioEngine: {
     getCurrentBeat: () => 8,
     ...engine,
@@ -252,6 +254,23 @@ describe("useRecording", () => {
     expect(commit.patches).toContainEqual(
       expect.objectContaining({ clip: expect.objectContaining({ startBeat: 5 }) }),
     );
+  });
+
+  it("is heard through the track it goes on, whatever is selected while it starts", async () => {
+    const { AudioRecorder } = await import("@/lib/audio/audio-recorder");
+    vi.spyOn(AudioRecorder.prototype, "start").mockResolvedValue(undefined);
+    const [voice, guitar] = [createEmptyAudioTrack("Voice"), createEmptyAudioTrack("Guitar")];
+    committed = { ...committed, tracks: [voice, guitar] };
+    trackIds = [voice.id];
+
+    const { result, rerender } = renderHook(() => useRecording());
+    play.mockImplementationOnce(async () => {
+      trackIds = [guitar.id];
+      rerender();
+    });
+    await act(() => result.current.toggleRecording());
+
+    expect(engine.setInputTrack).toHaveBeenLastCalledWith(voice.id);
   });
 
   it("closes the microphone when playback does not start", async () => {

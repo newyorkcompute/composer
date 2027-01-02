@@ -2,7 +2,7 @@ import { inputLevel } from "./input-level";
 import { getRecordingInputId } from "./recording-input";
 
 export class AudioRecorderPermissionDeniedError extends Error {
-  constructor(message = "Microphone permission was denied.") {
+  constructor(message = "Composer can’t use the microphone. Allow it in your computer’s privacy settings.") {
     super(message);
     this.name = "AudioRecorderPermissionDeniedError";
   }

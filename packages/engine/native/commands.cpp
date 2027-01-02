@@ -311,6 +311,7 @@ void Commands::run(Type type, const std::vector<char>& payload) {
     }
     case Type::RENDER:
     case Type::SET_OUTPUT:
+    case Type::SET_INPUT:
       break;
   }
   throw std::runtime_error("unknown message");
@@ -533,6 +534,11 @@ void Commands::setScore(Reader& reader) {
   for (const auto& bus : score->effects) markSidechains(bus.devices);
   for (const auto& bus : score->groups) markSidechains(bus.devices);
   for (const auto& track : score->tracks) markSidechains(track.devices);
+
+  const auto inputTrack = reader.next<int32_t>();
+  require(inputTrack >= -1 && inputTrack < static_cast<int>(score->tracks.size()), "no such track");
+  if (inputTrack < 0) score->hearsInput = true;
+  else score->tracks[static_cast<size_t>(inputTrack)].hearsInput = true;
   score->trackOrder = orderTracks(score->tracks);
 
   score->clicks.resize(reader.count(12));

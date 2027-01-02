@@ -9,13 +9,12 @@ import { useNoticeToast, type Notice } from "@/hooks/useNoticeToast";
 import { AudioRecorder } from "@/lib/audio/audio-recorder";
 import {
   AudioRecorderDeviceMissingError,
-  AudioRecorderPermissionDeniedError,
 } from "@/lib/audio/microphone";
 import { isBounceActive } from "@/lib/audio/bounce-lock";
 import { endDictation } from "@/lib/audio/dictation-lock";
 import { requestRecordStop, setRecordActive, setRecordStopHandler } from "@/lib/audio/record-lock";
 import type { CycleBeatRange } from "@/lib/audio/playback-cycle";
-import { audioEngine, type SongPosition } from "@/lib/audio/audio-engine";
+import { audioEngine, setInputTrack, type SongPosition } from "@/lib/audio/audio-engine";
 import {
   cameRound,
   mergePasses,
@@ -85,12 +84,6 @@ const MICROPHONE_LOST_NOTICE: Notice = {
 };
 
 function recordingErrorMessage(error: unknown, kind: RecordingKind): string {
-  if (error instanceof AudioRecorderPermissionDeniedError) {
-    return "Microphone permission was denied.";
-  }
-  if (error instanceof AudioRecorderDeviceMissingError) {
-    return error.message;
-  }
   if (error instanceof Error) {
     return error.message;
   }
@@ -448,6 +441,8 @@ export function useRecording({
       return;
     }
 
+    // Another track may have been selected since, and a take is heard through its own.
+    setInputTrack(kind === "audio" ? targetTrackId : null);
     recordingActiveRef.current = true;
     setRecordActive(true);
     setRecordingKind(kind);

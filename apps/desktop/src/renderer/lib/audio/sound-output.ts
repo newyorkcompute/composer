@@ -14,6 +14,18 @@ export function setSoundOutputId(deviceId: string | null): void {
   void applySoundOutput();
 }
 
+/** Whether sound travels through the air to headphones or speakers, which takes a while. */
+export async function isSoundOutputWireless(): Promise<boolean> {
+  const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  const outputs = devices.filter(({ kind }) => kind === "audiooutput");
+  const chosenId = getSoundOutputId();
+  const output =
+    outputs.find(({ deviceId }) => deviceId === chosenId) ??
+    outputs.find(({ deviceId }) => deviceId === "default");
+  // Chromium adds how a device is connected.
+  return output?.label.endsWith("(Bluetooth)") ?? false;
+}
+
 /** Play through the chosen output whenever it is connected, and the system default otherwise. */
 export function followSoundOutput(): void {
   if (getSoundOutputId()) void applySoundOutput();

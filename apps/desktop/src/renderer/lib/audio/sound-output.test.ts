@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const setOutput = vi.hoisted(() => vi.fn());
 vi.mock("./audio-engine", () => ({ audioEngine: { setOutput } }));
 
-import { followSoundOutput, setSoundOutputId } from "./sound-output";
+import { followSoundOutput, isSoundOutputWireless, setSoundOutputId } from "./sound-output";
 
 const speakers = { kind: "audiooutput", deviceId: "default", label: "Default" };
 const headphones = { kind: "audiooutput", deviceId: "usb", label: "USB headphones" };
@@ -33,6 +33,13 @@ describe("sound output", () => {
     await vi.waitFor(() => expect(setOutput).toHaveBeenLastCalledWith(headphones));
     setSoundOutputId(null);
     await vi.waitFor(() => expect(setOutput).toHaveBeenLastCalledWith(null));
+  });
+
+  it("knows whether sound goes through the air", async () => {
+    connected = [{ ...speakers, label: "Default - AirPods (Bluetooth)" }, headphones];
+    expect(await isSoundOutputWireless()).toBe(true);
+    setSoundOutputId("usb");
+    expect(await isSoundOutputWireless()).toBe(false);
   });
 
   it("uses the default while the chosen output is unplugged", async () => {

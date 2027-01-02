@@ -172,6 +172,9 @@ vi.mock("@/hooks/usePlayback", () => ({
 
 vi.mock("@/lib/audio/audio-engine", () => ({
   onPluginChange: () => () => undefined,
+  onInputLost: () => () => undefined,
+  setInputTrack: vi.fn(),
+  stopHearingInput: vi.fn(),
   audioEngine: {
     getCurrentBeat: () => 0,
     subscribe: () => () => undefined,

@@ -12,7 +12,7 @@ import type {
   SoundOutput,
 } from "./audio-engine-types";
 import type { MeterWaveformValue, TrackMeterDisplay } from "@composer/ui/meter-levels";
-import type { NativeEngine, NativeEngineListeners } from "./native-engine";
+import type { InputLoss, NativeEngine, NativeEngineListeners } from "./native-engine";
 import type { CycleBeatRange } from "./playback-cycle";
 import { plugins, pluginStandIns, type PluginPlace } from "./plugins";
 import type { ClipAudioFields } from "./playback-resources";
@@ -23,6 +23,8 @@ type BrowserEngine = AudioEngine & {
   /** While on standby, it follows the song but holds none of its audio. */
   setStandby: (isStandby: boolean) => void;
 };
+/** "off" and "failed" are about the engine that plays it back. */
+type InputLossListener = (loss: InputLoss | "off" | "failed") => void;
 type PluginChangeListener = (place: PluginPlace, change: PluginChange) => void;
 
 /** What someone has set in a plugin's window. */
@@ -53,6 +55,7 @@ export class SwitchingEngine implements AudioEngine {
   private handover: Promise<void> | null = null;
   private failedAtMs = -Infinity;
   private pluginListeners = new Set<PluginChangeListener>();
+  private inputListeners = new Set<InputLossListener>();
 
   constructor(
     private readonly browser: BrowserEngine,
@@ -67,7 +70,7 @@ export class SwitchingEngine implements AudioEngine {
         const wasEnabled = this.isEnabled;
         const canRetry = wasEnabled && performance.now() - this.failedAtMs > RETRY_AFTER_MS;
         this.failedAtMs = performance.now();
-        this.turnNativeOff();
+        this.turnNativeOff("failed");
         if (beat !== null) this.continueInBrowser(beat);
         if (wasEnabled && !canRetry) {
           this.explainStandIns("The audio engine keeps failing. Until you restart Composer:");
@@ -93,6 +96,7 @@ export class SwitchingEngine implements AudioEngine {
         plugins.drop(name, place);
         if (this.project) this.follow(this.project, () => {});
       },
+      onInputLost: (loss) => this.reportInputLoss(loss),
     });
   }
 
@@ -119,10 +123,13 @@ export class SwitchingEngine implements AudioEngine {
     });
   }
 
-  private turnNativeOff(): void {
+  private turnNativeOff(reason: "off" | "failed" = "off"): void {
     this.isEnabled = false;
     this.browser.setStandby(false);
     plugins.setAvailable([]);
+    if (!this.native.hearsInput) return;
+    this.native.stopHearingInput();
+    this.reportInputLoss(reason);
   }
 
   /** Get the native engine ready for the song, with the plugins there are. */
@@ -143,6 +150,32 @@ export class SwitchingEngine implements AudioEngine {
   onPluginChange(listener: PluginChangeListener): () => void {
     this.pluginListeners.add(listener);
     return () => this.pluginListeners.delete(listener);
+  }
+
+  // A microphone. Through the browser it would come far too late.
+
+  /** False if the native engine is off. */
+  hearInput(label: string): boolean {
+    if (!this.project || !this.isNativeEnabled) return false;
+    this.native.hearInput(this.project, label);
+    return true;
+  }
+
+  stopHearingInput(): void {
+    this.native.stopHearingInput();
+  }
+
+  setInputTrack(trackId: string | null): void {
+    this.native.setInputTrack(trackId);
+  }
+
+  onInputLost(listener: InputLossListener): () => void {
+    this.inputListeners.add(listener);
+    return () => this.inputListeners.delete(listener);
+  }
+
+  private reportInputLoss(loss: Parameters<InputLossListener>[0]): void {
+    for (const listener of this.inputListeners) listener(loss);
   }
 
   // The song

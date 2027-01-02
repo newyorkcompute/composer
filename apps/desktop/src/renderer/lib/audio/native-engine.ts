@@ -51,11 +51,15 @@ import {
 /** What the rest of the app has to know about a plugin. How late it sounds stays in here. */
 type PluginNews = Extract<PluginReport, { state: string } | { problem: string }>;
 
+/** Why a microphone is not heard any more. */
+export type InputLoss = Exclude<EngineStatus["input"], "heard" | undefined>;
+
 type Host = ComposerDesktopApi["nativeEngine"];
 export interface NativeEngineListeners {
   /** The engine ended. If it was playing, this gets the beat to carry on from in another one. */
   onFailure: (beat: number | null) => void;
   onPluginReport: (place: PluginPlace, pluginName: string, report: PluginNews) => void;
+  onInputLost: (loss: InputLoss) => void;
 }
 
 /** A key that someone presses, or lets go of if there is no velocity. */
@@ -110,6 +114,10 @@ export class NativeEngine {
   private takes: readonly ClipAudioFields[] = [];
   private session: Session | null = null;
   private outputLabel: string | null = null;
+  /** The microphone that is heard, or null. */
+  private inputLabel: string | null = null;
+  /** The track it is heard through. Null is straight in the mix. */
+  private inputTrackId: string | null = null;
   private revision = 0;
   /** Counts up with every start and stop, so that late work can tell it is out of date. */
   private playId = 0;
@@ -225,6 +233,33 @@ export class NativeEngine {
   setOutput(output: SoundOutput | null): void {
     this.outputLabel = output?.label ?? null;
     if (this.session) this.send(this.session.commands.setOutput(this.outputLabel));
+  }
+
+  /** Whether someone hears a microphone, or is about to. */
+  get hearsInput(): boolean {
+    return this.inputLabel !== null;
+  }
+
+  /**
+   * Play a microphone back as soon as it picks something up, also while the song stands still. An
+   * empty name is the one chosen in the computer's settings.
+   */
+  hearInput(project: Project, label: string): void {
+    this.inputLabel = label;
+    if (this.session) this.send(this.session.commands.setInput(label));
+    else this.session = this.startSession();
+    this.loadProject(project);
+  }
+
+  stopHearingInput(): void {
+    if (!this.hearsInput) return;
+    this.inputLabel = null;
+    if (this.session) this.send(this.session.commands.setInput(null));
+  }
+
+  setInputTrack(trackId: string | null): void {
+    this.inputTrackId = trackId;
+    if (this.hearsInput) this.sync();
   }
 
   silenceClip(clipId: string | null): void {
@@ -370,6 +405,7 @@ export class NativeEngine {
     void this.host.start();
     this.send(commands.configure());
     if (this.outputLabel) this.send(commands.setOutput(this.outputLabel));
+    if (this.inputLabel !== null) this.send(commands.setInput(this.inputLabel));
     // Loading may outlast the process, and the next one knows nothing of it.
     const send = (message: Uint8Array) => {
       if (this.session === session) this.send(message);
@@ -524,6 +560,7 @@ export class NativeEngine {
         .map((region) => ({ ...region, track })),
     );
 
+    const inputTrack = project.tracks.findIndex(({ id }) => id === this.inputTrackId);
     this.revision += 1;
     session.scores.set(this.revision, {
       secondsPerBeat,
@@ -539,6 +576,7 @@ export class NativeEngine {
         ...settings,
         revision: this.revision,
         regions,
+        inputTrack: inputTrack === -1 ? undefined : inputTrack,
         isMetronomeOn: this.metronomeEnabled,
         pulseAudioId: clicks.pulse,
         accentAudioId: clicks.accent,
@@ -572,8 +610,12 @@ export class NativeEngine {
     }
   }
 
-  private handleStatus({ position, levels, spectra }: EngineStatus): void {
+  private handleStatus({ position, levels, spectra, input }: EngineStatus): void {
     const { session } = this;
+    if (this.hearsInput && input && input !== "heard") {
+      this.stopHearingInput();
+      this.on.onInputLost(input);
+    }
     if (!session || !this.isRequested) return;
     const channelIds = levels && session.scores.get(levels.revision)?.channelIds;
     channelIds?.forEach((id, index) => this.peaks.set(id, levels!.peaks[index]!));
