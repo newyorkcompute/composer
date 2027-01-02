@@ -538,6 +538,19 @@ describe("generateAudio chat tool", () => {
     });
   });
 
+  it("gives ChatGPT Sound only the description of a voice, which speaks the words", async () => {
+    getMusicProvider.mockResolvedValue({ activeProviderId: "codex", configuredProviderIds: ["codex"] });
+    invokeMusicGenerate.mockRejectedValue(new MusicGenerationError("Stop here."));
+    const deps = { getStore: () => createInitialStore(DEMO_PROJECT), dispatch: vi.fn(), getProjectGeneration: () => 0 };
+    const input = { prompt: " A low radio voice ", barRange: { startBar: 0, endBar: 4 } };
+    await executeChatTool("generateAudio", { ...input, lyrics: "Stay with us." }, deps);
+    await executeChatTool("generateAudio", input, deps);
+
+    const [[spoken], [played]] = invokeMusicGenerate.mock.calls;
+    expect(spoken).toMatchObject({ prompt: "A low radio voice", lyrics: "Stay with us.", forceInstrumental: false });
+    expect(played).toMatchObject({ prompt: expect.stringContaining("BPM"), forceInstrumental: true });
+  });
+
   it("points a song that is too long for Lyria to a composition plan", async () => {
     getMusicProvider.mockResolvedValue({ activeProviderId: "lyria", configuredProviderIds: ["lyria", "elevenlabs"] });
     const result = await executeChatTool(

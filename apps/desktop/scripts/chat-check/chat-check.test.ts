@@ -39,7 +39,7 @@ const songOf = (...names: string[]): Project => ({ ...SONG, tracks: SONG.tracks.
 const SUGGESTED = [
   ...new Map(
     [EMPTY_PROJECT, songOf("Drums", "Guitar", "Vocals", "Keys"), songOf("Bass", "Guitar")].flatMap((song) =>
-      chatSuggestions(song).map(({ text }) => [text, { text, song }] as const),
+      chatSuggestions(song, { canSing: true }).map(({ text }) => [text, { text, song }] as const),
     ),
   ).values(),
 ];

@@ -384,14 +384,18 @@ async function runGenerateAudio(
     timing.barCount,
     Math.ceil((timing.barCount * minMs) / timing.requestedLengthMs),
   );
-  const enrichedPrompt = songLengthSeconds
-    ? buildSongPrompt(input.prompt, project, timing.barCount, instrumental)
-    : buildElevenLabsMusicPrompt(
-        input.prompt,
-        project,
-        promptBarCount,
-        instrumental,
-      );
+  // ChatGPT Sound speaks the words, and a tempo and key would make it try to sing them.
+  const isSpoken = activeProviderId === "codex" && lyrics !== undefined;
+  const enrichedPrompt = isSpoken
+    ? input.prompt.trim()
+    : songLengthSeconds
+      ? buildSongPrompt(input.prompt, project, timing.barCount, instrumental)
+      : buildElevenLabsMusicPrompt(
+          input.prompt,
+          project,
+          promptBarCount,
+          instrumental,
+        );
   const written =
     input.follow &&
     writeSongScore(resolveProject(store), input.follow, {

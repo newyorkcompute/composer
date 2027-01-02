@@ -201,4 +201,4 @@ function createTask(
   };
 }
 
-const defaultWait = (ms: number, signal: AbortSignal) => sleep(ms, undefined, { signal });
+export const defaultWait = (ms: number, signal: AbortSignal) => sleep(ms, undefined, { signal });

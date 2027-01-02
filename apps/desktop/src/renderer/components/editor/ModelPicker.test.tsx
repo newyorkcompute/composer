@@ -10,6 +10,7 @@ import type { AgentStatus } from "../../../shared/agent-chat";
 import {
   CHAT_MODELS,
   CHAT_PROVIDER_IDS,
+  CREDIT_CHAT_PROVIDER_IDS,
   type ChatModelChoice,
   type ChatProviderId,
 } from "@composer/assistant/chat-models";
@@ -49,7 +50,7 @@ async function openPicker({
         activeProviderId: music,
         configuredProviderIds: [
           ...(keys.includes("gemini") || payment === "credits" ? ["lyria"] : []),
-          ...(["elevenlabs", "acemusic", "mureka"] as const).filter(
+          ...(["elevenlabs", "acemusic", "mureka", "codex"] as const).filter(
             (id) => keys.includes(id) || newSongsOnlyIds?.includes(id),
           ),
         ],
@@ -65,7 +66,7 @@ async function openPicker({
     effort,
     configured: payment === "credits" || keys.includes(chat.providerId),
     paysWithCredits: payment === "credits",
-    providers: CHAT_PROVIDER_IDS.map((id) => ({
+    providers: (payment === "credits" ? CREDIT_CHAT_PROVIDER_IDS : CHAT_PROVIDER_IDS).map((id) => ({
       id,
       configured: keys.includes(id),
       models: CHAT_MODELS[id],
@@ -93,7 +94,9 @@ const option = (name: string) =>
   screen.getByRole("menuitemradio", { name: (found) => found === name || found.startsWith(`${name} `) });
 const chatRows = (ids: readonly ChatProviderId[], payment: AiPayment) =>
   ids.flatMap((id) =>
-    CHAT_MODELS[id].map((model) => `${model.name} ${chatRate(model.id, { inCredits: payment === "credits" })}`),
+    CHAT_MODELS[id].map(
+      (model) => `${model.name} ${id === "codex" ? "In your plan" : chatRate(model.id, { inCredits: payment === "credits" })}`,
+    ),
   );
 const rows = () => screen.queryAllByRole("menuitemradio").map((item) => item.textContent.trim());
 
@@ -111,9 +114,11 @@ describe("ModelPicker", () => {
       "Google Lyria 4 $0.10 a song",
       "ACE Music v1.1 Preview $0.15 a song",
       "Mureka V9.6 $0.15 a song",
+      "ChatGPT Sound In your plan",
     ]);
-    expect(option("GPT-6.2 Sol")).toBeChecked();
+    expect(screen.getByRole("menuitemradio", { name: /^GPT-6.2 Sol \$/ })).toBeChecked();
     expect(option("Google Lyria 4")).toBeChecked();
+    expect(screen.queryByRole("menuitem", { name: /ChatGPT plan/ })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: /key…/ })).toBeNull();
 
     await userEvent.click(option("Claude Sonnet 5.6"));
@@ -194,7 +199,7 @@ describe("ModelPicker", () => {
     expect(rows()).toEqual([
       "Composer credits",
       "My own keys",
-      ...chatRows(CHAT_PROVIDER_IDS, "credits"),
+      ...chatRows(CREDIT_CHAT_PROVIDER_IDS, "credits"),
       "Google Lyria 4 10 credits a song",
     ]);
     expect(option("Composer credits")).toBeChecked();

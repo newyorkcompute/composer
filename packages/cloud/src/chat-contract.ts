@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { MUSIC_PROVIDER_IDS } from "@composer/ai-music/music-provider";
-import { chatEffortSchema, chatProviderIdSchema } from "@composer/assistant/chat-models";
+import { chatEffortSchema, CREDIT_CHAT_PROVIDER_IDS } from "@composer/assistant/chat-models";
 import { parseAgentStreamRequest } from "@composer/assistant/chat-request";
 
 const musicProviderIdSchema = z.enum(MUSIC_PROVIDER_IDS);
@@ -12,7 +12,7 @@ export const cloudChatRequestSchema = z
     step: z.unknown().transform(parseAgentStreamRequest),
     model: z
       .object({
-        providerId: chatProviderIdSchema,
+        providerId: z.enum(CREDIT_CHAT_PROVIDER_IDS),
         modelId: z.string().min(1).max(128),
         effort: chatEffortSchema.nullable(),
       })

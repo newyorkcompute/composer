@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { CHAT_MODELS, type ChatProviderId } from "@composer/assistant/chat-models";
 import type { CloudClient } from "@composer/cloud/cloud-client";
+import { MockLanguageModelV4 } from "ai/test";
+
 import { DictationService } from "./dictation-service";
 
 const KEY = "secret-key";
@@ -13,10 +15,12 @@ function setup(
     active = "openai",
     keys = ["openai"],
     onServer,
+    codexModel,
   }: {
     active?: ChatProviderId;
     keys?: ChatProviderId[];
     onServer?: CloudClient["transcribe"];
+    codexModel?: MockLanguageModelV4;
   } = {},
 ) {
   const fetchImpl = vi.fn(async (_url: unknown, _init?: RequestInit) => respond());
@@ -45,6 +49,7 @@ function setup(
       }),
     },
     gemini: { resolveApiKey: async () => KEY },
+    codex: { chat: { model: () => codexModel } as never },
     fetch: fetchImpl as typeof fetch,
   });
   return { service, fetchImpl, onSpend };
@@ -92,6 +97,25 @@ describe("DictationService", () => {
     });
     await service.transcribe({ wav, names: [] });
     expect(String(fetchImpl.mock.calls[0]![0])).toContain("generativelanguage.googleapis.com");
+  });
+
+  it.each([
+    [" Mute the lead. ", "Mute the lead."],
+    ["[no words]", ""],
+  ])("lets a model that can hear write it down on the ChatGPT plan", async (answer, text) => {
+    const codexModel = new MockLanguageModelV4({
+      doGenerate: async () => ({
+        content: [{ type: "text", text: answer }],
+        finishReason: { unified: "stop", raw: undefined },
+        usage: { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } },
+        warnings: [],
+      }),
+    });
+    const { service, fetchImpl, onSpend } = setup(() => openAiAnswer(""), { active: "codex", keys: ["codex"], codexModel });
+    await expect(service.transcribe({ wav, names: ["Rhodes pad"] })).resolves.toBe(text);
+    expect(JSON.stringify(codexModel.doGenerateCalls[0]!.prompt)).toContain("Rhodes pad");
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(onSpend).not.toHaveBeenCalled();
   });
 
   it("sends nothing without a key that works for speech", async () => {

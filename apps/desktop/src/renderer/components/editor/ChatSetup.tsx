@@ -50,7 +50,7 @@ export function ChatSetup({
     return <div className={isBelowLog ? undefined : "flex-1"} />;
   } else if (!status.isAvailable) {
     title = "Add an API key to use AI";
-    description = `The chat works with your own ${KEY_KINDS} key.`;
+    description = `The chat works with your own ${KEY_KINDS} key, or your ChatGPT plan.`;
     actions = addKey("Add an API key", "default");
   } else if (status.email) {
     title = "Choose what pays for AI";

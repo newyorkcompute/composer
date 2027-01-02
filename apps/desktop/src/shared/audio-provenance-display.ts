@@ -16,6 +16,8 @@ const RIGHTS_NOTICE_TEXTS: Record<
     "Usage rights depend on ACE Music's API terms; Composer does not grant additional rights.",
   mureka:
     "Usage rights depend on Mureka's API terms; Composer does not grant additional rights.",
+  codex:
+    "Usage rights depend on OpenAI's terms of use; Composer does not grant additional rights.",
 };
 
 export interface AudioProvenanceDisplayRow {

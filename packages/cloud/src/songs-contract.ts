@@ -6,7 +6,7 @@ import { SONG_COVERS } from "./song-covers";
 const MAX_COVER_PICTURE_CHARS = 2_000_000;
 
 /** Whose models can make music in Composer. */
-export const MUSIC_COMPANIES = ["google", "elevenlabs", "acemusic", "mureka"] as const;
+export const MUSIC_COMPANIES = ["google", "elevenlabs", "acemusic", "mureka", "openai"] as const;
 export type MusicCompany = (typeof MUSIC_COMPANIES)[number];
 
 /** What Supabase lets through for one song, in the songs bucket. */

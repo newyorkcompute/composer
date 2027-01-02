@@ -13,6 +13,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab, TabsTabIcon } from "@composer/ui/co
 import { useMusicProviderSelection } from "@/hooks/useMusicProviderSelection";
 import { AccountSettingsSection } from "./AccountSettingsSection";
 import { AceMusicSettingsSection } from "./AceMusicSettingsSection";
+import { CodexSettingsSection } from "./CodexSettingsSection";
 import { MurekaSettingsSection } from "./MurekaSettingsSection";
 import { AnthropicSettingsSection } from "./AnthropicSettingsSection";
 import { AppearanceSettingsSection } from "./AppearanceSettingsSection";
@@ -117,6 +118,7 @@ function SettingsPages({ initialPage, onChatSettingsChange }: SettingsPagesProps
           description="Keys are encrypted by the operating system and never saved in a project."
         >
           <SettingsGroup>
+            <CodexSettingsSection onChange={onChatSettingsChange} />
             <OpenAiSettingsSection onKeyChange={onChatSettingsChange} />
             <AnthropicSettingsSection onKeyChange={onChatSettingsChange} />
             <GeminiSettingsSection onKeyChange={onChatSettingsChange} />

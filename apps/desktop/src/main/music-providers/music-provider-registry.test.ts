@@ -30,6 +30,7 @@ function createRegistry(
     geminiSettings: settings("lyria"),
     aceMusicSettings: settings("acemusic"),
     murekaSettings: settings("mureka"),
+    codex: { ...(settings("codex") as object), sound: {} } as never,
     finetuneSelection: { resolveForGeneration: vi.fn() } as never,
     credits: {
       activeClient: async () => (credits ? ({} as never) : null),
@@ -53,6 +54,8 @@ describe("which provider makes music", () => {
     [{ elevenlabs: "unreadable", lyria: true }, "lyria"],
     [{ elevenlabs: true, lyria: "unreadable" }, "elevenlabs"],
     [{ elevenlabs: true, acemusic: true }, "elevenlabs"],
+    [{ mureka: true, codex: true }, "mureka"],
+    [{ codex: true }, "codex"],
   ] as const)("with keys %o and no choice, it is %s", async (keys, providerId) => {
     const registry = createRegistry(keys);
     expect((await registry.getStatus()).activeProviderId).toBe(providerId);

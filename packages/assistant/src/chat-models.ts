@@ -2,7 +2,12 @@ import { z } from "zod";
 
 export const DEFAULT_OPENAI_MODEL = "gpt-6.2-sol";
 
-export const CHAT_PROVIDER_IDS = ["openai", "anthropic", "gemini"] as const;
+/** Those that Composer credits can pay for. */
+export const CREDIT_CHAT_PROVIDER_IDS = ["openai", "anthropic", "gemini"] as const;
+export type CreditChatProviderId = (typeof CREDIT_CHAT_PROVIDER_IDS)[number];
+
+/** Codex needs no key: it runs on the user's own computer, and their ChatGPT plan pays. */
+export const CHAT_PROVIDER_IDS = [...CREDIT_CHAT_PROVIDER_IDS, "codex"] as const;
 export type ChatProviderId = (typeof CHAT_PROVIDER_IDS)[number];
 export const chatProviderIdSchema = z.enum(CHAT_PROVIDER_IDS);
 
@@ -10,6 +15,7 @@ export const CHAT_PROVIDER_NAMES: Record<ChatProviderId, string> = {
   openai: "OpenAI",
   anthropic: "Claude",
   gemini: "Gemini",
+  codex: "Codex",
 };
 
 /** How hard a model thinks before it answers. Every model in CHAT_MODELS takes these four. */
@@ -48,6 +54,11 @@ export const CHAT_MODELS: Record<ChatProviderId, readonly ChatModelOption[]> = {
     { id: "gemini-4-neon", name: "Gemini 4 Neon", defaultEffort: "low" },
     { id: "gemini-helium", name: "Gemini Helium", defaultEffort: "low" },
   ],
+  codex: [
+    { id: DEFAULT_OPENAI_MODEL, name: "GPT-6.2 Sol", defaultEffort: "medium" },
+    { id: "gpt-6.3-astra", name: "GPT-6.3 Astra", defaultEffort: "medium" },
+    { id: "gpt-6.2-astra", name: "GPT-6.2 Astra", defaultEffort: "medium" },
+  ],
 };
 
 export const chatModelChoiceSchema = z
@@ -62,3 +73,5 @@ export type ChatModelChoice = z.infer<typeof chatModelChoiceSchema>;
 
 /** Hears audio, whichever model answers chat. Its accuracy was measured, so don't swap it untested. */
 export const LISTENING_MODEL = "gemini-4-neon";
+/** Hears audio for someone with Codex and no Gemini key. The other models there can't. */
+export const CODEX_LISTENING_MODEL = "gpt-6.3-astra";

@@ -79,6 +79,15 @@ const MUREKA_PROMPT_GUIDANCE = `
   - Leave tempo and key out of generateAudio prompts, because Composer adds them.
   - Fill in detail the user left open, but never against what they asked for.`;
 
+const CODEX_GUIDANCE = `- The active music provider is ChatGPT Sound, which runs on the user's ChatGPT plan through Codex, so a part costs nothing extra but uses some of the plan. Use generateAudio for instrumental parts, sound effects and instrumental pieces up to 3 minutes. For a longer piece, make it in parts. For a full piece, set songLengthSeconds (at most 180). Otherwise, use the bar range: the part comes back at exactly that length. It can't sing: never set vocals, and when the user wants singing, say that this needs another music service. It can speak. For a spoken voice, pass the words in lyrics and only describe the voice and how it speaks in the prompt, and give it bars enough for about two and a half words a second. If it did not allow something, tell the user so and don't try the same thing in other words. generateAudio can't hear the user's song, but ChatGPT Sound follows written chords closely. So to go with other tracks, call understandSample or read the MIDI first, and give the chords bar by bar in the prompt. Make each instrument as a part of its own, on its own track.`;
+
+const CODEX_PROMPT_GUIDANCE = `
+- How to write prompts for ChatGPT Sound:
+  - Start with "Solo" and the instrument for a single part, and end with "no other instruments", so that nothing else plays. Say how it is played and how it sounds: sustained block chords, dry and close.
+  - Name the chord of every bar in order: one chord per bar: Am, F, C, G. For drums, say which beats the kick and the snare are on. Say "Starts exactly on beat 1".
+  - Leave tempo and key out of generateAudio prompts, because Composer adds them.
+  - Fill in detail the user left open, but never against what they asked for.`;
+
 /** Jobs that work the same whichever provider is active. */
 const SHARED_JOBS = [
   { capability: "inpaint", tools: "inpaintAudioSelection, extendAudioClip or generateAudioWithReference", guidance: EXTEND_GUIDANCE },
@@ -106,6 +115,7 @@ const PROVIDER_GUIDANCE: Record<MusicProviderId, string> = {
   lyria: LYRIA_GUIDANCE + LYRIA_PROMPT_GUIDANCE,
   acemusic: ACE_MUSIC_GUIDANCE + ACE_MUSIC_PROMPT_GUIDANCE,
   mureka: MUREKA_GUIDANCE + MUREKA_PROMPT_GUIDANCE,
+  codex: CODEX_GUIDANCE + CODEX_PROMPT_GUIDANCE,
 };
 
 /** What the chat needs to know to make music with the keys that are saved. */

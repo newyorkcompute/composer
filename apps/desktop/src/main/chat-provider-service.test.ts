@@ -13,6 +13,7 @@ import { DEFAULT_OPENAI_MODEL } from "@composer/assistant/chat-models";
 import { AgentService, type AgentServiceDeps } from "./agent-service";
 import type { StoredChatModelChoice } from "./chat-model-selection-store";
 import { ChatProviderService } from "./chat-provider-service";
+import { CodexChat } from "./codex/codex-chat";
 
 const GEMINI_KEY = "gem-secret";
 const CLAUDE_KEY = "sk-ant-secret";
@@ -23,6 +24,7 @@ interface Setup {
   openAi?: Key;
   gemini?: Key;
   claude?: Key;
+  codex?: boolean;
   chosen?: StoredChatModelChoice;
   openAiModel?: string;
   openAiBaseURL?: string;
@@ -33,6 +35,7 @@ function createService({
   openAi = false,
   gemini = false,
   claude = false,
+  codex = false,
   chosen,
   openAiModel = DEFAULT_OPENAI_MODEL,
   openAiBaseURL = DEFAULT_OPENAI_BASE_URL,
@@ -66,6 +69,7 @@ function createService({
     },
     gemini: keyService(gemini, GEMINI_KEY),
     anthropic: keyService(claude, CLAUDE_KEY),
+    codex: { getStatus: async () => ({ configured: codex }), chat: new CodexChat({} as never) },
     credits: { activeClient: async () => (credits ? ({} as never) : null) },
     selection: {
       get: async () => chosen,
@@ -86,6 +90,8 @@ describe("which model answers chat", () => {
     [{ openAi: true, gemini: true, claude: true }, "openai", "gpt-6.2-sol"],
     [{ gemini: true, claude: true }, "gemini", "gemini-4-neon"],
     [{ claude: true }, "anthropic", "claude-opus-5-6"],
+    [{ claude: true, codex: true }, "anthropic", "claude-opus-5-6"],
+    [{ codex: true }, "codex", "gpt-6.2-sol"],
     [{ openAi: "unreadable", gemini: true }, "gemini", "gemini-4-neon"],
     [{ openAi: true, gemini: "unreadable" }, "openai", "gpt-6.2-sol"],
     [{}, null, null],

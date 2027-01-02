@@ -20,15 +20,16 @@ import {
 type PromptRequest = Extract<MusicGenerationRequest, { prompt: string }>;
 
 export interface WholeSongProviderDeps {
-  id: "acemusic" | "mureka";
+  id: "acemusic" | "mureka" | "codex";
   generate: (request: PromptRequest, deps: SongTaskDeps) => Promise<MusicGenerationResult>;
   /** Writes a part that goes with a song, if the service can. */
   addPart?: (request: MusicLayerRequest, deps: SongTaskDeps) => Promise<MusicGenerationResult>;
-  settings: Pick<ApiKeySettingsService, "resolveApiKey">;
+  /** Missing for a service that takes no key. */
+  settings?: Pick<ApiKeySettingsService, "resolveApiKey">;
   onSpend?: ReportSpend;
 }
 
-/** A service that writes whole songs, and some also a part to go with one. It can't change a song. */
+/** A service that only writes new music, and some also a part to go with a song. It can't change a song. */
 export class WholeSongProvider implements MusicAudioProvider {
   readonly id: WholeSongProviderDeps["id"];
   readonly capabilities: MusicProviderCapabilities;
@@ -63,7 +64,7 @@ export class WholeSongProvider implements MusicAudioProvider {
 
   private async taskDeps({ signal }: MusicProviderSession, usd: number | null): Promise<SongTaskDeps> {
     return {
-      apiKey: await this.deps.settings.resolveApiKey(),
+      apiKey: (await this.deps.settings?.resolveApiKey()) ?? "",
       signal,
       onCharge: () => this.deps.onSpend?.({ kind: "music", usd }),
     };

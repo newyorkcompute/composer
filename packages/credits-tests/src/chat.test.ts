@@ -2,18 +2,18 @@ import type { UIMessage } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AGENT_TOOL_DEFINITIONS } from "@composer/assistant/agent-tools";
-import { CHAT_EFFORTS, CHAT_MODELS, CHAT_PROVIDER_IDS, type ChatModelChoice } from "@composer/assistant/chat-models";
+import { CHAT_EFFORTS, CHAT_MODELS, CREDIT_CHAT_PROVIDER_IDS } from "@composer/assistant/chat-models";
 import { CHAT_SUMMARY_MODELS } from "@composer/assistant/chat-summary";
 
 
 import { server } from "./server";
 import { TestApp } from "./test-app";
 
-const MODELS = CHAT_PROVIDER_IDS.flatMap((providerId) =>
-  CHAT_MODELS[providerId].map(({ id: modelId }): ChatModelChoice => ({ providerId, modelId })),
+const MODELS = CREDIT_CHAT_PROVIDER_IDS.flatMap((providerId) =>
+  CHAT_MODELS[providerId].map(({ id: modelId }) => ({ providerId, modelId })),
 );
 /** The default of each company. Its models all take the same requests. */
-const ONE_EACH = CHAT_PROVIDER_IDS.map((providerId): ChatModelChoice => ({
+const ONE_EACH = CREDIT_CHAT_PROVIDER_IDS.map((providerId) => ({
   providerId,
   modelId: CHAT_MODELS[providerId][0]!.id,
 }));

@@ -54,6 +54,7 @@ const bars = { barRange: { startBar: 2, endBar: 4 } };
 describe("listenToAudio chat tool", () => {
   const listen = vi.fn();
   const getGemini = vi.fn();
+  const getCodex = vi.fn();
   let sample = 0.5;
   let generation = 1;
 
@@ -72,6 +73,7 @@ describe("listenToAudio chat tool", () => {
     vi.clearAllMocks();
     sample = 0.5;
     getGemini.mockResolvedValue({ configured: true });
+    getCodex.mockResolvedValue({ configured: false });
     exportSong.mockResolvedValue({
       wav: new Uint8Array(4),
       missingAssets: [],
@@ -89,7 +91,7 @@ describe("listenToAudio chat tool", () => {
       suggestion: "Drums.",
     });
     vi.stubGlobal("window", {
-      composer: { settings: { getGemini }, music: { listen, cancel: vi.fn() } },
+      composer: { settings: { getGemini, getCodex }, music: { listen, cancel: vi.fn() } },
     });
     vi.stubGlobal(
       "OfflineAudioContext",
@@ -163,8 +165,14 @@ describe("listenToAudio chat tool", () => {
     expect(listen).not.toHaveBeenCalled();
   });
 
-  it("needs a Gemini key before asking for anything", async () => {
+  it("needs a Gemini key or the ChatGPT plan before asking for anything", async () => {
     getGemini.mockResolvedValue({ configured: false });
+    getCodex.mockResolvedValue({ configured: true });
+    expect(await run(bars)).toMatchObject({ ok: true });
+    getGemini.mockRejectedValue(new Error("can't decrypt"));
+    expect(await run(bars)).toMatchObject({ ok: true });
+    getGemini.mockResolvedValue({ configured: false });
+    getCodex.mockResolvedValue({ configured: false });
     expect(await run({})).toMatchObject({
       ok: false,
       error: expect.stringContaining("Gemini API key"),

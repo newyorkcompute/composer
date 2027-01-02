@@ -1,3 +1,5 @@
+import { CODEX_LISTENING_MODEL } from "./chat-models";
+
 /** What the services listen in. More only makes the upload bigger. */
 export const DICTATION_SAMPLE_RATE = 16_000;
 export const DICTATION_MAX_SECONDS = 5 * 60;
@@ -14,6 +16,8 @@ export const DICTATION_MODELS = {
   openai: { id: "gpt-transcribe", usdPerMinute: 0.0045 },
   // Google charges by the token, and gives this as what a minute comes to.
   gemini: { id: "gemini-transcribe-1", usdPerMinute: 0.0032 },
+  // The ChatGPT plan pays.
+  codex: { id: CODEX_LISTENING_MODEL, usdPerMinute: 0 },
 } as const;
 export type DictationProviderId = keyof typeof DICTATION_MODELS;
 
@@ -48,6 +52,7 @@ const MUSIC_WORDS = [
   "ElevenLabs",
   "ACE Music",
   "Mureka",
+  "Codex",
 ];
 
 /**

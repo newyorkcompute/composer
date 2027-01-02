@@ -38,7 +38,8 @@ export function AgentAvailabilityBanner({
         role="status"
       >
         <span>
-          {`Add your ${CHAT_PROVIDER_NAMES[availability.providerId]} API key in Settings, or pick another model below.`}
+          {availability.providerId === "codex" ? "Connect your ChatGPT plan" : `Add your ${CHAT_PROVIDER_NAMES[availability.providerId]} API key`}
+          {" in Settings, or pick another model below."}
         </span>
         {onOpenSettings && (
           <Button type="button" size="xs" variant="secondary" onClick={onOpenSettings}>

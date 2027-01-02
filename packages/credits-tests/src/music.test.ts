@@ -91,10 +91,10 @@ describe("ElevenLabs", () => {
   });
 });
 
-it("offers every service that has a song to offer, and ACE Music and Mureka only with a key", async () => {
+it("offers every service that has a song to offer, but ACE Music, Mureka and a ChatGPT plan only once connected", async () => {
   await app.pickMusic("lyria");
   const { configuredProviderIds } = await app.music.getStatus();
-  expect(MUSIC_PROVIDER_IDS.filter((id) => !configuredProviderIds.includes(id))).toEqual(["acemusic", "mureka"]);
+  expect(MUSIC_PROVIDER_IDS.filter((id) => !configuredProviderIds.includes(id))).toEqual(["acemusic", "mureka", "codex"]);
 });
 
 it("takes the longest texts that the app takes", async () => {

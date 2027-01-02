@@ -21,6 +21,7 @@ export const CHAT_SUMMARY_MODELS: Record<ChatProviderId, string> = {
   openai: "gpt-6-luna",
   anthropic: "claude-haiku-5-5",
   gemini: "gemini-helium",
+  codex: "gpt-6-luna",
 };
 
 /** These models all take an effort, and this needs little. */

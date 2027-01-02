@@ -1,3 +1,4 @@
+import type { CodexStatus } from "./codex";
 import type { MusicListenRequest, MusicListenResult } from "./music-listen-schema";
 import type { MusicLayerRequest, MusicLayerResult } from "@composer/ai-music/music-layer-schema";
 import type { CompositionPlan } from "@composer/song/composition-plan";
@@ -127,6 +128,9 @@ export const IPC_CHANNELS = {
   settingsSetMureka: "settings:mureka:set",
   settingsRemoveMureka: "settings:mureka:remove",
   settingsTestMureka: "settings:mureka:test",
+  settingsGetCodex: "settings:codex:get",
+  settingsConnectCodex: "settings:codex:connect",
+  settingsDisconnectCodex: "settings:codex:disconnect",
   settingsGetAnthropic: "settings:anthropic:get",
   settingsSetAnthropic: "settings:anthropic:set",
   settingsRemoveAnthropic: "settings:anthropic:remove",
@@ -388,7 +392,7 @@ export interface ComposerDesktopApi {
     addLayer(
       request: MusicLayerRequest,
     ): Promise<MusicLayerResult | MusicProviderFailureEnvelope>;
-    /** Uploads audio for Gemini to describe, whichever provider makes music. */
+    /** Uploads audio for Gemini or Codex to describe, whichever provider makes music. */
     listen(
       request: MusicListenRequest,
     ): Promise<MusicListenResult | MusicProviderFailureEnvelope>;
@@ -472,6 +476,9 @@ export interface ComposerDesktopApi {
     setMureka(apiKey: string): Promise<ApiKeySettingsStatus>;
     removeMureka(): Promise<ApiKeySettingsStatus>;
     testMureka(): Promise<ApiKeyConnectionTestResult>;
+    getCodex(): Promise<CodexStatus>;
+    connectCodex(): Promise<CodexStatus>;
+    disconnectCodex(): Promise<CodexStatus>;
     getAnthropic(): Promise<ApiKeySettingsStatus>;
     setAnthropic(apiKey: string): Promise<ApiKeySettingsStatus>;
     removeAnthropic(): Promise<ApiKeySettingsStatus>;

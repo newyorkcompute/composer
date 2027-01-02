@@ -13,6 +13,7 @@ import {
   CHAT_MODELS,
   CHAT_PROVIDER_IDS,
   CHAT_PROVIDER_NAMES,
+  CREDIT_CHAT_PROVIDER_IDS,
   type ChatEffort,
   type ChatModelChoice,
   type ChatModelOption,
@@ -24,6 +25,7 @@ import {
   ANTHROPIC_BASE_URL,
   type AnthropicSettingsService,
 } from "./anthropic-settings-service";
+import type { Codex } from "./codex/codex";
 import type { ChatModelSelectionStore } from "./chat-model-selection-store";
 import type { ComposerCredits } from "./composer-credits";
 import type { GeminiSettingsService } from "./gemini-settings-service";
@@ -39,6 +41,8 @@ export interface ChatModel extends ChatModelOptions {
   model: LanguageModel;
   /** Shortens a long chat, with the same key. */
   summarizer: { model: LanguageModel } & Pick<ChatModelOptions, "providerOptions">;
+  /** A subscription pays, so a request costs nothing by itself. */
+  isInPlan?: boolean;
   /** Removes the API key from text that is logged or shown. */
   redact(text: string): string;
 }
@@ -47,12 +51,13 @@ export interface ChatProviderServiceDeps {
   openAi: Pick<OpenAiSettingsService, "getStatus" | "resolveConfig">;
   gemini: Pick<GeminiSettingsService, "getStatus" | "resolveApiKey">;
   anthropic: Pick<AnthropicSettingsService, "getStatus" | "resolveApiKey">;
+  codex: Pick<Codex, "getStatus" | "chat">;
   selection: Pick<ChatModelSelectionStore, "get" | "set">;
   credits?: Pick<ComposerCredits, "activeClient">;
 }
 
 /** Which provider answers until the user picks a model, if several have a key. */
-const DEFAULT_ORDER: readonly ChatProviderId[] = ["openai", "gemini", "anthropic"];
+const DEFAULT_ORDER: readonly ChatProviderId[] = ["openai", "gemini", "anthropic", "codex"];
 /** Which provider answers until the user picks a model, when Composer credits pay. */
 const DEFAULT_ON_CREDITS: ChatProviderId = "anthropic";
 
@@ -69,10 +74,12 @@ export class ChatProviderService {
     ]);
     const paysWithCredits = Boolean(cloud);
     const providers = paysWithCredits
-      ? ownProviders.map((own) => ({ ...own, models: CHAT_MODELS[own.id] }))
+      ? ownProviders
+          .filter(({ id }) => CREDIT_CHAT_PROVIDER_IDS.some((paid) => paid === id))
+          .map((own) => ({ ...own, models: CHAT_MODELS[own.id] }))
       : ownProviders;
     const activeId =
-      chosen?.providerId ??
+      providers.find(({ id }) => id === chosen?.providerId)?.id ??
       (paysWithCredits
         ? DEFAULT_ON_CREDITS
         : DEFAULT_ORDER.find((id) =>
@@ -118,6 +125,8 @@ export class ChatProviderService {
         return this.claudeModel(modelId, effort);
       case "gemini":
         return this.geminiModel(modelId, effort);
+      case "codex":
+        return this.codexModel(modelId, effort);
     }
   }
 
@@ -144,6 +153,19 @@ export class ChatProviderService {
       summarizer: { model: google(CHAT_SUMMARY_MODELS.gemini), ...chatSummaryOptions("gemini") },
       ...chatModelOptions("gemini", effort),
       redact: (text) => redactSensitiveText(text, apiKey),
+    };
+  }
+
+  private codexModel(modelId: string, effort: ChatEffort | null): ChatModel {
+    const { chat } = this.deps.codex;
+    return {
+      providerName: CHAT_PROVIDER_NAMES.codex,
+      model: chat.model(modelId),
+      summarizer: { model: chat.model(CHAT_SUMMARY_MODELS.codex), ...chatSummaryOptions("codex") },
+      ...chatModelOptions("codex", effort),
+      isInPlan: true,
+      // Composer never sees the login, so there is nothing to remove.
+      redact: (text) => text,
     };
   }
 

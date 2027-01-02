@@ -55,9 +55,9 @@ Composer is in early development. It also runs on Linux, but only from the code.
 - **Keep every take:** say "try again" or "less busy" and switch between versions while the song plays, at matched loudness.
 - **Combine the best parts:** see the takes of a clip below each other, and click the best line of each.
 - **Change only some bars:** regenerate the bars you select and leave the rest of the clip alone.
-- **Ask what it hears:** Gemini listens to the bars you select and tells you the chords, or what is missing.
+- **Ask what it hears:** Gemini listens to the bars you select and tells you the chords, or what is missing. Your ChatGPT plan can listen too.
 - **Understand a sample:** Composer works out its tempo, key, chords, bass notes and drum pattern on your computer, for free. Correct what is wrong, and the chat writes parts that fit.
-- **Say it instead:** press the microphone in the chat box, speak, and your words appear there to check and send. Needs an OpenAI or Gemini key.
+- **Say it instead:** press the microphone in the chat box, speak, and your words appear there to check and send. Needs an OpenAI or Gemini key, or your ChatGPT plan.
 - **Arrange by asking:** "repeat the chorus", "cut the bridge" or "add 4 empty bars here" moves the music of every track.
 - **Show it a picture:** paste, drop or pick sheet music, a chord chart, a plugin's settings or a cover, and say what to do with it.
 - **Go back:** return the song to how it was before any of your last 50 chat requests.
@@ -93,9 +93,13 @@ Composer is in early development. It also runs on Linux, but only from the code.
 
 The keyboard shortcuts are listed in the app, under **Help → Keyboard Shortcuts** (`Cmd/Ctrl+/`). To tell us about a problem or an idea, use **Help → Send Feedback…** or the megaphone at the bottom left.
 
+## Use your ChatGPT plan
+
+With a paid ChatGPT plan and [Codex](https://developers.openai.com/codex) on your computer, you need no key. Press **Connect** under **Settings → API keys** (`Cmd/Ctrl+,`), and chat, instrumental parts, sound effects, spoken voices, listening and dictation run on your plan. [How it works](docs/ai-services.md#chatgpt-plan).
+
 ## Use your own API keys
 
-Open **Settings → API keys** (`Cmd/Ctrl+,`) and add at least one:
+Open **Settings → API keys** and add at least one:
 
 | Service | Used for |
 | --- | --- |
