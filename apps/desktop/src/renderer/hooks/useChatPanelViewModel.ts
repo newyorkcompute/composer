@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import type { UIMessage } from "ai";
 
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
@@ -74,34 +74,6 @@ type NewMessage = Omit<QueuedMessage, "id" | "contextRefs"> & Partial<Pick<Queue
 /** A message is about its own clip if it has one, or else about what is selected. */
 const refsAbout = (project: Project, clipId: string | undefined, selected: AgentContextRef[]) =>
   clipId ? clipContextRefs(project, clipId) : selected;
-
-/** Messages from before the current chat are hidden until the user asks for them. */
-function useEarlierMessages({
-  messages,
-  earlierMessages,
-  startNewChat,
-  returnToEarlierChat,
-}: Pick<ComposerChatHelpers, "messages" | "earlierMessages" | "startNewChat" | "returnToEarlierChat">) {
-  const chatStartId = earlierMessages.at(-1)?.id;
-  /** Asking counts for one chat, so the next one starts empty again. */
-  const [shownBeforeId, setShownBeforeId] = useState<string>();
-  const isEmpty = messages.length === 0;
-  const hasHidden = chatStartId !== undefined && (isEmpty || shownBeforeId !== chatStartId);
-  // An empty chat gives way to the one before it.
-  const show = isEmpty ? returnToEarlierChat : () => setShownBeforeId(chatStartId);
-  return {
-    shownMessages: useMemo(
-      () => (hasHidden ? messages : [...earlierMessages, ...messages]),
-      [earlierMessages, hasHidden, messages],
-    ),
-    /** Hidden ones count too. */
-    hasMessages: messages.length + earlierMessages.length > 0,
-    /** Undefined when all are shown. */
-    showEarlierMessages: hasHidden ? show : undefined,
-    /** Undefined while there is nothing to leave. */
-    startNewChat: isEmpty ? undefined : startNewChat,
-  };
-}
 
 /** Nothing asks for an answer or a retry in messages that came with the song from somewhere else. */
 const newestOwnMessage = (messages: readonly UIMessage[], isLastOutside: boolean) =>
@@ -271,13 +243,8 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
         };
 
   const canRestoreSong = !isWorking;
-  const { shownMessages, hasMessages, showEarlierMessages, startNewChat } = useEarlierMessages({
-    ...chat,
-    startNewChat: () => {
-      queue.hold();
-      chat.startNewChat();
-    },
-  });
+  const { earlierMessages } = chat;
+  const shownMessages = useMemo(() => [...earlierMessages, ...messages], [earlierMessages, messages]);
   const songChanging = songChangingRequests(shownMessages);
 
   const dismissContextRef = useCallback(
@@ -317,10 +284,17 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     draftClipNewTrackId,
     draftPictures,
     messages: shownMessages,
-    hasMessages,
     chatEndIds,
-    startNewChat,
-    showEarlierMessages,
+    /** Undefined while there is nothing to leave behind. */
+    startFresh:
+      messages.length === 0
+        ? undefined
+        : () => {
+            queue.hold();
+            chat.startFresh();
+          },
+    /** Undefined while the model gets them all. */
+    undoFreshStart: earlierMessages.length === 0 ? undefined : chat.undoFreshStart,
     error: errorToShow(chat, queue.isNextWaiting),
     isBusy,
     stop: () => {

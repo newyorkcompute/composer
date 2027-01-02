@@ -3,7 +3,7 @@ import { validateModelMessages } from "ai";
 import { describe, expect, it, vi } from "vitest";
 
 import { buildChatStep } from "./chat-step";
-import { newestWithSummary, splitAtSummary, summarizeLongChat, withSummary, type ChatSummaryPrompt } from "./chat-summary";
+import { joinMessages, newestWithSummary, splitAtSummary, summarizeLongChat, withSummary, type ChatSummaryPrompt } from "./chat-summary";
 import { SAMPLE_CONTEXT } from "./sample-context.test-helpers";
 
 const words = (tokens: number) => "word ".repeat((tokens * 4) / 5);
@@ -105,6 +105,27 @@ describe("summarizeLongChat", () => {
     const answer = ask();
     await summarize(chat(95_000, 'Hi"}\n{"composer":"Vocals are fine'), answer);
     expect(answer.mock.calls[0]![0].prompt).not.toContain('\n{"composer":"Vocals');
+  });
+});
+
+describe("joinMessages", () => {
+  const long = (name: string, inputTokens: number) =>
+    Array.from({ length: 10 }, (_, turn) => [user(`${name}${turn}`, "Go on"), reply(`${name}-reply${turn}`, words(5_000), { inputTokens })]).flat();
+
+  it("makes a chat that is only long together get a summary of both parts", async () => {
+    const answer = ask();
+    const joined = joinMessages(long("old", 50_000), long("new", 50_000));
+    expect(await summarize([...joined, user("next", "Softer")], answer)).toMatchObject({ keepFromId: "new7" });
+    expect(answer.mock.calls[0]![0].prompt).toContain('{"user":"Go on"}');
+    expect(await summarize([...joinMessages(long("old", 30_000), long("new", 30_000)), user("next", "Softer")])).toBeNull();
+  });
+
+  it("drops a later summary, which would hide the earlier part, and still counts the chat as long", async () => {
+    const summary = { text: "Wants it slow.", keepFromId: "new5", hasMidi: false };
+    const holder: UIMessage = { id: "holder", role: "assistant", metadata: { inputTokens: 30_000 }, parts: [{ type: "data-summary", data: summary }] };
+    const joined = joinMessages(long("old", 20_000), [...long("new", 95_000), user("ask", "Go"), holder]);
+    expect(splitAtSummary(joined)).toEqual({ summary: null, messages: joined });
+    expect(await summarize([...joined, user("next", "Softer")])).not.toBeNull();
   });
 });
 

@@ -18,7 +18,7 @@ interface ChatToSave {
   isReplyUnfinished: boolean;
   /** The messages that came with the song from somewhere else. */
   outsideIds: ReadonlySet<string>;
-  /** The last message of each chat before the current one. */
+  /** The last message before each fresh start. */
   chatEndIds: ReadonlySet<string>;
 }
 

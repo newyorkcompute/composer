@@ -16,7 +16,7 @@ export interface UndoneRequests {
   messages: UIMessage[];
   /** What that changed in the song, one line each. */
   changes: string[];
-  /** Where chats ended before that, so that each message returns to its own chat. */
+  /** Where the fresh starts were before that. */
   chatEndIds?: string[];
 }
 

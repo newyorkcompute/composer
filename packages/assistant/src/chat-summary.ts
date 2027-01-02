@@ -92,6 +92,27 @@ function latestInputTokens(messages: readonly UIMessage[]): number | undefined {
   return replyMetadataSchema.safeParse(latest?.metadata).data?.inputTokens;
 }
 
+const inputTokens = ({ metadata }: UIMessage) => replyMetadataSchema.safeParse(metadata).data?.inputTokens ?? 0;
+
+/**
+ * Makes one chat of messages that the model last read and later ones that it got without them. The
+ * later summaries go, because they leave out all that came before. The newest reply counts as if the
+ * model had read both parts for it, so that a chat that is long together gets a summary in time.
+ */
+export function joinMessages(earlier: readonly UIMessage[], later: readonly UIMessage[]): UIMessage[] {
+  const lastRead = later.findLastIndex((message) => inputTokens(message) > 0);
+  // The most and not the latest, because a summary made the chat shorter.
+  const read = (latestInputTokens(earlier) ?? 0) + Math.max(0, ...later.map(inputTokens));
+  return [
+    ...earlier,
+    ...later.map((message, index) => ({
+      ...message,
+      parts: message.parts.filter((part) => !readSummaryPart(part)),
+      ...(index === lastRead && { metadata: { ...(message.metadata as object), inputTokens: read } }),
+    })),
+  ];
+}
+
 /** Claude Haiku costs five times as much from 100,000 tokens on. The instructions and tools take 20,000 to 40,000. */
 const LONG_CHAT_TOKENS = 90_000;
 /** Before the 200 messages at which `newestAgentMessages` drops the oldest. */
