@@ -115,7 +115,7 @@ export function joinMessages(earlier: readonly UIMessage[], later: readonly UIMe
 
 /** Claude Haiku costs five times as much from 100,000 tokens on. The instructions and tools take 20,000 to 40,000. */
 const LONG_CHAT_TOKENS = 90_000;
-/** Before the 200 messages at which `newestAgentMessages` drops the oldest. */
+/** Well before the 400 messages at which `newestAgentMessages` drops the oldest. */
 const LONG_CHAT_MESSAGES = 150;
 /** What stays word for word. */
 const KEPT_TOKENS = 20_000;

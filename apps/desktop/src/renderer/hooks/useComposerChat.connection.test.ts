@@ -318,6 +318,29 @@ describe("useComposerChat without a connection", () => {
       expect(requests[2]!.messages).toHaveLength(3);
     });
 
+    it("stays as it is while the song goes back to before a message", async () => {
+      replies = [answered, answered];
+      const { result } = await send();
+      act(() => result.current.startFresh());
+      act(() => result.current.sendChatMessage("Second"));
+      await wait(0);
+      const earlier = ids(result.current.earlierMessages);
+      const [second] = ids(result.current.messages);
+      let finish = (_: null) => {};
+      window.composer.chat.loadCheckpoint = () => new Promise((resolve) => (finish = resolve));
+      let goingBack: Promise<boolean>;
+      act(() => void (goingBack = result.current.goBackTo(second!)));
+      act(() => result.current.undoFreshStart());
+      expect(ids(result.current.earlierMessages)).toEqual(earlier);
+
+      await act(async () => {
+        finish(null);
+        await goingBack;
+      });
+      act(() => result.current.undoFreshStart());
+      expect(result.current.earlierMessages).toEqual([]);
+    });
+
     it("can't start while a reply comes in", async () => {
       const { result } = await send();
       act(() => result.current.startFresh());

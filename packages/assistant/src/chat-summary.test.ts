@@ -120,6 +120,15 @@ describe("joinMessages", () => {
     expect(await summarize([...joinMessages(long("old", 30_000), long("new", 30_000)), user("next", "Softer")])).toBeNull();
   });
 
+  it("sends every message of two chats that were each too short for a summary", async () => {
+    const short = (name: string) => Array.from({ length: 74 }, (_, turn) => [user(`${name}${turn}`, `${name}${turn}`), reply(`${name}-reply${turn}`, "Done.")]).flat();
+    const sent = newestWithSummary([...joinMessages(short("old"), short("new")), user("next", "Softer")]);
+    expect(sent[0]!.id).toBe("old0");
+    const answer = ask();
+    expect(await summarize(sent, answer)).not.toBeNull();
+    expect(answer.mock.calls[0]![0].prompt).toContain('{"user":"old0"}');
+  });
+
   it("drops a later summary, which would hide the earlier part, and still counts the chat as long", async () => {
     const summary = { text: "Wants it slow.", keepFromId: "new5", hasMidi: false };
     const holder: UIMessage = { id: "holder", role: "assistant", metadata: { inputTokens: 30_000 }, parts: [{ type: "data-summary", data: summary }] };
@@ -162,9 +171,9 @@ describe("a summarized chat", () => {
   it("is still sent once the reply that holds it is too old", () => {
     const summary = { text: "Wants no vocals.", keepFromId: "u0", hasMidi: false };
     const holder: UIMessage = { id: "holder", role: "assistant", parts: [{ type: "data-summary", data: summary }] };
-    const messages = [user("u0", "Hi"), holder, ...Array.from({ length: 220 }, (_, index) => user(`m${index}`, "Louder"))];
+    const messages = [user("u0", "Hi"), holder, ...Array.from({ length: 420 }, (_, index) => user(`m${index}`, "Louder"))];
     const sent = newestWithSummary(messages);
-    expect(sent.length).toBeLessThanOrEqual(200);
+    expect(sent.length).toBeLessThanOrEqual(400);
     expect(splitAtSummary(sent)).toEqual({ summary, messages: sent });
   });
 

@@ -148,5 +148,8 @@ export function useSongCheckpoints({
     [],
   );
 
-  return { ids, undone, error, clearError, reset, save, forgetUndone, goBack, bringBack };
+  /** What it restores was read before, so the chat must not change until it is done. */
+  const isRestoring = useCallback(() => isRestoringRef.current, []);
+
+  return { ids, undone, error, isRestoring, clearError, reset, save, forgetUndone, goBack, bringBack };
 }

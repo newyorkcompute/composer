@@ -123,13 +123,13 @@ describe("newestAgentMessages", () => {
     Array.from({ length }, (_, id) => ({ id, role: id % 2 === 0 ? "user" : "assistant" }));
 
   it("sends a short chat whole", () => {
-    expect(newestAgentMessages(chat(200))).toHaveLength(200);
+    expect(newestAgentMessages(chat(400))).toHaveLength(400);
   });
 
   it("starts long chats at the same request for a while", () => {
-    expect(newestAgentMessages(chat(201))[0]).toEqual({ id: 50, role: "user" });
-    expect(newestAgentMessages(chat(250))[0]).toEqual({ id: 50, role: "user" });
-    expect(newestAgentMessages(chat(251))[0]).toEqual({ id: 100, role: "user" });
-    expect(newestAgentMessages(chat(251).slice(1))[0]).toEqual({ id: 52, role: "user" });
+    expect(newestAgentMessages(chat(401))[0]).toEqual({ id: 50, role: "user" });
+    expect(newestAgentMessages(chat(450))[0]).toEqual({ id: 50, role: "user" });
+    expect(newestAgentMessages(chat(451))[0]).toEqual({ id: 100, role: "user" });
+    expect(newestAgentMessages(chat(451).slice(1))[0]).toEqual({ id: 52, role: "user" });
   });
 });

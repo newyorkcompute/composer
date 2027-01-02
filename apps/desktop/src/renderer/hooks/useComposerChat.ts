@@ -478,13 +478,13 @@ export function useComposerChat(
     chatEndIds,
     startFresh: () => {
       const last = currentMessages.at(-1);
-      if (isBusy || !last) return;
+      if (isBusy || checkpoints.isRestoring() || !last) return;
       dismissError();
       setChatEndIds(new Set([...chatEndIds, last.id]));
     },
     undoFreshStart: () => {
       const endId = earlierMessages.at(-1)?.id;
-      if (isBusy || !endId) return;
+      if (isBusy || checkpoints.isRestoring() || !endId) return;
       setChatEndIds(new Set([...chatEndIds].filter((id) => id !== endId)));
       setMessages(joinMessages(earlierMessages, currentMessages));
     },
