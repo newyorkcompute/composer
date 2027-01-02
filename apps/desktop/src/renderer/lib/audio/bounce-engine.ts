@@ -134,10 +134,10 @@ function hasContent(id: string, { midiEvents, audioEvents }: BounceSchedule): bo
 
 /** Quieter than the smallest step of a 16-bit file. */
 export const SILENCE = 1e-5;
-/** Echoes this much quieter than the loudest moment of a song, 50 dB, are as good as over. */
-const FAINT = 10 ** (-50 / 20);
-/** Long enough that nobody hears faint echoes being cut short. */
-const FADE_SECONDS = 2;
+/** Echoes this much quieter than the loudest moment of a song, 30 dB, sound like a gap after it. */
+const FAINT = 10 ** (-30 / 20);
+/** Long enough that faint echoes seem to die away by themselves. */
+const FADE_SECONDS = 1;
 
 const channelsOf = (buffer: AudioBuffer): Float32Array[] =>
   Array.from({ length: buffer.numberOfChannels }, (_, channel) => buffer.getChannelData(channel));
@@ -167,7 +167,7 @@ export const withoutSilentEnd = (buffer: AudioBuffer, shortest: number): AudioBu
   endingAt(buffer, soundEnd(buffer, shortest, SILENCE));
 
 /**
- * A delay can ring on for half a minute after the last bar, most of it too faint to notice, and a song
+ * A delay can ring on for half a minute after the last bar, most of it very faint, and a song
  * that goes on for so long seems to end in silence. So the faint rest of its echoes fades out.
  */
 function withoutFaintEnd(buffer: AudioBuffer, songSeconds: number): AudioBuffer {
