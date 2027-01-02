@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   AUDIO_FADE_HANDLE_EDGE_INSET_PX,
   AUDIO_FADE_HANDLE_SIZE_PX,
+  AUDIO_FADE_OUT_HANDLE_MARGIN_PX,
+  fadeHandleOffsetCss,
   audioFadeInHandleLeftPx,
   audioFadeOutHandleRightPx,
 } from "./audio-clip-control-layout";
@@ -32,5 +34,10 @@ describe("audio-clip-control-layout", () => {
     const maxOffset = narrowWidth - AUDIO_FADE_HANDLE_SIZE_PX;
     expect(audioFadeInHandleLeftPx(8, 8, narrowWidth)).toBe(maxOffset);
     expect(audioFadeOutHandleRightPx(8, 8, narrowWidth)).toBe(maxOffset);
+  });
+
+  it("keeps both handles inside a clip that gets narrower while zooming out", () => {
+    expect(fadeHandleOffsetCss(60, 100)).toBe("min(60%, 100% - 10px)");
+    expect(fadeHandleOffsetCss(60, 100, AUDIO_FADE_OUT_HANDLE_MARGIN_PX)).toBe("min(60%, 100% - 16px)");
   });
 });

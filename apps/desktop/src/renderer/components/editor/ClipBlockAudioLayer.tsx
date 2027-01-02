@@ -17,6 +17,7 @@ import {
 import {
   audioFadeInHandleLeftPx,
   audioFadeOutHandleRightPx,
+  AUDIO_FADE_OUT_HANDLE_MARGIN_PX,
   fadeHandleOffsetCss,
 } from "@/lib/editor/audio-clip-control-layout";
 import { ClipWaveform } from "./ClipWaveform";
@@ -143,7 +144,7 @@ export const ClipBlockAudioLayer = memo(function ClipBlockAudioLayer({
             tabIndex={0}
             className="editor-clip-fade-handle editor-clip-fade-out"
             style={{
-              "--fade-out-right": fadeHandleOffsetCss(fadeOutRightPx, clipWidthPx),
+              "--fade-out-right": fadeHandleOffsetCss(fadeOutRightPx, clipWidthPx, AUDIO_FADE_OUT_HANDLE_MARGIN_PX),
             }}
             data-clip-action="fade-out"
             onPointerDown={onClipPointerDown}

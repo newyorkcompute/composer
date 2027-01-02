@@ -1,6 +1,8 @@
 import type { Beat } from "@composer/song";
 
 export const AUDIO_FADE_HANDLE_SIZE_PX = 10;
+/** The right margin of `.editor-clip-fade-out` in globals.css. */
+export const AUDIO_FADE_OUT_HANDLE_MARGIN_PX = 6;
 export const AUDIO_TRIM_HANDLE_WIDTH_PX = 6;
 /** Minimum inset so zero-fade handles stay inside the clip and clear trim targets. */
 export const AUDIO_FADE_HANDLE_EDGE_INSET_PX = AUDIO_TRIM_HANDLE_WIDTH_PX + 2;
@@ -48,6 +50,10 @@ export function audioFadeOutHandleRightPx(
  * Where a handle is, as a part of the clip's width, so that it stays in place while zooming.
  * A short clip gets narrower than that while zooming out, so the handle also stays inside it.
  */
-export function fadeHandleOffsetCss(offsetPx: number, clipWidthPx: number): string {
-  return clipWidthPx > 0 ? `min(${(offsetPx / clipWidthPx) * 100}%, 100% - ${AUDIO_FADE_HANDLE_SIZE_PX}px)` : `${offsetPx}px`;
+export function fadeHandleOffsetCss(offsetPx: number, clipWidthPx: number, marginPx = 0): string {
+  if (clipWidthPx <= 0) {
+    return `${offsetPx}px`;
+  }
+  const roomPx = AUDIO_FADE_HANDLE_SIZE_PX + marginPx;
+  return `min(${(offsetPx / clipWidthPx) * 100}%, 100% - ${roomPx}px)`;
 }

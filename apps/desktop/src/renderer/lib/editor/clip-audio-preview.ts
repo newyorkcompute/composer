@@ -2,6 +2,7 @@ import type { AudioClip, ClipId } from "@composer/song";
 import {
   audioFadeInHandleLeftPx,
   audioFadeOutHandleRightPx,
+  AUDIO_FADE_OUT_HANDLE_MARGIN_PX,
   fadeHandleOffsetCss,
 } from "./audio-clip-control-layout";
 import { clipPreviewWidthStyle, MIN_CLIP_VISUAL_WIDTH_PX } from "./clip-geometric-preview";
@@ -74,7 +75,7 @@ function paintFadeHandles(
     );
     fadeOutHandle.style.setProperty(
       "--fade-out-right",
-      fadeHandleOffsetCss(fadeOutRightPx, clipWidthPx),
+      fadeHandleOffsetCss(fadeOutRightPx, clipWidthPx, AUDIO_FADE_OUT_HANDLE_MARGIN_PX),
     );
   }
 }
