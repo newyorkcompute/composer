@@ -10,6 +10,7 @@ type AnalyticsEvent =
   | "updates joined"
   | "credits joined"
   | "download clicked"
+  | "mac link sent"
   | "signed in"
   | "checkout started"
   | "checkout finished";

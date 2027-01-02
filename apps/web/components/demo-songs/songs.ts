@@ -157,3 +157,7 @@ We were never lost, we were only loud`,
     seconds: 64,
   },
 ];
+
+/** The songs as the player needs them, to play one after another. */
+export const demoPlaylist = (hasSongPages: boolean) =>
+  DEMO_SONGS.map((song) => ({ ...song, hasPage: hasSongPages }));

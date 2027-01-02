@@ -82,7 +82,7 @@ export default function PrivacyPage() {
           <p>
             We count how this site is used: which pages are opened, which site or link people came
             from, their country and city, and the kind of browser and device. We also count when someone joins
-            the waitlist, signs up for updates, asks for more credits, clicks the download button, signs in, or starts or finishes a payment. These counts don’t say who you
+            the waitlist, signs up for updates, asks for more credits, clicks the download button, sends our link to their Mac, signs in, or starts or finishes a payment. These counts don’t say who you
             are. Nothing for them is saved in your browser, and we can’t recognize you the next day.
           </p>
           <p>
