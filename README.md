@@ -122,7 +122,7 @@ Audio you import, record or generate is copied into `assets/`, so you can move o
 
 To have two projects open at once, choose **File → New Window** and open the other one there.
 
-Composer saves your changes into the project as you work, so you don't have to save before you close it. To take changes back, use Undo or **File → Go Back to Version**. A project keeps its last 10 versions: the song as it was when you opened it, and one for every time you choose Save. Until you first save a new song, Composer keeps a recovery copy of it and offers that after a crash.
+Composer saves your changes into the project as you work, so you don't have to save before you close it. To take changes back, use Undo or **File → Go Back to Version**. **Restore a track**, under a reply in the chat, takes back what that reply did to one track. A project keeps its last 10 versions: the song as it was when you opened it, and one for every time you choose Save. Until you first save a new song, Composer keeps a recovery copy of it and offers that after a crash.
 
 ## Development
 

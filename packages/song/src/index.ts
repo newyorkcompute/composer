@@ -11,6 +11,7 @@ export * from "./take-parts";
 export * from "./combine-takes";
 export * from "./midi-clip-takes";
 export * from "./demo";
+export * from "./restore-track";
 export * from "./join-clips";
 export * from "./device-channel";
 export * from "./empty";

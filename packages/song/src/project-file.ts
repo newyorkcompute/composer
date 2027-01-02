@@ -481,6 +481,7 @@ export const projectSchema = z.object({
   sections: z.array(sectionSchema).max(MAX_PROJECT_SECTIONS),
   selection: selectionSchema,
   removedTakeAssets: z.array(audioAssetPathSchema).max(10_000).optional(),
+  barOrderId: idSchema.optional(),
 });
 
 const legacyV11ProjectSchema = projectSchema.extend({

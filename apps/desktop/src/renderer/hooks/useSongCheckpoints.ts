@@ -4,7 +4,9 @@ import { useCallback, useRef, useState, type RefObject } from "react";
 import type { UIMessage } from "ai";
 
 import { describeProjectChanges } from "@composer/song/describe-changes";
+import { restoreTrack as withTrackRestored } from "@composer/song/restore-track";
 import type { Project, ProjectStore, StoreAction } from "@composer/song";
+import { planTrackRestores, type TrackEdit, type TrackRestore } from "@/lib/agent/track-edits";
 import {
   MAX_UNDONE_CHANGES,
   UNDONE_CHECKPOINT_ID,
@@ -84,6 +86,11 @@ export function useSongCheckpoints({
     [],
   );
 
+  const clearError = useCallback(
+    () => setCheckpoints((now) => ({ ...now, error: null })),
+    [],
+  );
+
   /** Resolves to whether the song changed. One at a time, and never into another project. */
   const restore = async (read: () => Promise<(() => void) | null>): Promise<boolean> => {
     if (isRestoringRef.current) return false;
@@ -143,13 +150,45 @@ export function useSongCheckpoints({
       };
     });
 
-  const clearError = useCallback(
-    () => setCheckpoints((now) => ({ ...now, error: null })),
-    [],
-  );
+  /** What a request's reply did to these tracks, as far as it can be taken back. Null if that's not known. */
+  const trackRestores = async (
+    requestId: string,
+    edits: readonly TrackEdit[],
+  ): Promise<TrackRestore[] | null> => {
+    const generation = generationRef.current;
+    const then = await window.composer.chat.loadCheckpoint(requestId).catch(() => null);
+    if (!then || generation !== generationRef.current) return null;
+    return planTrackRestores(storeRef.current.committed, then, edits);
+  };
+
+  /** Puts one track back to before a request, as an edit like any other. */
+  const restoreTrack = (requestId: string, trackId: string) =>
+    restore(async () => {
+      const then = await window.composer.chat.loadCheckpoint(requestId);
+      if (!then) return null;
+      const result = withTrackRestored(storeRef.current.committed, then, trackId);
+      if ("problem" in result) return null;
+      return () => {
+        dispatch({ type: "RESTORE_PROJECT", project: result.project });
+        clearError();
+      };
+    });
 
   /** What it restores was read before, so the chat must not change until it is done. */
   const isRestoring = useCallback(() => isRestoringRef.current, []);
 
-  return { ids, undone, error, isRestoring, clearError, reset, save, forgetUndone, goBack, bringBack };
+  return {
+    ids,
+    undone,
+    error,
+    isRestoring,
+    clearError,
+    reset,
+    save,
+    forgetUndone,
+    goBack,
+    bringBack,
+    trackRestores,
+    restoreTrack,
+  };
 }

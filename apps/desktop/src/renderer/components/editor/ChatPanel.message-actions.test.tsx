@@ -32,6 +32,8 @@ const chat = vi.hoisted(() => ({
   clearError: vi.fn(),
   canGoBackTo: (id: string) => id === "1",
   goBackTo: vi.fn(),
+  trackRestores: vi.fn(),
+  restoreTrack: vi.fn(),
   undone: null as unknown,
   bringBackUndone: vi.fn(),
 }));
@@ -387,5 +389,51 @@ describe("chat message actions", () => {
     expect(card.getByRole("listitem")).toHaveTextContent("Add drums");
     await user.click(card.getByRole("button", { name: "Bring it all back" }));
     expect(chat.bringBackUndone).toHaveBeenCalledOnce();
+  });
+
+  describe("restoring one track", () => {
+    const changedDrums = (id: string) =>
+      ({
+        id,
+        role: "assistant",
+        parts: [{ ...mixStep, output: { trackEdits: [{ id: "drums", kind: "edited", state: "x" }] } }],
+      }) as UIMessage;
+
+    beforeEach(() => {
+      chat.messages = [words("1", "user", "Louder"), changedDrums("2")];
+      chat.restoreTrack.mockReset().mockResolvedValue(true);
+      chat.trackRestores.mockReset().mockResolvedValue([
+        { trackId: "drums", name: "Drums", canRestore: true },
+        { trackId: "bass", name: "Bass", canRestore: false, note: "Locked. Unlock it first." },
+      ]);
+    });
+
+    it("lists the tracks of a reply, with the reason where one can't go back", async () => {
+      const user = renderPanel();
+      await user.click(button("Restore a track")!);
+      expect(await screen.findByRole("menuitem", { name: /^Bass Locked/ })).toHaveAttribute("aria-disabled", "true");
+      await user.click(screen.getByRole("menuitem", { name: "Drums" }));
+      expect(chat.restoreTrack).toHaveBeenCalledExactlyOnceWith("1", "drums");
+    });
+
+    it.each([
+      { found: null, says: "That version of the song is missing." },
+      { found: [], says: "Nothing left to restore" },
+    ])("says “$says”", async ({ found, says }) => {
+      chat.trackRestores.mockResolvedValue(found);
+      const user = renderPanel();
+      await user.click(button("Restore a track")!);
+      expect(await screen.findByRole("menuitem", { name: says })).toHaveAttribute("aria-disabled", "true");
+    });
+
+    it("is not there without a saved song or a changed track, and waits while the song is worked on", () => {
+      chat.messages = [words("3", "user", "Louder"), changedDrums("4"), words("1", "user", "Hi"), changedSong("5")];
+      const { rerender } = render(panel());
+      expect(button("Restore a track")).toBeNull();
+      chat.messages = [words("1", "user", "Louder"), changedDrums("2")];
+      chat.isSongBusy = true;
+      rerender(panel());
+      expect(button("Restore a track")).toBeDisabled();
+    });
   });
 });

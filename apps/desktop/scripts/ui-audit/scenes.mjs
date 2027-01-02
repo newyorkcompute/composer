@@ -1,7 +1,7 @@
 import desktopPackage from "../../package.json" with { type: "json" };
 import { dropFile, find, pointAt, press } from "../composer-app/controls.mjs";
 import { TEST_RECIPES } from "@composer/song/recipe-fixtures";
-import { LOOP_FILE, SONG_FILE } from "./fixtures.mjs";
+import { LOOP_FILE, SONG_FILE, TAKES_PROJECT_FILE } from "./fixtures.mjs";
 import { PLUGIN_HOME, PLUGIN_NAME } from "./plugin-home.mjs";
 
 const TRACK_COLOR_COUNT = 7;
@@ -664,6 +664,41 @@ export const SCENES = [
       await press(page, "button", "Show 1 undone request");
     },
     shows: find("button", "Bring it all back"),
+  },
+  {
+    id: "chat-restore-track",
+    // Reloads too, so it also needs an app without a song.
+    ownAppEnv: {},
+    open: async (page) => {
+      await page.evaluate(
+        (song) => window.composer.chat.saveCheckpoint("ask", song),
+        // The app starts with an empty song, so this one's track counts as deleted since.
+        TAKES_PROJECT_FILE.project,
+      );
+      await reopenWithChat(page, {
+        messages: [
+          userMessage("Make the voice louder"),
+          {
+            id: "reply",
+            role: "assistant",
+            parts: [
+              {
+                type: "tool-mixTracks",
+                toolCallId: "mix",
+                state: "output-available",
+                input: {},
+                output: {
+                  trackEdits: [{ id: "voice", kind: "edited", state: "x" }],
+                },
+              },
+              { type: "text", text: "The voice is louder now." },
+            ],
+          },
+        ],
+      });
+      await press(page, "button", "Restore a track");
+    },
+    shows: find("menuitem", "Voice"),
   },
   {
     id: "plugin-knobs",

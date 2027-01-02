@@ -324,6 +324,11 @@ export interface Project {
   selection: Selection;
   /** Files of takes the user removed, deleted once nothing can bring them back. */
   removedTakeAssets?: readonly string[];
+  /**
+   * Another one each time that bars move on every track, so that an older version of a track can
+   * tell whether its place in the song is still the same.
+   */
+  barOrderId?: string;
 }
 
 export type ProjectPatch =

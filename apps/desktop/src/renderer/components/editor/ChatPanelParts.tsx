@@ -27,6 +27,7 @@ import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatMessageActions } from "./ChatMessageActions";
 import { ChatReplyPlayer } from "./ChatReplyPlayer";
 import { ChatReplyVersions } from "./ChatReplyVersions";
+import { ChatRestoreTrack } from "./ChatRestoreTrack";
 import { ChatSummaryLine } from "./ChatSummaryLine";
 import { ChatToolStep } from "./ChatToolStep";
 import { ChatContextChips } from "./ChatContextChips";
@@ -35,6 +36,7 @@ import { ChatAttachMenu } from "./ChatAttachMenu";
 import { ChatHumBar } from "./ChatHumBar";
 import { DraftPictureList, SentPictures } from "./ChatPictures";
 import { DictateButton, DictationBar } from "./ChatDictation";
+import type { ReplyTrackRestores } from "@/hooks/useChatPanelViewModel";
 import type { Dictation } from "@/hooks/useDictation";
 import type { ClipAttachment } from "@/hooks/useClipAttachment";
 import type { DraftPictures } from "@/hooks/useDraftPictures";
@@ -48,6 +50,7 @@ export function AssistantMessageParts({
   onRetry,
   onApprove,
   onSpliceConnected,
+  trackRestores,
   versionsOfClipId,
   onTryAnother,
   isSongBusy = false,
@@ -60,6 +63,7 @@ export function AssistantMessageParts({
   onApprove?: () => void;
   /** Goes on with what needed Splice. */
   onSpliceConnected?: () => void;
+  trackRestores?: ReplyTrackRestores;
   /** The one clip it wrote, unless a later reply is about that too. */
   versionsOfClipId?: string;
   onTryAnother?: (request: ChatRequest) => void;
@@ -115,7 +119,9 @@ export function AssistantMessageParts({
           text={messageText(message)}
           alwaysVisible={isLast}
           onRetry={onRetry}
-        />
+        >
+          {trackRestores && <ChatRestoreTrack {...trackRestores} />}
+        </ChatMessageActions>
       )}
     </MessageGroup>
   );
