@@ -31,6 +31,14 @@ const resultSchema = z.object({
 });
 type SoundResult = z.infer<typeof resultSchema>;
 
+const jsonSchema = z.string().transform((text, context): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    context.addIssue("This is not JSON.");
+    return z.NEVER;
+  }
+});
 const voicesSchema = z.object({ voices: z.array(z.object({ voice_id: z.string(), description: z.string() })).min(1) });
 type Voice = z.infer<typeof voicesSchema>["voices"][number];
 
@@ -38,6 +46,15 @@ const SOUND: SongService = {
   name: "ChatGPT Sound",
   explain: async ({ status }) => ({ message: `The music was made, but its download failed with error ${status}.` }),
 };
+
+const UNKNOWN_ANSWER = "ChatGPT Sound gave an answer that this version of Composer doesn't know.";
+
+/** These tools have no public description, so what they answer can change. */
+function readAnswer<T>(schema: z.ZodType<T>, answer: unknown, message = UNKNOWN_ANSWER): T {
+  const { data, success } = schema.safeParse(answer);
+  if (!success) throw new MusicGenerationError(message);
+  return data;
+}
 
 const readText = ({ content }: SoundResult) => content.map(({ text }) => text ?? "").join("\n").trim();
 const readLink = ({ content }: SoundResult) =>
@@ -137,7 +154,7 @@ export class CodexSound {
 
   private async listVoices(signal: AbortSignal): Promise<Voice[]> {
     const result = await this.callTool("sound.list_voices", { source: "voicecaster" }, signal);
-    return voicesSchema.parse(JSON.parse(readText(result))).voices;
+    return readAnswer(jsonSchema.pipe(voicesSchema), readText(result)).voices;
   }
 
   /** For a sound that wasn't done when Codex answered. */
@@ -168,8 +185,11 @@ export class CodexSound {
     });
     // Codex makes, and counts, every sound that it is asked for.
     signal.throwIfAborted();
-    const result = resultSchema.parse(
-      await conversation.request("mcpServer/tool/call", { server: "codex_apps", tool, arguments: args }),
+    const answer = await conversation.request("mcpServer/tool/call", { server: "codex_apps", tool, arguments: args });
+    const result = readAnswer(
+      resultSchema,
+      answer,
+      tool === "sound.list_voices" ? UNKNOWN_ANSWER : `${UNKNOWN_ANSWER} The sound may have been made, and counted on your plan.`,
     );
     if (result.isError) throw refusal(result);
     return result;

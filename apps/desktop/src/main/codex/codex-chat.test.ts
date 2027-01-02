@@ -161,6 +161,35 @@ describe("CodexChat", () => {
     expect(codex.paramsOf("turn/interrupt")).toEqual([{ threadId: "thread-1", turnId: "turn-1" }]);
   });
 
+  it("asks for no answer when the user stops before Codex has read the chat", async () => {
+    const stop = new AbortController();
+    const read = Promise.withResolvers<object>();
+    codex.answer = (method) => (method === "thread/inject_items" ? read.promise : undefined);
+    const stopped = step([ASK], "tempo 97", { abortSignal: stop.signal }).consumeStream();
+    await expect.poll(() => codex.methods()).toContain("thread/inject_items");
+    stop.abort();
+    await stopped;
+    await expect.poll(() => codex.methods()).toContain("thread/unsubscribe");
+    read.resolve({});
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(codex.methods()).not.toContain("turn/start");
+  });
+
+  it("ends a conversation whose turn is already over", async () => {
+    const stop = new AbortController();
+    script((threadId) => {
+      started(threadId);
+      setTimeout(() => stop.abort());
+    });
+    const standard = codex.answer;
+    codex.answer = (method, params) => {
+      if (method === "turn/interrupt") throw new Error("no active turn to interrupt");
+      return standard(method, params);
+    };
+    await step([ASK], "tempo 97", { abortSignal: stop.signal }).consumeStream();
+    await expect.poll(() => codex.methods()).toContain("thread/unsubscribe");
+  });
+
   it("says why Codex failed, and starts a new conversation after that", async () => {
     const message = "You've hit your usage limit. Try again at 9:14 PM.";
     script((threadId) => completed(threadId, { status: "failed", error: { message, codexErrorInfo: "usageLimitExceeded" } }), answers("Hi."));

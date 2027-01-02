@@ -155,6 +155,7 @@ class CodexThread {
     this.seen.push(...items.map(itemKey));
     if (this.turnId === null) {
       if (items.length > 0) await conversation.request("thread/inject_items", { items });
+      if (!this.conversation) return;
       const { input, outputSchema } = request;
       const { turn } = turnSchema.parse(await conversation.request("turn/start", { input, effort, outputSchema }));
       // Stopped before Codex had said which turn to stop.
@@ -183,8 +184,8 @@ class CodexThread {
     this.conversation = null;
     if (!conversation) return;
     const stopTurn = turnId === null ? Promise.resolve() : conversation.request("turn/interrupt", { turnId });
-    // Nobody waits for this, and a Codex that has stopped has no conversations to end.
-    void stopTurn.then(() => conversation.end()).catch(() => undefined);
+    // Nobody waits for these. The first fails for a turn that is already over, and both when Codex has stopped.
+    void stopTurn.catch(() => undefined).then(() => conversation.end()).catch(() => undefined);
   }
 
   private call(callId: string): PromiseWithResolvers<string> {

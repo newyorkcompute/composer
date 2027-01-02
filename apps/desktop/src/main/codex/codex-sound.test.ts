@@ -103,6 +103,20 @@ describe("CodexSound", () => {
     expect(download).not.toHaveBeenCalled();
   });
 
+  it("says plainly that ChatGPT changed its answers", async () => {
+    answers = { "sound.generate_audio": [{ sound: LINK }], "sound.list_voices": [text("unavailable"), text("{}")] };
+    await expect(sound.generate(request, deps)).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: expect.stringMatching(/doesn't know\. The sound may have been made/),
+    });
+    for (const lyrics of ["One.", "Two."]) {
+      await expect(sound.generate({ ...request, forceInstrumental: false, lyrics }, deps)).rejects.toMatchObject({
+        name: "MusicGenerationError",
+        message: expect.stringMatching(/doesn't know\.$/),
+      });
+    }
+  });
+
   it("stops waiting when the user stops it", async () => {
     answers = { "sound.generate_audio": [new Promise(() => undefined)] };
     const stop = new AbortController();
