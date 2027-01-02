@@ -249,7 +249,7 @@ describe("useComposerChat without a connection", () => {
     });
   });
 
-  describe("after New chat", () => {
+  describe("after a fresh start", () => {
     const ids = (messages: readonly { id: string }[]) => messages.map(({ id }) => id);
     let save: ReturnType<typeof vi.fn<(chat: StoredChat) => Promise<void>>>;
     beforeEach(() => {
@@ -265,7 +265,7 @@ describe("useComposerChat without a connection", () => {
       expect(result.current.error?.message).toBe("Refused");
       const earlier = ids(result.current.messages);
 
-      act(() => result.current.startNewChat());
+      act(() => result.current.startFresh());
       await wait(0);
       expect(result.current).toMatchObject({ messages: [], error: undefined });
       expect(ids(result.current.earlierMessages)).toEqual(earlier);
@@ -278,16 +278,38 @@ describe("useComposerChat without a connection", () => {
       expect(saved.chatEndIds).toEqual([earlier.at(-1)]);
     });
 
-    it("returns to the chat before it, and only to that one", async () => {
+    it("sends the earlier messages again once it is taken back, also after something was sent", async () => {
+      const summary = { type: "data-summary", data: { text: "Wants it slow.", keepFromId: "new", hasMidi: false } };
+      const say = (id: string, role: string, parts: object[] = []) => ({ id, role, parts: [...parts, { type: "text", text: id }] });
+      window.composer.chat.load = async () => ({
+        version: 1,
+        chatId: DEMO_PROJECT.id,
+        updatedAt: "",
+        messages: [say("old", "user"), say("old-reply", "assistant"), say("new", "user"), say("new-reply", "assistant", [summary])] as StoredChat["messages"],
+        chatEndIds: ["old-reply"],
+        checkpointIds: [],
+      });
+      replies = [answered];
+      const { result } = renderHook(() => useComposerChat({}));
+      await wait(0);
+      act(() => result.current.undoFreshStart());
+      act(() => result.current.sendChatMessage("Go on"));
+      await wait(0);
+      expect(ids(requests[0]!.messages).slice(0, 4)).toEqual(["old", "old-reply", "new", "new-reply"]);
+      // That summary knows nothing of the earlier messages, and would hide them.
+      expect(JSON.stringify(requests[0]!.messages)).not.toContain("data-summary");
+    });
+
+    it("takes back only the last one", async () => {
       replies = [answered, answered, answered];
       const { result } = await send();
       const first = ids(result.current.messages);
-      act(() => result.current.startNewChat());
+      act(() => result.current.startFresh());
       act(() => result.current.sendChatMessage("Second"));
       await wait(0);
       const second = ids(result.current.messages);
-      act(() => result.current.startNewChat());
-      act(() => result.current.returnToEarlierChat());
+      act(() => result.current.startFresh());
+      act(() => result.current.undoFreshStart());
       expect(ids(result.current.messages)).toEqual(second);
       expect(ids(result.current.earlierMessages)).toEqual(first);
 
@@ -296,9 +318,32 @@ describe("useComposerChat without a connection", () => {
       expect(requests[2]!.messages).toHaveLength(3);
     });
 
+    it("stays as it is while the song goes back to before a message", async () => {
+      replies = [answered, answered];
+      const { result } = await send();
+      act(() => result.current.startFresh());
+      act(() => result.current.sendChatMessage("Second"));
+      await wait(0);
+      const earlier = ids(result.current.earlierMessages);
+      const [second] = ids(result.current.messages);
+      let finish = (_: null) => {};
+      window.composer.chat.loadCheckpoint = () => new Promise((resolve) => (finish = resolve));
+      let goingBack: Promise<boolean>;
+      act(() => void (goingBack = result.current.goBackTo(second!)));
+      act(() => result.current.undoFreshStart());
+      expect(ids(result.current.earlierMessages)).toEqual(earlier);
+
+      await act(async () => {
+        finish(null);
+        await goingBack;
+      });
+      act(() => result.current.undoFreshStart());
+      expect(result.current.earlierMessages).toEqual([]);
+    });
+
     it("can't start while a reply comes in", async () => {
       const { result } = await send();
-      act(() => result.current.startNewChat());
+      act(() => result.current.startFresh());
       expect(result.current.messages).toHaveLength(1);
       expect(result.current.earlierMessages).toEqual([]);
     });

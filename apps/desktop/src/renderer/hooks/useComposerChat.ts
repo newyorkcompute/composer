@@ -9,6 +9,7 @@ import {
 
 import type { ChatPicture } from "@composer/assistant/chat-pictures";
 import type { AgentContextRef } from "@composer/assistant/chat-request";
+import { joinMessages } from "@composer/assistant/chat-summary";
 import { isEarlyEnd } from "../../shared/agent-chat";
 import { isPaidCall, MAX_PAID_CALLS } from "../../shared/paid-calls";
 import { NO_COST, type SessionCost } from "../../shared/session-cost";
@@ -26,7 +27,7 @@ import { getMusicProviderSelectionSnapshot } from "@/hooks/music-provider-select
 import { withEditorToolLock } from "@/lib/agent/editor-tool-lock";
 import { ChatPausedError, IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
 import { clipContextRefs } from "@/lib/agent/chat-context-refs";
-import { chatStartIndex } from "@/lib/agent/new-chat";
+import { chatStartIndex } from "@/lib/agent/fresh-start";
 import { asksUser, toolNameOfPart } from "@/lib/agent/tool-parts";
 import {
   countSteps,
@@ -46,16 +47,15 @@ import { useSessionCost } from "@/hooks/useSessionCost";
 import { useSongCheckpoints, type UndoneRequests } from "@/hooks/useSongCheckpoints";
 
 export interface ComposerChatHelpers {
-  /** The current chat. */
+  /** What the user wrote and got since the last fresh start. The model gets only these. */
   messages: UIMessage[];
-  /** What the user wrote and got before they started this chat. */
   earlierMessages: UIMessage[];
-  /** The last message of each earlier chat. */
+  /** The last message before each fresh start. */
   chatEndIds: ReadonlySet<string>;
-  /** Leaves this chat for an empty one. The song stays as it is. */
-  startNewChat(): void;
-  /** Goes on with the chat before this one, which is still empty. */
-  returnToEarlierChat(): void;
+  /** From here on, the model gets none of the messages so far. The song stays as it is. */
+  startFresh(): void;
+  /** Takes back the last fresh start, also after something was sent since. */
+  undoFreshStart(): void;
   status: ReturnType<typeof useChat>["status"];
   error: Error | undefined;
   /** Set after a reply that stopped only to make room for a message. It matters once none waits. */
@@ -476,15 +476,17 @@ export function useComposerChat(
     messages: currentMessages,
     earlierMessages,
     chatEndIds,
-    startNewChat: () => {
-      const last = messages.at(-1);
-      if (isBusy || !last) return;
+    startFresh: () => {
+      const last = currentMessages.at(-1);
+      if (isBusy || checkpoints.isRestoring() || !last) return;
       dismissError();
       setChatEndIds(new Set([...chatEndIds, last.id]));
     },
-    returnToEarlierChat: () => {
+    undoFreshStart: () => {
       const endId = earlierMessages.at(-1)?.id;
+      if (isBusy || checkpoints.isRestoring() || !endId) return;
       setChatEndIds(new Set([...chatEndIds].filter((id) => id !== endId)));
+      setMessages(joinMessages(earlierMessages, currentMessages));
     },
     status,
     error: error ?? (pause === "for-message" ? undefined : shownPause),

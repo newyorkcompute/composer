@@ -137,7 +137,8 @@ export interface AgentStreamRequest {
   contextRefs?: AgentContextRef[];
 }
 
-const MAX_AGENT_MESSAGES = 200;
+/** Room for two chats used together again, each just short of the 150 messages that get a summary. */
+const MAX_AGENT_MESSAGES = 400;
 const TRIMMED_AT_ONCE = 50;
 
 /**

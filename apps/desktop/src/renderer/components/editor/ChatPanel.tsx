@@ -212,9 +212,9 @@ export const ChatPanel = memo(function ChatPanel({
     viewModel.setPrompt("");
     draftPictures.remove(pictures);
   };
-  const handleNewChat = thenFocus(promptRef, viewModel.startNewChat);
-  const handleShowEarlier = thenFocus(promptRef, viewModel.showEarlierMessages);
-  const hasLog = viewModel.hasMessages || Boolean(undone);
+  const handleStartFresh = thenFocus(promptRef, viewModel.startFresh);
+  const handleUndoFreshStart = thenFocus(promptRef, viewModel.undoFreshStart);
+  const hasLog = viewModel.messages.length > 0 || Boolean(undone);
   const isAgentLoading = availability.status === "loading";
   useEffect(() => {
     if (chatRequest && !isAgentLoading) handleChatRequest(chatRequest);
@@ -228,9 +228,9 @@ export const ChatPanel = memo(function ChatPanel({
     >
       <ChatHeader
         isBusy={viewModel.isBusy}
-        // Without a message box, an empty chat would have nothing in it.
+        // Without a message box, there is nothing to start.
         canStart={!needsSetup}
-        onNewChat={handleNewChat}
+        onStartFresh={handleStartFresh}
         onClose={onClose}
       />
       {(hasLog || !needsSetup) && (
@@ -239,7 +239,7 @@ export const ChatPanel = memo(function ChatPanel({
             <ChatMessageLog
               messages={viewModel.messages}
               chatEndIds={viewModel.chatEndIds}
-              onShowEarlier={handleShowEarlier}
+              onUndoFreshStart={handleUndoFreshStart}
               canAsk={!needsSetup}
               song={viewModel.store.committed}
               isBusy={viewModel.isBusy}

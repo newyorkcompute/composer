@@ -15,8 +15,8 @@ const chat = vi.hoisted(() => ({
   messages: [] as unknown[],
   earlierMessages: [] as unknown[],
   chatEndIds: new Set<string>(),
-  startNewChat: vi.fn(),
-  returnToEarlierChat: vi.fn(),
+  startFresh: vi.fn(),
+  undoFreshStart: vi.fn(),
   error: undefined as Error | undefined,
   isBusy: false,
   isSongBusy: false,
@@ -96,8 +96,8 @@ describe("chat message actions", () => {
     agent.availability = { status: "configured" };
     chat.earlierMessages = [];
     chat.chatEndIds = new Set();
-    chat.startNewChat.mockReset();
-    chat.returnToEarlierChat.mockReset();
+    chat.startFresh.mockReset();
+    chat.undoFreshStart.mockReset();
     chat.error = undefined;
     chat.isBusy = false;
     chat.isSongBusy = false;
@@ -118,75 +118,67 @@ describe("chat message actions", () => {
     expect(chat.trustOutsideMessages).toHaveBeenCalledOnce();
   });
 
-  it("starts a new chat and keeps what is typed", async () => {
+  it("starts fresh and keeps what is typed", async () => {
     const user = renderPanel();
     const box = screen.getByLabelText("Composer prompt");
     await user.type(box, "Hey");
-    await user.click(button("New chat")!);
-    expect(chat.startNewChat).toHaveBeenCalledOnce();
+    await user.click(button("Start fresh")!);
+    expect(chat.startFresh).toHaveBeenCalledOnce();
     expect(box).toHaveValue("Hey");
     expect(box).toHaveFocus();
   });
 
-  it("offers no new chat while a reply comes in, or while the chat is empty", async () => {
+  it("can't start fresh while a reply comes in, or twice in a row", async () => {
     chat.isBusy = true;
     const { rerender } = render(panel());
-    await userEvent.click(button("New chat")!);
-    expect(chat.startNewChat).not.toHaveBeenCalled();
-    Object.assign(chat, { isBusy: false, messages: [] });
+    await userEvent.click(button("Start fresh")!);
+    expect(chat.startFresh).not.toHaveBeenCalled();
+    Object.assign(chat, { isBusy: false, messages: [], earlierMessages: chat.messages, chatEndIds: new Set(["2"]) });
     rerender(panel());
-    expect(button("New chat")).toBeNull();
+    expect(button("Start fresh")).toBeNull();
   });
 
-  it("goes back to the earlier chat while the new one is empty", async () => {
+  it("keeps earlier messages in view above a fresh start, which can be taken back", async () => {
     chat.earlierMessages = chat.messages;
+    chat.chatEndIds = new Set(["2"]);
     chat.messages = [];
     const user = renderPanel();
-    expect(screen.queryByText("Add drums")).toBeNull();
-    await user.click(button("Show earlier messages")!);
-    expect(chat.returnToEarlierChat).toHaveBeenCalledOnce();
+    expect(screen.getByRole("log")).toHaveTextContent(/Add drums.*Fresh start.*What’s next/);
+    await user.click(button("Use them again")!);
+    expect(chat.undoFreshStart).toHaveBeenCalledOnce();
   });
 
-  it("still offers earlier messages beside what going back took out", () => {
+  it("can still take back a fresh start after something was sent, but only the last one", () => {
+    chat.earlierMessages = [...chat.messages, words("3", "user", "Add bass")];
+    chat.chatEndIds = new Set(["2", "3"]);
+    chat.messages = [words("4", "user", "Add keys")];
+    renderPanel();
+    expect(screen.getByRole("log")).toHaveTextContent(
+      /Add drums.*Fresh start.*Add bass.*Fresh start.*Use them again.*Add keys/,
+    );
+    expect(screen.getAllByRole("button", { name: "Use them again" })).toHaveLength(1);
+    expect(screen.queryByText("What’s next?")).toBeNull();
+  });
+
+  it("shows what going back took out below a fresh start", () => {
     chat.earlierMessages = chat.messages;
+    chat.chatEndIds = new Set(["2"]);
     chat.messages = [];
     chat.undone = { messages: [words("3", "user", "Add bass")], changes: [] };
     renderPanel();
     expect(button("Bring it all back")).toBeVisible();
-    expect(button("Show earlier messages")).toBeVisible();
+    expect(button("Use them again")).toBeVisible();
+    expect(screen.queryByText("What’s next?")).toBeNull();
   });
 
-  it("shows earlier messages above a new chat that has some", async () => {
-    chat.earlierMessages = chat.messages;
-    chat.chatEndIds = new Set(["2"]);
-    chat.messages = [words("3", "user", "Add bass")];
-    const user = renderPanel();
-    expect(screen.queryByText("Add drums")).toBeNull();
-    await user.click(button("Show earlier messages")!);
-    expect(screen.getByRole("log")).toHaveTextContent(/Add drums.*New chat.*Add bass/);
-    expect(button("Show earlier messages")).toBeNull();
-    expect(chat.returnToEarlierChat).not.toHaveBeenCalled();
-  });
-
-  it("hides them again, with a way back, once going back empties the new chat", async () => {
-    chat.earlierMessages = chat.messages;
-    chat.messages = [words("3", "user", "Add bass")];
-    const { rerender } = render(panel());
-    await userEvent.click(button("Show earlier messages")!);
-    chat.messages = [];
-    rerender(panel());
-    expect(screen.queryByText("Add drums")).toBeNull();
-    await userEvent.click(button("Show earlier messages")!);
-    expect(chat.returnToEarlierChat).toHaveBeenCalledOnce();
-  });
-
-  it("still offers earlier messages when the user has to sign in first", () => {
+  it("suggests nothing below a fresh start when the user has to sign in first", () => {
     agent.availability = { status: "not-set-up" };
     chat.earlierMessages = chat.messages;
+    chat.chatEndIds = new Set(["2"]);
     chat.messages = [];
     renderPanel();
-    expect(button("Show earlier messages")).toBeVisible();
-    expect(screen.queryByText(/then describe what you want/)).toBeNull();
+    expect(screen.getByText("Add drums")).toBeVisible();
+    expect(screen.queryByText("What’s next?")).toBeNull();
   });
 
   it("copies a message as it was written", async () => {

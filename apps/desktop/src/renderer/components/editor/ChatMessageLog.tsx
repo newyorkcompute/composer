@@ -15,16 +15,17 @@ import {
   useMessageScroller,
 } from "@/components/ui/message-scroller";
 import { useSentRequestId } from "@/hooks/useSentRequestId";
+import { chatStartIndex } from "@/lib/agent/fresh-start";
 import { chatSuggestions, isSongEmpty } from "@/lib/agent/chat-suggestions";
 import { resolveTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
 import { flyToBubble, glideFrom, type TypedText } from "@/lib/ui/send-motion";
 
 interface ChatMessageLogProps {
   messages: UIMessage[];
-  /** The last message of each chat before the current one. */
+  /** The last message before each fresh start. */
   chatEndIds?: ReadonlySet<string>;
-  /** Set while messages from before this chat are hidden. */
-  onShowEarlier?: () => void;
+  /** Takes back the last fresh start. */
+  onUndoFreshStart?: () => void;
   /** Without a message box, the log suggests nothing to ask for. */
   canAsk?: boolean;
   song: Pick<Project, "tracks" | "sections" | "timeSignature">;
@@ -40,10 +41,81 @@ interface ChatMessageLogProps {
   renderAssistantMessage: (message: UIMessage) => ReactNode;
 }
 
+/** Messages that the model doesn't get are dimmer. */
+const UNUSED = "text-muted-foreground [&_[data-slot=bubble-content]]:text-muted-foreground";
+
+const NO_IDS: ReadonlySet<string> = new Set();
+
+/** Where the user started fresh. Only the last one decides what the model gets, so only that can be taken back. */
+function FreshStart({ disabled, onUndo }: { disabled: boolean; onUndo?: () => void }) {
+  return (
+    <div className="grid justify-items-center gap-1 text-xs">
+      <Marker variant="separator" caption>
+        <MarkerContent>
+          <span className="font-medium text-foreground">Fresh start</span>
+        </MarkerContent>
+      </Marker>
+      {onUndo && (
+        <>
+          <p className="text-muted-foreground">Composer doesn’t use the messages above.</p>
+          <Button type="button" variant="ghost" size="xs" disabled={disabled} onClick={onUndo}>
+            Use them again
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Suggestions({
+  song,
+  disabled,
+  onSelect,
+}: {
+  song: ChatMessageLogProps["song"];
+  disabled: boolean;
+  onSelect: (suggestion: string) => void;
+}) {
+  return (
+    <div className="grid gap-4">
+      <div className="grid gap-1">
+        <p className="text-base font-medium">
+          {isSongEmpty(song) ? "What do you hear?" : "What’s next?"}
+        </p>
+        <p className="text-sm text-pretty text-muted-foreground">
+          Pick one and change it, or write your own.
+        </p>
+      </div>
+      <ul className="grid gap-1.5">
+        {chatSuggestions(song).map(({ text, track }) => (
+          <li key={text}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="row"
+              disabled={disabled}
+              onClick={() => onSelect(text)}
+            >
+              {track && (
+                <span
+                  aria-hidden
+                  className="h-4 w-1 shrink-0 rounded-full bg-(--suggestion-track)"
+                  style={{ "--suggestion-track": resolveTrackHeaderAccentColor(track) } as CSSProperties}
+                />
+              )}
+              {text}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function ChatMessageLog({
   messages,
-  chatEndIds,
-  onShowEarlier,
+  chatEndIds = NO_IDS,
+  onUndoFreshStart,
   canAsk = true,
   song,
   isBusy,
@@ -55,14 +127,19 @@ export function ChatMessageLog({
   renderAssistantMessage,
 }: ChatMessageLogProps) {
   const { scrollToEnd } = useMessageScroller();
+  const start = chatStartIndex(messages, chatEndIds);
+  const freshAfterId = messages[start - 1]?.id;
   const lastRequestIndex = messages.findLastIndex(({ role }) => role === "user");
   const lastRequestId = messages[lastRequestIndex]?.id;
   const sentRequestId = useSentRequestId(messages, isBusy);
   const contentRef = useRef<HTMLDivElement>(null);
+  const shownFreshAfterIdRef = useRef(freshAfterId);
   // The scroller puts a message that was just sent at the top, so that its reply fills the space
   // below and moves nothing. Any other change of messages, as when another song opens, ends at the end.
   useLayoutEffect(() => {
-    if (!lastRequestId || lastRequestId !== sentRequestId) {
+    const hasNewStart = shownFreshAfterIdRef.current !== freshAfterId;
+    shownFreshAfterIdRef.current = freshAfterId;
+    if (hasNewStart || !lastRequestId || lastRequestId !== sentRequestId) {
       scrollToEnd();
       return;
     }
@@ -76,20 +153,10 @@ export function ChatMessageLog({
       finishGlide();
       flyToBubble(item, typedText?.current ?? null);
     });
-  }, [lastRequestId, sentRequestId, scrollToEnd, typedText]);
+  }, [freshAfterId, lastRequestId, sentRequestId, scrollToEnd, typedText]);
 
-  const showEarlierButton = onShowEarlier && (
-    <Button
-      type="button"
-      variant="quiet"
-      size="xs"
-      className="justify-self-center"
-      disabled={isBusy}
-      onClick={onShowEarlier}
-    >
-      Show earlier messages
-    </Button>
-  );
+  const canSuggest = start === messages.length && !footer && canAsk;
+  const suggestions = <Suggestions song={song} disabled={isBusy} onSelect={onSuggestionSelect} />;
 
   /** Below the last message and part of its row, so that only messages are rows of the log. */
   const ending = (
@@ -118,40 +185,8 @@ export function ChatMessageLog({
           role="log"
           aria-live="polite"
         >
-          {messages.length === 0 && !footer && canAsk ? (
-            <div className="flex min-h-full flex-col justify-center gap-4 py-8">
-              <div className="grid gap-1">
-                <p className="text-base font-medium">
-                  {isSongEmpty(song) ? "What do you hear?" : "What’s next?"}
-                </p>
-                <p className="text-sm text-pretty text-muted-foreground">
-                  Pick one and change it, or write your own.
-                </p>
-              </div>
-              <ul className="grid gap-1.5">
-                {chatSuggestions(song).map(({ text, track }) => (
-                  <li key={text}>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="row"
-                      disabled={isBusy}
-                      onClick={() => onSuggestionSelect(text)}
-                    >
-                      {track && (
-                        <span
-                          aria-hidden
-                          className="h-4 w-1 shrink-0 rounded-full bg-(--suggestion-track)"
-                          style={{ "--suggestion-track": resolveTrackHeaderAccentColor(track) } as CSSProperties}
-                        />
-                      )}
-                      {text}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-              {showEarlierButton}
-            </div>
+          {messages.length === 0 && canSuggest ? (
+            <div className="flex min-h-full flex-col justify-center py-8">{suggestions}</div>
           ) : (
             <>
               {messages.map((message, index) => (
@@ -162,25 +197,26 @@ export function ChatMessageLog({
                   isDrawn={index >= lastRequestIndex}
                 >
                   <div className="grid gap-4">
-                    {index === 0 && showEarlierButton}
-                    {index > 0 && chatEndIds?.has(messages[index - 1].id) && (
-                      <Marker variant="separator" caption>
-                        <MarkerContent>New chat</MarkerContent>
-                      </Marker>
+                    <div className={cn("min-w-0", index < start && UNUSED)}>
+                      {message.role === "user"
+                        ? renderUserMessage(message)
+                        : renderAssistantMessage(message)}
+                    </div>
+                    {chatEndIds.has(message.id) && (
+                      <FreshStart disabled={isBusy} onUndo={index === start - 1 ? onUndoFreshStart : undefined} />
                     )}
-                    {message.role === "user"
-                      ? renderUserMessage(message)
-                      : renderAssistantMessage(message)}
-                    {index === messages.length - 1 && ending}
+                    {index === messages.length - 1 && (
+                      <>
+                        {canSuggest && suggestions}
+                        {ending}
+                      </>
+                    )}
                   </div>
                 </MessageScrollerItem>
               ))}
               {messages.length === 0 && (
                 <MessageScrollerItem>
-                  <div className="grid gap-4">
-                    {showEarlierButton}
-                    {ending}
-                  </div>
+                  <div className="grid gap-4">{ending}</div>
                 </MessageScrollerItem>
               )}
             </>

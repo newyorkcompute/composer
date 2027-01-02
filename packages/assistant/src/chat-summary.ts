@@ -57,10 +57,27 @@ export function splitAtSummary(messages: readonly UIMessage[]): { summary: ChatS
   return { summary, messages: messages.slice(Math.max(0, start)) };
 }
 
+/** Our server takes 4 MB, of which the pictures can fill 2.4 MB. */
+const MAX_SENT_BYTES = 1_200_000;
+
+/** The newest messages that our server takes, from a request of the user on. The latest request always stays. */
+function newestThatFit(messages: UIMessage[]): UIMessage[] {
+  const encoder = new TextEncoder();
+  let room = MAX_SENT_BYTES;
+  let start = messages.length;
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const { role, parts } = messages[index]!;
+    room -= encoder.encode(JSON.stringify(parts.filter(({ type }) => type !== "file"))).length;
+    if (room < 0 && start < messages.length) break;
+    if (role === "user") start = index;
+  }
+  return start < messages.length ? messages.slice(start) : messages;
+}
+
 /** What the app sends of a chat. The summary stays even if the reply that holds it is too old to be sent. */
 export function newestWithSummary(all: readonly UIMessage[]): UIMessage[] {
   const { summary, messages } = splitAtSummary(all);
-  const newest = newestAgentMessages(messages);
+  const newest = newestThatFit(newestAgentMessages(messages));
   if (!summary || newest.some((message) => readSummary(message) !== null)) return newest;
   return newest.map((message, index) => (index === 0 ? holdSummary(message, summary) : message));
 }
@@ -92,9 +109,30 @@ function latestInputTokens(messages: readonly UIMessage[]): number | undefined {
   return replyMetadataSchema.safeParse(latest?.metadata).data?.inputTokens;
 }
 
+const inputTokens = ({ metadata }: UIMessage) => replyMetadataSchema.safeParse(metadata).data?.inputTokens ?? 0;
+
+/**
+ * Makes one chat of messages that the model last read and later ones that it got without them. The
+ * later summaries go, because they leave out all that came before. The newest reply counts as if the
+ * model had read both parts for it, so that a chat that is long together gets a summary in time.
+ */
+export function joinMessages(earlier: readonly UIMessage[], later: readonly UIMessage[]): UIMessage[] {
+  const lastRead = later.findLastIndex((message) => inputTokens(message) > 0);
+  // The most and not the latest, because a summary made the chat shorter.
+  const read = (latestInputTokens(earlier) ?? 0) + Math.max(0, ...later.map(inputTokens));
+  return [
+    ...earlier,
+    ...later.map((message, index) => ({
+      ...message,
+      parts: message.parts.filter((part) => !readSummaryPart(part)),
+      ...(index === lastRead && { metadata: { ...(message.metadata as object), inputTokens: read } }),
+    })),
+  ];
+}
+
 /** Claude Haiku costs five times as much from 100,000 tokens on. The instructions and tools take 20,000 to 40,000. */
 const LONG_CHAT_TOKENS = 90_000;
-/** Before the 200 messages at which `newestAgentMessages` drops the oldest. */
+/** Well before the 400 messages at which `newestAgentMessages` drops the oldest. */
 const LONG_CHAT_MESSAGES = 150;
 /** What stays word for word. */
 const KEPT_TOKENS = 20_000;

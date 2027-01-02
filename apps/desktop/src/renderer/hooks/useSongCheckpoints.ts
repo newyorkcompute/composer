@@ -16,7 +16,7 @@ export interface UndoneRequests {
   messages: UIMessage[];
   /** What that changed in the song, one line each. */
   changes: string[];
-  /** Where chats ended before that, so that each message returns to its own chat. */
+  /** Where the fresh starts were before that. */
   chatEndIds?: string[];
 }
 
@@ -148,5 +148,8 @@ export function useSongCheckpoints({
     [],
   );
 
-  return { ids, undone, error, clearError, reset, save, forgetUndone, goBack, bringBack };
+  /** What it restores was read before, so the chat must not change until it is done. */
+  const isRestoring = useCallback(() => isRestoringRef.current, []);
+
+  return { ids, undone, error, isRestoring, clearError, reset, save, forgetUndone, goBack, bringBack };
 }

@@ -1,46 +1,37 @@
 "use client";
 
-import { SquarePen, X } from "lucide-react";
+import { X } from "lucide-react";
 
 import { Button } from "@composer/ui/components/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@composer/ui/components/tooltip";
 
 export function ChatHeader({
   canStart,
   isBusy,
-  onNewChat,
+  onStartFresh,
   onClose,
 }: {
-  /** Whether the user can write to a new chat. */
+  /** Whether the user can write a message. */
   canStart: boolean;
   isBusy: boolean;
-  /** Undefined while the chat is empty. */
-  onNewChat?: () => void;
+  /** Undefined while there is nothing to leave behind. */
+  onStartFresh?: () => void;
   onClose?: () => void;
 }) {
   return (
     <header className="editor-composer-header">
       <h2 className="truncate text-sm font-medium">Composer</h2>
-      {canStart && onNewChat && (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="shrink-0"
-                disabled={isBusy}
-                focusableWhenDisabled
-                onClick={onNewChat}
-                aria-label="New chat"
-              />
-            }
-          >
-            <SquarePen size={14} />
-          </TooltipTrigger>
-          <TooltipContent>New chat</TooltipContent>
-        </Tooltip>
+      {canStart && onStartFresh && (
+        <Button
+          type="button"
+          variant="quiet"
+          size="sm"
+          className="shrink-0"
+          disabled={isBusy}
+          focusableWhenDisabled
+          onClick={onStartFresh}
+        >
+          Start fresh
+        </Button>
       )}
       {onClose && (
         <Button

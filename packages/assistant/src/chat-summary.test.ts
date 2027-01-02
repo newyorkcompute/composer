@@ -3,7 +3,7 @@ import { validateModelMessages } from "ai";
 import { describe, expect, it, vi } from "vitest";
 
 import { buildChatStep } from "./chat-step";
-import { newestWithSummary, splitAtSummary, summarizeLongChat, withSummary, type ChatSummaryPrompt } from "./chat-summary";
+import { joinMessages, newestWithSummary, splitAtSummary, summarizeLongChat, withSummary, type ChatSummaryPrompt } from "./chat-summary";
 import { SAMPLE_CONTEXT } from "./sample-context.test-helpers";
 
 const words = (tokens: number) => "word ".repeat((tokens * 4) / 5);
@@ -108,6 +108,47 @@ describe("summarizeLongChat", () => {
   });
 });
 
+describe("joinMessages", () => {
+  const long = (name: string, inputTokens: number) =>
+    Array.from({ length: 10 }, (_, turn) => [user(`${name}${turn}`, "Go on"), reply(`${name}-reply${turn}`, words(5_000), { inputTokens })]).flat();
+
+  it("makes a chat that is only long together get a summary of both parts", async () => {
+    const answer = ask();
+    const joined = joinMessages(long("old", 50_000), long("new", 50_000));
+    expect(await summarize([...joined, user("next", "Softer")], answer)).toMatchObject({ keepFromId: "new7" });
+    expect(answer.mock.calls[0]![0].prompt).toContain('{"user":"Go on"}');
+    expect(await summarize([...joinMessages(long("old", 30_000), long("new", 30_000)), user("next", "Softer")])).toBeNull();
+  });
+
+  it("sends every message of two chats that were each too short for a summary", async () => {
+    const short = (name: string) => Array.from({ length: 74 }, (_, turn) => [user(`${name}${turn}`, `${name}${turn}`), reply(`${name}-reply${turn}`, "Done.")]).flat();
+    const sent = newestWithSummary([...joinMessages(short("old"), short("new")), user("next", "Softer")]);
+    expect(sent[0]!.id).toBe("old0");
+    const answer = ask();
+    expect(await summarize(sent, answer)).not.toBeNull();
+    expect(answer.mock.calls[0]![0].prompt).toContain('{"user":"old0"}');
+  });
+
+  it("leaves out the oldest messages that our server has no room for", () => {
+    const sent = newestWithSummary(joinMessages(
+      Array.from({ length: 74 }, (_, turn) => [user(`old${turn}`, "é".repeat(7_000)), reply(`old-reply${turn}`, "Done.")]).flat(),
+      Array.from({ length: 74 }, (_, turn) => [user(`new${turn}`, "é".repeat(7_000)), reply(`new-reply${turn}`, "Done.")]).flat(),
+    ));
+    expect(new TextEncoder().encode(JSON.stringify(sent)).length).toBeLessThan(1_300_000);
+    expect(sent.length).toBeGreaterThan(150);
+    expect(sent[0]!.role).toBe("user");
+    expect(newestWithSummary([user("big", "é".repeat(700_000))])).toHaveLength(1);
+  });
+
+  it("drops a later summary, which would hide the earlier part, and still counts the chat as long", async () => {
+    const summary = { text: "Wants it slow.", keepFromId: "new5", hasMidi: false };
+    const holder: UIMessage = { id: "holder", role: "assistant", metadata: { inputTokens: 30_000 }, parts: [{ type: "data-summary", data: summary }] };
+    const joined = joinMessages(long("old", 20_000), [...long("new", 95_000), user("ask", "Go"), holder]);
+    expect(splitAtSummary(joined)).toEqual({ summary: null, messages: joined });
+    expect(await summarize([...joined, user("next", "Softer")])).not.toBeNull();
+  });
+});
+
 describe("a summarized chat", () => {
   const build = (messages: UIMessage[]) => buildChatStep({ messages, context: SAMPLE_CONTEXT }, {});
 
@@ -141,9 +182,9 @@ describe("a summarized chat", () => {
   it("is still sent once the reply that holds it is too old", () => {
     const summary = { text: "Wants no vocals.", keepFromId: "u0", hasMidi: false };
     const holder: UIMessage = { id: "holder", role: "assistant", parts: [{ type: "data-summary", data: summary }] };
-    const messages = [user("u0", "Hi"), holder, ...Array.from({ length: 220 }, (_, index) => user(`m${index}`, "Louder"))];
+    const messages = [user("u0", "Hi"), holder, ...Array.from({ length: 420 }, (_, index) => user(`m${index}`, "Louder"))];
     const sent = newestWithSummary(messages);
-    expect(sent.length).toBeLessThanOrEqual(200);
+    expect(sent.length).toBeLessThanOrEqual(400);
     expect(splitAtSummary(sent)).toEqual({ summary, messages: sent });
   });
 
