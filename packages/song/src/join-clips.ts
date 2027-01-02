@@ -76,10 +76,14 @@ export function joinMidiClips(clips: readonly MidiClip[], maxNotes: number): Mid
     loopOffsetBeats: undefined,
     loopLengthBeats: undefined,
     notes: writtenOutNotes(ordered),
-    take: otherTakes.length > 0 ? ordered[0]!.take : undefined,
+    take: otherTakes.length > 0 || isSameTake(ordered) ? ordered[0]!.take : undefined,
     otherTakes: otherTakes.length > 0 ? otherTakes : undefined,
   };
 }
+
+/** Whether all of them play pieces of one take. */
+const isSameTake = ([first, ...rest]: readonly MidiClip[]) =>
+  rest.every((clip) => isSameData(clip.take, first!.take));
 
 /** Rounds away what adding up beats leaves behind. */
 function rounded(value: unknown): unknown {

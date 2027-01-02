@@ -155,6 +155,20 @@ describe("restoreTrack", () => {
     ]);
   });
 
+  it("keeps a new MIDI take that is the only one left, also after its clip was split and joined", () => {
+    const two = addMidiClipTake(midiClip("drums"), [note("old", 50)]);
+    const before = change(SONG, "drums", { clips: [two] });
+    const retaken = addMidiClipTake(removeMidiClipTakes(two, [2]), [note("new", 60)]);
+    const { left, right } = splitMidiClipAtBeat(removeMidiClipTakes(retaken, [1]), 8)!;
+    const now = change(SONG, "drums", { clips: [joinMidiClips([left, right], 100)!] });
+    const takes = midiClipTakes(track(restored(now, "drums", before).project, "drums").clips[0]!);
+    expect(takes.map(({ number, notes }) => [number, notes[0]!.id])).toEqual([
+      [1, "drums-note"],
+      [2, "old"],
+      [3, "new"],
+    ]);
+  });
+
   it("doesn't take an edited or split MIDI take for a new one", () => {
     const two = addMidiClipTake(midiClip("drums"), [note("old", 50)]);
     const before = change(SONG, "drums", { clips: [two] });
