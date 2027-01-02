@@ -59,6 +59,12 @@ describe("joinMidiClips", () => {
     expect(joined.notes.map(({ startBeat }) => startBeat)).toEqual([0, 2]);
   });
 
+  it("leaves out a note that a loop's end cuts too short to save", () => {
+    const looped = midiClip({ durationBeats: 4.00004, loopLengthBeats: 2, notes: [note("a", 0)] });
+    const joined = join([looped, midiClip({ id: "next", startBeat: 8, notes: [note("b", 8)] })]);
+    expect(joined.notes.map(({ startBeat }) => startBeat)).toEqual([0, 2, 8]);
+  });
+
   it("puts the takes of a split clip back together, and drops takes that only one clip has", () => {
     const clip = addMidiClipTake(midiClip({ notes: [note("a", 1), note("b", 3)] }), [note("c", 2)]);
     const { left, right } = splitMidiClipAtBeat(clip, 2)!;

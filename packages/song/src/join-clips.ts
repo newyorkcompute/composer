@@ -3,12 +3,13 @@ import { trackCrossfades } from "./clip-crossfades";
 import { expandedMidiClipNotes, isMidiClipLooping } from "./clip-loop";
 import {
   activeMidiTakeNumber,
+  isNoteLongEnough,
   loopedNoteCount,
   midiClipTakes,
   selectMidiClipTake,
 } from "./midi-clip-takes";
 import { isSameData } from "./same-data";
-import type { AudioClip, Beat, MidiClip } from "./types";
+import type { AudioClip, Beat, MidiClip, MidiNote } from "./types";
 
 const EPSILON = 1e-6;
 
@@ -36,6 +37,11 @@ function sharedTakeNumbers([first, ...rest]: readonly MidiClip[]): number[] {
   );
 }
 
+/** Every note that is long enough to save. A loop's end can leave less of one. */
+function writtenOutNotes(clips: readonly MidiClip[]): MidiNote[] {
+  return clips.flatMap(expandedMidiClipNotes).filter(isNoteLongEnough);
+}
+
 /** How many notes `expandedMidiClipNotes` gives. */
 function noteCount(clip: MidiClip): number {
   // Without a loop, notes outside the clip play too.
@@ -60,7 +66,7 @@ export function joinMidiClips(clips: readonly MidiClip[], maxNotes: number): Mid
   const otherTakes = takes.map(({ number, clips: pieces }) => ({
     number,
     startBeat,
-    notes: pieces.flatMap(expandedMidiClipNotes),
+    notes: writtenOutNotes(pieces),
   }));
   return {
     ...ordered[0]!,
@@ -68,7 +74,7 @@ export function joinMidiClips(clips: readonly MidiClip[], maxNotes: number): Mid
     durationBeats: endBeat - startBeat,
     loopOffsetBeats: undefined,
     loopLengthBeats: undefined,
-    notes: ordered.flatMap((clip) => expandedMidiClipNotes(clip)),
+    notes: writtenOutNotes(ordered),
     take: otherTakes.length > 0 ? ordered[0]!.take : undefined,
     otherTakes: otherTakes.length > 0 ? otherTakes : undefined,
   };
