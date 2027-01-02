@@ -10,6 +10,7 @@ import { shrinkPicture } from "@composer/ui/lib/shrink-picture";
 import { Toolbar } from "@ui-sdk/react/toolbar";
 import type { ExportProgress, PublishResult } from "@/hooks/useProjectExport";
 import type { ComposerAccountStatus } from "../../../shared/composer-account";
+import type { CreditsStatus } from "../../../shared/credits";
 import { PublishSong } from "./PublishSong";
 
 vi.mock("@composer/ui/lib/shrink-picture");
@@ -71,6 +72,26 @@ it("publishes with the song's name and theirs", async () => {
     isListed: false,
     hasRights: true,
   });
+});
+
+it("says whose page it goes on instead of asking, also after a new name there", async () => {
+  const status = { payment: "credits", credits: 5, songs: true, profileName: "Mara" } as const;
+  let change: (status: CreditsStatus) => void = () => {};
+  vi.mocked(window.composer.credits.get).mockResolvedValue(status);
+  vi.mocked(window.composer.credits.onChange).mockImplementation((listener) => {
+    change = listener;
+    return () => {};
+  });
+  render(<Editor />);
+  await openWindow();
+  expect(await screen.findByText("Mara")).toBeInTheDocument();
+  expect(screen.queryByRole("textbox", { name: /^Your name/ })).toBeNull();
+
+  // Once for the button, and again for the window.
+  expect(window.composer.credits.get).toHaveBeenCalledTimes(2);
+  act(() => change({ ...status, profileName: "Mara V" }));
+  await publish();
+  expect(onPublish).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ artistName: "Mara V" }));
 });
 
 it("publishes with their own picture, unless they go back to one of ours", async () => {

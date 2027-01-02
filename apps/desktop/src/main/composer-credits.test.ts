@@ -130,6 +130,21 @@ describe("ComposerCredits", () => {
     expect(await credits.songsClient()).toBeNull();
   });
 
+  it("keeps the name on their page through a lost connection, but not for the next account", async () => {
+    const named = { ...(await balance(50_000).json()), profileName: "Ana" };
+    server.mockImplementation(async () => Response.json(named));
+    const credits = createCredits();
+    await credits.getStatus();
+    await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ payment: "credits", credits: 5, profileName: "Ana" }));
+
+    server.mockRejectedValue(new TypeError("fetch failed"));
+    await credits.getStatus();
+    await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ payment: "credits", credits: null, profileName: "Ana" }));
+
+    changeAccount();
+    await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ payment: "credits", credits: null }));
+  });
+
   it("pays for ElevenLabs only while the server says so, and forgets it with the account", async () => {
     server.mockImplementation(async () => balance(50_000, true));
     const credits = createCredits();

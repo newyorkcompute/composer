@@ -6,7 +6,7 @@ import type { Project } from "@composer/song";
 import { Button } from "@composer/ui/components/button";
 import { Dialog, DialogBackdrop, DialogContent } from "@composer/ui/components/dialog";
 import { ToolbarButton } from "@ui-sdk/react/toolbar";
-import { getCredits, subscribeCredits } from "@/hooks/credits";
+import { getCredits, refreshCredits, subscribeCredits } from "@/hooks/credits";
 import { useComposerSignIn } from "@/hooks/useComposerSignIn";
 import type { Notice } from "@/hooks/useNoticeToast";
 import type { ExportProgress, PublishDetails, PublishResult } from "@/hooks/useProjectExport";
@@ -54,9 +54,12 @@ export function PublishSong({ project, disabled, progress, onCancel, onPublish, 
   const isRefused = credits != null && credits.credits !== null && !credits.songs;
   if (!account.status?.isAvailable || isRefused) return null;
 
-  const draft = { ...firstDraft(project, account.status.name), ...typed };
+  const profileName = credits?.profileName;
+  const draft = draftOf(project, account.status.name, typed, profileName);
   const show = () => {
     if (published && step !== "publishing") setStep("back");
+    // Their first song made their page, or they changed their name there.
+    refreshCredits();
     setOpen(true);
   };
 
@@ -74,6 +77,7 @@ export function PublishSong({ project, disabled, progress, onCancel, onPublish, 
     content = (
       <PublishSongForm
         draft={draft}
+        hasProfile={Boolean(profileName)}
         ownCover={ownCover}
         problem={problem}
         onChange={change}
@@ -106,6 +110,17 @@ export function PublishSong({ project, disabled, progress, onCancel, onPublish, 
       </Dialog>
     </>
   );
+}
+
+/** What the form says now. The song page shows the name on their profile, whatever we send. */
+function draftOf(
+  project: Project,
+  accountName: string | undefined,
+  typed: Partial<PublishDraft>,
+  profileName: string | undefined,
+): PublishDraft {
+  const draft = { ...firstDraft(project, accountName), ...typed };
+  return profileName ? { ...draft, artistName: profileName } : draft;
 }
 
 /** What the song and the account already say. */
