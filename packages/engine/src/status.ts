@@ -20,6 +20,11 @@ export const engineStatusSchema = z.object({
   position: positionSchema,
   /** Whether it has let go of the output device after a long silence. The next message wakes it. */
   isResting: z.boolean(),
+  /**
+   * What became of the microphone that `setInput` asked for. It isn't heard if it is missing, or if
+   * it is the computer's own and so are the speakers, which would howl.
+   */
+  input: z.enum(["heard", "missing", "howls"]).optional(),
   levels: z
     .object({
       /** Of the newest score, which may not be heard yet. */

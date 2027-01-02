@@ -80,6 +80,8 @@ struct Track {
   std::vector<Send> sends;
   /// A plugin elsewhere listens to it, also while it is muted.
   bool isSidechain = false;
+  /// A microphone is heard through it.
+  bool hearsInput = false;
 
   /// Whether anything uses what its clips play.
   bool needsRegions() const { return isSidechain || gain.base != 0 || !gain.points.empty(); }
@@ -126,6 +128,8 @@ struct Score {
   std::vector<Bus> groups;
   std::vector<Bus> effects;
   std::vector<Track> tracks;
+  /// A microphone is heard in the whole mix, and not through a track.
+  bool hearsInput = false;
   /// The order to play them in, so that a plugin can listen to a track that comes before its own.
   std::vector<size_t> trackOrder;
   std::vector<Click> clicks;

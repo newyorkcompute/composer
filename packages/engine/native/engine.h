@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "limiter.h"
+#include "live-input.h"
 #include "score.h"
 
 namespace composer {
@@ -54,6 +55,9 @@ class Engine {
   void play(Play play);
   void stop();
 
+  /// What a microphone writes to, for the track that the score has it heard through.
+  LiveInput& input() { return input_; }
+
   /// Fills both sides. `heardAtMs` is when the first frame reaches the speakers.
   void render(float* left, float* right, int frames, double heardAtMs);
 
@@ -90,6 +94,7 @@ class Engine {
 
   double sampleRate_;
   Limiter limiter_;
+  LiveInput input_;
   /// Frames rendered since the engine started.
   long long clock_ = 0;
 
@@ -110,6 +115,8 @@ class Engine {
   int fadedFrames_ = 0;
   bool isLimited_ = true;
   std::vector<float> scratch_[2];
+  /// This block of the microphone.
+  std::vector<float> live_[2];
 
   // A sequence lock: odd while the position is being written.
   std::atomic<unsigned> positionVersion_{0};

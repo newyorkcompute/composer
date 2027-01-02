@@ -306,6 +306,7 @@ export function TransportBar({
             onSettingsOpenChange={setSettingsOpen}
           />
           <TransportToolsCluster
+            isRecording={isRecording}
             isBouncing={isBouncing}
             metronomeEnabled={metronomeEnabled}
             onToggleMetronome={handleMetronomeToggle}

@@ -72,6 +72,8 @@ class Commands {
     READ_SPECTRUM,
     /// Only for an engine that plays live, which carries it out itself.
     SET_OUTPUT,
+    /// The same.
+    SET_INPUT,
   };
 
   explicit Commands(bool isOffline) : isOffline_(isOffline) {}

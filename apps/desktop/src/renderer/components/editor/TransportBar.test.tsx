@@ -45,6 +45,8 @@ vi.mock("@/hooks/useProjectStore", async (importOriginal) => {
   };
 });
 
+vi.mock("@/hooks/useHearInput", () => ({ useHearInput: () => ({ isOn: false, toggle: vi.fn() }) }));
+
 vi.mock("@/hooks/useArrangementSession", () => ({
   useArrangementSession: () => ({
     cycleEnabled: false,

@@ -134,6 +134,17 @@ describe("TakesEditor", () => {
     expect(song.dispatch).toHaveBeenCalledTimes(3);
   });
 
+  it("changes nothing when the other mouse button is dragged", () => {
+    const plays = renderEditor(twoTakes);
+    const take1 = screen.getByRole("group", { name: "Lines of take 1" });
+    fireEvent.pointerDown(take1, { button: 0, clientX: 100 });
+    fireEvent.pointerUp(take1);
+    fireEvent.pointerDown(take1, { button: 2, clientX: 100 });
+    fireEvent.pointerMove(take1, { buttons: 2, clientX: 300 });
+    fireEvent.pointerUp(take1);
+    expect(plays()).toEqual(["2: 0-8"]);
+  });
+
   it("drops a drag that is interrupted", () => {
     const plays = renderEditor(twoTakes);
     const take1 = screen.getByRole("group", { name: "Lines of take 1" });

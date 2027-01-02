@@ -692,6 +692,8 @@ export const SCENES = [
       await press(page, "button", "More in the audio editor");
       await press(page, "button", "Hear take 1");
       await press(page, "button", "Stop");
+      // It stops a little further on, where the playhead would cover the number of the first bar.
+      await page.keyboard.press("Enter");
     },
     shows: find("slider", "Change from take 1 to take 2"),
   },

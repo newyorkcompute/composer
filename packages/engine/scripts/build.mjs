@@ -61,8 +61,8 @@ export async function buildEngine({ arch = process.arch } = {}) {
   if (isBuilt) return enginePath;
 
   const otherPlatform = isMac
-    ? ["output-none.cpp", "platform-other.cpp"]
-    : ["output-mac.cpp", "platform-mac.mm"];
+    ? ["input-none.cpp", "output-none.cpp", "platform-other.cpp"]
+    : ["hardware-mac.cpp", "input-mac.cpp", "output-mac.cpp", "platform-mac.mm"];
   const sources = fs
     .readdirSync(nativeDir)
     .filter((name) => /\.(cpp|mm)$/.test(name) && !otherPlatform.includes(name))

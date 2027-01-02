@@ -212,6 +212,8 @@ export interface EngineScore {
   /** Tracks and groups send sound to them. */
   effects: readonly EngineBus[];
   tracks: readonly EngineTrack[];
+  /** The track that a microphone is heard through, if there is one. Without, it goes into the mix. */
+  inputTrack?: number | undefined;
   regions: readonly EngineRegion[];
   /** Only tracks with an instrument play notes. */
   notes: readonly EngineNote[];

@@ -10,8 +10,8 @@ through VST3 instruments, a synth, and a sampler. The app hands over the synth's
 sampler's recordings, which make up Composer's own instruments and play the user's own samples. It
 runs Composer's own devices and VST3 effects, and lets the other channels wait for the ones that
 sound late. Volume,
-pan and knobs can move along curves. It uses no libraries, only the computer's own audio output. So
-far that is macOS.
+pan and knobs can move along curves. It can also play back a microphone through a track. It uses no
+libraries, only the computer's own audio input and output. So far that is macOS.
 Elsewhere it runs without sound, which is enough for the tests.
 
 ## Try it
@@ -109,12 +109,16 @@ them:
 9. `readSpectrum` has the next status tell how loud each frequency is in the sound that leaves an EQ.
 10. `setOutput` plays through another output device, by the name that Chromium shows for it. While
     no device has that name, and until this is sent, the computer's default output plays.
+11. `setInput` plays back a microphone as soon as it picks something up, through the track that the
+    score names as its `inputTrack`, or else straight in the mix. Each status says whether it is
+    heard. If it is the computer's own, and so are the speakers, it isn't, as it would howl.
 
 About 60 times a second the engine writes a line of JSON with the position and the levels, which
 `engineReportSchema` reads, as it does what the engine has to say about plugins. It ends when its input does.
 
 `composer-engine --output=muted` plays to the output device in silence, `--output=clock` keeps time
-without a device. After 30 seconds without a message, a sound or an open plugin window, the engine
+without a device, and hears a steady tone as its microphone. After 30 seconds without a message, a
+sound, a microphone or an open plugin window, the engine
 stops the output until the next message, because a running one keeps the computer awake.
 `--rest-after=SECONDS` changes that time.
 

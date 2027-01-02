@@ -10,6 +10,7 @@ vi.mock("@composer/engine", () => ({
   EngineCommands: class {
     configure = () => ({ type: "configure" });
     setOutput = (label: string | null) => ({ type: "setOutput", label });
+    setInput = (label: string | null) => ({ type: "setInput", label });
     addAudio = (id: number) => [{ type: "addAudio", id }];
     removeAudio = (id: number) => ({ type: "removeAudio", id });
     addPlugin = (id: number, { path }: { path: string }, state?: Uint8Array) => ({
@@ -68,6 +69,7 @@ describe("NativeEngine", () => {
   let crash: () => void;
   const onPluginReport = vi.fn();
   const onFailure = vi.fn();
+  const onInputLost = vi.fn();
   const last = (type: string) => sent.findLast((message) => message.type === type);
   const lastScore = () => last("setScore")!.score as EngineScore;
 
@@ -103,7 +105,7 @@ describe("NativeEngine", () => {
           return () => {};
         },
       },
-      { onFailure, onPluginReport },
+      { onFailure, onPluginReport, onInputLost },
     );
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -336,6 +338,37 @@ describe("NativeEngine", () => {
     expect(last("setOutput")).toMatchObject({ label: "USB headphones" });
     engine.setOutput(null);
     expect(last("setOutput")).toMatchObject({ label: null });
+  });
+
+  describe("with a microphone to hear", () => {
+    const status = (input: EngineStatus["input"]): EngineStatus => ({
+      position: { play: 0, revision: 0, isPlaying: false, startFrame: 0, startsAtMs: 0 },
+      isResting: false,
+      input,
+    });
+
+    it("plays it through the chosen track, also in a song that stands still", async () => {
+      engine.setInputTrack("track");
+      engine.hearInput(audioSong(), "USB microphone");
+      await vi.waitFor(() => expect(lastScore().inputTrack).toBe(0));
+      expect(last("setInput")).toMatchObject({ label: "USB microphone" });
+
+      engine.setInputTrack(null);
+      await vi.waitFor(() => expect(lastScore().inputTrack).toBeUndefined());
+      engine.stopHearingInput();
+      expect(last("setInput")).toMatchObject({ label: null });
+    });
+
+    it("says why it isn't heard, once", () => {
+      engine.hearInput(audioSong(), "");
+      report(status("heard"));
+      expect(onInputLost).not.toHaveBeenCalled();
+      report(status("howls"));
+      report(status("howls"));
+      expect(onInputLost).toHaveBeenCalledExactlyOnceWith("howls");
+      expect(engine.hearsInput).toBe(false);
+      expect(last("setInput")).toMatchObject({ label: null });
+    });
   });
 
   it("says so when the engine crashes while nothing plays", () => {

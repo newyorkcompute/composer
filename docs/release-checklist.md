@@ -14,6 +14,7 @@ Run this against both `npm run dev` and the packaged macOS application.
 
 - [ ] Playback starts on the first explicit Play action and stops cleanly.
 - [ ] Record creates an audio or MIDI clip at the playhead, undo removes it, and denying microphone permission shows an explicit notice.
+- [ ] With wired headphones, **Hear yourself** plays your voice back at once, through the effects of the selected track. Unplugging them turns it off with a notice, and nothing howls.
 - [ ] Dictate in the chat asks for the microphone, puts the words in the box without sending them, and Cancel uploads nothing.
 - [ ] Seeking from the ruler updates the transport and resumes safely when appropriate.
 - [ ] Arrangement horizontal zoom and track-height zoom preserve the pointer anchor.

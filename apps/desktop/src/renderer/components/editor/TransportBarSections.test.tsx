@@ -14,6 +14,9 @@ import {
   TransportToolsCluster,
 } from "./TransportBarSections";
 
+const hearInput = vi.hoisted(() => ({ isOn: false, toggle: vi.fn() }));
+vi.mock("@/hooks/useHearInput", () => ({ useHearInput: () => hearInput }));
+
 const agent = createAgent();
 
 function TransportToolbar({ children }: { children: ReactNode }) {
@@ -59,6 +62,7 @@ function MetronomeClusterHarness({
 
   return (
     <TransportToolsCluster
+      isRecording={false}
       isBouncing={bouncing}
       metronomeEnabled={metronomeEnabled}
       onToggleMetronome={() => {
@@ -79,8 +83,9 @@ describe("TransportToolsCluster metronome", () => {
     render(<MetronomeClusterHarness onMetronomeEnabledChange={onMetronomeEnabledChange} />, { wrapper: TransportToolbar });
 
     const metronome = screen.getByRole("button", { name: "Metronome" });
+    const hearYourself = screen.getByRole("button", { name: "Hear yourself" });
     const keyboard = screen.getByRole("button", { name: "On-screen keyboard" });
-    expect(screen.getAllByRole("button")).toEqual([metronome, keyboard]);
+    expect(screen.getAllByRole("button")).toEqual([metronome, hearYourself, keyboard]);
     expect(metronome).toHaveAttribute("aria-pressed", "false");
     expect(metronome).not.toHaveAttribute("aria-disabled");
 

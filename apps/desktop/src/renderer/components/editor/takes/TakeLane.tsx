@@ -61,8 +61,8 @@ export function TakeLane({
   const beatAt = (event: PointerEvent<HTMLElement>) =>
     pxToBeat(event.clientX - event.currentTarget.getBoundingClientRect().left, pixelsPerBeat);
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0) return;
-    press.current = { x: event.clientX, beat: beatAt(event), isDrag: false };
+    press.current =
+      event.button === 0 ? { x: event.clientX, beat: beatAt(event), isDrag: false } : null;
   };
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     const from = press.current;

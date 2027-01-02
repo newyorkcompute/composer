@@ -9,7 +9,6 @@ import { useNoticeToast, type Notice } from "@/hooks/useNoticeToast";
 import { AudioRecorder } from "@/lib/audio/audio-recorder";
 import {
   AudioRecorderDeviceMissingError,
-  AudioRecorderPermissionDeniedError,
 } from "@/lib/audio/microphone";
 import { isBounceActive } from "@/lib/audio/bounce-lock";
 import { endDictation } from "@/lib/audio/dictation-lock";
@@ -85,12 +84,6 @@ const MICROPHONE_LOST_NOTICE: Notice = {
 };
 
 function recordingErrorMessage(error: unknown, kind: RecordingKind): string {
-  if (error instanceof AudioRecorderPermissionDeniedError) {
-    return "Microphone permission was denied.";
-  }
-  if (error instanceof AudioRecorderDeviceMissingError) {
-    return error.message;
-  }
   if (error instanceof Error) {
     return error.message;
   }

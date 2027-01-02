@@ -54,8 +54,8 @@ bool soundsTheSame(const Track& one, const Track& other) {
         std::begin(device.settings), std::end(device.settings),
         [](const Setting& setting) { return setting.points.empty(); });
   };
-  return one.instrument == other.instrument && one.needsRegions() == other.needsRegions() &&
-         one.devices == other.devices && one.regions == other.regions &&
+  return one.instrument == other.instrument && one.hearsInput == other.hearsInput &&
+         one.needsRegions() == other.needsRegions() && one.devices == other.devices && one.regions == other.regions &&
          std::all_of(one.devices.begin(), one.devices.end(), canShare);
 }
 
@@ -188,7 +188,8 @@ struct Engine::Plan final : Timeline {
   const float* soundOf(int track, int side) const override {
     return sources[static_cast<size_t>(track)]->sound.sides[side].data();
   }
-  void render(long long clock, int frames, double sampleRate);
+  /// `live` is the microphone's part of this block.
+  void render(long long clock, int frames, double sampleRate, const std::vector<float>* live);
   /// Let the instruments that `playNotes` of a newer version has not reached end their notes.
   void endNotes(long long clock, int frames, double sampleRate);
   /// Let the instruments play this block. Has to come before `render`.
@@ -221,7 +222,9 @@ struct Engine::Plan final : Timeline {
     devices.process(row, sound.sides[0].data(), sound.sides[1].data(), parts, *this);
   }
   /// Play a track up to its fader, unless another version of the song just has.
-  void playSource(size_t index, const Parts& parts, const Passes& passes, long long cutFade);
+  void playSource(
+      size_t index, const Parts& parts, const Passes& passes, long long cutFade, const std::vector<float>* live);
+  static void add(const std::vector<float>* from, Sound& to, int frames);
   static void addRegion(
       Sound& sound, const Region& region, const Pass& pass, long long clock, int frames, long long cutFade);
   void addClick(const Click& click, double time, long long clock, int frames);
@@ -332,7 +335,14 @@ void Engine::Plan::endNotes(long long clock, int frames, double sampleRate) {
   }
 }
 
-void Engine::Plan::playSource(size_t index, const Parts& parts, const Passes& passes, long long cutFade) {
+void Engine::Plan::add(const std::vector<float>* from, Sound& to, int frames) {
+  for (int side = 0; side < 2; side += 1) {
+    for (int frame = 0; frame < frames; frame += 1) to.sides[side][frame] += from[side][frame];
+  }
+}
+
+void Engine::Plan::playSource(
+    size_t index, const Parts& parts, const Passes& passes, long long cutFade, const std::vector<float>* live) {
   auto& source = *sources[index];
   if (source.renderedClock == parts.clock) return;
   source.renderedClock = parts.clock;
@@ -352,10 +362,11 @@ void Engine::Plan::playSource(size_t index, const Parts& parts, const Passes& pa
       for (int frame = 0; frame < frames; frame += 1) sound.sides[side][frame] += notes[frame];
     }
   }
+  if (from.hearsInput) add(live, sound, frames);
   runDevices(index, sound, parts);
 }
 
-void Engine::Plan::render(long long clock, int frames, double sampleRate) {
+void Engine::Plan::render(long long clock, int frames, double sampleRate, const std::vector<float>* live) {
   mix.clear(frames);
   for (auto& group : groups) group.clear(frames);
   for (auto& effect : effects) effect.clear(frames);
@@ -364,7 +375,7 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
   const auto parts = partsAt(clock, frames);
 
   for (const size_t index : score->trackOrder) {
-    playSource(index, parts, passes, cutFade);
+    playSource(index, parts, passes, cutFade, live);
     for (int side = 0; side < 2; side += 1) {
       std::copy_n(sources[index]->sound.sides[side].begin(), frames, track.sides[side].begin());
     }
@@ -381,6 +392,7 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
   for (size_t effect = 0; effect < effects.size(); effect += 1) {
     mixBus(channel++, score->effects[effect], effects[effect], parts, frames);
   }
+  if (score->hearsInput) add(live, mix, frames);
   runDevices(channel, mix, parts);
   isNew = false;
 
@@ -535,9 +547,7 @@ void Engine::Plan::passOn(
 
   const auto play = [frames](HoldBack& holdBack, Sound& from, Sound& to) {
     holdBack.process(from.sides[0].data(), from.sides[1].data(), frames);
-    for (int side = 0; side < 2; side += 1) {
-      for (int frame = 0; frame < frames; frame += 1) to.sides[side][frame] += from.sides[side][frame];
-    }
+    add(from.sides, to, frames);
   };
   for (size_t index = 0; index < sends.size(); index += 1) {
     for (int side = 0; side < 2; side += 1) {
@@ -551,9 +561,11 @@ void Engine::Plan::passOn(
 }
 
 Engine::Engine(double sampleRate)
-    : sampleRate_(sampleRate), limiter_(sampleRate), score_(std::make_shared<Score>()) {
+    : sampleRate_(sampleRate), limiter_(sampleRate), input_(sampleRate), score_(std::make_shared<Score>()) {
   current_ = new Plan(Plan::Action::STOP, score_, nullptr, sampleRate);
-  for (auto& side : scratch_) side.resize(MAX_BLOCK_FRAMES);
+  for (auto* block : {scratch_, live_}) {
+    for (int side = 0; side < 2; side += 1) block[side].resize(MAX_BLOCK_FRAMES);
+  }
 }
 
 Engine::~Engine() {
@@ -634,15 +646,16 @@ void Engine::takeNextPlan() {
 
 void Engine::renderBlock(float* left, float* right, int frames) {
   takeNextPlan();
+  input_.read(live_[0].data(), live_[1].data(), frames);
   current_->playNotes(clock_, frames, sampleRate_);
   // What only the old version uses fades out with it.
   if (previous_) previous_->endNotes(clock_, frames, sampleRate_);
   // The first to render a block is the one that devices listen to. That stays the old version for
   // one block more, so that a plugin can tell how the sound it gets from the new one differs.
   const bool isOldFirst = previous_ && current_->isNew;
-  if (isOldFirst) previous_->render(clock_, frames, sampleRate_);
-  current_->render(clock_, frames, sampleRate_);
-  if (previous_ && !isOldFirst) previous_->render(clock_, frames, sampleRate_);
+  if (isOldFirst) previous_->render(clock_, frames, sampleRate_, live_);
+  current_->render(clock_, frames, sampleRate_, live_);
+  if (previous_ && !isOldFirst) previous_->render(clock_, frames, sampleRate_, live_);
   std::copy_n(current_->mix.sides[0].begin(), frames, left);
   std::copy_n(current_->mix.sides[1].begin(), frames, right);
 

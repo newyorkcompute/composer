@@ -38,6 +38,7 @@ const COMMANDS = [
   "savePlugin",
   "readSpectrum",
   "setOutput",
+  "setInput",
 ] as const;
 
 /** A plugin on this computer. */
@@ -58,6 +59,7 @@ const WAVES = ["sine", "square", "sawtooth", "triangle"] as const;
 const NO_GROUP = -1;
 const NO_SIDECHAIN = -1;
 const NO_INSTRUMENT = 0;
+const NO_INPUT_TRACK = -1;
 
 type Field = readonly [type: "u32" | "i32" | "f32" | "f64", value: number];
 
@@ -130,6 +132,16 @@ export class EngineCommands {
    */
   setOutput(deviceLabel: string | null): Uint8Array {
     return message("setOutput", [], new TextEncoder().encode(deviceLabel ?? ""));
+  }
+
+  /**
+   * Only for an engine that plays live: hear the microphone with this name, as Chromium calls it,
+   * through the track that the score says. An empty one is that of the computer's own settings. Null
+   * closes it.
+   */
+  setInput(deviceLabel: string | null): Uint8Array {
+    const name = new TextEncoder().encode(deviceLabel ?? "");
+    return message("setInput", [], Uint8Array.of(deviceLabel === null ? 0 : 1, ...name));
   }
 
   /** The audio must be at the engine's sample rate, and arrive before a score that uses it. */
@@ -297,6 +309,7 @@ export class EngineCommands {
         this.frames(holdBackSeconds),
         ...this.sends(sends),
       ]),
+      i32(score.inputTrack ?? NO_INPUT_TRACK),
       ...this.clicks(score.clicks),
       u32(regions.length),
       ...regions.flatMap((region) => [
