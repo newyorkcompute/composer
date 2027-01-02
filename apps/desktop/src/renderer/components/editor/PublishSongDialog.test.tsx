@@ -107,13 +107,22 @@ it("waits for a picture that is still being read, unless they pick another cover
   expect(onPublish).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ coverPicture: btoa("second") }));
 });
 
-it("says when a file is no picture, and keeps the cover", async () => {
-  vi.mocked(shrinkPicture).mockResolvedValue(null);
+it.each([
+  ["is no picture", () => Promise.resolve(null)],
+  ["can't be read", () => Promise.reject(new Error("unreadable"))],
+  // What the browser gives back can't be turned into text.
+  ["can't be converted", () => Promise.resolve({} as Blob)],
+])("says when a file %s, keeps the cover and can still publish", async (_, shrink) => {
+  vi.mocked(shrinkPicture).mockImplementation(shrink);
   render(<Editor />);
   await click("Open");
   await userEvent.upload(await screen.findByLabelText("Your own picture"), new File(["x"], "me.png", { type: "image/png" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t open “me.png”");
   expect(screen.getByRole("radio", { name: "Street lights at dusk" })).toBeChecked();
+  await waitFor(() => expect(screen.getByRole("textbox", { name: /^Your name/ })).toHaveValue("Mara Voss"));
+  await userEvent.click(screen.getByRole("checkbox"));
+  await click("Publish");
+  expect(onPublish).toHaveBeenCalledOnce();
 });
 
 it("opens the terms in the browser without publishing", async () => {

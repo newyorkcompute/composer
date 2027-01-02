@@ -270,7 +270,7 @@ const COVER_TILE =
 
 /** A file as the JPEG that goes to the website, in base64. Null if it is no picture that we can open. */
 async function readCover(file: File): Promise<string | null> {
-  const picture = await shrinkPicture(file, COVER_PICTURE_SIZE).catch(() => null);
+  const picture = await shrinkPicture(file, COVER_PICTURE_SIZE);
   return picture && (await toDataUrl(picture)).split(",")[1];
 }
 
@@ -296,7 +296,7 @@ function CoverField({
 
   const pick = async (file: File) => {
     read(file);
-    const coverPicture = await readCover(file);
+    const coverPicture = await readCover(file).catch(() => null);
     if (reading.current !== file) return;
     read(null);
     setProblem(coverPicture ? undefined : `Couldn’t open “${file.name}”. Use a PNG, JPEG or WebP picture.`);

@@ -223,10 +223,17 @@ export async function changeCover(accountId: string, songId: string, next: SongC
   try {
     before = await replaceCover(songId, changes);
   } catch (error) {
-    await deleteCovers([changes]);
+    if (!(await mayShow(changes))) await deleteCovers([changes]);
     throw error;
   }
   await deleteCovers([before]);
+}
+
+/** Whether a song may show this file. An update can have worked although its answer got lost. */
+async function mayShow({ cover_picture: file }: CoverFile): Promise<boolean> {
+  if (!file) return false;
+  const { data, error } = await serverClient().from("songs").select("id").eq("cover_picture", file);
+  return error !== null || data.length > 0;
 }
 
 async function replaceCover(songId: string, changes: CoverFile): Promise<CoverFile> {

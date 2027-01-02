@@ -139,6 +139,17 @@ describe("a cover of their own", () => {
     expect(files).toEqual(new Set(["old.jpg"]));
   });
 
+  it("keeps the new file when the change was saved but the answer got lost", async () => {
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, request?: RequestInit) => {
+      const response = await answer(input, request);
+      return request?.method === "PATCH" ? Response.json({ message: "lost" }, { status: 500 }) : response;
+    });
+    await expect(changeCover("ana", "mine", picture("new.jpg"))).rejects.toMatchObject({ message: "lost" });
+    expect(row.cover_picture).toBe("new.jpg");
+    expect(files).toContain("new.jpg");
+  });
+
   it("leaves no file behind when another tab changes it while the song is being deleted", async () => {
     const answer = globalThis.fetch;
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, request?: RequestInit) => {
