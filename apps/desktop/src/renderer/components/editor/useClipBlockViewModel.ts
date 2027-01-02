@@ -9,6 +9,7 @@ const MIN_GRAB_WIDTH_PX = 8;
 
 type UseClipBlockViewModelInput = {
   clip: MidiClip | AudioClip;
+  contents: MidiClip | AudioClip;
   trackKind: "midi" | "audio";
   trackName: string;
   isSelected: boolean;
@@ -23,6 +24,7 @@ type UseClipBlockViewModelInput = {
 
 export function useClipBlockViewModel({
   clip,
+  contents,
   trackKind,
   trackName,
   isSelected,
@@ -43,8 +45,8 @@ export function useClipBlockViewModel({
   const clipWidthPx = Math.max(width, minWidthPx);
   const isMidi = trackKind === "midi";
   const isAudio = trackKind === "audio";
-  const midiClip = isMidi ? (clip as MidiClip) : null;
-  const audioClip = isAudio ? (clip as AudioClip) : null;
+  const midiClip = isMidi ? (contents as MidiClip) : null;
+  const audioClip = isAudio ? (contents as AudioClip) : null;
   const audioTrimOptions = useMemo((): AudioClipTrimOptions | null => {
     if (!audioClip || !isSelected || isPreview || isLocked) return null;
     return {

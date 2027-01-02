@@ -5,10 +5,17 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
 import type { AudioClip, MidiClip } from "@composer/song";
+import type { ComponentProps } from "react";
 import { ClipBlock } from "./ClipBlock";
 
+const noop = () => {};
+
+const drawWaveform = vi.hoisted(() => vi.fn());
 vi.mock("./AudioClipWaveform", () => ({
-  AudioClipWaveform: () => <div data-testid="mock-waveform" />,
+  AudioClipWaveform: () => {
+    drawWaveform();
+    return <div data-testid="mock-waveform" />;
+  },
 }));
 
 const sampleMidiClip: MidiClip = {
@@ -33,34 +40,38 @@ const sampleAudioClip: AudioClip = {
   ...DEFAULT_AUDIO_CLIP_FIELDS,
 };
 
-function renderClipBlock(
+function clipBlock(
   clip: MidiClip | AudioClip,
   trackKind: "midi" | "audio",
-  overrides: { isSelected?: boolean; isLocked?: boolean; isPreview?: boolean } = {},
+  overrides: Partial<ComponentProps<typeof ClipBlock>> = {},
 ) {
-  return render(
+  return (
     <ClipBlock
       clip={clip}
+      contents={clip}
       trackId={clip.trackId}
       trackKind={trackKind}
       trackName={trackKind === "midi" ? "Synth" : "Vocals"}
       beatsToNextClip={Infinity}
-      isSelected={overrides.isSelected ?? false}
+      isSelected={false}
       isDragging={false}
-      isPreview={overrides.isPreview ?? false}
-      isLocked={overrides.isLocked ?? false}
+      isPreview={false}
+      isLocked={false}
       trackRowHeight={72}
       pixelsPerBeat={24}
       tempoBpm={120}
       projectMaxBeat={64}
       audioSnap={1}
       audioSourceDurationBeats={16}
-      onClipPointerDown={vi.fn()}
-      onClipDoubleClick={vi.fn()}
-      onClipKeyDown={vi.fn()}
-    />,
+      onClipPointerDown={noop}
+      onClipDoubleClick={noop}
+      onClipKeyDown={noop}
+      {...overrides}
+    />
   );
 }
+
+const renderClipBlock = (...props: Parameters<typeof clipBlock>) => render(clipBlock(...props));
 
 describe("ClipBlock right-edge handles", () => {
   it("places top-right loop and bottom-right trim/extend handles on MIDI clips", () => {
@@ -127,5 +138,18 @@ describe("ClipBlock right-edge handles", () => {
 
     await user.hover(trimHandle);
     expect(await screen.findByRole("tooltip", { name: "Trim / extend" })).toBeTruthy();
+  });
+
+  it("moves a dragged clip without drawing its waveform again", () => {
+    const dragging = { isSelected: true, isDragging: true, contents: sampleAudioClip };
+    const { container, rerender } = renderClipBlock(sampleAudioClip, "audio", dragging);
+    const clip = container.querySelector<HTMLElement>("[data-clip-id]")!;
+    const left = clip.style.getPropertyValue("--clip-left");
+    drawWaveform.mockClear();
+
+    rerender(clipBlock({ ...sampleAudioClip, startBeat: 4 }, "audio", dragging));
+
+    expect(clip.style.getPropertyValue("--clip-left")).not.toBe(left);
+    expect(drawWaveform).not.toHaveBeenCalled();
   });
 });

@@ -262,6 +262,7 @@ export function ClipLane({
                     <ClipBlock
                       key={clip.id}
                       clip={displayClip}
+                      contents={movePreviewByClipId?.get(clip.id)?.movedFrom ?? displayClip}
                       trackId={track.id}
                       trackKind={track.kind}
                       trackName={track.name}

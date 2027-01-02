@@ -372,7 +372,7 @@ export function useClipDrag({
 
       applyActiveClipDragCursor(drag.copies ? "copy" : "move", drag.captureElement);
       const moved = moveTo(drag, drag.moveItems, clientX, clientY);
-      commitPreview(previewMapFromClipGroupItems(moved?.items ?? drag.moveItems));
+      commitPreview(previewMapFromClipGroupItems(moved?.items ?? drag.moveItems, drag.moveItems));
     },
     [beatsPerBar, clipDragRef, moveTo, pixelsPerBeatRef, projectRef, snapFor],
   );

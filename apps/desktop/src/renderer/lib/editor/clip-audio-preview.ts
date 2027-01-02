@@ -2,6 +2,8 @@ import type { AudioClip, ClipId } from "@composer/song";
 import {
   audioFadeInHandleLeftPx,
   audioFadeOutHandleRightPx,
+  AUDIO_FADE_OUT_HANDLE_MARGIN_PX,
+  fadeHandleOffsetCss,
 } from "./audio-clip-control-layout";
 import { clipPreviewWidthStyle, MIN_CLIP_VISUAL_WIDTH_PX } from "./clip-geometric-preview";
 import { beatToPx, previewScaledCssPx } from "./zoom";
@@ -61,7 +63,7 @@ function paintFadeHandles(
     );
     fadeInHandle.style.setProperty(
       "--fade-in-left",
-      previewScaledCssPx(fadeInLeftPx),
+      fadeHandleOffsetCss(fadeInLeftPx, clipWidthPx),
     );
   }
 
@@ -73,7 +75,7 @@ function paintFadeHandles(
     );
     fadeOutHandle.style.setProperty(
       "--fade-out-right",
-      previewScaledCssPx(fadeOutRightPx),
+      fadeHandleOffsetCss(fadeOutRightPx, clipWidthPx, AUDIO_FADE_OUT_HANDLE_MARGIN_PX),
     );
   }
 }

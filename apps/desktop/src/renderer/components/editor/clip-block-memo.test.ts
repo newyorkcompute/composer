@@ -51,8 +51,8 @@ function baseProps(clip: AudioClip, nextClip: AudioClip): [ClipBlockProps, ClipB
     onClipKeyDown: () => undefined,
   };
   return [
-    { ...shared, clip },
-    { ...shared, clip: nextClip },
+    { ...shared, clip, contents: clip },
+    { ...shared, clip: nextClip, contents: nextClip },
   ];
 }
 
@@ -103,5 +103,12 @@ describe("clipBlockPropsAreEqual", () => {
     const nextClip = baseAudioClip({ durationBeats: 16, loopLengthBeats: 8 });
     const [prev, next] = baseProps(prevClip, nextClip);
     expect(clipBlockPropsAreEqual(prev, next)).toBe(false);
+  });
+
+  it("draws a clip again at each place it is dragged to", () => {
+    const contents = baseAudioClip();
+    const [still, moved] = baseProps(contents, baseAudioClip({ startBeat: 4 }));
+    expect(clipBlockPropsAreEqual(still, { ...moved, contents })).toBe(false);
+    expect(clipBlockPropsAreEqual({ ...moved, contents }, { ...moved, contents })).toBe(true);
   });
 });

@@ -36,12 +36,14 @@
   inherits: false;
 }
 
-/* What is placed along the song, and the elements in between. */
+/*
+ * What is placed along the song, and the elements in between. Not what is inside a clip: with an
+ * inheriting part, every move of the clip gives all its parts new styles.
+ */
 :is(.editor-timeline-scroll, .editor-piano-roll-ruler, .editor-velocity-lane) *,
 .editor-clip-area > *,
 .editor-clip-row > *,
 .editor-group-lane-track > *,
-.editor-clip-fade-handle,
 .editor-clip-action-area::before,
 .editor-clip-action-area::after {
   --editor-horizontal-zoom-preview-scale: inherit;
@@ -2535,12 +2537,12 @@ body {
   z-index: 8;
   cursor: grabbing;
   opacity: 1;
-  filter: brightness(1.06) saturate(1.04);
+  /* Not `filter`: with one on every clip of a big selection, each frame of a drag takes longer. */
+  background-color: oklch(from var(--clip-fill) calc(l * 1.05) calc(c * 1.04) h);
   box-shadow:
     inset 0 1px rgb(255 255 255 / 24%),
     0 6px 16px rgb(0 0 0 / 28%),
     0 0 0 1px color-mix(in oklab, var(--accent-selection) 32%, transparent);
-  transition: box-shadow var(--motion-fast) var(--ease-out);
 }
 
 .editor-clip-row:is(.is-inaudible, .has-automation-lane) .editor-clip {
@@ -2928,8 +2930,12 @@ body {
   width: min(14px, 25%);
   overflow: hidden;
   opacity: 0;
-  transition: opacity 80ms var(--ease-out);
   touch-action: none;
+}
+
+/* Only under the pointer: selecting every clip would fade hundreds of handles at once. */
+.editor-clip:hover .editor-clip-edge-handle {
+  transition: opacity 80ms var(--ease-out);
 }
 
 .editor-clip:hover .editor-clip-edge-handle,

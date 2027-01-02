@@ -135,10 +135,15 @@ export function buildClipGroupArrangementMove(input: {
 
 export function previewMapFromClipGroupItems(
   items: readonly ClipGroupItem[],
+  movedFrom: readonly ClipGroupItem[],
 ): Map<ClipId, MovePreviewEntry> {
   const next = new Map<ClipId, MovePreviewEntry>();
-  for (const item of items) {
-    next.set(item.clip.id, { kind: item.kind, clip: item.clip });
+  for (const [index, item] of items.entries()) {
+    next.set(item.clip.id, {
+      kind: item.kind,
+      clip: item.clip,
+      movedFrom: movedFrom[index]?.clip,
+    });
   }
   return next;
 }

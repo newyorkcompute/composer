@@ -33,6 +33,9 @@ export function ClipBlockRightEdgeHandles({
   trimSlider,
 }: ClipBlockRightEdgeHandlesProps) {
   const [openZone, setOpenZone] = useState<"loop" | "trim" | null>(null);
+  // Most clips never show their tooltips, and a song has hundreds of clips.
+  const [needsTooltips, setNeedsTooltips] = useState(false);
+  const prepareTooltips = () => setNeedsTooltips(true);
 
   return (
     <>
@@ -50,6 +53,8 @@ export function ClipBlockRightEdgeHandles({
               zone="loop"
               data-clip-action="loop-end"
               data-edge-zone="top-right"
+              onPointerEnter={prepareTooltips}
+              onFocus={prepareTooltips}
               onPointerDown={onClipPointerDown}
               onKeyDown={loopSlider?.onKeyDown}
               role={loopSlider ? "slider" : undefined}
@@ -81,9 +86,11 @@ export function ClipBlockRightEdgeHandles({
             />
           </svg>
         </TooltipTrigger>
-        <TooltipContent side="right" sideOffset={6}>
-          Loop / repeat
-        </TooltipContent>
+        {needsTooltips && (
+          <TooltipContent side="right" sideOffset={6}>
+            Loop / repeat
+          </TooltipContent>
+        )}
       </Tooltip>
 
       <Tooltip
@@ -100,6 +107,8 @@ export function ClipBlockRightEdgeHandles({
               zone="trim"
               data-clip-action={trimAction}
               data-edge-zone="bottom-right"
+              onPointerEnter={prepareTooltips}
+              onFocus={prepareTooltips}
               onPointerDown={onClipPointerDown}
               onKeyDown={trimSlider?.onKeyDown}
               role={trimSlider ? "slider" : undefined}
@@ -116,9 +125,11 @@ export function ClipBlockRightEdgeHandles({
             />
           }
         />
-        <TooltipContent side="right" sideOffset={6}>
-          Trim / extend
-        </TooltipContent>
+        {needsTooltips && (
+          <TooltipContent side="right" sideOffset={6}>
+            Trim / extend
+          </TooltipContent>
+        )}
       </Tooltip>
     </>
   );

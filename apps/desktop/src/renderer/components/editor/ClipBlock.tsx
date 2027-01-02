@@ -18,6 +18,8 @@ export type ClipBlockTrackKind = Track["kind"];
 
 export type ClipBlockProps = {
   clip: MidiClip | AudioClip;
+  /** What to draw inside. While the clip moves, this stays the clip from before, so it is drawn once. */
+  contents: MidiClip | AudioClip;
   trackId: TrackId;
   trackKind: ClipBlockTrackKind;
   trackName: string;

@@ -1,6 +1,10 @@
 "use client";
 
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import {
+  memo,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { audioClipLoopSeparatorBeats, type AudioClip } from "@composer/song";
 import {
   audioFadeInSliderBounds,
@@ -13,8 +17,9 @@ import {
 import {
   audioFadeInHandleLeftPx,
   audioFadeOutHandleRightPx,
+  AUDIO_FADE_OUT_HANDLE_MARGIN_PX,
+  fadeHandleOffsetCss,
 } from "@/lib/editor/audio-clip-control-layout";
-import { HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
 import { ClipWaveform } from "./ClipWaveform";
 import { ClipBlockRightEdgeHandles } from "./ClipBlockRightEdgeHandles";
 import { ClipLoopSeparators } from "./ClipLoopSeparators";
@@ -36,7 +41,7 @@ export type ClipBlockAudioLayerProps = {
   onClipKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
 };
 
-export function ClipBlockAudioLayer({
+export const ClipBlockAudioLayer = memo(function ClipBlockAudioLayer({
   clipId,
   clipColor,
   audioClip,
@@ -121,7 +126,7 @@ export function ClipBlockAudioLayer({
             tabIndex={0}
             className="editor-clip-fade-handle"
             style={{
-              "--fade-in-left": `calc(${fadeInLeftPx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
+              "--fade-in-left": fadeHandleOffsetCss(fadeInLeftPx, clipWidthPx),
             }}
             data-clip-action="fade-in"
             onPointerDown={onClipPointerDown}
@@ -139,7 +144,7 @@ export function ClipBlockAudioLayer({
             tabIndex={0}
             className="editor-clip-fade-handle editor-clip-fade-out"
             style={{
-              "--fade-out-right": `calc(${fadeOutRightPx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
+              "--fade-out-right": fadeHandleOffsetCss(fadeOutRightPx, clipWidthPx, AUDIO_FADE_OUT_HANDLE_MARGIN_PX),
             }}
             data-clip-action="fade-out"
             onPointerDown={onClipPointerDown}
@@ -155,4 +160,4 @@ export function ClipBlockAudioLayer({
       )}
     </>
   );
-}
+});
