@@ -1,13 +1,25 @@
 /**
- * Opens one GitHub issue when a nightly run fails, adds later failed nights to it, and closes it
- * after a good one. When all that went wrong is that GitHub had no free Mac, it tries again first.
+ * Opens one GitHub issue when a nightly or weekly run fails, and adds later failed runs to it. Each
+ * has its own issue, and only the nightly one closes after a good run. When all that went wrong is
+ * that GitHub had no free machine, it tries again first.
  */
 
 import { execFileSync } from "node:child_process";
 import { setTimeout } from "node:timers/promises";
 
 const { GITHUB_REPOSITORY, RUN_ID } = process.env;
-const TITLE = "The nightly check failed";
+/** By the name of the workflow. The issue closes by itself once `closedBy`, a job, passes. */
+const CHECKS = {
+  Desktop: {
+    title: "The nightly check failed",
+    ending: "This closes by itself after the next good night.",
+    closedBy: "verify-all",
+  },
+  "Weekly random test": {
+    title: "The weekly random test failed",
+    ending: "Close this once the cause is fixed. It stays open until then, because a later random run can miss the same problem.",
+  },
+};
 const AUTHOR = "github-actions[bot]";
 const ASSIGNEE = "siddharthkul";
 
@@ -77,16 +89,17 @@ function isLatest({ run }) {
 }
 
 function report(night) {
+  const { title, ending, closedBy } = CHECKS[night.run.name];
   const issues = api(`issues?state=open&creator=${encodeURIComponent(AUTHOR)}&per_page=100`);
-  const issue = issues.find(({ title }) => title === TITLE);
+  const issue = issues.find((open) => open.title === title);
   if (night.failed.length > 0) {
     const text = describe(night);
     if (issue) return api(`issues/${issue.number}/comments`, { method: "POST", body: { body: text } });
-    const body = `${text}\n\nThis closes by itself after the next good night.`;
-    return api("issues", { method: "POST", body: { title: TITLE, body, assignees: [ASSIGNEE] } });
+    const body = `${text}\n\n${ending}`;
+    return api("issues", { method: "POST", body: { title, body, assignees: [ASSIGNEE] } });
   }
   // A night without new code checks nothing, so it says nothing about the failure.
-  const checked = night.passed.some(({ name }) => name === "verify-all");
+  const checked = night.passed.some(({ name }) => name === closedBy);
   if (!issue || !checked || !isLatest(night)) return null;
   api(`issues/${issue.number}/comments`, {
     method: "POST",

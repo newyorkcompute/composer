@@ -1,4 +1,5 @@
 import { barBeats } from "./time-signature";
+import { existingSelection } from "./existing-selection";
 import {
   findMidiClip,
 } from "./helpers";
@@ -75,8 +76,8 @@ export type AffectedMidiClip = {
 export const MAX_AFFECTED_MIDI_CLIPS = 3;
 
 /**
- * What stays selected after the chat's patches. Only a selected clip that they replace makes a
- * difference: the clip in its place is selected instead. New parts are never selected, because the
+ * What stays selected after the chat's patches. A clip that takes the place of a selected one is
+ * selected instead, and what is gone no longer is. New parts are never selected, because the
  * next message would then be only about them.
  */
 export function selectionAfterReplacingClips(
@@ -89,13 +90,10 @@ export function selectionAfterReplacingClips(
     if (patch.type !== "replaceMidiClip") continue;
     clipIds = clipIds.map((id) => (id === patch.clipId ? patch.clip.id : id));
   }
-  if (clipIds.every((id, index) => id === selection.clipIds[index])) return selection;
-  const noteIds = new Set(
-    project.tracks.flatMap((track) =>
-      track.kind === "midi" ? track.clips.flatMap(({ notes }) => notes.map(({ id }) => id)) : [],
-    ),
-  );
-  return { ...selection, clipIds, noteIds: selection.noteIds.filter((id) => noteIds.has(id)) };
+  const moved = clipIds.every((id, index) => id === selection.clipIds[index])
+    ? selection
+    : { ...selection, clipIds };
+  return existingSelection({ selection: moved, tracks: project.tracks });
 }
 
 export function buildAffectedMidiClips(

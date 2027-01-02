@@ -2,6 +2,7 @@ import { arrangeLane } from "./arrange-automation";
 import { MIN_CLIP_DURATION_BEATS, shiftNotes, splitAudioClipAtBeat, splitMidiClipAtBeat } from "./clip-edit";
 import { automationBaseValue } from "./automation-targets";
 import { automationChannels, masterChannel, type AutomationChannel } from "./device-channel";
+import { existingSelection } from "./existing-selection";
 import { withNewTakeNoteIds } from "./midi-clip-takes";
 import { MAX_CLIPS_PER_TRACK } from "./project-file";
 import { sortedProjectSections } from "./section-edit";
@@ -354,15 +355,8 @@ function arrangeSelection(
   pieces: readonly SongPiece[],
   tracks: readonly Track[],
 ): Selection {
-  const clips = tracks.flatMap((track): (AudioClip | MidiClip)[] => [...track.clips]);
-  const clipIds = new Set(clips.map(({ id }) => id));
-  const noteIds = new Set(
-    clips.flatMap((clip) => ("notes" in clip ? clip.notes.map(({ id }) => id) : [])),
-  );
   return {
-    ...selection,
-    clipIds: selection.clipIds.filter((id) => clipIds.has(id)),
-    noteIds: selection.noteIds.filter((id) => noteIds.has(id)),
+    ...existingSelection({ selection, tracks }),
     barRange: selection.barRange && arrangedRange(selection.barRange, pieces),
   };
 }

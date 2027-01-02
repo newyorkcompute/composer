@@ -1,9 +1,9 @@
 name: Nightly report
 
-# Says when a nightly run failed, because nobody looks at those by themselves.
+# Says when a nightly or weekly run failed, because nobody looks at those by themselves.
 on:
   workflow_run:
-    workflows: [Desktop]
+    workflows: [Desktop, Weekly random test]
     types: [completed]
 
 permissions:

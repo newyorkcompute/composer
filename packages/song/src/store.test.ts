@@ -10,13 +10,14 @@ import {
   projectReducer,
 } from "./store";
 import {
+  createEmptyMidiTrack,
   duplicateTrack,
   getActiveTake,
   projectPlaybackContentLoadKey,
   projectPlaybackMixLoadKey,
   resolveProject,
 } from "./helpers";
-import { DEFAULT_AUDIO_CLIP_FIELDS, type MidiTrack, type ProjectStore, type StoreAction } from "./types";
+import { DEFAULT_AUDIO_CLIP_FIELDS, type MidiClip, type MidiTrack, type ProjectPatch, type ProjectStore, type StoreAction } from "./types";
 import { createDefaultTrackInserts } from "./track-inserts";
 import { createDefaultTrackAutomation } from "./track-automation";
 
@@ -1185,6 +1186,37 @@ describe("projectReducer", () => {
     expect(replacedAudio?.kind).toBe("audio");
     if (replacedAudio?.kind !== "audio") return;
     expect(replacedAudio.clips[0].startBeat).toBe(8);
+  });
+});
+
+describe("selected notes that an edit takes out", () => {
+  const clip: MidiClip = {
+    id: "beat",
+    trackId: "drums",
+    name: "Beat",
+    startBeat: 0,
+    durationBeats: 4,
+    locked: false,
+    notes: ["kept", "gone"].map((id) => ({ id, pitch: 36, startBeat: 0, durationBeats: 1, velocity: 90 })),
+  };
+  const notes = clip.notes.slice(0, 1);
+  const track: MidiTrack = { ...createEmptyMidiTrack("Drums"), id: "drums", clips: [clip] };
+  const selection = { trackIds: ["drums"], clipIds: ["beat"], noteIds: ["kept", "gone"], barRange: null };
+  const store = createInitialStore({ ...DEMO_PROJECT, tracks: [track], selection });
+
+  it.each<[string, ProjectPatch]>([
+    ["new notes", { type: "setMidiClipNotes", trackId: "drums", clipId: "beat", notes }],
+    ["a clip in its place", { type: "replaceMidiClip", trackId: "drums", clipId: "beat", clip: { ...clip, notes } }],
+  ])("are no longer selected after %s, from a person or the chat", (_, patch) => {
+    const edited = projectReducer(store, { type: "COMMIT_PATCHES", patches: [patch] });
+    expect(edited.committed.selection).toEqual({ ...selection, noteIds: ["kept"] });
+    expect(projectReducer(edited, { type: "UNDO" }).committed.selection).toEqual(selection);
+
+    const staged = projectReducer(store, {
+      type: "START_PREVIEW",
+      transaction: { takes: [{ id: "take", name: "Take", patches: [patch] }], activeTakeId: "take" },
+    });
+    expect(projectReducer(staged, { type: "APPLY_PREVIEW" }).committed.selection.noteIds).toEqual(["kept"]);
   });
 });
 
