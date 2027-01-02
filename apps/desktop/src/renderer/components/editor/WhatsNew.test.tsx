@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 
@@ -25,9 +25,10 @@ function Harness() {
 const line = () => screen.queryByRole("button", { name: `New in ${WHATS_NEW.version}` });
 
 it("opens the card from a line, which is gone once the card was closed", async () => {
-  const markNewsSeen = vi.fn();
+  const hasNews = vi.fn().mockResolvedValue(true);
+  const markNewsSeen = vi.fn(async () => void hasNews.mockResolvedValue(false));
   window.composer = mockComposerApi({
-    updates: { hasNews: vi.fn().mockResolvedValue(true), markNewsSeen },
+    updates: { hasNews, markNewsSeen },
   });
   render(<Harness />);
   await waitFor(() => expect(line()).toBeVisible());
@@ -37,6 +38,10 @@ it("opens the card from a line, which is gone once the card was closed", async (
   await userEvent.click(line()!);
   expect(await screen.findByRole("dialog")).toHaveTextContent(WHATS_NEW.points[0]!);
   expect(markNewsSeen).toHaveBeenCalledOnce();
+  // Back from the release notes in the browser.
+  await act(async () => window.dispatchEvent(new FocusEvent("focus")));
+  expect(hasNews).toHaveBeenCalledTimes(2);
+  expect(line()).not.toBeNull();
   await userEvent.keyboard("{Escape}");
   await waitFor(() => expect(line()).toBeNull());
 });

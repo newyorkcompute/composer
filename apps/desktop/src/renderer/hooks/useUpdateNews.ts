@@ -9,14 +9,17 @@ export function useUpdateNews() {
   const [card] = useState(() => createPopoverController());
 
   useEffect(() => {
-    const check = () => void window.composer.updates.hasNews().then(setIsUnseen);
+    const check = () =>
+      void window.composer.updates.hasNews().then((hasNews) => {
+        // The line that opened the card stays until it closes, so that nothing moves meanwhile.
+        if (!card.isOpen()) setIsUnseen(hasNews);
+      });
     check();
     // By then it can be too old, or seen in another window.
     window.addEventListener("focus", check);
     return () => window.removeEventListener("focus", check);
-  }, []);
+  }, [card]);
 
-  /** The line that opened the card stays until it closes, so that nothing moves meanwhile. */
   const onCardOpenChange = (open: boolean) => {
     if (open) void window.composer.updates.markNewsSeen();
     else setIsUnseen(false);
