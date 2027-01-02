@@ -23,9 +23,9 @@ import { CompanyLogo, type LogoCompany } from "@composer/ui/components/company-l
 import { cn } from "@composer/ui/lib/utils";
 import { isMusicProviderId } from "@/hooks/music-provider-selection";
 import { useMusicProviderSelection } from "@/hooks/useMusicProviderSelection";
-import { CHAT_COST_LEVELS, chatCostLevel, chatCostText } from "@/lib/agent/chat-cost";
+import { chatRate } from "@/lib/agent/chat-cost";
 import { addPartsHint } from "@/lib/agent/service-reason";
-import { musicRate } from "@/lib/music/music-prices";
+import { isMusicOnCredits } from "@/lib/music/music-prices";
 import { setAiPayment } from "@/hooks/credits";
 import type { AgentStatus } from "../../../shared/agent-chat";
 import { aiPaymentSchema, type AiPayment } from "../../../shared/credits";
@@ -41,6 +41,7 @@ import {
   MUSIC_MODELS,
   MUSIC_PROVIDER_IDS,
   MUSIC_PROVIDER_NAMES,
+  musicRate,
   type MusicProviderId,
 } from "@composer/ai-music/music-provider";
 
@@ -127,23 +128,6 @@ function PickerButton({
   );
 }
 
-/** Filled dots for a chat model's cost. Screen readers get the tooltip's words. */
-function CostDots({ level }: { level: number }) {
-  return (
-    <span className="flex gap-0.75" aria-hidden>
-      {CHAT_COST_LEVELS.map((dot) => (
-        <span
-          key={dot}
-          className={cn(
-            "size-1.5 rounded-full border border-muted-foreground",
-            dot <= level && "bg-muted-foreground",
-          )}
-        />
-      ))}
-    </span>
-  );
-}
-
 const keyNames = new Intl.ListFormat("en", { type: "disjunction" });
 
 interface ModelPickerProps {
@@ -163,7 +147,7 @@ interface ModelOption {
   name: string;
   provider?: ModelProvider;
   /** What it costs, on the right of its row. */
-  price?: ReactNode;
+  price?: string | null;
   /** More about it, while the row is pointed at or has focus. */
   hint?: string | null;
 }
@@ -174,7 +158,7 @@ function ModelRow({
   hintContainer,
 }: {
   option: ModelOption;
-} & Pick<ModelSectionProps, "disabled" | "hintContainer">) {
+} & Pick<ModelGroupProps, "disabled" | "hintContainer">) {
   const row = (
     <MenuRadioItem
       value={option.value}
@@ -199,7 +183,7 @@ function ModelRow({
   );
 }
 
-interface ModelSectionProps {
+interface ModelGroupProps {
   title: string;
   /** Names the prices, where they need it. */
   priceTitle?: string;
@@ -209,11 +193,9 @@ interface ModelSectionProps {
   value: string;
   disabled?: boolean;
   onSelect: (value: string) => void;
-  /** More rows of the section, below its models. */
-  children?: ReactNode;
 }
 
-function ModelSection({
+function ModelGroup({
   title,
   priceTitle,
   hintContainer,
@@ -221,25 +203,37 @@ function ModelSection({
   value,
   disabled,
   onSelect,
-  children,
-}: ModelSectionProps) {
+}: ModelGroupProps) {
   if (options.length === 0) return null;
   return (
+    <MenuRadioGroup name={title} value={value} onValueChange={onSelect}>
+      <MenuGroupLabel variant="caption">
+        {title}
+        {priceTitle && <span className="mr-5.5 ml-auto font-normal">{priceTitle}</span>}
+      </MenuGroupLabel>
+      {options.map((option) => (
+        <ModelRow
+          key={option.value}
+          option={option}
+          disabled={disabled}
+          hintContainer={hintContainer}
+        />
+      ))}
+    </MenuRadioGroup>
+  );
+}
+
+function ModelSection({
+  children,
+  ...group
+}: ModelGroupProps & {
+  /** More rows of the section, below its models. */
+  children?: ReactNode;
+}) {
+  if (group.options.length === 0) return null;
+  return (
     <>
-      <MenuRadioGroup name={title} value={value} onValueChange={onSelect}>
-        <MenuGroupLabel variant="caption">
-          {title}
-          {priceTitle && <span className="mr-5.5 ml-auto font-normal">{priceTitle}</span>}
-        </MenuGroupLabel>
-        {options.map((option) => (
-          <ModelRow
-            key={option.value}
-            option={option}
-            disabled={disabled}
-            hintContainer={hintContainer}
-          />
-        ))}
-      </MenuRadioGroup>
+      <ModelGroup {...group} />
       {children}
       <MenuSeparator className="last:hidden" />
     </>
@@ -322,14 +316,14 @@ function chatChoices({ providers, paysWithCredits }: AgentStatus) {
     .flatMap(({ id, models }) =>
       models.map(({ id: modelId, name }) => {
         const choice = { providerId: id, modelId };
-        const level = chatCostLevel(modelId);
+        const price = chatRate(modelId, { inCredits: paysWithCredits });
         return {
           choice,
           name,
           value: optionValue(choice),
           provider: id,
-          price: level && <CostDots level={level} />,
-          hint: chatCostText(modelId, { inCredits: paysWithCredits }),
+          price,
+          hint: price && "Long chats and higher effort cost more",
         };
       }),
     );
@@ -353,13 +347,26 @@ export function ModelPicker({
   const chatOption = chatOptions.find(({ value }) => value === chatValue);
   const chatChoice = chatOption?.choice;
   const musicWithKey = new Set(music.configuredProviderIds);
-  const musicOptions = MUSIC_PROVIDER_IDS.filter((id) => musicWithKey.has(id)).map((id) => ({
-    value: id,
-    provider: id,
-    price: musicRate(id, payment, music.newSongsOnlyIds),
-    hint: addPartsHint({ ...music, activeProviderId: id }),
-    ...MUSIC_MODELS[id],
-  }));
+  const musicOptions = MUSIC_PROVIDER_IDS.filter((id) => musicWithKey.has(id)).map((id) => {
+    const inCredits = isMusicOnCredits(id, payment, music.newSongsOnlyIds);
+    return {
+      value: id,
+      provider: id,
+      price: musicRate(id, { inCredits }),
+      hint: addPartsHint({ ...music, activeProviderId: id }),
+      needsOwnKey: payment === "credits" && !inCredits,
+      ...MUSIC_MODELS[id],
+    };
+  });
+
+  const musicGroup = {
+    hintContainer: picker,
+    value: music.activeProviderId,
+    disabled: music.isBusy,
+    onSelect: (next: string) => {
+      if (isMusicProviderId(next)) void music.selectProvider(next);
+    },
+  };
 
   // Lyria uses the Gemini key, which chat already lists.
   const missingKeys: ModelProvider[] = chat.providers
@@ -395,7 +402,7 @@ export function ModelPicker({
           )}
           <ModelSection
             title="Chat"
-            priceTitle="Cost per message"
+            priceTitle="Usual cost per message"
             hintContainer={picker}
             options={chatOptions}
             value={chatValue}
@@ -412,15 +419,16 @@ export function ModelPicker({
             )}
           </ModelSection>
           <ModelSection
+            {...musicGroup}
             title="Music"
-            hintContainer={picker}
-            options={musicOptions}
-            value={music.activeProviderId}
-            disabled={music.isBusy}
-            onSelect={(next) => {
-              if (isMusicProviderId(next)) void music.selectProvider(next);
-            }}
-          />
+            options={musicOptions.filter(({ needsOwnKey }) => !needsOwnKey)}
+          >
+            <ModelGroup
+              {...musicGroup}
+              title="Uses your own key"
+              options={musicOptions.filter(({ needsOwnKey }) => needsOwnKey)}
+            />
+          </ModelSection>
           {missingKeys.length > 0 && onOpenSettings && (
             <AddKeyItem missingKeys={missingKeys} onSelect={onOpenSettings} />
           )}
