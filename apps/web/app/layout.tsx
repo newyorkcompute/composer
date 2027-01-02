@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import localFont from "next/font/local";
 import { Suspense } from "react";
 import { CountVisits } from "@/components/CountVisits";
+import { PlayerProvider } from "@/components/songs/Player";
 import { VercelAnalytics } from "@/components/VercelAnalytics";
 import { SITE_URL, X_PREVIEW } from "@/lib/site";
 import "./globals.css";
@@ -30,7 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // Takes the place of the font name in theme.css.
     <html lang="en" style={{ "--font-family-sans": geist.style.fontFamily } as CSSProperties}>
       <body>
-        {children}
+        <PlayerProvider>{children}</PlayerProvider>
         {process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && (
           // The address of a song's or a person's page isn't known when the site is built.
           <Suspense>

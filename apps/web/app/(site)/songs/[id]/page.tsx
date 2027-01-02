@@ -16,6 +16,7 @@ import { LikeButton } from "@/components/songs/LikeButton";
 import { ReportSong } from "@/components/songs/ReportDialog";
 import { ShareButton } from "@/components/songs/ShareButton";
 import { ProfileLink, SongLink } from "@/components/songs/links";
+import type { PlayerSong } from "@/components/songs/Player";
 import { SharedPicture } from "@/components/songs/SharedPicture";
 import { songTime } from "@/components/songs/song-time";
 import { SongPlayback } from "@/components/songs/SongPlayback";
@@ -80,7 +81,7 @@ export default async function SongPage({ params }: PageProps<"/songs/[id]">) {
 
   return (
     <Page className="site-width pt-[clamp(28px,4vw,56px)]">
-      <SongPlayback songId={song.id}>
+      <SongPlayback song={playerSong(song)}>
         <div className="flex flex-col gap-10">
           <header
             className="song-stage grid items-center gap-x-10 gap-y-6 p-4.5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_19.5rem]"
@@ -96,7 +97,7 @@ export default async function SongPage({ params }: PageProps<"/songs/[id]">) {
             </SharedPicture>
             <div className="flex min-w-0 flex-col gap-8 lg:self-stretch">
               <div className="flex items-center gap-4.5">
-                <PlayButton title={song.title} />
+                <PlayButton />
                 <div className="min-w-0">
                   <h1 className="page-title wrap-break-word">{song.title}</h1>
                   <ProfileLink
@@ -108,7 +109,7 @@ export default async function SongPage({ params }: PageProps<"/songs/[id]">) {
                 </div>
               </div>
               <div className="mt-auto">
-                <SongWave title={song.title} seconds={song.seconds} loudness={song.loudness} marks={marks} />
+                <SongWave marks={marks} />
               </div>
             </div>
           </header>
@@ -164,6 +165,11 @@ export default async function SongPage({ params }: PageProps<"/songs/[id]">) {
       </SongPlayback>
     </Page>
   );
+}
+
+/** Only what the player shows, as all of it is sent to the browser. */
+function playerSong({ id, title, cover, cover_picture, seconds, loudness, profiles }: Song): PlayerSong {
+  return { id, title, cover, cover_picture, seconds, loudness, artist: { name: profiles.name } };
 }
 
 /** Behind the song: from their own picture, or the one that goes with ours. */

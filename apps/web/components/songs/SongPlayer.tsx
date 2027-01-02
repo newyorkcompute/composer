@@ -17,13 +17,14 @@ export interface SongMark {
   seconds: number;
 }
 
-export function PlayButton({ title }: { title: string }) {
-  const { isPlaying, toggle } = useSongPlayback();
+export function PlayButton() {
+  const { song, playback, toggle } = useSongPlayback();
+  const isPlaying = playback?.isPlaying ?? false;
   return (
     // The default button sets its own colors, more strongly than a class can.
     <Button
       variant="link"
-      aria-label={`${isPlaying ? "Pause" : "Play"} ${title}`}
+      aria-label={`${isPlaying ? "Pause" : "Play"} ${song.title}`}
       onClick={toggle}
       className="size-15 rounded-full bg-(--color-on-cover) text-(--cover-color) hover:bg-(--color-on-cover)/85 sm:size-17 [&_svg]:size-6! [&_svg]:fill-current"
     >
@@ -33,26 +34,18 @@ export function PlayButton({ title }: { title: string }) {
 }
 
 /** The song's wave to move through, and a letter for each comment where it belongs. */
-export function SongWave({
-  title,
-  seconds,
-  loudness,
-  marks,
-}: {
-  title: string;
-  seconds: number;
-  loudness: number[];
-  marks: SongMark[];
-}) {
-  const { audioRef, isPlaying, second, moveTo } = useSongPlayback();
-  const current = isPlaying || second > 0 ? latestMark(marks, second) : undefined;
+export function SongWave({ marks }: { marks: SongMark[] }) {
+  const { song, playback, moveTo } = useSongPlayback();
+  const { title, seconds, loudness } = song;
+  const second = playback?.second ?? 0;
+  const current = playback?.isPlaying || second > 0 ? latestMark(marks, second) : undefined;
   return (
     <div>
       <Waveform
         title={title}
         seconds={seconds}
         loudness={loudness}
-        playback={{ audioRef, isPlaying, second }}
+        playback={playback}
         onMove={moveTo}
         className="h-21 has-focus-visible:outline-(--color-on-cover) sm:h-32"
         aheadClassName="text-(--color-on-cover-ahead)"

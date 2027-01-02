@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import Image from "next/image";
 import googleLogo from "@composer/ui/company-logos/google.svg";
 import { CompanyLogo } from "@composer/ui/components/company-logo";
@@ -11,9 +11,13 @@ import {
   PopoverTrigger,
 } from "@composer/ui/components/popover";
 import { ProfileLink, SongLink } from "@/components/songs/links";
+import { usePlayer } from "@/components/songs/Player";
 import { PlayPauseIcon } from "@/components/songs/PlayPauseIcon";
 import { SharedPicture } from "@/components/songs/SharedPicture";
 import { songTime } from "@/components/songs/song-time";
+import { useExactTime } from "@/components/songs/use-exact-time";
+import type { WaveformPlayback } from "@/components/songs/Waveform";
+import { COVER_PICTURES } from "@/components/songs/covers";
 import { DEMO_ARTIST, DEMO_SONGS, type DemoSong } from "./songs";
 
 /**
@@ -21,43 +25,7 @@ import { DEMO_ARTIST, DEMO_SONGS, type DemoSong } from "./songs";
  * With `hasSongPages`, each one links to its page and its artist.
  */
 export function DemoSongs({ hasSongPages }: { hasSongPages: boolean }) {
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const [current, setCurrent] = useState<DemoSong>();
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [seconds, setSeconds] = useState(0);
-
-  // The audio element reports its time only four times a second, which looks jerky.
-  useEffect(() => {
-    if (!isPlaying) return;
-    let frame = requestAnimationFrame(function follow() {
-      if (audioRef.current) setSeconds(audioRef.current.currentTime);
-      frame = requestAnimationFrame(follow);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [isPlaying]);
-
-  function togglePlaying(song: DemoSong) {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (song !== current) {
-      audio.src = song.url;
-      setCurrent(song);
-      setSeconds(0);
-    } else if (isPlaying) {
-      audio.pause();
-      return;
-    } else if (audio.error) {
-      // After a failed load, only this makes it ask for the song again.
-      audio.load();
-    }
-    // It fails when the song can't load, or when another one is picked before it starts.
-    audio.play().catch(() => setIsPlaying(!audio.paused && !audio.error));
-  }
-
-  function moveTo(position: number) {
-    if (audioRef.current) audioRef.current.currentTime = position;
-    setSeconds(position);
-  }
+  const { current, playback, play, pause, moveTo } = usePlayer();
 
   return (
     <section aria-labelledby="demo-songs-title" className="flex flex-col gap-8">
@@ -70,27 +38,21 @@ export function DemoSongs({ hasSongPages }: { hasSongPages: boolean }) {
           Composer.
         </p>
       </div>
-      {/* react-doctor-disable-next-line react-doctor/media-has-caption -- the words are under Lyrics */}
-      <audio
-        ref={audioRef}
-        preload="none"
-        onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
-        onError={() => setIsPlaying(false)}
-        onEnded={() => moveTo(0)}
-      />
       <ul className="demo-songs">
-        {DEMO_SONGS.map((song) => (
-          <SongCard
-            key={song.id}
-            song={song}
-            hasPage={hasSongPages}
-            isPlaying={isPlaying && song === current}
-            seconds={song === current ? seconds : undefined}
-            onToggle={() => togglePlaying(song)}
-            onMove={moveTo}
-          />
-        ))}
+        {DEMO_SONGS.map((demo) => {
+          const isCurrent = demo.id === current?.id;
+          const song = { ...demo, hasPage: hasSongPages };
+          return (
+            <SongCard
+              key={demo.id}
+              song={demo}
+              hasPage={hasSongPages}
+              playback={isCurrent ? playback : undefined}
+              onToggle={() => (isCurrent && playback.isPlaying ? pause() : play(song))}
+              onMove={(seconds) => moveTo(song, seconds)}
+            />
+          );
+        })}
       </ul>
     </section>
   );
@@ -99,25 +61,24 @@ export function DemoSongs({ hasSongPages }: { hasSongPages: boolean }) {
 function SongCard({
   song,
   hasPage,
-  isPlaying,
-  seconds,
+  playback,
   onToggle,
   onMove,
 }: {
   song: DemoSong;
   hasPage: boolean;
-  isPlaying: boolean;
   /** Only for the song that was played last. */
-  seconds?: number;
+  playback?: WaveformPlayback;
   onToggle: () => void;
   onMove: (seconds: number) => void;
 }) {
+  const isPlaying = playback?.isPlaying ?? false;
   return (
     <li className="flex min-w-0 flex-col gap-3">
       <div className="demo-song-cover">
         <SharedPicture of={`song-${song.id}`}>
           <Image
-            src={song.cover}
+            src={COVER_PICTURES[song.cover]}
             alt=""
             sizes="(min-width: 1176px) 176px, (min-width: 1024px) 15vw, (min-width: 640px) 30vw, 45vw"
           />
@@ -132,25 +93,7 @@ function SongCard({
             <PlayPauseIcon isPlaying={isPlaying} />
           </span>
         </button>
-        {seconds !== undefined && (
-          <div className="demo-song-position">
-            <div aria-hidden className="demo-song-line">
-              <div style={{ width: `${(seconds / song.seconds) * 100}%` }} />
-            </div>
-            <span aria-hidden className="demo-song-time">
-              {songTime(seconds)}
-            </span>
-            {/* eslint-disable-next-line no-restricted-syntax -- invisible, over the drawn line */}
-            <input
-              type="range"
-              aria-label={`Position in ${song.title}`}
-              aria-valuetext={`${songTime(seconds)} of ${songTime(song.seconds)}`}
-              max={song.seconds}
-              value={Math.floor(seconds)}
-              onChange={(event) => onMove(event.target.valueAsNumber)}
-            />
-          </div>
-        )}
+        {playback && <SongPosition song={song} playback={playback} onMove={onMove} />}
       </div>
       <div className="flex flex-col items-start">
         <h3 className="font-medium">
@@ -204,5 +147,41 @@ function SongCard({
         </Popover>
       </div>
     </li>
+  );
+}
+
+function SongPosition({
+  song,
+  playback,
+  onMove,
+}: {
+  song: DemoSong;
+  playback: WaveformPlayback;
+  onMove: (seconds: number) => void;
+}) {
+  const { second } = playback;
+  const lineRef = useRef<HTMLDivElement>(null);
+  useExactTime(playback, song.seconds, (played) => {
+    if (lineRef.current) lineRef.current.style.width = `${played * 100}%`;
+  });
+
+  return (
+    <div className="demo-song-position">
+      <div aria-hidden className="demo-song-line">
+        <div ref={lineRef} />
+      </div>
+      <span aria-hidden className="demo-song-time">
+        {songTime(second)}
+      </span>
+      {/* eslint-disable-next-line no-restricted-syntax -- invisible, over the drawn line */}
+      <input
+        type="range"
+        aria-label={`Position in ${song.title}`}
+        aria-valuetext={`${songTime(second)} of ${songTime(song.seconds)}`}
+        max={song.seconds}
+        value={second}
+        onChange={(event) => onMove(event.target.valueAsNumber)}
+      />
+    </div>
   );
 }
