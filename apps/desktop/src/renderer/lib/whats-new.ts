@@ -3,10 +3,10 @@
  * with at most three points. docs/releasing.md says when.
  */
 export const WHATS_NEW = {
-  version: "0.1.13",
+  version: "0.1.14",
   points: [
-    "A Publish button at the top, and a link to share when it’s done",
-    "Start fresh in the chat, and bring earlier messages back",
-    "New parts fit songs of up to five minutes, also on credits",
+    "A small wave shows that the chat is thinking or working",
+    "Press Send while you dictate, and your message goes right out",
+    "Publish uses the name on your page, without asking each time",
   ],
 };
