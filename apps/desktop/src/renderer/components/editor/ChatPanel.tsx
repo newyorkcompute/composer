@@ -70,6 +70,9 @@ export interface ChatPanelProps {
   agentAvailabilityRefreshToken?: number;
 }
 
+const addWords = (typed: string, spoken: string) =>
+  typed.trim() ? `${typed.trimEnd()} ${spoken}` : spoken;
+
 /** For a button that goes away once it is pressed. */
 const thenFocus = (box: RefObject<HTMLElement | null>, action: (() => void) | undefined) =>
   action &&
@@ -121,10 +124,14 @@ export const ChatPanel = memo(function ChatPanel({
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const typedTextRef = useRef<TypedText | null>(null);
   const { draftPictures } = viewModel;
-  const handleSubmit = () => {
-    if (agentSendBlocked || draftPictures.isReading) return;
-    typedTextRef.current = measureTypedText(promptRef.current);
-    viewModel.handleSend(viewModel.prompt, draftPictures.pictures, viewModel.draftClipId);
+  /** Until it can go out, a message stays in the box. */
+  const submit = (text: string) => {
+    if (agentSendBlocked || draftPictures.isReading) {
+      viewModel.setPrompt(text);
+      return;
+    }
+    typedTextRef.current = measureTypedText(promptRef.current, text);
+    viewModel.handleSend(text, draftPictures.pictures, viewModel.draftClipId);
   };
 
   const handleChatRequest = useEffectEvent(({ text, isDraft, clipId }: ChatRequest) => {
@@ -176,15 +183,6 @@ export const ChatPanel = memo(function ChatPanel({
     putTextBack(text, clipId);
   };
   const isBoxShown = isOpen && !needsSetup;
-  const dictation = useDictation({
-    isAvailable: agentStatus != null && canDictate(agentStatus),
-    isBoxShown,
-    names: viewModel.store.committed.tracks.map(({ name }) => name),
-    onText: (text) => {
-      viewModel.setPrompt((typed) => (typed.trim() ? `${typed.trimEnd()} ${text}` : text));
-      promptRef.current?.focus();
-    },
-  });
   const attachment = useClipAttachment({
     isBoxShown,
     draftClipId: viewModel.draftClipId,
@@ -192,6 +190,19 @@ export const ChatPanel = memo(function ChatPanel({
     setDraftClipId: viewModel.setDraftClipId,
     isSongBusy: viewModel.isWorking,
     promptRef,
+  });
+  const dictation = useDictation({
+    isAvailable: agentStatus != null && canDictate(agentStatus),
+    isBoxShown,
+    names: viewModel.store.committed.tracks.map(({ name }) => name),
+    songKey: viewModel.persistenceKey,
+    onText: (spoken, isSent) => {
+      const text = addWords(viewModel.prompt, spoken);
+      // Audio that is still being added belongs to this message.
+      if (isSent && attachment.status === "idle") submit(text);
+      else viewModel.setPrompt(text);
+      promptRef.current?.focus();
+    },
   });
   const { draggedFiles, dropHandlers, takeFiles } = useChatFileDrop({
     onPictures: (files) => void draftPictures.addFiles(files),
@@ -381,7 +392,7 @@ export const ChatPanel = memo(function ChatPanel({
           tracks={viewModel.store.committed.tracks}
           referenceConditioningClipName={viewModel.referenceConditioningClip?.name}
           onPromptChange={viewModel.setPrompt}
-          onSend={handleSubmit}
+          onSend={() => submit(viewModel.prompt)}
           onStop={viewModel.stop}
           onDismissContextRef={viewModel.dismissContextRef}
           onAudioTargetClear={onAudioTargetClear}

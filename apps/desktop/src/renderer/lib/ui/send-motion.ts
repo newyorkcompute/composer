@@ -1,4 +1,4 @@
-/** The words in the message box, where they start and when they were sent. */
+/** The words of a message, where they start in the box and when they were sent. */
 export interface TypedText {
   words: string;
   left: number;
@@ -9,8 +9,9 @@ export interface TypedText {
 /** A message that waited longer in line no longer comes from the box. */
 const MAX_WAIT_MS = 1000;
 
-export function measureTypedText(box: HTMLTextAreaElement | null): TypedText | null {
-  const words = box?.value.trim();
+/** Words that were spoken are sent from the box without ever showing in it. */
+export function measureTypedText(box: HTMLTextAreaElement | null, text: string): TypedText | null {
+  const words = text.trim();
   if (!box || !words) return null;
   return { words, ...textStart(box), sentAt: performance.now() };
 }

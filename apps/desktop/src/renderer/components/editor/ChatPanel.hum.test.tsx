@@ -36,6 +36,7 @@ vi.mock("@/lib/audio/audio-engine", async (original) => ({
   ...(await original<typeof import("@/lib/audio/audio-engine")>()),
   audioEngine: { stop: vi.fn(), getCurrentBeat: () => 0 },
 }));
+vi.mock("@/lib/audio/speech-wav", () => ({ toSpeechWav: async () => new Uint8Array([1]) }));
 vi.mock("@/lib/audio/count-in", () => ({ startCountIn: async () => countIn }));
 vi.mock("@/lib/editor/drop-import-audio", () => ({ loadAudioDurationBeats: async () => 8 }));
 vi.mock("@/lib/editor/match-loop-tempo", () => ({ readLoop: async () => null, alignLoop: () => null }));
@@ -334,6 +335,23 @@ describe("humming in the chat", () => {
     expect(fireEvent.drop(chat, { dataTransfer })).toBe(false);
     expect(await screen.findByRole("button", { name: "Remove voice memo" })).toBeVisible();
     expect(trackNames()).toEqual([...demoNames, "voice memo"]);
+  });
+
+  it("keeps spoken words in the box while an audio file for them is added", async () => {
+    const { user, importAudioData } = await openChat();
+    let heard: (text: string) => void = noop;
+    vi.mocked(window.composer.dictation.transcribe).mockReturnValue(
+      new Promise((resolve) => (heard = resolve)),
+    );
+    importAudioData.mockReturnValue(new Promise(noop));
+    await user.click(button("Dictate"));
+    await user.click(button("Send message"));
+    await waitFor(() => expect(window.composer.dictation.transcribe).toHaveBeenCalled());
+    fireEvent.drop(box(), { dataTransfer: transfer(voiceMemo("audio/wav")) });
+    await waitFor(() => expect(importAudioData).toHaveBeenCalled());
+    await act(async () => heard("play this on piano"));
+    expect(box()).toHaveValue("play this on piano");
+    expect(window.composer.agent.stream).not.toHaveBeenCalled();
   });
 
   it("attaches a pasted audio file, which Finder gives its name as text", async () => {
