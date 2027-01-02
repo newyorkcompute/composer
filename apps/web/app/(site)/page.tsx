@@ -19,6 +19,7 @@ import { Button } from "@composer/ui/components/button";
 import { Page } from "@/components/Page";
 import { BandDemo } from "@/components/band-demo/BandDemo";
 import { DemoSongs } from "@/components/demo-songs/DemoSongs";
+import { HearSongButton } from "@/components/demo-songs/HearSongButton";
 import { AppPicture } from "@/components/site/AppPicture";
 import { DownloadForMac } from "@/components/site/DownloadForMac";
 import { EmailForm } from "@/components/site/EmailForm";
@@ -88,7 +89,7 @@ export default async function HomePage() {
             </p>
           </div>
           {download ? (
-            <DownloadForMac url={download}>
+            <DownloadForMac url={download} besideSend={<HearSongButton hasSongPages={songsAreOn()} />}>
               <FreeOfferLine className="text-sm" />
             </DownloadForMac>
           ) : (

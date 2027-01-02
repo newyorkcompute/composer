@@ -18,14 +18,15 @@ import { songTime } from "@/components/songs/song-time";
 import { useExactTime } from "@/components/songs/use-exact-time";
 import type { WaveformPlayback } from "@/components/songs/Waveform";
 import { COVER_PICTURES } from "@/components/songs/covers";
-import { DEMO_ARTIST, DEMO_SONGS, type DemoSong } from "./songs";
+import { DEMO_ARTIST, demoPlaylist, type DemoSong } from "./songs";
 
 /**
- * Songs to hear on request, one at a time. A song loads only after its first press.
+ * Songs to hear on request, one after another. A song loads only when it plays.
  * With `hasSongPages`, each one links to its page and its artist.
  */
 export function DemoSongs({ hasSongPages }: { hasSongPages: boolean }) {
   const { current, playback, play, pause, moveTo } = usePlayer();
+  const queue = demoPlaylist(hasSongPages);
 
   return (
     <section aria-labelledby="demo-songs-title" className="flex flex-col gap-8">
@@ -39,16 +40,15 @@ export function DemoSongs({ hasSongPages }: { hasSongPages: boolean }) {
         </p>
       </div>
       <ul className="demo-songs">
-        {DEMO_SONGS.map((demo) => {
-          const isCurrent = demo.id === current?.id;
-          const song = { ...demo, hasPage: hasSongPages };
+        {queue.map((song) => {
+          const isCurrent = song.id === current?.id;
           return (
             <SongCard
-              key={demo.id}
-              song={demo}
+              key={song.id}
+              song={song}
               hasPage={hasSongPages}
               playback={isCurrent ? playback : undefined}
-              onToggle={() => (isCurrent && playback.isPlaying ? pause() : play(song))}
+              onToggle={() => (isCurrent && playback.isPlaying ? pause() : play(song, { queue }))}
               onMove={(seconds) => moveTo(song, seconds)}
             />
           );
