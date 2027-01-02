@@ -85,11 +85,11 @@ const missingFromSong = extract(({ document }) => {
 });
 
 /**
- * Recording without a keyboard, stopping while a recording starts or right after, or undoing a track
- * while it still loads a sound that was dropped on it.
+ * Recording without a keyboard, stopping while a recording starts or right after, undoing a track
+ * while it still loads a sound that was dropped on it, or removing a clip while its stems are made.
  */
 const EXPECTED_ERRORS =
-  /^(No MIDI keyboard found|Playback stopped before recording began|The recording was too short to keep|"Beep\.wav" was not loaded, because its track is gone or locked)/;
+  /^(No MIDI keyboard found|Playback stopped before recording began|The recording was too short to keep|"Beep\.wav" was not loaded, because its track is gone or locked|The clip was deleted or got other audio while its stems)/;
 
 const errorMessages = extract(({ document }) =>
   [

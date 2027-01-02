@@ -459,6 +459,20 @@ describe("clip-edit", () => {
     expect(audibleAfter).toEqual(audibleBefore);
   });
 
+  it.each([10.00004, 9.99996])("leaves out a rest of a note that is too short to save, cut at beat %f", (beat) => {
+    const startsOrEndsAtCut = [
+      { ...midiClip.notes[0]!, id: "before", startBeat: 9, durationBeats: 1 },
+      { ...midiClip.notes[0]!, id: "after", startBeat: 10, durationBeats: 1 },
+    ];
+    const clip = { ...midiClip, notes: startsOrEndsAtCut };
+    const split = splitMidiClipAtBeat(clip, beat)!;
+    const shorter = resizeMidiClipContent(clip, beat - clip.startBeat, 32, null);
+
+    expect(split.left.notes.map(({ id }) => id)).toEqual(["before"]);
+    expect(split.right.notes).toHaveLength(1);
+    expect(shorter.notes.map(({ id }) => id)).toEqual(["before"]);
+  });
+
   it("rejects invalid MIDI split boundaries", () => {
     expect(splitMidiClipAtBeat(midiClip, 8)).toBeNull();
     expect(splitMidiClipAtBeat(midiClip, 12)).toBeNull();

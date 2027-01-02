@@ -15,6 +15,7 @@ import {
   type TrackId,
 } from "./index";
 import { createClipId, createNoteId } from "./helpers";
+import { isNoteLongEnough, notesWithin } from "./midi-clip-takes";
 import { splitClipEnvelopeAtBeat, type SplitClipEnvelope } from "./clip-envelope";
 import { snapBeatsForMode, type SnapMode } from "./snap-grid";
 import { barBeats } from "./time-signature";
@@ -497,8 +498,8 @@ function splitMidiNotesAtBeat(
   const rightNotes: MidiNote[] = [];
   for (const note of expandedMidiClipNotes(clip)) {
     const { left, right } = partitionNoteAtBeat(note, splitBeat);
-    if (left && left.durationBeats > EPSILON) leftNotes.push(left);
-    if (right && right.durationBeats > EPSILON) rightNotes.push({ ...right, id: nextNoteId() });
+    if (left && isNoteLongEnough(left)) leftNotes.push(left);
+    if (right && isNoteLongEnough(right)) rightNotes.push({ ...right, id: nextNoteId() });
   }
   return { leftNotes, rightNotes };
 }
@@ -782,17 +783,7 @@ export function resizeMidiClipContent(
       note.startBeat + note.durationBeats > loop.sourceStartBeat + EPSILON,
   );
 
-  const notes: MidiNote[] = [];
-  for (const note of sourceNotes) {
-    const clippedStart = Math.max(note.startBeat, clip.startBeat);
-    const clippedEnd = Math.min(note.startBeat + note.durationBeats, clipEnd);
-    if (clippedEnd - clippedStart <= EPSILON) continue;
-    notes.push({
-      ...note,
-      startBeat: clippedStart,
-      durationBeats: clippedEnd - clippedStart,
-    });
-  }
+  const notes = notesWithin(sourceNotes, clip.startBeat, clipEnd);
 
   if (
     durationBeats === clip.durationBeats &&
