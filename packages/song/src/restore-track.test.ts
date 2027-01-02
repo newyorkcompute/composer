@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { addClipTake, clipTakes, removeClipTakes, selectTakeInProject } from "./clip-takes";
+import { splitMidiClipAtBeat } from "./clip-edit";
 import { EMPTY_PROJECT } from "./empty";
 import { applyPatches, createEmptyAudioTrack, createEmptyMidiTrack } from "./helpers";
-import { addMidiClipTake } from "./midi-clip-takes";
+import { joinMidiClips } from "./join-clips";
+import { addMidiClipTake, midiClipTakes, removeMidiClipTakes } from "./midi-clip-takes";
 import { createProjectFile, parseProjectFile } from "./project-file";
 import { restoreTrack } from "./restore-track";
 import { createSharedEffect } from "./shared-effects";
@@ -136,6 +138,65 @@ describe("restoreTrack", () => {
     });
     const looped = change(SONG, "drums", { clips: [{ ...clip!, loopLengthBeats: 4 }] });
     expect(track(restored(now, "drums", looped).project, "drums").clips[0]!.otherTakes).toBeUndefined();
+  });
+
+  it("keeps a new MIDI take that got the number of a removed one, also after saving", () => {
+    const two = addMidiClipTake(midiClip("drums"), [note("old", 50)]);
+    const before = change(SONG, "drums", { clips: [two] });
+    const retaken = addMidiClipTake(removeMidiClipTakes(two, [2]), [note("new", 60)]);
+    const now = parseProjectFile(
+      createProjectFile(change(SONG, "drums", { clips: [retaken] })),
+    ).project;
+    const takes = midiClipTakes(track(restored(now, "drums", before).project, "drums").clips[0]!);
+    expect(takes.map(({ number, notes }) => [number, notes[0]!.id])).toEqual([
+      [1, "drums-note"],
+      [2, "old"],
+      [3, "new"],
+    ]);
+  });
+
+  it("keeps a new MIDI take that is the only one left, also after its clip was split and joined", () => {
+    const two = addMidiClipTake(midiClip("drums"), [note("old", 50)]);
+    const before = change(SONG, "drums", { clips: [two] });
+    const retaken = addMidiClipTake(removeMidiClipTakes(two, [2]), [note("new", 60)]);
+    const { left, right } = splitMidiClipAtBeat(removeMidiClipTakes(retaken, [1]), 8)!;
+    const now = change(SONG, "drums", { clips: [joinMidiClips([left, right], 100)!] });
+    const takes = midiClipTakes(track(restored(now, "drums", before).project, "drums").clips[0]!);
+    expect(takes.map(({ number, notes }) => [number, notes[0]!.id])).toEqual([
+      [1, "drums-note"],
+      [2, "old"],
+      [3, "new"],
+    ]);
+  });
+
+  it("keeps a clip joined from an old and a new MIDI take, whichever comes first", () => {
+    const two = addMidiClipTake(midiClip("drums"), [note("old", 50)]);
+    const before = change(SONG, "drums", { clips: [two] });
+    const { left, right } = splitMidiClipAtBeat(two, 8)!;
+    const retake = (clip: MidiClip) =>
+      addMidiClipTake(removeMidiClipTakes(clip, [2]), [{ ...note("new", 60), startBeat: clip.startBeat }]);
+    for (const pieces of [[left, retake(right)], [retake(left), right]]) {
+      for (const takes of [pieces, pieces.map((clip) => removeMidiClipTakes(clip, [1]))]) {
+        const now = change(SONG, "drums", { clips: [joinMidiClips(takes, 100)!] });
+        const [clip] = track(restored(now, "drums", before).project, "drums").clips;
+        expect(midiClipTakes(clip!).at(-1)).toMatchObject({
+          number: 3,
+          notes: expect.arrayContaining([expect.objectContaining({ id: "new" })]),
+        });
+      }
+    }
+  });
+
+  it("doesn't take an edited or split MIDI take for a new one", () => {
+    const two = addMidiClipTake(midiClip("drums"), [note("old", 50)]);
+    const before = change(SONG, "drums", { clips: [two] });
+    const edited = applyPatches(before, [setNotes("drums")]);
+    expect(track(restored(edited, "drums", before).project, "drums")).toEqual(track(before, "drums"));
+    const { left, right } = splitMidiClipAtBeat(two, 8)!;
+    const split = change(SONG, "drums", { clips: [left, right] });
+    expect(track(restored(split, "drums", before).project, "drums")).toEqual(track(before, "drums"));
+    const joined = change(SONG, "drums", { clips: [joinMidiClips([left, right], 100)!] });
+    expect(track(joined, "drums").clips[0]!.take).toEqual(two.take);
   });
 
   it("gives audio the length it has at the song's tempo now", () => {

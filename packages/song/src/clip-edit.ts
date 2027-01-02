@@ -524,8 +524,9 @@ export function splitMidiClipAtBeat(
   }
 
   const { leftNotes, rightNotes } = splitMidiNotesAtBeat(clip, splitBeat, nextNoteId);
-  const otherTakes = clip.otherTakes?.map(({ number }) => ({
+  const otherTakes = clip.otherTakes?.map(({ number, id }) => ({
     number,
+    id,
     ...splitMidiNotesAtBeat(selectMidiClipTake(clip, number), splitBeat, nextNoteId),
   }));
 
@@ -543,6 +544,7 @@ export function splitMidiClipAtBeat(
       notes: leftNotes,
       otherTakes: otherTakes?.map((take) => ({
         number: take.number,
+        id: take.id,
         startBeat: clip.startBeat,
         notes: take.leftNotes,
       })),
@@ -557,6 +559,7 @@ export function splitMidiClipAtBeat(
       notes: rightNotes,
       otherTakes: otherTakes?.map((take) => ({
         number: take.number,
+        id: take.id,
         startBeat: splitBeat,
         notes: take.rightNotes,
       })),

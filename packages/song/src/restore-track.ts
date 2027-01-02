@@ -138,9 +138,13 @@ function withNewerTakes(restored: Track, current: Track | undefined): Track {
         // A loop belongs to the whole clip and would cut takes that were written out since.
         if (!later || isMidiClipLooping(clip) || isMidiClipLooping(later)) return clip;
         const takes = midiClipTakes(clip);
-        // By number, because the same take has other notes once it was edited.
+        // Not by its notes, which can have been edited since. Takes from older versions have no id.
         const newest = takes.at(-1)!.number;
-        return addTakes(clip, takes, midiClipTakes(later).filter(({ number }) => number > newest));
+        const ids = new Set(takes.map(({ id }) => id));
+        const newer = midiClipTakes(later).filter(({ id, number }) =>
+          id ? !ids.has(id) : number > newest,
+        );
+        return addTakes(clip, takes, newer);
       }),
     };
   }

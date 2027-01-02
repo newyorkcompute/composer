@@ -3,6 +3,7 @@ import {
   expandedMidiClipNotesOverlappingRange,
   isMidiClipLooping,
 } from "./clip-loop";
+import { createClipId } from "./helpers";
 import { MIN_NOTE_BEATS } from "./project-file";
 import type { Beat, MidiClip, MidiClipTake, MidiNote } from "./types";
 
@@ -15,6 +16,7 @@ export function activeMidiTakeNumber(clip: MidiClip): number {
 export function midiClipTakes(clip: MidiClip): MidiClipTake[] {
   const playing: MidiClipTake = {
     number: activeMidiTakeNumber(clip),
+    id: clip.take?.id,
     startBeat: clip.startBeat,
     notes: clip.notes,
   };
@@ -54,7 +56,7 @@ function playMidiTake(clip: MidiClip, take: MidiClipTake, takes: readonly MidiCl
   return {
     ...clip,
     notes: notesInClip(clip, take),
-    take: { number: take.number },
+    take: { number: take.number, id: take.id },
     otherTakes: otherTakes.length > 0 ? otherTakes : undefined,
   };
 }
@@ -68,7 +70,12 @@ export function selectMidiClipTake(clip: MidiClip, takeNumber: number): MidiClip
 /** Add a take and play it. The clip keeps every earlier one. */
 export function addMidiClipTake(clip: MidiClip, notes: readonly MidiNote[]): MidiClip {
   const takes = midiClipTakes(clip);
-  const take = { number: takes.at(-1)!.number + 1, startBeat: clip.startBeat, notes };
+  const take = {
+    number: takes.at(-1)!.number + 1,
+    id: createClipId("take"),
+    startBeat: clip.startBeat,
+    notes,
+  };
   return playMidiTake(clip, take, takes);
 }
 
@@ -93,12 +100,14 @@ export function writeOutMidiClipLoop(
   const endBeat = clip.startBeat + clip.durationBeats;
   const looped = midiClipTakes(clip).map((take) => ({
     number: take.number,
+    id: take.id,
     // The playing take repeats from where its notes start, also before the clip. Others are cut first.
     clip: take.number === playingNumber ? clip : { ...clip, notes: notesInClip(clip, take) },
   }));
   if (looped.some((take) => loopedNoteCount(take.clip) > maxNotes)) return null;
   const takes = looped.map((take) => ({
     number: take.number,
+    id: take.id,
     startBeat: clip.startBeat,
     notes: expandedMidiClipNotesInRange(take.clip, clip.startBeat, endBeat)
       .filter(isNoteLongEnough)

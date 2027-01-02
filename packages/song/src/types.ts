@@ -59,6 +59,8 @@ export interface MidiNote {
 export interface MidiClipTake {
   /** Shown to the user. The first take is 1. */
   number: number;
+  /** Tells it from a later take that got its number once it was removed. The first take has none. */
+  id?: string;
   /** Where the clip started when these notes were put aside. They move along with it. */
   startBeat: Beat;
   notes: readonly MidiNote[];
@@ -77,7 +79,7 @@ export interface MidiClip {
   /** Optional arrangement color override (hex). */
   color?: string;
   /** The take now playing, when the clip has or had more than one. */
-  take?: Pick<MidiClipTake, "number">;
+  take?: Pick<MidiClipTake, "number" | "id">;
   otherTakes?: readonly MidiClipTake[];
 }
 
