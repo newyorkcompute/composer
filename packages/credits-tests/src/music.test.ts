@@ -30,6 +30,12 @@ it.each(Object.entries(MUSIC_JOBS))("Lyria: %s", async (name, job) => {
   expect(server.lyriaRequests).toHaveLength(name.includes("part") ? 2 : 1);
 });
 
+it("tells Google when the mix of a long song comes as an M4A", async () => {
+  const { request } = MUSIC_JOBS["a new part"];
+  await runMusicJob(app, { kind: "layer", request: { ...request, mix: Buffer.from(FILES.m4a, "latin1") } });
+  expect(JSON.stringify(server.lyriaRequests[0])).toContain("audio/m4a");
+});
+
 describe("songs that Google has no version of", () => {
   it.each(Object.entries(FILES))("uploads a %s file", async (_kind, start) => {
     const { providerSongId: _id, ...request } = MUSIC_JOBS["replace a section"].request;

@@ -45,7 +45,7 @@ describe("directLyria", () => {
       (lyria) =>
         lyria.addPart({
           requestId,
-          mix: audio.bytes,
+          mix: audio,
           description: "Jazz",
           part: "Bass",
           otherParts: "Drums",

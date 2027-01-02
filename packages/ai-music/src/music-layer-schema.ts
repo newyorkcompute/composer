@@ -24,7 +24,7 @@ export const musicLayerRequestSchema = musicLayerPromptSchema
     voice: musicLayerVoiceSchema.optional(),
     requestId: musicRequestIdSchema,
     providerId: z.enum(MUSIC_PROVIDER_IDS),
-    /** A mix of the selected bars, without the new part: an M4A for Mureka, which takes no WAV, and otherwise a WAV. */
+    /** A mix of the selected bars, without the new part: a WAV, or an M4A for Mureka, which takes no WAV, and when a WAV would be too large to send. */
     mix: z
       .custom<Uint8Array>((value) => value instanceof Uint8Array)
       .refine((mix) => mix.byteLength <= MAX_LAYER_UPLOAD_BYTES, {

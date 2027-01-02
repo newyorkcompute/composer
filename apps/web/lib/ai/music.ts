@@ -1,7 +1,7 @@
 import "server-only";
 import { after } from "next/server";
 
-import { isMusicCancelledError, MusicCancelledError } from "@composer/ai-music/errors";
+import { isMusicCancelledError, isMusicGenerationError, MusicCancelledError } from "@composer/ai-music/errors";
 import { LYRIA_SONG_MODEL_ID } from "@composer/ai-music/lyria-limits";
 import { directLyria, type LyriaService } from "@composer/ai-music/lyria-service";
 import { LyriaUploadNeededError, type LyriaAudio, type LyriaSongSource } from "@composer/ai-music/lyria-song";
@@ -97,7 +97,7 @@ async function runLyriaJob(
     case "followReference":
       return single(await lyria.followReference({ ...job, reference: audio! }));
     case "addPart": {
-      const { arrangement, part, metadata } = await lyria.addPart({ ...job, mix: audio!.bytes });
+      const { arrangement, part, metadata } = await lyria.addPart({ ...job, mix: audio! });
       return { audio: part ? [arrangement, part] : [arrangement], metadata };
     }
   }
@@ -157,7 +157,9 @@ async function runAndSettle(
 
 async function reportMusicFailure(error: unknown): Promise<void> {
   if (isMusicCancelledError(error) || error instanceof LyriaUploadNeededError) return;
-  await logAiFailure("A music request failed", error);
+  // Only a plain code, because a message can repeat what someone asked for.
+  const code = isMusicGenerationError(error) && /^\w{1,60}$/.test(error.code ?? "") ? ` (${error.code})` : "";
+  await logAiFailure(`A music request failed${code}`, error);
 }
 
 const LOST_MUSIC = JSON.stringify({

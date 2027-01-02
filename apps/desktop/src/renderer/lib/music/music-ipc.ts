@@ -10,6 +10,8 @@ import {
   MusicCancelledError,
   MusicGenerationError,
 } from "@composer/ai-music/errors";
+import type { MusicProviderId } from "@composer/ai-music/music-provider";
+import { MAX_MUSIC_UPLOAD_BYTES } from "@composer/cloud/music-contract";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import type { MusicInpaintRequestInput } from "../../../shared/music-inpaint-schema";
 import type { MusicExtendRequest } from "../../../shared/music-extend-schema";
@@ -158,11 +160,17 @@ export async function invokeMusicGenerateWithReference(
 /** Below Mureka's limit of 10 MB for the longest mix, and in time to the sample. */
 const MUREKA_UPLOAD_BITRATE = 192_000;
 
-async function encodeForMureka(wav: Uint8Array): Promise<Uint8Array> {
+/**
+ * The mix as it is sent. With Composer credits it goes through our server, which takes less than two minutes
+ * of WAV, although Lyria hears five.
+ */
+async function encodeMix(wav: Uint8Array, providerId: MusicProviderId): Promise<Uint8Array> {
+  const isForMureka = providerId === "mureka";
+  if (!isForMureka && wav.byteLength <= MAX_MUSIC_UPLOAD_BYTES) return wav;
   const { encodeSong } = await import("@/lib/audio/encode-song");
   return encodeSong(wav, "m4a", {
     title: "Mix",
-    bitrate: MUREKA_UPLOAD_BITRATE,
+    ...(isForMureka && { bitrate: MUREKA_UPLOAD_BITRATE }),
     signal: new AbortController().signal,
     onProgress: () => undefined,
   });
@@ -185,7 +193,7 @@ export async function invokeMusicAddLayer<
   };
   return invokeTrackedMusicRequest(requestId, async () => {
     const mix = await prepareMix();
-    const upload = request.providerId === "mureka" ? await encodeForMureka(mix.wav) : mix.wav;
+    const upload = await encodeMix(mix.wav, request.providerId);
     // Stop can land while the mix is being made, before main knows the request.
     assertActive();
     const reply = await window.composer.music.addLayer({

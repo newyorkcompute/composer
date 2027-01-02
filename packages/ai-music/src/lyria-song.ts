@@ -182,8 +182,8 @@ export function followLyriaReference(
 
 export type LyriaPartInput = {
   requestId: string;
-  /** WAV of the instrumental mix that the part has to fit. */
-  mix: Uint8Array;
+  /** The instrumental mix that the part has to fit. */
+  mix: LyriaAudio;
   durationMs: number;
   tempoBpm: number;
   /** What to play, such as "a warm analog bassline". */
@@ -229,7 +229,7 @@ export async function addLyriaPart(
       prompt: `Keep this instrumental recording intact on its exact timeline, unchanged, and add one new part: ${input.description}. ${input.tempoBpm} BPM, in the key of the recording. Start on the first beat and keep the same length and tempo. Add ${voice ? "no other instruments" : "nothing else"}.`,
       forceInstrumental: !voice,
       lyrics: voice?.lyrics,
-      audioReference: { bytes: input.mix, mimeType: "audio/wav" },
+      audioReference: input.mix,
     },
     deps,
   );
@@ -268,7 +268,7 @@ export async function addLyriaPart(
     const reason = error instanceof Error ? ` ${error.message}` : "";
     throw new MusicGenerationError(
       `Lyria wrote the ${part} but could not return it on its own, so nothing was added.${deps.failuresAreFree ? "" : " The first request may still be billed."}${reason}`,
-      { refused: error instanceof LyriaRequestError && error.refused },
+      error instanceof LyriaRequestError ? { refused: error.refused, code: error.code } : undefined,
     );
   }
 }

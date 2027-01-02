@@ -12,6 +12,8 @@ export type MusicProviderFailureDetails = {
   needsAccountPage?: boolean;
   /** The service won't make this, such as after a copyright block. Another one still might. */
   refused?: boolean;
+  /** The service's own word or number for the failure, such as `recitation`. For our logs, not for people. */
+  code?: string;
   /** The service charged for it, or may have, so nothing else should be paid for without asking. */
   mayBeCharged?: boolean;
 };
@@ -29,6 +31,7 @@ export class MusicGenerationError extends Error {
   readonly compositionPlanSuggestionUnusable?: boolean;
   readonly needsAccountPage?: boolean;
   readonly refused?: boolean;
+  readonly code?: string;
   readonly mayBeCharged?: boolean;
 
   constructor(message: string, details?: MusicProviderFailureDetails) {
@@ -42,6 +45,7 @@ export class MusicGenerationError extends Error {
       details?.compositionPlanSuggestionUnusable;
     this.needsAccountPage = details?.needsAccountPage;
     this.refused = details?.refused;
+    this.code = details?.code;
     this.mayBeCharged = details?.mayBeCharged;
   }
 
@@ -85,6 +89,7 @@ export function toMusicProviderFailureEnvelope(
     compositionPlanSuggestionUnusable: error.compositionPlanSuggestionUnusable,
     needsAccountPage: error.needsAccountPage,
     refused: error.refused,
+    code: error.code,
     mayBeCharged: error.mayBeCharged,
   };
 }
