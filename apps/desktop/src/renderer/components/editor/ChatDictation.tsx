@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, LoaderCircle, Mic, X } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ArrowUp, Check, LoaderCircle, Mic, X } from "lucide-react";
 
 import { Button } from "@composer/ui/components/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@composer/ui/components/tooltip";
@@ -107,13 +107,19 @@ export function DictateButton({
 /** Takes the place of the buttons under the message while the user speaks. */
 export function DictationBar({
   dictation: { status, finish, cancel },
+  sendLabel,
   children,
 }: {
   dictation: Dictation;
+  sendLabel: string;
   /** Buttons that stay within reach while dictating. */
   children?: ReactNode;
 }) {
   const isListening = status === "listening";
+  const isSending = status === "sending";
+  const cancelOnEscape = (event: KeyboardEvent) => {
+    if (event.key === "Escape") cancel();
+  };
   return (
     <div className="editor-composer-bar">
       <Button
@@ -138,20 +144,38 @@ export function DictationBar({
         </>
       )}
       {children}
+      {!isSending && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="quiet"
+                size="icon-sm"
+                aria-label="Edit before sending"
+                focusableWhenDisabled
+                disabled={!isListening}
+                onClick={finish}
+                onKeyDown={cancelOnEscape}
+              />
+            }
+          >
+            {isListening ? <Check /> : <LoaderCircle className="animate-spin" />}
+          </TooltipTrigger>
+          <TooltipContent>Edit before sending</TooltipContent>
+        </Tooltip>
+      )}
       <Button
-        type="button"
+        type="submit"
         size="icon-sm"
-        aria-label="Finish dictation"
+        aria-label={sendLabel}
         // The button that was pressed to get here is gone, and so would the focus be.
         autoFocus
         focusableWhenDisabled
-        disabled={!isListening}
-        onClick={finish}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") cancel();
-        }}
+        disabled={isSending}
+        onKeyDown={cancelOnEscape}
       >
-        {isListening ? <Check /> : <LoaderCircle className="animate-spin" />}
+        {isSending ? <LoaderCircle className="animate-spin" /> : <ArrowUp size={14} />}
       </Button>
     </div>
   );

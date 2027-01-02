@@ -12,7 +12,7 @@ function sendHello() {
       <div id="row"><div data-slot="bubble"><div>Hello</div></div></div>
       <textarea>Hello</textarea>
     </div>`;
-  const typed = measureTypedText(document.querySelector("textarea"));
+  const typed = measureTypedText(document.querySelector("textarea"), "Hello");
   return { row: document.getElementById("row")!, typed };
 }
 

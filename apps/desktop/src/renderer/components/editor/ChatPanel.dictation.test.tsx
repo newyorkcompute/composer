@@ -19,6 +19,7 @@ const recorder = vi.hoisted(() => ({
   stop: vi.fn(),
   cancel: vi.fn(),
 }));
+const song = vi.hoisted(() => ({ generation: 0 }));
 const toSpeechWav = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/audio/audio-recorder", () => ({
@@ -36,7 +37,7 @@ vi.mock("@/hooks/useProjectStore", () => ({
   useProjectStore: () => ({
     store: createInitialStore(DEMO_PROJECT),
     dispatch: vi.fn(),
-    projectGeneration: 0,
+    projectGeneration: song.generation,
   }),
   useProjectStoreMeta: () => ({ isStored: true }),
 }));
@@ -101,6 +102,7 @@ describe("dictating a chat message", () => {
   beforeEach(() => {
     vi.useRealTimers();
     setRecordActive(false);
+    song.generation = 0;
     recorder.isActive = false;
     recorder.start.mockReset().mockImplementation(async () => {
       recorder.isActive = true;
@@ -119,7 +121,7 @@ describe("dictating a chat message", () => {
   it("lets the microphone go when the message box makes way for signing in", async () => {
     const { user, loseKeys } = await openChat();
     await user.click(button("Dictate"));
-    await screen.findByRole("button", { name: "Finish dictation" });
+    await screen.findByRole("button", { name: "Edit before sending" });
     loseKeys();
     await waitFor(() => expect(recorder.stop).toHaveBeenCalledOnce());
     expect(screen.queryByLabelText("Composer prompt")).toBeNull();
@@ -130,7 +132,7 @@ describe("dictating a chat message", () => {
     await user.type(box(), "Please");
     await user.click(button("Dictate"));
     expect(transcribe).not.toHaveBeenCalled();
-    await user.click(button("Finish dictation"));
+    await user.click(button("Edit before sending"));
 
     await waitFor(() => expect(box()).toHaveValue("Please make the drums louder"));
     expect(box()).toHaveFocus();
@@ -155,7 +157,7 @@ describe("dictating a chat message", () => {
     transcribe.mockReturnValue(new Promise<string>((resolve) => (answer = resolve)));
     const { user } = await openChat();
     await user.click(button("Dictate"));
-    await user.click(button("Finish dictation"));
+    await user.click(button("Edit before sending"));
     await user.click(button("Cancel dictation"));
     await act(async () => answer("too late"));
     expect(box()).toHaveValue("");
@@ -170,23 +172,77 @@ describe("dictating a chat message", () => {
       providers: onCredits.providers.map((provider) => ({ ...provider, configured: false })),
     });
     await user.click(button("Dictate"));
-    await user.click(button("Finish dictation"));
+    await user.click(button("Edit before sending"));
     await waitFor(() => expect(box()).toHaveValue("Add drums"));
   });
 
-  it("finishes the dictation on Enter, and sends nothing until the words are in", async () => {
+  const sentText = () => {
+    const { messages } = vi.mocked(window.composer.agent.stream).mock.lastCall![0];
+    return messages.at(-1)!.parts.flatMap((part) => (part.type === "text" ? part.text : []));
+  };
+
+  it("sends what was typed and said with one press of Send", async () => {
+    const { user } = await openChat();
+    await user.type(box(), "Please");
+    await user.click(button("Dictate"));
+    await user.click(button("Send message"));
+
+    await waitFor(() => expect(window.composer.agent.stream).toHaveBeenCalledOnce());
+    expect(sentText()).toEqual(["Please make the drums louder"]);
+    expect(box()).toHaveValue("");
+    expect(box()).toHaveFocus();
+  });
+
+  it("sends on Enter once the words are in, with what was typed meanwhile", async () => {
     let answer: (text: string) => void = noop;
     transcribe.mockReturnValue(new Promise<string>((resolve) => (answer = resolve)));
     const { user } = await openChat();
     await user.click(button("Dictate"));
     await user.type(box(), "Please{Enter}");
     await waitFor(() => expect(transcribe).toHaveBeenCalledOnce());
-    await user.type(box(), "{Enter}");
+    await user.type(box(), " now{Enter}");
     expect(window.composer.agent.stream).not.toHaveBeenCalled();
 
     await act(async () => answer("make the drums louder"));
-    expect(box()).toHaveValue("Please make the drums louder");
+    await waitFor(() => expect(window.composer.agent.stream).toHaveBeenCalledOnce());
+    expect(sentText()).toEqual(["Please now make the drums louder"]);
     expect(transcribe).toHaveBeenCalledOnce();
+  });
+
+  it("can still send after the words were asked for in the box", async () => {
+    let answer: (text: string) => void = noop;
+    transcribe.mockReturnValue(new Promise<string>((resolve) => (answer = resolve)));
+    const { user } = await openChat();
+    await user.click(button("Dictate"));
+    await user.click(button("Edit before sending"));
+    await user.click(button("Send message"));
+    await act(async () => answer("make the drums louder"));
+    await waitFor(() => expect(window.composer.agent.stream).toHaveBeenCalledOnce());
+    expect(transcribe).toHaveBeenCalledOnce();
+  });
+
+  it("does not send the words in another song that was opened meanwhile", async () => {
+    let answer: (text: string) => void = noop;
+    transcribe.mockReturnValue(new Promise<string>((resolve) => (answer = resolve)));
+    const { user, hide } = await openChat();
+    await user.click(button("Dictate"));
+    await user.click(button("Send message"));
+    song.generation += 1;
+    // The panel only draws again when something it gets has changed.
+    hide();
+    await act(async () => answer("make the drums louder"));
+    expect(box()).toHaveValue("make the drums louder");
+    expect(window.composer.agent.stream).not.toHaveBeenCalled();
+  });
+
+  it("sends after a retry, if that was asked for", async () => {
+    transcribe.mockRejectedValueOnce(new Error("No network."));
+    const { user } = await openChat();
+    await user.click(button("Dictate"));
+    await user.click(button("Send message"));
+    await user.click(await screen.findByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(window.composer.agent.stream).toHaveBeenCalledOnce());
+    expect(sentText()).toEqual(["make the drums louder"]);
   });
 
   it("can stop the assistant while dictating", async () => {
@@ -196,14 +252,14 @@ describe("dictating a chat message", () => {
     await user.click(await screen.findByRole("button", { name: "Dictate" }));
     await user.click(button("Stop generation"));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Stop generation" })).toBeNull());
-    expect(button("Finish dictation")).toBeVisible();
+    expect(button("Edit before sending")).toBeVisible();
   });
 
   it("uploads nothing when nothing was said", async () => {
     toSpeechWav.mockResolvedValue(null);
     const { user } = await openChat();
     await user.click(button("Dictate"));
-    await user.click(button("Finish dictation"));
+    await user.click(button("Edit before sending"));
     expect(await screen.findByText(/No speech was heard/)).toBeVisible();
     expect(transcribe).not.toHaveBeenCalled();
   });
@@ -214,7 +270,7 @@ describe("dictating a chat message", () => {
     );
     const { user } = await openChat();
     await user.click(button("Dictate"));
-    await user.click(button("Finish dictation"));
+    await user.click(button("Edit before sending"));
     expect(await screen.findByText("No network.")).toBeVisible();
     await user.click(button("Retry"));
     await waitFor(() => expect(box()).toHaveValue("make the drums louder"));

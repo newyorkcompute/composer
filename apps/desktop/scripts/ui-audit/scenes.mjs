@@ -483,7 +483,7 @@ export const SCENES = [
   {
     id: "dictation",
     open: (page) => press(page, "button", "Dictate"),
-    shows: find("button", "Finish dictation"),
+    shows: find("button", "Edit before sending"),
     close: (page) => press(page, "button", "Cancel dictation"),
   },
   {

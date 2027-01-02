@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 
 import { AudioRecorder } from "@/lib/audio/audio-recorder";
 import { SPEECH_INPUT } from "@/lib/audio/microphone";
@@ -10,13 +10,21 @@ import { toSpeechWav } from "@/lib/audio/speech-wav";
 import { errorMessage } from "@/lib/ipc-error-message";
 import { DICTATION_MAX_NAMES, DICTATION_MAX_SECONDS } from "@composer/assistant/dictation";
 
-export type DictationStatus = "idle" | "starting" | "listening" | "transcribing";
+/** While "sending", the message goes out as soon as its words are in. */
+export type DictationStatus = "idle" | "starting" | "listening" | "transcribing" | "sending";
 
 const NOTHING_HEARD =
   "No speech was heard. Check which microphone is chosen in Settings, then try again.";
 
 /** One press of the microphone button. It is over once it is no longer the current one. */
-type Session = { recorder: AudioRecorder; startedAtMs: number };
+type Session = {
+  recorder: AudioRecorder;
+  startedAtMs: number;
+  /** The song whose chat the words go to. Without one, they wait in the box. */
+  sendToSong?: string;
+};
+
+type UnsentSpeech = { wav: Uint8Array; sendToSong: string | undefined };
 
 export interface UseDictationOptions {
   /** Whether credits or a key pay for turning speech into text. */
@@ -25,20 +33,33 @@ export interface UseDictationOptions {
   isBoxShown: boolean;
   /** Names the user may say. */
   names: readonly string[];
-  onText: (text: string) => void;
+  /** Changes when another song opens. Words meant for the last one are not sent in it. */
+  songKey: string;
+  onText: (text: string, isSent: boolean) => void;
 }
 
-/** Turns speech into text for the chat box. Nothing is sent before the user is done speaking. */
-export function useDictation({ isAvailable, isBoxShown, names, onText }: UseDictationOptions) {
+/** Turns speech into text for the chat box. Nothing is uploaded before the user is done speaking. */
+export function useDictation({
+  isAvailable,
+  isBoxShown,
+  names,
+  songKey,
+  onText,
+}: UseDictationOptions) {
   const [status, setStatus] = useState<DictationStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   /** Speech that could not be sent, so that nobody has to say it again. */
-  const [unsentWav, setUnsentWav] = useState<Uint8Array | null>(null);
+  const [unsent, setUnsent] = useState<UnsentSpeech | null>(null);
   const sessionRef = useRef<Session | null>(null);
+  // The chat and the song can change while the speech is turned into text.
+  const latestRef = useRef({ songKey, onText });
+  useLayoutEffect(() => {
+    latestRef.current = { songKey, onText };
+  });
 
   const clearError = () => {
     setError(null);
-    setUnsentWav(null);
+    setUnsent(null);
   };
 
   const end = (message: string | null = null) => {
@@ -48,8 +69,11 @@ export function useDictation({ isAvailable, isBoxShown, names, onText }: UseDict
     setError(message);
   };
 
+  const showWaiting = (session: Session) =>
+    setStatus(session.sendToSong === undefined ? "transcribing" : "sending");
+
   const transcribe = async (session: Session, wav: Uint8Array) => {
-    setStatus("transcribing");
+    showWaiting(session);
     try {
       const text = await window.composer.dictation.transcribe({
         wav,
@@ -57,18 +81,19 @@ export function useDictation({ isAvailable, isBoxShown, names, onText }: UseDict
       });
       if (sessionRef.current !== session) return;
       end(text ? null : NOTHING_HEARD);
-      if (text) onText(text);
+      const latest = latestRef.current;
+      if (text) latest.onText(text, session.sendToSong === latest.songKey);
     } catch (failure) {
       if (sessionRef.current !== session) return;
       end(errorMessage(failure, "Could not turn your speech into text."));
-      setUnsentWav(wav);
+      setUnsent({ wav, sendToSong: session.sendToSong });
     }
   };
 
   const finish = async () => {
     const session = sessionRef.current;
     if (!session?.recorder.isActive) return;
-    setStatus("transcribing");
+    showWaiting(session);
     try {
       const wav = await toSpeechWav(session.recorder.stop(session.startedAtMs));
       if (sessionRef.current !== session) return;
@@ -78,6 +103,15 @@ export function useDictation({ isAvailable, isBoxShown, names, onText }: UseDict
       if (sessionRef.current !== session) return;
       end(errorMessage(failure, "Could not read the recording."));
     }
+  };
+
+  /** Also works while the words are on their way to the box. */
+  const send = () => {
+    const session = sessionRef.current;
+    if (!session) return;
+    session.sendToSong = songKey;
+    showWaiting(session);
+    void finish();
   };
 
   const start = async () => {
@@ -91,7 +125,10 @@ export function useDictation({ isAvailable, isBoxShown, names, onText }: UseDict
       setError("Stop recording before you dictate.");
       return;
     }
-    const session = { recorder: new AudioRecorder({ input: SPEECH_INPUT }), startedAtMs: 0 };
+    const session: Session = {
+      recorder: new AudioRecorder({ input: SPEECH_INPUT }),
+      startedAtMs: 0,
+    };
     sessionRef.current = session;
     setStatus("starting");
     try {
@@ -111,11 +148,12 @@ export function useDictation({ isAvailable, isBoxShown, names, onText }: UseDict
   };
 
   const retry = () => {
-    if (!unsentWav || sessionRef.current) return;
+    if (!unsent || sessionRef.current) return;
     clearError();
-    const session = { recorder: new AudioRecorder(), startedAtMs: 0 };
+    const { wav, sendToSong } = unsent;
+    const session: Session = { recorder: new AudioRecorder(), startedAtMs: 0, sendToSong };
     sessionRef.current = session;
-    void transcribe(session, unsentWav);
+    void transcribe(session, wav);
   };
 
   /** Keeps what was said so far. */
@@ -146,9 +184,10 @@ export function useDictation({ isAvailable, isBoxShown, names, onText }: UseDict
     error,
     start: () => void start(),
     finish: () => void finish(),
+    send,
     cancel: () => end(),
     clearError,
-    retry: unsentWav ? retry : undefined,
+    retry: unsent ? retry : undefined,
   };
 }
 

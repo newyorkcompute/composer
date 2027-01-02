@@ -15,9 +15,9 @@ Listening to your audio always uses Gemini, whichever chat model you pick, and i
 
 ### Dictation
 
-The microphone in the message box turns up to five minutes of speech into text, for you to check before you send it. OpenAI (`gpt-transcribe`) or Gemini (`gemini-transcribe-1`) does this, whichever answers the chat. Claude can't, so with a Claude model Composer uses one of those two if it has a key. With Composer credits, OpenAI always does it, and you need no key.
+The microphone in the message box turns up to five minutes of speech into text. Press Send or Enter to send your message as soon as the words are in, or the check mark to put them in the box and change them first. OpenAI (`gpt-transcribe`) or Gemini (`gemini-transcribe-1`) does this, whichever answers the chat. Claude can't, so with a Claude model Composer uses one of those two if it has a key. With Composer credits, OpenAI always does it, and you need no key.
 
-The recording is uploaded when you press the check mark, along with the names of your tracks so that they are spelled right. Cancel uploads nothing, and neither does a recording without sound. Both services charge less than one cent a minute. With credits, the recording goes through Composer's server, which doesn't keep it, and two minutes take about one credit.
+The recording is uploaded when you press either one, along with the names of your tracks so that they are spelled right. Cancel uploads nothing, and neither does a recording without sound. Both services charge less than one cent a minute. With credits, the recording goes through Composer's server, which doesn't keep it, and two minutes take about one credit.
 
 ## Music
 

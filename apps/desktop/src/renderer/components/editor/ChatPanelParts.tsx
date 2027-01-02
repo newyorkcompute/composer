@@ -220,10 +220,12 @@ function promptPlaceholder(
 }
 
 function SendButton({
+  label,
   isBusy,
   hasDraft,
   disabled,
 }: {
+  label: string;
   isBusy: boolean;
   hasDraft: boolean;
   disabled: boolean;
@@ -234,7 +236,7 @@ function SendButton({
       type="submit"
       size="icon-sm"
       disabled={!hasDraft || disabled}
-      aria-label={isBusy ? "Send after this reply" : "Send message"}
+      aria-label={label}
     >
       <ArrowUp size={14} />
     </Button>
@@ -271,15 +273,15 @@ export function ChatPanelComposerForm({
   cost,
   credits,
 }: ChatPanelComposerFormProps) {
-  const isDictating =
-    dictation.status === "listening" || dictation.status === "transcribing";
+  const isDictating = dictation.status !== "idle" && dictation.status !== "starting";
   const isAttaching = attachment.status !== "idle";
   // While dictating or humming, what is still to come belongs to this message.
   const submit = () => {
-    if (isDictating) dictation.finish();
+    if (isDictating) dictation.send();
     else if (isAttaching) attachment.finish();
     else onSend();
   };
+  const sendLabel = isBusy ? "Send after this reply" : "Send message";
   const stopButton = isBusy && (
     <Button
       type="button"
@@ -358,7 +360,9 @@ export function ChatPanelComposerForm({
           }}
         />
         {isDictating ? (
-          <DictationBar dictation={dictation}>{stopButton}</DictationBar>
+          <DictationBar dictation={dictation} sendLabel={sendLabel}>
+            {stopButton}
+          </DictationBar>
         ) : isAttaching ? (
           <ChatHumBar attachment={attachment}>{stopButton}</ChatHumBar>
         ) : (
@@ -382,6 +386,7 @@ export function ChatPanelComposerForm({
               <DictateButton dictation={dictation} disabled={agentSendBlocked} />
               {stopButton}
               <SendButton
+                label={sendLabel}
                 isBusy={isBusy}
                 hasDraft={hasDraft}
                 disabled={draftPictures.isReading || agentSendBlocked}
