@@ -1,12 +1,14 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { cacheLife } from "next/cache";
-import { MUSIC_COMPANIES, SONG_COVERS, type PublishSongRequest, type SongUpload } from "@composer/cloud/songs-contract";
+import { SONG_COVERS, type SongCover } from "@composer/cloud/song-covers";
+import { MUSIC_COMPANIES, type PublishSongRequest, type SongUpload } from "@composer/cloud/songs-contract";
 import { z } from "zod";
 
 import { callDatabase, serverClient } from "../supabase/clients";
 import { dayOf } from "./day-of";
-import { PERSON_COLUMNS, personSchema, type Profile } from "./profiles";
+import { deletePictures, saveSongCover, type OwnCover } from "./pictures";
+import { PERSON_COLUMNS, personSchema, pictureSchema, type Profile } from "./profiles";
 
 /** Long enough to hear a song and pause it for a while. After a takedown, a page that is open can play it until then. */
 const AUDIO_LINK_SECONDS = 3600;
@@ -16,7 +18,10 @@ const countSchema = z.tuple([z.object({ count: z.number() })]).transform(([{ cou
 const summarySchema = z.object({
   id: z.string(),
   title: z.string(),
+  /** One of ours, which shows when there is no picture of their own. */
   cover: z.enum(SONG_COVERS),
+  cover_picture: pictureSchema,
+  cover_color: z.string().nullable(),
   seconds: z.number(),
   genre: z.string(),
   song_likes: countSchema,
@@ -35,7 +40,7 @@ const songSchema = summarySchema.extend({
 });
 export type Song = z.infer<typeof songSchema>;
 
-const SUMMARY_COLUMNS = "id, title, cover, seconds, genre, song_likes(count)";
+const SUMMARY_COLUMNS = "id, title, cover, cover_picture, cover_color, seconds, genre, song_likes(count)";
 
 /** A song that plays in a list. */
 const listedSongSchema = summarySchema
@@ -58,6 +63,14 @@ export type ListedSong = z.infer<typeof listedSongSchema> & { isLiked: boolean }
 
 const songFiles = () => serverClient().storage.from("songs");
 const fileOf = (songId: string) => `${songId}.mp3`;
+
+interface CoverFile {
+  cover_picture: string | null;
+}
+const NO_OWN_COVER: Record<keyof OwnCover, null> = { cover_picture: null, cover_color: null };
+
+const deleteCovers = (songs: CoverFile[]) =>
+  deletePictures(songs.flatMap(({ cover_picture: file }) => (file ? [file] : [])));
 
 /** Songs that wait for their file or were taken down don't exist for anyone. */
 export async function songById(id: string): Promise<Song | null> {
@@ -161,12 +174,19 @@ export async function songsForSearch(): Promise<z.infer<typeof searchSongSchema>
   return z.array(searchSongSchema).parse(data);
 }
 
-/** Saves a song that waits for its file, or returns null when they have published too many today. */
+/**
+ * Saves a song that waits for its file, or returns null when they have published too many today. Throws a
+ * `PictureProblem` if their own cover can't be used.
+ */
 export async function startSong(accountId: string, song: PublishSongRequest): Promise<SongUpload | null> {
   const id = randomBytes(8).toString("base64url");
+  const ownCover = song.coverPicture
+    ? await saveSongCover(accountId, new Blob([Buffer.from(song.coverPicture, "base64")]))
+    : NO_OWN_COVER;
   const isSaved = await callDatabase("start_song", {
     p_account: accountId,
     p_song: {
+      ...ownCover,
       id,
       title: song.title,
       description: song.description,
@@ -178,11 +198,61 @@ export async function startSong(accountId: string, song: PublishSongRequest): Pr
       ai_companies: song.aiCompanies,
       is_listed: song.isListed,
     },
+  }).catch(async (error: unknown) => {
+    await deleteCovers([ownCover]);
+    throw error;
   });
-  if (!isSaved) return null;
+  if (!isSaved) {
+    await deleteCovers([ownCover]);
+    return null;
+  }
   const { data, error } = await songFiles().createSignedUploadUrl(fileOf(id));
   if (error) throw error;
   return { id, uploadUrl: data.signedUrl };
+}
+
+/**
+ * Changes a song's cover to one of ours or a new picture. Throws a `PictureProblem` if the picture can't be used.
+ * Another tab can save at the same time, so this only writes over the file that it has read. Otherwise it would leave
+ * one that nobody deletes.
+ */
+export async function changeCover(accountId: string, songId: string, next: SongCover | File): Promise<void> {
+  const changes =
+    typeof next === "string" ? { cover: next, ...NO_OWN_COVER } : await saveSongCover(accountId, next);
+  let before: CoverFile;
+  try {
+    before = await replaceCover(songId, changes);
+  } catch (error) {
+    if (!(await mayShow(changes))) await deleteCovers([changes]);
+    throw error;
+  }
+  await deleteCovers([before]);
+}
+
+/** Whether a song may show this file. An update can have worked although its answer got lost. */
+async function mayShow({ cover_picture: file }: CoverFile): Promise<boolean> {
+  if (!file) return false;
+  const { data, error } = await serverClient().from("songs").select("id").eq("cover_picture", file);
+  return error !== null || data.length > 0;
+}
+
+async function replaceCover(songId: string, changes: CoverFile): Promise<CoverFile> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const { data: before, error: readError } = await serverClient()
+      .from("songs")
+      .select("cover_picture")
+      .eq("id", songId)
+      .maybeSingle<CoverFile>();
+    if (readError) throw readError;
+    if (!before) break;
+    const update = serverClient().from("songs").update(changes).eq("id", songId);
+    if (before.cover_picture) update.eq("cover_picture", before.cover_picture);
+    else update.is("cover_picture", null);
+    const { data, error } = await update.select("id");
+    if (error) throw error;
+    if (data.length > 0) return before;
+  }
+  throw new Error("The song was deleted, or its cover kept changing, during the save");
 }
 
 /** Puts a song on the site once its file is there. False if it isn't, or the song is someone else's. */
@@ -203,22 +273,31 @@ export async function finishSong(accountId: string, songId: string): Promise<boo
 }
 
 /** The files go first: if that fails, the songs are still there to try again. */
-async function deleteSongs(songIds: string[]): Promise<void> {
+async function deleteSongs(songs: (CoverFile & { id: string })[]): Promise<void> {
+  const songIds = songs.map(({ id }) => id);
   const { error: fileError } = await songFiles().remove(songIds.map(fileOf));
   if (fileError) throw fileError;
-  const { error } = await serverClient().from("songs").delete().in("id", songIds);
+  await deleteCovers(songs);
+  const { data, error } = await serverClient().from("songs").delete().in("id", songIds).select("cover_picture");
   if (error) throw error;
+  // Another tab can have changed a cover since the songs were read.
+  const removed = new Set(songs.map((song) => song.cover_picture));
+  await deleteCovers((data as CoverFile[]).filter((song) => !removed.has(song.cover_picture)));
 }
 
-export const deleteSong = (songId: string) => deleteSongs([songId]);
+export async function deleteSong(songId: string): Promise<void> {
+  const { data, error } = await serverClient().from("songs").select("id, cover_picture").eq("id", songId);
+  if (error) throw error;
+  await deleteSongs(data);
+}
 
 /** Also those that wait for their file or were taken down. */
 export async function deleteSongsOf(accountId: string): Promise<void> {
   for (;;) {
-    const { data, error } = await serverClient().from("songs").select("id").eq("account_id", accountId).limit(100);
+    const { data, error } = await serverClient().from("songs").select("id, cover_picture").eq("account_id", accountId).limit(100);
     if (error) throw error;
     if (data.length === 0) return;
-    await deleteSongs(data.map(({ id }) => id));
+    await deleteSongs(data);
   }
 }
 

@@ -19,6 +19,8 @@ const song = (id, title, genre) => ({
   title,
   genre,
   cover: id,
+  cover_picture: null,
+  cover_color: null,
   seconds: 75,
   song_likes: [{ count: 3 }],
   song_comments: [{ count: 1 }],

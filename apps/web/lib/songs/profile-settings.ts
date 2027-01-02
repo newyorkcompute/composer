@@ -1,3 +1,5 @@
+import { COVER_PICTURE_SIZE } from "@composer/cloud/song-covers";
+
 /** Our own pictures for the top of a person's page. New pages start with the first. */
 export const PROFILE_COVERS = ["city", "road", "palm", "harbor"] as const;
 export type ProfileCover = (typeof PROFILE_COVERS)[number];
@@ -9,6 +11,7 @@ export const MAX_LINKS = 5;
 export const PICTURE_SIZES = {
   picture: { width: 400, height: 400 },
   cover: { width: 2272, height: 528 },
+  songCover: COVER_PICTURE_SIZE,
 } as const;
 export type PictureKind = keyof typeof PICTURE_SIZES;
 
