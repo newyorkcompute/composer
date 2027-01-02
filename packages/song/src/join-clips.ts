@@ -66,11 +66,10 @@ export function joinMidiClips(clips: readonly MidiClip[], maxNotes: number): Mid
   if (isTooFull) return null;
   const otherTakes = takes.map(({ number, clips: pieces }) => ({
     number,
-    id: joinedTakeId(pieces),
+    id: joinedTake(pieces)?.id,
     startBeat,
     notes: writtenOutNotes(pieces),
   }));
-  const id = joinedTakeId(ordered);
   return {
     ...ordered[0]!,
     startBeat,
@@ -78,15 +77,18 @@ export function joinMidiClips(clips: readonly MidiClip[], maxNotes: number): Mid
     loopOffsetBeats: undefined,
     loopLengthBeats: undefined,
     notes: writtenOutNotes(ordered),
-    take: otherTakes.length > 0 || id ? { number: activeMidiTakeNumber(ordered[0]!), id } : undefined,
+    take: joinedTake(ordered),
     otherTakes: otherTakes.length > 0 ? otherTakes : undefined,
   };
 }
 
-/** The id of the take that all of them play a piece of. Pieces of different takes make a new one. */
-function joinedTakeId([first, ...rest]: readonly MidiClip[]): string | undefined {
-  const id = first!.take?.id;
-  return rest.every((clip) => clip.take?.id === id) ? id : createClipId("take");
+/** The take that all of them play a piece of. Pieces of different takes make a new one. */
+function joinedTake([first, ...rest]: readonly MidiClip[]): MidiClip["take"] {
+  const number = activeMidiTakeNumber(first!);
+  const isSame = rest.every(
+    (clip) => activeMidiTakeNumber(clip) === number && clip.take?.id === first!.take?.id,
+  );
+  return isSame ? first!.take : { number, id: createClipId("take") };
 }
 
 /** Rounds away what adding up beats leaves behind. */

@@ -77,6 +77,14 @@ describe("joinMidiClips", () => {
     // Not the take that only a part of it was.
     expect(mixed.take!.id).not.toBe(clip.take!.id);
   });
+
+  it("tells takes from before they had ids apart by number", () => {
+    const first = midiClip({ take: { number: 2 } });
+    const next = midiClip({ id: "next", startBeat: 4, take: { number: 2 } });
+    expect(join([first, next]).take).toEqual({ number: 2 });
+    expect(join([first, { ...next, take: { number: 3 } }]).take!.id).toBeDefined();
+    expect(join([midiClip({}), midiClip({ id: "next", startBeat: 4 })]).take).toBeUndefined();
+  });
 });
 
 describe("joinMidiClips with too many notes", () => {
