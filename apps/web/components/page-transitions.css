@@ -5,7 +5,12 @@
   view-transition-name: site-header;
 }
 
-::view-transition-group(site-header) {
+.song-player {
+  view-transition-name: song-player;
+}
+
+::view-transition-group(site-header),
+::view-transition-group(song-player) {
   z-index: 2;
 }
 

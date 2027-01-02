@@ -1,7 +1,8 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useRef, type RefObject } from "react";
 import { cn } from "@composer/ui/lib/utils";
 
 import { songTime } from "./song-time";
+import { useExactTime } from "./use-exact-time";
 import { waveShape } from "./wave-shape";
 
 export interface WaveformPlayback {
@@ -30,20 +31,11 @@ export function Waveform({
   /** The color of what is still to come. */
   aheadClassName: string;
 }) {
-  const { audioRef, isPlaying = false, second = 0 } = playback ?? {};
+  const second = playback?.second ?? 0;
   const playedRef = useRef<HTMLDivElement>(null);
-
-  // The audio element reports its time only four times a second, which looks jerky.
-  useEffect(() => {
-    let frame = 0;
-    function follow() {
-      const now = audioRef?.current?.currentTime ?? 0;
-      if (playedRef.current) playedRef.current.style.clipPath = `inset(0 ${100 - (now / seconds) * 100}% 0 0)`;
-      if (isPlaying) frame = requestAnimationFrame(follow);
-    }
-    follow();
-    return () => cancelAnimationFrame(frame);
-  }, [audioRef, isPlaying, second, seconds]);
+  useExactTime(playback, (now) => {
+    if (playedRef.current) playedRef.current.style.clipPath = `inset(0 ${100 - (now / seconds) * 100}% 0 0)`;
+  });
 
   const shape = waveShape(loudness);
   return (
